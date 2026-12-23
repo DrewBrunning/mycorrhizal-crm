@@ -79,6 +79,7 @@ func TestShareGrantViews_FieldCensus(t *testing.T) {
 			exposed: map[string]string{"Name": "Name", "Description": "Description", "Color": "Color"},
 			withheld: map[string]string{
 				"ID": "internal identity", "CreatedAt": "internal", "UpdatedAt": "internal", "UserID": "owner identity",
+				"BirthdayFilter": "the owner's private birthday-filter preference (issue #3441), not circle content",
 			},
 		},
 	}

@@ -5,33 +5,43 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.unit.dp
+import com.github.takahirom.roborazzi.RobolectricDeviceQualifiers
 import com.mycorrhizal.crm.data.passkey.PasskeyIssue
 import com.mycorrhizal.crm.data.passkey.SecondFactorPrompt
 import com.mycorrhizal.crm.network.ApiError
+import com.mycorrhizal.crm.testing.a11y.assertAccessibleSemantics
+import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.theme.MycorrhizalTheme
 import java.net.UnknownHostException
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -54,6 +64,11 @@ class LoginScreenTest {
         onUseBiometric: () -> Unit = {},
         autoPromptBiometrics: Boolean = false,
         onBackToCredentials: () -> Unit = {},
+        onSignInWithSso: (String) -> Unit = {},
+        onRegisterClick: () -> Unit = {},
+        onForgotPasswordClick: () -> Unit = {},
+        localModeEnabled: Boolean = false,
+        onUseLocalOnly: () -> Unit = {},
         onSelectServer: (String) -> Unit = {},
         onAddServer: () -> Unit = {},
         onForgetServer: (String) -> Unit = {}
@@ -71,6 +86,11 @@ class LoginScreenTest {
                     onUseBiometric = onUseBiometric,
                     autoPromptBiometrics = autoPromptBiometrics,
                     onBackToCredentials = onBackToCredentials,
+                    onSignInWithSso = onSignInWithSso,
+                    onRegisterClick = onRegisterClick,
+                    onForgotPasswordClick = onForgotPasswordClick,
+                    localModeEnabled = localModeEnabled,
+                    onUseLocalOnly = onUseLocalOnly,
                     onSelectServer = onSelectServer,
                     onAddServer = onAddServer,
                     onForgetServer = onForgetServer
@@ -270,9 +290,11 @@ class LoginScreenTest {
     }
 
     @Test
-    fun `renders server url and credential fields`() {
+    fun `renders server row and credential fields`() {
         setContent()
-        composeTestRule.onNodeWithText("Server URL").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("login_server_row").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Server").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Choose a server").assertIsDisplayed()
         composeTestRule.onNodeWithText("Username or email").performScrollTo().assertIsDisplayed()
         composeTestRule.onNode(
             hasText("Password") and hasSetTextAction()
@@ -297,12 +319,57 @@ class LoginScreenTest {
             )
     }
 
+    // Issue #3747: a typed URL alone no longer enables SSO; the server must
+    // advertise OIDC via /auth/oidc/config.
     @Test
-    fun `entering a server url enables sso and drops the hint`() {
-        setContent()
-        composeTestRule.onNodeWithText("Server URL").performTextInput("https://crm.example.com")
+    fun `a server without oidc disables sso and explains why`() {
+        setContent(
+            uiState = LoginUiState(
+                serverUrl = "https://crm.example.com",
+                ssoEnabled = false
+            )
+        )
+        composeTestRule.onNodeWithText("Sign in with SSO").performScrollTo().assertIsNotEnabled()
+        composeTestRule.onNodeWithText(
+            "This server doesn't have single sign-on set up"
+        ).performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithText("Sign in with SSO")
+            .assert(
+                SemanticsMatcher.expectValue(
+                    SemanticsProperties.StateDescription,
+                    "This server doesn't have single sign-on set up"
+                )
+            )
+        composeTestRule.onNodeWithText("Enter a server URL to use SSO").assertDoesNotExist()
+    }
+
+    @Test
+    @Config(qualifiers = "de")
+    fun `the no-sso reason is shown in German`() {
+        val reason = RuntimeEnvironment.getApplication()
+            .getString(R.string.login_sso_not_configured_hint)
+        setContent(
+            uiState = LoginUiState(
+                serverUrl = "https://crm.example.com",
+                ssoEnabled = false
+            )
+        )
+        composeTestRule.onNodeWithText(reason).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun `a server with oidc enabled enables sso and drops the hints`() {
+        setContent(
+            uiState = LoginUiState(
+                serverUrl = "https://crm.example.com",
+                ssoEnabled = true
+            )
+        )
         composeTestRule.onNodeWithText("Sign in with SSO").performScrollTo().assertIsEnabled()
         composeTestRule.onNodeWithText("Enter a server URL to use SSO").assertDoesNotExist()
+        composeTestRule.onNodeWithText(
+            "This server doesn't have single sign-on set up"
+        ).assertDoesNotExist()
     }
 
     @Test
@@ -311,7 +378,10 @@ class LoginScreenTest {
         composeTestRule.setContent {
             MycorrhizalTheme {
                 LoginScreenContent(
-                    uiState = LoginUiState(serverUrl = "https://crm.example.com"),
+                    uiState = LoginUiState(
+                        serverUrl = "https://crm.example.com",
+                        ssoEnabled = true
+                    ),
                     onServerUrlChange = {},
                     onModeChange = {},
                     onSubmit = { _, _, _, _ -> },
@@ -323,101 +393,41 @@ class LoginScreenTest {
         assertEquals("https://crm.example.com", ssoUrl)
     }
 
+    // Issue #3747/#3866: the ViewModel hydrates the persisted server profile
+    // asynchronously, so the active profile arrives in uiState AFTER the first
+    // composition. The server row must pick it up.
     @Test
-    fun `typing server url forwards the change`() {
-        var value: String? = null
-        setContent(onServerUrlChange = { value = it })
-        composeTestRule.onNodeWithText("Server URL").performTextInput("https://crm.example.com")
-        assertEquals("https://crm.example.com", value)
-    }
-
-    // Issue #723: the ViewModel hydrates the persisted server URL asynchronously
-    // (init awaits the startup session hydration), so the value arrives in
-    // uiState AFTER the first composition. The field must pick it up.
-    @Test
-    fun `a server url arriving after first composition pre-fills the field`() {
+    fun `a remembered server arriving after first composition updates the server row`() {
         val uiState = mutableStateOf(LoginUiState())
         composeTestRule.setContent {
             MycorrhizalTheme {
                 LoginScreenContent(
                     uiState = uiState.value,
-                    onServerUrlChange = { value ->
-                        uiState.value = uiState.value.copy(
-                            serverUrl = value
-                        )
-                    },
+                    onServerUrlChange = {},
                     onModeChange = {},
                     onSubmit = { _, _, _, _ -> }
                 )
             }
         }
-        // Compose once empty, then deliver the stored URL the way the
-        // ViewModel's init coroutine does.
-        uiState.value = LoginUiState(serverUrl = "https://crm.example.com")
-        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("login_server_row")
+            .assert(hasText("Choose a server"))
 
-        composeTestRule.onNode(hasText("https://crm.example.com") and hasSetTextAction())
-            .assertExists()
-    }
-
-    // Issue #723: mirroring a late-arriving uiState.serverUrl into the field
-    // must never clobber text the user is actively typing — once the user has
-    // edited, the field is the source of truth.
-    @Test
-    fun `a later ui state change does not clobber an in-progress server url edit`() {
-        val uiState = mutableStateOf(LoginUiState())
-        composeTestRule.setContent {
-            MycorrhizalTheme {
-                LoginScreenContent(
-                    uiState = uiState.value,
-                    onServerUrlChange = { value ->
-                        uiState.value = uiState.value.copy(
-                            serverUrl = value
-                        )
-                    },
-                    onModeChange = {},
-                    onSubmit = { _, _, _, _ -> }
+        uiState.value = LoginUiState(
+            serverUrl = "https://crm.example.com",
+            servers = listOf(
+                RememberedServer(
+                    "a",
+                    "Home",
+                    "crm.example.com",
+                    "https://crm.example.com",
+                    active = true
                 )
-            }
-        }
-        composeTestRule.onNodeWithText("Server URL").performTextInput("https://typed.example.com")
-        // Simulate a rogue/out-of-band uiState update after the user typed
-        // (e.g. a delayed hydration value) — the typed text must win.
-        uiState.value = uiState.value.copy(serverUrl = "https://stored.example.com")
+            )
+        )
         composeTestRule.waitForIdle()
 
-        composeTestRule.onNode(hasText("https://typed.example.com") and hasSetTextAction())
-            .assertExists()
-        composeTestRule.onNode(hasText("https://stored.example.com") and hasSetTextAction())
-            .assertDoesNotExist()
-    }
-
-    // Issue #723: a pre-filled URL stays fully editable — clearing and typing
-    // a new one drives the normal change callback (which persists it).
-    @Test
-    fun `editing the pre-filled server url still forwards the change`() {
-        val uiState = mutableStateOf(LoginUiState(serverUrl = "https://crm.example.com"))
-        var changed: String? = null
-        composeTestRule.setContent {
-            MycorrhizalTheme {
-                LoginScreenContent(
-                    uiState = uiState.value,
-                    onServerUrlChange = { value ->
-                        changed = value
-                        uiState.value = uiState.value.copy(serverUrl = value)
-                    },
-                    onModeChange = {},
-                    onSubmit = { _, _, _, _ -> }
-                )
-            }
-        }
-        composeTestRule.onNodeWithText("Server URL").performTextClearance()
-        composeTestRule.onNodeWithText("Server URL").performTextInput("https://beta.example.com")
-        composeTestRule.waitForIdle()
-
-        assertEquals("https://beta.example.com", changed)
-        composeTestRule.onNode(hasText("https://beta.example.com") and hasSetTextAction())
-            .assertExists()
+        composeTestRule.onNodeWithTag("login_server_row").assert(hasText("Home"))
+        composeTestRule.onNodeWithTag("login_server_row").assert(hasText("crm.example.com"))
     }
 
     @Test
@@ -429,12 +439,25 @@ class LoginScreenTest {
     }
 
     @Test
-    fun `submit passes the entered values to the callback`() {
+    fun `submit passes the selected server and entered values to the callback`() {
         var captured: List<String>? = null
-        setContent(onSubmit = { serverUrl, identifier, password, apiToken ->
-            captured = listOf(serverUrl, identifier, password, apiToken)
-        })
-        composeTestRule.onNodeWithText("Server URL").performTextInput("https://crm.example.com")
+        setContent(
+            uiState = LoginUiState(
+                serverUrl = "https://crm.example.com",
+                servers = listOf(
+                    RememberedServer(
+                        "a",
+                        "Home",
+                        "crm.example.com",
+                        "https://crm.example.com",
+                        active = true
+                    )
+                )
+            ),
+            onSubmit = { serverUrl, identifier, password, apiToken ->
+                captured = listOf(serverUrl, identifier, password, apiToken)
+            }
+        )
         composeTestRule.onNodeWithText("Username or email").performTextInput("alice")
         composeTestRule.onNode(
             hasText("Password") and hasSetTextAction()
@@ -496,7 +519,7 @@ class LoginScreenTest {
         }
 
         composeTestRule.onNodeWithText("No account? Create one").performScrollTo().performClick()
-        composeTestRule.onNodeWithText("Forgot password?").performScrollTo().performClick()
+        composeTestRule.onNodeWithText("Forgot your password?").performScrollTo().performClick()
 
         assertEquals(true, registered)
         assertEquals(true, forgot)
@@ -573,7 +596,7 @@ class LoginScreenTest {
         composeTestRule.onNodeWithText("Back to sign in").performScrollTo().assertIsDisplayed()
 
         // The credentials form is hidden while the code step is up.
-        composeTestRule.onNodeWithText("Server URL").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("login_server_row").assertDoesNotExist()
         composeTestRule.onNodeWithText("Username or email").assertDoesNotExist()
         // No SSO/register links on the second step (web parity).
         composeTestRule.onNodeWithText("No account? Create one").assertDoesNotExist()
@@ -777,7 +800,7 @@ class LoginScreenTest {
         assertEquals(true, backed)
     }
 
-    // --- Issue #3148: remembered servers ---
+    // --- Issue #3148 + #3866: server field, picker, remembered servers ---
 
     private val servers = listOf(
         RememberedServer(
@@ -796,18 +819,210 @@ class LoginScreenTest {
         )
     )
 
+    private fun openPicker() {
+        composeTestRule.onNodeWithTag("login_server_row").performClick()
+        composeTestRule.onNodeWithTag("server_picker").assertIsDisplayed()
+    }
+
     @Test
-    fun `remembered servers render and a tap selects one`() {
+    fun `server row shows choose a server when no profile is active`() {
+        setContent(uiState = LoginUiState())
+        composeTestRule.onNodeWithTag("login_server_row")
+            .assert(hasText("Choose a server"))
+    }
+
+    @Test
+    fun `server row shows the active remote label and host`() {
+        setContent(uiState = LoginUiState(servers = servers))
+        composeTestRule.onNodeWithTag("login_server_row")
+            .assert(hasText("Home"))
+            .assert(hasText("home.example.com"))
+    }
+
+    @Test
+    fun `server row shows this device when the local profile is active`() {
+        setContent(
+            uiState = LoginUiState(
+                localProfileActive = true,
+                servers = servers.map { it.copy(active = false) }
+            )
+        )
+        composeTestRule.onNodeWithTag("login_server_row")
+            .assertTextEquals("Server", "This device")
+    }
+
+    @Test
+    fun `server row announces its label and value as a button`() {
+        setContent(uiState = LoginUiState(servers = servers))
+        composeTestRule.onNodeWithTag("login_server_row")
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
+            .assertTextEquals("Server", "Home", "home.example.com")
+            .assertHeightIsAtLeast(48.dp)
+    }
+
+    @Test
+    fun `zero one and five remembered servers render the same fixed-height server row`() {
+        var state by mutableStateOf(LoginUiState())
+        composeTestRule.setContent {
+            MycorrhizalTheme {
+                LoginScreenContent(
+                    uiState = state,
+                    onServerUrlChange = {},
+                    onModeChange = {},
+                    onSubmit = { _, _, _, _ -> }
+                )
+            }
+        }
+        fun rowHeight(): Int =
+            composeTestRule.onNodeWithTag("login_server_row").fetchSemanticsNode().size.height
+
+        val withNone = rowHeight()
+        composeTestRule.onNodeWithText("Saved servers").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("remembered_server_a").assertDoesNotExist()
+
+        state = LoginUiState(servers = listOf(servers[0]))
+        composeTestRule.waitForIdle()
+        val withOne = rowHeight()
+        composeTestRule.onNodeWithTag("remembered_server_a").assertDoesNotExist()
+
+        state = LoginUiState(
+            servers = servers + listOf(
+                RememberedServer(
+                    "c",
+                    "Cafe",
+                    "cafe.example.com",
+                    "https://cafe.example.com",
+                    false
+                ),
+                RememberedServer("d", "Lab", "lab.example.com", "https://lab.example.com", false),
+                RememberedServer("e", "Trip", "trip.example.com", "https://trip.example.com", false)
+            )
+        )
+        composeTestRule.waitForIdle()
+        val withFive = rowHeight()
+        composeTestRule.onNodeWithText("Saved servers").assertDoesNotExist()
+
+        assertEquals(withNone, withOne)
+        assertEquals(withNone, withFive)
+    }
+
+    @Test
+    fun `tapping the server row opens the picker listing remembered servers with the active one selected`() {
+        setContent(uiState = LoginUiState(servers = servers))
+        openPicker()
+
+        composeTestRule.onNodeWithText("Choose a server").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("remembered_server_a")
+            .assertIsDisplayed()
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Selected, true))
+            .assert(hasText("Home"))
+            .assert(hasText("home.example.com"))
+        composeTestRule.onNodeWithTag("remembered_server_b")
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Selected, false))
+            .assert(hasText("Work"))
+            .assert(hasText("work.example.com"))
+    }
+
+    @Test
+    fun `selecting a remembered server invokes its callback and returns to login`() {
         var selected: String? = null
         setContent(
             uiState = LoginUiState(servers = servers),
             onSelectServer = { selected = it }
         )
-
-        composeTestRule.onNodeWithText("Saved servers").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Work").performScrollTo().performClick()
+        openPicker()
+        composeTestRule.onNodeWithTag("remembered_server_b").performClick()
 
         assertEquals("b", selected)
+        composeTestRule.onNodeWithTag("server_picker").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("login_server_row").assertIsDisplayed()
+    }
+
+    @Test
+    fun `a selected remote updates the server row when state changes`() {
+        var state by mutableStateOf(LoginUiState(servers = servers))
+        composeTestRule.setContent {
+            MycorrhizalTheme {
+                LoginScreenContent(
+                    uiState = state,
+                    onServerUrlChange = {},
+                    onModeChange = {},
+                    onSubmit = { _, _, _, _ -> },
+                    onSelectServer = { id ->
+                        state = state.copy(
+                            serverUrl = servers.first { it.id == id }.url,
+                            servers = servers.map { it.copy(active = it.id == id) }
+                        )
+                    }
+                )
+            }
+        }
+        openPicker()
+        composeTestRule.onNodeWithTag("remembered_server_b").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("login_server_row")
+            .assertTextEquals("Server", "Work", "work.example.com")
+    }
+
+    @Test
+    fun `this device only appears in the picker only when local mode is enabled`() {
+        var enabled by mutableStateOf(false)
+        composeTestRule.setContent {
+            MycorrhizalTheme {
+                LoginScreenContent(
+                    uiState = LoginUiState(servers = servers),
+                    onServerUrlChange = {},
+                    onModeChange = {},
+                    onSubmit = { _, _, _, _ -> },
+                    localModeEnabled = enabled
+                )
+            }
+        }
+        composeTestRule.onNodeWithText("Use on this device only").assertDoesNotExist()
+        openPicker()
+        composeTestRule.onNodeWithText("This device only").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("local_server_row").assertDoesNotExist()
+        composeTestRule.onNodeWithContentDescription("Back").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("server_picker").assertDoesNotExist()
+
+        enabled = true
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("Use on this device only").assertDoesNotExist()
+        openPicker()
+        composeTestRule.onNodeWithText("This device only").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("local_server_row")
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Selected, false))
+    }
+
+    @Test
+    fun `picker marks the active local profile selected`() {
+        setContent(
+            uiState = LoginUiState(
+                localProfileActive = true,
+                servers = servers.map { it.copy(active = false) }
+            ),
+            localModeEnabled = true
+        )
+        openPicker()
+        composeTestRule.onNodeWithTag("local_server_row")
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Selected, true))
+    }
+
+    @Test
+    fun `selecting this device only invokes local mode and returns to login`() {
+        var usedLocal = 0
+        setContent(
+            uiState = LoginUiState(servers = servers),
+            localModeEnabled = true,
+            onUseLocalOnly = { usedLocal++ }
+        )
+        openPicker()
+        composeTestRule.onNodeWithTag("local_server_row").performClick()
+
+        assertEquals(1, usedLocal)
+        composeTestRule.onNodeWithTag("server_picker").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("login_server_row").assertIsDisplayed()
     }
 
     @Test
@@ -817,28 +1032,115 @@ class LoginScreenTest {
             uiState = LoginUiState(servers = servers),
             onForgetServer = { forgotten = it }
         )
+        openPicker()
 
-        composeTestRule.onNodeWithTag("forget_server_b").performScrollTo().performClick()
+        composeTestRule.onNodeWithTag("forget_server_b").performClick()
         composeTestRule.onNodeWithText("Forget this server?").assertIsDisplayed()
         composeTestRule.onNodeWithText("Cancel").performClick()
         assertEquals(null, forgotten)
 
-        composeTestRule.onNodeWithTag("forget_server_b").performScrollTo().performClick()
+        composeTestRule.onNodeWithTag("forget_server_b").performClick()
         composeTestRule.onNode(hasText("Forget") and hasAnyAncestor(isDialog())).performClick()
         assertEquals("b", forgotten)
     }
 
     @Test
-    fun `add a server is offered and no list shows without remembered servers`() {
-        var added = false
-        setContent(uiState = LoginUiState(servers = servers), onAddServer = { added = true })
-        composeTestRule.onNodeWithText("Add a server").performScrollTo().performClick()
-        assertEquals(true, added)
+    fun `add server opens the url entry from the picker`() {
+        setContent(uiState = LoginUiState(servers = servers))
+        openPicker()
+        composeTestRule.onNodeWithTag("add_server").performClick()
+
+        composeTestRule.onNodeWithTag("add_server_url").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Server URL").assertIsDisplayed()
+        composeTestRule.assertAccessibleSemantics()
     }
 
     @Test
-    fun `no saved servers heading when none are remembered`() {
-        setContent(uiState = LoginUiState())
-        composeTestRule.onNodeWithText("Saved servers").assertDoesNotExist()
+    fun `back from add server returns to the picker list`() {
+        setContent(uiState = LoginUiState(servers = servers))
+        openPicker()
+        composeTestRule.onNodeWithTag("add_server").performClick()
+        composeTestRule.onNodeWithTag("add_server_url").assertIsDisplayed()
+
+        composeTestRule.onNodeWithContentDescription("Back").performClick()
+
+        composeTestRule.onNodeWithTag("add_server_url").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("remembered_server_a").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("add_server").assertIsDisplayed()
+    }
+
+    @Test
+    fun `add server rejects an invalid url with the shared error`() {
+        var added = 0
+        var changed: String? = null
+        setContent(
+            uiState = LoginUiState(),
+            onAddServer = { added++ },
+            onServerUrlChange = { changed = it }
+        )
+        openPicker()
+        composeTestRule.onNodeWithTag("add_server").performClick()
+        composeTestRule.onNodeWithTag("add_server_url").performTextInput("not a url")
+        composeTestRule.onNodeWithTag("add_server_confirm").performClick()
+
+        composeTestRule.onNodeWithText(
+            "Enter a valid server URL, e.g. https://crm.example.com"
+        ).assertIsDisplayed()
+        assertEquals(0, added)
+        assertEquals(null, changed)
+        composeTestRule.onNodeWithTag("server_picker").assertIsDisplayed()
+    }
+
+    @Test
+    fun `add server creates a profile through the existing add flow`() {
+        val calls = mutableListOf<String>()
+        setContent(
+            uiState = LoginUiState(),
+            onAddServer = { calls += "add" },
+            onServerUrlChange = { calls += "url:$it" }
+        )
+        openPicker()
+        composeTestRule.onNodeWithTag("add_server").performClick()
+        composeTestRule.onNodeWithTag("add_server_url")
+            .performTextInput("  https://new.example.com/  ")
+        composeTestRule.onNodeWithTag("add_server_confirm").performClick()
+
+        assertEquals(listOf("add", "url:https://new.example.com"), calls)
+        composeTestRule.onNodeWithTag("server_picker").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("login_server_row").assertIsDisplayed()
+    }
+
+    @Test
+    fun `picker controls have accessible labels and no unlabeled interactive element`() {
+        setContent(
+            uiState = LoginUiState(servers = servers),
+            localModeEnabled = true
+        )
+        openPicker()
+        composeTestRule.assertAccessibleSemantics()
+    }
+
+    // --- Issue #3866: visible scroll cue ---
+
+    @Test
+    @Config(qualifiers = "w320dp-h470dp-normal-notlong-notround-any-160dpi")
+    fun `scroll cue is visible when the login content extends below the viewport`() {
+        setContent()
+        composeTestRule.onNodeWithTag("login_scroll_cue").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = RobolectricDeviceQualifiers.Pixel7)
+    fun `scroll cue is visible at 2x font scale on a phone`() {
+        RuntimeEnvironment.setFontScale(2f)
+        setContent()
+        composeTestRule.onNodeWithTag("login_scroll_cue").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h2000dp-normal-long-notround-any-420dpi")
+    fun `scroll cue is absent when the login content fits`() {
+        setContent()
+        composeTestRule.onNodeWithTag("login_scroll_cue").assertDoesNotExist()
     }
 }

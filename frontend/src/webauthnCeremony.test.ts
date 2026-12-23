@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import {
   assertionToJSON,
   attestationToJSON,
@@ -59,6 +59,32 @@ describe('isWebAuthnSupported', () => {
     stubWebAuthn();
     expect(isWebAuthnSupported()).toBe(true);
   });
+
+  // Each guard is load-bearing: a partially-stubbed browser must report
+  // unsupported rather than crashing or optimistically returning true.
+  test('is false when window exists but PublicKeyCredential does not', () => {
+    vi.stubGlobal('window', {});
+    vi.stubGlobal('navigator', { credentials: {} });
+    expect(isWebAuthnSupported()).toBe(false);
+  });
+
+  test('is false when PublicKeyCredential exists but navigator is missing', () => {
+    vi.stubGlobal('window', { PublicKeyCredential: class {} });
+    vi.stubGlobal('navigator', undefined);
+    expect(isWebAuthnSupported()).toBe(false);
+  });
+
+  test('is false when window is missing even if navigator.credentials exists', () => {
+    vi.stubGlobal('window', undefined);
+    vi.stubGlobal('navigator', { credentials: {} });
+    expect(isWebAuthnSupported()).toBe(false);
+  });
+
+  test('is false when navigator.credentials is missing', () => {
+    vi.stubGlobal('window', { PublicKeyCredential: class {} });
+    vi.stubGlobal('navigator', {});
+    expect(isWebAuthnSupported()).toBe(false);
+  });
 });
 
 describe('option decoding', () => {
@@ -98,6 +124,7 @@ describe('credential serialization', () => {
       id: 'cred-id',
       rawId: bufferToBase64url(bytes(7, 7)),
       type: 'public-key',
+      authenticatorAttachment: 'platform',
       response: {
         attestationObject: bufferToBase64url(bytes(1)),
         clientDataJSON: bufferToBase64url(bytes(2)),
@@ -129,6 +156,13 @@ describe('credential serialization', () => {
         userHandle: bufferToBase64url(bytes(9)),
       },
     });
+  });
+
+  test('assertion preserves a non-null authenticatorAttachment', () => {
+    const cred = fakeAssertion() as Record<string, unknown>;
+    cred.authenticatorAttachment = 'cross-platform';
+    const json = assertionToJSON(cred as unknown as PublicKeyCredential);
+    expect(json.authenticatorAttachment).toBe('cross-platform');
   });
 
   test('assertion omits a null userHandle and tolerates missing extension results', () => {
@@ -171,9 +205,11 @@ describe('createCredential / getAssertion', () => {
     stubWebAuthn({ create: () => null, get: () => null });
     await expect(createCredential(creationOptionsWire)).rejects.toMatchObject({
       name: 'NotAllowedError',
+      message: 'No credential returned',
     });
     await expect(getAssertion(requestOptionsWire)).rejects.toMatchObject({
       name: 'NotAllowedError',
+      message: 'No credential returned',
     });
   });
 

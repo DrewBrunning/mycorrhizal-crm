@@ -286,7 +286,7 @@ test('a plain-http address warns that credentials travel unencrypted', async () 
   });
   fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
 
-  expect(await screen.findByText(/not encrypted/)).toBeInTheDocument();
+  expect(await screen.findByText(/unencrypted/)).toBeInTheDocument();
 });
 
 test('an untested version blocks Start until "try anyway" is ticked, then sends accept_untested', async () => {

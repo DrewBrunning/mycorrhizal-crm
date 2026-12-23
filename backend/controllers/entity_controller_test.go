@@ -254,7 +254,7 @@ func TestEntity_CrossUserIsNotFound(t *testing.T) {
 	assert.Equal(t, http.StatusNotFound, e.do(http.MethodPost, "/entities/"+foreign.ID+"/restore", nil).Code)
 	assert.Len(t, func() []models.Entity {
 		var l []models.Entity
-		e.db.Unscoped().Where("id = ? AND deleted_at IS NOT NULL", foreign.ID).Find(&l)
+		require.NoError(t, e.db.Unscoped().Where("id = ? AND deleted_at IS NOT NULL", foreign.ID).Find(&l).Error)
 		return l
 	}(), 1, "foreign tombstone untouched")
 }

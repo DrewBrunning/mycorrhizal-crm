@@ -70,6 +70,7 @@ var Allowlist = map[string]string{
 	"FieldDefinitionMigrationInput.Mapping": "request-only DTO (POST /field-definitions/{id}/migrate[/preview] body); never returned in a response",
 	"mcpActivityBody.ContactIDs":            "request-only MCP tool input (create_activity/update_activity); never returned in a response",
 
+	"ApplyHouseholdAddressInput.MemberRevisions": "request-only DTO (POST /households/{id}/apply-address body); never returned in a response",
 	// CadencePolicy.QualifyingTypes / LifeEvent.RelatedEntityIDs are a
 	// single record's own persisted JSON-array column (`serializer:json`),
 	// read back with the row that owns it -- never a has-many slice a

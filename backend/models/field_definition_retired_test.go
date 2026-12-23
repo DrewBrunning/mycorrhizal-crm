@@ -72,3 +72,28 @@ func TestFieldDefinitionRetiredAtColumnAndQueries(t *testing.T) {
 		"UNIQUE constraint failed: field_definitions.user_id, field_definitions.target, field_definitions.key",
 		"a retired definition still reserves its key (ADR 0046 decision 1)")
 }
+
+// The active-definition query #3158 will use excludes retired rows and is
+// scoped by user.
+func TestActiveFieldDefinitionsForSearchExcludesRetired(t *testing.T) {
+	db := dbtest.New(t)
+	user := User{Username: "search-active", Password: "password123!A", Email: "search-active@example.com"}
+	require.NoError(t, db.Create(&user).Error)
+	other := User{Username: "search-other", Password: "password123!A", Email: "search-other@example.com"}
+	require.NoError(t, db.Create(&other).Error)
+	active := FieldDefinition{UserID: user.ID, Label: "A", Key: "a", Target: FieldDefinitionTargetContact, Type: FieldTypeText, Projection: "internal-only", Sensitivity: "normal"}
+	retired := FieldDefinition{UserID: user.ID, Label: "R", Key: "r", Target: FieldDefinitionTargetContact, Type: FieldTypeText, Projection: "internal-only", Sensitivity: "normal"}
+	foreign := FieldDefinition{UserID: other.ID, Label: "F", Key: "f", Target: FieldDefinitionTargetContact, Type: FieldTypeText, Projection: "internal-only", Sensitivity: "normal"}
+	defs := []FieldDefinition{active, retired, foreign}
+	for i := range defs {
+		require.NoError(t, db.Create(&defs[i]).Error)
+	}
+	active, retired = defs[0], defs[1]
+	require.NoError(t, db.Model(&FieldDefinition{}).Where("id = ?", retired.ID).
+		Update("retired_at", time.Now().UTC()).Error)
+
+	var got []FieldDefinition
+	require.NoError(t, ActiveFieldDefinitionsForUser(db, user.ID).Find(&got).Error)
+	require.Len(t, got, 1)
+	assert.Equal(t, active.ID, got[0].ID)
+}

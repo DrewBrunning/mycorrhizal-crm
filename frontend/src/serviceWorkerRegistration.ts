@@ -64,6 +64,11 @@ function registerValidSW(swUrl: string, config?: Config) {
   navigator.serviceWorker
     .register(swUrl)
     .then((registration) => {
+      // A browser or test harness that blocks service workers can resolve
+      // register() without a registration; there is nothing to watch then.
+      if (!registration) {
+        return;
+      }
       registration.onupdatefound = () => {
         const installingWorker = registration.installing;
         if (installingWorker == null) {

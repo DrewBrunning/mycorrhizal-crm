@@ -337,6 +337,9 @@ dependencies {
     debugImplementation(libs.androidx.compose.ui.tooling)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
     testImplementation(libs.androidx.compose.ui.test.junit4)
+    // Issue #3714: OldServerCompatibilityTest fakes an old server's /health over real HTTP (the
+    // same library :core:network and :core:data tests use, and :app's androidTest already has).
+    testImplementation(libs.mockwebserver)
     // Issue #2535: the en-XA pseudo-locale goldens and the hardcoded-string
     // sweep. The capture extensions (SemanticsNodeInteraction.captureRoboImage
     // + RobolectricDeviceQualifiers) ship in `roborazzi` itself.
@@ -457,7 +460,7 @@ val buildEmbeddedServer = tasks.register<Exec>("buildEmbeddedServer") {
     environment("GOARCH", "arm64")
     // backend/go.mod pins a Go toolchain newer than some runners' preinstalled
     // `go`. auto lets whatever `go` is on PATH fetch the required toolchain
-    // instead of failing with "go.mod requires go >= 1.27.4 ... GOTOOLCHAIN=local".
+    // instead of failing with "go.mod requires go >= 1.27.5 ... GOTOOLCHAIN=local".
     environment("GOTOOLCHAIN", "auto")
     commandLine(
         "go", "build",

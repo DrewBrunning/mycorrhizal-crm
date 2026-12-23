@@ -71,6 +71,10 @@ type Options struct {
 	// before the timer" is a fact of construction rather than a race against
 	// the wall clock on a loaded runner.
 	afterFunc func(d time.Duration, fn func()) stoppableTimer
+
+	// beforeInitialTriggers is a test-only seam, called synchronously just
+	// before the boot-time catch-up triggers are dispatched.
+	beforeInitialTriggers func(db *gorm.DB)
 }
 
 // stoppableTimer is the slice of *time.Timer the catch-up runner needs.
@@ -144,10 +148,7 @@ func Start(ctx context.Context, cfg *config.Config, opts Options) (*Server, erro
 	models.InstallEntityProjectionClock(services.Now, cfg.GetReminderLocation())
 
 	// Issue #954 / #951: advisory boot warnings (advisory, never fatal).
-	for _, warning := range cfg.TrustedProxyWarnings() {
-		logger.Warn().Msg(warning)
-	}
-	for _, warning := range cfg.PublicExposureWarnings() {
+	for _, warning := range bootWarnings(cfg) {
 		logger.Warn().Msg(warning)
 	}
 
@@ -219,9 +220,22 @@ func Start(ctx context.Context, cfg *config.Config, opts Options) (*Server, erro
 		}
 	}
 
+	// Secret custom-field values at rest (issue #3728): a one-shot, ledgered
+	// job that encrypts pre-existing values of secret definitions (normal and
+	// private values stay plaintext for the search triggers).
+	if _, err := services.EncryptSecretFieldValuesAtRest(db); err != nil {
+		return fail(fmt.Errorf("backfilling secret custom-field value encryption: %w", err))
+	}
+
 	// I18N-02 Unicode NFC normalization (issue #485).
 	if _, err := services.NormalizeContactRecordsToNFC(db); err != nil {
 		return fail(fmt.Errorf("backfilling Unicode NFC normalization: %w", err))
+	}
+
+	// Name-sort key diacritic fold (issue #3836): after NFC (the fold derives
+	// from NFC text), before the audit chain recompute. Writes sort_name only.
+	if _, err := services.FoldContactSortNames(db); err != nil {
+		return fail(fmt.Errorf("backfilling contact sort-name diacritic fold: %w", err))
 	}
 
 	// Hobby preference -> Card.PersonalInfo one-shot move (issue #1738).
@@ -235,10 +249,26 @@ func Start(ctx context.Context, cfg *config.Config, opts Options) (*Server, erro
 		return fail(fmt.Errorf("backfilling gift dates to calendar days: %w", err))
 	}
 
+	// Stored RELATED copies of current relationship edges (GHSA-vc54-fx27-hrjw):
+	// a one-shot strip, after the other card rewrites and before the audit
+	// chain recompute that links the audit rows its saves append.
+	if _, err := services.StripProjectedRelatedEchoes(db); err != nil {
+		return fail(fmt.Errorf("backfilling the RELATED projection-echo cleanup: %w", err))
+	}
+	// The same for stored copies of projected hobby preferences and X- custom
+	// fields (GHSA-vc54-fx27-hrjw).
+	if _, err := services.StripProjectedPreferenceAndFieldEchoes(db); err != nil {
+		return fail(fmt.Errorf("backfilling the preference/field projection-echo cleanup: %w", err))
+	}
+
 	// T18 audit hash chain (issue #381).
-	if err := models.RecomputeAuditChain(db); err != nil {
+	// Hashes only rows with no hash yet; a broken hashed prefix is reported and
+	// left in place (issue #3744) — startup never erases tamper evidence.
+	chainGap, err := models.BackfillAuditChain(db)
+	if err != nil {
 		return fail(fmt.Errorf("backfilling the audit hash chain: %w", err))
 	}
+	models.ReportAuditChainGap(context.Background(), db, chainGap, "startup")
 
 	logger.Info().Msg("Initializing i18n translations...")
 	if err := i18n.Init(); err != nil {
@@ -261,14 +291,20 @@ func Start(ctx context.Context, cfg *config.Config, opts Options) (*Server, erro
 	// may be deferred so the first request is not stuck behind them (spike
 	// #1256).
 	bg = &initialRunner{afterFunc: opts.afterFunc}
-	dispatchInitial := func() { dispatchInitialTriggers(db, cfg, bg.spawn) }
+	dispatchInitial := func() {
+		if opts.beforeInitialTriggers != nil {
+			opts.beforeInitialTriggers(db)
+		}
+		dispatchInitialTriggers(db, cfg, bg.spawn)
+	}
 	deferredCatchUp := false
+	immediateCatchUp := false
 	switch {
 	case opts.disableInitialTriggers: // test-only seam; no production caller sets it
 	case cfg.IsEmbedded() && opts.CatchUpDelay > 0:
 		deferredCatchUp = true
 	default:
-		dispatchInitial()
+		immediateCatchUp = true
 	}
 
 	// StartAsync (not `go StartBlocking()`): it marks the scheduler running
@@ -331,10 +367,17 @@ func Start(ctx context.Context, cfg *config.Config, opts Options) (*Server, erro
 		}
 	}()
 
-	// Arm the deferred catch-up only now that the server is ready, so the delay
-	// is measured from readiness (not from a slow boot) and no failed-Start path
-	// above has a live timer to clean up.
-	if deferredCatchUp {
+	// Start the immediate catch-up burst only after the embedded local user is
+	// provisioned and the server is listening: dispatching it before
+	// provisioning makes Start race the burst for the SQLite write queue, and
+	// on a loaded runner provisioning can time out and fail Start. Arm the
+	// deferred catch-up only now too, so the delay is measured from readiness
+	// (not from a slow boot) and no failed-Start path above has a live timer to
+	// clean up.
+	switch {
+	case immediateCatchUp:
+		dispatchInitial()
+	case deferredCatchUp:
 		bg.deferStart(opts.CatchUpDelay, dispatchInitial)
 	}
 
@@ -604,6 +647,7 @@ func dispatchInitialTriggers(db *gorm.DB, cfg *config.Config, spawn func(func())
 		}},
 		{models.JobNameJobRunPurge, func() { safeGo(db, models.JobNameJobRunPurge, models.JobTriggerInitial, jobRunPurgeTask(db, *cfg)) }},
 		{models.JobNameMCPCallPurge, func() { safeGo(db, models.JobNameMCPCallPurge, models.JobTriggerInitial, mcpCallPurgeTask(db, *cfg)) }},
+		{models.JobNameDeviceAuthPurge, func() { safeGo(db, models.JobNameDeviceAuthPurge, models.JobTriggerInitial, deviceAuthPurgeTask(db)) }},
 		{models.JobNameNotificationDeliveryPurge, func() {
 			safeGo(db, models.JobNameNotificationDeliveryPurge, models.JobTriggerInitial, notificationDeliveryPurgeTask(db, *cfg))
 		}},
@@ -713,4 +757,15 @@ func (r *initialRunner) shutdown(ctx context.Context) error {
 	case <-ctx.Done():
 		return fmt.Errorf("embedded: catch-up jobs still running at stop: %w", ctx.Err())
 	}
+}
+
+// bootWarnings gathers the advisory (never fatal) boot messages: trusted-proxy
+// posture (#954), SSRF-guard posture (#951) and OIDC_TRUST_PROVIDER_MFA (#3813).
+func bootWarnings(cfg *config.Config) []string {
+	warnings := append([]string{}, cfg.TrustedProxyWarnings()...)
+	warnings = append(warnings, cfg.PublicExposureWarnings()...)
+	if w := cfg.OIDCTrustProviderMFAWarning(); w != "" {
+		warnings = append(warnings, w)
+	}
+	return warnings
 }

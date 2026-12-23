@@ -150,6 +150,7 @@ fun CustomExportScreen(onBack: () -> Unit, viewModel: CustomExportViewModel = hi
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
                         .fillMaxWidth()
+                        .focusRing()
                         .toggleable(
                             value = if (locked) false else checked,
                             onValueChange = { viewModel.toggleSection(section.token, it) },
@@ -310,7 +311,7 @@ fun CustomExportScreen(onBack: () -> Unit, viewModel: CustomExportViewModel = hi
 private fun FormatOptionRow(@StringRes labelRes: Int, selected: Boolean, onClick: () -> Unit) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.selectable(
+        modifier = Modifier.focusRing().selectable(
             selected = selected,
             onClick = onClick,
             role = Role.RadioButton

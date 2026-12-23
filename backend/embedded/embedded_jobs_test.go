@@ -79,6 +79,7 @@ func TestRegisterScheduledJobs_EmbeddedExactSet(t *testing.T) {
 		models.JobNameJobRunPurge:         true,
 		models.JobNameIdempotencyKeyPurge: true,
 		models.JobNameSessionPurge:        true,
+		models.JobNameDeviceAuthPurge:     true,
 		models.JobNameCadenceOverdue:      true,
 		models.JobNameReachOutDetection:   true,
 		models.JobNameDBIntegrityCheck:    true,

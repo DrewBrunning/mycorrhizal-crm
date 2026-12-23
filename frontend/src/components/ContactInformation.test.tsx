@@ -10,7 +10,8 @@ import type { ContactFieldKey } from '../contactFields';
 import { SnackbarProvider } from '../context/SnackbarContext';
 import { DateFormatProvider } from '../DateFormatProvider';
 import i18n from '../i18n/config';
-import { resolveLinkFieldTypeIcon } from '../linkFieldTypeIcons';
+import { LINK_FIELD_TYPE_ICON_FALLBACK, resolveLinkFieldTypeIcon } from '../linkFieldTypeIcons';
+import { LINK_FIELD_TYPE_ICON_PATHS } from '../linkFieldTypeIcons.generated';
 import ContactInformation from './ContactInformation';
 
 // This codebase's vitest setup does not auto-cleanup between tests (no
@@ -415,6 +416,102 @@ test('a social profile resolves through the LinkFieldType registry to a working 
   });
 });
 
+test('a Twitter/alice row renders as an x.com link with the registry icon', async () => {
+  vi.mocked(getLinkFieldTypes).mockResolvedValue([
+    {
+      id: 'x-twitter-id',
+      name: 'X/Twitter',
+      protocol: 'https://x.com/{value}',
+      category: 'social',
+      icon: 'mdiTwitter',
+      is_default: true,
+      position: 0,
+      created_at: '',
+      updated_at: '',
+    },
+  ]);
+  renderInformation(
+    { socialProfiles: [{ service: 'Twitter', user: 'alice' }] },
+    {},
+    { enabledFields: new Set<ContactFieldKey>(['socialProfiles']) },
+  );
+  const row = fieldRow('Social Profiles');
+  await waitFor(() => {
+    const link = within(row)
+      .getByText(/Twitter: alice/)
+      .closest('a');
+    expect(link).toHaveAttribute('href', 'https://x.com/alice');
+    const iconPath = link?.parentElement?.querySelector('svg path');
+    expect(iconPath?.getAttribute('d')).toBe(resolveLinkFieldTypeIcon('mdiTwitter'));
+    expect(iconPath?.getAttribute('d')).not.toBe(LINK_FIELD_TYPE_ICON_FALLBACK);
+  });
+});
+
+// Issue #3886: contact detail resolves icons from the shared generated set.
+test('a social profile with a shared-set icon renders its generated path', async () => {
+  vi.mocked(getLinkFieldTypes).mockResolvedValue([
+    {
+      id: 'mastodon-id',
+      name: 'Mastodon',
+      protocol: 'https://mastodon.social/@{value}',
+      category: 'social',
+      icon: 'mdiMastodon',
+      is_default: true,
+      position: 0,
+      created_at: '',
+      updated_at: '',
+    },
+  ]);
+  renderInformation(
+    { socialProfiles: [{ service: 'Mastodon', user: 'alice' }] },
+    {},
+    { enabledFields: new Set<ContactFieldKey>(['socialProfiles']) },
+  );
+  const row = fieldRow('Social Profiles');
+  await waitFor(() => {
+    const link = within(row)
+      .getByText(/Mastodon: alice/)
+      .closest('a');
+    expect(link).toHaveAttribute('href', 'https://mastodon.social/@alice');
+    const iconPath = link?.parentElement?.querySelector('svg path');
+    expect(iconPath?.getAttribute('d')).toBe(LINK_FIELD_TYPE_ICON_PATHS.mdiMastodon);
+    expect(iconPath?.getAttribute('d')).not.toBe(LINK_FIELD_TYPE_ICON_FALLBACK);
+  });
+});
+
+test.each(['mdiTumblr', 'junk', '', undefined])(
+  'a social profile with unknown icon %j renders the fallback path',
+  async (icon) => {
+    vi.mocked(getLinkFieldTypes).mockResolvedValue([
+      {
+        id: 'x-id',
+        name: 'X',
+        protocol: 'https://x.com/{value}',
+        category: 'social',
+        icon,
+        is_default: true,
+        position: 0,
+        created_at: '',
+        updated_at: '',
+      },
+    ]);
+    renderInformation(
+      { socialProfiles: [{ service: 'X', user: 'alice' }] },
+      {},
+      { enabledFields: new Set<ContactFieldKey>(['socialProfiles']) },
+    );
+    const row = fieldRow('Social Profiles');
+    await waitFor(() => {
+      const link = within(row)
+        .getByText(/X: alice/)
+        .closest('a');
+      expect(link).toHaveAttribute('href', 'https://x.com/alice');
+      const iconPath = link?.parentElement?.querySelector('svg path');
+      expect(iconPath?.getAttribute('d')).toBe(LINK_FIELD_TYPE_ICON_FALLBACK);
+    });
+  },
+);
+
 // T34 finding: the registry fetch must not fire for accounts that never
 // enable the fields it resolves -- socialProfiles/otherOnlineServices are
 // both off by default (DEFAULT_ENABLED_CONTACT_FIELDS), and
@@ -444,11 +541,10 @@ test('an IMPP entry with a full URI links directly and is copyable', async () =>
   expect(within(row).getByLabelText(/^Copy Instant messaging /)).toBeInTheDocument();
 });
 
-// The IMPP editor is routed through OnlineServiceEditor (uriOnly): service +
-// address inputs, no separate user/handle field, and the same registry
-// Autocomplete. A pre-existing entry imported with no Service value must
-// round-trip unchanged.
-test('the IMPP editor is OnlineServiceEditor (uriOnly) and preserves a pre-existing entry with no service', async () => {
+// Issue #3884: the IMPP editor renders the same Service, URI and Username
+// fields as social profiles, so a handle can be stored canonically in user.
+// A pre-existing entry imported with no Service value must round-trip unchanged.
+test('the IMPP editor shows Service, URI and Username and preserves a pre-existing entry', async () => {
   const { onUpdateCard } = renderInformation(
     { imppAddresses: [{ uri: 'xmpp:alice@example.com' }] },
     {},
@@ -458,11 +554,120 @@ test('the IMPP editor is OnlineServiceEditor (uriOnly) and preserves a pre-exist
   fireEvent.click(within(row).getByLabelText(/^Edit\b/));
 
   expect(screen.getByRole('combobox', { name: 'Service' })).toBeInTheDocument();
-  expect(screen.getByLabelText('Address')).toHaveValue('xmpp:alice@example.com');
-  expect(screen.queryByLabelText('Username')).toBeNull();
+  expect(screen.getByLabelText('URI')).toHaveValue('xmpp:alice@example.com');
+  expect(screen.getByLabelText('Username')).toHaveValue('');
 
   fireEvent.click(screen.getByRole('button', { name: 'Save' }));
   expect(onUpdateCard).toHaveBeenCalledWith({ imppAddresses: [{ uri: 'xmpp:alice@example.com' }] });
+});
+
+test('the IMPP editor service menu lists only messaging link field types', async () => {
+  vi.mocked(getLinkFieldTypes).mockResolvedValue([
+    {
+      id: 'whatsapp-id',
+      name: 'WhatsApp',
+      protocol: 'https://wa.me/{value}',
+      category: 'messaging',
+      icon: 'mdiWhatsapp',
+      is_default: true,
+      position: 0,
+      created_at: '',
+      updated_at: '',
+    },
+    {
+      id: 'instagram-id',
+      name: 'Instagram',
+      protocol: 'https://instagram.com/{value}',
+      category: 'social',
+      icon: 'mdiInstagram',
+      is_default: true,
+      position: 1,
+      created_at: '',
+      updated_at: '',
+    },
+  ]);
+  renderInformation(
+    { imppAddresses: [{ uri: 'xmpp:alice@example.com' }] },
+    {},
+    { enabledFields: new Set<ContactFieldKey>(['imppAddresses']) },
+  );
+  const row = fieldRow('Instant messaging');
+  fireEvent.click(within(row).getByLabelText(/^Edit\b/));
+
+  fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Service' }));
+  await waitFor(() => expect(getLinkFieldTypes).toHaveBeenCalled());
+  expect(await screen.findByRole('option', { name: 'WhatsApp' })).toBeInTheDocument();
+  expect(screen.queryByRole('option', { name: 'Instagram' })).toBeNull();
+});
+
+test('an IMPP user handle with surrounding whitespace links and shows the matching icon', async () => {
+  vi.mocked(getLinkFieldTypes).mockResolvedValue([
+    {
+      id: 'whatsapp-id',
+      name: 'WhatsApp',
+      protocol: 'https://wa.me/{value}',
+      category: 'messaging',
+      icon: 'mdiWhatsapp',
+      is_default: true,
+      position: 0,
+      created_at: '',
+      updated_at: '',
+    },
+    {
+      id: 'instagram-id',
+      name: 'Instagram',
+      protocol: 'https://instagram.com/{value}',
+      category: 'social',
+      icon: 'mdiInstagram',
+      is_default: true,
+      position: 1,
+      created_at: '',
+      updated_at: '',
+    },
+  ]);
+  renderInformation(
+    { imppAddresses: [{ service: 'whatsapp ', user: '15551234567' }] },
+    {},
+    { enabledFields: new Set<ContactFieldKey>(['imppAddresses']) },
+  );
+  const row = fieldRow('Instant messaging');
+  await waitFor(() => {
+    const link = within(row)
+      .getByText(/15551234567/)
+      .closest('a');
+    expect(link).toHaveAttribute('href', 'https://wa.me/15551234567');
+    const iconPath = link?.parentElement?.querySelector('svg path');
+    expect(iconPath?.getAttribute('d')).toBe(resolveLinkFieldTypeIcon('mdiWhatsapp'));
+    expect(iconPath?.getAttribute('d')).not.toBe(LINK_FIELD_TYPE_ICON_FALLBACK);
+  });
+});
+
+test('a legacy IMPP handle stored in uri still resolves to a link', async () => {
+  vi.mocked(getLinkFieldTypes).mockResolvedValue([
+    {
+      id: 'whatsapp-id',
+      name: 'WhatsApp',
+      protocol: 'https://wa.me/{value}',
+      category: 'messaging',
+      icon: 'mdiWhatsapp',
+      is_default: true,
+      position: 0,
+      created_at: '',
+      updated_at: '',
+    },
+  ]);
+  renderInformation(
+    { imppAddresses: [{ service: 'WhatsApp', uri: '15551234567' }] },
+    {},
+    { enabledFields: new Set<ContactFieldKey>(['imppAddresses']) },
+  );
+  const row = fieldRow('Instant messaging');
+  await waitFor(() => {
+    const link = within(row)
+      .getByText(/WhatsApp: 15551234567/)
+      .closest('a');
+    expect(link).toHaveAttribute('href', 'https://wa.me/15551234567');
+  });
 });
 
 // The Social Profiles editor receives the registry: its service Autocomplete

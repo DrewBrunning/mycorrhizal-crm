@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import com.mycorrhizal.crm.model.network.FieldDefinitionMigrationPreview
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.AccessibleIconButton
+import com.mycorrhizal.crm.ui.components.FocusRingPlacement
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
@@ -197,6 +198,7 @@ private fun ReviewStep(
                     .fillMaxWidth()
                     .defaultMinSize(minHeight = MinTarget)
                     .testTag("migration-confirm")
+                    .focusRing(placement = FocusRingPlacement.Row)
                     .toggleable(
                         value = migration.confirmed,
                         enabled = !migration.isApplying,
@@ -318,6 +320,7 @@ private fun SampleLine(res: Int, ids: List<String>) {
 
 private fun dropReasonRes(code: String): Int = when (code) {
     MIGRATION_DROP_INVALID_VALUE -> R.string.settings_custom_fields_migrate_drop_reason_invalid_value
+    MIGRATION_DROP_MULTIPLE_VALUES -> R.string.settings_custom_fields_migrate_drop_reason_multiple_values
     else -> R.string.settings_custom_fields_migrate_drop_reason_other
 }
 

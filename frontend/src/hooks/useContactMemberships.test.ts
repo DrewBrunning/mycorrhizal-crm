@@ -8,6 +8,7 @@ import {
   removeCircleMember,
 } from '../api/circles';
 import { addContactTag, createTag, listTags, removeContactTag, type Tag } from '../api/tags';
+import { silenceAppConsoleErrors } from '../testSupport/consoleErrors';
 import { useContactMemberships } from './useContactMemberships';
 
 vi.mock('../api/circles', () => ({
@@ -41,7 +42,7 @@ const vip = tag('t-1', 'vip');
 const golf = tag('t-2', 'golf');
 
 beforeEach(() => {
-  vi.spyOn(console, 'error').mockImplementation(() => {});
+  silenceAppConsoleErrors();
   vi.mocked(listCircles).mockResolvedValue({
     circles: [friends, work],
     members: [

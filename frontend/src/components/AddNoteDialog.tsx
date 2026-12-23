@@ -134,9 +134,10 @@ export default function AddNoteDialog({
   // note -- Cancel/Escape (guardedClose), tab close/reload/external nav
   // (beforeunload), and in-app route navigation (the data-router blocker,
   // which discards through handleClose before letting the navigation go).
-  const { guardedClose, confirmDialogProps, navigationGuardElement } = useDiscardGuard(isDirty, {
-    onNavigationDiscard: handleClose,
-  });
+  const { guardedClose, confirmDialogProps, navigationGuardElement, allowNavigation } =
+    useDiscardGuard(isDirty, {
+      onNavigationDiscard: handleClose,
+    });
 
   const loadContacts = useCallback(async (search: string = '') => {
     setContactsLoading(true);
@@ -189,6 +190,10 @@ export default function AddNoteDialog({
           await uploadNoteImage(noteId, file);
         }
       }
+      // The caller may navigate on close (the share target lands on /notes).
+      // That is an in-app navigation and the form is still dirty here, so
+      // release the blocker first -- mirrors AddContactDialog (issue #3582).
+      allowNavigation();
       handleClose();
     } catch {
       setError(t('noteDialog.saveError'));

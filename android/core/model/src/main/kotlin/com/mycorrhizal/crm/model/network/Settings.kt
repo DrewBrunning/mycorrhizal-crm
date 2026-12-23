@@ -148,10 +148,17 @@ data class NotificationTestChannelRequest(val channel: String)
 /**
  * POST /notifications/config/test response. A diagnosed failure (unconfigured
  * channel, unreachable server, SSRF-blocked URL) is still an HTTP 200 with
- * `ok:false` — only transport/parse errors surface as Result.failure.
+ * `ok:false` carrying the health-row [reason] class and [reasonParams] (issue
+ * #3737); clients translate it. Only transport/parse errors surface as
+ * Result.failure. The deprecated raw-text `error` field from pre-1.9 servers
+ * is ignored.
  */
 @JsonClass(generateAdapter = true)
-data class NotificationTestResult(val ok: Boolean = false, val error: String? = null)
+data class NotificationTestResult(
+    val ok: Boolean = false,
+    val reason: String? = null,
+    @Json(name = "reason_params") val reasonParams: NotificationReasonParams? = null
+)
 
 /*
  * Per-user delivery health (issue #3157 / #3359). Every field has a default and
@@ -166,9 +173,10 @@ const val HEALTH_STATE_OK = "ok"
 const val HEALTH_STATE_FAILING = "failing"
 const val HEALTH_STATE_DISABLED = "disabled"
 
-/** Push device kinds a re-enable can target: a browser subscription or an FCM device. */
+/** Push device kinds a re-enable can target: a browser subscription, FCM or APNs device. */
 const val HEALTH_DEVICE_WEB = "web"
 const val HEALTH_DEVICE_FCM = "fcm"
+const val HEALTH_DEVICE_APNS = "apns"
 
 /** HTTP status of the last rejection, when the failure was an HTTP one. */
 @JsonClass(generateAdapter = true)
@@ -220,11 +228,16 @@ data class NotificationReenableRequest(
     @Json(name = "target_id") val targetId: Int? = null
 )
 
-/** Re-enable response: a failed test is HTTP 200 with `ok:false`; `health` is the refreshed view. */
+/**
+ * Re-enable response: a failed test is HTTP 200 with `ok:false`, the
+ * health-row [reason]/[reasonParams] class (issue #3737), and `health` is the
+ * refreshed view.
+ */
 @JsonClass(generateAdapter = true)
 data class NotificationReenableResult(
     val ok: Boolean = false,
-    val error: String? = null,
+    val reason: String? = null,
+    @Json(name = "reason_params") val reasonParams: NotificationReasonParams? = null,
     val health: NotificationHealth? = null
 )
 

@@ -197,3 +197,39 @@ test('renders the derived warnings from the server', async () => {
     screen.getByText('No default circle is set, so contacts created on a phone cannot be saved.'),
   ).toBeInTheDocument();
 });
+
+test('stays hidden when the scope load fails', async () => {
+  getScopeMock.mockRejectedValue(new Error('boom'));
+  const { container } = renderCard();
+
+  await waitFor(() => expect(getScopeMock).toHaveBeenCalled());
+  await waitFor(() => expect(container).toBeEmptyDOMElement());
+});
+
+test('loads settling after unmount do not update state', async () => {
+  let rejectScope!: (error: Error) => void;
+  getScopeMock.mockReturnValue(
+    new Promise((_resolve, reject) => {
+      rejectScope = reject;
+    }),
+  );
+  const first = renderCard();
+  await waitFor(() => expect(getScopeMock).toHaveBeenCalled());
+  first.unmount();
+  rejectScope(new Error('late failure'));
+
+  let resolveScope!: (scope: CardDAVSyncScope) => void;
+  getScopeMock.mockReset();
+  getScopeMock.mockReturnValue(
+    new Promise((resolve) => {
+      resolveScope = resolve;
+    }),
+  );
+  const second = renderCard();
+  await waitFor(() => expect(getScopeMock).toHaveBeenCalled());
+  second.unmount();
+  resolveScope(allScope);
+
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(getScopeMock).toHaveBeenCalledTimes(1);
+});

@@ -63,6 +63,8 @@ var SupportedReleases = []Release{
 	{Tag: "v1.8.0", Version: 97},
 	{Tag: "v1.8.1", Version: 98},
 	{Tag: "v1.8.2", Version: 98},
+	{Tag: "v1.9.0", Version: 106},
+	{Tag: "v1.9.1", Version: 106},
 }
 
 // DumpFile returns the committed schema-dump filename for a release, e.g.

@@ -102,7 +102,7 @@ func TestUserNotificationHealth_ReenableValidation(t *testing.T) {
 		"kind without id":     `{"channel":"push","target_kind":"web"}`,
 		"id without kind":     `{"channel":"push","target_id":3}`,
 		"target on non-push":  `{"channel":"ntfy","target_kind":"web","target_id":1}`,
-		"unknown target kind": `{"channel":"push","target_kind":"apns","target_id":1}`,
+		"unknown target kind": `{"channel":"push","target_kind":"windows","target_id":1}`,
 	} {
 		t.Run(name, func(t *testing.T) {
 			w := doHealthJSON(router, "POST", "/notifications/health/reenable", body)
@@ -145,12 +145,69 @@ func TestUserNotificationHealth_ReenableFailedTestIsOKFalse(t *testing.T) {
 	w := doHealthJSON(router, "POST", "/notifications/health/reenable", `{"channel":"email"}`)
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 	var resp struct {
-		OK    bool   `json:"ok"`
-		Error string `json:"error"`
+		OK           bool           `json:"ok"`
+		Reason       string         `json:"reason"`
+		ReasonParams map[string]any `json:"reason_params"`
+		Error        *string        `json:"error"`
 	}
 	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &resp))
 	assert.False(t, resp.OK)
-	assert.NotEmpty(t, resp.Error)
+	assert.Equal(t, "not_configured", resp.Reason)
+	assert.Empty(t, resp.ReasonParams)
+	assert.Nil(t, resp.Error, "the re-enable response carries a reason class, not a raw error string")
+}
+
+func TestUserNotificationHealth_ReenableReportsReasonAndKeepsRawErrorInLog(t *testing.T) {
+	for _, tc := range []struct {
+		name         string
+		guarded      bool
+		wantReason   string
+		logMustMatch string
+	}{
+		{"unguarded dial failure is unreachable", false, "unreachable", "ntfy.invalid.example"},
+		{"guarded unresolvable target is blocked_address", true, "blocked_address", "private or loopback address"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			logtest.AllowWarnings(t, "the re-enable test logs the raw failed test notification")
+			db, baseRouter := setupRouter(t)
+			uid := healthRouterUser(t, db, baseRouter)
+			buf := captureTestLogger(t)
+
+			require.NoError(t, db.Model(&models.User{}).Where("id = ?", uid).Update("notify_ntfy", true).Error)
+			require.NoError(t, db.Create(&models.NotificationConfig{
+				UserID: uid, NtfyURL: "https://ntfy.invalid.example/", NtfyTopic: "x",
+			}).Error)
+
+			cfg := config.Config{WebhookBlockPrivateURLs: tc.guarded}
+			r := gin.New()
+			r.Use(func(c *gin.Context) {
+				c.Set("db", db)
+				c.Set("userID", uid)
+				c.Set("cfg", cfg)
+				c.Next()
+			})
+			r.POST("/notifications/health/reenable", ReenableNotificationChannel)
+
+			w := doHealthJSON(r, "POST", "/notifications/health/reenable", `{"channel":"ntfy"}`)
+			require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+			var resp struct {
+				OK           bool           `json:"ok"`
+				Reason       string         `json:"reason"`
+				ReasonParams map[string]any `json:"reason_params"`
+				Error        *string        `json:"error"`
+			}
+			require.NoError(t, json.Unmarshal(w.Body.Bytes(), &resp))
+			assert.False(t, resp.OK)
+			assert.Equal(t, tc.wantReason, resp.Reason)
+			assert.Nil(t, resp.Error)
+			for _, leaked := range []string{"ntfy.invalid.example", "dial tcp", "no such host", "127.0.0.53"} {
+				assert.NotContains(t, w.Body.String(), leaked,
+					"the raw Go transport/resolver error must stay in the server log")
+			}
+			assert.Contains(t, buf.String(), tc.logMustMatch,
+				"the raw failure diagnostic must still be logged server-side")
+		})
+	}
 }
 
 func TestUserNotificationHealth_ReenableForeignDeviceIs404(t *testing.T) {
@@ -162,11 +219,14 @@ func TestUserNotificationHealth_ReenableForeignDeviceIs404(t *testing.T) {
 	require.NoError(t, db.Create(&sub).Error)
 	dev := models.DeviceRegistration{UserID: other.ID, Token: "t", Client: "fcm"}
 	require.NoError(t, db.Create(&dev).Error)
+	apnsDev := models.DeviceRegistration{UserID: other.ID, Token: "a", Client: "apns"}
+	require.NoError(t, db.Create(&apnsDev).Error)
 	require.NoError(t, db.Create(&models.NotificationChannelState{UserID: other.ID, Channel: "push", TargetKind: "web", TargetID: sub.ID, ConsecutiveFailures: 6}).Error)
 
 	for _, body := range []string{
 		`{"channel":"push","target_kind":"web","target_id":` + itoa(sub.ID) + `}`,
 		`{"channel":"push","target_kind":"fcm","target_id":` + itoa(dev.ID) + `}`,
+		`{"channel":"push","target_kind":"apns","target_id":` + itoa(apnsDev.ID) + `}`,
 		`{"channel":"push","target_kind":"web","target_id":9999}`,
 	} {
 		w := doHealthJSON(router, "POST", "/notifications/health/reenable", body)
@@ -212,6 +272,32 @@ func TestUserNotificationHealth_MissingUserIs404(t *testing.T) {
 	assert.Equal(t, http.StatusNotFound, doHealthJSON(router, "POST", "/notifications/health/reenable", `{"channel":"ntfy"}`).Code)
 }
 
+func TestUserNotificationHealth_ReenableAPNSDeviceThroughController(t *testing.T) {
+	db, router := setupRouter(t)
+	uid := healthRouterUser(t, db, router)
+	relay := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	}))
+	t.Cleanup(relay.Close)
+	dev := models.DeviceRegistration{UserID: uid, Token: "apns-tok", Client: "apns", DeviceLabel: "iPhone"}
+	require.NoError(t, db.Create(&dev).Error)
+	require.NoError(t, db.Create(&models.NotificationChannelState{
+		UserID: uid, Channel: "push", TargetKind: "apns", TargetID: dev.ID, ConsecutiveFailures: 4,
+	}).Error)
+
+	cfg := config.Config{APNSRelayURL: relay.URL}
+	r := gin.New()
+	r.Use(func(c *gin.Context) { c.Set("db", db); c.Set("userID", uid); c.Set("cfg", cfg); c.Next() })
+	r.POST("/notifications/health/reenable", ReenableNotificationChannel)
+
+	w := doHealthJSON(r, "POST", "/notifications/health/reenable",
+		`{"channel":"push","target_kind":"apns","target_id":`+itoa(dev.ID)+`}`)
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.Contains(t, w.Body.String(), `"ok":true`)
+	assert.Contains(t, w.Body.String(), `"kind":"apns"`)
+	assert.Contains(t, w.Body.String(), `"iPhone"`)
+}
+
 func TestUserNotificationHealth_ReenableWebDeviceThroughController(t *testing.T) {
 	db, router := setupRouter(t)
 	uid := healthRouterUser(t, db, router)
@@ -223,6 +309,32 @@ func TestUserNotificationHealth_ReenableWebDeviceThroughController(t *testing.T)
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 	assert.Contains(t, w.Body.String(), `"ok":true`)
 	assert.Contains(t, w.Body.String(), `"Laptop"`)
+}
+
+func TestUserNotificationHealth_ReenablePushSkipsUnconfiguredAPNSDevice(t *testing.T) {
+	db, router := setupRouter(t)
+	uid := healthRouterUser(t, db, router)
+	fake := newFakeNtfyServer(t)
+	sub := models.PushSubscription{UserID: uid, Endpoint: fake.URL() + "/p",
+		P256dh: webPushP256dh(), Auth: webPushAuth(), DeviceLabel: "Laptop"}
+	require.NoError(t, db.Create(&sub).Error)
+	apnsDev := models.DeviceRegistration{UserID: uid, Token: "apns-tok", Client: "apns", DeviceLabel: "iPhone"}
+	require.NoError(t, db.Create(&apnsDev).Error)
+
+	w := doHealthJSON(router, "POST", "/notifications/health/reenable", `{"channel":"push"}`)
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.Contains(t, w.Body.String(), `"ok":true`)
+
+	var webState models.NotificationChannelState
+	require.NoError(t, db.Where("user_id = ? AND channel = ? AND device_kind = ? AND device_id = ?",
+		uid, "push", "web", sub.ID).First(&webState).Error)
+	assert.Zero(t, webState.ConsecutiveFailures)
+	assert.NotNil(t, webState.LastSuccessAt)
+	var apnsCount int64
+	require.NoError(t, db.Model(&models.NotificationChannelState{}).
+		Where("user_id = ? AND channel = ? AND device_kind = ? AND device_id = ?", uid, "push", "apns", apnsDev.ID).
+		Count(&apnsCount).Error)
+	assert.Zero(t, apnsCount, "the skipped APNs device records no outcome")
 }
 
 // Web Push subscription keys for tests are generated at run time (a real P-256

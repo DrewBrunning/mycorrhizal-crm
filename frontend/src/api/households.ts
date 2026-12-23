@@ -16,6 +16,24 @@ export const HOUSEHOLD_TYPES: HouseholdType[] = ['family_unit', 'roommates', 'ot
 export const HOUSEHOLD_ROLES = ['adult', 'child', 'pet', 'roommate'] as const;
 export type HouseholdRole = (typeof HOUSEHOLD_ROLES)[number];
 
+// Mirrors backend/models/dtos.go's ApplyHouseholdAddressInput
+// `oneof=fill_empty replace_home` validator (ADR 0051 §3). Hardcoded mirror
+// kept in sync by hand like every other enum here (frontend trap #4).
+export const HOUSEHOLD_APPLY_MODES = ['fill_empty', 'replace_home'] as const;
+export type HouseholdApplyMode = (typeof HOUSEHOLD_APPLY_MODES)[number];
+
+// Mirrors backend/models/dtos.go's HouseholdApplyOutcome* constants. Keep in
+// sync by hand with the backend outcome enum (frontend trap #4).
+export type HouseholdApplyOutcome =
+  | 'added'
+  | 'replaced'
+  | 'unchanged'
+  | 'skipped_has_home'
+  | 'skipped_stale'
+  | 'skipped_not_current'
+  | 'skipped_pet'
+  | 'failed';
+
 export interface Household {
   id: string;
   created_at: string;
@@ -64,6 +82,36 @@ export interface SuggestRelationshipsResponse {
   household_id: string;
   suggested_edges: RelationshipEdge[];
   total: number;
+}
+
+export interface ApplyHouseholdAddressInput {
+  mode?: HouseholdApplyMode;
+  member_vcard_uids?: string[];
+  dry_run?: boolean;
+  acknowledge_sensitive?: boolean;
+  // Member vCard UID -> revision returned by the preview (ADR 0051 §2.7). A
+  // confirming call without an entry treats that member as skipped_stale.
+  member_revisions?: Record<string, string>;
+}
+
+export interface ApplyHouseholdAddressMember {
+  member_vcard_uid: string;
+  outcome: HouseholdApplyOutcome;
+  revision: string;
+  previous_address?: CardAddress;
+  reason_code?: string;
+}
+
+export interface ApplyHouseholdAddressSensitiveSource {
+  triggered: boolean;
+  member_vcard_uids: string[];
+}
+
+export interface ApplyHouseholdAddressResponse {
+  dry_run: boolean;
+  mode: HouseholdApplyMode;
+  sensitive_source: ApplyHouseholdAddressSensitiveSource;
+  members: ApplyHouseholdAddressMember[];
 }
 
 // GET /households
@@ -170,6 +218,22 @@ export async function suggestHouseholdRelationships(
     `${API_BASE_URL}/households/${householdId}/suggest-relationships`,
     { method: 'POST', headers: getAuthHeaders() },
   );
+  if (!response.ok) throw await parseErrorResponse(response);
+  return response.json();
+}
+
+// POST /households/:id/apply-address -- explicitly copy the household's stored
+// address onto its current members (ADR 0051 §2-§3). dry_run previews the
+// per-member outcomes without writing.
+export async function applyHouseholdAddress(
+  householdId: string,
+  input: ApplyHouseholdAddressInput,
+): Promise<ApplyHouseholdAddressResponse> {
+  const response = await apiFetch(`${API_BASE_URL}/households/${householdId}/apply-address`, {
+    method: 'POST',
+    headers: getAuthHeaders(),
+    body: JSON.stringify(input),
+  });
   if (!response.ok) throw await parseErrorResponse(response);
   return response.json();
 }

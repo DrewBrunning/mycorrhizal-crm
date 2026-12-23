@@ -518,6 +518,8 @@ func loadBundleCircles(db *gorm.DB, userID uint) ([]models.AccountBundleCircle, 
 			Description: c.Description,
 			Color:       c.Color,
 			MemberUIDs:  nonNilStrings(membersByCircle[c.ID]),
+
+			BirthdayFilter: c.BirthdayFilter,
 		})
 	}
 	return out, nil
@@ -801,10 +803,14 @@ func bundleTimeFormat(db *gorm.DB, userID uint) string {
 // not hold. Owner preference data, outside the neutral Card.
 func attachBundleFieldOverrides(db *gorm.DB, userID uint, bundle *models.AccountBundle) error {
 	var user models.User
-	if err := db.Select("id", "hide_empty_fields").First(&user, userID).Error; err != nil {
+	if err := db.Select("id", "hide_empty_fields", "birthday_filter_mode").First(&user, userID).Error; err != nil {
 		return err
 	}
 	bundle.HideEmptyFields = user.HideEmptyFields
+	// Issue #3441: the birthday filter mode; "all" is the default and omitted.
+	if user.BirthdayFilterMode != models.BirthdayFilterModeAll {
+		bundle.BirthdayFilterMode = user.BirthdayFilterMode
+	}
 
 	var rows []models.ContactFieldOverride
 	if err := db.Where("user_id = ?", userID).Order("id ASC").Find(&rows).Error; err != nil {

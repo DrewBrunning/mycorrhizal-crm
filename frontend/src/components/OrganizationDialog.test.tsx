@@ -24,8 +24,8 @@ const existing: CardOrganization = {
 
 test('create mode starts empty', () => {
   renderDialog();
-  expect(screen.getByRole('heading', { name: 'Add organization' })).toBeInTheDocument();
-  expect(screen.getByLabelText('Organization *')).toHaveValue('');
+  expect(screen.getByRole('heading', { name: 'Add organisation' })).toBeInTheDocument();
+  expect(screen.getByLabelText('Organisation *')).toHaveValue('');
   expect(screen.getByLabelText('Department')).toHaveValue('');
   expect(screen.getByLabelText('From (year)')).toHaveValue(null);
   expect(screen.getByLabelText('To (year)')).toHaveValue(null);
@@ -46,7 +46,7 @@ test('saves name, department and period years', async () => {
   const onClose = vi.fn();
   renderDialog({ onSave, onClose });
 
-  fireEvent.change(screen.getByLabelText('Organization *'), {
+  fireEvent.change(screen.getByLabelText('Organisation *'), {
     target: { value: '  NewCo ' },
   });
   fireEvent.change(screen.getByLabelText('Department'), { target: { value: 'Research' } });
@@ -68,7 +68,7 @@ test('rejects a reversed period', async () => {
   const onSave = vi.fn().mockResolvedValue(undefined);
   renderDialog({ onSave });
 
-  fireEvent.change(screen.getByLabelText('Organization *'), { target: { value: 'Acme' } });
+  fireEvent.change(screen.getByLabelText('Organisation *'), { target: { value: 'Acme' } });
   fireEvent.change(screen.getByLabelText('From (year)'), { target: { value: '2024' } });
   fireEvent.change(screen.getByLabelText('To (year)'), { target: { value: '2019' } });
   fireEvent.click(screen.getByRole('button', { name: 'Save' }));
@@ -83,8 +83,8 @@ test('edit mode pre-fills the organization and its existing period', () => {
     period: { start: { year: 2019 }, end: { year: 2024 } },
   });
 
-  expect(screen.getByRole('heading', { name: 'Edit organization' })).toBeInTheDocument();
-  expect(screen.getByLabelText('Organization *')).toHaveValue('Acme');
+  expect(screen.getByRole('heading', { name: 'Edit organisation' })).toBeInTheDocument();
+  expect(screen.getByLabelText('Organisation *')).toHaveValue('Acme');
   expect(screen.getByLabelText('Department')).toHaveValue('Sales');
   expect(screen.getByLabelText('From (year)')).toHaveValue(2019);
   expect(screen.getByLabelText('To (year)')).toHaveValue(2024);

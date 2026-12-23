@@ -17,9 +17,12 @@ import com.mycorrhizal.crm.model.network.Anniversary
 import com.mycorrhizal.crm.model.network.AnniversaryDate
 import com.mycorrhizal.crm.model.network.CRMEnvelope
 import com.mycorrhizal.crm.model.network.Card
+import com.mycorrhizal.crm.model.network.ContactFieldKey
 import com.mycorrhizal.crm.model.network.ContactRecordResponse
+import com.mycorrhizal.crm.model.network.DEFAULT_ENABLED_CONTACT_FIELDS
 import com.mycorrhizal.crm.model.network.Email
 import com.mycorrhizal.crm.model.network.Household
+import com.mycorrhizal.crm.model.network.LinkFieldType
 import com.mycorrhizal.crm.model.network.Name
 import com.mycorrhizal.crm.model.network.NameComponent
 import com.mycorrhizal.crm.model.network.Nickname
@@ -76,7 +79,28 @@ class ContactDetailScreenshotTest {
     fun tabletLightThemeAtDefaultFontScale() =
         capture("ContactDetail_light_1.0_tablet.png", darkTheme = false)
 
-    private fun capture(goldenName: String, darkTheme: Boolean, fontScale: Float = 1f) {
+    // Issue #3875: online-service rows are opt-in fields, so the default matrix above
+    // never renders them. These pin the icon, link colour and open/copy buttons.
+    @Test
+    fun onlineServicesLightThemeAtDefaultFontScale() = capture(
+        "ContactDetail_online_services_light_1.0.png",
+        darkTheme = false,
+        onlineServices = true
+    )
+
+    @Test
+    fun onlineServicesDarkThemeAtDefaultFontScale() = capture(
+        "ContactDetail_online_services_dark_1.0.png",
+        darkTheme = true,
+        onlineServices = true
+    )
+
+    private fun capture(
+        goldenName: String,
+        darkTheme: Boolean,
+        fontScale: Float = 1f,
+        onlineServices: Boolean = false
+    ) {
         // Before setContent: Compose reads the font scale when it composes.
         RuntimeEnvironment.setFontScale(fontScale)
         composeTestRule.setContent {
@@ -89,9 +113,15 @@ class ContactDetailScreenshotTest {
                     color = MaterialTheme.colorScheme.background
                 ) {
                     ContactDetailContent(
-                        contact = CONTACT,
+                        contact = if (onlineServices) ONLINE_SERVICES_CONTACT else CONTACT,
                         dateFormat = "eu",
-                        households = HOUSEHOLDS
+                        households = HOUSEHOLDS,
+                        accountEnabledFields = if (onlineServices) {
+                            ONLINE_SERVICE_FIELDS
+                        } else {
+                            DEFAULT_ENABLED_CONTACT_FIELDS
+                        },
+                        linkFieldTypes = if (onlineServices) LINK_FIELD_TYPES else emptyList()
                     )
                 }
             }
@@ -103,6 +133,60 @@ class ContactDetailScreenshotTest {
     private companion object {
         /** Relative to the module directory, which is the test task's working directory. */
         val OUTPUT_DIR = File("src/test/screenshots")
+
+        val ONLINE_SERVICE_FIELDS = DEFAULT_ENABLED_CONTACT_FIELDS + setOf(
+            ContactFieldKey.IMPP_ADDRESSES,
+            ContactFieldKey.SOCIAL_PROFILES,
+            ContactFieldKey.OTHER_ONLINE_SERVICES
+        )
+
+        /** Issue #3875: linked profiles, a full-URL row and a no-template row. */
+        val ONLINE_SERVICES_CONTACT = ContactRecordResponse(
+            id = 7,
+            uid = UID,
+            card = Card(
+                name = Name(full = "Ada Lovelace"),
+                socialProfiles = listOf(
+                    OnlineService(id = "sp1", service = "X/Twitter", user = "ada"),
+                    OnlineService(id = "sp2", service = "Instagram", uri = "@ada_lovelace"),
+                    OnlineService(
+                        id = "sp3",
+                        service = "Mastodon",
+                        uri = "https://example.social/@ada"
+                    )
+                ),
+                otherOnlineServices = listOf(
+                    OnlineService(id = "os1", service = "Discord", user = "ada")
+                )
+            )
+        )
+
+        val LINK_FIELD_TYPES = listOf(
+            LinkFieldType(
+                id = "lt-twitter",
+                name = "X/Twitter",
+                protocol = "https://x.com/{value}",
+                category = "social",
+                icon = "mdiTwitter",
+                position = 11
+            ),
+            LinkFieldType(
+                id = "lt-instagram",
+                name = "Instagram",
+                protocol = "https://instagram.com/{value}",
+                category = "social",
+                icon = "mdiInstagram",
+                position = 13
+            ),
+            LinkFieldType(
+                id = "lt-discord",
+                name = "Discord",
+                protocol = "",
+                category = "messaging",
+                icon = "mdiChatOutline",
+                position = 4
+            )
+        )
 
         /** Fixed identity: changing any value here is a deliberate golden update. */
         const val UID = "urn:uuid:25340000-0000-4000-8000-000000000001"

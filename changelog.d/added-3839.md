@@ -1,0 +1,1 @@
+- **Pet birthdays on the web dashboard** ([#3839](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3839)): a pet with a birth month and day now appears in Upcoming Birthdays, marked "Pet" and linking to the pet, with its age when the birth year is known.

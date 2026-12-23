@@ -1,9 +1,11 @@
 package services
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
+	"strconv"
 	"strings"
 
 	apperrors "mycorrhizal/errors"
@@ -108,16 +110,6 @@ func (s *CustomFieldService) Update(ctx context.Context, userID uint, id string,
 	}
 	// Key is the stable machine name and is deliberately never assigned.
 
-	valueCount, countErr := fieldValueCount(db, def.ID)
-	if countErr != nil {
-		return nil, apperrors.ErrDatabase("Failed to count field values").WithError(countErr)
-	}
-	if valueCount > 0 && (input.Type != def.Type || input.Constraints.Multi != def.Constraints.Multi) {
-		return nil, apperrors.ErrInvalidInput("type", "a field definition's type and multi setting cannot be changed once values exist").
-			WithReason(apperrors.ReasonContactFieldDefinitionShapeImmutable, nil).
-			WithDetails("value_count", valueCount)
-	}
-
 	updated := *def
 	updated.Label = input.Label
 	updated.Type = input.Type
@@ -132,19 +124,66 @@ func (s *CustomFieldService) Update(ctx context.Context, userID uint, id string,
 		updated.Group = trimmedGroup(input.Group)
 	}
 
-	if err := revalidateFieldValues(db, updated); err != nil {
-		return nil, err
-	}
-
 	before := *def
+	// The value count, shape check and revalidation run in the same
+	// transaction as the save, so a value written concurrently cannot slip
+	// between the check and the save (issue #3410; _txlock=immediate takes the
+	// write lock at BEGIN, backend trap 9). Refusals are typed AppErrors
+	// returned from the closure and unwrapped below (trap 8).
 	txErr := db.Transaction(func(tx *gorm.DB) error {
-		if err := tx.Save(&updated).Error; err != nil {
+		valueCount, countErr := fieldValueCount(tx, def.ID)
+		if countErr != nil {
+			return apperrors.ErrDatabase("Failed to count field values").WithError(countErr)
+		}
+		if valueCount > 0 && (input.Type != def.Type || input.Constraints.Multi != def.Constraints.Multi) {
+			return apperrors.ErrInvalidInput("type", "a field definition's type and multi setting cannot be changed once values exist").
+				WithReason(apperrors.ReasonContactFieldDefinitionShapeImmutable, nil).
+				WithDetails("value_count", valueCount)
+		}
+		if err := revalidateFieldValues(tx, updated); err != nil {
 			return err
+		}
+		var projSnap *models.FieldDefinitionProjectionSnapshot
+		if before.Projection != updated.Projection || before.Sensitivity != updated.Sensitivity {
+			var snapErr *apperrors.AppError
+			projSnap, snapErr = snapshotFieldProjection(tx, userID, def.ID)
+			if snapErr != nil {
+				return snapErr
+			}
+		}
+		// Sensitivity transitions and the at-rest representation of
+		// field_values.value are one transaction (issue #3728). Leaving secret
+		// decrypts the values BEFORE the definition update because
+		// field_definitions_fts_au re-derives the index text from the rows on
+		// that UPDATE; entering secret updates the definition first (the view
+		// already excludes secret, so the trigger drops the index rows), then
+		// seals the values.
+		enteringSecret := before.Sensitivity != models.RelationshipSensitivitySecret && updated.Sensitivity == models.RelationshipSensitivitySecret
+		leavingSecret := before.Sensitivity == models.RelationshipSensitivitySecret && updated.Sensitivity != models.RelationshipSensitivitySecret
+		if leavingSecret {
+			if _, err := models.DecryptFieldValuesForDefinition(tx, userID, def.ID); err != nil {
+				return apperrors.ErrDatabase("Failed to decrypt field values for at-rest storage").WithError(err)
+			}
+		}
+		if err := tx.Save(&updated).Error; err != nil {
+			return apperrors.ErrDatabase("Failed to save field definition").WithError(err)
+		}
+		if enteringSecret {
+			if _, err := models.SealFieldValuesForDefinition(tx, userID, def.ID); err != nil {
+				return apperrors.ErrDatabase("Failed to encrypt field values for at-rest storage").WithError(err)
+			}
+		}
+		if bumpErr := bumpFieldProjection(tx, projSnap); bumpErr != nil {
+			return bumpErr
 		}
 		models.RecordAuditEventWithSnapshot(tx, models.AuditEntityFieldDefinition, updated.ID, models.AuditOpUpdate, userID, &before)
 		return nil
 	})
 	if txErr != nil {
+		var ae *apperrors.AppError
+		if errors.As(txErr, &ae) {
+			return nil, ae
+		}
 		return nil, apperrors.ErrDatabase("Failed to save field definition").WithError(txErr)
 	}
 	return &updated, nil
@@ -164,15 +203,24 @@ func (s *CustomFieldService) Retire(ctx context.Context, userID uint, id string)
 	before := *def
 	retiredAt := Now().UTC()
 	txErr := db.Transaction(func(tx *gorm.DB) error {
+		var projSnap *models.FieldDefinitionProjectionSnapshot
+		if definitionProjectsToVCard(def.Projection) {
+			var snapErr *apperrors.AppError
+			projSnap, snapErr = snapshotFieldProjection(tx, userID, def.ID)
+			if snapErr != nil {
+				return snapErr
+			}
+		}
 		if err := tx.Model(&models.FieldDefinition{}).
 			Where("id = ? AND user_id = ?", def.ID, userID).
 			Update("retired_at", retiredAt).Error; err != nil {
 			return err
 		}
+		if bumpErr := bumpFieldProjection(tx, projSnap); bumpErr != nil {
+			return bumpErr
+		}
 		models.RecordAuditEventWithSnapshot(tx, models.AuditEntityFieldDefinition, def.ID, models.AuditOpRetire, userID, &before)
-		retired := *def
-		retired.RetiredAt = &retiredAt
-		return reindexFieldDefinition(ctx, tx, retired)
+		return nil
 	})
 	if txErr != nil {
 		return nil, apperrors.ErrDatabase("Failed to retire field definition").WithError(txErr)
@@ -198,16 +246,24 @@ func (s *CustomFieldService) Restore(ctx context.Context, userID uint, id string
 	}
 	before := *def
 	txErr := db.Transaction(func(tx *gorm.DB) error {
+		var projSnap *models.FieldDefinitionProjectionSnapshot
+		if definitionProjectsToVCard(def.Projection) {
+			var snapErr *apperrors.AppError
+			projSnap, snapErr = snapshotFieldProjection(tx, userID, def.ID)
+			if snapErr != nil {
+				return snapErr
+			}
+		}
 		if err := tx.Model(&models.FieldDefinition{}).
 			Where("id = ? AND user_id = ?", def.ID, userID).
 			Updates(map[string]any{"retired_at": nil, "position": position}).Error; err != nil {
 			return err
 		}
+		if bumpErr := bumpFieldProjection(tx, projSnap); bumpErr != nil {
+			return bumpErr
+		}
 		models.RecordAuditEventWithSnapshot(tx, models.AuditEntityFieldDefinition, def.ID, models.AuditOpRestore, userID, &before)
-		restored := *def
-		restored.RetiredAt = nil
-		restored.Position = position
-		return reindexFieldDefinition(ctx, tx, restored)
+		return nil
 	})
 	if txErr != nil {
 		return nil, apperrors.ErrDatabase("Failed to restore field definition").WithError(txErr)
@@ -551,13 +607,18 @@ func (s *CustomFieldService) buildMigrationPlan(db *gorm.DB, userID uint, oldID 
 	}
 	for _, value := range values {
 		plan.total++
-		mapped, ok := input.Mapping[migrationValueKey(value.Value)]
-		if !ok {
-			mapped = value.Value
+		mapped, dropReason := coerceMigrationValue(value.Value, plan.newDefinition, input.Mapping)
+		if dropReason != "" {
+			plan.dropped++
+			plan.dropReasons[dropReason]++
+			if len(plan.sampleDropped) < 5 {
+				plan.sampleDropped = append(plan.sampleDropped, value.EntityID)
+			}
+			continue
 		}
 		if err := ValidateFieldValue(plan.newDefinition, mapped); err != nil {
 			plan.dropped++
-			plan.dropReasons["invalid_value"]++
+			plan.dropReasons[migrationDropInvalidValue]++
 			if len(plan.sampleDropped) < 5 {
 				plan.sampleDropped = append(plan.sampleDropped, value.EntityID)
 			}
@@ -569,6 +630,119 @@ func (s *CustomFieldService) buildMigrationPlan(db *gorm.DB, userID uint, oldID 
 		}
 	}
 	return plan, nil
+}
+
+const (
+	migrationDropInvalidValue   = "invalid_value"
+	migrationDropMultipleValues = "multiple_values"
+)
+
+// coerceMigrationValue applies the lossless shape coercions that let a stored
+// value survive a change to multi-ness or a widening type change (#3407). An
+// explicit whole-value mapping always wins and is written exactly as supplied;
+// otherwise array sources are mapped per element, a scalar is wrapped for a
+// multi target, a one-element list is unwrapped for a single target, and a
+// number/boolean is rendered as JSON text for string/text targets. It returns a
+// drop reason when the value cannot be carried over losslessly.
+func coerceMigrationValue(raw json.RawMessage, def models.FieldDefinition, mapping map[string]json.RawMessage) (json.RawMessage, string) {
+	if mapped, ok := mapping[migrationValueKey(raw)]; ok {
+		return mapped, ""
+	}
+
+	elements, isArray := decodeJSONArray(raw)
+	if !isArray {
+		widened := widenMigrationValue(raw, def.Type)
+		if def.Constraints.Multi {
+			return encodeJSONArray([]json.RawMessage{widened}), ""
+		}
+		return widened, ""
+	}
+
+	elements = mapMigrationElements(elements, mapping)
+	if !def.Constraints.Multi {
+		if len(elements) != 1 {
+			return nil, migrationDropMultipleValues
+		}
+		return widenMigrationValue(elements[0], def.Type), ""
+	}
+	widened := make([]json.RawMessage, 0, len(elements))
+	for _, element := range elements {
+		widened = append(widened, widenMigrationValue(element, def.Type))
+	}
+	return encodeJSONArray(widened), ""
+}
+
+// decodeJSONArray reports whether raw is a JSON array and returns its elements.
+// Checking the first byte keeps `null` (which unmarshals into a nil slice) from
+// being mistaken for an empty list.
+func decodeJSONArray(raw json.RawMessage) ([]json.RawMessage, bool) {
+	trimmed := bytes.TrimSpace(raw)
+	if len(trimmed) == 0 || trimmed[0] != '[' {
+		return nil, false
+	}
+	var elements []json.RawMessage
+	if err := json.Unmarshal(trimmed, &elements); err != nil {
+		return nil, false
+	}
+	return elements, true
+}
+
+// mapMigrationElements applies per-element mapping keys. A mapped element is
+// replaced by its target; an array target is spliced in so one source element
+// can expand to several, and a scalar target is used as-is.
+func mapMigrationElements(elements []json.RawMessage, mapping map[string]json.RawMessage) []json.RawMessage {
+	mapped := make([]json.RawMessage, 0, len(elements))
+	for _, element := range elements {
+		target, ok := mapping[migrationValueKey(element)]
+		if !ok {
+			mapped = append(mapped, element)
+			continue
+		}
+		if nested, isArray := decodeJSONArray(target); isArray {
+			mapped = append(mapped, nested...)
+			continue
+		}
+		mapped = append(mapped, target)
+	}
+	return mapped
+}
+
+// widenMigrationValue renders a JSON number or boolean as JSON text when the
+// new type is string/text, so widening a number field to text is lossless.
+func widenMigrationValue(raw json.RawMessage, fieldType string) json.RawMessage {
+	if fieldType != models.FieldTypeString && fieldType != models.FieldTypeText {
+		return raw
+	}
+	trimmed := bytes.TrimSpace(raw)
+	if len(trimmed) == 0 {
+		return raw
+	}
+	var text string
+	switch trimmed[0] {
+	case '-', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9':
+		var number json.Number
+		if err := json.Unmarshal(trimmed, &number); err != nil {
+			return raw
+		}
+		text = number.String()
+	case 't', 'f':
+		var boolean bool
+		if err := json.Unmarshal(trimmed, &boolean); err != nil {
+			return raw
+		}
+		text = strconv.FormatBool(boolean)
+	default:
+		return raw
+	}
+	return json.RawMessage(strconv.Quote(text))
+}
+
+func encodeJSONArray(elements []json.RawMessage) json.RawMessage {
+	encoded, err := json.Marshal(elements)
+	if err != nil {
+		return nil
+	}
+	return encoded
 }
 
 // migrationValueKey is the stable mapping key for a stored value: strings use
@@ -625,6 +799,38 @@ func revalidateFieldValues(db *gorm.DB, def models.FieldDefinition) *apperrors.A
 		WithReason(apperrors.ReasonContactFieldDefinitionConstraintsIncompatible, map[string]any{"count": total}).
 		WithDetails("incompatible_count", total).
 		WithDetails("incompatible_entity_ids", incompatible)
+}
+
+// definitionProjectsToVCard reports whether def can add a property to a
+// contact card (the same "vcard:X-..." shape projectCustomFields matches).
+func definitionProjectsToVCard(projection string) bool {
+	if !strings.HasPrefix(projection, "vcard:") {
+		return false
+	}
+	return strings.TrimPrefix(projection, "vcard:") != ""
+}
+
+// snapshotFieldProjection captures the card projection of every contact that
+// has a value for defID before a definition change, so the change can bump the
+// contacts whose served card moved (issue #3733).
+func snapshotFieldProjection(tx *gorm.DB, userID uint, definitionID string) (*models.FieldDefinitionProjectionSnapshot, *apperrors.AppError) {
+	snap, err := models.SnapshotFieldDefinitionProjection(tx, userID, definitionID)
+	if err != nil {
+		return nil, apperrors.ErrDatabase("Failed to snapshot field projection").WithError(err)
+	}
+	return snap, nil
+}
+
+// bumpFieldProjection bumps the revision/ETag of every snapshotted contact
+// whose projection actually changed. A nil snapshot is a no-op.
+func bumpFieldProjection(tx *gorm.DB, snap *models.FieldDefinitionProjectionSnapshot) *apperrors.AppError {
+	if snap == nil {
+		return nil
+	}
+	if _, err := snap.BumpChanged(tx); err != nil {
+		return apperrors.ErrDatabase("Failed to bump contact revisions for changed field projection").WithError(err)
+	}
+	return nil
 }
 
 func nextActiveFieldDefinitionPosition(db *gorm.DB, userID uint) (int, error) {

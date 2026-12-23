@@ -244,7 +244,9 @@ export default function CalendarSyncSettings() {
           {t('settings.syncHealth.terminalTitle')}
         </Typography>
         <Typography variant="caption" component="span" sx={{ display: 'block' }}>
-          {t(terminalReasonKey(cal.terminal_reason))}
+          {t(terminalReasonKey(cal.terminal_reason, cal.terminal_reason_params), {
+            url: cal.terminal_reason_params?.url,
+          })}
         </Typography>
         <Typography variant="caption" component="span" sx={{ display: 'block' }}>
           {staleLine(cal.last_success_at)}

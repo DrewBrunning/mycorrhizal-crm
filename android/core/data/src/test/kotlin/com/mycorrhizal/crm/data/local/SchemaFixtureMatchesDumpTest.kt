@@ -98,4 +98,64 @@ class SchemaFixtureMatchesDumpTest {
             db.close()
         }
     }
+
+    @Test
+    fun `the v20 fixture has exactly the tables and columns of the committed 20 json`() {
+        val dumped = dumpedTables(20)
+        val db = SQLiteDatabase.openOrCreateDatabase(dbFile, null)
+        try {
+            LocalDatabaseSchemaFixtures.createV20Tables(db)
+            assertTrue("the dump lists tables", dumped.isNotEmpty())
+            for ((table, columns) in dumped) {
+                assertEquals("columns of $table", columns, fixtureColumns(db, table))
+            }
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun `the v21 fixture has exactly the tables and columns of the committed 21 json`() {
+        val dumped = dumpedTables(21)
+        val db = SQLiteDatabase.openOrCreateDatabase(dbFile, null)
+        try {
+            LocalDatabaseSchemaFixtures.createV21Tables(db)
+            assertTrue("the dump lists tables", dumped.isNotEmpty())
+            for ((table, columns) in dumped) {
+                assertEquals("columns of $table", columns, fixtureColumns(db, table))
+            }
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun `the v22 fixture has exactly the tables and columns of the committed 22 json`() {
+        val dumped = dumpedTables(22)
+        val db = SQLiteDatabase.openOrCreateDatabase(dbFile, null)
+        try {
+            LocalDatabaseSchemaFixtures.createV22Tables(db)
+            assertTrue("the dump lists tables", dumped.isNotEmpty())
+            for ((table, columns) in dumped) {
+                assertEquals("columns of $table", columns, fixtureColumns(db, table))
+            }
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun `the v23 fixture has exactly the tables and columns of the committed 23 json`() {
+        val dumped = dumpedTables(23)
+        val db = SQLiteDatabase.openOrCreateDatabase(dbFile, null)
+        try {
+            LocalDatabaseSchemaFixtures.createV23Tables(db)
+            assertTrue("the dump lists tables", dumped.isNotEmpty())
+            for ((table, columns) in dumped) {
+                assertEquals("columns of $table", columns, fixtureColumns(db, table))
+            }
+        } finally {
+            db.close()
+        }
+    }
 }

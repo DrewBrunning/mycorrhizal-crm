@@ -45,6 +45,7 @@ unleash:
         - ^conversation_agenda\.go$
         - ^dashboard\.go$
         - ^data_decay_policy\.go$
+        - ^device_authorization\.go$
         - ^device_grant\.go$
         - ^dismissed_entity_pair\.go$
         - ^dtos\.go$
@@ -58,6 +59,8 @@ unleash:
         - ^external_identity\.go$
         - ^feed\.go$
         - ^field_definition\.go$
+        - ^field_projection_bump\.go$
+        - ^field_value_atrest\.go$
         - ^geopulse_config\.go$
         - ^gift\.go$
         - ^gift_date\.go$
@@ -69,6 +72,7 @@ unleash:
         - ^import\.go$
         - ^import_run\.go$
         - ^import_source_link\.go$
+        - ^impp_addresses\.go$
         - ^iso3166\.go$
         - ^job_execution\.go$
         - ^job_run\.go$
@@ -76,6 +80,7 @@ unleash:
         - ^life_event_suggestion\.go$
         - ^life_event_type_registry\.go$
         - ^link_field_type\.go$
+        - ^link_field_type_match\.go$
         - ^mcp_tool_call\.go$
         - ^meerkat_import\.go$
         - ^monica_import\.go$
@@ -89,12 +94,15 @@ unleash:
         - ^paperless_config\.go$
         - ^phonekey\.go$
         - ^preference\.go$
+        - ^projection_echo\.go$
         - ^reach_out_suggestion\.go$
         - ^recovery_code\.go$
         - ^relationship_edge\.go$
+        - ^relationship_edge_projection_bump\.go$
         - ^relationship_type_registry\.go$
         - ^reminder\.go$
         - ^revision_cas\.go$
+        - ^saved_contact_view\.go$
         - ^seafile_config\.go$
         - ^session\.go$
         - ^share_grant\.go$
@@ -114,4 +122,7 @@ unleash:
         - ^webhook\.go$
     threshold:
         efficacy: 95
-        mutant-coverage: 90
+        mutant-coverage: 95
+mutants:
+    invert-logical:
+        enabled: true

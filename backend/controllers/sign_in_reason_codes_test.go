@@ -208,7 +208,7 @@ func TestSignInReasonCodes_TwoFactor(t *testing.T) {
 		require.NoError(t, e.db.Model(&models.User{}).Where("id = ?", e.user.ID).Update("oidc_subject", sub).Error)
 		w, _ := e.do("POST", "/users/2fa/setup", nil, e.session())
 		requireReason(t, w, http.StatusForbidden, "auth_two_factor_unavailable_oidc")
-		w, _ = e.do("POST", "/webauthn/register/begin", nil, e.session())
+		w, _ = e.do("POST", "/webauthn/register/begin", map[string]any{"current_password": strongPassword}, e.session())
 		requireReason(t, w, http.StatusForbidden, "auth_two_factor_unavailable_oidc")
 	})
 
@@ -266,7 +266,7 @@ func TestSignInReasonCodes_Passkeys(t *testing.T) {
 	t.Run("name too long and registration not started", func(t *testing.T) {
 		e := newWAEnv(t)
 		tok := e.session()
-		w, _ := e.do("POST", "/webauthn/register/begin", map[string]string{"name": strings.Repeat("n", 101)}, tok)
+		w, _ := e.do("POST", "/webauthn/register/begin", map[string]string{"current_password": strongPassword, "name": strings.Repeat("n", 101)}, tok)
 		requireReason(t, w, http.StatusBadRequest, "auth_passkey_name_too_long")
 
 		w, _ = e.do("POST", "/webauthn/register/finish", map[string]string{}, tok)
@@ -276,7 +276,7 @@ func TestSignInReasonCodes_Passkeys(t *testing.T) {
 	t.Run("registration could not be verified", func(t *testing.T) {
 		e := newWAEnv(t)
 		tok := e.session()
-		w, _ := e.do("POST", "/webauthn/register/begin", nil, tok)
+		w, _ := e.do("POST", "/webauthn/register/begin", map[string]any{"current_password": strongPassword}, tok)
 		require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 		w, _ = doRequest(e.router, rawRequest("POST", "/webauthn/register/finish", `{"id":"x"}`, tok))
 		requireReason(t, w, http.StatusBadRequest, "auth_passkey_registration_failed")

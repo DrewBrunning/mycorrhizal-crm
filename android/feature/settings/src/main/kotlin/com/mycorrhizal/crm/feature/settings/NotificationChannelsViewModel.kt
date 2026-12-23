@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.mycorrhizal.crm.domain.repository.NotificationSettingsRepository
 import com.mycorrhizal.crm.model.network.NotificationConfigInput
 import com.mycorrhizal.crm.model.network.NotificationHealth
+import com.mycorrhizal.crm.model.network.NotificationReasonParams
 import com.mycorrhizal.crm.model.network.NotificationReenableRequest
 import com.mycorrhizal.crm.network.ApiError
 import com.mycorrhizal.crm.network.toApiError
@@ -27,6 +28,8 @@ data class NotificationChannelsUiState(
     val testingChannel: String? = null,
     // ntfy
     val ntfyUrl: String = "",
+    /** Last URL loaded from or saved to the server; a different URL needs the token re-entered. */
+    val ntfySavedUrl: String = "",
     val ntfyTopic: String = "",
     val ntfyHasToken: Boolean = false,
     /** Write-only: what the user typed this session. Empty on save keeps the stored token. */
@@ -36,6 +39,7 @@ data class NotificationChannelsUiState(
     val notifyNtfy: Boolean = false,
     // gotify
     val gotifyUrl: String = "",
+    val gotifySavedUrl: String = "",
     val gotifyHasToken: Boolean = false,
     val notifyGotify: Boolean = false,
     /** Write-only: what the user typed this session. Empty on save keeps the stored token. */
@@ -50,23 +54,26 @@ data class NotificationChannelsUiState(
     val reenableOutcome: ReenableOutcome? = null
 )
 
-/** Result of the last Re-enable. [name] is the channel/device key the UI localizes. */
+/** Result of the last Re-enable. [key] is the channel/device key the UI localizes. */
 data class ReenableOutcome(
     val key: String,
     val ok: Boolean,
     val error: ApiError? = null,
-    val detail: String? = null
+    /** Health-row reason class from the server; the UI translates it. */
+    val reason: String? = null,
+    val reasonParams: NotificationReasonParams? = null
 )
 
 /** Row key for [NotificationChannelsUiState.reenablingKey]. */
 fun healthKey(channel: String, kind: String? = null, id: Int? = null): String =
     if (kind == null) channel else "$channel:$kind:$id"
 
-/** [detail] is server-reported text; [error] is a failed request, localized in the UI. */
+/** [reason] is the server's health-row reason class (translated in the UI); [error] is a failed request. */
 data class NotificationTestOutcome(
     val ok: Boolean,
     val error: ApiError? = null,
-    val detail: String? = null
+    val reason: String? = null,
+    val reasonParams: NotificationReasonParams? = null
 )
 
 @HiltViewModel
@@ -104,7 +111,12 @@ class NotificationChannelsViewModel @Inject constructor(
                         it.copy(
                             reenablingKey = null,
                             health = r.health ?: it.health,
-                            reenableOutcome = ReenableOutcome(key, r.ok, detail = r.error)
+                            reenableOutcome = ReenableOutcome(
+                                key = key,
+                                ok = r.ok,
+                                reason = r.reason,
+                                reasonParams = r.reasonParams
+                            )
                         )
                     }
                 }
@@ -128,10 +140,12 @@ class NotificationChannelsViewModel @Inject constructor(
                         it.copy(
                             isLoading = false,
                             ntfyUrl = config.ntfyUrl,
+                            ntfySavedUrl = config.ntfyUrl,
                             ntfyTopic = config.ntfyTopic,
                             ntfyHasToken = config.ntfyHasToken,
                             notifyNtfy = config.notifyNtfy,
                             gotifyUrl = config.gotifyUrl,
+                            gotifySavedUrl = config.gotifyUrl,
                             gotifyHasToken = config.gotifyHasToken,
                             notifyGotify = config.notifyGotify
                         )
@@ -217,10 +231,12 @@ class NotificationChannelsViewModel @Inject constructor(
                         it.copy(
                             isSaving = false,
                             ntfyUrl = config.ntfyUrl,
+                            ntfySavedUrl = config.ntfyUrl,
                             ntfyTopic = config.ntfyTopic,
                             ntfyHasToken = config.ntfyHasToken,
                             notifyNtfy = config.notifyNtfy,
                             gotifyUrl = config.gotifyUrl,
+                            gotifySavedUrl = config.gotifyUrl,
                             gotifyHasToken = config.gotifyHasToken,
                             notifyGotify = config.notifyGotify,
                             // The token is write-only — clear what the user typed
@@ -230,6 +246,9 @@ class NotificationChannelsViewModel @Inject constructor(
                             clearNtfyToken = false
                         )
                     }
+                    // A changed URL/token clears that channel's failure state
+                    // server-side (#3411); reload health so the card shows it.
+                    loadHealth()
                 }
                 .onFailure { e ->
                     _uiState.update { it.copy(isSaving = false, saveError = e.toApiError()) }
@@ -274,6 +293,14 @@ class NotificationChannelsViewModel @Inject constructor(
                 }
                 return@launch
             }
+            saved.onSuccess { cfg ->
+                _uiState.update {
+                    it.copy(
+                        ntfySavedUrl = cfg.ntfyUrl,
+                        gotifySavedUrl = cfg.gotifyUrl
+                    )
+                }
+            }
             repository.test(channel)
                 .onSuccess { result ->
                     _uiState.update {
@@ -282,7 +309,8 @@ class NotificationChannelsViewModel @Inject constructor(
                             testResult = it.testResult + (
                                 channel to NotificationTestOutcome(
                                     ok = result.ok,
-                                    detail = result.error
+                                    reason = result.reason,
+                                    reasonParams = result.reasonParams
                                 )
                                 )
                         )

@@ -27,9 +27,15 @@
     // Served verbatim as a static asset (the stale-chunk recovery bootstrap).
     "public/_recovery.js"
   ],
-  // Generated from backend/openapi.yaml by `go run ./cmd/gentsapi`; never
-  // hand-edited, so its unused types are not this project's dead code.
-  "ignore": ["src/generated/**", "src/themes/generated/**"],
+  // Generated from backend/openapi.yaml by `go run ./cmd/gentsapi`, or from
+  // assets/link-field-type-icons.json by `scripts/link-icons/generate.mjs`
+  // (#3885, no consumer yet); never hand-edited, so their unused code is not
+  // this project's dead code.
+  "ignore": [
+    "src/generated/**",
+    "src/themes/generated/**",
+    "src/linkFieldTypeIcons.generated.ts"
+  ],
   // An export used inside its own module is not dead weight. This keeps the
   // report focused on symbols nothing outside the file references.
   "ignoreExportsUsedInFile": true,

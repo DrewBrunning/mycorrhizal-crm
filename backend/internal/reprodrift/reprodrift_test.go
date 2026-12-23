@@ -226,7 +226,11 @@ func TestIndependentRebuildJobExists(t *testing.T) {
 				"it must be restricted to the weekly schedule / manual dispatch, not run on every PR", build.If, trigger)
 		}
 	}
-	if strings.Contains(build.If, "pull_request") {
+	// #3551 adds a draft-PR guard to every job. That guard mentions
+	// pull_request.draft but only makes the job stricter; it does not make the
+	// rebuild run per PR. Strip it before checking for a real PR trigger.
+	const draftGuard = "(github.event_name != 'pull_request' || github.event.pull_request.draft == false)"
+	if strings.Contains(strings.ReplaceAll(build.If, draftGuard, ""), "pull_request") {
 		t.Errorf("go-binary-independent-rebuild's `if:` (%q) mentions pull_request -- "+
 			"the independent rebuild is meant to be weekly/manual only, not a per-PR gate", build.If)
 	}

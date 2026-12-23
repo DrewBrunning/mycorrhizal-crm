@@ -1,11 +1,14 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { MemoryRouter, useLocation } from 'react-router';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import './i18n/config';
+import { ApiError } from './api/client';
 import type { Contact, ContactsResponse } from './api/contacts';
 import { getContacts, getContactsByUid } from './api/contacts';
 import { suggestContactAddresses } from './api/dataSuggestions';
 import {
   acceptAddressHouseholdSuggestion,
+  applyHouseholdAddress,
   createHousehold,
   deleteHousehold,
   dismissAddressHouseholdSuggestion,
@@ -21,6 +24,7 @@ import {
 } from './api/households';
 import { SnackbarProvider } from './context/SnackbarContext';
 import HouseholdsPage from './HouseholdsPage';
+import { expectNoA11yViolations } from './testSupport/axe';
 import { UserFacingError } from './utils/userFacingError';
 
 // This codebase's vitest setup has no auto-cleanup and no globals: true.
@@ -44,6 +48,7 @@ vi.mock('./api/households', async (importOriginal) => {
     suggestAddressHouseholds: vi.fn(),
     acceptAddressHouseholdSuggestion: vi.fn(),
     dismissAddressHouseholdSuggestion: vi.fn(),
+    applyHouseholdAddress: vi.fn(),
   };
 });
 
@@ -74,6 +79,7 @@ const suggestHouseholdRelationshipsMock = vi.mocked(suggestHouseholdRelationship
 const suggestAddressHouseholdsMock = vi.mocked(suggestAddressHouseholds);
 const acceptAddressHouseholdSuggestionMock = vi.mocked(acceptAddressHouseholdSuggestion);
 const dismissAddressHouseholdSuggestionMock = vi.mocked(dismissAddressHouseholdSuggestion);
+const applyHouseholdAddressMock = vi.mocked(applyHouseholdAddress);
 const getContactsByUidMock = vi.mocked(getContactsByUid);
 const getContactsMock = vi.mocked(getContacts);
 const suggestContactAddressesMock = vi.mocked(suggestContactAddresses);
@@ -124,11 +130,19 @@ beforeEach(() => {
   } as ContactsResponse);
 });
 
-function renderPage() {
+function LocationProbe() {
+  const location = useLocation();
+  return <div data-testid="location">{location.pathname + location.search}</div>;
+}
+
+function renderPage(initialEntry = '/households') {
   return render(
-    <SnackbarProvider>
-      <HouseholdsPage />
-    </SnackbarProvider>,
+    <MemoryRouter initialEntries={[initialEntry]}>
+      <SnackbarProvider>
+        <HouseholdsPage />
+        <LocationProbe />
+      </SnackbarProvider>
+    </MemoryRouter>,
   );
 }
 
@@ -220,9 +234,7 @@ test('a successful create that finds address suggestions nudges the user to revi
   fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
   expect(
-    await screen.findByText(
-      'New address suggestions are available — review them under Settings → Data.',
-    ),
+    await screen.findByText('New address suggestions are available — review them under Data.'),
   ).toBeInTheDocument();
 });
 
@@ -647,4 +659,412 @@ test('a member-resolution failure falls back to an empty contact map instead of 
 
   // Falls back to displaying the raw vcard uid when names can't be resolved.
   expect(await screen.findByText('alice-uid')).toBeInTheDocument();
+});
+
+// #3845: Circles, Tags and Households share one Groups switcher. Households is
+// current on its own route; the other two link to /circles and /circles?tab=tags.
+test('the page-header group switcher links Circles, Tags and Households with Households current', async () => {
+  listHouseholdsMock.mockResolvedValue(listResponse());
+  renderPage();
+  await screen.findByText('Smith Family');
+
+  const header = screen.getByTestId('page-header');
+  const group = within(header).getByRole('group', { name: 'Group views' });
+  const circles = within(group).getByRole('link', { name: 'Circles' });
+  const tags = within(group).getByRole('link', { name: 'Tags' });
+  const households = within(group).getByRole('link', { name: 'Households' });
+  expect(circles).toHaveAttribute('href', '/circles');
+  expect(circles).not.toHaveAttribute('aria-current');
+  expect(tags).toHaveAttribute('href', '/circles?tab=tags');
+  expect(tags).not.toHaveAttribute('aria-current');
+  expect(households).toHaveAttribute('href', '/households');
+  expect(households).toHaveAttribute('aria-current', 'page');
+  for (const link of [circles, tags, households]) {
+    expect(link).not.toHaveAttribute('aria-pressed');
+  }
+
+  await expectNoA11yViolations();
+});
+
+test('choosing Tags from Households navigates to /circles?tab=tags', async () => {
+  listHouseholdsMock.mockResolvedValue(listResponse());
+  renderPage();
+  await screen.findByText('Smith Family');
+
+  fireEvent.click(screen.getByRole('link', { name: 'Tags' }));
+  await waitFor(() =>
+    expect(screen.getByTestId('location')).toHaveTextContent('/circles?tab=tags'),
+  );
+});
+
+test('choosing Circles from Households navigates to /circles', async () => {
+  listHouseholdsMock.mockResolvedValue(listResponse());
+  renderPage();
+  await screen.findByText('Smith Family');
+
+  fireEvent.click(screen.getByRole('link', { name: 'Circles' }));
+  await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/circles'));
+});
+
+// #3852: apply the household's address to its members through an explicit,
+// previewed dialog.
+const householdAddress = {
+  components: [
+    { kind: 'name', value: '1 Main St' },
+    { kind: 'locality', value: 'Springfield' },
+    { kind: 'region', value: 'IL' },
+    { kind: 'postcode', value: '62704' },
+  ],
+};
+
+function twoMemberListResponse(overrides: Partial<HouseholdListResponse> = {}) {
+  return listResponse({
+    households: [household({ address: householdAddress })],
+    members: [member(), member({ id: 2, member_vcard_uid: 'bob-uid', role: 'child' })],
+    ...overrides,
+  });
+}
+
+function resolvedApplyResponse(
+  dryRun: boolean,
+  members: Array<{
+    member_vcard_uid: string;
+    outcome:
+      | 'added'
+      | 'replaced'
+      | 'unchanged'
+      | 'skipped_has_home'
+      | 'skipped_stale'
+      | 'skipped_not_current'
+      | 'skipped_pet'
+      | 'failed';
+    revision?: string;
+    previous_address?: { components?: Array<{ kind: string; value: string }>; full?: string };
+    reason_code?: string;
+  }>,
+  sensitiveTriggered = false,
+) {
+  return {
+    dry_run: dryRun,
+    mode: 'fill_empty' as const,
+    sensitive_source: {
+      triggered: sensitiveTriggered,
+      member_vcard_uids: sensitiveTriggered ? ['alice-uid'] : [],
+    },
+    members: members.map((m) => ({ revision: 'rev-1', ...m })),
+  };
+}
+
+beforeEach(() => {
+  getContactsByUidMock.mockResolvedValue(
+    new Map([
+      ['alice-uid', contact()],
+      ['bob-uid', contact({ ID: 2, uid: 'bob-uid', firstname: 'Bob', lastname: 'Brown' })],
+    ]),
+  );
+});
+
+test('shows Apply address to members only on households that have an address', async () => {
+  listHouseholdsMock.mockResolvedValue(
+    listResponse({
+      households: [
+        household({ id: 'h1', name: 'With Address', address: householdAddress }),
+        household({ id: 'h2', name: 'No Address' }),
+      ],
+      members: [member()],
+    }),
+  );
+
+  renderPage();
+  await screen.findByText('With Address');
+
+  const buttons = screen.getAllByRole('button', { name: 'Apply address to members' });
+  expect(buttons).toHaveLength(1);
+  const withAddressCard = buttons[0].closest('.MuiPaper-root');
+  expect(withAddressCard).toHaveTextContent('With Address');
+});
+
+test('previews two members with Will add, then applies and shows Added with no further action', async () => {
+  listHouseholdsMock.mockResolvedValue(twoMemberListResponse());
+  applyHouseholdAddressMock
+    .mockResolvedValueOnce(
+      resolvedApplyResponse(true, [
+        { member_vcard_uid: 'alice-uid', outcome: 'added' },
+        { member_vcard_uid: 'bob-uid', outcome: 'added' },
+      ]),
+    )
+    .mockResolvedValueOnce(
+      resolvedApplyResponse(false, [
+        { member_vcard_uid: 'alice-uid', outcome: 'added' },
+        { member_vcard_uid: 'bob-uid', outcome: 'added' },
+      ]),
+    );
+
+  renderPage();
+  await screen.findByText('Smith Family');
+
+  fireEvent.click(screen.getByRole('button', { name: 'Apply address to members' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Apply address to members' });
+
+  await waitFor(() =>
+    expect(applyHouseholdAddressMock).toHaveBeenCalledWith('h1', {
+      mode: 'fill_empty',
+      dry_run: true,
+    }),
+  );
+  expect(within(dialog).getByText('Alice Anderson')).toBeInTheDocument();
+  expect(within(dialog).getByText('Bob Brown')).toBeInTheDocument();
+  expect(within(dialog).getAllByText('Will add')).toHaveLength(2);
+  const applyButton = within(dialog).getByRole('button', { name: 'Apply' });
+  expect(applyButton).toBeEnabled();
+
+  fireEvent.click(applyButton);
+
+  await waitFor(() =>
+    expect(applyHouseholdAddressMock).toHaveBeenLastCalledWith('h1', {
+      mode: 'fill_empty',
+      dry_run: false,
+      member_revisions: { 'alice-uid': 'rev-1', 'bob-uid': 'rev-1' },
+    }),
+  );
+  expect(await within(dialog).findAllByText('Added')).toHaveLength(2);
+  expect(within(dialog).queryByRole('button', { name: 'Apply' })).toBeNull();
+  expect(within(dialog).getByRole('button', { name: 'Close' })).toBeInTheDocument();
+  await waitFor(() => expect(getContactsByUidMock.mock.calls.length).toBeGreaterThanOrEqual(2));
+});
+
+test('fill-empty skips a member with another home address; replace shows Will replace and the old address', async () => {
+  listHouseholdsMock.mockResolvedValue(
+    listResponse({
+      households: [household({ address: householdAddress })],
+      members: [member()],
+    }),
+  );
+  applyHouseholdAddressMock
+    .mockResolvedValueOnce(
+      resolvedApplyResponse(true, [{ member_vcard_uid: 'alice-uid', outcome: 'skipped_has_home' }]),
+    )
+    .mockResolvedValueOnce({
+      ...resolvedApplyResponse(true, [
+        {
+          member_vcard_uid: 'alice-uid',
+          outcome: 'replaced',
+          previous_address: {
+            components: [
+              { kind: 'name', value: '77 Other Rd' },
+              { kind: 'locality', value: 'Shelbyville' },
+            ],
+          },
+        },
+      ]),
+      mode: 'replace_home' as const,
+    });
+
+  renderPage();
+  await screen.findByText('Smith Family');
+  fireEvent.click(screen.getByRole('button', { name: 'Apply address to members' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Apply address to members' });
+
+  expect(await within(dialog).findByText('Has a home address (skipped)')).toBeInTheDocument();
+  expect(within(dialog).getByRole('button', { name: 'Apply' })).toBeDisabled();
+
+  fireEvent.click(within(dialog).getByRole('radio', { name: 'Replace home addresses' }));
+
+  await waitFor(() =>
+    expect(applyHouseholdAddressMock).toHaveBeenLastCalledWith('h1', {
+      mode: 'replace_home',
+      dry_run: true,
+    }),
+  );
+  expect(await within(dialog).findByText('Will replace')).toBeInTheDocument();
+  expect(
+    within(dialog).getByText('Previous address: 77 Other Rd, Shelbyville'),
+  ).toBeInTheDocument();
+  expect(within(dialog).getByRole('button', { name: 'Apply' })).toBeEnabled();
+});
+
+test('a sensitive source requires the acknowledgement checkbox before Apply is enabled', async () => {
+  listHouseholdsMock.mockResolvedValue(twoMemberListResponse());
+  applyHouseholdAddressMock
+    .mockResolvedValueOnce(
+      resolvedApplyResponse(
+        true,
+        [
+          { member_vcard_uid: 'alice-uid', outcome: 'added' },
+          { member_vcard_uid: 'bob-uid', outcome: 'added' },
+        ],
+        true,
+      ),
+    )
+    .mockResolvedValueOnce(
+      resolvedApplyResponse(
+        false,
+        [
+          { member_vcard_uid: 'alice-uid', outcome: 'added' },
+          { member_vcard_uid: 'bob-uid', outcome: 'added' },
+        ],
+        true,
+      ),
+    );
+
+  renderPage();
+  await screen.findByText('Smith Family');
+  fireEvent.click(screen.getByRole('button', { name: 'Apply address to members' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Apply address to members' });
+
+  expect(
+    await within(dialog).findByText(
+      'This address matches a private or secret address on: Alice Anderson',
+    ),
+  ).toBeInTheDocument();
+  const checkbox = within(dialog).getByRole('checkbox', {
+    name: 'I understand this address may come from a private or secret contact',
+  });
+  expect(checkbox).toBeRequired();
+  const applyButton = within(dialog).getByRole('button', { name: 'Apply' });
+  expect(applyButton).toBeDisabled();
+
+  fireEvent.click(checkbox);
+  expect(applyButton).toBeEnabled();
+  await expectNoA11yViolations();
+
+  fireEvent.click(applyButton);
+
+  await waitFor(() =>
+    expect(applyHouseholdAddressMock).toHaveBeenLastCalledWith('h1', {
+      mode: 'fill_empty',
+      dry_run: false,
+      acknowledge_sensitive: true,
+      member_revisions: { 'alice-uid': 'rev-1', 'bob-uid': 'rev-1' },
+    }),
+  );
+});
+
+test('the final view reports a stale member as skipped while others are applied', async () => {
+  listHouseholdsMock.mockResolvedValue(twoMemberListResponse());
+  applyHouseholdAddressMock
+    .mockResolvedValueOnce(
+      resolvedApplyResponse(true, [
+        { member_vcard_uid: 'alice-uid', outcome: 'added' },
+        { member_vcard_uid: 'bob-uid', outcome: 'added' },
+      ]),
+    )
+    .mockResolvedValueOnce(
+      resolvedApplyResponse(false, [
+        { member_vcard_uid: 'alice-uid', outcome: 'added' },
+        { member_vcard_uid: 'bob-uid', outcome: 'skipped_stale' },
+      ]),
+    );
+
+  renderPage();
+  await screen.findByText('Smith Family');
+  fireEvent.click(screen.getByRole('button', { name: 'Apply address to members' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Apply address to members' });
+  await within(dialog).findAllByText('Will add');
+
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Apply' }));
+
+  expect(await within(dialog).findByText('Added')).toBeInTheDocument();
+  expect(within(dialog).getByText('Contact changed (skipped)')).toBeInTheDocument();
+  expect(within(dialog).queryByRole('button', { name: 'Apply' })).toBeNull();
+});
+
+test('a failed apply surfaces a translated reason code inside the dialog', async () => {
+  listHouseholdsMock.mockResolvedValue(twoMemberListResponse());
+  applyHouseholdAddressMock
+    .mockResolvedValueOnce(
+      resolvedApplyResponse(true, [{ member_vcard_uid: 'alice-uid', outcome: 'added' }]),
+    )
+    .mockRejectedValueOnce(
+      new ApiError('server text', 'CONFLICT', 409, undefined, 'req-1', 'household_address_missing'),
+    );
+
+  renderPage();
+  await screen.findByText('Smith Family');
+  fireEvent.click(screen.getByRole('button', { name: 'Apply address to members' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Apply address to members' });
+  await within(dialog).findByText('Will add');
+
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Apply' }));
+
+  expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+    'The household has no address to apply',
+  );
+  expect(applyHouseholdAddressMock).toHaveBeenCalledTimes(2);
+  expect(within(dialog).getByRole('button', { name: 'Apply' })).toBeEnabled();
+});
+
+test('a preview failure surfaces the missing-address reason code', async () => {
+  listHouseholdsMock.mockResolvedValue(twoMemberListResponse());
+  applyHouseholdAddressMock.mockRejectedValueOnce(
+    new ApiError(
+      'The household has no address to apply',
+      'CONFLICT',
+      409,
+      undefined,
+      'req-2',
+      'household_address_missing',
+    ),
+  );
+
+  renderPage();
+  await screen.findByText('Smith Family');
+  fireEvent.click(screen.getByRole('button', { name: 'Apply address to members' }));
+
+  expect(await screen.findByText('The household has no address to apply')).toBeInTheDocument();
+});
+
+test('a final failed member shows Failed with its translated reason code', async () => {
+  listHouseholdsMock.mockResolvedValue(twoMemberListResponse());
+  applyHouseholdAddressMock
+    .mockResolvedValueOnce(
+      resolvedApplyResponse(true, [
+        { member_vcard_uid: 'alice-uid', outcome: 'added' },
+        { member_vcard_uid: 'bob-uid', outcome: 'added' },
+      ]),
+    )
+    .mockResolvedValueOnce(
+      resolvedApplyResponse(false, [
+        { member_vcard_uid: 'alice-uid', outcome: 'added' },
+        {
+          member_vcard_uid: 'bob-uid',
+          outcome: 'failed',
+          reason_code: 'household_address_missing',
+        },
+      ]),
+    );
+
+  renderPage();
+  await screen.findByText('Smith Family');
+  fireEvent.click(screen.getByRole('button', { name: 'Apply address to members' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Apply address to members' });
+  await within(dialog).findAllByText('Will add');
+
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Apply' }));
+
+  expect(await within(dialog).findByText('Failed')).toBeInTheDocument();
+  expect(within(dialog).getByText('The household has no address to apply')).toBeInTheDocument();
+});
+
+test('closing the dialog returns focus to the opener', async () => {
+  listHouseholdsMock.mockResolvedValue(twoMemberListResponse());
+  applyHouseholdAddressMock.mockResolvedValue(
+    resolvedApplyResponse(true, [
+      { member_vcard_uid: 'alice-uid', outcome: 'added' },
+      { member_vcard_uid: 'bob-uid', outcome: 'added' },
+    ]),
+  );
+
+  renderPage();
+  await screen.findByText('Smith Family');
+  const opener = screen.getByRole('button', { name: 'Apply address to members' });
+  opener.focus();
+  fireEvent.click(opener);
+  const dialog = await screen.findByRole('dialog', { name: 'Apply address to members' });
+  await within(dialog).findAllByText('Will add');
+
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  await waitFor(() => expect(document.activeElement).toBe(opener));
 });

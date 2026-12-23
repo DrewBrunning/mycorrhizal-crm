@@ -70,8 +70,11 @@ import androidx.room.TypeConverters
         CachedConversationAgenda::class,
         CachedCadencePolicy::class,
         CachedOccasionEvent::class,
+        CachedOccasionEventAttendee::class,
+        CacheSyncState::class,
         PendingInteraction::class,
-        CustomLinkAction::class
+        CustomLinkAction::class,
+        CachedLinkFieldType::class
     ],
     version = CURRENT_VERSION,
     exportSchema = true
@@ -95,6 +98,8 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun cachedConversationAgendaDao(): CachedConversationAgendaDao
     abstract fun cachedCadencePolicyDao(): CachedCadencePolicyDao
     abstract fun cachedOccasionEventDao(): CachedOccasionEventDao
+    abstract fun cacheSyncStateDao(): CacheSyncStateDao
     abstract fun pendingInteractionDao(): PendingInteractionDao
     abstract fun customLinkActionDao(): CustomLinkActionDao
+    abstract fun cachedLinkFieldTypeDao(): CachedLinkFieldTypeDao
 }

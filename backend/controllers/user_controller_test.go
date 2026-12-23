@@ -104,7 +104,7 @@ func TestLoginUser(t *testing.T) {
 	}
 	hashedPassword, _ := services.HashPassword(newUser.Password)
 	newUser.Password = hashedPassword
-	db.Create(&newUser)
+	require.NoError(t, db.Create(&newUser).Error)
 
 	// Now try to login with email
 	loginData := map[string]string{
@@ -155,7 +155,7 @@ func TestLoginUser_WithUsername(t *testing.T) {
 	}
 	hashedPassword, _ := services.HashPassword(newUser.Password)
 	newUser.Password = hashedPassword
-	db.Create(&newUser)
+	require.NoError(t, db.Create(&newUser).Error)
 
 	// Now try to login with username
 	loginData := map[string]string{
@@ -205,7 +205,7 @@ func TestLoginUser_LegacyEmailField(t *testing.T) {
 	}
 	hashedPassword, _ := services.HashPassword(newUser.Password)
 	newUser.Password = hashedPassword
-	db.Create(&newUser)
+	require.NoError(t, db.Create(&newUser).Error)
 
 	// Now try to login with legacy email field (backward compatibility)
 	loginData := map[string]string{
@@ -370,7 +370,7 @@ func TestLoginUser_SameIP_StillLocksAfterMaxAttempts(t *testing.T) {
 
 	const ip = "203.0.113.8"
 	for i := 0; i < middleware.MaxLoginAttempts-1; i++ {
-		require.Equal(t, http.StatusUnauthorized, loginFrom(router, ip, "bf_target", "nope").Code, "attempt %d", i+1)
+		alAssertError(t, loginFrom(router, ip, "bf_target", "nope"), http.StatusUnauthorized, "INVALID_CREDENTIALS", "")
 	}
 	assert.Equal(t, http.StatusTooManyRequests, loginFrom(router, ip, "bf_target", "nope").Code,
 		"MaxLoginAttempts-th failure from one IP must lock it")
@@ -497,7 +497,7 @@ func TestRequestPasswordReset_Succeeds(t *testing.T) {
 		Email:    "reset@example.com",
 		Password: hashed,
 	}
-	db.Create(&user)
+	require.NoError(t, db.Create(&user).Error)
 
 	router.POST("/password-reset/request", func(c *gin.Context) {
 		c.Set("validated", &models.PasswordResetRequestInput{Email: "reset@example.com"})
@@ -513,7 +513,7 @@ func TestRequestPasswordReset_Succeeds(t *testing.T) {
 	fireandforget.Wait()
 
 	var updated models.User
-	db.Where("email = ?", "reset@example.com").First(&updated)
+	require.NoError(t, db.Where("email = ?", "reset@example.com").First(&updated).Error)
 	if assert.NotNil(t, updated.PasswordResetTokenHash) {
 		assert.NotEmpty(t, *updated.PasswordResetTokenHash)
 	}
@@ -542,7 +542,7 @@ func TestConfirmPasswordReset_Succeeds(t *testing.T) {
 		PasswordResetExpiresAt:   &expires,
 		PasswordResetRequestedAt: &requested,
 	}
-	db.Create(&user)
+	require.NoError(t, db.Create(&user).Error)
 
 	router.POST("/password-reset/confirm", func(c *gin.Context) {
 		c.Set("validated", &models.PasswordResetConfirmInput{Token: token, Password: strongPasswordAlt})
@@ -556,7 +556,7 @@ func TestConfirmPasswordReset_Succeeds(t *testing.T) {
 	assert.Equal(t, http.StatusOK, w.Code)
 
 	var updated models.User
-	db.Where("email = ?", "confirm@example.com").First(&updated)
+	require.NoError(t, db.Where("email = ?", "confirm@example.com").First(&updated).Error)
 	assert.Nil(t, updated.PasswordResetTokenHash)
 	assert.Nil(t, updated.PasswordResetExpiresAt)
 	assert.Nil(t, updated.PasswordResetRequestedAt)
@@ -573,7 +573,7 @@ func TestChangePassword_Succeeds(t *testing.T) {
 		Email:    "change@example.com",
 		Password: initialPassword,
 	}
-	db.Create(&user)
+	require.NoError(t, db.Create(&user).Error)
 
 	router.POST("/change-password", func(c *gin.Context) {
 		c.Set("username", "changeme")
@@ -591,7 +591,7 @@ func TestChangePassword_Succeeds(t *testing.T) {
 	assert.Equal(t, http.StatusOK, w.Code)
 
 	var updated models.User
-	db.Where("username = ?", "changeme").First(&updated)
+	require.NoError(t, db.Where("username = ?", "changeme").First(&updated).Error)
 	assert.NoError(t, bcrypt.CompareHashAndPassword([]byte(updated.Password), []byte(strongPasswordAnother)))
 	assert.Nil(t, updated.PasswordResetTokenHash)
 	assert.Nil(t, updated.PasswordResetExpiresAt)
@@ -769,7 +769,7 @@ func TestChangePassword_HIBPCheckEnabled_RejectsBreachedPassword(t *testing.T) {
 
 	initialPassword, _ := services.HashPassword(strongPassword)
 	user := models.User{Username: "changebreached", Email: "changebreached@example.com", Password: initialPassword}
-	db.Create(&user)
+	require.NoError(t, db.Create(&user).Error)
 
 	router.POST("/change-password", func(c *gin.Context) {
 		c.Set("username", "changebreached")
@@ -787,7 +787,7 @@ func TestChangePassword_HIBPCheckEnabled_RejectsBreachedPassword(t *testing.T) {
 	assert.Equal(t, http.StatusBadRequest, w.Code)
 
 	var updated models.User
-	db.Where("username = ?", "changebreached").First(&updated)
+	require.NoError(t, db.Where("username = ?", "changebreached").First(&updated).Error)
 	assert.NoError(t, bcrypt.CompareHashAndPassword([]byte(updated.Password), []byte(strongPassword)),
 		"password must be unchanged after a rejected breach check")
 }
@@ -813,7 +813,7 @@ func TestConfirmPasswordReset_HIBPCheckEnabled_RejectsBreachedPassword(t *testin
 		PasswordResetExpiresAt:   &expires,
 		PasswordResetRequestedAt: &requested,
 	}
-	db.Create(&user)
+	require.NoError(t, db.Create(&user).Error)
 
 	router.POST("/password-reset/confirm", func(c *gin.Context) {
 		c.Set("validated", &models.PasswordResetConfirmInput{Token: token, Password: strongPasswordAlt})
@@ -827,7 +827,7 @@ func TestConfirmPasswordReset_HIBPCheckEnabled_RejectsBreachedPassword(t *testin
 	assert.Equal(t, http.StatusBadRequest, w.Code)
 
 	var updated models.User
-	db.Where("username = ?", "resetbreached").First(&updated)
+	require.NoError(t, db.Where("username = ?", "resetbreached").First(&updated).Error)
 	assert.NotNil(t, updated.PasswordResetTokenHash, "reset token must survive a rejected breach check, not be consumed")
 }
 
@@ -841,11 +841,11 @@ func TestRequestPasswordReset_UnknownEmail_SameResponseAsKnown(t *testing.T) {
 	db, router := setupRouter(t)
 
 	hashed, _ := services.HashPassword(strongPassword)
-	db.Create(&models.User{
+	require.NoError(t, db.Create(&models.User{
 		Username: "knownuser",
 		Email:    "known@example.com",
 		Password: hashed,
-	})
+	}).Error)
 
 	router.POST("/password-reset/request", func(c *gin.Context) {
 		c.Set("validated", &models.PasswordResetRequestInput{Email: c.Query("email")})
@@ -887,7 +887,7 @@ func TestConfirmPasswordReset_RejectsSecondUse(t *testing.T) {
 		PasswordResetExpiresAt:   &expires,
 		PasswordResetRequestedAt: &requested,
 	}
-	db.Create(&user)
+	require.NoError(t, db.Create(&user).Error)
 
 	var confirmPassword string
 	router.POST("/password-reset/confirm", func(c *gin.Context) {
@@ -910,7 +910,7 @@ func TestConfirmPasswordReset_RejectsSecondUse(t *testing.T) {
 	assert.Equal(t, http.StatusBadRequest, w.Code, w.Body.String())
 
 	var updated models.User
-	db.Where("email = ?", "reusetoken@example.com").First(&updated)
+	require.NoError(t, db.Where("email = ?", "reusetoken@example.com").First(&updated).Error)
 	assert.NoError(t, bcrypt.CompareHashAndPassword([]byte(updated.Password), []byte(strongPasswordAlt)),
 		"password must still be what the first (legitimate) use set")
 	assert.ErrorIs(t, bcrypt.CompareHashAndPassword([]byte(updated.Password), []byte(strongPasswordAnother)), bcrypt.ErrMismatchedHashAndPassword,
@@ -1019,7 +1019,7 @@ func TestConfirmPasswordReset_RejectsExpiredToken(t *testing.T) {
 		PasswordResetExpiresAt:   &expired,
 		PasswordResetRequestedAt: &requested,
 	}
-	db.Create(&user)
+	require.NoError(t, db.Create(&user).Error)
 
 	router.POST("/password-reset/confirm", func(c *gin.Context) {
 		c.Set("validated", &models.PasswordResetConfirmInput{Token: token, Password: strongPasswordAlt})
@@ -1033,7 +1033,7 @@ func TestConfirmPasswordReset_RejectsExpiredToken(t *testing.T) {
 	assert.Equal(t, http.StatusBadRequest, w.Code)
 
 	var updated models.User
-	db.Where("email = ?", "expiredtoken@example.com").First(&updated)
+	require.NoError(t, db.Where("email = ?", "expiredtoken@example.com").First(&updated).Error)
 	assert.Nil(t, updated.PasswordResetTokenHash, "expired token must be cleared, not left around for a later guess")
 	assert.NoError(t, bcrypt.CompareHashAndPassword([]byte(updated.Password), []byte(strongPassword)),
 		"password must be unchanged")
@@ -1106,7 +1106,7 @@ func TestConfirmPasswordReset_BumpsTokenVersion(t *testing.T) {
 		PasswordResetRequestedAt: &requested,
 		TokenVersion:             3,
 	}
-	db.Create(&user)
+	require.NoError(t, db.Create(&user).Error)
 
 	router.POST("/password-reset/confirm", func(c *gin.Context) {
 		c.Set("validated", &models.PasswordResetConfirmInput{Token: token, Password: strongPasswordAlt})
@@ -1119,7 +1119,7 @@ func TestConfirmPasswordReset_BumpsTokenVersion(t *testing.T) {
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 
 	var updated models.User
-	db.Where("email = ?", "versionbump@example.com").First(&updated)
+	require.NoError(t, db.Where("email = ?", "versionbump@example.com").First(&updated).Error)
 	assert.EqualValues(t, 4, updated.TokenVersion, "reset must bump TokenVersion to invalidate outstanding JWTs")
 }
 
@@ -1144,7 +1144,7 @@ func TestConfirmPasswordReset_RevokesExistingAPITokens(t *testing.T) {
 		PasswordResetExpiresAt:   &expires,
 		PasswordResetRequestedAt: &requested,
 	}
-	db.Create(&user)
+	require.NoError(t, db.Create(&user).Error)
 
 	live := models.ApiToken{UserID: user.ID, Name: "live", TokenHash: "livehash"}
 	require.NoError(t, db.Create(&live).Error)
@@ -1200,7 +1200,7 @@ func TestConfirmPasswordReset_DoesNotDisableTOTP(t *testing.T) {
 		TOTPSecretEncrypted:      &secret,
 		TOTPConfirmedAt:          &confirmedAt,
 	}
-	db.Create(&user)
+	require.NoError(t, db.Create(&user).Error)
 
 	router.POST("/password-reset/confirm", func(c *gin.Context) {
 		c.Set("validated", &models.PasswordResetConfirmInput{Token: token, Password: strongPasswordAlt})
@@ -1213,7 +1213,7 @@ func TestConfirmPasswordReset_DoesNotDisableTOTP(t *testing.T) {
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 
 	var updated models.User
-	db.Where("email = ?", "totpsurvives@example.com").First(&updated)
+	require.NoError(t, db.Where("email = ?", "totpsurvives@example.com").First(&updated).Error)
 	assert.True(t, updated.TOTPEnabled, "2FA must remain enabled across a password reset")
 	if assert.NotNil(t, updated.TOTPSecretEncrypted) {
 		assert.Equal(t, secret, *updated.TOTPSecretEncrypted)
@@ -1243,7 +1243,7 @@ func TestChangePassword_ClearsPendingPasswordResetToken(t *testing.T) {
 		PasswordResetExpiresAt:   &expires,
 		PasswordResetRequestedAt: &requested,
 	}
-	db.Create(&user)
+	require.NoError(t, db.Create(&user).Error)
 
 	router.POST("/change-password", func(c *gin.Context) {
 		c.Set("username", "pendingreset")
@@ -1260,7 +1260,7 @@ func TestChangePassword_ClearsPendingPasswordResetToken(t *testing.T) {
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 
 	var updated models.User
-	db.Where("email = ?", "pendingreset@example.com").First(&updated)
+	require.NoError(t, db.Where("email = ?", "pendingreset@example.com").First(&updated).Error)
 	assert.Nil(t, updated.PasswordResetTokenHash, "a self-service password change must invalidate any pending reset token")
 	assert.Nil(t, updated.PasswordResetExpiresAt)
 	assert.Nil(t, updated.PasswordResetRequestedAt)
@@ -1273,7 +1273,7 @@ func TestChangePassword_ClearsPendingPasswordResetToken(t *testing.T) {
 func TestEnabledContactFieldsNullVsEmpty(t *testing.T) {
 	db, router := setupRouter(t)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	router.GET("/enabled", GetEnabledContactFields)
 	router.PATCH("/enabled",
@@ -1371,7 +1371,7 @@ func TestCheckPasswordStrength_MissingPassword(t *testing.T) {
 func TestUpdateLanguage_Succeeds(t *testing.T) {
 	db, router := setupRouter(t)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	router.PATCH("/language", func(c *gin.Context) {
 		c.Set("username", user.Username)
@@ -1391,7 +1391,7 @@ func TestUpdateLanguage_Succeeds(t *testing.T) {
 	assert.Equal(t, "de", responseBody["language"])
 
 	var updated models.User
-	db.First(&updated, user.ID)
+	require.NoError(t, db.First(&updated, user.ID).Error)
 	assert.Equal(t, "de", updated.Language)
 }
 
@@ -1404,7 +1404,7 @@ func TestUpdateLanguage_Succeeds(t *testing.T) {
 func TestUpdateLanguage_RejectsUnsupportedCode(t *testing.T) {
 	db, router := setupRouter(t)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	router.PATCH("/language", func(c *gin.Context) {
 		c.Set("username", user.Username)
@@ -1436,7 +1436,7 @@ func TestUpdateLanguage_RejectsUnsupportedCode(t *testing.T) {
 func TestUpdateLanguage_NormalizesBeforePersisting(t *testing.T) {
 	db, router := setupRouter(t)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	router.PATCH("/language", func(c *gin.Context) {
 		c.Set("username", user.Username)
@@ -1465,7 +1465,7 @@ func TestUpdateLanguage_NormalizesBeforePersisting(t *testing.T) {
 func TestUpdateLanguage_RejectsMalformedJSON(t *testing.T) {
 	db, router := setupRouter(t)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	router.PATCH("/language", func(c *gin.Context) {
 		c.Set("username", user.Username)
@@ -1509,7 +1509,7 @@ func TestUpdateLanguage_RequiresAuth(t *testing.T) {
 func TestUpdateDateFormat_Succeeds(t *testing.T) {
 	db, router := setupRouter(t)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	router.PATCH("/date-format", func(c *gin.Context) {
 		c.Set("username", user.Username)
@@ -1529,14 +1529,14 @@ func TestUpdateDateFormat_Succeeds(t *testing.T) {
 	assert.Equal(t, "iso", responseBody["date_format"])
 
 	var updated models.User
-	db.First(&updated, user.ID)
+	require.NoError(t, db.First(&updated, user.ID).Error)
 	assert.Equal(t, "iso", updated.DateFormat)
 }
 
 func TestUpdateDateFormat_AcceptsNewFormats(t *testing.T) {
 	db, router := setupRouter(t)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	router.PATCH("/date-format", func(c *gin.Context) {
 		c.Set("username", user.Username)
@@ -1553,7 +1553,7 @@ func TestUpdateDateFormat_AcceptsNewFormats(t *testing.T) {
 		assert.Equal(t, http.StatusOK, w.Code, "format %s should be accepted", format)
 
 		var updated models.User
-		db.First(&updated, user.ID)
+		require.NoError(t, db.First(&updated, user.ID).Error)
 		assert.Equal(t, format, updated.DateFormat, "format %s should be persisted", format)
 	}
 }
@@ -1561,7 +1561,7 @@ func TestUpdateDateFormat_AcceptsNewFormats(t *testing.T) {
 func TestUpdateDateFormat_RejectsUnsupportedFormat(t *testing.T) {
 	db, router := setupRouter(t)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	router.PATCH("/date-format", func(c *gin.Context) {
 		c.Set("username", user.Username)
@@ -1724,4 +1724,27 @@ func TestRegisterUser_UserCountFailureAborts(t *testing.T) {
 	var count int64
 	require.NoError(t, sqlDB.QueryRow("SELECT COUNT(*) FROM users").Scan(&count))
 	assert.Equal(t, int64(0), count, "a failed user-count read must not create a user row")
+}
+
+// GHSA-vc54-fx27-hrjw: the lockout budget belongs to the account, not to the
+// string typed. Failures as the username and as the email are one budget, so
+// alternating the two cannot double the attempts per IP (or per window for the
+// global backstop).
+func TestLoginUser_UsernameAndEmailShareOneLockoutBudget(t *testing.T) {
+	cfg := config.Config{JWTSecretKey: "mysecretkey", JWTExpiryHours: 24}
+	db, router := setupRouter(t)
+	router.POST("/login", func(c *gin.Context) { LoginUser(c, &cfg) })
+
+	u := models.User{Username: "alias_target", Email: "alias_target@example.com"}
+	u.Password, _ = services.HashPassword(strongPassword)
+	require.NoError(t, db.Create(&u).Error)
+
+	const ip = "203.0.113.10"
+	for i := 0; i < middleware.MaxLoginAttempts-1; i++ {
+		require.Equal(t, http.StatusUnauthorized, loginFrom(router, ip, "alias_target", "nope").Code, "attempt %d", i+1)
+	}
+	assert.Equal(t, http.StatusTooManyRequests, loginFrom(router, ip, "Alias_Target@Example.com", "nope").Code,
+		"the email is the same account: its failure must spend the same budget")
+	assert.Equal(t, http.StatusTooManyRequests, loginFrom(router, ip, "alias_target@example.com", strongPassword).Code,
+		"the account is locked for this IP whichever identifier is typed")
 }

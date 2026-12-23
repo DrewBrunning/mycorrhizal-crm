@@ -12,6 +12,8 @@ import com.mycorrhizal.crm.network.ApiError
 import com.mycorrhizal.crm.network.foldApiError
 import com.mycorrhizal.crm.ui.R
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.time.Clock
+import java.time.LocalDate
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -83,17 +85,14 @@ data class ReminderFormState(
          * `YYYY-MM-DD`; the form stores full ISO-8601, so callers append the
          * time part.
          */
-        fun dateForRecurrence(recurrence: String): String {
-            val today = java.time.LocalDate.now()
-            return when (recurrence) {
-                ReminderRecurrence.WEEKLY -> today.plusWeeks(1)
-                ReminderRecurrence.MONTHLY -> today.plusMonths(1)
-                ReminderRecurrence.QUARTERLY -> today.plusMonths(3)
-                ReminderRecurrence.SIX_MONTHS -> today.plusMonths(6)
-                ReminderRecurrence.YEARLY -> today.plusYears(1)
-                else -> today
-            }.toString()
-        }
+        fun dateForRecurrence(recurrence: String, today: LocalDate): String = when (recurrence) {
+            ReminderRecurrence.WEEKLY -> today.plusWeeks(1)
+            ReminderRecurrence.MONTHLY -> today.plusMonths(1)
+            ReminderRecurrence.QUARTERLY -> today.plusMonths(3)
+            ReminderRecurrence.SIX_MONTHS -> today.plusMonths(6)
+            ReminderRecurrence.YEARLY -> today.plusYears(1)
+            else -> today
+        }.toString()
     }
 }
 
@@ -104,7 +103,8 @@ sealed interface ReminderFormEvent {
 @HiltViewModel
 class ReminderFormViewModel @Inject constructor(
     private val reminderRepository: ReminderRepository,
-    savedStateHandle: SavedStateHandle
+    savedStateHandle: SavedStateHandle,
+    private val clock: Clock
 ) : ViewModel() {
 
     private val contactId: Int = run {
@@ -129,6 +129,9 @@ class ReminderFormViewModel @Inject constructor(
         (raw as? String)?.takeIf { it in ReminderRecurrence.ALL }
     }
 
+    /** The device's calendar day, from the injected clock (deterministic in tests). */
+    private fun today(): LocalDate = LocalDate.now(clock)
+
     private val _uiState = MutableStateFlow(
         ReminderFormState(
             contactId = contactId,
@@ -140,7 +143,8 @@ class ReminderFormViewModel @Inject constructor(
             // create form never opens with an empty date.
             remindAt = if (reminderId == null) {
                 "${ReminderFormState.dateForRecurrence(
-                    prefillRecurrence ?: ReminderRecurrence.ONCE
+                    prefillRecurrence ?: ReminderRecurrence.ONCE,
+                    today()
                 )}T00:00:00Z"
             } else {
                 ""
@@ -189,7 +193,7 @@ class ReminderFormViewModel @Inject constructor(
         if (state.reminderId == null) {
             state.copy(
                 recurrence = value,
-                remindAt = "${ReminderFormState.dateForRecurrence(value)}T00:00:00Z"
+                remindAt = "${ReminderFormState.dateForRecurrence(value, today())}T00:00:00Z"
             )
         } else {
             state.copy(recurrence = value)

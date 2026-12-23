@@ -49,6 +49,27 @@ export function focusClearancePx(): number {
 }
 
 /**
+ * True when the control is part of pinned page chrome (the sticky contacts
+ * toolbar, the contact page's jump nav) rather than the content behind it.
+ *
+ * Such a control is painted above the chrome, so it is never obscured by it.
+ * It must be exempt from this guard because the same pages raise
+ * `scroll-padding-top` by that chrome's own height: a control near the top of
+ * a sticky toolbar then looks like it is "entirely inside the obscured band",
+ * and scrolling it clear moves the page *up* under the pointer. Issue #3434:
+ * the mousedown that focused the bulk bar's Merge button moved it before
+ * mouseup, so the click landed on the toolbar instead and the dialog never
+ * opened.
+ */
+function isInsidePinnedChrome(target: HTMLElement): boolean {
+  for (let element: HTMLElement | null = target; element; element = element.parentElement) {
+    const position = getComputedStyle(element).position;
+    if (position === 'sticky' || position === 'fixed') return true;
+  }
+  return false;
+}
+
+/**
  * Keeps keyboard focus visible: a control that lands entirely behind the fixed
  * app bar is scrolled clear on the next frame (after the browser's own
  * scroll-into-view has settled).
@@ -59,6 +80,7 @@ export function useFocusClearance(): void {
       const target = event.target;
       if (!(target instanceof HTMLElement)) return;
       if (!target.closest('#main-content')) return;
+      if (isInsidePinnedChrome(target)) return;
       requestAnimationFrame(() => {
         if (document.activeElement !== target) return;
         const delta = focusScrollDelta(target.getBoundingClientRect(), focusClearancePx());

@@ -528,6 +528,7 @@ internal fun WebhookEditorDialog(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     modifier = Modifier
                         .fillMaxWidth()
+                        .focusRing()
                         .toggleable(
                             value = isActive,
                             onValueChange = { isActive = it },
@@ -550,6 +551,7 @@ internal fun WebhookEditorDialog(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     modifier = Modifier
                         .fillMaxWidth()
+                        .focusRing()
                         .toggleable(
                             value = includeSensitive ?: true,
                             onValueChange = { includeSensitive = it },

@@ -232,4 +232,55 @@ object LocalDatabaseSchemaFixtures {
                 "`updatedAt` TEXT, `deleted` INTEGER NOT NULL, PRIMARY KEY(`id`))"
         )
     }
+
+    /**
+     * The v20 shape (post [MIGRATION_19_20]): v19 plus `description`/`color` on `cached_circles`.
+     * The "before" database for the v20→v21 hop ([MIGRATION_20_21] adds
+     * `pending_interactions.ownerKey`). Does not set `db.version`.
+     */
+    fun createV20Tables(db: SQLiteDatabase) {
+        createV19Tables(db)
+        db.execSQL("ALTER TABLE `cached_circles` ADD COLUMN `description` TEXT NOT NULL DEFAULT ''")
+        db.execSQL("ALTER TABLE `cached_circles` ADD COLUMN `color` TEXT NOT NULL DEFAULT ''")
+    }
+
+    /**
+     * The v21 shape (post [MIGRATION_20_21]): v20 plus `pending_interactions.ownerKey`. The
+     * "before" database for the v21→v22 hop ([MIGRATION_21_22] adds the outbox's `attempts` and
+     * `failedPermanently`). Does not set `db.version`.
+     */
+    fun createV21Tables(db: SQLiteDatabase) {
+        createV20Tables(db)
+        db.execSQL("ALTER TABLE `pending_interactions` ADD COLUMN `ownerKey` TEXT")
+    }
+
+    /**
+     * The issue-#3454 v22 shape (post [MIGRATION_21_22]): v21 plus the outbox's `attempts` and
+     * `failedPermanently`. The "before" database for the v22→v23 hop ([MIGRATION_22_23] adds the
+     * new `cached_link_field_types` table only). Does not set `db.version`.
+     */
+    fun createV22Tables(db: SQLiteDatabase) {
+        createV21Tables(db)
+        db.execSQL(
+            "ALTER TABLE `pending_interactions` ADD COLUMN `attempts` INTEGER NOT NULL DEFAULT 0"
+        )
+        db.execSQL(
+            "ALTER TABLE `pending_interactions` ADD COLUMN `failedPermanently` " +
+                "INTEGER NOT NULL DEFAULT 0"
+        )
+    }
+
+    /**
+     * The v23 shape (post [MIGRATION_22_23]): v22 plus `cached_link_field_types`. The
+     * "before" database for the v23→v24 hop ([MIGRATION_23_24] completes the notes/gifts
+     * mirrors, adds the attendee table and `cache_sync_state`). Does not set `db.version`.
+     */
+    fun createV23Tables(db: SQLiteDatabase) {
+        createV22Tables(db)
+        db.execSQL(
+            "CREATE TABLE `cached_link_field_types` (`id` TEXT NOT NULL, `name` TEXT NOT NULL, " +
+                "`protocol` TEXT NOT NULL, `category` TEXT NOT NULL, `icon` TEXT, " +
+                "`isDefault` INTEGER NOT NULL, `position` INTEGER NOT NULL, PRIMARY KEY(`id`))"
+        )
+    }
 }

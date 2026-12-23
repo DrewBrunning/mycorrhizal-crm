@@ -31,7 +31,17 @@
 
 import type { ContactFieldKey } from '../contactFields';
 import type * as S from '../generated/openapi';
+import type { GraphEdge, GraphNode, GraphResponse } from '../types/graph';
 import type { Activity, ActivityContact } from './activities';
+import type {
+  ApiToken,
+  ApiTokenAccessScope,
+  ApiTokenCreateResponse,
+  ApiTokenScope,
+  ApiTokensListResponse,
+  RevokeAllApiTokensResponse,
+} from './apiTokens';
+import type { AuditEntityType, AuditEvent, AuditEventsResponse, AuditOperation } from './audit';
 import type { BriefingRelationship } from './briefings';
 import type { CadenceHealth, CadencePolicy, OverdueCadence } from './cadencePolicies';
 import type { Circle, CircleMember } from './circles';
@@ -45,7 +55,19 @@ import type {
 } from './contactDetail';
 import type { ContactFieldVisibility } from './contactFieldVisibility';
 import type { ContactImage, ContactPhoto, MainImageResponse } from './contactImages';
+import type {
+  ContactMergeAssociationCounts,
+  ContactMergeFieldConflict,
+  ContactMergePreviewResponse,
+  ContactMergeResolution,
+} from './contactMerge';
 import type { ContactScoreFacet, ContactScoreTarget, SCORE_REASON_CODES } from './contactScore';
+import type {
+  ContactShare,
+  ContactShareInput,
+  ContactShareListResponse,
+  UserDirectoryEntry,
+} from './contactShares';
 import type { ContactSyncConflict } from './contactSyncConflicts';
 import type {
   Birthday,
@@ -53,9 +75,11 @@ import type {
   CardAddress,
   CardAnniversary,
   CardName,
+  ContactAddress,
   ContactCounts,
   ContactRecordResponse,
   ContactSummaryDTO,
+  ContactValue,
   CRMEnvelope,
 } from './contacts';
 import type { ConversationAgenda } from './conversationAgenda';
@@ -66,6 +90,12 @@ import type {
 } from './dashboard';
 import type { DataDecayHealth, DataDecayPolicy, OverdueDataDecayPolicy } from './dataDecayPolicies';
 import type { DeviceGrant } from './deviceGrants';
+import type {
+  DuplicatePair,
+  DuplicatePairDTO,
+  DuplicatePairsResponse,
+  DuplicateReason,
+} from './duplicates';
 import type {
   ContactEntityLink,
   ContactEntityLinkAdoptResponse,
@@ -93,11 +123,59 @@ import type {
   GeoPulseSuggestionsResponse,
 } from './geopulse';
 import type { GIFT_STATUSES, Gift } from './gifts';
-import type { HOUSEHOLD_TYPES, Household, HouseholdMember } from './households';
+import type { GraphChain, GraphChainStep, GraphConnectionsResponse } from './graph';
+import type {
+  ApplyHouseholdAddressInput,
+  ApplyHouseholdAddressMember,
+  ApplyHouseholdAddressResponse,
+  ApplyHouseholdAddressSensitiveSource,
+  HOUSEHOLD_APPLY_MODES,
+  HOUSEHOLD_TYPES,
+  Household,
+  HouseholdApplyMode,
+  HouseholdApplyOutcome,
+  HouseholdMember,
+} from './households';
+import type {
+  ColumnMapping,
+  DiscoveredCustomProperty,
+  DuplicateMatch,
+  FixedAssignmentIds,
+  ImportAddedValue,
+  ImportDiagnostic,
+  ImportFieldMapping,
+  ImportFixedAssignment,
+  ImportMergeDiff,
+  ImportPreviewResponse,
+  ImportResult,
+  ImportRowEdit,
+  ImportRowIssue,
+  ImportRowPreview,
+  ImportRun,
+  ImportRunDetail,
+  ImportScalarChange,
+  ImportUploadResponse,
+  RowImportAction,
+} from './import';
+import type {
+  JobRun,
+  JobRunHealth,
+  JobRunHealthResponse,
+  JobRunResult,
+  JobRunStatus,
+  JobRunsResponse,
+  JobRunTrigger,
+} from './jobRuns';
 import type { LIFE_EVENT_CATEGORIES, LifeEvent, LifeEventSuggestion } from './lifeEvents';
 import type { LinkFieldType } from './linkFieldTypes';
 import type { McpCallDetail, McpCallItem, McpCallList } from './mcpCalls';
 import type { Note } from './notes';
+import type {
+  NotificationChannelHealth,
+  NotificationChannelHealthResponse,
+  NotificationChannelName,
+  NotificationChannelStatus,
+} from './notificationHealth';
 import type { ChannelHealth, DeviceHealth, NotificationHealth } from './notifications';
 import type {
   InviteeSuggestion,
@@ -122,6 +200,15 @@ import type {
   RelationshipEdgeStatus,
 } from './relationshipEdges';
 import type { Reminder, ReminderCompletion } from './reminders';
+import type { SavedContactView } from './savedViews';
+import type {
+  SearchActivityHit,
+  SearchContactHit,
+  SearchEntityHit,
+  SearchNoteHit,
+  SearchResult,
+} from './search';
+import type { RevokeOtherSessionsResponse, Session, SessionsListResponse } from './sessions';
 import type {
   SHARE_GRANT_ENTITY_TYPES,
   ShareBlock,
@@ -132,6 +219,24 @@ import type {
   ShareGrantRevokedReason,
   ShareGrantStatus,
 } from './shareGrants';
+import type {
+  RowSourceAction,
+  SourceImportIssue,
+  SourceImportIssueCategory,
+  SourceImportPhase,
+  SourceImportPreviewResponse,
+  SourceImportResult,
+  SourceImportRowPreview,
+  SourceImportStatus,
+  SourceRelatedCounts,
+} from './sourceImport';
+import type {
+  SystemEvent,
+  SystemEventResult,
+  SystemEventSeverity,
+  SystemEventsResponse,
+  SystemEventType,
+} from './systemEvents';
 import type { ContactTag, Tag } from './tags';
 import type { ContactTargetClosenessResponse } from './targetCloseness';
 import type { TIMELINE_TYPES } from './timeline';
@@ -143,7 +248,14 @@ import type {
   TrashRestoreResult,
   TrashRestoreSkip,
 } from './trash';
+import type { RecoveryCodesResult, TwoFactorSetupResult, TwoFactorStatus } from './users';
 import type { Passkey, PasskeyEnrollment } from './webauthn';
+import type {
+  Webhook,
+  WebhookCreateResponse,
+  WebhookDelivery,
+  WebhookDeliveryHealth,
+} from './webhooks';
 
 // ---------------------------------------------------------------- helpers
 
@@ -195,12 +307,247 @@ export type NoDrift<
  *  - DashboardResponse.contact_sync_conflicts / ContactDetailResponse.life_events
  *    — excepted only because their element types carry one of the exceptions
  *    above; the element types themselves are checked on their own lines.
+ *  - GraphNode.entity_kind / x / y / vx / vy — the TS type is the client render
+ *    model, not the raw wire shape. force-graph adds x/y/vx/vy to every node at
+ *    runtime, and the client flattens an entity node's `kind` onto entity_kind
+ *    whereas the spec separates entity nodes into GraphEntityNode. The wire
+ *    fields that remain are pinned.
+ *  - AuditEvent.entity_type / operation — the spec grew newer tokens the web UI
+ *    does not render yet (share_grant, contact_share, device_auth, two_factor_admin_reset, webauthn_*,
+ *    accept/decline/expire/reconfirm). The EnumConformance entries below pin
+ *    every other token exactly, so a further addition still fails.
+ *  - DuplicatePair.a / DuplicatePair.b — the hand type is the post-adapter flat
+ *    `Contact` (summaryToLegacyContact), not the wire `ContactSummary`. The
+ *    wire shape is pinned separately via DuplicatePairDTO.
+ *  - ContactValue.pref/label/contexts/features and ContactAddress
+ *    periodStartYear/periodEndYear/countryCode/passthrough/timeZone/pref/full
+ *    — rich editing passthrough the merge dialog round-trips; the spec's
+ *    ContactEmail/ContactPhone/ContactURL/ContactIMPP/ContactAddress omit
+ *    them. Spec gap tracked with #3456.
+ *  - ImportRowPreview.parsed_contact — the spec types the bag as
+ *    `Record<string, unknown>`; the CSV/VCF/records parsers only ever put
+ *    strings in it, and the preview UI assumes that. Spec gap with #3456.
+ *  - SourceImportStatus.error_reason_params — the spec types the values as
+ *    `unknown`; the web client reads/forwards only string|number reason
+ *    params. Spec gap with #3456.
  */
 export type DeliberateException<T, K extends keyof T> = Omit<T, K>;
 
 /** Compiles only when A and B have exactly the same members. */
 export type SameMembers<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
 export type Assert<T extends true> = T;
+
+// ------------------------------------------ first batch wire shapes (#3506)
+//
+// The schemas below have no `required:` list in openapi.yaml (the backend
+// response structs still always emit the fields the hand types mark required),
+// so — exactly like the standing-share pins above — the pins use `Partial<>`
+// and widen nested element types the same way. Unknown fields, enum drift and
+// nullability are still checked.
+
+type SearchResultWire = Omit<SearchResult, 'contacts' | 'notes' | 'activities' | 'entities'> & {
+  contacts: Partial<SearchContactHit>[];
+  notes: Partial<SearchNoteHit>[];
+  activities: Partial<SearchActivityHit>[];
+  entities: Partial<SearchEntityHit>[];
+};
+
+/** The graph render model minus force-graph's runtime props (see register). */
+type GraphNodeWire = Partial<
+  DeliberateException<GraphNode, 'entity_kind' | 'x' | 'y' | 'vx' | 'vy'>
+>;
+/** Graph edges arrive with string ids; the client resolves them after render. */
+type GraphEdgeWire = Omit<Partial<GraphEdge>, 'source' | 'target'> & {
+  source?: string;
+  target?: string;
+};
+type GraphResponseWire = Omit<GraphResponse, 'nodes' | 'edges'> & {
+  nodes: GraphNodeWire[];
+  edges: GraphEdgeWire[];
+};
+
+// The server serializes responded_at as null until the recipient responds;
+// the hand type narrows it to string.
+
+// GET /users/directory's element schema is inline in openapi.yaml, so
+// gentsapi emits no component for it. Transcribed here until it moves into
+// components.schemas (#3466); the request pin in the coverage test exercises
+// the actual response shape.
+type SpecUserDirectoryEntry = { id?: number; username?: string };
+
+// user_id and duration_ms are nullable columns (null once known, and for
+// instantaneous events) though the hand type omits `| null`.
+// GET /admin/system-events' 200 envelope is inline in the spec; build its
+// spec side from the generated element schema.
+type SpecSystemEventsResponse = {
+  system_events: S.SystemEvent[];
+  total: number;
+};
+
+type AuditEventWire = Partial<DeliberateException<AuditEvent, 'entity_type' | 'operation'>>;
+type AuditEventsResponseWire = Omit<AuditEventsResponse, 'audit_events'> & {
+  audit_events: AuditEventWire[];
+};
+// GET /audit's 200 envelope is inline in the spec; build its spec side from
+// the generated element schema.
+type SpecAuditEventsResponse = {
+  audit_events: S.AuditEvent[];
+  total: number;
+};
+
+// ------------------------------------------ second batch wire shapes (#3507)
+//
+// Same story as the first batch: most response schemas in openapi.yaml carry
+// no `required:` list (the Go structs still serialize every field), so the
+// hand-written types are pinned with `Partial<>` and nested element types are
+// widened the same way. Unknown fields, enum drift and nullability are still
+// checked; the omissions are named in the DeliberateException register above.
+
+type ApiTokenWire = Partial<ApiToken>;
+type ApiTokenCreateResponseWire = Partial<ApiTokenCreateResponse>;
+type ApiTokensListResponseWire = Omit<ApiTokensListResponse, 'tokens'> & {
+  tokens?: ApiTokenWire[];
+};
+type RevokeAllApiTokensResponseWire = Partial<RevokeAllApiTokensResponse>;
+
+// a/b are the flat adapter shape, not the wire summary (see register).
+type DuplicatePairWire = DeliberateException<DuplicatePair, 'a' | 'b'>;
+type DuplicatePairsResponseWire = Omit<DuplicatePairsResponse, 'pairs'> & {
+  pairs: DuplicatePairWire[];
+};
+
+// The merge resolution returns the same rich multi-value editing shapes the
+// contact editor uses; the spec only models the type/value subset (#3456).
+type ContactValueWire = Partial<
+  DeliberateException<ContactValue, 'pref' | 'label' | 'contexts' | 'features'>
+>;
+type ContactAddressWire = Partial<
+  DeliberateException<
+    ContactAddress,
+    | 'periodStartYear'
+    | 'periodEndYear'
+    | 'countryCode'
+    | 'passthrough'
+    | 'timeZone'
+    | 'pref'
+    | 'full'
+  >
+>;
+type ContactMergeResolutionWire = Omit<
+  ContactMergeResolution,
+  'emails' | 'phones' | 'addresses' | 'urls' | 'impps'
+> & {
+  emails: ContactValueWire[];
+  phones: ContactValueWire[];
+  addresses: ContactAddressWire[];
+  urls: ContactValueWire[];
+  impps: ContactValueWire[];
+};
+type ContactMergePreviewResponseWire = Omit<ContactMergePreviewResponse, 'resolution'> & {
+  resolution: ContactMergeResolutionWire;
+};
+
+type ColumnMappingWire = Partial<ColumnMapping>;
+type DuplicateMatchWire = Partial<DuplicateMatch>;
+type DiscoveredCustomPropertyWire = Partial<DiscoveredCustomProperty>;
+type ImportDiagnosticWire = Partial<ImportDiagnostic>;
+type ImportScalarChangeWire = Partial<ImportScalarChange>;
+type ImportAddedValueWire = Partial<ImportAddedValue>;
+type ImportMergeDiffWire = Partial<Omit<ImportMergeDiff, 'updated' | 'added'>> & {
+  updated?: ImportScalarChangeWire[];
+  added?: ImportAddedValueWire[];
+};
+type ImportRowIssueWire = Partial<ImportRowIssue>;
+type ImportRowPreviewWire = Partial<
+  Omit<
+    ImportRowPreview,
+    'parsed_contact' | 'duplicate_match' | 'merge_diff' | 'custom_field_candidates' | 'diagnostics'
+  >
+> & {
+  duplicate_match?: DuplicateMatchWire | null;
+  merge_diff?: ImportMergeDiffWire | null;
+  custom_field_candidates?: DiscoveredCustomPropertyWire[];
+  diagnostics?: ImportDiagnosticWire[];
+};
+type ImportUploadResponseWire = Partial<
+  Omit<ImportUploadResponse, 'suggested_mappings' | 'file_diagnostics'>
+> & {
+  suggested_mappings?: ColumnMappingWire[];
+  file_diagnostics?: ImportDiagnosticWire[];
+};
+type ImportPreviewResponseWire = Partial<
+  Omit<ImportPreviewResponse, 'rows' | 'fixed_assignment' | 'file_diagnostics'>
+> & {
+  rows?: ImportRowPreviewWire[];
+  fixed_assignment?: Partial<ImportFixedAssignment>;
+  file_diagnostics?: ImportDiagnosticWire[];
+};
+type ImportResultWire = Partial<Omit<ImportResult, 'issues'>> & {
+  issues?: ImportRowIssueWire[];
+};
+type ImportRunWire = Partial<ImportRun>;
+type ImportRunDetailWire = Partial<Omit<ImportRunDetail, 'issues'>> & {
+  issues?: ImportRowIssueWire[];
+};
+// The fixed-assignment ids travel on both the preview and confirm request
+// bodies; this local spec shape pins both halves. (ApiTokenPreset and
+// ListJobRunsParams are request/preset-only with no response schema; their
+// wire names are covered by the request pins.)
+type SpecFixedAssignmentIds = {
+  assign_circle_ids?: S.ImportPreviewRequest['assign_circle_ids'];
+  assign_tag_ids?: S.ImportPreviewRequest['assign_tag_ids'];
+  row_edits?: S.ImportConfirmRequest['row_edits'];
+};
+type FixedAssignmentIdsWire = Partial<FixedAssignmentIds>;
+
+type JobRunWire = Partial<JobRun>;
+type JobRunsResponseWire = Partial<Omit<JobRunsResponse, 'job_runs'>> & {
+  job_runs?: JobRunWire[];
+};
+type JobRunHealthWire = Partial<JobRunHealth>;
+type JobRunHealthResponseWire = Omit<JobRunHealthResponse, 'jobs'> & {
+  jobs?: JobRunHealthWire[];
+};
+
+type NotificationChannelHealthWire = Partial<NotificationChannelHealth>;
+type NotificationChannelHealthResponseWire = Omit<NotificationChannelHealthResponse, 'channels'> & {
+  channels?: NotificationChannelHealthWire[];
+};
+
+type SessionWire = Partial<Session>;
+type SessionsListResponseWire = Omit<SessionsListResponse, 'sessions'> & {
+  sessions?: SessionWire[];
+};
+type RevokeOtherSessionsResponseWire = Partial<RevokeOtherSessionsResponse>;
+
+type SourceImportIssueWire = Partial<SourceImportIssue>;
+type SourceRelatedCountsWire = Partial<SourceRelatedCounts>;
+type SourceImportResultWire = Partial<SourceImportResult>;
+type SourceImportRowPreviewWire = ImportRowPreviewWire &
+  Partial<Pick<SourceImportRowPreview, 'has_photo'>> & {
+    related?: SourceRelatedCountsWire;
+  };
+// error_reason_params is narrower on the client than the spec's unknown map.
+type SourceImportStatusWire = Partial<
+  DeliberateException<SourceImportStatus, 'error_reason_params' | 'result'>
+> & {
+  result?: SourceImportResultWire;
+};
+type SourceImportPreviewResponseWire = Partial<
+  Omit<SourceImportPreviewResponse, 'rows' | 'totals' | 'loss_report'>
+> & {
+  rows?: SourceImportRowPreviewWire[];
+  totals?: SourceRelatedCountsWire;
+  loss_report?: SourceImportIssueWire[];
+};
+
+type WebhookDeliveryHealthWire = Partial<WebhookDeliveryHealth>;
+type WebhookWire = Partial<Omit<Webhook, 'delivery_health'>> & {
+  delivery_health?: WebhookDeliveryHealthWire;
+};
+type WebhookCreateResponseWire = WebhookWire & Partial<Pick<WebhookCreateResponse, 'secret'>>;
+type WebhookDeliveryWire = Partial<WebhookDelivery>;
+type RowImportActionWire = Partial<RowImportAction>;
 
 // ---------------------------------------------------------------- entities
 
@@ -218,6 +565,7 @@ export type Conformance = [
   NoDrift<ResponseDrift<DeliberateException<LifeEvent, 'type'>, S.LifeEvent>>,
   NoDrift<ResponseDrift<LifeEventSuggestion, S.LifeEventSuggestion>>,
   NoDrift<ResponseDrift<Circle, S.Circle>>,
+  NoDrift<ResponseDrift<SavedContactView, S.SavedContactView>>,
   // Standing shares (ADR 0042, issue #2292). Partial<> on purpose: the spec's
   // share-grant schemas carry no `required:` list (adding one is a MAINT-02
   // "became required" baseline break), but every field below is emitted without
@@ -245,6 +593,12 @@ export type Conformance = [
   NoDrift<ResponseDrift<Tag, S.Tag>>,
   NoDrift<ResponseDrift<ContactTag, S.ContactTag>>,
   NoDrift<ResponseDrift<Household, S.Household>>,
+  NoDrift<ResponseDrift<ApplyHouseholdAddressInput, S.ApplyHouseholdAddressInput>>,
+  NoDrift<ResponseDrift<ApplyHouseholdAddressMember, S.ApplyHouseholdAddressMember>>,
+  NoDrift<
+    ResponseDrift<ApplyHouseholdAddressSensitiveSource, S.ApplyHouseholdAddressSensitiveSource>
+  >,
+  NoDrift<ResponseDrift<ApplyHouseholdAddressResponse, S.ApplyHouseholdAddressResponse>>,
   // Issue #2301: reusable entities (ADR 0043).
   NoDrift<ResponseDrift<Entity, S.Entity>>,
   NoDrift<ResponseDrift<EntityListResponse, S.EntityListResponse>>,
@@ -349,6 +703,87 @@ export type Conformance = [
   NoDrift<ResponseDrift<GeoPulsePhotoSuggestion, S.GeoPulsePhotoSuggestion>>,
   NoDrift<ResponseDrift<GeoPulseStaySuggestion, S.GeoPulseStaySuggestion>>,
   NoDrift<ResponseDrift<GeoPulseSuggestionsResponse, S.GeoPulseSuggestionsResponse>>,
+  // Issue #3506: first batch of unpinned modules (search, graph, users,
+  // contact shares, system events, audit). See the wire-shape block above.
+  NoDrift<ResponseDrift<SearchContactHit, S.SearchContactHit>>,
+  NoDrift<ResponseDrift<Partial<SearchNoteHit>, S.SearchNoteHit>>,
+  NoDrift<ResponseDrift<Partial<SearchActivityHit>, S.SearchActivityHit>>,
+  NoDrift<ResponseDrift<Partial<SearchEntityHit>, S.SearchEntityHit>>,
+  NoDrift<ResponseDrift<Partial<SearchResultWire>, S.SearchResult>>,
+  NoDrift<ResponseDrift<GraphNodeWire, S.GraphNode>>,
+  NoDrift<ResponseDrift<GraphEdgeWire, S.GraphEdge>>,
+  NoDrift<ResponseDrift<Partial<GraphResponseWire>, S.GraphResponse>>,
+  NoDrift<ResponseDrift<GraphChainStep, S.GraphChainStep>>,
+  NoDrift<ResponseDrift<GraphChain, S.GraphChain>>,
+  NoDrift<ResponseDrift<GraphConnectionsResponse, S.GraphConnectionsResponse>>,
+  NoDrift<ResponseDrift<TwoFactorStatus, S.TwoFactorStatusResponse>>,
+  NoDrift<ResponseDrift<TwoFactorSetupResult, S.TwoFactorSetupResponse>>,
+  NoDrift<ResponseDrift<Partial<RecoveryCodesResult>, S.TwoFactorConfirmResponse>>,
+  NoDrift<ResponseDrift<ContactShare, S.ContactShare>>,
+  NoDrift<ResponseDrift<ContactShareInput, S.ContactShareInput>>,
+  NoDrift<ResponseDrift<ContactShareListResponse, S.ContactShareListResponse>>,
+  NoDrift<ResponseDrift<Partial<UserDirectoryEntry>, SpecUserDirectoryEntry>>,
+  NoDrift<ResponseDrift<SystemEvent, S.SystemEvent>>,
+  NoDrift<ResponseDrift<SystemEventsResponse, SpecSystemEventsResponse>>,
+  NoDrift<ResponseDrift<AuditEventWire, S.AuditEvent>>,
+  NoDrift<ResponseDrift<Partial<AuditEventsResponseWire>, SpecAuditEventsResponse>>,
+  // Issue #3507: second batch of unpinned modules (API tokens, duplicates,
+  // contact merge, import/source import, notification health, job runs,
+  // webhooks, sessions). See the wire-shape block above.
+  NoDrift<ResponseDrift<ApiTokenWire, S.ApiTokenResponse>>,
+  NoDrift<ResponseDrift<ApiTokenCreateResponseWire, S.ApiTokenCreateResponse>>,
+  NoDrift<ResponseDrift<ApiTokensListResponseWire, { tokens?: S.ApiTokenResponse[] }>>,
+  NoDrift<ResponseDrift<RevokeAllApiTokensResponseWire, { revoked?: number }>>,
+  NoDrift<ResponseDrift<DuplicatePairDTO, S.DuplicatePair>>,
+  NoDrift<ResponseDrift<DuplicatePairsResponseWire, S.DuplicatePairsResponse>>,
+  NoDrift<ResponseDrift<ContactMergeFieldConflict, S.ContactMergeFieldConflict>>,
+  NoDrift<ResponseDrift<ContactMergeAssociationCounts, S.ContactMergeAssociationCounts>>,
+  NoDrift<ResponseDrift<ContactMergeResolutionWire, S.ContactMergeResolution>>,
+  NoDrift<ResponseDrift<ContactMergePreviewResponseWire, S.ContactMergePreviewResponse>>,
+  NoDrift<ResponseDrift<ColumnMappingWire, S.ColumnMapping>>,
+  NoDrift<ResponseDrift<DuplicateMatchWire, S.DuplicateMatch>>,
+  NoDrift<ResponseDrift<DiscoveredCustomPropertyWire, S.DiscoveredProperty>>,
+  NoDrift<ResponseDrift<ImportDiagnosticWire, S.Diagnostic>>,
+  NoDrift<ResponseDrift<ImportScalarChangeWire, S.ImportScalarChange>>,
+  NoDrift<ResponseDrift<ImportAddedValueWire, S.ImportAddedValue>>,
+  NoDrift<ResponseDrift<ImportMergeDiffWire, S.ImportMergeDiff>>,
+  NoDrift<ResponseDrift<ImportRowIssueWire, S.ImportRowIssue>>,
+  NoDrift<ResponseDrift<ImportRowPreviewWire, S.ImportRowPreview>>,
+  NoDrift<ResponseDrift<ImportUploadResponseWire, S.ImportUploadResponse>>,
+  NoDrift<ResponseDrift<ImportPreviewResponseWire, S.ImportPreviewResponse>>,
+  NoDrift<ResponseDrift<ImportResultWire, S.ImportResult>>,
+  NoDrift<ResponseDrift<ImportRunWire, S.ImportRun>>,
+  NoDrift<ResponseDrift<ImportRunDetailWire, S.ImportRunDetail>>,
+  NoDrift<ResponseDrift<FixedAssignmentIdsWire, SpecFixedAssignmentIds>>,
+  NoDrift<ResponseDrift<ImportFieldMapping, S.ImportFieldMapping>>,
+  NoDrift<ResponseDrift<ImportRowEdit, S.ImportRowEdit>>,
+  NoDrift<ResponseDrift<RowImportActionWire, S.RowImportAction>>,
+  NoDrift<ResponseDrift<JobRunWire, S.JobRun>>,
+  NoDrift<ResponseDrift<JobRunsResponseWire, { job_runs?: S.JobRun[]; total?: number }>>,
+  NoDrift<ResponseDrift<JobRunHealthWire, S.JobRunHealth>>,
+  NoDrift<ResponseDrift<JobRunHealthResponseWire, { jobs?: S.JobRunHealth[] }>>,
+  NoDrift<ResponseDrift<NotificationChannelHealth, S.NotificationChannelHealth>>,
+  NoDrift<
+    ResponseDrift<
+      NotificationChannelHealthResponseWire,
+      { channels?: S.NotificationChannelHealth[] }
+    >
+  >,
+  NoDrift<ResponseDrift<SourceImportIssueWire, S.MonicaImportIssue>>,
+  NoDrift<ResponseDrift<SourceRelatedCountsWire, S.MonicaRowRelatedCounts>>,
+  NoDrift<ResponseDrift<SourceImportResultWire, S.MonicaImportResult>>,
+  NoDrift<ResponseDrift<SourceImportRowPreviewWire, S.MonicaImportRowPreview>>,
+  NoDrift<ResponseDrift<SourceImportStatusWire, S.MonicaImportStatus>>,
+  NoDrift<ResponseDrift<SourceImportPreviewResponseWire, S.MonicaPreviewResponse>>,
+  NoDrift<ResponseDrift<SessionWire, S.SessionResponse>>,
+  NoDrift<ResponseDrift<SessionsListResponseWire, { sessions?: S.SessionResponse[] }>>,
+  NoDrift<ResponseDrift<RevokeOtherSessionsResponseWire, { message?: string; revoked?: number }>>,
+  NoDrift<
+    ResponseDrift<WebhookDeliveryHealthWire, NonNullable<S.WebhookResponse['delivery_health']>>
+  >,
+  NoDrift<ResponseDrift<WebhookWire, S.WebhookResponse>>,
+  NoDrift<ResponseDrift<WebhookCreateResponseWire, S.WebhookCreateResponse>>,
+  NoDrift<ResponseDrift<WebhookDeliveryWire, S.WebhookDeliveryResponse>>,
 ];
 
 // ---------------------------------------------------------------- enums
@@ -362,6 +797,14 @@ export type EnumConformance = [
   Assert<SameMembers<(typeof GIFT_STATUSES)[number], Defined<S.Gift['status']>>>,
   Assert<SameMembers<(typeof LIFE_EVENT_CATEGORIES)[number], Defined<S.LifeEvent['category']>>>,
   Assert<SameMembers<(typeof HOUSEHOLD_TYPES)[number], Defined<S.Household['type']>>>,
+  Assert<
+    SameMembers<
+      (typeof HOUSEHOLD_APPLY_MODES)[number],
+      NonNullable<S.ApplyHouseholdAddressInput['mode']>
+    >
+  >,
+  Assert<SameMembers<HouseholdApplyMode, NonNullable<S.ApplyHouseholdAddressInput['mode']>>>,
+  Assert<SameMembers<HouseholdApplyOutcome, S.ApplyHouseholdAddressMember['outcome']>>,
   Assert<SameMembers<(typeof TIMELINE_TYPES)[number], S.TimelineItem['type']>>,
   Assert<SameMembers<OccasionEventRSVP, Defined<S.OccasionEventAttendee['rsvp']>>>,
   Assert<SameMembers<OccasionSensitivity, Defined<S.OccasionObligation['sensitivity']>>>,
@@ -376,5 +819,61 @@ export type EnumConformance = [
   Assert<SameMembers<ShareGrantStatus, Defined<S.ShareGrantOwnerView['status']>>>,
   Assert<
     SameMembers<ShareGrantRevokedReason, NonNullable<S.ShareGrantOwnerView['revoked_reason']>>
+  >,
+  // Issue #3506: system-event tokens are an exact mirror.
+  Assert<SameMembers<SystemEventType, Defined<S.SystemEvent['event_type']>>>,
+  Assert<SameMembers<SystemEventSeverity, Defined<S.SystemEvent['severity']>>>,
+  Assert<SameMembers<SystemEventResult, Defined<S.SystemEvent['result']>>>,
+  // Audit tokens the web client does not render yet are excluded by name, not
+  // widened: any other spec addition still fails this line (see register).
+  Assert<
+    SameMembers<
+      AuditEntityType,
+      Exclude<Defined<S.AuditEvent['entity_type']>, 'share_grant' | 'contact_share' | 'device_auth'>
+    >
+  >,
+  Assert<
+    SameMembers<
+      AuditOperation,
+      Exclude<
+        Defined<S.AuditEvent['operation']>,
+        | 'two_factor_admin_reset'
+        | 'webauthn_register'
+        | 'webauthn_revoke'
+        | 'accept'
+        | 'decline'
+        | 'expire'
+        | 'reconfirm'
+      >
+    >
+  >,
+  // Issue #3507: second batch token mirrors.
+  Assert<SameMembers<ApiTokenAccessScope, NonNullable<S.ApiTokenInput['scopes']>[number]>>,
+  // The input enum is the constrained subset; `custom` is the legacy response-only value.
+  Assert<SameMembers<Exclude<ApiTokenScope, 'custom'>, Defined<S.ApiTokenInput['scope']>>>,
+  Assert<SameMembers<DuplicateReason, S.DuplicatePair['reasons'][number]>>,
+  Assert<SameMembers<ImportRun['format'], Defined<S.ImportRun['format']>>>,
+  Assert<SameMembers<ImportRowIssue['status'], Defined<S.ImportRowIssue['status']>>>,
+  Assert<SameMembers<ImportFieldMapping['action'], S.ImportFieldMapping['action']>>,
+  Assert<
+    SameMembers<
+      NonNullable<ImportRowPreview['suggested_action']>,
+      NonNullable<S.ImportRowPreview['suggested_action']>
+    >
+  >,
+  Assert<SameMembers<ImportDiagnostic['severity'], Defined<S.Diagnostic['severity']>>>,
+  Assert<SameMembers<NotificationChannelName, Defined<S.NotificationChannelHealth['channel']>>>,
+  Assert<SameMembers<NotificationChannelStatus, Defined<S.NotificationChannelHealth['status']>>>,
+  Assert<SameMembers<JobRunResult, Defined<S.JobRun['result']>>>,
+  Assert<SameMembers<JobRunTrigger, Defined<S.JobRun['trigger']>>>,
+  Assert<SameMembers<JobRunStatus, Defined<S.JobRunHealth['status']>>>,
+  Assert<SameMembers<SourceImportIssueCategory, Defined<S.MonicaImportIssue['category']>>>,
+  Assert<SameMembers<RowSourceAction, S.RowImportAction['action']>>,
+  // The spec has not caught up with the two Meerkat parsing phases (#3456).
+  Assert<
+    SameMembers<
+      SourceImportPhase,
+      Defined<S.MonicaImportStatus['phase']> | 'parsing_database' | 'mapping'
+    >
   >,
 ];

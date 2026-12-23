@@ -18,7 +18,7 @@ func TestGetGraphConnections(t *testing.T) {
 	router.GET("/graph/connections", GetGraphConnections)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	john := models.Contact{UserID: user.ID, Firstname: "John"}
 	sister := models.Contact{UserID: user.ID, Firstname: "Sister"}
@@ -82,7 +82,7 @@ func TestGetGraphConnections_ValidationErrors(t *testing.T) {
 
 	// Non-integer depth.
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	contact := models.Contact{UserID: user.ID, Firstname: "Alice"}
 	require.NoError(t, db.Create(&contact).Error)
 	w2 := doGet(t, router, "/graph/connections?from="+contact.VCardUID+"&depth=abc")
@@ -94,7 +94,7 @@ func TestGetGraphConnections_ValidationErrors(t *testing.T) {
 
 	// Depth beyond the cap is rejected (not run).
 	var user2 models.User
-	db.First(&user2)
+	require.NoError(t, db.First(&user2).Error)
 	c2 := models.Contact{UserID: user2.ID, Firstname: "Carol"}
 	require.NoError(t, db.Create(&c2).Error)
 	w4 := doGet(t, router, "/graph/connections?from="+c2.VCardUID+"&depth=6")
@@ -106,7 +106,7 @@ func TestGetGraphConnections_SynonymRelationFilter(t *testing.T) {
 	router.GET("/graph/connections", GetGraphConnections)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	john := models.Contact{UserID: user.ID, Firstname: "John"}
 	brother := models.Contact{UserID: user.ID, Firstname: "Brother"}

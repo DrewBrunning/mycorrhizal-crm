@@ -143,7 +143,10 @@ fun OccasionListsActions(
             }
         }
         AppCard(
-            modifier = Modifier.fillMaxWidth().clickable(onClick = onOpenShoppingList).focusRing()
+            modifier = Modifier
+                .fillMaxWidth()
+                .focusRing(MaterialTheme.shapes.medium)
+                .clickable(onClick = onOpenShoppingList)
         ) {
             Row(
                 modifier = Modifier.padding(16.dp),
@@ -364,7 +367,12 @@ private fun occasionWindowLabel(days: Int): String {
 
 @Composable
 private fun GiftShoppingRow(item: GiftShoppingItem, onClick: () -> Unit) {
-    AppCard(modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).focusRing()) {
+    AppCard(
+        modifier = Modifier
+            .fillMaxWidth()
+            .focusRing(MaterialTheme.shapes.medium)
+            .clickable(onClick = onClick)
+    ) {
         Row(
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,

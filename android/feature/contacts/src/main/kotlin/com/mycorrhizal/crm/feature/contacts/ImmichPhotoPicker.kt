@@ -41,6 +41,7 @@ import com.mycorrhizal.crm.model.network.ImmichAssetSummary
 import com.mycorrhizal.crm.model.network.ImmichPerson
 import com.mycorrhizal.crm.ui.LocalServerUrl
 import com.mycorrhizal.crm.ui.R
+import com.mycorrhizal.crm.ui.components.FocusRingPlacement
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
 import com.mycorrhizal.crm.ui.components.focusRing
 
@@ -151,6 +152,7 @@ private fun ImmichPersonSearchStep(
                                         style = MaterialTheme.typography.bodyLarge,
                                         modifier = Modifier
                                             .fillMaxWidth()
+                                            .focusRing(placement = FocusRingPlacement.Row)
                                             .clickable { onLink(person) }
                                             .padding(vertical = 10.dp)
                                     )
@@ -171,7 +173,6 @@ private fun ImmichPersonSearchStep(
     )
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ImmichAssetGridStep(
     contactUid: String,
@@ -180,62 +181,11 @@ private fun ImmichAssetGridStep(
     onPick: (String?) -> Unit,
     onDismiss: () -> Unit
 ) {
-    val serverOrigin = LocalServerUrl.current
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.immich_photo_picker_title)) },
         text = {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 400.dp)
-                    .verticalScroll(rememberScrollState())
-            ) {
-                when {
-                    loading -> Box(
-                        modifier = Modifier.fillMaxWidth().padding(24.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        CircularProgressIndicator()
-                    }
-
-                    assets.isEmpty() -> Text(
-                        text = stringResource(R.string.immich_photo_picker_no_photos),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(vertical = 8.dp)
-                    )
-
-                    else -> {
-                        // The linked person's own photo, always first.
-                        ImmichPhotoCell(
-                            url = resolvePhotoUri(
-                                "/api/v1/immich/contacts/$contactUid/thumbnail",
-                                serverOrigin
-                            ),
-                            contentDescription = stringResource(
-                                R.string.immich_photo_picker_primary_desc
-                            ),
-                            onClick = { onPick(null) }
-                        )
-                        Spacer(Modifier.height(8.dp))
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            assets.forEach { asset ->
-                                ImmichPhotoCell(
-                                    url = resolvePhotoUri(
-                                        "/api/v1/immich/contacts/$contactUid/assets/${asset.id}/image",
-                                        serverOrigin
-                                    ),
-                                    contentDescription = stringResource(
-                                        R.string.immich_photo_picker_photo_desc
-                                    ),
-                                    onClick = { onPick(asset.id) }
-                                )
-                            }
-                        }
-                    }
-                }
-            }
+            ImmichAssetGrid(contactUid, assets, loading, onPick)
         },
         confirmButton = {},
         dismissButton = {
@@ -247,6 +197,73 @@ private fun ImmichAssetGridStep(
     )
 }
 
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun ImmichAssetGrid(
+    contactUid: String,
+    assets: List<ImmichAssetSummary>,
+    loading: Boolean,
+    onPick: (String?) -> Unit
+) {
+    val serverOrigin = LocalServerUrl.current
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(max = 400.dp)
+            .verticalScroll(rememberScrollState())
+            // Room for the top and bottom photos' focus ring, which the scroll clips.
+            .padding(vertical = 6.dp)
+    ) {
+        when {
+            loading -> Box(
+                modifier = Modifier.fillMaxWidth().padding(24.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                CircularProgressIndicator()
+            }
+
+            assets.isEmpty() -> Text(
+                text = stringResource(R.string.immich_photo_picker_no_photos),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(vertical = 8.dp)
+            )
+
+            else -> {
+                // The linked person's own photo, always first.
+                ImmichPhotoCell(
+                    url = resolvePhotoUri(
+                        "/api/v1/immich/contacts/$contactUid/thumbnail",
+                        serverOrigin
+                    ),
+                    contentDescription = stringResource(
+                        R.string.immich_photo_picker_primary_desc
+                    ),
+                    onClick = { onPick(null) }
+                )
+                Spacer(Modifier.height(8.dp))
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    assets.forEach { asset ->
+                        ImmichPhotoCell(
+                            url = resolvePhotoUri(
+                                "/api/v1/immich/contacts/$contactUid/assets/${asset.id}/image",
+                                serverOrigin
+                            ),
+                            contentDescription = stringResource(
+                                R.string.immich_photo_picker_photo_desc
+                            ),
+                            onClick = { onPick(asset.id) }
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun ImmichPhotoCell(url: String?, contentDescription: String, onClick: () -> Unit) {
     AsyncImage(
@@ -255,6 +272,7 @@ private fun ImmichPhotoCell(url: String?, contentDescription: String, onClick: (
         contentScale = ContentScale.Crop,
         modifier = Modifier
             .size(96.dp)
+            .focusRing(RoundedCornerShape(8.dp))
             .clip(RoundedCornerShape(8.dp))
             .background(MaterialTheme.colorScheme.surfaceVariant)
             .clickable(onClick = onClick)

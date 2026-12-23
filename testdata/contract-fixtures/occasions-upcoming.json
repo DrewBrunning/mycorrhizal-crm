@@ -1,0 +1,22 @@
+{
+  "days": 30,
+  "occasions": [
+    {
+      "contact_id": 11,
+      "contact_name": "Fixture Primary",
+      "date": "2026-12-15",
+      "days_until": 6,
+      "label": "Birthday",
+      "source": "birthday"
+    },
+    {
+      "contact_id": 12,
+      "contact_name": "Fixture Sibling",
+      "date": "2026-12-20",
+      "days_until": 11,
+      "kind": "card",
+      "label": "Holiday card",
+      "source": "obligation"
+    }
+  ]
+}

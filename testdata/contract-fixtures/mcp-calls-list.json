@@ -1,0 +1,36 @@
+{
+  "items": [
+    {
+      "api_token_id": 3,
+      "created_at": "2026-12-08T10:15:00Z",
+      "credential_kind": "api_token",
+      "duration_ms": 18,
+      "id": 12,
+      "operation": "searchAll",
+      "params_truncated": false,
+      "reason_code": "",
+      "request_id": "7f0c2a64-3e8f-4b53-9d0e-5a1f6c0d9e11",
+      "response_truncated": false,
+      "result": "succeeded",
+      "token_name": "Claude Desktop",
+      "tool": "search_contacts"
+    },
+    {
+      "api_token_id": null,
+      "created_at": "2026-12-08T10:20:00Z",
+      "credential_kind": "session",
+      "duration_ms": 4,
+      "id": 13,
+      "operation": "getContact",
+      "params_truncated": false,
+      "reason_code": "not_found",
+      "request_id": null,
+      "response_truncated": false,
+      "result": "refused",
+      "token_name": "",
+      "tool": "get_contact"
+    }
+  ],
+  "limit": 25,
+  "next_cursor": ""
+}

@@ -2,6 +2,7 @@ import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, type Mock, test, vi } from 'vitest';
+import { silenceAppConsoleErrors } from '../testSupport/consoleErrors';
 import '../i18n/config';
 import { ApiError } from '../api/client';
 import {
@@ -90,7 +91,7 @@ beforeEach(() => {
   }
   vi.mocked(updateSelfContact).mockResolvedValue(undefined);
   vi.mocked(fetchAndCacheUserInfo).mockResolvedValue(null);
-  vi.spyOn(console, 'error').mockImplementation(() => {});
+  silenceAppConsoleErrors();
   confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true);
   alertSpy = vi.spyOn(window, 'alert').mockImplementation(() => {});
   setRecord = vi.fn();

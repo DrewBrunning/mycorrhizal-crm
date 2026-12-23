@@ -8,10 +8,25 @@ import com.mycorrhizal.crm.model.network.NoteInput
 enum class NotesScope { ALL, UNFILED }
 
 /** A page of `GET /notes`, with its T17 cursor-pagination state and the total for the scope. */
-data class UnfiledNotesPage(val notes: List<Note>, val nextCursor: String?, val total: Int)
+data class UnfiledNotesPage(
+    val notes: List<Note>,
+    val nextCursor: String?,
+    val total: Int,
+    /** ADR 0048: rows came from the offline mirror after a connectivity failure. */
+    val servedFromCache: Boolean = false,
+    /** ISO-8601 instant of the last successful sync, when [servedFromCache]. */
+    val lastSyncedAt: String? = null
+)
 
 /** A page of one contact's notes (M19), with its T17 cursor-pagination state. */
-data class ContactNotesPage(val notes: List<Note>, val nextCursor: String?)
+data class ContactNotesPage(
+    val notes: List<Note>,
+    val nextCursor: String?,
+    /** ADR 0048: rows came from the offline mirror after a connectivity failure. */
+    val servedFromCache: Boolean = false,
+    /** ISO-8601 instant of the last successful sync, when [servedFromCache]. */
+    val lastSyncedAt: String? = null
+)
 
 /**
  * Note data access. Online-first: writes go to the server and the returned

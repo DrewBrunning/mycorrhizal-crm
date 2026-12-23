@@ -261,6 +261,9 @@ type MappedCircle struct {
 	// #1995); other sources leave them empty.
 	Description string
 	Color       string
+	// BirthdayFilter is the account bundle's "selected in the birthday filter"
+	// flag (issue #3441); other sources leave it false.
+	BirthdayFilter bool
 }
 
 // MappedTag is one attribute with tagged plan contacts.
@@ -308,16 +311,21 @@ type ImportSourcePlan struct {
 	// (issue #1997; account bundle only). The engine adopts true only while the
 	// destination user is still on the default (off).
 	HideEmptyFields bool
-	Relationships   []MappedRelationship
-	Notes           []MappedNote
-	Activities      []MappedActivity
-	Reminders       []MappedReminder
-	Gifts           []MappedGift
-	Preferences     []MappedPreference
-	Households      []MappedHousehold
-	Circles         []MappedCircle
-	Tags            []MappedTag
-	CustomFields    []MappedCustomField
+	// BirthdayFilterMode is the source account's upcoming-birthdays filter mode
+	// (issue #3441; account bundle only): include or exclude, else empty. The
+	// engine adopts it, with the circles flagged BirthdayFilter, only while the
+	// destination is still on "all".
+	BirthdayFilterMode string
+	Relationships      []MappedRelationship
+	Notes              []MappedNote
+	Activities         []MappedActivity
+	Reminders          []MappedReminder
+	Gifts              []MappedGift
+	Preferences        []MappedPreference
+	Households         []MappedHousehold
+	Circles            []MappedCircle
+	Tags               []MappedTag
+	CustomFields       []MappedCustomField
 
 	// The account bundle (issue #1259) extends the plan to the remaining
 	// user-authored entities the original Meerkat/Monica mappings did not
@@ -1236,12 +1244,24 @@ func importHouseholds(tx *gorm.DB, userID uint, plan *ImportSourcePlan, imported
 func importCircles(tx *gorm.DB, userID uint, plan *ImportSourcePlan, imported map[string]bool,
 	uidOf func(string, SourceRef) (string, bool), ids importIDMap, skipImported func(string, SourceRef) bool, report *ImportReport,
 ) error {
+	// Birthday filter (issue #3441): adopted only while the destination is
+	// still on "all", so an import never changes a filter chosen there. The
+	// circles are new rows here, so the flag is set as each is created.
+	adoptFilter := false
+	if plan.BirthdayFilterMode == models.BirthdayFilterModeInclude || plan.BirthdayFilterMode == models.BirthdayFilterModeExclude {
+		var destMode string
+		if err := tx.Model(&models.User{}).Where("id = ?", userID).Select("birthday_filter_mode").Scan(&destMode).Error; err != nil { // # pragma: no cover — defensive error handling, unreachable in a healthy migrated schema
+			return err
+		}
+		adoptFilter = destMode == models.BirthdayFilterModeAll
+	}
+	flagged := 0
 	for _, c := range plan.Circles {
 		record := c.Ref.String()
 		if skipImported(record, c.Ref) {
 			continue
 		}
-		circle := models.Circle{UserID: userID, Name: c.Name, Description: c.Description}
+		circle := models.Circle{UserID: userID, Name: c.Name, Description: c.Description, BirthdayFilter: adoptFilter && c.BirthdayFilter}
 		if models.IsValidCircleColor(c.Color) {
 			circle.Color = c.Color
 		}
@@ -1265,6 +1285,17 @@ func importCircles(tx *gorm.DB, userID uint, plan *ImportSourcePlan, imported ma
 		ids.remember(c.Ref, circle.ID)
 		report.CirclesCreated++
 		imported[c.Ref.ExternalID] = true
+		if circle.BirthdayFilter {
+			flagged++
+		}
+	}
+	// Adopt the mode only when at least one selected circle landed, so an
+	// "only these circles" filter can never silently hide everyone.
+	if adoptFilter && flagged > 0 {
+		if err := tx.Model(&models.User{}).Where("id = ? AND birthday_filter_mode = ?", userID, models.BirthdayFilterModeAll).
+			UpdateColumn("birthday_filter_mode", plan.BirthdayFilterMode).Error; err != nil { // # pragma: no cover — defensive error handling, unreachable in a healthy migrated schema
+			return err
+		}
 	}
 	return nil
 }

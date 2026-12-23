@@ -19,6 +19,10 @@
 //     masking — see note_controller.go GetNote) or a 403 is the expected
 //     answer. A 2xx is an authorization gap, and a 5xx is a crash — both fail
 //     the run.
+//  5. A scoped-looking status is not enough for a write: after every cross-
+//     account PUT/PATCH/DELETE, B re-reads the resource and the run fails if
+//     the row is gone or any creation-time field changed. A 404 that still
+//     mutates B's row is an authorization gap, not a pass.
 //
 // It drives the real HTTP surface (not an in-process harness) via a base URL
 // (BOLACHECK_BASE_URL, default http://localhost:7300), so it runs against the
@@ -34,6 +38,7 @@ import (
 	"net/http"
 	"net/http/cookiejar"
 	"os"
+	"reflect"
 	"strconv"
 	"strings"
 	"time"
@@ -122,6 +127,14 @@ func run(getenv func(string) string) error {
 		if err != nil {
 			return fmt.Errorf("B create %s: %w", p.name, err)
 		}
+		resourcePath := fmt.Sprintf(p.accesses[0].path, id)
+		var creationState []byte
+		if hasWriteAccess(p.accesses) {
+			creationState, err = readVictimState(clientB, cfg.baseURL, resourcePath)
+			if err != nil {
+				return fmt.Errorf("B read back new %s: %w", p.name, err)
+			}
+		}
 		for _, a := range p.accesses {
 			checked++
 			path := fmt.Sprintf(a.path, id)
@@ -132,6 +145,26 @@ func run(getenv func(string) string) error {
 			if verdict, ok := classify(status); !ok {
 				violations = append(violations,
 					fmt.Sprintf("%s: %s %s -> %d (%s)", p.name, a.method, path, status, verdict))
+			}
+			if !isWrite(a.method) {
+				continue
+			}
+			// The status alone is not enough: a handler can mask existence
+			// with a 404 while still mutating (or deleting) the victim's row.
+			current, victimStatus, err := doJSON(clientB, http.MethodGet, cfg.baseURL+path, nil)
+			if err != nil {
+				return fmt.Errorf("B read back %s after %s: %w", p.name, a.method, err)
+			}
+			if victimStatus != http.StatusOK {
+				violations = append(violations,
+					fmt.Sprintf("%s: %s %s -> %d but victim GET returned %d (row removed or unreadable)",
+						p.name, a.method, path, status, victimStatus))
+				continue
+			}
+			if field, changed := creationFieldChange(creationState, current); changed {
+				violations = append(violations,
+					fmt.Sprintf("%s: %s %s -> %d but victim row changed at %s",
+						p.name, a.method, path, status, field))
 			}
 		}
 	}
@@ -160,6 +193,106 @@ func classify(status int) (string, bool) {
 	default:
 		return "cross-account access returned an unexpected status (probe may be malformed)", false
 	}
+}
+
+// isWrite reports whether a cross-account attempt changes server state (and so
+// needs the victim-state read-back).
+func isWrite(method string) bool {
+	switch method {
+	case http.MethodPut, http.MethodPatch, http.MethodDelete:
+		return true
+	default:
+		return false
+	}
+}
+
+// hasWriteAccess reports whether any attempt in the probe mutates state.
+func hasWriteAccess(accesses []access) bool {
+	for _, a := range accesses {
+		if isWrite(a.method) {
+			return true
+		}
+	}
+	return false
+}
+
+// readVictimState GETs path as the victim (B) and returns the response body. A
+// non-200 here means B cannot read the resource the sweep is about to assert on,
+// so the run cannot produce a trustworthy verdict.
+func readVictimState(client *http.Client, base, path string) ([]byte, error) {
+	b, status, err := doJSON(client, http.MethodGet, base+path, nil)
+	if err != nil {
+		return nil, err
+	}
+	if status != http.StatusOK {
+		return nil, fmt.Errorf("GET %s -> %d: %s", path, status, truncate(b, 200))
+	}
+	return b, nil
+}
+
+// creationFieldChange compares B's view of the resource immediately after
+// creation with its state after an intruder write. It reports the dot-path of
+// the first creation-time field whose value changed. Fields added by the later
+// read are ignored: the assertion is that the creation-time state is intact, not
+// that the read schema is byte-identical.
+func creationFieldChange(created, current []byte) (string, bool) {
+	var c, n any
+	if err := json.Unmarshal(created, &c); err != nil {
+		return "<creation snapshot unreadable>", true
+	}
+	if err := json.Unmarshal(current, &n); err != nil {
+		return "<victim response unreadable>", true
+	}
+	return diffValues("", c, n)
+}
+
+// diffValues walks the creation-time value and reports the first path where the
+// current value differs or is missing.
+func diffValues(path string, created, current any) (string, bool) {
+	switch c := created.(type) {
+	case map[string]any:
+		cur, ok := current.(map[string]any)
+		if !ok {
+			return pathOrRoot(path), true
+		}
+		for k, cv := range c {
+			p := k
+			if path != "" {
+				p = path + "." + k
+			}
+			nv, ok := cur[k]
+			if !ok {
+				return p, true
+			}
+			if field, changed := diffValues(p, cv, nv); changed {
+				return field, true
+			}
+		}
+		return "", false
+	case []any:
+		cur, ok := current.([]any)
+		if !ok || len(cur) != len(c) {
+			return pathOrRoot(path), true
+		}
+		for i := range c {
+			if field, changed := diffValues(fmt.Sprintf("%s[%d]", path, i), c[i], cur[i]); changed {
+				return field, true
+			}
+		}
+		return "", false
+	default:
+		if !reflect.DeepEqual(created, current) {
+			return pathOrRoot(path), true
+		}
+		return "", false
+	}
+}
+
+func pathOrRoot(path string) string {
+	if path == "" {
+		return "<root>"
+	}
+	return path
 }
 
 // buildProbes returns the tracked entities. B's contact is the anchor for

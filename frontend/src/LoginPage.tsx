@@ -2,9 +2,10 @@ import KeyIcon from '@mui/icons-material/Key';
 import { Alert, Box, Button, Divider, Paper, Stack, TextField, Typography } from '@mui/material';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useNavigate, useSearchParams } from 'react-router';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { notifySessionRestored } from './api/sessionExpiry';
 import {
+  consumeOidcReturnPath,
   isAuthenticated,
   login2FA,
   loginUser,
@@ -19,8 +20,10 @@ import { useDocumentTitle } from './hooks/useDocumentTitle';
 import { useErrorAlertFocus } from './hooks/useErrorAlertFocus';
 import { useOIDCConfig } from './hooks/useOIDCConfig';
 import i18n from './i18n/config';
+import { requestPasskeyOffer } from './passkeyOffer';
 import { initializeTimeFormatFromBackend } from './timeFormat';
 import { getErrorMessageOr } from './utils/errorHandler';
+import { safeReturnPath } from './utils/returnPath';
 import { isCeremonyCancelled, isWebAuthnSupported } from './webauthnCeremony';
 
 type LoginPageProps = {
@@ -32,20 +35,35 @@ const OIDC_ERROR_MAP: Record<string, string> = {
   oidc_no_account: 'login.oidcNoAccount',
   oidc_no_email: 'login.oidcNoEmail',
   oidc_error: 'login.oidcError',
+  // GHSA-vc54-fx27-hrjw: email-linking refused onto a 2FA account, and the
+  // native client's fail-closed step-up code (shared so the web shows it too).
+  oidc_link_requires_sign_in: 'login.oidcLinkRequiresSignIn',
+  oidc_second_factor_required: 'login.oidcSecondFactorRequired',
 };
 
 export default function LoginPage({ setToken }: LoginPageProps) {
   const { t } = useTranslation();
   useDocumentTitle(t('login.title'));
   const [searchParams] = useSearchParams();
+  const location = useLocation();
+  const locationPath = `${location.pathname}${location.search}${location.hash}`;
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
+  // GHSA-vc54-fx27-hrjw: a single-factor SSO sign-in to an account with a
+  // local second factor is redirected here with ?second_factor=<methods> and
+  // a 2fa_pending cookie, so the page opens on the 2FA step directly.
+  const ssoSecondFactor = searchParams.get('second_factor');
+  const ssoMethods = ssoSecondFactor === null ? null : ssoSecondFactor.split(',');
   // N8: "credentials" → password verified, waiting on the 2FA code.
-  const [step, setStep] = useState<'credentials' | 'twoFactor'>('credentials');
+  const [step, setStep] = useState<'credentials' | 'twoFactor'>(
+    ssoMethods ? 'twoFactor' : 'credentials',
+  );
   // Issue #594: a passkey is an alternative action inside the twoFactor step,
   // offered only when the account has one enrolled (/login's `methods`).
-  const [passkeyAvailable, setPasskeyAvailable] = useState(false);
+  const [passkeyAvailable, setPasskeyAvailable] = useState(
+    () => Boolean(ssoMethods?.includes('webauthn')) && isWebAuthnSupported(),
+  );
   // #192: moves keyboard focus to the error Alert whenever a new one is
   // reported (including an OIDC redirect error present on first load) --
   // see useErrorAlertFocus for why a plain useState+useEffect isn't enough.
@@ -59,15 +77,22 @@ export default function LoginPage({ setToken }: LoginPageProps) {
   const oidcConfig = useOIDCConfig();
   const passwordlessPasskeyAvailable = isWebAuthnSupported();
 
-  const finishLogin = async ({
-    language,
-    date_format,
-    time_format,
-  }: {
-    language?: string;
-    date_format?: string;
-    time_format?: string;
-  }) => {
+  const finishLogin = async (
+    {
+      language,
+      date_format,
+      time_format,
+    }: {
+      language?: string;
+      date_format?: string;
+      time_format?: string;
+    },
+    // A password (or password + code) sign-in queues the one-time passkey
+    // offer the app shell shows (PasskeyEnrollmentOffer); a passkey sign-in
+    // already has one.
+    offerPasskey = false,
+  ) => {
+    if (offerPasskey) requestPasskeyOffer();
     // Signal that user is now authenticated (token is in httpOnly cookie)
     if (setToken) setToken(isAuthenticated() ? 'authenticated' : null);
 
@@ -84,7 +109,11 @@ export default function LoginPage({ setToken }: LoginPageProps) {
     // app-shell session-expired notice too (the modal gate does the same).
     notifySessionRestored();
 
-    void navigate('/');
+    // Issue #3748: return to the page that rendered this login form (for
+    // example /device?user_code=...), or to a validated OIDC return path that
+    // survived the full-page round trip. safeReturnPath blocks open redirects.
+    const returnPath = consumeOidcReturnPath() ?? safeReturnPath(locationPath);
+    void navigate(returnPath);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -99,7 +128,7 @@ export default function LoginPage({ setToken }: LoginPageProps) {
         setPasskeyAvailable(Boolean(result.methods?.includes('webauthn')) && isWebAuthnSupported());
         return;
       }
-      await finishLogin(result);
+      await finishLogin(result, true);
     } catch (err) {
       const errorMessage = getErrorMessageOr(err, t('login.loginFailed'));
       setError(errorMessage);
@@ -114,7 +143,7 @@ export default function LoginPage({ setToken }: LoginPageProps) {
     setError('');
     try {
       const result = await login2FA(code.trim());
-      await finishLogin(result);
+      await finishLogin(result, true);
     } catch (err) {
       // login2FA throws the localized reason, the lockout text, or its own
       // translated "Invalid code" fallback; show it as-is so a locked-out user
@@ -189,7 +218,9 @@ export default function LoginPage({ setToken }: LoginPageProps) {
                 mb: 2,
               }}
             >
-              {t('login.twoFactorDescription')}
+              {ssoMethods
+                ? t('login.oidcSecondFactorDescription')
+                : t('login.twoFactorDescription')}
             </Typography>
             <form onSubmit={(p0) => void handleCodeSubmit(p0)}>
               <Stack spacing={2}>
@@ -314,7 +345,7 @@ export default function LoginPage({ setToken }: LoginPageProps) {
                     variant="outlined"
                     color="primary"
                     onClick={() => {
-                      startOidcLogin();
+                      startOidcLogin(locationPath);
                     }}
                   >
                     {t('login.ssoButton', { provider: oidcConfig.provider_name })}

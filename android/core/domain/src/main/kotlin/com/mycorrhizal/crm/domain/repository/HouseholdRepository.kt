@@ -3,8 +3,10 @@ package com.mycorrhizal.crm.domain.repository
 import com.mycorrhizal.crm.model.network.AcceptHouseholdSuggestionInput
 import com.mycorrhizal.crm.model.network.Address
 import com.mycorrhizal.crm.model.network.AddressHouseholdSuggestion
+import com.mycorrhizal.crm.model.network.ApplyHouseholdAddressResponse
 import com.mycorrhizal.crm.model.network.DismissHouseholdSuggestionInput
 import com.mycorrhizal.crm.model.network.Household
+import com.mycorrhizal.crm.model.network.HouseholdApplyModes
 import com.mycorrhizal.crm.model.network.HouseholdMember
 import com.mycorrhizal.crm.model.network.RelationshipEdge
 
@@ -50,6 +52,22 @@ interface HouseholdRepository {
 
     /** Trigger the relationship-suggestion engine for a household; returns the newly created suggested edges. */
     suspend fun suggestRelationships(id: String): Result<List<RelationshipEdge>>
+
+    /**
+     * ADR 0051 / #3851: preview (`dryRun=true`) or apply the household's stored
+     * address to its current non-pet members. [mode] is `fill_empty` or
+     * `replace_home`; [acknowledgeSensitive] only matters on a real call whose
+     * preview reported an above-normal sensitivity source. [memberRevisions]
+     * echoes the preview's revisions on the confirming call; a missing entry
+     * makes that member `skipped_stale`.
+     */
+    suspend fun applyAddress(
+        householdId: String,
+        mode: String = HouseholdApplyModes.FILL_EMPTY,
+        dryRun: Boolean = true,
+        acknowledgeSensitive: Boolean = false,
+        memberRevisions: Map<String, String>? = null
+    ): Result<ApplyHouseholdAddressResponse>
 
     /** T40: scan the user's contacts for shared-address household suggestions (read-only). */
     suspend fun suggestAddressHouseholds(): Result<List<AddressHouseholdSuggestion>>

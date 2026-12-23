@@ -1,1 +1,0 @@
-- **Page titles and actions now share the `PageHeader` contract** ([#3357](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3357)): Dashboard, Occasions, Circles & Tags, Network, Settings, Map and Trash use the same title/action row, and Empty trash is a page action instead of a loose button.

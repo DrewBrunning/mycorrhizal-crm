@@ -40,7 +40,7 @@ func TestCreateTag(t *testing.T) {
 	assert.Equal(t, user.ID, stored.UserID, "a created tag must belong to the caller")
 
 	var count int64
-	db.Model(&models.Tag{}).Count(&count)
+	require.NoError(t, db.Model(&models.Tag{}).Count(&count).Error)
 	assert.EqualValues(t, 1, count)
 }
 
@@ -49,12 +49,12 @@ func TestGetTagIncludesTaggedContacts(t *testing.T) {
 	router.GET("/tags/:id", GetTag)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	contact := models.Contact{UserID: user.ID, Firstname: "Alice"}
-	db.Create(&contact)
+	require.NoError(t, db.Create(&contact).Error)
 	tag := models.Tag{UserID: user.ID, Name: "poly"}
-	db.Create(&tag)
-	db.Create(&models.ContactTag{TagID: tag.ID, UserID: user.ID, ContactVCardUID: contact.VCardUID})
+	require.NoError(t, db.Create(&tag).Error)
+	require.NoError(t, db.Create(&models.ContactTag{TagID: tag.ID, UserID: user.ID, ContactVCardUID: contact.VCardUID}).Error)
 
 	req, _ := http.NewRequest("GET", "/tags/"+tag.ID, nil)
 	w := httptest.NewRecorder()
@@ -72,9 +72,9 @@ func TestListTags(t *testing.T) {
 	router.GET("/tags", ListTags)
 
 	var user models.User
-	db.First(&user)
-	db.Create(&models.Tag{UserID: user.ID, Name: "poly"})
-	db.Create(&models.Tag{UserID: user.ID, Name: "SWer"})
+	require.NoError(t, db.First(&user).Error)
+	require.NoError(t, db.Create(&models.Tag{UserID: user.ID, Name: "poly"}).Error)
+	require.NoError(t, db.Create(&models.Tag{UserID: user.ID, Name: "SWer"}).Error)
 
 	req, _ := http.NewRequest("GET", "/tags", nil)
 	w := httptest.NewRecorder()
@@ -93,9 +93,9 @@ func TestUpdateTag(t *testing.T) {
 	router.PUT("/tags/:id", withValidated(func() any { return &models.TagInput{} }), UpdateTag)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	tag := models.Tag{UserID: user.ID, Name: "old"}
-	db.Create(&tag)
+	require.NoError(t, db.Create(&tag).Error)
 
 	payload := models.TagInput{Name: "new"}
 	jsonValue, _ := json.Marshal(payload)
@@ -107,7 +107,7 @@ func TestUpdateTag(t *testing.T) {
 	assert.Equal(t, http.StatusOK, w.Code)
 
 	var reloaded models.Tag
-	db.First(&reloaded, "id = ?", tag.ID)
+	require.NoError(t, db.First(&reloaded, "id = ?", tag.ID).Error)
 	assert.Equal(t, "new", reloaded.Name)
 }
 
@@ -116,12 +116,12 @@ func TestDeleteTagCascadesTaggings(t *testing.T) {
 	router.DELETE("/tags/:id", DeleteTag)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	contact := models.Contact{UserID: user.ID, Firstname: "Alice"}
-	db.Create(&contact)
+	require.NoError(t, db.Create(&contact).Error)
 	tag := models.Tag{UserID: user.ID, Name: "poly"}
-	db.Create(&tag)
-	db.Create(&models.ContactTag{TagID: tag.ID, UserID: user.ID, ContactVCardUID: contact.VCardUID})
+	require.NoError(t, db.Create(&tag).Error)
+	require.NoError(t, db.Create(&models.ContactTag{TagID: tag.ID, UserID: user.ID, ContactVCardUID: contact.VCardUID}).Error)
 
 	req, _ := http.NewRequest("DELETE", "/tags/"+tag.ID, nil)
 	w := httptest.NewRecorder()
@@ -130,7 +130,7 @@ func TestDeleteTagCascadesTaggings(t *testing.T) {
 	assert.Equal(t, http.StatusOK, w.Code)
 
 	var count int64
-	db.Model(&models.Tag{}).Count(&count)
+	require.NoError(t, db.Model(&models.Tag{}).Count(&count).Error)
 	assert.Zero(t, count)
 }
 
@@ -139,11 +139,11 @@ func TestAddContactTag(t *testing.T) {
 	router.POST("/tags/:id/contacts", withValidated(func() any { return &models.ContactTagInput{} }), AddContactTag)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	contact := models.Contact{UserID: user.ID, Firstname: "Alice"}
-	db.Create(&contact)
+	require.NoError(t, db.Create(&contact).Error)
 	tag := models.Tag{UserID: user.ID, Name: "poly"}
-	db.Create(&tag)
+	require.NoError(t, db.Create(&tag).Error)
 
 	payload := models.ContactTagInput{ContactVCardUID: contact.VCardUID}
 	jsonValue, _ := json.Marshal(payload)
@@ -155,7 +155,7 @@ func TestAddContactTag(t *testing.T) {
 	assert.Equal(t, http.StatusOK, w.Code)
 
 	var count int64
-	db.Model(&models.ContactTag{}).Count(&count)
+	require.NoError(t, db.Model(&models.ContactTag{}).Count(&count).Error)
 	assert.EqualValues(t, 1, count)
 }
 
@@ -164,12 +164,12 @@ func TestAddContactTagRejectsDuplicate(t *testing.T) {
 	router.POST("/tags/:id/contacts", withValidated(func() any { return &models.ContactTagInput{} }), AddContactTag)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	contact := models.Contact{UserID: user.ID, Firstname: "Alice"}
-	db.Create(&contact)
+	require.NoError(t, db.Create(&contact).Error)
 	tag := models.Tag{UserID: user.ID, Name: "poly"}
-	db.Create(&tag)
-	db.Create(&models.ContactTag{TagID: tag.ID, UserID: user.ID, ContactVCardUID: contact.VCardUID})
+	require.NoError(t, db.Create(&tag).Error)
+	require.NoError(t, db.Create(&models.ContactTag{TagID: tag.ID, UserID: user.ID, ContactVCardUID: contact.VCardUID}).Error)
 
 	payload := models.ContactTagInput{ContactVCardUID: contact.VCardUID}
 	jsonValue, _ := json.Marshal(payload)
@@ -189,13 +189,13 @@ func TestAddContactTagRejectsContactFromAnotherUser(t *testing.T) {
 	router.POST("/tags/:id/contacts", withValidated(func() any { return &models.ContactTagInput{} }), AddContactTag)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	otherUser := models.User{Username: "other", Password: "x", Email: "other@example.com"}
 	require.NoError(t, db.Create(&otherUser).Error)
 	othersContact := models.Contact{UserID: otherUser.ID, Firstname: "Not Yours"}
-	db.Create(&othersContact)
+	require.NoError(t, db.Create(&othersContact).Error)
 	tag := models.Tag{UserID: user.ID, Name: "poly"}
-	db.Create(&tag)
+	require.NoError(t, db.Create(&tag).Error)
 
 	payload := models.ContactTagInput{ContactVCardUID: othersContact.VCardUID}
 	jsonValue, _ := json.Marshal(payload)
@@ -204,7 +204,10 @@ func TestAddContactTagRejectsContactFromAnotherUser(t *testing.T) {
 	w := httptest.NewRecorder()
 	router.ServeHTTP(w, req)
 
-	assert.Equal(t, http.StatusNotFound, w.Code)
+	alAssertError(t, w, http.StatusNotFound, "NOT_FOUND", "")
+	var count int64
+	require.NoError(t, db.Model(&models.ContactTag{}).Count(&count).Error)
+	assert.Zero(t, count, "a rejected add must not insert a tag link")
 }
 
 func TestRemoveContactTag(t *testing.T) {
@@ -212,12 +215,12 @@ func TestRemoveContactTag(t *testing.T) {
 	router.DELETE("/tags/:id/contacts/:vcard_uid", RemoveContactTag)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	contact := models.Contact{UserID: user.ID, Firstname: "Alice"}
-	db.Create(&contact)
+	require.NoError(t, db.Create(&contact).Error)
 	tag := models.Tag{UserID: user.ID, Name: "poly"}
-	db.Create(&tag)
-	db.Create(&models.ContactTag{TagID: tag.ID, UserID: user.ID, ContactVCardUID: contact.VCardUID})
+	require.NoError(t, db.Create(&tag).Error)
+	require.NoError(t, db.Create(&models.ContactTag{TagID: tag.ID, UserID: user.ID, ContactVCardUID: contact.VCardUID}).Error)
 
 	req, _ := http.NewRequest("DELETE", "/tags/"+tag.ID+"/contacts/"+contact.VCardUID, nil)
 	w := httptest.NewRecorder()
@@ -226,6 +229,6 @@ func TestRemoveContactTag(t *testing.T) {
 	assert.Equal(t, http.StatusOK, w.Code)
 
 	var count int64
-	db.Model(&models.ContactTag{}).Count(&count)
+	require.NoError(t, db.Model(&models.ContactTag{}).Count(&count).Error)
 	assert.Zero(t, count)
 }

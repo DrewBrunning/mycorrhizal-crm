@@ -56,6 +56,7 @@ import com.mycorrhizal.crm.model.network.FIELD_TYPES
 import com.mycorrhizal.crm.network.ApiError
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.AccessibleIconButton
+import com.mycorrhizal.crm.ui.components.FocusRingPlacement
 import com.mycorrhizal.crm.ui.components.FormScaffold
 import com.mycorrhizal.crm.ui.components.LoadingSkeleton
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
@@ -226,6 +227,9 @@ fun FieldDefinitionFormContent(
     var groupExpanded by remember { mutableStateOf(false) }
     var advancedExpanded by remember { mutableStateOf(state.projectionMode == "vcard") }
     var confirmingDelete by remember { mutableStateOf(false) }
+    // ADR 0046: from v1.9.0 the delete call retires the field and keeps its values; a v1.8.x
+    // server hard-deletes it with every saved value, so say so instead of promising a restore.
+    val retires = isServerFeatureSupported(ServerFeature.CUSTOM_FIELD_LIFECYCLE)
 
     // An existing vCard-projected field opens with Advanced expanded, and choosing vCard
     // projection later keeps the vCard property name reachable.
@@ -349,7 +353,7 @@ fun FieldDefinitionFormContent(
         }
 
         ListItem(
-            modifier = Modifier.toggleable(
+            modifier = Modifier.focusRing(placement = FocusRingPlacement.Inside).toggleable(
                 value = state.multi,
                 onValueChange = onMultiChange,
                 role = Role.Switch
@@ -572,7 +576,13 @@ fun FieldDefinitionFormContent(
                     )
                 }
                 Text(
-                    stringResource(R.string.settings_custom_fields_retire_button),
+                    stringResource(
+                        if (retires) {
+                            R.string.settings_custom_fields_retire_button
+                        } else {
+                            R.string.settings_custom_fields_delete_button
+                        }
+                    ),
                     color = MaterialTheme.colorScheme.error
                 )
             }
@@ -582,9 +592,28 @@ fun FieldDefinitionFormContent(
     if (confirmingDelete) {
         AlertDialog(
             onDismissRequest = { confirmingDelete = false },
-            title = { Text(stringResource(R.string.settings_custom_fields_retire_title)) },
+            title = {
+                Text(
+                    stringResource(
+                        if (retires) {
+                            R.string.settings_custom_fields_retire_title
+                        } else {
+                            R.string.settings_custom_fields_delete_title
+                        }
+                    )
+                )
+            },
             text = {
-                Text(stringResource(R.string.settings_custom_fields_retire_confirm, state.label))
+                Text(
+                    stringResource(
+                        if (retires) {
+                            R.string.settings_custom_fields_retire_confirm
+                        } else {
+                            R.string.settings_custom_fields_delete_confirm
+                        },
+                        state.label
+                    )
+                )
             },
             confirmButton = {
                 TextButton(
@@ -596,7 +625,13 @@ fun FieldDefinitionFormContent(
                     modifier = Modifier.focusRing()
                 ) {
                     Text(
-                        stringResource(R.string.settings_custom_fields_retire_action),
+                        stringResource(
+                            if (retires) {
+                                R.string.settings_custom_fields_retire_action
+                            } else {
+                                R.string.action_delete
+                            }
+                        ),
                         color = MaterialTheme.colorScheme.error
                     )
                 }

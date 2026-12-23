@@ -126,7 +126,7 @@ func inheritedUID(m *canonicalfixture.Manifest, name string) string {
 // difference for one format. It returns the problems to fail the test on, or
 // nil when the difference is an expected/acceptable degradation.
 func classify(d semanticequal.Difference, f format, row correspondence.Row, exportDiags []contactmodel.Diagnostic) []string {
-	warned := hasWarn(exportDiags, d.Concept)
+	warned := hasExplainingWarn(exportDiags, d.Concept)
 
 	// A gain (value present only in the round-tripped record) is not data
 	// loss — the only source today is vCard 3.0 synthesizing the mandatory FN
@@ -157,6 +157,28 @@ func classify(d semanticequal.Difference, f format, row correspondence.Row, expo
 		}
 		return nil
 	}
+}
+
+// diagnosticWarnAliases maps a data concept to diagnostic-only concepts whose
+// warn documents a deliberate degradation of that data concept. Most export
+// warnings reuse the data concept id; the online-service link resolver (#3904)
+// reports its plain-text/omitted fallback under
+// "onlineservice.link-unresolved" for both impp and social rows.
+var diagnosticWarnAliases = map[string][]string{
+	"impp":   {"onlineservice.link-unresolved"},
+	"social": {"onlineservice.link-unresolved"},
+}
+
+func hasExplainingWarn(diags []contactmodel.Diagnostic, concept string) bool {
+	if hasWarn(diags, concept) {
+		return true
+	}
+	for _, alias := range diagnosticWarnAliases[concept] {
+		if hasWarn(diags, alias) {
+			return true
+		}
+	}
+	return false
 }
 
 func hasWarn(diags []contactmodel.Diagnostic, concept string) bool {

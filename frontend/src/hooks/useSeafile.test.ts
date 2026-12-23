@@ -12,6 +12,7 @@ import {
   saveSeafileConfig,
   testSeafileConnection,
 } from '../api/seafile';
+import { silenceAppConsoleErrors } from '../testSupport/consoleErrors';
 import { UserFacingError } from '../utils/userFacingError';
 import { useSeafile } from './useSeafile';
 
@@ -34,7 +35,7 @@ vi.mock('../api/seafile', async (importOriginal) => {
 });
 
 beforeEach(() => {
-  vi.spyOn(console, 'error').mockImplementation(() => {});
+  silenceAppConsoleErrors();
   for (const fn of [
     getSeafileConfig,
     saveSeafileConfig,

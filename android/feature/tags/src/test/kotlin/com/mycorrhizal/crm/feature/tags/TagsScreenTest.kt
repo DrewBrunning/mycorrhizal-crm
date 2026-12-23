@@ -185,7 +185,7 @@ class TagsScreenTest {
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithText(
-            "Can't reach your server. Check your connection and try again."
+            "Couldn't reach the server. Check your connection and try again."
         ).assertIsDisplayed()
         composeTestRule.onNodeWithText("No tags yet").assertDoesNotExist()
 
@@ -217,7 +217,7 @@ class TagsScreenTest {
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithText(
-            "Can't reach your server. Check your connection and try again."
+            "Couldn't reach the server. Check your connection and try again."
         ).assertIsDisplayed()
         composeTestRule.onNodeWithText("vip").assertIsDisplayed()
         composeTestRule.onNodeWithText("Retry").assertDoesNotExist()

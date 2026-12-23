@@ -79,23 +79,20 @@ func TestValidateURLForSSRF(t *testing.T) {
 
 func TestFetchImageFromURL_BlocksLocalhostHostname(t *testing.T) {
 	t.Parallel()
-	if _, _, err := FetchImageFromURL(context.Background(), "http://localhost/photo.jpg"); err == nil {
-		t.Error("expected fetching from localhost to be rejected as an SSRF target")
-	}
+	_, _, err := FetchImageFromURL(context.Background(), "http://localhost/photo.jpg")
+	assert.ErrorContains(t, err, "internal hosts", "localhost must be refused by the hostname blocklist")
 }
 
 func TestFetchImageFromURL_BlocksLoopbackIPv4Literal(t *testing.T) {
 	t.Parallel()
-	if _, _, err := FetchImageFromURL(context.Background(), "http://127.0.0.1/photo.jpg"); err == nil {
-		t.Error("expected fetching from 127.0.0.1 to be rejected as an SSRF target")
-	}
+	_, _, err := FetchImageFromURL(context.Background(), "http://127.0.0.1/photo.jpg")
+	assert.ErrorContains(t, err, "internal hosts", "the loopback literal must be refused by the hostname blocklist")
 }
 
 func TestFetchImageFromURL_BlocksLoopbackIPv6Literal(t *testing.T) {
 	t.Parallel()
-	if _, _, err := FetchImageFromURL(context.Background(), "http://[::1]/photo.jpg"); err == nil {
-		t.Error("expected fetching from [::1] to be rejected as an SSRF target")
-	}
+	_, _, err := FetchImageFromURL(context.Background(), "http://[::1]/photo.jpg")
+	assert.ErrorContains(t, err, "internal hosts", "the IPv6 loopback literal must be refused by the hostname blocklist")
 }
 
 func TestFetchImageFromURL_BlocksUnspecifiedAddress(t *testing.T) {
@@ -103,9 +100,8 @@ func TestFetchImageFromURL_BlocksUnspecifiedAddress(t *testing.T) {
 	// 0.0.0.0 is in fetch.go's blockedHosts list but not photostore's -- worth
 	// its own case since it is a real SSRF vector (many OSes route 0.0.0.0 to
 	// the local host) and is checked by hostname string, not resolved IP.
-	if _, _, err := FetchImageFromURL(context.Background(), "http://0.0.0.0/photo.jpg"); err == nil {
-		t.Error("expected fetching from 0.0.0.0 to be rejected as an SSRF target")
-	}
+	_, _, err := FetchImageFromURL(context.Background(), "http://0.0.0.0/photo.jpg")
+	assert.ErrorContains(t, err, "internal hosts", "0.0.0.0 must be refused by the hostname blocklist")
 }
 
 func TestFetchImageFromURL_BlocksPrivateLANAddress(t *testing.T) {
@@ -113,25 +109,22 @@ func TestFetchImageFromURL_BlocksPrivateLANAddress(t *testing.T) {
 	// 192.168.0.0/16 is not in the hardcoded hostname blocklist at all -- this
 	// proves the resolved-IP check (IsPublicIP), not just the hostname string
 	// list, actually rejects it.
-	if _, _, err := FetchImageFromURL(context.Background(), "http://192.168.1.1/photo.jpg"); err == nil {
-		t.Error("expected fetching from a private LAN address (192.168.1.1) to be rejected")
-	}
+	_, _, err := FetchImageFromURL(context.Background(), "http://192.168.1.1/photo.jpg")
+	assert.ErrorContains(t, err, "internal IP addresses", "a private LAN address must be refused by the resolved-IP check")
 }
 
 func TestFetchImageFromURL_BlocksLinkLocalMetadataAddress(t *testing.T) {
 	t.Parallel()
 	// 169.254.169.254 is the classic cloud-metadata SSRF target (AWS/GCP/Azure
 	// instance metadata service); IsPublicIP must catch it.
-	if _, _, err := FetchImageFromURL(context.Background(), "http://169.254.169.254/latest/meta-data/"); err == nil {
-		t.Error("expected fetching from the link-local metadata address to be rejected")
-	}
+	_, _, err := FetchImageFromURL(context.Background(), "http://169.254.169.254/latest/meta-data/")
+	assert.ErrorContains(t, err, "internal IP addresses", "the link-local metadata address must be refused by the resolved-IP check")
 }
 
 func TestFetchImageFromURL_RejectsNonHTTPScheme(t *testing.T) {
 	t.Parallel()
-	if _, _, err := FetchImageFromURL(context.Background(), "file:///etc/passwd"); err == nil {
-		t.Error("expected a non-http(s) scheme to be rejected")
-	}
+	_, _, err := FetchImageFromURL(context.Background(), "file:///etc/passwd")
+	assert.ErrorContains(t, err, "only http and https", "a non-http(s) scheme must be refused")
 }
 
 func TestFetchImageFromURL_RejectsUnparsableURL(t *testing.T) {
@@ -141,16 +134,14 @@ func TestFetchImageFromURL_RejectsUnparsableURL(t *testing.T) {
 	if err == nil {
 		t.Skip("test environment's url.Parse unexpectedly accepted the malformed URL")
 	}
-	if _, _, err := FetchImageFromURL(context.Background(), "http://\x7f"); err == nil {
-		t.Error("expected an unparsable URL to be rejected")
-	}
+	_, _, err = FetchImageFromURL(context.Background(), "http://\x7f")
+	assert.ErrorContains(t, err, "invalid URL format", "an unparsable URL must be refused")
 }
 
 func TestFetchImageFromURL_RejectsURLWithNoHost(t *testing.T) {
 	t.Parallel()
-	if _, _, err := FetchImageFromURL(context.Background(), "http://"); err == nil {
-		t.Error("expected a URL with no host to be rejected")
-	}
+	_, _, err := FetchImageFromURL(context.Background(), "http://")
+	assert.ErrorContains(t, err, "URL must have a host", "a schemeful URL with no host must be refused")
 }
 
 func TestFetchImageFromURL_SanitizesEmbeddedWhitespaceBeforeValidating(t *testing.T) {
@@ -182,11 +173,14 @@ func TestFetchImageFromURL_SanitizesEmbeddedWhitespaceBeforeValidating(t *testin
 func TestFetchImageFromURL_LoopbackIPv4LiteralNeverReachesListener(t *testing.T) {
 	t.Parallel()
 	var hits int32
+	// A valid JPEG (SOI + EOI markers): if the guard were broken this would be
+	// a successful image fetch, so the only reason it fails is the SSRF check.
+	validJPEG := []byte{0xFF, 0xD8, 0xFF, 0xD9}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		atomic.AddInt32(&hits, 1)
-		w.Header().Set("Content-Type", "image/png")
+		w.Header().Set("Content-Type", "image/jpeg")
 		w.WriteHeader(http.StatusOK)
-		w.Write([]byte("not actually reached"))
+		w.Write(validJPEG)
 	}))
 	defer server.Close()
 

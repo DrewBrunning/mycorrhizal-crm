@@ -56,8 +56,8 @@ func TestApplyRecordToContact_NormalizesNFDRecordToNFC(t *testing.T) {
 		t.Errorf("AddressesFlat = %q, want %q", c.AddressesFlat, wantFlat)
 	}
 	// DeriveSortName runs over the NFC flat values, so the sort key cannot be
-	// encoding-dependent.
-	if want := "garcía"; c.SortName != want {
+	// encoding-dependent (and, since #3836, diacritic-folded).
+	if want := "garcia"; c.SortName != want {
 		t.Errorf("SortName = %q, want %q", c.SortName, want)
 	}
 }

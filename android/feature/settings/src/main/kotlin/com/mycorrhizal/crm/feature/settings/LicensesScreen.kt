@@ -28,6 +28,8 @@ import com.mikepenz.aboutlibraries.Libs
 import com.mikepenz.aboutlibraries.entity.Library
 import com.mikepenz.aboutlibraries.util.withContext
 import com.mycorrhizal.crm.ui.R
+import com.mycorrhizal.crm.ui.components.FocusRingPlacement
+import com.mycorrhizal.crm.ui.components.focusRing
 
 /**
  * Issue #1880: the GMS-free attribution surface required by the licenses of the
@@ -118,6 +120,7 @@ private fun BundledNoticeEntry(notice: BundledNotice) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .focusRing(placement = FocusRingPlacement.Row)
             .clickable(role = Role.Button) { expanded = !expanded }
             .semantics { stateDescription = state }
             .padding(vertical = 4.dp)
@@ -147,6 +150,7 @@ private fun LicenseEntry(library: Library) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .focusRing(placement = FocusRingPlacement.Row)
             .clickable(role = Role.Button) { expanded = !expanded }
             .semantics { stateDescription = state }
             .padding(vertical = 4.dp)

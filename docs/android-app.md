@@ -49,7 +49,10 @@ can sign in again.
 
 ## Signing in
 
-The login screen offers the methods the active server supports:
+The login screen has one read-only **Server** row showing the active profile. Tapping it opens the
+server picker: choose a remembered server, choose **This device only** when local mode is available,
+or add a server URL in the picker's Add flow. The screen then offers the methods the active server
+supports:
 
 - **Username and password**, the password-manager/autofill form, or a `mycorrhizal_` **API token**.
 - **SSO** when the server has OIDC configured.
@@ -59,14 +62,14 @@ The login screen offers the methods the active server supports:
 - **Sign in with biometrics** when this install already holds a device grant (ADR 0014 addendum).
   Reaching the login screen with an enrolled device opens the OS prompt automatically; cancelling it
   leaves the normal server/username/password form and the **Sign in with biometrics** button for a
-  retry. The action appears only while the server field still names the grant's server; it runs the
+  retry. The action appears only while the active server still matches the grant's server; it runs the
   same OS biometric/device-credential prompt as App lock, then exchanges the revocable grant for a
   session. An explicit logout keeps this credential so you can sign in with biometrics next time.
   Signing in with a different account removes the previous account's local grant and offers
   enrollment again; **Settings → Privacy & security → Turn off biometric sign-in** or turning App
   lock off revokes it (server first). Password changes/resets and 2FA posture changes also revoke it.
 
-The password/passkey/biometric form is never shown without the server URL, and a failed or dismissed
+The password/passkey/biometric form is never shown without an active server, and a failed or dismissed
 prompt leaves the password form usable.
 
 ## Server profiles
@@ -122,7 +125,7 @@ server blocks them.
 Constraints:
 
 - **arm64-v8a devices only.** The embedded server is built for, and shipped on,
-  arm64-v8a alone; on any other ABI the "Use on this device only" entry is
+  arm64-v8a alone; on any other ABI the sign-in picker's "This device only" row is
   hidden. (The pure-Go SQLite stack's x86_64 syscalls are blocked by Android's
   seccomp filter, and `GOOS=android` links internally only for arm64.)
 - **The local store is the only copy.** It is not backed by any server and is
@@ -178,11 +181,11 @@ server that has its own Me) rather than creating a second "Me"; the bundle
 records which contact is Me (`self_contact_uid`), and a bundle without it
 imports every contact as new.
 
-The entry point ("Use on this device only", on the sign-in screen and in
-**Settings → Account → Servers**, below the profile list so it stays reachable however many
-profiles exist) is offered in every distribution variant. A local profile
-holds the only copy of its data, so the app pairs it with the user-initiated
-account-bundle backup described above.
+The entry point ("This device only", in the sign-in screen's server picker, and
+"Use on this device only" in **Settings → Account → Servers**, below the profile
+list so it stays reachable however many profiles exist) is offered in every
+distribution variant. A local profile holds the only copy of its data, so the
+app pairs it with the user-initiated account-bundle backup described above.
 
 ## Deep links
 
@@ -268,6 +271,25 @@ points rather than offering actions that would fail (see
 - **Cached screens.** A screen served from the offline copy says **Showing saved data**, and a failed
   load offers **Retry**.
 
+## Offline use
+
+The app is online-first, with a saved copy for reading when the server cannot be reached:
+
+- **Contacts and circles** are kept in an encrypted offline mirror on the phone. When a load fails because there is no connection, the list and a contact's details come from that copy, marked **Showing saved data**, with **Retry** to fetch fresh data. A server error such as "not found" never falls back to the saved copy. The mirror is wiped when you log out or switch server profile.
+- **Notes, occasions and gifts** keep a full saved copy in the same encrypted mirror ([ADR 0048](adrs/0048-android-offline-reads-notes-occasions-gifts.md)). Their lists and an event's attendees show **Showing saved data**, the last successful update time and **Retry** when the connection is unavailable; a not-found or permission error never falls back. Searching and date filters also work on the saved notes. Against a server older than `v1.10.0`, the attendees of an event are available offline only after you have opened that event while connected. The last update time is for the list on screen. **Settings > About** shows how many of each are saved and when they were last updated. The mirror keeps the full result set (soft budget: 10,000 notes, 2,000 events, 5,000 gifts) with no silent truncation or eviction.
+- **Calls and texts you log** wait in an offline queue and sync as new activities when the server is reachable. They stay queued if your session expires and sync once the same user signs back in. A different user signing in, or logging out yourself, clears them. An entry the server refuses for good, or that fails 20 times, stops blocking the queue, and **Settings → Tracking & notifications** shows how many could not sync.
+- Edits, deletes and everything else are online-only.
+
+## Markdown export, birthdays and assistants
+
+With a `v1.9.0` server or later:
+
+- A contact's **Export** menu has **Share as Markdown** and **Save as Markdown**: the same readable document as the web export, without private or secret details (see [Contacts](contacts.html#export-a-contact-as-markdown)).
+- The dashboard's upcoming birthdays and the birthday notifications come from the server, so they follow the [birthday filter](settings.html#birthday-reminders-birthday-filter) you set on the web. The app has no screen for changing the filter.
+- **Settings → Contacts & fields** can retire, restore, delete permanently and migrate custom fields, as on the web (see [Settings](settings.html#custom-field-names)).
+- **Settings → Account → Assistant activity** lists what AI assistants did over MCP (see [Settings](settings.html#assistant-activity)).
+- **Settings → Tracking & notifications** shows notification delivery health and **Re-enable** (see [Notifications](notifications.html#delivery-health)).
+
 ## Contact timeline
 
 A contact's page shows the **5 most recent** events of its merged timeline (activities, notes,
@@ -299,7 +321,9 @@ and secret addresses still appear on your own map. How sensitivity, geocoding an
 flavor, for example `release / obtainium`, plus any application-id suffix), and, when known, the **Commit** and
 **Built** date. **Server version** shows the version (and commit) of the server you are signed in to, with the build date
 beneath it when the server reports one; if the server lookup fails it shows a dash and the rest of Settings is
-unaffected. **Copy build details** puts all of this on the clipboard as plain text for a bug report.
+unaffected. **Saved for offline use** shows how many notes, occasions and gifts are saved on this phone and when each
+was last updated, with no content. **Copy build details** puts all of this on the clipboard as plain text for a bug
+report.
 
 ## Tablets and landscape phones
 
@@ -343,8 +367,8 @@ The navigation drawer (and, at Medium/Expanded widths, the rail) is built from o
 
 ## Design system
 
-The conventions every Android screen follows (issue #1760). They apply to all five locales (`en`, `de`, `es`,
-`fr`, `it`); a new screen that breaks one is a bug, and the rules marked "enforced" are pinned by a test. The web
+The conventions every Android screen follows (issue #1760). They apply to all six locales (`en`, `de`, `es`,
+`fr`, `it`, `nl`); a new screen that breaks one is a bug, and the rules marked "enforced" are pinned by a test. The web
 app is held to the same written rules ([UX audit](https://github.com/DrewBrunning/mycorrhizal-crm/issues/1717);
 its empty states are tracked in issue #1779).
 

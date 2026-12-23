@@ -58,7 +58,7 @@ const RESULT_COLORS: Record<string, 'success' | 'error' | 'default'> = {
   skipped: 'default',
 };
 
-function formatDuration(ms?: number): string {
+function formatDuration(ms?: number | null): string {
   if (ms == null) return '—';
   if (ms < 1000) return `${ms} ms`;
   return `${(ms / 1000).toFixed(1)} s`;
@@ -238,7 +238,7 @@ export default function SystemEventsPage() {
         <Paper sx={{ p: 1.5, mb: 2, display: 'flex', alignItems: 'center', gap: 1 }}>
           <HubIcon fontSize="small" color="action" />
           <Typography variant="body2">
-            {t('systemEvents.errorsBanner', { n: filters.ids.length })}
+            {t('systemEvents.errorsBanner', { count: filters.ids.length })}
           </Typography>
         </Paper>
       )}

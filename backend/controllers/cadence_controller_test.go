@@ -34,9 +34,9 @@ func TestCreateCadencePolicy(t *testing.T) {
 	router.POST("/cadence-policies", withValidated(func() any { return &models.CadencePolicyInput{} }), CreateCadencePolicy)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	contact := models.Contact{UserID: user.ID, Firstname: "Alice"}
-	db.Create(&contact)
+	require.NoError(t, db.Create(&contact).Error)
 
 	w := doCadenceJSON(t, router, "POST", "/cadence-policies", models.CadencePolicyInput{
 		EntityID:           contact.VCardUID,
@@ -60,10 +60,10 @@ func TestCreateCadencePolicyRejectsDuplicate(t *testing.T) {
 	router.POST("/cadence-policies", withValidated(func() any { return &models.CadencePolicyInput{} }), CreateCadencePolicy)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	contact := models.Contact{UserID: user.ID, Firstname: "Alice"}
-	db.Create(&contact)
-	db.Create(&models.CadencePolicy{UserID: user.ID, EntityID: contact.VCardUID, TargetIntervalDays: 30})
+	require.NoError(t, db.Create(&contact).Error)
+	require.NoError(t, db.Create(&models.CadencePolicy{UserID: user.ID, EntityID: contact.VCardUID, TargetIntervalDays: 30}).Error)
 
 	w := doCadenceJSON(t, router, "POST", "/cadence-policies", models.CadencePolicyInput{
 		EntityID: contact.VCardUID, TargetIntervalDays: 60,
@@ -79,11 +79,11 @@ func TestCreateCadencePolicyRejectsForeignContact(t *testing.T) {
 	router.POST("/cadence-policies", withValidated(func() any { return &models.CadencePolicyInput{} }), CreateCadencePolicy)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	otherUser := models.User{Username: "other", Password: "x", Email: "other@example.com"}
 	require.NoError(t, db.Create(&otherUser).Error)
 	othersContact := models.Contact{UserID: otherUser.ID, Firstname: "Not Yours"}
-	db.Create(&othersContact)
+	require.NoError(t, db.Create(&othersContact).Error)
 
 	w := doCadenceJSON(t, router, "POST", "/cadence-policies", models.CadencePolicyInput{
 		EntityID: othersContact.VCardUID, TargetIntervalDays: 30,
@@ -104,14 +104,14 @@ func TestGetCadencePolicyHappyPath(t *testing.T) {
 	router.GET("/cadence-policies/:id", GetCadencePolicy)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	contact := models.Contact{UserID: user.ID, Firstname: "Alice"}
-	db.Create(&contact)
+	require.NoError(t, db.Create(&contact).Error)
 	policy := models.CadencePolicy{
 		UserID: user.ID, EntityID: contact.VCardUID, TargetIntervalDays: 30,
 		QualifyingTypes: []string{models.InteractionTypeCall},
 	}
-	db.Create(&policy)
+	require.NoError(t, db.Create(&policy).Error)
 
 	w := doCadenceJSON(t, router, "GET", "/cadence-policies/"+policy.ID, nil)
 	assert.Equal(t, http.StatusOK, w.Code)
@@ -128,13 +128,13 @@ func TestGetCadencePolicyScopedToOwner(t *testing.T) {
 	router.GET("/cadence-policies/:id", GetCadencePolicy)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	otherUser := models.User{Username: "other", Password: "x", Email: "other@example.com"}
 	require.NoError(t, db.Create(&otherUser).Error)
 	contact := models.Contact{UserID: otherUser.ID, Firstname: "Not Yours"}
-	db.Create(&contact)
+	require.NoError(t, db.Create(&contact).Error)
 	policy := models.CadencePolicy{UserID: otherUser.ID, EntityID: contact.VCardUID, TargetIntervalDays: 30}
-	db.Create(&policy)
+	require.NoError(t, db.Create(&policy).Error)
 
 	w := doCadenceJSON(t, router, "GET", "/cadence-policies/"+policy.ID, nil)
 	assert.Equal(t, http.StatusNotFound, w.Code, "a policy owned by another user must not be readable")
@@ -145,13 +145,13 @@ func TestListCadencePoliciesByEntity(t *testing.T) {
 	router.GET("/cadence-policies", ListCadencePolicies)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	alice := models.Contact{UserID: user.ID, Firstname: "Alice"}
 	bob := models.Contact{UserID: user.ID, Firstname: "Bob"}
-	db.Create(&alice)
-	db.Create(&bob)
-	db.Create(&models.CadencePolicy{UserID: user.ID, EntityID: alice.VCardUID, TargetIntervalDays: 30})
-	db.Create(&models.CadencePolicy{UserID: user.ID, EntityID: bob.VCardUID, TargetIntervalDays: 60})
+	require.NoError(t, db.Create(&alice).Error)
+	require.NoError(t, db.Create(&bob).Error)
+	require.NoError(t, db.Create(&models.CadencePolicy{UserID: user.ID, EntityID: alice.VCardUID, TargetIntervalDays: 30}).Error)
+	require.NoError(t, db.Create(&models.CadencePolicy{UserID: user.ID, EntityID: bob.VCardUID, TargetIntervalDays: 60}).Error)
 
 	w := doCadenceJSON(t, router, "GET", "/cadence-policies?entity_id="+alice.VCardUID, nil)
 	assert.Equal(t, http.StatusOK, w.Code)
@@ -171,11 +171,11 @@ func TestListCadencePoliciesUnfiltered(t *testing.T) {
 	router.GET("/cadence-policies", ListCadencePolicies)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	contact := models.Contact{UserID: user.ID, Firstname: "Alice"}
-	db.Create(&contact)
-	db.Create(&models.CadencePolicy{UserID: user.ID, EntityID: contact.VCardUID, TargetIntervalDays: 30})
-	db.Create(&models.CadencePolicy{UserID: user.ID, EntityID: contact.VCardUID + "-extra", TargetIntervalDays: 60})
+	require.NoError(t, db.Create(&contact).Error)
+	require.NoError(t, db.Create(&models.CadencePolicy{UserID: user.ID, EntityID: contact.VCardUID, TargetIntervalDays: 30}).Error)
+	require.NoError(t, db.Create(&models.CadencePolicy{UserID: user.ID, EntityID: contact.VCardUID + "-extra", TargetIntervalDays: 60}).Error)
 
 	// Without entity_id, all policies should be returned.
 	w := doCadenceJSON(t, router, "GET", "/cadence-policies", nil)
@@ -199,12 +199,12 @@ func TestListCadencePoliciesScopedToUser(t *testing.T) {
 	router.GET("/cadence-policies", ListCadencePolicies)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	otherUser := models.User{Username: "other", Password: "x", Email: "other@example.com"}
 	require.NoError(t, db.Create(&otherUser).Error)
 	contact := models.Contact{UserID: otherUser.ID, Firstname: "Not Yours"}
-	db.Create(&contact)
-	db.Create(&models.CadencePolicy{UserID: otherUser.ID, EntityID: contact.VCardUID, TargetIntervalDays: 30})
+	require.NoError(t, db.Create(&contact).Error)
+	require.NoError(t, db.Create(&models.CadencePolicy{UserID: otherUser.ID, EntityID: contact.VCardUID, TargetIntervalDays: 30}).Error)
 
 	w := doCadenceJSON(t, router, "GET", "/cadence-policies", nil)
 	assert.Equal(t, http.StatusOK, w.Code)
@@ -221,11 +221,11 @@ func TestUpdateCadencePolicy(t *testing.T) {
 	router.PUT("/cadence-policies/:id", withValidated(func() any { return &models.CadencePolicyInput{} }), UpdateCadencePolicy)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	contact := models.Contact{UserID: user.ID, Firstname: "Alice"}
-	db.Create(&contact)
+	require.NoError(t, db.Create(&contact).Error)
 	policy := models.CadencePolicy{UserID: user.ID, EntityID: contact.VCardUID, TargetIntervalDays: 30, QualifyingTypes: []string{models.InteractionTypeCall}}
-	db.Create(&policy)
+	require.NoError(t, db.Create(&policy).Error)
 
 	w := doCadenceJSON(t, router, "PUT", "/cadence-policies/"+policy.ID, models.CadencePolicyInput{
 		EntityID: contact.VCardUID, TargetIntervalDays: 90,
@@ -233,7 +233,7 @@ func TestUpdateCadencePolicy(t *testing.T) {
 	assert.Equal(t, http.StatusOK, w.Code, w.Body.String())
 
 	var reloaded models.CadencePolicy
-	db.First(&reloaded, "id = ?", policy.ID)
+	require.NoError(t, db.First(&reloaded, "id = ?", policy.ID).Error)
 	assert.Equal(t, 90, reloaded.TargetIntervalDays)
 	assert.Empty(t, reloaded.QualifyingTypes, "full-replace semantics must clear the previous types")
 }
@@ -243,18 +243,32 @@ func TestUpdateCadencePolicyScopedToOwner(t *testing.T) {
 	router.PUT("/cadence-policies/:id", withValidated(func() any { return &models.CadencePolicyInput{} }), UpdateCadencePolicy)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
+	// The intruder's own contact so the payload passes the per-contact
+	// ownership check — only the policy's own user_id scoping can reject it.
+	ownContact := models.Contact{UserID: user.ID, Firstname: "Mine"}
+	require.NoError(t, db.Create(&ownContact).Error)
 	otherUser := models.User{Username: "other", Password: "x", Email: "other@example.com"}
 	require.NoError(t, db.Create(&otherUser).Error)
 	contact := models.Contact{UserID: otherUser.ID, Firstname: "Not Yours"}
-	db.Create(&contact)
+	require.NoError(t, db.Create(&contact).Error)
 	policy := models.CadencePolicy{UserID: otherUser.ID, EntityID: contact.VCardUID, TargetIntervalDays: 30}
-	db.Create(&policy)
+	require.NoError(t, db.Create(&policy).Error)
+
+	var before models.CadencePolicy
+	require.NoError(t, db.First(&before, "id = ?", policy.ID).Error)
 
 	w := doCadenceJSON(t, router, "PUT", "/cadence-policies/"+policy.ID, models.CadencePolicyInput{
-		EntityID: contact.VCardUID, TargetIntervalDays: 90,
+		EntityID: ownContact.VCardUID, TargetIntervalDays: 90,
 	})
-	assert.Equal(t, http.StatusNotFound, w.Code)
+	alAssertError(t, w, http.StatusNotFound, "NOT_FOUND", "")
+
+	var after models.CadencePolicy
+	require.NoError(t, db.Unscoped().First(&after, "id = ?", before.ID).Error)
+	assert.Equal(t, before, after, "a rejected cross-user update must not change the cadence policy")
+	assert.Equal(t, contact.VCardUID, after.EntityID)
+	assert.Equal(t, 30, after.TargetIntervalDays)
+	assert.Equal(t, otherUser.ID, after.UserID)
 }
 
 func TestUpdateCadencePolicyRejectsEntityChangeToExisting(t *testing.T) {
@@ -262,17 +276,17 @@ func TestUpdateCadencePolicyRejectsEntityChangeToExisting(t *testing.T) {
 	router.PUT("/cadence-policies/:id", withValidated(func() any { return &models.CadencePolicyInput{} }), UpdateCadencePolicy)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	alice := models.Contact{UserID: user.ID, Firstname: "Alice"}
 	bob := models.Contact{UserID: user.ID, Firstname: "Bob"}
-	db.Create(&alice)
-	db.Create(&bob)
+	require.NoError(t, db.Create(&alice).Error)
+	require.NoError(t, db.Create(&bob).Error)
 
 	// Two contacts, each with a policy. Changing one policy's entity to
 	// the other contact must 409.
-	db.Create(&models.CadencePolicy{UserID: user.ID, EntityID: alice.VCardUID, TargetIntervalDays: 30})
+	require.NoError(t, db.Create(&models.CadencePolicy{UserID: user.ID, EntityID: alice.VCardUID, TargetIntervalDays: 30}).Error)
 	policyB := models.CadencePolicy{UserID: user.ID, EntityID: bob.VCardUID, TargetIntervalDays: 60}
-	db.Create(&policyB)
+	require.NoError(t, db.Create(&policyB).Error)
 
 	w := doCadenceJSON(t, router, "PUT", "/cadence-policies/"+policyB.ID, models.CadencePolicyInput{
 		EntityID: alice.VCardUID, TargetIntervalDays: 90,
@@ -290,22 +304,22 @@ func TestDeleteCadencePolicySoftDeletesAndAllowsRecreate(t *testing.T) {
 	router.POST("/cadence-policies", withValidated(func() any { return &models.CadencePolicyInput{} }), CreateCadencePolicy)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	contact := models.Contact{UserID: user.ID, Firstname: "Alice"}
-	db.Create(&contact)
+	require.NoError(t, db.Create(&contact).Error)
 	policy := models.CadencePolicy{UserID: user.ID, EntityID: contact.VCardUID, TargetIntervalDays: 30}
-	db.Create(&policy)
+	require.NoError(t, db.Create(&policy).Error)
 
 	w := doCadenceJSON(t, router, "DELETE", "/cadence-policies/"+policy.ID, nil)
 	assert.Equal(t, http.StatusOK, w.Code)
 
 	// Soft-deleted: gone from normal queries...
 	var count int64
-	db.Model(&models.CadencePolicy{}).Where("id = ?", policy.ID).Count(&count)
+	require.NoError(t, db.Model(&models.CadencePolicy{}).Where("id = ?", policy.ID).Count(&count).Error)
 	assert.Zero(t, count)
 	// ...but physically present for the tombstone/trace.
 	var unscoped int64
-	db.Unscoped().Model(&models.CadencePolicy{}).Where("id = ?", policy.ID).Count(&unscoped)
+	require.NoError(t, db.Unscoped().Model(&models.CadencePolicy{}).Where("id = ?", policy.ID).Count(&unscoped).Error)
 	assert.EqualValues(t, 1, unscoped, "CadencePolicy must soft-delete (user-authored content, T26)")
 
 	// And the partial unique index must allow re-creating for the same contact.
@@ -320,31 +334,31 @@ func TestGetOverdueCadences(t *testing.T) {
 	router.GET("/cadence-policies/overdue", GetOverdueCadences)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	// Overdue: last qualifying interaction ~40 days ago, 30-day interval.
 	overdueContact := models.Contact{UserID: user.ID, Firstname: "Neglected"}
-	db.Create(&overdueContact)
+	require.NoError(t, db.Create(&overdueContact).Error)
 	oldActivity := models.Activity{
 		UserID: user.ID, Title: "Last call", Date: time.Now().AddDate(0, 0, -40),
 		Type: models.InteractionTypeCall, Contacts: []models.Contact{overdueContact},
 	}
-	db.Create(&oldActivity)
-	db.Create(&models.CadencePolicy{UserID: user.ID, EntityID: overdueContact.VCardUID, TargetIntervalDays: 30})
+	require.NoError(t, db.Create(&oldActivity).Error)
+	require.NoError(t, db.Create(&models.CadencePolicy{UserID: user.ID, EntityID: overdueContact.VCardUID, TargetIntervalDays: 30}).Error)
 
 	// Not overdue: last interaction 5 days ago, 30-day interval.
 	recentContact := models.Contact{UserID: user.ID, Firstname: "Fresh"}
-	db.Create(&recentContact)
+	require.NoError(t, db.Create(&recentContact).Error)
 	recentActivity := models.Activity{
 		UserID: user.ID, Title: "Recent chat", Date: time.Now().AddDate(0, 0, -5),
 		Type: models.InteractionTypeVisit, Contacts: []models.Contact{recentContact},
 	}
-	db.Create(&recentActivity)
-	db.Create(&models.CadencePolicy{UserID: user.ID, EntityID: recentContact.VCardUID, TargetIntervalDays: 30})
+	require.NoError(t, db.Create(&recentActivity).Error)
+	require.NoError(t, db.Create(&models.CadencePolicy{UserID: user.ID, EntityID: recentContact.VCardUID, TargetIntervalDays: 30}).Error)
 
 	// Never interacted: cannot be overdue.
 	neverContact := models.Contact{UserID: user.ID, Firstname: "Brand New"}
-	db.Create(&neverContact)
-	db.Create(&models.CadencePolicy{UserID: user.ID, EntityID: neverContact.VCardUID, TargetIntervalDays: 30})
+	require.NoError(t, db.Create(&neverContact).Error)
+	require.NoError(t, db.Create(&models.CadencePolicy{UserID: user.ID, EntityID: neverContact.VCardUID, TargetIntervalDays: 30}).Error)
 
 	w := doCadenceJSON(t, router, "GET", "/cadence-policies/overdue", nil)
 	assert.Equal(t, http.StatusOK, w.Code)
@@ -380,11 +394,11 @@ func TestListCadencePoliciesSinceFeedTombstoneAtOriginalPosition(t *testing.T) {
 	router.DELETE("/cadence-policies/:id", DeleteCadencePolicy)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	contact := models.Contact{UserID: user.ID, Firstname: "Alice"}
-	db.Create(&contact)
+	require.NoError(t, db.Create(&contact).Error)
 	policy := models.CadencePolicy{UserID: user.ID, EntityID: contact.VCardUID, TargetIntervalDays: 30}
-	db.Create(&policy)
+	require.NoError(t, db.Create(&policy).Error)
 
 	// Cursor at the policy's exact position — not before it. Without the
 	// AfterDelete hook this cursor would miss the tombstone.
@@ -416,11 +430,11 @@ func TestListCadencePoliciesSinceFeed(t *testing.T) {
 	router.DELETE("/cadence-policies/:id", DeleteCadencePolicy)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	contact := models.Contact{UserID: user.ID, Firstname: "Alice"}
-	db.Create(&contact)
+	require.NoError(t, db.Create(&contact).Error)
 	policy := models.CadencePolicy{UserID: user.ID, EntityID: contact.VCardUID, TargetIntervalDays: 30}
-	db.Create(&policy)
+	require.NoError(t, db.Create(&policy).Error)
 
 	cursor := EncodeCursor(policy.UpdatedAt.Add(-time.Hour), policy.ID)
 

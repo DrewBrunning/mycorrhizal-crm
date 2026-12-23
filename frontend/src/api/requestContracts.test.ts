@@ -7,8 +7,19 @@
 // ones). Modules with richer behavior have their own *.test.ts.
 import { HttpResponse, http, type JsonBodyType } from 'msw';
 import { describe, expect, test } from 'vitest';
-import { type Captured, errorEnvelope, mockApi, server, setupMswServer } from '../test/mswServer';
+
+import {
+  type Captured,
+  errorEnvelope,
+  mockApi,
+  NO_BODY,
+  server,
+  setupMswServer,
+  setupNativeMultipart,
+} from '../test/mswServer';
+
 import * as admin from './admin';
+import * as tokens from './apiTokens';
 import * as auth from './auth';
 import * as cadence from './cadencePolicies';
 import { API_BASE_URL, ApiError } from './client';
@@ -23,11 +34,14 @@ import * as fieldDefs from './fieldDefinitions';
 import * as gifts from './gifts';
 import * as graph from './graph';
 import * as health from './health';
+import * as importApi from './import';
 import * as jobRuns from './jobRuns';
 import * as linkTypes from './linkFieldTypes';
+import * as mcpCalls from './mcpCalls';
 import * as meerkat from './meerkatImport';
 import * as monica from './monicaImport';
 import * as mycorrhizal from './mycorrhizalImport';
+import * as notificationHealth from './notificationHealth';
 import * as notifications from './notifications';
 import * as occasionEvents from './occasionEvents';
 import * as prefs from './preferences';
@@ -36,6 +50,7 @@ import * as search from './search';
 import * as sessions from './sessions';
 import * as sourceImport from './sourceImport';
 import * as systemStatus from './systemStatus';
+import * as users from './users';
 import * as webhooks from './webhooks';
 
 setupMswServer();
@@ -433,6 +448,62 @@ const rows: Row[] = [
     ok: NO_CONTENT(),
   },
 
+  // --- api tokens (handleResponse based)
+  {
+    name: 'apiTokens.getApiTokens',
+    call: () => tokens.getApiTokens(),
+    method: 'get',
+    route: '/api-tokens',
+    ok: { tokens: [{ id: 1, name: 'n', scopes: ['api:read'] }] },
+    result: { tokens: [{ id: 1, name: 'n', scopes: ['api:read'] }] },
+    err: 'plain',
+  },
+  {
+    name: 'apiTokens.createApiTokenWithScopes',
+    call: () => tokens.createApiTokenWithScopes('n', 30, ['api:read', 'mcp']),
+    method: 'post',
+    route: '/api-tokens',
+    body: { name: 'n', scopes: ['api:read', 'mcp'], expires_in_days: 30 },
+    ok: { id: 1, token: 't' },
+    result: { id: 1, token: 't' },
+    err: 'plain',
+  },
+  {
+    name: 'apiTokens.createApiTokenWithScopes never expires',
+    call: () => tokens.createApiTokenWithScopes('n', null, ['mcp'], true),
+    method: 'post',
+    route: '/api-tokens',
+    body: { name: 'n', scopes: ['mcp'], never_expires: true },
+    ok: { id: 1, token: 't' },
+    err: 'plain',
+  },
+  {
+    name: 'apiTokens.revokeApiToken',
+    call: () => tokens.revokeApiToken(7),
+    method: 'delete',
+    route: '/api-tokens/7',
+    ok: NO_CONTENT(),
+    err: 'plain',
+  },
+  {
+    name: 'apiTokens.revokeAllApiTokens',
+    call: () => tokens.revokeAllApiTokens(),
+    method: 'post',
+    route: '/api-tokens/revoke-all',
+    ok: { revoked: 2 },
+    result: { revoked: 2 },
+    err: 'plain',
+  },
+  {
+    name: 'apiTokens.rotateApiToken',
+    call: () => tokens.rotateApiToken(7),
+    method: 'post',
+    route: '/api-tokens/7/rotate',
+    ok: { id: 8, token: 't' },
+    result: { id: 8, token: 't' },
+    err: 'plain',
+  },
+
   // --- duplicates
   {
     name: 'duplicates.getDuplicatePairs defaults',
@@ -641,11 +712,29 @@ const rows: Row[] = [
     url: '/api/v1/graph/connections?from=u',
   },
   {
+    name: 'graph.getGraph includeEntities',
+    call: () => graph.getGraph({ includeEntities: true }),
+    method: 'get',
+    route: '/graph?full=false&include_entities=true',
+    ok: { nodes: [], edges: [], entity_nodes: [], entity_edges: [] },
+    result: { nodes: [], edges: [], entity_nodes: [], entity_edges: [] },
+  },
+  {
     name: 'graph.getConnections depth 0 is sent',
     call: () => graph.getConnections({ from: 'u', depth: 0, relation: 'brother' }),
     method: 'get',
     route: '/graph/connections',
     url: '/api/v1/graph/connections?from=u&depth=0&relation=brother',
+  },
+
+  // --- notification health
+  {
+    name: 'notificationHealth.getNotificationChannelHealth',
+    call: () => notificationHealth.getNotificationChannelHealth(),
+    method: 'get',
+    route: '/admin/notification-health',
+    ok: { channels: [{ channel: 'email', status: 'healthy' }] },
+    result: { channels: [{ channel: 'email', status: 'healthy' }] },
   },
 
   // --- job runs
@@ -737,6 +826,55 @@ const rows: Row[] = [
     route: '/link-field-types/reorder',
     body: { order: [] },
     result: [],
+  },
+
+  // --- MCP call history (handleResponse based)
+  {
+    name: 'mcpCalls.listMcpCalls no filters',
+    call: () => mcpCalls.listMcpCalls(),
+    method: 'get',
+    route: '/mcp-calls',
+    url: '/api/v1/mcp-calls',
+    ok: { items: [{ id: 4 }], next_cursor: 'c', limit: 25 },
+    result: { items: [{ id: 4 }], next_cursor: 'c', limit: 25 },
+    err: 'plain',
+  },
+  {
+    name: 'mcpCalls.listMcpCalls all filters in declaration order',
+    call: () =>
+      mcpCalls.listMcpCalls({
+        tool: 'search',
+        result: 'error',
+        since: '2026-12-01',
+        until: '2026-12-02',
+        limit: 5,
+        cursor: 'c',
+      }),
+    method: 'get',
+    route: '/mcp-calls',
+    url: '/api/v1/mcp-calls?tool=search&result=error&since=2026-12-01&until=2026-12-02&limit=5&cursor=c',
+    ok: { items: [], next_cursor: '', limit: 5 },
+    result: { items: [], next_cursor: '', limit: 5 },
+    err: 'plain',
+  },
+  {
+    name: 'mcpCalls.listMcpCalls omits empty filters',
+    call: () => mcpCalls.listMcpCalls({ tool: '', result: 'error', limit: 10 }),
+    method: 'get',
+    route: '/mcp-calls',
+    url: '/api/v1/mcp-calls?result=error&limit=10',
+    ok: {},
+    result: { items: [], next_cursor: '', limit: 0 },
+    err: 'plain',
+  },
+  {
+    name: 'mcpCalls.getMcpCall defaults missing params and response',
+    call: () => mcpCalls.getMcpCall(4),
+    method: 'get',
+    route: '/mcp-calls/4',
+    ok: { id: 4, tool: 'search' },
+    result: { id: 4, tool: 'search', params: {}, response: {} },
+    err: 'plain',
   },
 
   // --- meerkat / monica / mycorrhizal import (source-import wrappers)
@@ -902,8 +1040,8 @@ const rows: Row[] = [
     method: 'post',
     route: '/notifications/config/test',
     body: { channel: 'gotify' },
-    ok: { ok: false, error: 'blocked' },
-    result: { ok: false, error: 'blocked' },
+    ok: { ok: false, reason: 'blocked_address', reason_params: {} },
+    result: { ok: false, reason: 'blocked_address', reason_params: {} },
   },
   {
     name: 'notifications.getPushSubscriptions',
@@ -957,6 +1095,16 @@ const rows: Row[] = [
     method: 'delete',
     route: '/notifications/devices/5',
     ok: NO_CONTENT(),
+  },
+
+  // --- notification delivery health
+  {
+    name: 'notificationHealth.getNotificationChannelHealth',
+    call: () => notificationHealth.getNotificationChannelHealth(),
+    method: 'get',
+    route: '/admin/notification-health',
+    ok: { channels: [{ channel: 'email', status: 'healthy' }] },
+    result: { channels: [{ channel: 'email', status: 'healthy' }] },
   },
 
   // --- occasion events
@@ -1176,6 +1324,85 @@ const rows: Row[] = [
     err: 'plain',
   },
 
+  // --- import (CSV/VCF)
+  {
+    name: 'import.getImportPreview',
+    call: () =>
+      importApi.getImportPreview('s', [{ csv_column: 'Email', contact_field: 'email', group: 0 }], {
+        assign_circle_ids: ['c'],
+      }),
+    method: 'post',
+    route: '/contacts/import/preview',
+    body: {
+      session_id: 's',
+      mappings: [{ csv_column: 'Email', contact_field: 'email', group: 0 }],
+      assign_circle_ids: ['c'],
+    },
+    ok: { session_id: 's', rows: [] },
+    result: { session_id: 's', rows: [] },
+  },
+  {
+    name: 'import.confirmImport',
+    call: () =>
+      importApi.confirmImport('s', [{ row_index: 0, action: 'update' }], { assign_tag_ids: ['t'] }),
+    method: 'post',
+    route: '/contacts/import/confirm',
+    body: {
+      session_id: 's',
+      actions: [{ row_index: 0, action: 'update' }],
+      assign_tag_ids: ['t'],
+    },
+    ok: { total_processed: 1, created: 1, updated: 0, skipped: 0, errors: [], issues: [] },
+    result: { total_processed: 1, created: 1, updated: 0, skipped: 0, errors: [], issues: [] },
+  },
+  {
+    name: 'import.getImportHistory',
+    call: () => importApi.getImportHistory(),
+    method: 'get',
+    route: '/contacts/import/history',
+    ok: [{ id: 1, format: 'csv' }],
+    result: [{ id: 1, format: 'csv' }],
+  },
+  {
+    name: 'import.getImportRun',
+    call: () => importApi.getImportRun(9),
+    method: 'get',
+    route: '/contacts/import/history/9',
+    ok: { id: 9, format: 'csv', issues: [] },
+    result: { id: 9, format: 'csv', issues: [] },
+  },
+  {
+    name: 'import.confirmVCFImport defaults',
+    call: () => importApi.confirmVCFImport('s', [{ row_index: 0, action: 'add' }]),
+    method: 'post',
+    route: '/contacts/import/vcf/confirm',
+    body: {
+      session_id: 's',
+      actions: [{ row_index: 0, action: 'add' }],
+      field_mappings: [],
+    },
+    ok: { total_processed: 1, created: 1, updated: 0, skipped: 0, errors: [], issues: [] },
+  },
+  {
+    name: 'import.confirmVCFImport mappings and row edits',
+    call: () =>
+      importApi.confirmVCFImport(
+        's',
+        [{ row_index: 2, action: 'skip' }],
+        [{ property_name: 'x-hometown', action: 'create' }],
+        [{ row_index: 2, firstname: 'Acme' }],
+      ),
+    method: 'post',
+    route: '/contacts/import/vcf/confirm',
+    body: {
+      session_id: 's',
+      actions: [{ row_index: 2, action: 'skip' }],
+      field_mappings: [{ property_name: 'x-hometown', action: 'create' }],
+      row_edits: [{ row_index: 2, firstname: 'Acme' }],
+    },
+    ok: { total_processed: 1, created: 1, updated: 0, skipped: 0, errors: [], issues: [] },
+  },
+
   // --- source import (generic)
   {
     name: 'sourceImport.getSourceImportStatus',
@@ -1213,6 +1440,102 @@ const rows: Row[] = [
     route: '/admin/system-status',
     ok: { overall: 'healthy' },
     result: { overall: 'healthy' },
+  },
+
+  // --- users (handleResponse based)
+  {
+    name: 'users.updateSelfContact sets the uid',
+    call: () => users.updateSelfContact('uid-1'),
+    method: 'patch',
+    route: '/users/me/self-contact',
+    body: { vcard_uid: 'uid-1' },
+    ok: NO_CONTENT(),
+    err: 'plain',
+  },
+  {
+    name: 'users.updateSelfContact clears with null',
+    call: () => users.updateSelfContact(null),
+    method: 'patch',
+    route: '/users/me/self-contact',
+    body: { vcard_uid: null },
+    ok: NO_CONTENT(),
+    err: 'plain',
+  },
+  {
+    name: 'users.getTwoFactorStatus',
+    call: () => users.getTwoFactorStatus(),
+    method: 'get',
+    route: '/users/2fa/status',
+    ok: { enabled: true },
+    result: { enabled: true },
+    err: 'plain',
+  },
+  {
+    name: 'users.setupTwoFactor without proof sends no body',
+    call: () => users.setupTwoFactor(),
+    method: 'post',
+    route: '/users/2fa/setup',
+    ok: { secret: 's', otpauth_url: 'otpauth://x' },
+    result: { secret: 's', otpauth_url: 'otpauth://x' },
+    err: 'plain',
+  },
+  {
+    name: 'users.setupTwoFactor with a code proof',
+    call: () => users.setupTwoFactor({ code: 'AAAAA-BBBBB-CCCCC' }),
+    method: 'post',
+    route: '/users/2fa/setup',
+    body: { code: 'AAAAA-BBBBB-CCCCC' },
+    ok: { secret: 's', otpauth_url: 'otpauth://x' },
+    result: { secret: 's', otpauth_url: 'otpauth://x' },
+    err: 'plain',
+  },
+  {
+    name: 'users.confirmTwoFactor',
+    call: () => users.confirmTwoFactor('123456'),
+    method: 'post',
+    route: '/users/2fa/confirm',
+    body: { code: '123456' },
+    ok: { recovery_codes: ['r1'] },
+    result: { recovery_codes: ['r1'] },
+    err: 'plain',
+  },
+  {
+    name: 'users.disableTwoFactor',
+    call: () => users.disableTwoFactor('123456'),
+    method: 'post',
+    route: '/users/2fa/disable',
+    body: { code: '123456' },
+    ok: NO_CONTENT(),
+    err: 'plain',
+  },
+  {
+    name: 'users.regenerateRecoveryCodes wraps a string proof',
+    call: () => users.regenerateRecoveryCodes('123456'),
+    method: 'post',
+    route: '/users/2fa/recovery-codes/regenerate',
+    body: { code: '123456' },
+    ok: { recovery_codes: ['r1'] },
+    result: { recovery_codes: ['r1'] },
+    err: 'plain',
+  },
+  {
+    name: 'users.regenerateRecoveryCodes passes a passkey assertion through',
+    call: () => users.regenerateRecoveryCodes({ assertion: { id: 'cred' } }),
+    method: 'post',
+    route: '/users/2fa/recovery-codes/regenerate',
+    body: { assertion: { id: 'cred' } },
+    ok: { recovery_codes: ['r1'] },
+    result: { recovery_codes: ['r1'] },
+    err: 'plain',
+  },
+  {
+    name: 'users.getFavoriteCountries',
+    call: () => users.getFavoriteCountries(),
+    method: 'get',
+    route: '/users/favorite-countries',
+    ok: { favorite_countries: ['NZ', 'JP'] },
+    result: ['NZ', 'JP'],
+    err: 'plain',
   },
 
   // --- webhooks (handleResponse based)
@@ -1293,8 +1616,12 @@ const rows: Row[] = [
 
 function register(row: Row, response: JsonBodyType | Response): Captured[] {
   // A `:id` route segment (sessions) needs msw's own path param syntax; mockApi
-  // already passes the route straight through.
-  return mockApi(row.method, row.route, response);
+  // already passes the route straight through. The handler enforces the exact
+  // path+query and JSON body (#3511), so a drifted request fails at the call.
+  return mockApi(row.method, row.route, response, {
+    url: row.url ?? `/api/v1${row.route}`,
+    body: row.body === undefined ? NO_BODY : row.body,
+  });
 }
 
 describe('request contracts', () => {
@@ -1405,5 +1732,130 @@ describe('auth.deleteOwnAccount request body', () => {
       totp_code: '123456',
       promote_user_id: 0,
     });
+  });
+});
+
+// Issue #3507: import uploads are multipart and cannot go through the generic
+// JSON row table above; pin their method/path/body here with native FormData
+// so msw can parse the request.
+describe('import upload request contracts', () => {
+  const makeFile = setupNativeMultipart();
+
+  test('uploadCSVForImport POSTs multipart to /contacts/import/upload', async () => {
+    const file = makeFile('first,email\nAlice,a@b.com\n', 'contacts.csv', 'text/csv');
+    const calls = mockApi('post', '/contacts/import/upload', { session_id: 's' });
+
+    const result = await importApi.uploadCSVForImport(file);
+
+    expect(calls).toHaveLength(1);
+    expect(calls[0].method).toBe('POST');
+    expect(calls[0].url).toBe('/api/v1/contacts/import/upload');
+    expect(calls[0].headers.get('content-type')).toContain('multipart/form-data');
+    expect(calls[0].form?.get('file')).toBeInstanceOf(File);
+    expect(result).toEqual({ session_id: 's' });
+  });
+
+  test('uploadVCFForImport POSTs multipart to /contacts/import/vcf/upload', async () => {
+    const file = makeFile('BEGIN:VCARD\nEND:VCARD\n', 'contacts.vcf', 'text/vcard');
+    const calls = mockApi('post', '/contacts/import/vcf/upload', { session_id: 's', rows: [] });
+
+    const result = await importApi.uploadVCFForImport(file);
+
+    expect(calls).toHaveLength(1);
+    expect(calls[0].method).toBe('POST');
+    expect(calls[0].url).toBe('/api/v1/contacts/import/vcf/upload');
+    expect(calls[0].headers.get('content-type')).toContain('multipart/form-data');
+    expect(calls[0].form?.get('file')).toBeInstanceOf(File);
+    expect(result).toEqual({ session_id: 's', rows: [] });
+  });
+
+  test('cancelImportSession POSTs the session id and stays best-effort', async () => {
+    const calls = mockApi('post', '/contacts/import/cancel', { status: 'cancelled' });
+
+    await importApi.cancelImportSession('s-9');
+
+    expect(calls).toHaveLength(1);
+    expect(calls[0].method).toBe('POST');
+    expect(calls[0].url).toBe('/api/v1/contacts/import/cancel');
+    expect(calls[0].body).toEqual({ session_id: 's-9' });
+  });
+});
+
+// Issue #3507: the sibling #3506 coverage guard scans modules for exported
+// functions; this is the same completeness rule for the second batch, kept in
+// the existing request-contract table rather than forking that helper. When
+// #3506 lands, move these entries into its API_MODULES/PINNED_BATCH_FILES (see
+// the PR's merge-order note).
+const PINNED_BATCH_MODULES = {
+  apiTokens: tokens,
+  duplicates,
+  contactMerge: merge,
+  import: importApi,
+  sourceImport,
+  notificationHealth,
+  jobRuns,
+  webhooks,
+  sessions,
+} as const;
+
+const PINNED_BATCH_FUNCTIONS: Readonly<Record<keyof typeof PINNED_BATCH_MODULES, string[]>> = {
+  apiTokens: [
+    'getApiTokens',
+    'createApiTokenWithScopes',
+    'revokeApiToken',
+    'revokeAllApiTokens',
+    'rotateApiToken',
+  ],
+  duplicates: ['getDuplicatePairs', 'dismissDuplicatePair'],
+  contactMerge: ['previewContactMerge', 'commitContactMerge'],
+  import: [
+    'uploadCSVForImport',
+    'cancelImportSession',
+    'getImportPreview',
+    'confirmImport',
+    'uploadVCFForImport',
+    'getImportHistory',
+    'getImportRun',
+    'confirmVCFImport',
+  ],
+  sourceImport: [
+    'getSourceImportStatus',
+    'getSourceImportPreview',
+    'confirmSourceImport',
+    'cancelSourceImport',
+  ],
+  notificationHealth: ['getNotificationChannelHealth'],
+  jobRuns: ['getJobRunHealth', 'listJobRuns'],
+  webhooks: [
+    'getWebhooks',
+    'createWebhook',
+    'updateWebhook',
+    'deleteWebhook',
+    'testWebhook',
+    'getWebhookDeliveries',
+  ],
+  sessions: ['getSessions', 'revokeSession', 'revokeOtherSessions'],
+};
+
+describe('contract pin completeness (#3507)', () => {
+  test('every exported function in the pinned modules has a request pin', () => {
+    const problems: string[] = [];
+
+    for (const [name, module] of Object.entries(PINNED_BATCH_MODULES) as Array<
+      [keyof typeof PINNED_BATCH_MODULES, Record<string, unknown>]
+    >) {
+      const exported = Object.entries(module)
+        .filter(([, value]) => typeof value === 'function')
+        .map(([key]) => key)
+        .sort();
+      const covered = [...PINNED_BATCH_FUNCTIONS[name]].sort();
+      if (JSON.stringify(exported) !== JSON.stringify(covered)) {
+        problems.push(
+          `${name}: exported [${exported.join(', ')}], covered [${covered.join(', ')}]`,
+        );
+      }
+    }
+
+    expect(problems).toEqual([]);
   });
 });

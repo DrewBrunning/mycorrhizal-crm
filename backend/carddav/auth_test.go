@@ -20,6 +20,18 @@ import (
 	"gorm.io/gorm"
 )
 
+// isolateAccountLimiter gives the calling test a clean process-wide login
+// limiter and guarantees the next one gets the same (issues #1492, #3764).
+// BasicAuthMiddleware shares middleware.GetAccountRateLimiter(), whose
+// lockouts are keyed by username/IP; under -count=2 or -shuffle a retry of a
+// test that locks an account starts already locked and gets 429 on attempt 1.
+func isolateAccountLimiter(t testing.TB) {
+	t.Helper()
+	l := middleware.GetAccountRateLimiter()
+	l.Reset()
+	t.Cleanup(l.Reset)
+}
+
 // newAuthTestRouter builds an in-memory-SQLite-backed gin router with
 // BasicAuthMiddleware wired ahead of a probe route that echoes the
 // authenticated userID, mirroring controllers/activity_controller_test.go's
@@ -27,6 +39,7 @@ import (
 func newAuthTestRouter(t *testing.T) (*gorm.DB, *gin.Engine) {
 	t.Helper()
 	gin.SetMode(gin.ReleaseMode)
+	isolateAccountLimiter(t)
 
 	db := dbtest.New(t)
 
@@ -47,6 +60,7 @@ func newAuthTestRouter(t *testing.T) (*gorm.DB, *gin.Engine) {
 func newDAVPathTestRouter(t *testing.T) (*gorm.DB, *gin.Engine) {
 	t.Helper()
 	gin.SetMode(gin.ReleaseMode)
+	isolateAccountLimiter(t)
 
 	db := dbtest.New(t)
 
@@ -387,4 +401,19 @@ func TestBasicAuthMiddleware_Griefing_DoesNotLockLegitimateIP(t *testing.T) {
 	assert.Equal(t, http.StatusTooManyRequests, last, "attacker IP should be locked")
 	assert.Equal(t, http.StatusOK, req(victimIP, "correct-password").Code,
 		"victim's IP must not be locked by the attacker's failures (issue #867)")
+}
+
+// GHSA-vc54-fx27-hrjw: DAV Basic auth shares one lockout budget per account
+// whether the username or the email is typed.
+func TestBasicAuthMiddleware_UsernameAndEmailShareOneLockoutBudget(t *testing.T) {
+	db, router := newAuthTestRouter(t)
+	hash, err := bcrypt.GenerateFromPassword([]byte("right-password"), bcrypt.MinCost)
+	require.NoError(t, err)
+	require.NoError(t, db.Create(&models.User{Username: "dav_alias", Email: "dav_alias@example.com", Password: string(hash)}).Error)
+
+	for i := 0; i < middleware.MaxLoginAttempts-1; i++ {
+		require.Equal(t, http.StatusUnauthorized, doBasicAuthRequest(router, "dav_alias", "nope").Code, "attempt %d", i+1)
+	}
+	assert.Equal(t, http.StatusTooManyRequests, doBasicAuthRequest(router, "dav_alias@example.com", "nope").Code)
+	assert.Equal(t, http.StatusTooManyRequests, doBasicAuthRequest(router, "DAV_ALIAS@example.com", "right-password").Code)
 }

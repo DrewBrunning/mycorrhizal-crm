@@ -2,6 +2,7 @@ package com.mycorrhizal.crm.feature.timeline
 
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
@@ -18,6 +19,7 @@ import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeUp
 import com.mycorrhizal.crm.model.network.ReminderRecurrence
 import com.mycorrhizal.crm.model.util.DateFormat
+import com.mycorrhizal.crm.ui.LocalToday
 import com.mycorrhizal.crm.ui.components.FormScaffold
 import com.mycorrhizal.crm.ui.theme.MycorrhizalTheme
 import java.time.LocalDate
@@ -34,6 +36,8 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class ReminderFormScreenTest {
 
+    private val fixedToday: LocalDate = LocalDate.of(2026, 3, 7)
+
     @get:Rule
     val composeTestRule = createComposeRule()
 
@@ -45,24 +49,26 @@ class ReminderFormScreenTest {
         onSave: () -> Unit = {}
     ) {
         composeTestRule.setContent {
-            MycorrhizalTheme {
-                FormScaffold(
-                    title = "Form",
-                    onBack = {},
-                    saveLabel = if (state.isEdit) "Save changes" else "Create reminder",
-                    isSaving = state.isSaving,
-                    onSave = onSave,
-                    snackbarHostState = remember { SnackbarHostState() }
-                ) { padding ->
-                    ReminderFormContent(
-                        state = state,
-                        onMessageChange = {},
-                        onRemindAtChange = onRemindAtChange,
-                        onRecurrenceChange = onRecurrenceChange,
-                        onByMailChange = {},
-                        onReoccurFromCompletionChange = onReoccurFromCompletionChange,
-                        modifier = Modifier.padding(padding)
-                    )
+            CompositionLocalProvider(LocalToday provides fixedToday) {
+                MycorrhizalTheme {
+                    FormScaffold(
+                        title = "Form",
+                        onBack = {},
+                        saveLabel = if (state.isEdit) "Save changes" else "Create reminder",
+                        isSaving = state.isSaving,
+                        onSave = onSave,
+                        snackbarHostState = remember { SnackbarHostState() }
+                    ) { padding ->
+                        ReminderFormContent(
+                            state = state,
+                            onMessageChange = {},
+                            onRemindAtChange = onRemindAtChange,
+                            onRecurrenceChange = onRecurrenceChange,
+                            onByMailChange = {},
+                            onReoccurFromCompletionChange = onReoccurFromCompletionChange,
+                            modifier = Modifier.padding(padding)
+                        )
+                    }
                 }
             }
         }
@@ -70,7 +76,7 @@ class ReminderFormScreenTest {
 
     @Test
     fun `shows the prefilled date`() {
-        val today = LocalDate.now().toString()
+        val today = fixedToday.toString()
         setContent(ReminderFormState(contactId = 5, remindAt = "${today}T00:00:00Z"))
         // #1726: the date is rendered through the user's date-format
         // preference (EU by default), not as the raw stored ISO prefix.
@@ -82,7 +88,7 @@ class ReminderFormScreenTest {
 
     @Test
     fun `picking a reminder date emits UTC midnight`() {
-        val today = LocalDate.now()
+        val today = fixedToday
         var picked: String? = null
         setContent(
             ReminderFormState(contactId = 5, remindAt = "${today}T00:00:00Z"),
@@ -101,7 +107,7 @@ class ReminderFormScreenTest {
             ReminderFormState(
                 contactId = 5,
                 recurrence = ReminderRecurrence.WEEKLY,
-                remindAt = "${LocalDate.now()}T00:00:00Z"
+                remindAt = "${fixedToday}T00:00:00Z"
             )
         )
         composeTestRule.onNodeWithText(
@@ -115,7 +121,7 @@ class ReminderFormScreenTest {
             ReminderFormState(
                 contactId = 5,
                 recurrence = ReminderRecurrence.ONCE,
-                remindAt = "${LocalDate.now()}T00:00:00Z"
+                remindAt = "${fixedToday}T00:00:00Z"
             )
         )
         composeTestRule.onNodeWithText("Reschedule from completion date").assertIsNotDisplayed()
@@ -128,7 +134,7 @@ class ReminderFormScreenTest {
             ReminderFormState(
                 contactId = 5,
                 recurrence = ReminderRecurrence.WEEKLY,
-                remindAt = "${LocalDate.now()}T00:00:00Z"
+                remindAt = "${fixedToday}T00:00:00Z"
             ),
             onReoccurFromCompletionChange = { value = it }
         )
@@ -149,7 +155,7 @@ class ReminderFormScreenTest {
         setContent(
             ReminderFormState(
                 contactId = 5,
-                remindAt = "${LocalDate.now()}T00:00:00Z"
+                remindAt = "${fixedToday}T00:00:00Z"
             ),
             onSave = { saved = true }
         )
@@ -164,7 +170,7 @@ class ReminderFormScreenTest {
     fun `save button stays displayed without scrolling and while the form scrolls`() {
         var saved = false
         setContent(
-            ReminderFormState(contactId = 5, remindAt = "${LocalDate.now()}T00:00:00Z"),
+            ReminderFormState(contactId = 5, remindAt = "${fixedToday}T00:00:00Z"),
             onSave = { saved = true }
         )
 

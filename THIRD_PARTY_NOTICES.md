@@ -27,15 +27,15 @@ THIRD_PARTY_SOURCES.md, shipped in the container at
 
 | Package | Version | License | Source |
 |---|---|---|---|
-| `Go standard library` | `go1.27.4` | BSD-3-Clause | https://go.dev/LICENSE |
+| `Go standard library` | `go1.27.5` | BSD-3-Clause | https://go.dev/LICENSE |
 | `github.com/SherClockHolmes/webpush-go` | `v1.4.0` | MIT | https://pkg.go.dev/github.com/SherClockHolmes/webpush-go@v1.4.0 |
 | `github.com/boombuler/barcode` | `v1.0.1-0.20190219062509-6c824513bacc` | MIT | https://pkg.go.dev/github.com/boombuler/barcode@v1.0.1-0.20190219062509-6c824513bacc |
-| `github.com/coreos/go-oidc/v3` | `v3.21.0` | Apache-2.0 | https://pkg.go.dev/github.com/coreos/go-oidc/v3@v3.21.0 |
+| `github.com/coreos/go-oidc/v3` | `v3.22.0` | Apache-2.0 | https://pkg.go.dev/github.com/coreos/go-oidc/v3@v3.22.0 |
 | `github.com/dustin/go-humanize` | `v1.1.0` | MIT | https://pkg.go.dev/github.com/dustin/go-humanize@v1.1.0 |
 | `github.com/ebitengine/purego` | `v0.10.1` | Apache-2.0 | https://pkg.go.dev/github.com/ebitengine/purego@v0.10.1 |
 | `github.com/emersion/go-ical` | `v0.0.0-20250609112844-439c63cef608` | MIT | https://pkg.go.dev/github.com/emersion/go-ical@v0.0.0-20250609112844-439c63cef608 |
 | `github.com/emersion/go-vcard` | `v0.1.0` | MIT | https://pkg.go.dev/github.com/emersion/go-vcard@v0.1.0 |
-| `github.com/emersion/go-webdav` | `v0.7.0` | MIT | https://pkg.go.dev/github.com/emersion/go-webdav@v0.7.0 |
+| `github.com/emersion/go-webdav` | `v0.8.0` | MIT | https://pkg.go.dev/github.com/emersion/go-webdav@v0.8.0 |
 | `github.com/fxamacker/cbor/v2` | `v2.10.0` | MIT | https://pkg.go.dev/github.com/fxamacker/cbor/v2@v2.10.0 |
 | `github.com/gabriel-vasile/mimetype` | `v1.4.16` | MIT | https://pkg.go.dev/github.com/gabriel-vasile/mimetype@v1.4.16 |
 | `github.com/gen2brain/heic` | `v0.7.2` | MIT | https://pkg.go.dev/github.com/gen2brain/heic@v0.7.2 |
@@ -45,7 +45,7 @@ THIRD_PARTY_SOURCES.md, shipped in the container at
 | `github.com/glebarez/go-sqlite` | `v1.23.0` | BSD-3-Clause | https://pkg.go.dev/github.com/glebarez/go-sqlite@v1.23.0 |
 | `github.com/glebarez/sqlite` | `v1.11.0` | MIT | https://pkg.go.dev/github.com/glebarez/sqlite@v1.11.0 |
 | `github.com/go-co-op/gocron` | `v1.37.0` | MIT | https://pkg.go.dev/github.com/go-co-op/gocron@v1.37.0 |
-| `github.com/go-jose/go-jose/v4` | `v4.1.6` | Apache-2.0 | https://pkg.go.dev/github.com/go-jose/go-jose/v4@v4.1.6 |
+| `github.com/go-jose/go-jose/v4` | `v4.1.8` | Apache-2.0 | https://pkg.go.dev/github.com/go-jose/go-jose/v4@v4.1.8 |
 | `github.com/go-playground/locales` | `v0.14.2` | MIT | https://pkg.go.dev/github.com/go-playground/locales@v0.14.2 |
 | `github.com/go-playground/universal-translator` | `v0.18.2` | MIT | https://pkg.go.dev/github.com/go-playground/universal-translator@v0.18.2 |
 | `github.com/go-playground/validator/v10` | `v10.30.6` | MIT | https://pkg.go.dev/github.com/go-playground/validator/v10@v10.30.6 |
@@ -64,7 +64,7 @@ THIRD_PARTY_SOURCES.md, shipped in the container at
 | `github.com/leodido/go-urn` | `v1.5.0` | MIT | https://pkg.go.dev/github.com/leodido/go-urn@v1.5.0 |
 | `github.com/mattn/go-colorable` | `v0.1.15` | MIT | https://pkg.go.dev/github.com/mattn/go-colorable@v0.1.15 |
 | `github.com/mattn/go-isatty` | `v0.0.24` | MIT | https://pkg.go.dev/github.com/mattn/go-isatty@v0.0.24 |
-| `github.com/modelcontextprotocol/go-sdk` | `v1.8.0` | Apache-2.0, MIT | https://pkg.go.dev/github.com/modelcontextprotocol/go-sdk@v1.8.0 |
+| `github.com/modelcontextprotocol/go-sdk` | `v1.9.1` | Apache-2.0, MIT | https://pkg.go.dev/github.com/modelcontextprotocol/go-sdk@v1.9.1 |
 | `github.com/nfnt/resize` | `v0.0.0-20180221191011-83c6a9932646` | ISC | https://pkg.go.dev/github.com/nfnt/resize@v0.0.0-20180221191011-83c6a9932646 |
 | `github.com/pelletier/go-toml/v2` | `v2.4.3` | MIT | https://pkg.go.dev/github.com/pelletier/go-toml/v2@v2.4.3 |
 | `github.com/philhofer/fwd` | `v1.2.0` | MIT | https://pkg.go.dev/github.com/philhofer/fwd@v1.2.0 |
@@ -85,20 +85,20 @@ THIRD_PARTY_SOURCES.md, shipped in the container at
 | `github.com/yosida95/uritemplate/v3` | `v3.0.2` | BSD-3-Clause | https://pkg.go.dev/github.com/yosida95/uritemplate/v3@v3.0.2 |
 | `go.mongodb.org/mongo-driver/v2` | `v2.8.0` | Apache-2.0 | https://pkg.go.dev/go.mongodb.org/mongo-driver/v2@v2.8.0 |
 | `go.uber.org/atomic` | `v1.11.0` | MIT | https://pkg.go.dev/go.uber.org/atomic@v1.11.0 |
-| `golang.org/x/crypto` | `v0.59.0` | BSD-3-Clause | https://pkg.go.dev/golang.org/x/crypto@v0.59.0 |
-| `golang.org/x/mod` | `v0.43.0` | BSD-3-Clause | https://pkg.go.dev/golang.org/x/mod@v0.43.0 |
-| `golang.org/x/net` | `v0.63.0` | BSD-3-Clause | https://pkg.go.dev/golang.org/x/net@v0.63.0 |
+| `golang.org/x/crypto` | `v0.61.0` | BSD-3-Clause | https://pkg.go.dev/golang.org/x/crypto@v0.61.0 |
+| `golang.org/x/mod` | `v0.44.0` | BSD-3-Clause | https://pkg.go.dev/golang.org/x/mod@v0.44.0 |
+| `golang.org/x/net` | `v0.64.0` | BSD-3-Clause | https://pkg.go.dev/golang.org/x/net@v0.64.0 |
 | `golang.org/x/oauth2` | `v0.38.0` | BSD-3-Clause | https://pkg.go.dev/golang.org/x/oauth2@v0.38.0 |
 | `golang.org/x/sync` | `v0.25.0` | BSD-3-Clause | https://pkg.go.dev/golang.org/x/sync@v0.25.0 |
-| `golang.org/x/sys` | `v0.50.0` | BSD-3-Clause | https://pkg.go.dev/golang.org/x/sys@v0.50.0 |
-| `golang.org/x/text` | `v0.44.0` | BSD-3-Clause | https://pkg.go.dev/golang.org/x/text@v0.44.0 |
+| `golang.org/x/sys` | `v0.51.0` | BSD-3-Clause | https://pkg.go.dev/golang.org/x/sys@v0.51.0 |
+| `golang.org/x/text` | `v0.45.0` | BSD-3-Clause | https://pkg.go.dev/golang.org/x/text@v0.45.0 |
 | `golang.org/x/time` | `v0.16.0` | BSD-3-Clause | https://pkg.go.dev/golang.org/x/time@v0.16.0 |
 | `google.golang.org/protobuf` | `v1.36.11` | BSD-3-Clause | https://pkg.go.dev/google.golang.org/protobuf@v1.36.11 |
 | `gorm.io/gorm` | `v1.31.2` | MIT | https://pkg.go.dev/gorm.io/gorm@v1.31.2 |
 | `modernc.org/libc` | `v1.80.1` | MIT, BSD-3-Clause | https://pkg.go.dev/modernc.org/libc@v1.80.1 |
 | `modernc.org/mathutil` | `v1.7.1` | BSD-2-Clause | https://pkg.go.dev/modernc.org/mathutil@v1.7.1 |
 | `modernc.org/memory` | `v1.12.1` | BSD-3-Clause | https://pkg.go.dev/modernc.org/memory@v1.12.1 |
-| `modernc.org/sqlite` | `v1.62.0` | Apache-2.0, MIT, BSD-3-Clause, GPL-2.0-or-later, GPL-3.0-or-later | https://pkg.go.dev/modernc.org/sqlite@v1.62.0 |
+| `modernc.org/sqlite` | `v1.64.0` | Apache-2.0, MIT, BSD-3-Clause, GPL-2.0-or-later, GPL-3.0-or-later | https://pkg.go.dev/modernc.org/sqlite@v1.64.0 |
 
 ## npm packages
 
@@ -138,14 +138,14 @@ THIRD_PARTY_SOURCES.md, shipped in the container at
 | `@mapbox/tiny-sdf` | `2.3.0` | BSD-2-Clause | https://github.com/mapbox/tiny-sdf |
 | `@mapbox/unitbezier` | `1.0.0` | BSD-2-Clause | https://github.com/mapbox/unitbezier |
 | `@mapbox/vector-tile` | `3.0.0` | BSD-3-Clause | https://github.com/mapbox/vector-tile-js |
-| `@maplibre/geojson-vt` | `6.3.3` | ISC | https://github.com/maplibre/geojson-vt |
-| `@maplibre/maplibre-gl-style-spec` | `26.9.0` | ISC | https://github.com/maplibre/maplibre-style-spec |
-| `@maplibre/mlt` | `1.3.0` | (MIT OR Apache-2.0) | https://github.com/maplibre/maplibre-tile-spec |
+| `@maplibre/geojson-vt` | `7.0.1` | ISC | https://github.com/maplibre/geojson-vt |
+| `@maplibre/maplibre-gl-style-spec` | `27.4.0` | ISC | https://github.com/maplibre/maplibre-style-spec |
+| `@maplibre/mlt` | `1.5.0` | (MIT OR Apache-2.0) | https://github.com/maplibre/maplibre-tile-spec |
 | `@maplibre/vt-pbf` | `4.3.3` | MIT | https://github.com/maplibre/vt-pbf |
 | `@mdi/js` | `7.4.47` | Apache-2.0 | https://github.com/Templarian/MaterialDesign-JS |
 | `@mui/core-downloads-tracker` | `9.6.0` | MIT | https://github.com/mui/material-ui |
 | `@mui/icons-material` | `9.6.0` | MIT | https://github.com/mui/material-ui |
-| `@mui/lab` | `9.0.0-beta.10` | MIT | https://github.com/mui/material-ui |
+| `@mui/lab` | `9.0.0-beta.11` | MIT | https://github.com/mui/material-ui |
 | `@mui/material` | `9.6.0` | MIT | https://github.com/mui/material-ui |
 | `@mui/private-theming` | `9.6.0` | MIT | https://github.com/mui/material-ui |
 | `@mui/styled-engine` | `9.6.0` | MIT | https://github.com/mui/material-ui |
@@ -207,7 +207,7 @@ THIRD_PARTY_SOURCES.md, shipped in the container at
 | `hasown` | `2.0.4` | MIT | https://github.com/inspect-js/hasOwn |
 | `hoist-non-react-statics` | `3.3.2` | BSD-3-Clause | https://github.com/mridgway/hoist-non-react-statics |
 | `html-parse-stringify` | `4.0.1` | MIT | https://github.com/i18next/html-parse-stringify |
-| `i18next` | `27.2.9` | MIT | https://github.com/i18next/i18next |
+| `i18next` | `27.2.11` | MIT | https://github.com/i18next/i18next |
 | `i18next-browser-languagedetector` | `8.3.1` | MIT | https://github.com/i18next/i18next-browser-languageDetector |
 | `idb` | `7.1.1` | ISC | https://github.com/jakearchibald/idb |
 | `import-fresh` | `3.3.1` | MIT | https://github.com/sindresorhus/import-fresh |
@@ -226,7 +226,7 @@ THIRD_PARTY_SOURCES.md, shipped in the container at
 | `lines-and-columns` | `1.2.4` | MIT | https://github.com/eventualbuddha/lines-and-columns |
 | `lodash-es` | `4.18.1` | MIT | https://github.com/lodash/lodash |
 | `loose-envify` | `1.4.0` | MIT | https://github.com/zertosh/loose-envify |
-| `maplibre-gl` | `6.19.0` | BSD-3-Clause | https://github.com/maplibre/maplibre-gl-js |
+| `maplibre-gl` | `6.21.0` | BSD-3-Clause | https://github.com/maplibre/maplibre-gl-js |
 | `minimist` | `1.2.8` | MIT | https://github.com/minimistjs/minimist |
 | `ms` | `2.1.3` | MIT | https://github.com/vercel/ms |
 | `murmurhash-js` | `1.0.0` | MIT | https://github.com/mikolalysenko/murmurhash-js |
@@ -236,7 +236,7 @@ THIRD_PARTY_SOURCES.md, shipped in the container at
 | `parse-json` | `5.2.0` | MIT | https://github.com/sindresorhus/parse-json |
 | `path-parse` | `1.0.7` | MIT | https://github.com/jbgutierrez/path-parse |
 | `path-type` | `4.0.0` | MIT | https://github.com/sindresorhus/path-type |
-| `pbf` | `5.1.2` | BSD-3-Clause | https://github.com/mapbox/pbf |
+| `pbf` | `5.2.1` | BSD-3-Clause | https://github.com/mapbox/pbf |
 | `picocolors` | `1.1.1` | ISC | https://github.com/alexeyraspopov/picocolors |
 | `potpack` | `2.1.0` | ISC | https://github.com/mapbox/potpack |
 | `preact` | `10.29.7` | MIT | https://github.com/preactjs/preact |
@@ -247,7 +247,7 @@ THIRD_PARTY_SOURCES.md, shipped in the container at
 | `react` | `19.3.1` | MIT | https://github.com/react/react |
 | `react-dom` | `19.3.1` | MIT | https://github.com/react/react |
 | `react-easy-crop` | `6.2.5` | MIT | https://github.com/ValentinH/react-easy-crop |
-| `react-force-graph-2d` | `1.29.2` | MIT | https://github.com/vasturiano/react-force-graph |
+| `react-force-graph-2d` | `1.29.3` | MIT | https://github.com/vasturiano/react-force-graph |
 | `react-i18next` | `18.0.3` | MIT | https://github.com/i18next/react-i18next |
 | `react-is` | `16.13.1` | MIT | https://github.com/facebook/react |
 | `react-is` | `19.3.1` | MIT | https://github.com/react/react |
@@ -257,7 +257,6 @@ THIRD_PARTY_SOURCES.md, shipped in the container at
 | `require-from-string` | `2.0.2` | MIT | https://github.com/floatdrop/require-from-string |
 | `resolve` | `1.22.12` | MIT | https://github.com/browserify/resolve |
 | `resolve-from` | `4.0.0` | MIT | https://github.com/sindresorhus/resolve-from |
-| `resolve-protobuf-schema` | `2.1.0` | MIT | https://github.com/mafintosh/resolve-protobuf-schema |
 | `scheduler` | `0.28.0` | MIT | https://github.com/react/react |
 | `source-map` | `0.5.7` | BSD-3-Clause | https://github.com/mozilla/source-map |
 | `stylis` | `4.2.0` | MIT | https://github.com/thysultan/stylis.js |
@@ -8081,7 +8080,7 @@ SOFTWARE.
 
 ### 137. MIT
 
-Applies to: `protocol-buffers-schema`, `resolve-protobuf-schema`
+Applies to: `protocol-buffers-schema`
 
 ```text
 The MIT License (MIT)

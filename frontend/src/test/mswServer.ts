@@ -7,6 +7,7 @@
 // (4xx envelopes, 204s, non-JSON) are mapped to typed errors.
 
 import { Blob as NodeBlob, File as NodeFile } from 'node:buffer';
+import { isDeepStrictEqual } from 'node:util';
 import { HttpResponse, http, type JsonBodyType } from 'msw';
 import { setupServer } from 'msw/node';
 import { afterAll, afterEach, beforeAll, vi } from 'vitest';
@@ -28,6 +29,20 @@ export interface Captured {
 }
 
 type Method = 'get' | 'post' | 'put' | 'patch' | 'delete';
+
+/** Sentinel for `ApiContract.body`: the request must carry no JSON body. */
+export const NO_BODY: unique symbol = Symbol('no-body');
+
+/**
+ * Issue #3511: what the handler itself enforces before answering. `url` is the
+ * exact path+query (relative to the origin); `body` is the parsed JSON body,
+ * or `NO_BODY` when the endpoint must send none. A mismatch throws inside the
+ * handler, so the call fails at the request instead of later on a stale mock.
+ */
+export interface ApiContract {
+  url?: string;
+  body?: unknown | typeof NO_BODY;
+}
 
 /** Call once at the top of a test file: starts/resets/stops the server. */
 export function setupMswServer(): void {
@@ -71,11 +86,20 @@ export function mockApi(
   method: Method,
   path: string,
   response: JsonBodyType | Response = {},
+  contract: ApiContract = {},
 ): Captured[] {
   const captured: Captured[] = [];
+  // msw matches the path and ignores query parameters (and warns if one is
+  // given); `contract.url` pins the query string instead (#3511).
+  const route = path.split('?')[0];
   server.use(
-    http[method](`${API_BASE_URL}${path}`, async ({ request }) => {
+    http[method](`${API_BASE_URL}${route}`, async ({ request }) => {
       const u = new URL(request.url);
+      if (contract.url !== undefined && u.pathname + u.search !== contract.url) {
+        throw new Error(
+          `request contract: expected ${method.toUpperCase()} ${contract.url}, got ${request.method} ${u.pathname}${u.search}`,
+        );
+      }
       let body: unknown;
       let form: FormData | undefined;
       const ct = request.headers.get('content-type') ?? '';
@@ -90,6 +114,17 @@ export function mockApi(
             body = text;
           }
         }
+      }
+      if (contract.body === NO_BODY) {
+        if (body !== undefined) {
+          throw new Error(
+            `request contract: expected ${method.toUpperCase()} ${contract.url ?? route} with no body, got ${JSON.stringify(body)}`,
+          );
+        }
+      } else if (contract.body !== undefined && !isDeepStrictEqual(body, contract.body)) {
+        throw new Error(
+          `request contract: expected body ${JSON.stringify(contract.body)}, got ${JSON.stringify(body)}`,
+        );
       }
       captured.push({
         method: request.method,

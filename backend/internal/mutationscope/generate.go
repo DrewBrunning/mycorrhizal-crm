@@ -21,6 +21,10 @@ const header = "" +
 	"# Do not hand-edit: TestGeneratedConfigsAreCurrent fails until this file\n" +
 	"# matches internal/mutationscope.Scopes again.\n"
 
+// unleashConfig mirrors the subset of gremlins' v0.6.0 config schema this
+// generator owns. Mutants is always emitted with invert-logical enabled:
+// gremlins disables INVERT_LOGICAL (&& <-> ||) by default, and leaving it
+// off let a whole class of decision bugs survive in safety-critical paths.
 type unleashConfig struct {
 	Unleash struct {
 		ExcludeFiles []string `yaml:"exclude-files"`
@@ -29,6 +33,11 @@ type unleashConfig struct {
 			MutantCoverage float64 `yaml:"mutant-coverage"`
 		} `yaml:"threshold"`
 	} `yaml:"unleash"`
+	Mutants struct {
+		InvertLogical struct {
+			Enabled bool `yaml:"enabled"`
+		} `yaml:"invert-logical"`
+	} `yaml:"mutants"`
 }
 
 // ConfigFileName is the generated config's path for s, relative to backend/.
@@ -55,6 +64,10 @@ func generateOne(backendDir string, s Scope) (string, error) {
 	var cfg unleashConfig
 	cfg.Unleash.Threshold.Efficacy = s.Efficacy
 	cfg.Unleash.Threshold.MutantCoverage = s.MutantCoverage
+	// gremlins v0.6.0 disables INVERT_LOGICAL (&& <-> ||) by default, so
+	// every generated config must opt in explicitly. See the gremlins
+	// configuration reference: mutants.invert-logical.enabled.
+	cfg.Mutants.InvertLogical.Enabled = true
 	if len(s.TargetFiles) > 0 {
 		excluded, err := excludedFiles(backendDir, s)
 		if err != nil {

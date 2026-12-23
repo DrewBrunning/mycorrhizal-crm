@@ -35,6 +35,10 @@ implement in small TDD loops, self-review, run the local per-PR suite, then open
 ## Pull Requests
 
 - Keep PRs focused with one feature or fix per PR.
+- Draft PRs run only the cheap DCO check; every heavy job is skipped while
+  `github.event.pull_request.draft` is true. Push freely while drafting, then mark the PR ready for
+  review: `ready_for_review` starts the full suite exactly once. The policy and the allowlist are in
+  [`.github/AGENTS.md`](../../.github/AGENTS.md) ("Draft PRs").
 - AI tools may assist coding but you are responsible for the code quality. Do not open hands-off vibe-coded PRs. In those cases rather open a feature request instead.
 - Describe what changed and why, not how.
 - If the change is operator-visible — a database migration, a configuration

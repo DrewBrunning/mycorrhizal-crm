@@ -5,7 +5,13 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.mycorrhizal.crm.data.local.AppDatabase
+import com.mycorrhizal.crm.data.local.CacheSurfaces
+import com.mycorrhizal.crm.data.local.CacheSyncState
 import com.mycorrhizal.crm.data.local.CachedCadencePolicy
+import com.mycorrhizal.crm.data.local.CachedLinkFieldType
+import com.mycorrhizal.crm.data.local.CachedNote
+import com.mycorrhizal.crm.data.local.CachedOccasionEvent
+import com.mycorrhizal.crm.data.local.CachedOccasionEventAttendee
 import com.mycorrhizal.crm.data.local.PhoneKey
 import com.mycorrhizal.crm.data.local.REGISTERED_MIGRATIONS
 import java.io.File
@@ -214,6 +220,40 @@ class RoomMigrationEncryptedTest {
             CachedCadencePolicy(id = "policy-1", entityId = "contact-1", targetIntervalDays = 30)
         )
         assertEquals(1, db.cachedCadencePolicyDao().getForContact("contact-1").size)
+
+        // Issue #3870: the v23 link-field-types cache table (added mid-chain) is fully usable too.
+        db.cachedLinkFieldTypeDao().upsert(
+            CachedLinkFieldType(
+                id = "link-type-1",
+                name = "Signal",
+                protocol = "https://signal.me/#p/{value}",
+                category = "messaging",
+                icon = "mdiMessageLock",
+                isDefault = true,
+                position = 0
+            )
+        )
+        val linkTypes = db.cachedLinkFieldTypeDao().getAll()
+        assertEquals(1, linkTypes.size)
+        assertEquals("Signal", linkTypes[0].name)
+        assertEquals(true, linkTypes[0].isDefault)
+        assertEquals("mdiMessageLock", linkTypes[0].icon)
+
+        // ADR 0048: the v24 tables (completed notes/occasion attendees/cache sync state) are
+        // usable under the real encrypted open as well.
+        db.cachedNoteDao().upsert(CachedNote(id = 1, content = "encrypted note", contactId = 1))
+        db.cachedOccasionEventDao().upsert(
+            CachedOccasionEvent(id = "e1", title = "encrypted event")
+        )
+        db.cachedOccasionEventDao().upsertAttendees(
+            listOf(CachedOccasionEventAttendee(id = "a1", eventId = "e1", entityId = "uid-1"))
+        )
+        db.cacheSyncStateDao().upsert(
+            CacheSyncState(surface = CacheSurfaces.NOTES, rowCount = 1)
+        )
+        assertEquals("encrypted note", db.cachedNoteDao().getById(1)?.content)
+        assertEquals(1, db.cachedOccasionEventDao().getAttendeesForEvent("e1").size)
+        assertEquals(1, db.cacheSyncStateDao().get(CacheSurfaces.NOTES)?.rowCount)
 
         db.close()
     }

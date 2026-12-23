@@ -18,7 +18,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
-import com.mycorrhizal.crm.model.network.HEALTH_DEVICE_FCM
+import com.mycorrhizal.crm.model.network.HEALTH_DEVICE_WEB
 import com.mycorrhizal.crm.model.network.HEALTH_STATE_DISABLED
 import com.mycorrhizal.crm.model.network.HEALTH_STATE_FAILING
 import com.mycorrhizal.crm.model.network.NotificationChannelHealth
@@ -104,8 +104,11 @@ fun NotificationDeliveryHealthSection(
                 stringResource(
                     R.string.notif_health_reenable_test_failed,
                     outcomeName(state.health, outcome.key),
-                    outcome.error?.localizedMessage() ?: outcome.detail
-                        ?: stringResource(R.string.notif_health_reason_unknown)
+                    outcome.error?.localizedMessage()
+                        ?: notificationReasonLabel(
+                            outcome.reason ?: "unknown",
+                            outcome.reasonParams?.status
+                        )
                 )
             }
             Text(
@@ -134,7 +137,11 @@ private fun HealthRow(
     modifier: Modifier = Modifier
 ) {
     val stateLabel = stateLabel(state)
-    val reasonText = if (reason.isEmpty()) "" else reasonLabel(reason, reasonParams?.status)
+    val reasonText = if (reason.isEmpty()) {
+        ""
+    } else {
+        notificationReasonLabel(reason, reasonParams?.status)
+    }
     val rowDescription = stringResource(R.string.notif_health_row_description, name, stateLabel)
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         // One TalkBack node: the channel name, its state, then the detail lines.
@@ -253,17 +260,17 @@ private fun channelName(channel: String): String = stringResource(
 @Composable
 private fun deviceName(device: NotificationDeviceHealth): String = device.label.ifEmpty {
     stringResource(
-        if (device.kind == HEALTH_DEVICE_FCM) {
-            R.string.notif_health_device_mobile
-        } else {
+        if (device.kind == HEALTH_DEVICE_WEB) {
             R.string.notif_health_device_browser
+        } else {
+            R.string.notif_health_device_mobile
         }
     )
 }
 
 /** An unknown reason class (a newer server) reads as the generic text, never a raw token. */
 @Composable
-private fun reasonLabel(reason: String, status: Int?): String {
+internal fun notificationReasonLabel(reason: String, status: Int?): String {
     val code = status ?: 0
     return when (reason) {
         "auth_rejected" -> stringResource(R.string.notif_health_reason_auth_rejected, code)

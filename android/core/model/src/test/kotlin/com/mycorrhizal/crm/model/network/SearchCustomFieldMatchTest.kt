@@ -25,6 +25,27 @@ class SearchCustomFieldMatchTest {
         assertTrue(result.customFieldMatchByContactId().isEmpty())
     }
 
+    // #3647: the hit's identity fields become a list row for a custom-field-only match.
+    @Test
+    fun `a hit decodes into a contact summary`() {
+        val hit = decode(
+            """{"contacts":[{"id":4,"uid":"u4","firstname":"Quinn","lastname":"Quokka",""" +
+                """"fn":"Quinn Quokka","primary_email":"q@example.com","primary_phone":"+1 555",""" +
+                """"org":"Burrow","archived":true,"is_favorite":true,"matched_on":["custom_field"]}]}"""
+        ).contacts.single()
+
+        val row = hit.toSummary()
+
+        assertEquals(4, row.id)
+        assertEquals("u4", row.uid)
+        assertEquals("Quinn Quokka", row.displayName)
+        assertEquals("q@example.com", row.primaryEmail)
+        assertEquals("+1 555", row.primaryPhone)
+        assertEquals("Burrow", row.org)
+        assertTrue(row.archived)
+        assertTrue(row.isFavorite)
+    }
+
     @Test
     fun `a normal match decodes with its label and excerpt`() {
         val result = decode(

@@ -24,6 +24,8 @@ import com.mycorrhizal.crm.model.network.ApiTokenCreateResponse
 import com.mycorrhizal.crm.model.network.ApiTokenInput
 import com.mycorrhizal.crm.model.network.ApiTokensResponse
 import com.mycorrhizal.crm.model.network.ApplyContactAddressSuggestionInput
+import com.mycorrhizal.crm.model.network.ApplyHouseholdAddressInput
+import com.mycorrhizal.crm.model.network.ApplyHouseholdAddressResponse
 import com.mycorrhizal.crm.model.network.AttachmentListResponse
 import com.mycorrhizal.crm.model.network.AuditEventsResponse
 import com.mycorrhizal.crm.model.network.AuditUndoResponse
@@ -100,6 +102,7 @@ import com.mycorrhizal.crm.model.network.CreateFieldDefinitionResponse
 import com.mycorrhizal.crm.model.network.CreateGiftResponse
 import com.mycorrhizal.crm.model.network.CreateHouseholdResponse
 import com.mycorrhizal.crm.model.network.CreateLifeEventResponse
+import com.mycorrhizal.crm.model.network.CreateLinkFieldTypeResponse
 import com.mycorrhizal.crm.model.network.CreateNoteResponse
 import com.mycorrhizal.crm.model.network.CreateOccasionEventResponse
 import com.mycorrhizal.crm.model.network.CreateOccasionObligationResponse
@@ -203,6 +206,10 @@ import com.mycorrhizal.crm.model.network.JobRunsResponse
 import com.mycorrhizal.crm.model.network.LifeEvent
 import com.mycorrhizal.crm.model.network.LifeEventInput
 import com.mycorrhizal.crm.model.network.LifeEventsPage
+import com.mycorrhizal.crm.model.network.LinkFieldType
+import com.mycorrhizal.crm.model.network.LinkFieldTypeInput
+import com.mycorrhizal.crm.model.network.LinkFieldTypeReorderInput
+import com.mycorrhizal.crm.model.network.LinkFieldTypesResponse
 import com.mycorrhizal.crm.model.network.LoginRequest
 import com.mycorrhizal.crm.model.network.LoginResponse
 import com.mycorrhizal.crm.model.network.MainImageResponse
@@ -832,8 +839,8 @@ class ApiClient(
 
     /**
      * GET /api/v1/auth/oidc/config — public, unauthenticated. Fetched by
-     * RegisterScreen to show a "registration disabled" notice up front
-     * instead of only via the eventual 403 on submit.
+     * RegisterScreen to show a "registration disabled" notice up front and by
+     * LoginScreen to decide whether the server advertises SSO.
      */
     suspend fun getAuthConfig(): Result<AuthConfig> =
         executeGet("$PLACEHOLDER_ORIGIN$AUTH_CONFIG_PATH") { _, body ->
@@ -1220,11 +1227,21 @@ class ApiClient(
             moshi.adapter(DeviceGrantsListResponse::class.java).fromJson(body)?.deviceGrants
         }
 
-    /** POST /api/v1/auth/device/grants — enroll this device; `token` is shown exactly once. */
-    suspend fun createDeviceGrant(label: String?): Result<DeviceGrantCreateResponse> =
-        executePost("$DEVICE_GRANTS_PATH", DeviceGrantCreateRequest(label = label)) { _, body ->
-            moshi.adapter(DeviceGrantCreateResponse::class.java).fromJson(body)
-        }
+    /**
+     * POST /api/v1/auth/device/grants — enroll this device; `token` is shown exactly once.
+     * [currentPassword] / [code] re-authenticate (Settings); the post-login offer sends neither
+     * and rides the server's single-use post-login window.
+     */
+    suspend fun createDeviceGrant(
+        label: String?,
+        currentPassword: String? = null,
+        code: String? = null
+    ): Result<DeviceGrantCreateResponse> = executePost(
+        "$DEVICE_GRANTS_PATH",
+        DeviceGrantCreateRequest(label = label, currentPassword = currentPassword, code = code)
+    ) { _, body ->
+        moshi.adapter(DeviceGrantCreateResponse::class.java).fromJson(body)
+    }
 
     /**
      * POST /api/v1/auth/device/session — exchange possession of an unrevoked
@@ -2431,6 +2448,43 @@ class ApiClient(
     suspend fun deleteCadencePolicy(id: String): Result<Unit> =
         executeDelete("$PLACEHOLDER_ORIGIN$CADENCE_POLICIES_PATH/$id")
 
+    // --- Link field types (issue #3870) ---
+
+    /** GET /api/v1/link-field-types — `{ link_field_types: [...] }` (defaults seed server-side). */
+    suspend fun listLinkFieldTypes(): Result<LinkFieldTypesResponse> =
+        executeGet("$PLACEHOLDER_ORIGIN$LINK_FIELD_TYPES_PATH") { _, body ->
+            moshi.adapter(LinkFieldTypesResponse::class.java).fromJson(body)
+        }
+
+    /** POST /api/v1/link-field-types — wrapped `{ link_field_type }`, unwrapped here. */
+    suspend fun createLinkFieldType(input: LinkFieldTypeInput): Result<LinkFieldType> =
+        executePost(LINK_FIELD_TYPES_PATH, input) { _, body ->
+            moshi.adapter(CreateLinkFieldTypeResponse::class.java).fromJson(body)?.linkFieldType
+        }
+
+    /** PUT /api/v1/link-field-types/{id} — full replace; raw (unwrapped) type response. */
+    suspend fun updateLinkFieldType(id: String, input: LinkFieldTypeInput): Result<LinkFieldType> =
+        executePut("$PLACEHOLDER_ORIGIN$LINK_FIELD_TYPES_PATH/$id", input) { _, body ->
+            moshi.adapter(LinkFieldType::class.java).fromJson(body)
+        }
+
+    /** DELETE /api/v1/link-field-types/{id} — `{ message }`. */
+    suspend fun deleteLinkFieldType(id: String): Result<Unit> =
+        executeDelete("$PLACEHOLDER_ORIGIN$LINK_FIELD_TYPES_PATH/$id")
+
+    /**
+     * PUT /api/v1/link-field-types/reorder — [order] must be every one of the user's type ids
+     * exactly once; the server rejects an incomplete, duplicate or foreign set. Returns
+     * `{ link_field_types: [...] }` in the new order.
+     */
+    suspend fun reorderLinkFieldTypes(order: List<String>): Result<LinkFieldTypesResponse> =
+        executePut(
+            "$PLACEHOLDER_ORIGIN$LINK_FIELD_TYPES_PATH/reorder",
+            LinkFieldTypeReorderInput(order)
+        ) { _, body ->
+            moshi.adapter(LinkFieldTypesResponse::class.java).fromJson(body)
+        }
+
     /**
      * GET /api/v1/data-decay-policies/overdue — contacts whose info is due
      * for re-verification (issue #352). Android v1 scope is view + confirm
@@ -2546,11 +2600,25 @@ class ApiClient(
 
     // --- Occasion events (docs/adrs/0026-occasions-events.md, issue #1228) ---
 
-    /** GET /api/v1/occasion-events — the user's events, newest-updated first. */
-    suspend fun listOccasionEvents(): Result<OccasionEventsResponse> =
-        executeGet("$PLACEHOLDER_ORIGIN$OCCASION_EVENTS_PATH") { _, body ->
+    /**
+     * GET /api/v1/occasion-events — the user's events, newest-updated first.
+     * [includeAttendees] requests the ADR 0048 additive expansion
+     * (`?include=attendees`); callers must gate it behind
+     * [com.mycorrhizal.crm.domain.compat.ServerFeature.OCCASION_EVENT_LIST_ATTENDEES].
+     */
+    suspend fun listOccasionEvents(
+        includeAttendees: Boolean = false,
+        cursor: String? = null,
+        limit: Int? = null
+    ): Result<OccasionEventsResponse> {
+        val urlBuilder = "$PLACEHOLDER_ORIGIN$OCCASION_EVENTS_PATH".toHttpUrl().newBuilder()
+        if (includeAttendees) urlBuilder.addQueryParameter("include", "attendees")
+        cursor?.let { urlBuilder.addQueryParameter("cursor", it) }
+        limit?.let { urlBuilder.addQueryParameter("limit", it.toString()) }
+        return executeGet(urlBuilder.build().toString()) { _, body ->
             moshi.adapter(OccasionEventsResponse::class.java).fromJson(body)
         }
+    }
 
     /** GET /api/v1/occasion-events/{id} — the event plus its attendee/RSVP list. */
     suspend fun getOccasionEvent(id: String): Result<OccasionEventDetail> =
@@ -2810,6 +2878,15 @@ class ApiClient(
     suspend fun suggestHouseholdRelationships(id: String): Result<SuggestRelationshipsResponse> =
         executePostEmpty("$HOUSEHOLDS_PATH/$id/suggest-relationships") { _, body ->
             moshi.adapter(SuggestRelationshipsResponse::class.java).fromJson(body)
+        }
+
+    /** POST /api/v1/households/{id}/apply-address — preview or apply the shared address (ADR 0051). */
+    suspend fun applyHouseholdAddress(
+        id: String,
+        input: ApplyHouseholdAddressInput
+    ): Result<ApplyHouseholdAddressResponse> =
+        executePost("$HOUSEHOLDS_PATH/$id/apply-address", input) { _, body ->
+            moshi.adapter(ApplyHouseholdAddressResponse::class.java).fromJson(body)
         }
 
     /** POST /api/v1/households/suggest-addresses — T40 shared-address scan (read-only, idempotent). */
@@ -4570,11 +4647,11 @@ class ApiClient(
             response.use {
                 val body = it.body
                 if (!it.isSuccessful) {
-                    val errorBody = body?.string().orEmpty()
+                    val errorBody = body.string()
                     return@withContext Result.failure(parseError(it.code, errorBody))
                 }
-                val bytes = body?.bytes()
-                if (bytes == null || bytes.isEmpty()) {
+                val bytes = body.bytes()
+                if (bytes.isEmpty()) {
                     Result.failure(ApiError.Parse("Empty response body"))
                 } else {
                     Result.success(bytes to it.headers)
@@ -4630,7 +4707,7 @@ class ApiClient(
             }
             val response = callClient.newCall(request).execute()
             response.use {
-                val body = it.body?.string().orEmpty()
+                val body = it.body.string()
                 if (!it.isSuccessful) {
                     return@withContext Result.failure(parseError(it.code, body))
                 }
@@ -4833,6 +4910,7 @@ class ApiClient(
         private const val PREFERENCES_PATH = "$API_V1/preferences"
         private const val CONVERSATION_AGENDA_PATH = "$API_V1/conversation-agenda"
         private const val CADENCE_POLICIES_PATH = "$API_V1/cadence-policies"
+        private const val LINK_FIELD_TYPES_PATH = "$API_V1/link-field-types"
         private const val DATA_DECAY_POLICIES_PATH = "$API_V1/data-decay-policies"
         private const val OCCASION_EVENTS_PATH = "$API_V1/occasion-events"
         private const val OCCASION_OBLIGATIONS_PATH = "$API_V1/occasion-obligations"

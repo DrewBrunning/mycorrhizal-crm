@@ -28,7 +28,7 @@ doc; a handful of genuine gaps are called out explicitly in [Known gaps](#known-
 
 `Contact`, `Note`, `Activity`, `Reminder`, `LifeEvent`, `Preference`, `CadencePolicy`,
 `DataDecayPolicy` (issue #352 — same opt-in, per-contact, soft-deleting shape as `CadencePolicy`),
-`ConversationAgenda`, `Gift`, `OccasionObligation`, `OccasionEvent`, `LinkFieldType`,
+`ConversationAgenda`, `Gift`, `OccasionObligation`, `OccasionEvent`, `LinkFieldType`, `SavedContactView`,
 `CalendarSubscription`/`ContactSubscription`,
 `ImmichConfig`/`PaperlessConfig`/`GeoPulseConfig`/`SeafileConfig`/`WebDAVConfig`, `Webhook`, `ReminderCompletion`,
 `Attachment` (metadata row only), `ActivityImage`, `NoteImage` and `ContactImage` (metadata rows; bytes in §5) — see [§5](#5-attachments--profile-photos-files-on-disk).
@@ -202,6 +202,18 @@ trashed contacts forever.
 - **Backups**: no — gone before any subsequent backup is taken (unless a backup predates the delete, in
   which case restoring it resurrects the edge along with its endpoints — see §10).
 
+### Saved contact-list views (`saved_contact_views`, issue #3835)
+
+`saved_contact_views` stores a user's named contact-list filter+sort lenses
+(`name`, optional `search` term, `circle_id`, favorites/contact-info/archived
+flags and sort/order). It is per-user UI configuration: no contact fields are
+copied, though the search term can contain what the user typed.
+
+- **Delete**: soft delete; the purge job hard-deletes it after
+  `DELETED_RETENTION_DAYS`. `DeleteUser`/`DeleteOwnAccount` hard-delete every row at once.
+- **Export**: excluded from the account bundle; export, share, sync and MCP surfaces never read it.
+- **Backups**: yes, until purged.
+
 ### Reusable entities (ADR 0043, issue #2295)
 
 `entities` and `contact_entity_links` soft-delete (the link is a deliberate ADR 0004 exception: it carries authored
@@ -365,6 +377,14 @@ Session/JWT cookies, TOTP recovery codes, WebAuthn passkey credentials, password
   codes now outlive TOTP: they are deleted on TOTP disable only when no passkey remains, and on
   removal of the last passkey when TOTP is off. In-flight ceremony state (the challenge) lives only in
   process memory for ≤5 minutes and is consumed on use — never persisted, never in a backup.
+  **RFC 8628 device-authorization flows** (issue #3440, migration `000103`) persist as
+  `device_authorizations` rows: SHA-256 hashes of the device and user codes, the client's
+  self-chosen name, status, the deciding user and the minted token's id. A flow lives ten minutes and
+  is single use; rows are hard-deleted (no `deleted_at`) a day after expiry by the scheduled
+  `device_auth_purge` job (`PurgeExpiredDeviceAuthorizations`,
+  `backend/services/device_auth_purge_service.go`, daily; `POST /device-auth` deletes nothing), and
+  with the account (`DeleteUser`'s cascade list, plus the `user_id` FK). The token a flow mints
+  is an ordinary `api_tokens` row with the API-token lifecycle above.
 - **Deletion / propagation**: logout revokes this device's `sessions` row server-side (`RevokeSession`)
   and clears the cookie + `USER_INFO_KEY` client-side (`frontend/src/auth.ts:224`); a password / 2FA
   change revokes every row (`RevokeAllSessions`) beside the `TokenVersion` bump; revoke-all/rotate
@@ -655,8 +675,12 @@ design is ADR-0010 / CON-04, issue #479).
 - **Deletion / propagation**: capture stops (and the stored opt-in flag is reconciled to off) when the
   user turns a tracking toggle off or revokes the matching runtime permission in system settings
   (`SettingsViewModel.refreshPermissionState`, issue #721) — a revoked permission also makes the
-  capture workers no-op rather than crash. On logout or an invalidated session, `LocalDataCleaner`
-  wipes the whole Room DB (`clearAllTables()`), the outbox included. Deleting the matching server
+  capture workers no-op rather than crash. On an explicit logout or profile switch, `LocalDataCleaner`
+  wipes the whole Room DB (`clearAllTables()`), the outbox included. A session that *expires*
+  (failed 401 refresh, issue #3453) wipes everything except the unsynced outbox rows, which are
+  tagged with `<profileId>:<userId>`, hidden from the sync path, and flushed only when that same
+  user signs back in; a different user's login deletes them. The retained rows never leave the
+  encrypted DB and are never logged. Deleting the matching server
   contact does not cascade to the outbox; instead the queued interaction syncs unassociated per
   ADR-0009 (its stale link is dropped on the next sync).
 - **Backups**: none — device-local, deleted with the DB; nothing here is in any server backup (§10).
@@ -1257,7 +1281,10 @@ design is ADR-0010 / CON-04, issue #479).
   embedded (local-only) shape.
 - **Retention**: until removed — there is no TTL. A row also goes when the push service says the address
   is dead: a 404/410 from Web Push, or a permanent rejection for an FCM/APNs token, deletes it on the
-  next send (`services/notification_service.go`).
+  next send (`services/notification_service.go`). When the operator configures `APNS_RELAY_URL`
+  (issue #3905), an APNs delivery POSTs the device token plus reminder title/body/data (the same
+  minimal shape as FCM, no contact record) to that operator-configured HTTPS relay; the relay
+  receives no persisted copy of contacts, and `APNS_RELAY_TOKEN` stays in operator env, never DB.
 - **Deletion / propagation**: hard-delete (no `deleted_at` — edge/operational rows, trap #7). The user
   removes one from Settings (`DELETE /notifications/push-subscriptions/:id`,
   `DELETE /notifications/devices/:id`); `DeleteUser` removes every row for the account

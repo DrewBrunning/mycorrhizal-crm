@@ -205,6 +205,57 @@ func TestLoadOrCreateDEK_PersistFails(t *testing.T) {
 	require.Contains(t, err.Error(), "persist wrapped DEK")
 }
 
+// TestLoadOrCreateDEK_CaseArms is the direct table test issue #3495 requires
+// for loadOrCreateDEK's `switch { case cond: }`: one row per arm, asserting
+// the row is reused, created, or the read error surfaced as that arm decides.
+func TestLoadOrCreateDEK_CaseArms(t *testing.T) {
+	t.Run("existing row is unwrapped, not replaced", func(t *testing.T) {
+		db, kek := realDB(t)
+
+		engine.mu.RLock()
+		want := append([]byte(nil), engine.dek...)
+		engine.mu.RUnlock()
+		require.NotEmpty(t, want, "realDB armed the engine with the persisted DEK")
+
+		got, err := loadOrCreateDEK(db, kek)
+		require.NoError(t, err)
+		require.Equal(t, want, got, "the persisted DEK must be returned unchanged")
+
+		var count int64
+		require.NoError(t, db.Table("data_encryption_keys").Count(&count).Error)
+		require.Equal(t, int64(1), count, "an existing row must not add a second DEK")
+	})
+
+	t.Run("missing row is created and wrapped for the master key", func(t *testing.T) {
+		db := dbtest.NewAt(t, filepath.Join(t.TempDir(), "atrest.db"))
+		kek := testKEK(t)
+
+		got, err := loadOrCreateDEK(db, kek)
+		require.NoError(t, err)
+		require.Len(t, got, keySize)
+
+		var row struct {
+			Wrapped []byte `gorm:"column:wrapped_dek"`
+		}
+		require.NoError(t, db.Table("data_encryption_keys").
+			Select("wrapped_dek").Where("key_id = ?", keyID).Scan(&row).Error)
+		require.NotEmpty(t, row.Wrapped, "the generated DEK must be persisted wrapped")
+
+		unwrapped, err := unwrap(kek, row.Wrapped)
+		require.NoError(t, err)
+		require.Equal(t, got, unwrapped, "the persisted row must wrap the returned DEK")
+	})
+
+	t.Run("read error is surfaced instead of treated as a missing row", func(t *testing.T) {
+		db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
+		require.NoError(t, err)
+
+		_, err = loadOrCreateDEK(db, testKEK(t))
+		require.ErrorContains(t, err, "no such table: data_encryption_keys")
+		require.Contains(t, err.Error(), "read data_encryption_keys")
+	})
+}
+
 func TestRotateMasterKey_PersistFails(t *testing.T) {
 	db, oldKEK := realDB(t)
 	require.NoError(t, db.Exec("PRAGMA query_only = ON").Error)

@@ -35,7 +35,7 @@ func TestCreatePreference(t *testing.T) {
 	registerPreferenceRoutes(t, router)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	contact := seedPreferenceContact(t, db, user.ID)
 
 	payload := models.PreferenceInput{
@@ -54,11 +54,11 @@ func TestCreatePreference(t *testing.T) {
 	assert.Equal(t, http.StatusCreated, w.Code)
 
 	var count int64
-	db.Model(&models.Preference{}).Count(&count)
+	require.NoError(t, db.Model(&models.Preference{}).Count(&count).Error)
 	assert.EqualValues(t, 1, count)
 
 	var pref models.Preference
-	db.First(&pref)
+	require.NoError(t, db.First(&pref).Error)
 	assert.Equal(t, models.RelationshipSensitivityNormal, pref.Sensitivity, "omitted sensitivity must default to normal")
 	assert.Equal(t, models.PreferenceCategoryFood, pref.Category)
 	assert.Equal(t, "Doesn't drink alcohol", pref.Notes, "notes must persist on create")
@@ -72,7 +72,7 @@ func TestCreatePreferencePersistsLevel(t *testing.T) {
 	registerPreferenceRoutes(t, router)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	contact := seedPreferenceContact(t, db, user.ID)
 
 	payload := models.PreferenceInput{
@@ -111,7 +111,7 @@ func TestCreatePreferenceWithoutLevelStoresNull(t *testing.T) {
 	registerPreferenceRoutes(t, router)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	contact := seedPreferenceContact(t, db, user.ID)
 
 	payload := models.PreferenceInput{
@@ -140,7 +140,7 @@ func TestCreatePreferenceRejectsLevelOnNonHobbyCategory(t *testing.T) {
 	registerPreferenceRoutes(t, router)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	contact := seedPreferenceContact(t, db, user.ID)
 
 	payload := models.PreferenceInput{
@@ -158,7 +158,7 @@ func TestCreatePreferenceRejectsLevelOnNonHobbyCategory(t *testing.T) {
 	assert.Equal(t, http.StatusBadRequest, w.Code)
 
 	var count int64
-	db.Model(&models.Preference{}).Count(&count)
+	require.NoError(t, db.Model(&models.Preference{}).Count(&count).Error)
 	assert.Zero(t, count, "a rejected preference must not be created")
 }
 
@@ -171,7 +171,7 @@ func TestCreatePreferenceRejectsUnknownLevel(t *testing.T) {
 		middleware.ValidateJSONMiddleware(&models.PreferenceInput{}), CreatePreference)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	contact := seedPreferenceContact(t, db, user.ID)
 
 	payload := models.PreferenceInput{
@@ -189,7 +189,7 @@ func TestCreatePreferenceRejectsUnknownLevel(t *testing.T) {
 	assert.Equal(t, http.StatusBadRequest, w.Code)
 
 	var count int64
-	db.Model(&models.Preference{}).Count(&count)
+	require.NoError(t, db.Model(&models.Preference{}).Count(&count).Error)
 	assert.Zero(t, count, "an invalid level token must not reach the database")
 }
 
@@ -201,7 +201,7 @@ func TestUpdatePreferenceSetsAndClearsLevel(t *testing.T) {
 	registerPreferenceRoutes(t, router)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	contact := seedPreferenceContact(t, db, user.ID)
 	pref := models.Preference{
 		UserID: user.ID, EntityID: contact.VCardUID, Category: models.PreferenceCategoryHobby,
@@ -242,7 +242,7 @@ func TestCreatePreferenceRejectsContactFromAnotherUser(t *testing.T) {
 	registerPreferenceRoutes(t, router)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	otherUser := models.User{Username: "other", Password: "x", Email: "other@example.com"}
 	require.NoError(t, db.Create(&otherUser).Error)
 	othersContact := seedPreferenceContact(t, db, otherUser.ID)
@@ -261,7 +261,7 @@ func TestCreatePreferenceRejectsContactFromAnotherUser(t *testing.T) {
 	assert.Equal(t, http.StatusNotFound, w.Code)
 
 	var count int64
-	db.Model(&models.Preference{}).Count(&count)
+	require.NoError(t, db.Model(&models.Preference{}).Count(&count).Error)
 	assert.Zero(t, count)
 }
 
@@ -270,7 +270,7 @@ func TestGetPreference(t *testing.T) {
 	registerPreferenceRoutes(t, router)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	contact := seedPreferenceContact(t, db, user.ID)
 	pref := models.Preference{
 		UserID: user.ID, EntityID: contact.VCardUID, Category: models.PreferenceCategoryHobby,
@@ -294,7 +294,7 @@ func TestGetPreferenceRejectsAnotherUsersPreference(t *testing.T) {
 	registerPreferenceRoutes(t, router)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	otherUser := models.User{Username: "other", Password: "x", Email: "other@example.com"}
 	require.NoError(t, db.Create(&otherUser).Error)
 	othersContact := seedPreferenceContact(t, db, otherUser.ID)
@@ -316,7 +316,7 @@ func TestListPreferencesFiltersByEntity(t *testing.T) {
 	registerPreferenceRoutes(t, router)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	contactA := seedPreferenceContact(t, db, user.ID)
 	contactB := models.Contact{UserID: user.ID, Firstname: "Bob"}
 	require.NoError(t, db.Create(&contactB).Error)
@@ -349,7 +349,7 @@ func TestUpdatePreference(t *testing.T) {
 	registerPreferenceRoutes(t, router)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	contact := seedPreferenceContact(t, db, user.ID)
 	pref := models.Preference{
 		UserID: user.ID, EntityID: contact.VCardUID, Category: models.PreferenceCategoryFood,
@@ -373,7 +373,7 @@ func TestUpdatePreference(t *testing.T) {
 	assert.Equal(t, http.StatusOK, w.Code)
 
 	var reloaded models.Preference
-	db.First(&reloaded, "id = ?", pref.ID)
+	require.NoError(t, db.First(&reloaded, "id = ?", pref.ID).Error)
 	assert.Equal(t, "Vegan", reloaded.Value)
 	assert.Equal(t, "private", reloaded.Sensitivity)
 	assert.Equal(t, "Also avoids honey", reloaded.Notes, "notes must persist on update")
@@ -384,7 +384,7 @@ func TestDeletePreference(t *testing.T) {
 	registerPreferenceRoutes(t, router)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	contact := seedPreferenceContact(t, db, user.ID)
 	pref := models.Preference{
 		UserID: user.ID, EntityID: contact.VCardUID, Category: models.PreferenceCategoryHobby,
@@ -399,6 +399,6 @@ func TestDeletePreference(t *testing.T) {
 	assert.Equal(t, http.StatusOK, w.Code)
 
 	var count int64
-	db.Model(&models.Preference{}).Count(&count)
+	require.NoError(t, db.Model(&models.Preference{}).Count(&count).Error)
 	assert.Zero(t, count)
 }

@@ -49,10 +49,22 @@ type expectChange struct {
 	To     any    `yaml:"to"`
 }
 
+// expectAddedRow declares rows a migration inserts into a table. Their rowids
+// and generated values (UUIDs, CURRENT_TIMESTAMP) cannot be known when the
+// fixture is authored, so each declaration states how many new rows to expect
+// and the rendered cell values they must carry. A match value of "*" matches
+// any rendered value; every other value is compared exactly.
+type expectAddedRow struct {
+	Table string            `yaml:"table"`
+	Count int               `yaml:"count"`
+	Match map[string]string `yaml:"match"`
+}
+
 // expectFile is the parsed form of NNNNNN_name.expect.yaml.
 type expectFile struct {
-	Migration string         `yaml:"migration"`
-	Changes   []expectChange `yaml:"changes"`
+	Migration string           `yaml:"migration"`
+	Changes   []expectChange   `yaml:"changes"`
+	AddedRows []expectAddedRow `yaml:"added_rows"`
 }
 
 // committedMigrationsDir locates backend/database/migrations (the directory
@@ -94,6 +106,11 @@ func expectFileForMigration(t *testing.T, dir string, version uint) (*expectFile
 		for _, ch := range ef.Changes {
 			if ch.Table == "" || ch.Row == "" || ch.Column == "" {
 				return nil, fmt.Errorf("%s: every change must name a table, a row and a column", name)
+			}
+		}
+		for _, ar := range ef.AddedRows {
+			if ar.Table == "" || ar.Count <= 0 || len(ar.Match) == 0 {
+				return nil, fmt.Errorf("%s: every added_rows entry must name a table, a positive count and at least one match column", name)
 			}
 		}
 		return &ef, nil
@@ -374,15 +391,80 @@ func assertContentIdentical(t *testing.T, fromTag string, before, after *content
 
 // assertContentMatchesExpectations asserts the migrated state equals the
 // before state with every declared change applied, and that every declared
-// change really happened — both directions, so the file cannot rot.
+// change really happened — both directions, so the file cannot rot. Rows
+// declared in added_rows are removed from the observed snapshot before the
+// strict diff, after proving the declaration matches exactly the count it
+// says with the cells it names.
 func assertContentMatchesExpectations(t *testing.T, fromTag string, before, after *contentSnapshot, declared []*expectFile) {
 	t.Helper()
 	expected, err := expectedAfter(fromTag, before, declared)
 	require.NoError(t, err)
-	diffs := diffSnapshots(expected, after)
+	remaining, err := removeDeclaredAddedRows(fromTag, before, after, declared)
+	require.NoError(t, err)
+	diffs := diffSnapshots(expected, remaining)
 	for _, d := range diffs {
 		t.Errorf("%s: %s", fromTag, d)
 	}
+}
+
+// removeDeclaredAddedRows verifies every added_rows declaration against the
+// new rows (rowids absent from before) and returns a snapshot with exactly
+// those declared rows removed, so any undeclared insertion still reaches
+// diffSnapshots.
+func removeDeclaredAddedRows(fromTag string, before, after *contentSnapshot, declared []*expectFile) (*contentSnapshot, error) {
+	remaining := cloneSnapshot(after)
+	claimed := map[string]map[string]bool{}
+	for _, ef := range declared {
+		for _, ar := range ef.AddedRows {
+			cols := map[string]bool{}
+			for _, c := range after.columns[ar.Table] {
+				cols[c] = true
+			}
+			for col := range ar.Match {
+				if !cols[col] {
+					return nil, fmt.Errorf("%s: expect file %s declares added_rows on %s.%s which does not exist in the migrated schema", fromTag, ef.Migration, ar.Table, col)
+				}
+			}
+			if claimed[ar.Table] == nil {
+				claimed[ar.Table] = map[string]bool{}
+			}
+			var matched []string
+			for rid, row := range after.rows[ar.Table] {
+				if _, existed := before.rows[ar.Table][rid]; existed {
+					continue
+				}
+				if claimed[ar.Table][rid] {
+					continue
+				}
+				if addedRowMatches(row, ar.Match) {
+					matched = append(matched, rid)
+				}
+			}
+			if len(matched) != ar.Count {
+				return nil, fmt.Errorf("%s: expect file %s declares %d added row(s) in %s, but the migration produced %d matching new row(s), want %d", fromTag, ef.Migration, ar.Count, ar.Table, len(matched), ar.Count)
+			}
+			for _, rid := range matched {
+				claimed[ar.Table][rid] = true
+				delete(remaining.rows[ar.Table], rid)
+			}
+		}
+	}
+	return remaining, nil
+}
+
+// addedRowMatches compares a new row's rendered cells against a declaration;
+// "*" accepts any rendered value, every other value is exact.
+func addedRowMatches(row map[string]string, match map[string]string) bool {
+	for col, want := range match {
+		got, ok := row[col]
+		if !ok {
+			return false
+		}
+		if want != "*" && got != want {
+			return false
+		}
+	}
+	return true
 }
 
 // buildTestSnapshot constructs a contentSnapshot from a compact map form so
@@ -478,6 +560,134 @@ changes:
 	_, err := expectFileForMigration(t, dir, 48)
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "must name a table, a row and a column")
+}
+
+// TestExpectFileLoaderRejectsIncompleteAddedRow pins the added_rows shape:
+// a declaration must name a table, a positive count and at least one column
+// to match, so a typo cannot silently excuse every new row.
+func TestExpectFileLoaderRejectsIncompleteAddedRow(t *testing.T) {
+	cases := map[string]string{
+		"missing table": `
+migration: "000048_x"
+changes: []
+added_rows:
+  - count: 1
+    match:
+      name: "Steam"
+`,
+		"non-positive count": `
+migration: "000048_x"
+changes: []
+added_rows:
+  - table: link_field_types
+    count: 0
+    match:
+      name: "Steam"
+`,
+		"missing match": `
+migration: "000048_x"
+changes: []
+added_rows:
+  - table: link_field_types
+    count: 1
+`,
+	}
+	for name, body := range cases {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			writeExpectFile(t, dir, "000048_x.expect.yaml", body)
+			_, err := expectFileForMigration(t, dir, 48)
+			require.Error(t, err)
+			assert.Contains(t, err.Error(), "added_rows")
+		})
+	}
+}
+
+// TestExpectationDeclaredAddedRows covers the added_rows half of the semantic
+// contract: a migration that inserts rows declares their table, count and
+// matching cells (with "*" for generated values such as UUIDs/timestamps), and
+// the declaration is checked in both directions.
+func TestExpectationDeclaredAddedRows(t *testing.T) {
+	before := buildTestSnapshot(map[string]map[string]map[string]string{
+		"link_field_types": {
+			"1": {"id": "existing", "user_id": "1", "name": "Fixture Messaging", "is_default": "0"},
+		},
+	})
+	after := buildTestSnapshot(map[string]map[string]map[string]string{
+		"link_field_types": {
+			"1": {"id": "existing", "user_id": "1", "name": "Fixture Messaging", "is_default": "0"},
+			"2": {"id": "generated-uuid", "user_id": "1", "name": "Steam", "is_default": "1"},
+		},
+	})
+	declared := []*expectFile{{
+		Migration: "000108_link_field_type_gaming_defaults",
+		AddedRows: []expectAddedRow{{
+			Table: "link_field_types",
+			Count: 1,
+			Match: map[string]string{
+				"id":         "*",
+				"user_id":    "1",
+				"name":       "Steam",
+				"is_default": "1",
+			},
+		}},
+	}}
+
+	remaining, err := removeDeclaredAddedRows("fixture", before, after, declared)
+	require.NoError(t, err)
+	expected, err := expectedAfter("fixture", before, declared)
+	require.NoError(t, err)
+	assert.Empty(t, diffSnapshots(expected, remaining), "a declared added row is removed before the strict diff")
+
+	t.Run("undeclared added row still fails", func(t *testing.T) {
+		remaining, err := removeDeclaredAddedRows("fixture", before, after, nil)
+		require.NoError(t, err)
+		diffs := diffSnapshots(before, remaining)
+		require.NotEmpty(t, diffs)
+		assert.Contains(t, diffs[0], "row 2 was added")
+	})
+
+	t.Run("wrong cell value fails", func(t *testing.T) {
+		wrong := []*expectFile{{
+			Migration: "000108_link_field_type_gaming_defaults",
+			AddedRows: []expectAddedRow{{
+				Table: "link_field_types",
+				Count: 1,
+				Match: map[string]string{"name": "Xbox"},
+			}},
+		}}
+		_, err := removeDeclaredAddedRows("fixture", before, after, wrong)
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "0 matching new row(s), want 1")
+	})
+
+	t.Run("wrong count fails", func(t *testing.T) {
+		wrong := []*expectFile{{
+			Migration: "000108_link_field_type_gaming_defaults",
+			AddedRows: []expectAddedRow{{
+				Table: "link_field_types",
+				Count: 2,
+				Match: map[string]string{"name": "Steam"},
+			}},
+		}}
+		_, err := removeDeclaredAddedRows("fixture", before, after, wrong)
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "1 matching new row(s), want 2")
+	})
+
+	t.Run("unknown match column fails", func(t *testing.T) {
+		wrong := []*expectFile{{
+			Migration: "000108_link_field_type_gaming_defaults",
+			AddedRows: []expectAddedRow{{
+				Table: "link_field_types",
+				Count: 1,
+				Match: map[string]string{"not_a_column": "x"},
+			}},
+		}}
+		_, err := removeDeclaredAddedRows("fixture", before, after, wrong)
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "not_a_column")
+	})
 }
 
 // TestExpectationMatchingDeclaredChange proves the happy path: a migration

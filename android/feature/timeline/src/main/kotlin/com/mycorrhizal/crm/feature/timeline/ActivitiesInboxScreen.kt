@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.Menu
@@ -49,7 +50,10 @@ import com.mycorrhizal.crm.model.util.ActivityDateRange
 import com.mycorrhizal.crm.ui.LocalDateFormat
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.AccessibleIconButton
+import com.mycorrhizal.crm.ui.components.BrandFab
 import com.mycorrhizal.crm.ui.components.EmptyState
+import com.mycorrhizal.crm.ui.components.FabListContentPadding
+import com.mycorrhizal.crm.ui.components.FocusRingPlacement
 import com.mycorrhizal.crm.ui.components.LoadingSkeleton
 import com.mycorrhizal.crm.ui.components.RefreshableContent
 import com.mycorrhizal.crm.ui.components.WriteConflictDialog
@@ -76,6 +80,7 @@ fun ActivitiesInboxScreen(
     // Issue #160: "Log from location history" (GeoPulse). Null hides it — embedded/local profiles
     // omit the GeoPulse routes entirely.
     onLogFromLocation: (() -> Unit)? = null,
+    onCreateActivity: () -> Unit = {},
     viewModel: ActivitiesInboxViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -85,6 +90,7 @@ fun ActivitiesInboxScreen(
         onActivityClick = onActivityClick,
         onContactClick = onContactClick,
         onLogFromLocation = onLogFromLocation,
+        onCreateActivity = onCreateActivity,
         onLoadMore = viewModel::loadMore,
         onDelete = viewModel::delete,
         onRefresh = viewModel::load,
@@ -108,6 +114,7 @@ fun ActivitiesInboxScreenContent(
     onActivityClick: (Int) -> Unit = {},
     onContactClick: (Int) -> Unit = {},
     onLogFromLocation: (() -> Unit)? = null,
+    onCreateActivity: () -> Unit = {},
     onLoadMore: () -> Unit = {},
     onDelete: (Int) -> Unit = {},
     onRefresh: () -> Unit = {},
@@ -153,6 +160,18 @@ fun ActivitiesInboxScreenContent(
                 colors = brandTopAppBarColors()
             )
         },
+        // Issue #3831: create an activity from the all-activities page.
+        floatingActionButton = {
+            BrandFab(
+                onClick = onCreateActivity,
+                modifier = Modifier.testTag("activities-inbox-add")
+            ) {
+                Icon(
+                    Icons.Outlined.Add,
+                    contentDescription = stringResource(R.string.cd_new_activity)
+                )
+            }
+        },
         snackbarHost = { SnackbarHost(snackbarHostState) }
     ) { padding ->
         Column(modifier = Modifier.fillMaxSize().padding(padding)) {
@@ -172,14 +191,19 @@ fun ActivitiesInboxScreenContent(
                         LoadingSkeleton(modifier = Modifier.testTag("activities-inbox-loading"))
 
                     state.activities.isEmpty() && state.error == null ->
-                        EmptyState(title = stringResource(R.string.activities_empty))
+                        EmptyState(
+                            title = stringResource(R.string.activities_empty),
+                            actionLabel = stringResource(R.string.cd_new_activity),
+                            onAction = onCreateActivity
+                        )
 
                     state.activities.isEmpty() && state.error != null ->
                         EmptyState(state.error.localizedMessage())
 
                     else -> {
                         LazyColumn(
-                            modifier = Modifier.fillMaxSize().testTag("activities-inbox-list")
+                            modifier = Modifier.fillMaxSize().testTag("activities-inbox-list"),
+                            contentPadding = FabListContentPadding
                         ) {
                             items(state.activities, key = { it.id }) { activity ->
                                 InboxActivityRow(
@@ -277,6 +301,7 @@ private fun InboxActivityRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
+            .focusRing(placement = FocusRingPlacement.Inside)
             .clickable(onClick = onClick)
             .padding(start = 16.dp, end = 4.dp, top = 12.dp, bottom = 12.dp),
         verticalAlignment = Alignment.CenterVertically

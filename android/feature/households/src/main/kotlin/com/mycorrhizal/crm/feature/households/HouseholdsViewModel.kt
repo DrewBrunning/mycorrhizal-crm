@@ -12,9 +12,12 @@ import com.mycorrhizal.crm.domain.repository.HouseholdRepository
 import com.mycorrhizal.crm.model.network.AcceptHouseholdSuggestionInput
 import com.mycorrhizal.crm.model.network.Address
 import com.mycorrhizal.crm.model.network.AddressHouseholdSuggestion
+import com.mycorrhizal.crm.model.network.ApplyHouseholdAddressResponse
 import com.mycorrhizal.crm.model.network.ContactSummary
 import com.mycorrhizal.crm.model.network.DismissHouseholdSuggestionInput
 import com.mycorrhizal.crm.model.network.Household
+import com.mycorrhizal.crm.model.network.HouseholdApplyModes
+import com.mycorrhizal.crm.model.network.HouseholdApplyOutcomes
 import com.mycorrhizal.crm.model.network.HouseholdMember
 import com.mycorrhizal.crm.model.network.HouseholdTypes
 import com.mycorrhizal.crm.network.ApiError
@@ -288,11 +291,39 @@ data class HouseholdDetailUiState(
     val memberSearchQuery: String = "",
     val memberSearchResults: List<ContactSummary> = emptyList(),
     val memberSearchLoading: Boolean = false,
+    /** Issue #3853: the Apply address to members dialog; null when closed. */
+    val addressApply: HouseholdAddressApplyState? = null,
     val error: ApiError? = null,
     @StringRes val errorRes: Int? = null,
     @StringRes val infoRes: Int? = null,
     val infoCount: Int? = null
 )
+
+/**
+ * Issue #3853 / ADR 0051: one preview-then-apply session for copying a
+ * household's address onto its members. The backend is the source of truth for
+ * every outcome; the dialog only gates Apply on the preview.
+ */
+data class HouseholdAddressApplyState(
+    val mode: String = HouseholdApplyModes.FILL_EMPTY,
+    val result: ApplyHouseholdAddressResponse? = null,
+    val completed: Boolean = false,
+    val loading: Boolean = false,
+    val applying: Boolean = false,
+    val acknowledgeSensitive: Boolean = false,
+    val error: ApiError? = null
+) {
+    val sensitiveTriggered: Boolean
+        get() = result?.sensitiveSource?.triggered == true
+
+    val canApply: Boolean
+        get() = !completed && !loading && !applying &&
+            (!sensitiveTriggered || acknowledgeSensitive) &&
+            result?.members.orEmpty().any {
+                it.outcome == HouseholdApplyOutcomes.ADDED ||
+                    it.outcome == HouseholdApplyOutcomes.REPLACED
+            }
+}
 
 @HiltViewModel
 class HouseholdDetailViewModel @Inject constructor(
@@ -310,6 +341,7 @@ class HouseholdDetailViewModel @Inject constructor(
     val uiState: StateFlow<HouseholdDetailUiState> = _uiState.asStateFlow()
 
     private var searchJob: Job? = null
+    private var addressApplyJob: Job? = null
 
     init {
         load()
@@ -510,6 +542,151 @@ class HouseholdDetailViewModel @Inject constructor(
                 memberSearchQuery = "",
                 memberSearchResults = emptyList(),
                 memberSearchLoading = false
+            )
+        }
+    }
+
+    /**
+     * Issue #3853 / ADR 0051: open the Apply address dialog with a fill_empty
+     * dry run. Only offered when the household actually has a stored address.
+     */
+    fun openAddressApply() {
+        val current = _uiState.value
+        if (current.addressApply != null) return
+        if (current.household?.address == null) return
+        _uiState.update {
+            it.copy(addressApply = HouseholdAddressApplyState(loading = true))
+        }
+        requestAddressPreview(HouseholdApplyModes.FILL_EMPTY)
+    }
+
+    /** Changing mode re-runs the dry run and requires a fresh sensitivity acknowledgement. */
+    fun setAddressApplyMode(mode: String) {
+        if (mode !in HouseholdApplyModes.ALL) return
+        val dialog = _uiState.value.addressApply ?: return
+        if (dialog.completed || dialog.applying || dialog.mode == mode) return
+        _uiState.update { state ->
+            val apply = state.addressApply ?: return@update state
+            state.copy(
+                addressApply = apply.copy(
+                    mode = mode,
+                    result = null,
+                    loading = true,
+                    acknowledgeSensitive = false,
+                    error = null
+                )
+            )
+        }
+        requestAddressPreview(mode)
+    }
+
+    fun setAddressApplyAcknowledged(acknowledged: Boolean) {
+        val dialog = _uiState.value.addressApply ?: return
+        if (dialog.completed || dialog.applying) return
+        _uiState.update { state ->
+            val apply = state.addressApply ?: return@update state
+            state.copy(addressApply = apply.copy(acknowledgeSensitive = acknowledged))
+        }
+    }
+
+    /** Confirm the current preview: a real call with the same mode and acknowledgement. */
+    fun confirmAddressApply() {
+        val dialog = _uiState.value.addressApply ?: return
+        if (!dialog.canApply) return
+        val mode = dialog.mode
+        val acknowledged = dialog.acknowledgeSensitive
+        val memberRevisions = dialog.result?.members.orEmpty()
+            .associate { it.memberVCardUid to it.revision }
+        addressApplyJob?.cancel()
+        _uiState.update { state ->
+            val apply = state.addressApply ?: return@update state
+            state.copy(addressApply = apply.copy(applying = true, error = null))
+        }
+        addressApplyJob = viewModelScope.launch {
+            householdRepository.applyAddress(
+                householdId = householdId,
+                mode = mode,
+                dryRun = false,
+                acknowledgeSensitive = acknowledged,
+                memberRevisions = memberRevisions
+            ).foldApiError(
+                onSuccess = { response ->
+                    _uiState.update { state ->
+                        val apply = state.addressApply
+                        if (apply == null || apply.mode != mode || apply.completed) {
+                            state
+                        } else {
+                            state.copy(
+                                addressApply = apply.copy(
+                                    result = response,
+                                    completed = true,
+                                    applying = false,
+                                    loading = false,
+                                    error = null
+                                )
+                            )
+                        }
+                    }
+                },
+                onError = { error ->
+                    _uiState.update { state ->
+                        val apply = state.addressApply
+                        if (apply == null || apply.mode != mode || apply.completed) {
+                            state
+                        } else {
+                            state.copy(
+                                addressApply = apply.copy(applying = false, error = error)
+                            )
+                        }
+                    }
+                }
+            )
+        }
+    }
+
+    fun dismissAddressApply() {
+        addressApplyJob?.cancel()
+        addressApplyJob = null
+        _uiState.update { it.copy(addressApply = null) }
+    }
+
+    private fun requestAddressPreview(mode: String) {
+        addressApplyJob?.cancel()
+        addressApplyJob = viewModelScope.launch {
+            householdRepository.applyAddress(
+                householdId = householdId,
+                mode = mode,
+                dryRun = true,
+                acknowledgeSensitive = false
+            ).foldApiError(
+                onSuccess = { response ->
+                    _uiState.update { state ->
+                        val apply = state.addressApply
+                        if (apply == null || apply.mode != mode || apply.completed) {
+                            state
+                        } else {
+                            state.copy(
+                                addressApply = apply.copy(
+                                    result = response,
+                                    loading = false,
+                                    error = null
+                                )
+                            )
+                        }
+                    }
+                },
+                onError = { error ->
+                    _uiState.update { state ->
+                        val apply = state.addressApply
+                        if (apply == null || apply.mode != mode || apply.completed) {
+                            state
+                        } else {
+                            state.copy(
+                                addressApply = apply.copy(loading = false, error = error)
+                            )
+                        }
+                    }
+                }
             )
         }
     }

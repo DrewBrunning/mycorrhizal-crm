@@ -11,9 +11,9 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
-    # Draft PRs run the fast checks only; marking ready or adding `ci:full`
-    # starts the heavy suites (see the run_heavy gate below and
-    # .github/AGENTS.md "Draft PRs and the heavy-suite gate").
+    # A draft PR queues no jobs here (the job-level guard below skips every
+    # one); marking ready fires ready_for_review and runs the full suite. See
+    # .github/AGENTS.md "Draft PRs".
     types: [opened, synchronize, reopened, ready_for_review, labeled]
     # A docs-only PR skips this workflow (no `Detect Changes` job queued for nothing);
     # docs/golden-fixtures/** is the one docs path that is test input (filters.yaml).
@@ -39,6 +39,7 @@ jobs:
   # The matrix here is split into two explicit jobs because `matrix` context
   # is not available in a job-level `if`.
   changes:
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     permissions:
       contents: read
       pull-requests: read
@@ -50,6 +51,7 @@ jobs:
       openapi: ${{ steps.filter.outputs.openapi }}
       infra: ${{ steps.filter.outputs.infra }}
       workflows: ${{ steps.filter.outputs.workflows }}
+      apkpins: ${{ steps.filter.outputs.apkpins }}
       run_heavy: ${{ steps.heavy.outputs.run_heavy }}
     steps:
       - name: Checkout repository
@@ -64,8 +66,9 @@ jobs:
         with:
           filters: .github/filters.yaml
 
-      # Draft gate (item 1): the image builds are the expensive part; the
-      # cheap toolchain-consistency check below stays ungated.
+      # Run-heavy gate for non-draft runs: the image builds are the expensive
+      # part; the cheap toolchain-consistency check is not behind it. Drafts
+      # never reach this `changes` job (the issue #3551 job guard skips it).
       - name: Resolve heavy-suite gate
         id: heavy
         run: |
@@ -86,10 +89,10 @@ jobs:
           PR_LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
 
   # Keeps the shipped container's Go version in lockstep with the version
-  # backend/go.mod declares. go.mod pins `go 1.27.4` (the module floor, which
+  # backend/go.mod declares. go.mod pins `go 1.27.5` (the module floor, which
   # go 1.21+ also uses as the default toolchain; a future `toolchain` line, if
   # re-added, takes precedence), and the Dockerfiles hardcode
-  # `golang:1.27.4-alpine` independently -- when Dependabot bumps the gomod
+  # `golang:1.27.5-alpine` independently -- when Dependabot bumps the gomod
   # version it does not touch the Dockerfile FROM line, so the two can drift
   # silently and ship a container built with an older Go than CI tested. The Go
   # version here is pinned deliberately (see /backend/AGENTS.md); this enforces
@@ -101,7 +104,7 @@ jobs:
     permissions:
       contents: read
     needs: changes
-    if: needs.changes.outputs.backend == 'true' || needs.changes.outputs.infra == 'true' || needs.changes.outputs.workflows == 'true'
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && (needs.changes.outputs.backend == 'true' || needs.changes.outputs.infra == 'true' || needs.changes.outputs.workflows == 'true')
 
     steps:
       - name: Checkout repository
@@ -150,7 +153,7 @@ jobs:
     permissions:
       contents: read
     needs: changes
-    if: needs.changes.outputs.run_heavy == 'true' && (needs.changes.outputs.backend == 'true' || needs.changes.outputs.openapi == 'true' || needs.changes.outputs.workflows == 'true')
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && (needs.changes.outputs.run_heavy == 'true' && (needs.changes.outputs.backend == 'true' || needs.changes.outputs.openapi == 'true' || needs.changes.outputs.workflows == 'true'))
 
     steps:
       - name: Checkout repository
@@ -175,7 +178,7 @@ jobs:
     permissions:
       contents: read
     needs: changes
-    if: needs.changes.outputs.run_heavy == 'true' && (needs.changes.outputs.frontend == 'true' || needs.changes.outputs.openapi == 'true' || needs.changes.outputs.workflows == 'true')
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && (needs.changes.outputs.run_heavy == 'true' && (needs.changes.outputs.frontend == 'true' || needs.changes.outputs.openapi == 'true' || needs.changes.outputs.workflows == 'true'))
 
     steps:
       - name: Checkout repository
@@ -194,3 +197,36 @@ jobs:
           push: false
           cache-from: type=gha,scope=./frontend/Dockerfile
           cache-to: type=gha,scope=./frontend/Dockerfile,mode=max
+
+  # The images publish linux/amd64 + linux/arm64, but the builds above (and
+  # every other per-PR image build) are amd64-only and read a warm cache, so a
+  # pin Alpine's arm64 index does not carry yet merged green (busybox
+  # 1.37.0-r34, PR #3792) and failed the v1.9.0 multi-arch build-candidate.
+  # This installs each Dockerfile's final-stage apk pins cold, in the pinned
+  # base image, natively on each platform: a pin missing on either fails here.
+  apk-pins:
+    name: apk pins install (${{ matrix.platform }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    needs: changes
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && (needs.changes.outputs.run_heavy == 'true' && (needs.changes.outputs.apkpins == 'true' || needs.changes.outputs.workflows == 'true'))
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: linux/amd64
+            runner: ubuntu-latest
+          - platform: linux/arm64
+            runner: ubuntu-24.04-arm
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install the pinned apk packages on ${{ matrix.platform }}
+        env:
+          ALPINE_PIN_BUMP_PLATFORMS: ${{ matrix.platform }}
+        run: bash .github/scripts/alpine-pin-bump.sh --check Dockerfile backend/Dockerfile frontend/Dockerfile

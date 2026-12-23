@@ -1,0 +1,51 @@
+{
+  "auto_disable_enabled": true,
+  "channels": [
+    {
+      "channel": "email",
+      "consecutive_failures": 0,
+      "devices": [],
+      "disabled_at": null,
+      "enabled": true,
+      "last_failure_at": null,
+      "last_success_at": "2026-12-08T06:00:00Z",
+      "only_enabled_channel": true,
+      "reason": "",
+      "reason_params": {},
+      "state": "ok"
+    },
+    {
+      "channel": "push",
+      "consecutive_failures": 3,
+      "devices": [
+        {
+          "consecutive_failures": 3,
+          "disabled_at": null,
+          "id": 7,
+          "kind": "web",
+          "label": "Fixture browser",
+          "last_failure_at": "2026-12-08T06:00:00Z",
+          "last_success_at": "2026-12-06T06:00:00Z",
+          "reason": "provider_unavailable",
+          "reason_params": {
+            "status": 503
+          },
+          "state": "failing"
+        }
+      ],
+      "disabled_at": null,
+      "enabled": true,
+      "last_failure_at": "2026-12-08T06:00:00Z",
+      "last_success_at": "2026-12-06T06:00:00Z",
+      "only_enabled_channel": false,
+      "reason": "provider_unavailable",
+      "reason_params": {
+        "status": 503
+      },
+      "state": "failing"
+    }
+  ],
+  "disable_threshold": 5,
+  "email_bounce_handling": "unavailable",
+  "failing_threshold": 3
+}

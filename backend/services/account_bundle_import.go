@@ -40,6 +40,7 @@ func MapAccountBundle(bundle *models.AccountBundle) *ImportSourcePlan {
 		})
 	}
 	plan.HideEmptyFields = bundle.HideEmptyFields
+	plan.BirthdayFilterMode = bundle.BirthdayFilterMode
 
 	// Only honour a self uid that names a contact the bundle actually carries.
 	if bundle.SelfContactUID != "" {
@@ -242,7 +243,7 @@ func MapAccountBundle(bundle *models.AccountBundle) *ImportSourcePlan {
 		for _, uid := range c.MemberUIDs {
 			members = append(members, bundleContactRef(uid))
 		}
-		plan.Circles = append(plan.Circles, MappedCircle{Ref: bundleRef("circle", c.ID), ID: c.ID, Name: c.Name, Members: members, Description: c.Description, Color: c.Color})
+		plan.Circles = append(plan.Circles, MappedCircle{Ref: bundleRef("circle", c.ID), ID: c.ID, Name: c.Name, Members: members, Description: c.Description, Color: c.Color, BirthdayFilter: c.BirthdayFilter})
 	}
 
 	for _, t := range bundle.Plan.Tags {

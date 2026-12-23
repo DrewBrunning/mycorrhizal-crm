@@ -441,6 +441,7 @@ internal fun AuditEventRow(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier
                         .testTag("audit-contact-link-${event.id}")
+                        .focusRing()
                         .clickable {
                             onOpenContact(resolved.id)
                         }

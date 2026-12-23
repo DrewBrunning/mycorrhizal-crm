@@ -16,6 +16,8 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 	"golang.org/x/text/unicode/norm"
@@ -1006,6 +1008,38 @@ func (a addrEntry) isEmpty() bool {
 	return strings.TrimSpace(a.street+a.city+a.region+a.postal+a.country) == ""
 }
 
+// csvImportFormulaLeaders mirrors controllers.csvFormulaLeaders. The importer
+// lives in services and cannot import controllers, so the set is repeated here;
+// the shared/csv-formula-vectors.json cross-client contract is what keeps the
+// two in step.
+const csvImportFormulaLeaders = "=+-@\t\r＝"
+
+// unneutralizeCSVFormula reverses the CSV export's formula-injection marker.
+// The export prefixes a value whose first (or first non-space) rune is a
+// spreadsheet formula leader with an apostrophe; a same-instance re-import
+// must strip exactly that prefix, or a legitimate `+44 ...` phone number or
+// `--MM-DD` birthday comes back with a stray apostrophe (issue #3473 found
+// both on the canonical fixture). A leading apostrophe followed by ordinary
+// text is user data and is preserved.
+func unneutralizeCSVFormula(value string) string {
+	if len(value) < 2 || value[0] != '\'' {
+		return value
+	}
+	rest := value[1:]
+	first, _ := utf8.DecodeRuneInString(rest)
+	if strings.ContainsRune(csvImportFormulaLeaders, first) {
+		return rest
+	}
+	trimmed := strings.TrimLeftFunc(rest, unicode.IsSpace)
+	if trimmed != "" && trimmed != rest {
+		next, _ := utf8.DecodeRuneInString(trimmed)
+		if strings.ContainsRune(csvImportFormulaLeaders, next) {
+			return rest
+		}
+	}
+	return value
+}
+
 // BuildContactFromRow assembles a full multi-value Contact from a single CSV row using
 // the column mappings. Scalars are set directly; value/label/part columns sharing a
 // (family, Group) assemble into one ContactEmail/Phone/Address/URL/IMPP entry.
@@ -1021,7 +1055,7 @@ func BuildContactFromRow(userID uint, headers []string, row []string, mappings [
 		if !ok || idx >= len(row) {
 			return ""
 		}
-		return strings.TrimSpace(row[idx])
+		return unneutralizeCSVFormula(strings.TrimSpace(row[idx]))
 	}
 
 	contact := models.Contact{UserID: userID}
@@ -1280,11 +1314,26 @@ func contactURLBlank(u models.ContactURL) bool     { return strings.TrimSpace(u.
 func contactURLKey(u models.ContactURL) string     { return strings.ToLower(strings.TrimSpace(u.Value)) }
 func contactURLDisplay(u models.ContactURL) string { return strings.TrimSpace(u.Value) }
 
-func contactIMPPBlank(i models.ContactIMPP) bool { return strings.TrimSpace(i.Value) == "" }
-func contactIMPPKey(i models.ContactIMPP) string {
-	return strings.ToLower(strings.TrimSpace(i.Value))
+func contactOnlineServiceBlank(s contactmodel.OnlineService) bool {
+	return strings.TrimSpace(s.URI) == "" && strings.TrimSpace(s.User) == ""
 }
-func contactIMPPDisplay(i models.ContactIMPP) string { return strings.TrimSpace(i.Value) }
+func contactOnlineServiceKey(s contactmodel.OnlineService) string {
+	if uri := onlineServiceURIKey(s.URI); uri != "" {
+		return "uri|" + uri
+	}
+	return onlineServiceUserKey(s)
+}
+func contactOnlineServiceDisplay(s contactmodel.OnlineService) string {
+	if uri := strings.TrimSpace(s.URI); uri != "" {
+		return uri
+	}
+	service := strings.TrimSpace(s.Service)
+	user := strings.TrimSpace(s.User)
+	if service == "" {
+		return user
+	}
+	return service + ": " + user
+}
 
 // ContactAddress has no single Value field, so blank/key/display are derived
 // from FormatAddress's rendering of the whole struct: blank means every
@@ -1348,7 +1397,34 @@ func MergeImportedContact(existing *models.Contact, incoming *models.Contact) {
 	existing.Phones, _ = mergeContactValues(existing.Phones, incoming.Phones, contactPhoneBlank, contactPhoneKey)
 	existing.Addresses, _ = mergeContactValues(existing.Addresses, incoming.Addresses, contactAddressBlank, contactAddressKey)
 	existing.URLs, _ = mergeContactValues(existing.URLs, incoming.URLs, contactURLBlank, contactURLKey)
-	existing.IMPPs, _ = mergeContactValues(existing.IMPPs, incoming.IMPPs, contactIMPPBlank, contactIMPPKey)
+	usedIDs := onlineServiceIDSet(
+		models.EffectiveImppAddresses(existing),
+		existing.Card.SocialProfiles,
+		existing.Card.OtherOnlineServices,
+	)
+	mergedImpps, _, _ := mergeOnlineServiceRows(
+		models.EffectiveImppAddresses(existing),
+		models.EffectiveImppAddresses(incoming),
+		contactOnlineServiceKey,
+		usedIDs,
+	)
+	models.SetImppAddresses(existing, mergedImpps)
+	if len(incoming.Card.SocialProfiles) > 0 {
+		existing.Card.SocialProfiles, _, _ = mergeOnlineServiceRows(
+			existing.Card.SocialProfiles,
+			incoming.Card.SocialProfiles,
+			contactOnlineServiceKey,
+			usedIDs,
+		)
+	}
+	if len(incoming.Card.OtherOnlineServices) > 0 {
+		existing.Card.OtherOnlineServices, _, _ = mergeOnlineServiceRows(
+			existing.Card.OtherOnlineServices,
+			incoming.Card.OtherOnlineServices,
+			contactOnlineServiceKey,
+			usedIDs,
+		)
+	}
 	if incoming.MiddleName != "" {
 		existing.MiddleName = incoming.MiddleName
 	}
@@ -1462,8 +1538,34 @@ func ComputeImportMergeDiff(existing, incoming *models.Contact) models.ImportMer
 	addAdded("address", displayValues(addedAddresses, contactAddressDisplay))
 	_, addedURLs := mergeContactValues(existing.URLs, incoming.URLs, contactURLBlank, contactURLKey)
 	addAdded("url", displayValues(addedURLs, contactURLDisplay))
-	_, addedIMPPs := mergeContactValues(existing.IMPPs, incoming.IMPPs, contactIMPPBlank, contactIMPPKey)
-	addAdded("impp", displayValues(addedIMPPs, contactIMPPDisplay))
+	usedIDs := onlineServiceIDSet(
+		models.EffectiveImppAddresses(existing),
+		existing.Card.SocialProfiles,
+		existing.Card.OtherOnlineServices,
+	)
+	_, addedIMPPs, filledIMPPs := mergeOnlineServiceRows(
+		models.EffectiveImppAddresses(existing),
+		models.EffectiveImppAddresses(incoming),
+		contactOnlineServiceKey,
+		usedIDs,
+	)
+	addAdded("impp", displayValues(append(addedIMPPs, filledIMPPs...), contactOnlineServiceDisplay))
+	_, addedSocial, filledSocial := mergeOnlineServiceRows(
+		existing.Card.SocialProfiles,
+		incoming.Card.SocialProfiles,
+		contactOnlineServiceKey,
+		usedIDs,
+	)
+	_, addedOther, filledOther := mergeOnlineServiceRows(
+		existing.Card.OtherOnlineServices,
+		incoming.Card.OtherOnlineServices,
+		contactOnlineServiceKey,
+		usedIDs,
+	)
+	addAdded("online_service", displayValues(
+		append(append(addedSocial, filledSocial...), append(addedOther, filledOther...)...),
+		contactOnlineServiceDisplay,
+	))
 
 	return diff
 }
@@ -1676,8 +1778,34 @@ func CreateMergeNote(db *gorm.DB, userID uint, contactID uint, original *models.
 	_, addedURLs := mergeContactValues(original.URLs, incoming.URLs, contactURLBlank, contactURLKey)
 	addAdded("URLs", displayValues(addedURLs, contactURLDisplay))
 
-	_, addedIMPPs := mergeContactValues(original.IMPPs, incoming.IMPPs, contactIMPPBlank, contactIMPPKey)
-	addAdded("IMPPs", displayValues(addedIMPPs, contactIMPPDisplay))
+	usedIDs := onlineServiceIDSet(
+		models.EffectiveImppAddresses(original),
+		original.Card.SocialProfiles,
+		original.Card.OtherOnlineServices,
+	)
+	_, addedIMPPs, filledIMPPs := mergeOnlineServiceRows(
+		models.EffectiveImppAddresses(original),
+		models.EffectiveImppAddresses(incoming),
+		contactOnlineServiceKey,
+		usedIDs,
+	)
+	addAdded("IMPPs", displayValues(append(addedIMPPs, filledIMPPs...), contactOnlineServiceDisplay))
+
+	_, addedSocial, filledSocial := mergeOnlineServiceRows(
+		original.Card.SocialProfiles,
+		incoming.Card.SocialProfiles,
+		contactOnlineServiceKey,
+		usedIDs,
+	)
+	addAdded("Social profiles", displayValues(append(addedSocial, filledSocial...), contactOnlineServiceDisplay))
+
+	_, addedOther, filledOther := mergeOnlineServiceRows(
+		original.Card.OtherOnlineServices,
+		incoming.Card.OtherOnlineServices,
+		contactOnlineServiceKey,
+		usedIDs,
+	)
+	addAdded("Other online services", displayValues(append(addedOther, filledOther...), contactOnlineServiceDisplay))
 
 	if newCirclesStr := strings.Join(incoming.Circles, ", "); newCirclesStr != "" {
 		oldCircles := strings.Join(original.Circles, ", ")

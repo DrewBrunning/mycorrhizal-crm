@@ -170,11 +170,104 @@ val MIGRATION_19_20: Migration = object : Migration(startVersion = 19, endVersio
 }
 
 /**
+ * Issue #3453: `pending_interactions` gains a nullable `ownerKey`. Existing rows stay null
+ * (live, belonging to the signed-in session), so an upgrade loses nothing. Hand-written because
+ * the destructive fallback would drop the not-yet-synced outbox.
+ */
+val MIGRATION_20_21: Migration = object : Migration(startVersion = 20, endVersion = 21) {
+    override fun migrate(connection: SQLiteConnection) {
+        connection.execSQL("ALTER TABLE `pending_interactions` ADD COLUMN `ownerKey` TEXT")
+    }
+}
+
+/**
+ * Issue #3454: `pending_interactions` gains `attempts` and `failedPermanently` so a row the
+ * server rejects for good (400/422) or that keeps failing with a 5xx can be parked instead of
+ * retried forever. Existing rows get 0/0 and keep syncing as before. Hand-written for the same
+ * reason as every migration since 13: the destructive fallback drops `pending_interactions`.
+ */
+val MIGRATION_21_22: Migration = object : Migration(startVersion = 21, endVersion = 22) {
+    override fun migrate(connection: SQLiteConnection) {
+        connection.execSQL(
+            "ALTER TABLE `pending_interactions` ADD COLUMN `attempts` INTEGER NOT NULL DEFAULT 0"
+        )
+        connection.execSQL(
+            "ALTER TABLE `pending_interactions` ADD COLUMN `failedPermanently` " +
+                "INTEGER NOT NULL DEFAULT 0"
+        )
+    }
+}
+
+/**
+ * Issue #3870: adds `cached_link_field_types`, the offline mirror of the
+ * server's link field type registry. A new table only — no existing table's
+ * schema changed. Hand-written rather than relying on the destructive
+ * fallback for the same reason as every migration since 13: the destructive
+ * path drops *every* table, `pending_interactions` (a real not-yet-synced
+ * outbox) included.
+ */
+val MIGRATION_22_23: Migration = object : Migration(startVersion = 22, endVersion = 23) {
+    override fun migrate(connection: SQLiteConnection) {
+        connection.execSQL(
+            "CREATE TABLE IF NOT EXISTS `cached_link_field_types` (`id` TEXT NOT NULL, " +
+                "`name` TEXT NOT NULL, `protocol` TEXT NOT NULL, `category` TEXT NOT NULL, " +
+                "`icon` TEXT, `isDefault` INTEGER NOT NULL, `position` INTEGER NOT NULL, " +
+                "PRIMARY KEY(`id`))"
+        )
+    }
+}
+
+/**
+ * ADR 0048 (issue #3361): Android offline reads for notes, occasions and gifts.
+ * Adds the completed note/gift columns, the occasion attendee child table,
+ * and `cache_sync_state`. Hand-written like every migration since 13 so the
+ * destructive fallback never drops `pending_interactions`.
+ */
+val MIGRATION_23_24: Migration = object : Migration(startVersion = 23, endVersion = 24) {
+    override fun migrate(connection: SQLiteConnection) {
+        connection.execSQL("ALTER TABLE `cached_notes` ADD COLUMN `uuid` TEXT")
+        connection.execSQL("ALTER TABLE `cached_notes` ADD COLUMN `contactId` INTEGER")
+        connection.execSQL("ALTER TABLE `cached_notes` ADD COLUMN `revision` INTEGER")
+        connection.execSQL("ALTER TABLE `cached_notes` ADD COLUMN `updatedAt` TEXT")
+        connection.execSQL("ALTER TABLE `cached_gifts` ADD COLUMN `url` TEXT")
+        connection.execSQL("ALTER TABLE `cached_gifts` ADD COLUMN `notes` TEXT")
+        connection.execSQL("ALTER TABLE `cached_gifts` ADD COLUMN `date` TEXT")
+        connection.execSQL("ALTER TABLE `cached_gifts` ADD COLUMN `valueCents` INTEGER")
+        connection.execSQL("ALTER TABLE `cached_gifts` ADD COLUMN `currency` TEXT")
+        connection.execSQL("ALTER TABLE `cached_gifts` ADD COLUMN `lifeEventId` TEXT")
+        connection.execSQL("ALTER TABLE `cached_gifts` ADD COLUMN `activityId` INTEGER")
+        connection.execSQL(
+            "ALTER TABLE `cached_occasion_events` ADD COLUMN `rosterSyncedAt` TEXT"
+        )
+        connection.execSQL(
+            "CREATE TABLE IF NOT EXISTS `cached_occasion_event_attendees` (" +
+                "`id` TEXT NOT NULL, `eventId` TEXT NOT NULL, `entityId` TEXT NOT NULL, " +
+                "`contactId` INTEGER, `contactName` TEXT NOT NULL, `rsvp` TEXT NOT NULL, " +
+                "PRIMARY KEY(`id`), " +
+                "FOREIGN KEY(`eventId`) REFERENCES `cached_occasion_events`(`id`) " +
+                "ON UPDATE NO ACTION ON DELETE CASCADE)"
+        )
+        connection.execSQL(
+            "CREATE UNIQUE INDEX IF NOT EXISTS " +
+                "`index_cached_occasion_event_attendees_eventId_entityId` ON " +
+                "`cached_occasion_event_attendees` (`eventId`, `entityId`)"
+        )
+        connection.execSQL(
+            "CREATE TABLE IF NOT EXISTS `cache_sync_state` (" +
+                "`surface` TEXT NOT NULL, `scope` TEXT NOT NULL, `lastSyncedAt` TEXT, " +
+                "`lastAttemptAt` TEXT, `lastResult` TEXT, " +
+                "`rowCount` INTEGER NOT NULL, `approxBytes` INTEGER NOT NULL, " +
+                "PRIMARY KEY(`surface`, `scope`))"
+        )
+    }
+}
+
+/**
  * The [AppDatabase] schema version. A `const val` (rather than a bare `18` in the `@Database`
  * annotation) so [MigrationVersionCoverageTest] can read the exact same value the annotation
  * compiles with, instead of a second, independently-maintained copy of the number.
  */
-const val CURRENT_VERSION: Int = 20
+const val CURRENT_VERSION: Int = 24
 
 /**
  * Issue #480: the lowest [AppDatabase] version this repo has any evidence of shipping.
@@ -199,7 +292,11 @@ val REGISTERED_MIGRATIONS: List<Migration> = listOf(
     MIGRATION_16_17,
     MIGRATION_17_18,
     MIGRATION_18_19,
-    MIGRATION_19_20
+    MIGRATION_19_20,
+    MIGRATION_20_21,
+    MIGRATION_21_22,
+    MIGRATION_22_23,
+    MIGRATION_23_24
 )
 
 /**

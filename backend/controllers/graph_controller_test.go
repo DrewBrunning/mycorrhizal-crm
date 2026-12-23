@@ -124,6 +124,11 @@ func TestGetGraph_ContactsRelationshipsAndActivities(t *testing.T) {
 		Sensitivity: models.RelationshipSensitivityNormal,
 	}
 	require.NoError(t, db.Create(&edge).Error)
+	// A confirmed edge bumps both endpoints' revision/updated_at (#3447, a CardDAV
+	// ETag concern). The score reads updated_at, so pin it back to the fixture
+	// clock to keep the expected values below deterministic.
+	require.NoError(t, db.Model(&models.Contact{}).Where("user_id = ?", user.ID).
+		UpdateColumn("updated_at", ctrlT0).Error)
 
 	// An activity with 2+ contacts must produce an activity node + star edges.
 	multiActivity := models.Activity{UserID: user.ID, Title: "Team Meeting", Date: ctrlT0}

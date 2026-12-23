@@ -36,7 +36,7 @@ func getNoteDatePage(t *testing.T, router http.Handler, query string) (int, note
 func TestGetNotesSortDateIgnoresLastModified(t *testing.T) {
 	db, router := setupRouter(t)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	router.GET("/notes", GetUnassignedNotes)
 
 	old := models.Note{UserID: user.ID, Content: "Old", Date: time.Date(2025, 1, 1, 0, 0, 0, 0, time.UTC)}
@@ -65,7 +65,7 @@ func TestGetNotesSortDateIgnoresLastModified(t *testing.T) {
 func TestGetNotesSortDatePaginationNoDupesNoGaps(t *testing.T) {
 	db, router := setupRouter(t)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	router.GET("/notes", GetUnassignedNotes)
 	contact := models.Contact{UserID: user.ID, Firstname: "Filed"}
 	require.NoError(t, db.Create(&contact).Error)
@@ -123,7 +123,7 @@ func TestGetNotesSortDatePaginationNoDupesNoGaps(t *testing.T) {
 func TestGetNotesSortDateIsOwnerScoped(t *testing.T) {
 	db, router := setupRouter(t)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	router.GET("/notes", GetUnassignedNotes)
 	other := models.User{Username: "dateother", Password: "x", Email: "dateother@example.com"}
 	require.NoError(t, db.Create(&other).Error)
@@ -138,7 +138,7 @@ func TestGetNotesSortDateIsOwnerScoped(t *testing.T) {
 func TestGetNotesSortValidation(t *testing.T) {
 	db, router := setupRouter(t)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	router.GET("/notes", GetUnassignedNotes)
 
 	code, _, body := getNoteDatePage(t, router, "sort=bogus")
@@ -163,7 +163,7 @@ func TestGetNotesSortValidation(t *testing.T) {
 func TestGetNotesSortDateRejectsMalformedCursorID(t *testing.T) {
 	db, router := setupRouter(t)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	router.GET("/notes", GetUnassignedNotes)
 
 	code, _, body := getNoteDatePage(t, router, "sort=date&cursor="+EncodeDateCursor(time.Now(), "not-a-number"))

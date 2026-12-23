@@ -84,8 +84,12 @@ data class Gift(
     val currency: String? = null,
     @Json(name = "life_event_id") val lifeEventId: String? = null,
     @Json(name = "activity_id") val activityId: Int? = null,
-    val deleted: Boolean? = null
-)
+    val deleted: Boolean? = null,
+    /** ADR 0048: set client-side when served from the offline mirror; never on the wire. */
+    @Transient override val servedFromCache: Boolean = false,
+    /** ISO-8601 instant of the cached list's last successful sync; set client-side only. */
+    @Transient val lastSyncedAt: String? = null
+) : ServedFromCache
 
 @JsonClass(generateAdapter = true)
 data class GiftInput(

@@ -17,12 +17,14 @@ import (
 
 	"mycorrhizal/config"
 	"mycorrhizal/internal/logtest"
+	"mycorrhizal/middleware"
 	"mycorrhizal/models"
 	"mycorrhizal/services"
 
 	"github.com/golang-jwt/jwt/v4"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
 )
 
 // --- OIDCConfigHandler ---
@@ -981,4 +983,420 @@ func splitJWT(s string) []string {
 	}
 	parts = append(parts, s[start:])
 	return parts
+}
+
+// --- GHSA-vc54-fx27-hrjw: an OIDC sign-in must reach two factors. ---
+
+func seedLinkedSecondFactorUser(t *testing.T, db *gorm.DB, idp *fakeCallbackIDP) models.User {
+	t.Helper()
+	subject, providerURL := "existing-subject", idp.Server.URL
+	u := models.User{
+		Username: "sso-2fa", Email: "sso-2fa@example.com",
+		OIDCSubject: &subject, OIDCProvider: &providerURL, TOTPEnabled: true,
+	}
+	require.NoError(t, db.Create(&u).Error)
+	return u
+}
+
+// A single-factor provider sign-in to an account with a local second factor
+// does not mint a session: it hands over to the existing /login/2fa step with
+// the same 2fa_pending challenge a correct password would earn.
+func TestOIDCCallbackHandler_SingleFactorSignInStepsUpToLocalSecondFactor(t *testing.T) {
+	for name, amr := range map[string]any{"no amr": nil, "pwd only": []string{"pwd"}} {
+		t.Run(name, func(t *testing.T) {
+			idp := newFakeCallbackIDP(t, "test-client")
+			idp.IDTokenClaims["nonce"] = "matching-nonce"
+			idp.IDTokenClaims["sub"] = "existing-subject"
+			if amr != nil {
+				idp.IDTokenClaims["amr"] = amr
+			}
+			provider, cfg := newCallbackTestSetup(t, idp)
+			db, router := setupRouter(t)
+			router.GET("/callback", OIDCCallbackHandler(provider, cfg))
+			u := seedLinkedSecondFactorUser(t, db, idp)
+
+			w := httptest.NewRecorder()
+			router.ServeHTTP(w, callbackRequest(fullCookieSet("good-state", "matching-nonce", "good-pkce"),
+				url.Values{"state": {"good-state"}, "code": {"auth-code"}}))
+
+			assertRedirectsTo(t, w, "/login?second_factor=totp")
+			assert.Nil(t, findCookie(w.Result().Cookies(), "auth_token"), "no session before the second factor")
+			pending := findCookie(w.Result().Cookies(), "2fa_pending")
+			require.NotNil(t, pending)
+			userID, _, ok := services.Parse2FAChallengeToken(pending.Value, cfg)
+			require.True(t, ok)
+			assert.Equal(t, u.ID, userID)
+			var sessions int64
+			require.NoError(t, db.Model(&models.Session{}).Where("user_id = ?", u.ID).Count(&sessions).Error)
+			assert.Zero(t, sessions)
+		})
+	}
+}
+
+// When the provider asserts multi-factor authentication, the provider's two
+// factors count and the session is minted as before.
+func TestOIDCCallbackHandler_MultiFactorSignInSkipsLocalStepUp(t *testing.T) {
+	for name, amr := range map[string][]string{"mfa": {"pwd", "mfa"}, "pwd+otp": {"pwd", "otp"}, "hwk+fpt": {"hwk", "fpt"}} {
+		t.Run(name, func(t *testing.T) {
+			idp := newFakeCallbackIDP(t, "test-client")
+			idp.IDTokenClaims["nonce"] = "matching-nonce"
+			idp.IDTokenClaims["sub"] = "existing-subject"
+			idp.IDTokenClaims["amr"] = amr
+			provider, cfg := newCallbackTestSetup(t, idp)
+			db, router := setupRouter(t)
+			router.GET("/callback", OIDCCallbackHandler(provider, cfg))
+			seedLinkedSecondFactorUser(t, db, idp)
+
+			w := httptest.NewRecorder()
+			router.ServeHTTP(w, callbackRequest(fullCookieSet("good-state", "matching-nonce", "good-pkce"),
+				url.Values{"state": {"good-state"}, "code": {"auth-code"}}))
+			assertRedirectsTo(t, w, "/")
+			require.NotNil(t, findCookie(w.Result().Cookies(), "auth_token"))
+			assert.Nil(t, findCookie(w.Result().Cookies(), "2fa_pending"))
+		})
+	}
+}
+
+// The native app cannot run the web 2FA step from a deep link yet, so a
+// single-factor sign-in to a second-factor account fails closed there with a
+// distinct error code, and never carries an exchange code.
+func TestOIDCCallbackHandler_AndroidSingleFactorSignInFailsClosed(t *testing.T) {
+	idp := newFakeCallbackIDP(t, "test-client")
+	idp.IDTokenClaims["nonce"] = "matching-nonce"
+	idp.IDTokenClaims["sub"] = "existing-subject"
+	provider, cfg := newCallbackTestSetup(t, idp)
+	db, router := setupRouter(t)
+	router.GET("/callback", OIDCCallbackHandler(provider, cfg))
+	seedLinkedSecondFactorUser(t, db, idp)
+
+	w := httptest.NewRecorder()
+	router.ServeHTTP(w, callbackRequest(androidCookieSet("good-state", "matching-nonce", "good-pkce"),
+		url.Values{"state": {"good-state"}, "code": {"auth-code"}}))
+	assert.Equal(t, http.StatusFound, w.Code)
+	loc, err := url.Parse(w.Header().Get("Location"))
+	require.NoError(t, err)
+	assert.Equal(t, "mycorrhizal", loc.Scheme)
+	assert.Equal(t, "oidc_second_factor_required", loc.Query().Get("error"))
+	assert.Empty(t, loc.Query().Get("code"))
+}
+
+// Verified email never links a provider identity onto an account with a local
+// second factor; the user is told to sign in another way.
+func TestOIDCCallbackHandler_EmailLinkOntoSecondFactorAccountRefused(t *testing.T) {
+	idp := newFakeCallbackIDP(t, "test-client")
+	idp.IDTokenClaims["nonce"] = "matching-nonce"
+	idp.IDTokenClaims["sub"] = "attacker-subject"
+	idp.IDTokenClaims["email"] = "victim-2fa@example.com"
+	idp.IDTokenClaims["email_verified"] = true
+	idp.IDTokenClaims["amr"] = []string{"mfa"}
+	provider, cfg := newCallbackTestSetup(t, idp)
+	db, router := setupRouter(t)
+	rec := logtest.Capture(t)
+	router.GET("/callback", OIDCCallbackHandler(provider, cfg))
+	victim := models.User{Username: "victim-2fa", Email: "victim-2fa@example.com", TOTPEnabled: true}
+	require.NoError(t, db.Create(&victim).Error)
+
+	w := httptest.NewRecorder()
+	router.ServeHTTP(w, callbackRequest(fullCookieSet("good-state", "matching-nonce", "good-pkce"),
+		url.Values{"state": {"good-state"}, "code": {"auth-code"}}))
+	assertRedirectsTo(t, w, "/login?error=oidc_link_requires_sign_in")
+	requireWarning(t, rec, "OIDC callback: refused to link the provider identity by email to a protected account", "")
+	assert.NotContains(t, rec.String(), "victim-2fa@example.com", "the email is PII and must not be logged")
+	assert.Nil(t, findCookie(w.Result().Cookies(), "auth_token"))
+	var reloaded models.User
+	require.NoError(t, db.First(&reloaded, victim.ID).Error)
+	assert.Nil(t, reloaded.OIDCSubject)
+}
+
+// GHSA-vc54-fx27-hrjw: the step-up check fails closed. If the account's second
+// factors cannot be read, or the 2FA challenge cannot be minted, the callback
+// mints no session and reports a generic SSO error.
+func TestOIDCCallbackHandler_StepUpFailsClosed(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		breakIt func(t *testing.T, db *gorm.DB, cfg *config.Config)
+	}{
+		{"second factors unreadable", func(t *testing.T, db *gorm.DB, _ *config.Config) {
+			require.NoError(t, db.Exec("DROP TABLE webauthn_credentials").Error)
+		}},
+		{"challenge cannot be minted", func(_ *testing.T, _ *gorm.DB, cfg *config.Config) {
+			cfg.JWTSecretKey = ""
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			logtest.AllowWarnings(t, "the path under test logs the failed second-factor step it refuses")
+			idp := newFakeCallbackIDP(t, "test-client")
+			idp.IDTokenClaims["nonce"] = "matching-nonce"
+			idp.IDTokenClaims["sub"] = "existing-subject"
+			provider, cfg := newCallbackTestSetup(t, idp)
+			db, router := setupRouter(t)
+			router.GET("/callback", OIDCCallbackHandler(provider, cfg))
+			u := seedLinkedSecondFactorUser(t, db, idp)
+			tc.breakIt(t, db, cfg)
+
+			w := httptest.NewRecorder()
+			router.ServeHTTP(w, callbackRequest(fullCookieSet("good-state", "matching-nonce", "good-pkce"),
+				url.Values{"state": {"good-state"}, "code": {"auth-code"}}))
+
+			assertRedirectsTo(t, w, "/login?error=oidc_error")
+			assert.Nil(t, findCookie(w.Result().Cookies(), "auth_token"))
+			assert.Nil(t, findCookie(w.Result().Cookies(), "2fa_pending"))
+			var sessions int64
+			require.NoError(t, db.Model(&models.Session{}).Where("user_id = ?", u.ID).Count(&sessions).Error)
+			assert.Zero(t, sessions)
+		})
+	}
+}
+
+// --- OIDC_TRUST_PROVIDER_MFA: operator opt-in to trust the provider's sign-in
+// as the account's second factor (v1.9.1). ---
+
+// With the opt-in on, a single-factor provider sign-in to an account that is
+// already linked to this provider mints the session without the local step-up.
+func TestOIDCCallbackHandler_TrustProviderMFA_WebSkipsLocalStepUp(t *testing.T) {
+	idp := newFakeCallbackIDP(t, "test-client")
+	idp.IDTokenClaims["nonce"] = "matching-nonce"
+	idp.IDTokenClaims["sub"] = "existing-subject"
+	provider, cfg := newCallbackTestSetup(t, idp)
+	cfg.OIDC.TrustProviderMFA = true
+	db, router := setupRouter(t)
+	router.GET("/callback", OIDCCallbackHandler(provider, cfg))
+	seedLinkedSecondFactorUser(t, db, idp)
+
+	w := httptest.NewRecorder()
+	router.ServeHTTP(w, callbackRequest(fullCookieSet("good-state", "matching-nonce", "good-pkce"),
+		url.Values{"state": {"good-state"}, "code": {"auth-code"}}))
+	assertRedirectsTo(t, w, "/")
+	require.NotNil(t, findCookie(w.Result().Cookies(), "auth_token"))
+	assert.Nil(t, findCookie(w.Result().Cookies(), "2fa_pending"))
+}
+
+// The native app gets its exchange code instead of oidc_second_factor_required.
+func TestOIDCCallbackHandler_TrustProviderMFA_AndroidGetsExchangeCode(t *testing.T) {
+	idp := newFakeCallbackIDP(t, "test-client")
+	idp.IDTokenClaims["nonce"] = "matching-nonce"
+	idp.IDTokenClaims["sub"] = "existing-subject"
+	provider, cfg := newCallbackTestSetup(t, idp)
+	cfg.OIDC.TrustProviderMFA = true
+	db, router := setupRouter(t)
+	router.GET("/callback", OIDCCallbackHandler(provider, cfg))
+	seedLinkedSecondFactorUser(t, db, idp)
+
+	w := httptest.NewRecorder()
+	router.ServeHTTP(w, callbackRequest(androidCookieSet("good-state", "matching-nonce", "good-pkce"),
+		url.Values{"state": {"good-state"}, "code": {"auth-code"}}))
+	loc, err := url.Parse(w.Header().Get("Location"))
+	require.NoError(t, err)
+	assert.Empty(t, loc.Query().Get("error"))
+	assert.NotEmpty(t, loc.Query().Get("code"))
+}
+
+// The opt-in never relaxes email linking: a verified email still cannot attach
+// a provider identity to an account with a local second factor.
+func TestOIDCCallbackHandler_TrustProviderMFA_StillRefusesEmailLink(t *testing.T) {
+	idp := newFakeCallbackIDP(t, "test-client")
+	idp.IDTokenClaims["nonce"] = "matching-nonce"
+	idp.IDTokenClaims["sub"] = "attacker-subject"
+	idp.IDTokenClaims["email"] = "victim-2fa@example.com"
+	idp.IDTokenClaims["email_verified"] = true
+	provider, cfg := newCallbackTestSetup(t, idp)
+	cfg.OIDC.TrustProviderMFA = true
+	db, router := setupRouter(t)
+	logtest.AllowWarnings(t, "the path under test legitimately logs: OIDC callback: refused to link the provider identity by email to a protected account")
+	router.GET("/callback", OIDCCallbackHandler(provider, cfg))
+	victim := models.User{Username: "victim-2fa", Email: "victim-2fa@example.com", TOTPEnabled: true}
+	require.NoError(t, db.Create(&victim).Error)
+
+	w := httptest.NewRecorder()
+	router.ServeHTTP(w, callbackRequest(fullCookieSet("good-state", "matching-nonce", "good-pkce"),
+		url.Values{"state": {"good-state"}, "code": {"auth-code"}}))
+	assertRedirectsTo(t, w, "/login?error=oidc_link_requires_sign_in")
+	assert.Nil(t, findCookie(w.Result().Cookies(), "auth_token"))
+	var reloaded models.User
+	require.NoError(t, db.First(&reloaded, victim.ID).Error)
+	assert.Nil(t, reloaded.OIDCSubject)
+}
+
+// Issue #3840: client=native is the documented generic native-client value
+// (iOS ASWebAuthenticationSession and any other third-party client). It
+// follows the same state/PKCE-bound deep-link flow as client=android, which
+// stays unchanged.
+func TestOIDCLoginHandler_NativeClientSetsBindingCookies(t *testing.T) {
+	provider := newFakeOIDCProviderForLogout(t, "")
+	cfg := &config.Config{CookieDomain: "", CookieSecure: false}
+
+	_, router := setupRouter(t)
+	router.GET("/login", OIDCLoginHandler(provider, cfg))
+
+	req, _ := http.NewRequest("GET",
+		"/login?client=native&state=app-state&code_challenge=app-challenge", nil)
+	w := httptest.NewRecorder()
+	router.ServeHTTP(w, req)
+
+	assert.Equal(t, http.StatusFound, w.Code)
+	cookies := w.Result().Cookies()
+	clientCookie := findCookie(cookies, "oidc_client")
+	require.NotNil(t, clientCookie, "client=native must set the oidc_client cookie")
+	assert.Equal(t, "native", clientCookie.Value)
+	require.NotNil(t, findCookie(cookies, oidcAppStateCookie))
+	require.NotNil(t, findCookie(cookies, oidcAppChallengeCookie))
+
+	loc, err := url.Parse(w.Header().Get("Location"))
+	require.NoError(t, err)
+	assert.Empty(t, loc.Query().Get("client"), "the client marker must not be forwarded to the provider")
+}
+
+func TestOIDCLoginHandler_NativeClientRequiresBindingAndS256(t *testing.T) {
+	logtest.AllowWarnings(t, "the path under test (or its test config) legitimately logs: OIDC login: native client without native state/PKCE binding")
+	provider := newFakeOIDCProviderForLogout(t, "")
+	cfg := &config.Config{CookieDomain: "", CookieSecure: false}
+
+	_, router := setupRouter(t)
+	router.GET("/login", OIDCLoginHandler(provider, cfg))
+
+	for name, target := range map[string]string{
+		"no binding":      "/login?client=native",
+		"no state":        "/login?client=native&code_challenge=c",
+		"no challenge":    "/login?client=native&state=s",
+		"plain challenge": "/login?client=native&state=s&code_challenge=c&code_challenge_method=plain",
+	} {
+		t.Run(name, func(t *testing.T) {
+			req, _ := http.NewRequest("GET", target, nil)
+			w := httptest.NewRecorder()
+			router.ServeHTTP(w, req)
+
+			loc, err := url.Parse(w.Header().Get("Location"))
+			require.NoError(t, err)
+			assert.Equal(t, "mycorrhizal", loc.Scheme)
+			assert.Equal(t, "oidc_error", loc.Query().Get("error"))
+			assert.Nil(t, findCookie(w.Result().Cookies(), "oidc_client"))
+		})
+	}
+}
+
+func TestOIDCCallbackHandler_NativeSuccessDeepLinkAndMissingBinding(t *testing.T) {
+	logtest.AllowWarnings(t, "the path under test (or its test config) legitimately logs: OIDC callback: android flow missing native state/PKCE binding")
+	idp := newFakeCallbackIDP(t, "test-client")
+	idp.IDTokenClaims["nonce"] = "matching-nonce"
+	idp.IDTokenClaims["sub"] = "native-subject"
+	provider, cfg := newCallbackTestSetup(t, idp)
+
+	db, router := setupRouter(t)
+	router.GET("/callback", OIDCCallbackHandler(provider, cfg))
+
+	subject := "native-subject"
+	providerURL := idp.Server.URL
+	require.NoError(t, db.Create(&models.User{
+		Username: "native-linked", Email: "native-linked@example.com",
+		OIDCSubject: &subject, OIDCProvider: &providerURL,
+	}).Error)
+
+	// Success: deep link with code + the app's state, and no cookies.
+	cookies := androidCookieSet("good-state", "matching-nonce", "good-pkce")
+	cookies["oidc_client"] = "native"
+	req := callbackRequest(cookies, url.Values{"state": {"good-state"}, "code": {"auth-code"}})
+	w := httptest.NewRecorder()
+	router.ServeHTTP(w, req)
+	loc, err := url.Parse(w.Header().Get("Location"))
+	require.NoError(t, err)
+	assert.Equal(t, "mycorrhizal", loc.Scheme)
+	assert.Equal(t, "/callback", loc.Path)
+	assert.NotEmpty(t, loc.Query().Get("code"))
+	assert.Equal(t, "app-state", loc.Query().Get("state"))
+	assert.Nil(t, findCookie(w.Result().Cookies(), "auth_token"))
+
+	// Missing app binding fails closed to the deep-link error target.
+	req = callbackRequest(
+		map[string]string{"oidc_state": "s", "oidc_nonce": "n", "oidc_pkce": "p", "oidc_client": "native"},
+		url.Values{"state": {"s"}, "code": {"c"}})
+	w = httptest.NewRecorder()
+	router.ServeHTTP(w, req)
+	loc, err = url.Parse(w.Header().Get("Location"))
+	require.NoError(t, err)
+	assert.Equal(t, "mycorrhizal", loc.Scheme)
+	assert.Equal(t, "oidc_error", loc.Query().Get("error"))
+}
+
+// An unknown oidc_client value must not be treated as native.
+func TestOIDCLoginHandler_UnknownClientValueStaysWeb(t *testing.T) {
+	provider := newFakeOIDCProviderForLogout(t, "")
+	_, router := setupRouter(t)
+	router.GET("/login", OIDCLoginHandler(provider, &config.Config{}))
+	req, _ := http.NewRequest("GET", "/login?client=ios&state=s&code_challenge=c", nil)
+	w := httptest.NewRecorder()
+	router.ServeHTTP(w, req)
+	assert.Nil(t, findCookie(w.Result().Cookies(), "oidc_client"))
+}
+
+// Issue #3840 (mirrors the #412 matrix) for the generic native client value:
+// the callback must fail closed on a state mismatch, treat an unrecognised
+// oidc_client cookie as the web flow, and hand back a code that only the app's
+// PKCE verifier can redeem — for "native" exactly as for "android".
+func TestOIDCCallbackHandler_NativeClientBindingMatrix(t *testing.T) {
+	logtest.AllowWarnings(t, "the path under test legitimately logs: OIDC callback state mismatch / PKCE verifier mismatch")
+
+	for _, client := range []string{"native", "android"} {
+		t.Run(client, func(t *testing.T) {
+			idp := newFakeCallbackIDP(t, "test-client")
+			idp.IDTokenClaims["nonce"] = "matching-nonce"
+			idp.IDTokenClaims["sub"] = "matrix-subject"
+			provider, cfg := newCallbackTestSetup(t, idp)
+			db, router := setupRouter(t)
+			router.GET("/callback", OIDCCallbackHandler(provider, cfg))
+			router.POST("/exchange",
+				middleware.ValidateJSONMiddleware(&models.OIDCNativeExchangeInput{}),
+				OIDCNativeExchangeHandler(cfg),
+			)
+			subject, providerURL := "matrix-subject", idp.Server.URL
+			require.NoError(t, db.Create(&models.User{
+				Username: "matrix-user", Email: "matrix@example.com",
+				OIDCSubject: &subject, OIDCProvider: &providerURL,
+			}).Error)
+
+			cookies := func() map[string]string {
+				c := androidCookieSet("good-state", "matching-nonce", "good-pkce")
+				c["oidc_client"] = client
+				c["oidc_app_challenge"] = nativeTestChallenge
+				return c
+			}
+			run := func(c map[string]string, state string) *httptest.ResponseRecorder {
+				w := httptest.NewRecorder()
+				router.ServeHTTP(w, callbackRequest(c, url.Values{"state": {state}, "code": {"auth-code"}}))
+				return w
+			}
+
+			t.Run("wrong state yields the deep-link error, no code", func(t *testing.T) {
+				loc, err := url.Parse(run(cookies(), "forged-state").Header().Get("Location"))
+				require.NoError(t, err)
+				assert.Equal(t, "mycorrhizal", loc.Scheme)
+				assert.Equal(t, "oidc_error", loc.Query().Get("error"))
+				assert.Empty(t, loc.Query().Get("code"))
+			})
+
+			t.Run("unrecognised client cookie stays on the web flow", func(t *testing.T) {
+				c := cookies()
+				c["oidc_client"] = "ios"
+				w := run(c, "good-state")
+				loc, err := url.Parse(w.Header().Get("Location"))
+				require.NoError(t, err)
+				assert.NotEqual(t, "mycorrhizal", loc.Scheme, "must never deep-link for an unknown client value")
+				assert.Empty(t, loc.Query().Get("code"))
+			})
+
+			t.Run("code redeems only with the matching verifier", func(t *testing.T) {
+				w := run(cookies(), "good-state")
+				loc, err := url.Parse(w.Header().Get("Location"))
+				require.NoError(t, err)
+				require.Equal(t, "mycorrhizal", loc.Scheme)
+				code := loc.Query().Get("code")
+				require.NotEmpty(t, code)
+
+				bad := postExchange(t, router, models.OIDCNativeExchangeInput{Code: code, CodeVerifier: "wrong-verifier"})
+				assert.Equal(t, http.StatusUnauthorized, bad.Code)
+
+				ok := postExchange(t, router, models.OIDCNativeExchangeInput{Code: code, CodeVerifier: nativeTestVerifier})
+				assert.Equal(t, http.StatusOK, ok.Code)
+			})
+		})
+	}
 }

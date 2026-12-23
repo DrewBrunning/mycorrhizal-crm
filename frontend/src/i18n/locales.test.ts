@@ -5,6 +5,7 @@ import en from './locales/en.json';
 import es from './locales/es.json';
 import fr from './locales/fr.json';
 import it from './locales/it.json';
+import nl from './locales/nl.json';
 
 // Locale parity guard.
 //
@@ -25,7 +26,7 @@ import it from './locales/it.json';
 
 type Translations = Record<string, unknown>;
 
-const locales: Record<string, Translations> = { de, es, fr, it };
+const locales: Record<string, Translations> = { de, es, fr, it, nl };
 
 /** Flattens a nested translation object to dotted leaf paths. */
 function flatten(obj: Translations, prefix = ''): Map<string, string> {
@@ -42,7 +43,38 @@ function flatten(obj: Translations, prefix = ''): Map<string, string> {
 }
 
 const enKeys = flatten(en as Translations);
-const allLocales: Record<string, Translations> = { en, de, es, fr, it };
+const allLocales: Record<string, Translations> = { en, de, es, fr, it, nl };
+
+// #3892: the drawer's group labels exist in all six locales with real
+// translations, and the old Settings-specific chevron label is gone.
+describe('drawer group labels (#3892)', () => {
+  const sharing: Record<string, string> = {
+    en: 'Sharing',
+    de: 'Freigabe',
+    es: 'Compartir',
+    fr: 'Partage',
+    it: 'Condivisione',
+    nl: 'Delen',
+  };
+  const subpages: Record<string, string> = {
+    en: '{{name}} sub-pages',
+    de: 'Unterseiten: {{name}}',
+    es: 'Subpáginas de {{name}}',
+    fr: 'Sous-pages de {{name}}',
+    it: 'Sottopagine di {{name}}',
+    nl: "Subpagina's van {{name}}",
+  };
+
+  test.each(Object.entries(allLocales))(
+    '%s has nav.sharing and nav.subpages and no nav.settingsSubpages',
+    (code, locale) => {
+      const keys = flatten(locale);
+      expect(keys.get('nav.sharing')).toBe(sharing[code]);
+      expect(keys.get('nav.subpages')).toBe(subpages[code]);
+      expect(keys.has('nav.settingsSubpages')).toBe(false);
+    },
+  );
+});
 
 // CLDR's "many" category only exists for these three of the app's languages;
 // German and English use one/other. i18next resolves a missing many form by
@@ -225,6 +257,10 @@ describe.each(Object.entries(allLocales))('%s plural resolution', (name, locale)
       'duplicates.count',
       'prep.upcomingDates.inDays',
       'contactMerge.associationSummaryNotes',
+      'customFields.migrate.previewCounts',
+      'customFields.migrate.confirm',
+      'customFields.migrate.appliedSummary',
+      'customFields.migrate.appliedToast',
     ]) {
       const one = instance.t(base, { count: 1 });
       const other = instance.t(base, { count: 2 });

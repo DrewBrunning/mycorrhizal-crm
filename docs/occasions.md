@@ -21,6 +21,10 @@ description: Remember birthdays, cards, gifts and events, and get nudged in time
 
 Active occasions create reminders for you automatically. A reminder is the nudge, not a second occasion. On the dashboard, reminders are grouped into **Overdue** and **Upcoming**, with a relative date such as "in 4 weeks"; hover or focus the date for the exact day.
 
+Upcoming birthdays appear on the dashboard and in the daily email. To list and remind only some people's birthdays, for example only your family circle, set the [birthday filter](settings.html#birthday-reminders-birthday-filter).
+
+A pet's birthday also appears on the web dashboard's Upcoming Birthdays, marked "Pet" and linking to the pet. It is worked out from the birth date on the pet, so a pet with a birth month and day is listed, with the age when the birth year is known (a 29 February birth is marked on 1 March in non-leap years, as for contacts). Pets with a death date, deleted pets, and private or secret pets are not listed, and the birthday filter applies to a pet through the contacts it is linked to (an unlinked pet is left out when the filter is set to "only these circles"). Pet birthdays are not in the daily email, the webhook or the Android app yet.
+
 Reminders reach you by email, ntfy, Gotify or browser push. Set your channels up in [Notifications](notifications.html), and test each one before you rely on it.
 
 ## Stay in touch

@@ -499,3 +499,30 @@ func DismissAddressHouseholdSuggestion(c *gin.Context) {
 
 	c.JSON(http.StatusOK, gin.H{"message": "Household suggestion dismissed"})
 }
+
+// ApplyHouseholdAddress is POST /api/v1/households/:id/apply-address
+// (ADR 0051 §2–§3): explicitly copy the household's stored address onto its
+// current non-pet members. The household is loaded user-scoped here, so
+// another user's household is a 404; the service returns per-member outcomes
+// and the preview/apply gate semantics.
+func ApplyHouseholdAddress(c *gin.Context) {
+	db := c.MustGet("db").(*gorm.DB)
+	userID, ok := currentUserID(c)
+	if !ok {
+		return
+	}
+
+	input, err := middleware.GetValidated[models.ApplyHouseholdAddressInput](c)
+	if err != nil {
+		apperrors.AbortWithError(c, err)
+		return
+	}
+
+	resp, svcErr := services.ApplyHouseholdAddress(c.Request.Context(), db, currentConfig(c), userID, c.Param("id"), *input)
+	if svcErr != nil {
+		apperrors.AbortWithError(c, apperrors.GetAppError(svcErr))
+		return
+	}
+
+	c.JSON(http.StatusOK, resp)
+}

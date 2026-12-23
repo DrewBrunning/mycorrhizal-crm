@@ -53,7 +53,9 @@ func TestDeviceGrantRoutes_EnrollThenExchangeThroughLiveRouter(t *testing.T) {
 
 	owner := models.User{Username: "device-grant-route-owner", Email: "device-grant-route@example.com", Password: "password123"}
 	require.NoError(t, db.Create(&owner).Error)
-	bearer, err := services.IssueSession(db, owner, cfg, "", "")
+	// The live-router enrolment rides the post-login window of an interactive
+	// sign-in (minting a grant otherwise needs the password re-proved).
+	bearer, err := services.IssueInteractiveSession(db, owner, cfg, "", "")
 	require.NoError(t, err)
 
 	router := gin.New()

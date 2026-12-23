@@ -13,6 +13,8 @@ import {
   suggestAddressHouseholds,
 } from './api/households';
 import AddressHouseholdSuggestions from './components/AddressHouseholdSuggestions';
+import GroupViewSwitcher from './components/GroupViewSwitcher';
+import HouseholdApplyAddressDialog from './components/HouseholdApplyAddressDialog';
 import HouseholdDialog, { type HouseholdFormData } from './components/HouseholdDialog';
 import HouseholdList from './components/HouseholdList';
 import LoadError from './components/LoadError';
@@ -44,7 +46,9 @@ export default function HouseholdsPage() {
 
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingHousehold, setEditingHousehold] = useState<Household | null>(null);
+  const [applyingHousehold, setApplyingHousehold] = useState<Household | null>(null);
   const [suggestPendingId, setSuggestPendingId] = useState<string | null>(null);
+  const [contactsVersion, setContactsVersion] = useState(0);
 
   // T40: shared-address household suggestions, loaded on demand.
   const [addressSuggestions, setAddressSuggestions] = useState<AddressHouseholdSuggestion[]>([]);
@@ -63,7 +67,7 @@ export default function HouseholdsPage() {
         handleFetchError(err, 'resolving household members');
         setContactsByUid(new Map());
       });
-  }, [members]);
+  }, [members, contactsVersion]);
 
   const handleOpenCreate = () => {
     setEditingHousehold(null);
@@ -73,6 +77,17 @@ export default function HouseholdsPage() {
   const handleOpenEdit = (household: Household) => {
     setEditingHousehold(household);
     setDialogOpen(true);
+  };
+
+  const handleOpenApplyAddress = (household: Household) => {
+    setApplyingHousehold(household);
+  };
+
+  // Contact writes on members make any cached contact-derived data stale;
+  // re-resolve the page's contact map and refresh households.
+  const handleAddressApplied = () => {
+    setContactsVersion((v) => v + 1);
+    void refresh();
   };
 
   const handleSave = async (data: HouseholdFormData) => {
@@ -192,6 +207,7 @@ export default function HouseholdsPage() {
         title={t('household.title')}
         actions={
           <>
+            <GroupViewSwitcher current="households" />
             <Button
               variant="outlined"
               startIcon={
@@ -249,6 +265,7 @@ export default function HouseholdsPage() {
           onEdit={handleOpenEdit}
           onDelete={(p0) => void handleConfirmDelete(p0)}
           onSuggest={(p0) => void handleSuggest(p0)}
+          onApplyAddress={handleOpenApplyAddress}
           onAddMember={(householdId, uid, role) => {
             handleAddMember(householdId, uid, role).catch(() => {});
           }}
@@ -263,7 +280,16 @@ export default function HouseholdsPage() {
         open={dialogOpen}
         onClose={() => setDialogOpen(false)}
         onSave={handleSave}
+        onApplyAddress={handleOpenApplyAddress}
         household={editingHousehold}
+      />
+
+      <HouseholdApplyAddressDialog
+        open={!!applyingHousehold}
+        household={applyingHousehold}
+        contactsByUid={contactsByUid}
+        onClose={() => setApplyingHousehold(null)}
+        onApplied={handleAddressApplied}
       />
     </Box>
   );

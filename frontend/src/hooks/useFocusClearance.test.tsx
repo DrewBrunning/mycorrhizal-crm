@@ -31,6 +31,17 @@ function Harness({ outside = false }: { outside?: boolean }) {
   );
 }
 
+function StickyHarness() {
+  useFocusClearance();
+  return (
+    <main id="main-content">
+      <div style={{ position: 'sticky', top: 64 }}>
+        <button type="button">Pinned</button>
+      </div>
+    </main>
+  );
+}
+
 function rect(top: number, bottom: number): DOMRect {
   return {
     top,
@@ -61,6 +72,21 @@ test('a control partly visible below the app bar is left alone', () => {
   const { getByText } = render(<Harness />);
   const button = getByText('Inside');
   vi.spyOn(button, 'getBoundingClientRect').mockReturnValue(rect(10, 70));
+
+  button.focus();
+
+  expect(window.scrollBy).not.toHaveBeenCalled();
+});
+
+test('focus inside pinned sticky chrome is left alone even within its reserved band', () => {
+  // ContactsPage raises scroll-padding-top by the sticky toolbar's own height,
+  // so a control near the top of that toolbar sits "inside" the band. It is
+  // painted above the toolbar, not hidden behind it, so scrolling it would move
+  // the page up under the pointer and lose the click (#3434).
+  document.documentElement.style.scrollPaddingTop = '300px';
+  const { getByText } = render(<StickyHarness />);
+  const button = getByText('Pinned');
+  vi.spyOn(button, 'getBoundingClientRect').mockReturnValue(rect(150, 180));
 
   button.focus();
 

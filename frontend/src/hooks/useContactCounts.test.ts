@@ -1,6 +1,7 @@
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { type ContactCounts, getContactCounts } from '../api/contacts';
+import { silenceAppConsoleErrors } from '../testSupport/consoleErrors';
 import { UserFacingError } from '../utils/userFacingError';
 import { useContactCounts } from './useContactCounts';
 
@@ -16,7 +17,7 @@ vi.mock('../api/contacts', async (importOriginal) => {
 });
 
 beforeEach(() => {
-  vi.spyOn(console, 'error').mockImplementation(() => {});
+  silenceAppConsoleErrors();
   vi.mocked(getContactCounts).mockReset();
   localStorage.setItem('user_info', JSON.stringify({ user_id: 1 }));
 });

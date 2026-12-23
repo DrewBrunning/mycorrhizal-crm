@@ -413,7 +413,7 @@ test('renders an outline star on a non-favorite and reports the toggle', () => {
   const onToggleFavorite = vi.fn();
   renderHeader({ onToggleFavorite });
 
-  const star = screen.getByLabelText('Mark as favorite');
+  const star = screen.getByLabelText('Mark as favourite');
   expect(star).toBeInTheDocument();
   fireEvent.click(star);
   expect(onToggleFavorite).toHaveBeenCalledTimes(1);
@@ -424,7 +424,7 @@ test('renders a filled star on a favorite and reports the toggle', () => {
   const onToggleFavorite = vi.fn();
   renderHeader({ record: baseRecord({ is_favorite: true }), onToggleFavorite });
 
-  const star = screen.getByLabelText('Unmark as favorite');
+  const star = screen.getByLabelText('Unmark as favourite');
   expect(star).toBeInTheDocument();
   fireEvent.click(star);
   expect(onToggleFavorite).toHaveBeenCalledTimes(1);
@@ -434,14 +434,14 @@ test('renders the star in the compact layout too', () => {
   mockMatchMedia(true);
   renderHeader({ record: baseRecord({ is_favorite: true }), onToggleFavorite: vi.fn() });
 
-  expect(screen.getByLabelText('Unmark as favorite')).toBeInTheDocument();
+  expect(screen.getByLabelText('Unmark as favourite')).toBeInTheDocument();
 });
 
 test('renders no star when onToggleFavorite is not provided', () => {
   mockMatchMedia(false);
   renderHeader();
-  expect(screen.queryByLabelText('Mark as favorite')).not.toBeInTheDocument();
-  expect(screen.queryByLabelText('Unmark as favorite')).not.toBeInTheDocument();
+  expect(screen.queryByLabelText('Mark as favourite')).not.toBeInTheDocument();
+  expect(screen.queryByLabelText('Unmark as favourite')).not.toBeInTheDocument();
 });
 
 // --- circle/tag add/remove/create-new flows ---------------------------------
@@ -1134,4 +1134,22 @@ test('the Copy as Markdown action is absent when no handler is wired (e.g. share
   fireEvent.click(screen.getByRole('button', { name: 'More' }));
   await screen.findByText('Export as vCard 4.0');
   expect(screen.queryByText('Copy as Markdown')).not.toBeInTheDocument();
+});
+
+// Issue #3809: quick add-activity button in the header.
+test('the header add-activity button reports the click in both layouts', () => {
+  for (const compact of [false, true]) {
+    cleanup();
+    mockMatchMedia(compact);
+    const onAddActivity = vi.fn();
+    renderHeader({ onAddActivity });
+    fireEvent.click(screen.getByLabelText('Quick add activity'));
+    expect(onAddActivity).toHaveBeenCalledTimes(1);
+  }
+});
+
+test('renders no add-activity button when onAddActivity is not provided', () => {
+  mockMatchMedia(false);
+  renderHeader();
+  expect(screen.queryByLabelText('Quick add activity')).not.toBeInTheDocument();
 });

@@ -124,10 +124,19 @@ func TestUnfavoriteContact_ScopedToOwner(t *testing.T) {
 	theirs := models.Contact{UserID: other.ID, Firstname: "Not Yours", IsFavorite: true}
 	require.NoError(t, db.Create(&theirs).Error)
 
+	var before models.Contact
+	require.NoError(t, db.First(&before, theirs.ID).Error)
+
 	req, _ := http.NewRequest("POST", "/contacts/"+idString(theirs.ID)+"/unfavorite", nil)
 	w := httptest.NewRecorder()
 	router.ServeHTTP(w, req)
-	assert.Equal(t, http.StatusNotFound, w.Code)
+	alAssertError(t, w, http.StatusNotFound, "NOT_FOUND", "")
+
+	var after models.Contact
+	require.NoError(t, db.Unscoped().First(&after, theirs.ID).Error)
+	assert.Equal(t, before, after, "a rejected cross-user unfavorite must not change the contact")
+	assert.True(t, after.IsFavorite, "another user's contact must stay favorited")
+	assert.Equal(t, other.ID, after.UserID)
 }
 
 // TestFavoriteContact_BumpsETagAndChangeFeed pins the hook-firing choice: a
@@ -138,7 +147,7 @@ func TestUnfavoriteContact_ScopedToOwner(t *testing.T) {
 func TestFavoriteContact_BumpsETagAndChangeFeed(t *testing.T) {
 	db, router := setupRouterWithRetention(t, 30)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	router.POST("/contacts/:id/favorite", FavoriteContact)
 	router.POST("/contacts/:id/unfavorite", UnfavoriteContact)
 	router.GET("/contacts", GetContacts)
@@ -319,7 +328,7 @@ func TestGetContacts_FavoritesFilterComposesWithSearch(t *testing.T) {
 func TestChangeFeedIgnoresFavoritesFilter(t *testing.T) {
 	db, router := setupRouterWithRetention(t, 30)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	router.GET("/contacts", GetContacts)
 	router.POST("/contacts/:id/favorite", FavoriteContact)
 

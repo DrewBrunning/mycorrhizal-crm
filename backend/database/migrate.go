@@ -1104,4 +1104,16 @@ var migrateDownGuards = map[uint]func(*sql.DB) error{
 		}
 		return nil
 	},
+	// 000106_secret_field_values_atrest (issue #3728): encrypted secret
+	// custom-field values cannot be read by older binaries.
+	106: func(db *sql.DB) error {
+		var n int
+		if err := db.QueryRow(`SELECT COUNT(*) FROM field_values WHERE value LIKE 'encv1:%'`).Scan(&n); err != nil {
+			return fmt.Errorf("failed to check for encrypted field values before rolling back 000106: %w", err)
+		}
+		if n > 0 {
+			return fmt.Errorf("cannot roll back 000106_secret_field_values_atrest: %d encrypted custom-field value(s) exist and older binaries cannot decrypt them; restore the pre-migration backup instead", n)
+		}
+		return nil
+	},
 }

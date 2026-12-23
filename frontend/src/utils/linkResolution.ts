@@ -85,13 +85,72 @@ export function looksLikeAbsoluteUri(value: string): boolean {
   return /^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(value.trim());
 }
 
+// Issue #3941: a dotted host, a slash and a non-empty path. The slash is
+// required so a dotted handle such as alice.bsky.social stays a handle.
+const SCHEMELESS_URL_RE =
+  // eslint-disable-next-line security/detect-unsafe-regex -- exact #3941 pattern shared with the backend and Android; the host label quantifiers are disjoint and inputs are short typed link values, not a ReDoS vector
+  /^[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)*\.[A-Za-z]{2,}\/\S+$/;
+
+export function isSchemelessUrl(value: string): boolean {
+  return SCHEMELESS_URL_RE.test(value.trim());
+}
+
+// Mirrors the backend and Android matcher alias table (#3869/#3870); keep all
+// three copies in sync. Normalized alias -> normalized service-name token.
+const LINK_TYPE_ALIASES: Record<string, string> = {
+  bsky: 'bluesky',
+  ig: 'instagram',
+  'x.com': 'x',
+  'twitter.com': 'twitter',
+};
+
+function normalizeLinkTypeName(value: string): string {
+  return value.trim().toLowerCase().replace(/^@/, '');
+}
+
+function canonicalLinkTypeToken(value: string): string {
+  const normalized = normalizeLinkTypeName(value);
+  return LINK_TYPE_ALIASES[normalized] ?? normalized;
+}
+
+// Finds the user's LinkFieldType matching `service`: normalize both sides
+// (trim, lowercase, strip one leading '@'), apply the fixed alias table, then
+// compare the full name first and slash-separated segments second. An exact
+// full-name match beats a segment match; ties within a tier go to the lowest
+// position. Shared with the Android/backend matchers via
+// testdata/link-type-matching.json.
+export function matchLinkFieldType(
+  service: string | undefined,
+  types: LinkFieldType[],
+): LinkFieldType | undefined {
+  const target = canonicalLinkTypeToken(service ?? '');
+  if (target === '') return undefined;
+
+  let bestExact: LinkFieldType | undefined;
+  let bestSegment: LinkFieldType | undefined;
+  for (const candidate of types) {
+    const rawFull = normalizeLinkTypeName(candidate.name);
+    if (rawFull === '') continue;
+    if (canonicalLinkTypeToken(candidate.name) === target) {
+      if (!bestExact || candidate.position < bestExact.position) bestExact = candidate;
+      continue;
+    }
+    if (rawFull.split('/').some((segment) => canonicalLinkTypeToken(segment) === target)) {
+      if (!bestSegment || candidate.position < bestSegment.position) bestSegment = candidate;
+    }
+  }
+  return bestExact ?? bestSegment;
+}
+
 // Resolves an OnlineService (SocialProfiles/OtherOnlineServices/IMPP,
 // T34) to a tappable
 // href, or null if it isn't resolvable:
-//   1. A full URI is already a complete profile link — use it directly.
-//   2. Else, case-insensitively match `service` against the user's
-//      LinkFieldType registry by name; if matched and `user` (the handle)
-//      is populated, and the matched template actually contains the
+//   1. A full URI is already a complete profile link — use it directly, and a
+//      scheme-less URL becomes https://<trimmed uri>. Both win over a username
+//      and need no link type.
+//   2. Else, match `service` against the user's LinkFieldType registry; the
+//      handle comes from `user` first, falling back to a bare (non-absolute)
+//      `uri` only when `user` is empty. If the matched template contains the
 //      {value} placeholder, substitute it.
 //   3. Else null — the field is not tappable, only copyable.
 // Every candidate href is passed through isSafeUrlString before being
@@ -100,28 +159,44 @@ export function resolveOnlineServiceLink(
   service: CardOnlineService,
   linkFieldTypes: LinkFieldType[],
 ): string | null {
-  if (service.uri?.trim()) {
-    // Must actually look like a URI, not just lack a dangerous scheme --
-    // isSafeUrlString alone accepts a bare handle with no scheme at all
-    // (e.g. a stray "alice@example.com" imported into the URI slot), which
-    // would otherwise render as a bogus same-origin/relative href.
-    return looksLikeAbsoluteUri(service.uri) && isSafeUrlString(service.uri) ? service.uri : null;
-  }
-
-  if (service.service && service.user) {
-    const match = linkFieldTypes.find(
-      (lt) => lt.name.toLowerCase() === service.service?.toLowerCase(),
-    );
-    if (match?.protocol?.includes('{value}')) {
-      // split/join rather than a single .replace(): a user-authored template
-      // may reference {value} more than once (e.g. "…/{value}?ref={value}"),
-      // and .replace(string, ...) only substitutes the first occurrence.
-      const substituted = match.protocol.split('{value}').join(encodeURIComponent(service.user));
-      return isSafeUrlString(substituted) ? substituted : null;
+  const uri = service.uri ?? '';
+  if (uri.trim()) {
+    if (looksLikeAbsoluteUri(uri)) {
+      return isSafeUrlString(uri) ? uri : null;
     }
+    if (isSchemelessUrl(uri)) {
+      const trimmed = uri.trim();
+      const candidate = `https://${trimmed.replace(/%(?![0-9A-Fa-f]{2})/g, '%25')}`;
+      /* v8 ignore next -- https:// + a regex-matched host/path is always accepted by the blocklist-only isSafeUrlString */
+      return isSafeUrlString(candidate) ? candidate : null;
+    }
+    // Non-absolute URI: only treat it as a bare handle when no user handle is
+    // stored; isSafeUrlString alone would accept a handle with no scheme (e.g.
+    // "alice@example.com") and render a bogus relative href.
+    if ((service.user ?? '').trim()) return null;
   }
 
-  return null;
+  let handle = (service.user ?? '').trim();
+  if (!handle) handle = uri.trim();
+  if (!handle) return null;
+
+  const match = matchLinkFieldType(service.service, linkFieldTypes);
+  if (!match?.protocol?.includes('{value}')) return null;
+
+  // Social handles typed with a leading '@' represent the same account as the
+  // bare handle (and templates like Threads' "@{value}" re-add it). Element's
+  // Matrix ID "@alice:matrix.org" is itself the handle syntax, so a leading
+  // '@' followed by a "local:server" ID is kept and encoded.
+  const template = match.protocol;
+  if (handle.startsWith('@') && (template.includes('@{value}') || !handle.includes(':'))) {
+    handle = handle.slice(1);
+  }
+
+  // split/join rather than a single .replace(): a user-authored template may
+  // reference {value} more than once (e.g. "…/{value}?ref={value}"), and
+  // .replace(string, ...) only substitutes the first occurrence.
+  const substituted = template.split('{value}').join(encodeURIComponent(handle));
+  return isSafeUrlString(substituted) ? substituted : null;
 }
 
 // The single-line human-readable rendering of an address, shared by the

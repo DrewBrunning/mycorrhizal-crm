@@ -13,6 +13,7 @@ import (
 
 	"mycorrhizal/contactmodel"
 	"mycorrhizal/internal/canonicalfixture"
+	"mycorrhizal/internal/citest"
 	"mycorrhizal/internal/semanticequal"
 	"mycorrhizal/models"
 	"mycorrhizal/vcard4"
@@ -62,7 +63,7 @@ func referenceServerEnv(t *testing.T) (serverID, baseURL, user, password string)
 		baseURL = strings.TrimRight(os.Getenv("MYCORRHIZAL_RADICALE_URL"), "/")
 	}
 	if baseURL == "" {
-		t.Skip("MYCORRHIZAL_CARDDAV_SERVER_URL not set — this suite runs against a real CardDAV server via .github/workflows/carddav-e2e.yml")
+		citest.SkipOrRequire(t, "MYCORRHIZAL_CARDDAV_SERVER_URL not set — this suite runs against a real CardDAV server via .github/workflows/carddav-e2e.yml")
 	}
 	user = os.Getenv("MYCORRHIZAL_CARDDAV_USER")
 	if user == "" {
@@ -269,11 +270,13 @@ func referenceServerDivergences(serverID string) []serverDivergence {
 			{name: "harold", concepts: "anniversary.death;kind;language;prodid;pt.vcard", reason: "Sabre VObject 3.0 downgrade: RFC 6474 DEATHDATE lands in passthrough and is not re-read as an anniversary, KIND/LANGUAGE 4.0-only, prodid added (no email/phone to lose)"},
 		}
 		if serverID == "baikal" {
-			// eve is ACCEPTED by Baikal but its BDAY (no value-type) survives
-			// only as passthrough under the 3.0 downgrade.
+			// eve is ACCEPTED by Baikal. Her yearless BDAY now round-trips:
+			// Sabre's 3.0 downgrade writes it as BDAY;X-APPLE-OMIT-YEAR=1604
+			// and the vcard3 importer reads that back as yearless (#3439,
+			// nightly #3668), so anniversary.birth is no longer a divergence.
 			common = append(common, serverDivergence{
-				name: "eve", concepts: "anniversary.birth;kind;prodid;pt.vcard;email.label;phone.label",
-				reason: "Sabre VObject 3.0 downgrade: BDAY without a value-type survives only as passthrough; plus issue #968 (email/phone label never exported)",
+				name: "eve", concepts: "kind;prodid;pt.vcard;email.label;phone.label",
+				reason: "Sabre VObject 3.0 downgrade: kind/prodid/passthrough (the ANNIVERSARY X-ABDATE group); plus issue #968 (email/phone label never exported)",
 			})
 		} else {
 			// ... and REJECTED outright by Nextcloud.
@@ -562,6 +565,19 @@ func TestCardDAVReferenceServer_RoundTrip(t *testing.T) {
 	stats, err = service.SyncSubscription(context.Background(), db, cfg, sub)
 	require.NoError(t, err)
 	assert.Equal(t, ContactSyncStats{}, stats, "a quiescent real server must stay quiescent")
+
+	// --- a token the server never issued recovers, it does not lock out ------
+	// RFC 6578 §3.2 servers (SabreDAV: 403, Radicale: 403/409) answer with a
+	// DAV:valid-sync-token error; the fake models that (issue #3448), and this
+	// step is what proves the real servers do the same.
+	require.NoError(t, db.Model(sub).Update("sync_token", "bogus").Error)
+	require.NoError(t, db.First(sub, sub.ID).Error)
+	_, err = service.SyncSubscription(context.Background(), db, cfg, sub)
+	require.NoError(t, err, "%s must not turn a rejected sync-token into a failed run", serverID)
+	require.NoError(t, db.First(sub, sub.ID).Error)
+	assert.Empty(t, sub.TerminalReason, "a rejected sync-token must not be a terminal failure on %s", serverID)
+	assert.NotEqual(t, "bogus", sub.SyncToken, "the bogus token must be replaced by a server-issued one on %s", serverID)
+	assert.NotEmpty(t, sub.SyncToken)
 }
 
 // TestCardDAVRadicale_RoundTrip keeps the historical name so the pre-#681

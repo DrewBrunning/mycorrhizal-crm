@@ -5,11 +5,13 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.ComposeTestRule
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
+import com.mycorrhizal.crm.domain.profile.defaultProfileLabel
 
 /**
  * Drives the real login screen from any Compose test rule.
@@ -72,7 +74,7 @@ internal fun ComposeTestRule.submitLoginUntil(
         firstAttempt = false
 
         awaitText(labels.signIn, remaining(deadline))
-        replaceField(labels.serverUrl, serverUrl, remaining(deadline))
+        ensureServerConfigured(serverUrl, labels, remaining(deadline))
         replaceField(labels.username, username, remaining(deadline))
         // The password label also names the mode-segmented button, so the
         // editable field needs the SetText disambiguation (LoginScreenTest's
@@ -127,6 +129,55 @@ private fun ComposeTestRule.replaceField(label: String, text: String, timeoutMs:
     field.performTextInput(text)
 }
 
+/**
+ * Issue #3866: the login screen no longer has an inline Server URL field. If the
+ * active server row already speaks for [serverUrl], keep it; otherwise open the
+ * drill-in picker and select a matching remembered profile or add the URL there.
+ */
+@OptIn(ExperimentalTestApi::class)
+internal fun ComposeTestRule.ensureServerConfigured(
+    serverUrl: String,
+    labels: LoginFormLabels = ENGLISH_LOGIN_FORM,
+    timeoutMs: Long = LOGIN_TIMEOUT_MS,
+    waitForActiveServer: Boolean = true
+) {
+    val deadline = System.currentTimeMillis() + timeoutMs
+    val host = defaultProfileLabel(serverUrl)
+    // Already selected (the row shows label + host, or label == host): no tap.
+    if (runCatching { awaitNode(hasText(host), minOf(SETTLE_MS, remaining(deadline))) }.isSuccess) {
+        return
+    }
+
+    awaitText(labels.server, remaining(deadline))
+    onNodeWithText(labels.server).performClick()
+    awaitText(labels.chooseServer, remaining(deadline))
+    // A remembered profile pointing at this server may already be in the list.
+    if (runCatching { awaitNode(hasText(host), minOf(SETTLE_MS, remaining(deadline))) }
+            .isSuccess
+    ) {
+        onAllNodes(hasText(host)).onFirst().performClick()
+        if (waitForActiveServer) {
+            awaitNode(hasText(host), remaining(deadline))
+            awaitText(labels.signIn, remaining(deadline))
+        }
+        return
+    }
+
+    awaitText(labels.addServer, remaining(deadline))
+    onNodeWithText(labels.addServer).performClick()
+    awaitText(labels.serverUrl, remaining(deadline))
+    replaceField(labels.serverUrl, serverUrl, remaining(deadline))
+    onNodeWithText(labels.add).performClick()
+    if (waitForActiveServer) {
+        // Wait for the new profile to become active on the login row, not just for
+        // the button to appear: submitting before the profile switch lands would
+        // race the default server URL. Pre-login compatibility gate tests pass
+        // false because the gate replaces the login screen instead.
+        awaitNode(hasText(host), remaining(deadline))
+        awaitText(labels.signIn, remaining(deadline))
+    }
+}
+
 /** The time left before [deadline], never zero (waitUntil rejects it). */
 private fun remaining(deadline: Long): Long =
     (deadline - System.currentTimeMillis()).coerceAtLeast(1L)
@@ -143,3 +194,6 @@ private const val LOGIN_ATTEMPT_MS = 5_000L
 
 /** How long a late submit from the previous attempt gets to complete. */
 private const val LATE_LOGIN_MS = 2_000L
+
+/** Short settle window for the remembered profile list / active row. */
+private const val SETTLE_MS = 750L

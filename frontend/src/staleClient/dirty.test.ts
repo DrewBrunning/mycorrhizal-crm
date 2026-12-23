@@ -84,7 +84,20 @@ describe('dirty registry', () => {
     expect(fn).not.toHaveBeenCalled();
   });
 
-  test('nextDirtyKey allocates distinct stable keys', () => {
-    expect(nextDirtyKey('note')).not.toBe(nextDirtyKey('note'));
+  test('nextDirtyKey allocates distinct, monotonically numbered keys', () => {
+    expect(nextDirtyKey('note')).toBe('note:1');
+    expect(nextDirtyKey('note')).toBe('note:2');
+  });
+
+  test('unsubscribing a replaced listener does not clear the current one', () => {
+    const first = vi.fn();
+    const second = vi.fn();
+    const unsubscribeFirst = onDirtyChange(first);
+    onDirtyChange(second);
+    unsubscribeFirst();
+
+    reportDirty(nextDirtyKey('form'), true);
+    expect(first).not.toHaveBeenCalled();
+    expect(second).toHaveBeenCalledTimes(1);
   });
 });

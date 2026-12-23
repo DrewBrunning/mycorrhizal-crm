@@ -338,4 +338,26 @@ class OccasionAttendeesViewModelTest {
             assertNull(vm.uiState.value.loadError)
             assertEquals(1, vm.uiState.value.attendees.size)
         }
+
+    @Test
+    fun `cached detail sets the banner and marks attendees unavailable on an old server`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            coEvery { occasionRepository.get("e1") } returns Result.success(
+                OccasionEventDetail(
+                    occasionEvent = OccasionEvent(id = "e1", title = "BBQ"),
+                    attendees = emptyList(),
+                    servedFromCache = true,
+                    lastSyncedAt = "2026-12-18T12:00:00Z",
+                    attendeesUnavailableOffline = true
+                )
+            )
+            coEvery { circleRepository.list(any(), any()) } returns Result.success(emptyList())
+
+            val vm = viewModel()
+            advanceUntilIdle()
+
+            assertTrue(vm.uiState.value.showingSavedData)
+            assertEquals("2026-12-18T12:00:00Z", vm.uiState.value.lastSyncedAt)
+            assertTrue(vm.uiState.value.attendeesUnavailableOffline)
+        }
 }

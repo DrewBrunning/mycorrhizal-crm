@@ -154,17 +154,22 @@ just by habit:
   A PR that adds a floating-tag `uses:` line does not merge.
 - **Docker base images are pinned by digest**, not just a version tag — every
   `FROM` line in the three Dockerfiles names a `@sha256:…` digest alongside
-  the tag (e.g. `golang:1.27.4-alpine@sha256:…`). `hadolint`
+  the tag (e.g. `golang:1.27.5-alpine@sha256:…`). `hadolint`
   (`.github/workflows/sast.yml`) lints all three Dockerfiles on every
   relevant change and flags an unpinned `FROM`.
 - **Alpine `apk` packages are pinned exactly**, and Alpine prunes the old
   version the moment it publishes a new one, so a pin can break a cold build
   with no repository change. `alpine-pin-bump.yml` runs every six hours, asks
   each Dockerfile's final-stage base image for the current version of every
-  pinned package (`.github/scripts/alpine-pin-bump.sh`), and opens or updates a
-  single `chore/alpine-pin-bump` PR when any moved. It uses the release GitHub
-  App's token so the PR gets its required checks; it never merges, and it does
-  not touch base-image digests.
+  pinned package (`.github/scripts/alpine-pin-bump.sh`) on every published
+  platform (linux/amd64 and linux/arm64), and opens or updates a single
+  `chore/alpine-pin-bump` PR when all platforms agree a pin moved. Alpine's
+  arm64 index can lag x86_64 by a day; a pin the platforms disagree on is held,
+  and the PR body (or the run summary) says when no single pin installs on both
+  yet. `docker-build-check.yml`'s `apk pins install` jobs (per PR) and
+  `docker-pin-check.yml` (nightly) install every pin cold on both platforms. It
+  uses the release GitHub App's token so the PR gets its required checks; it
+  never merges, and it does not touch base-image digests.
 
 **The Go module graph must stay tidy (issue #1905).** A dependency bump — or
 the deletion of its last import — must leave both Go manifests tidy:

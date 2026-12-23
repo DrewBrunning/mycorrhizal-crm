@@ -21,9 +21,9 @@ on:
     branches: [main]
   pull_request:
     branches: [main, "release/**"]
-    # Draft PRs run the fast checks only; marking ready or adding `ci:full`
-    # starts the heavy suites (see the run_heavy gate below and
-    # .github/AGENTS.md "Draft PRs and the heavy-suite gate").
+    # A draft PR queues no jobs here (the job-level guard below skips every
+    # one); marking ready fires ready_for_review and runs the full suite. See
+    # .github/AGENTS.md "Draft PRs".
     types: [opened, synchronize, reopened, ready_for_review, labeled]
   schedule:
     - cron: '55 2 * * *' # 02:55 UTC nightly (issue #578: consolidated nightly suite)
@@ -41,7 +41,7 @@ on:
 # `push:main` runs never share a group (which would serialize them) and are
 # never cancelled by a PR; only `pull_request` events cancel in progress.
 concurrency:
-  group: sast-${{ github.event_name }}-${{ github.ref }}
+  group: sast-${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
@@ -49,7 +49,7 @@ permissions:
 
 jobs:
   changes:
-    if: (github.event_name != 'schedule' || github.repository == 'DrewBrunning/mycorrhizal-crm')
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && ((github.event_name != 'schedule' || github.repository == 'DrewBrunning/mycorrhizal-crm'))
     permissions:
       contents: read
       pull-requests: read
@@ -133,7 +133,7 @@ jobs:
       contents: read
       security-events: write
     needs: changes
-    if: needs.changes.outputs.run_heavy == 'true' && (github.event_name == 'schedule' || needs.changes.outputs.android == 'true' || needs.changes.outputs.workflows == 'true')
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && (needs.changes.outputs.run_heavy == 'true' && (github.event_name == 'schedule' || needs.changes.outputs.android == 'true' || needs.changes.outputs.workflows == 'true'))
 
     steps:
       - name: Checkout repository
@@ -143,7 +143,7 @@ jobs:
 
       # uvx (mobsfscan is a Python package) is not preinstalled on runners.
       - name: Install uv
-        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
 
       - name: Run mobsfscan -> SARIF
         working-directory: android
@@ -162,7 +162,7 @@ jobs:
         # security-events: write, so it skips the SARIF upload; the native
         # push/PR/schedule run of this workflow still uploads.
         if: always() && github.event_name != 'workflow_call'
-        uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066 # v4.39.3
+        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         with:
           sarif_file: android/results.sarif
           category: mobsfscan
@@ -174,7 +174,7 @@ jobs:
     permissions:
       contents: read
     needs: changes
-    if: needs.changes.outputs.run_heavy == 'true' && (github.event_name == 'schedule' || needs.changes.outputs.infra == 'true' || needs.changes.outputs.workflows == 'true')
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && (needs.changes.outputs.run_heavy == 'true' && (github.event_name == 'schedule' || needs.changes.outputs.infra == 'true' || needs.changes.outputs.workflows == 'true'))
     strategy:
       matrix:
         dockerfile:
@@ -206,7 +206,7 @@ jobs:
       contents: read
       security-events: write
     needs: changes
-    if: needs.changes.outputs.run_heavy == 'true' && (github.event_name == 'schedule' || needs.changes.outputs.backend == 'true' || needs.changes.outputs.workflows == 'true')
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && (needs.changes.outputs.run_heavy == 'true' && (github.event_name == 'schedule' || needs.changes.outputs.backend == 'true' || needs.changes.outputs.workflows == 'true'))
 
     steps:
       - name: Checkout repository
@@ -215,7 +215,7 @@ jobs:
           persist-credentials: false
 
       - name: Install uv
-        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
 
       # Issue #370: custom rules encoding the backend/AGENTS.md "traps" list
       # (config + hand-verification fixtures: backend/.semgrep/). Pinned to
@@ -234,7 +234,7 @@ jobs:
         # security-events: write, so it skips the SARIF upload; the native
         # push/PR/schedule run of this workflow still uploads.
         if: always() && github.event_name != 'workflow_call'
-        uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066 # v4.39.3
+        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         with:
           sarif_file: backend/results.sarif
           category: semgrep

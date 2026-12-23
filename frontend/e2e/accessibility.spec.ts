@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { request as apiRequest } from '@playwright/test';
+import type { SystemEventsResponse } from '../src/api/systemEvents';
 import type { SystemStatusResponse } from '../src/api/systemStatus';
 // Used only by the #3041 regression case below to pin a shipped regression palette.
 import { THEME_TOKENS } from '../src/themes/generated/tokens';
@@ -74,9 +75,18 @@ const AUTH_ROUTES: Array<[string, string]> = [
   ['shared-with-me', '/shared-with-me'],
   ['shared-by-me', '/shared-by-me'],
   ['trash', '/trash'],
+  ['device-auth', '/device'],
   ['audit', '/audit'],
   ['users', '/users'],
   ['settings', '/settings'],
+  ['settings-account', '/settings/account'],
+  ['settings-appearance', '/settings/appearance'],
+  ['settings-privacy', '/settings/privacy'],
+  ['settings-contacts-fields', '/settings/contacts-fields'],
+  ['settings-tracking', '/settings/tracking'],
+  ['settings-integrations', '/settings/integrations'],
+  ['settings-administration', '/settings/administration'],
+  ['settings-about', '/settings/about'],
   ['data-settings', '/settings/data'],
   ['triage', '/circle-tag-triage'],
   ['occasions', '/occasions'],
@@ -586,24 +596,23 @@ test.describe('status text and landmarks (#1792)', {
         component: 'scheduler',
         correlation_id: 'corr-1',
       };
-      await page.route('**/api/v1/admin/system-events?*', (route) =>
-        route.fulfill({
-          json: {
-            total: 3,
-            system_events: [
-              { ...base, id: 3, event_type: 'job_completed', severity: 'info', result: 'success' },
-              { ...base, id: 2, event_type: 'job_failed', severity: 'warn', result: 'skipped' },
-              {
-                ...base,
-                id: 1,
-                event_type: 'job_failed',
-                severity: 'error',
-                result: 'failure',
-                error: 'boom',
-              },
-            ],
+      const events = {
+        total: 3,
+        system_events: [
+          { ...base, id: 3, event_type: 'job_completed', severity: 'info', result: 'success' },
+          { ...base, id: 2, event_type: 'job_failed', severity: 'warn', result: 'skipped' },
+          {
+            ...base,
+            id: 1,
+            event_type: 'job_failed',
+            severity: 'error',
+            result: 'failure',
+            error: 'boom',
           },
-        }),
+        ],
+      } satisfies SystemEventsResponse;
+      await page.route('**/api/v1/admin/system-events?*', (route) =>
+        route.fulfill({ json: events }),
       );
       await gotoWithTheme(page, '/system-events', theme);
       await expect(page.getByRole('table')).toBeVisible();
@@ -614,6 +623,9 @@ test.describe('status text and landmarks (#1792)', {
       page,
       request,
     }) => {
+      // Four themed page loads plus full axe scans: ~29s on the four-worker
+      // Firefox nightly, which left no margin inside the 30s default (#3766).
+      test.setTimeout(60_000);
       // Unique names: this test runs once per theme and its contacts are
       // soft-deleted into the Trash, where same-named rows from earlier runs
       // tripped the Trash route scan's repeated-accessible-name check.
@@ -837,15 +849,15 @@ test.describe('keyboard focus', {
     { width: 375, height: 800 },
     { width: 320, height: 256 },
   ];
-  const OBSCURED_ROUTES: Array<[string, string]> = [
-    ['dashboard', '/'],
-    ['settings', '/settings'],
-    ['activities', '/activities'],
-    ['occasions', '/occasions'],
+  const OBSCURED_ROUTES: Array<[string, string, RegExp]> = [
+    ['dashboard', '/', /dashboard/i],
+    ['settings', '/settings', /^settings$/i],
+    ['activities', '/activities', /^activities$/i],
+    ['occasions', '/occasions', /^occasions$/i],
   ];
 
   for (const viewport of OBSCURED_VIEWPORTS) {
-    for (const [name, route] of OBSCURED_ROUTES) {
+    for (const [name, route, readyHeading] of OBSCURED_ROUTES) {
       for (const direction of ['forward', 'backward'] as const) {
         test(`${name} at ${viewport.width}x${viewport.height}: no focused control is hidden under the app bar (${direction})`, async ({
           page,
@@ -853,7 +865,15 @@ test.describe('keyboard focus', {
           await page.setViewportSize(viewport);
           await page.emulateMedia({ reducedMotion: 'reduce' });
           await gotoWithTheme(page, route, 'light');
+          // Per-route readiness (issue #3468): the focus walk must not start
+          // while the route is still hydrating its heading/list, or a
+          // momentarily-covered control looks like a WCAG 2.4.11 failure.
+          await page.waitForLoadState('networkidle');
+          await expect(page.getByRole('heading', { level: 1, name: readyHeading })).toBeVisible();
           const walk = await walkTabOrder(page, MAX_TAB_STEPS, { direction });
+          // An incomplete walk proves only the stops it happened to visit; a
+          // budget-exhausted sweep must not pass vacuously (#3703).
+          expect(walk.completed, `${name} ${direction}`).toBe(true);
           expect(obscuredStops(walk.stops)).toEqual([]);
         });
       }
@@ -872,6 +892,11 @@ test.describe('keyboard focus', {
       await expect(page.getByRole('combobox', { name: /per page/i })).toBeAttached();
       for (const direction of ['forward', 'backward'] as const) {
         const walk = await walkTabOrder(page, MAX_TAB_STEPS, { direction });
+        // An incomplete walk proves only the stops it happened to visit; a
+        // budget-exhausted sweep must not pass vacuously. The backward walk on
+        // /contacts used to never detect its wrap and ran all 400 steps, which
+        // is what timed this test out on a slow runner (#3703).
+        expect(walk.completed, direction).toBe(true);
         expect(obscuredStops(walk.stops), direction).toEqual([]);
       }
     });

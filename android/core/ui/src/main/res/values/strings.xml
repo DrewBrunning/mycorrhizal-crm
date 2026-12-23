@@ -15,11 +15,11 @@
     <string name="dashboard_reach_out">Reasons to reach out</string>
     <string name="dashboard_random_contacts">Stay in touch</string>
     <!-- Issue #212: the favorites quick-access block (web #173). -->
-    <string name="dashboard_favorites">Favorites</string>
-    <string name="dashboard_no_favorites">No favorites yet</string>
+    <string name="dashboard_favorites">Favourites</string>
+    <string name="dashboard_no_favorites">No favourites yet</string>
     <string name="dashboard_no_birthdays">No upcoming birthdays</string>
     <string name="dashboard_no_reminders">No upcoming reminders</string>
-    <string name="dashboard_no_favorites_body">Favorites keep the people you check in with most one click away — star someone in Contacts or on their page.</string>
+    <string name="dashboard_no_favorites_body">Favourites keep the people you check in with most one click away — star someone in Contacts or on their page.</string>
     <string name="dashboard_no_birthdays_body">Birthdays come from your contacts — add one on a contact\'s page to see it here as it comes up.</string>
     <string name="dashboard_no_reminders_body">Reminders bring a follow-up back to you on the day you choose — set one from a contact\'s page.</string>
     <string name="dashboard_no_contacts">No contacts available</string>
@@ -34,8 +34,8 @@
         <item quantity="other">%1$d people</item>
     </plurals>
     <plurals name="dashboard_summary_favorites">
-        <item quantity="one">%1$d favorite</item>
-        <item quantity="other">%1$d favorites</item>
+        <item quantity="one">%1$d favourite</item>
+        <item quantity="other">%1$d favourites</item>
     </plurals>
     <plurals name="dashboard_summary_due_week">
         <item quantity="one">%1$d reminder this week</item>
@@ -62,6 +62,7 @@
         <item quantity="other">%1$d days overdue</item>
     </plurals>
     <string name="dashboard_stay_in_touch_no_interactions">No interactions yet</string>
+    <string name="dashboard_add_activity_for">Add activity for %1$s</string>
     <string name="dashboard_stay_in_touch_keep">Keep in touch</string>
     <string name="dashboard_add_reminder">Add reminder</string>
     <string name="cd_quick_capture">Quick capture</string>
@@ -85,7 +86,10 @@
     <string name="login_connect_to_server">Connect to your Mycorrhizal server</string>
     <string name="login_server_url">Server URL</string>
     <string name="login_server_url_hint">https://crm.example.com</string>
-    <string name="login_saved_servers">Saved servers</string>
+    <string name="login_server">Server</string>
+    <string name="login_choose_server">Choose a server</string>
+    <string name="login_this_device">This device</string>
+    <string name="login_this_device_only">This device only</string>
     <string name="login_add_server">Add a server</string>
     <string name="login_forget_server">Forget %1$s</string>
     <string name="login_forget_server_title">Forget this server?</string>
@@ -98,7 +102,11 @@
     <string name="login_sign_in">Sign in</string>
     <string name="login_sso">Sign in with SSO</string>
     <string name="login_sso_disabled_hint">Enter a server URL to use SSO</string>
+    <string name="login_sso_not_configured_hint">This server doesn\'t have single sign-on set up</string>
     <string name="oidc_login_failed">Sign-in with SSO failed. Try again or sign in with your password.</string>
+    <!-- GHSA-vc54-fx27-hrjw: the backend's OIDC callback refusals for an account with a local second factor. -->
+    <string name="oidc_second_factor_required">This account uses two-factor authentication, and the app can\'t complete that step after SSO yet. Sign in with your password and second factor, or use SSO in the web app.</string>
+    <string name="oidc_link_requires_sign_in">An account with this email already exists and is protected by two-factor authentication. Sign in with your password or passkey instead.</string>
     <string name="login_error_valid_server_url">Enter a valid server URL, e.g. https://crm.example.com</string>
     <string name="login_error_identifier_required">Username or email is required</string>
     <string name="login_error_password_required">Password is required</string>
@@ -137,7 +145,7 @@
 
     <!-- M26: registration + forgot password -->
     <string name="login_no_account">No account? Create one</string>
-    <string name="login_forgot_password">Forgot password?</string>
+    <string name="login_forgot_password">Forgot your password?</string>
     <string name="register_title">Create account</string>
     <string name="register_subtitle">Set up a new account on your server</string>
     <string name="register_username">Username</string>
@@ -186,7 +194,7 @@
     <string name="contacts_all_circles">All circles</string>
     <string name="contacts_show_archived">Show archived</string>
     <!-- Issue #212: the favorites-only lens, mirroring the archived switch (web #173). -->
-    <string name="contacts_show_favorites">Show favorites</string>
+    <string name="contacts_show_favorites">Show favourites</string>
     <!-- Issue #3258 (web #3255): count-bearing quick-filter chips. -->
     <string name="contacts_filter_all">All</string>
     <string name="contacts_filter_has_contact_info">Has contact info</string>
@@ -198,8 +206,8 @@
         <item quantity="other">All %1$d</item>
     </plurals>
     <plurals name="contacts_count_favorites">
-        <item quantity="one">Favorites %1$d</item>
-        <item quantity="other">Favorites %1$d</item>
+        <item quantity="one">Favourites %1$d</item>
+        <item quantity="other">Favourites %1$d</item>
     </plurals>
     <plurals name="contacts_count_has_contact_info">
         <item quantity="one">Has contact info %1$d</item>
@@ -221,8 +229,8 @@
     <string name="contacts_row_select_action">select contact</string>
     <!-- Issue #212: the per-row / header star toggle's accessible labels
          (web's contacts.favoriteContact / unfavoriteContact). -->
-    <string name="contacts_favorite_contact">Mark %1$s as favorite</string>
-    <string name="contacts_unfavorite_contact">Unmark %1$s as favorite</string>
+    <string name="contacts_favorite_contact">Mark %1$s as favourite</string>
+    <string name="contacts_unfavorite_contact">Unmark %1$s as favourite</string>
 
     <!-- Contact list: cross-entity search (T87) -->
     <plurals name="contacts_search_results_header">
@@ -285,6 +293,7 @@
     <string name="contact_custom_field_edit_named">Edit %1$s</string>
     <string name="contact_custom_field_value_label">Value</string>
     <string name="contact_edit">Edit contact</string>
+    <string name="contact_add_activity_quick">Add activity</string>
     <string name="contact_birthday_label">Birthday: %1$s</string>
     <!-- Issue #1193: Card.Anniversaries[kind=death] IS the deceased state, web parity (ContactHeader). -->
     <string name="contact_deceased_badge">Deceased</string>
@@ -412,6 +421,7 @@
          for the multi-value editors. Example values are literal. -->
     <string name="contact_phone_number">Phone number</string>
     <string name="contact_online_service_value">Address / URL</string>
+    <string name="contact_online_service_handle_or_url">Handle or URL</string>
     <string name="contact_title_or_role">Title or role</string>
     <string name="contact_personal_info_value">Expertise / hobby / interest</string>
     <string name="contact_url">URL</string>
@@ -432,6 +442,7 @@
     <string name="contact_example_phone">+1 555 123 4567</string>
     <string name="contact_phone_format_hint">International format recommended.</string>
     <string name="contact_example_online_service">https://… or user@server</string>
+    <string name="contact_example_online_service_handle">@alice or https://…</string>
     <string name="contact_example_url">https://example.com</string>
     <string name="contact_example_language_tag">de-AT</string>
     <string name="contact_example_languages">de, en-US, de-AT</string>
@@ -683,6 +694,7 @@
     <!-- Issue #1029: known-contacts-only capture filter + its local diagnostics counter. -->
     <string name="settings_include_unknown_numbers">Log unknown numbers too</string>
     <string name="settings_filtered_unknown_count">Unknown numbers filtered: %1$d</string>
+    <string name="settings_failed_outbox_count">Interactions that could not sync: %1$d</string>
     <!-- Issue #1200: shown instead of the call/SMS toggles in distribution builds that omit them. -->
     <string name="settings_call_sms_unavailable">Call and message logging is not available in this build.</string>
     <!-- Issue #721: runtime-permission flow for the tracking toggles. -->
@@ -707,8 +719,14 @@
     <string name="settings_about_built">Built</string>
     <string name="settings_about_server_version">Server version</string>
     <string name="settings_about_server_built">Server built</string>
+    <string name="settings_about_offline_data">Saved for offline use</string>
+    <string name="settings_about_offline_never">Not fully loaded yet</string>
+    <plurals name="settings_about_offline_count">
+        <item quantity="one">%1$d saved</item>
+        <item quantity="other">%1$d saved</item>
+    </plurals>
     <string name="settings_about_copy">Copy build details</string>
-    <string name="settings_about_licenses">Third-party licenses</string>
+    <string name="settings_about_licenses">Third-party licences</string>
     <string name="settings_about_feedback">Send feedback</string>
     <string name="settings_about_glossary">Glossary</string>
     <string name="glossary_entry">%1$s — %2$s</string>
@@ -730,8 +748,8 @@
     <string name="glossary_json">JavaScript Object Notation</string>
     <string name="glossary_oidc">OpenID Connect</string>
     <string name="cd_machine_readable_date">%1$s, ISO 8601 %2$s</string>
-    <string name="settings_licenses_title">Third-party licenses</string>
-    <string name="settings_licenses_empty">No license information is available in this build.</string>
+    <string name="settings_licenses_title">Third-party licences</string>
+    <string name="settings_licenses_empty">No licence information is available in this build.</string>
     <string name="settings_licenses_expanded">Expanded</string>
     <string name="settings_licenses_collapsed">Collapsed</string>
     <string name="settings_licenses_bundled_go">Go server and standard library</string>
@@ -844,6 +862,13 @@
     <string name="biometric_enroll_not_now">Not now</string>
     <string name="biometric_enroll_never">Never ask again</string>
     <string name="biometric_enroll_error">Couldn\'t set up biometric sign-in. Please try again.</string>
+    <string name="biometric_reauth_title">Confirm it\'s you</string>
+    <string name="biometric_reauth_body">Enter your password to turn on biometric sign-in for this device.</string>
+    <string name="biometric_reauth_body_code">Enter your password and a code from your authenticator app (or a recovery code) to turn on biometric sign-in for this device.</string>
+    <string name="biometric_reauth_password">Current password</string>
+    <string name="biometric_reauth_code">Verification code</string>
+    <string name="biometric_reauth_confirm">Turn on</string>
+    <string name="biometric_reauth_error">We couldn\'t verify that. Check your password and code, then try again.</string>
     <string name="settings_biometric_signin_enabled">Biometric sign-in is on for this device</string>
     <string name="settings_biometric_signin_remove">Turn off biometric sign-in</string>
     <string name="biometric_remove_error">Couldn\'t turn off biometric sign-in. Check your connection and try again.</string>
@@ -991,7 +1016,7 @@
     <string name="settings_calendar_sync_sync_now_named">Sync %1$s now</string>
     <string name="settings_calendar_sync_edit_named">Edit %1$s</string>
     <string name="settings_calendar_sync_delete_named">Delete %1$s</string>
-    <string name="settings_calendar_sync_delete_title">Delete calendar</string>
+    <string name="settings_calendar_sync_delete_title">Delete calendar?</string>
     <string name="settings_calendar_sync_delete_body">Delete \"%1$s\"? Activities already imported are kept.</string>
     <string name="settings_calendar_sync_never_synced">Never synced</string>
     <string name="settings_calendar_sync_last_synced">Last synced %1$s</string>
@@ -1032,6 +1057,8 @@
     <string name="settings_sync_health_terminal_auth_expiry">The stored credentials have expired. Edit this subscription with a fresh password to resume syncing.</string>
     <string name="settings_sync_health_terminal_authz_revoked">Access was revoked on the remote server. Edit this subscription with a fresh password to resume syncing.</string>
     <string name="settings_sync_health_terminal_remote_deleted">The remote calendar or address book no longer exists. Delete this subscription or point it at a new one.</string>
+    <string name="settings_sync_health_terminal_redirected">The server moved this address book or calendar to %1$s. Edit this subscription and change its URL to that address.</string>
+    <string name="settings_sync_health_terminal_redirected_no_url">The server redirected this address book or calendar elsewhere. Check the URL, then edit this subscription.</string>
     <string name="settings_sync_health_terminal_generic">Syncing has stopped after repeated failures. Check the subscription\'s URL and credentials.</string>
     <string name="settings_sync_health_stale_never">Never succeeded</string>
     <plurals name="settings_sync_health_stale_days">
@@ -1050,6 +1077,7 @@
     <string name="settings_notifications_ntfy_token">ntfy access token</string>
     <string name="settings_notifications_ntfy_token_hint_new">Optional. Needed only if your ntfy server requires authentication to publish.</string>
     <string name="settings_notifications_ntfy_token_hint_existing">A token is already stored. Leave the field empty to keep it.</string>
+    <string name="settings_notifications_token_hint_url_changed">The server URL changed. Re-enter the token when saving.</string>
     <string name="settings_notifications_ntfy_token_hint_removing">The stored token will be removed when you save.</string>
     <string name="settings_notifications_ntfy_token_remove">Remove token</string>
     <string name="settings_notifications_gotify">Gotify</string>
@@ -1503,6 +1531,7 @@
     <string name="action_rename">Rename</string>
     <string name="action_retry">Retry</string>
     <string name="saved_data_banner_message">Showing saved data</string>
+    <string name="saved_data_banner_last_updated">Last updated %1$s</string>
 
     <!-- Tags -->
     <string name="tags_title">Tags</string>
@@ -1542,6 +1571,9 @@
     <string name="settings_custom_fields_new_title">New custom field</string>
     <string name="settings_custom_fields_edit_title">Edit custom field</string>
     <string name="settings_custom_fields_delete_named">Delete %1$s</string>
+    <string name="settings_custom_fields_delete_button">Delete custom field</string>
+    <string name="settings_custom_fields_delete_title">Delete custom field?</string>
+    <string name="settings_custom_fields_delete_confirm">Delete “%1$s”? This also removes its saved values.</string>
     <string name="settings_custom_fields_retire_button">Retire custom field</string>
     <string name="settings_custom_fields_retire_title">Retire custom field?</string>
     <string name="settings_custom_fields_retire_confirm">Retire “%1$s”? It disappears from forms, but its saved values are kept. You can restore it any time from Retired fields.</string>
@@ -1581,6 +1613,7 @@
     <string name="settings_custom_fields_migrate_preview_counts">Total values: %1$d. To migrate: %2$d. To drop: %3$d.</string>
     <string name="settings_custom_fields_migrate_preview_stale">The mapping changed. Update the preview before applying.</string>
     <string name="settings_custom_fields_migrate_drop_reason_invalid_value">the value is not valid for the new field</string>
+    <string name="settings_custom_fields_migrate_drop_reason_multiple_values">the value is a list that does not fit the new single-value field</string>
     <string name="settings_custom_fields_migrate_drop_reason_other">another reason</string>
     <string name="settings_custom_fields_migrate_dropped_examples">Dropped (record IDs): %1$s</string>
     <string name="settings_custom_fields_migrate_migrated_examples">Migrated (record IDs): %1$s</string>
@@ -1685,6 +1718,25 @@
     <string name="households_address">Address</string>
     <string name="households_add_address">Add address</string>
     <string name="households_remove_address">Remove address</string>
+    <string name="households_apply_address">Apply address to members</string>
+    <string name="households_apply_mode_fill_empty">Fill empty home addresses</string>
+    <string name="households_apply_mode_replace_home">Replace home address</string>
+    <string name="households_apply_loading">Checking members…</string>
+    <string name="households_apply_applying">Applying…</string>
+    <string name="households_apply_sensitive_members">Matches a private or secret address on %1$s</string>
+    <string name="households_apply_sensitive_ack">I understand this address may come from a private or secret contact</string>
+    <string name="households_apply_previous_address">Was: %1$s</string>
+    <string name="households_apply_outcome_added_preview">Will add</string>
+    <string name="households_apply_outcome_added">Added</string>
+    <string name="households_apply_outcome_replaced_preview">Will replace</string>
+    <string name="households_apply_outcome_replaced">Replaced</string>
+    <string name="households_apply_outcome_unchanged">Already has this address</string>
+    <string name="households_apply_outcome_skipped_has_home">Has a home address (skipped)</string>
+    <string name="households_apply_outcome_skipped_stale">Changed elsewhere (skipped)</string>
+    <string name="households_apply_outcome_skipped_not_current">Not a current member (skipped)</string>
+    <string name="households_apply_outcome_skipped_pet">Pet (skipped)</string>
+    <string name="households_apply_outcome_failed">Failed</string>
+    <string name="households_apply_outcome_unknown">Unknown outcome</string>
     <string name="contact_household_lives_at">Lives at</string>
     <string name="contact_household_your_role">Role: %1$s</string>
     <string name="contact_household_also_here">Also here:</string>
@@ -2015,7 +2067,7 @@
     <string name="life_events_category_work_education">Work &amp; education</string>
     <string name="life_events_category_travel_experiences">Travel &amp; experiences</string>
     <string name="life_events_category_family_relationships">Family &amp; relationships</string>
-    <string name="life_events_category_uncategorized">Other / uncategorized</string>
+    <string name="life_events_category_uncategorized">Other / uncategorised</string>
     <string name="gifts_status_idea">Idea</string>
     <string name="gifts_status_purchased">Purchased</string>
     <string name="gifts_status_given">Given</string>
@@ -2031,7 +2083,7 @@
     <string name="gifts_activity">Activity</string>
     <string name="gifts_none">None</string>
     <string name="gifts_value_currency_required">Amount and currency must be set together</string>
-    <string name="gifts_mark_given">Mark given</string>
+    <string name="gifts_mark_given">Mark as given</string>
     <string name="gifts_shopping_notes_header">Clothing sizes &amp; gift preferences (%1$d)</string>
     <string name="gifts_clothing_type">Type</string>
     <string name="gifts_preferences_heading">Gift preferences</string>
@@ -2070,7 +2122,7 @@
     <string name="preferences_category_cause">Charitable cause</string>
     <string name="preferences_category_gift_other">Gift idea — other</string>
     <string name="preferences_category_dislike">Avoid gifting</string>
-    <string name="preferences_key_favorite">Favorite</string>
+    <string name="preferences_key_favorite">Favourite</string>
     <string name="preferences_key_like">Like</string>
     <string name="preferences_key_dislike">Dislike</string>
     <string name="preferences_key_allergy">Allergy</string>
@@ -2102,7 +2154,7 @@
     <string name="preferences_clothing_add">Add size</string>
     <string name="preferences_clothing_empty">No clothing sizes yet</string>
     <string name="agenda_reference_url">Reference URL</string>
-    <string name="agenda_mark_discussed">Mark discussed</string>
+    <string name="agenda_mark_discussed">Mark as discussed</string>
     <string name="agenda_discussed_link_activity">Link an activity (optional)</string>
     <string name="agenda_discussed_button">Discuss</string>
     <string name="agenda_section_open">Open</string>
@@ -2395,6 +2447,7 @@
     <string name="import_diff_kind_address">address</string>
     <string name="import_diff_kind_url">website</string>
     <string name="import_diff_kind_impp">IM</string>
+    <string name="import_diff_kind_online_service">Online profile</string>
     <plurals name="import_vcf_result">
         <item quantity="one">Import complete: %1$d created, %2$d updated, %3$d skipped.</item>
         <item quantity="other">Import complete: %1$d created, %2$d updated, %3$d skipped.</item>
@@ -2563,7 +2616,7 @@
     <string name="a11y_share_field_locked">Locked until sensitive fields are enabled</string>
     <!-- Operational-event timeline (issue #424) -->
     <string name="sysevents_title">System events</string>
-    <string name="sysevents_description">A chronological record of operational events — scheduled jobs, synchronization runs, backups, migrations. The first place to look when something isn’t working.</string>
+    <string name="sysevents_description">A chronological record of operational events — scheduled jobs, synchronisation runs, backups, migrations. The first place to look when something isn’t working.</string>
     <string name="sysevents_filter_component">Component</string>
     <string name="sysevents_filter_severity">Severity</string>
     <string name="sysevents_filter_event_type">Event type</string>
@@ -2717,6 +2770,7 @@
     <string name="occasions_no_circles">No circles yet</string>
     <string name="occasions_search_contacts">Search contacts</string>
     <string name="occasions_rsvp_hint">Record what each guest told you — no invitation is sent from here.</string>
+    <string name="occasions_attendees_unavailable_offline">Attendees unavailable offline</string>
     <string name="occasions_error_missing_event_id">This event could not be opened (missing id).</string>
     <string name="occasions_validation_title_required">Enter a title for this event.</string>
     <string name="occasions_validation_start_required">Choose a start date and time.</string>
@@ -3124,8 +3178,8 @@
     <string name="life_event_type_learned_a_new_instrument">Learned a new instrument</string>
     <string name="life_event_type_learned_a_new_language">Learned a new language</string>
     <string name="life_event_type_got_a_tattoo_or_piercing">Got a tattoo or piercing</string>
-    <string name="life_event_type_got_a_license">Got a license</string>
-    <string name="life_event_type_traveled">Traveled</string>
+    <string name="life_event_type_got_a_license">Got a licence</string>
+    <string name="life_event_type_traveled">Travelled</string>
     <string name="life_event_type_got_an_achievement_or_award">Got an achievement or award</string>
     <string name="life_event_type_changed_beliefs">Changed beliefs</string>
     <string name="life_event_type_spoke_for_the_first_time">Spoke for the first time</string>
@@ -3182,7 +3236,7 @@
     <string name="contact_personal_info_label">Label</string>
     <string name="contact_skills_notes">Notes</string>
     <string name="contact_skills_notes_hint">Anything worth remembering about this entry</string>
-    <string name="contact_skills_favorite">Favorite</string>
+    <string name="contact_skills_favorite">Favourite</string>
     <string name="contact_skills_locked">Private or secret — excluded from sync and shares</string>
     <string name="contact_personal_info_label_hint">Optional tag shown beside the value, e.g. “work” or “learned in 2020”.</string>
     <string name="contact_personal_info_level_none">No level</string>
@@ -3283,7 +3337,7 @@
     <string name="error_request_ref">(ref: %1$s)</string>
     <string name="login_error_invalid_credentials">Invalid credentials</string>
     <string name="register_error_disabled">Registration is disabled on this server</string>
-    <string name="error_client_network">Can\'t reach your server. Check your connection and try again.</string>
+    <string name="error_client_network">Couldn\'t reach the server. Check your connection and try again.</string>
     <string name="error_client_timeout">Request timed out</string>
     <string name="error_client_server">Server error (%1$d)</string>
     <string name="error_client_session_expired">Session expired — please log in again</string>
@@ -3402,6 +3456,8 @@
     <string name="error_reason_calendar_subscription_not_found">Calendar subscription not found</string>
     <string name="error_reason_circle_not_found">Circle not found</string>
     <string name="error_reason_circle_already_exists">A circle with this name already exists</string>
+    <string name="error_reason_contact_saved_view_not_found">Saved view not found</string>
+    <string name="error_reason_contact_saved_view_already_exists">Saved view already exists</string>
     <string name="error_reason_circle_membership_not_found">Circle membership not found</string>
     <string name="error_reason_circle_membership_already_exists">Circle membership already exists</string>
     <string name="error_reason_contact_not_found">Contact not found</string>
@@ -3627,6 +3683,7 @@
     <string name="error_reason_integration_request_invalid">Request validation failed</string>
     <string name="error_reason_integration_id_invalid">must be a positive integer</string>
     <string name="error_reason_integration_password_reentry_required">re-enter the password when changing the server</string>
+    <string name="error_reason_integration_token_reentry_required">re-enter the token when changing the server</string>
     <string name="error_reason_integration_webhook_limit">maximum of 20 webhooks per user reached</string>
     <string name="error_reason_calendar_subscription_limit">maximum of 10 calendar subscriptions per user reached</string>
     <string name="error_reason_calendar_url_scheme_invalid">must be an http, https, or webcal URL</string>
@@ -3657,10 +3714,21 @@
     <string name="error_reason_attachment_file_missing">No file uploaded</string>
     <string name="error_reason_attachment_file_too_large">File too large. Maximum size is %1$sMB</string>
     <string name="error_reason_attachment_invalid_id">Invalid attachment ID</string>
+    <string name="error_reason_attachment_metadata_strip_failed">The photo\'s location and camera data could not be removed. Re-save or re-export the image and upload it again</string>
     <string name="error_reason_attachment_unsupported_type">SVG and HTML files are not supported</string>
     <string name="error_reason_audit_event_past_retention">This audit event is past its retention window and can no longer be undone</string>
     <string name="error_reason_audit_undo_entity_unsupported">undo is not supported for %1$s</string>
     <string name="error_reason_audit_undo_update_only">undo supports update events only</string>
+    <string name="error_reason_auth_device_auth_pending">Waiting for the sign-in to be approved</string>
+    <string name="error_reason_auth_device_auth_slow_down">Polling too fast; wait %1$s s between requests</string>
+    <string name="error_reason_auth_device_auth_denied">The sign-in request was denied</string>
+    <string name="error_reason_auth_device_auth_expired">The sign-in request expired; start again</string>
+    <string name="error_reason_auth_device_auth_invalid_grant">This sign-in request is not valid or was already used</string>
+    <string name="error_reason_auth_device_auth_user_code_invalid">That code is not valid or has expired</string>
+    <string name="error_reason_auth_device_auth_invalid_request">The sign-in request has a missing, repeated or malformed parameter: %1$s</string>
+    <string name="error_reason_auth_device_auth_invalid_client">This app cannot authenticate as a client; send only its client_id</string>
+    <string name="error_reason_auth_device_auth_invalid_scope">The requested access is not recognised: %1$s</string>
+    <string name="error_reason_auth_device_auth_unsupported_grant_type">This sign-in method is not supported</string>
     <string name="error_reason_auth_interactive_session_required">This endpoint requires an interactive session; API tokens cannot manage credentials</string>
     <string name="error_reason_auth_login_request_invalid">%1$s</string>
     <string name="error_reason_auth_passkey_removal_verify_other">That is the passkey being removed. Verify with a different passkey.</string>
@@ -3715,6 +3783,8 @@
     <string name="error_reason_graph_from_required">from (a Contact.VCardUID) is required</string>
     <string name="error_reason_graph_full_invalid">full must be true or false</string>
     <string name="error_reason_household_address_stale">The household no longer has that address — re-run the address suggestion scan</string>
+    <string name="error_reason_household_address_missing">The household has no address to apply</string>
+    <string name="error_reason_household_address_sensitive_source">Applying this household address would replace or copy a private or secret address</string>
     <string name="error_reason_household_members_address_mismatch">these contacts do not share an address</string>
     <string name="error_reason_household_members_already_together">These contacts are already in a household together</string>
     <string name="error_reason_household_members_distinct_required">at least two distinct contacts are required to form a household</string>
@@ -3778,9 +3848,9 @@
     <string name="activity_images_alt">Activity photo</string>
     <string name="activity_images_delete">Delete photo</string>
     <string name="activity_images_pending">Photos to upload: %1$d</string>
-    <string name="contact_field_visibility_customize">Customize fields</string>
+    <string name="contact_field_visibility_customize">Customise fields</string>
     <string name="contact_field_visibility_add_field">Add a field</string>
-    <string name="contact_field_visibility_title">Customize fields for this contact</string>
+    <string name="contact_field_visibility_title">Customise fields for this contact</string>
     <string name="contact_field_visibility_description">Choose which fields appear on this contact. This only changes what you see: it does not change the contact\'s data or what syncs.</string>
     <string name="contact_field_visibility_empty_fields">Empty fields</string>
     <string name="contact_field_visibility_inherit">Default (%1$s)</string>
@@ -4114,6 +4184,18 @@
     <string name="assistant_activity_reason_internal_error">The server hit an internal error</string>
     <string name="assistant_activity_reason_cancelled">The client cancelled the call</string>
     <string name="assistant_activity_reason_deadline_exceeded">The call took too long</string>
+    <string name="assistant_activity_reason_auth_token_scope_required">This token can only read; it needs write access</string>
+    <string name="assistant_activity_reason_validation_request_failed">The request was not valid</string>
+    <string name="assistant_activity_reason_common_precondition_failed">The item changed since it was read; read it again and try again</string>
+    <string name="assistant_activity_reason_contact_uid_immutable">The identifier of a contact cannot be changed</string>
+    <string name="assistant_activity_reason_note_requires_content_or_image">A note needs text or at least one image</string>
+    <string name="assistant_activity_reason_activity_end_before_start">The end date cannot be before the start date</string>
+    <string name="assistant_activity_reason_account_resource_quota_reached">The account has reached its limit for this item</string>
+    <string name="assistant_activity_reason_common_idempotency_key_too_long">The retry key is too long</string>
+    <string name="assistant_activity_reason_common_idempotency_key_reused">The retry key was already used for a different request</string>
+    <string name="assistant_activity_reason_common_request_in_progress">A request with this retry key is still in progress</string>
+    <string name="assistant_activity_reason_common_request_result_unavailable">An earlier request with this retry key completed, but its result is unavailable; do not retry it</string>
+    <string name="assistant_activity_reason_common_request_body_unreadable">The request could not be read</string>
     <string name="settings_api_tokens_mcp_read_only">MCP: read only</string>
     <string name="settings_api_tokens_mcp_read_write">MCP: read and write</string>
     <string name="settings_api_tokens_scope_api_help">Read and write access to the API for scripts and automation. It cannot be used over MCP. Credential management always requires a signed-in session.</string>

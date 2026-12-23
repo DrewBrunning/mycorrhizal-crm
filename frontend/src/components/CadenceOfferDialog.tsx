@@ -70,7 +70,7 @@ export default function CadenceOfferDialog({
         <DialogContentText>
           {t('targetCloseness.offer.body', {
             name: contactName,
-            days: offer?.target_interval_days,
+            count: offer?.target_interval_days ?? 0,
           })}
         </DialogContentText>
       </DialogContent>

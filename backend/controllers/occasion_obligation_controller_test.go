@@ -48,7 +48,7 @@ func TestCreateOccasionObligation(t *testing.T) {
 	registerOccasionObligationRoutes(t, router)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	contact := seedOccasionObligationContact(t, db, user.ID)
 
 	payload := models.OccasionObligationInput{
@@ -64,11 +64,11 @@ func TestCreateOccasionObligation(t *testing.T) {
 	require.Equal(t, http.StatusCreated, w.Code, w.Body.String())
 
 	var count int64
-	db.Model(&models.OccasionObligation{}).Count(&count)
+	require.NoError(t, db.Model(&models.OccasionObligation{}).Count(&count).Error)
 	assert.EqualValues(t, 1, count)
 
 	var obligation models.OccasionObligation
-	db.First(&obligation)
+	require.NoError(t, db.First(&obligation).Error)
 	assert.Equal(t, models.RelationshipSensitivityNormal, obligation.Sensitivity, "omitted sensitivity must default to normal")
 	assert.True(t, obligation.Active, "omitted active must default to true")
 	assert.Equal(t, "Christmas card", obligation.Label)
@@ -82,7 +82,7 @@ func TestCreateOccasionObligationRejectsContactFromAnotherUser(t *testing.T) {
 	registerOccasionObligationRoutes(t, router)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	otherUser := models.User{Username: "other", Password: "x", Email: "other@example.com"}
 	require.NoError(t, db.Create(&otherUser).Error)
 	othersContact := seedOccasionObligationContact(t, db, otherUser.ID)
@@ -96,7 +96,7 @@ func TestCreateOccasionObligationRejectsContactFromAnotherUser(t *testing.T) {
 	assert.Equal(t, http.StatusNotFound, w.Code)
 
 	var count int64
-	db.Model(&models.OccasionObligation{}).Count(&count)
+	require.NoError(t, db.Model(&models.OccasionObligation{}).Count(&count).Error)
 	assert.EqualValues(t, 0, count)
 }
 
@@ -105,7 +105,7 @@ func TestCreateOccasionObligationRejectsPartialAnchor(t *testing.T) {
 	registerOccasionObligationRoutes(t, router)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	contact := seedOccasionObligationContact(t, db, user.ID)
 
 	// Month with no day.
@@ -127,7 +127,7 @@ func TestCreateOccasionObligationRejectsPartialAnchor(t *testing.T) {
 	assert.Equal(t, http.StatusBadRequest, w.Code, w.Body.String())
 
 	var count int64
-	db.Model(&models.OccasionObligation{}).Count(&count)
+	require.NoError(t, db.Model(&models.OccasionObligation{}).Count(&count).Error)
 	assert.EqualValues(t, 0, count, "neither partial-anchor request should have persisted a row")
 }
 
@@ -136,7 +136,7 @@ func TestCreateOccasionObligationRejectsMissingAnchor(t *testing.T) {
 	registerOccasionObligationRoutes(t, router)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	contact := seedOccasionObligationContact(t, db, user.ID)
 
 	// Neither month nor day is a 400 with its own reason code (maintainer
@@ -155,7 +155,7 @@ func TestCreateOccasionObligationRejectsMissingAnchor(t *testing.T) {
 	}
 
 	var count int64
-	db.Model(&models.OccasionObligation{}).Count(&count)
+	require.NoError(t, db.Model(&models.OccasionObligation{}).Count(&count).Error)
 	assert.EqualValues(t, 0, count, "a rejected request must not persist a row")
 }
 
@@ -164,7 +164,7 @@ func TestOccasionObligationRejectsImpossibleMonthDay(t *testing.T) {
 	registerOccasionObligationRoutes(t, router)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	contact := seedOccasionObligationContact(t, db, user.ID)
 
 	cases := []struct {
@@ -224,7 +224,7 @@ func TestUpdateOccasionObligationLegacyDatelessRow(t *testing.T) {
 	registerOccasionObligationRoutes(t, router)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	contact := seedOccasionObligationContact(t, db, user.ID)
 
 	legacy := models.OccasionObligation{
@@ -257,7 +257,7 @@ func TestUpdateOccasionObligationLegacyDatelessRow(t *testing.T) {
 	})
 	assert.Equal(t, http.StatusOK, w.Code, w.Body.String())
 	var reminders int64
-	db.Model(&models.Reminder{}).Where("occasion_obligation_id = ?", legacy.ID).Count(&reminders)
+	require.NoError(t, db.Model(&models.Reminder{}).Where("occasion_obligation_id = ?", legacy.ID).Count(&reminders).Error)
 	assert.EqualValues(t, 1, reminders)
 
 	// A row that HAS a date cannot be saved dateless, even inactive.
@@ -272,7 +272,7 @@ func TestCreateOccasionObligationRejectsLinkedLifeEventFromAnotherUser(t *testin
 	registerOccasionObligationRoutes(t, router)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	contact := seedOccasionObligationContact(t, db, user.ID)
 
 	otherUser := models.User{Username: "other2", Password: "x", Email: "other2@example.com"}
@@ -291,7 +291,7 @@ func TestCreateOccasionObligationRejectsLinkedLifeEventFromAnotherUser(t *testin
 	assert.Equal(t, http.StatusNotFound, w.Code, w.Body.String())
 
 	var count int64
-	db.Model(&models.OccasionObligation{}).Count(&count)
+	require.NoError(t, db.Model(&models.OccasionObligation{}).Count(&count).Error)
 	assert.EqualValues(t, 0, count)
 }
 
@@ -300,7 +300,7 @@ func TestUpdateOccasionObligationNotFound(t *testing.T) {
 	registerOccasionObligationRoutes(t, router)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	contact := seedOccasionObligationContact(t, db, user.ID)
 	existing := models.OccasionObligation{UserID: user.ID, EntityID: contact.VCardUID, Kind: "card", Label: "Untouched"}
 	require.NoError(t, db.Create(&existing).Error)
@@ -323,7 +323,7 @@ func TestUpdateOccasionObligationRejectsContactFromAnotherUser(t *testing.T) {
 	registerOccasionObligationRoutes(t, router)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	contact := seedOccasionObligationContact(t, db, user.ID)
 	obligation := models.OccasionObligation{UserID: user.ID, EntityID: contact.VCardUID, Kind: "card", Label: "Original"}
 	require.NoError(t, db.Create(&obligation).Error)
@@ -347,7 +347,7 @@ func TestDeleteOccasionObligationNotFound(t *testing.T) {
 	registerOccasionObligationRoutes(t, router)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	contact := seedOccasionObligationContact(t, db, user.ID)
 	existing := models.OccasionObligation{UserID: user.ID, EntityID: contact.VCardUID, Kind: "card", Label: "Keep me"}
 	require.NoError(t, db.Create(&existing).Error)
@@ -365,7 +365,7 @@ func TestListOccasionObligationsFiltersByEntity(t *testing.T) {
 	registerOccasionObligationRoutes(t, router)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	contactA := seedOccasionObligationContact(t, db, user.ID)
 	contactB := seedOccasionObligationContact(t, db, user.ID)
 
@@ -390,7 +390,7 @@ func TestListOccasionObligationsBrowseModePaginatesWithNextCursor(t *testing.T) 
 	registerOccasionObligationRoutes(t, router)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	contact := seedOccasionObligationContact(t, db, user.ID)
 	for i := 0; i < 3; i++ {
 		require.NoError(t, db.Create(&models.OccasionObligation{
@@ -417,7 +417,7 @@ func TestUpdateOccasionObligationDeactivate(t *testing.T) {
 	registerOccasionObligationRoutes(t, router)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	contact := seedOccasionObligationContact(t, db, user.ID)
 
 	obligation := models.OccasionObligation{UserID: user.ID, EntityID: contact.VCardUID, Kind: "card", Label: "Christmas card", Active: true}
@@ -442,7 +442,7 @@ func TestDeleteOccasionObligationSoftDeletesAndAllowsRecreate(t *testing.T) {
 	registerOccasionObligationRoutes(t, router)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	contact := seedOccasionObligationContact(t, db, user.ID)
 
 	obligation := models.OccasionObligation{UserID: user.ID, EntityID: contact.VCardUID, Kind: "card", Label: "Christmas card"}
@@ -452,11 +452,11 @@ func TestDeleteOccasionObligationSoftDeletesAndAllowsRecreate(t *testing.T) {
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 
 	var count int64
-	db.Model(&models.OccasionObligation{}).Count(&count)
+	require.NoError(t, db.Model(&models.OccasionObligation{}).Count(&count).Error)
 	assert.EqualValues(t, 0, count, "soft-deleted row must not appear in the default-scoped count")
 
 	var unscopedCount int64
-	db.Unscoped().Model(&models.OccasionObligation{}).Count(&unscopedCount)
+	require.NoError(t, db.Unscoped().Model(&models.OccasionObligation{}).Count(&unscopedCount).Error)
 	assert.EqualValues(t, 1, unscopedCount, "soft-deleted row must still exist (tombstone)")
 
 	// No natural-key unique constraint: recreating for the same contact/kind
@@ -476,7 +476,7 @@ func TestGetOccasionObligationRejectsOtherUser(t *testing.T) {
 	registerOccasionObligationRoutes(t, router)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	otherUser := models.User{Username: "other2", Password: "x", Email: "other2@example.com"}
 	require.NoError(t, db.Create(&otherUser).Error)
 	othersContact := seedOccasionObligationContact(t, db, otherUser.ID)
@@ -493,7 +493,7 @@ func TestCreateOccasionObligationMaterializesReminder(t *testing.T) {
 	registerOccasionObligationRoutes(t, router)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	contact := seedOccasionObligationContact(t, db, user.ID)
 	require.NoError(t, db.Model(&contact).Update("lastname", "Smith").Error)
 
@@ -531,7 +531,7 @@ func TestUpdateOccasionObligationDeactivateRemovesReminder(t *testing.T) {
 	registerOccasionObligationRoutes(t, router)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	contact := seedOccasionObligationContact(t, db, user.ID)
 
 	createResp := doOccasionJSON(router, "POST", "/occasion-obligations", models.OccasionObligationInput{
@@ -548,7 +548,7 @@ func TestUpdateOccasionObligationDeactivateRemovesReminder(t *testing.T) {
 	require.NoError(t, json.Unmarshal(createResp.Body.Bytes(), &created))
 
 	var beforeCount int64
-	db.Model(&models.Reminder{}).Where("occasion_obligation_id = ?", created.OccasionObligation.ID).Count(&beforeCount)
+	require.NoError(t, db.Model(&models.Reminder{}).Where("occasion_obligation_id = ?", created.OccasionObligation.ID).Count(&beforeCount).Error)
 	require.EqualValues(t, 1, beforeCount)
 
 	inactive := false
@@ -563,7 +563,7 @@ func TestUpdateOccasionObligationDeactivateRemovesReminder(t *testing.T) {
 	require.Equal(t, http.StatusOK, updateResp.Code, updateResp.Body.String())
 
 	var afterCount int64
-	db.Model(&models.Reminder{}).Where("occasion_obligation_id = ?", created.OccasionObligation.ID).Count(&afterCount)
+	require.NoError(t, db.Model(&models.Reminder{}).Where("occasion_obligation_id = ?", created.OccasionObligation.ID).Count(&afterCount).Error)
 	assert.EqualValues(t, 0, afterCount, "deactivating an obligation must remove its materialized reminder")
 }
 
@@ -572,7 +572,7 @@ func TestUpdateOccasionObligationEditAnchorRegeneratesReminderWithoutDuplicate(t
 	registerOccasionObligationRoutes(t, router)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	contact := seedOccasionObligationContact(t, db, user.ID)
 
 	createResp := doOccasionJSON(router, "POST", "/occasion-obligations", models.OccasionObligationInput{
@@ -611,7 +611,7 @@ func TestDeleteOccasionObligationRemovesReminder(t *testing.T) {
 	registerOccasionObligationRoutes(t, router)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	contact := seedOccasionObligationContact(t, db, user.ID)
 
 	createResp := doOccasionJSON(router, "POST", "/occasion-obligations", models.OccasionObligationInput{
@@ -631,6 +631,6 @@ func TestDeleteOccasionObligationRemovesReminder(t *testing.T) {
 	require.Equal(t, http.StatusOK, deleteResp.Code, deleteResp.Body.String())
 
 	var count int64
-	db.Unscoped().Model(&models.Reminder{}).Where("occasion_obligation_id = ?", created.OccasionObligation.ID).Count(&count)
+	require.NoError(t, db.Unscoped().Model(&models.Reminder{}).Where("occasion_obligation_id = ?", created.OccasionObligation.ID).Count(&count).Error)
 	assert.EqualValues(t, 0, count, "deleting an obligation must hard-delete its machine-synthesized reminder")
 }

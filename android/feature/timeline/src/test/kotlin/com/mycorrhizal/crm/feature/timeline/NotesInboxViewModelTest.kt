@@ -352,4 +352,44 @@ class NotesInboxViewModelTest {
 
         assertEquals(listOf(12), vm.uiState.value.imagesByNote[5]?.map { it.id })
     }
+
+    @Test
+    fun `cached inbox page sets the saved-data banner and last synced time`() = runTest(
+        mainDispatcherRule.testDispatcher
+    ) {
+        coEvery { noteRepository.listNotes(NotesScope.ALL) } returns Result.success(
+            UnfiledNotesPage(
+                notes = listOf(Note(id = 3, content = "Saved")),
+                nextCursor = null,
+                total = 1,
+                servedFromCache = true,
+                lastSyncedAt = "2026-12-18T12:00:00Z"
+            )
+        )
+
+        val vm = NotesInboxViewModel(noteRepository)
+        advanceUntilIdle()
+
+        assertTrue(vm.uiState.value.showingSavedData)
+        assertEquals("2026-12-18T12:00:00Z", vm.uiState.value.lastSyncedAt)
+    }
+
+    @Test
+    fun `a live inbox load clears the saved-data banner`() = runTest(
+        mainDispatcherRule.testDispatcher
+    ) {
+        coEvery { noteRepository.listNotes(NotesScope.ALL) } returns Result.success(
+            UnfiledNotesPage(
+                notes = listOf(Note(id = 3, content = "Live")),
+                nextCursor = null,
+                total = 1
+            )
+        )
+
+        val vm = NotesInboxViewModel(noteRepository)
+        advanceUntilIdle()
+
+        assertFalse(vm.uiState.value.showingSavedData)
+        assertNull(vm.uiState.value.lastSyncedAt)
+    }
 }

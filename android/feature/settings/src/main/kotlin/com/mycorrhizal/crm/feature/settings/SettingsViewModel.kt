@@ -14,8 +14,12 @@ import com.mycorrhizal.crm.domain.repository.AppSettingsRepository
 import com.mycorrhizal.crm.domain.repository.AuthRepository
 import com.mycorrhizal.crm.domain.repository.AutoLockDelay
 import com.mycorrhizal.crm.domain.repository.BiometricEnrollmentStatus
+import com.mycorrhizal.crm.domain.repository.DeviceGrantReauth
 import com.mycorrhizal.crm.domain.repository.LocalAuthCapabilities
 import com.mycorrhizal.crm.domain.repository.LocalAuthSettingsRepository
+import com.mycorrhizal.crm.domain.repository.OfflineCacheAreaStats
+import com.mycorrhizal.crm.domain.repository.OfflineCacheDiagnosticsRepository
+import com.mycorrhizal.crm.domain.repository.PendingInteractionRepository
 import com.mycorrhizal.crm.domain.repository.ServerCompatibilityRepository
 import com.mycorrhizal.crm.domain.repository.SessionState
 import com.mycorrhizal.crm.domain.repository.TrackingSettingsRepository
@@ -33,8 +37,11 @@ import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /** Which opt-in a runtime-permission request belongs to. */
 enum class TrackingPermissionRequest {
@@ -77,6 +84,8 @@ data class SettingsUiState(
     val includeUnknownNumbers: Boolean = false,
     /** Issue #1029: local-only count of interactions the capture policy dropped. */
     val filteredUnknownCount: Int = 0,
+    /** Issue #3454: outbox rows the server rejected for good; shown in Settings > Tracking. */
+    val failedOutboxCount: Int = 0,
     val themePreference: String = AppSettingsRepository.THEME_SYSTEM,
     val themeId: String = AppSettingsRepository.THEME_ID_DEFAULT,
     val isChangingPassword: Boolean = false,
@@ -95,6 +104,8 @@ data class SettingsUiState(
     val biometricEnrollmentStatus: BiometricEnrollmentStatus = BiometricEnrollmentStatus.UNASKED,
     val isBiometricBusy: Boolean = false,
     @StringRes val biometricErrorRes: Int? = null,
+    /** Non-null while the "Confirm it's you" dialog for enabling biometric sign-in is open. */
+    val biometricReauth: BiometricReauthPrompt? = null,
     /**
      * Issue #721: a tracking toggle was switched on whose OS permissions are
      * not (all) granted — the UI must show the runtime permission dialog for
@@ -105,6 +116,8 @@ data class SettingsUiState(
     val pendingPermissionRequest: TrackingPermissionRequest? = null,
     /** Issue #721: a tracking-permission denial dialog to render (or null). */
     val permissionDialog: TrackingPermissionDialog? = null,
+    /** ADR 0048: what is saved for offline reads (counts and times only), shown under About. */
+    val offlineData: List<OfflineCacheAreaStats> = emptyList(),
     /** Issue #1420: this build's identity; null hides the About section. */
     val buildInfo: AppBuildInfo? = null,
     /** Issue #1420: the active server's /health, once looked up (null while loading or on failure). */
@@ -127,6 +140,7 @@ sealed interface SettingsEvent {
 class SettingsViewModel @Inject constructor(
     private val authRepository: AuthRepository,
     private val trackingSettings: TrackingSettingsRepository,
+    private val pendingInteractions: PendingInteractionRepository,
     private val appSettings: AppSettingsRepository,
     private val localAuthSettings: LocalAuthSettingsRepository,
     private val localAuthCapabilities: LocalAuthCapabilities,
@@ -142,6 +156,7 @@ class SettingsViewModel @Inject constructor(
     // Issue #1420: the About section — build identity + the server's own /health.
     buildInfo: AppBuildInfo,
     private val serverCompatibility: ServerCompatibilityRepository,
+    private val offlineCacheDiagnostics: OfflineCacheDiagnosticsRepository,
     @ApplicationContext private val appContext: Context
 ) : ViewModel() {
 
@@ -150,6 +165,9 @@ class SettingsViewModel @Inject constructor(
 
     private val _events = MutableStateFlow<SettingsEvent?>(null)
     val events: StateFlow<SettingsEvent?> = _events
+
+    /** Serializes best-effort language PATCHes so a newer local choice is not overwritten server-side. */
+    private val languageSync = Mutex()
 
     init {
         viewModelScope.launch {
@@ -162,6 +180,11 @@ class SettingsViewModel @Inject constructor(
             _uiState.update { it.copy(passkeysAvailable = available) }
         }
         refreshPermissionState()
+        // Informational, like the server lookup below: a failure just leaves the section out.
+        viewModelScope.launch {
+            val stats = runCatching { offlineCacheDiagnostics.stats() }.getOrDefault(emptyList())
+            _uiState.update { it.copy(offlineData = stats) }
+        }
         // Issue #1420: informational only — a failing (or throwing) lookup renders
         // a dash and must never block the rest of Settings.
         viewModelScope.launch {
@@ -256,7 +279,8 @@ class SettingsViewModel @Inject constructor(
                     // diagnostics counter are plain reads (not flows), refreshed
                     // with the rest of the tracking state.
                     includeUnknownNumbers = trackingSettings.includeUnknownNumbers(),
-                    filteredUnknownCount = trackingSettings.filteredUnknownCount()
+                    filteredUnknownCount = trackingSettings.filteredUnknownCount(),
+                    failedOutboxCount = pendingInteractions.failedPermanentlyCount()
                 )
             }
         }
@@ -408,6 +432,8 @@ class SettingsViewModel @Inject constructor(
      * Issue #1759: the single App lock control. Switching it on also enrolls this device for
      * biometric sign-in when [offerBiometricSignIn] (the server supports device grants) and the
      * device is not enrolled yet, so there is no separate "Set up biometric sign-in" button.
+     * Enrolling from Settings re-authenticates first ([requestBiometricReauth]): the password,
+     * plus a code when the account has TOTP on — the server refuses the grant without them.
      * Switching it off removes an existing enrollment: biometric sign-in is a part of the lock,
      * and a grant left behind with the lock off would be a passwordless credential with nothing in
      * front of it. So the grant is revoked FIRST and the lock only turns off once the server has
@@ -421,7 +447,7 @@ class SettingsViewModel @Inject constructor(
         when {
             enabled -> {
                 setRequireLocalAuth(true)
-                if (offerBiometricSignIn && !enrolled) enrollBiometricSignIn()
+                if (offerBiometricSignIn && !enrolled) requestBiometricReauth()
             }
 
             enrolled -> viewModelScope.launch { performAppLockOff() }
@@ -454,33 +480,52 @@ class SettingsViewModel @Inject constructor(
     // --- Issue #722: fully biometric login (device-grant enrollment) ---
 
     /**
-     * Enroll this device for biometric sign-in: mint a server grant and store
-     * it behind the encrypted envelope. After this, an expired session on this
-     * device resumes with a biometric unlock instead of a password.
+     * Open the "Confirm it's you" dialog. Whether it needs a code follows the account's TOTP
+     * status; if that cannot be read the code field is shown, since the server will ask for one
+     * whenever TOTP is on.
      */
-    fun enrollBiometricSignIn() {
-        viewModelScope.launch { performBiometricEnroll() }
+    private fun requestBiometricReauth() {
+        viewModelScope.launch {
+            val needsCode = authRepository.getTwoFactorStatus().getOrNull()?.enabled ?: true
+            _uiState.update {
+                it.copy(biometricReauth = BiometricReauthPrompt(needsCode = needsCode))
+            }
+        }
     }
 
-    /**
-     * Enroll-and-finish, factored out of [enrollBiometricSignIn] so the
-     * deterministic state transitions are testable without a launched
-     * coroutine.
-     */
-    internal suspend fun performBiometricEnroll() {
+    /** Submit the dialog: enroll with the password (and the code, when the account needs one). */
+    fun submitBiometricReauth(password: String, code: String) {
+        viewModelScope.launch { performBiometricReauth(password, code) }
+    }
+
+    internal suspend fun performBiometricReauth(password: String, code: String) {
+        val prompt = _uiState.value.biometricReauth ?: return
         if (_uiState.value.isBiometricBusy) return
-        _uiState.update { it.copy(isBiometricBusy = true, biometricErrorRes = null) }
-        deviceGrantManager.enroll(deviceLabel()).fold(
-            onSuccess = { _uiState.update { it.copy(isBiometricBusy = false) } },
+        _uiState.update {
+            it.copy(isBiometricBusy = true, biometricReauth = prompt.copy(errorRes = null))
+        }
+        val reauth = DeviceGrantReauth(
+            password = password,
+            code = code.trim().takeIf { prompt.needsCode && it.isNotEmpty() }
+        )
+        deviceGrantManager.enroll(deviceLabel(), reauth).fold(
+            onSuccess = {
+                _uiState.update { it.copy(isBiometricBusy = false, biometricReauth = null) }
+            },
             onFailure = {
                 _uiState.update {
                     it.copy(
                         isBiometricBusy = false,
-                        biometricErrorRes = R.string.biometric_enroll_error
+                        biometricReauth = prompt.copy(errorRes = R.string.biometric_reauth_error)
                     )
                 }
             }
         )
+    }
+
+    /** Close the dialog without enrolling: the lock stays on, with no sign-in grant. */
+    fun cancelBiometricReauth() {
+        _uiState.update { it.copy(biometricReauth = null) }
     }
 
     /** Revoke this device's grant and clear the local copy (status drops to OPTED_OUT). */
@@ -607,9 +652,14 @@ class SettingsViewModel @Inject constructor(
     // --- M25: profile & channels ---
 
     /**
-     * Persist the language server-side and locally, then request a locale
-     * change. The activity recreates on [SettingsEvent.LocaleChanged] so the
-     * `values-XX` resources resolve in the new language without a restart.
+     * Persist the language locally first and request a locale change, then
+     * best-effort sync it to the server when the server does not know it yet.
+     * The activity recreates on [SettingsEvent.LocaleChanged] so the `values-XX`
+     * resources resolve in the new language without a restart. Issue #3945: the
+     * display language is a device setting, so an older server rejecting the
+     * value, an offline server, or leaving the screen must never lose or delay
+     * the local choice; the server copy only controls server-written text such
+     * as emails.
      */
     fun updateLanguage(language: String) {
         // #2937: "System default" clears the in-app override and the OS per-app locale; it has
@@ -622,20 +672,35 @@ class SettingsViewModel @Inject constructor(
             }
             return
         }
-        val current = _uiState.value.session.language
+        val serverKnows = language == _uiState.value.session.language
+        val deviceUses = language == AppLocale.languageTag
         // Issue #1921: re-selecting the current language still reconciles the OS
         // per-app locale, which the user may have changed from system Settings
         // to a different value. applyToSystem is a no-op when they already match.
-        if (language == current) {
+        // Issue #3945: check the device tag too — after a rejected change the
+        // server still says "en" while the app shows Dutch, so switching back to
+        // English must not take this early return.
+        if (serverKnows && deviceUses) {
             AppLocale.applyToSystem(appContext, language)
             return
         }
         viewModelScope.launch {
-            authRepository.updateLanguage(language).onSuccess {
-                appSettings.setLanguageOverride(language)
-                // The OS picker (API 33+) is kept in step with the in-app choice.
-                AppLocale.applyToSystem(appContext, language)
-                _events.value = SettingsEvent.LocaleChanged
+            // Apply locally first so the choice is immediate and survives an
+            // unreachable server or the ViewModel being cleared mid-sync.
+            appSettings.setLanguageOverride(language)
+            // The OS picker (API 33+) is kept in step with the in-app choice.
+            AppLocale.applyToSystem(appContext, language)
+            _events.value = SettingsEvent.LocaleChanged
+            languageSync.withLock {
+                // Serialize syncs and re-check: a newer choice may have
+                // superseded this one while an earlier PATCH was in flight.
+                // Best-effort: an older server 400s and an offline one fails,
+                // but the local display language already stands.
+                val superseded = AppLocale.languageTag != language
+                val known = authRepository.observeSession().first().language
+                if (!superseded && language != known) {
+                    authRepository.updateLanguage(language)
+                }
             }
         }
     }
@@ -738,3 +803,9 @@ class SettingsViewModel @Inject constructor(
         _events.value = null
     }
 }
+
+/**
+ * The open "Confirm it's you" dialog for enabling biometric sign-in from Settings. [needsCode]
+ * adds the TOTP / recovery-code field; [errorRes] is the last rejection.
+ */
+data class BiometricReauthPrompt(val needsCode: Boolean, @StringRes val errorRes: Int? = null)

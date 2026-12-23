@@ -5,9 +5,12 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"sync"
 	"testing"
+	"time"
 
 	"mycorrhizal/config"
+	"mycorrhizal/internal/dbtest"
 	"mycorrhizal/internal/logtest"
 	"mycorrhizal/models"
 
@@ -171,6 +174,66 @@ func TestChannelHealth_SendRemindersSkipsDisabledChannel(t *testing.T) {
 	assert.Zero(t, fake.count(), "a disabled channel must not be dispatched")
 	sendRemindersT(t, db, config.Config{ReminderTime: "12:00"})
 	assert.Equal(t, 1, fake.count(), "with the flag off the channel is used again")
+}
+
+func TestChannelHealth_ConcurrentFirstFailuresBothCount(t *testing.T) {
+	db := healthTestDB(t)
+	user := newNotificationUser(t, db, false, false, false, "", "")
+	// A fresh target: no health row exists yet, so both calls take the
+	// "no row -> insert" path. With a load/modify/Save and no transaction the
+	// second insert loses to idx_notification_channel_health_target (issue #3416).
+	tg := ChannelTarget{TargetKindWeb, 42}
+	boom := errors.New("unexpected status 503 from notification endpoint")
+
+	// Deterministically interleave the two read-modify-write attempts: neither
+	// goroutine may save until both have read the (empty) health row. Without a
+	// transaction or upsert both then INSERT and the second loses to the unique
+	// target index.
+	bothRead := make(chan struct{})
+	var readMu sync.Mutex
+	reads := 0
+	db.Callback().Query().After("gorm:query").Register("test:wait_both_health_reads", func(tx *gorm.DB) {
+		if tx.Statement.Schema == nil || tx.Statement.Schema.Table != "notification_channel_health" {
+			return
+		}
+		readMu.Lock()
+		reads++
+		if reads == 2 {
+			close(bothRead)
+		}
+		readMu.Unlock()
+		select {
+		case <-bothRead:
+		case <-time.After(5 * time.Second):
+		}
+	})
+	t.Cleanup(func() { db.Callback().Query().Remove("test:wait_both_health_reads") })
+
+	start := make(chan struct{})
+	var wg, ready sync.WaitGroup
+	ready.Add(2)
+	for i := 0; i < 2; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			ready.Done()
+			<-start
+			recordChannelOutcome(context.Background(), db, config.Config{}, user, models.ChannelPush, tg, boom)
+		}()
+	}
+	ready.Wait()
+	close(start)
+	wg.Wait()
+	db.Callback().Query().Remove("test:wait_both_health_reads")
+
+	var rows []models.NotificationChannelState
+	require.NoError(t, db.Where("user_id = ? AND channel = ? AND device_kind = ? AND device_id = ?",
+		user.ID, string(models.ChannelPush), tg.Kind, tg.ID).Find(&rows).Error)
+	require.Len(t, rows, 1, "the unique target index allows exactly one row")
+	assert.Equal(t, 2, rows[0].ConsecutiveFailures, "both failures must be counted")
+	assert.Equal(t, FailureReasonProviderUnavailable, rows[0].LastFailureReason)
+	assert.Equal(t, 503, rows[0].LastFailureStatus)
+	require.NotNil(t, rows[0].LastFailureAt)
 }
 
 func TestChannelHealth_EmailNeverDisabledWhenOnlyChannel(t *testing.T) {
@@ -461,7 +524,7 @@ func TestReenable_PushNoDevices(t *testing.T) {
 	user := newNotificationUser(t, db, false, false, true, "", "")
 	testErr, err := ReenableNotificationChannel(context.Background(), db, config.Config{}, user, models.ChannelPush, ChannelTarget{})
 	require.NoError(t, err)
-	require.Error(t, testErr)
+	require.EqualError(t, testErr, "no push devices registered")
 }
 
 func TestReenable_PushStaleDeviceReportsFailure(t *testing.T) {
@@ -557,5 +620,179 @@ func TestHealthRowHoldsNoSecrets(t *testing.T) {
 	for k, v := range raw[0] {
 		assert.NotContains(t, fmt.Sprint(v), fake.URL(), "column %s", k)
 		assert.NotContains(t, fmt.Sprint(v), "my-topic", "column %s", k)
+	}
+}
+
+// --- Issue #3411: saving a fixed config clears auto-disable -----------------
+
+const healthTestJWTSecret = "test-jwt-secret-that-is-long-enough"
+
+func disableChannelForTest(t *testing.T, db *gorm.DB, userID uint, ch models.NotificationChannel) {
+	t.Helper()
+	now := Now()
+	require.NoError(t, db.Create(&models.NotificationChannelState{
+		UserID: userID, Channel: string(ch), ConsecutiveFailures: NotificationAutoDisableThreshold, DisabledAt: &now,
+	}).Error)
+}
+
+// saveInput builds a config input that repeats the stored config unchanged
+// (the web form re-sends the URLs and topic on every save; the tokens are
+// write-only, so an empty token means "keep").
+func saveInput(ntfyURL, topic, gotifyURL string) models.NotificationConfigInput {
+	return models.NotificationConfigInput{NtfyURL: ntfyURL, NtfyTopic: topic, GotifyURL: gotifyURL}
+}
+
+func TestSaveNotificationConfig_ChangedNtfyDestinationClearsAutoDisable(t *testing.T) {
+	cfg := config.Config{NotificationAutoDisable: true}
+	for _, tc := range []struct {
+		name   string
+		mutate func(in *models.NotificationConfigInput)
+	}{
+		{"topic", func(in *models.NotificationConfigInput) { in.NtfyTopic = "new-topic" }},
+		{"url", func(in *models.NotificationConfigInput) { in.NtfyURL = "https://ntfy.example.org" }},
+		{"new token", func(in *models.NotificationConfigInput) { in.NtfyToken = "tk_new" }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			db := healthTestDB(t)
+			fake := newFakeChannelServer(t, nil)
+			user := newNotificationUser(t, db, true, false, false, fake.URL(), "")
+			disableChannelForTest(t, db, user.ID, models.ChannelNtfy)
+			require.False(t, ntfyNotificationSender{}.Enabled(db, cfg, user), "precondition: auto-disabled")
+
+			in := saveInput(fake.URL(), "my-topic", "")
+			tc.mutate(&in)
+			_, err := SaveNotificationConfig(db, healthTestJWTSecret, user.ID, in)
+			require.NoError(t, err)
+
+			assert.Nil(t, stateRow(t, db, user.ID, models.ChannelNtfy, ChannelTarget{}), "the health row is deleted: no data yet for a new destination")
+			assert.True(t, ntfyNotificationSender{}.Enabled(db, cfg, user), "the next run attempts a send again")
+		})
+	}
+}
+
+func TestSaveNotificationConfig_ClearingTheNtfyTokenClearsAutoDisable(t *testing.T) {
+	db := healthTestDB(t)
+	fake := newFakeChannelServer(t, nil)
+	user := newNotificationUser(t, db, true, false, false, fake.URL(), "")
+	enc, err := EncryptCredential(healthTestJWTSecret, "old-token")
+	require.NoError(t, err)
+	require.NoError(t, db.Model(&models.NotificationConfig{}).Where("user_id = ?", user.ID).Update("ntfy_token_encrypted", enc).Error)
+	disableChannelForTest(t, db, user.ID, models.ChannelNtfy)
+
+	in := saveInput(fake.URL(), "my-topic", "")
+	in.ClearNtfyToken = true
+	_, err = SaveNotificationConfig(db, healthTestJWTSecret, user.ID, in)
+	require.NoError(t, err)
+	assert.Nil(t, stateRow(t, db, user.ID, models.ChannelNtfy, ChannelTarget{}))
+}
+
+func TestSaveNotificationConfig_UnchangedNtfyKeepsAutoDisable(t *testing.T) {
+	cfg := config.Config{NotificationAutoDisable: true}
+	db := healthTestDB(t)
+	fake := newFakeChannelServer(t, nil)
+	user := newNotificationUser(t, db, true, false, false, fake.URL(), "")
+	disableChannelForTest(t, db, user.ID, models.ChannelNtfy)
+
+	_, err := SaveNotificationConfig(db, healthTestJWTSecret, user.ID, saveInput(fake.URL(), "my-topic", ""))
+	require.NoError(t, err)
+
+	st := stateRow(t, db, user.ID, models.ChannelNtfy, ChannelTarget{})
+	require.NotNil(t, st, "re-saving the same destination is not a fix")
+	assert.NotNil(t, st.DisabledAt)
+	assert.False(t, ntfyNotificationSender{}.Enabled(db, cfg, user))
+}
+
+func TestSaveNotificationConfig_ChangedGotifyClearsAutoDisable(t *testing.T) {
+	cfg := config.Config{NotificationAutoDisable: true}
+	for _, tc := range []struct {
+		name   string
+		mutate func(in *models.NotificationConfigInput)
+	}{
+		// Same origin, new path: a cross-origin move that keeps the stored token is refused
+		// outright (GHSA-vc54-fx27-hrjw), so it never reaches the clear-auto-disable path.
+		{"url", func(in *models.NotificationConfigInput) { in.GotifyURL += "/moved" }},
+		{"token", func(in *models.NotificationConfigInput) { in.GotifyToken = "new-gotify-token" }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			db := healthTestDB(t)
+			fake := newFakeChannelServer(t, nil)
+			user := newNotificationUser(t, db, false, true, false, "", fake.URL())
+			disableChannelForTest(t, db, user.ID, models.ChannelGotify)
+			require.False(t, gotifyNotificationSender{}.Enabled(db, cfg, user), "precondition: auto-disabled")
+
+			in := saveInput("", "", fake.URL())
+			tc.mutate(&in)
+			_, err := SaveNotificationConfig(db, healthTestJWTSecret, user.ID, in)
+			require.NoError(t, err)
+
+			assert.Nil(t, stateRow(t, db, user.ID, models.ChannelGotify, ChannelTarget{}))
+			assert.True(t, gotifyNotificationSender{}.Enabled(db, cfg, user))
+		})
+	}
+}
+
+func TestSaveNotificationConfig_UnchangedGotifyKeepsAutoDisable(t *testing.T) {
+	db := healthTestDB(t)
+	fake := newFakeChannelServer(t, nil)
+	user := newNotificationUser(t, db, false, true, false, "", fake.URL())
+	disableChannelForTest(t, db, user.ID, models.ChannelGotify)
+
+	_, err := SaveNotificationConfig(db, healthTestJWTSecret, user.ID, saveInput("", "", fake.URL()))
+	require.NoError(t, err)
+	assert.NotNil(t, stateRow(t, db, user.ID, models.ChannelGotify, ChannelTarget{}))
+}
+
+func TestSaveNotificationConfig_ToggleOnlyKeepsHealthRows(t *testing.T) {
+	db := healthTestDB(t)
+	fake := newFakeChannelServer(t, nil)
+	user := newNotificationUser(t, db, true, true, false, fake.URL(), fake.URL())
+	disableChannelForTest(t, db, user.ID, models.ChannelNtfy)
+	disableChannelForTest(t, db, user.ID, models.ChannelGotify)
+
+	off := false
+	in := saveInput(fake.URL(), "my-topic", fake.URL())
+	in.NotifyNtfy, in.NotifyGotify = &off, &off
+	_, err := SaveNotificationConfig(db, healthTestJWTSecret, user.ID, in)
+	require.NoError(t, err)
+
+	assert.NotNil(t, stateRow(t, db, user.ID, models.ChannelNtfy, ChannelTarget{}), "a toggle alone must not clear health")
+	assert.NotNil(t, stateRow(t, db, user.ID, models.ChannelGotify, ChannelTarget{}))
+}
+
+func TestSaveNotificationConfig_OtherUsersHealthUntouched(t *testing.T) {
+	db := healthTestDB(t)
+	fake := newFakeChannelServer(t, nil)
+	owner := newNotificationUser(t, db, true, false, false, fake.URL(), "")
+	other := models.User{Username: "other-health", Password: "password123", Email: "other-health@example.com", Language: "en"}
+	require.NoError(t, db.Create(&other).Error)
+	disableChannelForTest(t, db, owner.ID, models.ChannelNtfy)
+	disableChannelForTest(t, db, other.ID, models.ChannelNtfy)
+
+	in := saveInput(fake.URL(), "changed", "")
+	_, err := SaveNotificationConfig(db, healthTestJWTSecret, owner.ID, in)
+	require.NoError(t, err)
+
+	assert.Nil(t, stateRow(t, db, owner.ID, models.ChannelNtfy, ChannelTarget{}))
+	assert.NotNil(t, stateRow(t, db, other.ID, models.ChannelNtfy, ChannelTarget{}), "another user's health row is never touched")
+}
+
+// A health-row delete that fails must fail the save loudly rather than leave a
+// fixed channel silently disabled while the form says "saved".
+func TestSaveNotificationConfig_HealthDeleteFailureIsReturned(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		in   func(url string) models.NotificationConfigInput
+	}{
+		{"ntfy", func(url string) models.NotificationConfigInput { return saveInput(url, "other-topic", "") }},
+		{"gotify", func(url string) models.NotificationConfigInput { return saveInput(url, "my-topic", url+"/changed") }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			db := healthTestDB(t)
+			fake := newFakeChannelServer(t, nil)
+			user := newNotificationUser(t, db, true, true, false, fake.URL(), fake.URL())
+			dbtest.HideTable(t, db, "notification_channel_health")
+			_, err := SaveNotificationConfig(db, healthTestJWTSecret, user.ID, tc.in(fake.URL()))
+			require.Error(t, err)
+		})
 	}
 }

@@ -53,7 +53,7 @@ func TestApiTokenScopeDeprecation_ListSignalsForAnyReturnedToken(t *testing.T) {
 	db, router := setupRouter(t)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	require.NoError(t, db.Create(&models.ApiToken{UserID: user.ID, Name: "legacy", TokenHash: "h1"}).Error)
 
 	router.GET("/api-tokens", ListApiTokens)
@@ -118,7 +118,7 @@ func TestApiTokenScopeDeprecation_RotateSignals(t *testing.T) {
 	db, router := setupRouter(t)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	old := models.ApiToken{UserID: user.ID, Name: "rotate-me", TokenHash: "oldhash", Scopes: []string{"api:read"}}
 	require.NoError(t, db.Create(&old).Error)
 
@@ -136,7 +136,7 @@ func TestApiTokenScopeDeprecation_RevokeDoesNotSignal(t *testing.T) {
 	db, router := setupRouter(t)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	token := models.ApiToken{UserID: user.ID, Name: "revoke-me", TokenHash: "hash"}
 	require.NoError(t, db.Create(&token).Error)
 

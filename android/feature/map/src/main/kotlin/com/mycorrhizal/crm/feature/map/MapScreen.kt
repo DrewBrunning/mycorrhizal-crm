@@ -36,6 +36,7 @@ import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.AccessibleIconButton
 import com.mycorrhizal.crm.ui.components.AppCard
 import com.mycorrhizal.crm.ui.components.EmptyState
+import com.mycorrhizal.crm.ui.components.FocusRingPlacement
 import com.mycorrhizal.crm.ui.components.LoadingSkeleton
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
 import com.mycorrhizal.crm.ui.components.focusRing
@@ -237,7 +238,9 @@ private fun PointList(points: List<MapPoint>, onOpenContact: (Int) -> Unit) {
                         )
                     }
                 },
-                modifier = Modifier.clickable { onOpenContact(point.contactId) }
+                modifier = Modifier
+                    .focusRing(placement = FocusRingPlacement.Inside)
+                    .clickable { onOpenContact(point.contactId) }
             )
         }
     }

@@ -90,7 +90,9 @@ class SessionExpiryWiring(
                     // ended session is already gone and clearing would log out
                     // the newer one.
                     if (!refreshed && sessionManager.sessionGeneration() == generation) {
-                        sessionManager.clearSession()
+                        // Issue #3453: an expiry is not a hand-over of the device — keep
+                        // the owner-tagged outbox for the same user's next login.
+                        sessionManager.clearSession(retainOutbox = true)
                     }
                 } finally {
                     refreshInFlight.set(false)

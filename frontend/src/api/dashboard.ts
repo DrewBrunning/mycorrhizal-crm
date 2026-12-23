@@ -64,8 +64,14 @@ export interface DashboardResponse {
   reminders_due_week_total: number;
 }
 
-export async function getDashboard(): Promise<DashboardResponse> {
-  const response = await apiFetch(withViewerTimezone(`${API_BASE_URL}/dashboard`), {
+// includePets (issue #3839) asks the server to add derived pet birthdays to
+// `birthdays`. Opt-in: a pet item carries no contact_id, which older clients
+// key every birthday by.
+export async function getDashboard(
+  opts: { includePets?: boolean } = {},
+): Promise<DashboardResponse> {
+  const base = `${API_BASE_URL}/dashboard${opts.includePets ? '?include_pets=true' : ''}`;
+  const response = await apiFetch(withViewerTimezone(base), {
     headers: getAuthHeaders(),
   });
   if (!response.ok) throw await parseErrorResponse(response);

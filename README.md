@@ -37,7 +37,7 @@ next time, and when their birthday is sneaking up.
 Planned and in-progress work lives in [GitHub Issues](https://github.com/DrewBrunning/mycorrhizal-crm/issues).
 
 <p align="center">
-<img src="assets/screenshots/dashboard.png" alt="Mycorrhizal dashboard showing a one-line summary of contacts, favorites and reminders due this week, overdue relationships, reasons to reach out, upcoming birthdays, grouped reminders and a stay-in-touch list" width="850" />
+<img src="assets/screenshots/dashboard.png" alt="Mycorrhizal dashboard showing a one-line summary of contacts and favourites, overdue relationships, reasons to reach out, favourite contacts, upcoming birthdays, upcoming reminders and a stay-in-touch list, beside a sidebar grouped under Daily, Explore, Plan and groups, and Manage" width="850" />
 </p>
 
 ## Features
@@ -92,7 +92,7 @@ periodically asks you to confirm a contact's details are still current, rather t
 address or job quietly rot.
 
 <p align="center">
-<img src="assets/screenshots/prep-view.png" alt="Prep View for a contact, showing last interaction, recent notes, related people and upcoming dates" width="850" />
+<img src="assets/screenshots/prep-view.png" alt="Prep View for a contact, showing relationship health, last interaction, the people around them, life events and upcoming dates" width="850" />
 </p>
 
 ### Tracking & integrations
@@ -190,7 +190,7 @@ reinstalling.
 ## Notifications
 
 Reminders can be delivered through four channels. Email is configured server-side; the other three
-are configured per user, in the app under **Settings → Notifications**, because each user has their
+are configured per user, in the app under **Settings → Tracking & notifications**, because each user has their
 own topic, token and devices.
 
 | Channel | Configured | What you need |

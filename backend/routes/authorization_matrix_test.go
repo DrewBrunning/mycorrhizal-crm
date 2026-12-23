@@ -137,6 +137,7 @@ type seeded struct {
 	edge               string
 	fieldDef           string
 	linkType           string
+	savedView          string
 	extIdentity        string
 	extActivity        string
 	webhook            string
@@ -202,6 +203,8 @@ func seedResources(t *testing.T, db *gorm.DB, ownerID uint) seeded {
 	require.NoError(t, db.Create(&fieldDef).Error)
 	linkType := models.LinkFieldType{UserID: ownerID, Name: "whatsapp", Protocol: "https://wa.me/{value}", Category: models.LinkFieldTypeCategoryMessaging}
 	require.NoError(t, db.Create(&linkType).Error)
+	savedView := models.SavedContactView{UserID: ownerID, Name: "matrix view", Sort: models.SavedContactViewSortName, SortOrder: models.SavedContactViewOrderAsc}
+	require.NoError(t, db.Create(&savedView).Error)
 
 	extIdentity := models.ExternalIdentity{UserID: ownerID, EntityID: ec.VCardUID, System: "immich", ExternalID: "matrix-person-1"}
 	require.NoError(t, db.Create(&extIdentity).Error)
@@ -242,6 +245,7 @@ func seedResources(t *testing.T, db *gorm.DB, ownerID uint) seeded {
 		edge:               edge.ID,
 		fieldDef:           fieldDef.ID,
 		linkType:           linkType.ID,
+		savedView:          savedView.ID,
 		extIdentity:        extIdentity.ID,
 		extActivity:        extActivity.ID,
 		webhook:            strconv.FormatUint(uint64(webhook.ID), 10),
@@ -260,17 +264,18 @@ func buildTable(s seeded) map[string]authzRow {
 	contact := s.contact
 	return map[string]authzRow{
 		// --- public (no auth boundary) -------------------------------------
-		"GET /health":                        {class: classPublic},
-		"GET /health/live":                   {class: classPublic},
-		"GET /health/ready":                  {class: classPublic},
-		"GET /.well-known/assetlinks.json":   {class: classPublic}, // ADR 0034: Google fetches it; 404 unless native Android passkeys are effective
-		"GET /api/v1/auth/oidc/config":       {class: classPublic},
-		"GET /api/v1/config/map":             {class: classPublic}, // ADR 0031: MapLibre style URL bootstrap, deliberately narrow
-		"POST /api/v1/register":              {class: classPublic},
-		"POST /api/v1/login":                 {class: classPublic},
-		"POST /api/v1/login/2fa":             {class: classPublic},
-		"POST /api/v1/webauthn/login/begin":  {class: classPublic},
-		"POST /api/v1/webauthn/login/finish": {class: classPublic},
+		"GET /health":                                 {class: classPublic},
+		"GET /health/live":                            {class: classPublic},
+		"GET /health/ready":                           {class: classPublic},
+		"GET /.well-known/assetlinks.json":            {class: classPublic}, // ADR 0034: Google fetches it; 404 unless native Android passkeys are effective
+		"GET /.well-known/oauth-authorization-server": {class: classPublic}, // issue #3440: RFC 8414 metadata for the device flow; 404 unless FRONTEND_URL is https
+		"GET /api/v1/auth/oidc/config":                {class: classPublic},
+		"GET /api/v1/config/map":                      {class: classPublic}, // ADR 0031: MapLibre style URL bootstrap, deliberately narrow
+		"POST /api/v1/register":                       {class: classPublic},
+		"POST /api/v1/login":                          {class: classPublic},
+		"POST /api/v1/login/2fa":                      {class: classPublic},
+		"POST /api/v1/webauthn/login/begin":           {class: classPublic},
+		"POST /api/v1/webauthn/login/finish":          {class: classPublic},
 		// Discussion #2355: passwordless discoverable passkey login is a public
 		// sign-in path (rate-limited like /login); finish mints the session.
 		"POST /api/v1/webauthn/login/passwordless/begin":  {class: classPublic},
@@ -283,6 +288,12 @@ func buildTable(s seeded) map[string]authzRow {
 		// session without a password — public (rate-limited like /login), never
 		// a passwordless back door for a stale API session.
 		"POST /api/v1/auth/device/session": {class: classPublic},
+		// Issue #3440: RFC 8628 device authorization. A native client that
+		// cannot sign in yet starts a flow and polls for its one API token;
+		// both are public (rate-limited like /login). The poll mints nothing
+		// until a signed-in user approves the flow.
+		"POST /api/v1/device-auth":       {class: classPublic},
+		"POST /api/v1/device-auth/token": {class: classPublic},
 		// Issue #382 (ADR 0030 decision 7): the private Atom feed. The token
 		// query value is the only credential; no auth boundary exists.
 		"GET /api/v1/feeds/atom": {class: classPublic},
@@ -325,6 +336,8 @@ func buildTable(s seeded) map[string]authzRow {
 		"GET /api/v1/users/me":                             {class: classProtected},
 		"DELETE /api/v1/account":                           {class: classProtected},
 		"PATCH /api/v1/users/me/self-contact":              {class: classProtected},
+		"GET /api/v1/users/me/birthday-filter":             {class: classProtected},
+		"PUT /api/v1/users/me/birthday-filter":             {class: classProtected},
 		"GET /api/v1/users/me/carddav-sync-scope":          {class: classProtected},
 		"PUT /api/v1/users/me/carddav-sync-scope":          {class: classProtected},
 		"POST /api/v1/users/me/carddav-sync-scope/preview": {class: classProtected},
@@ -528,6 +541,12 @@ func buildTable(s seeded) map[string]authzRow {
 		"PUT /api/v1/link-field-types/:id":     {class: classItem, probe: "/api/v1/link-field-types/" + s.linkType},
 		"DELETE /api/v1/link-field-types/:id":  {class: classItem, probe: "/api/v1/link-field-types/" + s.linkType},
 
+		// --- saved contact-list views (issue #3835) -------------------------
+		"GET /api/v1/contact-views":        {class: classProtected},
+		"POST /api/v1/contact-views":       {class: classProtected},
+		"PATCH /api/v1/contact-views/:id":  {class: classItem, probe: "/api/v1/contact-views/" + s.savedView},
+		"DELETE /api/v1/contact-views/:id": {class: classItem, probe: "/api/v1/contact-views/" + s.savedView},
+
 		// --- households -----------------------------------------------------
 		"POST /api/v1/households":                           {class: classProtected},
 		"GET /api/v1/households":                            {class: classProtected},
@@ -538,6 +557,7 @@ func buildTable(s seeded) map[string]authzRow {
 		"DELETE /api/v1/households/:id/members/:vcard_uid":  {class: classItem, probe: "/api/v1/households/" + s.household + "/members/" + fabricatedUUID},
 		"PATCH /api/v1/households/:id/members/:vcard_uid":   {class: classItem, probe: "/api/v1/households/" + s.household + "/members/" + fabricatedUUID},
 		"POST /api/v1/households/:id/suggest-relationships": {class: classItem, probe: "/api/v1/households/" + s.household + "/suggest-relationships"},
+		"POST /api/v1/households/:id/apply-address":         {class: classItem, probe: "/api/v1/households/" + s.household + "/apply-address"},
 		"POST /api/v1/households/suggest-addresses":         {class: classProtected},
 		"POST /api/v1/households/suggestions/accept":        {class: classProtected},
 		"POST /api/v1/households/suggestions/dismiss":       {class: classProtected},
@@ -714,6 +734,12 @@ func buildTable(s seeded) map[string]authzRow {
 		"POST /api/v1/auth/device/grants":            {class: classProtected},
 		"POST /api/v1/auth/device/grants/revoke-all": {class: classProtected},
 		"DELETE /api/v1/auth/device/grants/:id":      {class: classItem, probe: "/api/v1/auth/device/grants/" + fabricatedNum},
+
+		// --- device authorization (issue #3440): the signed-in side. A flow
+		// is unowned until decided, so there is no cross-user item to probe;
+		// both routes are session-only credential management.
+		"POST /api/v1/device-auth/verify":  {class: classProtected},
+		"POST /api/v1/device-auth/approve": {class: classProtected},
 
 		// --- webhooks -------------------------------------------------------
 		"GET /api/v1/webhooks":                {class: classProtected},

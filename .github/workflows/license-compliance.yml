@@ -40,6 +40,7 @@ on:
   push:
     branches: [main]
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     branches: [main]
     # A docs-only PR skips this workflow (no `Detect Changes` job queued for nothing);
     # docs/golden-fixtures/** is the one docs path that is test input (filters.yaml).
@@ -49,6 +50,8 @@ on:
       - 'docs/golden-fixtures/**'
   schedule:
     - cron: '10 2 * * *' # 02:10 UTC nightly (issue #578: consolidated nightly suite)
+  # Exposed so nightly-everything-on-demand.yml can run every scheduled check.
+  workflow_dispatch:
 
 # Branch-scoped cancellation: a force-push to an open PR cancels this
 # workflow's own still-running superseded run instead of paying for the old
@@ -64,7 +67,7 @@ permissions:
 
 jobs:
   changes:
-    if: (github.event_name != 'schedule' || github.repository == 'DrewBrunning/mycorrhizal-crm')
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && ((github.event_name != 'schedule' || github.repository == 'DrewBrunning/mycorrhizal-crm'))
     permissions:
       contents: read
       pull-requests: read
@@ -111,7 +114,7 @@ jobs:
     permissions:
       contents: read
     needs: changes
-    if: github.event_name == 'schedule' || needs.changes.outputs['go-manifests'] == 'true' || needs.changes.outputs.workflows == 'true'
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || needs.changes.outputs['go-manifests'] == 'true' || needs.changes.outputs.workflows == 'true')
 
     steps:
       - name: Checkout repository
@@ -175,7 +178,7 @@ jobs:
     permissions:
       contents: read
     needs: changes
-    if: github.event_name == 'schedule' || needs.changes.outputs['npm-manifests'] == 'true' || needs.changes.outputs.workflows == 'true'
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || needs.changes.outputs['npm-manifests'] == 'true' || needs.changes.outputs.workflows == 'true')
 
     steps:
       - name: Checkout repository
@@ -184,7 +187,7 @@ jobs:
           persist-credentials: false
 
       - name: Setup Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           # COMPAT-01 (issue #472): floor comes from frontend/package.json's
           # "engines.node" rather than a hardcoded number here.
@@ -233,7 +236,7 @@ jobs:
     permissions:
       contents: read
     needs: changes
-    if: github.event_name == 'schedule' || needs.changes.outputs['gradle-manifests'] == 'true' || needs.changes.outputs.workflows == 'true'
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || needs.changes.outputs['gradle-manifests'] == 'true' || needs.changes.outputs.workflows == 'true')
 
     steps:
       - name: Checkout repository

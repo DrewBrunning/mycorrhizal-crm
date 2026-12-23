@@ -49,6 +49,7 @@ import com.mycorrhizal.crm.model.network.EntityKind
 import com.mycorrhizal.crm.network.ApiError
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.AccessibleIconButton
+import com.mycorrhizal.crm.ui.components.FocusRingPlacement
 import com.mycorrhizal.crm.ui.components.LoadingSkeleton
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
 import com.mycorrhizal.crm.ui.components.focusRing
@@ -503,6 +504,7 @@ private fun PersonRow(kind: String, person: EntityContactLink, onClick: () -> Un
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .focusRing(placement = FocusRingPlacement.Inside)
             .clickable(
                 onClickLabel = stringResource(R.string.shared_entities_open, name),
                 role = Role.Button,
@@ -584,6 +586,7 @@ internal fun EntityDeleteDialog(
                 if (projects && projections > 0) {
                     Row(
                         modifier = Modifier.fillMaxWidth()
+                            .focusRing()
                             .toggleable(
                                 value = adoptAll,
                                 enabled = !peopleFailed,

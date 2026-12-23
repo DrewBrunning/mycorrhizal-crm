@@ -24,7 +24,7 @@ func TestCreateRelationshipEdge(t *testing.T) {
 	router.POST("/relationship-edges", withValidated(func() any { return &models.RelationshipEdgeInput{} }), CreateRelationshipEdge)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	alice := models.Contact{UserID: user.ID, Firstname: "Alice"}
 	bob := models.Contact{UserID: user.ID, Firstname: "Bob"}
 	require.NoError(t, db.Create(&alice).Error)
@@ -66,7 +66,7 @@ func TestCreateRelationshipEdge_SymmetricType(t *testing.T) {
 	router.POST("/relationship-edges", withValidated(func() any { return &models.RelationshipEdgeInput{} }), CreateRelationshipEdge)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	alice := models.Contact{UserID: user.ID, Firstname: "Alice"}
 	bob := models.Contact{UserID: user.ID, Firstname: "Bob"}
 	require.NoError(t, db.Create(&alice).Error)
@@ -92,7 +92,7 @@ func TestCreateRelationshipEdge_RejectsSourceFromAnotherUser(t *testing.T) {
 	router.POST("/relationship-edges", withValidated(func() any { return &models.RelationshipEdgeInput{} }), CreateRelationshipEdge)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	otherUser := models.User{Username: "other", Password: "x", Email: "other@example.com"}
 	require.NoError(t, db.Create(&otherUser).Error)
 	othersContact := models.Contact{UserID: otherUser.ID, Firstname: "Not Yours"}
@@ -107,7 +107,10 @@ func TestCreateRelationshipEdge_RejectsSourceFromAnotherUser(t *testing.T) {
 	w := httptest.NewRecorder()
 	router.ServeHTTP(w, req)
 
-	assert.Equal(t, http.StatusNotFound, w.Code)
+	alAssertError(t, w, http.StatusNotFound, "NOT_FOUND", "")
+	var count int64
+	require.NoError(t, db.Model(&models.RelationshipEdge{}).Count(&count).Error)
+	assert.Zero(t, count, "a rejected create must not insert an edge")
 }
 
 func TestCreateRelationshipEdge_RejectsTargetFromAnotherUser(t *testing.T) {
@@ -115,7 +118,7 @@ func TestCreateRelationshipEdge_RejectsTargetFromAnotherUser(t *testing.T) {
 	router.POST("/relationship-edges", withValidated(func() any { return &models.RelationshipEdgeInput{} }), CreateRelationshipEdge)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	otherUser := models.User{Username: "other", Password: "x", Email: "other@example.com"}
 	require.NoError(t, db.Create(&otherUser).Error)
 	othersContact := models.Contact{UserID: otherUser.ID, Firstname: "Not Yours"}
@@ -130,7 +133,10 @@ func TestCreateRelationshipEdge_RejectsTargetFromAnotherUser(t *testing.T) {
 	w := httptest.NewRecorder()
 	router.ServeHTTP(w, req)
 
-	assert.Equal(t, http.StatusNotFound, w.Code)
+	alAssertError(t, w, http.StatusNotFound, "NOT_FOUND", "")
+	var count int64
+	require.NoError(t, db.Model(&models.RelationshipEdge{}).Count(&count).Error)
+	assert.Zero(t, count, "a rejected create must not insert an edge")
 }
 
 func TestCreateRelationshipEdge_SelfEdgeRejected(t *testing.T) {
@@ -138,7 +144,7 @@ func TestCreateRelationshipEdge_SelfEdgeRejected(t *testing.T) {
 	router.POST("/relationship-edges", withValidated(func() any { return &models.RelationshipEdgeInput{} }), CreateRelationshipEdge)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	alice := models.Contact{UserID: user.ID, Firstname: "Alice"}
 	require.NoError(t, db.Create(&alice).Error)
 
@@ -157,7 +163,7 @@ func TestCreateRelationshipEdge_BothIDAndThinRejected(t *testing.T) {
 	router.POST("/relationship-edges", withValidated(func() any { return &models.RelationshipEdgeInput{} }), CreateRelationshipEdge)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	alice := models.Contact{UserID: user.ID, Firstname: "Alice"}
 	require.NoError(t, db.Create(&alice).Error)
 
@@ -179,7 +185,7 @@ func TestCreateRelationshipEdge_NeitherIDNorThinRejected(t *testing.T) {
 	router.POST("/relationship-edges", withValidated(func() any { return &models.RelationshipEdgeInput{} }), CreateRelationshipEdge)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	alice := models.Contact{UserID: user.ID, Firstname: "Alice"}
 	require.NoError(t, db.Create(&alice).Error)
 
@@ -198,7 +204,7 @@ func TestCreateRelationshipEdge_ThinTarget(t *testing.T) {
 	router.POST("/relationship-edges", withValidated(func() any { return &models.RelationshipEdgeInput{} }), CreateRelationshipEdge)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	alice := models.Contact{UserID: user.ID, Firstname: "Alice"}
 	require.NoError(t, db.Create(&alice).Error)
 
@@ -237,7 +243,7 @@ func TestCreateRelationshipEdge_ThinTargetTransactionalOnEdgeFailure(t *testing.
 	router.POST("/relationship-edges", withValidated(func() any { return &models.RelationshipEdgeInput{} }), CreateRelationshipEdge)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	alice := models.Contact{UserID: user.ID, Firstname: "Alice"}
 	require.NoError(t, db.Create(&alice).Error)
 
@@ -285,7 +291,7 @@ func TestGetRelationshipEdge(t *testing.T) {
 	router.GET("/relationship-edges/:id", GetRelationshipEdge)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	alice := models.Contact{UserID: user.ID, Firstname: "Alice"}
 	bob := models.Contact{UserID: user.ID, Firstname: "Bob"}
 	require.NoError(t, db.Create(&alice).Error)
@@ -325,7 +331,7 @@ func TestGetRelationshipEdge_WrongUser404s(t *testing.T) {
 	router.GET("/relationship-edges/:id", GetRelationshipEdge)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	otherUser := models.User{Username: "other3", Password: "x", Email: "other3@example.com"}
 	require.NoError(t, db.Create(&otherUser).Error)
 	alice := models.Contact{UserID: otherUser.ID, Firstname: "Alice"}
@@ -351,7 +357,7 @@ func TestListRelationshipEdges_FiltersByContactBothDirections(t *testing.T) {
 	router.GET("/relationship-edges", ListRelationshipEdges)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	alice := models.Contact{UserID: user.ID, Firstname: "Alice"}
 	bob := models.Contact{UserID: user.ID, Firstname: "Bob"}
 	carol := models.Contact{UserID: user.ID, Firstname: "Carol"}
@@ -398,7 +404,7 @@ func TestListRelationshipEdges_FiltersByStatus(t *testing.T) {
 	router.GET("/relationship-edges", ListRelationshipEdges)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	alice := models.Contact{UserID: user.ID, Firstname: "Alice"}
 	bob := models.Contact{UserID: user.ID, Firstname: "Bob"}
 	require.NoError(t, db.Create(&alice).Error)
@@ -433,7 +439,7 @@ func TestListRelationshipEdges_ScopedToUser(t *testing.T) {
 	router.GET("/relationship-edges", ListRelationshipEdges)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	otherUser := models.User{Username: "other4", Password: "x", Email: "other4@example.com"}
 	require.NoError(t, db.Create(&otherUser).Error)
 	a := models.Contact{UserID: otherUser.ID, Firstname: "A"}
@@ -463,7 +469,7 @@ func TestUpdateRelationshipEdge(t *testing.T) {
 	router.PUT("/relationship-edges/:id", withValidated(func() any { return &models.RelationshipEdgeInput{} }), UpdateRelationshipEdge)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	alice := models.Contact{UserID: user.ID, Firstname: "Alice"}
 	bob := models.Contact{UserID: user.ID, Firstname: "Bob"}
 	require.NoError(t, db.Create(&alice).Error)
@@ -514,6 +520,15 @@ func TestUpdateRelationshipEdge_WrongUser404s(t *testing.T) {
 	db, router := setupRouter(t)
 	router.PUT("/relationship-edges/:id", withValidated(func() any { return &models.RelationshipEdgeInput{} }), UpdateRelationshipEdge)
 
+	var user models.User
+	require.NoError(t, db.First(&user).Error)
+	// The intruder's own contacts so the payload passes the per-contact
+	// ownership checks — only the edge's own user_id scoping can reject it.
+	ownA := models.Contact{UserID: user.ID, Firstname: "Mine A"}
+	ownB := models.Contact{UserID: user.ID, Firstname: "Mine B"}
+	require.NoError(t, db.Create(&ownA).Error)
+	require.NoError(t, db.Create(&ownB).Error)
+
 	otherUser := models.User{Username: "other5", Password: "x", Email: "other5@example.com"}
 	require.NoError(t, db.Create(&otherUser).Error)
 	a := models.Contact{UserID: otherUser.ID, Firstname: "A"}
@@ -526,14 +541,20 @@ func TestUpdateRelationshipEdge_WrongUser404s(t *testing.T) {
 	}
 	require.NoError(t, db.Create(&edge).Error)
 
-	payload := models.RelationshipEdgeInput{SourceID: a.VCardUID, TargetID: b.VCardUID, Type: "friend_of"}
+	payload := models.RelationshipEdgeInput{SourceID: ownA.VCardUID, TargetID: ownB.VCardUID, Type: "roommate_of"}
 	jsonValue, _ := json.Marshal(payload)
 	req, _ := http.NewRequest("PUT", "/relationship-edges/"+edge.ID, bytes.NewBuffer(jsonValue))
 	req.Header.Set("Content-Type", "application/json")
 	w := httptest.NewRecorder()
 	router.ServeHTTP(w, req)
 
-	assert.Equal(t, http.StatusNotFound, w.Code)
+	alAssertError(t, w, http.StatusNotFound, "NOT_FOUND", "")
+	mzAssertEdgeUntouched(t, db, edge)
+	var after models.RelationshipEdge
+	require.NoError(t, db.Unscoped().First(&after, "id = ?", edge.ID).Error)
+	assert.Equal(t, a.VCardUID, after.SourceID, "a rejected cross-user update must not repoint the edge")
+	assert.Equal(t, b.VCardUID, after.TargetID)
+	assert.Equal(t, otherUser.ID, after.UserID)
 }
 
 func TestUpdateRelationshipEdge_RepointTargetToThin(t *testing.T) {
@@ -541,7 +562,7 @@ func TestUpdateRelationshipEdge_RepointTargetToThin(t *testing.T) {
 	router.PUT("/relationship-edges/:id", withValidated(func() any { return &models.RelationshipEdgeInput{} }), UpdateRelationshipEdge)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	alice := models.Contact{UserID: user.ID, Firstname: "Alice"}
 	bob := models.Contact{UserID: user.ID, Firstname: "Bob"}
 	require.NoError(t, db.Create(&alice).Error)
@@ -578,7 +599,7 @@ func TestDeleteRelationshipEdge(t *testing.T) {
 	router.DELETE("/relationship-edges/:id", DeleteRelationshipEdge)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	alice := models.Contact{UserID: user.ID, Firstname: "Alice"}
 	bob := models.Contact{UserID: user.ID, Firstname: "Bob"}
 	require.NoError(t, db.Create(&alice).Error)
@@ -596,7 +617,7 @@ func TestDeleteRelationshipEdge(t *testing.T) {
 	assert.Equal(t, http.StatusOK, w.Code)
 
 	var count int64
-	db.Model(&models.RelationshipEdge{}).Where("id = ?", edge.ID).Count(&count)
+	require.NoError(t, db.Model(&models.RelationshipEdge{}).Where("id = ?", edge.ID).Count(&count).Error)
 	assert.EqualValues(t, 0, count)
 }
 
@@ -635,7 +656,13 @@ func TestDeleteRelationshipEdge_WrongUser404s(t *testing.T) {
 	w := httptest.NewRecorder()
 	router.ServeHTTP(w, req)
 
-	assert.Equal(t, http.StatusNotFound, w.Code)
+	alAssertError(t, w, http.StatusNotFound, "NOT_FOUND", "")
+	mzAssertEdgeUntouched(t, db, edge)
+	var after models.RelationshipEdge
+	require.NoError(t, db.Unscoped().First(&after, "id = ?", edge.ID).Error)
+	assert.Equal(t, otherUser.ID, after.UserID, "a rejected cross-user delete must not remove the edge")
+	assert.Equal(t, a.VCardUID, after.SourceID)
+	assert.Equal(t, b.VCardUID, after.TargetID)
 }
 
 func TestAcceptRelationshipEdge(t *testing.T) {
@@ -643,7 +670,7 @@ func TestAcceptRelationshipEdge(t *testing.T) {
 	router.PATCH("/relationship-edges/:id/accept", AcceptRelationshipEdge)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	alice := models.Contact{UserID: user.ID, Firstname: "Alice"}
 	bob := models.Contact{UserID: user.ID, Firstname: "Bob"}
 	require.NoError(t, db.Create(&alice).Error)
@@ -672,7 +699,7 @@ func TestAcceptRelationshipEdge_AlreadyConfirmedConflict(t *testing.T) {
 	router.PATCH("/relationship-edges/:id/accept", AcceptRelationshipEdge)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	alice := models.Contact{UserID: user.ID, Firstname: "Alice"}
 	bob := models.Contact{UserID: user.ID, Firstname: "Bob"}
 	require.NoError(t, db.Create(&alice).Error)
@@ -754,7 +781,7 @@ func TestCreateRelationshipEdge_RealValidation_RelationType(t *testing.T) {
 			router.POST("/relationship-edges", middleware.ValidateJSONMiddleware(&models.RelationshipEdgeInput{}), CreateRelationshipEdge)
 
 			var user models.User
-			db.First(&user)
+			require.NoError(t, db.First(&user).Error)
 			alice := models.Contact{UserID: user.ID, Firstname: "Alice"}
 			bob := models.Contact{UserID: user.ID, Firstname: "Bob"}
 			require.NoError(t, db.Create(&alice).Error)
@@ -786,7 +813,7 @@ func TestCreateRelationshipEdge_DuplicateNaturalKeyConflict(t *testing.T) {
 	router.POST("/relationship-edges", withValidated(func() any { return &models.RelationshipEdgeInput{} }), CreateRelationshipEdge)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	alice := models.Contact{UserID: user.ID, Firstname: "Alice"}
 	bob := models.Contact{UserID: user.ID, Firstname: "Bob"}
 	require.NoError(t, db.Create(&alice).Error)
@@ -846,7 +873,7 @@ func TestCreateRelationshipEdge_AfterEndedPeriodAllowed(t *testing.T) {
 	router.POST("/relationship-edges", withValidated(func() any { return &models.RelationshipEdgeInput{} }), CreateRelationshipEdge)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	alice := models.Contact{UserID: user.ID, Firstname: "Alice"}
 	bob := models.Contact{UserID: user.ID, Firstname: "Bob"}
 	require.NoError(t, db.Create(&alice).Error)
@@ -877,7 +904,7 @@ func TestCreateRelationshipEdge_FutureEndDateStillBlocksDuplicate(t *testing.T) 
 	router.POST("/relationship-edges", withValidated(func() any { return &models.RelationshipEdgeInput{} }), CreateRelationshipEdge)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	alice := models.Contact{UserID: user.ID, Firstname: "Alice"}
 	bob := models.Contact{UserID: user.ID, Firstname: "Bob"}
 	require.NoError(t, db.Create(&alice).Error)
@@ -905,7 +932,7 @@ func TestUpdateRelationshipEdge_EndedPeriodDateChangeAllowed(t *testing.T) {
 	router.PUT("/relationship-edges/:id", withValidated(func() any { return &models.RelationshipEdgeInput{} }), UpdateRelationshipEdge)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	alice := models.Contact{UserID: user.ID, Firstname: "Alice"}
 	bob := models.Contact{UserID: user.ID, Firstname: "Bob"}
 	require.NoError(t, db.Create(&alice).Error)
@@ -955,7 +982,7 @@ func TestCreateRelationshipEdge_DifferentTypeSameEndpointsAllowed(t *testing.T) 
 	router.POST("/relationship-edges", withValidated(func() any { return &models.RelationshipEdgeInput{} }), CreateRelationshipEdge)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	alice := models.Contact{UserID: user.ID, Firstname: "Alice"}
 	bob := models.Contact{UserID: user.ID, Firstname: "Bob"}
 	require.NoError(t, db.Create(&alice).Error)
@@ -984,7 +1011,7 @@ func TestRelationshipEdgeNaturalKey_ScopedByUser(t *testing.T) {
 	require.NoError(t, db.Create(&otherUser).Error)
 
 	var first models.User
-	db.First(&first)
+	require.NoError(t, db.First(&first).Error)
 
 	// Identical tuple (even identical endpoint IDs) under two users.
 	tuple := func(uid uint) *models.RelationshipEdge {
@@ -1005,7 +1032,7 @@ func TestUpdateRelationshipEdge_RepointOntoExistingConflict(t *testing.T) {
 	router.PUT("/relationship-edges/:id", withValidated(func() any { return &models.RelationshipEdgeInput{} }), UpdateRelationshipEdge)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	alice := models.Contact{UserID: user.ID, Firstname: "Alice"}
 	bob := models.Contact{UserID: user.ID, Firstname: "Bob"}
 	carol := models.Contact{UserID: user.ID, Firstname: "Carol"}
@@ -1079,7 +1106,7 @@ func TestCreateRelationshipEdge_WriteErrorIs500(t *testing.T) {
 	router.POST("/relationship-edges", withValidated(func() any { return &models.RelationshipEdgeInput{} }), CreateRelationshipEdge)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	alice := models.Contact{UserID: user.ID, Firstname: "Alice"}
 	bob := models.Contact{UserID: user.ID, Firstname: "Bob"}
 	require.NoError(t, db.Create(&alice).Error)
@@ -1105,7 +1132,7 @@ func TestUpdateRelationshipEdge_WriteErrorIs500(t *testing.T) {
 	router.PUT("/relationship-edges/:id", withValidated(func() any { return &models.RelationshipEdgeInput{} }), UpdateRelationshipEdge)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	alice := models.Contact{UserID: user.ID, Firstname: "Alice"}
 	bob := models.Contact{UserID: user.ID, Firstname: "Bob"}
 	require.NoError(t, db.Create(&alice).Error)

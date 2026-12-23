@@ -4,11 +4,11 @@ import {
   Box,
   Button,
   Chip,
-  CircularProgress,
   Divider,
   Link,
   MenuItem,
   Paper,
+  Skeleton,
   Stack,
   TextField,
   Typography,
@@ -27,6 +27,13 @@ const DEPTHS = [1, 2, 3, 4, 5];
 
 // T114: how many chains the panel previews before the "View all" toggle.
 const PREVIEW_LIMIT = 5;
+
+// Issue #3455: the results region always occupies at least this height (the
+// loaded state's minimum: divider, count label and one chain card), so the
+// IntersectionObserver-deferred fetch landing never pushes the controls below
+// the panel (Add Note, Add Reminder...) out from under a click. A loading
+// skeleton, an empty result and a one-row result all share it.
+export const CONNECTIONS_MIN_HEIGHT = 121;
 
 // ConnectionsPanel is the contact page's multi-hop traversal surface (T10):
 // "who is this person connected to, and how?" Given the contact, it lists every
@@ -205,51 +212,55 @@ export default function ConnectionsPanel({ contactUid }: ConnectionsPanelProps) 
         </Alert>
       )}
 
-      {loading ? (
-        <CircularProgress size={24} />
-      ) : !connections ? null : connections.chains.length === 0 ? (
-        <Typography
-          variant="body2"
-          sx={{
-            color: 'text.secondary',
-            py: 2,
-            textAlign: 'center',
-          }}
-        >
-          {appliedRelation.trim()
-            ? t('connections.noRelationMatches', { relation: appliedRelation.trim() })
-            : t('connections.empty')}
-        </Typography>
-      ) : (
-        <>
-          {connections.chains.length > 0 && (
-            <>
-              <Divider />
-              {/* #211: a count label, not a section title -- doesn't belong
+      <Box data-testid="connections-results" sx={{ minHeight: CONNECTIONS_MIN_HEIGHT }}>
+        {loading ? (
+          <Skeleton variant="rounded" sx={{ height: CONNECTIONS_MIN_HEIGHT }} />
+        ) : !connections ? null : connections.chains.length === 0 ? (
+          <Box
+            sx={{
+              minHeight: CONNECTIONS_MIN_HEIGHT,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <Typography variant="body2" sx={{ color: 'text.secondary', textAlign: 'center' }}>
+              {appliedRelation.trim()
+                ? t('connections.noRelationMatches', { relation: appliedRelation.trim() })
+                : t('connections.empty')}
+            </Typography>
+          </Box>
+        ) : (
+          <Stack spacing={1.5}>
+            {connections.chains.length > 0 && (
+              <>
+                <Divider />
+                {/* #211: a count label, not a section title -- doesn't belong
                   in the heading outline. */}
-              <Typography
-                variant="subtitle2"
-                component="p"
-                sx={{
-                  color: 'text.secondary',
-                }}
-              >
-                {t('connections.results', { count: connections.chains.length })}
-              </Typography>
-            </>
-          )}
-          <Stack spacing={1}>
-            {(showAll ? connections.chains : connections.chains.slice(0, PREVIEW_LIMIT)).map(
-              renderChain,
+                <Typography
+                  variant="subtitle2"
+                  component="p"
+                  sx={{
+                    color: 'text.secondary',
+                  }}
+                >
+                  {t('connections.results', { count: connections.chains.length })}
+                </Typography>
+              </>
+            )}
+            <Stack spacing={1}>
+              {(showAll ? connections.chains : connections.chains.slice(0, PREVIEW_LIMIT)).map(
+                renderChain,
+              )}
+            </Stack>
+            {connections.chains.length > PREVIEW_LIMIT && (
+              <Button size="small" variant="outlined" onClick={() => setShowAll((v) => !v)}>
+                {showAll ? t('connections.showLess') : t('connections.viewAll')}
+              </Button>
             )}
           </Stack>
-          {connections.chains.length > PREVIEW_LIMIT && (
-            <Button size="small" variant="outlined" onClick={() => setShowAll((v) => !v)}>
-              {showAll ? t('connections.showLess') : t('connections.viewAll')}
-            </Button>
-          )}
-        </>
-      )}
+        )}
+      </Box>
     </Stack>
   );
 }

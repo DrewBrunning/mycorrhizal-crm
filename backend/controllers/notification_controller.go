@@ -115,6 +115,14 @@ func SaveNotificationConfig(c *gin.Context) {
 			apperrors.AbortWithError(c, apperrors.ErrValidation(err.Error()).WithReason(apperrors.ReasonNotificationUrlInvalid, nil))
 			return
 		}
+		if errors.Is(err, services.ErrNtfyTokenRequired) {
+			apperrors.AbortWithError(c, apperrors.ErrInvalidInput("ntfy_token", err.Error()).WithReason(apperrors.ReasonIntegrationPasswordReentryRequired, nil))
+			return
+		}
+		if errors.Is(err, services.ErrGotifyTokenRequired) {
+			apperrors.AbortWithError(c, apperrors.ErrInvalidInput("gotify_token", err.Error()).WithReason(apperrors.ReasonIntegrationPasswordReentryRequired, nil))
+			return
+		}
 		apperrors.AbortWithError(c, apperrors.ErrDatabase("Failed to save notification config").WithError(err))
 		return
 	}
@@ -163,11 +171,19 @@ func TestNotificationChannel(c *gin.Context) {
 
 	cfg := currentConfig(c)
 	if err := services.TestNotificationChannel(c.Request.Context(), db, cfg, user, models.NotificationChannel(input.Channel)); err != nil {
-		// Issue #606: the full diagnostic goes to the server log — where an
-		// operator can still tell the SSRF guard's distinct sentinels apart —
-		// while only the bounded, normalized message reaches the client.
+		// Issues #606/#3737: the full diagnostic goes to the server log —
+		// where an operator can still tell the SSRF guard's distinct sentinels
+		// apart — while the client receives only a health-row reason class and
+		// params. The legacy `error` field stays for pre-1.9 clients and
+		// carries a fixed safe sentence, never err.Error().
 		logger.FromContext(c).Warn().Err(err).Str("channel", input.Channel).Msg("Test notification channel failed")
-		c.JSON(http.StatusOK, gin.H{"ok": false, "error": services.NotificationTestErrorMessage(cfg, err)})
+		reason, params := services.NotificationTestFailureReason(err)
+		c.JSON(http.StatusOK, gin.H{
+			"ok":            false,
+			"reason":        reason,
+			"reason_params": params,
+			"error":         services.NotificationTestErrorFallback(reason),
+		})
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"ok": true})
@@ -262,8 +278,9 @@ func loadNotificationUser(c *gin.Context, db *gorm.DB, userID uint) (models.User
 }
 
 // ListDeviceRegistrations returns the current user's registered mobile push
-// devices (M2). Platform-agnostic: each row carries its client (fcm, apns) so
-// an iOS client later appears in the same list.
+// devices (M2). Platform-agnostic: each row carries its client (fcm, apns);
+// an apns device is deliverable only when the server has an APNs relay
+// configured (issue #3905).
 func ListDeviceRegistrations(c *gin.Context) {
 	db := c.MustGet("db").(*gorm.DB)
 	userID, ok := currentUserID(c)

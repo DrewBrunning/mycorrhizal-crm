@@ -5,12 +5,14 @@ import (
 	"crypto/rand"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"io"
 	"net"
 	"net/http"
 	"os"
 	"path/filepath"
 	"strconv"
+	"syscall"
 	"testing"
 	"time"
 
@@ -275,22 +277,49 @@ func TestEmbedded_SingleUserRoutesJobsHealth(t *testing.T) {
 // address is observable through Addr) instead of rejecting the way embedded
 // mode does.
 func TestStart_ServerModeDefaultsToTCPWhenNoListener(t *testing.T) {
-	// Reserve a free port, then release it for Start to bind. A tiny race, but
-	// the alternative (PORT=0) is deliberately rejected by config validation.
+	// Reserve a free port, then release it for Start to bind. Other test
+	// packages run concurrently on the same runner and churn the same
+	// ephemeral range, so the released port can be claimed before Start binds
+	// it (CI: "bind: address already in use"). Start is the thing under test,
+	// not the port allocator, so retry on EADDRINUSE with a fresh port instead
+	// of failing.
+	const maxBindAttempts = 5
+	for attempt := 0; ; attempt++ {
+		l, err := net.Listen("tcp", "127.0.0.1:0")
+		require.NoError(t, err)
+		port := l.Addr().(*net.TCPAddr).Port
+		require.NoError(t, l.Close())
+
+		cfg := newTestConfig(t, config.DeploymentServer)
+		cfg.Port = strconv.Itoa(port)
+
+		srv, err := Start(context.Background(), cfg, Options{disableInitialTriggers: true})
+		if errors.Is(err, syscall.EADDRINUSE) && attempt < maxBindAttempts-1 {
+			continue
+		}
+		require.NoError(t, err)
+		defer func() { require.NoError(t, srv.Stop(context.Background())) }()
+
+		require.NotNil(t, srv.Addr())
+		require.Equal(t, port, srv.Addr().(*net.TCPAddr).Port)
+		return
+	}
+}
+
+// The bind-in-use retry above relies on Start surfacing EADDRINUSE through its
+// wrapped error chain; pin that, so a change to the wrapping cannot silently
+// turn the retry into a failure loop.
+func TestStart_BindFailureIsAddrInUse(t *testing.T) {
 	l, err := net.Listen("tcp", "127.0.0.1:0")
 	require.NoError(t, err)
-	port := l.Addr().(*net.TCPAddr).Port
-	require.NoError(t, l.Close())
+	defer func() { require.NoError(t, l.Close()) }()
 
 	cfg := newTestConfig(t, config.DeploymentServer)
-	cfg.Port = strconv.Itoa(port)
+	cfg.Port = strconv.Itoa(l.Addr().(*net.TCPAddr).Port)
 
-	srv, err := Start(context.Background(), cfg, Options{disableInitialTriggers: true})
-	require.NoError(t, err)
-	defer func() { require.NoError(t, srv.Stop(context.Background())) }()
-
-	require.NotNil(t, srv.Addr())
-	require.Equal(t, port, srv.Addr().(*net.TCPAddr).Port)
+	_, err = Start(context.Background(), cfg, Options{disableInitialTriggers: true})
+	require.Error(t, err)
+	require.ErrorIs(t, err, syscall.EADDRINUSE)
 }
 
 // Issue #1554: Stop gives tracked background work (a password-reset mail send

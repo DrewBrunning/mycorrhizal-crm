@@ -6,7 +6,7 @@ nav_order: 7
 
 # Notifications
 
-Reminders can reach you through four channels. Email is configured on the server; ntfy, Gotify and browser push are configured per user, under **Settings → Notifications**, because each user has their own topic, token and devices. For who owns what when a channel breaks, how to recognize a failure, and how to diagnose it, see [Integrations: ownership, diagnostics, and what breaks](integration-ownership.html).
+Reminders can reach you through four channels. Email is configured on the server; ntfy, Gotify and browser push are configured per user, under **Settings → Tracking & notifications**, because each user has their own topic, token and devices. For who owns what when a channel breaks, how to recognize a failure, and how to diagnose it, see [Integrations: ownership, diagnostics, and what breaks](integration-ownership.html).
 
 | Channel | Configured where | What you need |
 |---|---|---|
@@ -29,7 +29,7 @@ Set either the Resend or the SMTP variables in your `.env` — or both, in which
 Email behaves differently from the other three channels in two ways worth knowing:
 
 - **It is opt-in per reminder.** A reminder only produces an email if **Send email notification** is ticked on that reminder. The other channels are all-or-nothing per user: once enabled, they deliver every due reminder.
-- **It is a daily digest, and it carries birthdays.** All of a day's reminders arrive in one message, and birthdays falling today are included. The other channels send one message per reminder and **do not** include birthdays — if birthday notifications matter to you, keep email on.
+- **It is a daily digest, and it carries birthdays.** All of a day's reminders arrive in one message, and birthdays falling today are included (for the contacts your [birthday filter](settings.html#birthday-reminders-birthday-filter) lists). The other channels send one message per reminder and **do not** include birthdays — if birthday notifications matter to you, keep email on.
 
 Sending email also requires a valid email address on your account.
 
@@ -49,7 +49,7 @@ Because the key is derived from `JWT_SECRET_KEY`, changing that variable invalid
 
 ## Browser push
 
-Open **Settings → Notifications**, turn on **Send reminders via browser push**, and click **Enable browser notifications**. Your browser asks for notification permission, and the browser is added to the registered device list. Repeat on each device you want notified; remove a device from the same list.
+Open **Settings → Tracking & notifications**, turn on **Send reminders via browser push**, and click **Enable browser notifications**. Your browser asks for notification permission, and the browser is added to the registered device list. Repeat on each device you want notified; remove a device from the same list.
 
 **This requires HTTPS.** Push notifications are delivered to a service worker, and browsers refuse to register a service worker on a plain-HTTP origin. `localhost` is exempt, so local testing works, but a LAN deployment reached over `http://` cannot register a device. The other three channels have no such requirement.
 
@@ -57,13 +57,37 @@ There is nothing to configure on the server. The VAPID keypair that identifies t
 
 A registration can lapse — if you clear site data, or the browser's push service drops the subscription, that device stops receiving notifications and is removed from the list automatically the next time a delivery fails. Re-enable it from the same screen.
 
+## Mobile push (Android)
+
+Android reminders can arrive through Firebase Cloud Messaging (FCM), with the app's background polling as a fallback. To let the server deliver to Android devices, set `FCM_SERVICE_ACCOUNT_FILE` to the path of a Firebase service-account JSON (`project_id`, `client_email`, `private_key`). The app registers its device token through `POST /api/v1/notifications/devices` with `client: "fcm"`. Without that file, registrations are stored but inert, and the admin notification health reports them as undeliverable.
+
+## iOS push and APNs relay
+
+The server does not host an APNs relay, and the project does not own an Apple developer account. It can still deliver to iOS devices through an **operator-run relay** that holds the Apple credentials and forwards to APNs:
+
+- Set `APNS_RELAY_URL` to an absolute HTTPS URL. Optionally set `APNS_RELAY_TOKEN`, which is sent as `Authorization: Bearer <token>`; it is never logged or returned by the API.
+- For each reminder the server `POST`s JSON with `Content-Type: application/json` to that URL:
+
+  ```json
+  {"token":"<device token>","title":"<title>","body":"<body>","data":{"type":"reminder","reminder_id":"42","due_at":"2026-12-21T06:00:00Z","deep_link":"mycorrhizal://contacts/7"}}
+  ```
+
+  `data` is the same reminder payload FCM uses (`type`, `reminder_id`, canonical UTC `due_at`, and `deep_link` when the reminder has a contact). Test notifications omit `data`.
+- A `410 Gone` response means the device token is stale: the relay must answer `410` when Apple reports the token as unregistered, and the server then deletes that registration and its health row. Any other non-2xx response, including `404`, is an ordinary failed delivery: it is recorded as failed, the reminder stays due for the next run, and the registration is kept.
+- With `WEBHOOK_BLOCK_PRIVATE_URLS=true`, the relay URL is subject to the same private-address guard as ntfy, Gotify and webhooks.
+- When `APNS_RELAY_URL` is unset, `POST /api/v1/notifications/devices` still accepts and stores `client: "apns"`, but nothing is delivered to it. Admin notification health (`GET /api/v1/admin/notification-health`) reports `apns_configured: false` and counts those registrations in `undeliverable_device_count`.
+
+The relay receives the device token and reminder title/body/data, so point it only at a relay you trust. For iOS without a relay, use Web Push from an installed PWA (iOS 16.4 and later), local notifications scheduled by the app, ntfy or Gotify, or polling instead. See the [third-party clients guide](development/third-party-clients.html#4-push-and-reminders-on-ios) for the client-facing details.
+
 ## Delivery health
 
-**Settings → Notifications → Delivery health** (web and Android) shows, for every channel you have set up and for each browser or mobile push device, whether reminders are actually arriving: the last successful delivery, the last failure, how many daily runs in a row have failed, and why.
+**Settings → Tracking & notifications → Delivery health** (web and Android) shows, for every channel you have set up and for each browser or mobile push device, whether reminders are actually arriving: the last successful delivery, the last failure, how many daily runs in a row have failed, and why.
 
 - **Working** — the last delivery went out, or fewer than three runs in a row have failed.
 - **Failing** — three or more daily runs in a row failed. The reason is one of: the service rejected the credentials, the address no longer exists, the service is rate limiting or erroring, the request was rejected, the service could not be reached, the address is blocked by the server's outbound policy, or the channel is not fully configured. One run counts once however many reminders it carried, and one success resets the count.
-- **Disabled** — the channel was switched off after repeated failures (see below). Reminders are no longer sent through it until you press **Re-enable**, which clears the state and sends a test notification right away; a failing test is reported and starts a fresh count.
+- **Disabled** — the channel was switched off after repeated failures (see below). Reminders are no longer sent through it until you press **Re-enable**, which clears the state and sends a test notification right away; a failing test is reported with the same translated reason class as the health row and starts a fresh count.
+
+Fixing a channel's settings also brings it back. Saving a new ntfy URL, topic or token, or a new Gotify URL or token, clears that channel's failure count and any automatic disable, so reminders resume without a separate **Re-enable**.
 
 Only counters and the failure *class* are stored — never a token, topic, push endpoint, address or message body.
 
@@ -81,7 +105,7 @@ Each delivery attempt is also recorded (status and a bounded error, no message b
 
 ## Testing a channel
 
-Each configured channel has a **Send test notification** button. It delivers immediately, without waiting for the daily run and without touching reminder delivery state, and reports the server's actual reason on failure rather than failing quietly — which is the fastest way to find a wrong URL, a bad token, or a blocked address.
+Each configured channel has a **Send test notification** button. It delivers immediately, without waiting for the daily run and without touching reminder delivery state, and on failure shows a translated reason class (the same vocabulary as Delivery health) rather than failing quietly — which is the fastest way to find a wrong URL, a bad token, or a blocked address. The server's raw network diagnostic stays in the server log.
 
 ## Private addresses and `WEBHOOK_BLOCK_PRIVATE_URLS`
 
@@ -90,12 +114,12 @@ Self-hosted ntfy and Gotify instances usually live on a private address (`http:/
 - `WEBHOOK_BLOCK_PRIVATE_URLS=false` (the default) lets the server reach private addresses. Correct for a personal, self-hosted setup.
 - `WEBHOOK_BLOCK_PRIVATE_URLS=true` blocks them. Set this on a multi-tenant or cloud deployment, where you do not control who can enter a URL.
 
-The same setting also governs outgoing webhooks. The settings screen warns when a URL you have typed looks like a private address, so a blocked target shows up while you are configuring it rather than as silence at 06:00.
+The same setting also governs outgoing webhooks and the operator-configured APNs relay. The settings screen warns when a URL you have typed looks like a private address, so a blocked target shows up while you are configuring it rather than as silence at 06:00.
 
 ## When notifications do not arrive
 
 - **Nothing at all, on any channel.** Check `REMINDER_TIME` and `REMINDER_TIMEZONE` — the run happens once a day at that time, in that timezone, and the default is `06:00 UTC`, which may be the middle of your night.
 - **Email only.** Confirm your account has an email address, and that the reminder has **Send email notification** ticked. Reminders do not email by default.
-- **ntfy or Gotify only.** Use **Send test notification** — it surfaces the server's reason. A private-address target with `WEBHOOK_BLOCK_PRIVATE_URLS=true` is the common one.
+- **ntfy or Gotify only.** Use **Send test notification** — it shows the translated reason class. A private-address target with `WEBHOOK_BLOCK_PRIVATE_URLS=true` is the common one (shown as blocked by the server's outbound policy).
 - **Browser push only.** Confirm the site is served over HTTPS, that the browser's notification permission is granted, and that the device still appears in the registered list.
-- **Birthdays specifically.** Only email carries birthdays. The other channels send reminders only.
+- **Birthdays specifically.** Only email carries birthdays. The other channels send reminders only. Also check **Settings → Tracking & notifications → Birthday reminders**: a contact left out by the [birthday filter](settings.html#birthday-reminders-birthday-filter) is not in the email or the `birthday.occurred` webhook.

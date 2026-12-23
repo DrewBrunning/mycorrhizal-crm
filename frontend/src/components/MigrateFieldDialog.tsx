@@ -150,8 +150,11 @@ export default function MigrateFieldDialog({
   const busy = previewing || applying;
   // Only server-defined reason codes are translated; an unknown (newer) code
   // is shown raw rather than hidden.
-  const reasonLabel = (reason: string) =>
-    reason === 'invalid_value' ? t('customFields.migrate.dropReasons.invalid_value') : reason;
+  const reasonLabel = (reason: string) => {
+    if (reason === 'invalid_value') return t('customFields.migrate.dropReasons.invalid_value');
+    if (reason === 'multiple_values') return t('customFields.migrate.dropReasons.multiple_values');
+    return reason;
+  };
 
   return (
     <AppDialog
@@ -176,7 +179,7 @@ export default function MigrateFieldDialog({
             <>
               <Alert severity="success" role="status">
                 {t('customFields.migrate.appliedSummary', {
-                  migrated: result.migrated,
+                  count: result.migrated,
                   dropped: result.dropped,
                   name: result.new_definition.label,
                 })}
@@ -281,7 +284,7 @@ export default function MigrateFieldDialog({
                     <Stack spacing={0.5}>
                       <Typography variant="body2">
                         {t('customFields.migrate.previewCounts', {
-                          total: preview.total_values,
+                          count: preview.total_values,
                           migrated: preview.migrated,
                           dropped: preview.dropped,
                         })}
@@ -325,7 +328,7 @@ export default function MigrateFieldDialog({
                   />
                 }
                 label={t('customFields.migrate.confirm', {
-                  migrated: preview?.migrated ?? 0,
+                  count: preview?.migrated ?? 0,
                   dropped: preview?.dropped ?? 0,
                 })}
               />

@@ -1,0 +1,1 @@
+- **Link types settings preview the resulting link and flag templates that can't link** ([#3873](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3873)): the add/edit dialog shows the example URL and blocks templates that can never produce a clickable link; rows without a working template are marked "Won't link".

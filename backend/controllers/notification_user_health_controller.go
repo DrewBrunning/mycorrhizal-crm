@@ -42,7 +42,7 @@ func GetUserNotificationHealth(c *gin.Context) {
 // device) to re-enable.
 type ReenableNotificationChannelRequest struct {
 	Channel    string `json:"channel" validate:"required,oneof=email ntfy gotify push"`
-	TargetKind string `json:"target_kind" validate:"omitempty,oneof=web fcm"`
+	TargetKind string `json:"target_kind" validate:"omitempty,oneof=web fcm apns"`
 	TargetID   uint   `json:"target_id"`
 }
 
@@ -79,7 +79,7 @@ func ReenableNotificationChannel(c *gin.Context) {
 		models.NotificationChannel(input.Channel), services.ChannelTarget{Kind: input.TargetKind, ID: input.TargetID})
 	switch {
 	case errors.Is(err, services.ErrChannelTargetNotFound):
-		if input.TargetKind == services.TargetKindFCM {
+		if input.TargetKind == services.TargetKindFCM || input.TargetKind == services.TargetKindAPNS {
 			apperrors.AbortWithError(c, apperrors.ErrNotFound("Device registration"))
 		} else {
 			apperrors.AbortWithError(c, apperrors.ErrNotFound("Push subscription"))
@@ -98,7 +98,9 @@ func ReenableNotificationChannel(c *gin.Context) {
 	resp := gin.H{"ok": testErr == nil, "health": health}
 	if testErr != nil {
 		logger.FromContext(c).Warn().Err(testErr).Str("channel", input.Channel).Msg("Re-enable test notification failed")
-		resp["error"] = services.NotificationTestErrorMessage(cfg, testErr)
+		reason, params := services.NotificationTestFailureReason(testErr)
+		resp["reason"] = reason
+		resp["reason_params"] = params
 	}
 	c.JSON(http.StatusOK, resp)
 }

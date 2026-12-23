@@ -29,7 +29,7 @@ func offsetPage(t *testing.T, router *gin.Engine, query string) (int, map[string
 func TestGetContacts_OffsetAndTotal(t *testing.T) {
 	db, router := setupRouter(t)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	router.GET("/contacts", GetContacts)
 	for i := 0; i < 7; i++ {
 		require.NoError(t, db.Create(&models.Contact{UserID: user.ID, Firstname: fmt.Sprintf("C%d", i), Email: "x@example.com"}).Error)

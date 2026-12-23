@@ -155,7 +155,7 @@ test('surfaces a terminal-failure notice (INT-04) with the actionable message an
   await waitFor(() => expect(screen.getByText('Stale book')).toBeInTheDocument());
   expect(screen.getByText('Sync stopped — action needed')).toBeInTheDocument();
   expect(screen.getByText(/password or token was rejected/i)).toBeInTheDocument();
-  expect(screen.getByText(/Last successful sync: 40 days ago/)).toBeInTheDocument();
+  expect(screen.getByText(/Last successful sync 40 days ago/)).toBeInTheDocument();
   // The generic "Sync failed" chip is suppressed while terminal.
   expect(screen.queryByText('Sync failed')).not.toBeInTheDocument();
 });
@@ -174,7 +174,28 @@ test('terminal notice shows a recent success as a date rather than "0 days ago"'
 
   await waitFor(() => expect(screen.getByText('Just synced')).toBeInTheDocument());
   expect(
-    screen.getByText(`Last successful sync: ${formatLocalDate(oneHourAgo)}`),
+    screen.getByText(`Last successful sync ${formatLocalDate(oneHourAgo)}`),
+  ).toBeInTheDocument();
+});
+
+// Issue #3451: a server that moved the address book with a 301/302/303 stops
+// the sync with a reason that names the new address.
+test('a redirected terminal subscription names the address the server moved it to', async () => {
+  vi.mocked(getContactSubscriptions).mockResolvedValue([
+    sub({
+      name: 'Moved book',
+      terminal_failure_at: '2026-07-20T00:00:00Z',
+      terminal_reason: 'redirected',
+      terminal_reason_params: { url: 'https://dav.example.com/new/' },
+    }),
+  ]);
+  render(<ContactSyncSettings />);
+
+  await waitFor(() => expect(screen.getByText('Moved book')).toBeInTheDocument());
+  expect(
+    screen.getByText(
+      'The server moved this address book or calendar to https://dav.example.com/new/. Edit this subscription and change its URL to that address.',
+    ),
   ).toBeInTheDocument();
 });
 
@@ -323,4 +344,18 @@ test('a never-succeeded terminal subscription says so', async () => {
 
   await waitFor(() => expect(screen.getByText('New book')).toBeInTheDocument());
   expect(screen.getByText('This subscription has never synced successfully.')).toBeInTheDocument();
+});
+
+// Issue #1779 / #3891: a failed list load must not claim nothing is connected.
+test('a failed load shows the shared load error, no empty state, and retries', async () => {
+  vi.mocked(getContactSubscriptions).mockRejectedValueOnce(new Error('boom'));
+  vi.mocked(getContactSubscriptions).mockResolvedValue([sub({ name: 'Recovered' })]);
+  render(<ContactSyncSettings />);
+
+  expect(await screen.findByRole('alert')).toHaveTextContent(/couldn.t load this data/i);
+  expect(screen.queryByText('No address books connected yet.')).not.toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+  expect(await screen.findByText('Recovered')).toBeInTheDocument();
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
 });

@@ -6,8 +6,9 @@ import com.squareup.moshi.JsonClass
 /*
  * M5 §5a (issue #152) — mobile push device registrations. Mirrors
  * `backend/models/notification.go` by hand: a device is one platform push
- * token (`client` identifies the platform — `fcm` today, `apns` accepted but
- * undelivered server-side), registered against `POST /notifications/devices`
+ * token (`client` identifies the platform — `fcm` delivered via FCM, `apns`
+ * delivered via the operator's APNs relay when configured, issue #3905),
+ * registered against `POST /notifications/devices`
  * and removed with `DELETE /notifications/devices/:id`. The web app only views
  * and deletes devices; Android is the only client that registers them.
  */

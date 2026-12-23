@@ -1,3 +1,4 @@
+import linkTypeVectors from '@testdata/link-type-matching.json';
 import { expect, test } from 'vitest';
 import type { LinkFieldType } from '../api/linkFieldTypes';
 import {
@@ -8,7 +9,9 @@ import {
   formatAddressLine,
   isHttpUrlString,
   isSafeUrlString,
+  isSchemelessUrl,
   looksLikeAbsoluteUri,
+  matchLinkFieldType,
   resolveOnlineServiceLink,
 } from './linkResolution';
 
@@ -88,6 +91,17 @@ test('looksLikeAbsoluteUri distinguishes a real URI from a bare handle', () => {
   expect(looksLikeAbsoluteUri('')).toBe(false);
 });
 
+test('isSchemelessUrl requires a dotted host, a slash and a non-empty path', () => {
+  expect(isSchemelessUrl('example.com/a')).toBe(true);
+  expect(isSchemelessUrl('  example.com/a  ')).toBe(true);
+  expect(isSchemelessUrl('example.com')).toBe(false);
+  expect(isSchemelessUrl('example.com/')).toBe(false);
+  expect(isSchemelessUrl('@example.com/a')).toBe(false);
+  expect(isSchemelessUrl('example.com/a b')).toBe(false);
+  expect(isSchemelessUrl('alice.bsky.social')).toBe(false);
+  expect(isSchemelessUrl('https://example.com/a')).toBe(false);
+});
+
 const whatsapp: LinkFieldType = {
   id: '1',
   name: 'WhatsApp',
@@ -138,6 +152,121 @@ test('resolveOnlineServiceLink URL-encodes the substituted handle', () => {
 test('resolveOnlineServiceLink returns null for a matched type with an empty protocol (e.g. Discord)', () => {
   const link = resolveOnlineServiceLink({ service: 'Discord', user: 'alice#1234' }, [noTemplate]);
   expect(link).toBeNull();
+});
+
+// The shared cross-platform vector table (#3904): web, Android and the
+// backend vCard exporter all assert the same data so link matching cannot
+// drift between clients.
+interface SharedLinkVector {
+  name: string;
+  types: { name: string; protocol: string; position: number }[];
+  row: { service: string; user: string; uri: string };
+  expectUrl: string | null;
+}
+
+const sharedLinkVectors = linkTypeVectors as SharedLinkVector[];
+
+function vectorType(
+  type: { name: string; protocol: string; position: number },
+  index: number,
+): LinkFieldType {
+  return {
+    id: `vector-${index}`,
+    name: type.name,
+    protocol: type.protocol,
+    category: 'other',
+    is_default: false,
+    position: type.position,
+    created_at: '',
+    updated_at: '',
+  };
+}
+
+test.each(sharedLinkVectors)('shared link-type vector: $name', (vector) => {
+  const types = vector.types.map(vectorType);
+  expect(resolveOnlineServiceLink(vector.row, types)).toBe(vector.expectUrl);
+});
+
+test('matchLinkFieldType normalizes casing, whitespace and one leading @, and applies aliases', () => {
+  const xTwitter: LinkFieldType = {
+    ...whatsapp,
+    id: 'x',
+    name: 'X/Twitter',
+    protocol: 'https://x.com/{value}',
+    category: 'social',
+    position: 11,
+  };
+  const blueSky: LinkFieldType = {
+    ...whatsapp,
+    id: 'bsky',
+    name: 'BlueSky',
+    protocol: 'https://bsky.app/profile/{value}',
+    category: 'social',
+    position: 12,
+  };
+  const instagram: LinkFieldType = {
+    ...whatsapp,
+    id: 'ig',
+    name: 'Instagram',
+    protocol: 'https://instagram.com/{value}',
+    category: 'social',
+    position: 13,
+  };
+  const types = [xTwitter, blueSky, instagram];
+
+  expect(matchLinkFieldType('  @TWITTER ', types)).toBe(xTwitter);
+  expect(matchLinkFieldType('X/Twitter', types)).toBe(xTwitter);
+  expect(matchLinkFieldType('x.com', types)).toBe(xTwitter);
+  expect(matchLinkFieldType('twitter.com', types)).toBe(xTwitter);
+  expect(matchLinkFieldType('bsky', types)).toBe(blueSky);
+  expect(matchLinkFieldType('ig', types)).toBe(instagram);
+  expect(matchLinkFieldType('', types)).toBeUndefined();
+  expect(matchLinkFieldType(undefined, types)).toBeUndefined();
+});
+
+test('matchLinkFieldType skips empty registry names and falls back to the lowest position', () => {
+  const empty: LinkFieldType = { ...whatsapp, id: 'empty', name: '', position: 0 };
+  const high: LinkFieldType = {
+    ...whatsapp,
+    id: 'high',
+    name: 'X/Twitter',
+    protocol: 'https://x.com/{value}',
+    category: 'social',
+    position: 5,
+  };
+  const low: LinkFieldType = {
+    ...whatsapp,
+    id: 'low',
+    name: 'Twitter/Other',
+    protocol: 'https://segment.example/{value}',
+    category: 'social',
+    position: 1,
+  };
+
+  expect(matchLinkFieldType('Twitter', [empty, high, low])).toBe(low);
+});
+
+test('resolveOnlineServiceLink treats a bare handle in uri as a handle only when user is empty', () => {
+  const instagram: LinkFieldType = {
+    ...whatsapp,
+    id: 'ig',
+    name: 'Instagram',
+    protocol: 'https://instagram.com/{value}',
+    category: 'social',
+    position: 13,
+  };
+  expect(
+    resolveOnlineServiceLink({ service: 'Instagram', uri: '@alice', user: '' }, [instagram]),
+  ).toBe('https://instagram.com/alice');
+  expect(
+    resolveOnlineServiceLink({ service: 'Instagram', uri: ' alice ', user: '' }, [instagram]),
+  ).toBe('https://instagram.com/alice');
+  expect(resolveOnlineServiceLink({ uri: 'https://example.com/p' }, [instagram])).toBe(
+    'https://example.com/p',
+  );
+  expect(
+    resolveOnlineServiceLink({ service: 'Instagram', uri: 'javascript:alert(1)' }, [instagram]),
+  ).toBeNull();
 });
 
 test('resolveOnlineServiceLink returns null when nothing matches and there is no URI', () => {

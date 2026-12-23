@@ -4,11 +4,12 @@ import (
 	"context"
 	"encoding/json"
 	"reflect"
+	"strings"
 
 	"gorm.io/gorm/schema"
 )
 
-// GORM serializer integration. Two serializers are registered:
+// GORM serializer integration. Three serializers are registered:
 //
 //   - "encrypted": for plain string columns (HowWeMet, life_events.description,
 //     reminders.message, gifts.notes, audit before_snapshot, sync-conflict
@@ -18,8 +19,14 @@ import (
 //     then json-unmarshals, matching the built-in "json" serializer's NULL and
 //     "null" handling exactly so the schema change is transparent to every
 //     existing caller.
+//   - "encryptedjsonpassthrough": for a mixed column that holds BOTH plaintext
+//     JSON and prefixed ciphertext rows (field_values.value: only secret
+//     definitions are sealed by FieldValue.BeforeSave). Scan decrypts prefixed
+//     ciphertext and otherwise decodes plaintext JSON exactly as "json" does;
+//     Value writes whatever the hook decided (prefixed ciphertext verbatim,
+//     plaintext JSON marshalled), never encrypting on its own.
 //
-// Both run on every GORM read and write path, including db.Raw().Scan() into
+// All run on every GORM read and write path, including db.Raw().Scan() into
 // model-shaped structs (the search service does this) — GORM resolves the
 // serializer by name at schema-parse time and applies it in field.Set. When
 // the layer is not armed (tests, pre-key deployments), Encrypt/Decrypt pass
@@ -28,6 +35,7 @@ import (
 func init() {
 	schema.RegisterSerializer("encrypted", encryptedSerializer{})
 	schema.RegisterSerializer("encryptedjson", encryptedJSONSerializer{})
+	schema.RegisterSerializer("encryptedjsonpassthrough", encryptedJSONPassthroughSerializer{})
 }
 
 // encryptedSerializer encrypts a plain string column at rest.
@@ -102,6 +110,60 @@ func (encryptedJSONSerializer) Value(ctx context.Context, field *schema.Field, d
 		return nil, nil
 	}
 	return Encrypt(string(result))
+}
+
+// encryptedJSONPassthroughSerializer is the mixed plaintext/ciphertext serial
+// form of the json serializer, used by field_values.value (issue #3728). The
+// FieldValue.BeforeSave hook decides whether a value is secret and stores
+// either plaintext JSON or ciphertext in the field; this serializer never
+// chooses, and its Scan transparently decrypts a prefixed value (Decrypt passes
+// unprefixed JSON through unchanged).
+type encryptedJSONPassthroughSerializer struct{}
+
+func (encryptedJSONPassthroughSerializer) Scan(ctx context.Context, field *schema.Field, dst reflect.Value, dbValue interface{}) error {
+	// Decrypt already passes unprefixed plaintext JSON through unchanged, so
+	// the existing encrypted-json Scan has exactly the required read semantics.
+	return encryptedJSONSerializer{}.Scan(ctx, field, dst, dbValue)
+}
+
+func (encryptedJSONPassthroughSerializer) Value(ctx context.Context, field *schema.Field, dst reflect.Value, fieldValue interface{}) (interface{}, error) {
+	// The hook has already sealed secret values into prefixed ciphertext stored
+	// in the RawMessage; ciphertext is not valid JSON, so return it verbatim
+	// instead of handing it to json.Marshal.
+	if raw, ok := prefixedValue(fieldValue); ok {
+		return raw, nil
+	}
+	result, err := json.Marshal(fieldValue)
+	if err != nil {
+		return nil, err
+	}
+	if string(result) == "null" {
+		if field.TagSettings["NOT NULL"] != "" {
+			return "", nil
+		}
+		return nil, nil
+	}
+	return string(result), nil
+}
+
+// prefixedValue returns a string form of fieldValue when it already carries
+// the at-rest ciphertext prefix.
+func prefixedValue(fieldValue interface{}) (string, bool) {
+	switch v := fieldValue.(type) {
+	case json.RawMessage:
+		if strings.HasPrefix(string(v), ciphertextPrefix) {
+			return string(v), true
+		}
+	case []byte:
+		if strings.HasPrefix(string(v), ciphertextPrefix) {
+			return string(v), true
+		}
+	case string:
+		if strings.HasPrefix(v, ciphertextPrefix) {
+			return v, true
+		}
+	}
+	return "", false
 }
 
 // dbString normalizes the value the driver hands back to a string. GORM

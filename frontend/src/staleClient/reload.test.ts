@@ -69,6 +69,7 @@ function fakeRegistration(overrides: Partial<FakeRegistration>): FakeRegistratio
 
 function stubEnvironment(registration: FakeRegistration | null) {
   const reload = vi.fn();
+  const timeouts: Array<{ fn: () => void; ms?: number }> = [];
   let stored: string | null = null;
 
   vi.stubGlobal('navigator', {
@@ -78,7 +79,10 @@ function stubEnvironment(registration: FakeRegistration | null) {
   });
   vi.stubGlobal('window', {
     location: { reload },
-    setTimeout: (_fn: () => void, _ms?: number) => 0,
+    setTimeout: (fn: () => void, ms?: number) => {
+      timeouts.push({ fn, ms });
+      return timeouts.length;
+    },
     clearTimeout: () => {},
     sessionStorage: {
       getItem: vi.fn(() => stored),
@@ -87,7 +91,7 @@ function stubEnvironment(registration: FakeRegistration | null) {
       }),
     },
   });
-  return { reload };
+  return { reload, timeouts };
 }
 
 afterEach(() => {
@@ -112,6 +116,28 @@ describe('hasRecentlyForcedReload / markForcedReload (loop guard)', () => {
     reloadModule.markForcedReload();
     vi.advanceTimersByTime(reloadModule.RELOAD_COOLDOWN_MS);
     expect(reloadModule.hasRecentlyForcedReload()).toBe(false);
+  });
+
+  test('records the guard under a stable sessionStorage key', () => {
+    reloadModule.markForcedReload();
+    expect(window.sessionStorage.getItem('mycorrhizal:staleReload:at')).not.toBeNull();
+  });
+
+  test('falls back to the in-memory timestamp when sessionStorage throws', () => {
+    vi.stubGlobal('window', {
+      sessionStorage: {
+        getItem: () => {
+          throw new Error('blocked');
+        },
+        setItem: () => {
+          throw new Error('blocked');
+        },
+      },
+    });
+
+    reloadModule.markForcedReload();
+
+    expect(reloadModule.hasRecentlyForcedReload()).toBe(true);
   });
 });
 
@@ -139,6 +165,19 @@ describe('forceReloadToCurrentBuild', () => {
     // stale cache. applyUpdate does the SKIP_WAITING + controllerchange dance.
     expect(reload).not.toHaveBeenCalled();
     expect(applyUpdate).toHaveBeenCalledTimes(1);
+  });
+
+  test('schedules a fallback plain reload when a waiting worker stalls', async () => {
+    const { reload, timeouts } = stubEnvironment(
+      fakeRegistration({ waiting: fakeWorker('installed') }),
+    );
+
+    await reloadModule.forceReloadToCurrentBuild();
+
+    expect(timeouts).toHaveLength(1);
+    expect(timeouts[0].ms).toBe(10_000);
+    timeouts[0].fn();
+    expect(reload).toHaveBeenCalledTimes(1);
   });
 
   test('asks the browser for a new worker when none is installing or waiting yet', async () => {

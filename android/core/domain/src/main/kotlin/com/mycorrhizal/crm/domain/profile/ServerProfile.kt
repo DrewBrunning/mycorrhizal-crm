@@ -32,7 +32,14 @@ data class ServerProfile(
      * a read-only archive — browsable, every write blocked — until the user
      * deletes it. Always false for a Remote profile.
      */
-    val archived: Boolean = false
+    val archived: Boolean = false,
+    /**
+     * Issue #3453: the numeric id of the user last signed in on this profile.
+     * Non-secret; kept across a session EXPIRY so the unsynced outbox can be
+     * tagged with its owner even after a process restart, and dropped on an
+     * explicit sign-out.
+     */
+    val lastUserId: Int? = null
 ) {
     /** The remote origin, or null for a [ServerProfileKind.Local] profile. */
     val remoteUrl: String? get() = (kind as? ServerProfileKind.Remote)?.url

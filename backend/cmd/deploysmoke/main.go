@@ -18,6 +18,7 @@
 //   - create/refetch contact: the neutral Card round-trips through SQLite.
 //   - attach file: ATTACHMENTS_DIR exists and is writable by the app user.
 //   - upload photo: PROFILE_PHOTO_DIR exists and is writable by the app user.
+//   - upload gallery image: IMAGES_DIR exists and is writable by the app user.
 //   - search: the FTS index and its triggers were created on the empty DB.
 //   - export: the shared exporter path plus a JWT-authed read.
 //
@@ -142,17 +143,19 @@ var steps = []step{
 	{"relate-contact", (*smokeRun).relateContact},
 	{"attach-file", (*smokeRun).attachFile},
 	{"upload-photo", (*smokeRun).uploadPhoto},
+	{"upload-gallery-image", (*smokeRun).uploadGalleryImage},
 	{"search-contact", (*smokeRun).searchContact},
 	{"export", (*smokeRun).exportAndReadBack},
 	{"refetch-fields", (*smokeRun).refetchAndAssertFields},
 	// The checks below exercise the shipped nginx layer specifically — no Go
 	// test in this repo sees nginx (httptest hits the Gin router directly), so
 	// a proxy-config regression is invisible everywhere else.
-	{"export-loss-header", (*smokeRun).exportLossHeaderThroughProxy}, // issue #863
-	{"import-body-limit", (*smokeRun).importBodyLimitOwnedByApp},     // issue #876
-	{"wellknown-discovery", (*smokeRun).wellKnownDiscoveryRelative},  // issue #865
-	{"assetlinks-not-spa", (*smokeRun).assetLinksReachesBackend},     // ADR 0034 / issue #1293
-	{"mcp-endpoint", (*smokeRun).mcpReachesBackend},                  // issue #1441
+	{"export-loss-header", (*smokeRun).exportLossHeaderThroughProxy},    // issue #863
+	{"import-body-limit", (*smokeRun).importBodyLimitOwnedByApp},        // issue #876
+	{"wellknown-discovery", (*smokeRun).wellKnownDiscoveryRelative},     // issue #865
+	{"assetlinks-not-spa", (*smokeRun).assetLinksReachesBackend},        // ADR 0034 / issue #1293
+	{"oauth-metadata-not-spa", (*smokeRun).oauthMetadataReachesBackend}, // issue #3440 (RFC 8414)
+	{"mcp-endpoint", (*smokeRun).mcpReachesBackend},                     // issue #1441
 }
 
 // smokeLossyCRM is the CRM-envelope the smoke contact carries. Each field is a
@@ -408,6 +411,39 @@ func (r *smokeRun) uploadPhoto() error {
 	}
 	if _, _, err := image.Decode(bytes.NewReader(got)); err != nil {
 		return fmt.Errorf("GET .../profile_picture: response is not a decodable image (%d bytes): %w", len(got), err)
+	}
+	return nil
+}
+
+// uploadGalleryImage uploads a real PNG into the contact's gallery and reads
+// the stored full variant back. A failure here on a fresh install is almost
+// always IMAGES_DIR missing or not writable by the non-root app user (issue
+// #3956).
+func (r *smokeRun) uploadGalleryImage() error {
+	body, err := r.postMultipart(
+		fmt.Sprintf("/api/v1/contacts/%d/images", r.contactID),
+		"file", "deploysmoke-gallery.png", smokePNG,
+		"check IMAGES_DIR exists and is writable by the app user",
+		http.StatusCreated,
+	)
+	if err != nil {
+		return err
+	}
+	var out struct {
+		Image struct {
+			ID uint `json:"id"`
+		} `json:"image"`
+	}
+	if err := json.Unmarshal(body, &out); err != nil || out.Image.ID == 0 {
+		return fmt.Errorf("POST .../images: no image id in %q: %v", truncate(body, 300), err)
+	}
+
+	got, err := r.getOK(fmt.Sprintf("/api/v1/contacts/%d/images/%d/file", r.contactID, out.Image.ID))
+	if err != nil {
+		return err
+	}
+	if _, _, err := image.Decode(bytes.NewReader(got)); err != nil {
+		return fmt.Errorf("GET .../images/%d/file: response is not a decodable image (%d bytes): %w", out.Image.ID, len(got), err)
 	}
 	return nil
 }
@@ -686,6 +722,66 @@ func (r *smokeRun) assetLinksReachesBackend() error {
 		return nil
 	default:
 		return fmt.Errorf("GET %s: status %d, want 404 (feature off) or 200 JSON (feature on) — no redirects", path, resp.StatusCode)
+	}
+}
+
+// oauthMetadataReachesBackend pins issue #3440: the all-in-one image's nginx
+// must forward /.well-known/oauth-authorization-server (RFC 8414 metadata for
+// the RFC 8628 device flow) to the backend. Without that exact-match location
+// the SPA fallback answers 200 text/html, which a device-flow client would
+// fail to parse. The smoke stack runs on http, where the backend answers 404
+// (no https issuer); an https install gets 200 JSON whose device and token
+// endpoints sit on the issuer's own origin. A redirect, an HTML body or any
+// other status is a regression.
+func (r *smokeRun) oauthMetadataReachesBackend() error {
+	const path = "/.well-known/oauth-authorization-server"
+	noRedirect := &http.Client{
+		Jar:     r.client.Jar,
+		Timeout: 30 * time.Second,
+		CheckRedirect: func(*http.Request, []*http.Request) error {
+			return http.ErrUseLastResponse
+		},
+	}
+	req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, r.baseURL+path, nil)
+	if err != nil { // # pragma: no cover — a constant path on a validated base URL always builds
+		return fmt.Errorf("GET %s: %w", path, err)
+	}
+	resp, err := noRedirect.Do(req)
+	if err != nil {
+		return fmt.Errorf("GET %s: %w", path, err)
+	}
+	defer resp.Body.Close()
+	body, err := io.ReadAll(resp.Body)
+	if err != nil { // # pragma: no cover — the test servers always send a complete body
+		return fmt.Errorf("GET %s: read body: %w", path, err)
+	}
+	switch resp.StatusCode {
+	case http.StatusNotFound:
+		return nil // no https issuer: the backend's own 404, not the SPA's index.html
+	case http.StatusOK:
+		mt, _, _ := mime.ParseMediaType(resp.Header.Get("Content-Type"))
+		if mt != "application/json" {
+			return fmt.Errorf("GET %s: 200 with Content-Type %q, want application/json — nginx is serving the SPA's index.html, not proxying to the backend: %s", path, mt, truncate(body, 120))
+		}
+		var md struct {
+			Issuer      string `json:"issuer"`
+			DeviceAuthz string `json:"device_authorization_endpoint"`
+			Token       string `json:"token_endpoint"`
+		}
+		if err := json.Unmarshal(body, &md); err != nil {
+			return fmt.Errorf("GET %s: body is not a JSON object: %s", path, truncate(body, 200))
+		}
+		if md.Issuer == "" || md.DeviceAuthz == "" || md.Token == "" {
+			return fmt.Errorf("GET %s: metadata lacks issuer, device_authorization_endpoint or token_endpoint: %s", path, truncate(body, 200))
+		}
+		for _, ep := range []string{md.DeviceAuthz, md.Token} {
+			if !strings.HasPrefix(ep, md.Issuer+"/") {
+				return fmt.Errorf("GET %s: endpoint %s is not on the issuer %s", path, ep, md.Issuer)
+			}
+		}
+		return nil
+	default:
+		return fmt.Errorf("GET %s: status %d, want 404 (no https issuer) or 200 JSON — no redirects", path, resp.StatusCode)
 	}
 }
 

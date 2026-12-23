@@ -1,10 +1,13 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter } from 'react-router';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { expectNoA11yViolations } from './testSupport/axe';
+import { silenceAppConsoleErrors } from './testSupport/consoleErrors';
 import './i18n/config';
 import type { Activity } from './api/activities';
 import { ApiError } from './api/client';
 import { DateFormatProvider } from './DateFormatProvider';
+import NetworkPage from './NetworkPage';
 import type { GraphData, GraphNode } from './types/graph';
 
 // NetworkGraph renders to a canvas via react-force-graph-2d, which is out of
@@ -160,7 +163,7 @@ test('handleActivityNodeClick fetches the activity and opens the edit dialog', a
 });
 
 test('handleActivityNodeClick logs and does not open the dialog when the fetch fails', async () => {
-  const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const consoleError = silenceAppConsoleErrors();
   getActivity.mockRejectedValueOnce(new Error('not found'));
 
   await renderPage();
@@ -219,7 +222,7 @@ test('handleActivitySave does nothing when the title has been cleared', async ()
 });
 
 test('handleActivitySave logs on a failed update and leaves the dialog open', async () => {
-  const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const consoleError = silenceAppConsoleErrors();
   updateActivity.mockRejectedValueOnce(new Error('server down'));
 
   await renderPage();
@@ -304,7 +307,7 @@ test('saving an activity keeps its attendees as contact_ids', async () => {
 });
 
 test('a non-412 failure on activity delete logs and leaves the dialog open', async () => {
-  const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const consoleError = silenceAppConsoleErrors();
   vi.spyOn(window, 'confirm').mockReturnValue(true);
   deleteActivity.mockRejectedValueOnce(new Error('server down'));
 
@@ -523,4 +526,54 @@ test('the entities toggle starts off and turns on include_entities', async () =>
   expect(useGraphEntityCalls.every((v) => v === false)).toBe(true);
   fireEvent.click(toggle);
   expect(useGraphEntityCalls[useGraphEntityCalls.length - 1]).toBe(true);
+});
+
+// #3844: Network is one of the three Contacts views; the switcher lives in the
+// page header and marks Network current.
+function LocationProbe() {
+  const location = useLocation();
+  return <div data-testid="location">{location.pathname + location.search}</div>;
+}
+
+function renderNetworkAt(initialEntry = '/network') {
+  return render(
+    <DateFormatProvider>
+      <MemoryRouter initialEntries={[initialEntry]}>
+        <Routes>
+          <Route path="/network" element={<NetworkPage />} />
+          <Route path="*" element={<LocationProbe />} />
+        </Routes>
+      </MemoryRouter>
+    </DateFormatProvider>,
+  );
+}
+
+test('the page-header view switcher links List, Network and Map with Network current', async () => {
+  renderNetworkAt();
+
+  const header = screen.getByTestId('page-header');
+  const group = within(header).getByRole('group', { name: 'People views' });
+  const list = within(group).getByRole('link', { name: 'List' });
+  const network = within(group).getByRole('link', { name: 'Network' });
+  const map = within(group).getByRole('link', { name: 'Map' });
+  expect(list).toHaveAttribute('href', '/contacts');
+  expect(list).not.toHaveAttribute('aria-current');
+  expect(network).toHaveAttribute('href', '/network');
+  expect(network).toHaveAttribute('aria-current', 'page');
+  expect(map).toHaveAttribute('href', '/map');
+  expect(map).not.toHaveAttribute('aria-current');
+  for (const link of [list, network, map]) expect(link).not.toHaveAttribute('aria-pressed');
+
+  await expectNoA11yViolations();
+});
+
+test('choosing List and Map from Network navigates to their routes', async () => {
+  renderNetworkAt();
+  fireEvent.click(screen.getByRole('link', { name: 'List' }));
+  await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/contacts'));
+
+  cleanup();
+  renderNetworkAt();
+  fireEvent.click(screen.getByRole('link', { name: 'Map' }));
+  await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/map'));
 });

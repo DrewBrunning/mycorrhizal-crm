@@ -35,14 +35,9 @@ export default defineConfig({
       // icons) and is linked from index.html directly -- let the plugin not
       // generate a competing one.
       manifest: false,
-      // The app legitimately ships the entire @mdi/js icon set (2.7MB): the
-      // free-text link-field-type icon input (T43) does a dynamic lookup
-      // against the namespace import, so it cannot be tree-shaken. Workbox's
-      // default 2MiB precache limit would fail the build on that one chunk
-      // (vite-plugin-pwa defaults throwMaximumFileSizeToCacheInBytes to true,
-      // unlike workbox-build's warn-only default that CRA used). Raise it to
-      // cover the largest chunk with headroom rather than drop it from the
-      // precache, which would break offline/Web Push.
+      // Keep headroom above Workbox's default 2MiB precache limit rather than
+      // drop a large emitted chunk from the precache, which would break
+      // offline/Web Push.
       injectManifest: {
         maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
         // Issue #1777: workbox's default `**/*.{js,wasm,css,html}` misses the
@@ -100,7 +95,7 @@ export default defineConfig({
         // package names against the same groups.
         manualChunks(id) {
           // #2448: lazy-loading the entity pages (even as one chunk) makes the bundler
-          // hoist the shared core, five locales included, into an anonymous
+          // hoist the shared core, six locales included, into an anonymous
           // "errorHandler" chunk over the new-chunk gate. Naming the locales chunk
           // keeps that core split stable (index drops ~290 KiB gzip); the files are
           // still loaded eagerly, since i18n initialises synchronously.

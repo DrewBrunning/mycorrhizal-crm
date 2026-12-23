@@ -143,6 +143,10 @@ func (s *stubServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		s.postAttachment(w, r)
 	case r.Method == http.MethodGet && strings.HasPrefix(p, "/api/v1/attachments/") && strings.HasSuffix(p, "/download"):
 		s.getAttachment(w)
+	case r.Method == http.MethodPost && strings.HasSuffix(p, "/images"):
+		s.postGalleryImage(w, r)
+	case r.Method == http.MethodGet && strings.Contains(p, "/images/") && strings.HasSuffix(p, "/file"):
+		s.getGalleryImage(w)
 	case r.Method == http.MethodGet && strings.HasPrefix(p, "/api/v1/contacts/"):
 		s.refetch(w)
 	case r.Method == http.MethodPost && p == "/api/v1/relationship-edges":
@@ -186,6 +190,8 @@ func (s *stubServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		s.wellKnown(w, "/caldav/")
 	case r.Method == http.MethodGet && p == "/.well-known/assetlinks.json":
 		s.assetLinks(w)
+	case r.Method == http.MethodGet && p == "/.well-known/oauth-authorization-server":
+		s.oauthMetadata(w)
 	case r.Method == http.MethodPost && p == "/mcp":
 		s.mcp(w)
 	default:
@@ -293,6 +299,39 @@ func (s *stubServer) getPhoto(w http.ResponseWriter) {
 	case "photo-download-code":
 		w.WriteHeader(http.StatusInternalServerError)
 	case "photo-notimage":
+		_, _ = w.Write([]byte("this is not an image at all"))
+	default:
+		w.Header().Set("Content-Type", "image/png")
+		_, _ = w.Write(smokePNG)
+	}
+}
+
+func (s *stubServer) postGalleryImage(w http.ResponseWriter, r *http.Request) {
+	switch s.fault {
+	case "gallery-code":
+		w.WriteHeader(http.StatusInternalServerError)
+		return
+	case "gallery-garbage":
+		w.WriteHeader(http.StatusCreated)
+		_, _ = w.Write([]byte("not json"))
+		return
+	case "gallery-noid":
+		w.WriteHeader(http.StatusCreated)
+		_, _ = w.Write([]byte(`{"image":{}}`))
+		return
+	}
+	if f, _, err := r.FormFile("file"); err == nil {
+		_ = f.Close()
+	}
+	w.WriteHeader(http.StatusCreated)
+	_, _ = w.Write([]byte(`{"image":{"id":9}}`))
+}
+
+func (s *stubServer) getGalleryImage(w http.ResponseWriter) {
+	switch s.fault {
+	case "gallery-download-code":
+		w.WriteHeader(http.StatusInternalServerError)
+	case "gallery-notimage":
 		_, _ = w.Write([]byte("this is not an image at all"))
 	default:
 		w.Header().Set("Content-Type", "image/png")
@@ -433,6 +472,39 @@ func (s *stubServer) assetLinks(w http.ResponseWriter) {
 	}
 }
 
+// oauthMetadata models GET /.well-known/oauth-authorization-server (RFC 8414
+// metadata for the RFC 8628 device flow, issue #3440). The default is the
+// backend's 404 for a non-https FRONTEND_URL (the smoke stack); the
+// "oauthmeta-enabled" fault is the https 200 JSON; the rest are the
+// misconfigurations the step must catch.
+func (s *stubServer) oauthMetadata(w http.ResponseWriter) {
+	const good = `{"issuer":"https://crm.example.com","device_authorization_endpoint":"https://crm.example.com/api/v1/device-auth","token_endpoint":"https://crm.example.com/api/v1/device-auth/token","grant_types_supported":["urn:ietf:params:oauth:grant-type:device_code"],"response_types_supported":[],"token_endpoint_auth_methods_supported":["none"],"scopes_supported":["api:read"]}`
+	switch s.fault {
+	case "oauthmeta-enabled":
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		_, _ = w.Write([]byte(good))
+	case "oauthmeta-spa":
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		_, _ = w.Write([]byte("<!doctype html><html></html>"))
+	case "oauthmeta-redirect":
+		w.Header().Set("Location", "/somewhere")
+		w.WriteHeader(http.StatusMovedPermanently)
+	case "oauthmeta-500":
+		w.WriteHeader(http.StatusInternalServerError)
+	case "oauthmeta-notjson":
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte("{not json"))
+	case "oauthmeta-noendpoint":
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"issuer":"https://crm.example.com","token_endpoint":"https://crm.example.com/api/v1/device-auth/token"}`))
+	case "oauthmeta-foreign-endpoint":
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"issuer":"https://crm.example.com","device_authorization_endpoint":"https://evil.example.net/api/v1/device-auth","token_endpoint":"https://crm.example.com/api/v1/device-auth/token"}`))
+	default:
+		w.WriteHeader(http.StatusNotFound)
+	}
+}
+
 // mcp models POST /mcp behind the shipped nginx (issue #1441). The default is a
 // healthy MCP tools/list result; the faults model the misconfigurations the
 // step must catch (the SPA answering instead of the backend, the go-sdk
@@ -517,6 +589,29 @@ func (s *stubServer) refetch(w http.ResponseWriter) {
 	_ = json.NewEncoder(w).Encode(map[string]any{"card": card})
 }
 
+// TestSteps_UploadGalleryImageAfterPhoto pins a clean-install gallery-image
+// upload as part of the smoke workflow (issue #3956): the image's IMAGES_DIR
+// must exist and be writable by the non-root app user, exactly like the
+// profile-photo and attachment steps.
+func TestSteps_UploadGalleryImageAfterPhoto(t *testing.T) {
+	idx := func(name string) int {
+		for i, s := range steps {
+			if s.name == name {
+				return i
+			}
+		}
+		return -1
+	}
+	photo := idx("upload-photo")
+	gallery := idx("upload-gallery-image")
+	if gallery < 0 {
+		t.Fatal("deploysmoke steps do not include upload-gallery-image")
+	}
+	if photo < 0 || gallery < photo {
+		t.Fatalf("upload-gallery-image (index %d) must follow upload-photo (index %d)", gallery, photo)
+	}
+}
+
 func TestRun_HappyPath(t *testing.T) {
 	srv := newStubServer(t, "")
 	defer srv.Close()
@@ -529,6 +624,16 @@ func TestRun_HappyPath(t *testing.T) {
 // default stub above is the feature-off 404.
 func TestRun_AssetLinksEnabledPasses(t *testing.T) {
 	srv := newStubServer(t, "assetlinks-enabled")
+	defer srv.Close()
+	if err := run(smokeConfig{baseURL: srv.URL}); err != nil {
+		t.Fatalf("run() = %v, want nil", err)
+	}
+}
+
+// An https instance's backend (200 metadata JSON) passes the RFC 8414 step;
+// the default stub above is the non-https 404.
+func TestRun_OAuthMetadataEnabledPasses(t *testing.T) {
+	srv := newStubServer(t, "oauthmeta-enabled")
 	defer srv.Close()
 	if err := run(smokeConfig{baseURL: srv.URL}); err != nil {
 		t.Fatalf("run() = %v, want nil", err)
@@ -577,6 +682,11 @@ func TestRun_StepFailures(t *testing.T) {
 		{"photo-code", "upload-photo"},
 		{"photo-download-code", "upload-photo"},
 		{"photo-notimage", "upload-photo"},
+		{"gallery-code", "upload-gallery-image"},
+		{"gallery-garbage", "upload-gallery-image"},
+		{"gallery-noid", "upload-gallery-image"},
+		{"gallery-download-code", "upload-gallery-image"},
+		{"gallery-notimage", "upload-gallery-image"},
 		{"search-code", "search-contact"},
 		{"search-garbage", "search-contact"},
 		{"search-nomatch", "search-contact"},
@@ -609,6 +719,12 @@ func TestRun_StepFailures(t *testing.T) {
 		{"assetlinks-notjson", "assetlinks-not-spa"},
 		{"assetlinks-empty", "assetlinks-not-spa"},
 		{"assetlinks-wrongshape", "assetlinks-not-spa"},
+		{"oauthmeta-spa", "oauth-metadata-not-spa"},
+		{"oauthmeta-redirect", "oauth-metadata-not-spa"},
+		{"oauthmeta-500", "oauth-metadata-not-spa"},
+		{"oauthmeta-notjson", "oauth-metadata-not-spa"},
+		{"oauthmeta-noendpoint", "oauth-metadata-not-spa"},
+		{"oauthmeta-foreign-endpoint", "oauth-metadata-not-spa"},
 		{"mcp-spa-html", "mcp-endpoint"},
 		{"mcp-forbidden", "mcp-endpoint"},
 		{"mcp-nonjson", "mcp-endpoint"},
@@ -672,6 +788,7 @@ func TestNginxSteps_TransportError(t *testing.T) {
 		{"import-body-limit", (*smokeRun).importBodyLimitOwnedByApp},
 		{"wellknown-discovery", (*smokeRun).wellKnownDiscoveryRelative},
 		{"assetlinks-not-spa", (*smokeRun).assetLinksReachesBackend},
+		{"oauth-metadata-not-spa", (*smokeRun).oauthMetadataReachesBackend},
 		{"mcp-endpoint", (*smokeRun).mcpReachesBackend},
 	}
 	for _, s := range steps {

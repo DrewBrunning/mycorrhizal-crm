@@ -11,6 +11,7 @@ import (
 	"mycorrhizal/internal/dbtest"
 	"mycorrhizal/models"
 	"mycorrhizal/monica"
+	"mycorrhizal/services"
 
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
@@ -121,6 +122,48 @@ func TestGetMonicaImportStatus_MissingSessionIDIs400(t *testing.T) {
 	w := httptest.NewRecorder()
 	router.ServeHTTP(w, req)
 	mzErrorField(t, w, http.StatusBadRequest, "MISSING_FIELD", "session_id")
+}
+
+// TestConnectMonicaImport_SessionCapIsPerUser mirrors the Meerkat cap test:
+// once one user holds MaxMonicaImportSessionsPerUser live sessions a further
+// connect is 429, while a second user's sessions neither count toward that cap
+// nor prevent the second user from connecting.
+func TestConnectMonicaImport_SessionCapIsPerUser(t *testing.T) {
+	monica.DisableRateLimitForTesting()
+	srv := mockMonicaAPI(t)
+	defer srv.Close()
+
+	gin.SetMode(gin.ReleaseMode)
+	db := dbtest.New(t)
+	var currentUser uint = 1
+	router := gin.New()
+	router.Use(func(c *gin.Context) {
+		c.Set("db", db)
+		c.Set("userID", currentUser)
+		c.Next()
+	})
+	registerImportRoutes(router, &config.Config{ProfilePhotoDir: t.TempDir()})
+
+	body := models.MonicaConnectRequest{BaseURL: srv.URL, APIToken: "good"}
+	connect := func() *httptest.ResponseRecorder {
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, newJSONRequest(t, "/contacts/import/monica/connect", body))
+		return w
+	}
+
+	for i := 0; i < services.MaxMonicaImportSessionsPerUser; i++ {
+		require.Equal(t, http.StatusOK, connect().Code)
+	}
+
+	// The second user's session is independent of the first user's cap.
+	currentUser = 2
+	require.Equal(t, http.StatusOK, connect().Code)
+
+	currentUser = 1
+	w := connect()
+	mzErrorCode(t, w, http.StatusTooManyRequests, "RATE_LIMIT_EXCEEDED")
+	assert.Contains(t, w.Body.String(), `"reason_code":"import_session_limit"`)
+	mzAssertNoImportWrites(t, db)
 }
 
 func TestConnectMonicaImport_SessionCapReturns429(t *testing.T) {

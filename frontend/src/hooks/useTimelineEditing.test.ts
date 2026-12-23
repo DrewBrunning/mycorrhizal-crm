@@ -1,6 +1,7 @@
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { type Activity, deleteActivity, updateActivity } from '../api/activities';
+import { silenceAppConsoleErrors } from '../testSupport/consoleErrors';
 import '../i18n/config';
 import { ApiError } from '../api/client';
 import { getAllContacts } from '../api/contacts';
@@ -30,7 +31,7 @@ vi.mock('../api/activities', async (importOriginal) => {
 });
 
 beforeEach(() => {
-  vi.spyOn(console, 'error').mockImplementation(() => {});
+  silenceAppConsoleErrors();
   vi.mocked(getAllContacts).mockReset();
   vi.mocked(updateNote).mockReset();
   vi.mocked(deleteNote).mockReset();

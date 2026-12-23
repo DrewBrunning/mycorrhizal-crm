@@ -1,6 +1,46 @@
 package contactmodel
 
-import "golang.org/x/text/unicode/norm"
+import (
+	"unicode"
+	"unicode/utf8"
+
+	"golang.org/x/text/runes"
+	"golang.org/x/text/transform"
+	"golang.org/x/text/unicode/norm"
+)
+
+// combiningDiacriticals is the Unicode "Combining Diacritical Marks" block
+// (U+0300–U+036F): the accents Latin, Greek and Cyrillic letters decompose
+// into. Only these are folded — stripping every Mn mark would also delete
+// load-bearing marks of other scripts (Devanagari virama, Arabic harakat,
+// Hebrew niqqud), changing the key's meaning rather than its accent.
+var combiningDiacriticals = &unicode.RangeTable{R16: []unicode.Range16{{Lo: 0x0300, Hi: 0x036F, Stride: 1}}}
+
+// FoldDiacritics strips combining diacriticals so "Ågren" -> "Agren" and "Élise" ->
+// "Elise" (#3836). Precomposed and decomposed spellings fold identically.
+// Letters with no canonical decomposition (ł, ø, ß) are left unchanged: this
+// is fold-only, not locale collation. Display text is never folded — it only
+// feeds derived sort keys.
+func FoldDiacritics(s string) string {
+	ascii := true
+	for i := 0; i < len(s); i++ {
+		if s[i] >= utf8.RuneSelf {
+			ascii = false
+			break
+		}
+	}
+	if ascii {
+		return s
+	}
+	// A fresh chain per call: transform.Chain keeps internal buffers, so a
+	// shared one is a data race (and a slice-bounds panic) under concurrent
+	// saves. NFD, drop combining diacriticals, recompose.
+	t := transform.Chain(norm.NFD, runes.Remove(runes.In(combiningDiacriticals)), norm.NFC)
+	// The chain has no failing stage for string input, so the error is
+	// always nil and is deliberately discarded.
+	out, _, _ := transform.String(t, s)
+	return out
+}
 
 // NormalizeRecord returns a copy of r with every free-text and name string in
 // the standardized Card and CRM envelope normalized to Unicode NFC (issue

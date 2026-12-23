@@ -46,4 +46,15 @@ func TestContractFixturesMatchSpec(t *testing.T) {
 				pin.Filename, pin.Method, pin.Path, pin.Status)
 		}
 	}
+
+	// The manifest is generated from Pinned, not from a spec example, so it
+	// drifts with the registry rather than a response shape.
+	gotManifest, err := os.ReadFile(filepath.Join(fixturesDir, contractfixtures.ManifestFilename))
+	if err != nil {
+		t.Fatalf("missing generated fixture index %s: %v (regenerate with `cd backend && go run ./cmd/gencontract`)", contractfixtures.ManifestFilename, err)
+	}
+	wantManifest := contractfixtures.Manifest()
+	if string(gotManifest) != string(wantManifest) {
+		t.Errorf("%s is stale: it no longer lists the pinned fixtures — regenerate with `cd backend && go run ./cmd/gencontract`", contractfixtures.ManifestFilename)
+	}
 }

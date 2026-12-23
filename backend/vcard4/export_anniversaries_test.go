@@ -1,6 +1,7 @@
 package vcard4
 
 import (
+	"strings"
 	"testing"
 
 	"mycorrhizal/contactmodel"
@@ -52,6 +53,46 @@ func TestExport_AnniversaryDeath(t *testing.T) {
 		t.Fatalf("Export: %v", err)
 	}
 	rfctest.AssertVCardLine(t, out, "DEATHDATE", nil, "1996-04-15")
+}
+
+// TestExport_AnniversaryCalendarScale pins RFC 6474 §2.1's CALSCALE
+// parameter: a non-Gregorian partial date carries it through, while the
+// default Gregorian scale is implicit and must not be emitted.
+func TestExport_AnniversaryCalendarScale(t *testing.T) {
+	t.Parallel()
+	rec := &contactmodel.Record{Card: contactmodel.Card{
+		Anniversaries: []contactmodel.Anniversary{{
+			Kind: "birth",
+			Date: contactmodel.AnniversaryDate{Partial: &contactmodel.PartialDate{
+				Month: intPtr(3), Day: intPtr(15), CalendarScale: "chinese",
+			}},
+		}},
+	}}
+	out, _, err := Adapter{}.Export(rec)
+	if err != nil {
+		t.Fatalf("Export: %v", err)
+	}
+	rfctest.AssertVCardLine(t, out, "BDAY", map[string]string{"CALSCALE": "chinese"}, "--03-15")
+}
+
+func TestExport_AnniversaryCalendarScaleGregorianOmitted(t *testing.T) {
+	t.Parallel()
+	rec := &contactmodel.Record{Card: contactmodel.Card{
+		Anniversaries: []contactmodel.Anniversary{{
+			Kind: "birth",
+			Date: contactmodel.AnniversaryDate{Partial: &contactmodel.PartialDate{
+				Month: intPtr(3), Day: intPtr(15), CalendarScale: "gregorian",
+			}},
+		}},
+	}}
+	out, _, err := Adapter{}.Export(rec)
+	if err != nil {
+		t.Fatalf("Export: %v", err)
+	}
+	rfctest.AssertVCardLine(t, out, "BDAY", nil, "--03-15")
+	if strings.Contains(strings.ToUpper(string(out)), ParamCalscale) {
+		t.Errorf("gregorian CALSCALE must be implicit, but output contains %s:\n%s", ParamCalscale, out)
+	}
 }
 
 func TestExport_AnniversaryPlaceBirth(t *testing.T) {

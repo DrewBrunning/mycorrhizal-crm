@@ -37,6 +37,10 @@ func TestRunGeneratesAllPinnedFixtures(t *testing.T) {
 		require.NoErrorf(t, err, "%s must be written", pin.Filename)
 		require.NotEmpty(t, body)
 	}
+
+	manifest, err := os.ReadFile(filepath.Join(root, contractfixtures.FixturesDir, contractfixtures.ManifestFilename))
+	require.NoError(t, err, "the fixture index must be written")
+	require.Equal(t, contractfixtures.Manifest(), manifest)
 }
 
 // TestRunFailsOnBrokenSpec proves a spec that fails validation exits 1 (a
@@ -95,6 +99,19 @@ func TestRunFailsOnUnwritableFixture(t *testing.T) {
 	fixturesDir := filepath.Join(root, contractfixtures.FixturesDir)
 	require.NoError(t, os.MkdirAll(fixturesDir, 0o755))
 	require.NoError(t, os.Mkdir(filepath.Join(fixturesDir, contractfixtures.Pinned[0].Filename), 0o755))
+	t.Chdir(root)
+
+	require.Equal(t, 2, run())
+}
+
+// TestRunFailsOnUnwritableManifest proves the generated fixture index has the
+// same write-failure path as the response fixtures: a directory occupying its
+// filename makes WriteFile fail deterministically (EISDIR).
+func TestRunFailsOnUnwritableManifest(t *testing.T) {
+	root := fakeRepo(t)
+	fixturesDir := filepath.Join(root, contractfixtures.FixturesDir)
+	require.NoError(t, os.MkdirAll(fixturesDir, 0o755))
+	require.NoError(t, os.Mkdir(filepath.Join(fixturesDir, contractfixtures.ManifestFilename), 0o755))
 	t.Chdir(root)
 
 	require.Equal(t, 2, run())

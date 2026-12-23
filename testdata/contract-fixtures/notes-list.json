@@ -1,0 +1,37 @@
+{
+  "limit": 25,
+  "next_cursor": "",
+  "notes": [
+    {
+      "CreatedAt": "2026-12-01T18:00:00Z",
+      "DeletedAt": null,
+      "ID": 24,
+      "UpdatedAt": "2026-12-01T18:00:00Z",
+      "contact_id": 11,
+      "content": "Coffee with the fixture contact",
+      "date": "2026-12-01T18:00:00Z",
+      "revision": 3,
+      "uuid": "2b6d4c1e-9a8f-4e7d-8c3b-5a1f6c0d9e11"
+    },
+    {
+      "CreatedAt": "2026-12-02T08:00:00Z",
+      "DeletedAt": null,
+      "ID": 25,
+      "UpdatedAt": "2026-12-02T08:00:00Z",
+      "contact_id": null,
+      "content": "Unfiled fixture note",
+      "date": "2026-12-02T08:00:00Z",
+      "revision": 1,
+      "uuid": "7c2e5d3f-0b4a-4f8e-9d1c-6b2a7e8f9a0b"
+    }
+  ],
+  "sync": {
+    "full_resync": [
+      "circles"
+    ],
+    "incremental": [
+      "notes"
+    ],
+    "mode": "incremental"
+  }
+}

@@ -12,6 +12,12 @@ import (
 // GetUpcomingBirthdays fetches upcoming birthdays for a specific user
 // Returns birthdays sorted by days until birthday, with smart limits
 func GetUpcomingBirthdays(db *gorm.DB, userID uint, now time.Time) ([]models.Birthday, error) {
+	return GetUpcomingBirthdaysWithOptions(db, userID, now, BirthdayOptions{})
+}
+
+// GetUpcomingBirthdaysWithOptions is GetUpcomingBirthdays plus the opt-in
+// pet items (issue #3839). The 5/two-week cap is applied to the merged list.
+func GetUpcomingBirthdaysWithOptions(db *gorm.DB, userID uint, now time.Time, opts BirthdayOptions) ([]models.Birthday, error) {
 	currentDay := now.Format("02")
 	currentMonth := now.Format("01")
 	// Use first day of next month to avoid overflow when current day doesn't exist in next month
@@ -48,6 +54,10 @@ func GetUpcomingBirthdays(db *gorm.DB, userID uint, now time.Time) ([]models.Bir
 		Where("birthday IS NOT NULL AND birthday != ''").
 		Where(monthWindow)
 
+	// The user's birthday filter (issue #3441) is applied here, once, so the
+	// widget, the list endpoint, the daily email and the webhook agree.
+	contactQuery = applyBirthdayFilter(userID, contactQuery)
+
 	if err := contactQuery.Find(&contacts).Error; err != nil {
 		return nil, fmt.Errorf("failed to retrieve upcoming birthdays: %w", err)
 	}
@@ -79,8 +89,16 @@ func GetUpcomingBirthdays(db *gorm.DB, userID uint, now time.Time) ([]models.Bir
 		})
 	}
 
-	// Sort by days until birthday
-	slices.SortFunc(birthdays, func(a, b models.Birthday) int {
+	if opts.IncludePets {
+		pets, err := upcomingPetBirthdays(db, userID, now, opts.IncludeSensitive)
+		if err != nil {
+			return nil, err
+		}
+		birthdays = append(birthdays, pets...)
+	}
+
+	// Sort by days until birthday (stable: contacts before pets on a tie)
+	slices.SortStableFunc(birthdays, func(a, b models.Birthday) int {
 		daysA := DaysUntilBirthday(a.Birthday, now)
 		daysB := DaysUntilBirthday(b.Birthday, now)
 		return daysA - daysB
@@ -125,7 +143,9 @@ func isLeapYear(year int) bool {
 // today, wrapped forward a year. time.Date's day-overflow implements the
 // leap-day advance rule — a stored 29-Feb in a non-leap now.Year() becomes
 // 1 March, so the count is "days until the celebration (1 Mar)", and returns 0
-// on 1 March itself. Always forward-looking (never negative); malformed or
+// on 1 March itself. The wrap-forward recomputes the month/day in now.Year()+1
+// (not AddDate on the normalised date), so from 2 March 2027 a 29-Feb birthday
+// resolves to 29 February 2028, the real leap day. Always forward-looking (never negative); malformed or
 // year-less-too-short strings return the 999 sentinel. A value is never
 // zone-converted — now.Location() decides which calendar day is "today", and
 // the stored month/day is placed into it verbatim (Rule 2).
@@ -157,7 +177,11 @@ func DaysUntilBirthday(birthday string, now time.Time) int {
 	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
 
 	if birthdayThisYear.Before(today) {
-		birthdayThisYear = birthdayThisYear.AddDate(1, 0, 0)
+		// Recompute from the month/day for the next year rather than
+		// AddDate(1,0,0) on the already-normalised value: a 29-Feb that
+		// advanced to 1 March in a non-leap year must land on the real
+		// 29 February of a following leap year (issue #3450).
+		birthdayThisYear = time.Date(now.Year()+1, m.Month(), d.Day(), 0, 0, 0, 0, now.Location())
 	}
 
 	return calendarDaysBetween(today, birthdayThisYear)

@@ -162,7 +162,8 @@
       "completed": "completado"
     },
     "cadence": {
-      "every": "Cada {{days}} días",
+      "every_one": "Cada día",
+      "every_other": "Cada {{days}} días",
       "qualifying": "Cuenta para la frecuencia"
     },
     "gift": {
@@ -173,7 +174,8 @@
     },
     "occasion": {
       "anchor": "cada año el {{date}}",
-      "lead": "recordatorio {{days}} días antes",
+      "lead_one": "recordatorio {{days}} día antes",
+      "lead_other": "recordatorio {{days}} días antes",
       "inactive": "inactivo"
     },
     "value": {

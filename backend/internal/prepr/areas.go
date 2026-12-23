@@ -75,6 +75,10 @@ var Areas = []Area{
 			{Label: "frontend: biome ci", Dir: "frontend", Argv: []string{"./node_modules/.bin/biome", "ci", "."}},
 			{Label: "frontend: eslint", Dir: "frontend", Argv: []string{"yarn", "lint"}},
 			{Label: "frontend: knip", Dir: "frontend", Argv: []string{"./node_modules/.bin/knip"}},
+			// Issue #3885: the shared link-field-type icon JSON and the files it
+			// generates for web/Android; in CI the drift test runs in the
+			// Frontend (Vitest) job beside the theme generator checks.
+			{Label: "frontend: link icons drift", Dir: "", Argv: []string{"node", "--test", "scripts/link-icons/generate.test.mjs"}},
 			{Label: "frontend: build", Dir: "frontend", Argv: []string{"yarn", "build"}},
 			{Label: "frontend: bundle budget", Dir: "frontend", Argv: []string{"yarn", "budget"}},
 		}, Focused: []Command{
@@ -143,6 +147,7 @@ var Areas = []Area{
 	{Name: "carddav", Note: "the real-server CardDAV suite is CI-only and nightly (carddav-e2e.yml)"},
 	{Name: "realservers", Note: "the real-server integration contract suite is CI-only and nightly (integration-real-servers.yml)"},
 	{Name: "reference-clients", Note: "the third-party reference-client suite is CI-only and nightly (reference-clients-e2e.yml)"},
+	{Name: "apkpins", Note: "the per-platform apk pin install check is CI-only (docker-build-check.yml apk-pins; arm64 needs a native runner or QEMU): bash .github/scripts/alpine-pin-bump.sh --check Dockerfile backend/Dockerfile frontend/Dockerfile"},
 	{Name: "shell", Fast: []Command{
 		{Label: "shell: shellcheck tracked scripts (issue #1904)", Dir: "", Argv: []string{"bash", ".github/scripts/shellcheck-scripts.sh"}},
 	}},

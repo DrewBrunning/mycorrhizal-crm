@@ -36,7 +36,7 @@ func TestRelationshipEdgeDates(t *testing.T) {
 	router.GET("/relationship-edges/:id", GetRelationshipEdge)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	a := models.Contact{UserID: user.ID, Firstname: "A"}
 	b := models.Contact{UserID: user.ID, Firstname: "B"}
 	require.NoError(t, db.Create(&a).Error)
@@ -59,7 +59,7 @@ func TestRelationshipEdgeDates(t *testing.T) {
 		require.Equal(t, http.StatusBadRequest, w.Code, w.Body.String())
 		assert.Contains(t, w.Body.String(), "end_date")
 		var n int64
-		db.Model(&models.RelationshipEdge{}).Count(&n)
+		require.NoError(t, db.Model(&models.RelationshipEdge{}).Count(&n).Error)
 		assert.Zero(t, n, "a rejected create must not persist")
 	})
 	t.Run("out-of-range month and empty date are rejected", func(t *testing.T) {

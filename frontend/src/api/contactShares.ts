@@ -15,7 +15,7 @@ export interface ContactShare {
   to_user_id: number;
   contact_display_name: string;
   status: ContactShareStatus;
-  responded_at?: string;
+  responded_at?: string | null;
 }
 
 export interface ContactShareInput {

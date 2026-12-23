@@ -135,12 +135,17 @@ func (e *waEnv) register(va *virtualAuthenticator, name, token string) (*httptes
 	case len(e.codes) > 0:
 		proof = map[string]any{"code": e.codes[0]}
 		e.codes = e.codes[1:]
+	default:
+		proof = map[string]any{}
 	}
+	// Enrolment needs the account password outside the post-login window.
+	proof["current_password"] = strongPassword
 	return e.registerWith(va, name, token, proof)
 }
 
-// registerWith is register with an explicit proof (nil = none), merged into
-// the register/begin body.
+// registerWith is register with an explicit body (nil = none, which only a
+// fresh sign-in's post-login window accepts), merged into the register/begin
+// body. It adds no password: callers that need one pass current_password.
 func (e *waEnv) registerWith(va *virtualAuthenticator, name, token string, proof map[string]any) (*httptest.ResponseRecorder, map[string]*http.Cookie) {
 	e.t.Helper()
 	body := map[string]any{"name": name}
@@ -642,7 +647,7 @@ func TestWebAuthn_RegisterFailurePaths(t *testing.T) {
 	assert.Equal(t, http.StatusConflict, w.Code)
 
 	// name too long / bad JSON.
-	w, _ = e.do("POST", "/webauthn/register/begin", map[string]string{"name": strings.Repeat("x", 101)}, tok)
+	w, _ = e.do("POST", "/webauthn/register/begin", map[string]string{"current_password": strongPassword, "name": strings.Repeat("x", 101)}, tok)
 	assert.Equal(t, http.StatusBadRequest, w.Code)
 	req := sessionRequest("POST", "/webauthn/register/begin", nil, tok)
 	req.Body = http.NoBody
@@ -651,7 +656,9 @@ func TestWebAuthn_RegisterFailurePaths(t *testing.T) {
 	w2, _ := doRequest(e.router, req)
 	assert.Equal(t, http.StatusBadRequest, w2.Code)
 
-	// A begin with no body at all is fine and gets a default label.
+	// A begin with no body at all gets a default label. Only the post-login
+	// window of a fresh sign-in accepts a bodyless begin (no password).
+	tok = e.passwordLogin()
 	req = sessionRequest("POST", "/webauthn/register/begin", nil, tok)
 	req.Body = http.NoBody
 	req.ContentLength = 0
@@ -667,7 +674,7 @@ func TestWebAuthn_RegisterFailurePaths(t *testing.T) {
 
 	// Wrong challenge → 400, nothing stored.
 	tok = e.session()
-	w, _ = e.do("POST", "/webauthn/register/begin", map[string]any{"name": "x", "assertion": e.proofFrom(va, tok)["assertion"]}, tok)
+	w, _ = e.do("POST", "/webauthn/register/begin", map[string]any{"current_password": strongPassword, "name": "x", "assertion": e.proofFrom(va, tok)["assertion"]}, tok)
 	require.Equal(t, http.StatusOK, w.Code)
 	w, _ = e.do("POST", "/webauthn/register/finish", e.auth().attestation("d3JvbmctY2hhbGxlbmdl"), tok)
 	assert.Equal(t, http.StatusBadRequest, w.Code)
@@ -675,7 +682,7 @@ func TestWebAuthn_RegisterFailurePaths(t *testing.T) {
 
 	// Duplicate credential id (an authenticator ignoring excludeCredentials) →
 	// 409 from the (user_id, credential_id) natural key, not a 500.
-	w, _ = e.do("POST", "/webauthn/register/begin", map[string]any{"name": "dup", "assertion": e.proofFrom(va, tok)["assertion"]}, tok)
+	w, _ = e.do("POST", "/webauthn/register/begin", map[string]any{"current_password": strongPassword, "name": "dup", "assertion": e.proofFrom(va, tok)["assertion"]}, tok)
 	require.Equal(t, http.StatusOK, w.Code)
 	w, _ = e.do("POST", "/webauthn/register/finish", va.attestation(challengeFrom(t, w.Body.Bytes())), tok)
 	assert.Equal(t, http.StatusConflict, w.Code, w.Body.String())
@@ -686,7 +693,7 @@ func TestWebAuthn_RegisterBeginExcludesExistingCredentials(t *testing.T) {
 	e := newWAEnv(t)
 	va := e.auth()
 	_, _, session := e.enroll(va, "One", e.session())
-	w, _ := e.do("POST", "/webauthn/register/begin", e.proofFrom(va, session), session)
+	w, _ := e.do("POST", "/webauthn/register/begin", withPassword(e.proofFrom(va, session)), session)
 	require.Equal(t, http.StatusOK, w.Code)
 	var opts struct {
 		PublicKey struct {
@@ -705,7 +712,7 @@ func TestWebAuthn_OIDCUserExcluded(t *testing.T) {
 	sub := "oidc-subject"
 	require.NoError(t, e.db.Model(&models.User{}).Where("id = ?", e.user.ID).Update("oidc_subject", sub).Error)
 	tok := e.session()
-	w, _ := e.do("POST", "/webauthn/register/begin", nil, tok)
+	w, _ := e.do("POST", "/webauthn/register/begin", map[string]any{"current_password": strongPassword}, tok)
 	assert.Equal(t, http.StatusForbidden, w.Code)
 	w, _ = e.do("POST", "/webauthn/register/finish", map[string]string{}, tok)
 	assert.Equal(t, http.StatusForbidden, w.Code)
@@ -786,7 +793,7 @@ func TestWebAuthn_StoreFailuresSurfaceAs500(t *testing.T) {
 	id, codes, session := e.enroll(va, "Key", e.session())
 	pending, _ := e.passwordStep()
 	// A registration ceremony in flight, so finish gets past the ceremony lookup.
-	w, _ := e.do("POST", "/webauthn/register/begin", e.proofFrom(va, session), session)
+	w, _ := e.do("POST", "/webauthn/register/begin", withPassword(e.proofFrom(va, session)), session)
 	require.Equal(t, http.StatusOK, w.Code)
 	att := e.auth().attestation(challengeFrom(t, w.Body.Bytes()))
 
@@ -823,7 +830,7 @@ func TestWebAuthn_RegisterFinishRecoveryLookupFailure(t *testing.T) {
 	e := newWAEnv(t)
 	tok := e.session()
 	va := e.auth()
-	w, _ := e.do("POST", "/webauthn/register/begin", nil, tok)
+	w, _ := e.do("POST", "/webauthn/register/begin", map[string]any{"current_password": strongPassword}, tok)
 	require.Equal(t, http.StatusOK, w.Code)
 	att := va.attestation(challengeFrom(t, w.Body.Bytes()))
 	dbtest.HideTable(t, e.db, "recovery_codes")
@@ -882,14 +889,14 @@ func TestWebAuthn_RegisterBeginNamesAnUnnamedPasskeyAfterTheBrowser(t *testing.T
 	va := e.auth()
 	tok := e.session()
 
-	w, _ := e.do("POST", "/webauthn/register/begin", map[string]any{}, tok)
+	w, _ := e.do("POST", "/webauthn/register/begin", map[string]any{"current_password": strongPassword}, tok)
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 	// httptest's default UA has no recognisable browser, so drive the fallback
 	// through the label function directly; the ceremony wiring is covered here.
 	assert.Regexp(t, `^Passkey [0-9a-f]{4}$`, services.DefaultCredentialLabel(""))
 
 	// With a real browser UA the stored name is the recognisable label.
-	req := sessionRequest("POST", "/webauthn/register/begin", map[string]any{}, tok)
+	req := sessionRequest("POST", "/webauthn/register/begin", map[string]any{"current_password": strongPassword}, tok)
 	req.Header.Set("User-Agent", "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/153.0.0.0 Safari/537.36")
 	w, _ = doRequest(e.router, req)
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())

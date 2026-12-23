@@ -5,9 +5,9 @@ on:
     branches: [main]
   pull_request:
     branches: [main, "release/**"]
-    # Draft PRs run the fast checks only; marking ready or adding `ci:full`
-    # starts the heavy suites (see the run_heavy gate below and
-    # .github/AGENTS.md "Draft PRs and the heavy-suite gate").
+    # A draft PR queues no jobs here (the job-level guard below skips every
+    # one); marking ready fires ready_for_review and runs the full suite. See
+    # .github/AGENTS.md "Draft PRs".
     types: [opened, synchronize, reopened, ready_for_review, labeled]
   # The nightly run is the full web suite (all specs + loadsmoke) the PR
   # path skips for pure backend/** changes -- a backend-only change that
@@ -20,8 +20,19 @@ on:
   # an exact release commit (see unit-tests.yml's workflow_dispatch comment
   # for why not a `push: release/**` trigger). Not for ad hoc manual runs.
   workflow_dispatch:
+    inputs:
+      nightly:
+        description: 'Run the nightly tier now: full spec suite, perf-heavy specs, every theme, Firefox-full, and the service-worker upgrade leg (schedule-equivalent).'
+        required: false
+        type: boolean
+        default: false
   workflow_call:
     inputs:
+      nightly:
+        description: 'Run the nightly tier now: full spec suite, perf-heavy specs, every theme, Firefox-full, and the service-worker upgrade leg (schedule-equivalent).'
+        required: false
+        type: boolean
+        default: false
       # Issue #1484: digest of the candidate image release-validate.yml built
       # once (sha256:<64 hex>). When set, the all-in-one image is pulled by
       # digest instead of built from source. Empty (every non-composed run:
@@ -51,7 +62,7 @@ on:
 # `push:main` runs never share a group (which would serialize them) and are
 # never cancelled by a PR; only `pull_request` events cancel in progress.
 concurrency:
-  group: e2e-tests-${{ github.event_name }}-${{ github.ref }}
+  group: e2e-tests-${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
@@ -60,7 +71,7 @@ permissions:
 jobs:
   # Issue #264: path-gated checks — see unit-tests.yml for the pattern.
   changes:
-    if: (github.event_name != 'schedule' || github.repository == 'DrewBrunning/mycorrhizal-crm')
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && ((github.event_name != 'schedule' || github.repository == 'DrewBrunning/mycorrhizal-crm'))
     permissions:
       contents: read
       pull-requests: read
@@ -115,9 +126,10 @@ jobs:
           WORKFLOWS_CHANGED: ${{ steps.filter.outputs.workflows }}
           THEMES_CHANGED: ${{ steps.filter.outputs.themes }}
 
-      # Draft gate (item 1): heavy suites run for every non-PR event, for a
-      # non-draft PR (except an unrelated `labeled` event), and for any PR
-      # carrying `ci:full`. Fast required checks stay ungated.
+      # Run-heavy gate for non-draft runs: heavy suites run for every non-PR
+      # event, for a non-draft PR (except an unrelated `labeled` event), and for
+      # any PR carrying `ci:full`. Drafts never reach this `changes` job (the
+      # issue #3551 job guard skips every job in this workflow).
       - name: Resolve heavy-suite gate
         id: heavy
         run: |
@@ -154,7 +166,7 @@ jobs:
     # Pure backend/** changes are covered by unit-tests.yml's Go checks and
     # don't re-run the full e2e stack; the scheduled nightly run re-runs the
     # full suite with no diff to gate on.
-    if: needs.changes.outputs.run_heavy == 'true' && (github.event_name == 'schedule' || needs.changes.outputs.frontend == 'true' || needs.changes.outputs.openapi == 'true' || needs.changes.outputs.infra == 'true' || needs.changes.outputs.workflows == 'true')
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && (needs.changes.outputs.run_heavy == 'true' && (github.event_name == 'schedule' || needs.changes.outputs.frontend == 'true' || needs.changes.outputs.openapi == 'true' || needs.changes.outputs.infra == 'true' || needs.changes.outputs.workflows == 'true'))
 
     steps:
       - name: Checkout repository
@@ -221,7 +233,7 @@ jobs:
           echo "App is ready"
 
       - name: Setup Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           # COMPAT-01 (#472): floor comes from package.json's engines.node.
           node-version-file: frontend/package.json
@@ -325,7 +337,7 @@ jobs:
           # Issue #556: the @perf-heavy specs (listPerf, networkGraphScale)
           # self-skip unless RUN_PERF_HEAVY is set, so they run nightly
           # only; light @perf specs run unconditionally.
-          RUN_PERF_HEAVY: ${{ github.event_name == 'schedule' && '1' || '' }}
+          RUN_PERF_HEAVY: ${{ (github.event_name == 'schedule' || inputs.nightly) && '1' || '' }}
           # #3041: every theme x mode. Forced by the release battery, and on any
           # PR that matches the `themes` filter in .github/filters.yaml
           # (assets/themes/**, scripts/themes/**, frontend/src/themes/**,
@@ -333,7 +345,7 @@ jobs:
           # e2e/accessibility.spec.ts): a theme-only regression would otherwise
           # survive until the release run (the gallery covers the sample UI,
           # not the real routes).
-          A11Y_ALL_THEMES: ${{ (inputs.all_themes || needs.changes.outputs.themes == 'true') && '1' || '' }}
+          A11Y_ALL_THEMES: ${{ (inputs.nightly || inputs.all_themes || needs.changes.outputs.themes == 'true') && '1' || '' }}
           # Issue #1480: no PLAYWRIGHT_WORKERS pin for the release composer
           # any more -- each worker authenticates as its own per-worker user,
           # so there is no shared-settings race left to pin around (#1177).
@@ -364,6 +376,25 @@ jobs:
           name: test-results
           path: frontend/test-results/
           retention-days: 7
+
+      # Issue #3676: the failed FIRST attempt of a test that passed on retry
+      # (a flake) leaves a trace + error-context + screenshot under
+      # test-results/. The step above only uploads when the job fails, so
+      # stage and upload that evidence from green runs too. Inspect with
+      # `npx playwright show-trace <dir>/trace.zip`.
+      - name: Stage flaky-test traces
+        if: always()
+        working-directory: frontend
+        run: bash ../.github/scripts/stage-flaky-traces.sh flaky-traces 150
+
+      - name: Upload flaky-test traces
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: flaky-traces
+          path: frontend/flaky-traces/
+          retention-days: 7
+          if-no-files-found: ignore
 
       # Issue #1474: a green run can hide a misbehaving server (#1471 shipped
       # 698 FK-failing audit WARN lines inside one). Fail on any warn/error
@@ -447,7 +478,7 @@ jobs:
     timeout-minutes: 20
     needs: [changes, e2e]
     # Same path gating + nightly schedule-exemption as the main e2e job.
-    if: needs.changes.outputs.run_heavy == 'true' && (github.event_name == 'schedule' || needs.changes.outputs.frontend == 'true' || needs.changes.outputs.openapi == 'true' || needs.changes.outputs.infra == 'true' || needs.changes.outputs.workflows == 'true')
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && (needs.changes.outputs.run_heavy == 'true' && (github.event_name == 'schedule' || needs.changes.outputs.frontend == 'true' || needs.changes.outputs.openapi == 'true' || needs.changes.outputs.infra == 'true' || needs.changes.outputs.workflows == 'true'))
 
     steps:
       - name: Checkout repository
@@ -496,7 +527,7 @@ jobs:
           echo "App is ready"
 
       - name: Setup Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           # COMPAT-01 (#472): floor comes from package.json's engines.node.
           node-version-file: frontend/package.json
@@ -608,6 +639,25 @@ jobs:
           path: frontend/test-results/
           retention-days: 7
 
+      # Issue #3676: the failed FIRST attempt of a test that passed on retry
+      # (a flake) leaves a trace + error-context + screenshot under
+      # test-results/. The step above only uploads when the job fails, so
+      # stage and upload that evidence from green runs too. Inspect with
+      # `npx playwright show-trace <dir>/trace.zip`.
+      - name: Stage flaky-test traces
+        if: always()
+        working-directory: frontend
+        run: bash ../.github/scripts/stage-flaky-traces.sh flaky-traces 150
+
+      - name: Upload flaky-test traces
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: flaky-traces-prod-defaults
+          path: frontend/flaky-traces/
+          retention-days: 7
+          if-no-files-found: ignore
+
       - name: Setup Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
@@ -647,7 +697,7 @@ jobs:
     runs-on: ${{ inputs.runner || 'ubuntu-latest' }}
     timeout-minutes: 40
     needs: [changes, e2e]
-    if: needs.changes.outputs.run_heavy == 'true' && (github.event_name == 'schedule' || needs.changes.outputs.frontend == 'true' || needs.changes.outputs.infra == 'true' || needs.changes.outputs.workflows == 'true')
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && (needs.changes.outputs.run_heavy == 'true' && (github.event_name == 'schedule' || needs.changes.outputs.frontend == 'true' || needs.changes.outputs.infra == 'true' || needs.changes.outputs.workflows == 'true'))
 
     steps:
       - name: Checkout repository
@@ -656,7 +706,7 @@ jobs:
           persist-credentials: false
 
       - name: Setup Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           # COMPAT-01 (#472): floor comes from package.json's engines.node.
           node-version-file: frontend/package.json
@@ -774,7 +824,7 @@ jobs:
     runs-on: ${{ inputs.runner || 'ubuntu-latest' }}
     timeout-minutes: 20
     needs: [changes, e2e]
-    if: needs.changes.outputs.run_heavy == 'true' && (github.event_name == 'schedule' || needs.changes.outputs.frontend == 'true' || needs.changes.outputs.infra == 'true' || needs.changes.outputs.workflows == 'true')
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && (needs.changes.outputs.run_heavy == 'true' && (github.event_name == 'schedule' || needs.changes.outputs.frontend == 'true' || needs.changes.outputs.infra == 'true' || needs.changes.outputs.workflows == 'true'))
 
     steps:
       - name: Checkout repository
@@ -823,7 +873,7 @@ jobs:
           echo "App is ready"
 
       - name: Setup Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           # COMPAT-01 (#472): floor comes from package.json's engines.node.
           node-version-file: frontend/package.json
@@ -932,6 +982,25 @@ jobs:
           path: frontend/test-results/
           retention-days: 7
 
+      # Issue #3676: the failed FIRST attempt of a test that passed on retry
+      # (a flake) leaves a trace + error-context + screenshot under
+      # test-results/. The step above only uploads when the job fails, so
+      # stage and upload that evidence from green runs too. Inspect with
+      # `npx playwright show-trace <dir>/trace.zip`.
+      - name: Stage flaky-test traces
+        if: always()
+        working-directory: frontend
+        run: bash ../.github/scripts/stage-flaky-traces.sh flaky-traces 150
+
+      - name: Upload flaky-test traces
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: flaky-traces-webkit
+          path: frontend/flaky-traces/
+          retention-days: 7
+          if-no-files-found: ignore
+
       - name: Show container logs on failure
         if: failure()
         run: |
@@ -957,7 +1026,7 @@ jobs:
     runs-on: ${{ inputs.runner || 'ubuntu-latest' }}
     timeout-minutes: 20
     needs: [changes, e2e]
-    if: needs.changes.outputs.run_heavy == 'true' && (github.event_name == 'schedule' || needs.changes.outputs.frontend == 'true' || needs.changes.outputs.infra == 'true' || needs.changes.outputs.workflows == 'true')
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && (needs.changes.outputs.run_heavy == 'true' && (github.event_name == 'schedule' || needs.changes.outputs.frontend == 'true' || needs.changes.outputs.infra == 'true' || needs.changes.outputs.workflows == 'true'))
 
     steps:
       - name: Checkout repository
@@ -1006,7 +1075,7 @@ jobs:
           echo "App is ready"
 
       - name: Setup Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           # COMPAT-01 (#472): floor comes from package.json's engines.node.
           node-version-file: frontend/package.json
@@ -1106,6 +1175,25 @@ jobs:
           path: frontend/test-results/
           retention-days: 7
 
+      # Issue #3676: the failed FIRST attempt of a test that passed on retry
+      # (a flake) leaves a trace + error-context + screenshot under
+      # test-results/. The step above only uploads when the job fails, so
+      # stage and upload that evidence from green runs too. Inspect with
+      # `npx playwright show-trace <dir>/trace.zip`.
+      - name: Stage flaky-test traces
+        if: always()
+        working-directory: frontend
+        run: bash ../.github/scripts/stage-flaky-traces.sh flaky-traces 150
+
+      - name: Upload flaky-test traces
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: flaky-traces-firefox
+          path: frontend/flaky-traces/
+          retention-days: 7
+          if-no-files-found: ignore
+
       - name: Show container logs on failure
         if: failure()
         run: |
@@ -1135,7 +1223,7 @@ jobs:
     # Nightly, on demand (workflow_dispatch) and in release validation: a
     # composed run (release-validate.yml's `uses:`) always carries the
     # candidate image digest, which the per-PR/push runs never do.
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || inputs.image_digest != ''
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || inputs.nightly || inputs.image_digest != '')
 
     steps:
       - name: Checkout repository
@@ -1181,7 +1269,7 @@ jobs:
           echo "App is ready"
 
       - name: Setup Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           # COMPAT-01 (#472): floor comes from package.json's engines.node.
           node-version-file: frontend/package.json
@@ -1264,6 +1352,25 @@ jobs:
           path: frontend/test-results/
           retention-days: 7
 
+      # Issue #3676: the failed FIRST attempt of a test that passed on retry
+      # (a flake) leaves a trace + error-context + screenshot under
+      # test-results/. The step above only uploads when the job fails, so
+      # stage and upload that evidence from green runs too. Inspect with
+      # `npx playwright show-trace <dir>/trace.zip`.
+      - name: Stage flaky-test traces
+        if: always()
+        working-directory: frontend
+        run: bash ../.github/scripts/stage-flaky-traces.sh flaky-traces 150
+
+      - name: Upload flaky-test traces
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: flaky-traces-a11y-sweep
+          path: frontend/flaky-traces/
+          retention-days: 7
+          if-no-files-found: ignore
+
       - name: Show container logs on failure
         if: failure()
         run: |
@@ -1289,7 +1396,7 @@ jobs:
     runs-on: ${{ inputs.runner || 'ubuntu-latest' }}
     timeout-minutes: 45
     needs: changes
-    if: needs.changes.outputs.run_heavy == 'true' && github.event_name == 'schedule'
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && (needs.changes.outputs.run_heavy == 'true' && (github.event_name == 'schedule' || inputs.nightly))
 
     steps:
       - name: Checkout repository
@@ -1338,7 +1445,7 @@ jobs:
           echo "App is ready"
 
       - name: Setup Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           # COMPAT-01 (#472): floor comes from package.json's engines.node.
           node-version-file: frontend/package.json
@@ -1440,6 +1547,25 @@ jobs:
           name: test-results-firefox-full
           path: frontend/test-results/
           retention-days: 7
+
+      # Issue #3676: the failed FIRST attempt of a test that passed on retry
+      # (a flake) leaves a trace + error-context + screenshot under
+      # test-results/. The step above only uploads when the job fails, so
+      # stage and upload that evidence from green runs too. Inspect with
+      # `npx playwright show-trace <dir>/trace.zip`.
+      - name: Stage flaky-test traces
+        if: always()
+        working-directory: frontend
+        run: bash ../.github/scripts/stage-flaky-traces.sh flaky-traces 150
+
+      - name: Upload flaky-test traces
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: flaky-traces-firefox-full
+          path: frontend/flaky-traces/
+          retention-days: 7
+          if-no-files-found: ignore
 
       - name: Show container logs on failure
         if: failure()

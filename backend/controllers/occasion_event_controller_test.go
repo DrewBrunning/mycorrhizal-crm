@@ -3,6 +3,7 @@ package controllers
 import (
 	"encoding/json"
 	"mycorrhizal/internal/dbtest"
+	"mycorrhizal/internal/logtest"
 	"mycorrhizal/models"
 	"net/http"
 	"testing"
@@ -35,7 +36,7 @@ func TestCreateOccasionEvent(t *testing.T) {
 	registerOccasionEventRoutes(t, router)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	contact := seedOccasionObligationContact(t, db, user.ID)
 
 	start := time.Date(2026, 7, 4, 15, 0, 0, 0, time.UTC)
@@ -73,7 +74,7 @@ func TestCreateOccasionEventRejectsEndBeforeStart(t *testing.T) {
 	assert.Equal(t, http.StatusBadRequest, w.Code, w.Body.String())
 
 	var count int64
-	db.Model(&models.OccasionEvent{}).Count(&count)
+	require.NoError(t, db.Model(&models.OccasionEvent{}).Count(&count).Error)
 	assert.Zero(t, count)
 }
 
@@ -84,7 +85,7 @@ func TestGetOccasionEventIncludesAttendees(t *testing.T) {
 	registerOccasionEventRoutes(t, router)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	contact := seedOccasionObligationContact(t, db, user.ID)
 
 	start := time.Now().UTC().Add(24 * time.Hour)
@@ -112,7 +113,7 @@ func TestGetOccasionEventEmptyAttendeesSerializesAsArray(t *testing.T) {
 	registerOccasionEventRoutes(t, router)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	event := models.OccasionEvent{UserID: user.ID, Title: "Solo", StartsAt: time.Now().UTC()}
 	require.NoError(t, db.Create(&event).Error)
 
@@ -127,7 +128,7 @@ func TestListOccasionEventsWindow(t *testing.T) {
 	registerOccasionEventRoutes(t, router)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	now := time.Date(2026, 7, 1, 12, 0, 0, 0, time.UTC)
 	for i, offset := range []int{5, 40, 100} {
 		require.NoError(t, db.Create(&models.OccasionEvent{
@@ -151,7 +152,7 @@ func TestListOccasionEventsSinceReturnsTombstones(t *testing.T) {
 	registerOccasionEventRoutes(t, router)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	first := models.OccasionEvent{UserID: user.ID, Title: "first", StartsAt: time.Now().UTC()}
 	second := models.OccasionEvent{UserID: user.ID, Title: "gone", StartsAt: time.Now().UTC()}
 	require.NoError(t, db.Create(&first).Error)
@@ -167,6 +168,172 @@ func TestListOccasionEventsSinceReturnsTombstones(t *testing.T) {
 	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &body))
 	require.Len(t, body.OccasionEvents, 1)
 	assert.True(t, body.OccasionEvents[0].Deleted, "a soft-deleted event must surface as a tombstone on the change feed")
+}
+
+func TestListOccasionEventsIncludeAttendees(t *testing.T) {
+	db, router := setupRouter(t)
+	registerOccasionEventRoutes(t, router)
+
+	var user models.User
+	require.NoError(t, db.First(&user).Error)
+	contact := seedOccasionObligationContact(t, db, user.ID)
+
+	withGuest := models.OccasionEvent{UserID: user.ID, Title: "With guest", StartsAt: time.Now().UTC()}
+	solo := models.OccasionEvent{UserID: user.ID, Title: "Solo", StartsAt: time.Now().Add(time.Hour).UTC()}
+	require.NoError(t, db.Create(&withGuest).Error)
+	require.NoError(t, db.Create(&solo).Error)
+	require.NoError(t, db.Create(&models.OccasionEventAttendee{
+		UserID: user.ID, EventID: withGuest.ID, EntityID: contact.VCardUID,
+		RSVP: models.OccasionEventRSVPAccepted,
+	}).Error)
+
+	// Default response stays unchanged: no attendees expansion.
+	def := doOccasionJSON(router, "GET", "/occasion-events", nil)
+	require.Equal(t, http.StatusOK, def.Code, def.Body.String())
+	assert.NotContains(t, def.Body.String(), `"attendees"`, "default list response must not include attendees")
+
+	w := doOccasionJSON(router, "GET", "/occasion-events?include=attendees", nil)
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	// Every returned event carries an attendees array, even when empty (trap #8).
+	assert.Contains(t, w.Body.String(), `"attendees":[]`)
+	var body struct {
+		OccasionEvents []struct {
+			ID        string                             `json:"id"`
+			Attendees []models.OccasionEventAttendeeView `json:"attendees"`
+		} `json:"occasion_events"`
+	}
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &body))
+	require.Len(t, body.OccasionEvents, 2)
+	byID := map[string][]models.OccasionEventAttendeeView{}
+	for _, e := range body.OccasionEvents {
+		byID[e.ID] = e.Attendees
+	}
+	require.NotNil(t, byID[withGuest.ID])
+	require.Len(t, byID[withGuest.ID], 1)
+	assert.Equal(t, contact.VCardUID, byID[withGuest.ID][0].EntityID)
+	assert.Equal(t, contact.ID, byID[withGuest.ID][0].ContactID)
+	assert.Equal(t, "Alice", byID[withGuest.ID][0].ContactName)
+	assert.Equal(t, models.OccasionEventRSVPAccepted, byID[withGuest.ID][0].RSVP)
+	require.NotNil(t, byID[solo.ID], "an event with no attendees still has an attendees array")
+	assert.Empty(t, byID[solo.ID])
+}
+
+func TestListOccasionEventsIncludeAttendeesScopesToOwner(t *testing.T) {
+	db, router := setupRouter(t)
+	registerOccasionEventRoutes(t, router)
+
+	var user models.User
+	require.NoError(t, db.First(&user).Error)
+	other := models.User{Username: "other-list-event", Password: "x", Email: "other-list-event@example.com"}
+	require.NoError(t, db.Create(&other).Error)
+	othersContact := seedOccasionObligationContact(t, db, other.ID)
+
+	event := models.OccasionEvent{UserID: user.ID, Title: "Mine", StartsAt: time.Now().UTC()}
+	require.NoError(t, db.Create(&event).Error)
+	// A foreign row pointing at my event must never leak into the expansion.
+	require.NoError(t, db.Create(&models.OccasionEventAttendee{
+		UserID: other.ID, EventID: event.ID, EntityID: othersContact.VCardUID,
+	}).Error)
+
+	w := doOccasionJSON(router, "GET", "/occasion-events?include=attendees", nil)
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	var body struct {
+		OccasionEvents []struct {
+			Attendees []models.OccasionEventAttendeeView `json:"attendees"`
+		} `json:"occasion_events"`
+	}
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &body))
+	require.Len(t, body.OccasionEvents, 1)
+	assert.Empty(t, body.OccasionEvents[0].Attendees, "foreign attendee rows must be excluded")
+}
+
+func TestListOccasionEventsIncludeAttendeesSinceAndEmpty(t *testing.T) {
+	db, router := setupRouterWithRetention(t, 30)
+	registerOccasionEventRoutes(t, router)
+
+	var user models.User
+	require.NoError(t, db.First(&user).Error)
+	first := models.OccasionEvent{UserID: user.ID, Title: "first", StartsAt: time.Now().UTC()}
+	second := models.OccasionEvent{UserID: user.ID, Title: "second", StartsAt: time.Now().UTC()}
+	require.NoError(t, db.Create(&first).Error)
+	require.NoError(t, db.Create(&second).Error)
+	afterFirst := EncodeCursor(first.UpdatedAt, first.ID)
+	require.NoError(t, db.Delete(&second).Error)
+
+	w := doOccasionJSON(router, "GET", "/occasion-events?since="+afterFirst+"&include=attendees", nil)
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.Contains(t, w.Body.String(), `"attendees":[]`)
+
+	// An empty include result exercises the zero-event expansion branch.
+	emptyResp := doOccasionJSON(router, "GET", "/occasion-events?include=attendees&from=2099-01-01T00:00:00Z", nil)
+	require.Equal(t, http.StatusOK, emptyResp.Code, emptyResp.Body.String())
+	var body struct {
+		OccasionEvents []map[string]any `json:"occasion_events"`
+	}
+	require.NoError(t, json.Unmarshal(emptyResp.Body.Bytes(), &body))
+	assert.Empty(t, body.OccasionEvents)
+}
+
+func TestListOccasionEventsIncludeAttendeesWithoutContactRow(t *testing.T) {
+	db, router := setupRouter(t)
+	registerOccasionEventRoutes(t, router)
+
+	var user models.User
+	require.NoError(t, db.First(&user).Error)
+	event := models.OccasionEvent{UserID: user.ID, Title: "Orphan attendee", StartsAt: time.Now().UTC()}
+	require.NoError(t, db.Create(&event).Error)
+	orphanUID := "11111111-1111-4111-8111-111111111111"
+	require.NoError(t, db.Create(&models.OccasionEventAttendee{
+		UserID: user.ID, EventID: event.ID, EntityID: orphanUID, RSVP: models.OccasionEventRSVPPending,
+	}).Error)
+
+	w := doOccasionJSON(router, "GET", "/occasion-events?include=attendees", nil)
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.Contains(t, w.Body.String(), `"entity_id":"`+orphanUID+`"`)
+}
+
+func TestOccasionAttendeeExpansionDatabaseErrorsAre500(t *testing.T) {
+	logtest.AllowWarnings(t, "injected missing attendee table logs the database request error")
+	t.Run("detail attendee query", func(t *testing.T) {
+		db, router := setupRouter(t)
+		registerOccasionEventRoutes(t, router)
+		var user models.User
+		require.NoError(t, db.First(&user).Error)
+		event := models.OccasionEvent{UserID: user.ID, Title: "Dinner", StartsAt: time.Now().UTC()}
+		require.NoError(t, db.Create(&event).Error)
+		require.NoError(t, db.Migrator().DropTable(&models.OccasionEventAttendee{}))
+
+		w := doOccasionJSON(router, "GET", "/occasion-events/"+event.ID, nil)
+		assert.Equal(t, http.StatusInternalServerError, w.Code, w.Body.String())
+	})
+
+	t.Run("list attendee query", func(t *testing.T) {
+		db, router := setupRouter(t)
+		registerOccasionEventRoutes(t, router)
+		var user models.User
+		require.NoError(t, db.First(&user).Error)
+		event := models.OccasionEvent{UserID: user.ID, Title: "Dinner", StartsAt: time.Now().UTC()}
+		require.NoError(t, db.Create(&event).Error)
+		require.NoError(t, db.Migrator().DropTable(&models.OccasionEventAttendee{}))
+
+		w := doOccasionJSON(router, "GET", "/occasion-events?include=attendees", nil)
+		assert.Equal(t, http.StatusInternalServerError, w.Code, w.Body.String())
+	})
+
+	t.Run("since attendee query", func(t *testing.T) {
+		db, router := setupRouterWithRetention(t, 30)
+		registerOccasionEventRoutes(t, router)
+		var user models.User
+		require.NoError(t, db.First(&user).Error)
+		event := models.OccasionEvent{UserID: user.ID, Title: "Dinner", StartsAt: time.Now().UTC()}
+		require.NoError(t, db.Create(&event).Error)
+		cursor := EncodeCursor(event.UpdatedAt, event.ID)
+		require.NoError(t, db.Delete(&event).Error)
+		require.NoError(t, db.Migrator().DropTable(&models.OccasionEventAttendee{}))
+
+		w := doOccasionJSON(router, "GET", "/occasion-events?since="+cursor+"&include=attendees", nil)
+		assert.Equal(t, http.StatusInternalServerError, w.Code, w.Body.String())
+	})
 }
 
 func TestListOccasionEventsRejectsBadWindow(t *testing.T) {
@@ -185,7 +352,7 @@ func TestUpdateOccasionEventFullReplace(t *testing.T) {
 	registerOccasionEventRoutes(t, router)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	event := models.OccasionEvent{UserID: user.ID, Title: "Old", StartsAt: time.Now().UTC(), Location: "Old place", Notes: "old"}
 	require.NoError(t, db.Create(&event).Error)
 
@@ -212,9 +379,18 @@ func TestUpdateOccasionEventForeignIsNotFound(t *testing.T) {
 	event := models.OccasionEvent{UserID: other.ID, Title: "Theirs", StartsAt: time.Now().UTC()}
 	require.NoError(t, db.Create(&event).Error)
 
+	var before models.OccasionEvent
+	require.NoError(t, db.First(&before, "id = ?", event.ID).Error)
+
 	start := time.Now().UTC()
 	w := doOccasionJSON(router, "PUT", "/occasion-events/"+event.ID, models.OccasionEventInput{Title: "Hijack", StartsAt: &start})
-	assert.Equal(t, http.StatusNotFound, w.Code, w.Body.String())
+	alAssertError(t, w, http.StatusNotFound, "NOT_FOUND", "")
+
+	var after models.OccasionEvent
+	require.NoError(t, db.Unscoped().First(&after, "id = ?", before.ID).Error)
+	assert.Equal(t, before, after, "a rejected cross-user update must not change the occasion event")
+	assert.Equal(t, "Theirs", after.Title)
+	assert.Equal(t, other.ID, after.UserID)
 }
 
 func TestDeleteOccasionEventHardDeletesAttendees(t *testing.T) {
@@ -222,7 +398,7 @@ func TestDeleteOccasionEventHardDeletesAttendees(t *testing.T) {
 	registerOccasionEventRoutes(t, router)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	contact := seedOccasionObligationContact(t, db, user.ID)
 	event := models.OccasionEvent{UserID: user.ID, Title: "Party", StartsAt: time.Now().UTC()}
 	require.NoError(t, db.Create(&event).Error)
@@ -247,7 +423,7 @@ func TestAddOccasionEventAttendee(t *testing.T) {
 	registerOccasionEventRoutes(t, router)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	contact := seedOccasionObligationContact(t, db, user.ID)
 	event := models.OccasionEvent{UserID: user.ID, Title: "Party", StartsAt: time.Now().UTC()}
 	require.NoError(t, db.Create(&event).Error)
@@ -269,7 +445,7 @@ func TestAddOccasionEventAttendeeForeignContactIsNotFound(t *testing.T) {
 	registerOccasionEventRoutes(t, router)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	other := models.User{Username: "other-attendee", Password: "x", Email: "other-attendee@example.com"}
 	require.NoError(t, db.Create(&other).Error)
 	othersContact := seedOccasionObligationContact(t, db, other.ID)
@@ -285,7 +461,7 @@ func TestUpdateOccasionEventAttendeeRSVP(t *testing.T) {
 	registerOccasionEventRoutes(t, router)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	contact := seedOccasionObligationContact(t, db, user.ID)
 	event := models.OccasionEvent{UserID: user.ID, Title: "Party", StartsAt: time.Now().UTC()}
 	require.NoError(t, db.Create(&event).Error)
@@ -305,7 +481,7 @@ func TestRemoveOccasionEventAttendee(t *testing.T) {
 	registerOccasionEventRoutes(t, router)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	contact := seedOccasionObligationContact(t, db, user.ID)
 	event := models.OccasionEvent{UserID: user.ID, Title: "Party", StartsAt: time.Now().UTC()}
 	require.NoError(t, db.Create(&event).Error)
@@ -330,7 +506,7 @@ func TestGetInviteeSuggestionsExpandsCircles(t *testing.T) {
 	registerOccasionEventRoutes(t, router)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	a := seedOccasionObligationContact(t, db, user.ID)
 	b := models.Contact{UserID: user.ID, Firstname: "Bob"}
 	require.NoError(t, db.Create(&b).Error)
@@ -358,7 +534,7 @@ func TestGetInviteeSuggestionsExcludesExistingAttendees(t *testing.T) {
 	registerOccasionEventRoutes(t, router)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	a := seedOccasionObligationContact(t, db, user.ID)
 	b := models.Contact{UserID: user.ID, Firstname: "Bob"}
 	require.NoError(t, db.Create(&b).Error)

@@ -27,7 +27,6 @@ import {
   FormControlLabel,
   IconButton,
   InputLabel,
-  Link,
   MenuItem,
   Paper,
   Select,
@@ -46,7 +45,6 @@ import {
 import type { SelectChangeEvent } from '@mui/material/Select';
 import { type FormEvent, useCallback, useEffect, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link as RouterLink } from 'react-router';
 import { type ThemePreference, useThemePreference } from './AppThemeProvider';
 import { getCurrentUser } from './api/admin';
 import {
@@ -67,20 +65,20 @@ import {
 import { changePassword } from './api/auth';
 import { type Contact, getContacts, getContactsByUid } from './api/contacts';
 import { updateDateFormat, updateLanguage, updateSelfContact, updateTimeFormat } from './api/users';
-import { fetchAndCacheUserInfo, isAdmin } from './auth';
+import { fetchAndCacheUserInfo } from './auth';
 import AppDialog from './components/AppDialog';
 import AssistantActivitySettings from './components/AssistantActivitySettings';
-import BuildVersionCard from './components/BuildVersionCard';
+import BirthdayFilterSettings from './components/BirthdayFilterSettings';
+import CalendarSyncSettings from './components/CalendarSyncSettings';
 import CardDAVSyncScopeSettings from './components/CardDAVSyncScopeSettings';
+import ContactSyncSettings from './components/ContactSyncSettings';
 import DAVPasswordSettings from './components/DAVPasswordSettings';
 import DeleteAccountSettings from './components/DeleteAccountSettings';
 import DeviceGrantsSettings from './components/DeviceGrantsSettings';
-import EntitiesFromContactsSettings from './components/EntitiesFromContactsSettings';
 import FeedsSettings from './components/FeedsSettings';
 import GeoPulseSettings from './components/GeoPulseSettings';
 import GlossaryText from './components/GlossaryText';
 import ImmichSettings from './components/ImmichSettings';
-import LinkFieldTypesSettings from './components/LinkFieldTypesSettings';
 import NextcloudSettings from './components/NextcloudSettings';
 import NotificationSettings from './components/NotificationSettings';
 import PageHeader from './components/PageHeader';
@@ -100,13 +98,17 @@ import {
   type TimeFormat,
   useTimeFormat,
 } from './timeFormat';
+import { apiTokenScopeLabelKeys } from './utils/apiTokenScopeLabels';
 import { getErrorMessageOr } from './utils/errorHandler';
 
-export default function SettingsPage() {
+export type SettingsSection = 'account' | 'appearance' | 'privacy' | 'tracking' | 'integrations';
+
+export default function SettingsPage({ section }: { section: SettingsSection }) {
   const { t, i18n } = useTranslation();
   // "Revoke All" also appears on the feeds card (#2920 repeated-name check).
   const apiTokensTitleId = useId();
-  useDocumentTitle(t('nav.profile'));
+  const sectionTitle = t(`settings.sections.${section}.title`);
+  useDocumentTitle(sectionTitle);
   const { preference: themePreference, setPreference: setThemePreference } = useThemePreference();
   const { dateFormat, setDateFormat } = useDateFormat();
   const { timeFormat, setTimeFormat } = useTimeFormat();
@@ -163,8 +165,9 @@ export default function SettingsPage() {
   }, [t]);
 
   useEffect(() => {
+    if (section !== 'account') return;
     void fetchTokens();
-  }, [fetchTokens]);
+  }, [section, fetchTokens]);
 
   const handleCreateToken = async () => {
     if (!newTokenName.trim()) return;
@@ -197,20 +200,6 @@ export default function SettingsPage() {
       void navigator.clipboard.writeText(createdToken.token);
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
-    }
-  };
-
-  const scopeLabel = (scope: ApiTokenAccessScope) => {
-    switch (scope) {
-      case 'carddav':
-        return t('apiTokens.createDialog.scopeCardDAV');
-      case 'caldav':
-        return t('apiTokens.createDialog.scopeCalDAV');
-      case 'api:read':
-      case 'api:write':
-        return t('apiTokens.createDialog.scopeAPI');
-      case 'mcp':
-        return t('apiTokens.createDialog.scopeMCP');
     }
   };
 
@@ -377,6 +366,7 @@ export default function SettingsPage() {
   // may have archived the contact they marked as "Me") so the picker shows what
   // is currently selected.
   useEffect(() => {
+    if (section !== 'account') return;
     let cancelled = false;
     void (async () => {
       try {
@@ -396,7 +386,7 @@ export default function SettingsPage() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [section]);
 
   // T90: options for the picker autocomplete — the same getContacts({search})
   // shape MergeContactsDialog uses, debounced like it is there.
@@ -413,12 +403,13 @@ export default function SettingsPage() {
   }, []);
 
   useEffect(() => {
+    if (section !== 'account') return;
     const timeoutId = setTimeout(
       () => void loadSelfContactOptions(selfContactSearch),
       selfContactSearch ? 300 : 0,
     );
     return () => clearTimeout(timeoutId);
-  }, [selfContactSearch, loadSelfContactOptions]);
+  }, [section, selfContactSearch, loadSelfContactOptions]);
 
   const selfContactName = (c: Contact | null): string => {
     if (!c) return '';
@@ -446,764 +437,800 @@ export default function SettingsPage() {
 
   return (
     <Box sx={{ maxWidth: 960, mx: 'auto', mt: 2, p: 2 }}>
-      <PageHeader title={t('settings.title')} sx={{ mb: 1.5 }} />
+      <PageHeader title={sectionTitle} sx={{ mb: 1.5 }} />
 
-      <Card sx={{ mb: 2 }}>
-        <CardContent sx={{ py: 1.5, '&:last-child': { pb: 1.5 } }}>
-          <Box sx={{ display: 'flex', alignItems: 'center', mb: 1 }}>
-            <LanguageIcon sx={{ mr: 1, color: 'text.secondary', fontSize: 20 }} />
-            <Typography variant="subtitle1" component="h2" sx={{ fontWeight: 500 }}>
-              {t('settings.language.title')}
-            </Typography>
-          </Box>
-          <Divider sx={{ mb: 1.5 }} />
+      {section === 'appearance' && (
+        <>
+          <Card sx={{ mb: 2 }}>
+            <CardContent sx={{ py: 1.5, '&:last-child': { pb: 1.5 } }}>
+              <Box sx={{ display: 'flex', alignItems: 'center', mb: 1 }}>
+                <LanguageIcon sx={{ mr: 1, color: 'text.secondary', fontSize: 20 }} />
+                <Typography variant="subtitle1" component="h2" sx={{ fontWeight: 500 }}>
+                  {t('settings.language.title')}
+                </Typography>
+              </Box>
+              <Divider sx={{ mb: 1.5 }} />
 
-          <FormControl fullWidth size="small">
-            <InputLabel id="language-select-label">{t('settings.language.label')}</InputLabel>
-            <Select
-              labelId="language-select-label"
-              // resolvedLanguage, not language: before a preference is saved
-              // i18n.language is the browser's tag (en-US, de-AT), which
-              // matches no option and renders the select blank.
-              value={i18n.resolvedLanguage ?? 'en'}
-              label={t('settings.language.label')}
-              onChange={(p0) => void handleLanguageChange(p0)}
-            >
-              <MenuItem value="en">English</MenuItem>
-              <MenuItem value="de">Deutsch</MenuItem>
-              <MenuItem value="it">Italiano</MenuItem>
-              <MenuItem value="es">Español</MenuItem>
-              <MenuItem value="fr">Français</MenuItem>
-            </Select>
-          </FormControl>
+              <FormControl fullWidth size="small">
+                <InputLabel id="language-select-label">{t('settings.language.label')}</InputLabel>
+                <Select
+                  labelId="language-select-label"
+                  // resolvedLanguage, not language: before a preference is saved
+                  // i18n.language is the browser's tag (en-US, de-AT), which
+                  // matches no option and renders the select blank.
+                  value={i18n.resolvedLanguage ?? 'en'}
+                  label={t('settings.language.label')}
+                  onChange={(p0) => void handleLanguageChange(p0)}
+                >
+                  <MenuItem value="en">English</MenuItem>
+                  <MenuItem value="de">Deutsch</MenuItem>
+                  <MenuItem value="it">Italiano</MenuItem>
+                  <MenuItem value="es">Español</MenuItem>
+                  <MenuItem value="fr">Français</MenuItem>
+                  <MenuItem value="nl">Nederlands</MenuItem>
+                </Select>
+              </FormControl>
 
-          <Typography
-            variant="caption"
-            sx={{
-              color: 'text.secondary',
-              mt: 1,
-              display: 'block',
-            }}
-          >
-            {t('settings.language.description')}
-          </Typography>
-        </CardContent>
-      </Card>
-
-      <Card sx={{ mb: 2 }}>
-        <CardContent sx={{ py: 1.5, '&:last-child': { pb: 1.5 } }}>
-          <Box sx={{ display: 'flex', alignItems: 'center', mb: 1 }}>
-            <CalendarMonthIcon sx={{ mr: 1, color: 'text.secondary', fontSize: 20 }} />
-            <Typography variant="subtitle1" component="h2" sx={{ fontWeight: 500 }}>
-              {t('settings.dateFormat.title')}
-            </Typography>
-          </Box>
-          <Divider sx={{ mb: 1.5 }} />
-
-          <FormControl fullWidth size="small">
-            <InputLabel id="date-format-select-label">{t('settings.dateFormat.label')}</InputLabel>
-            <Select
-              labelId="date-format-select-label"
-              value={dateFormat}
-              label={t('settings.dateFormat.label')}
-              onChange={(p0) => void handleDateFormatChange(p0)}
-            >
-              <MenuItem value="eu">{t('settings.dateFormat.options.eu')}</MenuItem>
-              <MenuItem value="us">{t('settings.dateFormat.options.us')}</MenuItem>
-              <MenuItem value="iso">{t('settings.dateFormat.options.iso')}</MenuItem>
-              <MenuItem value="ca">{t('settings.dateFormat.options.ca')}</MenuItem>
-              <MenuItem value="eu-hyphen">{t('settings.dateFormat.options.eu-hyphen')}</MenuItem>
-              <MenuItem value="us-mmm">{t('settings.dateFormat.options.us-mmm')}</MenuItem>
-              <MenuItem value="us-mmmm">{t('settings.dateFormat.options.us-mmmm')}</MenuItem>
-              <MenuItem value="eu-mmm">{t('settings.dateFormat.options.eu-mmm')}</MenuItem>
-              <MenuItem value="eu-mmmm">{t('settings.dateFormat.options.eu-mmmm')}</MenuItem>
-            </Select>
-          </FormControl>
-
-          <Typography
-            variant="caption"
-            sx={{
-              color: 'text.secondary',
-              mt: 1,
-              display: 'block',
-            }}
-          >
-            {t('settings.dateFormat.description')}
-          </Typography>
-        </CardContent>
-      </Card>
-
-      <Card sx={{ mb: 2 }}>
-        <CardContent sx={{ py: 1.5, '&:last-child': { pb: 1.5 } }}>
-          <Box sx={{ display: 'flex', alignItems: 'center', mb: 1 }}>
-            <AccessTimeIcon sx={{ mr: 1, color: 'text.secondary', fontSize: 20 }} />
-            <Typography variant="subtitle1" component="h2" sx={{ fontWeight: 500 }}>
-              {t('settings.timeFormat.title')}
-            </Typography>
-          </Box>
-          <Divider sx={{ mb: 1.5 }} />
-
-          <FormControl fullWidth size="small">
-            <InputLabel id="time-format-select-label">{t('settings.timeFormat.label')}</InputLabel>
-            <Select
-              labelId="time-format-select-label"
-              value={timeFormat}
-              label={t('settings.timeFormat.label')}
-              onChange={(p0) => void handleTimeFormatChange(p0)}
-            >
-              {/* Keep in sync with the backend `oneof=auto 12h 24h` (see TIME_FORMATS). */}
-              {TIME_FORMATS.map((value) => (
-                <MenuItem key={value} value={value}>
-                  {t(`settings.timeFormat.options.${value}`)}
-                </MenuItem>
-              ))}
-            </Select>
-          </FormControl>
-
-          <Typography
-            variant="caption"
-            sx={{
-              color: 'text.secondary',
-              mt: 1,
-              display: 'block',
-            }}
-          >
-            {t('settings.timeFormat.description')}
-          </Typography>
-        </CardContent>
-      </Card>
-
-      <Card sx={{ mb: 2 }}>
-        <CardContent sx={{ py: 1.5, '&:last-child': { pb: 1.5 } }}>
-          <Box sx={{ display: 'flex', alignItems: 'center', mb: 1 }}>
-            <DarkModeIcon sx={{ mr: 1, color: 'text.secondary', fontSize: 20 }} />
-            <Typography variant="subtitle1" component="h2" sx={{ fontWeight: 500 }}>
-              {t('settings.theme.title')}
-            </Typography>
-          </Box>
-          <Divider sx={{ mb: 1.5 }} />
-
-          <FormControl fullWidth size="small">
-            <InputLabel id="theme-select-label">{t('settings.theme.label')}</InputLabel>
-            <Select
-              labelId="theme-select-label"
-              value={themePreference}
-              label={t('settings.theme.label')}
-              onChange={handleThemeChange}
-            >
-              <MenuItem value="system">{t('settings.theme.options.system')}</MenuItem>
-              <MenuItem value="light">{t('settings.theme.options.light')}</MenuItem>
-              <MenuItem value="dark">{t('settings.theme.options.dark')}</MenuItem>
-            </Select>
-          </FormControl>
-
-          <Typography
-            variant="caption"
-            sx={{
-              color: 'text.secondary',
-              mt: 1,
-              display: 'block',
-            }}
-          >
-            {t('settings.theme.description')}
-          </Typography>
-
-          <ThemeSelect />
-        </CardContent>
-      </Card>
-
-      <Card sx={{ mb: 2 }}>
-        <CardContent sx={{ py: 1.5, '&:last-child': { pb: 1.5 } }}>
-          <Box sx={{ display: 'flex', alignItems: 'center', mb: 1 }}>
-            <PersonIcon sx={{ mr: 1, color: 'text.secondary', fontSize: 20 }} />
-            <Typography variant="subtitle1" component="h2" sx={{ fontWeight: 500 }}>
-              {t('settings.selfContact.title')}
-            </Typography>
-          </Box>
-          <Divider sx={{ mb: 1.5 }} />
-
-          <Autocomplete
-            size="small"
-            options={selfContactOptions}
-            getOptionLabel={selfContactName}
-            value={selfContact}
-            onChange={(_, value) => void handleSelfContactSelect(value)}
-            onInputChange={(_, value) => setSelfContactSearch(value)}
-            filterOptions={(x) => x}
-            loading={selfContactLoading}
-            isOptionEqualToValue={(a, b) => a.uid === b.uid}
-            noOptionsText={t('settings.selfContact.noMatches')}
-            renderInput={(params) => (
-              <TextField
-                {...params}
-                label={t('settings.selfContact.label')}
-                placeholder={t('settings.selfContact.placeholder')}
-              />
-            )}
-          />
-          {selfContact && (
-            <Button
-              size="small"
-              variant="outlined"
-              sx={{ mt: 1 }}
-              onClick={() => void handleSelfContactSelect(null)}
-              disabled={selfContactSaving}
-            >
-              {t('settings.selfContact.clear')}
-            </Button>
-          )}
-
-          <Typography
-            variant="caption"
-            sx={{
-              color: 'text.secondary',
-              mt: 1,
-              display: 'block',
-            }}
-          >
-            {t('settings.selfContact.description')}
-          </Typography>
-        </CardContent>
-      </Card>
-
-      <Card sx={{ mb: 2 }}>
-        <CardContent sx={{ py: 1.5, '&:last-child': { pb: 1.5 } }}>
-          <Box sx={{ display: 'flex', alignItems: 'center', mb: 1 }}>
-            <LockResetIcon sx={{ mr: 1, color: 'text.secondary', fontSize: 20 }} />
-            <Typography variant="subtitle1" component="h2" sx={{ fontWeight: 500 }}>
-              {t('settings.password.title')}
-            </Typography>
-          </Box>
-          <Divider sx={{ mb: 1.5 }} />
-
-          <form onSubmit={(p0) => void handlePasswordChange(p0)}>
-            <Stack spacing={1.5}>
               <Typography
-                variant="body2"
+                variant="caption"
                 sx={{
                   color: 'text.secondary',
+                  mt: 1,
+                  display: 'block',
                 }}
               >
-                {t('settings.password.description')}
+                {t('settings.language.description')}
               </Typography>
-              {passwordError && (
-                <Alert severity="error" sx={{ py: 0 }}>
-                  {passwordError}
-                </Alert>
-              )}
-              {passwordSuccess && (
-                <Alert severity="success" sx={{ py: 0 }}>
-                  {passwordSuccess}
-                </Alert>
-              )}
-              <TextField
-                label={t('settings.password.current')}
-                autoComplete="current-password"
-                type="password"
-                value={currentPassword}
-                onChange={(event) => setCurrentPassword(event.target.value)}
-                fullWidth
-                required
-                size="small"
-              />
-              <TextField
-                label={t('settings.password.new')}
-                autoComplete="new-password"
-                type="password"
-                value={newPassword}
-                onChange={(event) => setNewPassword(event.target.value)}
-                fullWidth
-                required
-                size="small"
-              />
-              <TextField
-                label={t('settings.password.confirm')}
-                autoComplete="new-password"
-                type="password"
-                value={confirmPassword}
-                onChange={(event) => setConfirmPassword(event.target.value)}
-                fullWidth
-                required
-                size="small"
-              />
-              <Button type="submit" variant="contained" size="small" disabled={changingPassword}>
-                {changingPassword
-                  ? t('settings.password.changing')
-                  : t('settings.password.changeButton')}
-              </Button>
-            </Stack>
-          </form>
-        </CardContent>
-      </Card>
+            </CardContent>
+          </Card>
 
-      {/* N8: TOTP two-factor auth */}
-      <TwoFactorSettings />
+          <Card sx={{ mb: 2 }}>
+            <CardContent sx={{ py: 1.5, '&:last-child': { pb: 1.5 } }}>
+              <Box sx={{ display: 'flex', alignItems: 'center', mb: 1 }}>
+                <CalendarMonthIcon sx={{ mr: 1, color: 'text.secondary', fontSize: 20 }} />
+                <Typography variant="subtitle1" component="h2" sx={{ fontWeight: 500 }}>
+                  {t('settings.dateFormat.title')}
+                </Typography>
+              </Box>
+              <Divider sx={{ mb: 1.5 }} />
 
-      {/* Issue #594: passkeys (WebAuthn) */}
-      <PasskeySettings />
+              <FormControl fullWidth size="small">
+                <InputLabel id="date-format-select-label">
+                  {t('settings.dateFormat.label')}
+                </InputLabel>
+                <Select
+                  labelId="date-format-select-label"
+                  value={dateFormat}
+                  label={t('settings.dateFormat.label')}
+                  onChange={(p0) => void handleDateFormatChange(p0)}
+                >
+                  <MenuItem value="eu">{t('settings.dateFormat.options.eu')}</MenuItem>
+                  <MenuItem value="us">{t('settings.dateFormat.options.us')}</MenuItem>
+                  <MenuItem value="iso">{t('settings.dateFormat.options.iso')}</MenuItem>
+                  <MenuItem value="ca">{t('settings.dateFormat.options.ca')}</MenuItem>
+                  <MenuItem value="eu-hyphen">
+                    {t('settings.dateFormat.options.eu-hyphen')}
+                  </MenuItem>
+                  <MenuItem value="us-mmm">{t('settings.dateFormat.options.us-mmm')}</MenuItem>
+                  <MenuItem value="us-mmmm">{t('settings.dateFormat.options.us-mmmm')}</MenuItem>
+                  <MenuItem value="eu-mmm">{t('settings.dateFormat.options.eu-mmm')}</MenuItem>
+                  <MenuItem value="eu-mmmm">{t('settings.dateFormat.options.eu-mmmm')}</MenuItem>
+                </Select>
+              </FormControl>
 
-      {/* Issue #2010: CardDAV/CalDAV account-password policy */}
-      <DAVPasswordSettings />
-
-      {/* Issue #1993 / ADR 0041: which circles the CardDAV address book serves */}
-      <CardDAVSyncScopeSettings />
-
-      {/* Issue #866: active-session inventory */}
-      <SessionsSettings />
-
-      {/* Issue #3301: enrolled biometric devices, revocable from another session */}
-      <DeviceGrantsSettings />
-
-      {/* Issue #3351: the user's own MCP call history */}
-      <AssistantActivitySettings />
-
-      <Card sx={{ mb: 2 }}>
-        <CardContent sx={{ py: 1.5, '&:last-child': { pb: 1.5 } }}>
-          <Box
-            sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1 }}
-          >
-            <Box sx={{ display: 'flex', alignItems: 'center' }}>
-              <KeyIcon sx={{ mr: 1, color: 'text.secondary', fontSize: 20 }} />
               <Typography
-                id={apiTokensTitleId}
-                variant="subtitle1"
-                component="h2"
-                sx={{ fontWeight: 500 }}
+                variant="caption"
+                sx={{
+                  color: 'text.secondary',
+                  mt: 1,
+                  display: 'block',
+                }}
               >
-                <GlossaryText text={t('apiTokens.title')} terms={['api']} />
+                {t('settings.dateFormat.description')}
               </Typography>
-            </Box>
-            <Stack direction="row" spacing={1}>
-              <Button
-                aria-describedby={apiTokensTitleId}
-                variant="outlined"
-                size="small"
-                color="error"
-                startIcon={<BlockIcon />}
-                onClick={() => setRevokeAllDialogOpen(true)}
-                disabled={activeTokenCount === 0}
+            </CardContent>
+          </Card>
+
+          <Card sx={{ mb: 2 }}>
+            <CardContent sx={{ py: 1.5, '&:last-child': { pb: 1.5 } }}>
+              <Box sx={{ display: 'flex', alignItems: 'center', mb: 1 }}>
+                <AccessTimeIcon sx={{ mr: 1, color: 'text.secondary', fontSize: 20 }} />
+                <Typography variant="subtitle1" component="h2" sx={{ fontWeight: 500 }}>
+                  {t('settings.timeFormat.title')}
+                </Typography>
+              </Box>
+              <Divider sx={{ mb: 1.5 }} />
+
+              <FormControl fullWidth size="small">
+                <InputLabel id="time-format-select-label">
+                  {t('settings.timeFormat.label')}
+                </InputLabel>
+                <Select
+                  labelId="time-format-select-label"
+                  value={timeFormat}
+                  label={t('settings.timeFormat.label')}
+                  onChange={(p0) => void handleTimeFormatChange(p0)}
+                >
+                  {/* Keep in sync with the backend `oneof=auto 12h 24h` (see TIME_FORMATS). */}
+                  {TIME_FORMATS.map((value) => (
+                    <MenuItem key={value} value={value}>
+                      {t(`settings.timeFormat.options.${value}`)}
+                    </MenuItem>
+                  ))}
+                </Select>
+              </FormControl>
+
+              <Typography
+                variant="caption"
+                sx={{
+                  color: 'text.secondary',
+                  mt: 1,
+                  display: 'block',
+                }}
               >
-                {t('apiTokens.revokeAllButton')}
-              </Button>
-              <Button
-                variant="outlined"
-                size="small"
-                startIcon={<AddIcon />}
-                onClick={() => setCreateDialogOpen(true)}
+                {t('settings.timeFormat.description')}
+              </Typography>
+            </CardContent>
+          </Card>
+
+          <Card sx={{ mb: 2 }}>
+            <CardContent sx={{ py: 1.5, '&:last-child': { pb: 1.5 } }}>
+              <Box sx={{ display: 'flex', alignItems: 'center', mb: 1 }}>
+                <DarkModeIcon sx={{ mr: 1, color: 'text.secondary', fontSize: 20 }} />
+                <Typography variant="subtitle1" component="h2" sx={{ fontWeight: 500 }}>
+                  {t('settings.theme.title')}
+                </Typography>
+              </Box>
+              <Divider sx={{ mb: 1.5 }} />
+
+              <FormControl fullWidth size="small">
+                <InputLabel id="theme-select-label">{t('settings.theme.label')}</InputLabel>
+                <Select
+                  labelId="theme-select-label"
+                  value={themePreference}
+                  label={t('settings.theme.label')}
+                  onChange={handleThemeChange}
+                >
+                  <MenuItem value="system">{t('settings.theme.options.system')}</MenuItem>
+                  <MenuItem value="light">{t('settings.theme.options.light')}</MenuItem>
+                  <MenuItem value="dark">{t('settings.theme.options.dark')}</MenuItem>
+                </Select>
+              </FormControl>
+
+              <Typography
+                variant="caption"
+                sx={{
+                  color: 'text.secondary',
+                  mt: 1,
+                  display: 'block',
+                }}
               >
-                {t('apiTokens.createButton')}
-              </Button>
-            </Stack>
-          </Box>
-          <Divider sx={{ mb: 1.5 }} />
-          <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
-            {t('apiTokens.hint')}
-          </Typography>
-          {tokensLoading && <CircularProgress />}
-          {tokensError && <Alert severity="error">{tokensError}</Alert>}
-          {!tokensLoading && !tokensError && (
-            /* At narrow (mobile) widths the table overflows and this
-               container becomes horizontally scrollable via MUI's own
-               overflow-x: auto -- tabIndex + role/aria-label make that
-               scrollable region reachable and named for keyboard/screen
-               reader users (axe's scrollable-region-focusable, WCAG
-               2.1.1/2.1.3; caught by the mobileLayout.spec.ts automatic a11y
-               scan, issue #259). */
-            <TableContainer
-              component={Paper}
-              variant="outlined"
-              tabIndex={0}
-              role="region"
-              aria-label={t('apiTokens.title')}
-            >
-              <Table>
-                <TableHead>
-                  <TableRow>
-                    <TableCell>{t('apiTokens.columns.name')}</TableCell>
-                    <TableCell>{t('apiTokens.columns.scope')}</TableCell>
-                    <TableCell>{t('apiTokens.columns.created')}</TableCell>
-                    <TableCell>{t('apiTokens.columns.lastUsed')}</TableCell>
-                    <TableCell>{t('apiTokens.columns.expires')}</TableCell>
-                    <TableCell>{t('apiTokens.columns.status')}</TableCell>
-                    <TableCell>{t('apiTokens.columns.actions')}</TableCell>
-                  </TableRow>
-                </TableHead>
-                <TableBody>
-                  {tokens.length === 0 ? (
-                    <TableRow>
-                      <TableCell colSpan={7} align="center">
-                        <Typography
-                          sx={{
-                            color: 'text.secondary',
-                          }}
-                        >
-                          {t('apiTokens.noTokens')}
-                        </Typography>
-                      </TableCell>
-                    </TableRow>
-                  ) : (
-                    tokens.map((token) => (
-                      <TableRow key={token.id}>
-                        {/* The token description is user-entered text, so it is
-                            exempt from the pseudo-locale scan (issue #2883);
-                            without the marker a token created by a parallel
-                            spec fails pseudoLocale.spec.ts. */}
-                        <TableCell sx={{ overflowWrap: 'anywhere' }} data-user-content>
-                          {token.name}
-                        </TableCell>
-                        <TableCell>
-                          <Stack direction="row" spacing={0.5} sx={{ flexWrap: 'wrap', gap: 0.5 }}>
-                            {[...new Set(tokenScopes(token).map(scopeLabel))].map((label) => (
-                              <Chip key={label} label={label} size="small" variant="outlined" />
-                            ))}
-                          </Stack>
-                        </TableCell>
-                        <TableCell>{formatLocalDateTime(new Date(token.created_at))}</TableCell>
-                        <TableCell>{formatDate(token.last_used_at)}</TableCell>
-                        <TableCell>{formatDate(token.expires_at)}</TableCell>
-                        <TableCell>
-                          {token.revoked_at ? (
-                            <Chip label={t('apiTokens.revoked')} color="error" size="small" />
-                          ) : isExpired(token) ? (
-                            <Chip label={t('apiTokens.expired')} color="warning" size="small" />
-                          ) : (
-                            <Chip label={t('apiTokens.active')} color="success" size="small" />
-                          )}
-                        </TableCell>
-                        <TableCell>
-                          {isActive(token) && (
-                            <Stack direction="row" spacing={0.5}>
-                              <Tooltip title={t('apiTokens.rotateDialog.title')}>
-                                <IconButton
-                                  size="small"
-                                  onClick={() => {
-                                    setRotatingToken(token);
-                                    setRotateDialogOpen(true);
-                                  }}
-                                  aria-label={t('apiTokens.rotateDialog.title')}
-                                >
-                                  <AutorenewIcon fontSize="small" />
-                                </IconButton>
-                              </Tooltip>
-                              <Tooltip title={t('apiTokens.revokeDialog.title')}>
-                                <IconButton
-                                  size="small"
-                                  color="error"
-                                  onClick={() => {
-                                    setRevokingToken(token);
-                                    setRevokeDialogOpen(true);
-                                  }}
-                                  aria-label={t('apiTokens.revokeDialog.title')}
-                                >
-                                  <BlockIcon fontSize="small" />
-                                </IconButton>
-                              </Tooltip>
-                            </Stack>
-                          )}
-                        </TableCell>
-                      </TableRow>
-                    ))
-                  )}
-                </TableBody>
-              </Table>
-            </TableContainer>
-          )}
-        </CardContent>
-      </Card>
+                {t('settings.theme.description')}
+              </Typography>
 
-      <FeedsSettings />
+              <ThemeSelect />
+            </CardContent>
+          </Card>
+        </>
+      )}
 
-      <WebhooksSettings />
+      {section === 'account' && (
+        <>
+          <Card sx={{ mb: 2 }}>
+            <CardContent sx={{ py: 1.5, '&:last-child': { pb: 1.5 } }}>
+              <Box sx={{ display: 'flex', alignItems: 'center', mb: 1 }}>
+                <PersonIcon sx={{ mr: 1, color: 'text.secondary', fontSize: 20 }} />
+                <Typography variant="subtitle1" component="h2" sx={{ fontWeight: 500 }}>
+                  {t('settings.selfContact.title')}
+                </Typography>
+              </Box>
+              <Divider sx={{ mb: 1.5 }} />
 
-      <ImmichSettings />
-
-      <PaperlessSettings />
-
-      <GeoPulseSettings />
-
-      <SeafileSettings />
-
-      <NextcloudSettings />
-
-      <NotificationSettings />
-
-      <LinkFieldTypesSettings />
-
-      {/* Issue #2301 (ADR 0043 decision 9): user-triggered helper; scans nothing until opened. */}
-      <EntitiesFromContactsSettings />
-
-      {/* Create token dialog */}
-      <AppDialog
-        open={createDialogOpen}
-        onClose={() => setCreateDialogOpen(false)}
-        maxWidth="sm"
-        fullWidth
-      >
-        <DialogTitle>{t('apiTokens.createDialog.title')}</DialogTitle>
-        <DialogContent>
-          <TextField
-            autoFocus
-            label={t('apiTokens.createDialog.nameLabel')}
-            value={newTokenName}
-            onChange={(e) => setNewTokenName(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') void handleCreateToken();
-            }}
-            fullWidth
-            margin="normal"
-            slotProps={{
-              htmlInput: { maxLength: 100 },
-            }}
-          />
-          <TextField
-            select
-            label={t('apiTokens.createDialog.expiryLabel')}
-            value={newTokenExpiryDays}
-            onChange={(e) => setNewTokenExpiryDays(Number(e.target.value))}
-            disabled={newTokenNeverExpires}
-            fullWidth
-            margin="normal"
-          >
-            {API_TOKEN_EXPIRY_OPTIONS.map((days) => (
-              <MenuItem key={days} value={days}>
-                {t('apiTokens.createDialog.expiryDays', { count: days })}
-              </MenuItem>
-            ))}
-          </TextField>
-          <FormControlLabel
-            control={
-              <Switch
-                checked={newTokenNeverExpires}
-                disabled={!davOnlyPreset}
-                onChange={(event) => setNewTokenNeverExpires(event.target.checked)}
+              <Autocomplete
+                size="small"
+                options={selfContactOptions}
+                getOptionLabel={selfContactName}
+                value={selfContact}
+                onChange={(_, value) => void handleSelfContactSelect(value)}
+                onInputChange={(_, value) => setSelfContactSearch(value)}
+                filterOptions={(x) => x}
+                loading={selfContactLoading}
+                isOptionEqualToValue={(a, b) => a.uid === b.uid}
+                noOptionsText={t('settings.selfContact.noMatches')}
+                renderInput={(params) => (
+                  <TextField
+                    {...params}
+                    label={t('settings.selfContact.label')}
+                    placeholder={t('settings.selfContact.placeholder')}
+                  />
+                )}
               />
-            }
-            label={t('apiTokens.createDialog.neverExpires')}
-          />
-          <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 1 }}>
-            <GlossaryText
-              text={t('apiTokens.createDialog.neverExpiresHelp')}
-              terms={['carddav', 'caldav']}
-            />
-          </Typography>
-          <TextField
-            select
-            label={t('apiTokens.createDialog.scopeLabel')}
-            value={newTokenPreset}
-            onChange={(e) => {
-              const preset = e.target.value as ApiTokenPreset;
-              setNewTokenPreset(preset);
-              if (!['contacts', 'calendar', 'both'].includes(preset)) {
-                setNewTokenNeverExpires(false);
-              }
-            }}
-            helperText={t(`apiTokens.createDialog.scopeHelp.${newTokenPreset}`)}
-            fullWidth
-            margin="normal"
-          >
-            <MenuItem value="full">{t('apiTokens.createDialog.scopeFull')}</MenuItem>
-            <MenuItem value="contacts">{t('apiTokens.createDialog.scopeCardDAV')}</MenuItem>
-            <MenuItem value="calendar">{t('apiTokens.createDialog.scopeCalDAV')}</MenuItem>
-            <MenuItem value="both">{t('apiTokens.createDialog.scopeBoth')}</MenuItem>
-            <MenuItem value="api">{t('apiTokens.createDialog.scopeAPI')}</MenuItem>
-            <MenuItem value="mcp">{t('apiTokens.createDialog.scopeMCP')}</MenuItem>
-          </TextField>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setCreateDialogOpen(false)} disabled={createLoading}>
-            {t('common.cancel')}
-          </Button>
-          <Button
-            variant="contained"
-            onClick={() => void handleCreateToken()}
-            disabled={createLoading || !newTokenName.trim()}
-          >
-            {t('apiTokens.createDialog.createButton')}
-          </Button>
-        </DialogActions>
-      </AppDialog>
-
-      {/* Token created dialog -- shared by create and rotate, since rotate
-          also mints a fresh plaintext that's only shown this once. */}
-      <Dialog
-        open={!!createdToken}
-        onClose={() => {
-          setCreatedToken(null);
-          setCreatedTokenIsRotation(false);
-        }}
-        maxWidth="sm"
-        fullWidth
-      >
-        <DialogTitle>
-          {createdTokenIsRotation
-            ? t('apiTokens.rotatedDialog.title')
-            : t('apiTokens.createdDialog.title')}
-        </DialogTitle>
-        <DialogContent>
-          <Alert severity="warning" sx={{ mb: 2 }}>
-            {createdTokenIsRotation
-              ? t('apiTokens.rotatedDialog.warning')
-              : t('apiTokens.createdDialog.warning')}
-          </Alert>
-          {createdScopes.includes('carddav') || createdScopes.includes('caldav') ? (
-            <>
-              <Typography variant="body2" sx={{ mb: 1 }}>
-                {t('apiTokens.createdDialog.clientHelp')}
-              </Typography>
-              <Stack spacing={1.5} sx={{ mb: 2 }}>
-                <TextField
-                  label={t('apiTokens.createdDialog.usernameLabel')}
-                  value={cachedUsername}
+              {selfContact && (
+                <Button
                   size="small"
-                  fullWidth
-                  slotProps={{ input: { readOnly: true } }}
-                />
-                {createdScopes.includes('carddav') && (
-                  <TextField
-                    label={t('apiTokens.createdDialog.carddavUrlLabel')}
-                    value={`${serverOrigin}/carddav/`}
-                    size="small"
-                    fullWidth
-                    slotProps={{ input: { readOnly: true } }}
-                  />
-                )}
-                {createdScopes.includes('caldav') && (
-                  <TextField
-                    label={t('apiTokens.createdDialog.caldavUrlLabel')}
-                    value={`${serverOrigin}/caldav/`}
-                    size="small"
-                    fullWidth
-                    slotProps={{ input: { readOnly: true } }}
-                  />
-                )}
-              </Stack>
-            </>
-          ) : null}
-          <Stack
-            direction="row"
-            spacing={1}
-            sx={{
-              alignItems: 'center',
-            }}
-          >
-            <TextField
-              label={t('apiTokens.createdDialog.secretLabel')}
-              value={createdToken?.token || ''}
-              fullWidth
-              size="small"
-              slotProps={{
-                input: { readOnly: true },
-                htmlInput: { style: { fontFamily: 'monospace', fontSize: '0.85rem' } },
-              }}
-            />
-            <Tooltip
-              title={
-                copied ? t('apiTokens.createdDialog.copied') : t('apiTokens.createdDialog.copy')
-              }
-            >
-              <IconButton
-                onClick={handleCopy}
-                color={copied ? 'success' : 'default'}
-                aria-label={
-                  copied ? t('apiTokens.createdDialog.copied') : t('apiTokens.createdDialog.copy')
-                }
+                  variant="outlined"
+                  sx={{ mt: 1 }}
+                  onClick={() => void handleSelfContactSelect(null)}
+                  disabled={selfContactSaving}
+                >
+                  {t('settings.selfContact.clear')}
+                </Button>
+              )}
+
+              <Typography
+                variant="caption"
+                sx={{
+                  color: 'text.secondary',
+                  mt: 1,
+                  display: 'block',
+                }}
               >
-                <ContentCopyIcon />
-              </IconButton>
-            </Tooltip>
-          </Stack>
-        </DialogContent>
-        <DialogActions>
-          <Button
-            variant="contained"
-            onClick={() => {
+                {t('settings.selfContact.description')}
+              </Typography>
+            </CardContent>
+          </Card>
+
+          <Card sx={{ mb: 2 }}>
+            <CardContent sx={{ py: 1.5, '&:last-child': { pb: 1.5 } }}>
+              <Box sx={{ display: 'flex', alignItems: 'center', mb: 1 }}>
+                <LockResetIcon sx={{ mr: 1, color: 'text.secondary', fontSize: 20 }} />
+                <Typography variant="subtitle1" component="h2" sx={{ fontWeight: 500 }}>
+                  {t('settings.password.title')}
+                </Typography>
+              </Box>
+              <Divider sx={{ mb: 1.5 }} />
+
+              <form onSubmit={(p0) => void handlePasswordChange(p0)}>
+                <Stack spacing={1.5}>
+                  <Typography
+                    variant="body2"
+                    sx={{
+                      color: 'text.secondary',
+                    }}
+                  >
+                    {t('settings.password.description')}
+                  </Typography>
+                  {passwordError && (
+                    <Alert severity="error" sx={{ py: 0 }}>
+                      {passwordError}
+                    </Alert>
+                  )}
+                  {passwordSuccess && (
+                    <Alert severity="success" sx={{ py: 0 }}>
+                      {passwordSuccess}
+                    </Alert>
+                  )}
+                  <TextField
+                    label={t('settings.password.current')}
+                    autoComplete="current-password"
+                    type="password"
+                    value={currentPassword}
+                    onChange={(event) => setCurrentPassword(event.target.value)}
+                    fullWidth
+                    required
+                    size="small"
+                  />
+                  <TextField
+                    label={t('settings.password.new')}
+                    autoComplete="new-password"
+                    type="password"
+                    value={newPassword}
+                    onChange={(event) => setNewPassword(event.target.value)}
+                    fullWidth
+                    required
+                    size="small"
+                  />
+                  <TextField
+                    label={t('settings.password.confirm')}
+                    autoComplete="new-password"
+                    type="password"
+                    value={confirmPassword}
+                    onChange={(event) => setConfirmPassword(event.target.value)}
+                    fullWidth
+                    required
+                    size="small"
+                  />
+                  <Button
+                    type="submit"
+                    variant="contained"
+                    size="small"
+                    disabled={changingPassword}
+                  >
+                    {changingPassword
+                      ? t('settings.password.changing')
+                      : t('settings.password.changeButton')}
+                  </Button>
+                </Stack>
+              </form>
+            </CardContent>
+          </Card>
+
+          {/* N8: TOTP two-factor auth */}
+          <TwoFactorSettings />
+
+          {/* Issue #594: passkeys (WebAuthn) */}
+          <PasskeySettings />
+
+          {/* Issue #2010: CardDAV/CalDAV account-password policy */}
+          <DAVPasswordSettings />
+
+          {/* Issue #866: active-session inventory */}
+          <SessionsSettings />
+
+          <Card sx={{ mb: 2 }}>
+            <CardContent sx={{ py: 1.5, '&:last-child': { pb: 1.5 } }}>
+              <Box
+                sx={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  mb: 1,
+                }}
+              >
+                <Box sx={{ display: 'flex', alignItems: 'center' }}>
+                  <KeyIcon sx={{ mr: 1, color: 'text.secondary', fontSize: 20 }} />
+                  <Typography
+                    id={apiTokensTitleId}
+                    variant="subtitle1"
+                    component="h2"
+                    sx={{ fontWeight: 500 }}
+                  >
+                    <GlossaryText text={t('apiTokens.title')} terms={['api']} />
+                  </Typography>
+                </Box>
+                <Stack direction="row" spacing={1}>
+                  <Button
+                    aria-describedby={apiTokensTitleId}
+                    variant="outlined"
+                    size="small"
+                    color="error"
+                    startIcon={<BlockIcon />}
+                    onClick={() => setRevokeAllDialogOpen(true)}
+                    disabled={activeTokenCount === 0}
+                  >
+                    {t('apiTokens.revokeAllButton')}
+                  </Button>
+                  <Button
+                    variant="outlined"
+                    size="small"
+                    startIcon={<AddIcon />}
+                    onClick={() => setCreateDialogOpen(true)}
+                  >
+                    {t('apiTokens.createButton')}
+                  </Button>
+                </Stack>
+              </Box>
+              <Divider sx={{ mb: 1.5 }} />
+              <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
+                {t('apiTokens.hint')}
+              </Typography>
+              {tokensLoading && <CircularProgress />}
+              {tokensError && <Alert severity="error">{tokensError}</Alert>}
+              {!tokensLoading && !tokensError && (
+                /* At narrow (mobile) widths the table overflows and this
+                 container becomes horizontally scrollable via MUI's own
+                 overflow-x: auto -- tabIndex + role/aria-label make that
+                 scrollable region reachable and named for keyboard/screen
+                 reader users (axe's scrollable-region-focusable, WCAG
+                 2.1.1/2.1.3; caught by the mobileLayout.spec.ts automatic a11y
+                 scan, issue #259). */
+                <TableContainer
+                  component={Paper}
+                  variant="outlined"
+                  tabIndex={0}
+                  role="region"
+                  aria-label={t('apiTokens.title')}
+                >
+                  <Table>
+                    <TableHead>
+                      <TableRow>
+                        <TableCell>{t('apiTokens.columns.name')}</TableCell>
+                        <TableCell>{t('apiTokens.columns.scope')}</TableCell>
+                        <TableCell>{t('apiTokens.columns.created')}</TableCell>
+                        <TableCell>{t('apiTokens.columns.lastUsed')}</TableCell>
+                        <TableCell>{t('apiTokens.columns.expires')}</TableCell>
+                        <TableCell>{t('apiTokens.columns.status')}</TableCell>
+                        <TableCell>{t('apiTokens.columns.actions')}</TableCell>
+                      </TableRow>
+                    </TableHead>
+                    <TableBody>
+                      {tokens.length === 0 ? (
+                        <TableRow>
+                          <TableCell colSpan={7} align="center">
+                            <Typography
+                              sx={{
+                                color: 'text.secondary',
+                              }}
+                            >
+                              {t('apiTokens.noTokens')}
+                            </Typography>
+                          </TableCell>
+                        </TableRow>
+                      ) : (
+                        tokens.map((token) => (
+                          <TableRow key={token.id}>
+                            {/* The token description is user-entered text, so it is
+                              exempt from the pseudo-locale scan (issue #2883);
+                              without the marker a token created by a parallel
+                              spec fails pseudoLocale.spec.ts. */}
+                            <TableCell sx={{ overflowWrap: 'anywhere' }} data-user-content>
+                              {token.name}
+                            </TableCell>
+                            <TableCell>
+                              <Stack
+                                direction="row"
+                                spacing={0.5}
+                                sx={{ flexWrap: 'wrap', gap: 0.5 }}
+                              >
+                                {apiTokenScopeLabelKeys(tokenScopes(token)).map((key) => (
+                                  <Chip key={key} label={t(key)} size="small" variant="outlined" />
+                                ))}
+                              </Stack>
+                            </TableCell>
+                            <TableCell>{formatLocalDateTime(new Date(token.created_at))}</TableCell>
+                            <TableCell>{formatDate(token.last_used_at)}</TableCell>
+                            <TableCell>{formatDate(token.expires_at)}</TableCell>
+                            <TableCell>
+                              {token.revoked_at ? (
+                                <Chip label={t('apiTokens.revoked')} color="error" size="small" />
+                              ) : isExpired(token) ? (
+                                <Chip label={t('apiTokens.expired')} color="warning" size="small" />
+                              ) : (
+                                <Chip label={t('apiTokens.active')} color="success" size="small" />
+                              )}
+                            </TableCell>
+                            <TableCell>
+                              {isActive(token) && (
+                                <Stack direction="row" spacing={0.5}>
+                                  <Tooltip title={t('apiTokens.rotateDialog.title')}>
+                                    <IconButton
+                                      size="small"
+                                      onClick={() => {
+                                        setRotatingToken(token);
+                                        setRotateDialogOpen(true);
+                                      }}
+                                      aria-label={t('apiTokens.rotateDialog.title')}
+                                    >
+                                      <AutorenewIcon fontSize="small" />
+                                    </IconButton>
+                                  </Tooltip>
+                                  <Tooltip title={t('apiTokens.revokeDialog.title')}>
+                                    <IconButton
+                                      size="small"
+                                      color="error"
+                                      onClick={() => {
+                                        setRevokingToken(token);
+                                        setRevokeDialogOpen(true);
+                                      }}
+                                      aria-label={t('apiTokens.revokeDialog.title')}
+                                    >
+                                      <BlockIcon fontSize="small" />
+                                    </IconButton>
+                                  </Tooltip>
+                                </Stack>
+                              )}
+                            </TableCell>
+                          </TableRow>
+                        ))
+                      )}
+                    </TableBody>
+                  </Table>
+                </TableContainer>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* Create token dialog */}
+          <AppDialog
+            open={createDialogOpen}
+            onClose={() => setCreateDialogOpen(false)}
+            maxWidth="sm"
+            fullWidth
+          >
+            <DialogTitle>{t('apiTokens.createDialog.title')}</DialogTitle>
+            <DialogContent>
+              <TextField
+                autoFocus
+                label={t('apiTokens.createDialog.nameLabel')}
+                value={newTokenName}
+                onChange={(e) => setNewTokenName(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') void handleCreateToken();
+                }}
+                fullWidth
+                margin="normal"
+                slotProps={{
+                  htmlInput: { maxLength: 100 },
+                }}
+              />
+              <TextField
+                select
+                label={t('apiTokens.createDialog.expiryLabel')}
+                value={newTokenExpiryDays}
+                onChange={(e) => setNewTokenExpiryDays(Number(e.target.value))}
+                disabled={newTokenNeverExpires}
+                fullWidth
+                margin="normal"
+              >
+                {API_TOKEN_EXPIRY_OPTIONS.map((days) => (
+                  <MenuItem key={days} value={days}>
+                    {t('apiTokens.createDialog.expiryDays', { count: days })}
+                  </MenuItem>
+                ))}
+              </TextField>
+              <FormControlLabel
+                control={
+                  <Switch
+                    checked={newTokenNeverExpires}
+                    disabled={!davOnlyPreset}
+                    onChange={(event) => setNewTokenNeverExpires(event.target.checked)}
+                  />
+                }
+                label={t('apiTokens.createDialog.neverExpires')}
+              />
+              <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 1 }}>
+                <GlossaryText
+                  text={t('apiTokens.createDialog.neverExpiresHelp')}
+                  terms={['carddav', 'caldav']}
+                />
+              </Typography>
+              <TextField
+                select
+                label={t('apiTokens.createDialog.scopeLabel')}
+                value={newTokenPreset}
+                onChange={(e) => {
+                  const preset = e.target.value as ApiTokenPreset;
+                  setNewTokenPreset(preset);
+                  if (!['contacts', 'calendar', 'both'].includes(preset)) {
+                    setNewTokenNeverExpires(false);
+                  }
+                }}
+                helperText={t(`apiTokens.createDialog.scopeHelp.${newTokenPreset}`)}
+                fullWidth
+                margin="normal"
+              >
+                <MenuItem value="full">{t('apiTokens.createDialog.scopeFull')}</MenuItem>
+                <MenuItem value="contacts">{t('apiTokens.createDialog.scopeCardDAV')}</MenuItem>
+                <MenuItem value="calendar">{t('apiTokens.createDialog.scopeCalDAV')}</MenuItem>
+                <MenuItem value="both">{t('apiTokens.createDialog.scopeBoth')}</MenuItem>
+                <MenuItem value="api">{t('apiTokens.createDialog.scopeAPI')}</MenuItem>
+                <MenuItem value="mcp">{t('apiTokens.createDialog.scopeMCP')}</MenuItem>
+              </TextField>
+            </DialogContent>
+            <DialogActions>
+              <Button onClick={() => setCreateDialogOpen(false)} disabled={createLoading}>
+                {t('common.cancel')}
+              </Button>
+              <Button
+                variant="contained"
+                onClick={() => void handleCreateToken()}
+                disabled={createLoading || !newTokenName.trim()}
+              >
+                {t('apiTokens.createDialog.createButton')}
+              </Button>
+            </DialogActions>
+          </AppDialog>
+
+          {/* Token created dialog -- shared by create and rotate, since rotate
+          also mints a fresh plaintext that's only shown this once. */}
+          <Dialog
+            open={!!createdToken}
+            onClose={() => {
               setCreatedToken(null);
               setCreatedTokenIsRotation(false);
             }}
+            maxWidth="sm"
+            fullWidth
           >
-            {t('apiTokens.createdDialog.done')}
-          </Button>
-        </DialogActions>
-      </Dialog>
+            <DialogTitle>
+              {createdTokenIsRotation
+                ? t('apiTokens.rotatedDialog.title')
+                : t('apiTokens.createdDialog.title')}
+            </DialogTitle>
+            <DialogContent>
+              <Alert severity="warning" sx={{ mb: 2 }}>
+                {createdTokenIsRotation
+                  ? t('apiTokens.rotatedDialog.warning')
+                  : t('apiTokens.createdDialog.warning')}
+              </Alert>
+              {createdScopes.includes('carddav') || createdScopes.includes('caldav') ? (
+                <>
+                  <Typography variant="body2" sx={{ mb: 1 }}>
+                    {t('apiTokens.createdDialog.clientHelp')}
+                  </Typography>
+                  <Stack spacing={1.5} sx={{ mb: 2 }}>
+                    <TextField
+                      label={t('apiTokens.createdDialog.usernameLabel')}
+                      value={cachedUsername}
+                      size="small"
+                      fullWidth
+                      slotProps={{ input: { readOnly: true } }}
+                    />
+                    {createdScopes.includes('carddav') && (
+                      <TextField
+                        label={t('apiTokens.createdDialog.carddavUrlLabel')}
+                        value={`${serverOrigin}/carddav/`}
+                        size="small"
+                        fullWidth
+                        slotProps={{ input: { readOnly: true } }}
+                      />
+                    )}
+                    {createdScopes.includes('caldav') && (
+                      <TextField
+                        label={t('apiTokens.createdDialog.caldavUrlLabel')}
+                        value={`${serverOrigin}/caldav/`}
+                        size="small"
+                        fullWidth
+                        slotProps={{ input: { readOnly: true } }}
+                      />
+                    )}
+                  </Stack>
+                </>
+              ) : null}
+              <Stack
+                direction="row"
+                spacing={1}
+                sx={{
+                  alignItems: 'center',
+                }}
+              >
+                <TextField
+                  label={t('apiTokens.createdDialog.secretLabel')}
+                  value={createdToken?.token || ''}
+                  fullWidth
+                  size="small"
+                  slotProps={{
+                    input: { readOnly: true },
+                    htmlInput: { style: { fontFamily: 'monospace', fontSize: '0.85rem' } },
+                  }}
+                />
+                <Tooltip
+                  title={
+                    copied ? t('apiTokens.createdDialog.copied') : t('apiTokens.createdDialog.copy')
+                  }
+                >
+                  <IconButton
+                    onClick={handleCopy}
+                    color={copied ? 'success' : 'default'}
+                    aria-label={
+                      copied
+                        ? t('apiTokens.createdDialog.copied')
+                        : t('apiTokens.createdDialog.copy')
+                    }
+                  >
+                    <ContentCopyIcon />
+                  </IconButton>
+                </Tooltip>
+              </Stack>
+            </DialogContent>
+            <DialogActions>
+              <Button
+                variant="contained"
+                onClick={() => {
+                  setCreatedToken(null);
+                  setCreatedTokenIsRotation(false);
+                }}
+              >
+                {t('apiTokens.createdDialog.done')}
+              </Button>
+            </DialogActions>
+          </Dialog>
 
-      {/* Revoke confirmation dialog */}
-      <Dialog open={revokeDialogOpen} onClose={() => setRevokeDialogOpen(false)}>
-        <DialogTitle>{t('apiTokens.revokeDialog.title')}</DialogTitle>
-        <DialogContent>
-          <Typography>
-            {t('apiTokens.revokeDialog.message', { name: revokingToken?.name || '' })}
-          </Typography>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setRevokeDialogOpen(false)} disabled={revokeLoading}>
-            {t('common.cancel')}
-          </Button>
-          <Button
-            variant="contained"
-            color="error"
-            onClick={() => void handleRevoke()}
-            disabled={revokeLoading}
-          >
-            {t('apiTokens.revokeDialog.confirm')}
-          </Button>
-        </DialogActions>
-      </Dialog>
+          {/* Revoke confirmation dialog */}
+          <Dialog open={revokeDialogOpen} onClose={() => setRevokeDialogOpen(false)}>
+            <DialogTitle>{t('apiTokens.revokeDialog.title')}</DialogTitle>
+            <DialogContent>
+              <Typography>
+                {t('apiTokens.revokeDialog.message', { name: revokingToken?.name || '' })}
+              </Typography>
+            </DialogContent>
+            <DialogActions>
+              <Button onClick={() => setRevokeDialogOpen(false)} disabled={revokeLoading}>
+                {t('common.cancel')}
+              </Button>
+              <Button
+                variant="contained"
+                color="error"
+                onClick={() => void handleRevoke()}
+                disabled={revokeLoading}
+              >
+                {t('apiTokens.revokeDialog.confirm')}
+              </Button>
+            </DialogActions>
+          </Dialog>
 
-      {/* Revoke-all confirmation dialog (issue #572) */}
-      <Dialog open={revokeAllDialogOpen} onClose={() => setRevokeAllDialogOpen(false)}>
-        <DialogTitle>{t('apiTokens.revokeAllDialog.title')}</DialogTitle>
-        <DialogContent>
-          <Typography>
-            {t('apiTokens.revokeAllDialog.message', { count: activeTokenCount })}
-          </Typography>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setRevokeAllDialogOpen(false)} disabled={revokeAllLoading}>
-            {t('common.cancel')}
-          </Button>
-          <Button
-            variant="contained"
-            color="error"
-            onClick={() => void handleRevokeAll()}
-            disabled={revokeAllLoading || activeTokenCount === 0}
-          >
-            {t('apiTokens.revokeAllDialog.confirm')}
-          </Button>
-        </DialogActions>
-      </Dialog>
+          {/* Revoke-all confirmation dialog (issue #572) */}
+          <Dialog open={revokeAllDialogOpen} onClose={() => setRevokeAllDialogOpen(false)}>
+            <DialogTitle>{t('apiTokens.revokeAllDialog.title')}</DialogTitle>
+            <DialogContent>
+              <Typography>
+                {t('apiTokens.revokeAllDialog.message', { count: activeTokenCount })}
+              </Typography>
+            </DialogContent>
+            <DialogActions>
+              <Button onClick={() => setRevokeAllDialogOpen(false)} disabled={revokeAllLoading}>
+                {t('common.cancel')}
+              </Button>
+              <Button
+                variant="contained"
+                color="error"
+                onClick={() => void handleRevokeAll()}
+                disabled={revokeAllLoading || activeTokenCount === 0}
+              >
+                {t('apiTokens.revokeAllDialog.confirm')}
+              </Button>
+            </DialogActions>
+          </Dialog>
 
-      {/* Rotate confirmation dialog (issue #572) */}
-      <Dialog open={rotateDialogOpen} onClose={() => setRotateDialogOpen(false)}>
-        <DialogTitle>{t('apiTokens.rotateDialog.title')}</DialogTitle>
-        <DialogContent>
-          <Typography>
-            {t('apiTokens.rotateDialog.message', { name: rotatingToken?.name || '' })}
-          </Typography>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setRotateDialogOpen(false)} disabled={rotateLoading}>
-            {t('common.cancel')}
-          </Button>
-          <Button variant="contained" onClick={() => void handleRotate()} disabled={rotateLoading}>
-            {t('apiTokens.rotateDialog.confirm')}
-          </Button>
-        </DialogActions>
-      </Dialog>
+          {/* Rotate confirmation dialog (issue #572) */}
+          <Dialog open={rotateDialogOpen} onClose={() => setRotateDialogOpen(false)}>
+            <DialogTitle>{t('apiTokens.rotateDialog.title')}</DialogTitle>
+            <DialogContent>
+              <Typography>
+                {t('apiTokens.rotateDialog.message', { name: rotatingToken?.name || '' })}
+              </Typography>
+            </DialogContent>
+            <DialogActions>
+              <Button onClick={() => setRotateDialogOpen(false)} disabled={rotateLoading}>
+                {t('common.cancel')}
+              </Button>
+              <Button
+                variant="contained"
+                onClick={() => void handleRotate()}
+                disabled={rotateLoading}
+              >
+                {t('apiTokens.rotateDialog.confirm')}
+              </Button>
+            </DialogActions>
+          </Dialog>
 
-      {/* Which build is running -- what a user quotes in a bug report. */}
-      <BuildVersionCard />
+          {/* Issue #972: self-service account deletion, last as the danger zone. */}
+          <DeleteAccountSettings />
+        </>
+      )}
 
-      {/* Issue #972: self-service account deletion, last as the danger zone. */}
-      <DeleteAccountSettings />
+      {section === 'privacy' && (
+        <>
+          {/* Issue #3301: enrolled biometric devices, revocable from another session */}
+          <DeviceGrantsSettings />
 
-      {/* The full operational snapshot lives on its own admin page (issue
-          #649); admins get a cross-link from here, non-admins never see it. */}
-      {isAdmin() && (
-        <Box sx={{ mb: 2 }}>
-          <Link component={RouterLink} to="/system-status">
-            {t('settings.about.viewSystemStatus')}
-          </Link>
-        </Box>
+          {/* Issue #3351: the user's own MCP call history */}
+          <AssistantActivitySettings />
+        </>
+      )}
+
+      {section === 'tracking' && (
+        <>
+          {/* Issue #3441: whose birthdays are listed and reminded, by circle */}
+          <BirthdayFilterSettings />
+
+          <NotificationSettings />
+        </>
+      )}
+
+      {section === 'integrations' && (
+        <>
+          {/* Issue #1993 / ADR 0041: which circles the CardDAV address book serves */}
+          <CardDAVSyncScopeSettings />
+
+          <CalendarSyncSettings />
+
+          <ContactSyncSettings />
+
+          <FeedsSettings />
+
+          <WebhooksSettings />
+
+          <ImmichSettings />
+
+          <PaperlessSettings />
+
+          <GeoPulseSettings />
+
+          <SeafileSettings />
+
+          <NextcloudSettings />
+        </>
       )}
     </Box>
   );

@@ -109,7 +109,8 @@ func TestPutAddressObject_QuotaAllowsUpdateAtLimit(t *testing.T) {
 
 	w := f.httpPut(t, f.path, card)
 
-	require.Equal(t, http.StatusCreated, w.Code, w.Body.String())
+	// A replace of an existing card answers 204 (issue #3438).
+	require.Equal(t, http.StatusNoContent, w.Code, w.Body.String())
 	var got models.Contact
 	require.NoError(t, f.db.First(&got, f.contact.ID).Error)
 	assert.Equal(t, "Updated", got.Firstname, "the update at the limit still writes")

@@ -38,7 +38,7 @@ orthogonal mechanism; this page is about *which layer a test belongs to*, not
 | Android unit/Robolectric | View models, editors, screens, network parsing, offline/local-DB logic | Emulator/device flows, real backend | `android/**/src/test/` | `./gradlew testDebugUnitTest :app:testObtainiumDebugUnitTest :app:testFossDebugUnitTest` | `test` job / `android` |
 | MCP end-to-end | The MCP server through a real MCP client: real router + auth/scope middleware + real tokens + real SQLite, driven by the official Go SDK streamable-HTTP client (tool list, scope matrix, write/idempotency/precondition contracts, sensitivity, cross-account, call history) | Tool logic a controllers-level fake already proves | `backend/routes/mcp_e2e_sdk_client_test.go` | `cd backend && go test ./routes -run TestMCPE2E` | `backend-tests` `rest` leg / `backend` |
 | E2E web | Complete user flows through the **shipped** artifact (image + compose + nginx + backend) | Anything reachable in a lower layer | `frontend/e2e/` | `npx playwright test` | `e2e` job / `frontend`+`openapi`+`infra` |
-| E2E Android | Real app on emulator against the real backend; the Playwright analog | JVM-testable logic | `android/app/src/androidTest/` | `:app:connectedObtainiumDebugAndroidTest` (see README-developer.md) | `android-e2e` job / `android`+`openapi`+`infra` |
+| E2E Android | Real app on emulator against the real backend; the Playwright analog | JVM-testable logic | `android/app/src/androidTest/` | `:app:connectedObtainiumDebugAndroidTest` (see README-developer.md) | `android-e2e` (push/nightly) + `android-e2e-smoke` (non-draft PRs touching `android/**`) + `android-e2e-foss` (nightly) |
 | Release/install smoke | Clean install from nothing; misconfiguration diagnostics; startup ordering | Anything presupposing a working install | `backend/cmd/deploysmoke/`, `backend/config/startup_smoke_test.go`, `.github/workflows/deploy-smoke.yml` | `go test ./cmd/deploysmoke/... ./config/...`; `go run ./cmd/deploysmoke` against a fresh `docker compose up` | `deploy-smoke` job / `infra`; also a release-tier gate run against the build-once candidate image ([#1484](https://github.com/DrewBrunning/mycorrhizal-crm/issues/1484), [release-gates.md](release-gates.html#build-once-the-tested-image-is-the-shipped-image-issue-1484)) |
 | Post-publish smoke | The published GHCR image (by digest) boots and serves the same real workflow | A from-source build (that's the row above); pre-publish gating (nothing here can block a tag already pushed; the pre-publish gates are the release battery, which tests the same digest that publishes -- #1484) | `docker-compose.published-smoke.yml`, `.github/workflows/docker-publish.yml` (`post-publish-smoke` job) | `MYCORRHIZAL_IMAGE=<ref>@<digest> docker compose -f docker-compose.published-smoke.yml up -d --wait`; `go run ./cmd/deploysmoke` | `post-publish-smoke` job, every tag push (amd64 **and** arm64 matrix legs, issue #1485) |
 | ARM64 Go suite | `vet` + `go test` (no `-race`, no coverage) of the `rest` and `controllers` legs natively on `ubuntu-24.04-arm`: architecture-sensitive code (build tags, atomics alignment, `unsafe`, seccomp) and `main_test.go`'s host-arch embedded handshake | Race detection and coverage (amd64 owns both); Android's `GOOS=android` cross-compile (`android-tests.yml`'s embedded-server step) | `.github/workflows/arm64-tests.yml` | `cd backend && go test $(go list ./... \| grep -vE 'mycorrhizal/(controllers\|services\|database\|internal/(schemafixture\|propertytest\|largedata\|contactgen))$')` on an arm64 host | `arm64-tests.yml` (release-tier; `rest` leg per backend PR, `controllers` on main/nightly) |
@@ -252,7 +252,7 @@ time-based rule.
     #1625/#1626).
 - **Must not be used for** the neutral model's own logic (unit) or persistence
   (DB/integration).
-- **Runs via** `go test ./...`; the 21 native fuzz targets
+- **Runs via** `go test ./...`; the 22 native fuzz targets
   (`.github/scripts/run-fuzz-targets.sh`) run as a short 15s-per-target smoke
   in `backend-checks` on PRs/pushes, and on the nightly schedule sharded by
   package across the `fuzz-nightly` matrix job at 2m per target (one `go test`
@@ -300,7 +300,7 @@ time-based rule.
 ### Frontend unit (vitest)
 
 - **Responsible for** component state and rendering, hooks/data-fetching logic,
-  i18n key parity across all five locales (`src/i18n/locales.test.ts`),
+  i18n key parity across all six locales (`src/i18n/locales.test.ts`),
   date-format providers, and contract-fixture parsing. Network is mocked; no
   browser. The `src/api/*` modules are tested at the **request level with
   `msw`** (`src/test/mswServer.ts`, issue #1482): a call runs through the real
@@ -446,9 +446,16 @@ time-based rule.
   `adb reverse tcp:7300 tcp:7300` + the same with
   `-Pandroid.testInstrumentationRunnerArguments.serverUrl=http://127.0.0.1:7300`
   on a physical device. CI `android-tests.yml` `android-e2e` job is deliberately
-  **off the PR path** (issue #578, B5): push:main + nightly + manual, so an
-  Android PR is gated by Robolectric only and the emulator signal lands
-  post-merge and nightly.
+  **off the full PR path** (issue #578, B5): push:main + nightly + manual, so an
+  Android PR is gated by Robolectric plus a small emulator smoke subset, and
+  the full emulator signal lands post-merge and nightly. Issue #3472 added
+  `android-e2e-smoke`: for a non-draft PR touching `android/**` it runs
+  `LoginListDetailEditTest`, the offline-queue reconnect method of
+  `OfflineSyncE2eTest`, and `DeepLinkE2eTest`, and it feeds the required
+  `Android (Gradle)` aggregator. The nightly `android-e2e-foss` leg also runs
+  the `foss` (F-Droid) flavor on login/list/detail/edit plus the device
+  lifecycle, proving the GMS-free push seam skips registration without
+  crashing.
 - **Skips are gated, not trusted (issue #1483).** A JUnit `Assume` failure is a
   *skip* and a skip reports green, so on this required job it would otherwise be
   a silent loss of coverage. Two mechanisms close that:
@@ -508,17 +515,22 @@ Compose 1.8+ now ships its own ATF integration:
 `android/app/src/androidTest/.../e2e/ComposeA11yChecksTest.kt` calls
 `AndroidComposeTestRule.enableAccessibilityChecks()`, which runs the checks
 from the Compose semantics tree before each action. It is still an
-`@OnDemandA11yScan`, excluded from the instrumented PR gate and run only by the
-manual `android-a11y-scan` dispatch, until its findings are triaged. The
-artifact is taken non-transitively so the project keeps its pinned
-ATF/Guava/annotation graph.
+`@OnDemandA11yScan`, excluded from the instrumented PR gate. The artifact is
+taken non-transitively so the project keeps its pinned ATF/Guava/annotation
+graph.
 
-So it is neither scheduled nor a PR gate. It is kept because it is the cheapest
-way to re-evaluate a future ATF version: a run whose `NOT_RUN` counts collapse
-is the signal that contrast and the node-info checks have become usable. Do not
-schedule it or promote it to a gate until then. Run it from Actions →
-**Android Tests** → *Run workflow* with **run_a11y_scan** ticked (the findings
-and NOT_RUN table go to the job summary), or locally:
+Issue #3472 made the Compose probe **nightly as well as on demand** (the scheduled
+run filters to `ComposeA11yChecksTest`; the legacy `AccessibilitySweepTest` fails on
+any estimated finding by design and runs only on manual dispatch, #3637) so its
+findings stay visible and feed the nightly-failure alarm (the workflow was
+already registered there; `nightlyalertcheck` covers the registration). It is
+still **not a merge gate**, and its current findings have not all been triaged:
+the scan needs an API-34+ emulator, which the #3472 implementation did not have.
+The scheduled run is therefore the triage input, not evidence the findings are
+fixed. A run whose `NOT_RUN` counts collapse is also the signal that contrast
+and the node-info checks have become usable for a future ATF version. Run it
+from Actions → **Android Tests** → *Run workflow* with **run_a11y_scan** ticked
+(the findings and NOT_RUN table go to the job summary), or locally:
 
 ```sh
 cd android
@@ -526,7 +538,7 @@ adb reverse tcp:7300 tcp:7300
 ./gradlew :app:connectedObtainiumDebugAndroidTest \
   -Pandroid.testInstrumentationRunnerArguments.serverUrl=http://127.0.0.1:7300 \
   -Pandroid.testInstrumentationRunnerArguments.requireReferences=true \
-  -Pandroid.testInstrumentationRunnerArguments.class=com.mycorrhizal.crm.e2e.AccessibilitySweepTest
+  -Pandroid.testInstrumentationRunnerArguments.class=com.mycorrhizal.crm.e2e.ComposeA11yChecksTest
 ```
 
 The class carries `@OnDemandA11yScan`, and the required `android-e2e` jobs pass
@@ -605,7 +617,7 @@ happy-path-plus-one-failure spec (the lower layers own the matrix):
 | `passkeys.spec.ts` | Chromium CDP **virtual authenticator** (`WebAuthn.enable` + `addVirtualAuthenticator`): register in Settings → log out → passkey is the second factor → wrong-code removal refused → recovery-code removal. Skipped on non-Chromium (no CDP WebAuthn domain; #1479) |
 | `systemEvents.spec.ts` | a webhook receiver answering 404 makes the delivery path record an `integration_failed` event; asserts severity/component/result on `/system-events`, detail, a server-side filter, and "Load more" growing past the first 100 rows; also `/system-status` and the non-admin 403 |
 | `apiTokens.spec.ts` | create → one-time secret + clipboard → bearer-only client gets 200 (cookie-less 401) → secret absent after reload → revoke → same bearer 401 |
-| `legacyRedirects.spec.ts` | `/api-tokens` → `/settings`, `/tags` → `/circles?tab=tags` |
+| `legacyRedirects.spec.ts` | `/api-tokens` → `/settings/account` (and Back returns to the previous page), `/tags` → `/circles?tab=tags` |
 
 **Intentionally E2E-exempt: GeoPulse (#160).** It is an outbound integration to
 a user-hosted GeoPulse server; the default test stack has none and the feature
@@ -615,14 +627,21 @@ form/suggestions by `useGeoPulse.test.ts`/`ActivitiesPage.test.tsx`.
 
 **Route-coverage guard.** `frontend/scripts/check-e2e-routes.mjs`
 (`yarn e2e:routes`) parses the `<Route path>` table in `src/App.tsx` and fails
-if a path is not mentioned as a whole path literal in some `e2e/*.spec.ts`
-(`/contacts` is not satisfied by `/contacts/${id}/prep`), unless it is in
-`e2e/route-exemptions.json` (`{ "/path": "reason" }`, reason ≥ 15 chars). A
-*stale* exemption (route gone, or a spec now covers it) also fails, so the list
-only shrinks. It is enforced in the required Vitest job by
-`scripts/check-e2e-routes.test.mjs`, whose last case runs it against the real
-repo. The first run left the exemption file empty: every route was or became
-covered. Adding a page therefore means adding a spec (or a reasoned exemption).
+if a path is not driven by a *journey* spec: it must be mentioned as a whole
+path literal in some `e2e/*.spec.ts` (`/contacts` is not satisfied by
+`/contacts/${id}/prep`), and a mention in one of the four broad sweep specs
+(`accessibility.spec.ts`, `failedLoadStates.spec.ts`, `mobileLayout.spec.ts`,
+`pseudoLocale.spec.ts`) does not count (#3521) because those only walk each
+route for a cross-cutting property. The route→spec mapping is derived from the
+router table and the spec files, never a hand-kept list; the failure names the
+offending route and any sweep that mentions it. A genuinely undrivable route
+goes in `e2e/route-exemptions.json` (`{ "/path": "reason" }`, reason ≥ 15
+chars); `/circle-tag-triage` is the only current entry (migration-only page, no
+navigation entry, no legacy-circle seed). A *stale* exemption (route gone, or a
+journey spec now covers it) also fails, so the list only shrinks. It is
+enforced in the required Vitest job by `scripts/check-e2e-routes.test.mjs`,
+whose last cases run it against the real repo. Adding a page therefore means
+adding a journey spec (or a reasoned exemption).
 
 These specs run the automatic per-test axe scan (`fixtures.ts`), which found
 three real light-mode contrast/naming defects on the admin pages — outlined
@@ -1359,6 +1378,14 @@ warned about. Two directions:
    The divergence registers pin exactly what each server does to the fixture;
    anything else is a failure that names the server + concept.
 
+   The CalDAV counterpart is `TestCalDAVReferenceServer_RoundTrip` in
+   `backend/services/caldav_reference_server_test.go`, run in the same matrix
+   job against the same containers. It creates its own `interop` calendar with
+   MKCALENDAR, pulls an RRULE series, a TZID event carrying a VALARM and a plain
+   event, and with two-way enabled pushes one local edit and verifies the other
+   objects still carry their RRULE/TZID/VALARM on the wire plus a non-empty
+   stored `RemoteETag` (issue #3465).
+
 2. **Reference client → our server** (the core deliverable). A **real
    vdirsyncer** (a mature CardDAV/CalDAV client with its own protocol
    implementation and its own vCard parser) consumes OUR server end-to-end:
@@ -1516,7 +1543,7 @@ proposes bumps, and a bump that breaks a client *is* the signal.
 for every `Registry()` integration: real-server tests that exist, or a reasoned
 `Exclusion` (hosted vendor APIs — geocoder, Resend, HIBP, the update check,
 browser push services — webhooks whose "server" is the user's own receiver, and
-the not-yet-wired CalDAV and GeoPulse legs). A new integration cannot land
+the not-yet-wired GeoPulse leg). A new integration cannot land
 without one or the other, and the same file asserts every `MYCORRHIZAL_RS_*`
 variable the tests read is set by the workflow.
 
@@ -1527,8 +1554,8 @@ the real-server leg goes red.
 
 ## CI plumbing around the suites
 
-Three workflows exist to make the suites above trustworthy rather than to test
-anything themselves; none is a merge gate.
+Four groups of workflows exist to make the suites above trustworthy rather than
+to test anything themselves; none is a merge gate.
 
 - **Test Report** (`test-report.yml`, issue #268): a `workflow_run` job that turns
   each suite's JUnit artifact into a check run. Since issue #1687 its job-level
@@ -1555,6 +1582,20 @@ anything themselves; none is a merge gate.
   absent from the ruleset and `release-gates.json`; semantics, the 40-minute
   settle window for checks still running at merge, and the `issues: write`
   scope are in [`repo-governance.md`](repo-governance.html).
+- **On-demand nightly wrappers** (`nightly-tests-on-demand.yml`,
+  `nightly-everything-on-demand.yml`): dispatch-only, never scheduled, so
+  neither needs alert registration. The first composes the nightly **test**
+  suites through `workflow_call` with a `scope` input (`all`, `core`,
+  `nightly-only`, `release-tier`, `advisory`, `security`, `weekly`) and gives
+  the battery one aggregate result; its `nightly: true` input is what enables
+  the jobs that otherwise run only on `schedule` (long fuzz, Android FOSS E2E,
+  a11y, deep property budgets, no-retry emulator semantics). The second
+  discovers every workflow with a `schedule:` trigger from the tree, dispatches
+  each through its own `workflow_dispatch` path, and watches them to completion
+  — that is why `nightlyalertcheck` now also requires every scheduled workflow
+  to declare `workflow_dispatch:`. Dispatch with
+  `gh workflow run nightly-tests-on-demand.yml -f scope=nightly-only` (or `all`)
+  and `gh workflow run nightly-everything-on-demand.yml`.
 
 ## Layers vs CI path gating
 
@@ -1606,13 +1647,24 @@ Two nuances worth writing down, because the mapping is *almost* clean:
   skips the deployed-artifact stack for backend-only diffs, and the overnight
   run is where that signal lands.
 
+Draft PRs are the one blanket exception: every job in a workflow with a
+`pull_request:` trigger carries the draft guard, so a draft runs only the DCO
+check. Marking it ready fires `ready_for_review` and starts the full suite
+exactly once; `push`, `schedule`, `workflow_dispatch` and `workflow_run` are
+unaffected. `.github/scripts/check-draft-filters.py` (run by the required
+`Docs & security-doc citations` job and `.githooks/pre-commit`) fails when a job
+lacks the guard or a gated workflow drops `ready_for_review`; the policy and the
+two reasoned allowlist entries are in [`.github/AGENTS.md`](../../.github/AGENTS.md)
+("Draft PRs").
+
 ## Nightly failure alerting
 
 Nightly is the only **zero-retry** tier: a flake on the PR/push path gets an
 automatic retry (gradle test-retry, gotestsum reruns, Playwright's retry
 config); a scheduled run does not. It is also where the slowest and most
 failure-prone suites live — mutation testing (`go-mutation.yml`,
-`stryker.yml`), the large-dataset performance/capacity jobs
+`stryker.yml`, and `android-tests.yml`'s non-gating pitest leg), the large-dataset
+performance/capacity jobs
 (`migration-tests.yml`'s nightly leg), chaos injection (`chaos-tests.yml`),
 and the real-server CardDAV/DAVx5/vdirsyncer interop suites — so a red
 nightly run is disproportionately likely to be a real regression, not noise.
@@ -1687,6 +1739,25 @@ count or timeout is not a resolution. Events at or before an issue's close time
 do not count towards re-opening it, so a closed issue is not undone by the
 same events still inside the window; a recurrence opens a fresh one.
 
+**Flaky traces (issue #3676).** The ledger says *which* test flaked; the
+evidence of *why* is the first attempt. Playwright runs with
+`trace: 'retain-on-first-failure'`, so a failed first attempt keeps its
+`trace.zip` (plus `error-context.md` and the failure screenshot) even when the
+retry passes; passing tests write no trace. Every `e2e-tests.yml` job that uses
+`playwright.config.ts` stages those files with
+`.github/scripts/stage-flaky-traces.sh` (150 MB cap on the zips) and uploads
+them as `flaky-traces[-<job>]` on green and red runs alike, 7-day retention
+(`flaky-traces` for the main `e2e` job). To open one: download the artifact
+from the run page, then
+
+```bash
+npx playwright show-trace flaky-traces/<test-dir>/trace.zip
+```
+
+The `-retry1` sibling directory is the passing retry, for comparison. The
+nightly `schedule` run has no retries, so its failures land in the existing
+`test-results` artifact instead.
+
 **Advisory.** The ledger never fails a PR and is not a required check. Its own
 failures (API outage, missing artifacts) are warnings in the log; a red
 `flake-ledger.yml` run is reported by `nightly-failure-alert.yml` like any
@@ -1720,33 +1791,52 @@ criterion.**
   it is now two nightly, threshold-gated workflows rather than one advisory
   one:
   - `stryker.yml` — frontend, every `src/api/*.ts` module, every
-    `src/hooks/use*.ts` hook and every `src/utils/*.ts` pure helper (issues
-    #1482, #1624 §3; the scope was six files — the contacts /
-    relationship-edge / life-event modules — which were already the
-    best-tested, so the gate said little). `frontend/stryker.conf.json`'s
+    `src/hooks/use*.ts` hook, every `src/utils/*.ts` pure helper (issues
+    #1482, #1624 §3), the auth/WebAuthn/stale-client session modules and the
+    editor/source-import components (issue #3504; the scope was six files —
+    the contacts / relationship-edge / life-event modules — which were
+    already the best-tested, so the gate said little). `frontend/stryker.conf.json`'s
     `thresholds.break` fails the run itself on a score drop below the
     committed baseline. **Baseline measured 2026-10-06: 79.62% overall**
     (7,660 mutants; `src/api` 89.41%, `src/hooks` 66.35%); **`src/utils`
-    measured 2026-10-12: 85.07%** (701 mutants). Static mutants are ignored
-    (`ignoreStatic`: 6% of mutants but 58% of the run time). The ~1h45m
+    measured 2026-10-12: 85.07%** (701 mutants). The `api`/`hooks` legs
+    ignore static mutants (`ignoreStatic`: 6% of mutants but 58% of the run
+    time); the `utils-a`/`utils-b` legs run them with `coverageAnalysis: "all"` (issue
+    #3503), because per-test coverage attributed a module-load-time mutant to
+    whichever test imported the module first and let real date-suffix mutants
+    survive (localDate.ts 67.35% -> 95.92% with the new tests). The ~1h45m
     figure was a 16-core dev box; on the 4-vCPU CI runner the whole scope
     projects to ~5h (issue #1571: the first nightly at this scope was
-    cancelled by the old 180-minute timeout at 53%), so the workflow runs five
+    cancelled by the old 180-minute timeout at 53%), so the workflow runs ten
     parallel legs, each with a 300-minute timeout: `api-a` (~2.8k mutants),
-    `api-b` (~2.8k), `hooks-a` (~1.9k), `hooks-b` (~1.9k) and `utils` (~2.9k).
-    The two halves of `api` and `hooks` are a partition by the first letter of
+    `api-b` (~2.8k), `hooks-a` (~1.9k), `hooks-b` (~1.9k), `utils-a` (~1.7k), `utils-b` (~2.0k),
+    `auth` (237), `webauthn` (98), `stale-client` (489) and `components` (812;
+    issue #3504).
+    The two halves of `api`, `hooks` and `utils` are a partition by the first letter of
     the file name after the scope's stem (`[a-eA-E]` / `[^a-eA-E]`, and
-    `use[a-gA-G]` / `use[^a-gA-G]`), so a new module lands in exactly one leg
+    `use[a-gA-G]` / `use[^a-gA-G]`, and `[a-gA-G]` / `[^a-gA-G]` for utils), so a new module lands in exactly one leg
     with no registry to maintain, and each leg's derive step fails if its glob
     matches no file. Issue #2857 split `api` and `hooks` again after the hooks
     leg was cancelled at 240 minutes with only 2795/3709 mutants done: the
     per-leg rate varies ~2x between nights (12-34 mutants/min observed), so leg
-    size is the lever, not just the timeout. Each leg derives its config from
+    size is the lever, not just the timeout. Issue #3789 split `utils` the same
+    way after its scope grew to 3701 mutants and the 300-minute timeout
+    cancelled it on 2026-12-16. Each leg derives its config from
     `stryker.conf.json` with `jq` and carries its own `break` in the workflow
-    matrix (`api-a`/`api-b` 83, `hooks-a`/`hooks-b` 93, `utils` 79 — the
-    whole-leg scores measured 2026-11-19 were 86.56%, 90.27%, 96.39%, 96.86%
-    and 80.44%); `stryker.conf.json` itself stays the combined local-run
-    config. Issue #1624 §3 added the first tests for the largest
+    matrix (`api-a`/`api-b` 83, `hooks-a`/`hooks-b` 93, `utils-a`/`utils-b` 79 — the
+    whole-leg scores measured 2026-11-19 were 86.56%, 90.27%, 96.39% and
+    96.86%, and the utils halves 83.73% and 84.36% on 2026-12-15); `stryker.conf.json` itself stays the combined local-run
+    config. Issue #3504 added four more perTest legs and killed their initial
+    survivors: `auth` 76.75% -> **91.23%** (237 mutants; 208 killed,
+    20 survived), `webauthn` 79.59% -> **94.90%** (98; 92 killed, 5 survived,
+    1 timeout), `stale-client` 73.25% -> **88.60%** (489; 403 killed,
+    50 survived, 2 no-coverage, 1 timeout; `dirty.ts` is 100%) and
+    `components` 59.11% -> **60.00%** (812; 471 killed, 278 survived,
+    36 no-coverage — its first run had no `SourceImportLossReport` test).
+    Their breaks are three points below those measured scores (88, 91, 85,
+    57); the `perTest` + `ignoreStatic` choice keeps all four short because
+    each module's dedicated tests already import it directly, unlike the
+    #3503 static-attribution problem. Issue #1624 §3 added the first tests for the largest
     untested hooks (`useContactMerge`, `useSystemEvents`, `useAudit`,
     `useSeafile`, `useImmich`), killing 121 survivors and lifting the hooks
     half from 66.35% to **70.12%** (2026-10-13, 2277 killed / 785 survived /
@@ -1795,11 +1885,15 @@ criterion.**
     (`services-merge`, `controllers-merge`), date/threshold arithmetic
     (`schedule-math`: cadence, reminder, data-decay, occasion), and sync
     reconcile (`sync-reconcile`: `contact_sync_service.go`;
-    `carddav-backend`, `caldav-backend`: the DAV backends). gremlins v0.6.0
-    mutates comparisons, arithmetic and increments only — it does not delete
+    `carddav-backend`, `caldav-backend`: the DAV backends). Every generated
+    config also enables gremlins' `INVERT_LOGICAL` mutator (`&&` <-> `||`),
+    which v0.6.0 leaves off by default; the generator emits
+    `mutants.invert-logical.enabled: true`. gremlins still does not delete
     an `if !ok` arm or an `AND user_id = ?` SQL fragment, so ownership
     scoping stays covered by `routes/ownership_matrix_test.go`, not by a
-    mutation leg. The complete scope and each
+    mutation leg. (gremlins' coverage mapping also cannot attribute mutants
+    on `case` expressions, so those remain `NOT COVERED` even when a table
+    test exercises them — see issue #3463.) The complete scope and each
     leg's threshold (with the baseline run it ratchets from) live in
     `backend/internal/mutationscope.Scopes`, generated into
     `backend/.gremlins/*.yaml` by `cmd/genmutationscope` — regenerate after
@@ -1817,16 +1911,22 @@ criterion.**
     rewrites data and the ledger then makes it permanent) and folded
     `models/contact_personal_info.go`'s per-entry personalInfo filter and
     inbound remote merge into `sensitivity-filter-records` — twenty legs
-    total.
+    total. Issue #3497 added the remaining safety-critical files the issue
+    #3463 audit found unscoped: `share-grant` (standing shares),
+    `controllers-mcp` (the MCP surface), `account-bundle-import`,
+    `services-trash-delete` (trash restore/purge and the entity cascade),
+    `carddav-auth` and `controllers-export-csv` (the `csvSafe`
+    formula-injection guard) — twenty-six legs total.
 
-  Both stay nightly + manual-dispatch rather than per-PR: mutation testing is
-  O(test suite × mutant count), too slow to gate every diff. Neither is a
-  release gate (`docs/development/release-gates.md`) for the same reason —
-  the ratchet catches a regression by morning, not by blocking the PR that
-  introduced it.
+  Stryker and Go mutation stay nightly + manual-dispatch rather than per-PR:
+  mutation testing is O(test suite × mutant count), too slow to gate every
+  diff. Neither is a release gate (`docs/development/release-gates.md`) for the
+  same reason — the ratchet catches a regression by morning, not by blocking
+  the PR that introduced it. Android's pitest leg (#3505) follows the same
+  nightly/dispatch-only shape but is non-gating from day one (below).
 
-**Mutation tools evaluated and not adopted (issue #1624).** Two cross-cutting
-gaps are recorded rather than fixed:
+**Mutation tools evaluated (issue #1624).** One cross-cutting gap is recorded
+rather than fixed, and the Android gap was closed by #3505:
 
 - **Statement/branch-deletion mutators.** gremlins v0.6.0 only mutates
   comparisons, arithmetic and increments; it never deletes an `if !ok` arm or
@@ -1841,16 +1941,15 @@ gaps are recorded rather than fixed:
   break/condition/range) does not include statement/branch deletion, so it
   does not close this gap. Declined; ownership scoping stays guarded by
   `routes/ownership_matrix_test.go`.
-- **Android (pitest).** There is no mutation leg for the Android `core`
-  modules. The vanilla `gradle-pitest-plugin` targets JVM (`sourceSets.main`)
-  projects and does not support AGP's `com.android.library` modules, so it
-  cannot target the pure-logic `:core:model`. The Android-capable free plugin
-  (`pl.droidsonroids.pitest` 0.2.18) fails to apply on this repo's Gradle 9.5
-  — "Cannot mutate configuration container for buildscript of project
-  ':core:model' using create(String). Configurations cannot be added or
-  removed from the buildscript configuration container" — and Arcmutate's
-  Kotlin/Android support is commercial. Declined; Android logic keeps its
-  JUnit/Robolectric suites and the coverage ratchet.
+- **Android (pitest, issue #3505).** `:core:network` and `:core:data` run
+  `pl.droidsonroids.pitest` 0.3.0 against a bounded target set (four classes per
+  module) in the nightly `android-mutation` job in `android-tests.yml` — a real
+  score for both modules, but **non-gating**: it is not a required PR check, not
+  in the `Android (Gradle)` aggregator, and `mutationThreshold` is 0 until two
+  weeks of nightly data justify a ratchet. The plugin's 0.3.0 release is the
+  first that applies on AGP 9's new DSL/Gradle 9 (0.2.18, evaluated in #1624,
+  could not). Local usage, the target sets and the dated baseline (68%/92% on
+  2026-12-10) live in `android/AGENTS.md`.
 
 ## Determinism and isolation (the "test infrastructure" acceptance criteria)
 
@@ -1867,6 +1966,18 @@ developer-specific state:
 - **Deterministic identities.** `global-setup.ts` seeds the `TEST_USER`; tests
   do not depend on local state or ordering (Playwright reuses a `storageState`
   captured in the `setup` project).
+
+### Nightly property depth runs without `-race` (issue #3707 follow-up)
+
+At nightly depth (`schedule` or `inputs.nightly`), `unit-tests.yml`'s `backend-tests` job
+runs the `property` leg's gated `-race` pass at the push tier (`RAPID_CHECKS=1000`). A
+separate gating step, **Deep property pass (nightly depth, no -race)**, then runs the
+8000-check search and writes the leg's coverprofile, so the coverage pass skips that leg.
+The backend's SQLite is pure Go (`modernc.org/sqlite`), so `-race` instruments the whole
+database engine. The 8000-check `-race` pass took 2h26m–3h34m of the 240-minute job
+limit, against about 15 minutes for the same checks without it. Race findings depend on
+concurrency, not on how many generated inputs are tried, so depth and race detection
+are split. `internal/compatci/property_depth_test.go` pins the split.
 
 ### Order-dependence pass (issue #1492)
 

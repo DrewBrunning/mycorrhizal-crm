@@ -37,6 +37,7 @@ import com.mycorrhizal.crm.model.network.CONTACT_FIELD_GROUP
 import com.mycorrhizal.crm.model.network.CONTACT_FIELD_GROUP_ORDER
 import com.mycorrhizal.crm.model.network.ContactFieldKey
 import com.mycorrhizal.crm.ui.R
+import com.mycorrhizal.crm.ui.components.FocusRingPlacement
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
 import com.mycorrhizal.crm.ui.components.contactFieldDescription
 import com.mycorrhizal.crm.ui.components.contactFieldGroupLabel
@@ -193,6 +194,7 @@ private fun FieldToggleRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .focusRing(placement = FocusRingPlacement.Row)
             .toggleable(
                 value = checked,
                 enabled = enabled,

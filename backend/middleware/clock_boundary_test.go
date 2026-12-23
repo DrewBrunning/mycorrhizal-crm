@@ -183,11 +183,16 @@ func TestValidateTimeClaims(t *testing.T) {
 		require.Error(t, err)
 		assert.ErrorIs(t, err, want)
 	}
-	ok(jwt.MapClaims{}) // no time claims at all is accepted, as the jwt library does
+	// exp is required: jwt's VerifyExpiresAt(ts, false) would otherwise accept
+	// a session token that can never expire. iat/nbf stay optional.
+	err := ValidateTimeClaims(jwt.MapClaims{}, now)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "exp claim is required")
+	future := float64(now.Unix() + 600)
 	ok(jwt.MapClaims{"exp": float64(now.Unix() + 1)})
 	bad(jwt.MapClaims{"exp": float64(now.Unix())}, jwt.ErrTokenExpired)
-	bad(jwt.MapClaims{"iat": float64(now.Unix() + 1)}, jwt.ErrTokenUsedBeforeIssued)
-	bad(jwt.MapClaims{"nbf": float64(now.Unix() + 1)}, jwt.ErrTokenNotValidYet)
+	bad(jwt.MapClaims{"exp": future, "iat": float64(now.Unix() + 1)}, jwt.ErrTokenUsedBeforeIssued)
+	bad(jwt.MapClaims{"exp": future, "nbf": float64(now.Unix() + 1)}, jwt.ErrTokenNotValidYet)
 	ok(jwt.StandardClaims{ExpiresAt: 1}) // non-MapClaims are left to the caller
 }
 

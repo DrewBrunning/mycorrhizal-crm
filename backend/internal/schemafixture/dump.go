@@ -41,13 +41,16 @@ type schemaObject struct {
 // diffing it against the committed file is a real check — the
 // TestSchemaDumpsReproduceCurrentChain test does exactly that.
 func GenerateDump(version uint, tag string) (string, error) {
-	dbPath := filepath.Join(os.TempDir(), fmt.Sprintf("mycorrhizal-genschema-%d-%s.db", version, tag))
-	_ = os.Remove(dbPath)
+	scratchDir, err := os.MkdirTemp("", fmt.Sprintf("mycorrhizal-genschema-%d-%s-*", version, tag))
+	if err != nil {
+		return "", fmt.Errorf("genschema: creating scratch directory: %w", err)
+	}
+	defer os.RemoveAll(scratchDir) //nolint:errcheck // scratch directory in os.TempDir
+	dbPath := filepath.Join(scratchDir, "schema.db")
 
 	if err := database.MigrateUpTo(dbPath, version); err != nil {
 		return "", fmt.Errorf("genschema: building schema at version %d: %w", version, err)
 	}
-	defer os.Remove(dbPath) //nolint:errcheck // scratch file in os.TempDir; a leftover is overwritten by the next run
 
 	db, err := database.OpenMigratedFile(dbPath)
 	if err != nil {

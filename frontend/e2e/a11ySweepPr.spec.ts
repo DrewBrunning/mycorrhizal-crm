@@ -12,7 +12,7 @@ import { test } from './populatedSeed';
 // The populated 375px sweep used to be nightly/release only. This is the
 // per-PR subset: the handful of states that exposed #2906 (phone hamburger vs
 // pending-share badge) and #2907 (19.9px timeline participant links), plus the
-// dashboard, contacts list and settings form. The full route matrix stays in
+// dashboard, contacts list, settings hub and settings groups. The full route matrix stays in
 // a11ySweepPopulated.spec.ts on the nightly/release path.
 const PR_ROUTES: readonly string[] = [
   '/',
@@ -20,6 +20,15 @@ const PR_ROUTES: readonly string[] = [
   '/contacts/:id',
   '/shared-with-me',
   '/settings',
+  // #3893: the member settings groups. /settings/administration is admin-only,
+  // so the nightly sweep's ADMIN_ROUTES covers it instead.
+  '/settings/account',
+  '/settings/appearance',
+  '/settings/privacy',
+  '/settings/contacts-fields',
+  '/settings/tracking',
+  '/settings/integrations',
+  '/settings/about',
 ];
 
 const THEMES = ['light', 'dark'] as const;

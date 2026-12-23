@@ -5,4 +5,7 @@ unleash:
     exclude-files: []
     threshold:
         efficacy: 95
-        mutant-coverage: 85
+        mutant-coverage: 88
+mutants:
+    invert-logical:
+        enabled: true

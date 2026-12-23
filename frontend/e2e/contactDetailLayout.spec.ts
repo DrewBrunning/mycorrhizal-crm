@@ -192,6 +192,14 @@ test.describe('Contact detail jump-nav at mobile width (T45)', () => {
       // The Gifts panel starts with "Gifts" heading — confirm the heading is
       // visible as evidence the scroll landed correctly.
       await expect(page.getByRole('heading', { name: 'Gifts' })).toBeVisible();
+
+      // The automatic per-test axe scan runs after this body, on whatever the
+      // scroll left behind. The sticky jump nav sits over whichever card the
+      // smooth scroll stopped next to, and axe's target-size rule flags a
+      // control that is partly behind it (#3635, Firefox lands a few px
+      // differently from Chromium). Return to the top so the scan sees the
+      // settled page, not a mid-scroll overlap.
+      await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
     } finally {
       await deleteTestContact(page.request, contact.ID);
     }

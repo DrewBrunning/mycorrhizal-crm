@@ -16,6 +16,9 @@ const val MIGRATION_MAX_SAMPLE_IDS = 5
 /** The migration drop reason the server reports for a value the new definition rejects. */
 const val MIGRATION_DROP_INVALID_VALUE = "invalid_value"
 
+/** The migration drop reason the server reports when a multi-valued field must become single. */
+const val MIGRATION_DROP_MULTIPLE_VALUES = "multiple_values"
+
 enum class MigrationStep {
     /** Editing the new definition (the form in migration mode). */
     Define,

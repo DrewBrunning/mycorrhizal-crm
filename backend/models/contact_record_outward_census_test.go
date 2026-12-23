@@ -114,7 +114,7 @@ type outwardSiteRow struct {
 var outwardProjectionSites = []outwardSiteRow{
 	// ── outward copies: they use the filtered projection ──────────────────
 	{
-		file: "carddav/backend.go", fn: "Backend.contactToAddressObject",
+		file: "carddav/backend.go", fn: "Backend.contactToAddressObjectWithLinkResolution",
 		class: outwardSiteFiltered,
 		reason: "CardDAV is an outward copy and serves the sync view " +
 			"(RecordForContactForSync), which withholds above-normal " +
@@ -131,7 +131,7 @@ var outwardProjectionSites = []outwardSiteRow{
 			"preferences, occasions) in its own query.",
 	},
 	{
-		file: "controllers/export_loss.go", fn: "renderContactExport",
+		file: "controllers/export_loss.go", fn: "renderContactExportWithLinkTypes",
 		class: outwardSiteFiltered,
 		reason: "The single shared computation behind the vCard3/vCard4/" +
 			"JSContact exports and the preflight endpoint. It passes the " +
@@ -252,11 +252,32 @@ var outwardProjectionSites = []outwardSiteRow{
 			"LifeEvent date; the record is saved back, never sent outward.",
 	},
 	{
+		file: "services/household_service.go", fn: "writeHouseholdAddressToContact",
+		class: outwardSiteInternal,
+		reason: "Household apply-address (ADR 0051): reads the member's owner " +
+			"record to edit its own addresses and saves it back through " +
+			"UpdateContactFromRecord. No outward copy.",
+	},
+	{
 		file: "services/hobby_preference_backfill.go", fn: "MigrateHobbyPreferencesToPersonalInfo",
 		class: outwardSiteInternal,
 		reason: "One-shot data migration: reads the canonical record to " +
 			"merge deprecated hobby Preference rows into it, then saves it " +
 			"back. No outward copy.",
+	},
+	{
+		file: "services/projection_echo_backfill.go", fn: "StripProjectedPreferenceAndFieldEchoes",
+		class: outwardSiteInternal,
+		reason: "One-shot cleanup (GHSA-vc54-fx27-hrjw): reads the stored " +
+			"record with no projection (nil db), drops hobby and X- field " +
+			"copies of current preferences/values and saves it back. No outward copy.",
+	},
+	{
+		file: "services/related_echo_backfill.go", fn: "StripProjectedRelatedEchoes",
+		class: outwardSiteInternal,
+		reason: "One-shot cleanup (GHSA-vc54-fx27-hrjw): reads the stored " +
+			"record with no projection (nil db), drops RELATED copies of " +
+			"current edges and saves it back. No outward copy.",
 	},
 	{
 		file: "services/unicode_nfc_backfill.go", fn: "normalizeContactRecordToNFC",

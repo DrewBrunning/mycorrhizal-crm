@@ -76,7 +76,7 @@ func caldavIntegration() Integration {
 		Timeout:     60 * time.Second,
 		TimeoutNote: "services.calendarRequestTimeout on the http.Client; the push phase also wraps each PUT in a context.WithTimeout of the same value. The timeout is far below the 6h cadence so runs cannot pile up.",
 
-		RetryBudget: "No in-call retry. The job releases its lock on failure; the next scheduled run (≤ interval) retries. Two-way push overwrites the remote unconditionally on the next run rather than tracking a retry queue.",
+		RetryBudget: "No in-call retry. The job releases its lock on failure; the next scheduled run (≤ interval) retries. A two-way push that loses its If-Match race twice is recorded as a conflict and left pending for the next run; it is never written unconditionally.",
 
 		SSRF:     SSRFGuardedWhenEnabled,
 		SSRFNote: "Custom RoundTripper over httputil.SafeDialContext; filtering applied only when CALDAV_BLOCK_PRIVATE_URLS is set. Redirects are followed (DAV servers legitimately redirect, e.g. well-known and trailing-slash); Go strips the Authorization header on a cross-host hop. Changing the subscription URL to a different origin requires re-entering the password.",

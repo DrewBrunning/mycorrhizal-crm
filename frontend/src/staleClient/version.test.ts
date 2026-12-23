@@ -45,20 +45,34 @@ describe('compareClientVersions', () => {
     ['0.6.0', '0.6.0', 0],
     ['0.6', '0.6.0', 0],
     ['v0.6.0', '0.6.0', 0],
+    ['1.0.0', '0.9.9', 1], // major differs
+    ['0.9.9', '1.0.0', -1],
     ['0.6.1', '0.6.0', 1],
-    ['0.6', '0.5.9', 1],
-    ['0.10.0', '0.9.0', 1], // numeric, not lexical: 10 > 9
     ['0.6.0', '0.6.1', -1],
+    ['0.6', '0.5.9', 1],
+    ['0.5.9', '0.6', -1],
+    ['0.10.0', '0.9.0', 1], // numeric, not lexical: 10 > 9
+    ['0.9.0', '0.10.0', -1],
     ['0.6.0-rc.1', '0.6.0', -1], // a prerelease is below the release it precedes
     ['0.6.0', '0.6.0-rc.1', 1],
     ['0.6.0-alpha', '0.6.0-beta', -1], // lexical among identifiers
+    ['0.6.0-beta', '0.6.0-alpha', 1],
     ['0.6.0-rc.1', '0.6.0-rc.2', -1], // numeric identifiers compare numerically
+    ['0.6.0-rc.2', '0.6.0-rc.1', 1],
     ['0.6.0-rc.1', '0.6.0-rc.10', -1],
+    ['0.6.0-rc.10', '0.6.0-rc.1', 1],
     ['0.6.0-alpha', '0.6.0-alpha.1', -1], // shorter identifier list sorts below a longer equal-prefix one
+    ['0.6.0-alpha.1', '0.6.0-alpha', 1],
     ['0.6.0-1', '0.6.0-alpha', -1], // numeric identifiers sort below alphanumeric ones
+    ['0.6.0-2', '0.6.0-1a', -1], // only an all-digit identifier is numeric
+    ['0.6.0-1a', '0.6.0-2', 1],
     ['0.6.0-rc.1+build.5', '0.6.0-rc.1+build.9', 0], // build metadata is ignored
   ])('compares %s vs %s', (a, b, expected) => {
     expect(compareClientVersions(a, b)).toBe(expected);
+  });
+
+  test('trims surrounding whitespace before parsing', () => {
+    expect(compareClientVersions(' 1.2.3 ', '1.2.3')).toBe(0);
   });
 
   test('returns null when either side is unparseable', () => {

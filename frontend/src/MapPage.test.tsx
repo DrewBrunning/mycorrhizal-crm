@@ -1,8 +1,9 @@
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import './i18n/config';
 import type { MapPoint } from './api/map';
+import { expectNoA11yViolations } from './testSupport/axe';
 
 const h = vi.hoisted(() => ({
   getMapConfig: vi.fn(),
@@ -197,4 +198,43 @@ test('shows no list when there are no points', async () => {
   renderPage();
   await screen.findByTestId('map-stub');
   expect(screen.queryByRole('heading', { level: 2 })).not.toBeInTheDocument();
+});
+
+// #3844: Map is one of the three Contacts views; the switcher lives in the
+// page header and marks Map current.
+test('the page-header view switcher links List, Network and Map with Map current', async () => {
+  h.getMapConfig.mockResolvedValue({ tile_style_url: 's' });
+  h.getMapPoints.mockResolvedValue({ points: [pt], truncated: false });
+  renderPage();
+  await screen.findByTestId('map-stub');
+
+  const header = screen.getByTestId('page-header');
+  const group = within(header).getByRole('group', { name: 'People views' });
+  const list = within(group).getByRole('link', { name: 'List' });
+  const network = within(group).getByRole('link', { name: 'Network' });
+  const map = within(group).getByRole('link', { name: 'Map' });
+  expect(list).toHaveAttribute('href', '/contacts');
+  expect(list).not.toHaveAttribute('aria-current');
+  expect(network).toHaveAttribute('href', '/network');
+  expect(network).not.toHaveAttribute('aria-current');
+  expect(map).toHaveAttribute('href', '/map');
+  expect(map).toHaveAttribute('aria-current', 'page');
+  for (const link of [list, network, map]) expect(link).not.toHaveAttribute('aria-pressed');
+
+  await expectNoA11yViolations();
+});
+
+test('choosing List and Network from Map navigates to their routes', async () => {
+  h.getMapConfig.mockResolvedValue({ tile_style_url: 's' });
+  h.getMapPoints.mockResolvedValue({ points: [], truncated: false });
+  renderPage();
+  await screen.findByTestId('map-stub');
+  fireEvent.click(screen.getByRole('link', { name: 'List' }));
+  await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/contacts'));
+
+  cleanup();
+  renderPage();
+  await screen.findByTestId('map-stub');
+  fireEvent.click(screen.getByRole('link', { name: 'Network' }));
+  await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/network'));
 });

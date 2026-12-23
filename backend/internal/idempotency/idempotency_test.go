@@ -4,6 +4,8 @@ import (
 	"errors"
 	"net/http"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -142,6 +144,71 @@ func TestStoreFailureMarksTerminalUnreplayable(t *testing.T) {
 	assert.Nil(t, replay)
 	code, _ := appCode(t, err)
 	assert.Equal(t, apperrors.ErrCodeIdempotencyResultUnavailable, code)
+}
+
+// TestRunToolCallConcurrentSameKeyRunsOnce is the MCP counterpart of the REST
+// middleware's concurrent-retry test (issue #3416): eight retries of the same
+// (user, key, tool, input) must produce one build, one stored row, and only
+// replays or 409 IDEMPOTENCY_IN_PROGRESS for the losers.
+func TestRunToolCallConcurrentSameKeyRunsOnce(t *testing.T) {
+	db := dbtest.New(t)
+	u := seedUser(t, db, "concurrent")
+	now := func() time.Time { return t0 }
+
+	const (
+		callers = 8
+		key     = "concurrent-key"
+		tool    = "create_note"
+	)
+	input := []byte(`{"content":"x"}`)
+
+	var runs int64
+	start := make(chan struct{})
+	var wg, ready sync.WaitGroup
+	ready.Add(callers)
+	results := make([]string, callers)
+	replayed := make([]bool, callers)
+	errs := make([]error, callers)
+	for i := 0; i < callers; i++ {
+		wg.Add(1)
+		go func(i int) {
+			defer wg.Done()
+			ready.Done()
+			<-start
+			results[i], replayed[i], errs[i] = idempotency.RunToolCall(db, now, u, key, tool, input, func() (string, error) {
+				atomic.AddInt64(&runs, 1)
+				return `{"note":1}`, nil
+			})
+		}(i)
+	}
+	ready.Wait()
+	close(start)
+	wg.Wait()
+
+	assert.EqualValues(t, 1, atomic.LoadInt64(&runs), "the build function must run exactly once")
+
+	builders := 0
+	for i := 0; i < callers; i++ {
+		if errs[i] == nil {
+			assert.Equal(t, `{"note":1}`, results[i])
+			if !replayed[i] {
+				builders++
+			}
+			continue
+		}
+		var ae *apperrors.AppError
+		require.True(t, errors.As(errs[i], &ae), "caller %d: %v", i, errs[i])
+		assert.Equal(t, apperrors.ErrCodeIdempotencyInProgress, ae.Code,
+			"a loser must be a replay or IDEMPOTENCY_IN_PROGRESS, never a re-run or another error")
+		assert.False(t, replayed[i])
+		assert.Empty(t, results[i])
+	}
+	assert.Equal(t, 1, builders, "exactly one caller builds; every other success is a replay")
+
+	var count int64
+	require.NoError(t, db.Model(&models.IdempotencyKey{}).
+		Where("user_id = ? AND idempotency_key = ?", u, key).Count(&count).Error)
+	assert.EqualValues(t, 1, count, "exactly one key row")
 }
 
 func TestKeyTooLong(t *testing.T) {

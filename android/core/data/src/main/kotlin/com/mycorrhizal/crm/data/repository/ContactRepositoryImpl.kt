@@ -165,26 +165,38 @@ class ContactRepositoryImpl @Inject constructor(
     }
 
     /**
-     * Establishes the initial watermark. Fetches the newest page of the whole
-     * live set (archived included, so a reconcile never mistakes an archived
-     * cached row for a deleted one):
-     *  - more than one page of rows -> the trailing cursor is a valid feed
-     *    watermark; subsequent changes (including tombstones, whose delete
-     *    bumps `updated_at`) arrive via `?since=`;
-     *  - a single page -> that response is the entire live set, so reconcile
-     *    the mirror against it. This is what removes a row the server deleted
-     *    before this install ever held a cursor.
+     * Establishes the initial watermark and the complete live set. Fetches the
+     * newest page of the whole live set (archived included, so a reconcile never
+     * mistakes an archived cached row for a deleted one). When the server has
+     * more, the trailing cursor is a valid feed watermark and the rest of the
+     * set arrives through `?since=`; this drains it in the same run, collecting
+     * every live id, and only then reconciles the mirror against the full set
+     * (issue #3454). The watermark is recorded only once that succeeds: a run
+     * that fails part-way leaves no cursor, so the next run bootstraps again
+     * instead of resuming with ghosts (a contact deleted server-side while the
+     * app was closed) still cached and no later chance to remove them.
      */
     private suspend fun bootstrapSync(epoch: Long): Result<Unit> {
-        val page = apiClient.listContacts(limit = FEED_PAGE_SIZE, includeArchived = true)
+        val first = apiClient.listContacts(limit = FEED_PAGE_SIZE, includeArchived = true)
             .getOrElse { error -> return Result.failure(error.toApiError()) }
-        cachePage(page, epoch)
-        val next = page.nextCursor?.takeIf { it.isNotEmpty() }
-        if (next != null) {
-            feedCursor = next
+        cachePage(first, epoch)
+        val presentIds = first.contacts.filterNot { it.deleted }.mapTo(mutableSetOf()) { it.id }
+        var watermark: String? = null
+        var next = first.nextCursor?.takeIf { it.isNotEmpty() }
+        while (next != null) {
+            watermark = next
+            val page = apiClient.listContacts(since = next, limit = FEED_PAGE_SIZE)
+                .getOrElse { error -> return Result.failure(error.toApiError()) }
+            applyChanges(page, epoch)
+            for (contact in page.contacts) {
+                if (contact.deleted) presentIds.remove(contact.id) else presentIds.add(contact.id)
+            }
+            next = page.nextCursor?.takeIf { it.isNotEmpty() }
+        }
+        reconcileAgainstSnapshot(presentIds, epoch)
+        if (watermark != null) {
+            feedCursor = watermark
             feedCursorEpoch = epoch
-        } else {
-            reconcileAgainstSnapshot(page.contacts.map { it.id }.toSet(), epoch)
         }
         return Result.success(Unit)
     }

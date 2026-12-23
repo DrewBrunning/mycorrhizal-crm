@@ -354,21 +354,55 @@ func TestContactImages_ForeignDownloadAndDeleteAre404(t *testing.T) {
 	require.NoError(t, env.db.Create(&other).Error)
 	contact := models.Contact{UserID: other.ID, Firstname: "Theirs"}
 	require.NoError(t, env.db.Create(&contact).Error)
-	url := "/contacts/" + strconv.FormatUint(uint64(contact.ID), 10) + "/images/1/file"
-	req, _ := http.NewRequest("GET", url, nil)
-	rec := httptest.NewRecorder()
-	env.router.ServeHTTP(rec, req)
-	assert.Equal(t, http.StatusNotFound, rec.Code)
 
-	delReq, _ := http.NewRequest("DELETE", "/contacts/"+strconv.FormatUint(uint64(contact.ID), 10)+"/images/1", nil)
+	data := testJPEG(t)
+	img := models.ContactImage{
+		ContactVCardUID: contact.VCardUID,
+		ImageFields: models.ImageFields{
+			UserID:         other.ID,
+			UUID:           "contact-image-foreign-dl",
+			StoredName:     "foreign-full.jpg",
+			ThumbName:      "foreign-thumb.jpg",
+			MIMEType:       "image/jpeg",
+			ThumbMIMEType:  "image/jpeg",
+			Width:          64,
+			Height:         48,
+			SizeBytes:      int64(len(data)),
+			ThumbSizeBytes: int64(len(data)),
+			Sensitivity:    models.ImageSensitivityNormal,
+		},
+	}
+	require.NoError(t, env.db.Create(&img).Error)
+	otherDir := filepath.Join(env.dir, "u"+strconv.FormatUint(uint64(other.ID), 10))
+	require.NoError(t, os.MkdirAll(otherDir, 0o700))
+	filePath := filepath.Join(otherDir, img.StoredName)
+	require.NoError(t, os.WriteFile(filePath, data, 0o600))
+	require.NoError(t, os.WriteFile(filepath.Join(otherDir, img.ThumbName), data, 0o600))
+
+	imageID := strconv.FormatUint(uint64(img.ID), 10)
+	base := "/contacts/" + strconv.FormatUint(uint64(contact.ID), 10) + "/images/" + imageID
+
+	fileReq, _ := http.NewRequest("GET", base+"/file", nil)
+	fileRec := httptest.NewRecorder()
+	env.router.ServeHTTP(fileRec, fileReq)
+	alAssertError(t, fileRec, http.StatusNotFound, "NOT_FOUND", "")
+
+	thumbReq, _ := http.NewRequest("GET", base+"/thumbnail", nil)
+	thumbRec := httptest.NewRecorder()
+	env.router.ServeHTTP(thumbRec, thumbReq)
+	alAssertError(t, thumbRec, http.StatusNotFound, "NOT_FOUND", "")
+
+	delReq, _ := http.NewRequest("DELETE", base, nil)
 	delRec := httptest.NewRecorder()
 	env.router.ServeHTTP(delRec, delReq)
-	assert.Equal(t, http.StatusNotFound, delRec.Code)
-}
+	alAssertError(t, delRec, http.StatusNotFound, "NOT_FOUND", "")
 
-func TestContactContactImageUploadBodyLimit(t *testing.T) {
-	cfg := config.Config{ImageMaxUploadMB: 20}
-	assert.Equal(t, int64(21<<20), ContactImageUploadBodyLimit(&cfg))
+	var count int64
+	require.NoError(t, env.db.Unscoped().Model(&models.ContactImage{}).
+		Where("id = ?", img.ID).Count(&count).Error)
+	assert.EqualValues(t, 1, count, "a cross-user delete must not remove the image row")
+	_, err := os.Stat(filePath)
+	require.NoError(t, err, "a cross-user delete must not remove the image file")
 }
 
 func TestContactImageUploadBodyLimit(t *testing.T) {

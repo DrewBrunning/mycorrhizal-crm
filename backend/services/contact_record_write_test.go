@@ -70,6 +70,30 @@ func TestPreserveHiddenSensitiveElements(t *testing.T) {
 		assert.Empty(t, in.Card.Addresses)
 		assert.Nil(t, in.Envelope.PersonalInfoMeta)
 	})
+	t.Run("an id-less sensitive address matches a supplied copy by its components", func(t *testing.T) {
+		legacy := &models.Contact{}
+		legacy.Card = contactmodel.Card{Addresses: []contactmodel.Address{{
+			Full: "2 Secret St", Sensitivity: secret,
+			Components: []contactmodel.AddressComponent{{Kind: "name", Value: "2 Secret St"}},
+		}}}
+		edited := &contactmodel.Record{Card: contactmodel.Card{Addresses: []contactmodel.Address{{
+			Full: "2 Secret Street", Sensitivity: secret,
+			Components: []contactmodel.AddressComponent{{Kind: "name", Value: "2 Secret St"}},
+		}}}}
+		PreserveHiddenSensitiveElements(legacy, edited)
+		require.Len(t, edited.Card.Addresses, 1, "the caller's edited copy is the same element")
+		assert.Equal(t, "2 Secret Street", edited.Card.Addresses[0].Full)
+
+		// A genuinely different address does not match, so the stored legacy
+		// element is still restored and the caller's new address is kept.
+		different := &contactmodel.Record{Card: contactmodel.Card{Addresses: []contactmodel.Address{{
+			Full: "9 Other Rd", Components: []contactmodel.AddressComponent{{Kind: "name", Value: "9 Other Rd"}},
+		}}}}
+		PreserveHiddenSensitiveElements(legacy, different)
+		require.Len(t, different.Card.Addresses, 2)
+		assert.Equal(t, "9 Other Rd", different.Card.Addresses[0].Full)
+		assert.Equal(t, "2 Secret St", different.Card.Addresses[1].Full)
+	})
 }
 
 func TestContactRecordWrite_ErrorPaths(t *testing.T) {

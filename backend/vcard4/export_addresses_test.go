@@ -35,6 +35,30 @@ func TestExport_Address(t *testing.T) {
 		";;123 Main Street;Any Town;CA;91921-1234;U.S.A;;;;123;Main Street;;;;;;")
 }
 
+// TestExport_AddressCountryCodeAndLabel pins RFC 9554 §2.1's CC parameter
+// and RFC 6350 §6.3.1's LABEL parameter. Assert both the re-decoded value and
+// the raw bytes: a space is a SAFE-CHAR in a vCard parameter value, so
+// go-vcard (correctly) emits this LABEL unquoted.
+func TestExport_AddressCountryCodeAndLabel(t *testing.T) {
+	t.Parallel()
+	rec := &contactmodel.Record{Card: contactmodel.Card{
+		Addresses: []contactmodel.Address{{CountryCode: "US", Full: "1 Main St"}},
+	}}
+	out, _, err := Adapter{}.Export(rec)
+	if err != nil {
+		t.Fatalf("Export: %v", err)
+	}
+	rfctest.AssertVCardLine(t, out, "ADR",
+		map[string]string{"CC": "US", "LABEL": "1 Main St"}, ";;;;;;;;;;;;;;;;;")
+	raw := string(out)
+	if !strings.Contains(raw, "CC=US") {
+		t.Errorf("output does not contain raw CC=US:\n%s", out)
+	}
+	if !strings.Contains(raw, "LABEL=1 Main St") {
+		t.Errorf("output does not contain raw LABEL=1 Main St:\n%s", out)
+	}
+}
+
 func TestExport_AddressGeo(t *testing.T) {
 	t.Parallel()
 	// GEO carries a mandatory literal comma (RFC 5870 geo: URI syntax); see

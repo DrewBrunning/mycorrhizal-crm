@@ -2,6 +2,7 @@ import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { type Contact, getContactsByUid } from '../api/contacts';
 import { type Feed, listFeeds, revokeAllFeeds, revokeFeed, rotateFeed } from '../api/feeds';
+import { silenceAppConsoleErrors } from '../testSupport/consoleErrors';
 import { UserFacingError } from '../utils/userFacingError';
 import { feedContactName, useFeeds } from './useFeeds';
 
@@ -26,7 +27,7 @@ vi.mock('../api/contacts', async (importOriginal) => {
 });
 
 beforeEach(() => {
-  vi.spyOn(console, 'error').mockImplementation(() => {});
+  silenceAppConsoleErrors();
   vi.mocked(listFeeds).mockReset();
   vi.mocked(rotateFeed).mockReset();
   vi.mocked(revokeFeed).mockReset();

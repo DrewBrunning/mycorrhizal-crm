@@ -4,14 +4,33 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"mime"
+	"strings"
 	"testing"
 	"time"
 
 	"mycorrhizal/config"
+	"mycorrhizal/i18n"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
+
+// smtpCapturedSubject extracts and decodes the Subject header from a captured
+// SMTP DATA section, so a test can assert the localized value rather than its
+// Q-encoded wire form.
+func smtpCapturedSubject(t *testing.T, data string) string {
+	t.Helper()
+	for _, line := range strings.Split(data, "\r\n") {
+		if strings.HasPrefix(line, "Subject: ") {
+			decoded, err := new(mime.WordDecoder).DecodeHeader(strings.TrimPrefix(line, "Subject: "))
+			require.NoError(t, err, "captured Subject header must decode")
+			return decoded
+		}
+	}
+	t.Fatalf("captured SMTP message has no Subject header: %q", data)
+	return ""
+}
 
 // TestGeneratePasswordResetToken verifies the shape and entropy of generated
 // tokens rather than exact byte values, since the token is random by design.
@@ -132,6 +151,9 @@ func TestPasswordResetExpiry(t *testing.T) {
 // indirection), so the "happy path" of an actual delivery isn't exercised
 // here without reaching out over the network.
 func TestSendPasswordResetEmail(t *testing.T) {
+	// Load the embedded locale files so the subject assertions distinguish a
+	// localized value from the key-fallback T returns before Init.
+	require.NoError(t, i18n.Init())
 	t.Run("returns error when config is nil", func(t *testing.T) {
 		err := SendPasswordResetEmail(context.Background(), "user@example.com", "sometoken", "en", nil)
 		require.Error(t, err)
@@ -164,16 +186,35 @@ func TestSendPasswordResetEmail(t *testing.T) {
 		require.Error(t, err)
 	})
 
-	t.Run("unknown language falls back without erroring", func(t *testing.T) {
-		cfg := &config.Config{}
-		err := SendPasswordResetEmail(context.Background(), "user@example.com", "sometoken", "xx-not-a-real-lang", cfg)
-		assert.NoError(t, err)
+	t.Run("unknown language falls back to the default-language subject", func(t *testing.T) {
+		host, port, got := startRecordingSMTPServer(t)
+		cfg := &config.Config{UseSMTP: true, SMTPHost: host, SMTPPort: port, SMTPFromEmail: "noreply@example.com"}
+		require.NoError(t, SendPasswordResetEmail(context.Background(), "user@example.com", "sometoken", "xx-not-a-real-lang", cfg))
+		assert.Equal(t, i18n.T("en", "email.passwordReset.subject"), smtpCapturedSubject(t, (<-got).Data))
+	})
+
+	t.Run("localizes the subject to the requested language", func(t *testing.T) {
+		for _, lang := range []string{"en", "fr"} {
+			t.Run(lang, func(t *testing.T) {
+				host, port, got := startRecordingSMTPServer(t)
+				cfg := &config.Config{UseSMTP: true, SMTPHost: host, SMTPPort: port, SMTPFromEmail: "noreply@example.com"}
+				require.NoError(t, SendPasswordResetEmail(context.Background(), "user@example.com", "sometoken", lang, cfg))
+
+				gotSubject := smtpCapturedSubject(t, (<-got).Data)
+				assert.Equal(t, i18n.T(lang, "email.passwordReset.subject"), gotSubject)
+				if lang != "en" {
+					assert.NotEqual(t, i18n.T("en", "email.passwordReset.subject"), gotSubject,
+						"a non-English locale must not silently fall back to English")
+				}
+			})
+		}
 	})
 }
 
 // TestSendPasswordChangedEmail mirrors TestSendPasswordResetEmail's coverage
 // for the password-changed notification added by issue #411 / ASVS 2.2.3.
 func TestSendPasswordChangedEmail(t *testing.T) {
+	require.NoError(t, i18n.Init())
 	t.Run("returns error when config is nil", func(t *testing.T) {
 		err := SendPasswordChangedEmail(context.Background(), "user@example.com", "en", nil)
 		require.Error(t, err)
@@ -204,10 +245,28 @@ func TestSendPasswordChangedEmail(t *testing.T) {
 		require.Error(t, err)
 	})
 
-	t.Run("unknown language falls back without erroring", func(t *testing.T) {
-		cfg := &config.Config{}
-		err := SendPasswordChangedEmail(context.Background(), "user@example.com", "xx-not-a-real-lang", cfg)
-		assert.NoError(t, err)
+	t.Run("unknown language falls back to the default-language subject", func(t *testing.T) {
+		host, port, got := startRecordingSMTPServer(t)
+		cfg := &config.Config{UseSMTP: true, SMTPHost: host, SMTPPort: port, SMTPFromEmail: "noreply@example.com"}
+		require.NoError(t, SendPasswordChangedEmail(context.Background(), "user@example.com", "xx-not-a-real-lang", cfg))
+		assert.Equal(t, i18n.T("en", "email.passwordChanged.subject"), smtpCapturedSubject(t, (<-got).Data))
+	})
+
+	t.Run("localizes the subject to the requested language", func(t *testing.T) {
+		for _, lang := range []string{"en", "fr"} {
+			t.Run(lang, func(t *testing.T) {
+				host, port, got := startRecordingSMTPServer(t)
+				cfg := &config.Config{UseSMTP: true, SMTPHost: host, SMTPPort: port, SMTPFromEmail: "noreply@example.com"}
+				require.NoError(t, SendPasswordChangedEmail(context.Background(), "user@example.com", lang, cfg))
+
+				gotSubject := smtpCapturedSubject(t, (<-got).Data)
+				assert.Equal(t, i18n.T(lang, "email.passwordChanged.subject"), gotSubject)
+				if lang != "en" {
+					assert.NotEqual(t, i18n.T("en", "email.passwordChanged.subject"), gotSubject,
+						"a non-English locale must not silently fall back to English")
+				}
+			})
+		}
 	})
 }
 

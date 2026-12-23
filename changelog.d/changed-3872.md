@@ -1,0 +1,1 @@
+- **The social profile editor now shows where a handle will link and warns when a row won't be tappable** ([#3872](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3872)): the online-service editor previews the resolved link and labels a bare handle typed in the URI box.

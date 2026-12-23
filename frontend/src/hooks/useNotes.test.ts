@@ -2,6 +2,7 @@ import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { getContactNotes, getUnassignedNotes, type Note, type NotesResponse } from '../api/notes';
 import i18n from '../i18n/config';
+import { silenceAppConsoleErrors } from '../testSupport/consoleErrors';
 import { UserFacingError } from '../utils/userFacingError';
 import { useNotes } from './useNotes';
 
@@ -18,7 +19,7 @@ vi.mock('../api/notes', async (importOriginal) => {
 });
 
 beforeEach(() => {
-  vi.spyOn(console, 'error').mockImplementation(() => {});
+  silenceAppConsoleErrors();
   vi.mocked(getContactNotes).mockReset();
   vi.mocked(getUnassignedNotes).mockReset();
 });

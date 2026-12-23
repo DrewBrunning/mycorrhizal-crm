@@ -36,6 +36,7 @@ import com.mycorrhizal.crm.model.network.ReminderRecurrence
 import com.mycorrhizal.crm.model.util.DateFieldMode
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.DateField
+import com.mycorrhizal.crm.ui.components.FocusRingPlacement
 import com.mycorrhizal.crm.ui.components.FormScaffold
 import com.mycorrhizal.crm.ui.components.LoadingSkeleton
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
@@ -43,7 +44,7 @@ import com.mycorrhizal.crm.ui.components.WriteConflictDialog
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 import com.mycorrhizal.crm.ui.components.showErrorSnackbar
-import java.time.LocalDate
+import com.mycorrhizal.crm.ui.currentToday
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -150,7 +151,7 @@ fun ReminderFormContent(
             onValueChange = onRemindAtChange,
             label = stringResource(R.string.reminder_remind_at),
             mode = DateFieldMode.DATE_UTC_MIDNIGHT,
-            selectableFrom = LocalDate.now(),
+            selectableFrom = currentToday,
             testTag = "reminder-date",
             modifier = Modifier.fillMaxWidth()
         )
@@ -193,7 +194,7 @@ fun ReminderFormContent(
             // TalkBack never merges into it. Modifier.toggleable on the ListItem
             // itself merges all three into one accessible name.
             ListItem(
-                modifier = Modifier.toggleable(
+                modifier = Modifier.focusRing(placement = FocusRingPlacement.Inside).toggleable(
                     value = state.reoccurFromCompletion,
                     onValueChange = onReoccurFromCompletionChange,
                     role = Role.Switch
@@ -220,7 +221,7 @@ fun ReminderFormContent(
             )
         }
         ListItem(
-            modifier = Modifier.toggleable(
+            modifier = Modifier.focusRing(placement = FocusRingPlacement.Inside).toggleable(
                 value = state.byMail,
                 onValueChange = onByMailChange,
                 role = Role.Switch

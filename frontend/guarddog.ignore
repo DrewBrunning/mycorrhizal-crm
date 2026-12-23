@@ -92,3 +92,7 @@ threat-runtime-system-info | node-gyp | os.homedir() for the default dev dir and
 threat-filesystem-read | npm-packlist | The .npmrc entries are default patterns excluded from a published tarball; the file is never read.
 threat-npm-http-dependency | postcss-selector-parser | Contributor URL (http://beneb.info) in package.json metadata, not an HTTP dependency specifier.
 threat-process-download-exec | tuf-js | Downloads TUF metadata/targets to a temp file and verifies length and hashes; nothing it downloads is executed.
+
+# react-force-graph-2d 1.29.3 starts bundling d3-color/d3-scale-chromatic, which
+# inlines its Viridis/Inferno/Magma/Plasma tables as one long hex string.
+threat-runtime-obfuscation | react-force-graph-2d | 1.29.3 dist bundles d3-color/d3-scale-chromatic colour tables as a long hex string; generated data, not obfuscated code.

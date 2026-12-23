@@ -107,6 +107,7 @@ import com.mycorrhizal.crm.ui.components.BrandFab
 import com.mycorrhizal.crm.ui.components.EmptyState
 import com.mycorrhizal.crm.ui.components.ErrorState
 import com.mycorrhizal.crm.ui.components.FabListContentPadding
+import com.mycorrhizal.crm.ui.components.FocusRingPlacement
 import com.mycorrhizal.crm.ui.components.LoadingSkeleton
 import com.mycorrhizal.crm.ui.components.RefreshableContent
 import com.mycorrhizal.crm.ui.components.SavedDataBanner
@@ -254,6 +255,9 @@ fun ContactListScreenContent(
     val customFieldByContact = remember(uiState.searchResult, uiState.searchQuery) {
         uiState.customFieldMatchByContact()
     }
+    // #3647: the loaded rows plus contacts found only by a custom-field value. Pagination
+    // (`lastContactIndex` below) deliberately stays on the loaded rows.
+    val visibleContacts = remember(uiState) { uiState.visibleContacts() }
     // M23: inline bulk-selection mode (web parity). The selection *set* lives in the
     // ViewModel so filter changes can clear it; this flag is pure screen chrome.
     var selectMode by rememberSaveable { mutableStateOf(false) }
@@ -510,7 +514,7 @@ fun ContactListScreenContent(
                             includeArchived = uiState.includeArchived,
                             includeFavorites = uiState.includeFavorites,
                             hasContactInfo = uiState.hasContactInfo,
-                            counts = uiState.counts,
+                            counts = uiState.effectiveCounts(),
                             sort = uiState.sort,
                             onCircleFilterChange = onCircleFilterChange,
                             onIncludeArchivedChange = onIncludeArchivedChange,
@@ -547,12 +551,12 @@ fun ContactListScreenContent(
                         )
                     }
                     when {
-                        uiState.isLoading && uiState.contacts.isEmpty() -> item {
+                        uiState.isLoading && visibleContacts.isEmpty() -> item {
                             LoadingSkeleton(modifier = Modifier.testTag("contact-list-loading"))
                         }
 
                         // #2614: a query that matched nothing is not the onboarding state.
-                        uiState.contacts.isEmpty() && uiState.error == null &&
+                        visibleContacts.isEmpty() && uiState.error == null &&
                             uiState.searchQuery.isNotBlank() -> item {
                             Column(
                                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -572,7 +576,7 @@ fun ContactListScreenContent(
                             }
                         }
 
-                        uiState.contacts.isEmpty() && uiState.error == null -> item {
+                        visibleContacts.isEmpty() && uiState.error == null -> item {
                             Column(
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 modifier = Modifier.fillMaxWidth().padding(24.dp)
@@ -608,7 +612,7 @@ fun ContactListScreenContent(
 
                         // With nothing to list (and no saved rows to fall back on) a failed
                         // load is the shared ErrorState; Retry re-runs the load.
-                        uiState.contacts.isEmpty() && uiState.error != null -> item {
+                        visibleContacts.isEmpty() && uiState.error != null -> item {
                             ErrorState(error = uiState.error, onRetry = onRefresh)
                         }
 
@@ -618,7 +622,7 @@ fun ContactListScreenContent(
                                 // default alphabetical order (grouped by the
                                 // same lastname-else-firstname key the server
                                 // sorts on).
-                                uiState.contacts.groupBy(
+                                visibleContacts.groupBy(
                                     ::contactSectionLetter
                                 ).forEach { (letter, rows) ->
                                     stickyHeader(key = "header-$letter") {
@@ -637,7 +641,7 @@ fun ContactListScreenContent(
                                 }
                             } else {
                                 items(
-                                    uiState.contacts,
+                                    visibleContacts,
                                     key = { it.id }
                                 ) { contact -> contactRow(contact) }
                             }
@@ -709,6 +713,7 @@ fun ContactListScreenContent(
                                 style = MaterialTheme.typography.bodyLarge,
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .focusRing(placement = FocusRingPlacement.Row)
                                     .clickable {
                                         when (target) {
                                             BulkPickerTarget.CIRCLE -> pendingCircleId = id
@@ -736,7 +741,7 @@ fun ContactListScreenContent(
         BulkMergePrimaryDialog(
             candidates = selectedIds.map { id ->
                 id to (
-                    uiState.contacts.firstOrNull { it.id == id }?.displayName.orEmpty()
+                    visibleContacts.firstOrNull { it.id == id }?.displayName.orEmpty()
                     )
             },
             onContinue = { primary ->
@@ -1176,6 +1181,7 @@ private fun BulkMergePrimaryDialog(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
                             .fillMaxWidth()
+                            .focusRing()
                             .selectionIndicator(primary == id)
                             .selectable(
                                 selected = primary == id,
@@ -1239,6 +1245,7 @@ fun ContactListItem(
     Row(
         modifier = modifier
             .fillMaxWidth()
+            .focusRing(placement = FocusRingPlacement.Inside)
             .selectionIndicator(selected && selectMode)
             .combinedClickable(
                 onClick = onClick,
@@ -1439,6 +1446,7 @@ private fun SearchNotesActivitiesSection(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .focusRing(MaterialTheme.shapes.medium, FocusRingPlacement.Inside)
                         .clickable { expanded = !expanded }
                         .padding(horizontal = 16.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -1525,7 +1533,9 @@ private fun SearchEntitiesSection(entities: List<SearchEntityHit>, onOpenEntity:
                             SearchCustomFieldMatchLines(hit.customFieldMatch())
                         }
                     },
-                    modifier = Modifier.clickable { onOpenEntity(hit.id) }
+                    modifier = Modifier
+                        .focusRing(placement = FocusRingPlacement.Inside)
+                        .clickable { onOpenEntity(hit.id) }
                 )
             }
         }
@@ -1584,7 +1594,7 @@ private fun SearchActivityRow(activity: SearchActivityHit, onContactClick: (Int)
             .fillMaxWidth()
             .let {
                 if (firstContactId != null) {
-                    it.clickable {
+                    it.focusRing(placement = FocusRingPlacement.Inside).clickable {
                         onContactClick(
                             firstContactId
                         )

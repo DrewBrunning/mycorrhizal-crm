@@ -11,6 +11,8 @@ import com.mycorrhizal.crm.network.ApiError
 import com.mycorrhizal.crm.network.foldApiError
 import com.mycorrhizal.crm.ui.R
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.time.Clock
+import java.time.LocalDate
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -36,8 +38,12 @@ data class RemindersUiState(
 class RemindersViewModel @Inject constructor(
     private val reminderRepository: ReminderRepository,
     private val authRepository: AuthRepository,
-    savedStateHandle: SavedStateHandle
+    savedStateHandle: SavedStateHandle,
+    clock: Clock
 ) : ViewModel() {
+
+    /** The device's calendar day, from the injected clock (deterministic in tests). */
+    val today: LocalDate = LocalDate.now(clock)
 
     private val contactId: Int = run {
         val raw: Any? = savedStateHandle["contactId"]
@@ -56,6 +62,19 @@ class RemindersViewModel @Inject constructor(
         }
     }
 
+    /** True once the first load has settled; gates [onResumed] so it never doubles the init fetch. */
+    private var hasLoaded = false
+
+    /**
+     * ON_RESUME: this list sits beneath the create/edit form on the back stack, so its ViewModel
+     * outlives the form and would otherwise keep showing the pre-save list. A no-op until the
+     * first load has settled (ON_RESUME also fires right after the first composition).
+     */
+    fun onResumed() {
+        if (!hasLoaded || _uiState.value.isLoading) return
+        load()
+    }
+
     fun load() {
         if (contactId == 0) {
             _uiState.update {
@@ -71,9 +90,11 @@ class RemindersViewModel @Inject constructor(
             _uiState.update { it.copy(isLoading = true, error = null) }
             reminderRepository.listForContact(contactId).foldApiError(
                 onSuccess = { reminders ->
+                    hasLoaded = true
                     _uiState.update { it.copy(isLoading = false, reminders = reminders) }
                 },
                 onError = { error ->
+                    hasLoaded = true
                     _uiState.update { it.copy(isLoading = false, error = error) }
                 }
             )

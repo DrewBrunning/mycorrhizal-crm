@@ -1,7 +1,9 @@
 package com.mycorrhizal.crm.feature.contacts
 
 import androidx.annotation.StringRes
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -13,8 +15,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
@@ -23,6 +27,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.EventNote
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Badge
 import androidx.compose.material.icons.outlined.Business
@@ -30,7 +35,9 @@ import androidx.compose.material.icons.outlined.Cake
 import androidx.compose.material.icons.outlined.Celebration
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.Email
+import androidx.compose.material.icons.outlined.Forum
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Lightbulb
 import androidx.compose.material.icons.outlined.Menu
@@ -58,6 +65,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -65,17 +73,23 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -116,6 +130,8 @@ import com.mycorrhizal.crm.ui.components.targetTierLabel
 import com.mycorrhizal.crm.ui.currentToday
 import com.mycorrhizal.crm.ui.theme.LocalWarningColors
 import java.time.LocalDate
+import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 
 /**
  * Dashboard (M10) — the M3 composite widgets rendered from one
@@ -142,12 +158,14 @@ fun DashboardScreen(
     // form itself is the existing QuickCaptureSheet).
     onCreateNote: () -> Unit = {},
     onCreateReminder: () -> Unit = {},
+    onCreateActivity: () -> Unit = {},
+    onAddActivity: (Int) -> Unit = {},
     viewModel: DashboardViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val quickCaptureScope = rememberCoroutineScope()
-    var showQuickCapture by remember { mutableStateOf(false) }
+    var quickAction by remember { mutableStateOf(DashboardQuickAction.Closed) }
     val quickCaptureSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     // A failed complete/skip is a transient toast on top of the intact
@@ -191,12 +209,12 @@ fun DashboardScreen(
             )
         },
         snackbarHost = { SnackbarHost(snackbarHostState) },
-        // Issue #1761: the home screen is no longer read-only. The FAB opens
-        // QuickCaptureSheet (and the note/reminder entries beside it) rather
-        // than navigating away from the dashboard.
+        // Issue #1761/#3831: the home screen's FAB opens a short menu of
+        // quick actions (note, interaction, reminder, activity) instead of
+        // jumping straight into one form.
         floatingActionButton = {
             BrandFab(
-                onClick = { showQuickCapture = true },
+                onClick = { quickAction = DashboardQuickAction.Menu },
                 modifier = Modifier.testTag("dashboard-quick-capture")
             ) {
                 Icon(
@@ -230,6 +248,7 @@ fun DashboardScreen(
                         onBackUpNow = onBackUp,
                         onDismissBackupReminder = viewModel::dismissBackupReminder,
                         onCreateReminder = onCreateReminder,
+                        onAddActivity = onAddActivity,
                         onOccasionsDaysChange = viewModel::setOccasionsDays
                     )
                 }
@@ -237,51 +256,111 @@ fun DashboardScreen(
         }
     }
 
-    if (showQuickCapture) {
-        // Issue #1761: reuse the call-overlay quick-capture form in-app. The
-        // note/reminder entries live beside it so the one FAB covers all
-        // three capture types the audit asked for.
-        val blankTitleMessage = stringResource(R.string.quick_capture_title_required)
-        val quickCaptureState = remember {
-            viewModel.newQuickCaptureState(quickCaptureScope, blankTitleMessage)
-        }
+    if (quickAction != DashboardQuickAction.Closed) {
         ModalBottomSheet(
-            onDismissRequest = { showQuickCapture = false },
+            onDismissRequest = { quickAction = DashboardQuickAction.Closed },
             sheetState = quickCaptureSheetState
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .padding(bottom = 16.dp)
-            ) {
-                // The secondary capture types sit above the form so all three
-                // are reachable without scrolling past the activity fields.
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    TextButton(
-                        onClick = {
-                            showQuickCapture = false
-                            onCreateNote()
-                        },
-                        modifier = Modifier.focusRing()
-                    ) { Text(stringResource(R.string.cd_new_note)) }
-                    TextButton(
-                        onClick = {
-                            showQuickCapture = false
-                            onCreateReminder()
-                        },
-                        modifier = Modifier.focusRing()
-                    ) { Text(stringResource(R.string.cd_new_reminder)) }
-                }
-                QuickCaptureSheet(
-                    state = quickCaptureState,
-                    onDismiss = { showQuickCapture = false }
+            when (quickAction) {
+                DashboardQuickAction.Menu -> DashboardQuickActionMenu(
+                    onNewNote = {
+                        quickAction = DashboardQuickAction.Closed
+                        onCreateNote()
+                    },
+                    onLogInteraction = { quickAction = DashboardQuickAction.Capture },
+                    onNewReminder = {
+                        quickAction = DashboardQuickAction.Closed
+                        onCreateReminder()
+                    },
+                    onNewActivity = {
+                        quickAction = DashboardQuickAction.Closed
+                        onCreateActivity()
+                    }
                 )
+
+                DashboardQuickAction.Capture -> {
+                    // Issue #1761: reuse the call-overlay quick-capture form in-app.
+                    val blankTitleMessage = stringResource(R.string.quick_capture_title_required)
+                    val quickCaptureState = remember {
+                        viewModel.newQuickCaptureState(quickCaptureScope, blankTitleMessage)
+                    }
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .verticalScroll(rememberScrollState())
+                            .padding(bottom = 16.dp)
+                    ) {
+                        QuickCaptureSheet(
+                            state = quickCaptureState,
+                            onDismiss = { quickAction = DashboardQuickAction.Closed }
+                        )
+                    }
+                }
+
+                DashboardQuickAction.Closed -> Unit
             }
         }
+    }
+}
+
+/** Issue #3831: the dashboard FAB's two-step quick-action sheet. */
+private enum class DashboardQuickAction { Closed, Menu, Capture }
+
+@Composable
+internal fun DashboardQuickActionMenu(
+    onNewNote: () -> Unit,
+    onLogInteraction: () -> Unit,
+    onNewReminder: () -> Unit,
+    onNewActivity: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = 16.dp)
+    ) {
+        Text(
+            text = stringResource(R.string.cd_quick_capture),
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp)
+        )
+        DashboardQuickActionItem(
+            label = stringResource(R.string.cd_new_note),
+            icon = Icons.Outlined.EditNote,
+            onClick = onNewNote
+        )
+        DashboardQuickActionItem(
+            label = stringResource(R.string.quick_capture_sheet_title),
+            icon = Icons.Outlined.Forum,
+            onClick = onLogInteraction
+        )
+        DashboardQuickActionItem(
+            label = stringResource(R.string.cd_new_reminder),
+            icon = Icons.Outlined.Notifications,
+            onClick = onNewReminder
+        )
+        DashboardQuickActionItem(
+            label = stringResource(R.string.activity_new),
+            icon = Icons.AutoMirrored.Outlined.EventNote,
+            onClick = onNewActivity
+        )
+    }
+}
+
+@Composable
+private fun DashboardQuickActionItem(label: String, icon: ImageVector, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            // Inset from the sheet's edges, which would clip the sides of the ring.
+            .padding(horizontal = 8.dp)
+            .focusRing()
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        Icon(icon, contentDescription = null)
+        Text(label, style = MaterialTheme.typography.bodyLarge)
     }
 }
 
@@ -317,6 +396,7 @@ internal fun DashboardContent(
     onBackUpNow: () -> Unit = {},
     onDismissBackupReminder: () -> Unit = {},
     onCreateReminder: () -> Unit = {},
+    onAddActivity: (Int) -> Unit = {},
     onOccasionsDaysChange: (Int) -> Unit = {}
 ) {
     var pendingSkip by remember { mutableStateOf<DashboardReminder?>(null) }
@@ -366,7 +446,11 @@ internal fun DashboardContent(
             }
         } else {
             items(state.favorites, key = { dashboardKey("favorite", it.id) }) { contact ->
-                FavoriteContactRow(contact, onClick = { onOpenContact(contact.id) })
+                FavoriteContactRow(
+                    contact,
+                    onClick = { onOpenContact(contact.id) },
+                    onAddActivity = { onAddActivity(contact.id) }
+                )
             }
         }
         if (state.overdueCadences.isNotEmpty()) {
@@ -542,7 +626,11 @@ internal fun DashboardContent(
             item { DashboardEmptyRow(stringResource(R.string.dashboard_no_contacts)) }
         } else {
             items(state.randomContacts, key = { dashboardKey("random", it.id) }) { contact ->
-                RandomContactRow(contact, onClick = { onOpenContact(contact.id) })
+                RandomContactRow(
+                    contact,
+                    onClick = { onOpenContact(contact.id) },
+                    onAddActivity = { onAddActivity(contact.id) }
+                )
             }
         }
         // ADR 0024 part 3 (issue #2521): birthdays, anniversaries, life events and active
@@ -819,7 +907,10 @@ private fun OverdueRow(cadence: OverdueCadence, dateFormat: String, onClick: () 
     val name = cadence.contactName.ifBlank { stringResource(R.string.dashboard_unknown_contact) }
     val nextDue = DateFormat.formatTimestamp(cadence.health?.nextDue, dateFormat)
     AppCard(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).focusRing(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .focusRing(MaterialTheme.shapes.medium)
+            .clickable(onClick = onClick),
         borderColor = LocalWarningColors.current.foreground
     ) {
         Row(
@@ -880,7 +971,10 @@ private fun DataDecayRow(
     val name = overdue.contactName.ifBlank { stringResource(R.string.dashboard_unknown_contact) }
     val nextDue = DateFormat.formatTimestamp(overdue.health?.nextDue, dateFormat)
     AppCard(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).focusRing(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .focusRing(MaterialTheme.shapes.medium)
+            .clickable(onClick = onClick),
         borderColor = LocalWarningColors.current.foreground
     ) {
         Row(
@@ -971,7 +1065,10 @@ private fun ReachOutRow(
         }
     }
     AppCard(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).focusRing(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .focusRing(MaterialTheme.shapes.medium)
+            .clickable(onClick = onClick),
         borderColor = MaterialTheme.colorScheme.primary
     ) {
         Row(
@@ -1020,7 +1117,10 @@ private fun ReachOutRow(
 private fun BirthdayRow(birthday: Birthday, dateFormat: String, onClick: () -> Unit) {
     val today = isBirthdayToday(birthday.birthday)
     AppCard(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).focusRing(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .focusRing(MaterialTheme.shapes.medium)
+            .clickable(onClick = onClick),
         borderColor = if (today) {
             MaterialTheme.colorScheme.tertiary
         } else {
@@ -1109,7 +1209,10 @@ private fun ReminderRow(
     val dateDescription = listOfNotNull(dateText, relative, reminder.remindAt)
         .joinToString(", ")
     AppCard(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).focusRing(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .focusRing(MaterialTheme.shapes.medium)
+            .clickable(onClick = onClick),
         borderColor = if (overdue) {
             LocalWarningColors.current.foreground
         } else {
@@ -1185,32 +1288,133 @@ private fun ReminderRow(
 }
 
 @Composable
-private fun RandomContactRow(contact: DashboardRandomContact, onClick: () -> Unit) {
-    AppCard(modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).focusRing()) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+private fun RandomContactRow(
+    contact: DashboardRandomContact,
+    onClick: () -> Unit,
+    onAddActivity: () -> Unit = {}
+) {
+    val name = randomContactName(contact)
+    SwipeToAddActivityCard(
+        contactName = name,
+        onAddActivity = onAddActivity,
+        testTag = "dashboard-random-${contact.id}"
+    ) {
+        AppCard(
+            modifier = Modifier
+                .fillMaxWidth()
+                .focusRing(MaterialTheme.shapes.medium)
+                .clickable(onClick = onClick)
         ) {
-            ContactAvatar(
-                photoUri = contact.photoThumbnail,
-                contentDescription = null,
-                size = 40.dp,
-                seed = contact.id.toString(),
-                givenName = contact.firstname,
-                familyName = contact.lastname,
-                name = randomContactName(contact)
-            )
-            Column(modifier = Modifier.weight(1f)) {
-                Text(randomContactName(contact), style = MaterialTheme.typography.bodyLarge)
-                // Issue #1761: a one-line reason the person is listed, from
-                // the server's cadence-derived day counts.
-                Text(
-                    text = stayInTouchReason(contact.relationship),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                ContactAvatar(
+                    photoUri = contact.photoThumbnail,
+                    contentDescription = null,
+                    size = 40.dp,
+                    seed = contact.id.toString(),
+                    givenName = contact.firstname,
+                    familyName = contact.lastname,
+                    name = name
                 )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(name, style = MaterialTheme.typography.bodyLarge)
+                    // Issue #1761: a one-line reason the person is listed, from
+                    // the server's cadence-derived day counts.
+                    Text(
+                        text = stayInTouchReason(contact.relationship),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
+        }
+    }
+}
+
+/**
+ * Issue #3831: swipe a dashboard contact card left to reveal an "Add activity"
+ * action for that contact. The action is also exposed as a custom accessibility
+ * action on the card, so TalkBack/switch-access users do not need the gesture.
+ */
+@Composable
+private fun SwipeToAddActivityCard(
+    contactName: String,
+    onAddActivity: () -> Unit,
+    testTag: String,
+    content: @Composable () -> Unit
+) {
+    val revealWidth = 144.dp
+    val revealPx = with(LocalDensity.current) { revealWidth.toPx() }
+    val offsetX = remember { Animatable(0f) }
+    val scope = rememberCoroutineScope()
+    val addLabel = stringResource(R.string.dashboard_add_activity_for, contactName)
+    val actionVisible by remember { derivedStateOf { offsetX.value < -1f } }
+    val settle: () -> Unit = {
+        scope.launch {
+            val target = if (offsetX.value <= -revealPx / 2f) -revealPx else 0f
+            offsetX.animateTo(target)
+        }
+    }
+    // Clip only while the card is dragged: at rest the clip would cut off its focus ring.
+    val swipeClip = if (actionVisible) Modifier.clipToBounds() else Modifier
+    Box(modifier = Modifier.fillMaxWidth().then(swipeClip)) {
+        if (actionVisible) {
+            Box(
+                modifier = Modifier.matchParentSize(),
+                contentAlignment = Alignment.CenterEnd
+            ) {
+                Button(
+                    onClick = {
+                        scope.launch { offsetX.animateTo(0f) }
+                        onAddActivity()
+                    },
+                    modifier = Modifier
+                        .width(revealWidth)
+                        .fillMaxHeight()
+                        .focusRing()
+                        .semantics { contentDescription = addLabel },
+                    shape = RoundedCornerShape(12.dp),
+                    contentPadding = PaddingValues(horizontal = 8.dp)
+                ) {
+                    Text(
+                        stringResource(R.string.activity_new),
+                        maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
+        Box(
+            modifier = Modifier
+                .offset { IntOffset(offsetX.value.roundToInt(), 0) }
+                .testTag(testTag)
+                .semantics {
+                    customActions = listOf(
+                        CustomAccessibilityAction(addLabel) {
+                            onAddActivity()
+                            true
+                        }
+                    )
+                }
+                .pointerInput(revealPx) {
+                    detectHorizontalDragGestures(
+                        onHorizontalDrag = { change, dragAmount ->
+                            change.consume()
+                            scope.launch {
+                                offsetX.snapTo(
+                                    (offsetX.value + dragAmount).coerceIn(-revealPx, 0f)
+                                )
+                            }
+                        },
+                        onDragEnd = settle,
+                        onDragCancel = settle
+                    )
+                }
+        ) {
+            content()
         }
     }
 }
@@ -1258,23 +1462,39 @@ private fun stayInTouchReason(relationship: DashboardContactRelationship?): Stri
 // behavior as RandomContactRow — web's dashboard favorites block is a plain
 // contact list; the only difference is the section it lives in.
 @Composable
-private fun FavoriteContactRow(contact: DashboardRandomContact, onClick: () -> Unit) {
-    AppCard(modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).focusRing()) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+private fun FavoriteContactRow(
+    contact: DashboardRandomContact,
+    onClick: () -> Unit,
+    onAddActivity: () -> Unit = {}
+) {
+    val name = randomContactName(contact)
+    SwipeToAddActivityCard(
+        contactName = name,
+        onAddActivity = onAddActivity,
+        testTag = "dashboard-favorite-${contact.id}"
+    ) {
+        AppCard(
+            modifier = Modifier
+                .fillMaxWidth()
+                .focusRing(MaterialTheme.shapes.medium)
+                .clickable(onClick = onClick)
         ) {
-            ContactAvatar(
-                photoUri = contact.photoThumbnail,
-                contentDescription = null,
-                size = 40.dp,
-                seed = contact.id.toString(),
-                givenName = contact.firstname,
-                familyName = contact.lastname,
-                name = randomContactName(contact)
-            )
-            Text(randomContactName(contact), style = MaterialTheme.typography.bodyLarge)
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                ContactAvatar(
+                    photoUri = contact.photoThumbnail,
+                    contentDescription = null,
+                    size = 40.dp,
+                    seed = contact.id.toString(),
+                    givenName = contact.firstname,
+                    familyName = contact.lastname,
+                    name = name
+                )
+                Text(name, style = MaterialTheme.typography.bodyLarge)
+            }
         }
     }
 }

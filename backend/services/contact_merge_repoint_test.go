@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"mycorrhizal/contactmodel"
 	"mycorrhizal/internal/dbtest"
 	"mycorrhizal/models"
 
@@ -249,9 +250,13 @@ func TestComputeFieldValueConflicts_ScopedToOwner(t *testing.T) {
 		FieldDefinitionID: def.ID, UserID: userID, EntityID: keeper.VCardUID, Value: []byte(`"42"`),
 	}).Error)
 	// The loser's value belongs to a different user — invisible to this merge.
-	require.NoError(t, db.Create(&models.FieldValue{
-		FieldDefinitionID: def.ID, UserID: other.ID, EntityID: loser.VCardUID, Value: []byte(`"43"`),
-	}).Error)
+	// Seeded by raw SQL because a cross-user definition/value mismatch is the
+	// malformed row the production write path refuses (issue #3728 hook scopes
+	// definition lookup by user_id and fails closed).
+	require.NoError(t, db.Exec(
+		"INSERT INTO field_values (field_definition_id, user_id, entity_id, value) VALUES (?, ?, ?, ?)",
+		def.ID, other.ID, loser.VCardUID, `"43"`,
+	).Error)
 
 	conflicts, err := ComputeFieldValueConflicts(db, userID, keeper.VCardUID, loser.VCardUID)
 	require.NoError(t, err)
@@ -622,6 +627,50 @@ func TestBuildContactMergeNoteContent_OmitsSyncLineWhenNoneDiscarded(t *testing.
 		models.ContactMergeAssociationCounts{}, 0)
 
 	assert.NotContains(t, content, "CardDAV sync link")
+}
+
+func TestBuildContactMergeNoteContent_OmitsAddedLineWhenNothingCopied(t *testing.T) {
+	keeper := mergeContactWithOnlineServices(nil, []contactmodel.OnlineService{
+		{Service: "Instagram", User: "alice"},
+	}, nil)
+	loser := mergeContactWithOnlineServices(nil, nil, nil)
+	loser.Firstname = "Bob"
+
+	res := ComputeContactMergeResolution(keeper, loser)
+	content := BuildContactMergeNoteContent(
+		loser, res, map[string]string{}, models.ContactMergeAssociationCounts{}, 0)
+
+	assert.NotContains(t, content, "Added from the merged contact")
+}
+
+func TestBuildContactMergeNoteContent_ListsCopiedOnlineServices(t *testing.T) {
+	keeper := mergeContactWithOnlineServices(nil, nil, nil)
+	loser := mergeContactWithOnlineServices(nil,
+		[]contactmodel.OnlineService{{Service: "Instagram", User: "alice"}},
+		[]contactmodel.OnlineService{{Service: "Keybase", URI: "https://keybase.io/ada"}},
+	)
+	loser.Firstname = "Bob"
+
+	res := ComputeContactMergeResolution(keeper, loser)
+	content := BuildContactMergeNoteContent(
+		loser, res, map[string]string{}, models.ContactMergeAssociationCounts{}, 0)
+
+	assert.Contains(t, content, "Added from the merged contact: Instagram: alice, Keybase: https://keybase.io/ada")
+}
+
+func TestBuildContactMergeNoteContent_CopiedRowWithoutServiceUsesValueOnly(t *testing.T) {
+	keeper := mergeContactWithOnlineServices(nil, nil, nil)
+	loser := mergeContactWithOnlineServices(nil,
+		[]contactmodel.OnlineService{{User: "alice"}},
+		nil,
+	)
+	loser.Firstname = "Bob"
+
+	res := ComputeContactMergeResolution(keeper, loser)
+	content := BuildContactMergeNoteContent(
+		loser, res, map[string]string{}, models.ContactMergeAssociationCounts{}, 0)
+
+	assert.Contains(t, content, "Added from the merged contact: alice")
 }
 
 // A merge repoints and demotes contact_entity_links with raw SQL; the link's

@@ -23,6 +23,7 @@ import (
 
 	"mycorrhizal/contactmodel"
 	"mycorrhizal/correspondence"
+	"mycorrhizal/internal/onlineurl"
 
 	vcard "github.com/emersion/go-vcard"
 )
@@ -910,10 +911,22 @@ func importOnlineServices(card vcard.Card, rec *contactmodel.Record) {
 	for _, f := range card[PropImpp] {
 		ctx, _ := splitTypeTokens(f)
 		service, user := serviceTypeAndUsername(f)
-		rec.Card.ImppAddresses = append(rec.Card.ImppAddresses, contactmodel.OnlineService{
-			ID: idOrSynthetic(propID(f), "svc", idx), URI: f.Value,
-			Service: service, User: user, Contexts: ctx, Pref: prefOf(f),
-		})
+		os := contactmodel.OnlineService{
+			ID: idOrSynthetic(propID(f), "svc", idx), Service: service,
+			Contexts: ctx, Pref: prefOf(f),
+		}
+		if strings.EqualFold(paramValue(f, ParamValue), "text") {
+			if user != "" && user != f.Value {
+				os.URI = f.Value
+				os.User = user
+			} else {
+				os.User = f.Value
+			}
+		} else {
+			os.URI = f.Value
+			os.User = user
+		}
+		rec.Card.ImppAddresses = append(rec.Card.ImppAddresses, os)
 		idx++
 	}
 	for _, f := range card[PropSocialprofile] {
@@ -923,7 +936,12 @@ func importOnlineServices(card vcard.Card, rec *contactmodel.Record) {
 			Service: service,
 		}
 		if strings.EqualFold(paramValue(f, ParamValue), "text") {
-			os.User = f.Value
+			if user != "" && user != f.Value {
+				os.URI = f.Value
+				os.User = user
+			} else {
+				os.User = f.Value
+			}
 		} else {
 			os.URI = f.Value
 			os.User = user
@@ -944,36 +962,14 @@ func importOnlineServices(card vcard.Card, rec *contactmodel.Record) {
 // entry present is reported via a warn Diagnostic and not emitted.
 func exportOnlineServices(rec *contactmodel.Record, card vcard.Card, diags *[]contactmodel.Diagnostic) {
 	for i, os := range rec.Card.ImppAddresses {
-		f := &vcard.Field{Value: os.URI}
-		if os.User != "" {
-			setParam(f, ParamUsername, os.User)
+		if f, ok := buildV4OnlineServiceField(os, i, diags); ok {
+			card.Add(PropImpp, f)
 		}
-		if os.Service != "" {
-			setParam(f, ParamServiceType, os.Service)
-		}
-		addTypeTokens(f, contextsToTypeTokens(os.Contexts)...)
-		setPref(f, os.Pref)
-		setPropID(f, idOrSynthetic(os.ID, "svc", i))
-		card.Add(PropImpp, f)
 	}
 	for i, os := range rec.Card.SocialProfiles {
-		f := &vcard.Field{}
-		if os.URI != "" {
-			f.Value = os.URI
-			if os.User != "" {
-				setParam(f, ParamUsername, os.User)
-			}
-		} else {
-			f.Value = os.User
-			setParam(f, ParamValue, "text")
+		if f, ok := buildV4OnlineServiceField(os, i, diags); ok {
+			card.Add(PropSocialprofile, f)
 		}
-		if os.Service != "" {
-			setParam(f, ParamServiceType, os.Service)
-		}
-		addTypeTokens(f, contextsToTypeTokens(os.Contexts)...)
-		setPref(f, os.Pref)
-		setPropID(f, idOrSynthetic(os.ID, "svc", i))
-		card.Add(PropSocialprofile, f)
 	}
 	for _, os := range rec.Card.OtherOnlineServices {
 		msg := "unclassified online service (Card.OtherOnlineServices) has no safe default vCard property (neither IMPP nor SOCIALPROFILE) and was not exported"
@@ -987,6 +983,121 @@ func exportOnlineServices(rec *contactmodel.Record, card vcard.Card, diags *[]co
 			Severity: "warn", Concept: "onlineservice.other", Message: msg,
 		})
 	}
+}
+
+// onlineServiceLabel is the human label diagnostics use for a row's service.
+func onlineServiceLabel(service string) string {
+	if strings.TrimSpace(service) == "" {
+		return "Unknown service"
+	}
+	return service
+}
+
+// buildV4OnlineServiceField maps one OnlineService row to its vCard 4.0 field
+// (IMPP or SOCIALPROFILE, chosen by the caller). A safe absolute URI is
+// emitted verbatim; a scheme-prefixed address that is merely not *parseable*
+// is also emitted verbatim (address data must round-trip — TEST-07). Rows that
+// still lack one after ApplyLinkTypesToVCardRecord fall back to the #3883
+// VALUE=text form with an onlineservice.link-unresolved warning, or are
+// omitted (with a warning that never echoes the URI) when their address uses a
+// disallowed scheme and no usable handle exists.
+func buildV4OnlineServiceField(os contactmodel.OnlineService, i int, diags *[]contactmodel.Diagnostic) (*vcard.Field, bool) {
+	if os.URI == "" && os.User == "" {
+		return nil, false
+	}
+	f := &vcard.Field{}
+	switch {
+	case onlineurl.IsAbsoluteSafeURI(os.URI):
+		f.Value = os.URI
+		setOnlineServiceParam(f, ParamUsername, os.User)
+	case onlineurl.HasDisallowedScheme(os.URI) && strings.TrimSpace(os.User) == "":
+		*diags = append(*diags, contactmodel.Diagnostic{
+			Severity: "warn", Concept: "onlineservice.link-unresolved",
+			Message: onlineServiceLabel(os.Service) + " link was not exported: its address uses a disallowed scheme",
+		})
+		return nil, false
+	case onlineurl.IsVerbatimSchemeAddress(os.URI):
+		// A scheme-prefixed address that is merely not a *parseable* absolute
+		// URL (an invalid port, say) is still address data: emit it verbatim
+		// as the property value so the round trip keeps it (#3922). Falling
+		// through to the text form would drift the URI into the user field or
+		// drop it entirely with no diagnostic (TEST-07).
+		f.Value = os.URI
+		setOnlineServiceParam(f, ParamUsername, os.User)
+	default:
+		value := os.User
+		if value == "" {
+			value = os.URI
+		}
+		if strings.TrimSpace(os.URI) != "" && !onlineurl.HasDisallowedScheme(os.URI) && strings.TrimSpace(os.User) != "" {
+			if strings.ContainsAny(os.User, ",\"\r\n") {
+				// vCard 4.0 cannot carry both values safely: keep the username
+				// and report the address as lost (#3964).
+				f.Value = os.User
+				setParam(f, ParamValue, "text")
+				*diags = append(*diags, contactmodel.Diagnostic{
+					Severity: "warn", Concept: "onlineservice.link-unresolved",
+					Message: fmt.Sprintf(`%s %q was not exported: vCard 4.0 cannot store it together with this username`,
+						onlineServiceLabel(os.Service), os.URI),
+				})
+				break
+			}
+			// An unresolvable URI with a username still carries both: emit the
+			// URI as the text value and the handle in USERNAME (#3941).
+			value = os.URI
+			setOnlineServiceParam(f, ParamUsername, os.User)
+		}
+		f.Value = value
+		setParam(f, ParamValue, "text")
+		*diags = append(*diags, contactmodel.Diagnostic{
+			Severity: "warn", Concept: "onlineservice.link-unresolved",
+			Message: fmt.Sprintf(`%s "%s" has no usable link template; exported as plain text, other apps may ignore it`,
+				onlineServiceLabel(os.Service), value),
+		})
+	}
+	setOnlineServiceParam(f, ParamServiceType, os.Service)
+	for _, tok := range contextsToTypeTokens(os.Contexts) {
+		if isSafeV4ParamToken(tok) {
+			addTypeTokens(f, tok)
+		}
+	}
+	setPref(f, os.Pref)
+	setOnlineServiceParam(f, ParamPropID, idOrSynthetic(os.ID, "svc", i))
+	return f, true
+}
+
+// setOnlineServiceParam writes a USERNAME/SERVICE-TYPE/PROP-ID parameter
+// safely through go-vcard's stock encoder/decoder. go-vcard never quotes
+// parameter values itself and its decoder has no escape awareness for quoted
+// commas, so ':'/';' values are quoted (RFC 6350 §3.4) and values it cannot
+// represent without corrupting the property line are omitted.
+func setOnlineServiceParam(f *vcard.Field, key, val string) {
+	if val == "" {
+		return
+	}
+	if strings.ContainsAny(val, "\r\n\"") ||
+		(strings.Contains(val, ",") && strings.ContainsAny(val, ":;")) {
+		return
+	}
+	if strings.ContainsAny(val, ":;") {
+		setParam(f, key, quotedParam(val))
+		return
+	}
+	setParam(f, key, val)
+}
+
+func isSafeV4ParamToken(tok string) bool {
+	if tok == "" {
+		return false
+	}
+	for _, r := range tok {
+		if (r >= 'A' && r <= 'Z') || (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9') ||
+			r == '-' || r == '_' || r == '.' {
+			continue
+		}
+		return false
+	}
+	return true
 }
 
 // ---------------------------------------------------------------------------

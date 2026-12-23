@@ -8,8 +8,15 @@ import com.mycorrhizal.crm.domain.repository.HouseholdRepository
 import com.mycorrhizal.crm.model.network.Address
 import com.mycorrhizal.crm.model.network.AddressComponent
 import com.mycorrhizal.crm.model.network.AddressHouseholdSuggestion
+import com.mycorrhizal.crm.model.network.ApplyHouseholdAddressMember
+import com.mycorrhizal.crm.model.network.ApplyHouseholdAddressResponse
+import com.mycorrhizal.crm.model.network.ApplyHouseholdAddressSensitiveSource
 import com.mycorrhizal.crm.model.network.ContactSummary
+import com.mycorrhizal.crm.model.network.ErrorReason
+import com.mycorrhizal.crm.model.network.ErrorReasonCode
 import com.mycorrhizal.crm.model.network.Household
+import com.mycorrhizal.crm.model.network.HouseholdApplyModes
+import com.mycorrhizal.crm.model.network.HouseholdApplyOutcomes
 import com.mycorrhizal.crm.model.network.HouseholdMember
 import com.mycorrhizal.crm.model.network.HouseholdTypes
 import com.mycorrhizal.crm.model.network.RelationshipEdge
@@ -19,10 +26,13 @@ import com.mycorrhizal.crm.ui.R
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -507,6 +517,30 @@ class HouseholdDetailViewModelTest {
         contactRepository,
         SavedStateHandle(mapOf("householdId" to id))
     )
+
+    private val homeAddress = Address(
+        components = listOf(AddressComponent(kind = "locality", value = "Leeds"))
+    )
+
+    private fun stubHousehold(
+        address: Address? = homeAddress,
+        members: List<HouseholdMember> = listOf(
+            HouseholdMember(id = 1, householdId = "h1", memberVCardUid = "u1", role = "adult"),
+            HouseholdMember(id = 2, householdId = "h1", memberVCardUid = "u2", role = "adult")
+        )
+    ) {
+        coEvery { householdRepository.getWithMembers("h1") } returns Result.success(
+            HouseholdDetail(
+                household = Household(
+                    id = "h1",
+                    name = "Home",
+                    type = HouseholdTypes.FAMILY_UNIT,
+                    address = address
+                ),
+                members = members
+            )
+        )
+    }
 
     @Test
     fun `loads household and members on init`() = runTest(mainDispatcherRule.testDispatcher) {
@@ -1124,4 +1158,568 @@ class HouseholdDetailViewModelTest {
         coVerify { householdRepository.update("h1", "Home", HouseholdTypes.FAMILY_UNIT, null) }
         assertNull(vm.uiState.value.households.single().address)
     }
+
+    // --- Issue #3853: apply address to members ---
+
+    @Test
+    fun `openAddressApply runs a fill_empty dry run and exposes the preview outcomes`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            stubHousehold()
+            coEvery {
+                householdRepository.applyAddress("h1", HouseholdApplyModes.FILL_EMPTY, true, false)
+            } returns Result.success(
+                applyResponse(
+                    members = listOf(
+                        applyMember("u1", HouseholdApplyOutcomes.ADDED),
+                        applyMember("u2", HouseholdApplyOutcomes.ADDED)
+                    )
+                )
+            )
+
+            val vm = viewModel()
+            advanceUntilIdle()
+            vm.openAddressApply()
+            advanceUntilIdle()
+
+            val dialog = vm.uiState.value.addressApply
+            assertNotNull(dialog)
+            assertFalse(dialog!!.loading)
+            assertFalse(dialog.completed)
+            assertEquals(HouseholdApplyModes.FILL_EMPTY, dialog.mode)
+            assertTrue(dialog.canApply)
+            assertEquals(true, dialog.result?.dryRun)
+            assertEquals(
+                listOf(HouseholdApplyOutcomes.ADDED, HouseholdApplyOutcomes.ADDED),
+                dialog.result?.members?.map { it.outcome }
+            )
+            coVerify(exactly = 1) {
+                householdRepository.applyAddress(
+                    "h1",
+                    HouseholdApplyModes.FILL_EMPTY,
+                    true,
+                    false
+                )
+            }
+        }
+
+    @Test
+    fun `confirmAddressApply sends the previewed member revisions and the preview sends none`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            stubHousehold()
+            val revisions = mapOf("u1" to "rev-u1", "u2" to "rev-u2")
+            coEvery {
+                householdRepository.applyAddress("h1", HouseholdApplyModes.FILL_EMPTY, true, false)
+            } returns Result.success(
+                applyResponse(
+                    members = listOf(
+                        applyMember("u1", HouseholdApplyOutcomes.ADDED),
+                        applyMember("u2", HouseholdApplyOutcomes.SKIPPED_HAS_HOME)
+                    )
+                )
+            )
+            coEvery {
+                householdRepository.applyAddress(
+                    "h1",
+                    HouseholdApplyModes.FILL_EMPTY,
+                    false,
+                    false,
+                    revisions
+                )
+            } returns Result.success(
+                applyResponse(
+                    dryRun = false,
+                    members = listOf(applyMember("u1", HouseholdApplyOutcomes.ADDED))
+                )
+            )
+
+            val vm = viewModel()
+            advanceUntilIdle()
+            vm.openAddressApply()
+            advanceUntilIdle()
+            vm.confirmAddressApply()
+            advanceUntilIdle()
+
+            assertTrue(vm.uiState.value.addressApply!!.completed)
+            coVerify(exactly = 1) {
+                householdRepository.applyAddress(
+                    "h1",
+                    HouseholdApplyModes.FILL_EMPTY,
+                    true,
+                    false,
+                    null
+                )
+            }
+            coVerify(exactly = 1) {
+                householdRepository.applyAddress(
+                    "h1",
+                    HouseholdApplyModes.FILL_EMPTY,
+                    false,
+                    false,
+                    revisions
+                )
+            }
+        }
+
+    @Test
+    fun `openAddressApply is ignored when the household has no address`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            stubHousehold(address = null)
+
+            val vm = viewModel()
+            advanceUntilIdle()
+            vm.openAddressApply()
+            advanceUntilIdle()
+
+            assertNull(vm.uiState.value.addressApply)
+            coVerify(exactly = 0) {
+                householdRepository.applyAddress(any(), any(), any(), any())
+            }
+        }
+
+    @Test
+    fun `switching to replace_home reruns the dry run and resets acknowledgement`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            stubHousehold()
+            coEvery {
+                householdRepository.applyAddress("h1", HouseholdApplyModes.FILL_EMPTY, true, false)
+            } returns Result.success(
+                applyResponse(
+                    members = listOf(
+                        applyMember("u1", HouseholdApplyOutcomes.ADDED),
+                        applyMember("u2", HouseholdApplyOutcomes.SKIPPED_HAS_HOME)
+                    ),
+                    sensitiveUids = listOf("u1")
+                )
+            )
+            coEvery {
+                householdRepository.applyAddress(
+                    "h1",
+                    HouseholdApplyModes.REPLACE_HOME,
+                    true,
+                    false
+                )
+            } returns Result.success(
+                applyResponse(
+                    mode = HouseholdApplyModes.REPLACE_HOME,
+                    members = listOf(
+                        applyMember("u1", HouseholdApplyOutcomes.ADDED),
+                        applyMember(
+                            "u2",
+                            HouseholdApplyOutcomes.REPLACED,
+                            previousAddress = Address(full = "1 Old Road")
+                        )
+                    )
+                )
+            )
+
+            val vm = viewModel()
+            advanceUntilIdle()
+            vm.openAddressApply()
+            advanceUntilIdle()
+            vm.setAddressApplyAcknowledged(true)
+            assertTrue(vm.uiState.value.addressApply!!.acknowledgeSensitive)
+
+            vm.setAddressApplyMode(HouseholdApplyModes.REPLACE_HOME)
+            advanceUntilIdle()
+
+            val dialog = vm.uiState.value.addressApply!!
+            assertEquals(HouseholdApplyModes.REPLACE_HOME, dialog.mode)
+            assertFalse(dialog.acknowledgeSensitive)
+            assertEquals(
+                listOf(HouseholdApplyOutcomes.ADDED, HouseholdApplyOutcomes.REPLACED),
+                dialog.result?.members?.map { it.outcome }
+            )
+            assertEquals(
+                "1 Old Road",
+                dialog.result?.members?.get(1)?.previousAddress?.full
+            )
+            assertTrue(dialog.canApply)
+            coVerify(exactly = 1) {
+                householdRepository.applyAddress(
+                    "h1",
+                    HouseholdApplyModes.REPLACE_HOME,
+                    true,
+                    false
+                )
+            }
+        }
+
+    @Test
+    fun `selecting the current mode does not rerun the dry run`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            stubHousehold()
+            coEvery {
+                householdRepository.applyAddress("h1", HouseholdApplyModes.FILL_EMPTY, true, false)
+            } returns Result.success(
+                applyResponse(members = listOf(applyMember("u1", HouseholdApplyOutcomes.ADDED)))
+            )
+
+            val vm = viewModel()
+            advanceUntilIdle()
+            vm.openAddressApply()
+            advanceUntilIdle()
+            vm.setAddressApplyMode(HouseholdApplyModes.FILL_EMPTY)
+            advanceUntilIdle()
+
+            coVerify(exactly = 1) {
+                householdRepository.applyAddress(
+                    "h1",
+                    HouseholdApplyModes.FILL_EMPTY,
+                    true,
+                    false
+                )
+            }
+        }
+
+    @Test
+    fun `selecting an unknown mode is ignored`() = runTest(mainDispatcherRule.testDispatcher) {
+        stubHousehold()
+        coEvery {
+            householdRepository.applyAddress("h1", HouseholdApplyModes.FILL_EMPTY, true, false)
+        } returns Result.success(
+            applyResponse(members = listOf(applyMember("u1", HouseholdApplyOutcomes.ADDED)))
+        )
+
+        val vm = viewModel()
+        advanceUntilIdle()
+        vm.openAddressApply()
+        advanceUntilIdle()
+        vm.setAddressApplyMode("bogus")
+        advanceUntilIdle()
+
+        assertEquals(HouseholdApplyModes.FILL_EMPTY, vm.uiState.value.addressApply?.mode)
+        coVerify(exactly = 1) {
+            householdRepository.applyAddress(
+                "h1",
+                HouseholdApplyModes.FILL_EMPTY,
+                true,
+                false
+            )
+        }
+    }
+
+    @Test
+    fun `a stale preview response from the previous mode is ignored`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            stubHousehold()
+            val fillStarted = CompletableDeferred<Unit>()
+            val fillGate = CompletableDeferred<Result<ApplyHouseholdAddressResponse>>()
+            val replaceGate = CompletableDeferred<Result<ApplyHouseholdAddressResponse>>()
+            coEvery {
+                householdRepository.applyAddress("h1", HouseholdApplyModes.FILL_EMPTY, true, false)
+            } coAnswers {
+                fillStarted.complete(Unit)
+                fillGate.await()
+            }
+            coEvery {
+                householdRepository.applyAddress(
+                    "h1",
+                    HouseholdApplyModes.REPLACE_HOME,
+                    true,
+                    false
+                )
+            } coAnswers { replaceGate.await() }
+
+            val vm = viewModel()
+            advanceUntilIdle()
+            vm.openAddressApply()
+            runCurrent()
+            assertTrue(fillStarted.isCompleted)
+
+            vm.setAddressApplyMode(HouseholdApplyModes.REPLACE_HOME)
+            runCurrent()
+            fillGate.complete(
+                Result.success(
+                    applyResponse(members = listOf(applyMember("u1", HouseholdApplyOutcomes.ADDED)))
+                )
+            )
+            runCurrent()
+            assertEquals(HouseholdApplyModes.REPLACE_HOME, vm.uiState.value.addressApply?.mode)
+            assertNull(vm.uiState.value.addressApply?.result)
+
+            replaceGate.complete(
+                Result.success(
+                    applyResponse(
+                        mode = HouseholdApplyModes.REPLACE_HOME,
+                        members = listOf(applyMember("u1", HouseholdApplyOutcomes.REPLACED))
+                    )
+                )
+            )
+            advanceUntilIdle()
+
+            val dialog = vm.uiState.value.addressApply!!
+            assertEquals(HouseholdApplyModes.REPLACE_HOME, dialog.mode)
+            assertEquals(HouseholdApplyOutcomes.REPLACED, dialog.result?.members?.single()?.outcome)
+        }
+
+    @Test
+    fun `sensitive source keeps Apply disabled until acknowledged and sends the acknowledgement`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            stubHousehold()
+            coEvery {
+                householdRepository.applyAddress("h1", HouseholdApplyModes.FILL_EMPTY, true, false)
+            } returns Result.success(
+                applyResponse(
+                    members = listOf(
+                        applyMember("u1", HouseholdApplyOutcomes.ADDED),
+                        applyMember("u2", HouseholdApplyOutcomes.ADDED)
+                    ),
+                    sensitiveUids = listOf("u1")
+                )
+            )
+            val revisions = mapOf("u1" to "rev-u1", "u2" to "rev-u2")
+            coEvery {
+                householdRepository.applyAddress(
+                    "h1",
+                    HouseholdApplyModes.FILL_EMPTY,
+                    false,
+                    true,
+                    revisions
+                )
+            } returns Result.success(
+                applyResponse(
+                    dryRun = false,
+                    members = listOf(
+                        applyMember("u1", HouseholdApplyOutcomes.ADDED),
+                        applyMember("u2", HouseholdApplyOutcomes.ADDED)
+                    )
+                )
+            )
+
+            val vm = viewModel()
+            advanceUntilIdle()
+            vm.openAddressApply()
+            advanceUntilIdle()
+
+            val preview = vm.uiState.value.addressApply!!
+            assertTrue(preview.sensitiveTriggered)
+            assertFalse(preview.canApply)
+            vm.confirmAddressApply()
+            advanceUntilIdle()
+            coVerify(exactly = 1) {
+                householdRepository.applyAddress(any(), any(), any(), any())
+            }
+
+            vm.setAddressApplyAcknowledged(true)
+            assertTrue(vm.uiState.value.addressApply!!.canApply)
+            vm.confirmAddressApply()
+            advanceUntilIdle()
+
+            val done = vm.uiState.value.addressApply!!
+            assertTrue(done.completed)
+            assertFalse(done.canApply)
+            assertEquals(false, done.result?.dryRun)
+            coVerify(exactly = 1) {
+                householdRepository.applyAddress(
+                    "h1",
+                    HouseholdApplyModes.FILL_EMPTY,
+                    false,
+                    true,
+                    revisions
+                )
+            }
+        }
+
+    @Test
+    fun `confirmAddressApply is a no-op when nothing would change`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            stubHousehold()
+            coEvery {
+                householdRepository.applyAddress("h1", HouseholdApplyModes.FILL_EMPTY, true, false)
+            } returns Result.success(
+                applyResponse(
+                    members = listOf(
+                        applyMember("u1", HouseholdApplyOutcomes.UNCHANGED),
+                        applyMember("u2", HouseholdApplyOutcomes.SKIPPED_HAS_HOME)
+                    )
+                )
+            )
+
+            val vm = viewModel()
+            advanceUntilIdle()
+            vm.openAddressApply()
+            advanceUntilIdle()
+
+            assertFalse(vm.uiState.value.addressApply!!.canApply)
+            vm.confirmAddressApply()
+            advanceUntilIdle()
+
+            assertFalse(vm.uiState.value.addressApply!!.completed)
+            coVerify(exactly = 1) {
+                householdRepository.applyAddress(any(), any(), any(), any())
+            }
+        }
+
+    @Test
+    fun `confirmAddressApply shows the final outcomes including skipped_stale and failed`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            stubHousehold()
+            coEvery {
+                householdRepository.applyAddress("h1", HouseholdApplyModes.FILL_EMPTY, true, false)
+            } returns Result.success(
+                applyResponse(
+                    members = listOf(
+                        applyMember("u1", HouseholdApplyOutcomes.ADDED),
+                        applyMember("u2", HouseholdApplyOutcomes.ADDED)
+                    )
+                )
+            )
+            coEvery {
+                householdRepository.applyAddress(
+                    "h1",
+                    HouseholdApplyModes.FILL_EMPTY,
+                    false,
+                    false,
+                    mapOf("u1" to "rev-u1", "u2" to "rev-u2")
+                )
+            } returns Result.success(
+                applyResponse(
+                    dryRun = false,
+                    members = listOf(
+                        applyMember("u1", HouseholdApplyOutcomes.ADDED),
+                        applyMember("u2", HouseholdApplyOutcomes.SKIPPED_STALE),
+                        applyMember("u3", HouseholdApplyOutcomes.FAILED)
+                    )
+                )
+            )
+
+            val vm = viewModel()
+            advanceUntilIdle()
+            vm.openAddressApply()
+            advanceUntilIdle()
+            vm.confirmAddressApply()
+            advanceUntilIdle()
+
+            val done = vm.uiState.value.addressApply!!
+            assertTrue(done.completed)
+            assertFalse(done.applying)
+            assertFalse(done.canApply)
+            assertEquals(
+                listOf(
+                    HouseholdApplyOutcomes.ADDED,
+                    HouseholdApplyOutcomes.SKIPPED_STALE,
+                    HouseholdApplyOutcomes.FAILED
+                ),
+                done.result?.members?.map { it.outcome }
+            )
+        }
+
+    @Test
+    fun `apply failure surfaces in the dialog and keeps the preview for retry`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            stubHousehold()
+            coEvery {
+                householdRepository.applyAddress("h1", HouseholdApplyModes.FILL_EMPTY, true, false)
+            } returns Result.success(
+                applyResponse(members = listOf(applyMember("u1", HouseholdApplyOutcomes.ADDED)))
+            )
+            coEvery {
+                householdRepository.applyAddress(
+                    "h1",
+                    HouseholdApplyModes.FILL_EMPTY,
+                    false,
+                    false,
+                    mapOf("u1" to "rev-u1")
+                )
+            } returns Result.failure(
+                ApiError.Client(
+                    409,
+                    "Applying this household address would replace or copy a private or secret address",
+                    reason = ErrorReason(
+                        ErrorReasonCode.HOUSEHOLD_ADDRESS_SENSITIVE_SOURCE,
+                        emptyMap()
+                    )
+                )
+            )
+
+            val vm = viewModel()
+            advanceUntilIdle()
+            vm.openAddressApply()
+            advanceUntilIdle()
+            vm.confirmAddressApply()
+            advanceUntilIdle()
+
+            val dialog = vm.uiState.value.addressApply!!
+            assertFalse(dialog.completed)
+            assertFalse(dialog.applying)
+            assertTrue(dialog.canApply)
+            assertEquals(
+                ErrorReasonCode.HOUSEHOLD_ADDRESS_SENSITIVE_SOURCE,
+                (dialog.error as ApiError.Client).reason?.code
+            )
+            assertEquals(true, dialog.result?.dryRun)
+        }
+
+    @Test
+    fun `preview failure keeps the dialog open with the error and no Apply`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            stubHousehold()
+            coEvery {
+                householdRepository.applyAddress("h1", HouseholdApplyModes.FILL_EMPTY, true, false)
+            } returns Result.failure(
+                ApiError.Client(
+                    409,
+                    "The household has no address to apply",
+                    reason = ErrorReason(ErrorReasonCode.HOUSEHOLD_ADDRESS_MISSING, emptyMap())
+                )
+            )
+
+            val vm = viewModel()
+            advanceUntilIdle()
+            vm.openAddressApply()
+            advanceUntilIdle()
+
+            val dialog = vm.uiState.value.addressApply!!
+            assertFalse(dialog.loading)
+            assertNull(dialog.result)
+            assertFalse(dialog.canApply)
+            assertEquals(
+                ErrorReasonCode.HOUSEHOLD_ADDRESS_MISSING,
+                (dialog.error as ApiError.Client).reason?.code
+            )
+        }
+
+    @Test
+    fun `dismissAddressApply closes the dialog`() = runTest(mainDispatcherRule.testDispatcher) {
+        stubHousehold()
+        coEvery {
+            householdRepository.applyAddress("h1", HouseholdApplyModes.FILL_EMPTY, true, false)
+        } returns Result.success(
+            applyResponse(members = listOf(applyMember("u1", HouseholdApplyOutcomes.ADDED)))
+        )
+
+        val vm = viewModel()
+        advanceUntilIdle()
+        vm.openAddressApply()
+        advanceUntilIdle()
+        vm.dismissAddressApply()
+
+        assertNull(vm.uiState.value.addressApply)
+    }
 }
+
+private fun applyMember(
+    uid: String,
+    outcome: String,
+    previousAddress: Address? = null
+): ApplyHouseholdAddressMember = ApplyHouseholdAddressMember(
+    memberVCardUid = uid,
+    outcome = outcome,
+    revision = "rev-$uid",
+    previousAddress = previousAddress
+)
+
+private fun applyResponse(
+    mode: String = HouseholdApplyModes.FILL_EMPTY,
+    members: List<ApplyHouseholdAddressMember>,
+    sensitiveUids: List<String> = emptyList(),
+    dryRun: Boolean = true
+): ApplyHouseholdAddressResponse = ApplyHouseholdAddressResponse(
+    dryRun = dryRun,
+    mode = mode,
+    sensitiveSource = ApplyHouseholdAddressSensitiveSource(
+        triggered = sensitiveUids.isNotEmpty(),
+        memberVCardUids = sensitiveUids
+    ),
+    members = members
+)

@@ -22,7 +22,10 @@ data class OccasionsUiState(
     val isMutating: Boolean = false,
     @StringRes val errorRes: Int? = null,
     val error: ApiError? = null,
-    val loadError: ApiError? = null
+    val loadError: ApiError? = null,
+    /** ADR 0048: events came from the offline mirror; shows SavedDataBanner. */
+    val showingSavedData: Boolean = false,
+    val lastSyncedAt: String? = null
 )
 
 /**
@@ -51,7 +54,10 @@ class OccasionsViewModel @Inject constructor(private val repository: OccasionEve
                     _uiState.update {
                         it.copy(
                             isLoading = false,
-                            events = events
+                            events = events,
+                            showingSavedData = events.any { event -> event.servedFromCache },
+                            lastSyncedAt = events.firstOrNull { event -> event.servedFromCache }
+                                ?.lastSyncedAt
                         )
                     }
                 },
@@ -141,7 +147,16 @@ class OccasionsViewModel @Inject constructor(private val repository: OccasionEve
 
     private suspend fun reload() {
         repository.list().foldApiError(
-            onSuccess = { events -> _uiState.update { it.copy(events = events) } },
+            onSuccess = { events ->
+                _uiState.update {
+                    it.copy(
+                        events = events,
+                        showingSavedData = events.any { event -> event.servedFromCache },
+                        lastSyncedAt = events.firstOrNull { event -> event.servedFromCache }
+                            ?.lastSyncedAt
+                    )
+                }
+            },
             onError = { error -> _uiState.update { it.copy(error = error) } }
         )
     }

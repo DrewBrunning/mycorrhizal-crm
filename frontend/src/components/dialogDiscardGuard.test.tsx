@@ -271,8 +271,8 @@ const CASES: DialogCase[] = [
     render: (onClose) => (
       <OrganizationDialog open onClose={onClose} onSave={vi.fn().mockResolvedValue(undefined)} />
     ),
-    edit: () => textField('Organization *', 'Analytical Engines Ltd'),
-    readTypedValue: () => readTextField('Organization *'),
+    edit: () => textField('Organisation *', 'Analytical Engines Ltd'),
+    readTypedValue: () => readTextField('Organisation *'),
     expectedTypedValue: 'Analytical Engines Ltd',
   },
   {

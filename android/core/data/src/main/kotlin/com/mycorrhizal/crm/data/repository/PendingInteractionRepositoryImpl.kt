@@ -4,6 +4,7 @@ import androidx.room.withTransaction
 import com.mycorrhizal.crm.data.local.AppDatabase
 import com.mycorrhizal.crm.data.local.PendingInteractionDao
 import com.mycorrhizal.crm.domain.repository.OUTBOX_UNSYNCED_CAP
+import com.mycorrhizal.crm.domain.repository.OutboxOwnership
 import com.mycorrhizal.crm.domain.repository.PendingInteraction as DomainPendingInteraction
 import com.mycorrhizal.crm.domain.repository.PendingInteractionRepository
 import java.util.UUID
@@ -36,7 +37,8 @@ import javax.inject.Inject
 class PendingInteractionRepositoryImpl @Inject constructor(
     private val dao: PendingInteractionDao,
     private val database: AppDatabase
-) : PendingInteractionRepository {
+) : PendingInteractionRepository,
+    OutboxOwnership {
     override suspend fun record(interaction: DomainPendingInteraction) {
         database.withTransaction {
             dao.insert(interaction.toEntity())
@@ -70,6 +72,17 @@ class PendingInteractionRepositoryImpl @Inject constructor(
         }
     }
 
+    override suspend fun assignOwner(ownerKey: String) {
+        dao.assignOwner(ownerKey)
+    }
+
+    override suspend fun adoptOwner(ownerKey: String) {
+        database.withTransaction {
+            dao.deleteOwnedByOthers(ownerKey)
+            dao.releaseOwned(ownerKey)
+        }
+    }
+
     override suspend fun setIdempotencyKey(id: Long, key: String) {
         dao.setIdempotencyKey(id, key)
     }
@@ -77,6 +90,17 @@ class PendingInteractionRepositoryImpl @Inject constructor(
     override suspend fun clearMatchedContact(id: Long) {
         dao.clearMatchedContact(id)
     }
+
+    override suspend fun recordFailedAttempt(id: Long): Int = database.withTransaction {
+        dao.incrementAttempts(id)
+        dao.attemptsOf(id) ?: 0
+    }
+
+    override suspend fun markFailedPermanently(id: Long) {
+        dao.markFailedPermanently(id)
+    }
+
+    override suspend fun failedPermanentlyCount(): Int = dao.countFailedPermanently()
 }
 
 private fun com.mycorrhizal.crm.data.local.PendingInteraction.toDomain(): DomainPendingInteraction =
@@ -89,7 +113,9 @@ private fun com.mycorrhizal.crm.data.local.PendingInteraction.toDomain(): Domain
         matchedContactId = matchedContactId,
         synced = synced,
         syncedAt = syncedAt,
-        idempotencyKey = idempotencyKey
+        idempotencyKey = idempotencyKey,
+        attempts = attempts,
+        failedPermanently = failedPermanently
     )
 
 private fun DomainPendingInteraction.toEntity(): com.mycorrhizal.crm.data.local.PendingInteraction =
@@ -102,5 +128,7 @@ private fun DomainPendingInteraction.toEntity(): com.mycorrhizal.crm.data.local.
         matchedContactId = matchedContactId,
         synced = synced,
         syncedAt = syncedAt,
-        idempotencyKey = idempotencyKey ?: UUID.randomUUID().toString()
+        idempotencyKey = idempotencyKey ?: UUID.randomUUID().toString(),
+        attempts = attempts,
+        failedPermanently = failedPermanently
     )

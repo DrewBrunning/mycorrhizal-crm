@@ -20,9 +20,9 @@ func TestCreateLifeEvent(t *testing.T) {
 	router.POST("/life-events", withValidated(func() any { return &models.LifeEventInput{} }), CreateLifeEvent)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	contact := models.Contact{UserID: user.ID, Firstname: "Alice"}
-	db.Create(&contact)
+	require.NoError(t, db.Create(&contact).Error)
 
 	year := 2024
 	payload := models.LifeEventInput{
@@ -39,7 +39,7 @@ func TestCreateLifeEvent(t *testing.T) {
 	assert.Equal(t, http.StatusCreated, w.Code)
 
 	var count int64
-	db.Model(&models.LifeEvent{}).Count(&count)
+	require.NoError(t, db.Model(&models.LifeEvent{}).Count(&count).Error)
 	assert.EqualValues(t, 1, count)
 }
 
@@ -50,9 +50,9 @@ func TestCreateLifeEventWithCategory(t *testing.T) {
 	router.POST("/life-events", withValidated(func() any { return &models.LifeEventInput{} }), CreateLifeEvent)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	contact := models.Contact{UserID: user.ID, Firstname: "Alice"}
-	db.Create(&contact)
+	require.NoError(t, db.Create(&contact).Error)
 
 	payload := models.LifeEventInput{
 		EntityID: contact.VCardUID,
@@ -69,7 +69,7 @@ func TestCreateLifeEventWithCategory(t *testing.T) {
 	assert.Equal(t, http.StatusCreated, w.Code)
 
 	var reloaded models.LifeEvent
-	db.Where("entity_id = ?", contact.VCardUID).First(&reloaded)
+	require.NoError(t, db.Where("entity_id = ?", contact.VCardUID).First(&reloaded).Error)
 	assert.Equal(t, models.LifeEventCategoryHomeLiving, reloaded.Category)
 }
 
@@ -80,9 +80,9 @@ func TestCreateLifeEventRejectsInvalidCategory(t *testing.T) {
 	router.POST("/life-events", middleware.ValidateJSONMiddleware(&models.LifeEventInput{}), CreateLifeEvent)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	contact := models.Contact{UserID: user.ID, Firstname: "Alice"}
-	db.Create(&contact)
+	require.NoError(t, db.Create(&contact).Error)
 
 	payload := models.LifeEventInput{
 		EntityID: contact.VCardUID,
@@ -99,7 +99,7 @@ func TestCreateLifeEventRejectsInvalidCategory(t *testing.T) {
 	assert.Equal(t, http.StatusBadRequest, w.Code)
 
 	var count int64
-	db.Model(&models.LifeEvent{}).Count(&count)
+	require.NoError(t, db.Model(&models.LifeEvent{}).Count(&count).Error)
 	assert.Zero(t, count, "an invalid category must not create a row")
 }
 
@@ -108,14 +108,14 @@ func TestUpdateLifeEventChangesCategory(t *testing.T) {
 	router.PUT("/life-events/:id", withValidated(func() any { return &models.LifeEventInput{} }), UpdateLifeEvent)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	contact := models.Contact{UserID: user.ID, Firstname: "Alice"}
-	db.Create(&contact)
+	require.NoError(t, db.Create(&contact).Error)
 	event := models.LifeEvent{
 		UserID: user.ID, EntityID: contact.VCardUID,
 		Type: models.LifeEventTypeMarried, Category: models.LifeEventCategoryFamilyRelationships,
 	}
-	db.Create(&event)
+	require.NoError(t, db.Create(&event).Error)
 
 	// Re-filing under a custom type keeps the category, exercising the
 	// "Add a new life event type" affordance's data path (category comes
@@ -134,7 +134,7 @@ func TestUpdateLifeEventChangesCategory(t *testing.T) {
 	assert.Equal(t, http.StatusOK, w.Code)
 
 	var reloaded models.LifeEvent
-	db.First(&reloaded, "id = ?", event.ID)
+	require.NoError(t, db.First(&reloaded, "id = ?", event.ID).Error)
 	assert.Equal(t, "started a book club", reloaded.Type)
 	assert.Equal(t, models.LifeEventCategoryTravelExperiences, reloaded.Category)
 }
@@ -144,11 +144,11 @@ func TestCreateLifeEventRejectsContactFromAnotherUser(t *testing.T) {
 	router.POST("/life-events", withValidated(func() any { return &models.LifeEventInput{} }), CreateLifeEvent)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	otherUser := models.User{Username: "other", Password: "x", Email: "other@example.com"}
 	require.NoError(t, db.Create(&otherUser).Error)
 	othersContact := models.Contact{UserID: otherUser.ID, Firstname: "Not Yours"}
-	db.Create(&othersContact)
+	require.NoError(t, db.Create(&othersContact).Error)
 
 	payload := models.LifeEventInput{EntityID: othersContact.VCardUID, Type: models.LifeEventTypeMoved}
 	jsonValue, _ := json.Marshal(payload)
@@ -157,7 +157,10 @@ func TestCreateLifeEventRejectsContactFromAnotherUser(t *testing.T) {
 	w := httptest.NewRecorder()
 	router.ServeHTTP(w, req)
 
-	assert.Equal(t, http.StatusNotFound, w.Code)
+	alAssertError(t, w, http.StatusNotFound, "NOT_FOUND", "")
+	var count int64
+	require.NoError(t, db.Model(&models.LifeEvent{}).Count(&count).Error)
+	assert.Zero(t, count, "a rejected create must not insert a life event")
 }
 
 func TestGetLifeEvent(t *testing.T) {
@@ -165,11 +168,11 @@ func TestGetLifeEvent(t *testing.T) {
 	router.GET("/life-events/:id", GetLifeEvent)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	contact := models.Contact{UserID: user.ID, Firstname: "Alice"}
-	db.Create(&contact)
+	require.NoError(t, db.Create(&contact).Error)
 	event := models.LifeEvent{UserID: user.ID, EntityID: contact.VCardUID, Type: models.LifeEventTypeRetired}
-	db.Create(&event)
+	require.NoError(t, db.Create(&event).Error)
 	// A sibling event the handler must not return in its place.
 	require.NoError(t, db.Create(&models.LifeEvent{UserID: user.ID, EntityID: contact.VCardUID, Type: models.LifeEventTypeMoved}).Error)
 
@@ -190,11 +193,11 @@ func TestListLifeEventsFiltersByEntityID(t *testing.T) {
 	router.GET("/life-events", ListLifeEvents)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	alice := models.Contact{UserID: user.ID, Firstname: "Alice"}
 	bob := models.Contact{UserID: user.ID, Firstname: "Bob"}
-	db.Create(&alice)
-	db.Create(&bob)
+	require.NoError(t, db.Create(&alice).Error)
+	require.NoError(t, db.Create(&bob).Error)
 	aliceEvent := models.LifeEvent{UserID: user.ID, EntityID: alice.VCardUID, Type: models.LifeEventTypeGraduated}
 	bobEvent := models.LifeEvent{UserID: user.ID, EntityID: bob.VCardUID, Type: models.LifeEventTypeMoved}
 	require.NoError(t, db.Create(&aliceEvent).Error)
@@ -216,11 +219,11 @@ func TestUpdateLifeEvent(t *testing.T) {
 	router.PUT("/life-events/:id", withValidated(func() any { return &models.LifeEventInput{} }), UpdateLifeEvent)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	contact := models.Contact{UserID: user.ID, Firstname: "Alice"}
-	db.Create(&contact)
+	require.NoError(t, db.Create(&contact).Error)
 	event := models.LifeEvent{UserID: user.ID, EntityID: contact.VCardUID, Type: models.LifeEventTypeMoved}
-	db.Create(&event)
+	require.NoError(t, db.Create(&event).Error)
 
 	payload := models.LifeEventInput{EntityID: contact.VCardUID, Type: models.LifeEventTypeRetired, Description: "Retired from teaching"}
 	jsonValue, _ := json.Marshal(payload)
@@ -232,7 +235,7 @@ func TestUpdateLifeEvent(t *testing.T) {
 	assert.Equal(t, http.StatusOK, w.Code)
 
 	var reloaded models.LifeEvent
-	db.First(&reloaded, "id = ?", event.ID)
+	require.NoError(t, db.First(&reloaded, "id = ?", event.ID).Error)
 	assert.Equal(t, models.LifeEventTypeRetired, reloaded.Type)
 	assert.Equal(t, "Retired from teaching", reloaded.Description)
 }
@@ -242,11 +245,11 @@ func TestDeleteLifeEvent(t *testing.T) {
 	router.DELETE("/life-events/:id", DeleteLifeEvent)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	contact := models.Contact{UserID: user.ID, Firstname: "Alice"}
-	db.Create(&contact)
+	require.NoError(t, db.Create(&contact).Error)
 	event := models.LifeEvent{UserID: user.ID, EntityID: contact.VCardUID, Type: models.LifeEventTypeMoved}
-	db.Create(&event)
+	require.NoError(t, db.Create(&event).Error)
 
 	req, _ := http.NewRequest("DELETE", "/life-events/"+event.ID, nil)
 	w := httptest.NewRecorder()
@@ -255,12 +258,12 @@ func TestDeleteLifeEvent(t *testing.T) {
 	assert.Equal(t, http.StatusOK, w.Code)
 
 	var count int64
-	db.Model(&models.LifeEvent{}).Count(&count)
+	require.NoError(t, db.Model(&models.LifeEvent{}).Count(&count).Error)
 	assert.Zero(t, count)
 
 	// M2: affirm this was a soft-delete, not a hard-delete.
 	var unscopedCount int64
-	db.Unscoped().Model(&models.LifeEvent{}).Where("id = ?", event.ID).Count(&unscopedCount)
+	require.NoError(t, db.Unscoped().Model(&models.LifeEvent{}).Where("id = ?", event.ID).Count(&unscopedCount).Error)
 	assert.EqualValues(t, 1, unscopedCount)
 }
 
@@ -272,9 +275,9 @@ func TestCreateLifeEventWithRemind(t *testing.T) {
 	router.POST("/life-events", withValidated(func() any { return &models.LifeEventInput{} }), CreateLifeEvent)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	contact := models.Contact{UserID: user.ID, Firstname: "Alice"}
-	db.Create(&contact)
+	require.NoError(t, db.Create(&contact).Error)
 
 	month := 8
 	day := 15
@@ -299,11 +302,11 @@ func TestCreateLifeEventWithRemind(t *testing.T) {
 	json.Unmarshal(w.Body.Bytes(), &responseBody)
 
 	var count int64
-	db.Model(&models.Reminder{}).Unscoped().Where("life_event_id = ?", responseBody.LifeEvent.ID).Count(&count)
+	require.NoError(t, db.Model(&models.Reminder{}).Unscoped().Where("life_event_id = ?", responseBody.LifeEvent.ID).Count(&count).Error)
 	assert.EqualValues(t, 1, count)
 
 	var reminder models.Reminder
-	db.Where("life_event_id = ?", responseBody.LifeEvent.ID).First(&reminder)
+	require.NoError(t, db.Where("life_event_id = ?", responseBody.LifeEvent.ID).First(&reminder).Error)
 	assert.Equal(t, "yearly", reminder.Recurrence)
 	assert.NotNil(t, reminder.ContactID)
 }
@@ -316,9 +319,9 @@ func TestCreateLifeEventWithRemindYearOnly(t *testing.T) {
 	router.POST("/life-events", withValidated(func() any { return &models.LifeEventInput{} }), CreateLifeEvent)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	contact := models.Contact{UserID: user.ID, Firstname: "Alice"}
-	db.Create(&contact)
+	require.NoError(t, db.Create(&contact).Error)
 
 	year := 1985
 	payload := models.LifeEventInput{
@@ -342,7 +345,7 @@ func TestCreateLifeEventWithRemindYearOnly(t *testing.T) {
 	json.Unmarshal(w.Body.Bytes(), &responseBody)
 
 	var count int64
-	db.Model(&models.Reminder{}).Unscoped().Where("life_event_id = ?", responseBody.LifeEvent.ID).Count(&count)
+	require.NoError(t, db.Model(&models.Reminder{}).Unscoped().Where("life_event_id = ?", responseBody.LifeEvent.ID).Count(&count).Error)
 	assert.Zero(t, count, "year-only events must not produce a reminder")
 }
 
@@ -353,9 +356,9 @@ func TestUpdateLifeEventRemindToggleOff(t *testing.T) {
 	router.PUT("/life-events/:id", withValidated(func() any { return &models.LifeEventInput{} }), UpdateLifeEvent)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	contact := models.Contact{UserID: user.ID, Firstname: "Alice"}
-	db.Create(&contact)
+	require.NoError(t, db.Create(&contact).Error)
 
 	month := 3
 	day := 14
@@ -366,17 +369,17 @@ func TestUpdateLifeEventRemindToggleOff(t *testing.T) {
 		Date:     &contactmodel.PartialDate{Month: &month, Day: &day},
 		Remind:   true,
 	}
-	db.Create(&event)
+	require.NoError(t, db.Create(&event).Error)
 
 	remindAt := time.Date(2026, 3, 14, 9, 0, 0, 0, time.UTC)
-	db.Create(&models.Reminder{
+	require.NoError(t, db.Create(&models.Reminder{
 		UserID:      user.ID,
 		Message:     "test",
 		RemindAt:    remindAt,
 		Recurrence:  "yearly",
 		ContactID:   &contact.ID,
 		LifeEventID: &event.ID,
-	})
+	}).Error)
 
 	payload := models.LifeEventInput{
 		EntityID: contact.VCardUID,
@@ -393,7 +396,7 @@ func TestUpdateLifeEventRemindToggleOff(t *testing.T) {
 	assert.Equal(t, http.StatusOK, w.Code)
 
 	var count int64
-	db.Model(&models.Reminder{}).Unscoped().Where("life_event_id = ?", event.ID).Count(&count)
+	require.NoError(t, db.Model(&models.Reminder{}).Unscoped().Where("life_event_id = ?", event.ID).Count(&count).Error)
 	assert.Zero(t, count, "reminder must be hard-deleted when Remind is turned off")
 }
 
@@ -423,9 +426,9 @@ func TestCreateLifeEventWithEndDate(t *testing.T) {
 	router.POST("/life-events", middleware.ValidateJSONMiddleware(&models.LifeEventInput{}), CreateLifeEvent)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	contact := models.Contact{UserID: user.ID, Firstname: "Alice"}
-	db.Create(&contact)
+	require.NoError(t, db.Create(&contact).Error)
 
 	payload := models.LifeEventInput{
 		EntityID: contact.VCardUID,
@@ -456,9 +459,9 @@ func TestCreateLifeEventRejectsReversedRange(t *testing.T) {
 	router.POST("/life-events", middleware.ValidateJSONMiddleware(&models.LifeEventInput{}), CreateLifeEvent)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	contact := models.Contact{UserID: user.ID, Firstname: "Alice"}
-	db.Create(&contact)
+	require.NoError(t, db.Create(&contact).Error)
 
 	payload := models.LifeEventInput{
 		EntityID: contact.VCardUID,
@@ -474,7 +477,7 @@ func TestCreateLifeEventRejectsReversedRange(t *testing.T) {
 
 	assert.Equal(t, http.StatusBadRequest, w.Code)
 	var count int64
-	db.Model(&models.LifeEvent{}).Count(&count)
+	require.NoError(t, db.Model(&models.LifeEvent{}).Count(&count).Error)
 	assert.Zero(t, count, "a reversed range must not create a row")
 }
 
@@ -495,14 +498,14 @@ func TestUpdateLifeEventEndDate(t *testing.T) {
 	router.PUT("/life-events/:id", middleware.ValidateJSONMiddleware(&models.LifeEventInput{}), UpdateLifeEvent)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	contact := models.Contact{UserID: user.ID, Firstname: "Alice"}
-	db.Create(&contact)
+	require.NoError(t, db.Create(&contact).Error)
 	event := models.LifeEvent{
 		UserID: user.ID, EntityID: contact.VCardUID, Type: models.LifeEventTypeJobChange,
 		Date: &contactmodel.PartialDate{Year: intPtr(2019)},
 	}
-	db.Create(&event)
+	require.NoError(t, db.Create(&event).Error)
 
 	payload := models.LifeEventInput{
 		EntityID: contact.VCardUID,

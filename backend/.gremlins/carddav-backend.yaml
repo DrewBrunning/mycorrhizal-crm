@@ -4,9 +4,13 @@
 unleash:
     exclude-files:
         - ^auth\.go$
+        - ^dav_response\.go$
         - ^handler\.go$
         - ^vcard_geo\.go$
         - ^vcard_mapper\.go$
     threshold:
         efficacy: 95
-        mutant-coverage: 91
+        mutant-coverage: 95
+mutants:
+    invert-logical:
+        enabled: true

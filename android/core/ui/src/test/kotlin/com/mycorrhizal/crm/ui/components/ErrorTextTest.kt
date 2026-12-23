@@ -61,7 +61,7 @@ class ErrorTextTest {
     @Test
     fun `an unreachable server reads as such, never as something went wrong`() {
         val text = render(ApiError.Network(java.net.ConnectException("refused")))
-        assertEquals("Can't reach your server. Check your connection and try again.", text)
+        assertEquals("Couldn't reach the server. Check your connection and try again.", text)
     }
 
     @Test
@@ -104,6 +104,44 @@ class ErrorTextTest {
                     "The instance is reachable \u2014 this request itself failed.",
                 "feed limit reached (maximum 50 active feeds)",
                 SERVER
+            ),
+            rendered
+        )
+    }
+
+    @Test
+    fun `password reentry uses token wording for notification tokens and password wording for subscriptions`() {
+        val reason = ErrorReason(
+            ErrorReasonCode.INTEGRATION_PASSWORD_REENTRY_REQUIRED,
+            emptyMap()
+        )
+        val rendered = renderAll(
+            listOf(
+                ApiError.Client(
+                    400,
+                    SERVER,
+                    reason,
+                    details = mapOf("field" to "ntfy_token")
+                ),
+                ApiError.Client(
+                    400,
+                    SERVER,
+                    reason,
+                    details = mapOf("field" to "gotify_token")
+                ),
+                ApiError.Client(
+                    400,
+                    SERVER,
+                    reason,
+                    details = mapOf("field" to "password")
+                )
+            )
+        )
+        assertEquals(
+            listOf(
+                "re-enter the token when changing the server",
+                "re-enter the token when changing the server",
+                "re-enter the password when changing the server"
             ),
             rendered
         )
@@ -318,7 +356,8 @@ class ErrorTextTest {
             "resource" to "x",
             "env_var" to "x",
             "property" to "x",
-            "row" to 1.0
+            "row" to 1.0,
+            "interval" to 10.0
         )
         val rendered = mutableMapOf<String, String>()
         composeTestRule.setContent {

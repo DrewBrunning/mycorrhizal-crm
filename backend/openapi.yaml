@@ -114,6 +114,8 @@ tags:
     description: The dashboard composite.
   - name: Data Decay
     description: Data-decay policies and verification.
+  - name: Device Authorization
+    description: RFC 8628 device authorization grant for native clients.
   - name: Device Grants
     description: Device-grant management for biometric session resume.
   - name: Exports
@@ -219,6 +221,49 @@ paths:
         "404":
           x-lint-ignore: [error-envelope]
           description: Native Android passkeys are not enabled or not valid on this instance.
+  # RFC 8414 Authorization Server Metadata for the RFC 8628 device flow
+  # (issue #3440). Served at the app root; read by device-flow clients.
+  /.well-known/oauth-authorization-server:
+    servers:
+      - url: /
+    get:
+      summary: OAuth authorization server metadata (device authorization)
+      description: >
+        RFC 8414 metadata advertising the RFC 8628 device authorization
+        grant (RFC 8628 §4), so a native client or CLI given only this
+        instance's URL can find `device_authorization_endpoint` and
+        `token_endpoint`. The issuer is FRONTEND_URL; the document is served
+        (200) only when that is an https URL with no path, query or fragment,
+        and is otherwise a bare 404. It is built from configuration, never
+        from the request's Host. There is no `authorization_endpoint` or
+        `registration_endpoint`: the only grant is the device code, and every
+        client is an unregistered public client. MCP clients that fall back
+        to this path for `/mcp` reject a document without an authorization
+        endpoint, exactly as they fail on the 404; `/mcp` takes a configured
+        API token. Unauthenticated, no redirect, sets no cookie, and not
+        registered in the embedded deployment.
+      operationId: getOAuthAuthorizationServerMetadata
+      tags:
+        - Device Authorization
+      security: []
+      responses:
+        "200":
+          description: The metadata document. Sent with Cache-Control no-cache.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OAuthAuthorizationServerMetadata"
+              example:
+                issuer: "https://crm.example.com"
+                device_authorization_endpoint: "https://crm.example.com/api/v1/device-auth"
+                token_endpoint: "https://crm.example.com/api/v1/device-auth/token"
+                grant_types_supported: ["urn:ietf:params:oauth:grant-type:device_code"]
+                response_types_supported: []
+                token_endpoint_auth_methods_supported: ["none"]
+                scopes_supported: [carddav, caldav, "api:read", "api:write", mcp]
+        "404":
+          x-lint-ignore: [error-envelope]
+          description: FRONTEND_URL is not an https URL without a path, so there is no conformant issuer. Empty body.
   /health/live:
     servers:
       - url: /
@@ -419,7 +464,8 @@ paths:
       description: >
         Only registered when OIDC_ENABLED=true. Sets three httpOnly cookies
         (oidc_state, oidc_nonce, oidc_pkce) and 302-redirects to the
-        provider's authorization endpoint. With ?client=android, also sets an
+        provider's authorization endpoint. With ?client=android or ?client=native (the generic value for any native
+        client, e.g. an iOS ASWebAuthenticationSession app; issue #3840), also sets an
         oidc_client cookie plus the native-PKCE cookies (oidc_app_state,
         oidc_app_challenge) so the callback returns a short-lived, PKCE-bound
         exchange code to the native app's deep link instead of the web SPA
@@ -430,13 +476,13 @@ paths:
       parameters:
         - name: client
           in: query
-          schema: { type: string, enum: [android], description: "When present and equal to android, the callback delivers a short-lived, PKCE-bound exchange code via the mycorrhizal://oidc/callback deep link." }
+          schema: { type: string, enum: [android, native], description: "When android or native (the generic value for non-Android native clients such as iOS), the callback delivers a short-lived, PKCE-bound exchange code via the fixed mycorrhizal://oidc/callback deep link; the app must register the mycorrhizal scheme (ASWebAuthenticationSession callbackURLScheme on iOS). Any other value keeps the web cookie flow." }
         - name: state
           in: query
-          schema: { type: string, description: "Required with client=android. The app's own CSRF state nonce, echoed in the deep link and verified by the app before it redeems the code." }
+          schema: { type: string, description: "Required with client=android or native. The app's own CSRF state nonce, echoed in the deep link and verified by the app before it redeems the code." }
         - name: code_challenge
           in: query
-          schema: { type: string, description: "Required with client=android. The app's PKCE S256 code challenge; the exchange code is bound to it." }
+          schema: { type: string, description: "Required with client=android or native. The app's PKCE S256 code challenge; the exchange code is bound to it." }
         - name: code_challenge_method
           in: query
           schema: { type: string, enum: [S256], default: S256, description: "Only S256 is accepted." }
@@ -463,7 +509,7 @@ paths:
         Only registered when OIDC_ENABLED=true. Exchanges the code, verifies
         the ID token, provisions/finds the user and 302-redirects to / (or to
         /login?error=… on any failure), setting the auth_token and id_token
-        cookies on success. When the flow was started with ?client=android
+        cookies on success. When the flow was started with ?client=android or ?client=native
         (oidc_client cookie), success instead redirects to
         mycorrhizal://oidc/callback?code=…&state=…&language=…&date_format=…
         and sets no cookies: the code is a short-lived, single-purpose,
@@ -635,6 +681,14 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/AccountLocked"
+              example:
+                error: Account temporarily locked
+                message: Account temporarily locked. Try again in 90 seconds.
+                retry_after: 90
+                retry_after_at: "2026-12-09T12:01:30Z"
+                reason_code: auth_account_locked
+                reason_params:
+                  retry_after: 90
   /login/2fa:
     post:
       summary: Complete login with a TOTP or recovery code
@@ -775,6 +829,260 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
           description: Rate limited.
+  /device-auth:
+    post:
+      summary: Start an RFC 8628 device authorization flow
+      operationId: startDeviceAuth
+      tags:
+        - Device Authorization
+      security: []
+      description: >
+        Issue #3440: a native client that cannot sign in yet starts an OAuth
+        2.0 Device Authorization Grant (RFC 8628 §3.1). Send the parameters
+        application/x-www-form-urlencoded as the RFC requires (the equivalent
+        JSON object is also accepted); query-string parameters are not read.
+        The response carries the client's polling secret (`device_code`) and
+        the short code a signed-in user types on the web approval screen at
+        `verification_uri`. Both codes are returned only here, once, and stored
+        only as hashes. The flow expires after `expires_in` seconds. Errors are
+        RFC 6749 §5.2 bodies, not the API's error envelope. Every client is an
+        unregistered public client: client authentication (a Basic
+        Authorization header or client_secret) is invalid_client. Public and
+        rate-limited per IP like /login.
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: "#/components/schemas/DeviceAuthStartInput"
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeviceAuthStartInput"
+      responses:
+        "200":
+          description: Flow started (raw response, not wrapped). Sent with Cache-Control no-store and Pragma no-cache.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeviceAuthStartResponse"
+              example:
+                device_code: "GmRhmhcxhwAzkoEqiMEg_DnyEysNkuNhszEaSk9eS"
+                user_code: "WDJB-MJHT"
+                verification_uri: "https://crm.example.com/device"
+                verification_uri_complete: "https://crm.example.com/device?user_code=WDJB-MJHT"
+                expires_in: 600
+                interval: 5
+        "400":
+          x-lint-ignore: [error-envelope] # RFC 6749 §5.2 error body, which RFC 8628 §3.2/§3.5 clients parse; not the API envelope
+          description: invalid_request (a missing, repeated or malformed parameter, or an unsupported Content-Type) or invalid_scope.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeviceAuthOAuthError"
+              example:
+                error: invalid_scope
+                error_description: "Unknown scope: openid"
+                reason_code: auth_device_auth_invalid_scope
+                reason_params: { scope: openid }
+        "401":
+          x-lint-ignore: [error-envelope] # RFC 6749 §5.2 error body, which RFC 8628 §3.2/§3.5 clients parse; not the API envelope
+          description: invalid_client — the client tried to authenticate. A Basic Authorization header also gets `WWW-Authenticate`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeviceAuthOAuthError"
+        "429":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Rate limited.
+  /device-auth/token:
+    post:
+      summary: Poll a device authorization flow for its API token
+      operationId: pollDeviceAuthToken
+      tags:
+        - Device Authorization
+      security: []
+      description: >
+        Issue #3440 (RFC 8628 §3.4-3.5): the client polls with
+        `grant_type=urn:ietf:params:oauth:grant-type:device_code`, its
+        `device_code` and its `client_id`, form-encoded (or the equivalent
+        JSON), no faster than `interval` seconds. Until a signed-in user
+        decides the flow the answer is an RFC 6749 §5.2 error body: 400
+        `authorization_pending`, `slow_down` (the interval grows by 5 seconds;
+        the new value is in `reason_params.interval`), `access_denied`,
+        `expired_token`, or `invalid_grant` (an unknown or already-used code,
+        or a client_id other than the flow's). Once approved, exactly one poll
+        receives an ordinary API token with the scopes the flow requested and
+        the default expiry; it is listed in and revocable from the API-token
+        endpoints. Every later poll is `invalid_grant`. Public and
+        rate-limited per IP; enforces the client-version floor because it
+        issues a credential.
+      parameters:
+        - $ref: "#/components/parameters/ClientVersion"
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: "#/components/schemas/DeviceAuthTokenInput"
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeviceAuthTokenInput"
+      responses:
+        "200":
+          description: The flow's one API token (raw response, not wrapped). Sent with Cache-Control no-store and Pragma no-cache.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeviceAuthTokenResponse"
+              example:
+                access_token: "mycorrhizal_<43 base64url characters, shown once>"
+                token_type: Bearer
+                expires_in: 7776000
+                scope: "api:read api:write"
+                token_id: 42
+                scopes: ["api:read", "api:write"]
+        "400":
+          x-lint-ignore: [error-envelope] # RFC 6749 §5.2 error body, which RFC 8628 §3.2/§3.5 clients parse; not the API envelope
+          description: Not (yet) issuable — authorization_pending, slow_down, access_denied, expired_token or invalid_grant — or invalid_request / unsupported_grant_type.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeviceAuthOAuthError"
+              example:
+                error: authorization_pending
+                error_description: Waiting for the sign-in to be approved
+                reason_code: auth_device_auth_pending
+                reason_params: {}
+        "401":
+          x-lint-ignore: [error-envelope] # RFC 6749 §5.2 error body, which RFC 8628 §3.2/§3.5 clients parse; not the API envelope
+          description: invalid_client — the client tried to authenticate.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeviceAuthOAuthError"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: The client is below the configured MIN_CLIENT_VERSION floor (CLIENT_NOT_SUPPORTED).
+        "429":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Rate limited.
+  /device-auth/verify:
+    post:
+      summary: Look up the device behind a user code before deciding
+      operationId: verifyDeviceAuth
+      tags:
+        - Device Authorization
+      description: >
+        Issue #3440: the web approval screen shows which client is asking
+        (the name it started the flow with) before the user approves or
+        denies it (RFC 8628 §5.4). Session only: an API token gets 403.
+        Read-only, but an unknown, expired or already-decided code counts as
+        a wrong guess toward the per-account and per-IP lockout; a correct
+        code never resets it. The user code is case-insensitive and ignores
+        spaces and dashes.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeviceAuthVerifyInput"
+      responses:
+        "200":
+          description: The pending flow (raw response, not wrapped).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeviceAuthVerifyResponse"
+        "400":
+          description: The code is unknown, expired or already decided (`auth_device_auth_user_code_invalid`), or validation failed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: API tokens cannot approve devices (`auth_interactive_session_required`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          x-lint-ignore: [error-envelope]
+          description: >
+            Too many incorrect user codes (5 per account and per source IP,
+            with exponential backoff) or too many failed re-authentication
+            attempts. Same body as the login lockout: today the deprecated flat
+            `AccountLockedFlat` shape (removed in v2.0.0, issues #2107, #2108),
+            announced by RFC 8594 `Deprecation`, `Sunset` and `Link` headers.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccountLocked"
+  /device-auth/approve:
+    post:
+      summary: Approve or deny a device authorization flow
+      operationId: approveDeviceAuth
+      tags:
+        - Device Authorization
+      description: >
+        Issue #3440: the signed-in user decides a pending flow, once.
+        Approving hands a long-lived API token to another device, so it needs
+        re-authentication: `current_password`, plus a live TOTP or recovery
+        `code` when the account has TOTP on (OIDC-provisioned accounts have no
+        local password and are exempt). Denying needs neither. Session only:
+        an API token gets 403. Wrong user codes share the verify lockout.
+        Approve, deny and the later token mint are audited under entity type
+        `device_auth`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeviceAuthApproveInput"
+      responses:
+        "200":
+          description: Decision recorded (raw response, not wrapped).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeviceAuthApproveResponse"
+        "400":
+          description: >
+            The code is unknown, expired or already decided
+            (`auth_device_auth_user_code_invalid`), the password or code is
+            missing (MISSING_FIELD) or wrong
+            (`account_current_password_incorrect`, `auth_two_factor_code_invalid`),
+            or validation failed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: API tokens cannot approve devices (`auth_interactive_session_required`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          x-lint-ignore: [error-envelope]
+          description: >
+            Too many incorrect user codes (5 per account and per source IP,
+            with exponential backoff) or too many failed re-authentication
+            attempts. Same body as the login lockout: today the deprecated flat
+            `AccountLockedFlat` shape (removed in v2.0.0, issues #2107, #2108),
+            announced by RFC 8594 `Deprecation`, `Sunset` and `Link` headers.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccountLocked"
   /check-password-strength:
     post:
       summary: Evaluate a password's strength without changing it
@@ -1249,12 +1557,14 @@ paths:
       description: >
         Authenticated. Returns WebAuthn PublicKeyCredentialCreationOptions for
         `navigator.credentials.create`. Unavailable to OIDC-provisioned
-        accounts. An optional `name` labels the credential. When the account
-        already holds a second factor (TOTP or a passkey) a live proof is
-        required (issue #1337): `code` (TOTP or recovery code) or `assertion`
-        (from /webauthn/assert/begin, made with an existing passkey). The first
-        factor needs no proof. Finish is only reachable through the ceremony this
-        step starts.
+        accounts. An optional `name` labels the credential. Enabling
+        passwordless sign-in needs re-authentication: `current_password`, plus
+        a live proof once the account already holds a second factor (TOTP or a
+        passkey, issue #1337): `code` (TOTP or recovery code) or `assertion`
+        (from /webauthn/assert/begin, made with an existing passkey). A session
+        minted by an interactive sign-in less than five minutes ago may instead
+        send no credentials, once (the post-login enrolment offer). Finish is
+        only reachable through the ceremony this step starts.
       requestBody:
         required: false
         content:
@@ -1270,7 +1580,7 @@ paths:
                 type: object
                 additionalProperties: true
         "400":
-          description: Invalid name, or the account already holds a second factor and the proof is missing or wrong.
+          description: Invalid name, or the re-authentication (password, or second-factor proof) is missing or wrong.
           content:
             application/json:
               schema:
@@ -1947,6 +2257,67 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
   # --- CardDAV sync scope by circle (issue #1993, ADR 0041) ---
+  /users/me/birthday-filter:
+    get:
+      summary: Get the caller's upcoming-birthdays filter
+      operationId: getBirthdayFilter
+      tags:
+        - Users
+      description: >
+        Returns which contacts appear in upcoming birthdays: all (the default,
+        every contact with a birthday), include (only members of the listed
+        circles) or exclude (everyone except members of the listed circles).
+        One rule governs the dashboard widget, GET /contacts/birthdays, the
+        daily reminder email and the birthday.occurred webhook. A contact that
+        is filtered out keeps its birthday and age on its card.
+      responses:
+        "200":
+          description: The current birthday filter.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BirthdayFilter"
+        "401":
+          description: Not authenticated.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    put:
+      summary: Replace the caller's upcoming-birthdays filter
+      operationId: putBirthdayFilter
+      tags:
+        - Users
+      description: >
+        Whole-object replace: there is no partial update. all requires empty
+        circle_ids; include and exclude require at least one circle. Every
+        circle must belong to the caller; an unknown id and another user's id
+        are the same 400.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BirthdayFilter"
+      responses:
+        "200":
+          description: The saved birthday filter.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BirthdayFilter"
+        "400":
+          description: Validation or ownership failure.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: Not authenticated.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /users/me/carddav-sync-scope:
     get:
       summary: Get the caller's CardDAV sync scope
@@ -2169,6 +2540,8 @@ paths:
         otherwise the reminder-zone day (ADR 0015 Rule 4).
       parameters:
         - $ref: "#/components/parameters/ViewerTimezone"
+        - $ref: "#/components/parameters/IncludePetBirthdays"
+        - $ref: "#/components/parameters/IncludeSensitivePetBirthdays"
       responses:
         "400":
           description: Invalid `tz` (reason `validation_timezone_invalid`).
@@ -2794,6 +3167,8 @@ paths:
         reminder-zone day (ADR 0015 Rule 4).
       parameters:
         - $ref: "#/components/parameters/ViewerTimezone"
+        - $ref: "#/components/parameters/IncludePetBirthdays"
+        - $ref: "#/components/parameters/IncludeSensitivePetBirthdays"
       responses:
         "400":
           description: Invalid `tz` (reason `validation_timezone_invalid`).
@@ -3271,6 +3646,19 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+              example:
+                error:
+                  code: VALIDATION_ERROR
+                  message: Request validation failed
+                  reason_code: validation_request_failed
+                  details:
+                    Name: Name is required
+                  field_reasons:
+                    Name:
+                      reason_code: validation_required
+                      reason_params:
+                        field: Name
+                request_id: 5a7f0d2e-3b4c-4e91-8a6d-1c2b3d4e5f60
         "404":
           description: Contact not found.
           content:
@@ -3289,6 +3677,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+              example:
+                error:
+                  code: PRECONDITION_FAILED
+                  message: The contact was modified elsewhere; reload and try again.
+                  reason_code: common_precondition_failed
+                request_id: 6b8e1f30-4c5d-4f02-9b7e-2d3c4e5f6a71
     delete:
       summary: Delete a contact
       operationId: deleteContact
@@ -3408,7 +3802,7 @@ paths:
               schema: { type: string }
             Content-Language:
               description: The language of the headings and labels.
-              schema: { type: string, enum: [en, de, it, es, fr] }
+              schema: { type: string, enum: [en, de, it, es, fr, nl] }
             Cache-Control:
               description: Always `no-store`.
               schema: { type: string }
@@ -5240,6 +5634,30 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ContactShareListResponse"
+              examples:
+                populated:
+                  value:
+                    contact_shares:
+                      - id: 8a1e2c9e-8b3d-4c6a-9e2f-1a2b3c4d5e6f
+                        created_at: "2026-12-01T10:00:00Z"
+                        updated_at: "2026-12-01T10:00:00Z"
+                        from_user_id: 2
+                        to_user_id: 1
+                        contact_display_name: Fixture Primary
+                        status: accepted
+                        responded_at: "2026-12-01T10:05:00Z"
+                    usernames:
+                      "2": fixture-sender
+                    total: 1
+                    next_cursor: ""
+                    limit: 25
+                empty:
+                  value:
+                    contact_shares: []
+                    usernames: {}
+                    total: 0
+                    next_cursor: ""
+                    limit: 25
   /contact-shares/outgoing:
     get:
       summary: List shares the authenticated user has sent
@@ -5264,6 +5682,30 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ContactShareListResponse"
+              examples:
+                populated:
+                  value:
+                    contact_shares:
+                      - id: 3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e6f
+                        created_at: "2026-12-02T11:00:00Z"
+                        updated_at: "2026-12-02T11:00:00Z"
+                        from_user_id: 1
+                        to_user_id: 2
+                        contact_display_name: Fixture Sibling
+                        status: pending
+                        responded_at: null
+                    usernames:
+                      "2": fixture-recipient
+                    total: 1
+                    next_cursor: ""
+                    limit: 25
+                empty:
+                  value:
+                    contact_shares: []
+                    usernames: {}
+                    total: 0
+                    next_cursor: ""
+                    limit: 25
   /contact-shares/{id}/accept:
     parameters:
       - name: id
@@ -6640,6 +7082,41 @@ paths:
                   limit: { type: integer }
                   sync:
                     $ref: "#/components/schemas/SyncInfo"
+              examples:
+                populated:
+                  value:
+                    notes:
+                      - ID: 24
+                        uuid: 2b6d4c1e-9a8f-4e7d-8c3b-5a1f6c0d9e11
+                        CreatedAt: "2026-12-01T18:00:00Z"
+                        UpdatedAt: "2026-12-01T18:00:00Z"
+                        DeletedAt: null
+                        content: Coffee with the fixture contact
+                        date: "2026-12-01T18:00:00Z"
+                        contact_id: 11
+                        revision: 3
+                      - ID: 25
+                        uuid: 7c2e5d3f-0b4a-4f8e-9d1c-6b2a7e8f9a0b
+                        CreatedAt: "2026-12-02T08:00:00Z"
+                        UpdatedAt: "2026-12-02T08:00:00Z"
+                        DeletedAt: null
+                        content: Unfiled fixture note
+                        date: "2026-12-02T08:00:00Z"
+                        contact_id: null
+                        revision: 1
+                    next_cursor: ""
+                    limit: 25
+                    sync:
+                      mode: incremental
+                      incremental:
+                        - notes
+                      full_resync:
+                        - circles
+                empty:
+                  value:
+                    notes: []
+                    next_cursor: ""
+                    limit: 25
     post:
       summary: Create an unassigned note
       operationId: createUnassignedNote
@@ -8295,6 +8772,133 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
 
+  # --- Saved contact-list views (issue #3835) ---
+  /contact-views:
+    get:
+      summary: List saved contact-list views
+      operationId: listSavedContactViews
+      tags:
+        - Contacts
+      description: >
+        The authenticated user's named contact-list views (filters + sort),
+        ordered by name. Small per-user configuration list, not paginated.
+      responses:
+        "200":
+          description: The user's saved views.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [contact_views]
+                properties:
+                  contact_views:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/SavedContactView"
+    post:
+      summary: Create a saved contact-list view
+      operationId: createSavedContactView
+      tags:
+        - Contacts
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SavedContactViewInput"
+      responses:
+        "201":
+          description: Saved view created.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message, contact_view]
+                properties:
+                  message: { type: string, example: "Saved view created" }
+                  contact_view:
+                    $ref: "#/components/schemas/SavedContactView"
+        "400":
+          description: >
+            Validation failed, or circle_id is not one of the caller's circles
+            (reason_code circle_not_found).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: >
+            The caller already has a saved view with this name (compared
+            case-insensitively, surrounding whitespace ignored). reason_code is
+            contact_saved_view_already_exists.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /contact-views/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    patch:
+      summary: Rename a saved contact-list view
+      operationId: renameSavedContactView
+      tags:
+        - Contacts
+      description: >
+        Changes the name only, so a view whose circle no longer exists can still
+        be renamed. Other properties are ignored.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SavedContactViewRenameInput"
+      responses:
+        "200":
+          description: The renamed saved view (raw, not wrapped).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SavedContactView"
+        "400":
+          description: Validation failed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Saved view not found (or not owned by the caller).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: Another saved view of the caller already has this name.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    delete:
+      summary: Delete a saved contact-list view
+      operationId: deleteSavedContactView
+      tags:
+        - Contacts
+      responses:
+        "200":
+          description: Deleted.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+        "404":
+          description: Saved view not found (or not owned by the caller).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
   # --- Households ---
   /households:
     get:
@@ -8360,6 +8964,37 @@ paths:
                     type: array
                     items:
                       $ref: "#/components/schemas/HouseholdMember"
+              example:
+                households:
+                  - id: 5f0c2a1e-8b3d-4c6a-9e2f-1a2b3c4d5e6f
+                    created_at: "2026-08-21T00:08:50Z"
+                    updated_at: "2026-08-21T00:08:50Z"
+                    name: The Fixture Family
+                    type: family_unit
+                    address:
+                      components:
+                        - kind: locality
+                          value: Springfield
+                      full: 742 Evergreen Terrace, Springfield
+                total: 1
+                next_cursor: ""
+                limit: 25
+                sync:
+                  mode: full_resync
+                  incremental:
+                    - contacts
+                    - notes
+                  full_resync:
+                    - households
+                    - circles
+                members:
+                  - id: 3
+                    created_at: "2026-08-21T00:08:50Z"
+                    updated_at: "2026-08-21T00:08:50Z"
+                    household_id: 5f0c2a1e-8b3d-4c6a-9e2f-1a2b3c4d5e6f
+                    member_vcard_uid: 458bc9ba-b9a7-4853-a3f8-d9cd907bbc9f
+                    role: adult
+                    since: "2020-01-01"
     post:
       summary: Create a household
       operationId: createHousehold
@@ -8606,6 +9241,65 @@ paths:
                   total: { type: integer }
         "404":
           description: Household not found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /households/{id}/apply-address:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      summary: Apply the household address to its current members
+      operationId: applyHouseholdAddress
+      tags:
+        - Households
+      description: >
+        ADR 0051: one explicit, previewable action that copies the household's
+        stored address onto its current, non-pet members. The household is
+        scoped to the caller (another user's household is 404). `mode`
+        defaults to `fill_empty`; `member_vcard_uids` may only narrow the
+        target set; `dry_run` reports outcomes without writing. A member whose
+        matching address is above normal sensitivity triggers
+        `sensitive_source`; a real call refuses with 409
+        `household_address_sensitive_source` (details.member_vcard_uids)
+        unless `acknowledge_sensitive` is true. A confirming call echoes the
+        preview's per-member `revision` in `member_revisions`; a missing or
+        mismatched entry is `skipped_stale`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ApplyHouseholdAddressInput"
+      responses:
+        "200":
+          description: Per-member outcomes (or preview).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApplyHouseholdAddressResponse"
+        "400":
+          description: Validation failed (for example an unknown mode).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Household not found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: >
+            The household has no address (`household_address_missing`) or a
+            matching member address is above normal sensitivity
+            (`household_address_sensitive_source`, with
+            details.member_vcard_uids).
           content:
             application/json:
               schema:
@@ -9053,6 +9747,40 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/EntityListResponse"
+              example:
+                entities:
+                  - id: 7b1e0c52-5d8a-4f7e-9a51-2f3c4d5e6f70
+                    kind: organisation
+                    name: Fixture Org
+                    core:
+                      organization:
+                        name: Fixture Org
+                        units:
+                          - Research
+                      url: https://example.com/fixture-org
+                      notes: Contract fixture entity
+                    sensitivity: normal
+                    revision: 1
+                    link_count: 2
+                    created_at: "2026-08-21T00:08:52Z"
+                    updated_at: "2026-08-21T00:08:52Z"
+                  - id: 1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f
+                    kind: place
+                    name: Fixture Park
+                    core:
+                      address:
+                        components:
+                          - kind: locality
+                            value: Springfield
+                        full: Fixture Park, Springfield
+                      notes: Contract fixture place
+                    sensitivity: private
+                    revision: 2
+                    link_count: 0
+                    created_at: "2026-08-21T00:08:53Z"
+                    updated_at: "2026-08-21T00:08:53Z"
+                next_cursor: ""
+                limit: 25
         "400":
           description: Invalid kind, sensitivity or cursor.
           content:
@@ -11505,6 +12233,28 @@ paths:
                     items:
                       $ref: "#/components/schemas/UpcomingOccasion"
                   days: { type: integer }
+              examples:
+                populated:
+                  value:
+                    occasions:
+                      - contact_id: 11
+                        contact_name: Fixture Primary
+                        source: birthday
+                        label: Birthday
+                        date: "2026-12-15"
+                        days_until: 6
+                      - contact_id: 12
+                        contact_name: Fixture Sibling
+                        source: obligation
+                        label: Holiday card
+                        date: "2026-12-20"
+                        days_until: 11
+                        kind: card
+                    days: 30
+                empty:
+                  value:
+                    occasions: []
+                    days: 30
 
   /occasion-obligations/card-list:
     get:
@@ -11685,6 +12435,14 @@ paths:
           in: query
           description: Only events starting at or before this RFC 3339 instant.
           schema: { type: string, format: date-time }
+        - name: include
+          in: query
+          description: >
+            Additive response expansion (ADR 0048). `attendees` attaches an
+            `attendees` array (the same enriched rows as the event detail) to
+            each returned event. Omitted or any other value leaves the default
+            response unchanged.
+          schema: { type: string, enum: [attendees] }
       responses:
         "400":
           description: from/to are not RFC 3339 timestamps.
@@ -12647,6 +13405,42 @@ paths:
                     type: array
                     items:
                       $ref: "#/components/schemas/Reminder"
+              examples:
+                populated:
+                  value:
+                    reminders:
+                      - ID: 42
+                        CreatedAt: "2026-12-01T09:00:00Z"
+                        UpdatedAt: "2026-12-01T09:00:00Z"
+                        DeletedAt: null
+                        message: Call the fixture contact
+                        by_mail: true
+                        remind_at: "2026-12-15T17:00:00Z"
+                        recurrence: once
+                        reoccur_from_completion: false
+                        completed: false
+                        email_sent: false
+                        last_sent: null
+                        contact_id: 11
+                        revision: 1
+                      - ID: 43
+                        CreatedAt: "2026-12-02T09:00:00Z"
+                        UpdatedAt: "2026-12-02T09:00:00Z"
+                        DeletedAt: null
+                        message: Send the fixture holiday card
+                        by_mail: null
+                        remind_at: "2026-12-20T09:00:00Z"
+                        recurrence: yearly
+                        reoccur_from_completion: true
+                        completed: false
+                        email_sent: true
+                        last_sent: "2026-12-02T09:00:00Z"
+                        contact_id: 11
+                        occasion_obligation_id: 6f1c2c9e-8b3d-4c6a-9e2f-1a2b3c4d5e6f
+                        revision: 2
+                empty:
+                  value:
+                    reminders: []
   /reminders/upcoming:
     get:
       summary: List upcoming (next 7 days) reminders
@@ -13323,6 +14117,49 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/GraphResponse"
+              example:
+                nodes:
+                  - id: c-11
+                    type: contact
+                    label: Fixture Primary
+                    photo_thumbnail: https://example.com/thumb.jpg
+                    circles:
+                      - contract-fixture-circle
+                    health_score: 72
+                    health_band: moss
+                    deceased: false
+                  - id: c-12
+                    type: contact
+                    label: Fixture Sibling
+                    circles: []
+                    health_score: null
+                    health_band: chanterelle
+                  - id: a-2
+                    type: activity
+                    label: Fixture activity
+                edges:
+                  - id: e-1
+                    source: c-11
+                    target: c-12
+                    type: relationship
+                    label: sibling
+                  - id: e-2
+                    source: c-11
+                    target: a-2
+                    type: activity
+                    label: Fixture activity
+                scoped: true
+                from_vcard_uid: 458bc9ba-b9a7-4853-a3f8-d9cd907bbc9f
+                depth: 2
+                entity_nodes:
+                  - id: e-7b1e0c52-5d8a-4f7e-9a51-2f3c4d5e6f70
+                    kind: organisation
+                    label: Fixture Org
+                entity_edges:
+                  - id: ee-1
+                    source: c-11
+                    target: e-7b1e0c52-5d8a-4f7e-9a51-2f3c4d5e6f70
+                    role: employee
         "500":
           content:
             application/json:
@@ -13374,6 +14211,38 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/GraphConnectionsResponse"
+              example:
+                from_vcard_uid: 458bc9ba-b9a7-4853-a3f8-d9cd907bbc9f
+                from_name: Fixture Primary
+                depth: 3
+                chains:
+                  - target_id: 12
+                    target_vcard_uid: 0836c948-4c37-4ac8-bb27-358936e6b67c
+                    target_name: Fixture Sibling
+                    depth: 1
+                    steps:
+                      - contact_id: 12
+                        contact_vcard_uid: 0836c948-4c37-4ac8-bb27-358936e6b67c
+                        contact_name: Fixture Sibling
+                        relation: sibling_of
+                    health_score: 82
+                    health_band: moss
+                    deceased: false
+                  - target_id: 13
+                    target_vcard_uid: 6a1d2c3b-4e5f-4a7b-8c9d-0e1f2a3b4c5d
+                    target_name: Fixture Nephew
+                    depth: 2
+                    steps:
+                      - contact_id: 12
+                        contact_vcard_uid: 0836c948-4c37-4ac8-bb27-358936e6b67c
+                        contact_name: Fixture Sibling
+                        relation: sibling_of
+                      - contact_id: 13
+                        contact_vcard_uid: 6a1d2c3b-4e5f-4a7b-8c9d-0e1f2a3b4c5d
+                        contact_name: Fixture Nephew
+                        relation: child_of
+                    health_score: null
+                    health_band: chanterelle
         "400":
           description: Missing/invalid from, or depth out of range.
           content:
@@ -13431,6 +14300,69 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/SearchResult"
+              example:
+                query: Fixture
+                resolved_relation: sibling_of
+                contacts:
+                  - id: 11
+                    uid: 458bc9ba-b9a7-4853-a3f8-d9cd907bbc9f
+                    firstname: Fixture
+                    lastname: Primary
+                    nickname: Fi
+                    fn: Fixture Primary
+                    primary_email: fixture.primary@example.com
+                    primary_phone: "+1 555 0100"
+                    birthday: "1990-05-15"
+                    org: Fixture Org
+                    photo: https://example.com/photo.jpg
+                    photo_thumbnail: https://example.com/thumb.jpg
+                    archived: false
+                    snippet: Fixture Primary
+                    matched_on:
+                      - name
+                      - email
+                    matched_field: Nickname
+                    matched_field_sensitivity: normal
+                    excerpt: Fixture
+                notes:
+                  - id: 2
+                    content: Contract fixture note
+                    date: "2026-08-20T18:00:00Z"
+                    contact_id: 11
+                    contact_name: Fixture Primary
+                    snippet: Contract fixture
+                  - id: 3
+                    content: Unfiled fixture note
+                    date: "2026-08-20T19:00:00Z"
+                    contact_id: null
+                    snippet: Unfiled fixture
+                activities:
+                  - id: 2
+                    title: Fixture activity
+                    description: Coffee with the fixture contact
+                    location: Fixture Cafe
+                    date: "2026-08-20T18:00:00Z"
+                    type: meeting
+                    uuid: 56c3cf8a-2c2e-4e9d-a5c4-fa0081de1d32
+                    snippet: Fixture activity
+                entities:
+                  - id: 7b1e0c52-5d8a-4f7e-9a51-2f3c4d5e6f70
+                    kind: organisation
+                    name: Fixture Org
+                    sensitivity: normal
+                    matched_on:
+                      - name
+                    matched_field: Name
+                    matched_field_sensitivity: normal
+                    excerpt: Fixture Org
+                  - id: 1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f
+                    kind: place
+                    name: Fixture Park
+                    sensitivity: private
+                    matched_on:
+                      - custom_field
+                    matched_field: Nearby park
+                    matched_field_sensitivity: private
         "400":
           description: Missing q or invalid limit.
           content:
@@ -13478,9 +14410,14 @@ paths:
       tags:
         - Device Grants
       description: >
-        Issue #722: mints a grant for the authenticated caller — the
-        enrollment moment is always right after an interactive login. The
-        plaintext token is returned only here, once.
+        Issue #722: mints a grant for the authenticated caller. A grant is a
+        passwordless sign-in credential, so minting one needs
+        re-authentication: `current_password`, plus `code` (a TOTP or recovery
+        code) when the account has TOTP on. A session minted by an interactive
+        sign-in less than five minutes ago may instead send neither, once (the
+        post-login enrolment offer). OIDC-provisioned accounts have no local
+        password and are exempt. The plaintext token is returned only here,
+        once.
       requestBody:
         required: true
         content:
@@ -13495,7 +14432,13 @@ paths:
               schema:
                 $ref: "#/components/schemas/DeviceGrantCreateResponse"
         "400":
-          description: Validation failed.
+          description: Validation failed, or the re-authentication (password, or TOTP code) is missing or wrong.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: Too many failed re-authentication attempts on this account; retry after the lockout.
           content:
             application/json:
               schema:
@@ -14218,6 +15161,7 @@ paths:
                     items:
                       $ref: "#/components/schemas/AuditEvent"
                   total: { type: integer }
+                required: [audit_events, total]
 
   /audit/{id}/undo:
     post:
@@ -14349,7 +15293,15 @@ paths:
       operationId: testNotificationChannel
       tags:
         - Notifications
-      description: Sends a single test notification via the user's saved config for the requested channel. A diagnosed failure (unconfigured, unreachable, private address blocked) is a 200 with ok:false so the Settings card can render the reason.
+      description: >-
+        Sends a single test notification via the user's saved config for the
+        requested channel. A diagnosed failure (unconfigured, unreachable,
+        private address blocked) is a 200 with ok:false carrying a reason class
+        from the notification-health vocabulary (reason, reason_params) so the
+        client can translate it (issue #3737). The raw Go error stays in the
+        server log only, whatever WEBHOOK_BLOCK_PRIVATE_URLS is set to. The
+        deprecated error field carries a safe fixed English sentence for
+        pre-1.9 clients, never the raw diagnostic.
       requestBody:
         required: true
         content:
@@ -14376,7 +15328,17 @@ paths:
                 type: object
                 properties:
                   ok: { type: boolean }
-                  error: { type: string, description: "Present only when ok is false." }
+                  reason:
+                    type: string
+                    description: "Failure reason class from the notification-health vocabulary (auth_rejected, endpoint_not_found, rate_limited, provider_unavailable, request_rejected, unreachable, blocked_address, not_configured, unknown). Present only when ok is false; clients translate it."
+                  reason_params:
+                    type: object
+                    additionalProperties: true
+                    description: "{status} for an HTTP rejection; otherwise empty. Present only when ok is false."
+                  error:
+                    type: string
+                    deprecated: true
+                    description: "Deprecated compatibility fallback for pre-1.9 clients: a fixed safe English sentence for the reason class, never a raw Go error. Present only when ok is false; prefer reason/reason_params."
   /mcp-calls:
     get:
       summary: List the caller's MCP call history (assistant activity)
@@ -14424,23 +15386,43 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/McpCallList"
-              example:
-                items:
-                  - id: 12
-                    api_token_id: 3
-                    token_name: Claude Desktop
-                    credential_kind: api_token
-                    tool: search_contacts
-                    operation: searchAll
-                    result: succeeded
-                    reason_code: ""
-                    duration_ms: 18
-                    request_id: 7f0c2a64-3e8f-4b53-9d0e-5a1f6c0d9e11
-                    params_truncated: false
-                    response_truncated: false
-                    created_at: "2026-12-08T10:15:00Z"
-                next_cursor: ""
-                limit: 25
+              examples:
+                populated:
+                  value:
+                    items:
+                      - id: 12
+                        api_token_id: 3
+                        token_name: Claude Desktop
+                        credential_kind: api_token
+                        tool: search_contacts
+                        operation: searchAll
+                        result: succeeded
+                        reason_code: ""
+                        duration_ms: 18
+                        request_id: 7f0c2a64-3e8f-4b53-9d0e-5a1f6c0d9e11
+                        params_truncated: false
+                        response_truncated: false
+                        created_at: "2026-12-08T10:15:00Z"
+                      - id: 13
+                        api_token_id: null
+                        token_name: ""
+                        credential_kind: session
+                        tool: get_contact
+                        operation: getContact
+                        result: refused
+                        reason_code: not_found
+                        duration_ms: 4
+                        request_id: null
+                        params_truncated: false
+                        response_truncated: false
+                        created_at: "2026-12-08T10:20:00Z"
+                    next_cursor: ""
+                    limit: 25
+                empty:
+                  value:
+                    items: []
+                    next_cursor: ""
+                    limit: 25
         "400":
           description: An unknown result value, a malformed time bound or cursor, or an over-long tool filter.
           content:
@@ -14522,6 +15504,53 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/UserNotificationHealth"
+              examples:
+                populated:
+                  value:
+                    auto_disable_enabled: true
+                    failing_threshold: 3
+                    disable_threshold: 5
+                    email_bounce_handling: unavailable
+                    channels:
+                      - channel: email
+                        enabled: true
+                        state: ok
+                        consecutive_failures: 0
+                        last_success_at: "2026-12-08T06:00:00Z"
+                        last_failure_at: null
+                        reason: ""
+                        reason_params: {}
+                        disabled_at: null
+                        only_enabled_channel: true
+                        devices: []
+                      - channel: push
+                        enabled: true
+                        state: failing
+                        consecutive_failures: 3
+                        last_success_at: "2026-12-06T06:00:00Z"
+                        last_failure_at: "2026-12-08T06:00:00Z"
+                        reason: provider_unavailable
+                        reason_params: { status: 503 }
+                        disabled_at: null
+                        only_enabled_channel: false
+                        devices:
+                          - kind: web
+                            id: 7
+                            label: Fixture browser
+                            state: failing
+                            consecutive_failures: 3
+                            last_success_at: "2026-12-06T06:00:00Z"
+                            last_failure_at: "2026-12-08T06:00:00Z"
+                            reason: provider_unavailable
+                            reason_params: { status: 503 }
+                            disabled_at: null
+                empty:
+                  value:
+                    auto_disable_enabled: false
+                    failing_threshold: 3
+                    disable_threshold: 5
+                    email_bounce_handling: unavailable
+                    channels: []
   /notifications/health/reenable:
     post:
       summary: Re-enable a failing or disabled channel and send a test
@@ -14531,8 +15560,16 @@ paths:
       description: >
         Clears the channel's (or one push device's) failure state and sends a test
         through it, recording the test as its first outcome. A failed test is a
-        200 with ok:false and `error`; the state is cleared either way. For push,
-        omit target_kind/target_id to re-enable every device.
+        200 with ok:false carrying a reason class from the notification-health
+        vocabulary (reason, reason_params) so the client can translate it (issue
+        #3737); the raw Go error stays in the server log only, whatever
+        WEBHOOK_BLOCK_PRIVATE_URLS is set to. The state is cleared either way.
+        For push, omit target_kind/target_id to re-enable every device; devices
+        whose sender is not configured on the server (APNs without
+        APNS_RELAY_URL, FCM without FCM_SERVICE_ACCOUNT_FILE) are skipped and
+        record no outcome, and if every push device is skipped the test returns
+        ok:false with reason not_configured. A targeted re-enable still reports
+        not_configured for that device.
       requestBody:
         required: true
         content:
@@ -14549,7 +15586,13 @@ paths:
                 required: [ok, health]
                 properties:
                   ok: { type: boolean }
-                  error: { type: string, description: "Present only when ok is false." }
+                  reason:
+                    type: string
+                    description: "Failure reason class from the notification-health vocabulary (auth_rejected, endpoint_not_found, rate_limited, provider_unavailable, request_rejected, unreachable, blocked_address, not_configured, unknown). Present only when ok is false; clients translate it."
+                  reason_params:
+                    type: object
+                    additionalProperties: true
+                    description: "{status} for an HTTP rejection; otherwise empty. Present only when ok is false."
                   health:
                     $ref: "#/components/schemas/UserNotificationHealth"
         "400":
@@ -14643,7 +15686,7 @@ paths:
   /notifications/devices:
     get:
       summary: List the user's registered mobile push devices
-      description: M2 — platform-agnostic mobile device push registrations (FCM today, APNS accepted).
+      description: M2 — platform-agnostic mobile device push registrations. `fcm` devices are delivered when the server has an FCM service account; `apns` registrations are delivered through the operator-configured relay when `APNS_RELAY_URL` is set and reported as undeliverable otherwise (issues #3843, #3905).
       operationId: listDeviceRegistrations
       tags:
         - Notifications
@@ -14667,7 +15710,7 @@ paths:
                       $ref: "#/components/schemas/DeviceRegistrationResponse"
     post:
       summary: Register a mobile device push token
-      description: Called by the native app after the platform push service (FCM/APNS) hands out a token. Re-registering the same (client, token) reassigns the row to the calling user instead of duplicating it — the token identifies a physical app install, not a person.
+      description: Called by the native app after the platform push service (FCM/APNS) hands out a token. Re-registering the same (client, token) reassigns the row to the calling user instead of duplicating it — the token identifies a physical app install, not a person. An `apns` registration is delivered only when the operator configures `APNS_RELAY_URL`; otherwise it is stored and the admin notification health reports it as undeliverable (issue #3905).
       operationId: createDeviceRegistration
       tags:
         - Notifications
@@ -16665,6 +17708,40 @@ paths:
                     items:
                       $ref: "#/components/schemas/SystemEvent"
                   total: { type: integer }
+                required: [system_events, total]
+              examples:
+                populated:
+                  value:
+                    system_events:
+                      - id: 91
+                        created_at: "2026-12-08T06:00:00Z"
+                        occurred_at: "2026-12-08T06:00:00Z"
+                        event_type: job_completed
+                        severity: info
+                        component: scheduler
+                        operation: reminder_dispatch
+                        duration_ms: 42
+                        result: success
+                        correlation_id: job:reminder_dispatch:9f1c2c9e-8b3d-4c6a-9e2f-1a2b3c4d5e6f
+                        detail: "delivered=2"
+                      - id: 92
+                        created_at: "2026-12-08T06:05:00Z"
+                        occurred_at: "2026-12-08T06:05:00Z"
+                        event_type: notification_failed
+                        severity: warn
+                        component: notification
+                        operation: push_delivery
+                        duration_ms: 250
+                        result: failure
+                        correlation_id: job:reminder_dispatch:9f1c2c9e-8b3d-4c6a-9e2f-1a2b3c4d5e6f
+                        error: provider unavailable
+                        detail: "channel=push"
+                        user_id: 1
+                    total: 2
+                empty:
+                  value:
+                    system_events: []
+                    total: 0
         "400":
           description: Invalid since/until timestamp.
           content:
@@ -17658,6 +18735,27 @@ components:
         carddav-scoped token is rejected with 403 (only `full`-scope tokens
         work); API tokens are rejected on every /admin path entirely.
   parameters:
+    IncludePetBirthdays:
+      name: include_pets
+      in: query
+      required: false
+      schema: { type: boolean, default: false }
+      description: >
+        When `true`, upcoming birthdays also include one derived item per live
+        pet entity with a birth month and day (issue #3839): `type`/`kind`
+        `pet`, `entity_id`, `next_date` and, when the birth year is known,
+        `age`. Pets are derived at read time (nothing is stored), omitted once
+        a death date is set, filtered by the birthday filter through their
+        contact links, and counted in the same cap as contacts. Opt-in so
+        clients that key every item by `contact_id` never see a pet item.
+    IncludeSensitivePetBirthdays:
+      name: include_sensitive
+      in: query
+      required: false
+      schema: { type: boolean, default: false }
+      description: >
+        With `include_pets=true`, also lists `private` and `secret` pets
+        (omitted by default). Has no effect on contact items.
     ViewerTimezone:
       name: tz
       in: query
@@ -17973,7 +19071,7 @@ components:
         username: { type: string, minLength: 1, maxLength: 50 }
         email: { type: string, format: email }
         password: { type: string, minLength: 8, example: "correct-horse-battery-staple-9" }
-        language: { type: string, enum: [en, de, it, es, fr] }
+        language: { type: string, enum: [en, de, it, es, fr, nl] }
     LoginInput:
       type: object
       properties:
@@ -18002,9 +19100,10 @@ components:
           description: "A 6-digit TOTP code or a recovery code (XXXXX-XXXXX-XXXXX)."
     WebAuthnRegisterBeginInput:
       type: object
-      description: "`code` / `assertion` are required once the account already holds a second factor (issue #1337); at most one is used."
+      description: "`current_password` is required outside the post-login window; `code` / `assertion` are required as well once the account already holds a second factor (issue #1337); at most one of those is used."
       properties:
         name: { type: string, maxLength: 100, description: "User-supplied label, e.g. YubiKey." }
+        current_password: { type: string, description: "The account password (re-authentication)." }
         code: { type: string, description: "A TOTP code or a recovery code." }
         assertion:
           type: object
@@ -18142,7 +19241,7 @@ components:
       type: object
       required: [language]
       properties:
-        language: { type: string, enum: [en, de, it, es, fr] }
+        language: { type: string, enum: [en, de, it, es, fr, nl] }
     UpdateDateFormatInput:
       type: object
       required: [date_format]
@@ -18347,6 +19446,18 @@ components:
               type: array
               items: { type: string }
               description: Ordered favourite ISO 3166-1 alpha-2 country codes for the pickers (issue #3206); empty, never null.
+    BirthdayFilter:
+      type: object
+      required: [mode, circle_ids]
+      properties:
+        mode:
+          type: string
+          enum: [all, include, exclude]
+          example: exclude
+        circle_ids:
+          type: array
+          items: { type: string, format: uuid }
+          example: ["3f2c1f9e-3b0c-4a41-8a43-0c2a3c9d9a11"]
     CardDAVSyncScopeInput:
       type: object
       required: [mode]
@@ -19231,14 +20342,21 @@ components:
         sensitivity: { type: string, enum: [normal, private, secret], description: "Empty means normal." }
     Birthday:
       type: object
-      description: One upcoming contact birthday.
+      description: >
+        One upcoming birthday: a contact's, or (only with `include_pets=true`,
+        issue #3839) a pet entity's. The pet-only fields are absent on a
+        contact item.
       required: [type, name, birthday, contact_id]
       properties:
-        type: { type: string, enum: [contact], description: "Always \"contact\" (models.Birthday)." }
+        type: { type: string, enum: [contact, pet], description: "\"contact\", or \"pet\" for a derived pet item." }
         name: { type: string }
         birthday: { type: string, description: "ISO YYYY-MM-DD." }
         photo_thumbnail: { type: string }
-        contact_id: { type: integer }
+        contact_id: { type: integer, description: "0 on a pet item." }
+        kind: { type: string, enum: [pet], description: "Pet items only." }
+        entity_id: { type: string, description: "Pet items only: the pet entity's id." }
+        next_date: { type: string, description: "Pet items only: next occurrence, ISO YYYY-MM-DD (a 29 Feb birth in a non-leap year is 1 March, ADR 0015)." }
+        age: { type: integer, description: "Pet items only: age on next_date; present only when the birth year is known." }
 
     # --- Duplicate scan (T93) ---
     DuplicatePair:
@@ -19309,6 +20427,7 @@ components:
           $ref: "#/components/schemas/ContactMergeResolution"
         association_counts:
           $ref: "#/components/schemas/ContactMergeAssociationCounts"
+      required: [keep_id, merge_id, resolution, association_counts]
     ContactMergeResolution:
       type: object
       properties:
@@ -19340,6 +20459,7 @@ components:
         field_value_conflicts:
           type: array
           items: { $ref: "#/components/schemas/ContactMergeFieldConflict" }
+      required: [emails, phones, addresses, urls, impps, circles, resolved_scalars, conflicts, field_value_conflicts]
     ContactMergeFieldConflict:
       type: object
       properties:
@@ -19347,6 +20467,7 @@ components:
         label: { type: string }
         keeper_value: { type: string }
         loser_value: { type: string }
+      required: [field, label, keeper_value, loser_value]
     ContactMergeAssociationCounts:
       type: object
       properties:
@@ -19369,6 +20490,9 @@ components:
         cadence_policies: { type: integer, description: "0 or 1 -- at most one per contact." }
         reach_out_suggestions: { type: integer, description: "Issue #177." }
         data_decay_policies: { type: integer, description: "Issue #352. 0 or 1 -- at most one per contact." }
+        conversation_agenda_items: { type: integer, description: "Agenda items keyed to the loser (re-pointed)." }
+        gift_items: { type: integer, description: "Gift records keyed to the loser (re-pointed)." }
+      required: [notes, activities, reminders, reminder_completions, relationship_edges, household_memberships, circle_memberships, tags, life_events, life_event_references, conversation_agenda_items, gift_items, field_values, contact_sync_links, attachments, preferences, external_identities, external_activities, cadence_policies, reach_out_suggestions, data_decay_policies]
 
     # --- Notes / Activities / Reminders (gorm.Model PascalCase identity) ---
     Note:
@@ -19700,6 +20824,7 @@ components:
         contact_display_name: { type: string }
         status: { type: string, enum: [pending, accepted, declined] }
         responded_at: { type: string, format: date-time, nullable: true }
+      required: [id, created_at, updated_at, from_user_id, to_user_id, contact_display_name, status]
     ContactShareListResponse:
       type: object
       properties:
@@ -19714,6 +20839,7 @@ components:
         total: { type: integer }
         next_cursor: { type: string }
         limit: { type: integer }
+      required: [contact_shares, usernames, total, next_cursor, limit]
     ShareGrantInput:
       type: object
       required: [to_user_id, entity_type, entity_id]
@@ -19995,6 +21121,68 @@ components:
           type: array
           minItems: 2
           items: { type: string, format: uuid }
+    ApplyHouseholdAddressInput:
+      type: object
+      properties:
+        mode:
+          type: string
+          enum: [fill_empty, replace_home]
+          default: fill_empty
+        member_vcard_uids:
+          type: array
+          items: { type: string, format: uuid }
+        dry_run:
+          type: boolean
+          default: false
+        acknowledge_sensitive:
+          type: boolean
+          default: false
+        member_revisions:
+          type: object
+          description: >
+            Map of member vCard UID to the `revision` (contact ETag) returned by
+            the preview. On a confirming call (`dry_run: false`) only members
+            whose current revision equals the supplied value are written; a
+            missing entry counts as a mismatch and yields `skipped_stale`, so a
+            confirming call without `member_revisions` writes nothing. Members
+            that would not be written (`unchanged`, `skipped_*`) need no entry;
+            unknown UIDs are ignored. Ignored when `dry_run` is true.
+          additionalProperties:
+            type: string
+    ApplyHouseholdAddressSensitiveSource:
+      type: object
+      required: [triggered, member_vcard_uids]
+      properties:
+        triggered: { type: boolean }
+        member_vcard_uids:
+          type: array
+          items: { type: string, format: uuid }
+    ApplyHouseholdAddressMember:
+      type: object
+      required: [member_vcard_uid, outcome, revision]
+      properties:
+        member_vcard_uid: { type: string, format: uuid }
+        outcome:
+          type: string
+          enum: [added, replaced, unchanged, skipped_has_home, skipped_stale, skipped_not_current, skipped_pet, failed]
+        revision:
+          type: string
+          description: The contact's ETag (post-write for added/replaced; current otherwise), for the client to echo/display.
+        previous_address:
+          $ref: "#/components/schemas/Address"
+        reason_code: { type: string }
+    ApplyHouseholdAddressResponse:
+      type: object
+      required: [dry_run, mode, sensitive_source, members]
+      properties:
+        dry_run: { type: boolean }
+        mode: { type: string, enum: [fill_empty, replace_home] }
+        sensitive_source:
+          $ref: "#/components/schemas/ApplyHouseholdAddressSensitiveSource"
+        members:
+          type: array
+          items:
+            $ref: "#/components/schemas/ApplyHouseholdAddressMember"
     ContactAddressSuggestion:
       type: object
       description: >
@@ -20052,6 +21240,7 @@ components:
         error: { type: string, description: "Sanitized, length-capped error string on the failure path" }
         detail: { type: string, description: "Bounded low-cardinality context (counts, subsystem names) — never a contact id or raw URL" }
         user_id: { type: integer, nullable: true, description: "The acting user when attributable; absent for background work" }
+      required: [id, created_at, occurred_at, event_type, severity, component, correlation_id]
     SubsystemHealth:
       type: object
       description: >
@@ -20140,18 +21329,24 @@ components:
         email, or no user for the push-style channels, has nothing set up),
         `failing` (configured, but the most recent delivery attempt failed),
         and `no_devices` (push is provisioned but no browser subscription or
-        mobile device can currently receive), alongside `healthy`.
+        mobile device can currently receive), alongside `healthy`. For push,
+        `fcm_configured` / `apns_configured` report the configured mobile
+        senders, and `undeliverable_device_count` reports registered mobile
+        devices whose client has no configured sender (APNs without a relay,
+        or FCM without a service account).
       properties:
         channel: { type: string, enum: [email, ntfy, gotify, push], description: "The notification channel wire name, in dispatch order" }
         status:
           type: string
           enum: [unconfigured, no_devices, healthy, failing]
           description: "unconfigured = nothing to deliver on; no_devices = push provisioned but no endpoint registered; healthy = configured and the last terminal delivery succeeded; failing = configured and the last terminal delivery failed"
-        configured: { type: boolean, description: "The channel can be dispatched at all (server mailer for email; at least one user's connection settings for ntfy/Gotify; VAPID keys / FCM service account for push)" }
+        configured: { type: boolean, description: "The channel can be dispatched at all (server mailer for email; at least one user's connection settings for ntfy/Gotify; VAPID keys / FCM service account / APNs relay for push)" }
         reachable: { type: boolean, description: "True exactly when status is healthy — the other statuses are each a different reason the channel cannot deliver right now" }
         enabled_user_count: { type: integer, description: "Number of users for whom the channel is actually on (per-user toggle + usable per-user config)" }
-        device_count: { type: integer, description: "Currently-receivable push endpoints (web subscriptions + FCM devices when FCM is configured); 0 for non-push channels" }
+        device_count: { type: integer, description: "Currently-receivable push endpoints (web subscriptions + FCM devices when FCM is configured + APNs devices when the relay is configured); 0 for non-push channels" }
+        undeliverable_device_count: { type: integer, description: "Push-only: registered mobile devices whose client has no configured sender right now (APNs registrations without a relay, FCM devices without a service account); 0 for non-push channels" }
         fcm_configured: { type: boolean, description: "Push-only: the server has an FCM service account file (M2); false for non-push channels" }
+        apns_configured: { type: boolean, description: "Push-only: the server has an APNs relay URL configured (issue #3905); false for non-push channels" }
         last_attempt_at: { type: string, format: date-time, nullable: true, description: "Most recent terminal delivery (sent or failed)" }
         last_sent_at: { type: string, format: date-time, nullable: true, description: "Most recent successful delivery" }
         last_failed_at: { type: string, format: date-time, nullable: true, description: "Most recent failed delivery" }
@@ -20159,6 +21354,7 @@ components:
         last_error: { type: string, description: "Length-capped error of the most recent failed delivery; empty unless status is failing" }
         attempted_count: { type: integer, description: "Terminal delivery attempts (sent + failed); pending rows are not attempts" }
         delivered_count: { type: integer, description: "Successfully-delivered rows" }
+      required: [channel, status, configured, reachable, enabled_user_count, device_count, undeliverable_device_count, fcm_configured, apns_configured, last_attempt_at, last_sent_at, last_failed_at, consecutive_failures, last_error, attempted_count, delivered_count]
     DiagnosticCheck:
       type: object
       description: >
@@ -20473,7 +21669,7 @@ components:
       properties:
         id: { type: integer }
         created_at: { type: string, format: date-time }
-        entity_type: { type: string, enum: [contact, note, activity, life_event, gift, circle, tag, household, reminder, field_definition, share_grant, user, auth, api_token, feed] }
+        entity_type: { type: string, enum: [contact, note, activity, life_event, gift, circle, tag, household, reminder, field_definition, share_grant, contact_share, user, auth, api_token, feed, device_auth] }
         entity_id: { type: string }
         operation: { type: string, enum: [create, update, delete, login, login_failed, register, password_change, password_reset, password_reset_requested, totp_enable, totp_disable, recovery_regenerate, revoke, role_change, two_factor_admin_reset, webauthn_register, webauthn_revoke, restore, purge, accept, decline, expire, reconfirm, retire] }
         before_snapshot: { type: string, description: "Redacted JSON of the pre-update/pre-delete state (empty for creates)" }
@@ -21158,6 +22354,49 @@ components:
           items: { type: string, format: uuid }
           description: The caller's full set of LinkFieldType IDs in the desired display order.
 
+    # --- Saved contact-list views (issue #3835) ---
+    SavedContactView:
+      type: object
+      description: >
+        A named, per-user combination of contact-list filters and sort order.
+        Stored server-side so it follows the user across devices.
+      required: [id, created_at, updated_at, name, search, circle_id, circle_name, favorites, has_contact_info, include_archived, sort, order]
+      properties:
+        id: { type: string, format: uuid }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+        name: { type: string }
+        search: { type: string }
+        circle_id: { type: string, format: uuid, nullable: true }
+        circle_name:
+          type: string
+          nullable: true
+          description: >
+            Current name of the circle in circle_id. Null when the view has no
+            circle or the circle no longer exists.
+        favorites: { type: boolean }
+        has_contact_info: { type: boolean }
+        include_archived: { type: boolean }
+        sort: { type: string, enum: [name, updated_at] }
+        order: { type: string, enum: [asc, desc] }
+    SavedContactViewInput:
+      type: object
+      required: [name, sort, order]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 100 }
+        search: { type: string, maxLength: 256 }
+        circle_id: { type: string, maxLength: 64, nullable: true }
+        favorites: { type: boolean }
+        has_contact_info: { type: boolean }
+        include_archived: { type: boolean }
+        sort: { type: string, enum: [name, updated_at] }
+        order: { type: string, enum: [asc, desc] }
+    SavedContactViewRenameInput:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 100 }
+
     # --- Conversation agenda (T21) ---
     ConversationAgenda:
       type: object
@@ -21459,6 +22698,13 @@ components:
         deleted:
           type: boolean
           description: T17 change-feed tombstone marker; only true via ?since=.
+        attendees:
+          type: array
+          description: >
+            Present only on GET /occasion-events?include=attendees (ADR 0048);
+            always an array (possibly empty) when the expansion is requested.
+          items:
+            $ref: "#/components/schemas/OccasionEventAttendeeView"
 
     OccasionEventInput:
       type: object
@@ -22151,9 +23397,15 @@ components:
       description: >
         Breaking-change migration request. `mapping` keys are the old value's
         string form (strings unquoted, other scalars as JSON text); values are
-        the raw JSON value to write under the new definition. A value absent
-        from the mapping is attempted unchanged; values that do not validate
-        under the new definition are reported as dropped.
+        the raw JSON value to write under the new definition. A whole-value
+        mapping wins over coercion. Without one, a value is copied unchanged
+        where possible, or losslessly coerced: list elements are mapped
+        individually, a scalar becomes a one-element list under a multi
+        definition, a one-element list becomes its element under a single
+        definition, and a number/boolean becomes JSON text under a string/text
+        definition. Values that still do not validate are reported as dropped;
+        a multi-to-single change drops lists without exactly one element with
+        reason `multiple_values`.
       properties:
         new_definition:
           $ref: "#/components/schemas/FieldDefinitionInput"
@@ -22266,7 +23518,8 @@ components:
         last_run_duration_ms: { type: integer, nullable: true, description: "Wall-clock duration of the last run." }
         last_run_stats: { type: object, additionalProperties: { type: integer }, description: "Last run's counter tallies (created/updated/skipped, plus archived for contacts). {} before the first run." }
         terminal_failure_at: { type: string, format: date-time, nullable: true, description: "INT-04 (#467): non-null once the sync has hit a permanent error (revoked credentials, remote deleted) and the scheduler has stopped retrying it. Frozen at entry — it is 'when did this stop working'. Cleared by any success or a subscription edit." }
-        terminal_reason: { type: string, description: "Failure-mode slug behind terminal_failure_at (auth-expiry, authz-revoked, remote-resource-deleted); empty when not terminal." }
+        terminal_reason: { type: string, description: "Failure-mode slug behind terminal_failure_at (auth-expiry, authz-revoked, remote-resource-deleted, or redirected when the server moved the collection with a 301/302/303); empty when not terminal." }
+        terminal_reason_params: { type: object, additionalProperties: { type: string }, description: "Message parameters for terminal_reason (issue #3451). For redirected: {url} is the address the server redirected to (userinfo removed), absent when the server sent no usable Location. {} otherwise." }
     ContactSubscriptionInput:
       type: object
       required: [name, url]
@@ -22303,7 +23556,8 @@ components:
         last_run_duration_ms: { type: integer, nullable: true, description: "Wall-clock duration of the last run." }
         last_run_stats: { type: object, additionalProperties: { type: integer }, description: "Last run's counter tallies (created/updated/archived/skipped). {} before the first run." }
         terminal_failure_at: { type: string, format: date-time, nullable: true, description: "INT-04 (#467): non-null once the sync has hit a permanent error (revoked credentials, remote deleted). Frozen at entry. Cleared by any success or a subscription edit." }
-        terminal_reason: { type: string, description: "Failure-mode slug behind terminal_failure_at (auth-expiry, authz-revoked, remote-resource-deleted); empty when not terminal." }
+        terminal_reason: { type: string, description: "Failure-mode slug behind terminal_failure_at (auth-expiry, authz-revoked, remote-resource-deleted, or redirected when the server moved the collection with a 301/302/303); empty when not terminal." }
+        terminal_reason_params: { type: object, additionalProperties: { type: string }, description: "Message parameters for terminal_reason (issue #3451). For redirected: {url} is the address the server redirected to (userinfo removed), absent when the server sent no usable Location. {} otherwise." }
         pending_conflicts: { type: integer, description: "Unreviewed local edits this subscription's syncs have overwritten (issue #395). Contacts only." }
     DAVPasswordPolicyInput:
       type: object
@@ -22332,7 +23586,7 @@ components:
         last_used_at: { type: string, format: date-time, nullable: true }
         revoked_at: { type: string, format: date-time, nullable: true }
         expires_at: { type: string, format: date-time, nullable: true }
-        scope: { type: string, deprecated: true, description: "**Deprecated; removed in v2.0.0** (issues #2887, #2023). Legacy single-scope view: full, carddav, or custom. Use scopes instead. Every list/create/rotate response that carries this field also sends the RFC 8594 Deprecation and Sunset headers." }
+        scope: { type: string, enum: [full, carddav, custom], deprecated: true, description: "**Deprecated; removed in v2.0.0** (issues #2887, #2023). Legacy single-scope view: full, carddav, or custom. Use scopes instead. Every list/create/rotate response that carries this field also sends the RFC 8594 Deprecation and Sunset headers." }
         scopes:
           type: array
           items: { type: string, enum: [carddav, caldav, api:read, api:write, mcp] }
@@ -22387,6 +23641,8 @@ components:
       type: object
       properties:
         label: { type: string, maxLength: 100, description: "A free-form device name shown in the management list so the user can recognise it." }
+        current_password: { type: string, maxLength: 1024, description: "The account password (re-authentication); required outside the post-login window." }
+        code: { type: string, maxLength: 64, description: "A TOTP or recovery code; required with current_password when the account has TOTP on." }
     DeviceGrantResponse:
       type: object
       properties:
@@ -22401,6 +23657,106 @@ components:
         - type: object
           properties:
             token: { type: string, description: "The plaintext device grant, shown exactly once at enrollment. Never returned again." }
+    DeviceAuthStartInput:
+      type: object
+      description: >
+        RFC 8628 §3.1 device authorization request, sent form-encoded
+        (application/x-www-form-urlencoded) or as the equivalent JSON object.
+        A repeated parameter is invalid_request; an empty one counts as
+        omitted; an unknown one is ignored.
+      required: [client_id]
+      properties:
+        client_id: { type: string, maxLength: 100, description: "REQUIRED. The public client identifier (printable ASCII). There is no client registry; the token request must send the same value." }
+        scope: { type: string, maxLength: 200, description: "Space-delimited API-token scopes (carddav, caldav, api:read, api:write, mcp). Omitted or empty requests all of them; an unknown value is invalid_scope." }
+        name: { type: string, maxLength: 100, description: "Extension parameter: the label the approver sees (\"Pixel 8a\") and the minted token's name. Defaults to client_id." }
+        client_secret: { type: string, maxLength: 1024, description: "Not supported: these are public clients, so any value is invalid_client (401)." }
+    DeviceAuthStartResponse:
+      type: object
+      required: [device_code, user_code, verification_uri, verification_uri_complete, expires_in, interval]
+      properties:
+        device_code: { type: string, description: "The client's polling secret (32 random bytes, base64url). Shown once; keep it private." }
+        user_code: { type: string, pattern: "^[BCDFGHJKLMNPQRSTVWXZ]{4}-[BCDFGHJKLMNPQRSTVWXZ]{4}$", description: "What the user types on the approval screen. Case, spaces and dashes are ignored when typed." }
+        verification_uri: { type: string, format: uri, description: "The web approval screen (FRONTEND_URL + /device)." }
+        verification_uri_complete: { type: string, format: uri, description: "verification_uri with the user_code prefilled, for a QR code or a link. The user still confirms the code on the screen." }
+        expires_in: { type: integer, description: "Seconds until the flow expires (600)." }
+        interval: { type: integer, description: "Minimum seconds between polls (5)." }
+    DeviceAuthTokenInput:
+      type: object
+      description: >
+        RFC 8628 §3.4 device access token request, form-encoded or the
+        equivalent JSON object. All three parameters are required; a missing
+        one is invalid_request naming it.
+      required: [grant_type, device_code, client_id]
+      properties:
+        grant_type: { type: string, maxLength: 200, enum: ["urn:ietf:params:oauth:grant-type:device_code"], description: "Any other value is unsupported_grant_type." }
+        device_code: { type: string, maxLength: 128 }
+        client_id: { type: string, maxLength: 100, description: "Must equal the client_id the flow was started with, else invalid_grant." }
+        client_secret: { type: string, maxLength: 1024, description: "Not supported: any value is invalid_client (401)." }
+    DeviceAuthTokenResponse:
+      type: object
+      description: RFC 6749 §5.1 access token response; token_id and scopes are extension members.
+      required: [access_token, token_type, expires_in, scope, token_id, scopes]
+      properties:
+        access_token: { type: string, description: "The API token (mycorrhizal_ prefix). Shown only here, once; send it as `Authorization: Bearer`." }
+        token_type: { type: string, enum: [Bearer] }
+        expires_in: { type: integer, format: int64, description: "Seconds until the token expires." }
+        scope: { type: string, description: "The granted scopes, space-delimited." }
+        token_id: { type: integer, description: "The ApiToken id it is listed and revoked under." }
+        scopes: { type: array, items: { type: string }, description: "The granted scopes as an array." }
+    OAuthAuthorizationServerMetadata:
+      type: object
+      description: RFC 8414 §2 Authorization Server Metadata, limited to the RFC 8628 device authorization grant.
+      required: [issuer, device_authorization_endpoint, token_endpoint, grant_types_supported, response_types_supported, token_endpoint_auth_methods_supported, scopes_supported]
+      properties:
+        issuer: { type: string, format: uri, description: "FRONTEND_URL's https origin." }
+        device_authorization_endpoint: { type: string, format: uri }
+        token_endpoint: { type: string, format: uri }
+        grant_types_supported: { type: array, items: { type: string, enum: ["urn:ietf:params:oauth:grant-type:device_code"] } }
+        response_types_supported: { type: array, maxItems: 0, items: { type: string }, description: "Always empty: there is no authorization endpoint." }
+        token_endpoint_auth_methods_supported: { type: array, items: { type: string, enum: ["none"] } }
+        scopes_supported: { type: array, items: { type: string } }
+    DeviceAuthOAuthError:
+      type: object
+      description: >
+        RFC 6749 §5.2 error response, returned by POST /device-auth and POST
+        /device-auth/token instead of the API's error envelope. reason_code and
+        reason_params are extension members carrying the translatable reason.
+      required: [error, error_description, reason_code, reason_params]
+      properties:
+        error:
+          type: string
+          enum: [invalid_request, invalid_client, invalid_scope, unsupported_grant_type, invalid_grant, authorization_pending, slow_down, access_denied, expired_token]
+        error_description: { type: string }
+        reason_code: { type: string }
+        reason_params: { type: object, additionalProperties: true, description: "field (invalid_request), scope (invalid_scope) or interval (slow_down, the raised interval in seconds); otherwise empty." }
+    DeviceAuthVerifyInput:
+      type: object
+      required: [user_code]
+      properties:
+        user_code: { type: string, maxLength: 32 }
+    DeviceAuthVerifyResponse:
+      type: object
+      required: [name, client_id, scopes, created_at, expires_at]
+      properties:
+        name: { type: string }
+        client_id: { type: string }
+        scopes: { type: array, items: { type: string }, description: "The API-token scopes the device asked for; approving grants exactly these." }
+        created_at: { type: string, format: date-time }
+        expires_at: { type: string, format: date-time }
+    DeviceAuthApproveInput:
+      type: object
+      required: [user_code, decision]
+      properties:
+        user_code: { type: string, maxLength: 32 }
+        decision: { type: string, enum: [approve, deny] }
+        current_password: { type: string, maxLength: 1024, description: "Required to approve (not to deny), except for OIDC-provisioned accounts." }
+        code: { type: string, maxLength: 64, description: "A live TOTP or recovery code; required to approve when the account has TOTP on." }
+    DeviceAuthApproveResponse:
+      type: object
+      required: [status, name]
+      properties:
+        status: { type: string, enum: [approved, denied] }
+        name: { type: string }
     DeviceGrantSessionInput:
       type: object
       required: [device_token]
@@ -22514,13 +23870,13 @@ components:
       required: [channel]
       properties:
         channel: { type: string, enum: [email, ntfy, gotify, push] }
-        target_kind: { type: string, enum: [web, fcm], description: "Push only: the device kind. Give together with target_id." }
-        target_id: { type: integer, description: "Push only: the push subscription (web) or device registration (fcm) id." }
+        target_kind: { type: string, enum: [web, fcm, apns], description: "Push only: the device kind. Give together with target_id." }
+        target_id: { type: integer, description: "Push only: the push subscription (web) or device registration (fcm/apns) id." }
     NotificationDeviceHealth:
       type: object
       required: [kind, id, label, state, consecutive_failures, last_success_at, last_failure_at, reason, reason_params, disabled_at]
       properties:
-        kind: { type: string, enum: [web, fcm] }
+        kind: { type: string, enum: [web, fcm, apns] }
         id: { type: integer }
         label: { type: string, description: "The user-chosen device label" }
         state: { type: string, enum: [ok, failing, disabled] }
@@ -22544,7 +23900,7 @@ components:
         reason_params: { type: object, additionalProperties: true }
         disabled_at: { type: string, format: date-time, nullable: true }
         only_enabled_channel: { type: boolean, description: "Email only: no other usable channel exists, so a failing email is warned about but never auto-disabled" }
-        devices: { type: array, items: { $ref: "#/components/schemas/NotificationDeviceHealth" }, description: "Push only: one row per web subscription and FCM device; empty otherwise" }
+        devices: { type: array, items: { $ref: "#/components/schemas/NotificationDeviceHealth" }, description: "Push only: one row per web subscription and mobile FCM/APNs device; empty otherwise" }
     McpCallResult:
       type: string
       enum: [succeeded, refused, invalid, error, interrupted]
@@ -22621,14 +23977,14 @@ components:
       required: [token, client]
       properties:
         token: { type: string, maxLength: 1024, description: "The platform push service's device token (FCM registration token, or an APNS device token)." }
-        client: { type: string, enum: [fcm, apns] }
+        client: { type: string, enum: [fcm, apns], description: "fcm is delivered when the server has an FCM service account; apns is delivered through the operator-run relay when APNS_RELAY_URL is configured and reported as undeliverable otherwise." }
         device_label: { type: string, maxLength: 200 }
     DeviceRegistrationResponse:
       type: object
       properties:
         id: { type: integer }
         token: { type: string }
-        client: { type: string, enum: [fcm, apns] }
+        client: { type: string, enum: [fcm, apns], description: "fcm is delivered when configured; apns is delivered when an APNs relay is configured and reported undeliverable otherwise." }
         device_label: { type: string }
         created_at: { type: string, format: date-time }
 
@@ -22685,6 +24041,7 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/GraphChain"
+      required: [from_vcard_uid, from_name, depth, chains]
     GraphChain:
       type: object
       description: >
@@ -22692,6 +24049,7 @@ components:
         anchor. Steps[0] is the first hop away from the anchor; each step's
         relation is what the NEXT contact is to the PREVIOUS.
       properties:
+        target_id: { type: integer, description: "The target contact's numeric id (alongside its stable VCardUID)." }
         target_vcard_uid: { type: string, format: uuid }
         target_name: { type: string }
         depth: { type: integer }
@@ -22702,12 +24060,15 @@ components:
         health_score: { type: integer, nullable: true, description: "Issue #383 relationship health score, 0-100." }
         health_band: { type: string, enum: [moss, chanterelle, russula] }
         deceased: { type: boolean, description: "Issue #1193: true when the target contact records a death anniversary (Card.Anniversaries[kind=death])." }
+      required: [target_id, target_vcard_uid, target_name, depth, steps]
     GraphChainStep:
       type: object
       properties:
+        contact_id: { type: integer, description: "The step contact's numeric id." }
         contact_vcard_uid: { type: string, format: uuid }
         contact_name: { type: string }
         relation: { type: string, description: "Display relation token (inverse already applied when the hop walked against the stored edge direction)." }
+      required: [contact_id, contact_vcard_uid, contact_name, relation]
     SearchResult:
       type: object
       description: Grouped full-text search results (T11).
@@ -22798,6 +24159,7 @@ components:
         excerpt:
           type: string
           description: Short excerpt of the matching value (at most 160 characters). Present only when matched_field_sensitivity is `normal`; never for a private match.
+      required: [id, uid, firstname, lastname, nickname, fn, primary_email, primary_phone, birthday, org, photo, archived]
     SearchNoteHit:
       type: object
       description: A matched note with its owning contact's name and a snippet.
@@ -23080,7 +24442,7 @@ components:
     ImportAddedValue:
       type: object
       properties:
-        kind: { type: string, description: "One of email, phone, address, url, impp." }
+        kind: { type: string, description: "One of email, phone, address, url, impp, online_service." }
         value: { type: string, description: "Display rendering of the appended entry." }
     ImportRecordsRequest:
       type: object

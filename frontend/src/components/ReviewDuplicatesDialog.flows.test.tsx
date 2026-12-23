@@ -159,6 +159,49 @@ test('a failed dismiss keeps the pair and drops its focus request', async () => 
   expect(document.activeElement).not.toBe(screen.getByText('Review duplicates'));
 });
 
+test('a failed dismiss restores focus to the re-enabled button (#3908)', async () => {
+  // Browsers blur a focused control the moment it is disabled; jsdom 31 does
+  // the same asynchronously, on its ~16.7ms rendering-update interval. The
+  // disable window must span one of those ticks for the restore to be
+  // observable, so the failed response is held back until the blur has
+  // actually happened — otherwise a fast machine never sees it (the race
+  // behind the 2026-12-20 Stryker auth-leg dry-run failure).
+  let releaseDismiss: (status: number) => void = () => {};
+  const dismissed = new Promise<number>((resolve) => {
+    releaseDismiss = resolve;
+  });
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string) => {
+      if (url.includes('/contacts/duplicates/dismiss')) {
+        const status = await dismissed;
+        return json(status, { error: 'boom', code: 'INTERNAL_ERROR' });
+      }
+      if (url.includes('/contacts/duplicates')) {
+        return json(200, pairsResponse([pair()]));
+      }
+      throw new Error(`unexpected fetch: ${url}`);
+    }),
+  );
+  renderDialog();
+  await screen.findByText('Alice Adams');
+  vi.spyOn(window, 'confirm').mockReturnValue(true);
+  const button = screen.getByRole('button', { name: 'Not a duplicate' });
+  button.focus();
+
+  fireEvent.click(button);
+
+  await waitFor(() => expect(button).toBeDisabled());
+  await waitFor(() => expect(document.activeElement).not.toBe(button));
+
+  releaseDismiss(500);
+  await waitFor(() => expect(button).not.toBeDisabled());
+  // The failed dismiss keeps the pair, so keyboard focus returns to it
+  // instead of staying wherever the blur left it.
+  expect(document.activeElement).toBe(button);
+  expect(screen.getByText('Alice Adams')).toBeInTheDocument();
+});
+
 test('closing the merge dialog returns to the list without a re-scan', async () => {
   const calls = mockFetch(() => [pair()]);
   renderDialog();

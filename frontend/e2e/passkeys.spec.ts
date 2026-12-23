@@ -60,7 +60,7 @@ test.describe('Passkeys', () => {
       });
 
       // --- register ---
-      await page.goto('/settings');
+      await page.goto('/settings/account');
       await waitForLoading(page);
       const card = page.locator('.MuiCard-root').filter({
         has: page.getByRole('heading', { name: 'Passkeys' }),
@@ -68,6 +68,11 @@ test.describe('Passkeys', () => {
       await expect(card.getByText('No passkeys yet.')).toBeVisible();
       await card.getByLabel('Passkey name (optional)').fill('E2E Laptop');
       await card.getByRole('button', { name: 'Add a passkey' }).click();
+
+      // Adding a passkey from Settings re-authenticates with the password (#3557).
+      const reauth = page.getByRole('dialog', { name: "Confirm it's you" });
+      await reauth.getByLabel(/current password/i).fill(user.password);
+      await reauth.getByRole('button', { name: 'Verify and continue' }).click();
 
       // The first second factor mints one-time recovery codes.
       const recovery = page.getByRole('dialog').filter({ hasText: 'Recovery codes' });
@@ -104,7 +109,7 @@ test.describe('Passkeys', () => {
       });
 
       // --- failure: removal with a wrong code is refused, the passkey stays ---
-      await page.goto('/settings');
+      await page.goto('/settings/account');
       await waitForLoading(page);
       await card.getByRole('button', { name: 'Remove passkey E2E Laptop' }).click();
       const removeDialog = page.getByRole('dialog', { name: 'Remove passkey' });

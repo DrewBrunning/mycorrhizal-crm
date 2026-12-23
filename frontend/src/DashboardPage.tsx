@@ -1,3 +1,4 @@
+import { mdiCalendarPlus } from '@mdi/js';
 import CakeIcon from '@mui/icons-material/Cake';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import EmailIcon from '@mui/icons-material/Email';
@@ -18,6 +19,7 @@ import {
   IconButton,
   Popover,
   Stack,
+  SvgIcon,
   Tooltip,
   Typography,
 } from '@mui/material';
@@ -25,6 +27,7 @@ import { alpha } from '@mui/material/styles';
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router';
+import { createActivity } from './api/activities';
 import type { OverdueCadence } from './api/cadencePolicies';
 import {
   type ContactSyncConflict,
@@ -42,6 +45,7 @@ import type { OverdueDataDecayPolicy } from './api/dataDecayPolicies';
 import { getUpcomingOccasions, type UpcomingOccasion } from './api/occasionObligations';
 import { dismissReachOutSuggestion, type ReachOutSuggestion } from './api/reachOutSuggestions';
 import { completeReminder, getUpcomingReminders, skipReminder } from './api/reminders';
+import AddActivityDialog from './components/AddActivityDialog';
 import ContactAvatar from './components/ContactAvatar';
 import DataDecayOverdueList from './components/DataDecayOverdueList';
 import FormattedDate from './components/FormattedDate';
@@ -55,12 +59,14 @@ import UpcomingOccasionsWidget from './components/UpcomingOccasionsWidget';
 import { useDateFormat } from './DateFormatProvider';
 import { useCircles } from './hooks/useCircles';
 import { useDocumentTitle } from './hooks/useDocumentTitle';
+import { activityWireDates, endDateFieldError } from './utils/activityRange';
 import { upcomingBirthdayAge } from './utils/birthdayAge';
 import { dashboardGridSx } from './utils/dashboardGrid';
-import { handleError, handleFetchError } from './utils/errorHandler';
+import { getErrorMessage, handleError, handleFetchError } from './utils/errorHandler';
 import { itemLabel } from './utils/itemLabel';
 import { isBeforeLocalToday } from './utils/localDate';
 import { reminderTitle } from './utils/reminderTitle';
+import { UserFacingError } from './utils/userFacingError';
 
 // Mirrors backend controllers.DashboardSectionLimit (issue #1791) -- keep in
 // sync. Used only to re-cap a block the page refetches from an uncapped
@@ -115,7 +121,68 @@ function StayInTouchReason({
   );
 }
 
+// Issue #3809: a quick "add activity" button on a dashboard contact card. It is a
+// sibling of the card link (a button inside an anchor is invalid), revealed on
+// hover/focus and always visible on touch devices.
+const quickAddWrapperSx = {
+  position: 'relative',
+  '&:hover .quick-add, &:focus-within .quick-add': { opacity: 1 },
+  '@media (hover: none)': { '& .quick-add': { opacity: 1 } },
+} as const;
+
+function QuickAddActivityButton({ name, onClick }: { name: string; onClick: () => void }) {
+  const { t } = useTranslation();
+  const label = t('dashboard.addActivityFor', { name });
+  return (
+    <Tooltip title={label}>
+      <IconButton
+        className="quick-add"
+        size="small"
+        color="primary"
+        onClick={onClick}
+        aria-label={label}
+        sx={{
+          position: 'absolute',
+          top: '50%',
+          right: 8,
+          transform: 'translateY(-50%)',
+          opacity: 0,
+          transition: 'opacity 0.2s',
+          '&:focus-visible': { opacity: 1 },
+        }}
+      >
+        <SvgIcon fontSize="small">
+          <path d={mdiCalendarPlus} />
+        </SvgIcon>
+      </IconButton>
+    </Tooltip>
+  );
+}
+
 function DashboardPage() {
+  const [activityContactId, setActivityContactId] = useState<number | null>(null);
+  const handleSaveActivity = async (activity: {
+    title: string;
+    description: string;
+    location: string;
+    date: string;
+    end_date?: string;
+    contact_ids: number[];
+  }) => {
+    try {
+      return await createActivity({
+        title: activity.title,
+        description: activity.description,
+        location: activity.location,
+        ...activityWireDates(activity),
+        contact_ids: activity.contact_ids,
+      });
+    } catch (err) {
+      if (endDateFieldError(err)) throw err;
+      handleError(err, { operation: 'saving activity' });
+      throw new UserFacingError(getErrorMessage(err));
+    }
+  };
   const { t } = useTranslation();
   useDocumentTitle(t('nav.dashboard'));
   const navigate = useNavigate();
@@ -168,7 +235,7 @@ function DashboardPage() {
       // upcoming-reminders/overdue-cadences fan-out, plus the per-reminder
       // contact lookup that used to follow it — the backend now embeds each
       // reminder's contact_name directly.
-      const dashboard = await getDashboard();
+      const dashboard = await getDashboard({ includePets: true });
 
       setBirthdays(dashboard.birthdays);
       setRandomContacts(dashboard.random_contacts);
@@ -527,65 +594,73 @@ function DashboardPage() {
           ) : (
             <Stack spacing={1.5}>
               {favoriteContacts.map((contact) => (
-                <Card
-                  key={contact.ID}
-                  component={Link}
-                  to={`/contacts/${contact.ID}`}
-                  sx={{
-                    textDecoration: 'none',
-                    '&:hover': {
-                      borderColor: 'border.strong',
-                      transform: 'translateY(-1px)',
-                      transition: 'all 0.2s',
-                    },
-                  }}
-                >
-                  <CardContent sx={{ py: 1.5 }}>
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-                      {/* #196: decorative -- the name is in the text beside it.
+                <Box key={contact.ID} sx={quickAddWrapperSx}>
+                  <Card
+                    component={Link}
+                    to={`/contacts/${contact.ID}`}
+                    sx={{
+                      // The card is an <a>; inside the wrapper Box it is no longer a
+                      // flex item of the Stack, so it must be blocked explicitly.
+                      display: 'block',
+                      textDecoration: 'none',
+                      '&:hover': {
+                        borderColor: 'border.strong',
+                        transform: 'translateY(-1px)',
+                        transition: 'all 0.2s',
+                      },
+                    }}
+                  >
+                    <CardContent sx={{ py: 1.5 }}>
+                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+                        {/* #196: decorative -- the name is in the text beside it.
                           Without aria-hidden the initial doubles into the
                           card link's accessible name ("AAlice Johnson"). */}
-                      <ContactAvatar
-                        aria-hidden
-                        photo={contact.photo_thumbnail}
-                        firstname={contact.firstname}
-                        lastname={contact.lastname}
-                        seed={String(contact.ID)}
-                        sx={{ width: 40, height: 40 }}
-                      />
-                      <Box sx={{ flexGrow: 1 }}>
-                        {/* #2536: a contact's name is data, not UI copy — the
+                        <ContactAvatar
+                          aria-hidden
+                          photo={contact.photo_thumbnail}
+                          firstname={contact.firstname}
+                          lastname={contact.lastname}
+                          seed={String(contact.ID)}
+                          sx={{ width: 40, height: 40 }}
+                        />
+                        <Box sx={{ flexGrow: 1 }}>
+                          {/* #2536: a contact's name is data, not UI copy — the
                             pseudo-locale pass would otherwise read it as a
                             hardcoded English string. */}
-                        <Typography
-                          variant="body2"
-                          data-user-content
-                          sx={{
-                            fontWeight: 500,
-                          }}
-                        >
-                          {getContactName(contact)}
-                        </Typography>
-                        {(circleNamesByUid.get(contact.uid || '') || []).length > 0 && (
-                          <Box sx={{ mt: 0.5 }}>
-                            {(circleNamesByUid.get(contact.uid || '') || [])
-                              .slice(0, 2)
-                              .map((circle, idx) => (
-                                <Chip
-                                  // biome-ignore lint/suspicious/noArrayIndexKey: sliced lookup, no stable id
-                                  key={idx}
-                                  label={circle}
-                                  size="small"
-                                  variant="outlined"
-                                  sx={{ mr: 0.5, height: 20, fontSize: '0.7rem' }}
-                                />
-                              ))}
-                          </Box>
-                        )}
+                          <Typography
+                            variant="body2"
+                            data-user-content
+                            sx={{
+                              fontWeight: 500,
+                            }}
+                          >
+                            {getContactName(contact)}
+                          </Typography>
+                          {(circleNamesByUid.get(contact.uid || '') || []).length > 0 && (
+                            <Box sx={{ mt: 0.5 }}>
+                              {(circleNamesByUid.get(contact.uid || '') || [])
+                                .slice(0, 2)
+                                .map((circle, idx) => (
+                                  <Chip
+                                    // biome-ignore lint/suspicious/noArrayIndexKey: sliced lookup, no stable id
+                                    key={idx}
+                                    label={circle}
+                                    size="small"
+                                    variant="outlined"
+                                    sx={{ mr: 0.5, height: 20, fontSize: '0.7rem' }}
+                                  />
+                                ))}
+                            </Box>
+                          )}
+                        </Box>
                       </Box>
-                    </Box>
-                  </CardContent>
-                </Card>
+                    </CardContent>
+                  </Card>
+                  <QuickAddActivityButton
+                    name={getContactName(contact)}
+                    onClick={() => setActivityContactId(contact.ID)}
+                  />
+                </Box>
               ))}
             </Stack>
           )}
@@ -640,13 +715,16 @@ function DashboardPage() {
             <Stack spacing={1.5}>
               {birthdays.map((birthday, index) => {
                 const today = isBirthdayToday(birthday.birthday);
+                const isPet = birthday.type === 'pet' && Boolean(birthday.entity_id);
 
                 return (
                   <Card
                     // biome-ignore lint/suspicious/noArrayIndexKey: contact_id may repeat across sections
-                    key={`${birthday.type}-${birthday.contact_id}-${index}`}
+                    key={`${birthday.type}-${isPet ? birthday.entity_id : birthday.contact_id}-${index}`}
                     component={Link}
-                    to={`/contacts/${birthday.contact_id}`}
+                    to={
+                      isPet ? `/entities/${birthday.entity_id}` : `/contacts/${birthday.contact_id}`
+                    }
                     sx={{
                       textDecoration: 'none',
                       border: '1px solid',
@@ -665,7 +743,7 @@ function DashboardPage() {
                           aria-hidden
                           photo={birthday.photo_thumbnail}
                           name={birthday.name}
-                          seed={String(birthday.contact_id)}
+                          seed={isPet ? String(birthday.entity_id) : String(birthday.contact_id)}
                           sx={{ width: 40, height: 40 }}
                         />
                         <Box sx={{ flexGrow: 1, minWidth: 0 }}>
@@ -689,6 +767,12 @@ function DashboardPage() {
                             <FormattedDate value={birthday.birthday}>
                               {formatBirthday(birthday.birthday)}
                             </FormattedDate>
+                            {isPet && (
+                              <>
+                                {' · '}
+                                <span>{t('dashboard.petBirthday')}</span>
+                              </>
+                            )}
                           </Typography>
                         </Box>
                       </Box>
@@ -924,61 +1008,69 @@ function DashboardPage() {
           ) : (
             <Stack spacing={1.5}>
               {randomContacts.map((contact) => (
-                <Card
-                  key={contact.ID}
-                  component={Link}
-                  to={`/contacts/${contact.ID}`}
-                  sx={{
-                    textDecoration: 'none',
-                    '&:hover': {
-                      borderColor: 'border.strong',
-                      transform: 'translateY(-1px)',
-                      transition: 'all 0.2s',
-                    },
-                  }}
-                >
-                  <CardContent sx={{ py: 1.5 }}>
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-                      {/* #196: decorative -- see the favorites Avatar above. */}
-                      <ContactAvatar
-                        aria-hidden
-                        photo={contact.photo_thumbnail}
-                        firstname={contact.firstname}
-                        lastname={contact.lastname}
-                        seed={String(contact.ID)}
-                        sx={{ width: 40, height: 40 }}
-                      />
-                      <Box sx={{ flexGrow: 1 }}>
-                        <Typography
-                          variant="body2"
-                          data-user-content
-                          sx={{
-                            fontWeight: 500,
-                          }}
-                        >
-                          {getContactName(contact)}
-                        </Typography>
-                        <StayInTouchReason relationship={contact.relationship} />
-                        {(circleNamesByUid.get(contact.uid || '') || []).length > 0 && (
-                          <Box sx={{ mt: 0.5 }}>
-                            {(circleNamesByUid.get(contact.uid || '') || [])
-                              .slice(0, 2)
-                              .map((circle, idx) => (
-                                <Chip
-                                  // biome-ignore lint/suspicious/noArrayIndexKey: sliced lookup, no stable id
-                                  key={idx}
-                                  label={circle}
-                                  size="small"
-                                  variant="outlined"
-                                  sx={{ mr: 0.5, height: 20, fontSize: '0.7rem' }}
-                                />
-                              ))}
-                          </Box>
-                        )}
+                <Box key={contact.ID} sx={quickAddWrapperSx}>
+                  <Card
+                    component={Link}
+                    to={`/contacts/${contact.ID}`}
+                    sx={{
+                      // The card is an <a>; inside the wrapper Box it is no longer a
+                      // flex item of the Stack, so it must be blocked explicitly.
+                      display: 'block',
+                      textDecoration: 'none',
+                      '&:hover': {
+                        borderColor: 'border.strong',
+                        transform: 'translateY(-1px)',
+                        transition: 'all 0.2s',
+                      },
+                    }}
+                  >
+                    <CardContent sx={{ py: 1.5 }}>
+                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+                        {/* #196: decorative -- see the favorites Avatar above. */}
+                        <ContactAvatar
+                          aria-hidden
+                          photo={contact.photo_thumbnail}
+                          firstname={contact.firstname}
+                          lastname={contact.lastname}
+                          seed={String(contact.ID)}
+                          sx={{ width: 40, height: 40 }}
+                        />
+                        <Box sx={{ flexGrow: 1 }}>
+                          <Typography
+                            variant="body2"
+                            data-user-content
+                            sx={{
+                              fontWeight: 500,
+                            }}
+                          >
+                            {getContactName(contact)}
+                          </Typography>
+                          <StayInTouchReason relationship={contact.relationship} />
+                          {(circleNamesByUid.get(contact.uid || '') || []).length > 0 && (
+                            <Box sx={{ mt: 0.5 }}>
+                              {(circleNamesByUid.get(contact.uid || '') || [])
+                                .slice(0, 2)
+                                .map((circle, idx) => (
+                                  <Chip
+                                    // biome-ignore lint/suspicious/noArrayIndexKey: sliced lookup, no stable id
+                                    key={idx}
+                                    label={circle}
+                                    size="small"
+                                    variant="outlined"
+                                    sx={{ mr: 0.5, height: 20, fontSize: '0.7rem' }}
+                                  />
+                                ))}
+                            </Box>
+                          )}
+                        </Box>
                       </Box>
-                    </Box>
-                  </CardContent>
-                </Card>
+                    </CardContent>
+                  </Card>
+                  <QuickAddActivityButton
+                    name={getContactName(contact)}
+                    onClick={() => setActivityContactId(contact.ID)}
+                  />
+                </Box>
               ))}
             </Stack>
           )}
@@ -994,6 +1086,12 @@ function DashboardPage() {
           onDaysChange={setOccasionsDays}
         />
       </Box>
+      <AddActivityDialog
+        open={activityContactId !== null}
+        onClose={() => setActivityContactId(null)}
+        onSave={handleSaveActivity}
+        preselectedContactId={activityContactId ?? undefined}
+      />
     </Box>
   );
 }

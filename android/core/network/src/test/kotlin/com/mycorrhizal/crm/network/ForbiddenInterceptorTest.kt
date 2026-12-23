@@ -125,7 +125,7 @@ class ForbiddenInterceptorTest {
         val response = get(client(notifier))
 
         assertEquals(403, response.code)
-        assertEquals("forbidden", response.body?.string())
+        assertEquals("forbidden", response.body.string())
     }
 
     @Test

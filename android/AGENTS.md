@@ -109,6 +109,49 @@ job is `continue-on-error` and asserts no timing threshold (emulator variance); 
 and a local tool (`./gradlew :macrobenchmark:connectedCheck`; the emulator-guard `suppressErrors`
 list is baked into `macrobenchmark/build.gradle.kts`). No Baseline Profile is shipped yet.
 
+## Mutation testing (pitest)
+
+Issue #3505: `:core:network` and `:core:data` apply the Android
+`pl.droidsonroids.pitest` plugin (0.3.0 — the first release that supports AGP 9's
+new DSL and Gradle 9) with a **bounded** target set in each module's
+`build.gradle.kts`, not the whole module:
+
+- `:core:network` — `RetryInterceptor`, `ClientVersionInterceptor`,
+  `BaseUrlInterceptor`, `ContentDisposition` and their four test classes.
+- `:core:data` — `PhoneKey`, `LocalServerHost`, `Converters`, `ShareDraft` and
+  their four test classes.
+
+Run either locally with:
+
+```bash
+cd android
+./gradlew :core:network:pitestDebug
+./gradlew :core:data:pitestDebug
+```
+
+Reports are HTML + `mutations.xml` at
+`core/<module>/build/reports/pitest/debug/`. This is a **trend signal, not a
+gate**: the nightly `android-mutation` job in `android-tests.yml` runs it on
+`schedule`/`workflow_dispatch` only, is not in the `Android (Gradle)` aggregator,
+and no threshold is enforced (`mutationThreshold = 0`). Keep it out of PRs — a
+bounded run still forks PIT JVMs and is far too slow for the required path.
+
+Baseline measured locally on 2026-12-10 (JDK 25, targeted classes as above):
+
+| Module | Mutations | Killed | Survived | No coverage | Timed out | Score |
+|---|---:|---:|---:|---:|---:|---:|
+| `core:network` | 31 | 14 | 9 | 1 | 7 | **68%** (21 detected) |
+| `core:data` | 49 | 45 | 4 | 0 | 0 | **92%** |
+
+The score is PIT's own formula: a TIMED_OUT mutant counts as detected (killed)
+and stays in the denominator, so `core:network`'s 14 KILLED + 7 TIMED_OUT is
+21/31. Those timeouts are retry-loop mutants (the increment mutant can make the
+loop non-terminating), not missing tests; the HTML report names every one. The
+network XML is `partial="true"` for the same reason. Record the nightly score
+with the run date after two weeks of data, then decide whether to ratchet
+`mutationThreshold` or keep the leg advisory. A target/module change must update
+this table and the bounded sets together.
+
 ## Client mirrors
 
 Enums and registries on the wire are hardcoded mirrors of the backend `oneof` validators (frontend
@@ -117,8 +160,10 @@ Kotlin copy (`core/model/.../registry/`, `ContactFieldKey`, etc.) by hand, with 
 mirror. The network models in `core/model/network` are pinned against the shared contract fixtures;
 the generated TS types do not cover Kotlin, so contract changes need a deliberate Android review.
 
-## Generated theme palettes
+## Generated artifacts
 
+`core/ui/.../icons/MdiLinkIconPaths.kt` comes from `assets/link-field-type-icons.json` via
+`node scripts/link-icons/generate.mjs --target android`; drift test `scripts/link-icons/generate.test.mjs`.
 `core/ui/.../theme/GeneratedThemes.kt` is generated from `assets/themes/*.json` by
 `node scripts/themes/generate.mjs --target android` — never hand-edited; drift test
 `scripts/themes/generate.test.mjs`. Standard: `docs/design/theme-standards.md`.
@@ -143,7 +188,9 @@ The rendered per-theme goldens are in "Screenshot goldens". Snackbars use the th
 for `mycorrhizal`, `high-contrast` and `inkcap` (greyscale), writing `theme_id` to the DataStore first, and scans the
 dashboard, a contact's detail and Settings with ATF's hierarchy checks over `UiAutomation`'s accessibility tree (ATF 4.1.1),
 which includes the Compose nodes. A missing label fails the run and names the node. It requires the app's own window to be
-in front (`awaitAppRoot` fails naming the package that has focus, e.g. a system dialog) and a Compose-sized tree (30+ elements;
+in front (`awaitAppRoot` first answers a framework "… isn't responding" ANR dialog that a cold emulator raises over the app
+— closing another process, waiting on our own — then fails naming the package that has focus if something else is still
+there) and a Compose-sized tree (30+ elements;
 the screens measure 43-67), so it cannot pass blind. ATF's own `TextContrastCheck`, `ImageContrastCheck` and `TextSizeCheck`
 are `NOT_RUN` for node-info trees, so `RenderedTextContrast` (#3169) measures text contrast itself. In the screenshot taken after
 `awaitAppRoot`, it crops every visible, enabled text node with ATF's `ContrastSwatch` estimate. It fails below the theme tier's text

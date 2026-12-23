@@ -209,7 +209,7 @@ class OccasionAttendeesScreenTest {
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithText(
-            "Can't reach your server. Check your connection and try again."
+            "Couldn't reach the server. Check your connection and try again."
         ).assertIsDisplayed()
         composeTestRule.onNodeWithText("No one invited yet").assertDoesNotExist()
 
@@ -219,5 +219,35 @@ class OccasionAttendeesScreenTest {
         composeTestRule.onNodeWithText("Alice").assertIsDisplayed()
         composeTestRule.onNodeWithText("Retry").assertDoesNotExist()
         coVerify(exactly = 2) { occasionRepository.get("e1") }
+    }
+
+    @Test
+    fun `cached detail shows the banner and the attendees-unavailable note`() {
+        coEvery { occasionRepository.get("e1") } returns Result.success(
+            OccasionEventDetail(
+                occasionEvent = OccasionEvent(id = "e1", title = "BBQ"),
+                attendees = emptyList(),
+                servedFromCache = true,
+                lastSyncedAt = "2026-12-18T12:00:00Z",
+                attendeesUnavailableOffline = true
+            )
+        )
+        coEvery { circleRepository.list(any(), any()) } returns Result.success(emptyList())
+        val viewModel = OccasionAttendeesViewModel(
+            occasionRepository,
+            circleRepository,
+            contactRepository,
+            SavedStateHandle(mapOf("eventId" to "e1"))
+        )
+        composeTestRule.setContent {
+            MycorrhizalTheme {
+                OccasionAttendeesScreen(onBack = {}, viewModel = viewModel)
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("Showing saved data").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Attendees unavailable offline").assertIsDisplayed()
+        composeTestRule.onNodeWithText("No one invited yet").assertDoesNotExist()
     }
 }

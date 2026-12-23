@@ -104,7 +104,8 @@
     "households": "Foyers",
     "circlesTags": "Cercles et étiquettes",
     "profile": "Paramètres",
-    "settingsSubpages": "Sous-pages des paramètres",
+    "sharing": "Partage",
+    "subpages": "Sous-pages de {{name}}",
     "users": "Utilisateurs",
     "data": "Données",
     "shares": "Partages",
@@ -125,6 +126,16 @@
     "sharedPendingBadge_other": "{{count}} partages attendent votre réponse",
     "sharedPendingBadge_many": "{{count}} partages attendent votre réponse"
   },
+  "peopleViews": {
+    "label": "Vues des personnes",
+    "list": "Liste"
+  },
+  "groupViews": {
+    "label": "Vues des groupes",
+    "circles": "Cercles",
+    "tags": "Étiquettes",
+    "households": "Foyers"
+  },
   "household": {
     "title": "Foyers",
     "description": "Les foyers regroupent les personnes et les animaux qui partagent un logement. Ils alimentent les suggestions d'adresses partagées et une liste combinée de cartes et de cadeaux, et leurs membres comptent comme contacts ambiants pour la cadence. Contrairement à un cercle, un foyer concerne la vie commune, pas un groupe social.",
@@ -135,13 +146,13 @@
     "type": "Type",
     "types": {
       "family_unit": "Noyau familial",
-      "roommates": "Colocation",
+      "roommates": "Colocataires",
       "other": "Autre"
     },
     "members_one": "{{count}} membre",
     "members_other": "{{count}} membres",
     "members_many": "{{count}} membres",
-    "noMembers": "Aucun membre pour l'instant",
+    "noMembers": "Aucun membre pour le moment",
     "addMember": "Ajouter un membre",
     "removeMemberNamed": "Retirer {{name}} du foyer",
     "memberSearch": "Rechercher des contacts…",
@@ -155,7 +166,7 @@
       "pet": "Animal",
       "roommate": "Colocataire"
     },
-    "empty": "Aucun foyer pour l'instant. Créez-en un pour les personnes qui partagent un logement afin d'obtenir des suggestions d'adresses partagées et une liste combinée de cartes et de cadeaux.",
+    "empty": "Aucun foyer pour le moment. Créez-en un pour les personnes qui partagent un logement afin d'obtenir des suggestions d'adresses partagées et une liste combinée de cartes et de cadeaux.",
     "deleteMessage": "Voulez-vous vraiment supprimer ce foyer ? Ses membres ne seront pas supprimés.",
     "cancel": "Annuler",
     "save": "Enregistrer",
@@ -179,25 +190,54 @@
     "dismissSuggestion": "Ignorer",
     "suggestionAccepted": "Foyer créé à partir de la suggestion",
     "suggestionDismissed": "Suggestion ignorée",
-    "addressSuggestionsAvailable": "De nouvelles suggestions d'adresses sont disponibles — examinez-les sous Réglages → Données.",
+    "addressSuggestionsAvailable": "De nouvelles suggestions d'adresses sont disponibles — examinez-les dans Données.",
     "address": "Adresse",
     "livesAt": "Habite à",
     "yourRole": "Rôle : {{role}}",
-    "alsoHere": "Aussi ici :"
+    "alsoHere": "Aussi ici :",
+    "applyAddress": {
+      "button": "Appliquer l’adresse aux membres",
+      "title": "Appliquer l’adresse aux membres",
+      "modeLabel": "Mode",
+      "modes": {
+        "fill_empty": "Remplir les adresses personnelles vides",
+        "replace_home": "Remplacer les adresses personnelles"
+      },
+      "outcomes": {
+        "added": "Ajoutée",
+        "replaced": "Remplacée",
+        "unchanged": "Inchangée",
+        "skipped_has_home": "Possède déjà une adresse personnelle (ignoré)",
+        "skipped_stale": "Contact modifié (ignoré)",
+        "skipped_not_current": "N’est pas un membre actuel (ignoré)",
+        "skipped_pet": "Animal (ignoré)",
+        "failed": "Échec"
+      },
+      "preview": {
+        "added": "Sera ajoutée",
+        "replaced": "Sera remplacée"
+      },
+      "previousAddress": "Adresse précédente : {{address}}",
+      "sensitiveWarning": "Cette adresse correspond à une adresse privée ou secrète pour : {{members}}",
+      "sensitiveCheckbox": "Je comprends que cette adresse peut provenir d’un contact privé ou secret",
+      "apply": "Appliquer",
+      "applying": "Application…",
+      "previewReady": "Aperçu prêt",
+      "finished": "Application terminée",
+      "saveFirst": "Enregistrez vos modifications avant d’appliquer l’adresse"
+    }
   },
   "circlesTags": {
     "title": "Cercles et étiquettes",
     "description": "Gérez les cercles et étiquettes utilisés pour regrouper vos contacts. Renommer ou supprimer ici s'applique partout où ils sont utilisés.",
-    "tabCircles": "Cercles",
-    "tabTags": "Étiquettes",
     "newCirclePlaceholder": "Nom du nouveau cercle…",
     "newTagPlaceholder": "Nouvelle étiquette…",
     "add": "Ajouter",
     "memberCount_one": "{{count}} contact",
     "memberCount_other": "{{count}} contacts",
     "memberCount_many": "{{count}} contacts",
-    "noCircles": "Aucun cercle pour l'instant. Les cercles regroupent des personnes que vous suivez ensemble — ajoutez-en un ci-dessous ou depuis la page d'un contact.",
-    "noTags": "Aucune étiquette pour l'instant. Les étiquettes sont des libellés libres pour des thèmes transversaux — ajoutez-en une ci-dessous ou depuis la page d'un contact.",
+    "noCircles": "Aucun cercle pour le moment. Les cercles regroupent des personnes que vous suivez ensemble — ajoutez-en un ci-dessous ou depuis la page d'un contact.",
+    "noTags": "Aucune étiquette pour le moment. Les étiquettes sont des libellés libres pour des thèmes transversaux — ajoutez-en une ci-dessous ou depuis la page d'un contact.",
     "deleteCircleConfirm": "Supprimer le cercle « {{name}} » ? Il sera retiré de chaque contact qui l'a.",
     "deleteCircleScopeDefault": "Ce cercle est votre cercle par défaut pour les contacts créés sur un téléphone ; cette valeur par défaut sera effacée.",
     "deleteCircleScopeInclude": "Ce cercle fait partie de votre portée de synchronisation CardDAV ; le supprimer retirera ses contacts de vos appareils.",
@@ -215,7 +255,7 @@
     "colorLabel": "Couleur",
     "colorNone": "Aucune",
     "timelineTitle": "Chronologie",
-    "timelineEmpty": "Aucune note ni activité pour les membres de ce cercle pour l'instant.",
+    "timelineEmpty": "Aucune note ni activité pour les membres de ce cercle pour le moment.",
     "timelineLoadMore": "Charger plus",
     "circleUpdated": "Cercle mis à jour",
     "colors": {
@@ -246,14 +286,16 @@
     "randomContacts": "Restez en contact",
     "favorites": "Favoris",
     "favoritesInfo": "Vos contacts marqués comme favoris — un accès rapide à côté des suggestions aléatoires.",
-    "noFavorites": "Aucun favori pour l'instant. Les favoris gardent à portée de clic les personnes que vous suivez le plus — ajoutez une étoile à quelqu'un dans Contacts ou sur sa page.",
+    "addActivityFor": "Ajouter une activité pour {{name}}",
+    "noFavorites": "Aucun favori pour le moment. Les favoris gardent à portée de clic les personnes que vous suivez le plus — ajoutez une étoile à quelqu'un dans Contacts ou sur sa page.",
     "upcomingReminders": "Rappels à venir",
     "noBirthdays": "Aucun anniversaire dans les deux prochaines semaines. Les anniversaires viennent de vos contacts — ajoutez-en un sur la page d'un contact pour le voir ici à son approche.",
     "noContacts": "Aucun contact disponible",
-    "noReminders": "Rien à faire pour l'instant. Les rappels vous ramènent un suivi le jour que vous choisissez — créez-en un depuis la page d'un contact.",
+    "noReminders": "Rien à faire pour le moment. Les rappels vous ramènent un suivi le jour que vous choisissez — créez-en un depuis la page d'un contact.",
     "yearsOld": "({{age}} ans)",
     "turnsAge": "(aura {{age}} ans)",
     "birthdaysInfo": "Affiche les anniversaires pour au moins les deux prochaines semaines.",
+    "petBirthday": "Animal",
     "remindersInfo": "Affiche tous les rappels échéants jusqu'à aujourd'hui inclus. Les rappels restent visibles jusqu'à ce qu'ils soient marqués comme terminés.",
     "stayInTouchInfo": "Affiche cinq contacts au hasard pour vous aider à rester en contact. La liste est actualisée à chaque rechargement de page.",
     "showingOf": "{{shown}} affichés sur {{total}}",
@@ -274,7 +316,7 @@
     "lastTalkedAgo_one": "Dernier contact il y a {{count}} jour",
     "lastTalkedAgo_other": "Dernier contact il y a {{count}} jours",
     "lastTalkedAgo_many": "Dernier contact il y a {{count}} jours",
-    "noInteractionsYet": "Aucune interaction pour l'instant",
+    "noInteractionsYet": "Aucune interaction pour le moment",
     "keepInTouch": "Restez en contact"
   },
   "login": {
@@ -301,7 +343,14 @@
     "passkeyLoginFailed": "La connexion par clé d'accès a échoué. Réessayez ou utilisez votre mot de passe.",
     "tooManyAttempts": "Trop de tentatives échouées. Veuillez réessayer plus tard.",
     "passkeyStartFailed": "Impossible de démarrer la connexion par clé d'accès.",
-    "passkeyVerifyFailed": "La clé d'accès n'a pas pu être vérifiée."
+    "passkeyVerifyFailed": "La clé d'accès n'a pas pu être vérifiée.",
+    "oidcDenied": "La connexion SSO a été annulée ou refusée.",
+    "oidcNoAccount": "Aucun compte ne correspond à votre identité SSO. Contactez votre administrateur.",
+    "oidcNoEmail": "Votre fournisseur SSO n'a renvoyé aucune adresse e-mail. Demandez à votre administrateur d'autoriser le scope 'email'.",
+    "oidcError": "Une erreur est survenue lors de la connexion SSO. Veuillez réessayer.",
+    "oidcLinkRequiresSignIn": "Un compte avec cette adresse e-mail existe déjà et est protégé par l'authentification à deux facteurs. Connectez-vous plutôt avec votre mot de passe ou votre clé d'accès.",
+    "oidcSecondFactorRequired": "Ce compte utilise l'authentification à deux facteurs. Connectez-vous avec votre mot de passe et un code, ou avec une clé d'accès.",
+    "oidcSecondFactorDescription": "Vous vous êtes connecté via SSO. Votre compte utilise aussi l'authentification à deux facteurs : saisissez le code à 6 chiffres de votre application d'authentification, ou l'un de vos codes de récupération."
   },
   "sessionExpired": {
     "bannerMessage": "Votre session a expiré.",
@@ -374,7 +423,7 @@
     "searchClear": "Effacer",
     "searchMinLengthHint": "Saisissez au moins deux caractères pour rechercher.",
     "searchNoResults": "Aucun résultat pour \"{{query}}\".",
-    "empty": "Personne d'autre pour l'instant. Les contacts sont les personnes avec qui vous voulez garder le lien — ajoutez le premier ou importez un fichier vCard ou CSV.",
+    "empty": "Personne d'autre pour le moment. Les contacts sont les personnes avec qui vous voulez garder le lien — ajoutez le premier ou importez un fichier vCard ou CSV.",
     "searchNotesHeader_one": "{{count}} correspondance dans les notes et les activités",
     "searchNotesHeader_other": "{{count}} correspondances dans les notes et les activités",
     "searchNotesHeader_many": "{{count}} correspondances dans les notes et les activités",
@@ -425,7 +474,7 @@
     "address": "Adresse",
     "howWeMet": "Comment nous nous sommes rencontrés",
     "workInformation": "Informations professionnelles",
-    "contactInformation": "Informations de contact supplémentaires",
+    "contactInformation": "Coordonnées supplémentaires",
     "circles": "Cercles",
     "addCircleNamed": "Ajouter un cercle",
     "selectCircle": "Sélectionnez un cercle existant...",
@@ -515,7 +564,7 @@
         "upload": "Télécharger",
         "mapColumns": "Mapper les colonnes",
         "customFields": "Champs personnalisés",
-        "review": "Vérifier",
+        "review": "Examiner",
         "done": "Terminé"
       },
       "customFields": {
@@ -580,7 +629,8 @@
           "phone": "téléphone",
           "address": "adresse",
           "url": "site web",
-          "impp": "IM"
+          "impp": "IM",
+          "online_service": "Profil en ligne"
         },
         "allResolved": "Tous les conflits résolus — vérifiez les décisions ci-dessous.",
         "fixRow": "Corriger cette ligne",
@@ -620,7 +670,7 @@
         "statusFailed": "Échec",
         "statusSkipped": "Ignorée",
         "statusWarning": "Avertissement",
-        "warningsTitle": "Importé avec avertissements",
+        "warningsTitle": "Importé avec des avertissements",
         "mixedTitle": "Lignes à vérifier",
         "filterLabel": "Afficher",
         "filterNotImported_one": "Non importée ({{count}})",
@@ -767,10 +817,12 @@
     "onlineServices": {
       "service": "Service",
       "uri": "URI",
-      "impp": "Adresse",
       "user": "Utilisateur",
       "contexts": "Contextes",
-      "label": "Libellé"
+      "label": "Libellé",
+      "linksTo": "Lien vers {{url}}",
+      "uriTreatedAsHandle": "Traité comme nom d'utilisateur de {{service}}",
+      "uriNotLink": "Ce n'est pas un lien. Choisissez un service pour que cette ligne soit cliquable ou saisissez une URL complète."
     },
     "importedResources": {
       "title": "Ressources importées",
@@ -793,7 +845,22 @@
     "keywordsLabel": "Mots-clés",
     "cardNotesLabel": "Notes (vCard)",
     "preferredLanguagesLabel": "Langues préférées",
-    "reviewDuplicates": "Examiner les doublons"
+    "reviewDuplicates": "Examiner les doublons",
+    "savedViews": {
+      "label": "Vues enregistrées",
+      "saveCurrent": "Enregistrer la vue",
+      "nameLabel": "Nom de la vue",
+      "save": "Enregistrer",
+      "renameTitle": "Renommer la vue",
+      "actionsFor": "Actions pour {{name}}",
+      "rename": "Renommer",
+      "delete": "Supprimer",
+      "saveFailed": "Impossible d’enregistrer la vue",
+      "deleteFailed": "Impossible de supprimer la vue",
+      "missingCircle": "Le cercle de cette vue n’existe plus, il a donc été ignoré.",
+      "deleteTitle": "Supprimer la vue",
+      "deleteConfirm": "Supprimer la vue enregistrée « {{name}} » ? Vos contacts ne sont pas affectés."
+    }
   },
   "timeline": {
     "reminderCompleted": "Rappel terminé",
@@ -872,10 +939,11 @@
     "howWeMet": "Comment nous nous sommes rencontrés",
     "additionalInfo": "Informations supplémentaires",
     "timeline": "Chronologie",
-    "noActivity": "Aucune note ou activité pour l'instant",
+    "noActivity": "Aucune note ou activité pour le moment",
     "note": "Note",
     "addNote": "Ajouter une note",
     "addActivity": "Ajouter une activité",
+    "addActivityQuick": "Ajouter une activité rapidement",
     "edit": "Modifier",
     "save": "Enregistrer",
     "cancel": "Annuler",
@@ -887,7 +955,7 @@
     "editActivityNamed": "Modifier l’activité {{name}}",
     "circles": "Cercles",
     "newCircle": "Nouveau nom de cercle...",
-    "noCircles": "Aucun cercle pour l'instant",
+    "noCircles": "Aucun cercle pour le moment",
     "firstname": "Prénom",
     "lastname": "Nom",
     "nickname": "Surnom",
@@ -915,7 +983,7 @@
     "youBadge": "Vous",
     "archiveConfirmation": "Êtes-vous sûr de vouloir archiver ce contact ? Tous les rappels seront supprimés. Vous pourrez le désarchiver plus tard, mais les rappels ne seront pas restaurés.",
     "tags": "Étiquettes",
-    "noTags": "Pas encore d'étiquettes",
+    "noTags": "Aucune étiquette pour le moment",
     "selectTag": "Sélectionner une étiquette...",
     "newTag": "Nouvelle étiquette...",
     "add": "Ajouter",
@@ -930,14 +998,14 @@
       "markBody": "Ce contact deviendra vous. Garder le contact avec soi-même n'a pas de sens : il est donc aussi marqué comme ambiant, jamais en retard, et son score de relation compte toujours comme à jour. Vous pouvez désactiver l'option ambiant sur le contact à tout moment.",
       "markConfirm": "Oui, c'est moi",
       "unmarkTitle": "Ce contact n'est pas vous ?",
-      "unmarkBody": "Ce contact ne sera plus vous. Si le fait de le marquer comme vous a activé l'option ambiant, elle est désactivée de nouveau. Un réglage ambiant que vous avez choisi vous-même est conservé.",
+      "unmarkBody": "Ce contact ne sera plus vous. Si le fait de le marquer comme vous a activé l'option ambiant, elle est désactivée de nouveau. Un paramètre ambiant que vous avez choisi vous-même est conservé.",
       "unmarkConfirm": "Oui, ce n'est pas moi"
     },
     "skills": {
       "add": "Ajouter une compétence ou un centre d'intérêt",
       "createTitle": "Ajouter une compétence ou un centre d'intérêt",
       "editTitle": "Modifier la compétence ou le centre d'intérêt",
-      "empty": "Pas encore de compétences ni de centres d'intérêt.",
+      "empty": "Aucune compétence ni centre d'intérêt pour le moment.",
       "favorite": "Favori",
       "other": "Autres",
       "validation": {
@@ -959,7 +1027,7 @@
       "addWorkInformation": "Ajouter des informations professionnelles",
       "editWorkInformation": "Modifier les informations professionnelles",
       "noOrganizations": "Pas encore d'organisations.",
-      "noTitles": "Pas encore de postes ni de rôles.",
+      "noTitles": "Aucun poste ni rôle pour le moment.",
       "noWorkInformation": "Pas encore d'informations professionnelles.",
       "kindOptions": {
         "role": "Rôle"
@@ -974,7 +1042,7 @@
       "add": "Ajouter un anniversaire",
       "createTitle": "Ajouter un anniversaire",
       "editTitle": "Modifier l'anniversaire",
-      "empty": "Pas encore d'anniversaires.",
+      "empty": "Aucun anniversaire pour le moment.",
       "dateHint": "Utilisez AAAA-MM-JJ pour une date complète (par ex. 1990-06-15) ou --MM-JJ si l'année est inconnue (par ex. --12-25).",
       "validation": {
         "dateRequired": "Saisissez une date.",
@@ -989,7 +1057,7 @@
         "title": "Personnaliser les champs de ce contact",
         "description": "Choisissez les champs affichés pour ce contact. Cela ne change que ce que vous voyez : les données du contact et la synchronisation ne sont pas modifiées.",
         "emptyFields": "Champs vides",
-        "hideEmptyInherit": "Utiliser le réglage de mon compte ({{state}})",
+        "hideEmptyInherit": "Utiliser le paramètre de mon compte ({{state}})",
         "hideEmptyHide": "Masquer les champs vides",
         "hideEmptyShow": "Afficher les champs vides",
         "fieldInherit": "Par défaut ({{state}})",
@@ -1075,7 +1143,7 @@
     "endDate": "Date de fin (facultative)",
     "endBeforeStart": "La date de fin ne peut pas être antérieure à la date de début",
     "contacts": "Contacts",
-    "selectContacts": "Sélectionnez des contacts...",
+    "selectContacts": "Sélectionner des contacts",
     "cancel": "Annuler",
     "save": "Enregistrer",
     "required": "Le titre et la date sont requis",
@@ -1087,14 +1155,15 @@
     "addToSelected": "Ajouter à la sélection",
     "existingLoadFailed": "Échec du chargement des activités",
     "existingSaveFailed": "Échec de l'ajout aux activités sélectionnées",
-    "existingPartialFailure": "Mise à jour impossible : {{names}}"
+    "existingPartialFailure": "Mise à jour impossible : {{names}}",
+    "preselectedLoadFailed": "Impossible de charger le contact sélectionné."
   },
   "activities": {
     "title": "Activités",
     "search": "Rechercher des activités...",
     "addActivity": "Ajouter une activité",
     "addFirstActivity": "Consignez votre première activité",
-    "noActivities": "Aucune activité pour l'instant. Les activités consignent le temps passé avec les gens — un appel, une visite, un repas — pour savoir quand vous vous êtes vus pour la dernière fois.",
+    "noActivities": "Aucune activité pour le moment. Les activités consignent le temps passé avec les gens — un appel, une visite, un repas — pour savoir quand vous vous êtes vus pour la dernière fois.",
     "noResults": "Aucune activité ne correspond à vos filtres",
     "fromDate": "Du",
     "toDate": "Au",
@@ -1111,7 +1180,7 @@
     "addFirstNote": "Écrivez votre première note",
     "search": "Rechercher…",
     "noNotes": "Aucune note non classée",
-    "noNotesAll": "Aucune note pour l'instant. Les notes gardent ce que vous voulez retenir sur les gens — écrivez-en une maintenant et rattachez-la à un contact quand vous voulez.",
+    "noNotesAll": "Aucune note pour le moment. Les notes gardent ce que vous voulez retenir sur les gens — écrivez-en une maintenant et rattachez-la à un contact quand vous voulez.",
     "filterLabel": "Afficher",
     "filterAll": "Toutes les notes",
     "filterUnfiled": "Non classées",
@@ -1132,9 +1201,9 @@
     "createTitle": "Ajouter un événement",
     "category": "Catégorie",
     "type": "Type d'événement",
-    "addCustomType": "Ajouter un nouveau type d'événement",
+    "addCustomType": "Ajouter un nouveau type d'événement de vie",
     "customTypeLabel": "Nom de l'événement personnalisé",
-    "selectCategoryFirst": "Sélectionnez d'abord une catégorie",
+    "selectCategoryFirst": "Choisissez d'abord une catégorie",
     "dateYear": "Année",
     "dateMonth": "Mois",
     "dateDay": "Jour",
@@ -1164,10 +1233,10 @@
     "categories": {
       "home_living": "Maison & Vie quotidienne",
       "health_wellness": "Santé & Bien-être",
-      "work_education": "Travail & Éducation",
+      "work_education": "Travail & études",
       "travel_experiences": "Voyages & Expériences",
       "family_relationships": "Famille & Relations",
-      "uncategorized": "Autre / Non classé"
+      "uncategorized": "Autre / non classé"
     },
     "types": {
       "married": "Marié",
@@ -1239,7 +1308,7 @@
     "skip": "Ignorer",
     "skipNamed": "Ignorer le rappel {{title}}",
     "skipConfirm": "Ignorer ce rappel ? Pour les rappels récurrents, cela reprogrammera à la prochaine occurrence sans l'enregistrer dans la chronologie.",
-    "noReminders": "Aucun rappel pour l'instant",
+    "noReminders": "Aucun rappel pour le moment",
     "messageRequired": "Le message est requis",
     "dateRequired": "La date est requise",
     "deleteConfirm": "Supprimer le rappel",
@@ -1265,11 +1334,11 @@
     "selectAll": "Tout sélectionner",
     "clear": "Effacer",
     "selectCircle": "Cercle…",
-    "addCircle": "Ajouter au cercle",
-    "removeCircle": "Retirer du cercle",
+    "addCircle": "Ajouter à un cercle",
+    "removeCircle": "Retirer d'un cercle",
     "selectTag": "Étiquette…",
     "addTag": "Ajouter une étiquette",
-    "removeTag": "Retirer l'étiquette",
+    "removeTag": "Retirer une étiquette",
     "archive": "Archiver",
     "unarchive": "Désarchiver",
     "editFields": "Modifier les champs",
@@ -1290,7 +1359,7 @@
     "field_contact_information": "Informations de contact",
     "merge": "Fusionner",
     "mergeSelectAtLeastTwoHint": "Sélectionnez au moins deux contacts à fusionner.",
-    "mergeTitle": "Fusionner les contacts",
+    "mergeTitle": "Fusionner des contacts",
     "mergeChoosePrimary": "Choisissez le contact à conserver. Les autres sont fusionnés dedans un par un, et vous vérifiez les champs en conflit à chaque étape.",
     "mergeContinue": "Continuer",
     "mergeProgress": "Fusion {{current}} sur {{total}}",
@@ -1309,7 +1378,7 @@
   },
   "common": {
     "save": "Enregistrer",
-    "saving": "Enregistrement en cours...",
+    "saving": "Enregistrement en cours…",
     "cancel": "Annuler",
     "edit": "Modifier",
     "editNamed": "Modifier {{name}}",
@@ -1393,14 +1462,14 @@
       "baseUrl": "URL de base",
       "apiKey": "Clé API",
       "apiKeyHintNew": "Collez la clé API Immich depuis les paramètres de votre compte (Admin → Clés API).",
-      "apiKeyHintExisting": "Une clé est déjà stockée. Laissez le champ vide pour la conserver.",
+      "apiKeyHintExisting": "Une clé est déjà enregistrée. Laissez le champ vide pour la conserver.",
       "apiKeyRequiredOriginChange": "L'adresse du serveur a changé : saisissez de nouveau la clé d'API. La clé enregistrée n'est jamais envoyée à un autre serveur.",
       "syncEnabled": "Synchroniser automatiquement les apparitions photo",
       "saveButton": "Enregistrer la connexion",
-      "removeButton": "Supprimer la connexion",
+      "removeButton": "Retirer la connexion",
       "testConnectionButton": "Tester la connexion",
       "testingConnection": "Test en cours…",
-      "removeConfirm": "Supprimer la connexion Immich ? Les contacts liés conservent leur historique photo existant.",
+      "removeConfirm": "Retirer la connexion Immich ? Les contacts liés conservent leur historique photo existant.",
       "baseUrlRequired": "L'URL de base est requise.",
       "invalidBaseUrl": "L'URL de base doit être une URL http:// ou https://.",
       "saved": "Connexion Immich enregistrée",
@@ -1489,10 +1558,10 @@
       "apiKeyHintExisting": "Un jeton est déjà enregistré. Laissez le champ vide pour le conserver.",
       "apiKeyRequiredOriginChange": "L'adresse du serveur a changé : saisissez de nouveau le jeton d'API. Le jeton enregistré n'est jamais envoyé à un autre serveur.",
       "saveButton": "Enregistrer la connexion",
-      "removeButton": "Supprimer la connexion",
+      "removeButton": "Retirer la connexion",
       "testConnectionButton": "Tester la connexion",
       "testingConnection": "Test en cours…",
-      "removeConfirm": "Supprimer la connexion GeoPulse ? Les activités déjà enregistrées depuis l'historique de position sont conservées.",
+      "removeConfirm": "Retirer la connexion GeoPulse ? Les activités déjà enregistrées depuis l'historique de position sont conservées.",
       "baseUrlRequired": "L'URL de base est obligatoire.",
       "invalidBaseUrl": "L'URL de base doit être une URL http:// ou https://.",
       "saved": "Connexion GeoPulse enregistrée",
@@ -1501,16 +1570,16 @@
     },
     "dialog": {
       "title": "Enregistrer une activité depuis l'historique de position",
-      "description": "Choisissez une date pour voir les lieux enregistrés par GeoPulse. Rien n'est sauvegardé tant que vous n'en enregistrez pas un, et vous choisissez avec qui vous étiez.",
+      "description": "Choisissez une date pour voir les lieux enregistrés par GeoPulse. Rien n'est sauvegardé tant que vous n'en enregistrez pas un, et vous décidez avec qui vous étiez.",
       "date": "Date",
       "lookUp": "Rechercher",
       "lookingUp": "Recherche…",
-      "openSettings": "Ouvrir les réglages",
-      "noStays": "GeoPulse n'a enregistré aucun séjour pour cette date.",
+      "openSettings": "Ouvrir les paramètres",
+      "noStays": "GeoPulse n'a enregistré aucun séjour à cette date.",
       "unnamedPlace": "Lieu sans nom",
       "alreadyLogged": "Déjà enregistrée",
       "logActivity": "Enregistrer l'activité",
-      "logActivityAt": "Enregistrer une activité à {{place}}, {{time}}",
+      "logActivityAt": "Enregistrer l'activité à {{place}}, {{time}}",
       "announceFound_one": "Lieu trouvé : {{count}}",
       "announceFound_other": "Lieux trouvés : {{count}}",
       "announceFound_many": "Lieux trouvés : {{count}}",
@@ -1590,6 +1659,7 @@
     "title": "Télécharger une photo de profil",
     "selectImage": "Sélectionner une image",
     "dragOrClick": "Cliquez pour parcourir ou glissez-déposez",
+    "pasteHint": "Vous pouvez aussi coller une image depuis le presse-papiers",
     "changeImage": "Changer l'image",
     "zoom": "Zoom",
     "uploading": "Téléchargement en cours...",
@@ -1605,6 +1675,40 @@
   },
   "settings": {
     "title": "Paramètres",
+    "sections": {
+      "account": {
+        "title": "Compte",
+        "description": "Mot de passe, double authentification, clés d’accès, sessions, jetons d’API, votre fiche et suppression du compte."
+      },
+      "appearance": {
+        "title": "Apparence",
+        "description": "Langue, formats de date et d’heure, thème."
+      },
+      "privacy": {
+        "title": "Confidentialité et sécurité",
+        "description": "Appareils biométriques et activité de l’assistant."
+      },
+      "contactFields": {
+        "title": "Contacts et champs",
+        "description": "Visibilité des champs, champs personnalisés et types de liens."
+      },
+      "tracking": {
+        "title": "Suivi et notifications",
+        "description": "Notifications et rappels d’anniversaire."
+      },
+      "integrations": {
+        "title": "Intégrations",
+        "description": "Synchronisation des agendas et contacts, flux, webhooks, photos et fichiers."
+      },
+      "administration": {
+        "title": "Administration",
+        "description": "Gestion des utilisateurs, événements système et état du système."
+      },
+      "about": {
+        "title": "À propos",
+        "description": "Version et détails de la compilation."
+      }
+    },
     "language": {
       "title": "Langue",
       "label": "Langue",
@@ -1779,7 +1883,12 @@
         "submitting": "Veuillez patienter...",
         "useAnotherPasskey": "Vérifier plutôt avec une autre clé d'accès"
       },
-      "davWarning": "Si vous synchronisez des contacts ou des calendriers avec CardDAV/CalDAV, créez un mot de passe d'application avant d'ajouter une clé d'accès. Votre mot de passe de compte cessera d'y fonctionner."
+      "davWarning": "Si vous synchronisez des contacts ou des calendriers avec CardDAV/CalDAV, créez un mot de passe d'application avant d'ajouter une clé d'accès. Votre mot de passe de compte cessera d'y fonctionner.",
+      "reauth": {
+        "title": "Confirmez votre identité",
+        "description": "Saisissez votre mot de passe pour ajouter une clé d’accès.",
+        "descriptionWithFactor": "Saisissez votre mot de passe et un code actuel de votre application d’authentification ou un code de récupération — ou vérifiez avec une clé d’accès existante — pour ajouter une clé d’accès."
+      }
     },
     "secondFactorProof": {
       "title": "Confirmez que c'est bien vous",
@@ -1787,7 +1896,8 @@
       "codeLabel": "Code de vérification",
       "confirm": "Vérifier et continuer",
       "submitting": "Veuillez patienter...",
-      "usePasskey": "Vérifier plutôt avec une clé d'accès"
+      "usePasskey": "Vérifier plutôt avec une clé d'accès",
+      "passwordLabel": "Mot de passe actuel"
     },
     "deleteAccount": {
       "title": "Supprimer le compte",
@@ -1875,7 +1985,7 @@
       "description": "Importez des contacts depuis un carnet d'adresses CardDAV. Les contacts synchronisés deviennent des contacts normaux et modifiables ; une synchronisation ultérieure les met à jour ou les archive.",
       "dialogInfo": "Saisissez l'URL directe d'une collection de carnet d'adresses CardDAV. Les contacts sont importés ; les modifications sur le serveur écrasent les modifications locales sur les champs que le serveur envoie. La synchronisation s'exécute lorsque vous la déclenchez ici.",
       "add": "Ajouter un carnet d'adresses",
-      "empty": "Aucun carnet d'adresses connecté pour l'instant.",
+      "empty": "Aucun carnet d'adresses connecté pour le moment.",
       "loadError": "Échec du chargement des abonnements de contacts.",
       "saveError": "Échec de l'enregistrement de l'abonnement de contacts.",
       "deleteError": "Échec de la suppression de l'abonnement de contacts.",
@@ -1909,6 +2019,8 @@
       "terminalAuthExpiry": "Le mot de passe ou le jeton enregistré a été refusé. Mettez à jour les identifiants, puis relancez la synchronisation pour reprendre.",
       "terminalAuthzRevoked": "L'accès à ce serveur a été révoqué. Rétablissez l'accès sur le serveur, puis modifiez cet abonnement.",
       "terminalRemoteDeleted": "Le carnet d'adresses ou l'agenda distant n'existe plus. Vérifiez l'URL ou supprimez cet abonnement.",
+      "terminalRedirected": "Le serveur a déplacé ce carnet d'adresses ou cet agenda vers {{url}}. Modifiez cet abonnement et remplacez son URL par cette adresse.",
+      "terminalRedirectedNoUrl": "Le serveur a redirigé ce carnet d'adresses ou cet agenda ailleurs. Vérifiez l'URL, puis modifiez cet abonnement.",
       "terminalClientError": "Le serveur a rejeté la requête. Vérifiez l'URL et les paramètres.",
       "terminalGeneric": "La synchronisation s'est arrêtée et ne réessaiera pas d'elle-même tant que ce problème n'est pas résolu.",
       "staleDays_one": "Dernière synchronisation réussie : il y a {{count}} jour",
@@ -1933,7 +2045,7 @@
       "add": "Ajouter un webhook",
       "addTitle": "Ajouter un webhook",
       "editTitle": "Modifier le webhook",
-      "noWebhooks": "Aucun webhook configuré pour l'instant.",
+      "noWebhooks": "Aucun webhook configuré pour le moment.",
       "loading": "Chargement des webhooks...",
       "name": "Nom",
       "url": "URL",
@@ -1953,11 +2065,11 @@
       "testFailedNoResponse": "Échec du test : l’URL du webhook n’a pas répondu",
       "deliveries": "Livraisons récentes",
       "loadingDeliveries": "Chargement des livraisons...",
-      "noDeliveries": "Aucune livraison pour l'instant.",
+      "noDeliveries": "Aucune livraison pour le moment.",
       "edit": "Modifier",
       "delete": "Supprimer",
       "save": "Enregistrer",
-      "saving": "Enregistrement en cours...",
+      "saving": "Enregistrement en cours…",
       "cancel": "Annuler",
       "loadError": "Échec du chargement des webhooks.",
       "saveError": "Échec de l'enregistrement du webhook.",
@@ -1999,7 +2111,7 @@
       "title": "Champs personnalisés",
       "description": "Définissez des champs personnalisés qui apparaissent sur tous vos contacts. Les champs sont affichés dans l'ordre ci-dessous.",
       "loading": "Chargement des champs personnalisés...",
-      "noFields": "Aucun champ personnalisé défini pour l'instant.",
+      "noFields": "Aucun champ personnalisé défini pour le moment.",
       "add": "Ajouter",
       "moveUp": "Déplacer {{name}} vers le haut",
       "moveDown": "Déplacer {{name}} vers le bas",
@@ -2049,7 +2161,7 @@
       },
       "hideEmpty": {
         "label": "Masquer les champs vides",
-        "description": "Sur la page d’un contact, les champs sans valeur ne sont pas affichés. Vous pouvez toujours en ajouter un depuis le menu Ajouter un champ, et chaque contact peut remplacer ce réglage."
+        "description": "Sur la page d’un contact, les champs sans valeur ne sont pas affichés. Vous pouvez toujours en ajouter un depuis le menu Ajouter un champ, et chaque contact peut remplacer ce paramètre."
       }
     },
     "data": {
@@ -2059,9 +2171,9 @@
         "description": "Importez un carnet d'adresses complet — une exportation Google Takeout, une exportation CSV ou VCF d'une autre application de contacts, ou un fichier JSON JSContact. Le même flux de validation que sur la page Contacts est utilisé, avec des actions groupées pour les gros fichiers.",
         "importButton": "Importer des contacts",
         "history": {
-          "title": "Historique des imports",
-          "empty": "Aucun import pour l'instant.",
-          "loadError": "Impossible de charger l'historique des imports.",
+          "title": "Historique des importations",
+          "empty": "Aucune importation pour le moment.",
+          "loadError": "Impossible de charger l'historique des importations.",
           "colWhen": "Date",
           "colFormat": "Format",
           "colCreated": "Créés",
@@ -2070,7 +2182,7 @@
           "colErrors": "Échecs à l’import",
           "colReport": "Rapport",
           "viewReport": "Voir le rapport",
-          "reportTitle": "Rapport d'importation",
+          "reportTitle": "Rapport d’importation",
           "reportLoadError": "Impossible de charger le rapport d'importation.",
           "format": {
             "csv": "CSV",
@@ -2163,6 +2275,9 @@
       "name": "Nom",
       "protocol": "Modèle de lien",
       "protocolHelp": "Une URL avec {value} à la place de l'identifiant, p. ex. https://example.com/{value}. Laissez vide s'il n'y a pas encore de lien fonctionnel.",
+      "preview": "Exemple : {{url}}",
+      "missingPlaceholder": "Ajoutez {value} à la place de l'identifiant, sinon ce type ne créera jamais de lien.",
+      "unsafeTemplate": "Ce modèle de lien n'est pas autorisé.",
       "category": "Catégorie",
       "categoryOptions": {
         "messaging": "Messagerie",
@@ -2170,10 +2285,13 @@
         "other": "Autre"
       },
       "icon": "Icône",
-      "iconHelp": "Choisissez dans la liste ou saisissez le nom d'une icône MDI personnalisée.",
+      "iconHelp": "Choisissez une icône dans la liste.",
+      "iconDefault": "Icône de lien par défaut",
+      "iconLegacy": "{{name}} — affiché comme icône par défaut",
       "defaultBadge": "Par défaut",
+      "noLinkChip": "Sans lien",
       "noProtocol": "Aucun modèle de lien défini",
-      "loading": "Chargement des types de lien...",
+      "loading": "Chargement des types de lien…",
       "empty": "Aucun type de lien pour le moment.",
       "edit": "Modifier {{name}}",
       "delete": "Supprimer {{name}}",
@@ -2212,7 +2330,7 @@
       },
       "progress": {
         "count": "{{done}} sur {{total}}",
-        "keepsRunning": "L'opération continue sur le serveur. Vous pouvez fermer cette fenêtre et y revenir depuis la page Réglages des données."
+        "keepsRunning": "L'opération continue sur le serveur. Vous pouvez fermer cette fenêtre et y revenir depuis la page Paramètres des données."
       },
       "action": {
         "add": "Ajouter",
@@ -2290,10 +2408,10 @@
       "title": "Importer depuis Monica",
       "connect": {
         "description": "Connectez-vous à votre compte Monica : vos contacts et leur historique seront récupérés directement, sans fichier d'export.",
-        "urlLabel": "Adresse Monica",
+        "urlLabel": "Adresse de Monica",
         "urlHelp": "L'adresse web utilisée pour ouvrir Monica, p. ex. https://app.monicahq.com",
         "tokenLabel": "Jeton d'API",
-        "tokenHelp": "Créez-en un dans Monica sous Réglages → API. Il est utilisé une fois et conservé uniquement pour cet import.",
+        "tokenHelp": "Créez-en un dans Monica sous Paramètres → API. Il est utilisé une fois et conservé uniquement pour cet import.",
         "includeRelationships": "Inclure les relations entre contacts",
         "includeExtras": "Inclure les appels, tâches, cadeaux et dettes",
         "connect": "Se connecter",
@@ -2499,7 +2617,7 @@
       "closeness_hops_other": "À {{count}} étapes dans votre réseau de relations",
       "closeness_hops_many": "À {{count}} étapes dans votre réseau de relations",
       "closeness_unknown": "Aucun lien avec vous dans le réseau de relations, la proximité est donc inconnue",
-      "recency_none": "Aucune interaction prise en compte pour l’instant",
+      "recency_none": "Aucune interaction prise en compte pour le moment",
       "recency_days_one": "Dernière interaction prise en compte il y a {{count}} jour (objectif : {{interval}})",
       "recency_days_other": "Dernière interaction prise en compte il y a {{count}} jours (objectif : {{interval}})",
       "recency_days_many": "Dernière interaction prise en compte il y a {{count}} jours (objectif : {{interval}})",
@@ -2522,7 +2640,7 @@
     "title": "Relations",
     "addRelationship": "Ajouter une relation",
     "editRelationship": "Modifier la relation",
-    "noRelationships": "Aucune relation pour l'instant",
+    "noRelationships": "Aucune relation pour le moment",
     "name": "Nom",
     "type": "Type de relation",
     "entryMode": "Comment souhaitez-vous ajouter cette relation ?",
@@ -2540,9 +2658,9 @@
     "suggested": "Suggérée",
     "acceptNamed": "Accepter {{name}}",
     "rejectNamed": "Refuser {{name}}",
-    "rejectMessage": "Êtes-vous sûr de vouloir rejeter cette relation suggérée ?",
+    "rejectMessage": "Êtes-vous sûr de vouloir refuser cette relation suggérée ?",
     "unknownContact": "Contact inconnu",
-    "addressSuggestionsAvailable": "De nouvelles suggestions d'adresses sont disponibles — examinez-les sous Réglages → Données.",
+    "addressSuggestionsAvailable": "De nouvelles suggestions d'adresses sont disponibles — examinez-les dans Données.",
     "otherPartyReadOnlyHint": "Pour modifier les informations de cette personne, ouvrez sa fiche contact.",
     "startDate": "Début (facultatif)",
     "endDate": "Fin (facultatif)",
@@ -2579,7 +2697,7 @@
     "neverUsed": "Jamais",
     "active": "Actif",
     "revoked": "Révoqué",
-    "noTokens": "Aucun jeton API pour l'instant",
+    "noTokens": "Aucun jeton API pour le moment",
     "loadError": "Échec du chargement des jetons API",
     "createError": "Échec de la création du jeton API",
     "revokeError": "Échec de la révocation du jeton API",
@@ -2589,7 +2707,7 @@
     "revokeAllSuccess_one": "{{count}} jeton révoqué",
     "revokeAllSuccess_other": "{{count}} jetons révoqués",
     "revokeAllSuccess_many": "{{count}} jetons révoqués",
-    "rotateError": "Échec de la rotation du jeton API",
+    "rotateError": "Échec du renouvellement du jeton API",
     "rotateSuccess": "Jeton pivoté avec succès",
     "columns": {
       "name": "Nom",
@@ -2614,7 +2732,10 @@
       "scopeCalDAV": "Calendrier (CalDAV)",
       "scopeBoth": "Contacts + calendrier",
       "scopeAPI": "API / automatisation",
+      "scopeAPIRead": "API (lecture seule)",
+      "scopeAPIWrite": "API (lecture et écriture)",
       "scopeMCP": "MCP / assistant IA",
+      "scopeMCPWrite": "MCP / assistant IA (outils d'écriture disponibles)",
       "scopeHelp": {
         "full": "Toutes les portées. La gestion des identifiants et de l'identité exige toujours une session interactive.",
         "contacts": "Lire et écrire les contacts via CardDAV uniquement.",
@@ -2651,9 +2772,9 @@
       "confirm": "Tout révoquer"
     },
     "rotateDialog": {
-      "title": "Faire pivoter le jeton",
-      "message": "Faire pivoter « {{name}} » le révoque immédiatement et émet un nouveau jeton avec le même nom et la même portée. Le nouveau jeton ne sera affiché qu'une seule fois.",
-      "confirm": "Pivoter"
+      "title": "Renouveler le jeton",
+      "message": "Renouveler « {{name}} » le révoque immédiatement et émet un nouveau jeton avec le même nom et la même portée. Le nouveau jeton ne sera affiché qu'une seule fois.",
+      "confirm": "Renouveler"
     },
     "rotatedDialog": {
       "title": "Jeton pivoté",
@@ -2667,7 +2788,7 @@
     "description": "Les flux Atom privés permettent à un lecteur de flux de suivre les chronologies de vos contacts. Toute personne possédant l'URL d'un flux peut le lire tant que vous ne l'avez pas révoqué.",
     "createButton": "Créer un flux",
     "loadError": "Échec du chargement des flux",
-    "noFeeds": "Aucun flux pour l'instant",
+    "noFeeds": "Aucun flux pour le moment",
     "never": "Jamais",
     "allContacts": "Tous les contacts",
     "unknownContact": "Contact inconnu",
@@ -2790,7 +2911,7 @@
     "detailLoadError": "Impossible de charger cet appel",
     "loading": "Chargement de l’activité de l’assistant",
     "loadError": "Impossible de charger l’activité de l’assistant",
-    "empty": "Aucune activité de l’assistant pour l’instant",
+    "empty": "Aucune activité de l’assistant pour le moment",
     "emptyFiltered": "Aucun appel ne correspond à ces filtres",
     "showing_one": "{{count}} appel affiché",
     "showing_other": "{{count}} appels affichés",
@@ -2821,7 +2942,19 @@
       "tool_error": "L’outil a signalé une erreur",
       "internal_error": "Le serveur a rencontré une erreur interne",
       "cancelled": "Le client a annulé l’appel",
-      "deadline_exceeded": "L’appel a pris trop de temps"
+      "deadline_exceeded": "L’appel a pris trop de temps",
+      "auth_token_scope_required": "Ce jeton peut seulement lire ; il a besoin d’un accès en écriture",
+      "validation_request_failed": "La requête n’était pas valide",
+      "common_precondition_failed": "L’élément a changé depuis sa lecture ; relisez-le et réessayez",
+      "contact_uid_immutable": "L’identifiant d’un contact ne peut pas être modifié",
+      "note_requires_content_or_image": "Une note doit contenir du texte ou au moins une image",
+      "activity_end_before_start": "La date de fin ne peut pas précéder la date de début",
+      "account_resource_quota_reached": "Le compte a atteint sa limite pour cet élément",
+      "common_idempotency_key_too_long": "La clé de nouvelle tentative est trop longue",
+      "common_idempotency_key_reused": "La clé de nouvelle tentative a déjà été utilisée pour une autre requête",
+      "common_request_in_progress": "Une requête avec cette clé de nouvelle tentative est toujours en cours",
+      "common_request_result_unavailable": "Une requête précédente avec cette clé de nouvelle tentative s’est terminée, mais son résultat n’est pas disponible ; ne la renvoyez pas",
+      "common_request_body_unreadable": "La requête n’a pas pu être lue"
     },
     "from": "Du"
   },
@@ -3038,7 +3171,7 @@
     "selectValue": "Sélectionner une valeur",
     "booleanValue": "Activé",
     "datetimeFormat": "Format : 2024-06-01T12:00:00Z",
-    "maxLength": "Longueur max.",
+    "maxLength": "Longueur maximale",
     "pattern": "Modèle (regex)",
     "patternHint": "p. ex. ^[A-Z]{3}$",
     "min": "Min",
@@ -3090,23 +3223,32 @@
       "previewTitle": "Aperçu",
       "refreshPreview": "Actualiser l’aperçu",
       "previewing": "Calcul de l’aperçu…",
-      "previewCounts": "{{total}} valeurs : {{migrated}} seront migrées, {{dropped}} seront ignorées.",
+      "previewCounts_one": "{{count}} valeur : {{migrated}} sera migrée, {{dropped}} sera ignorée.",
+      "previewCounts_many": "{{count}} de valeurs : {{migrated}} seront migrées, {{dropped}} seront ignorées.",
+      "previewCounts_other": "{{count}} valeurs : {{migrated}} seront migrées, {{dropped}} seront ignorées.",
       "previewStale": "La correspondance a changé. Actualisez l’aperçu avant d’appliquer.",
       "dropReasonLine_one": "{{count}} valeur ignorée : {{reason}}",
       "dropReasonLine_many": "{{count}} valeurs ignorées : {{reason}}",
       "dropReasonLine_other": "{{count}} valeurs ignorées : {{reason}}",
       "dropReasons": {
-        "invalid_value": "la valeur n’est pas valide pour le nouveau champ"
+        "invalid_value": "la valeur n’est pas valide pour le nouveau champ",
+        "multiple_values": "la valeur est une liste qui ne convient pas au nouveau champ à valeur unique"
       },
       "droppedExamples": "Ignorées (ID d’enregistrement) : {{ids}}",
       "migratedExamples": "Migrées (ID d’enregistrement) : {{ids}}",
-      "confirm": "Je comprends : {{migrated}} valeurs seront migrées et {{dropped}} ignorées. Les valeurs ignorées restent dans l’ancien champ.",
+      "confirm_one": "Je comprends : {{count}} valeur sera migrée et {{dropped}} ignorées. Les valeurs ignorées restent dans l’ancien champ.",
+      "confirm_many": "Je comprends : {{count}} de valeurs seront migrées et {{dropped}} ignorées. Les valeurs ignorées restent dans l’ancien champ.",
+      "confirm_other": "Je comprends : {{count}} valeurs seront migrées et {{dropped}} ignorées. Les valeurs ignorées restent dans l’ancien champ.",
       "apply": "Migrer les valeurs",
       "applying": "Migration en cours…",
       "previewError": "Impossible de calculer l’aperçu de la migration.",
       "applyError": "La migration a échoué et rien n’a été modifié.",
-      "appliedSummary": "« {{name}} » créé : {{migrated}} valeurs migrées, {{dropped}} ignorées.",
-      "appliedToast": "{{migrated}} valeurs migrées vers « {{name}} ».",
+      "appliedSummary_one": "« {{name}} » créé : {{count}} valeur migrée, {{dropped}} ignorées.",
+      "appliedSummary_many": "« {{name}} » créé : {{count}} de valeurs migrées, {{dropped}} ignorées.",
+      "appliedSummary_other": "« {{name}} » créé : {{count}} valeurs migrées, {{dropped}} ignorées.",
+      "appliedToast_one": "{{count}} valeur migrée vers « {{name}} ».",
+      "appliedToast_many": "{{count}} de valeurs migrées vers « {{name}} ».",
+      "appliedToast_other": "{{count}} valeurs migrées vers « {{name}} ».",
       "retireOfferBody": "« {{name}} » conserve encore ses valeurs. Retirez-le maintenant pour le masquer, ou gardez-le comme référence.",
       "retireOld": "Retirer l’ancien champ",
       "keepOld": "Garder l’ancien champ"
@@ -3199,7 +3341,7 @@
       "private": "Privée",
       "secret": "Secrète"
     },
-    "empty": "Aucune préférence pour l'instant",
+    "empty": "Aucune préférence pour le moment",
     "deleteMessage": "Supprimer cette préférence ?",
     "cancel": "Annuler",
     "save": "Enregistrer",
@@ -3239,7 +3381,7 @@
       "shared_activity": "Activité partagée"
     },
     "noPolicy": "Aucune cadence définie pour ce contact.",
-    "noInteractionsYet": "Aucune interaction prise en compte pour l'instant — la cadence démarre dès la première.",
+    "noInteractionsYet": "Aucune interaction prise en compte pour le moment — la cadence démarre dès la première.",
     "onTrack": "Dans les temps",
     "overdueBy_one": "{{count}} jour de retard",
     "overdueBy_other": "{{count}} jours de retard",
@@ -3275,7 +3417,7 @@
     "nextDue": "Prochaine vérification : {{date}}",
     "lastVerified": "Dernière vérification : {{date}}",
     "neverVerified": "Jamais vérifié",
-    "confirmCurrent": "Confirmer que c'est toujours exact",
+    "confirmCurrent": "Confirmer que c'est toujours à jour",
     "confirmDelete": "Supprimer ce plan de vérification ?",
     "loading": "Chargement de l'état de vérification...",
     "overdueTitle": "Informations à vérifier",
@@ -3300,7 +3442,9 @@
     },
     "offer": {
       "title": "Créer une cadence ?",
-      "body": "Rester en contact avec {{name}} tous les {{days}} jours ?",
+      "body_one": "Rester en contact avec {{name}} chaque jour ?",
+      "body_other": "Rester en contact avec {{name}} tous les {{count}} jours ?",
+      "body_many": "Rester en contact avec {{name}} tous les {{count}} jours ?",
       "accept": "Créer la cadence",
       "dismiss": "Plus tard"
     }
@@ -3354,14 +3498,14 @@
     }
   },
   "conversationAgenda": {
-    "title": "Agenda de conversation",
+    "title": "Ordre du jour",
     "placeholder": "À évoquer la prochaine fois…",
     "add": "Ajouter",
     "markDiscussed": "Marquer comme évoqué",
     "markDiscussedNamed": "Marquer {{name}} comme abordé",
-    "discussedSection": "Évoqués",
+    "discussedSection": "Abordés",
     "discussedOn": "Évoqué le {{date}}",
-    "empty": "Rien à l'agenda pour l'instant. Ajoutez un point à évoquer la prochaine fois.",
+    "empty": "Rien à l'agenda pour le moment. Ajoutez un point à évoquer la prochaine fois.",
     "deleteMessage": "Supprimer cet élément de l'agenda ?",
     "cancel": "Annuler",
     "save": "Enregistrer",
@@ -3386,7 +3530,7 @@
     "title": "Pièces jointes",
     "description": "Documents, scans et fichiers joints à ce contact.",
     "upload": "Téléverser",
-    "empty": "Aucune pièce jointe pour l'instant.",
+    "empty": "Aucune pièce jointe pour le moment.",
     "download": "Télécharger",
     "downloadNamed": "Télécharger {{name}}",
     "delete": "Supprimer",
@@ -3405,11 +3549,11 @@
     "ideasSection": "Idées",
     "givenSection": "Offerts",
     "receivedSection": "Reçus",
-    "clothingSizes": "Taille de vêtements",
+    "clothingSizes": "Tailles de vêtements",
     "clothingType": "Type",
     "preferencesHeading": "Préférences cadeaux",
     "clothingSizePlaceholder": "Ajouter une taille, p. ex. M, 42, S/M…",
-    "empty": "Aucune idée ni aucun enregistrement de cadeau pour l'instant. Ajoutez-en un dès que vous remarquez ce qui pourrait lui plaire.",
+    "empty": "Aucune idée ni aucun enregistrement de cadeau pour le moment. Ajoutez-en un dès que vous remarquez ce qui pourrait lui plaire.",
     "deleteMessage": "Supprimer ce cadeau ?",
     "status": {
       "idea": "Idée",
@@ -3464,7 +3608,7 @@
       "birthday": "Anniversaire",
       "anniversary": "Anniversaire de mariage",
       "life_event": "Événement de vie",
-      "obligation": "Engagement"
+      "obligation": "Obligation"
     },
     "kinds": {
       "card": "Carte",
@@ -3500,10 +3644,10 @@
       "dayClamped": "{{month}} compte au plus {{max}} jours ; le jour a donc été effacé. Choisissez de nouveau un jour.",
       "noDate": "Pas de date : pas de rappel",
       "leadTimeDays": "Délai (jours)",
-      "leadTimeDaysHint": "Combien de jours à l'avance être rappelé, p. ex. 14 pour « cadeau deux semaines avant »",
-      "leadTimeDisplay_one": "{{count}} jour d'avance",
-      "leadTimeDisplay_other": "{{count}} jours d'avance",
-      "leadTimeDisplay_many": "{{count}} jours d'avance",
+      "leadTimeDaysHint": "Combien de jours avant la date vous voulez être rappelé, p. ex. 14 pour « cadeau deux semaines avant »",
+      "leadTimeDisplay_one": "{{count}} jour de délai",
+      "leadTimeDisplay_other": "{{count}} jours de délai",
+      "leadTimeDisplay_many": "{{count}} jours de délai",
       "active": "Actif",
       "inactive": "Inactif",
       "sensitivity": "Confidentialité",
@@ -3537,13 +3681,13 @@
       "skippedNoAddress": "sans adresse postale : {{n}}",
       "skippedPrivateAddress": "adresse privée uniquement : {{n}}",
       "noRecipients": "Aucun destinataire n'a d'adresse postale.",
-      "noObligations": "Aucune occasion de carte active pour l'instant. Ajoutez-en une depuis la page d'un contact."
+      "noObligations": "Aucune occasion de carte active pour le moment. Ajoutez-en une depuis la page d'un contact."
     },
     "giftShoppingList": {
       "title": "Liste de cadeaux à acheter",
       "empty": "Aucun cadeau nécessaire sur cette période.",
       "status": {
-        "needed": "À prévoir",
+        "needed": "À acheter",
         "idea": "Idée",
         "purchased": "Acheté",
         "given": "Offert",
@@ -3555,7 +3699,7 @@
       "add": "Nouvel événement",
       "createTitle": "Créer un événement",
       "editTitle": "Modifier l'événement",
-      "empty": "Aucun événement pour l'instant. Créez-en un pour planifier vos invitations.",
+      "empty": "Aucun événement pour le moment. Créez-en un pour planifier vos invitations.",
       "titleLabel": "Titre",
       "startsAt": "Début",
       "endsAt": "Fin",
@@ -3569,7 +3713,7 @@
       "noAttendees": "Personne n'est encore invité.",
       "addAttendee": "Ajouter",
       "addAttendeeNamed": "Ajouter {{name}}",
-      "removeAttendeeNamed": "Retirer le participant {{name}}",
+      "removeAttendeeNamed": "Retirer l'invité {{name}}",
       "suggestFromCircles": "Suggérer des invités depuis les cercles",
       "selectCircles": "Cercles",
       "suggest": "Suggérer",
@@ -3644,7 +3788,7 @@
     },
     "shareDialog": {
       "title": "Partager le contact",
-      "description": "Envoyez une copie filtrée et à usage unique de ce contact à un autre utilisateur de cette instance. Il ou elle décide d'accepter ou non le partage.",
+      "description": "Envoyez une copie filtrée et à usage unique de ce contact à un autre utilisateur de cette instance. Cette personne décide de l'accepter ou non.",
       "frozenNotice": "Ce partage ne peut pas être rappelé une fois envoyé — le destinataire voit un instantané pris à l'instant, et toute modification ultérieure de ce contact n'atteindra pas un partage en attente ou déjà accepté.",
       "recipient": "Destinataire",
       "sharing": "Partage en cours…",
@@ -3670,7 +3814,7 @@
       "declined": "Refusé"
     },
     "acceptDialog": {
-      "title": "Vérifier le contact partagé",
+      "title": "Examiner le contact partagé",
       "description": "Choisissez ce qu'il faut faire de ce contact partagé avant de l'ajouter.",
       "duplicateOf": "Correspond à : {{name}} ({{reason}})",
       "actionLabel": "Action",
@@ -3734,7 +3878,7 @@
         "email": "e-mail",
         "ntfy": "ntfy",
         "gotify": "Gotify",
-        "push": "push navigateur"
+        "push": "Notifications du navigateur"
       },
       "ntfy": {
         "enable": "Envoyer les rappels via ntfy",
@@ -3756,16 +3900,18 @@
         "tokenHintNew": "Créez un jeton d'application dans votre instance Gotify."
       },
       "push": {
-        "enable": "Envoyer les rappels via push navigateur",
+        "enable": "Envoyer les rappels par notifications du navigateur",
         "description": "Les rappels sont envoyés à chaque navigateur enregistré ci-dessous. Activez les notifications pour ajouter ce navigateur.",
         "enableButton": "Activer les notifications du navigateur",
-        "enabling": "Activation…",
+        "enabling": "Activation en cours…",
         "devices": "Appareils enregistrés",
         "noDevices": "Aucun appareil enregistré pour le moment.",
+        "devicesLoadFailed": "Impossible de charger les appareils enregistrés.",
         "removeDevice": "Retirer cet appareil",
         "removeDeviceNamed": "Retirer l’appareil {{name}}",
         "mobileDevicesTitle": "Appareils mobiles",
-        "noMobileDevices": "Aucun appareil mobile enregistré pour le moment."
+        "noMobileDevices": "Aucun appareil mobile enregistré pour le moment.",
+        "mobileDevicesLoadFailed": "Impossible de charger les appareils mobiles."
       },
       "pushEnabled": "Notifications du navigateur activées",
       "pushPermissionDenied": "L'autorisation de notification a été refusée. Autorisez-la dans votre navigateur puis réessayez.",
@@ -3943,9 +4089,11 @@
       "viewRelated": "Voir les événements liés"
     },
     "relatedBanner": "Affichage de tous les événements de la chaîne {{id}}.",
-    "errorsBanner": "Affichage de {{n}} événements d'un même groupe d'erreurs.",
+    "errorsBanner_one": "Affichage de {{count}} événement d'un même groupe d'erreurs.",
+    "errorsBanner_other": "Affichage de {{count}} événements d'un même groupe d'erreurs.",
+    "errorsBanner_many": "Affichage de {{count}} événements d'un même groupe d'erreurs.",
     "empty": "Aucun événement système ne correspond à vos filtres.",
-    "emptyNoFilters": "Aucun événement système enregistré pour l'instant."
+    "emptyNoFilters": "Aucun événement système enregistré pour le moment."
   },
   "subsystemHealth": {
     "title": "État des sous-systèmes",
@@ -4088,7 +4236,7 @@
     "incidentSince": "depuis {{time}}",
     "never": "jamais",
     "history": "Historique des exécutions",
-    "noHistory": "Aucune exécution enregistrée pour cette tâche pour l'instant.",
+    "noHistory": "Aucune exécution enregistrée pour cette tâche pour le moment.",
     "trigger": {
       "scheduled": "planifiée",
       "initial": "démarrage",
@@ -4124,7 +4272,8 @@
       "search_index_rebuild": "Reconstruction de l'index de recherche",
       "derived_columns_rebuild": "Reconstruction des colonnes dérivées",
       "mcp_call_purge": "Purge de l'historique des appels MCP",
-      "notification_delivery_purge": "Purge de l'historique des envois de notifications"
+      "notification_delivery_purge": "Purge de l'historique des envois de notifications",
+      "device_auth_purge": "Purge des autorisations d'appareils"
     }
   },
   "errorAggregation": {
@@ -4133,7 +4282,9 @@
     "refresh": "Actualiser",
     "empty": "Aucune erreur répétée au cours des {{hours}} dernières heures.",
     "recurring": "Récurrent",
-    "viewEvents": "Voir {{n}} événements",
+    "viewEvents_one": "Voir {{count}} événement",
+    "viewEvents_other": "Voir {{count}} événements",
+    "viewEvents_many": "Voir {{count}} événements",
     "columns": {
       "count": "Nombre",
       "component": "Composant",
@@ -4157,7 +4308,9 @@
     "enabledUsers": "Utilisateurs activés",
     "deliveredCount": "Livrés : {{delivered}} / {{attempted}}",
     "deviceCount": "Appareils : {{n}}",
+    "undeliverableDevices": "Appareils non livrables : {{n}}",
     "fcmConfigured": "FCM configuré",
+    "apnsConfigured": "Relais APNs configuré",
     "lastSuccess": "Dernier succès",
     "lastFailure": "Dernier échec",
     "never": "jamais",
@@ -4215,6 +4368,23 @@
     "error": "Impossible de mettre à jour la politique de mot de passe CardDAV/CalDAV.",
     "loadError": "Impossible de charger la politique de mot de passe CardDAV/CalDAV."
   },
+  "birthdayFilter": {
+    "title": "Rappels d’anniversaire",
+    "description": "Choisissez les anniversaires affichés dans le tableau de bord et dans les rappels d’anniversaire, y compris l’e-mail quotidien et les webhooks d’anniversaire. « Tous les contacts » est la valeur par défaut et fonctionne exactement comme avant.",
+    "modeLabel": "Quels anniversaires afficher",
+    "modeAll": "Tous les contacts",
+    "modeInclude": "Uniquement les cercles sélectionnés",
+    "modeExclude": "Tous les contacts sauf les cercles sélectionnés",
+    "includedCircles": "Cercles inclus",
+    "excludedCircles": "Cercles exclus",
+    "help": "Les contacts écartés conservent leur anniversaire et leur âge sur leur fiche ; ils ne sont simplement ni listés ni rappelés.",
+    "save": "Enregistrer le filtre d’anniversaires",
+    "saving": "Enregistrement…",
+    "saveSuccess": "Filtre d’anniversaires enregistré.",
+    "saveError": "Impossible d’enregistrer le filtre d’anniversaires.",
+    "loadError": "Impossible de charger le filtre d’anniversaires.",
+    "loading": "Chargement du filtre d’anniversaires"
+  },
   "carddavSyncScope": {
     "title": "Portée de synchronisation CardDAV",
     "description": "Choisissez les contacts servis par l’unique carnet d’adresses CardDAV. « Tous les contacts » est la valeur par défaut et se comporte exactement comme avant. Cela ne concerne que les clients CardDAV ; l’interface web, l’API REST et l’application Android conservent toujours tous les contacts.",
@@ -4243,7 +4413,7 @@
     }
   },
   "errors": {
-    "requestRef": "(réf. : {{id}})",
+    "requestRef": "(réf. {{id}})",
     "reason": {
       "common_test_only": "Essai {{n}}",
       "import_circles_not_found": "Un ou plusieurs cercles sont introuvables",
@@ -4266,7 +4436,7 @@
       "contact_field_definition_target_immutable": "La cible d'une définition de champ ne peut pas être modifiée",
       "contact_field_definition_projection_target_invalid": "Seules les définitions de champ de contact peuvent utiliser une projection vcard ; utilisez internal-only",
       "contact_field_definition_target_mismatch": "La définition de champ ne cible pas ce type d'enregistrement",
-      "contact_field_definition_shape_immutable": "Le type et le réglage multivalué d'une définition de champ ne peuvent pas être modifiés une fois que des valeurs existent",
+      "contact_field_definition_shape_immutable": "Le type et le paramètre multivalué d'une définition de champ ne peuvent pas être modifiés une fois que des valeurs existent",
       "contact_field_definition_constraints_incompatible_one": "{{count}} valeur existante ne serait plus valide avec les nouvelles contraintes",
       "contact_field_definition_constraints_incompatible_other": "{{count}} valeurs existantes ne seraient plus valides avec les nouvelles contraintes",
       "contact_field_definition_constraints_incompatible_many": "{{count}} valeurs existantes ne seraient plus valides avec les nouvelles contraintes",
@@ -4352,74 +4522,76 @@
       "attachment_file_not_found": "Fichier de la pièce jointe introuvable",
       "admin_audit_event_not_found": "Événement d'audit introuvable",
       "contact_cadence_policy_not_found": "Politique de cadence introuvable",
-      "contact_cadence_policy_already_exists": "Politique de cadence existe déjà",
+      "contact_cadence_policy_already_exists": "Une politique de cadence existe déjà",
       "calendar_subscription_not_found": "Abonnement au calendrier introuvable",
       "circle_not_found": "Cercle introuvable",
       "circle_already_exists": "Un cercle portant ce nom existe déjà",
+      "contact_saved_view_not_found": "Vue enregistrée introuvable",
+      "contact_saved_view_already_exists": "Une vue enregistrée portant ce nom existe déjà",
       "circle_membership_not_found": "Appartenance au cercle introuvable",
-      "circle_membership_already_exists": "Appartenance au cercle existe déjà",
+      "circle_membership_already_exists": "Une appartenance au cercle existe déjà",
       "contact_not_found": "Contact introuvable",
       "contact_share_not_found": "Partage de contact introuvable",
       "contact_subscription_not_found": "Abonnement au contact introuvable",
       "contact_conversation_agenda_item_not_found": "Sujet de conversation introuvable",
       "contact_data_decay_policy_not_found": "Politique d'obsolescence des données introuvable",
-      "contact_data_decay_policy_already_exists": "Politique d'obsolescence des données existe déjà",
+      "contact_data_decay_policy_already_exists": "Une politique d'obsolescence des données existe déjà",
       "auth_device_grant_not_found": "Autorisation d'appareil introuvable",
       "notification_device_registration_not_found": "Enregistrement d'appareil introuvable",
       "occasion_event_attendee_not_found": "Participant à l'événement introuvable",
-      "occasion_event_attendee_already_exists": "Participant à l'événement existe déjà",
+      "occasion_event_attendee_already_exists": "Un participant à l'événement existe déjà",
       "contact_external_activity_not_found": "Activité externe introuvable",
-      "contact_external_activity_already_exists": "Activité externe existe déjà",
+      "contact_external_activity_already_exists": "Une activité externe existe déjà",
       "integration_external_identity_not_found": "Identité externe introuvable",
-      "integration_external_identity_already_exists": "Identité externe existe déjà",
+      "integration_external_identity_already_exists": "Une identité externe existe déjà",
       "feed_not_found": "Flux introuvable",
       "contact_field_definition_not_found": "Définition de champ introuvable",
-      "contact_field_definition_already_exists": "Définition de champ existe déjà",
+      "contact_field_definition_already_exists": "Une définition de champ existe déjà",
       "geopulse_resource_not_found": "Ressource GeoPulse introuvable",
       "contact_gift_not_found": "Cadeau introuvable",
       "household_not_found": "Foyer introuvable",
       "household_membership_not_found": "Appartenance au foyer introuvable",
-      "household_membership_already_exists": "Appartenance au foyer existe déjà",
-      "household_suggestion_dismissal_already_exists": "Rejet de suggestion de foyer existe déjà",
+      "household_membership_already_exists": "Une appartenance au foyer existe déjà",
+      "household_suggestion_dismissal_already_exists": "Un rejet de suggestion de foyer existe déjà",
       "photo_image_not_found": "Image introuvable",
       "immich_link_not_found": "Lien Immich introuvable",
-      "immich_link_already_exists": "Lien Immich existe déjà",
+      "immich_link_already_exists": "Un lien Immich existe déjà",
       "immich_person_not_found": "Personne Immich introuvable",
       "contact_life_event_not_found": "Événement de vie introuvable",
       "contact_link_field_type_not_found": "Type de champ de lien introuvable",
-      "contact_link_field_type_already_exists": "Type de champ de lien existe déjà",
+      "contact_link_field_type_already_exists": "Un type de champ de lien existe déjà",
       "common_member_not_found": "Membre introuvable",
       "nextcloud_file_or_folder_not_found": "Fichier ou dossier Nextcloud introuvable",
       "nextcloud_link_not_found": "Lien Nextcloud introuvable",
-      "nextcloud_link_already_exists": "Lien Nextcloud existe déjà",
+      "nextcloud_link_already_exists": "Un lien Nextcloud existe déjà",
       "contact_note_not_found": "Note introuvable",
       "occasion_event_not_found": "Événement de l'occasion introuvable",
-      "occasion_obligation_not_found": "Engagement de l'occasion introuvable",
+      "occasion_obligation_not_found": "Obligation de l'occasion introuvable",
       "paperless_document_not_found": "Document Paperless introuvable",
       "paperless_link_not_found": "Lien Paperless introuvable",
-      "paperless_link_already_exists": "Lien Paperless existe déjà",
+      "paperless_link_already_exists": "Un lien Paperless existe déjà",
       "auth_passkey_not_found": "Clé d'accès introuvable",
-      "auth_passkey_already_exists": "Clé d'accès existe déjà",
+      "auth_passkey_already_exists": "Une clé d'accès existe déjà",
       "photo_not_found": "Photo introuvable",
       "account_preference_not_found": "Préférence introuvable",
       "notification_push_subscription_not_found": "Abonnement push introuvable",
       "contact_reach_out_suggestion_not_found": "Suggestion de prise de contact introuvable",
       "account_recipient_user_not_found": "Destinataire introuvable",
       "relationship_edge_not_found": "Relation introuvable",
-      "relationship_edge_already_exists": "Relation existe déjà",
+      "relationship_edge_already_exists": "Une relation existe déjà",
       "contact_reminder_not_found": "Rappel introuvable",
       "contact_reminder_completion_not_found": "Achèvement du rappel introuvable",
       "seafile_library_or_file_not_found": "Bibliothèque ou fichier Seafile introuvable",
       "seafile_link_not_found": "Lien Seafile introuvable",
-      "seafile_link_already_exists": "Lien Seafile existe déjà",
+      "seafile_link_already_exists": "Un lien Seafile existe déjà",
       "auth_session_not_found": "Session introuvable",
       "common_sync_conflict_not_found": "Conflit de synchronisation introuvable",
       "contact_tag_not_found": "Étiquette introuvable",
       "contact_tagging_not_found": "Association d'étiquette introuvable",
-      "contact_tagging_already_exists": "Association d'étiquette existe déjà",
+      "contact_tagging_already_exists": "Une association d'étiquette existe déjà",
       "photo_thumbnail_not_found": "Miniature introuvable",
       "account_user_not_found": "Utilisateur introuvable",
-      "account_user_already_exists": "Utilisateur existe déjà",
+      "account_user_already_exists": "Un utilisateur existe déjà",
       "integration_webhook_not_found": "Webhook introuvable",
       "contact_some_not_found": "Un ou plusieurs contacts sont introuvables",
       "auth_account_locked": "Trop de tentatives échouées. Réessayez dans {{retry_after}} s",
@@ -4605,16 +4777,27 @@
       "attachment_file_missing": "Aucun fichier téléversé",
       "attachment_file_too_large": "Fichier trop volumineux. La taille maximale est de {{max_mb}} Mo",
       "attachment_invalid_id": "ID de pièce jointe invalide",
+      "attachment_metadata_strip_failed": "Les données de localisation et d'appareil de la photo n'ont pas pu être supprimées. Réenregistrez ou réexportez l'image, puis importez-la à nouveau",
       "attachment_unsupported_type": "Les fichiers SVG et HTML ne sont pas pris en charge",
       "audit_event_past_retention": "Cet événement d’audit a dépassé sa période de conservation et ne peut plus être annulé",
       "audit_undo_entity_unsupported": "l’annulation n’est pas prise en charge pour {{entity_type}}",
       "audit_undo_update_only": "l’annulation ne prend en charge que les événements de mise à jour",
+      "auth_device_auth_pending": "En attente de l'approbation de la connexion",
+      "auth_device_auth_slow_down": "Interrogations trop fréquentes ; attendez {{interval}} s entre les requêtes",
+      "auth_device_auth_denied": "La demande de connexion a été refusée",
+      "auth_device_auth_expired": "La demande de connexion a expiré ; recommencez",
+      "auth_device_auth_invalid_grant": "Cette demande de connexion n'est pas valide ou a déjà été utilisée",
+      "auth_device_auth_user_code_invalid": "Ce code n'est pas valide ou a expiré",
+      "auth_device_auth_invalid_request": "Il manque un paramètre à la demande de connexion, ou il est répété ou mal formé : {{field}}",
+      "auth_device_auth_invalid_client": "Cette application ne peut pas s'authentifier comme client ; envoyez seulement son client_id",
+      "auth_device_auth_invalid_scope": "L'accès demandé n'est pas reconnu : {{scope}}",
+      "auth_device_auth_unsupported_grant_type": "Cette méthode de connexion n'est pas prise en charge",
       "auth_interactive_session_required": "Ce point de terminaison nécessite une session interactive ; les jetons d’API ne peuvent pas gérer les identifiants",
       "auth_login_request_invalid": "{{reason}}",
       "auth_passkey_removal_verify_other": "C’est la clé d’accès en cours de suppression. Vérifiez avec une autre clé d’accès.",
       "auth_token_scope_required": "Ce jeton n’a pas la portée {{scope}} requise pour cette requête",
       "auth_webauthn_config_invalid": "{{reason}}",
-      "bundle_export_too_large": "Le lot de compte fait {{used}} Mio, ce qui dépasse la limite d’importation de {{max}} Mio. Supprimez les contacts ou photos de profil inutiles et réessayez, ou utilisez l’export CSV/vCard.",
+      "bundle_export_too_large": "Le paquet de compte fait {{used}} Mio, ce qui dépasse la limite d’importation de {{max}} Mio. Supprimez les contacts ou photos de profil inutiles et réessayez, ou utilisez l’export CSV/vCard.",
       "calendar_sync_failed": "{{reason}}",
       "common_idempotency_key_too_long": "doit contenir au maximum {{max}} caractères",
       "common_precondition_failed": "La précondition a échoué — la ressource a été modifiée depuis votre dernière lecture ; rechargez-la et réessayez",
@@ -4720,7 +4903,9 @@
       "note_requires_content_or_image": "Une note doit contenir du texte ou au moins une image",
       "image_processing_busy": "Le traitement des images est occupé ; réessayez bientôt",
       "image_not_found": "Image introuvable",
-      "image_insufficient_storage": "Espace disque insuffisant pour enregistrer l’image"
+      "image_insufficient_storage": "Espace disque insuffisant pour enregistrer l’image",
+      "household_address_missing": "Le foyer n’a aucune adresse à appliquer",
+      "household_address_sensitive_source": "Appliquer cette adresse du foyer remplacerait ou copierait une adresse privée ou secrète"
     }
   },
   "activityImages": {
@@ -4815,9 +5000,9 @@
       "pet": "Ajouter un animal"
     },
     "empty": {
-      "organisation": "Aucune organisation pour l'instant. Ajoutez-en une ou créez-les depuis vos contacts dans les Paramètres.",
-      "place": "Aucun lieu pour l'instant. Ajoutez-en un ou créez-les depuis vos contacts dans les Paramètres.",
-      "pet": "Aucun animal pour l'instant."
+      "organisation": "Aucune organisation pour le moment. Ajoutez-en une ou créez-les depuis vos contacts dans Données.",
+      "place": "Aucun lieu pour le moment. Ajoutez-en un ou créez-les depuis vos contacts dans Données.",
+      "pet": "Aucun animal pour le moment."
     },
     "search": "Rechercher par nom",
     "noResults": "Aucun résultat pour votre recherche.",
@@ -4870,7 +5055,7 @@
       "details": "Détails",
       "noDetails": "Pas encore de détails.",
       "customFields": "Champs personnalisés",
-      "noCustomFields": "Aucun champ personnalisé pour ce type pour l'instant. Ajoutez-en un dans Paramètres, Données, Champs personnalisés.",
+      "noCustomFields": "Aucun champ personnalisé pour ce type pour le moment. Ajoutez-en un dans Paramètres → Contacts et champs.",
       "customFieldsSaved": "Champ personnalisé enregistré.",
       "edit": "Modifier",
       "delete": "Supprimer",
@@ -4878,7 +5063,7 @@
     },
     "people": {
       "title": "Personnes",
-      "empty": "Aucun contact lié pour l'instant. Liez-la depuis la page d'un contact.",
+      "empty": "Aucun contact lié pour le moment. Liez-la depuis la page d'un contact.",
       "primary": "Principale",
       "loadFailed": "Impossible de charger les contacts liés."
     },
@@ -4914,7 +5099,7 @@
       "title": "Fusionner {{name}}",
       "intro": "{{loser}} sera supprimée et ses contacts passeront à {{survivor}}. Rien n'est fusionné sans votre confirmation ici.",
       "into": "Fusionner avec",
-      "noCandidates": "Il n'y a rien d'autre de ce type avec quoi fusionner.",
+      "noCandidates": "Il n'y a pas d'autre élément de ce type avec lequel fusionner.",
       "swap": "Échanger celle qui est conservée",
       "fill": "Copier aussi ces informations de {{name}} (celle conservée n'en a pas) :",
       "confirm": "Fusionner",
@@ -5200,5 +5385,31 @@
       "editGone": "Ce partage ne peut plus être modifié.",
       "actionFailed": "Cela n'a pas fonctionné : {{message}}"
     }
+  },
+  "deviceAuth": {
+    "title": "Connecter un appareil",
+    "intro": "Saisissez le code affiché sur l'appareil que vous souhaitez connecter.",
+    "codeLabel": "Code",
+    "continue": "Continuer",
+    "asking": "« {{name}} » demande à se connecter à votre compte.",
+    "checkCode": "Vérifiez que ce code correspond à celui affiché sur l’appareil :",
+    "access": "Si vous approuvez, il obtiendra cet accès :",
+    "warning": "N'approuvez qu'un appareil que vous avez en main et sur lequel vous venez de lancer la connexion. L'approbation lui donne accès à votre compte jusqu'à ce que vous le révoquiez dans Paramètres > Compte > Jetons d'API.",
+    "currentPassword": "Mot de passe actuel",
+    "passwordHelp": "Requis pour approuver. Les comptes qui se connectent uniquement par authentification unique peuvent le laisser vide.",
+    "authenticatorCode": "Code d'authentification",
+    "approve": "Approuver",
+    "deny": "Refuser",
+    "approved": "{{name}} est connecté. Vous pouvez revenir à l'appareil.",
+    "denied": "Demande refusée. L'appareil n'a pas été connecté."
+  },
+  "passkeyOffer": {
+    "title": "Se connecter plus vite avec une clé d’accès ?",
+    "description": "La prochaine fois, connectez-vous avec l’empreinte, le visage ou le verrouillage d’écran de votre appareil, sans mot de passe. Vous pouvez ajouter ou retirer des clés d’accès à tout moment dans les Paramètres.",
+    "add": "Ajouter une clé d’accès",
+    "notNow": "Pas maintenant",
+    "never": "Ne plus demander",
+    "done": "Terminé",
+    "recoveryCodes": "Clé d’accès ajoutée. Conservez ces codes de récupération en lieu sûr : chacun vous connecte une fois si vous perdez votre appareil. Ils ne sont affichés que maintenant."
   }
 }

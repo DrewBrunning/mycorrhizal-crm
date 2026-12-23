@@ -17,6 +17,7 @@ on:
   push:
     branches: [main]
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     branches: [main]
     # A docs-only PR skips this workflow (no `Detect Changes` job queued for nothing);
     # docs/golden-fixtures/** is the one docs path that is test input (filters.yaml).
@@ -39,6 +40,7 @@ permissions:
 
 jobs:
   changes:
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     permissions:
       contents: read
       pull-requests: read
@@ -79,7 +81,7 @@ jobs:
     permissions:
       contents: read
     needs: changes
-    if: needs.changes.outputs.workflows == 'true' || needs.changes.outputs.shell == 'true'
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && (needs.changes.outputs.workflows == 'true' || needs.changes.outputs.shell == 'true')
 
     steps:
       - name: Checkout repository
@@ -219,6 +221,20 @@ jobs:
       - name: Test gh-run-watch-retry script
         run: bash .github/scripts/tests/gh-run-watch-retry.test.sh
 
+      # Issue #3472: pins the instrumented-failure reporter that names failing
+      # tests in the E2E log and job summary -- nested AGP result layouts,
+      # preserved first-attempt XML, and the "never fail the job" behavior on
+      # a missing directory or malformed XML.
+      - name: Test report-failing-instrumented-tests script
+        run: bash .github/scripts/tests/report-failing-instrumented-tests.test.sh
+
+      # Issue #3697: pins the instrumented-E2E wrapper's exit-status and
+      # teardown contract -- a failing suite still fails, the emulator is shut
+      # down either way, and a wedged qemu gets a bounded wait then SIGKILL so
+      # the action cannot hang after a green suite.
+      - name: Test android-e2e-run script
+        run: bash .github/scripts/tests/android-e2e-run.test.sh
+
       # Issue #1486: pins the manual-gate facts script -- an attested commit that
       # is not an ancestor of the release commit (diverged branch, or unknown to
       # the checkout) must read as a non-ancestor so the attestation fails
@@ -281,3 +297,9 @@ jobs:
       # published as docs; a tag pushed on an unmerged commit is left out.
       - name: Test docs-release-tags script
         run: bash scripts/tests/docs-release-tags.test.sh
+
+      # Issue #3551: pins the draft-filter regression gate -- an unguarded job
+      # fails by file/job, a gated workflow missing ready_for_review (or a
+      # default event type) fails, and only the reasoned allowlist is exempt.
+      - name: Test draft-filter regression gate
+        run: bash .github/scripts/tests/check-draft-filters.test.sh

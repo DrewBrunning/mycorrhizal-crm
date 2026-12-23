@@ -69,3 +69,15 @@ func TestRunFailsOnUnwritableDump(t *testing.T) {
 
 	require.Equal(t, 2, run())
 }
+
+// TestGenerateDumpFailsWhenScratchDirCannotBeCreated covers the scratch-dir
+// error path: pointing TMPDIR at a regular file makes os.MkdirTemp fail
+// deterministically, and GenerateDump must wrap the error rather than panic.
+func TestGenerateDumpFailsWhenScratchDirCannotBeCreated(t *testing.T) {
+	blocker := filepath.Join(t.TempDir(), "not-a-dir")
+	require.NoError(t, os.WriteFile(blocker, []byte("not a directory"), 0o600))
+	t.Setenv("TMPDIR", blocker)
+
+	_, err := schemafixture.GenerateDump(schemafixture.FloorVersion, schemafixture.FloorTag)
+	require.ErrorContains(t, err, "creating scratch directory")
+}

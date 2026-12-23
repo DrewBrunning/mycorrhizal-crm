@@ -113,6 +113,120 @@ func TestHasWarn_MatchesConceptAndSeverity(t *testing.T) {
 	}
 }
 
+// TestClassify_OnlineServiceLinkUnresolvedWarnExplainsDataConcept pins
+// issue #3914: the online-service link resolver reports its plain-text/omitted
+// fallback under the diagnostic-only concept "onlineservice.link-unresolved"
+// (#3904), not under the data concept whose row it degrades ("impp" or
+// "social"). That warn must account for the changed or lost row; otherwise
+// the deep nightly property run flags an intentional, warned degradation as a
+// silent DEFECT.
+func TestClassify_OnlineServiceLinkUnresolvedWarnExplainsDataConcept(t *testing.T) {
+	t.Parallel()
+	diags := []contactmodel.Diagnostic{{Severity: "warn", Concept: "onlineservice.link-unresolved"}}
+	for _, concept := range []string{"impp", "social"} {
+		row := correspondence.Row{ConceptID: concept, V4Prop: "SOCIALPROFILE"}
+		for _, d := range []semanticequal.Difference{
+			{Concept: concept, PresentA: true},
+			{Concept: concept, PresentA: true, PresentB: true},
+		} {
+			if problems := classify(d, formats[1], row, diags); len(problems) != 0 {
+				t.Errorf("%s difference with link-unresolved warn must be acceptable, got %v", concept, problems)
+			}
+		}
+	}
+}
+
+// TestClassify_UnrelatedWarnDoesNotExplainOnlineServiceLoss guards the alias
+// above: only the diagnostic concept that documents the online-service
+// fallback explains its data concepts; a warn about something else does not.
+func TestClassify_UnrelatedWarnDoesNotExplainOnlineServiceLoss(t *testing.T) {
+	t.Parallel()
+	row := correspondence.Row{ConceptID: "social", V4Prop: "SOCIALPROFILE"}
+	d := semanticequal.Difference{Concept: "social", PresentA: true, PresentB: true}
+	diags := []contactmodel.Diagnostic{{Severity: "warn", Concept: "email"}}
+	if problems := classify(d, formats[1], row, diags); len(problems) == 0 {
+		t.Fatal("an unrelated warn must not explain a changed online service")
+	}
+	// And the diagnostic-only warn must not explain an unrelated data concept.
+	email := semanticequal.Difference{Concept: "email", PresentA: true, PresentB: true}
+	if problems := classify(email, formats[1], correspondence.Row{ConceptID: "email", V4Prop: "EMAIL"},
+		[]contactmodel.Diagnostic{{Severity: "warn", Concept: "onlineservice.link-unresolved"}}); len(problems) == 0 {
+		t.Fatal("the link-unresolved warn must only explain impp/social differences")
+	}
+}
+
+// TestRoundTrip_UnresolvedOnlineServiceWarnsAndIsAccepted pins the
+// #3914/#3917 classification rule against the fallback that still emits the
+// link-unresolved warn: an unresolvable bare handle stored as URI (the
+// scheme-prefixed unparseable case from that nightly counterexample is now
+// emitted verbatim without warning — #3922). Both vCard adapters export the
+// handle as plain text with the link-unresolved warn, so re-import lands it in
+// User with URI empty; the round trip must classify that warned change as an
+// acceptable degradation rather than a defect.
+func TestRoundTrip_UnresolvedOnlineServiceWarnsAndIsAccepted(t *testing.T) {
+	t.Parallel()
+	byConcept := correspondence.ByConcept()
+	rec := &contactmodel.Record{Card: contactmodel.Card{
+		Kind: "individual",
+		SocialProfiles: []contactmodel.OnlineService{
+			{URI: "barehandle"},
+		},
+	}}
+	for _, f := range []format{formats[0], formats[1]} {
+		t.Run(f.name, func(t *testing.T) {
+			out, exportDiags, err := f.exporter.Export(rec)
+			require.NoError(t, err)
+			if !hasWarn(exportDiags, "onlineservice.link-unresolved") {
+				t.Fatalf("export diagnostics = %+v, want a link-unresolved warn", exportDiags)
+			}
+			roundTripped, _, err := f.importer.Import(out)
+			require.NoError(t, err)
+			report := semanticequal.Compare(rec, roundTripped)
+			for _, d := range report.Differences {
+				for _, problem := range classify(d, f, byConcept[d.Concept], exportDiags) {
+					t.Errorf("%s\n  %s\n  output: %s", d.String(), problem, out)
+				}
+			}
+		})
+	}
+}
+
+// TestRoundTrip_UnparseableSchemeOnlineServiceKeptVerbatim pins the #3922
+// behavior that supersedes the old fallback for scheme-prefixed but
+// unparseable addresses (such as the invalid port in "https://:-"): both vCard
+// adapters carry the address verbatim and preserve its username, emitting no
+// link-unresolved warning because no mappable data is degraded.
+func TestRoundTrip_UnparseableSchemeOnlineServiceKeptVerbatim(t *testing.T) {
+	t.Parallel()
+	rec := &contactmodel.Record{Card: contactmodel.Card{
+		SocialProfiles: []contactmodel.OnlineService{
+			{URI: "https://:-", User: "alice"},
+		},
+	}}
+	for _, f := range []format{formats[0], formats[1]} {
+		t.Run(f.name, func(t *testing.T) {
+			out, exportDiags, err := f.exporter.Export(rec)
+			require.NoError(t, err)
+			if hasWarn(exportDiags, "onlineservice.link-unresolved") {
+				t.Fatalf("export diagnostics = %+v, want no link-unresolved warn for verbatim address", exportDiags)
+			}
+			roundTripped, _, err := f.importer.Import(out)
+			require.NoError(t, err)
+			require.Len(t, roundTripped.Card.SocialProfiles, 1, "output: %s", out)
+			got := roundTripped.Card.SocialProfiles[0]
+			if got.URI != "https://:-" || got.User != "alice" {
+				t.Fatalf("online service = %+v, want URI https://:- and User alice\n  output: %s", got, out)
+			}
+			report := semanticequal.Compare(rec, roundTripped)
+			for _, d := range report.Differences {
+				if d.Concept == "social" {
+					t.Fatalf("online service changed on round trip: %s\n  output: %s", d.String(), out)
+				}
+			}
+		})
+	}
+}
+
 // --- passthrough round trips (ADR-0002: preserve, don't reject) -------------
 
 // TestRoundTrip_UnknownVCardPropertySurvivesViaPassthrough is the "an unknown

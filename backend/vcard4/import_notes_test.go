@@ -34,6 +34,49 @@ func TestImport_NoteAuthor(t *testing.T) {
 	}
 }
 
+// TestImport_NoteAuthorURIOnly covers the RFC 9554 §4.1/4.2 split where only
+// AUTHOR (the URI) is present: Author must still be created, with no name.
+func TestImport_NoteAuthorURIOnly(t *testing.T) {
+	t.Parallel()
+	raw := []byte("BEGIN:VCARD\r\nVERSION:4.0\r\nUID:note-author-uri\r\nFN:Test\r\n" +
+		"NOTE;AUTHOR=\"mailto:john@example.com\":This is some note.\r\nEND:VCARD\r\n")
+	rec, _, err := Adapter{}.Import(raw)
+	if err != nil {
+		t.Fatalf("Import: %v", err)
+	}
+	if len(rec.Card.Notes) != 1 {
+		t.Fatalf("Notes = %+v", rec.Card.Notes)
+	}
+	n := rec.Card.Notes[0]
+	if n.Author == nil {
+		t.Fatalf("Author = nil, want a URI-only author")
+	}
+	if n.Author.URI != "mailto:john@example.com" {
+		t.Errorf("Author.URI = %q, want mailto:john@example.com", n.Author.URI)
+	}
+	if n.Author.Name != "" {
+		t.Errorf("Author.Name = %q, want empty", n.Author.Name)
+	}
+}
+
+// TestImport_NoteNoAuthor pins that an authorless NOTE leaves Author nil
+// rather than manufacturing an empty one.
+func TestImport_NoteNoAuthor(t *testing.T) {
+	t.Parallel()
+	raw := []byte("BEGIN:VCARD\r\nVERSION:4.0\r\nUID:note-no-author\r\nFN:Test\r\n" +
+		"NOTE:This is some note.\r\nEND:VCARD\r\n")
+	rec, _, err := Adapter{}.Import(raw)
+	if err != nil {
+		t.Fatalf("Import: %v", err)
+	}
+	if len(rec.Card.Notes) != 1 {
+		t.Fatalf("Notes = %+v", rec.Card.Notes)
+	}
+	if rec.Card.Notes[0].Author != nil {
+		t.Errorf("Author = %+v, want nil when no AUTHOR/AUTHOR-NAME params are present", rec.Card.Notes[0].Author)
+	}
+}
+
 func TestImport_Keywords(t *testing.T) {
 	t.Parallel()
 	raw := rfctest.LoadFixture("keywords.v4.vcf")

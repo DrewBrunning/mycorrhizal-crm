@@ -116,6 +116,14 @@ func (u *bulkFieldUpdate) apply(ctx context.Context, db *gorm.DB, cfg config.Con
 		if len(u.set) > 0 || len(u.clear) > 0 {
 			record := models.RecordForContact(&contact, u.photoDir, tx)
 			u.editRecord(record)
+			// The read above carries the projected RELATED; never store it
+			// (GHSA-vc54-fx27-hrjw).
+			if err := models.SuppressRelationshipProjectionEcho(tx, &contact, record); err != nil {
+				return err
+			}
+			if err := models.SuppressPreferenceAndFieldProjectionEcho(tx, &contact, record); err != nil {
+				return err
+			}
 			models.ApplyRecordToContact(&contact, record, u.photoDir)
 			// ApplyRecordToContact only copies a non-empty envelope gender
 			// (the legacy sibling field wins otherwise), so a clear must

@@ -9,6 +9,7 @@ import {
   getConversationAgenda,
   updateConversationAgenda,
 } from '../api/conversationAgenda';
+import { silenceAppConsoleErrors } from '../testSupport/consoleErrors';
 import { UserFacingError } from '../utils/userFacingError';
 import { useConversationAgenda } from './useConversationAgenda';
 
@@ -31,7 +32,7 @@ vi.mock('../api/conversationAgenda', async (importOriginal) => {
 });
 
 beforeEach(() => {
-  vi.spyOn(console, 'error').mockImplementation(() => {});
+  silenceAppConsoleErrors();
   vi.mocked(getConversationAgenda).mockReset();
   vi.mocked(createConversationAgenda).mockReset();
   vi.mocked(updateConversationAgenda).mockReset();

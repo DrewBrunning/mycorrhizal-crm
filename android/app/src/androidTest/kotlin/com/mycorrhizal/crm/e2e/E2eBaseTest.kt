@@ -7,7 +7,9 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -123,6 +125,13 @@ abstract class E2eBaseTest {
     protected fun waitForTextGone(text: String, timeoutMs: Long = DEFAULT_TIMEOUT_MS) {
         compose.waitUntil(timeoutMs) {
             compose.onAllNodesWithText(text).fetchSemanticsNodes().isEmpty()
+        }
+    }
+
+    /** Polls until no node carries [tag]. Same reload caveat as [waitForTextGone]. */
+    protected fun waitForTagGone(tag: String, timeoutMs: Long = DEFAULT_TIMEOUT_MS) {
+        compose.waitUntil(timeoutMs) {
+            compose.onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().isEmpty()
         }
     }
 
@@ -276,6 +285,32 @@ abstract class E2eBaseTest {
         }
     }
 
+    /**
+     * Opens the test's own seeded contact from the contact list (issue #3470).
+     * Searches by the unique given name first so a shared seed account with
+     * other rows can never make the click ambiguous.
+     */
+    protected fun openContactDetail(givenName: String, displayName: String) {
+        waitForText("Dashboard")
+        navigateViaDrawer("Contacts")
+        waitForText("Search contacts")
+        searchFor(givenName)
+        waitForText(displayName)
+        clickTextWhenStable(displayName)
+        waitForTag("contact-detail-list")
+    }
+
+    /** Scrolls the contact detail list to a drill-down row and opens it. */
+    protected fun openContactSection(label: String) {
+        // A drill-down row renders "<label> · <count>" (contact_drilldown_count), so the bare
+        // label never equals its text.
+        val row = hasText(label) or hasText("$label · ", substring = true)
+        scrollToNodeWhenStable("contact-detail-list", row)
+        compose.waitUntil(DEFAULT_TIMEOUT_MS) {
+            runCatching { compose.onNode(row).performClick() }.isSuccess
+        }
+    }
+
     // --- app-state helpers ---------------------------------------------------
 
     /** Drops the app's persisted session via the real SessionManager; the app
@@ -331,6 +366,24 @@ abstract class E2eBaseTest {
         compose.waitForIdle()
     }
 
+    /**
+     * Backs out of pushed screens (a detail page, a Settings sub-screen) until a drawer
+     * destination with the Menu icon is showing, so [navigateViaDrawer] works from any screen.
+     * A screen with neither Menu nor Back is left as-is.
+     */
+    protected fun backToDrawerRoot() {
+        repeat(5) {
+            val hasMenu = compose.onAllNodes(hasContentDescription("Menu"))
+                .fetchSemanticsNodes().isNotEmpty()
+            if (hasMenu) return
+            val hasBack = compose.onAllNodes(hasContentDescription("Back"))
+                .fetchSemanticsNodes().isNotEmpty()
+            if (!hasBack) return
+            clickBack()
+            compose.waitForIdle()
+        }
+    }
+
     /** Opens one of the Settings root's groups (issue #1759), e.g. "Account", from the Settings screen. */
     protected fun openSettingsGroup(label: String) {
         waitForText(label)
@@ -353,6 +406,16 @@ abstract class E2eBaseTest {
      */
     protected fun clickBack() {
         clickContentDescription("Back")
+    }
+
+    /**
+     * Back for a full-screen dialog opened over a screen that has its own Back arrow (the contact
+     * detail's custom-field group): both arrows are in the semantics tree, and the dialog's window
+     * is the last one, so tap that.
+     */
+    protected fun clickTopmostBack() {
+        waitForContentDescription("Back")
+        compose.onAllNodesWithContentDescription("Back").onLast().performClick()
     }
 
     /**

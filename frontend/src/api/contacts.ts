@@ -486,10 +486,19 @@ export function getContactDisplayName(record: Pick<ContactRecordResponse, 'card'
   const suffix = nameComponentValue(card.name?.components, 'generation');
   const nickname = card.nicknames?.[0]?.name;
 
-  return [prefix, firstname, nickname ? `"${nickname}"` : '', middleName, lastname, suffix]
+  const assembled = [
+    prefix,
+    firstname,
+    nickname ? `"${nickname}"` : '',
+    middleName,
+    lastname,
+    suffix,
+  ]
     .map((part) => part?.trim())
     .filter(Boolean)
     .join(' ');
+  // FN-only imports (issue #2913) carry name.full without components.
+  return assembled || card.name?.full?.trim() || '';
 }
 
 // formatAnniversaryDate turns a CardAnniversaryDate into the ISO YYYY-MM-DD
@@ -1062,11 +1071,16 @@ export function toContactRecordInput(data: Partial<Contact>): ContactRecordInput
 }
 
 export interface Birthday {
-  type: 'contact';
+  type: 'contact' | 'pet';
   name: string;
   birthday: string;
   photo_thumbnail?: string;
   contact_id: number;
+  // Pet items only (issue #3839); absent on a contact item.
+  kind?: 'pet';
+  entity_id?: string;
+  next_date?: string;
+  age?: number;
 }
 
 export interface ContactsResponse {

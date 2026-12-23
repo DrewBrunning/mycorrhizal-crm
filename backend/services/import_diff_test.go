@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"mycorrhizal/contactmodel"
 	"mycorrhizal/internal/dbtest"
 	"mycorrhizal/models"
 
@@ -432,4 +433,101 @@ func TestParseVCF_WithinBatchAndDbDuplicateCombined(t *testing.T) {
 	require.NotNil(t, previews[1].BatchDuplicateOf, "the twin is also a within-batch duplicate")
 	assert.Equal(t, 0, *previews[1].BatchDuplicateOf)
 	assert.Equal(t, "skip", previews[1].SuggestedAction, "a row that duplicates both a sibling and an existing record stays skip-by-default")
+}
+
+func TestComputeImportMergeDiff_UsernameOnlyImppReportsServiceAndUsername(t *testing.T) {
+	existing := &models.Contact{Firstname: "Jane"}
+	incoming := &models.Contact{}
+	models.ApplyRecordToContact(incoming, &contactmodel.Record{Card: contactmodel.Card{
+		ImppAddresses: []contactmodel.OnlineService{{Service: "Discord", User: "alice"}},
+	}}, "")
+
+	diff := ComputeImportMergeDiff(existing, incoming)
+
+	assert.Equal(t, []models.ImportAddedValue{
+		{Kind: "impp", Value: "Discord: alice"},
+	}, diff.Added)
+}
+
+func TestComputeImportMergeDiff_UsernameOnlyImppDedupsCaseInsensitively(t *testing.T) {
+	existing := &models.Contact{Firstname: "Jane"}
+	models.ApplyRecordToContact(existing, &contactmodel.Record{Card: contactmodel.Card{
+		ImppAddresses: []contactmodel.OnlineService{{Service: "Discord", User: "alice"}},
+	}}, "")
+	incoming := &models.Contact{}
+	models.ApplyRecordToContact(incoming, &contactmodel.Record{Card: contactmodel.Card{
+		ImppAddresses: []contactmodel.OnlineService{{Service: "discord", User: "ALICE"}},
+	}}, "")
+
+	diff := ComputeImportMergeDiff(existing, incoming)
+
+	assert.Empty(t, diff.Added)
+}
+
+func TestComputeImportMergeDiff_OnlineServiceWithoutServiceDisplaysUsername(t *testing.T) {
+	existing := &models.Contact{Firstname: "Jane"}
+	incoming := &models.Contact{}
+	models.ApplyRecordToContact(incoming, &contactmodel.Record{Card: contactmodel.Card{
+		SocialProfiles: []contactmodel.OnlineService{{User: "alice"}},
+	}}, "")
+
+	diff := ComputeImportMergeDiff(existing, incoming)
+
+	assert.Equal(t, []models.ImportAddedValue{
+		{Kind: "online_service", Value: "alice"},
+	}, diff.Added)
+}
+
+func TestComputeImportMergeDiff_MatchesUsernameOnlyOnlineServiceWithURI(t *testing.T) {
+	existing := &models.Contact{Firstname: "Jane"}
+	models.ApplyRecordToContact(existing, &contactmodel.Record{Card: contactmodel.Card{
+		SocialProfiles: []contactmodel.OnlineService{{Service: "Instagram", User: "alice"}},
+	}}, "")
+	incoming := &models.Contact{}
+	models.ApplyRecordToContact(incoming, &contactmodel.Record{Card: contactmodel.Card{
+		SocialProfiles: []contactmodel.OnlineService{{
+			Service: "Instagram",
+			URI:     "https://instagram.com/alice",
+			User:    "alice",
+		}},
+	}}, "")
+
+	diff := ComputeImportMergeDiff(existing, incoming)
+
+	assert.Equal(t, []models.ImportAddedValue{
+		{Kind: "online_service", Value: "https://instagram.com/alice"},
+	}, diff.Added, "filling the missing URI is a change the preview must show")
+}
+
+func TestComputeImportMergeDiff_ReportsFilledImppUsername(t *testing.T) {
+	existing := &models.Contact{Firstname: "Jane"}
+	models.ApplyRecordToContact(existing, &contactmodel.Record{Card: contactmodel.Card{
+		ImppAddresses: []contactmodel.OnlineService{{Service: "Telegram", URI: "tg:@alice"}},
+	}}, "")
+	incoming := &models.Contact{}
+	models.ApplyRecordToContact(incoming, &contactmodel.Record{Card: contactmodel.Card{
+		ImppAddresses: []contactmodel.OnlineService{{Service: "Telegram", URI: "tg:@alice", User: "alice"}},
+	}}, "")
+
+	diff := ComputeImportMergeDiff(existing, incoming)
+
+	assert.Equal(t, []models.ImportAddedValue{
+		{Kind: "impp", Value: "tg:@alice"},
+	}, diff.Added, "filling the missing username is a change the preview must show")
+}
+
+func TestComputeImportMergeDiff_ReportsOnlineServices(t *testing.T) {
+	existing := &models.Contact{Firstname: "Jane"}
+	incoming := &models.Contact{}
+	models.ApplyRecordToContact(incoming, &contactmodel.Record{Card: contactmodel.Card{
+		SocialProfiles:      []contactmodel.OnlineService{{Service: "Instagram", User: "alice"}},
+		OtherOnlineServices: []contactmodel.OnlineService{{Service: "Keybase", URI: "https://keybase.io/ada"}},
+	}}, "")
+
+	diff := ComputeImportMergeDiff(existing, incoming)
+
+	assert.Equal(t, []models.ImportAddedValue{
+		{Kind: "online_service", Value: "Instagram: alice"},
+		{Kind: "online_service", Value: "https://keybase.io/ada"},
+	}, diff.Added)
 }

@@ -342,23 +342,25 @@ func FlattenPhones(phones []ContactPhone) string {
 
 // DeriveSortName computes the denormalized name-sort key a name-ordered
 // contacts list orders by (T73): lower(trim(lastname)) when non-empty, else
-// lower(trim(firstname)). Pre-lowercased so SQLite collation never
-// participates in the ORDER BY or its cursor predicate, and never empty for a
-// valid contact (Firstname is required). Migration 000021's SQL backfill
-// deliberately mirrors this exact shape for pre-existing rows, so this
-// testable function is what keeps new-contact and pre-existing-contact sort
-// behavior from silently diverging.
+// lower(trim(firstname)), with diacritics folded (#3836) so "Ågren" and
+// "Élise" order beside "Agren"/"Elise" instead of after "Z". Fold-only, not
+// locale collation: letters without a canonical decomposition (ł, ø) are
+// unchanged. Pre-lowercased so SQLite collation never participates in the
+// ORDER BY or its cursor predicate, and never empty for a valid contact
+// (Firstname is required).
 //
-// Note: strings.ToLower folds Unicode, while SQLite's built-in lower() in the
-// migration backfill is ASCII-only — so for a non-ASCII name the two paths
-// produce slightly different sort keys until the contact is next saved. That
-// is a cosmetic ordering difference only (pagination stays total, see the
-// migration's KNOWN LIMITATION note), not a correctness problem.
+// Migration 000021's SQL backfill only mirrors the ASCII shape (this SQLite
+// build has neither Unicode lower() nor normalization), so rows whose name has
+// non-ASCII letters are re-derived by the ledgered startup job
+// services.FoldContactSortNames and, on demand, by the derived-column rebuild
+// (RecomputeDerivedColumns compares sort_name exactly). Pagination stays total
+// either way: a single stored value compared under one collation.
 func DeriveSortName(lastname, firstname string) string {
-	if trimmed := strings.TrimSpace(lastname); trimmed != "" {
-		return strings.ToLower(trimmed)
+	name := strings.TrimSpace(lastname)
+	if name == "" {
+		name = strings.TrimSpace(firstname)
 	}
-	return strings.ToLower(strings.TrimSpace(firstname))
+	return strings.ToLower(contactmodel.FoldDiacritics(name))
 }
 
 // BeforeSave keeps the denormalized primary scalars (Email/Phone/Address),

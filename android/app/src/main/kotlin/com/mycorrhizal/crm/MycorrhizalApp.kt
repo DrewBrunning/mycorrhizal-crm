@@ -220,6 +220,7 @@ import com.mycorrhizal.crm.ui.LocalServerUrl
 import com.mycorrhizal.crm.ui.LocalServerVersion
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.EmptyState
+import com.mycorrhizal.crm.ui.components.FocusRingPlacement
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.selectionIndicator
@@ -1229,6 +1230,7 @@ private fun DrawerHeader(
         modifier = Modifier
             .fillMaxWidth()
             .focusProperties { canFocus = focusable }
+            .focusRing(placement = FocusRingPlacement.Inside)
             .clickable(onClickLabel = stringResource(R.string.nav_header_action), onClick = onClick)
             .padding(16.dp)
             .testTag("drawer-header")
@@ -1526,6 +1528,8 @@ private fun AppNavGraph(
                     )
                 },
                 onViewActivities = { id -> navController.navigate("contacts/$id/activities") },
+                // Issue #3831: header add-activity button opens a new activity for this contact.
+                onAddActivity = { id -> navController.navigate("contacts/$id/activities/new") },
                 onViewNotes = { id -> navController.navigate("contacts/$id/notes") },
                 onViewReminders = { id -> navController.navigate("contacts/$id/reminders") },
                 onViewAttachments = { id -> navController.navigate("contacts/$id/attachments") },
@@ -2047,6 +2051,8 @@ private fun AppNavGraph(
                     )
                 },
                 onContactClick = { id -> navController.navigate("contacts/$id") },
+                // Issue #3831: create an activity from the all-activities page.
+                onCreateActivity = { navController.navigate("contacts/0/activities/new") },
                 // Issue #160: GeoPulse is an outbound integration — absent on embedded profiles.
                 onLogFromLocation = if (integrationsAvailable) {
                     { navController.navigate("activities/geopulse") }
@@ -2080,7 +2086,11 @@ private fun AppNavGraph(
                 // existing unassigned forms (contact id 0), matching the
                 // Activities/Notes/Reminders inbox screens.
                 onCreateNote = { navController.navigate("contacts/0/notes/new") },
-                onCreateReminder = { navController.navigate("contacts/0/reminders/new") }
+                onCreateReminder = { navController.navigate("contacts/0/reminders/new") },
+                // Issue #3831: quick actions include a full activity form and a
+                // per-contact add-activity action from the dashboard cards.
+                onCreateActivity = { navController.navigate("contacts/0/activities/new") },
+                onAddActivity = { id -> navController.navigate("contacts/$id/activities/new") }
             )
         }
 
@@ -2141,9 +2151,7 @@ private fun AppNavGraph(
                 onContactFieldSettings = { navController.navigate("contact-field-settings") },
                 onCustomLinks = { navController.navigate("custom-links") },
                 // M26: the one-time legacy circle/tag cleanup tool.
-                onCircleTagTriage = { navController.navigate("circle-tag-triage") },
-                // Issue #2302: shared organisations, places and pets.
-                onEntities = { navController.navigate("entities") }
+                onCircleTagTriage = { navController.navigate("circle-tag-triage") }
             )
         }
         composable(SettingsRoutes.TRACKING) {

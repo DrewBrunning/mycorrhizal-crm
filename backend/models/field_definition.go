@@ -190,5 +190,8 @@ type FieldValue struct {
 	// entity has followed since (never a bare Contact.ID).
 	EntityID string `gorm:"column:entity_id;not null;index;uniqueIndex:idx_field_value_definition_entity,priority:2" json:"entity_id" validate:"required,uuid4"`
 
-	Value json.RawMessage `gorm:"type:text;serializer:json" json:"value"`
+	// Value is plaintext JSON for normal/private definitions and at-rest
+	// ciphertext (encv1:...) for secret definitions; FieldValue.BeforeSave seals
+	// it and the passthrough serializer decrypts on read (issue #3728).
+	Value json.RawMessage `gorm:"type:text;serializer:encryptedjsonpassthrough" json:"value"`
 }

@@ -41,6 +41,7 @@ import {
 import { formatLocalDate, formatDateTime as formatLocalDateTime } from '../timeFormat';
 import { getErrorMessageOr } from '../utils/errorHandler';
 import { daysSince, terminalReasonKey } from '../utils/syncHealth';
+import LoadError from './LoadError';
 
 // CardDAV address-book subscriptions. The CalDAV analog is CalendarSyncSettings;
 // this panel keeps the same shape minus the past/future-days window (no
@@ -67,6 +68,8 @@ export default function ContactSyncSettings() {
   const [subscriptions, setSubscriptions] = useState<ContactSubscription[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  // The list-load failure is its own state (not `error`, the dismissible mutation banner).
+  const [loadError, setLoadError] = useState('');
   const [success, setSuccess] = useState('');
 
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -85,9 +88,10 @@ export default function ContactSyncSettings() {
   const load = useCallback(async () => {
     try {
       setLoading(true);
+      setLoadError('');
       setSubscriptions(await getContactSubscriptions());
     } catch (err) {
-      setError(getErrorMessageOr(err, t('settings.contactSync.loadError')));
+      setLoadError(getErrorMessageOr(err, t('settings.contactSync.loadError')));
     } finally {
       setLoading(false);
     }
@@ -216,7 +220,9 @@ export default function ContactSyncSettings() {
           {t('settings.syncHealth.terminalTitle')}
         </Typography>
         <Typography variant="caption" component="span" sx={{ display: 'block' }}>
-          {t(terminalReasonKey(sub.terminal_reason))}
+          {t(terminalReasonKey(sub.terminal_reason, sub.terminal_reason_params), {
+            url: sub.terminal_reason_params?.url,
+          })}
         </Typography>
         <Typography variant="caption" component="span" sx={{ display: 'block' }}>
           {staleLine(sub.last_success_at)}
@@ -275,6 +281,7 @@ export default function ContactSyncSettings() {
             <Typography variant="body2" sx={{ color: 'text.secondary' }}>
               {t('settings.contactSync.description')}
             </Typography>
+            {loadError && <LoadError message={loadError} onRetry={() => void load()} />}
             {error && (
               <Alert severity="error" sx={{ py: 0 }} onClose={() => setError('')}>
                 {error}
@@ -290,7 +297,7 @@ export default function ContactSyncSettings() {
               <Box sx={{ display: 'flex', justifyContent: 'center', py: 2 }}>
                 <CircularProgress size={24} />
               </Box>
-            ) : subscriptions.length === 0 ? (
+            ) : subscriptions.length === 0 && loadError ? null : subscriptions.length === 0 ? (
               <Typography variant="body2" sx={{ color: 'text.secondary', fontStyle: 'italic' }}>
                 {t('settings.contactSync.empty')}
               </Typography>

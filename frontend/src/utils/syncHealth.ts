@@ -4,11 +4,16 @@
 // `terminalReason` values are the backend integrations.FailureMode slugs
 // (`classifySyncFailure` / `webhookTerminalReason`): "auth-expiry",
 // "authz-revoked", "remote-resource-deleted", plus "client-error" for
-// webhooks. Keep this switch in sync with those producers.
+// webhooks and "redirected" for a subscription whose server moved it with a
+// 301/302/303 (issue #3451; its `terminal_reason_params.url` is the new address). Keep this switch in sync with those producers.
 
 /** i18n key for the actionable message behind a terminal failure reason. */
-export function terminalReasonKey(reason: string): string {
+export function terminalReasonKey(reason: string, params?: Record<string, string>): string {
   switch (reason) {
+    case 'redirected':
+      return params?.url
+        ? 'settings.syncHealth.terminalRedirected'
+        : 'settings.syncHealth.terminalRedirectedNoUrl';
     case 'auth-expiry':
       return 'settings.syncHealth.terminalAuthExpiry';
     case 'authz-revoked':

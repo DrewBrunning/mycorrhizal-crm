@@ -5,9 +5,9 @@ on:
     branches: [main]
   pull_request:
     branches: [main, "release/**"]
-    # Draft PRs run the fast checks only; marking ready or adding `ci:full`
-    # starts the heavy suites (see the run_heavy gate below and
-    # .github/AGENTS.md "Draft PRs and the heavy-suite gate").
+    # A draft PR queues no jobs here (the job-level guard below skips every
+    # one); marking ready fires ready_for_review and runs the full suite. See
+    # .github/AGENTS.md "Draft PRs".
     types: [opened, synchronize, reopened, ready_for_review, labeled]
     # A docs-only PR skips this workflow (no `Detect Changes` job queued for nothing);
     # docs/golden-fixtures/** is the one docs path that is test input (filters.yaml).
@@ -19,6 +19,21 @@ on:
     # Nightly (issue #578: consolidated nightly suite) so fresh query packs get
     # a chance to run against the latest code every day.
     - cron: '5 3 * * *'
+  workflow_dispatch:
+    inputs:
+      nightly:
+        description: 'Analyze every language now, ignoring path filters (schedule-equivalent).'
+        required: false
+        type: boolean
+        default: false
+  # Exposed so nightly-tests-on-demand.yml can compose the whole nightly tier.
+  workflow_call:
+    inputs:
+      nightly:
+        description: 'Analyze every language now, ignoring path filters (schedule-equivalent).'
+        required: false
+        type: boolean
+        default: false
 
 # Branch-scoped cancellation: a force-push to an open PR cancels this
 # workflow's own still-running superseded run instead of paying for the old
@@ -37,7 +52,7 @@ jobs:
   # Scheduled runs must always analyze every language (there is no diff to
   # gate on), so each analyze job below exempts the schedule event.
   changes:
-    if: (github.event_name != 'schedule' || github.repository == 'DrewBrunning/mycorrhizal-crm')
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && ((github.event_name != 'schedule' || github.repository == 'DrewBrunning/mycorrhizal-crm'))
     permissions:
       contents: read
       pull-requests: read
@@ -93,7 +108,7 @@ jobs:
       actions: read
       security-events: write
     needs: changes
-    if: needs.changes.outputs.run_heavy == 'true' && (github.event_name == 'schedule' || needs.changes.outputs.backend == 'true' || needs.changes.outputs.openapi == 'true' || needs.changes.outputs.workflows == 'true')
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && (needs.changes.outputs.run_heavy == 'true' && (github.event_name == 'schedule' || inputs.nightly || needs.changes.outputs.backend == 'true' || needs.changes.outputs.openapi == 'true' || needs.changes.outputs.workflows == 'true'))
 
     steps:
       - name: Checkout repository
@@ -102,7 +117,7 @@ jobs:
           persist-credentials: false
 
       - name: Initialize CodeQL
-        uses: github/codeql-action/init@33d7b85da1a04171e211befe2c739303b9a4c066 # v4.39.3
+        uses: github/codeql-action/init@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         with:
           languages: go
           build-mode: autobuild
@@ -115,17 +130,25 @@ jobs:
 
       - name: Perform CodeQL Analysis
         id: analyze
-        uses: github/codeql-action/analyze@33d7b85da1a04171e211befe2c739303b9a4c066 # v4.39.3
+        uses: github/codeql-action/analyze@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         with:
           category: '/language:go'
           output: sarif-results
+          # Composed runs analyze but do not upload: the push/schedule run
+          # owns the code-scanning result for this commit, matching the other
+          # SARIF-uploading checks composed by release-validate.yml.
+          upload: ${{ github.event_name == 'workflow_call' && 'never' || 'always' }}
 
       # Dismiss alerts the SARIF marks as suppressed (via `// codeql[...]`
       # comments), so deliberate findings like the dastcanary XSS are recorded
       # and auto-re-opened if the comment is removed. Runs on the default
       # branch only — dismissal is a global property (dismiss-alerts README).
       - name: Dismiss suppressed alerts
-        if: github.ref == 'refs/heads/main'
+        # Dismissal is a global write. Keep it on the push/schedule runs that
+        # own the main-branch result; a composed/on-demand analysis (including
+        # release-validate.yml and nightly-tests-on-demand.yml) must not mutate
+        # alert state just because its caller ran on main.
+        if: github.ref == 'refs/heads/main' && github.event_name != 'workflow_call' && github.event_name != 'workflow_dispatch'
         uses: advanced-security/dismiss-alerts@a18f986bdb40edba0dd7a74382c15d4a3d50a1c8 # v2.0.3
         with:
           sarif-id: ${{ steps.analyze.outputs.sarif-id }}
@@ -142,7 +165,7 @@ jobs:
       actions: read
       security-events: write
     needs: changes
-    if: needs.changes.outputs.run_heavy == 'true' && (github.event_name == 'schedule' || needs.changes.outputs.frontend == 'true' || needs.changes.outputs.openapi == 'true' || needs.changes.outputs.workflows == 'true')
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && (needs.changes.outputs.run_heavy == 'true' && (github.event_name == 'schedule' || inputs.nightly || needs.changes.outputs.frontend == 'true' || needs.changes.outputs.openapi == 'true' || needs.changes.outputs.workflows == 'true'))
 
     steps:
       - name: Checkout repository
@@ -151,16 +174,17 @@ jobs:
           persist-credentials: false
 
       - name: Initialize CodeQL
-        uses: github/codeql-action/init@33d7b85da1a04171e211befe2c739303b9a4c066 # v4.39.3
+        uses: github/codeql-action/init@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         with:
           languages: javascript-typescript
           build-mode: none
           queries: security-extended
 
       - name: Perform CodeQL Analysis
-        uses: github/codeql-action/analyze@33d7b85da1a04171e211befe2c739303b9a4c066 # v4.39.3
+        uses: github/codeql-action/analyze@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         with:
           category: '/language:javascript-typescript'
+          upload: ${{ github.event_name == 'workflow_call' && 'never' || 'always' }}
 
   analyze-java-kotlin:
     name: Analyze (java-kotlin)
@@ -171,7 +195,7 @@ jobs:
       actions: read
       security-events: write
     needs: changes
-    if: needs.changes.outputs.run_heavy == 'true' && (github.event_name == 'schedule' || needs.changes.outputs.android == 'true' || needs.changes.outputs.openapi == 'true' || needs.changes.outputs.workflows == 'true')
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && (needs.changes.outputs.run_heavy == 'true' && (github.event_name == 'schedule' || inputs.nightly || needs.changes.outputs.android == 'true' || needs.changes.outputs.openapi == 'true' || needs.changes.outputs.workflows == 'true'))
 
     steps:
       - name: Checkout repository
@@ -180,7 +204,7 @@ jobs:
           persist-credentials: false
 
       - name: Initialize CodeQL
-        uses: github/codeql-action/init@33d7b85da1a04171e211befe2c739303b9a4c066 # v4.39.3
+        uses: github/codeql-action/init@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         with:
           languages: java-kotlin
           build-mode: manual
@@ -218,6 +242,7 @@ jobs:
         run: ./gradlew --no-daemon --no-build-cache :app:assembleObtainiumDebug
 
       - name: Perform CodeQL Analysis
-        uses: github/codeql-action/analyze@33d7b85da1a04171e211befe2c739303b9a4c066 # v4.39.3
+        uses: github/codeql-action/analyze@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         with:
           category: '/language:java-kotlin'
+          upload: ${{ github.event_name == 'workflow_call' && 'never' || 'always' }}

@@ -1,12 +1,15 @@
 package com.mycorrhizal.crm.e2e
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.mycorrhizal.crm.BuildConfig
 import com.mycorrhizal.crm.data.compat.DefaultServerCapabilitiesStore
+import com.mycorrhizal.crm.di.PushSeamEntryPoint
 import com.mycorrhizal.crm.feature.tracking.DeviceRegistrationManager
 import com.mycorrhizal.crm.feature.tracking.DeviceRegistrationStore
 import com.mycorrhizal.crm.feature.tracking.FcmAvailability
 import com.mycorrhizal.crm.feature.tracking.FcmTokenSource
 import com.mycorrhizal.crm.network.ApiClient
+import dagger.hilt.android.EntryPointAccessors
 import java.util.UUID
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -87,6 +90,49 @@ class NotificationDeviceLifecycleTest : E2eBaseTest() {
         "e2e-$label-${UUID.randomUUID().toString().replace("-", "").take(12)}"
 
     private suspend fun currentDevices() = apiClient.listDeviceRegistrations().getOrThrow()
+
+    /**
+     * Issue #3472: the nightly `foss` leg runs this class against the real
+     * distribution seam (not the fake [fcmAvailability] above). In the FOSS
+     * build [com.mycorrhizal.crm.push.FossPushModule] reports push unavailable,
+     * so a login/logout or a code path that calls [DeviceRegistrationManager]
+     * must degrade to a successful no-op instead of crashing or attempting a
+     * registration the GMS-free APK cannot complete.
+     *
+     * The throwing token source makes the ordering explicit: touching it before
+     * the availability guard would fail this test.
+     */
+    @Test
+    fun realPushSeamDegradesRegistrationToANoOpWithoutCrashing() = runBlocking {
+        val context = compose.activity.applicationContext
+        val availability = EntryPointAccessors.fromApplication(
+            context,
+            PushSeamEntryPoint::class.java
+        ).fcmAvailability()
+
+        if (BuildConfig.FLAVOR == "foss") {
+            assertFalse(
+                "the foss build must report push unavailable (FossPushModule)",
+                availability.isAvailable(context)
+            )
+        }
+
+        val manager = DeviceRegistrationManager(
+            apiClient = apiClient,
+            availability = availability,
+            store = InMemoryDeviceRegistrationStore(),
+            context = context,
+            fcmToken = FcmTokenSource {
+                error("the push seam must not fetch a token when push is unavailable")
+            },
+            serverCapabilities = DefaultServerCapabilitiesStore()
+        )
+
+        assertTrue(
+            "push registration must degrade to a successful no-op, not crash",
+            manager.register().isSuccess
+        )
+    }
 
     @Test
     fun freshRegistrationAppearsOnTheServer() = runBlocking {

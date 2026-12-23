@@ -57,15 +57,11 @@ func PurgeExpiredIdempotencyKeys(db *gorm.DB, cfg config.Config) error {
 // job_stopped (issue #975).
 func PurgeExpiredIdempotencyKeysScheduled(db *gorm.DB, cfg config.Config) (err error) {
 	acquired, lockErr := acquireJobLock(db, models.JobNameIdempotencyKeyPurge, idempotencyKeyPurgeMinInterval)
-	// The error branch below is structurally unreachable today: acquireJobLock
-	// normalizes every transaction failure (a lost connection, a locked DB)
-	// into (acquired=false, err=nil) — job_lock.go returns `err == nil, nil` —
-	// so a failing lock check lands in the `!acquired` path, not here. Kept as
-	// the defensive guard the (bool, error) contract implies for a future
-	// acquireJobLock that propagates errors.
-	if lockErr != nil { // # pragma: no cover — unreachable: acquireJobLock never returns an error (job_lock.go returns err == nil, nil)
-		logger.Error().Err(lockErr).Msg("idempotency key purge: failed to check job lock") // # pragma: no cover — see the comment above
-		return lockErr                                                                     // # pragma: no cover — see the comment above
+	// A database failure during the lock check is returned (issue #3457), so the
+	// run is recorded as failed rather than silently skipped.
+	if lockErr != nil {
+		logger.Error().Err(lockErr).Msg("idempotency key purge: failed to check job lock")
+		return lockErr
 	}
 	if !acquired {
 		return nil

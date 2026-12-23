@@ -422,6 +422,56 @@ func TestMCP_UpdateContact_SuppliedSensitiveElementIsAppliedAndNothingIsDeleted(
 	assert.NotContains(t, addrs, "addr-normal", "ordinary omitted elements are replaced away like PUT")
 }
 
+// TestMCP_UpdateContact_LegacyIDLessSensitiveAddressEditedCopyNotDuplicated
+// pins the legacy-row half of the sensitive-element preservation rule (#3419).
+// An address stored before element IDs existed has no stable ID to match on,
+// so the caller's edited copy must be recognised by its address components:
+// restoring the stored entry in addition would leave two addresses.
+func TestMCP_UpdateContact_LegacyIDLessSensitiveAddressEditedCopyNotDuplicated(t *testing.T) {
+	f := newMCPFixture(t)
+	c := models.Contact{UserID: f.alice.ID, Firstname: "Legacy"}
+	require.NoError(t, f.db.Create(&c).Error)
+
+	storedCard := contactmodel.Card{
+		Name: &contactmodel.Name{Components: []contactmodel.NameComponent{{Kind: "given", Value: "Legacy"}}},
+		Addresses: []contactmodel.Address{{
+			Full:        "2 Secret St",
+			Sensitivity: models.RelationshipSensitivitySecret,
+			Components:  []contactmodel.AddressComponent{{Kind: "name", Value: "2 Secret St"}},
+		}},
+	}
+	cj, err := json.Marshal(storedCard)
+	require.NoError(t, err)
+	// Write the Card directly: the normal save path assigns every address an
+	// id, but a pre-#1433 row has none.
+	require.NoError(t, f.db.Model(&models.Contact{}).Where("id = ?", c.ID).Update("card", string(cj)).Error)
+	require.NoError(t, f.db.First(&c, c.ID).Error)
+	require.Len(t, c.Card.Addresses, 1)
+	require.Empty(t, c.Card.Addresses[0].ID, "the fixture is a legacy address without an id")
+
+	// The assistant reads it with include_sensitive and sends back an edited
+	// copy. Only the display label changes; the components still identify the
+	// same address.
+	read := f.call(t, f.alice.ID, "get_contact", map[string]any{"id": c.ID, "include_sensitive": true})
+	require.False(t, read.isError, read.text)
+	contactOut := read.structured["contact"].(map[string]any)
+	card := contactOut["card"].(map[string]any)
+	addrs := card["addresses"].([]any)
+	require.Len(t, addrs, 1)
+	addr := addrs[0].(map[string]any)
+	assert.NotContains(t, addr, "id", "the read echoes the legacy address without an id")
+	addr["full"] = "2 Secret Street"
+
+	r := f.call(t, f.alice.ID, "update_contact", map[string]any{"id": c.ID, "card": card, "crm": contactOut["crm"]})
+	require.False(t, r.isError, r.text)
+
+	var after models.Contact
+	require.NoError(t, f.db.First(&after, c.ID).Error)
+	require.Len(t, after.Card.Addresses, 1, "the edited id-less copy must not be restored as a duplicate")
+	assert.Equal(t, "2 Secret Street", after.Card.Addresses[0].Full)
+	assert.Equal(t, models.RelationshipSensitivitySecret, after.Card.Addresses[0].Sensitivity)
+}
+
 func TestMCP_UpdateContact_IfMatch(t *testing.T) {
 	f := newMCPFixture(t)
 	c := seedMCPContacts(t, f.db, f.alice.ID, 1, "Rev")[0]

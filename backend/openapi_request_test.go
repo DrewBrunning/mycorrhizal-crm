@@ -68,6 +68,7 @@ var requestBodyBindings = map[string]requestBodyBinding{
 	"PATCH /users/dav-password-policy":          bindingFor(models.DAVPasswordPolicyInput{}),
 	"PATCH /users/enabled-contact-fields":       bindingFor(models.EnabledContactFieldsInput{}),
 	"PATCH /users/me/self-contact":              bindingFor(models.SelfContactInput{}),
+	"PUT /users/me/birthday-filter":             bindingFor(models.BirthdayFilterInput{}),
 	"PUT /users/me/carddav-sync-scope":          bindingFor(models.CardDAVSyncScopeInput{}),
 	"POST /users/me/carddav-sync-scope/preview": bindingFor(models.CardDAVSyncScopeInput{}),
 
@@ -147,16 +148,17 @@ var requestBodyBindings = map[string]requestBodyBinding{
 	"PUT /activities/{id}":         bindingFor(models.ActivityInput{}),
 
 	// --- Circles / link-field-types / households / tags ---
-	"POST /circles":                  bindingFor(models.CircleInput{}),
-	"PUT /circles/{id}":              bindingFor(models.CircleInput{}),
-	"POST /circles/{id}/members":     bindingFor(models.CircleMemberInput{}),
-	"POST /contacts/{id}/activities": bindingFor(models.ContactActivitiesInput{}),
-	"POST /link-field-types":         bindingFor(models.LinkFieldTypeInput{}),
-	"PUT /link-field-types/reorder":  bindingFor(models.LinkFieldTypeReorderInput{}),
-	"PUT /link-field-types/{id}":     bindingFor(models.LinkFieldTypeInput{}),
-	"POST /households":               bindingFor(models.HouseholdInput{}),
-	"PUT /households/{id}":           bindingFor(models.HouseholdInput{}),
-	"POST /households/{id}/members":  bindingFor(models.HouseholdMemberInput{}),
+	"POST /circles":                       bindingFor(models.CircleInput{}),
+	"PUT /circles/{id}":                   bindingFor(models.CircleInput{}),
+	"POST /circles/{id}/members":          bindingFor(models.CircleMemberInput{}),
+	"POST /contacts/{id}/activities":      bindingFor(models.ContactActivitiesInput{}),
+	"POST /link-field-types":              bindingFor(models.LinkFieldTypeInput{}),
+	"PUT /link-field-types/reorder":       bindingFor(models.LinkFieldTypeReorderInput{}),
+	"PUT /link-field-types/{id}":          bindingFor(models.LinkFieldTypeInput{}),
+	"POST /households":                    bindingFor(models.HouseholdInput{}),
+	"PUT /households/{id}":                bindingFor(models.HouseholdInput{}),
+	"POST /households/{id}/members":       bindingFor(models.HouseholdMemberInput{}),
+	"POST /households/{id}/apply-address": bindingFor(models.ApplyHouseholdAddressInput{}),
 	"PATCH /households/{id}/members/{vcard_uid}": {
 		boundFieldsOverride: []string{"role"}, // household_controller.go UpdateHouseholdMember's local memberUpdate type
 	},
@@ -164,6 +166,8 @@ var requestBodyBindings = map[string]requestBodyBinding{
 	"POST /households/suggestions/dismiss": bindingFor(models.DismissHouseholdSuggestionInput{}),
 	"POST /tags":                           bindingFor(models.TagInput{}),
 	"PUT /tags/{id}":                       bindingFor(models.TagInput{}),
+	"POST /contact-views":                  bindingFor(models.SavedContactViewInput{}),
+	"PATCH /contact-views/{id}":            bindingFor(models.SavedContactViewRenameInput{}),
 	"POST /tags/{id}/contacts":             bindingFor(models.ContactTagInput{}),
 
 	// --- Fields / life events / conversation agenda / gifts / preferences / cadence ---
@@ -214,6 +218,10 @@ var requestBodyBindings = map[string]requestBodyBinding{
 	// Issue #722: the device-grant surface.
 	"POST /auth/device/grants":               bindingFor(models.DeviceGrantInput{}),
 	"POST /auth/device/session":              bindingFor(models.DeviceGrantSessionInput{}),
+	"POST /device-auth":                      bindingFor(models.DeviceAuthStartInput{}),
+	"POST /device-auth/token":                bindingFor(models.DeviceAuthTokenInput{}),
+	"POST /device-auth/verify":               bindingFor(models.DeviceAuthVerifyInput{}),
+	"POST /device-auth/approve":              bindingFor(models.DeviceAuthApproveInput{}),
 	"POST /webhooks":                         bindingFor(models.WebhookInput{}),
 	"PUT /webhooks/{id}":                     bindingFor(models.WebhookInput{}),
 	"PUT /notifications/config":              bindingFor(models.NotificationConfigInput{}),

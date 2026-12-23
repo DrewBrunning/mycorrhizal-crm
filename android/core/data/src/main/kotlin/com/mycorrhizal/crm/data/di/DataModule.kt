@@ -7,6 +7,7 @@ import androidx.room.Room
 import com.mycorrhizal.crm.data.auth.AndroidLocalAuthCapabilities
 import com.mycorrhizal.crm.data.compat.DefaultServerCapabilitiesStore
 import com.mycorrhizal.crm.data.local.AppDatabase
+import com.mycorrhizal.crm.data.local.CacheSyncStateDao
 import com.mycorrhizal.crm.data.local.CachedActivityDao
 import com.mycorrhizal.crm.data.local.CachedCadencePolicyDao
 import com.mycorrhizal.crm.data.local.CachedCircleDao
@@ -18,6 +19,7 @@ import com.mycorrhizal.crm.data.local.CachedGiftDao
 import com.mycorrhizal.crm.data.local.CachedHouseholdDao
 import com.mycorrhizal.crm.data.local.CachedHouseholdMemberDao
 import com.mycorrhizal.crm.data.local.CachedLifeEventDao
+import com.mycorrhizal.crm.data.local.CachedLinkFieldTypeDao
 import com.mycorrhizal.crm.data.local.CachedNoteDao
 import com.mycorrhizal.crm.data.local.CachedOccasionEventDao
 import com.mycorrhizal.crm.data.local.CachedPreferenceDao
@@ -60,6 +62,7 @@ import com.mycorrhizal.crm.data.repository.GraphRepositoryImpl
 import com.mycorrhizal.crm.data.repository.HouseholdRepositoryImpl
 import com.mycorrhizal.crm.data.repository.ImmichRepositoryImpl
 import com.mycorrhizal.crm.data.repository.LifeEventRepositoryImpl
+import com.mycorrhizal.crm.data.repository.LinkFieldTypeRepositoryImpl
 import com.mycorrhizal.crm.data.repository.LocalAuthSettingsRepositoryImpl
 import com.mycorrhizal.crm.data.repository.MapRepositoryImpl
 import com.mycorrhizal.crm.data.repository.McpCallRepositoryImpl
@@ -69,6 +72,7 @@ import com.mycorrhizal.crm.data.repository.NoteRepositoryImpl
 import com.mycorrhizal.crm.data.repository.NotificationSettingsRepositoryImpl
 import com.mycorrhizal.crm.data.repository.OccasionEventRepositoryImpl
 import com.mycorrhizal.crm.data.repository.OccasionObligationRepositoryImpl
+import com.mycorrhizal.crm.data.repository.OfflineCacheDiagnosticsRepositoryImpl
 import com.mycorrhizal.crm.data.repository.PaperlessRepositoryImpl
 import com.mycorrhizal.crm.data.repository.PasskeyRepositoryImpl
 import com.mycorrhizal.crm.data.repository.PendingInteractionRepositoryImpl
@@ -125,6 +129,7 @@ import com.mycorrhizal.crm.domain.repository.GraphRepository
 import com.mycorrhizal.crm.domain.repository.HouseholdRepository
 import com.mycorrhizal.crm.domain.repository.ImmichRepository
 import com.mycorrhizal.crm.domain.repository.LifeEventRepository
+import com.mycorrhizal.crm.domain.repository.LinkFieldTypeRepository
 import com.mycorrhizal.crm.domain.repository.LocalAuthCapabilities
 import com.mycorrhizal.crm.domain.repository.LocalAuthSettingsRepository
 import com.mycorrhizal.crm.domain.repository.MapRepository
@@ -135,6 +140,8 @@ import com.mycorrhizal.crm.domain.repository.NoteRepository
 import com.mycorrhizal.crm.domain.repository.NotificationSettingsRepository
 import com.mycorrhizal.crm.domain.repository.OccasionEventRepository
 import com.mycorrhizal.crm.domain.repository.OccasionObligationRepository
+import com.mycorrhizal.crm.domain.repository.OfflineCacheDiagnosticsRepository
+import com.mycorrhizal.crm.domain.repository.OutboxOwnership
 import com.mycorrhizal.crm.domain.repository.PaperlessRepository
 import com.mycorrhizal.crm.domain.repository.PasskeyRepository
 import com.mycorrhizal.crm.domain.repository.PendingInteractionRepository
@@ -163,6 +170,7 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import java.time.Clock
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -188,6 +196,15 @@ object DataModule {
     @Provides
     @Singleton
     fun provideMoshi(): Moshi = NetworkFactory.moshi()
+
+    /**
+     * The device wall clock. Date-dependent UI ("today", recurrence prefill,
+     * overdue grouping) injects this instead of calling [java.time.LocalDate.now]
+     * so tests can pin a fixed day and a run at 23:59/DST cannot flake.
+     */
+    @Provides
+    @Singleton
+    fun provideClock(): Clock = Clock.systemDefaultZone()
 
     @Provides
     @Singleton
@@ -311,8 +328,15 @@ object DataModule {
         db.cachedCadencePolicyDao()
 
     @Provides
+    fun provideCachedLinkFieldTypeDao(db: AppDatabase): CachedLinkFieldTypeDao =
+        db.cachedLinkFieldTypeDao()
+
+    @Provides
     fun provideCachedOccasionEventDao(db: AppDatabase): CachedOccasionEventDao =
         db.cachedOccasionEventDao()
+
+    @Provides
+    fun provideCacheSyncStateDao(db: AppDatabase): CacheSyncStateDao = db.cacheSyncStateDao()
 
     @Provides
     fun providePendingInteractionDao(db: AppDatabase): PendingInteractionDao =
@@ -382,6 +406,7 @@ object DataModule {
         // Provider indirection is needed here.
         pendingInteractionRepository:
         com.mycorrhizal.crm.domain.repository.PendingInteractionRepository,
+        outboxOwnership: OutboxOwnership,
         // A `Provider` breaks the cycle: the real drainer goes through
         // ApiClient → OkHttpClient → BaseUrlProvider, which is bound to the
         // SessionManager this provider is building. It is only resolved when a
@@ -398,6 +423,7 @@ object DataModule {
             localDataCleaner,
             sessionTeardown = SessionTeardown { sessionTeardown.get().beforeClear() },
             pendingInteractions = pendingInteractionRepository,
+            outboxOwnership = outboxOwnership,
             outboxDrainer = com.mycorrhizal.crm.data.session.OutboxDrainer {
                 outboxDrainer.get().drain()
             },
@@ -585,7 +611,19 @@ abstract class DataBindsModule {
 
     @Binds
     @Singleton
+    abstract fun bindLinkFieldTypeRepository(
+        impl: LinkFieldTypeRepositoryImpl
+    ): LinkFieldTypeRepository
+
+    @Binds
+    @Singleton
     abstract fun bindEntityRepository(impl: EntityRepositoryImpl): EntityRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindOfflineCacheDiagnosticsRepository(
+        impl: OfflineCacheDiagnosticsRepositoryImpl
+    ): OfflineCacheDiagnosticsRepository
 
     @Binds
     @Singleton
@@ -638,6 +676,10 @@ abstract class DataBindsModule {
     abstract fun bindPendingInteractionRepository(
         impl: PendingInteractionRepositoryImpl
     ): PendingInteractionRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindOutboxOwnership(impl: PendingInteractionRepositoryImpl): OutboxOwnership
 
     @Binds
     @Singleton

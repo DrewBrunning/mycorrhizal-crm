@@ -774,7 +774,10 @@ func parseCursorID(cursor *Cursor) (uint, bool) {
 // parseUintID re-types a cursor's string ID to a uint PK column value,
 // shared by the time-based and name-based cursor shapes.
 func parseUintID(raw string) (uint, bool) {
-	id, err := strconv.ParseUint(raw, 10, 64)
+	// Parse at the platform's uint width so the conversion below cannot
+	// truncate (CodeQL go/incorrect-integer-conversion); an id too large for
+	// uint is rejected as malformed.
+	id, err := strconv.ParseUint(raw, 10, strconv.IntSize)
 	if err != nil {
 		return 0, false
 	}

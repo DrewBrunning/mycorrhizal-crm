@@ -2,6 +2,7 @@ import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { createActivity } from '../api/activities';
 import { createNote } from '../api/notes';
+import { silenceAppConsoleErrors } from '../testSupport/consoleErrors';
 import { UserFacingError } from '../utils/userFacingError';
 import { useContactDialogs } from './useContactDialogs';
 
@@ -22,7 +23,7 @@ vi.mock('../api/activities', async (importOriginal) => {
 });
 
 beforeEach(() => {
-  vi.spyOn(console, 'error').mockImplementation(() => {});
+  silenceAppConsoleErrors();
   vi.mocked(createNote).mockReset();
   vi.mocked(createActivity).mockReset();
 });

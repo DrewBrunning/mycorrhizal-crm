@@ -69,9 +69,52 @@ func canStartRun(j ciJob) bool {
 }
 
 // requires reports whether guard is a top-level conjunct of cond, so that no
-// `||` branch can bypass it.
+// `||` branch can bypass it. It descends through parenthesised `&&` groups
+// (the draft guard from #3551 wraps a job's original condition in an extra
+// pair), but never through `||`.
 func requires(cond, guard string) bool {
-	return slices.Contains(conjuncts(cond), guard)
+	terms := conjuncts(cond)
+	if len(terms) == 1 {
+		term := strings.TrimSpace(terms[0])
+		if term == guard {
+			return true
+		}
+		// A single parenthesised term may itself be an `&&` group.
+		if inner := stripOuterParens(term); inner != term {
+			return requires(inner, guard)
+		}
+		return false
+	}
+	for _, term := range terms {
+		if requires(term, guard) {
+			return true
+		}
+	}
+	return false
+}
+
+// stripOuterParens removes one pair of parentheses that encloses the whole
+// condition, so a guard nested by grouping (`((a) && (b))`) is still
+// recognised as a top-level conjunct. Callers recurse, so removing one layer
+// at a time keeps `((guard))` distinguishable from `(a || b)`.
+func stripOuterParens(cond string) string {
+	cond = strings.TrimSpace(cond)
+	if len(cond) < 2 || cond[0] != '(' || cond[len(cond)-1] != ')' {
+		return cond
+	}
+	depth := 0
+	for i := 0; i < len(cond); i++ {
+		switch cond[i] {
+		case '(':
+			depth++
+		case ')':
+			depth--
+			if depth == 0 && i != len(cond)-1 {
+				return cond
+			}
+		}
+	}
+	return cond[1 : len(cond)-1]
 }
 
 // conjuncts splits cond on its top-level `&&`. A condition with a top-level
@@ -189,4 +232,12 @@ func TestRequiresRejectsBypassableGuards(t *testing.T) {
 	assert.False(t, requires(upstreamOnly+" || always()", upstreamOnly))
 	assert.False(t, requires("(a || "+upstreamOnly+")", upstreamOnly))
 	assert.False(t, requires("${{ always() }} && "+upstreamOnly, upstreamOnly))
+
+	// #3551 prefixed every job with the draft guard and wrapped the original
+	// condition in parens: the existing guards must still be found, and a
+	// bypassable branch inside the group must still be rejected.
+	draftGuard := "(github.event_name != 'pull_request' || github.event.pull_request.draft == false)"
+	assert.True(t, requires(draftGuard+" && "+upstreamOnly, upstreamOnly))
+	assert.True(t, requires(draftGuard+" && ("+scheduleGuard+" && (a || b))", scheduleGuard))
+	assert.False(t, requires(draftGuard+" && (a || "+upstreamOnly+")", upstreamOnly))
 }

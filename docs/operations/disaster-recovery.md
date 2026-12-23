@@ -27,8 +27,8 @@ points at it rather than restating them.
 ## The single-instance reality
 
 Mycorrhizal ships as one all-in-one container: nginx and the Go backend in a
-single process group, one SQLite database, two plain directories for
-photos and attachments. There is:
+single process group, one SQLite database, three plain directories for
+photos, attachments and gallery images. There is:
 
 - **No replica.** Nothing holds a second live copy of the data.
 - **No failover.** If the instance is down, it is down until you bring it back.

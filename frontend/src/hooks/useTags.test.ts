@@ -9,6 +9,7 @@ import {
   type TagListResponse,
   updateTag,
 } from '../api/tags';
+import { silenceAppConsoleErrors } from '../testSupport/consoleErrors';
 import { UserFacingError } from '../utils/userFacingError';
 import { useTags } from './useTags';
 
@@ -30,7 +31,7 @@ vi.mock('../api/tags', async (importOriginal) => {
 });
 
 beforeEach(() => {
-  vi.spyOn(console, 'error').mockImplementation(() => {});
+  silenceAppConsoleErrors();
   vi.mocked(listTags).mockReset();
   vi.mocked(createTag).mockReset();
   vi.mocked(updateTag).mockReset();

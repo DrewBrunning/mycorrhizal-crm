@@ -60,6 +60,11 @@ func run() int {
 		}
 		fmt.Printf("Generated %s\n", pin.Filename)
 	}
+	if err := os.WriteFile(filepath.Join(dir, contractfixtures.ManifestFilename), contractfixtures.Manifest(), 0o600); err != nil {
+		fmt.Fprintln(os.Stderr, "gencontract:", err)
+		return 2
+	}
+	fmt.Printf("Generated %s\n", contractfixtures.ManifestFilename)
 	fmt.Printf("Fixtures written to %s\n", dir)
 	return 0
 }

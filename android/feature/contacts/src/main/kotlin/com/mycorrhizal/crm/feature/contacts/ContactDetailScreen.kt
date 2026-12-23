@@ -2,6 +2,7 @@ package com.mycorrhizal.crm.feature.contacts
 
 import android.Manifest
 import android.app.Activity
+import android.content.ActivityNotFoundException
 import android.content.ContentResolver
 import android.content.Context
 import android.content.Intent
@@ -36,6 +37,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.automirrored.outlined.CallMerge
+import androidx.compose.material.icons.automirrored.outlined.EventNote
 import androidx.compose.material.icons.automirrored.outlined.Message
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.filled.Star
@@ -120,6 +122,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -141,6 +144,7 @@ import com.mycorrhizal.crm.domain.compat.ServerFeature
 import com.mycorrhizal.crm.feature.contacts.entities.ProjectedFromChip
 import com.mycorrhizal.crm.feature.timeline.TimelineSection
 import com.mycorrhizal.crm.feature.timeline.toTimelineItems
+import com.mycorrhizal.crm.model.link.OnlineServiceLinks
 import com.mycorrhizal.crm.model.network.Address
 import com.mycorrhizal.crm.model.network.CadencePolicyInput
 import com.mycorrhizal.crm.model.network.Circle
@@ -156,6 +160,7 @@ import com.mycorrhizal.crm.model.network.ExternalIdentity
 import com.mycorrhizal.crm.model.network.ExternalSystems
 import com.mycorrhizal.crm.model.network.FieldDefinition
 import com.mycorrhizal.crm.model.network.ImmichPersonSummary
+import com.mycorrhizal.crm.model.network.LinkFieldType
 import com.mycorrhizal.crm.model.network.OnlineService
 import com.mycorrhizal.crm.model.network.Phone
 import com.mycorrhizal.crm.model.network.ReminderCompletion
@@ -182,6 +187,7 @@ import com.mycorrhizal.crm.ui.components.AmbientExplanation
 import com.mycorrhizal.crm.ui.components.AppCard
 import com.mycorrhizal.crm.ui.components.DateField
 import com.mycorrhizal.crm.ui.components.EmptyState
+import com.mycorrhizal.crm.ui.components.FocusRingPlacement
 import com.mycorrhizal.crm.ui.components.HealthScoreBadge
 import com.mycorrhizal.crm.ui.components.LoadingSkeleton
 import com.mycorrhizal.crm.ui.components.SavedDataBanner
@@ -199,6 +205,7 @@ import com.mycorrhizal.crm.ui.components.targetStatusBand
 import com.mycorrhizal.crm.ui.components.targetStatusLabel
 import com.mycorrhizal.crm.ui.components.targetTierLabel
 import com.mycorrhizal.crm.ui.components.typeOptionLabel
+import com.mycorrhizal.crm.ui.icons.MdiLinkIcons
 import com.mycorrhizal.crm.ui.isServerFeatureSupported
 import com.mycorrhizal.crm.ui.theme.AppTypography
 import com.mycorrhizal.crm.ui.theme.LocalBrandBarColors
@@ -273,6 +280,7 @@ fun ContactDetailScreen(
     onEditActivity: (Int) -> Unit = {},
     onEditNote: (Int) -> Unit = {},
     onEditReminder: (Int) -> Unit = {},
+    onAddActivity: (Int) -> Unit = {},
     viewModel: ContactDetailViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -321,6 +329,7 @@ fun ContactDetailScreen(
     var revealedFields by remember { mutableStateOf(emptySet<ContactFieldKey>()) }
     // Issue #3201: the entities row count needs a v1.7.0 server; report the capability.
     val entitiesSupported = isServerFeatureSupported(ServerFeature.ENTITIES)
+    val markdownExportSupported = isServerFeatureSupported(ServerFeature.MARKDOWN_EXPORT)
     LaunchedEffect(entitiesSupported) { viewModel.setEntitiesSupported(entitiesSupported) }
     val snackbarHostState = remember { SnackbarHostState() }
     // Issue #3358: Save as Markdown. The document waits here while the system picker is open;
@@ -781,34 +790,41 @@ fun ContactDetailScreen(
                                         )
                                         // Issue #3358: the Markdown export, as a share sheet
                                         // hand-off or a Storage Access Framework save.
-                                        DropdownMenuItem(
-                                            text = {
-                                                Text(
-                                                    stringResource(
-                                                        R.string.contact_export_markdown_share
+                                        // A v1.8.x server has no export.md (MARKDOWN_EXPORT).
+                                        if (markdownExportSupported) {
+                                            DropdownMenuItem(
+                                                text = {
+                                                    Text(
+                                                        stringResource(
+                                                            R.string.contact_export_markdown_share
+                                                        )
                                                     )
-                                                )
-                                            },
-                                            onClick = {
-                                                exportExpanded = false
-                                                menuExpanded = false
-                                                viewModel.exportMarkdown(MarkdownExportMode.Share)
-                                            }
-                                        )
-                                        DropdownMenuItem(
-                                            text = {
-                                                Text(
-                                                    stringResource(
-                                                        R.string.contact_export_markdown_save
+                                                },
+                                                onClick = {
+                                                    exportExpanded = false
+                                                    menuExpanded = false
+                                                    viewModel.exportMarkdown(
+                                                        MarkdownExportMode.Share
                                                     )
-                                                )
-                                            },
-                                            onClick = {
-                                                exportExpanded = false
-                                                menuExpanded = false
-                                                viewModel.exportMarkdown(MarkdownExportMode.Save)
-                                            }
-                                        )
+                                                }
+                                            )
+                                            DropdownMenuItem(
+                                                text = {
+                                                    Text(
+                                                        stringResource(
+                                                            R.string.contact_export_markdown_save
+                                                        )
+                                                    )
+                                                },
+                                                onClick = {
+                                                    exportExpanded = false
+                                                    menuExpanded = false
+                                                    viewModel.exportMarkdown(
+                                                        MarkdownExportMode.Save
+                                                    )
+                                                }
+                                            )
+                                        }
                                     }
                                 }
                                 HorizontalDivider()
@@ -983,6 +999,7 @@ fun ContactDetailScreen(
                             onOpenInContacts = onOpenInContacts,
                             onViewActivities = onViewActivities,
                             onAddToActivity = { showAddToActivities = true },
+                            onAddActivity = { onAddActivity(contact.id) },
                             onViewNotes = onViewNotes,
                             onViewReminders = onViewReminders,
                             onViewAttachments = onViewAttachments,
@@ -1043,6 +1060,7 @@ fun ContactDetailScreen(
                             attachmentCount = state.attachmentCount,
                             cadenceCount = state.cadenceCount,
                             projectedEntityNames = state.projectedEntityNames,
+                            linkFieldTypes = state.linkFieldTypes,
                             onAddPaperlessLink = {
                                 paperlessPickerOpen = true
                                 viewModel.loadPaperlessDocuments()
@@ -1510,6 +1528,8 @@ fun ContactDetailContent(
     onViewActivities: (Int) -> Unit = {},
     // Issue #2136: opens the "Add to existing activity" picker.
     onAddToActivity: () -> Unit = {},
+    // Issue #3831: opens a new activity preselected to this contact.
+    onAddActivity: () -> Unit = {},
     onViewNotes: (Int) -> Unit = {},
     onViewReminders: (Int) -> Unit = {},
     // N7: the contact-attachments sub-screen (issue #710, web parity).
@@ -1599,7 +1619,9 @@ fun ContactDetailContent(
     attachmentCount: Int? = null,
     cadenceCount: Int? = null,
     // Issue #2646: link id -> entity name, for the "from <name>" chip on projected rows.
-    projectedEntityNames: Map<String, String> = emptyMap()
+    projectedEntityNames: Map<String, String> = emptyMap(),
+    /** Issue #3875: the link-field-type registry used by the online-service rows. */
+    linkFieldTypes: List<LinkFieldType> = emptyList()
 ) {
     val card = contact.card
     // Issue #1997: per-contact overrides and hide-empty are applied here so a
@@ -1752,6 +1774,17 @@ fun ContactDetailContent(
                             } else {
                                 MaterialTheme.colorScheme.onSurfaceVariant
                             }
+                        )
+                    }
+                    // Issue #3831: quick add-activity action beside the avatar/name,
+                    // mirroring web's ContactHeader button.
+                    AccessibleIconButton(onClick = onAddActivity) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Outlined.EventNote,
+                            contentDescription = stringResource(
+                                R.string.contact_add_activity_quick
+                            ),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
@@ -1921,7 +1954,7 @@ fun ContactDetailContent(
                     if (onlineServices.isEmpty()) {
                         EmptyFieldRow(fieldName = sectionTitle, onAdd = { onEdit(contact.id) })
                     } else {
-                        onlineServices.forEach { OnlineServiceRow(it) }
+                        onlineServices.forEach { OnlineServiceRow(it, linkFieldTypes) }
                     }
                 }
             }
@@ -2128,11 +2161,10 @@ fun ContactDetailContent(
                             contentDescription = null
                         )
                     },
-                    modifier = Modifier.fillMaxWidth().clickable {
-                        onOpenInContacts(
-                            deviceLookupKey
-                        )
-                    }
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .focusRing(placement = FocusRingPlacement.Inside)
+                        .clickable { onOpenInContacts(deviceLookupKey) }
                 )
             }
         }
@@ -2541,6 +2573,7 @@ private fun DrillDownRow(
         modifier = Modifier
             .fillMaxWidth()
             .then(if (tag != null) Modifier.testTag(tag) else Modifier)
+            .focusRing(placement = FocusRingPlacement.Inside)
             .clickable(onClick = onClick)
     )
 }
@@ -3076,15 +3109,34 @@ private fun AddressRow(address: Address, projectedEntityName: String?) {
 }
 
 @Composable
-private fun OnlineServiceRow(service: OnlineService) {
+private fun OnlineServiceRow(service: OnlineService, linkFieldTypes: List<LinkFieldType>) {
     val context = LocalContext.current
-    val handle = service.uri ?: service.user.orEmpty()
+    val handle = if (!service.uri.isNullOrBlank()) {
+        service.uri.orEmpty()
+    } else {
+        service.user.orEmpty()
+    }
     val serviceName = service.service ?: service.label.orEmpty()
+    val type = OnlineServiceLinks.findType(linkFieldTypes, service.service)
+    val openLink: (() -> Unit)? = OnlineServiceLinks.resolve(service, linkFieldTypes)?.let { url ->
+        {
+            try {
+                context.startActivity(FieldActions.browserIntent(url))
+            } catch (_: ActivityNotFoundException) {
+                // No browser installed: the row stays inert instead of crashing.
+            }
+        }
+    }
     Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
+            Icon(
+                imageVector = MdiLinkIcons.vectorFor(type?.icon),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
             Column(modifier = Modifier.weight(1f)) {
                 if (serviceName.isNotBlank()) {
                     Text(
@@ -3097,8 +3149,30 @@ private fun OnlineServiceRow(service: OnlineService) {
                     Text(
                         text = handle,
                         style = MaterialTheme.typography.bodyLarge,
+                        color = if (openLink != null) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            Color.Unspecified
+                        },
                         maxLines = 1,
-                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        modifier = if (openLink != null) {
+                            Modifier.focusRing().clickable(role = Role.Button, onClick = openLink)
+                        } else {
+                            Modifier
+                        }
+                    )
+                }
+            }
+            if (openLink != null) {
+                IconButton(
+                    onClick = openLink,
+                    modifier = Modifier.focusRing(shape = CircleShape)
+                ) {
+                    Icon(
+                        Icons.AutoMirrored.Outlined.OpenInNew,
+                        contentDescription = stringResource(R.string.cd_open_link),
+                        tint = MaterialTheme.colorScheme.primary
                     )
                 }
             }

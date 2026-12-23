@@ -38,7 +38,7 @@ func GetDashboard(c *gin.Context) {
 		return
 	}
 
-	birthdays, err := services.GetUpcomingBirthdays(db, userID, now)
+	birthdays, err := services.GetUpcomingBirthdaysWithOptions(db, userID, now, birthdayOptions(c))
 	if err != nil {
 		abortQueryFailure(c, "Failed to retrieve upcoming birthdays", err)
 		return

@@ -61,7 +61,7 @@ func PurgeExpiredNotificationDeliveriesScheduled(db *gorm.DB, cfg config.Config)
 	ctx := logger.JobContext(models.JobNameNotificationDeliveryPurge)
 
 	acquired, lockErr := acquireJobLock(db, models.JobNameNotificationDeliveryPurge, notificationDeliveryPurgeMinInterval)
-	if lockErr != nil { // # pragma: no cover — acquireJobLock never returns an error (job_lock.go returns err == nil, nil)
+	if lockErr != nil { // # pragma: no cover — this branch only propagates the error whose acquireJobLock cases are covered in job_lock_test.go
 		return lockErr // # pragma: no cover — see the comment above
 	}
 	if !acquired {

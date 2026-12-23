@@ -94,6 +94,12 @@ func assertRowCountsPreserved(t *testing.T, step string, before, after map[strin
 //     reverse it AND leave the version v-1 rows intact;
 //   - the re-up must apply cleanly again on top of the restored rows.
 //
+// Row CONTENT is compared too, not just row counts (issue #3489): the pre-up
+// content snapshot and the post-down snapshot must be identical cell-for-cell,
+// so a down that rewrites a column value (while keeping the row count) fails.
+// A down documented as lossy may lose exactly the rows or columns it names in
+// lossyDowns, with a written reason; anything else fails.
+//
 // Row counts are asserted after every leg, in both directions. The schema is
 // asserted byte-exact too (MIG-05, issue #440 action 4): the fingerprint after
 // a down must equal the fingerprint before its up, so "what `make migrate-down`
@@ -113,6 +119,7 @@ func TestEveryMigrationRoundTripsUpDownUp(t *testing.T) {
 			path := buildVersionFixturePath(t, data, v-1)
 			before := tableCountsAtPath(t, path)
 			beforeSchema := schemaFingerprintAtPath(t, path)
+			beforeContent := contentSnapshotAtPath(t, path)
 
 			require.NoError(t, database.MigrateUpTo(path, v), "migration %06d up must apply", v)
 			assertFixtureVersion(t, path, v)
@@ -123,6 +130,7 @@ func TestEveryMigrationRoundTripsUpDownUp(t *testing.T) {
 			assertRowCountsPreserved(t, fmt.Sprintf("down %06d", v), before, tableCountsAtPath(t, path))
 			assert.Equal(t, beforeSchema, schemaFingerprintAtPath(t, path),
 				"down %06d must restore the pre-up schema exactly: a down migration destroys exactly what its up created, and nothing more", v)
+			assertContentRoundTrip(t, v, beforeContent, contentSnapshotAtPath(t, path))
 
 			require.NoError(t, database.MigrateUpTo(path, v), "migration %06d re-up must apply", v)
 			assertFixtureVersion(t, path, v)
@@ -145,6 +153,215 @@ func schemaFingerprintAtPath(t *testing.T, path string) string {
 		}
 	}()
 	return schemaFingerprint(t, db)
+}
+
+// contentSnapshotAtPath opens path, returns the canonical content snapshot of
+// the database at it, and closes the handle again — the same pattern as
+// schemaFingerprintAtPath: a migration step must never run against a stale open
+// connection.
+func contentSnapshotAtPath(t *testing.T, path string) *contentSnapshot {
+	t.Helper()
+	db, err := database.OpenMigratedFile(path)
+	require.NoError(t, err)
+	defer func() {
+		if sqlDB, err := db.DB(); err == nil {
+			_ = sqlDB.Close()
+		}
+	}()
+	return captureContentSnapshot(t, db)
+}
+
+// snapshotColumn names one table column in a contentSnapshot.
+type snapshotColumn struct {
+	table  string
+	column string
+}
+
+// lossyDownException documents a down migration that is expected to lose user
+// data. reason is the written justification. allowedColumns exempts exactly the
+// cells the down changes or drops; discardRows names exactly the rows it
+// deletes (nil means none). Every other row and cell is still compared
+// strictly, so an exception can never hide an unrelated destructive change.
+// Prefer the narrowest entry possible.
+type lossyDownException struct {
+	reason         string
+	allowedColumns []snapshotColumn
+	discardRows    func(table string, row map[string]string) bool
+}
+
+// lossyDowns is the complete allowlist of down migrations that lose data by
+// design, each with the reason recorded in its SQL. A down that loses data
+// without an entry here fails the round trip. Keep this list short: it records
+// deliberate, documented loss — it is not a place to silence a failing
+// migration.
+var lossyDowns = map[uint]lossyDownException{
+	22: {
+		reason: "000022_flat_address_substreet_fields.down.sql is a documented deliberate no-op: its up " +
+			"re-derives contacts.addresses from the authoritative card (a one-way data recovery), and the " +
+			"down must not strip the recovered keys back out or the next save would lose them. The pre-up " +
+			"fixture is populated from current-shape JSON, so the recovered address data appears as a value " +
+			"change across up/down; only contacts.addresses is exempt, the rest of the row is compared.",
+		allowedColumns: []snapshotColumn{{table: "contacts", column: "addresses"}},
+	},
+	71: {
+		reason: "000071_address_ids.down.sql is documented destructive for the flat contacts.addresses " +
+			"copy: it removes the id, coordinates and sensitivity keys the upgrade added. The pre-up " +
+			"fixture is populated from current-shape JSON (already carrying ids), so the round trip " +
+			"legitimately loses exactly those keys in that one column; the card copy and every other " +
+			"column are still compared.",
+		allowedColumns: []snapshotColumn{{table: "contacts", column: "addresses"}},
+	},
+	99: {
+		reason: "000099_custom_field_retired_state.down.sql rebuilds audit_events with the narrower " +
+			"pre-'retire' CHECK and explicitly discards rows whose operation is 'retire'; those rows " +
+			"cannot exist in the pre-up schema, so their loss is unavoidable and documented in the down SQL.",
+		discardRows: func(table string, row map[string]string) bool {
+			return table == "audit_events" && row["operation"] == "retire"
+		},
+	},
+}
+
+// contentRoundTripDiffs returns the differences between the pre-up content and
+// the post-down content for migration version, after applying only that
+// version's documented loss. An unchanged round trip returns nil; anything else
+// names the loss.
+func contentRoundTripDiffs(version uint, before, after *contentSnapshot) []string {
+	expected := before
+	if ex, ok := lossyDowns[version]; ok {
+		expected = cloneSnapshot(before)
+		for _, col := range ex.allowedColumns {
+			dropSnapshotColumn(expected, col.table, col.column)
+		}
+		discardLossyRows(expected, ex.discardRows)
+	}
+	return diffSnapshots(expected, after)
+}
+
+// dropSnapshotColumn removes one column from a snapshot before comparison: the
+// down is documented to change or drop it, so its pre-up value cannot be
+// asserted. Row identity and every other column stay under comparison.
+func dropSnapshotColumn(snap *contentSnapshot, table, column string) {
+	cols := snap.columns[table]
+	kept := make([]string, 0, len(cols))
+	for _, c := range cols {
+		if c != column {
+			kept = append(kept, c)
+		}
+	}
+	snap.columns[table] = kept
+	for _, row := range snap.rows[table] {
+		delete(row, column)
+	}
+}
+
+// discardLossyRows removes from snap every row the down is documented to lose.
+// Deleting the row from the expected state (rather than the observed state)
+// keeps the comparison honest: the observed database must still contain every
+// row the exception does NOT name.
+func discardLossyRows(snap *contentSnapshot, discard func(table string, row map[string]string) bool) {
+	if discard == nil {
+		return
+	}
+	for table, rows := range snap.rows {
+		for rid, row := range rows {
+			if discard(table, row) {
+				delete(rows, rid)
+			}
+		}
+	}
+}
+
+// assertContentRoundTrip asserts the post-down content equals the pre-up
+// content, allowing only the rows or columns a documented lossy down names.
+func assertContentRoundTrip(t *testing.T, version uint, before, after *contentSnapshot) {
+	t.Helper()
+	for _, d := range contentRoundTripDiffs(version, before, after) {
+		t.Errorf("down %06d must restore the pre-up row content: %s", version, d)
+	}
+}
+
+// TestContentRoundTripComparisonIsNotVacuous is the positive control for the
+// up/down content round trip: it proves the comparison is not a vacuous 0==0
+// pass. An unchanged snapshot matches; a mutated cell and a lost row fail; a
+// documented lossy down permits only the rows it names — an unrelated loss in
+// the same migration still fails, and a lossy table outside the allowlist is
+// never excused.
+func TestContentRoundTripComparisonIsNotVacuous(t *testing.T) {
+	base := buildTestSnapshot(map[string]map[string]map[string]string{
+		"contacts": {
+			"1": {"vcard_uid": "uid-ada", "firstname": "Ada"},
+		},
+		"audit_events": {
+			"7": {"operation": "retire"},
+			"8": {"operation": "update"},
+		},
+		"notes": {
+			"1": {"date": "2026-01-02 03:04:05+00:00"},
+		},
+	})
+
+	t.Run("unchanged snapshot is equal", func(t *testing.T) {
+		assert.Empty(t, contentRoundTripDiffs(1, base, cloneSnapshot(base)))
+	})
+
+	t.Run("mutated cell fails", func(t *testing.T) {
+		after := cloneSnapshot(base)
+		after.rows["contacts"]["1"]["firstname"] = "Grace"
+		diffs := contentRoundTripDiffs(1, base, after)
+		require.NotEmpty(t, diffs, "a changed column value must be reported")
+		assert.Contains(t, strings.Join(diffs, "\n"),
+			`contacts row 1 column firstname: "Ada" -> "Grace"`)
+	})
+
+	t.Run("lost row outside the allowlist fails", func(t *testing.T) {
+		after := cloneSnapshot(base)
+		delete(after.rows["notes"], "1")
+		diffs := contentRoundTripDiffs(1, base, after)
+		require.NotEmpty(t, diffs, "a lossy table not named by lossyDowns must fail")
+		assert.Contains(t, strings.Join(diffs, "\n"), "table notes: row 1 was removed")
+	})
+
+	t.Run("documented lossy down permits its named rows only", func(t *testing.T) {
+		after := cloneSnapshot(base)
+		delete(after.rows["audit_events"], "7")
+		assert.Empty(t, contentRoundTripDiffs(99, base, after),
+			"000099 may discard the retire audit row it documents")
+	})
+
+	t.Run("documented lossy down still fails on an unrelated loss", func(t *testing.T) {
+		after := cloneSnapshot(base)
+		delete(after.rows["audit_events"], "7")
+		delete(after.rows["notes"], "1")
+		diffs := contentRoundTripDiffs(99, base, after)
+		require.NotEmpty(t, diffs, "a documented exception must not hide an unrelated loss")
+		assert.Contains(t, strings.Join(diffs, "\n"), "table notes: row 1 was removed")
+	})
+
+	t.Run("documented lossy down still fails on a non-retire audit row", func(t *testing.T) {
+		after := cloneSnapshot(base)
+		delete(after.rows["audit_events"], "8")
+		diffs := contentRoundTripDiffs(99, base, after)
+		require.NotEmpty(t, diffs, "the 000099 exception names only 'retire' rows")
+		assert.Contains(t, strings.Join(diffs, "\n"), "table audit_events: row 8 was removed")
+	})
+
+	t.Run("allowed column does not excuse another column", func(t *testing.T) {
+		after := cloneSnapshot(base)
+		after.rows["contacts"]["1"]["firstname"] = "Grace" // never exempt
+		diffs := contentRoundTripDiffs(71, base, after)
+		require.NotEmpty(t, diffs, "000071 exempts contacts.addresses only")
+		assert.Contains(t, strings.Join(diffs, "\n"),
+			`contacts row 1 column firstname: "Ada" -> "Grace"`)
+	})
+
+	t.Run("every exception has a written reason and names its loss", func(t *testing.T) {
+		for version, ex := range lossyDowns {
+			assert.NotEmptyf(t, strings.TrimSpace(ex.reason),
+				"lossyDowns[%d] must document why its down is allowed to lose data", version)
+			assert.Truef(t, len(ex.allowedColumns) > 0 || ex.discardRows != nil,
+				"lossyDowns[%d] must name the columns or rows its down may lose", version)
+		}
+	})
 }
 
 // schemaFingerprint returns a canonical, sorted text encoding of the database's

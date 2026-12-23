@@ -39,6 +39,7 @@ __screenshots__/
 # the pre-commit hook's `biome ci` lints the generated JSON and fails.
 /playwright/.auth/
 /test-results/
+/flaky-traces/
 
 # misc
 .DS_Store

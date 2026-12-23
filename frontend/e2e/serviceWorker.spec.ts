@@ -19,6 +19,11 @@ import { expect, SKIP_A11Y_SCAN, test } from './fixtures';
 // Note this runs against the production build served by the all-in-one image
 // (nginx on 7300) -- register() is deliberately a no-op in development builds,
 // so a dev-server run would prove nothing.
+// Issue #3468: the chromium/firefox projects block service workers so
+// context.route() cannot be bypassed by a worker-controlled request. This spec
+// is the one that must run with them enabled.
+test.use({ serviceWorkers: 'allow' });
+
 test.describe('Service worker', () => {
   test('registers and survives a page reload, so a push subscription can outlive it', async ({
     page,

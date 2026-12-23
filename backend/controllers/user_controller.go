@@ -140,10 +140,6 @@ func LoginUser(context *gin.Context, cfg *config.Config) {
 	// can't lock the legitimate user out from their own IP.
 	clientIP := context.ClientIP()
 	accountLimiter := middleware.GetAccountRateLimiter()
-	if isLocked, remainingSecs := accountLimiter.IsLoginLocked(identifier, clientIP); isLocked {
-		abortLoginLocked(context, remainingSecs)
-		return
-	}
 
 	db := context.MustGet("db").(*gorm.DB)
 
@@ -155,7 +151,25 @@ func LoginUser(context *gin.Context, cfg *config.Config) {
 		query = db.Where("username = ?", identifier)
 	}
 
-	if err := query.First(&foundUser).Error; err != nil {
+	lookupErr := query.First(&foundUser).Error
+	if lookupErr != nil && !errors.Is(lookupErr, gorm.ErrRecordNotFound) {
+		apperrors.AbortWithError(context, apperrors.ErrDatabase("Failed to query user").WithError(lookupErr))
+		return
+	}
+	// GHSA-vc54-fx27-hrjw: the lockout budget belongs to the account, so a
+	// resolved identifier is keyed on the username (the key /login/2fa and the
+	// passkey step already use) whichever of username or email was typed. An
+	// unknown identifier keeps the typed string, so locked and unlocked
+	// responses look the same for registered and unregistered identifiers.
+	if lookupErr == nil {
+		identifier = foundUser.Username
+	}
+	if isLocked, remainingSecs := accountLimiter.IsLoginLocked(identifier, clientIP); isLocked {
+		abortLoginLocked(context, remainingSecs)
+		return
+	}
+
+	if err := lookupErr; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			// Issue #862: spend the same bcrypt cost as a real wrong-password
 			// attempt so response timing can't be used to tell a registered
@@ -231,7 +245,7 @@ func LoginUser(context *gin.Context, cfg *config.Config) {
 	accountLimiter.RecordLoginSuccess(identifier, clientIP)
 
 	// Mint the server-side session row (issue #866) and a JWT carrying its id.
-	tokenString, err := services.IssueSession(db, foundUser, cfg, context.Request.UserAgent(), context.ClientIP())
+	tokenString, err := services.IssueInteractiveSession(db, foundUser, cfg, context.Request.UserAgent(), context.ClientIP())
 	if err != nil {
 		apperrors.AbortWithError(context, apperrors.ErrInternal("Could not generate token").WithError(err))
 		return
@@ -643,7 +657,7 @@ func ConfirmPasswordReset(context *gin.Context, cfg *config.Config) {
 // ChangePassword lets authenticated users rotate their password.
 // UpdateLanguageInput represents the request body for updating user language
 type UpdateLanguageInput struct {
-	Language string `json:"language" validate:"required,oneof=en de it es fr"`
+	Language string `json:"language" validate:"required,oneof=en de it es fr nl"`
 }
 
 // UpdateDateFormatInput represents the request body for updating user date format
@@ -1252,7 +1266,7 @@ func DeleteOwnAccount(c *gin.Context, cfg *config.Config) {
 	}
 
 	flushAuditBeforeUserDelete(db, userID)
-	err = db.Transaction(func(tx *gorm.DB) error {
+	err = deleteUserWithAuditChain(db, func(tx *gorm.DB) error {
 		if promoteUser != nil {
 			if err := tx.Model(&models.User{}).Where("id = ?", promoteUser.ID).Update("is_admin", true).Error; err != nil {
 				return err // # pragma: no cover — DB failure; the caller is already loaded and promoteUser was just validated against a live query, so isolating just this Update needs a fault a table-drop can't express

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"mycorrhizal/config"
+	"mycorrhizal/contactmodel"
 	"mycorrhizal/internal/dbtest"
 	"mycorrhizal/models"
 	"net/http"
@@ -16,6 +17,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
 )
 
 // TestContactMerge_RealMigratedSchema is the real-DB check for ticket N1
@@ -772,4 +774,150 @@ func TestContactMerge_PhotoAdoptionAndDiscard(t *testing.T) {
 	assert.Equal(t, "keeper-own.jpg", discarded.Photo, "a keeper that already has a photo must keep its own, not the loser's")
 	assert.True(t, exists("keeper-own.jpg"), "the keeper's own photo file must survive")
 	assert.False(t, exists("loser-discarded.jpg"), "the loser's discarded photo file must actually be removed from disk")
+}
+
+func newOnlineServiceMergeDB(t *testing.T) (*gorm.DB, uint) {
+	t.Helper()
+	dbPath := filepath.Join(t.TempDir(), "contact-merge-online-services.db")
+	db := dbtest.NewAt(t, dbPath)
+	closeTestDBAtTeardown(t, db)
+	user := models.User{Username: "onlineservice-merger", Password: "password123!A", Email: "onlineservice-merge@example.com"}
+	require.NoError(t, db.Create(&user).Error)
+	return db, user.ID
+}
+
+func seedCardBackedMergeContact(t *testing.T, db *gorm.DB, userID uint, firstname string, card contactmodel.Card) models.Contact {
+	t.Helper()
+	c := models.Contact{UserID: userID}
+	models.ApplyRecordToContact(&c, &contactmodel.Record{Card: card}, "")
+	c.Firstname = firstname
+	require.NoError(t, db.Create(&c).Error)
+	return c
+}
+
+func TestContactMerge_RealDB_CopiesUsernameOnlyImppRow(t *testing.T) {
+	db, userID := newOnlineServiceMergeDB(t)
+	keeper := seedCardBackedMergeContact(t, db, userID, "Alice", contactmodel.Card{})
+	loser := seedCardBackedMergeContact(t, db, userID, "Alice", contactmodel.Card{
+		ImppAddresses: []contactmodel.OnlineService{{Service: "Discord", User: "alice"}},
+	})
+
+	resp := doGoldenMerge(t, goldenMergeRouter(t, db, userID), "/contacts/merge",
+		models.ContactMergeRequest{KeepID: keeper.ID, MergeID: loser.ID})
+	require.Equal(t, http.StatusOK, resp.Code, resp.Body.String())
+
+	var reloaded models.Contact
+	require.NoError(t, db.First(&reloaded, keeper.ID).Error)
+	require.Len(t, reloaded.Card.ImppAddresses, 1)
+	assert.Equal(t, "Discord", reloaded.Card.ImppAddresses[0].Service)
+	assert.Equal(t, "alice", reloaded.Card.ImppAddresses[0].User)
+	assert.Empty(t, reloaded.Card.ImppAddresses[0].URI, "a username-only handle must survive with a blank URI")
+}
+
+func TestContactMerge_RealDB_KeepsTwoUsernameOnlyHandlesOnOneService(t *testing.T) {
+	db, userID := newOnlineServiceMergeDB(t)
+	keeper := seedCardBackedMergeContact(t, db, userID, "Alice", contactmodel.Card{
+		ImppAddresses: []contactmodel.OnlineService{
+			{Service: "Signal", User: "a"},
+			{Service: "Signal", User: "b"},
+		},
+	})
+	loser := seedCardBackedMergeContact(t, db, userID, "Alice", contactmodel.Card{})
+
+	resp := doGoldenMerge(t, goldenMergeRouter(t, db, userID), "/contacts/merge",
+		models.ContactMergeRequest{KeepID: keeper.ID, MergeID: loser.ID})
+	require.Equal(t, http.StatusOK, resp.Code, resp.Body.String())
+
+	var reloaded models.Contact
+	require.NoError(t, db.First(&reloaded, keeper.ID).Error)
+	require.Len(t, reloaded.Card.ImppAddresses, 2, "two usernames on one service must both survive the save")
+	assert.Equal(t, "a", reloaded.Card.ImppAddresses[0].User)
+	assert.Equal(t, "b", reloaded.Card.ImppAddresses[1].User)
+}
+
+func TestContactMerge_RealDB_KeepsImppMetadata(t *testing.T) {
+	db, userID := newOnlineServiceMergeDB(t)
+	pref := 1
+	keeper := seedCardBackedMergeContact(t, db, userID, "Alice", contactmodel.Card{
+		ImppAddresses: []contactmodel.OnlineService{{
+			ID:       "impp-1",
+			Service:  "Telegram",
+			URI:      "tg:@alice",
+			User:     "alice",
+			Contexts: []string{"work"},
+			Pref:     &pref,
+			Label:    "chat",
+		}},
+	})
+	loser := seedCardBackedMergeContact(t, db, userID, "Alice", contactmodel.Card{})
+
+	resp := doGoldenMerge(t, goldenMergeRouter(t, db, userID), "/contacts/merge",
+		models.ContactMergeRequest{KeepID: keeper.ID, MergeID: loser.ID})
+	require.Equal(t, http.StatusOK, resp.Code, resp.Body.String())
+
+	var reloaded models.Contact
+	require.NoError(t, db.First(&reloaded, keeper.ID).Error)
+	require.Len(t, reloaded.Card.ImppAddresses, 1)
+	row := reloaded.Card.ImppAddresses[0]
+	assert.Equal(t, "impp-1", row.ID)
+	assert.Equal(t, []string{"work"}, row.Contexts)
+	assert.Equal(t, "chat", row.Label)
+	require.NotNil(t, row.Pref)
+	assert.Equal(t, 1, *row.Pref)
+}
+
+func TestContactMerge_RealDB_CopiesSocialProfileAndNotesIt(t *testing.T) {
+	db, userID := newOnlineServiceMergeDB(t)
+	keeper := seedCardBackedMergeContact(t, db, userID, "Alice", contactmodel.Card{})
+	loser := seedCardBackedMergeContact(t, db, userID, "Alice", contactmodel.Card{
+		SocialProfiles: []contactmodel.OnlineService{{Service: "Instagram", User: "alice"}},
+	})
+
+	resp := doGoldenMerge(t, goldenMergeRouter(t, db, userID), "/contacts/merge",
+		models.ContactMergeRequest{KeepID: keeper.ID, MergeID: loser.ID})
+	require.Equal(t, http.StatusOK, resp.Code, resp.Body.String())
+
+	var reloaded models.Contact
+	require.NoError(t, db.First(&reloaded, keeper.ID).Error)
+	require.Len(t, reloaded.Card.SocialProfiles, 1)
+	assert.Equal(t, "Instagram", reloaded.Card.SocialProfiles[0].Service)
+	assert.Equal(t, "alice", reloaded.Card.SocialProfiles[0].User)
+	assert.Empty(t, reloaded.Card.SocialProfiles[0].URI)
+
+	var notes []models.Note
+	require.NoError(t, db.Where("contact_id = ? AND user_id = ?", keeper.ID, userID).Find(&notes).Error)
+	require.Len(t, notes, 1)
+	assert.Contains(t, notes[0].Content, "Added from the merged contact: Instagram: alice")
+}
+
+func TestContactMerge_RealDB_KeepsSocialProfileMetadata(t *testing.T) {
+	db, userID := newOnlineServiceMergeDB(t)
+	pref := 1
+	keeper := seedCardBackedMergeContact(t, db, userID, "Alice", contactmodel.Card{
+		SocialProfiles: []contactmodel.OnlineService{{
+			ID:       "social-1",
+			Service:  "Instagram",
+			User:     "alice",
+			Contexts: []string{"work"},
+			Pref:     &pref,
+			Label:    "social",
+		}},
+	})
+	loser := seedCardBackedMergeContact(t, db, userID, "Alice", contactmodel.Card{
+		SocialProfiles: []contactmodel.OnlineService{{Service: "instagram", User: "alice"}},
+	})
+
+	resp := doGoldenMerge(t, goldenMergeRouter(t, db, userID), "/contacts/merge",
+		models.ContactMergeRequest{KeepID: keeper.ID, MergeID: loser.ID})
+	require.Equal(t, http.StatusOK, resp.Code, resp.Body.String())
+
+	var reloaded models.Contact
+	require.NoError(t, db.First(&reloaded, keeper.ID).Error)
+	require.Len(t, reloaded.Card.SocialProfiles, 1)
+	row := reloaded.Card.SocialProfiles[0]
+	assert.Equal(t, "social-1", row.ID)
+	assert.Equal(t, []string{"work"}, row.Contexts)
+	assert.Equal(t, "social", row.Label)
+	require.NotNil(t, row.Pref)
+	assert.Equal(t, 1, *row.Pref)
 }

@@ -1,6 +1,7 @@
 package controllers
 
 import (
+	"context"
 	"os"
 
 	"mycorrhizal/attachments"
@@ -356,6 +357,13 @@ func deleteUserCascade(tx *gorm.DB, userID uint) error {
 		return err
 	}
 
+	// RFC 8628 device-authorization flows the user decided (issue #3440 —
+	// short-lived operational rows; hard, account gone). Unowned pending flows
+	// belong to no account and age out on their own.
+	if err := tx.Where("user_id = ?", userID).Delete(&models.DeviceAuthorization{}).Error; err != nil {
+		return err
+	}
+
 	// MCP call history (issue #3351 — masked audit summaries; hard, account gone).
 	if err := tx.Unscoped().Where("user_id = ?", userID).Delete(&models.MCPToolCall{}).Error; err != nil {
 		return err
@@ -371,6 +379,12 @@ func deleteUserCascade(tx *gorm.DB, userID uint) error {
 	// tombstoning needed; matches the other DeletedAt-bearing entities
 	// above, e.g. CadencePolicy/Preference/LifeEvent)
 	if err := tx.Unscoped().Where("user_id = ?", userID).Delete(&models.LinkFieldType{}).Error; err != nil {
+		return err
+	}
+
+	// Saved contact-list views (issue #3835 — hard, including soft-deleted
+	// rows: the account is gone)
+	if err := tx.Unscoped().Where("user_id = ?", userID).Delete(&models.SavedContactView{}).Error; err != nil {
 		return err
 	}
 
@@ -508,4 +522,20 @@ func flushAuditBeforeUserDelete(db *gorm.DB, userID uint) {
 		models.NoteUserDeletion(rec, userID)
 		rec.Flush()
 	}
+}
+
+// deleteUserWithAuditChain runs the user-delete cascade inside
+// models.GuardedAuditDelete (issues #3444, #3744). The audit_events ON DELETE
+// CASCADE FK removes the deleted user's rows from the middle of a chain that
+// spans every user; the chain is verified before the cascade, under the
+// recorder's chain lock and in the same transaction, and re-linked only if it
+// was intact. An already-broken chain is not re-hashed (the gap is reported),
+// so deleting a user cannot launder an earlier tamper.
+func deleteUserWithAuditChain(db *gorm.DB, fn func(tx *gorm.DB) error) error {
+	gap, err := models.GuardedAuditDelete(db, fn)
+	if err != nil {
+		return err
+	}
+	models.ReportAuditChainGap(context.Background(), db, gap, "user_delete")
+	return nil
 }

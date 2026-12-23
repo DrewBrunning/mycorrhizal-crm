@@ -123,6 +123,7 @@ staged_files="$(git diff --cached --name-only --diff-filter=ACMR)"
 
 backend_changed=false
 frontend_changed=false
+link_icons_changed=false
 changelog_relevant=false
 go_modules_changed=false
 
@@ -133,6 +134,14 @@ while IFS= read -r f; do
   esac
   case "$f" in
     frontend/*) frontend_changed=true ;;
+  esac
+  # Issue #3885: the shared icon JSON, its generator/drift test and the two
+  # generated artifacts live outside frontend/, so they run the drift test on
+  # their own (the Frontend (Vitest) job runs it in CI).
+  case "$f" in
+    assets/link-field-type-icons.json|scripts/link-icons/*|frontend/src/linkFieldTypeIcons.generated.ts|android/core/ui/src/main/kotlin/com/mycorrhizal/crm/ui/icons/MdiLinkIconPaths.kt)
+      link_icons_changed=true
+      ;;
   esac
   case "$f" in
     backend/*.go|backend/go.mod|backend/go.sum|backend/tools.mod|backend/tools.sum)
@@ -208,6 +217,14 @@ if [ "$frontend_changed" = true ]; then
   fi
 fi
 
+if [ "$link_icons_changed" = true ]; then
+  echo ""
+  echo "${BOLD}## Link-field-type icons (staged icon JSON, generator or generated artifacts)${RESET}"
+  # Issue #3885: same drift test as CI's Frontend (Vitest) job. The generated
+  # files are never hand-edited; this fails naming the drifted file.
+  run "link-icons: generator drift test (issue #3885)" . node --test scripts/link-icons/generate.test.mjs
+fi
+
 echo ""
 echo "${BOLD}## Docs & governance checks (always — CI runs these unconditionally too)${RESET}"
 run "citecheck (security-doc citations)" backend go run ./cmd/citecheck
@@ -220,6 +237,10 @@ run "changelogcheck (CHANGELOG.md [Unreleased] lint)" backend go run ./cmd/chang
 run "changelogfragmentcheck (changelog.d fragments)" backend go run ./cmd/changelogfragmentcheck
 run "releasegatecheck (release-gate registry)" backend go run ./cmd/releasegatecheck
 run "governancecheck (governance settings)" backend go run ./cmd/governancecheck
+# Issue #3551: a workflow with a `pull_request:` trigger must guard every job
+# against drafts and declare `ready_for_review`, or drafts queue the whole
+# matrix. Same checker as the Docs & security-doc citations job.
+run "draft filters (PR workflows guard drafts, issue #3551)" . python3 .github/scripts/check-draft-filters.py
 run "pragmacheck (coverage-override markers carry a reason)" backend go run ./cmd/pragmacheck
 run "nightlyalertcheck (scheduled workflows registered for failure alerts)" backend go run ./cmd/nightlyalertcheck
 run "mainalertcheck (per-pr workflows registered for main failure alerts)" backend go run ./cmd/mainalertcheck

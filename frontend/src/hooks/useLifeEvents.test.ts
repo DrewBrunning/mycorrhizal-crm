@@ -10,6 +10,7 @@ import {
   type LifeEventInputData,
   updateLifeEvent,
 } from '../api/lifeEvents';
+import { silenceAppConsoleErrors } from '../testSupport/consoleErrors';
 import { UserFacingError } from '../utils/userFacingError';
 import { useLifeEvents } from './useLifeEvents';
 
@@ -36,7 +37,7 @@ vi.mock('../api/contacts', async (importOriginal) => {
 });
 
 beforeEach(() => {
-  vi.spyOn(console, 'error').mockImplementation(() => {});
+  silenceAppConsoleErrors();
   vi.mocked(getLifeEvents).mockReset();
   vi.mocked(createLifeEvent).mockReset();
   vi.mocked(updateLifeEvent).mockReset();

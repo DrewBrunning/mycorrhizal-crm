@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { API_BASE_URL, apiFetch } from '../api/client';
-import { errorEnvelope, mockApi, setupMswServer, setupNativeMultipart } from './mswServer';
+import { errorEnvelope, mockApi, NO_BODY, setupMswServer, setupNativeMultipart } from './mswServer';
 
 setupMswServer();
 const makeFile = setupNativeMultipart();
@@ -42,6 +42,52 @@ describe('mswServer harness', () => {
     expect(await res.json()).toEqual({
       error: { code: 'VALIDATION_ERROR', message: 'nope', details: { f: 'req' } },
       request_id: 'req-test',
+    });
+  });
+
+  // A violated contract throws inside the handler, which msw turns into a 500:
+  // the request fails at the call site instead of later on a stale mock.
+  describe('request contracts (#3511)', () => {
+    test('a matching url and body is answered normally', async () => {
+      mockApi('post', '/c', { ok: 1 }, { url: '/api/v1/c?a=1', body: { x: 1 } });
+      const res = await apiFetch(`${API_BASE_URL}/c?a=1`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ x: 1 }),
+      });
+      expect(res.status).toBe(200);
+    });
+
+    test('a different query string fails the request', async () => {
+      mockApi('get', '/c', {}, { url: '/api/v1/c?a=1' });
+      const res = await apiFetch(`${API_BASE_URL}/c?a=2`);
+      expect(res.status).toBe(500);
+    });
+
+    test('NO_BODY rejects a request that carries a body', async () => {
+      mockApi('post', '/c', {}, { body: NO_BODY });
+      const res = await apiFetch(`${API_BASE_URL}/c`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ x: 1 }),
+      });
+      expect(res.status).toBe(500);
+    });
+
+    test('NO_BODY accepts a request with no body', async () => {
+      mockApi('post', '/c', {}, { body: NO_BODY });
+      const res = await apiFetch(`${API_BASE_URL}/c`, { method: 'POST' });
+      expect(res.status).toBe(200);
+    });
+
+    test('a different JSON body fails the request', async () => {
+      mockApi('post', '/c', {}, { body: { x: 1 } });
+      const res = await apiFetch(`${API_BASE_URL}/c`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ x: 2 }),
+      });
+      expect(res.status).toBe(500);
     });
   });
 });

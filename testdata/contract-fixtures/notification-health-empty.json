@@ -1,0 +1,7 @@
+{
+  "auto_disable_enabled": false,
+  "channels": [],
+  "disable_threshold": 5,
+  "email_bounce_handling": "unavailable",
+  "failing_threshold": 3
+}

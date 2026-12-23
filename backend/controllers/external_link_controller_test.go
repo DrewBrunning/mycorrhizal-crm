@@ -39,7 +39,7 @@ func TestCreateExternalIdentityRoundTrip(t *testing.T) {
 	router.DELETE("/external-identities/:id", DeleteExternalIdentity)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	contact := models.Contact{UserID: user.ID, Firstname: "Alice"}
 	require.NoError(t, db.Create(&contact).Error)
 
@@ -102,7 +102,7 @@ func TestCreateExternalIdentityDuplicateIsConflict(t *testing.T) {
 	router.POST("/external-identities", withValidated(func() any { return &models.ExternalIdentityInput{} }), CreateExternalIdentity)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	contact := models.Contact{UserID: user.ID, Firstname: "Alice"}
 	require.NoError(t, db.Create(&contact).Error)
 
@@ -167,7 +167,7 @@ func TestExternalLinkSubstrate_IsGenericAcrossSystems(t *testing.T) {
 	router.POST("/external-activities", withValidated(func() any { return &models.ExternalActivityInput{} }), CreateExternalActivity)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	contact := models.Contact{UserID: user.ID, Firstname: "Alice"}
 	require.NoError(t, db.Create(&contact).Error)
 
@@ -206,7 +206,7 @@ func TestCreateExternalActivityRoundTrip(t *testing.T) {
 	router.DELETE("/external-activities/:id", DeleteExternalActivity)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	contact := models.Contact{UserID: user.ID, Firstname: "Alice"}
 	require.NoError(t, db.Create(&contact).Error)
 
@@ -256,7 +256,7 @@ func TestCreateExternalActivityDuplicateIsConflict(t *testing.T) {
 	router.POST("/external-activities", withValidated(func() any { return &models.ExternalActivityInput{} }), CreateExternalActivity)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	contact := models.Contact{UserID: user.ID, Firstname: "Alice"}
 	require.NoError(t, db.Create(&contact).Error)
 

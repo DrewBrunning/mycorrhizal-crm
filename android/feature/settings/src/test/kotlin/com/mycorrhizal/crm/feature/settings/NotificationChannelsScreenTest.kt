@@ -7,6 +7,7 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsToggleable
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -16,6 +17,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
+import com.mycorrhizal.crm.model.network.ErrorReason
+import com.mycorrhizal.crm.model.network.ErrorReasonCode
 import com.mycorrhizal.crm.model.network.NotificationChannelHealth
 import com.mycorrhizal.crm.model.network.NotificationDeviceHealth
 import com.mycorrhizal.crm.model.network.NotificationHealth
@@ -88,6 +91,32 @@ class NotificationChannelsScreenTest {
     }
 
     @Test
+    fun `token hint asks for the token again when the url differs from the saved one`() {
+        composeTestRule.setContent {
+            MycorrhizalTheme {
+                NotificationChannelsContent(
+                    state = NotificationChannelsUiState(
+                        isLoading = false,
+                        ntfyUrl = "https://new.example",
+                        ntfySavedUrl = "https://old.example",
+                        ntfyHasToken = true,
+                        gotifyUrl = "http://new-gotify:8080",
+                        gotifySavedUrl = "http://gotify:8080",
+                        gotifyHasToken = true
+                    )
+                )
+            }
+        }
+
+        composeTestRule.onAllNodesWithText(
+            "The server URL changed. Re-enter the token when saving."
+        ).assertCountEquals(2)
+        composeTestRule.onAllNodesWithText(
+            "A token is already stored. Leave the field empty to keep it."
+        ).assertCountEquals(0)
+    }
+
+    @Test
     fun `shows a test failure distinctly`() {
         composeTestRule.setContent {
             MycorrhizalTheme {
@@ -97,7 +126,7 @@ class NotificationChannelsScreenTest {
                         testResult = mapOf(
                             "ntfy" to NotificationTestOutcome(
                                 ok = false,
-                                detail = "ntfy is not configured"
+                                reason = "not_configured"
                             )
                         )
                     ),
@@ -114,7 +143,7 @@ class NotificationChannelsScreenTest {
         }
 
         composeTestRule.onNodeWithText(
-            "Test failed: ntfy is not configured"
+            "Test failed: the channel is not fully configured"
         ).performScrollTo().assertIsDisplayed()
     }
 
@@ -128,7 +157,7 @@ class NotificationChannelsScreenTest {
                         testResult = mapOf(
                             "ntfy" to NotificationTestOutcome(
                                 ok = false,
-                                detail = null
+                                reason = null
                             )
                         )
                     ),
@@ -145,7 +174,7 @@ class NotificationChannelsScreenTest {
         }
 
         composeTestRule.onNodeWithText(
-            "Test failed: Something went wrong"
+            "Test failed: an unexpected error"
         ).performScrollTo().assertIsDisplayed()
     }
 
@@ -207,6 +236,72 @@ class NotificationChannelsScreenTest {
                     LiveRegionMode.Assertive
                 )
             )
+    }
+
+    private fun tokenReentryError(field: String) = ApiError.Client(
+        400,
+        "Invalid value for field '$field'",
+        reason = ErrorReason(
+            ErrorReasonCode.INTEGRATION_PASSWORD_REENTRY_REQUIRED,
+            emptyMap()
+        ),
+        details = mapOf("field" to field)
+    )
+
+    @Test
+    fun `gotify token reentry error is attached to the token field, visible, focused and announced`() {
+        composeTestRule.setContent {
+            MycorrhizalTheme {
+                NotificationChannelsContent(
+                    state = NotificationChannelsUiState(
+                        isLoading = false,
+                        gotifyHasToken = true,
+                        gotifyUrl = "https://other.example",
+                        gotifySavedUrl = "https://gotify.example",
+                        saveError = tokenReentryError("gotify_token")
+                    )
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("re-enter the token when changing the server")
+            .assertIsDisplayed()
+            .assert(
+                SemanticsMatcher.expectValue(
+                    SemanticsProperties.LiveRegion,
+                    LiveRegionMode.Assertive
+                )
+            )
+        composeTestRule.onNodeWithText("App token")
+            .assertIsDisplayed()
+            .assertIsFocused()
+        composeTestRule.onAllNodesWithText("re-enter the password when changing the server")
+            .assertCountEquals(0)
+    }
+
+    @Test
+    fun `ntfy token reentry error is attached to the ntfy token field and focuses it`() {
+        composeTestRule.setContent {
+            MycorrhizalTheme {
+                NotificationChannelsContent(
+                    state = NotificationChannelsUiState(
+                        isLoading = false,
+                        ntfyHasToken = true,
+                        ntfyUrl = "https://other.example",
+                        ntfySavedUrl = "https://ntfy.example",
+                        saveError = tokenReentryError("ntfy_token")
+                    )
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("re-enter the token when changing the server")
+            .assertIsDisplayed()
+        composeTestRule.onNodeWithText("ntfy access token")
+            .assertIsDisplayed()
+            .assertIsFocused()
     }
 
     private fun healthState(
@@ -345,6 +440,76 @@ class NotificationChannelsScreenTest {
     }
 
     @Test
+    fun `an unlabelled web device row is labelled browser and re-enables with web kind`() {
+        var called: Triple<String, String?, Int?>? = null
+        setHealth(
+            healthState(
+                NotificationChannelHealth(
+                    channel = "push",
+                    state = "failing",
+                    consecutiveFailures = 10,
+                    reason = "endpoint_not_found",
+                    devices = listOf(
+                        NotificationDeviceHealth(
+                            kind = "web",
+                            id = 8,
+                            state = "disabled",
+                            consecutiveFailures = 10,
+                            reason = "endpoint_not_found"
+                        )
+                    )
+                )
+            )
+        ) { c, k, i -> called = Triple(c, k, i) }
+
+        composeTestRule.onNodeWithText(
+            "Browser: Disabled",
+            substring = true,
+            useUnmergedTree = false
+        )
+            .assertExists()
+        composeTestRule.onNodeWithContentDescription(
+            "Re-enable Browser"
+        ).performScrollTo().performClick()
+        assertEquals(Triple("push", "web", 8), called)
+    }
+
+    @Test
+    fun `an apns push device row is labelled mobile and re-enables with apns kind`() {
+        var called: Triple<String, String?, Int?>? = null
+        setHealth(
+            healthState(
+                NotificationChannelHealth(
+                    channel = "push",
+                    state = "failing",
+                    consecutiveFailures = 10,
+                    reason = "endpoint_not_found",
+                    devices = listOf(
+                        NotificationDeviceHealth(
+                            kind = "apns",
+                            id = 11,
+                            state = "disabled",
+                            consecutiveFailures = 10,
+                            reason = "endpoint_not_found"
+                        )
+                    )
+                )
+            )
+        ) { c, k, i -> called = Triple(c, k, i) }
+
+        composeTestRule.onNodeWithText(
+            "Mobile device: Disabled",
+            substring = true,
+            useUnmergedTree = false
+        )
+            .assertExists()
+        composeTestRule.onNodeWithContentDescription(
+            "Re-enable Mobile device"
+        ).performScrollTo().performClick()
+        assertEquals(Triple("push", "apns", 11), called)
+    }
+
+    @Test
     fun `an unknown reason class and state from a newer server degrade gracefully`() {
         setHealth(
             healthState(
@@ -398,18 +563,51 @@ class NotificationChannelsScreenTest {
     }
 
     @Test
-    fun `a failed re-enable test shows the server detail`() {
+    fun `a failed re-enable test shows the translated reason and never raw error text`() {
         setHealth(
             healthState(NotificationChannelHealth(channel = "ntfy", state = "ok")).copy(
                 reenableOutcome = ReenableOutcome(
                     key = "ntfy",
                     ok = false,
-                    detail = "connection refused"
+                    reason = "unreachable"
                 )
             )
         )
         composeTestRule.onNodeWithText(
-            "ntfy re-enabled, but the test failed: connection refused"
+            "ntfy re-enabled, but the test failed: the service could not be reached"
         ).assertExists()
+        composeTestRule.onAllNodesWithText("127.0.0.53", substring = true)
+            .assertCountEquals(0)
+    }
+
+    @Test
+    fun `a test failure with an HTTP status translates the reason with the status`() {
+        composeTestRule.setContent {
+            MycorrhizalTheme {
+                NotificationChannelsContent(
+                    state = NotificationChannelsUiState(
+                        isLoading = false,
+                        testResult = mapOf(
+                            "gotify" to NotificationTestOutcome(
+                                ok = false,
+                                reason = "auth_rejected",
+                                reasonParams = NotificationReasonParams(status = 401)
+                            )
+                        )
+                    ),
+                    onNtfyUrlChange = {},
+                    onNtfyTopicChange = {},
+                    onNotifyNtfyChange = {},
+                    onGotifyUrlChange = {},
+                    onGotifyTokenChange = {},
+                    onNotifyGotifyChange = {},
+                    onTest = {},
+                    onSave = {}
+                )
+            }
+        }
+        composeTestRule.onNodeWithText(
+            "Test failed: the service rejected the credentials (HTTP 401)"
+        ).performScrollTo().assertIsDisplayed()
     }
 }

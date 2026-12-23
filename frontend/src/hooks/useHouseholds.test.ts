@@ -14,6 +14,7 @@ import {
   updateHousehold,
   updateHouseholdMember,
 } from '../api/households';
+import { silenceAppConsoleErrors } from '../testSupport/consoleErrors';
 import { UserFacingError } from '../utils/userFacingError';
 import { useHouseholds } from './useHouseholds';
 
@@ -39,7 +40,7 @@ vi.mock('../api/households', async (importOriginal) => {
 });
 
 beforeEach(() => {
-  vi.spyOn(console, 'error').mockImplementation(() => {});
+  silenceAppConsoleErrors();
   vi.mocked(listHouseholds).mockReset();
   vi.mocked(createHousehold).mockReset();
   vi.mocked(updateHousehold).mockReset();

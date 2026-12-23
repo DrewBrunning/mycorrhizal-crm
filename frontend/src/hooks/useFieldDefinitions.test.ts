@@ -12,6 +12,7 @@ import {
   retireFieldDefinition,
   updateFieldDefinition,
 } from '../api/fieldDefinitions';
+import { silenceAppConsoleErrors } from '../testSupport/consoleErrors';
 import { UserFacingError } from '../utils/userFacingError';
 import { useContactFieldValues, useFieldDefinitions } from './useFieldDefinitions';
 
@@ -176,7 +177,7 @@ function deferred<T>() {
 describe('behavior', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.spyOn(console, 'error').mockImplementation(() => {});
+    silenceAppConsoleErrors();
     vi.mocked(getFieldDefinitions).mockResolvedValue(page([]));
   });
   afterEach(() => vi.restoreAllMocks());

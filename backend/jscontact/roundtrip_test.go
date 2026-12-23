@@ -2,8 +2,10 @@ package jscontact
 
 import (
 	"bytes"
+	"reflect"
 	"testing"
 
+	"mycorrhizal/contactmodel"
 	"mycorrhizal/internal/rfctest"
 )
 
@@ -117,6 +119,89 @@ func TestRoundTrip_MultiConceptCard(t *testing.T) {
 	rfctest.AssertJSONPointer(t, out, "/keywords/vip", true)
 	rfctest.AssertJSONPointer(t, out, "/vCardProps/0/name", "x-custom")
 	rfctest.AssertJSONPointer(t, out, "/x-unknown-vendor-prop", "verbatim")
+}
+
+// TestRoundTrip_NameSortAs pins RFC 9553 §2.2.1.1 Name.sortAs (a
+// component-kind -> sort-string map) through the full Import -> Export path.
+// No correspondence-table row names sortAs, so the per-concept import/export
+// tests do not exercise it; without this an adapter mutant that drops the map
+// (or one of its entries) survives.
+func TestRoundTrip_NameSortAs(t *testing.T) {
+	t.Parallel()
+	raw := []byte(`{
+		"@type": "Card", "version": "1.0", "uid": "name-sortas-roundtrip-example",
+		"name": {
+			"@type": "Name",
+			"full": "Jane Q. Public",
+			"components": [
+				{ "kind": "given", "value": "Jane" },
+				{ "kind": "surname", "value": "Public" }
+			],
+			"sortAs": { "given": "Jane", "surname": "Public-Sort" }
+		}
+	}`)
+	rec, _, err := Adapter{}.Import(raw)
+	if err != nil {
+		t.Fatalf("Import: %v", err)
+	}
+	if rec.Card.Name == nil {
+		t.Fatal("Card.Name is nil")
+	}
+	want := map[string]string{"given": "Jane", "surname": "Public-Sort"}
+	if !reflect.DeepEqual(rec.Card.Name.SortAs, want) {
+		t.Errorf("Card.Name.SortAs = %v, want %v", rec.Card.Name.SortAs, want)
+	}
+
+	out, _, err := Adapter{}.Export(rec)
+	if err != nil {
+		t.Fatalf("Export: %v", err)
+	}
+	rfctest.AssertJSONPointer(t, out, "/name/sortAs/given", "Jane")
+	rfctest.AssertJSONPointer(t, out, "/name/sortAs/surname", "Public-Sort")
+	rfctest.AssertJSONPointer(t, out, "/name/full", "Jane Q. Public")
+
+	// A second cycle must preserve sortAs too (no one-way loss on re-import).
+	rec2, _, err := Adapter{}.Import(out)
+	if err != nil {
+		t.Fatalf("Import (2nd): %v", err)
+	}
+	if rec2.Card.Name == nil || !reflect.DeepEqual(rec2.Card.Name.SortAs, want) {
+		t.Errorf("second-cycle Card.Name.SortAs = %v, want %v", rec2.Card.Name, want)
+	}
+}
+
+// TestNameSortAsAbsentStaysNil pins the `len(SortAs) > 0` guards around the
+// copy loops on both sides: a card with no sortAs must leave the neutral and
+// exported Name.SortAs nil rather than allocating an empty map. The JSON
+// output cannot distinguish the two (sortAs is omitempty, so an empty map is
+// omitted), so this asserts the Go values directly.
+func TestNameSortAsAbsentStaysNil(t *testing.T) {
+	t.Parallel()
+	raw := []byte(`{
+		"@type": "Card", "version": "1.0", "uid": "name-no-sortas-example",
+		"name": { "@type": "Name", "full": "No Sort" }
+	}`)
+	rec, _, err := Adapter{}.Import(raw)
+	if err != nil {
+		t.Fatalf("Import: %v", err)
+	}
+	if rec.Card.Name == nil {
+		t.Fatal("Card.Name is nil")
+	}
+	if rec.Card.Name.SortAs != nil {
+		t.Errorf("Card.Name.SortAs = %#v, want nil when the wire object has no sortAs", rec.Card.Name.SortAs)
+	}
+
+	var c Card
+	exportName(&contactmodel.Record{Card: contactmodel.Card{
+		Name: &contactmodel.Name{Full: "No Sort"},
+	}}, &c)
+	if c.Name == nil {
+		t.Fatal("exported Card.Name is nil")
+	}
+	if c.Name.SortAs != nil {
+		t.Errorf("exported Name.SortAs = %#v, want nil when the neutral name has no sortAs", c.Name.SortAs)
+	}
 }
 
 // goldenFixturesJSContact is every docs/golden-fixtures/*.jscontact.json

@@ -4,6 +4,7 @@ import {
   assertNoRepeatedAccessibleNames,
   createTestContact,
   deleteTestContact,
+  dismissPasskeyOffer,
   expect,
   LOGGED_OUT,
   logoutUser,
@@ -36,6 +37,11 @@ test.describe('Firefox smoke (issue #1479)', () => {
     const context = await browser.newContext({ storageState: LOGGED_OUT });
     try {
       const page = await context.newPage();
+      // This test creates its own context to inspect the auth cookie, so it
+      // misses the `page` fixture's passkey-offer handler. Without it the
+      // one-time "Sign in faster with a passkey?" offer can open after the
+      // password sign-in and cover the account menu, timing out logout.
+      await dismissPasskeyOffer(page);
       await page.goto('/');
       await expect(page.getByRole('heading', { name: /login/i })).toBeVisible();
 
@@ -95,7 +101,7 @@ test.describe('Firefox smoke (issue #1479)', () => {
     });
 
     try {
-      await page.goto('/settings');
+      await page.goto('/settings/appearance');
       await page.getByLabel('Date Format').click();
       await page.getByRole('option', { name: 'US full (MMMM D, YYYY)' }).click();
       await expect
@@ -116,30 +122,39 @@ test.describe('Firefox smoke (issue #1479)', () => {
     }
   });
 
-  test('registers the service worker on the production build and keeps it across a reload', async ({
-    page,
-  }) => {
-    await page.goto('/');
+  // Issue #3468: the firefox project blocks service workers by default so a
+  // worker-controlled request cannot bypass context.route(). This is the one
+  // test that proves registration, so it opts back in.
+  test.describe('service worker registration', () => {
+    test.use({ serviceWorkers: 'allow' });
 
-    // The Firefox-only failure CLAUDE.md records: a registration against the
-    // SPA-fallback index.html throws "The operation is insecure". So the script
-    // itself must be served as JavaScript, and registration must succeed.
-    const script = await page.request.get('/service-worker.js');
-    expect(script.status()).toBe(200);
-    expect(script.headers()['content-type']).toMatch(/javascript/);
+    test('registers the service worker on the production build and keeps it across a reload', async ({
+      page,
+    }) => {
+      await page.goto('/');
 
-    const registrationCount = () =>
-      page.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length);
-    await expect
-      .poll(registrationCount, {
-        message: 'the app should register its service worker on load',
-        timeout: 15000,
-      })
-      .toBeGreaterThan(0);
+      // The Firefox-only failure CLAUDE.md records: a registration against the
+      // SPA-fallback index.html throws "The operation is insecure". So the script
+      // itself must be served as JavaScript, and registration must succeed.
+      const script = await page.request.get('/service-worker.js');
+      expect(script.status()).toBe(200);
+      expect(script.headers()['content-type']).toMatch(/javascript/);
 
-    await page.reload();
-    await page.waitForTimeout(1500);
-    expect(await registrationCount(), 'the registration must survive a reload').toBeGreaterThan(0);
+      const registrationCount = () =>
+        page.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length);
+      await expect
+        .poll(registrationCount, {
+          message: 'the app should register its service worker on load',
+          timeout: 15000,
+        })
+        .toBeGreaterThan(0);
+
+      await page.reload();
+      await page.waitForTimeout(1500);
+      expect(await registrationCount(), 'the registration must survive a reload').toBeGreaterThan(
+        0,
+      );
+    });
   });
 
   test('downloads the CSV export through the Settings button', async ({ page }) => {

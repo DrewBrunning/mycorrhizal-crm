@@ -50,6 +50,7 @@ import com.mycorrhizal.crm.model.network.ShareGrantStatuses
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.AccessibleIconButton
 import com.mycorrhizal.crm.ui.components.EmptyState
+import com.mycorrhizal.crm.ui.components.FocusRingPlacement
 import com.mycorrhizal.crm.ui.components.LoadingSkeleton
 import com.mycorrhizal.crm.ui.components.RefreshableContent
 import com.mycorrhizal.crm.ui.components.RowAction
@@ -408,6 +409,7 @@ private fun EditGrantDialog(
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = MinOptionRowHeight)
+                            .focusRing(placement = FocusRingPlacement.Row)
                             .toggleable(
                                 value = checked,
                                 onValueChange = { onToggleSection(token, it) },
@@ -474,6 +476,7 @@ internal fun ExpiryOption(label: String, selected: Boolean, onSelect: () -> Unit
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = MinOptionRowHeight)
+            .focusRing(placement = FocusRingPlacement.Row)
             .selectable(selected = selected, onClick = onSelect, role = Role.RadioButton)
     ) {
         RadioButton(

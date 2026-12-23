@@ -125,7 +125,7 @@ func PurgeExpiredSessions(db *gorm.DB) error {
 // (issue #975).
 func PurgeExpiredSessionsScheduled(db *gorm.DB) (err error) {
 	acquired, lockErr := acquireJobLock(db, models.JobNameSessionPurge, sessionPurgeMinInterval)
-	if lockErr != nil { // # pragma: no cover — acquireJobLock never returns an error (job_lock.go returns err == nil, nil)
+	if lockErr != nil { // # pragma: no cover — this branch only propagates the error whose acquireJobLock cases are covered in job_lock_test.go
 		logger.Error().Err(lockErr).Msg("session purge: failed to check job lock") // # pragma: no cover — see the comment above
 		return lockErr                                                             // # pragma: no cover — see the comment above
 	}

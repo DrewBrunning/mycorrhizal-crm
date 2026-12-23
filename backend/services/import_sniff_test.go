@@ -31,8 +31,9 @@ func TestSniffImportText_Binaries(t *testing.T) {
 	jpeg := append([]byte("\xff\xd8\xff\xe0"), bytes.Repeat([]byte("a,b\n"), 20)...)
 	gz := append([]byte("\x1f\x8b\x08"), bytes.Repeat([]byte("a,b\n"), 20)...)
 	ole := append([]byte("\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"), bytes.Repeat([]byte("a,b\n"), 20)...)
-	utf16le := append([]byte{0xFF, 0xFE}, []byte("F\x00i\x00r\x00s\x00t\x00,\x00N\x00\n\x00")...)
-	utf16be := append([]byte{0xFE, 0xFF}, []byte("\x00F\x00i\x00r\x00s\x00t\x00,\x00N\x00\n")...)
+	// A binary blob that merely starts with a UTF-16 BOM is still rejected:
+	// the sniffer inspects the decoded text (issue #3452), which is control noise.
+	utf16BOMNoise := append([]byte{0xFF, 0xFE}, bytes.Repeat([]byte{0x01, 0x00, 0x02, 0x00}, 200)...)
 	utf16NoBOM := []byte("F\x00i\x00r\x00s\x00t\x00,\x00N\x00\n\x00")
 	nul := []byte("First,Last\nAda,Love\x00lace\n")
 	// 40 control bytes in 400: 10% control, no NUL, no magic number.
@@ -50,7 +51,7 @@ func TestSniffImportText_Binaries(t *testing.T) {
 	cases := map[string][]byte{
 		"png": png, "zip": zip, "xlsx": xlsx, "empty zip": emptyZip, "pdf": pdf,
 		"gif": gif, "jpeg": jpeg, "gzip": gz, "ole xls": ole,
-		"utf16le bom": utf16le, "utf16be bom": utf16be, "utf16 no bom": utf16NoBOM,
+		"utf16 bom then noise": utf16BOMNoise, "utf16 no bom": utf16NoBOM,
 		"nul byte": nul, "control ratio": ctrl, "noise": rnd,
 	}
 	for name, data := range cases {
@@ -82,6 +83,9 @@ func TestSniffImportText_LegitimateText(t *testing.T) {
 		"cjk utf8":         []byte("名前,メール\n山田,y@example.jp\n"),
 		"png word in text": []byte("Name\nPNG,PK,%PDF-\n"),
 		"high bytes only":  bytes.Repeat([]byte{0xE9}, 500),
+		// BOM-marked UTF-16 (Outlook, Excel "Unicode Text") is text (issue #3452).
+		"utf16le bom":      append([]byte{0xFF, 0xFE}, []byte("F\x00i\x00r\x00s\x00t\x00,\x00N\x00\n\x00")...),
+		"utf16be bom":      append([]byte{0xFE, 0xFF}, []byte("\x00F\x00i\x00r\x00s\x00t\x00,\x00N\x00\n")...),
 		"nul after window": append(bytes.Repeat([]byte("a,b\n"), 3000), 0x00), // beyond the 8 KiB sniff window
 	}
 	for name, data := range cases {

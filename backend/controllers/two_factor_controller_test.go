@@ -485,7 +485,9 @@ func TestTwoFactor_OIDCUserCannotEnroll(t *testing.T) {
 	require.NoError(t, err)
 
 	w, _ := doRequest(router, sessionRequest("POST", "/users/2fa/setup", nil, token))
-	assert.Equal(t, http.StatusForbidden, w.Code)
+	alAssertError(t, w, http.StatusForbidden, "FORBIDDEN", "")
+	// Positive control: the same real session is a normal authenticated
+	// caller, so the 403 is about enrollment, not a rejected session.
 	w, _ = doRequest(router, sessionRequest("GET", "/users/2fa/status", nil, token))
 	require.Equal(t, http.StatusOK, w.Code)
 	assert.Equal(t, `{"enabled":false}`, w.Body.String())
@@ -499,7 +501,7 @@ func TestTwoFactor_ChallengeTokenIsNotASession(t *testing.T) {
 
 	// The 2fa-purpose challenge must never authenticate a protected route.
 	w, _ := doRequest(router, sessionRequest("GET", "/users/2fa/status", nil, challenge))
-	assert.Equal(t, http.StatusUnauthorized, w.Code)
+	alAssertError(t, w, http.StatusUnauthorized, "UNAUTHORIZED", "")
 }
 
 func TestTwoFactor_OwnershipScoping(t *testing.T) {

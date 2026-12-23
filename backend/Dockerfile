@@ -1,5 +1,5 @@
 # Build stage
-FROM --platform=$BUILDPLATFORM golang:1.27.4-alpine@sha256:70bd7ddea8b6cbe5d6943cde279d6b67feb10cc924fb9100d1d8757c1575b280 AS builder
+FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine@sha256:373193bcdbf03ded14f4fce730caddd5fd877bebf719d7829c50a75589e45c8d AS builder
 
 ARG TARGETOS
 ARG TARGETARCH
@@ -36,7 +36,7 @@ RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} go build \
     -o mycorrhizal .
 
 # Runtime stage
-FROM alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
+FROM alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
 
 # Install runtime dependencies (versions pinned per hadolint DL3018 against
 # the alpine:3.24 index).
@@ -75,15 +75,25 @@ FROM alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5
 # base image ships, for CVE-2026-140044 -- caught by the v1.8.1 publish scan on
 # the all-in-one image, which ships the same package. r32 is in the same
 # alpine/v3.24/main index and upgrades busybox, busybox-binsh and ssl_client.
-RUN apk add --no-cache ca-certificates=20261020-r0 tzdata=2026f-r0 shadow=4.20.4-r0 su-exec=0.3-r0 libc6-compat=1.1.0-r4 libssl3=3.5.10-r0 libcrypto3=3.5.10-r0 zlib=1.4-r0 busybox=1.37.0-r32
+# 2026-12-16 (alpine-pin-bump, automated): busybox 1.37.0-r32 -> 1.37.0-r34. Alpine pruned the old version from the index.
+# 2026-12-17: x86_64 pin r34 -> r35 (Alpine pruned r34).
+# 2026-12-16 (v1.9.0 cut): busybox was pinned per architecture while Alpine's
+# aarch64 v3.24 builder lagged behind x86_64; both sides carried the
+# CVE-2026-140044 fix.
+# 2026-12-17: x86_64 busybox 1.37.0-r34 -> 1.37.0-r35 (Alpine pruned r34); aarch64
+# still had only 1.37.0-r32.
+# 2026-12-21: aarch64 caught up and publishes 1.37.0-r35 too, so busybox is back
+# in the single exact-pin list (tracked by alpine-pin-bump.sh again).
+RUN apk add --no-cache ca-certificates=20261020-r0 tzdata=2026f-r0 shadow=4.20.4-r0 su-exec=0.3-r0 libc6-compat=1.1.0-r4 libssl3=3.5.10-r0 libcrypto3=3.5.10-r0 zlib=1.4-r0 busybox=1.37.0-r35
 
 WORKDIR /app
 
 # Create non-root user for security
 RUN addgroup -g 1001 -S appgroup && adduser -u 1001 -S appuser -G appgroup
 
-# Create directories for data persistence
-RUN mkdir -p /app/static/photos /app/data && \
+# Create directories for data persistence (gallery images default to the
+# images sibling of the photo directory; ADR 0040, issue #3956)
+RUN mkdir -p /app/static/photos /app/static/attachments /app/static/images /app/data && \
     chown -R appuser:appgroup /app
 
 # Set default environment

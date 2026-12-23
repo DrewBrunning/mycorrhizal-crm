@@ -79,7 +79,7 @@ func vdirsyncerEnv(t *testing.T) (baseURL, cmd string) {
 	t.Helper()
 	baseURL = strings.TrimRight(os.Getenv("MYCORRHIZAL_OUR_CARDDAV_URL"), "/")
 	if baseURL == "" {
-		t.Skip("MYCORRHIZAL_OUR_CARDDAV_URL not set — this suite runs a real vdirsyncer against our server via .github/workflows/reference-clients-e2e.yml")
+		citest.SkipOrRequire(t, "MYCORRHIZAL_OUR_CARDDAV_URL not set — this suite runs a real vdirsyncer against our server via .github/workflows/reference-clients-e2e.yml")
 	}
 	cmd = os.Getenv("MYCORRHIZAL_VDIRSYNCER_CMD")
 	if cmd == "" {

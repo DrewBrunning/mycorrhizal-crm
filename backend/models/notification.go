@@ -140,16 +140,17 @@ type PushSubscriptionInput struct {
 // PushClient is the wire name of one mobile push platform. The registration
 // API is deliberately platform-agnostic: a client identifies itself by string
 // so an iOS client can register APNS tokens against the same endpoint without
-// a contract change (M2). Delivery dispatch keys on this value; only fcm has a
-// sender implementation today, apns registrations are accepted but their
-// delivery is a logged skip until an APNS sender exists.
+// a contract change (M2). Delivery dispatch keys on this value; fcm requires
+// FCM_SERVICE_ACCOUNT_FILE, apns requires an operator-configured
+// APNS_RELAY_URL (issue #3905), and without the matching sender the admin
+// health view reports the device as undeliverable.
 type PushClient string
 
 const (
 	// PushClientFCM is Firebase Cloud Messaging (Android).
 	PushClientFCM PushClient = "fcm"
-	// PushClientAPNS is Apple Push Notification Service (iOS) — accepted at
-	// registration, delivery not yet implemented (M2 design decision 2).
+	// PushClientAPNS is Apple Push Notification Service (iOS) — delivered
+	// through an operator-configured APNs relay when one is set (issue #3905).
 	PushClientAPNS PushClient = "apns"
 )
 
@@ -161,11 +162,11 @@ var AllPushClients = []PushClient{
 	PushClientAPNS,
 }
 
-// DeviceRegistration is one mobile device registered for platform push (FCM
-// today, APNS accepted-but-undelivered). Token is the platform push service's
-// device token; Client identifies the platform. Unlike PushSubscription, the
-// registration is just a token + client — there are no encryption keys to
-// store, the platform push service (Google/Apple) does the message encryption.
+// DeviceRegistration is one mobile device registered for platform push.
+// Token is the platform push service's device token; Client identifies the
+// platform. Unlike PushSubscription, the registration is just a token +
+// client — there are no encryption keys to store, the platform push service
+// does the message encryption.
 //
 // Hard-delete (transient device state, not user-authored content — a stale
 // registration is auto-removed when the push service reports the token dead,
@@ -188,7 +189,8 @@ type DeviceRegistration struct {
 
 // DeviceRegistrationInput is the DTO for registering a mobile device push
 // token. Client is restricted to the known push platforms (fcm, apns); Token
-// is opaque but bounded.
+// is opaque but bounded. An apns registration is delivered only when an
+// operator configures APNS_RELAY_URL (issue #3905).
 type DeviceRegistrationInput struct {
 	Token       string `json:"token" validate:"required,max=1024"`
 	Client      string `json:"client" validate:"required,oneof=fcm apns"`

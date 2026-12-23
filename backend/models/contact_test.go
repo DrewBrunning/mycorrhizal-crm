@@ -831,6 +831,13 @@ func TestDeriveSortName(t *testing.T) {
 		{"lastname whitespace is trimmed", "  Smith  ", "Bob", "smith"},
 		{"firstname whitespace is trimmed on fallback", "", "  Eve  ", "eve"},
 		{"blank lastname falls back", "   ", "Eve", "eve"},
+		// #3836: diacritics fold so accented names order with their base letter.
+		{"precomposed A-ring folds", "Ågren", "Anna", "agren"},
+		{"precomposed O-diaeresis folds", "Östberg", "Olle", "ostberg"},
+		{"firstname fallback folds", "", "Élise", "elise"},
+		{"decomposed (NFD) input folds identically", "A\u030agren", "Anna", "agren"},
+		{"Devanagari virama is not a diacritic to fold", "शर्मा", "A", "शर्मा"},
+		{"non-decomposable letters are left alone", "Łukasz", "Jan", "łukasz"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -861,5 +868,18 @@ func TestBeforeSave_DerivesSortName(t *testing.T) {
 	}
 	if firstOnly.SortName != "madonna" {
 		t.Errorf("first-only c.SortName = %q, want %q", firstOnly.SortName, "madonna")
+	}
+}
+
+// TestDeriveSortName_AccentedNamesOrderWithBaseLetter is the #3836 acceptance
+// scenario at the key level: Adams < Ågren < Zed by plain byte comparison,
+// which is how SQLite orders sort_name and its cursor predicate.
+func TestDeriveSortName_AccentedNamesOrderWithBaseLetter(t *testing.T) {
+	t.Parallel()
+	adams := DeriveSortName("Adams", "A")
+	agren := DeriveSortName("Ågren", "A")
+	zed := DeriveSortName("Zed", "Z")
+	if !(adams < agren && agren < zed) {
+		t.Fatalf("want Adams < Ågren < Zed, got keys %q, %q, %q", adams, agren, zed)
 	}
 }

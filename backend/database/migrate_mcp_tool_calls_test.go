@@ -47,7 +47,15 @@ func TestMigrationsAddMCPToolCalls(t *testing.T) {
 	require.NoError(t, sqlDB.QueryRow("SELECT COUNT(*) FROM mcp_tool_calls").Scan(&n))
 	assert.Zero(t, n, "deleting the user removes its history")
 	require.NoError(t, sqlDB.Close())
+	require.NoError(t, MigrateDown(dbPath)) // 000109_saved_contact_views
 
+	require.NoError(t, MigrateDown(dbPath)) // 000108_link_field_type_gaming_defaults
+	require.NoError(t, MigrateDown(dbPath)) // 000107_notification_channel_health_apns
+	require.NoError(t, MigrateDown(dbPath)) // 000106_secret_field_values_atrest
+
+	require.NoError(t, MigrateDown(dbPath)) // 000105_birthday_filter
+	require.NoError(t, MigrateDown(dbPath)) // 000104_sync_terminal_reason_params
+	require.NoError(t, MigrateDown(dbPath)) // 000103_device_authorizations
 	require.NoError(t, MigrateDown(dbPath)) // 000102
 	db2, err := sql.Open("sqlite", openDSN(dbPath))
 	require.NoError(t, err)

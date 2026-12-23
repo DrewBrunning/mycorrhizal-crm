@@ -1,6 +1,8 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter } from 'react-router';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { MemoryRouter, useLocation } from 'react-router';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { expectNoA11yViolations } from './testSupport/axe';
+import { silenceAppConsoleErrors } from './testSupport/consoleErrors';
 import './i18n/config';
 import { getCardDAVSyncScope } from './api/carddavSyncScope';
 import {
@@ -33,6 +35,9 @@ const getScopeMock = vi.mocked(getCardDAVSyncScope);
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+  // The console-error spy installed by silenceAppConsoleErrors() must not
+  // survive the test (issue #3468).
+  vi.restoreAllMocks();
 });
 
 vi.mock('./api/circles', async (importOriginal) => {
@@ -123,12 +128,18 @@ beforeEach(() => {
   listTagsMock.mockResolvedValue(tagsResponse({ tags: [], contacts: [] }));
 });
 
-function renderPage(initialEntries: string[] = ['/circles-tags']) {
+function LocationProbe() {
+  const location = useLocation();
+  return <div data-testid="location">{location.pathname + location.search}</div>;
+}
+
+function renderPage(initialEntries: string[] = ['/circles']) {
   return render(
     <MemoryRouter initialEntries={initialEntries}>
       <SnackbarProvider>
         <DateFormatProvider>
           <CirclesTagsPage />
+          <LocationProbe />
         </DateFormatProvider>
       </SnackbarProvider>
     </MemoryRouter>,
@@ -169,7 +180,7 @@ test('explains the difference between circles and tags on each tab', async () =>
     ),
   ).toBeInTheDocument();
 
-  fireEvent.click(screen.getByRole('tab', { name: 'Tags' }));
+  fireEvent.click(screen.getByRole('link', { name: 'Tags' }));
 
   expect(
     await screen.findByText(
@@ -193,7 +204,7 @@ test('the tags tab loads and renders tags with member counts, driven by the ?tab
   listCirclesMock.mockResolvedValue(circlesResponse({ circles: [], members: [] }));
   listTagsMock.mockResolvedValue(tagsResponse());
 
-  renderPage(['/circles-tags?tab=tags']);
+  renderPage(['/circles?tab=tags']);
 
   expect(await screen.findByText('VIP')).toBeInTheDocument();
   expect(screen.getByText('1 contact')).toBeInTheDocument();
@@ -204,7 +215,7 @@ test('a tags fetch failure surfaces an error alert on the tags tab and retries i
   listCirclesMock.mockResolvedValue(circlesResponse({ circles: [], members: [] }));
   listTagsMock.mockRejectedValue(new UserFacingError('tags down'));
 
-  renderPage(['/circles-tags?tab=tags']);
+  renderPage(['/circles?tab=tags']);
 
   expect(await screen.findByText('tags down')).toBeInTheDocument();
 
@@ -220,7 +231,7 @@ test('clicking the Tags tab switches the view without reloading circles data aga
   await screen.findByText('Book Club');
   expect(listCirclesMock).toHaveBeenCalledTimes(1);
 
-  fireEvent.click(screen.getByRole('tab', { name: 'Tags' }));
+  fireEvent.click(screen.getByRole('link', { name: 'Tags' }));
 
   expect(await screen.findByText('VIP')).toBeInTheDocument();
   expect(screen.queryByText('Book Club')).toBeNull();
@@ -228,7 +239,7 @@ test('clicking the Tags tab switches the view without reloading circles data aga
   // that's already in memory should not be re-fetched.
   expect(listCirclesMock).toHaveBeenCalledTimes(1);
 
-  fireEvent.click(screen.getByRole('tab', { name: 'Circles' }));
+  fireEvent.click(screen.getByRole('link', { name: 'Circles' }));
   expect(await screen.findByText('Book Club')).toBeInTheDocument();
 });
 
@@ -511,7 +522,7 @@ test('creating a tag calls createTag with the trimmed name, refreshes, and shows
   createTagMock.mockResolvedValue({ message: 'ok', tag: tag({ id: 't2', name: 'New Tag' }) });
   listTagsMock.mockResolvedValueOnce(tagsResponse({ tags: [tag({ id: 't2', name: 'New Tag' })] }));
 
-  renderPage(['/circles-tags?tab=tags']);
+  renderPage(['/circles?tab=tags']);
   await screen.findByText(
     "No tags yet. Tags are free-form labels for cross-cutting topics — add one below, or from a contact's page.",
   );
@@ -527,7 +538,7 @@ test('the tag Add button is disabled for a blank/whitespace-only name', async ()
   listCirclesMock.mockResolvedValue(circlesResponse({ circles: [], members: [] }));
   listTagsMock.mockResolvedValue(tagsResponse({ tags: [], contacts: [] }));
 
-  renderPage(['/circles-tags?tab=tags']);
+  renderPage(['/circles?tab=tags']);
   await screen.findByText(
     "No tags yet. Tags are free-form labels for cross-cutting topics — add one below, or from a contact's page.",
   );
@@ -545,7 +556,7 @@ test('renaming a tag calls updateTag with the id and new name', async () => {
   listTagsMock.mockResolvedValue(tagsResponse());
   updateTagMock.mockResolvedValue(tag({ name: 'Renamed Tag' }));
 
-  renderPage(['/circles-tags?tab=tags']);
+  renderPage(['/circles?tab=tags']);
   await screen.findByText('VIP');
 
   fireEvent.click(screen.getByLabelText(/^Edit\b/));
@@ -562,7 +573,7 @@ test('deleting a tag prompts for confirmation naming the tag and calls deleteTag
   listTagsMock.mockResolvedValue(tagsResponse());
   deleteTagMock.mockResolvedValue(undefined);
 
-  renderPage(['/circles-tags?tab=tags']);
+  renderPage(['/circles?tab=tags']);
   await screen.findByText('VIP');
 
   fireEvent.click(screen.getByLabelText(/^Delete\b/));
@@ -672,7 +683,7 @@ test('circle detail surfaces a timeline load error and can load more', async () 
 test('circle detail shows an error when the timeline fails to load', async () => {
   listCirclesMock.mockResolvedValue(circlesResponse());
   vi.mocked(getCircleTimeline).mockRejectedValue(new UserFacingError('timeline down'));
-  vi.spyOn(console, 'error').mockImplementation(() => {});
+  silenceAppConsoleErrors();
 
   renderPage();
   await screen.findByText('Book Club');
@@ -714,7 +725,66 @@ test('a circle offers a standing share; tags do not', async () => {
 test('the tags tab has no share action', async () => {
   listCirclesMock.mockResolvedValue(circlesResponse());
   listTagsMock.mockResolvedValue(tagsResponse());
-  renderPage(['/circles-tags?tab=tags']);
+  renderPage(['/circles?tab=tags']);
   await screen.findByText('VIP');
   expect(screen.queryByRole('button', { name: /^Share circle/ })).not.toBeInTheDocument();
+});
+
+// #3845: Circles, Tags and Households share one Groups switcher. The old
+// Circles/Tags tab strip is replaced by the router-link switcher, while ?tab=
+// stays the source of truth for the active tab (deep links keep working).
+test('the page-header group switcher links Circles, Tags and Households with Circles current', async () => {
+  listCirclesMock.mockResolvedValue(circlesResponse());
+  renderPage();
+  await screen.findByText('Book Club');
+
+  const header = screen.getByTestId('page-header');
+  const group = within(header).getByRole('group', { name: 'Group views' });
+  const circles = within(group).getByRole('link', { name: 'Circles' });
+  const tags = within(group).getByRole('link', { name: 'Tags' });
+  const households = within(group).getByRole('link', { name: 'Households' });
+  expect(circles).toHaveAttribute('href', '/circles');
+  expect(circles).toHaveAttribute('aria-current', 'page');
+  expect(tags).toHaveAttribute('href', '/circles?tab=tags');
+  expect(tags).not.toHaveAttribute('aria-current');
+  expect(households).toHaveAttribute('href', '/households');
+  expect(households).not.toHaveAttribute('aria-current');
+  for (const link of [circles, tags, households]) {
+    expect(link).not.toHaveAttribute('aria-pressed');
+  }
+  expect(screen.getByRole('heading', { level: 1, name: 'Circles & Tags' })).toBeInTheDocument();
+  expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
+
+  await expectNoA11yViolations();
+});
+
+test('on the Tags tab the switcher marks Tags current and still links Circles', async () => {
+  listCirclesMock.mockResolvedValue(circlesResponse());
+  listTagsMock.mockResolvedValue(tagsResponse());
+  renderPage(['/circles?tab=tags']);
+  await screen.findByText('VIP');
+
+  const group = screen.getByRole('group', { name: 'Group views' });
+  const circles = within(group).getByRole('link', { name: 'Circles' });
+  const tags = within(group).getByRole('link', { name: 'Tags' });
+  const households = within(group).getByRole('link', { name: 'Households' });
+  expect(circles).toHaveAttribute('href', '/circles');
+  expect(circles).not.toHaveAttribute('aria-current');
+  expect(tags).toHaveAttribute('href', '/circles?tab=tags');
+  expect(tags).toHaveAttribute('aria-current', 'page');
+  expect(households).toHaveAttribute('href', '/households');
+  expect(households).not.toHaveAttribute('aria-current');
+
+  fireEvent.click(circles);
+  await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent(/^\/circles$/));
+  expect(await screen.findByText('Book Club')).toBeInTheDocument();
+});
+
+test('choosing Households from Circles navigates to /households', async () => {
+  listCirclesMock.mockResolvedValue(circlesResponse());
+  renderPage();
+  await screen.findByText('Book Club');
+
+  fireEvent.click(screen.getByRole('link', { name: 'Households' }));
+  await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/households'));
 });

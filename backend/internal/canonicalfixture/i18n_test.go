@@ -46,13 +46,13 @@ var sortExpectations = map[string]string{
 	"minjun":  "김",
 	"layla":   "حسن",
 	"yael":    "כהן",
-	"bjork":   "guðmundsdóttir",
-	"carmen":  "garcía",
+	"bjork":   "guðmundsdottir",
+	"carmen":  "garcia",
 	"joao":    "costa",
 	"jan":     "van der berg",
 	"somchai": "สมชาย",
 	"priya":   "शर्मा",
-	"aoife":   "ó conaill",
+	"aoife":   "o conaill",
 }
 
 // TestI18NManifestDeclaresInternationalRecords pins that the international

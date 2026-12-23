@@ -10,6 +10,9 @@ const ROUTES: ReadonlyArray<[string, string]> = [
   ['dashboard', '/'],
   ['contacts', '/contacts'],
   ['settings', '/settings'],
+  // #3893: the two densest settings groups (the hub itself is only a link list).
+  ['settings-account', '/settings/account'],
+  ['settings-integrations', '/settings/integrations'],
 ];
 
 async function open(page: Page, route: string): Promise<void> {

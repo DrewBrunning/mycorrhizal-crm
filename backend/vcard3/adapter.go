@@ -12,6 +12,7 @@ import (
 	vcard "github.com/emersion/go-vcard"
 
 	"mycorrhizal/contactmodel"
+	"mycorrhizal/internal/onlineurl"
 )
 
 // Adapter implements contactmodel.Importer and contactmodel.Exporter for
@@ -176,36 +177,38 @@ func (Adapter) Export(r *contactmodel.Record) ([]byte, []contactmodel.Diagnostic
 	// ImppAddresses[], X-SOCIALPROFILE always reads/writes SocialProfiles[].
 	// Array membership is the sole decision; no presence-based heuristic.
 	for _, os := range r.Card.ImppAddresses {
-		if os.URI == "" {
+		value, username, ok := prepareV3OnlineService(os, &diags)
+		if !ok {
 			continue
 		}
 		tokens := contextTypeTokens(os.Contexts, &diags, "impp")
 		if isPreferred(os.Pref) {
 			tokens = append(tokens, "PREF")
 		}
-		f := newTypedField(os.URI, tokens)
+		f := newTypedField(value, tokens)
 		// RFC 9554 SS4.9/4.10: SERVICE-TYPE/USERNAME "MAY be specified on an
 		// IMPP or a SOCIALPROFILE property" — vCard 3.0 has no real custom
 		// parameters, so (mirroring the X-SOCIALPROFILE/X-SERVICE-TYPE
 		// group-linked companion property convention below) they are emitted
 		// as grouped X-SERVICE-TYPE/X-USERNAME companion properties sharing
 		// IMPP's GROUP token.
-		if os.Service != "" || os.User != "" {
+		if os.Service != "" || username != "" {
 			grp := nextGroup()
 			f.Group = grp
 			card.Add(PropImpp, f)
 			if os.Service != "" {
 				card.Add(PropXServiceType, &vcard.Field{Group: grp, Value: os.Service})
 			}
-			if os.User != "" {
-				card.Add(PropXUsername, &vcard.Field{Group: grp, Value: os.User})
+			if username != "" {
+				card.Add(PropXUsername, &vcard.Field{Group: grp, Value: username})
 			}
 		} else {
 			card.Add(PropImpp, f)
 		}
 	}
 	for _, os := range r.Card.SocialProfiles {
-		if os.URI == "" {
+		value, username, ok := prepareV3OnlineService(os, &diags)
+		if !ok {
 			continue
 		}
 		tokens := contextTypeTokens(os.Contexts, &diags, "social")
@@ -213,14 +216,14 @@ func (Adapter) Export(r *contactmodel.Record) ([]byte, []contactmodel.Diagnostic
 			tokens = append(tokens, "PREF")
 		}
 		grp := nextGroup()
-		f := newTypedField(os.URI, tokens)
+		f := newTypedField(value, tokens)
 		f.Group = grp
 		card.Add(PropXSocialProfile, f)
 		if os.Service != "" {
 			card.Add(PropXServiceType, &vcard.Field{Group: grp, Value: os.Service})
 		}
-		if os.User != "" {
-			card.Add(PropXUsername, &vcard.Field{Group: grp, Value: os.User})
+		if username != "" {
+			card.Add(PropXUsername, &vcard.Field{Group: grp, Value: username})
 		}
 	}
 	// OtherOnlineServices has no vCard export at all: neither IMPP nor
@@ -242,7 +245,7 @@ func (Adapter) Export(r *contactmodel.Record) ([]byte, []contactmodel.Diagnostic
 		switch ann.Kind {
 		case "birth":
 			if val != "" {
-				card.SetValue(PropBday, val)
+				setBirthday(card, ann.Date, val)
 			}
 			if ann.Date.Timestamp != nil {
 				// vCard 3.0 BDAY is a DATE-AND-OR-TIME text but this exporter
@@ -801,6 +804,64 @@ func importPhones(card vcard.Card, rec *contactmodel.Record) {
 	}
 }
 
+// onlineServiceLabel is the human label diagnostics use for a row's service.
+func onlineServiceLabel3(service string) string {
+	if strings.TrimSpace(service) == "" {
+		return "Unknown service"
+	}
+	return service
+}
+
+// prepareV3OnlineService applies the per-row vCard 3.0 export rule (#3904) to
+// one OnlineService row after ApplyLinkTypesToVCardRecord has resolved what it
+// can. It returns the property value and the X-USERNAME companion value (if
+// any), or ok=false when the row must not be exported. Disallowed-scheme URIs
+// are never echoed in output or diagnostics.
+func prepareV3OnlineService(os contactmodel.OnlineService, diags *[]contactmodel.Diagnostic) (value, username string, ok bool) {
+	if os.URI == "" && os.User == "" {
+		return "", "", false
+	}
+	if onlineurl.IsAbsoluteSafeURI(os.URI) {
+		return os.URI, os.User, true
+	}
+	if onlineurl.HasDisallowedScheme(os.URI) && strings.TrimSpace(os.User) == "" {
+		*diags = append(*diags, contactmodel.Diagnostic{
+			Severity: "warn", Concept: "onlineservice.link-unresolved",
+			Message: onlineServiceLabel3(os.Service) + " link was not exported: its address uses a disallowed scheme",
+		})
+		return "", "", false
+	}
+	if onlineurl.IsVerbatimSchemeAddress(os.URI) {
+		// A scheme-prefixed address that is merely not a *parseable* absolute
+		// URL (an invalid port, say) is still address data: emit it verbatim
+		// as the property value so the round trip keeps it (#3922). Falling
+		// through to the text form would drop the URI with no diagnostic
+		// (TEST-07). Import reads a scheme-prefixed value back as the URI, so
+		// the X-USERNAME companion stays distinguishable from the handle.
+		return os.URI, os.User, true
+	}
+	if strings.TrimSpace(os.URI) != "" && !onlineurl.HasDisallowedScheme(os.URI) && strings.TrimSpace(os.User) != "" {
+		// An unresolvable URI with a username still carries both: emit the URI
+		// as the value and the handle as its X-USERNAME companion (#3941).
+		*diags = append(*diags, contactmodel.Diagnostic{
+			Severity: "warn", Concept: "onlineservice.link-unresolved",
+			Message: fmt.Sprintf(`%s "%s" has no usable link template; exported as plain text, other apps may ignore it`,
+				onlineServiceLabel3(os.Service), os.URI),
+		})
+		return os.URI, os.User, true
+	}
+	value = os.User
+	if value == "" {
+		value = os.URI
+	}
+	*diags = append(*diags, contactmodel.Diagnostic{
+		Severity: "warn", Concept: "onlineservice.link-unresolved",
+		Message: fmt.Sprintf(`%s "%s" has no usable link template; exported as plain text, other apps may ignore it`,
+			onlineServiceLabel3(os.Service), value),
+	})
+	return value, value, true
+}
+
 // importOnlineServices implements the three-array design: IMPP always
 // reads into ImppAddresses[], X-SOCIALPROFILE always reads into
 // SocialProfiles[] — the source property is the sole, unambiguous
@@ -820,9 +881,15 @@ func importOnlineServices(card vcard.Card, rec *contactmodel.Record) {
 		ctx, pref := contextsAndPrefFromTokens(typeTokens(f))
 		service := labelFromGroup(serviceTypeFields, f.Group)
 		user := labelFromGroup(usernameFields, f.Group)
-		rec.Card.ImppAddresses = append(rec.Card.ImppAddresses, contactmodel.OnlineService{
-			URI: f.Value, Service: service, User: user, Contexts: ctx, Pref: pref,
-		})
+		os := contactmodel.OnlineService{
+			Service: service, User: user, Contexts: ctx, Pref: pref,
+		}
+		if !hasAbsoluteURIScheme(f.Value) && f.Value == user {
+			os.User = f.Value
+		} else {
+			os.URI = f.Value
+		}
+		rec.Card.ImppAddresses = append(rec.Card.ImppAddresses, os)
 	}
 	for _, f := range card[PropXSocialProfile] {
 		if f.Value == "" {
@@ -831,9 +898,15 @@ func importOnlineServices(card vcard.Card, rec *contactmodel.Record) {
 		ctx, pref := contextsAndPrefFromTokens(typeTokens(f))
 		service := labelFromGroup(serviceTypeFields, f.Group)
 		user := labelFromGroup(usernameFields, f.Group)
-		rec.Card.SocialProfiles = append(rec.Card.SocialProfiles, contactmodel.OnlineService{
-			URI: f.Value, Service: service, User: user, Contexts: ctx, Pref: pref,
-		})
+		os := contactmodel.OnlineService{
+			Service: service, User: user, Contexts: ctx, Pref: pref,
+		}
+		if !hasAbsoluteURIScheme(f.Value) && f.Value == user {
+			os.User = f.Value
+		} else {
+			os.URI = f.Value
+		}
+		rec.Card.SocialProfiles = append(rec.Card.SocialProfiles, os)
 	}
 }
 
@@ -1003,10 +1076,47 @@ func ungroupedFields(fields []*vcard.Field) []*vcard.Field {
 	return out
 }
 
+// appleOmitYearSentinel is the placeholder year Apple Contacts writes for a
+// yearless birthday: BDAY;X-APPLE-OMIT-YEAR=1604:1604-MM-DD (issue #3439).
+// vCard 3.0 has no yearless date, and iOS reads the plain --MM-DD form as
+// year 2, then writes 0002-01-24 back on its next PUT. 1604 is a leap year,
+// so 02-29 stays representable.
+const (
+	appleOmitYearParam    = "X-APPLE-OMIT-YEAR"
+	appleOmitYearSentinel = 1604
+)
+
+// setBirthday writes BDAY, using Apple's yearless form for a month+day date
+// with no year. Every other date keeps the plain value.
+func setBirthday(card vcard.Card, d contactmodel.AnniversaryDate, val string) {
+	f := &vcard.Field{Value: val}
+	if p := d.Partial; p != nil && p.Year == nil && p.Month != nil && p.Day != nil {
+		f.Value = fmt.Sprintf("%04d-%02d-%02d", appleOmitYearSentinel, *p.Month, *p.Day)
+		f.Params = vcard.Params{}
+		f.Params.Set(appleOmitYearParam, strconv.Itoa(appleOmitYearSentinel))
+	}
+	card.Set(PropBday, f)
+}
+
+// applyAppleOmitYear turns a BDAY whose X-APPLE-OMIT-YEAR parameter equals the
+// value's own year back into a yearless date. A differing year is a real date
+// (Apple only sets the parameter to the placeholder it wrote), and a bare
+// 1604-MM-DD without the parameter is also a real date.
+func applyAppleOmitYear(f *vcard.Field, d contactmodel.AnniversaryDate) contactmodel.AnniversaryDate {
+	omit := strings.TrimSpace(f.Params.Get(appleOmitYearParam))
+	if omit == "" || d.Partial == nil || d.Partial.Year == nil || d.Partial.Month == nil || d.Partial.Day == nil {
+		return d
+	}
+	if y, err := strconv.Atoi(omit); err != nil || y != *d.Partial.Year {
+		return d
+	}
+	return contactmodel.AnniversaryDate{Partial: &contactmodel.PartialDate{Month: d.Partial.Month, Day: d.Partial.Day}}
+}
+
 func importAnniversaries(card vcard.Card, rec *contactmodel.Record) {
-	if v := card.Value(PropBday); v != "" {
+	if f := card.Get(PropBday); f != nil && f.Value != "" {
 		rec.Card.Anniversaries = append(rec.Card.Anniversaries, contactmodel.Anniversary{
-			Kind: "birth", Date: parseDatePartial(v),
+			Kind: "birth", Date: applyAppleOmitYear(f, parseDatePartial(f.Value)),
 		})
 	}
 	for _, f := range card[PropXAnniversary] {
@@ -1256,6 +1366,27 @@ func deriveFN(c NComponents) string {
 		}
 	}
 	return strings.TrimSpace(strings.Join(parts, " "))
+}
+
+// hasAbsoluteURIScheme reports whether s begins with a valid URI scheme
+// followed by a colon. vCard 3.0 handle-only online services are represented
+// as text, so import must distinguish them from scheme-bearing URIs such as
+// xmpp:, signal:, and tel:.
+func hasAbsoluteURIScheme(s string) bool {
+	colon := strings.IndexByte(s, ':')
+	if colon <= 0 {
+		return false
+	}
+	for i := 0; i < colon; i++ {
+		c := s[i]
+		switch {
+		case c >= 'a' && c <= 'z', c >= 'A' && c <= 'Z':
+		case i > 0 && (c >= '0' && c <= '9' || c == '+' || c == '-' || c == '.'):
+		default:
+			return false
+		}
+	}
+	return true
 }
 
 // looksLikeURI is a permissive heuristic used only to decide whether a

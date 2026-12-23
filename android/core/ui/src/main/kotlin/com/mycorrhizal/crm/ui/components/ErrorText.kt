@@ -18,7 +18,10 @@ import com.mycorrhizal.crm.ui.R
  */
 @Composable
 fun ApiError.localizedMessage(): String {
-    val base = localizedReason(reasonOrNull()) ?: localizedValidationFields() ?: clientMessage()
+    val base = localizedReason(
+        reasonOrNull(),
+        fieldOrNull()
+    ) ?: localizedValidationFields() ?: clientMessage()
     val requestId = (this as? ApiError.Server)?.requestId
     return if (requestId != null) {
         "$base ${stringResource(R.string.error_request_ref, requestId)}"
@@ -111,6 +114,12 @@ private fun ApiError.reasonOrNull(): ErrorReason? = when (this) {
     else -> null
 }
 
+private fun ApiError.fieldOrNull(): String? = when (this) {
+    is ApiError.Client -> details?.get("field") as? String
+    is ApiError.Server -> details?.get("field") as? String
+    else -> null
+}
+
 /**
  * The translated template for [reason], or null when this build does not know
  * the code or a param is missing or has the wrong type, so the caller falls back
@@ -121,7 +130,7 @@ private fun ApiError.reasonOrNull(): ErrorReason? = when (this) {
  * referenced by name.
  */
 @Composable
-private fun localizedReason(reason: ErrorReason?): String? {
+private fun localizedReason(reason: ErrorReason?, errorField: String? = null): String? {
     reason ?: return null
     val field = reason.str("field")
     return when (reason.code) {
@@ -530,6 +539,14 @@ private fun localizedReason(reason: ErrorReason?): String? {
 
         ErrorReasonCode.CIRCLE_ALREADY_EXISTS -> stringResource(
             R.string.error_reason_circle_already_exists
+        )
+
+        ErrorReasonCode.CONTACT_SAVED_VIEW_NOT_FOUND -> stringResource(
+            R.string.error_reason_contact_saved_view_not_found
+        )
+
+        ErrorReasonCode.CONTACT_SAVED_VIEW_ALREADY_EXISTS -> stringResource(
+            R.string.error_reason_contact_saved_view_already_exists
         )
 
         ErrorReasonCode.CIRCLE_MEMBERSHIP_NOT_FOUND -> stringResource(
@@ -1476,9 +1493,12 @@ private fun localizedReason(reason: ErrorReason?): String? {
             R.string.error_reason_integration_id_invalid
         )
 
-        ErrorReasonCode.INTEGRATION_PASSWORD_REENTRY_REQUIRED -> stringResource(
-            R.string.error_reason_integration_password_reentry_required
-        )
+        ErrorReasonCode.INTEGRATION_PASSWORD_REENTRY_REQUIRED ->
+            if (errorField == "ntfy_token" || errorField == "gotify_token") {
+                stringResource(R.string.error_reason_integration_token_reentry_required)
+            } else {
+                stringResource(R.string.error_reason_integration_password_reentry_required)
+            }
 
         ErrorReasonCode.INTEGRATION_WEBHOOK_LIMIT -> stringResource(
             R.string.error_reason_integration_webhook_limit
@@ -1632,6 +1652,10 @@ private fun localizedReason(reason: ErrorReason?): String? {
             R.string.error_reason_attachment_invalid_id
         )
 
+        ErrorReasonCode.ATTACHMENT_METADATA_STRIP_FAILED -> stringResource(
+            R.string.error_reason_attachment_metadata_strip_failed
+        )
+
         ErrorReasonCode.ATTACHMENT_UNSUPPORTED_TYPE -> stringResource(
             R.string.error_reason_attachment_unsupported_type
         )
@@ -1646,6 +1670,49 @@ private fun localizedReason(reason: ErrorReason?): String? {
 
         ErrorReasonCode.AUDIT_UNDO_UPDATE_ONLY -> stringResource(
             R.string.error_reason_audit_undo_update_only
+        )
+
+        ErrorReasonCode.AUTH_DEVICE_AUTH_PENDING -> stringResource(
+            R.string.error_reason_auth_device_auth_pending
+        )
+
+        ErrorReasonCode.AUTH_DEVICE_AUTH_SLOW_DOWN ->
+            // Seconds as a string with the SI symbol, like AUTH_ACCOUNT_LOCKED: a %d
+            // followed by a unit word trips the PluralsCandidate lint.
+            reason.int("interval")?.let {
+                stringResource(R.string.error_reason_auth_device_auth_slow_down, it.toString())
+            }
+
+        ErrorReasonCode.AUTH_DEVICE_AUTH_DENIED -> stringResource(
+            R.string.error_reason_auth_device_auth_denied
+        )
+
+        ErrorReasonCode.AUTH_DEVICE_AUTH_EXPIRED -> stringResource(
+            R.string.error_reason_auth_device_auth_expired
+        )
+
+        ErrorReasonCode.AUTH_DEVICE_AUTH_INVALID_GRANT -> stringResource(
+            R.string.error_reason_auth_device_auth_invalid_grant
+        )
+
+        ErrorReasonCode.AUTH_DEVICE_AUTH_USER_CODE_INVALID -> stringResource(
+            R.string.error_reason_auth_device_auth_user_code_invalid
+        )
+
+        ErrorReasonCode.AUTH_DEVICE_AUTH_INVALID_REQUEST -> reason.str("field")?.let {
+            stringResource(R.string.error_reason_auth_device_auth_invalid_request, it)
+        }
+
+        ErrorReasonCode.AUTH_DEVICE_AUTH_INVALID_CLIENT -> stringResource(
+            R.string.error_reason_auth_device_auth_invalid_client
+        )
+
+        ErrorReasonCode.AUTH_DEVICE_AUTH_INVALID_SCOPE -> reason.str("scope")?.let {
+            stringResource(R.string.error_reason_auth_device_auth_invalid_scope, it)
+        }
+
+        ErrorReasonCode.AUTH_DEVICE_AUTH_UNSUPPORTED_GRANT_TYPE -> stringResource(
+            R.string.error_reason_auth_device_auth_unsupported_grant_type
         )
 
         ErrorReasonCode.AUTH_INTERACTIVE_SESSION_REQUIRED -> stringResource(
@@ -1868,6 +1935,14 @@ private fun localizedReason(reason: ErrorReason?): String? {
 
         ErrorReasonCode.GRAPH_FULL_INVALID -> stringResource(
             R.string.error_reason_graph_full_invalid
+        )
+
+        ErrorReasonCode.HOUSEHOLD_ADDRESS_MISSING -> stringResource(
+            R.string.error_reason_household_address_missing
+        )
+
+        ErrorReasonCode.HOUSEHOLD_ADDRESS_SENSITIVE_SOURCE -> stringResource(
+            R.string.error_reason_household_address_sensitive_source
         )
 
         ErrorReasonCode.HOUSEHOLD_ADDRESS_STALE -> stringResource(

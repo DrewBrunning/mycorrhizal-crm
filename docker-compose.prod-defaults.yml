@@ -26,6 +26,7 @@ services:
       # CardDAV serving off — the production default (config.go defaults
       # CALDAV_ENABLED to false; test.yml turns it on for the full suite).
       CALDAV_ENABLED: "false"
+      CARDDAV_ENABLED: "false"
       # Production-default API rate limit (see the header comment): empty
       # string -> getIntEnv() parse failure -> shipped default burst 1000 at
       # a 600ms interval.

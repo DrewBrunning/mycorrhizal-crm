@@ -17,6 +17,21 @@
       ]
     },
     {
+      "method": "GET",
+      "path": "/.well-known/oauth-authorization-server",
+      "parameters": null,
+      "responses": [
+        {
+          "status": "200",
+          "schema": "ref:OAuthAuthorizationServerMetadata"
+        },
+        {
+          "status": "404",
+          "schema": ""
+        }
+      ]
+    },
+    {
       "method": "DELETE",
       "path": "/account",
       "parameters": null,
@@ -1278,6 +1293,10 @@
         {
           "status": "400",
           "schema": "ref:Error"
+        },
+        {
+          "status": "429",
+          "schema": "ref:Error"
         }
       ]
     },
@@ -2327,6 +2346,88 @@
     },
     {
       "method": "GET",
+      "path": "/contact-views",
+      "parameters": null,
+      "responses": [
+        {
+          "status": "200",
+          "schema": "object"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/contact-views",
+      "parameters": null,
+      "request_body": "ref:SavedContactViewInput",
+      "responses": [
+        {
+          "status": "201",
+          "schema": "object"
+        },
+        {
+          "status": "400",
+          "schema": "ref:Error"
+        },
+        {
+          "status": "409",
+          "schema": "ref:Error"
+        }
+      ]
+    },
+    {
+      "method": "PATCH",
+      "path": "/contact-views/{id}",
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true
+        }
+      ],
+      "request_body": "ref:SavedContactViewRenameInput",
+      "responses": [
+        {
+          "status": "200",
+          "schema": "ref:SavedContactView"
+        },
+        {
+          "status": "400",
+          "schema": "ref:Error"
+        },
+        {
+          "status": "404",
+          "schema": "ref:Error"
+        },
+        {
+          "status": "409",
+          "schema": "ref:Error"
+        }
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/contact-views/{id}",
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true
+        }
+      ],
+      "responses": [
+        {
+          "status": "200",
+          "schema": "ref:MessageResponse"
+        },
+        {
+          "status": "404",
+          "schema": "ref:Error"
+        }
+      ]
+    },
+    {
+      "method": "GET",
       "path": "/contacts",
       "parameters": [
         {
@@ -2507,6 +2608,16 @@
       "method": "GET",
       "path": "/contacts/birthdays",
       "parameters": [
+        {
+          "name": "include_pets",
+          "in": "query",
+          "required": false
+        },
+        {
+          "name": "include_sensitive",
+          "in": "query",
+          "required": false
+        },
         {
           "name": "tz",
           "in": "query",
@@ -4852,6 +4963,16 @@
       "path": "/dashboard",
       "parameters": [
         {
+          "name": "include_pets",
+          "in": "query",
+          "required": false
+        },
+        {
+          "name": "include_sensitive",
+          "in": "query",
+          "required": false
+        },
+        {
           "name": "tz",
           "in": "query",
           "required": false
@@ -5046,6 +5167,112 @@
         {
           "status": "404",
           "schema": "ref:Error"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/device-auth",
+      "parameters": null,
+      "request_body": "ref:DeviceAuthStartInput",
+      "responses": [
+        {
+          "status": "200",
+          "schema": "ref:DeviceAuthStartResponse"
+        },
+        {
+          "status": "400",
+          "schema": "ref:DeviceAuthOAuthError"
+        },
+        {
+          "status": "401",
+          "schema": "ref:DeviceAuthOAuthError"
+        },
+        {
+          "status": "429",
+          "schema": "ref:Error"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/device-auth/approve",
+      "parameters": null,
+      "request_body": "ref:DeviceAuthApproveInput",
+      "responses": [
+        {
+          "status": "200",
+          "schema": "ref:DeviceAuthApproveResponse"
+        },
+        {
+          "status": "400",
+          "schema": "ref:Error"
+        },
+        {
+          "status": "403",
+          "schema": "ref:Error"
+        },
+        {
+          "status": "429",
+          "schema": "ref:AccountLocked"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/device-auth/token",
+      "parameters": [
+        {
+          "name": "X-Client-Version",
+          "in": "header",
+          "required": false
+        }
+      ],
+      "request_body": "ref:DeviceAuthTokenInput",
+      "responses": [
+        {
+          "status": "200",
+          "schema": "ref:DeviceAuthTokenResponse"
+        },
+        {
+          "status": "400",
+          "schema": "ref:DeviceAuthOAuthError"
+        },
+        {
+          "status": "401",
+          "schema": "ref:DeviceAuthOAuthError"
+        },
+        {
+          "status": "403",
+          "schema": "ref:Error"
+        },
+        {
+          "status": "429",
+          "schema": "ref:Error"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/device-auth/verify",
+      "parameters": null,
+      "request_body": "ref:DeviceAuthVerifyInput",
+      "responses": [
+        {
+          "status": "200",
+          "schema": "ref:DeviceAuthVerifyResponse"
+        },
+        {
+          "status": "400",
+          "schema": "ref:Error"
+        },
+        {
+          "status": "403",
+          "schema": "ref:Error"
+        },
+        {
+          "status": "429",
+          "schema": "ref:AccountLocked"
         }
       ]
     },
@@ -6804,6 +7031,36 @@
     },
     {
       "method": "POST",
+      "path": "/households/{id}/apply-address",
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true
+        }
+      ],
+      "request_body": "ref:ApplyHouseholdAddressInput",
+      "responses": [
+        {
+          "status": "200",
+          "schema": "ref:ApplyHouseholdAddressResponse"
+        },
+        {
+          "status": "400",
+          "schema": "ref:Error"
+        },
+        {
+          "status": "404",
+          "schema": "ref:Error"
+        },
+        {
+          "status": "409",
+          "schema": "ref:Error"
+        }
+      ]
+    },
+    {
+      "method": "POST",
       "path": "/households/{id}/members",
       "parameters": [
         {
@@ -8424,6 +8681,11 @@
         },
         {
           "name": "from",
+          "in": "query",
+          "required": false
+        },
+        {
+          "name": "include",
           "in": "query",
           "required": false
         },
@@ -10919,6 +11181,41 @@
     },
     {
       "method": "GET",
+      "path": "/users/me/birthday-filter",
+      "parameters": null,
+      "responses": [
+        {
+          "status": "200",
+          "schema": "ref:BirthdayFilter"
+        },
+        {
+          "status": "401",
+          "schema": "ref:Error"
+        }
+      ]
+    },
+    {
+      "method": "PUT",
+      "path": "/users/me/birthday-filter",
+      "parameters": null,
+      "request_body": "ref:BirthdayFilter",
+      "responses": [
+        {
+          "status": "200",
+          "schema": "ref:BirthdayFilter"
+        },
+        {
+          "status": "400",
+          "schema": "ref:Error"
+        },
+        {
+          "status": "401",
+          "schema": "ref:Error"
+        }
+      ]
+    },
+    {
+      "method": "GET",
       "path": "/users/me/carddav-sync-scope",
       "parameters": null,
       "responses": [
@@ -12464,7 +12761,12 @@
         {
           "name": "scope",
           "type": "string",
-          "required": false
+          "required": false,
+          "enum": [
+            "full",
+            "carddav",
+            "custom"
+          ]
         },
         {
           "name": "scopes",
@@ -12548,7 +12850,12 @@
         {
           "name": "scope",
           "type": "string",
-          "required": false
+          "required": false,
+          "enum": [
+            "full",
+            "carddav",
+            "custom"
+          ]
         },
         {
           "name": "scopes",
@@ -12583,6 +12890,124 @@
             "relationship",
             "household"
           ]
+        }
+      ]
+    },
+    {
+      "name": "ApplyHouseholdAddressInput",
+      "properties": [
+        {
+          "name": "acknowledge_sensitive",
+          "type": "boolean",
+          "required": false
+        },
+        {
+          "name": "dry_run",
+          "type": "boolean",
+          "required": false
+        },
+        {
+          "name": "member_revisions",
+          "type": "object",
+          "required": false
+        },
+        {
+          "name": "member_vcard_uids",
+          "type": "array\u003cstring\u003e",
+          "required": false
+        },
+        {
+          "name": "mode",
+          "type": "string",
+          "required": false,
+          "enum": [
+            "fill_empty",
+            "replace_home"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ApplyHouseholdAddressMember",
+      "properties": [
+        {
+          "name": "member_vcard_uid",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "outcome",
+          "type": "string",
+          "required": true,
+          "enum": [
+            "added",
+            "replaced",
+            "unchanged",
+            "skipped_has_home",
+            "skipped_stale",
+            "skipped_not_current",
+            "skipped_pet",
+            "failed"
+          ]
+        },
+        {
+          "name": "previous_address",
+          "type": "ref:Address",
+          "required": false
+        },
+        {
+          "name": "reason_code",
+          "type": "string",
+          "required": false
+        },
+        {
+          "name": "revision",
+          "type": "string",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "ApplyHouseholdAddressResponse",
+      "properties": [
+        {
+          "name": "dry_run",
+          "type": "boolean",
+          "required": true
+        },
+        {
+          "name": "members",
+          "type": "array\u003cobject\u003e",
+          "required": true
+        },
+        {
+          "name": "mode",
+          "type": "string",
+          "required": true,
+          "enum": [
+            "fill_empty",
+            "replace_home"
+          ]
+        },
+        {
+          "name": "sensitive_source",
+          "type": "ref:ApplyHouseholdAddressSensitiveSource",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "ApplyHouseholdAddressSensitiveSource",
+      "properties": [
+        {
+          "name": "member_vcard_uids",
+          "type": "array\u003cstring\u003e",
+          "required": true
+        },
+        {
+          "name": "triggered",
+          "type": "boolean",
+          "required": true
         }
       ]
     },
@@ -12660,10 +13085,12 @@
             "reminder",
             "field_definition",
             "share_grant",
+            "contact_share",
             "user",
             "auth",
             "api_token",
-            "feed"
+            "feed",
+            "device_auth"
           ]
         },
         {
@@ -12733,6 +13160,11 @@
       "name": "Birthday",
       "properties": [
         {
+          "name": "age",
+          "type": "integer",
+          "required": false
+        },
+        {
           "name": "birthday",
           "type": "string",
           "required": true
@@ -12743,9 +13175,27 @@
           "required": true
         },
         {
+          "name": "entity_id",
+          "type": "string",
+          "required": false
+        },
+        {
+          "name": "kind",
+          "type": "string",
+          "required": false,
+          "enum": [
+            "pet"
+          ]
+        },
+        {
           "name": "name",
           "type": "string",
           "required": true
+        },
+        {
+          "name": "next_date",
+          "type": "string",
+          "required": false
         },
         {
           "name": "photo_thumbnail",
@@ -12757,7 +13207,28 @@
           "type": "string",
           "required": true,
           "enum": [
-            "contact"
+            "contact",
+            "pet"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "BirthdayFilter",
+      "properties": [
+        {
+          "name": "circle_ids",
+          "type": "array\u003cstring\u003e",
+          "required": true
+        },
+        {
+          "name": "mode",
+          "type": "string",
+          "required": true,
+          "enum": [
+            "all",
+            "include",
+            "exclude"
           ]
         }
       ]
@@ -13331,6 +13802,11 @@
         {
           "name": "terminal_reason",
           "type": "string",
+          "required": false
+        },
+        {
+          "name": "terminal_reason_params",
+          "type": "object",
           "required": false
         },
         {
@@ -15052,97 +15528,107 @@
         {
           "name": "activities",
           "type": "integer",
-          "required": false
+          "required": true
         },
         {
           "name": "attachments",
           "type": "integer",
-          "required": false
+          "required": true
         },
         {
           "name": "cadence_policies",
           "type": "integer",
-          "required": false
+          "required": true
         },
         {
           "name": "circle_memberships",
           "type": "integer",
-          "required": false
+          "required": true
         },
         {
           "name": "contact_sync_links",
           "type": "integer",
-          "required": false
+          "required": true
+        },
+        {
+          "name": "conversation_agenda_items",
+          "type": "integer",
+          "required": true
         },
         {
           "name": "data_decay_policies",
           "type": "integer",
-          "required": false
+          "required": true
         },
         {
           "name": "external_activities",
           "type": "integer",
-          "required": false
+          "required": true
         },
         {
           "name": "external_identities",
           "type": "integer",
-          "required": false
+          "required": true
         },
         {
           "name": "field_values",
           "type": "integer",
-          "required": false
+          "required": true
+        },
+        {
+          "name": "gift_items",
+          "type": "integer",
+          "required": true
         },
         {
           "name": "household_memberships",
           "type": "integer",
-          "required": false
+          "required": true
         },
         {
           "name": "life_event_references",
           "type": "integer",
-          "required": false
+          "required": true
         },
         {
           "name": "life_events",
           "type": "integer",
-          "required": false
+          "required": true
         },
         {
           "name": "notes",
           "type": "integer",
-          "required": false
+          "required": true
         },
         {
           "name": "preferences",
           "type": "integer",
-          "required": false
+          "required": true
         },
         {
           "name": "reach_out_suggestions",
           "type": "integer",
-          "required": false
+          "required": true
         },
         {
           "name": "relationship_edges",
           "type": "integer",
-          "required": false
+          "required": true
         },
         {
           "name": "reminder_completions",
           "type": "integer",
-          "required": false
+          "required": true
         },
         {
           "name": "reminders",
           "type": "integer",
-          "required": false
+          "required": true
         },
         {
           "name": "tags",
           "type": "integer",
-          "required": false
+          "required": true
         }
       ]
     },
@@ -15152,22 +15638,22 @@
         {
           "name": "field",
           "type": "string",
-          "required": false
+          "required": true
         },
         {
           "name": "keeper_value",
           "type": "string",
-          "required": false
+          "required": true
         },
         {
           "name": "label",
           "type": "string",
-          "required": false
+          "required": true
         },
         {
           "name": "loser_value",
           "type": "string",
-          "required": false
+          "required": true
         }
       ]
     },
@@ -15177,22 +15663,22 @@
         {
           "name": "association_counts",
           "type": "ref:ContactMergeAssociationCounts",
-          "required": false
+          "required": true
         },
         {
           "name": "keep_id",
           "type": "integer",
-          "required": false
+          "required": true
         },
         {
           "name": "merge_id",
           "type": "integer",
-          "required": false
+          "required": true
         },
         {
           "name": "resolution",
           "type": "ref:ContactMergeResolution",
-          "required": false
+          "required": true
         }
       ]
     },
@@ -15222,47 +15708,47 @@
         {
           "name": "addresses",
           "type": "array\u003cobject\u003e",
-          "required": false
+          "required": true
         },
         {
           "name": "circles",
           "type": "array\u003cstring\u003e",
-          "required": false
+          "required": true
         },
         {
           "name": "conflicts",
           "type": "array\u003cobject\u003e",
-          "required": false
+          "required": true
         },
         {
           "name": "emails",
           "type": "array\u003cobject\u003e",
-          "required": false
+          "required": true
         },
         {
           "name": "field_value_conflicts",
           "type": "array\u003cobject\u003e",
-          "required": false
+          "required": true
         },
         {
           "name": "impps",
           "type": "array\u003cobject\u003e",
-          "required": false
+          "required": true
         },
         {
           "name": "phones",
           "type": "array\u003cobject\u003e",
-          "required": false
+          "required": true
         },
         {
           "name": "resolved_scalars",
           "type": "object",
-          "required": false
+          "required": true
         },
         {
           "name": "urls",
           "type": "array\u003cobject\u003e",
-          "required": false
+          "required": true
         }
       ]
     },
@@ -15918,22 +16404,22 @@
         {
           "name": "contact_display_name",
           "type": "string",
-          "required": false
+          "required": true
         },
         {
           "name": "created_at",
           "type": "string",
-          "required": false
+          "required": true
         },
         {
           "name": "from_user_id",
           "type": "integer",
-          "required": false
+          "required": true
         },
         {
           "name": "id",
           "type": "string",
-          "required": false
+          "required": true
         },
         {
           "name": "responded_at",
@@ -15943,7 +16429,7 @@
         {
           "name": "status",
           "type": "string",
-          "required": false,
+          "required": true,
           "enum": [
             "pending",
             "accepted",
@@ -15953,12 +16439,12 @@
         {
           "name": "to_user_id",
           "type": "integer",
-          "required": false
+          "required": true
         },
         {
           "name": "updated_at",
           "type": "string",
-          "required": false
+          "required": true
         }
       ]
     },
@@ -15993,27 +16479,27 @@
         {
           "name": "contact_shares",
           "type": "array\u003cobject\u003e",
-          "required": false
+          "required": true
         },
         {
           "name": "limit",
           "type": "integer",
-          "required": false
+          "required": true
         },
         {
           "name": "next_cursor",
           "type": "string",
-          "required": false
+          "required": true
         },
         {
           "name": "total",
           "type": "integer",
-          "required": false
+          "required": true
         },
         {
           "name": "usernames",
           "type": "object",
-          "required": false
+          "required": true
         }
       ]
     },
@@ -16143,6 +16629,11 @@
         {
           "name": "terminal_reason",
           "type": "string",
+          "required": false
+        },
+        {
+          "name": "terminal_reason_params",
+          "type": "object",
           "required": false
         },
         {
@@ -17248,6 +17739,256 @@
       ]
     },
     {
+      "name": "DeviceAuthApproveInput",
+      "properties": [
+        {
+          "name": "code",
+          "type": "string",
+          "required": false
+        },
+        {
+          "name": "current_password",
+          "type": "string",
+          "required": false
+        },
+        {
+          "name": "decision",
+          "type": "string",
+          "required": true,
+          "enum": [
+            "approve",
+            "deny"
+          ]
+        },
+        {
+          "name": "user_code",
+          "type": "string",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "DeviceAuthApproveResponse",
+      "properties": [
+        {
+          "name": "name",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "status",
+          "type": "string",
+          "required": true,
+          "enum": [
+            "approved",
+            "denied"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "DeviceAuthOAuthError",
+      "properties": [
+        {
+          "name": "error",
+          "type": "string",
+          "required": true,
+          "enum": [
+            "invalid_request",
+            "invalid_client",
+            "invalid_scope",
+            "unsupported_grant_type",
+            "invalid_grant",
+            "authorization_pending",
+            "slow_down",
+            "access_denied",
+            "expired_token"
+          ]
+        },
+        {
+          "name": "error_description",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "reason_code",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "reason_params",
+          "type": "object",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "DeviceAuthStartInput",
+      "properties": [
+        {
+          "name": "client_id",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "client_secret",
+          "type": "string",
+          "required": false
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "required": false
+        },
+        {
+          "name": "scope",
+          "type": "string",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "DeviceAuthStartResponse",
+      "properties": [
+        {
+          "name": "device_code",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "expires_in",
+          "type": "integer",
+          "required": true
+        },
+        {
+          "name": "interval",
+          "type": "integer",
+          "required": true
+        },
+        {
+          "name": "user_code",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "verification_uri",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "verification_uri_complete",
+          "type": "string",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "DeviceAuthTokenInput",
+      "properties": [
+        {
+          "name": "client_id",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "client_secret",
+          "type": "string",
+          "required": false
+        },
+        {
+          "name": "device_code",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "grant_type",
+          "type": "string",
+          "required": true,
+          "enum": [
+            "urn:ietf:params:oauth:grant-type:device_code"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "DeviceAuthTokenResponse",
+      "properties": [
+        {
+          "name": "access_token",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "expires_in",
+          "type": "integer",
+          "required": true
+        },
+        {
+          "name": "scope",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "scopes",
+          "type": "array\u003cstring\u003e",
+          "required": true
+        },
+        {
+          "name": "token_id",
+          "type": "integer",
+          "required": true
+        },
+        {
+          "name": "token_type",
+          "type": "string",
+          "required": true,
+          "enum": [
+            "Bearer"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "DeviceAuthVerifyInput",
+      "properties": [
+        {
+          "name": "user_code",
+          "type": "string",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "DeviceAuthVerifyResponse",
+      "properties": [
+        {
+          "name": "client_id",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "created_at",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "expires_at",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "scopes",
+          "type": "array\u003cstring\u003e",
+          "required": true
+        }
+      ]
+    },
+    {
       "name": "DeviceGrantCreateResponse",
       "properties": [
         {
@@ -17285,6 +18026,16 @@
     {
       "name": "DeviceGrantInput",
       "properties": [
+        {
+          "name": "code",
+          "type": "string",
+          "required": false
+        },
+        {
+          "name": "current_password",
+          "type": "string",
+          "required": false
+        },
         {
           "name": "label",
           "type": "string",
@@ -19664,7 +20415,7 @@
         {
           "name": "depth",
           "type": "integer",
-          "required": false
+          "required": true
         },
         {
           "name": "health_band",
@@ -19684,17 +20435,22 @@
         {
           "name": "steps",
           "type": "array\u003cobject\u003e",
-          "required": false
+          "required": true
+        },
+        {
+          "name": "target_id",
+          "type": "integer",
+          "required": true
         },
         {
           "name": "target_name",
           "type": "string",
-          "required": false
+          "required": true
         },
         {
           "name": "target_vcard_uid",
           "type": "string",
-          "required": false
+          "required": true
         }
       ]
     },
@@ -19702,19 +20458,24 @@
       "name": "GraphChainStep",
       "properties": [
         {
+          "name": "contact_id",
+          "type": "integer",
+          "required": true
+        },
+        {
           "name": "contact_name",
           "type": "string",
-          "required": false
+          "required": true
         },
         {
           "name": "contact_vcard_uid",
           "type": "string",
-          "required": false
+          "required": true
         },
         {
           "name": "relation",
           "type": "string",
-          "required": false
+          "required": true
         }
       ]
     },
@@ -19724,22 +20485,22 @@
         {
           "name": "chains",
           "type": "array\u003cobject\u003e",
-          "required": false
+          "required": true
         },
         {
           "name": "depth",
           "type": "integer",
-          "required": false
+          "required": true
         },
         {
           "name": "from_name",
           "type": "string",
-          "required": false
+          "required": true
         },
         {
           "name": "from_vcard_uid",
           "type": "string",
-          "required": false
+          "required": true
         }
       ]
     },
@@ -23014,14 +23775,19 @@
       "name": "NotificationChannelHealth",
       "properties": [
         {
+          "name": "apns_configured",
+          "type": "boolean",
+          "required": true
+        },
+        {
           "name": "attempted_count",
           "type": "integer",
-          "required": false
+          "required": true
         },
         {
           "name": "channel",
           "type": "string",
-          "required": false,
+          "required": true,
           "enum": [
             "email",
             "ntfy",
@@ -23032,68 +23798,73 @@
         {
           "name": "configured",
           "type": "boolean",
-          "required": false
+          "required": true
         },
         {
           "name": "consecutive_failures",
           "type": "integer",
-          "required": false
+          "required": true
         },
         {
           "name": "delivered_count",
           "type": "integer",
-          "required": false
+          "required": true
         },
         {
           "name": "device_count",
           "type": "integer",
-          "required": false
+          "required": true
         },
         {
           "name": "enabled_user_count",
           "type": "integer",
-          "required": false
+          "required": true
         },
         {
           "name": "fcm_configured",
           "type": "boolean",
-          "required": false
+          "required": true
         },
         {
           "name": "last_attempt_at",
           "type": "string",
-          "required": false
+          "required": true
         },
         {
           "name": "last_error",
           "type": "string",
-          "required": false
+          "required": true
         },
         {
           "name": "last_failed_at",
           "type": "string",
-          "required": false
+          "required": true
         },
         {
           "name": "last_sent_at",
           "type": "string",
-          "required": false
+          "required": true
         },
         {
           "name": "reachable",
           "type": "boolean",
-          "required": false
+          "required": true
         },
         {
           "name": "status",
           "type": "string",
-          "required": false,
+          "required": true,
           "enum": [
             "unconfigured",
             "no_devices",
             "healthy",
             "failing"
           ]
+        },
+        {
+          "name": "undeliverable_device_count",
+          "type": "integer",
+          "required": true
         }
       ]
     },
@@ -23292,7 +24063,8 @@
           "required": true,
           "enum": [
             "web",
-            "fcm"
+            "fcm",
+            "apns"
           ]
         },
         {
@@ -23329,6 +24101,46 @@
             "failing",
             "disabled"
           ]
+        }
+      ]
+    },
+    {
+      "name": "OAuthAuthorizationServerMetadata",
+      "properties": [
+        {
+          "name": "device_authorization_endpoint",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "grant_types_supported",
+          "type": "array\u003cstring\u003e",
+          "required": true
+        },
+        {
+          "name": "issuer",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "response_types_supported",
+          "type": "array\u003cstring\u003e",
+          "required": true
+        },
+        {
+          "name": "scopes_supported",
+          "type": "array\u003cstring\u003e",
+          "required": true
+        },
+        {
+          "name": "token_endpoint",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "token_endpoint_auth_methods_supported",
+          "type": "array\u003cstring\u003e",
+          "required": true
         }
       ]
     },
@@ -23425,6 +24237,11 @@
     {
       "name": "OccasionEvent",
       "properties": [
+        {
+          "name": "attendees",
+          "type": "array\u003cobject\u003e",
+          "required": false
+        },
         {
           "name": "created_at",
           "type": "string",
@@ -24630,7 +25447,8 @@
           "required": false,
           "enum": [
             "web",
-            "fcm"
+            "fcm",
+            "apns"
           ]
         }
       ]
@@ -25133,6 +25951,142 @@
       ]
     },
     {
+      "name": "SavedContactView",
+      "properties": [
+        {
+          "name": "circle_id",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "circle_name",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "created_at",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "favorites",
+          "type": "boolean",
+          "required": true
+        },
+        {
+          "name": "has_contact_info",
+          "type": "boolean",
+          "required": true
+        },
+        {
+          "name": "id",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "include_archived",
+          "type": "boolean",
+          "required": true
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "order",
+          "type": "string",
+          "required": true,
+          "enum": [
+            "asc",
+            "desc"
+          ]
+        },
+        {
+          "name": "search",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "sort",
+          "type": "string",
+          "required": true,
+          "enum": [
+            "name",
+            "updated_at"
+          ]
+        },
+        {
+          "name": "updated_at",
+          "type": "string",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "SavedContactViewInput",
+      "properties": [
+        {
+          "name": "circle_id",
+          "type": "string",
+          "required": false
+        },
+        {
+          "name": "favorites",
+          "type": "boolean",
+          "required": false
+        },
+        {
+          "name": "has_contact_info",
+          "type": "boolean",
+          "required": false
+        },
+        {
+          "name": "include_archived",
+          "type": "boolean",
+          "required": false
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "order",
+          "type": "string",
+          "required": true,
+          "enum": [
+            "asc",
+            "desc"
+          ]
+        },
+        {
+          "name": "search",
+          "type": "string",
+          "required": false
+        },
+        {
+          "name": "sort",
+          "type": "string",
+          "required": true,
+          "enum": [
+            "name",
+            "updated_at"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "SavedContactViewRenameInput",
+      "properties": [
+        {
+          "name": "name",
+          "type": "string",
+          "required": true
+        }
+      ]
+    },
+    {
       "name": "SeafileConfigInput",
       "properties": [
         {
@@ -25293,12 +26247,12 @@
         {
           "name": "archived",
           "type": "boolean",
-          "required": false
+          "required": true
         },
         {
           "name": "birthday",
           "type": "string",
-          "required": false
+          "required": true
         },
         {
           "name": "excerpt",
@@ -25308,22 +26262,22 @@
         {
           "name": "firstname",
           "type": "string",
-          "required": false
+          "required": true
         },
         {
           "name": "fn",
           "type": "string",
-          "required": false
+          "required": true
         },
         {
           "name": "id",
           "type": "integer",
-          "required": false
+          "required": true
         },
         {
           "name": "lastname",
           "type": "string",
-          "required": false
+          "required": true
         },
         {
           "name": "matched_field",
@@ -25347,17 +26301,17 @@
         {
           "name": "nickname",
           "type": "string",
-          "required": false
+          "required": true
         },
         {
           "name": "org",
           "type": "string",
-          "required": false
+          "required": true
         },
         {
           "name": "photo",
           "type": "string",
-          "required": false
+          "required": true
         },
         {
           "name": "photo_thumbnail",
@@ -25367,12 +26321,12 @@
         {
           "name": "primary_email",
           "type": "string",
-          "required": false
+          "required": true
         },
         {
           "name": "primary_phone",
           "type": "string",
-          "required": false
+          "required": true
         },
         {
           "name": "snippet",
@@ -25382,7 +26336,7 @@
         {
           "name": "uid",
           "type": "string",
-          "required": false
+          "required": true
         }
       ]
     },
@@ -26056,17 +27010,17 @@
         {
           "name": "component",
           "type": "string",
-          "required": false
+          "required": true
         },
         {
           "name": "correlation_id",
           "type": "string",
-          "required": false
+          "required": true
         },
         {
           "name": "created_at",
           "type": "string",
-          "required": false
+          "required": true
         },
         {
           "name": "detail",
@@ -26086,7 +27040,7 @@
         {
           "name": "event_type",
           "type": "string",
-          "required": false,
+          "required": true,
           "enum": [
             "application_started",
             "application_stopped",
@@ -26110,12 +27064,12 @@
         {
           "name": "id",
           "type": "integer",
-          "required": false
+          "required": true
         },
         {
           "name": "occurred_at",
           "type": "string",
-          "required": false
+          "required": true
         },
         {
           "name": "operation",
@@ -26135,7 +27089,7 @@
         {
           "name": "severity",
           "type": "string",
-          "required": false,
+          "required": true,
           "enum": [
             "info",
             "warn",
@@ -26701,7 +27655,8 @@
             "de",
             "it",
             "es",
-            "fr"
+            "fr",
+            "nl"
           ]
         }
       ]
@@ -26771,7 +27726,8 @@
             "de",
             "it",
             "es",
-            "fr"
+            "fr",
+            "nl"
           ]
         },
         {
@@ -26886,6 +27842,11 @@
         },
         {
           "name": "code",
+          "type": "string",
+          "required": false
+        },
+        {
+          "name": "current_password",
           "type": "string",
           "required": false
         },

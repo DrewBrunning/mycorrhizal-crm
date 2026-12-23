@@ -1,0 +1,1 @@
+- **Accented names now sort alphabetically** ([#3836](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3836)): contacts like "Ågren", "Östberg" or "Élise" are listed next to "Agren", "Ostberg" and "Elise" when sorted by name, instead of after "Z". Existing contacts are re-ordered automatically on upgrade; displayed names are unchanged.

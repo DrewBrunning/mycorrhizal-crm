@@ -56,6 +56,35 @@ class SessionExpiryWiringTest {
         assertEquals("https://crm.example.com", manager.serverUrl())
     }
 
+    // Issue #3453: an expiry is not a hand-over of the device, so the outbox is retained;
+    // an explicit sign-out (plain clearSession) is unchanged.
+    @Test
+    fun `a session-expiry signal retains the outbox through the cleaner`() = runTest {
+        val notifier = SessionExpiryNotifier()
+        val cleaner = KeepingRecordingCleaner()
+        val manager = DefaultSessionManager(FakeTokenStorage(), FakeSessionPrefsStorage(), cleaner)
+        manager.setSession("https://crm.example.com", "jwt-1", SessionState(userId = 7))
+
+        SessionExpiryWiring(notifier, manager).start(this)
+        notifier.onSessionExpired()
+        advanceUntilIdle()
+
+        assertEquals(1, cleaner.keepingCount)
+        assertEquals(0, cleaner.clearCount)
+    }
+
+    private class KeepingRecordingCleaner : SessionDataCleaner {
+        var clearCount = 0
+        var keepingCount = 0
+        override suspend fun clear() {
+            clearCount++
+        }
+
+        override suspend fun clearKeepingOutbox() {
+            keepingCount++
+        }
+    }
+
     @Test
     fun `a signal with no active session is a harmless no-op`() = runTest {
         val notifier = SessionExpiryNotifier()
@@ -320,6 +349,10 @@ class SessionExpiryWiringTest {
     private class RecordingCleaner : SessionDataCleaner {
         var clearCount = 0
         override suspend fun clear() {
+            clearCount++
+        }
+
+        override suspend fun clearKeepingOutbox() {
             clearCount++
         }
     }

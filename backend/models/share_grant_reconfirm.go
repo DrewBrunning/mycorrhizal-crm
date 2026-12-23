@@ -132,7 +132,10 @@ func reclassified(oldS, newS string) bool {
 
 func (r *RelationshipEdge) BeforeSave(tx *gorm.DB) (err error) {
 	r.priorSensitivity, err = priorSensitivity(tx, r.UserID, "relationship_edges", r.ID)
-	return err
+	if err != nil {
+		return err
+	}
+	return r.capturePriorProjection(tx)
 }
 
 func (r *RelationshipEdge) AfterSave(tx *gorm.DB) error {

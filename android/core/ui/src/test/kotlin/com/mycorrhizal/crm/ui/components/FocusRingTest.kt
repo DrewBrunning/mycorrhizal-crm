@@ -1,6 +1,7 @@
 package com.mycorrhizal.crm.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
@@ -8,6 +9,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -115,6 +119,119 @@ class FocusRingTest {
             "expected ring pixels around ${bounds.width}px-wide button, found $pixels",
             pixels >= 2 * bounds.width.roundToInt()
         )
+    }
+
+    @Test
+    fun `keyboard focus draws the ring on a clickable Text when focusRing comes first`() {
+        composeTestRule.setContent {
+            inputModeManager = LocalInputModeManager.current
+            MycorrhizalTheme(themeId = "mycorrhizal") {
+                Box(Modifier.background(MaterialTheme.colorScheme.background).padding(24.dp)) {
+                    Text("Save", Modifier.focusRing().clickable {}.padding(16.dp))
+                }
+            }
+        }
+        assertEquals("no ring before focus", 0, ringPixels("mycorrhizal"))
+        keyboardFocus()
+        val width = button().fetchSemanticsNode().boundsInRoot.width.roundToInt()
+        val pixels = ringPixels("mycorrhizal")
+        assertTrue("expected a ring around the text, found $pixels", pixels >= 2 * width)
+    }
+
+    @Test
+    fun `focusing a button inside a clickable card rings only the button`() {
+        composeTestRule.setContent {
+            inputModeManager = LocalInputModeManager.current
+            MycorrhizalTheme(themeId = "mycorrhizal") {
+                Box(Modifier.background(MaterialTheme.colorScheme.background).padding(24.dp)) {
+                    Box(Modifier.testTag(TARGET).focusRing().clickable {}.padding(24.dp)) {
+                        Button(onClick = {}, modifier = Modifier.focusRing()) { Text("Save") }
+                    }
+                }
+            }
+        }
+        keyboardFocus()
+        val card = composeTestRule.onNodeWithTag(TARGET).fetchSemanticsNode().boundsInRoot
+        val bandPx = with(composeTestRule.density) { BAND.toPx() }
+        val image = composeTestRule.onRoot().captureToImage()
+        assertTrue("the button has its ring", ringPixels("mycorrhizal") > 0)
+        assertEquals(
+            "the card around it has none",
+            0,
+            PixelProbe.countInBand(image, card, bandPx, ringColor("mycorrhizal"))
+        )
+    }
+
+    /** Ring pixels in a [BAND] outside each side of the target, and just inside its top edge. */
+    private fun placedRing(placement: FocusRingPlacement): Map<String, Boolean> {
+        composeTestRule.setContent {
+            inputModeManager = LocalInputModeManager.current
+            MycorrhizalTheme(themeId = "mycorrhizal") {
+                Box(Modifier.background(MaterialTheme.colorScheme.background).padding(24.dp)) {
+                    Text("Save", Modifier.focusRing(placement = placement).clickable {}.size(96.dp))
+                }
+            }
+        }
+        keyboardFocus()
+        val b = button().fetchSemanticsNode().boundsInRoot
+        val map = composeTestRule.onRoot().captureToImage().toPixelMap()
+        fun ringAt(dx: Int, dy: Int, distance: Int): Boolean {
+            val x = (if (dx < 0) b.left else b.right - 1).toInt() + dx * distance
+            val y = (if (dy < 0) b.top else b.bottom - 1).toInt() + dy * distance
+            return PixelProbe.matches(
+                map[if (dx == 0) b.center.x.toInt() else x, if (dy == 0) b.center.y.toInt() else y],
+                ringColor("mycorrhizal")
+            )
+        }
+        // xxhdpi: the outside band is 6..12px out, the inside one 0..6px in; sample the middles.
+        return mapOf(
+            "left out" to ringAt(-1, 0, 9),
+            "right out" to ringAt(1, 0, 9),
+            "top out" to ringAt(0, -1, 9),
+            "bottom out" to ringAt(0, 1, 9),
+            "left in" to ringAt(-1, 0, -3),
+            "right in" to ringAt(1, 0, -3),
+            "top in" to ringAt(0, -1, -3),
+            "bottom in" to ringAt(0, 1, -3)
+        )
+    }
+
+    private fun Map<String, Boolean>.drawn() = filterValues { it }.keys
+
+    @Test
+    fun `the default placement draws outside the element`() = assertEquals(
+        setOf("left out", "right out", "top out", "bottom out"),
+        placedRing(FocusRingPlacement.Outside).drawn()
+    )
+
+    @Test
+    fun `the inside placement stays within the element`() = assertEquals(
+        setOf("left in", "right in", "top in", "bottom in"),
+        placedRing(FocusRingPlacement.Inside).drawn()
+    )
+
+    @Test
+    fun `the row placement is outside at the sides and inside at the top and bottom`() =
+        assertEquals(
+            setOf("left out", "right out", "top in", "bottom in"),
+            placedRing(FocusRingPlacement.Row).drawn()
+        )
+
+    @Test
+    fun `a focused element redraws its ring when the placement changes`() {
+        var placement by mutableStateOf(FocusRingPlacement.Inside)
+        composeTestRule.setContent {
+            inputModeManager = LocalInputModeManager.current
+            MycorrhizalTheme(themeId = "mycorrhizal") {
+                Box(Modifier.background(MaterialTheme.colorScheme.background).padding(24.dp)) {
+                    Text("Save", Modifier.focusRing(placement = placement).clickable {}.size(96.dp))
+                }
+            }
+        }
+        keyboardFocus()
+        assertEquals("inside: nothing around it", 0, ringPixels("mycorrhizal"))
+        composeTestRule.runOnIdle { placement = FocusRingPlacement.Outside }
+        assertTrue("outside: a ring around it", ringPixels("mycorrhizal") > 0)
     }
 
     @Test

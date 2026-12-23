@@ -172,6 +172,9 @@ func TestGetGraph_EgoNetworkSkipsHiddenContacts(t *testing.T) {
 	require.NoError(t, db.Create(&act).Error)
 	require.NoError(t, db.Model(&act).Association("Contacts").Append(&friend, &deleted))
 
+	// The edges above bumped the endpoints' revision (#3447); reload before the
+	// revision-CAS write so the struct is not stale.
+	require.NoError(t, db.First(&archived, archived.ID).Error)
 	require.NoError(t, db.Model(&archived).Update("archived", true).Error)
 	// A bare soft delete (no cascade) leaves the edges and the activity link
 	// in place -- the graph must not lean on the cascade to hide them.

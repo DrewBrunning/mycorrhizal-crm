@@ -1,6 +1,7 @@
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { type DuplicatePair, dismissDuplicatePair, getDuplicatePairs } from '../api/duplicates';
+import { silenceAppConsoleErrors } from '../testSupport/consoleErrors';
 import { UserFacingError } from '../utils/userFacingError';
 import { useDuplicatePairs } from './useDuplicatePairs';
 
@@ -16,7 +17,7 @@ vi.mock('../api/duplicates', async (importOriginal) => {
 });
 
 beforeEach(() => {
-  vi.spyOn(console, 'error').mockImplementation(() => {});
+  silenceAppConsoleErrors();
   vi.mocked(getDuplicatePairs).mockReset();
   vi.mocked(dismissDuplicatePair).mockReset();
 });

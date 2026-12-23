@@ -30,6 +30,19 @@ describe('extractDetailMessage', () => {
   test('ignores empty strings and non-string values', () => {
     expect(extractDetailMessage({ a: '', b: 42, c: { nested: true } })).toBeNull();
   });
+
+  test('a whitespace-only reason falls back to the remaining details (#3468)', () => {
+    expect(extractDetailMessage({ reason: '  ', email: 'Email taken' })).toBe('Email taken');
+    expect(extractDetailMessage({ reason: '  ' })).toBeNull();
+  });
+
+  test('trims a detail value (#3468)', () => {
+    expect(extractDetailMessage({ detail: '  x  ' })).toBe('x');
+  });
+
+  test('drops blank entries from an array (#3468)', () => {
+    expect(extractDetailMessage({ fields: ['', '  ', 'a'] })).toBe('a');
+  });
 });
 
 describe('handleResponse', () => {
@@ -115,6 +128,22 @@ describe('handleResponse', () => {
         'fallback',
       ),
     ).rejects.toThrow('Too many failed verification attempts. Please try again later.');
+  });
+
+  test('trims a 429 lockout message and falls through when it is blank (#3468)', async () => {
+    await expect(
+      handleResponse(
+        jsonResponse({ error: 'Account temporarily locked', message: '  wait  ' }, 429),
+        'fallback',
+      ),
+    ).rejects.toThrow('wait');
+
+    await expect(
+      handleResponse(
+        jsonResponse({ error: 'Account temporarily locked', message: '   ' }, 429),
+        'fallback',
+      ),
+    ).rejects.toThrow('Account temporarily locked');
   });
 
   test('uses a plain-text error body as the message', async () => {

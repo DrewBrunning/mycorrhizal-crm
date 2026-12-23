@@ -139,7 +139,7 @@ internal fun Project.configureDetekt() {
         // Issue #1908: Compose correctness rules (modifier placement/root,
         // remember-less state, unstable params, ViewModel forwarding, ...),
         // which neither detekt's defaults nor Android Lint understand. The
-        // 0.6.3+ artifact is built against detekt 2.0.0-alpha.6 (the pinned
+        // 0.6.10 artifact is built against detekt 2.0.0-alpha.7 (the pinned
         // version), so it shares this task/config/report and adds no CI step.
         "detektPlugins"(libs("compose-rules-detekt"))
     }

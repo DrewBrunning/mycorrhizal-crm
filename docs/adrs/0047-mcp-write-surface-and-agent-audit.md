@@ -1,6 +1,6 @@
 # ADR 0047: MCP write surface and agent audit
 
-- **Status:** proposed
+- **Status:** accepted — shipped in v1.9.0 (#3152; the MCP write surface and agent audit).
 - **Date:** 2026-12-07
 - **Decides:** issue #3152 Phase 0 (the MCP contract). Phase 1 is the correspondence test; Phase 2 is the
   call history; Phase 3 is the write surface below. Phase 4 (`QUERY`) is deferred to #3161; Phase 5
@@ -145,6 +145,16 @@ rule applies here as much as it does to #3150.
   the web/REST surface with explicit sensitive access. This is a deliberate limitation: it removes
   the "blind assistant erased a secret" failure without requiring the assistant to see every secret
   just to update a phone number.
+
+This preservation is intentionally **separate** from CardDAV PUT's
+(`models.PreserveSensitiveAddresses` and `models.MergePersonalInfoFromRemote`), which also serves the
+subscription sync. The policies differ because the callers differ: a DAV client never saw a hidden
+element, so on an id match the server copy wins; an MCP caller may have read with `include_sensitive`,
+so on an id match the caller's copy wins. ID-less matching also differs (CardDAV: normalized address
+line, and kind+value for personalInfo; MCP: full component list for addresses, no personalInfo
+fallback). Merging the helpers would change one surface's behaviour, so they stay apart.
+`controllers/sensitive_preservation_equivalence_test.go` (#3715) drives both surfaces end to end and
+guards the outcomes they must share; each helper's doc comment states its own policy.
 
 Notes and activities have no sensitivity tiers today. If they gain one, the same rule applies: an
 update must preserve hidden elements rather than treat absence as deletion.

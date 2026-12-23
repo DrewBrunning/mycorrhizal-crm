@@ -94,6 +94,15 @@ permanent failure it enters the terminal state, **frozen at first entry** (`Term
 it** — that is the recovery signal, and it flips `ComputeSubsystemHealth` `failing`→`healthy`,
 closing the incident for #428.
 
+**Amendment (issue #3451): the `redirected` reason.** A DAV server that answers a REPORT/PROPFIND/PUT
+with 301/302/303 would, under Go's default policy, have the request rewritten into a GET and fail as
+"unreachable". The sync clients now stop with a typed `services.ErrDAVRedirect` instead, and
+`classifySyncFailure` returns `"redirected"` — a sync-specific reason outside the seven `FailureMode`
+slugs (like webhooks' `client-error`): the URL the user gave has moved, and editing it is the fix. The
+new address travels as `terminal_reason_params` (`{"url": ...}`; migration `000104` adds the column to
+both subscription tables), and `AdvanceForRun` takes the params next to the reason. 307/308 keep the
+method and are followed; `Authorization` is only forwarded to the same hostname.
+
 - `SyncAllCalendars` (the only scheduled sync — CardDAV contact sync is user-triggered) filters
   `terminal_failure_at IS NULL`: a terminal subscription is **not attempted**. An unbounded hourly
   retry against a permanently broken remote is a self-inflicted denial of service, on them and on our

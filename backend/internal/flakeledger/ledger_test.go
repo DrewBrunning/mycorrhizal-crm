@@ -239,7 +239,7 @@ func TestLoadRunsEndToEnd(t *testing.T) {
 	if s["go/core"]["p.TestA"] != PassedOnRetry || s["go/core"]["p.TestB"] != Passed {
 		t.Errorf("go/core: %v", s["go/core"])
 	}
-	if s["playwright/e2e"]["credentialStorage.spec.ts > flaky one [chromium]"] != PassedOnRetry {
+	if s["playwright/e2e"]["credentialStorage.spec.ts > sharing > flaky one [chromium]"] != PassedOnRetry {
 		t.Errorf("playwright: %v", s["playwright/e2e"])
 	}
 	if s["android/api35"]["a.T1"] != PassedOnRetry || s["android/api35"]["a.T2"] != Passed {

@@ -2,7 +2,6 @@ package services
 
 import (
 	"fmt"
-	"math"
 	"mycorrhizal/config"
 	"mycorrhizal/logger"
 	"mycorrhizal/models"
@@ -54,20 +53,20 @@ func (h CadenceHealth) withAmbient(reason string) CadenceHealth {
 }
 
 // calendarDaysBetween counts whole calendar days from a to b (negative when
-// b precedes a), normalizing both to local midnight in a's location. Rounding
-// the elapsed-hours/24 guards the DST boundary, where two local midnights are
-// 23 or 25 absolute hours apart and truncation would silently drop a day —
-// the same "overdue near midnight" off-by-one the ticket warns about
-// (DaysUntilBirthday solves the adjacent problem; this is its DST-hardened
-// sibling for arbitrary dates, including the Dec 31 → Jan 1 wrap via
-// AddDate).
+// b precedes a), comparing each argument's own calendar date (its Date() in
+// its own location). The difference is taken between the two dates as UTC
+// civil days, so it is exact regardless of DST: two local midnights can be 23
+// or 25 absolute hours apart, and a zone can skip a whole calendar day
+// (Pacific/Apia lost 30 Dec 2011, leaving 29 -> 31 Dec only 24h apart but two
+// calendar days). Rounding elapsed hours, as this once did, miscounted that
+// case (issue #3450); this is the DST-hardened sibling of DaysUntilBirthday
+// for arbitrary dates, including the Dec 31 -> Jan 1 wrap.
 func calendarDaysBetween(a, b time.Time) int {
-	loc := a.Location()
 	ay, am, ad := a.Date()
 	by, bm, bd := b.Date()
-	aMid := time.Date(ay, am, ad, 0, 0, 0, 0, loc)
-	bMid := time.Date(by, bm, bd, 0, 0, 0, 0, loc)
-	return int(math.Round(bMid.Sub(aMid).Hours() / 24))
+	aDay := time.Date(ay, am, ad, 0, 0, 0, 0, time.UTC)
+	bDay := time.Date(by, bm, bd, 0, 0, 0, 0, time.UTC)
+	return int(bDay.Sub(aDay).Hours() / 24)
 }
 
 // lastQualifyingInteraction returns the date of the most recent activity for

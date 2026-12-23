@@ -8,6 +8,7 @@ import {
   type OccasionObligationInput,
   updateOccasionObligation,
 } from '../api/occasionObligations';
+import { silenceAppConsoleErrors } from '../testSupport/consoleErrors';
 import { UserFacingError } from '../utils/userFacingError';
 import { useOccasionObligations } from './useOccasionObligations';
 
@@ -29,7 +30,7 @@ vi.mock('../api/occasionObligations', async (importOriginal) => {
 });
 
 beforeEach(() => {
-  vi.spyOn(console, 'error').mockImplementation(() => {});
+  silenceAppConsoleErrors();
   vi.mocked(getOccasionObligations).mockReset();
   vi.mocked(createOccasionObligation).mockReset();
   vi.mocked(updateOccasionObligation).mockReset();

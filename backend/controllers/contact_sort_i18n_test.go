@@ -53,7 +53,7 @@ func TestGetContacts_NameSortsTheInternationalFixture(t *testing.T) {
 		gotIDs = append(gotIDs, id)
 	}
 	var live int64
-	db.Model(&models.Contact{}).Where("user_id = ?", ds.User.ID).Count(&live)
+	require.NoError(t, db.Model(&models.Contact{}).Where("user_id = ?", ds.User.ID).Count(&live).Error)
 	require.EqualValues(t, live, len(gotIDs), "the name-sorted walk must return every live fixture contact exactly once")
 
 	// Every international record (issue #484) is in the walk.

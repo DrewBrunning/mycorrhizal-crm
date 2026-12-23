@@ -1,0 +1,8 @@
+{
+  "error": {
+    "code": "PRECONDITION_FAILED",
+    "message": "The contact was modified elsewhere; reload and try again.",
+    "reason_code": "common_precondition_failed"
+  },
+  "request_id": "6b8e1f30-4c5d-4f02-9b7e-2d3c4e5f6a71"
+}

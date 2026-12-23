@@ -132,7 +132,7 @@ internal class OidcLoginCoordinator(
                 OidcCallbackOutcome.Succeeded
             },
             onFailure = {
-                sessionManager.clearSession()
+                sessionManager.clearSession(retainOutbox = true)
                 OidcCallbackOutcome.Failed
             }
         )

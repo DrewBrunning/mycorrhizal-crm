@@ -1,0 +1,13 @@
+{
+  "data": [
+    {
+      "id": 501,
+      "summary": "Coffee with Ada",
+      "description": "Discussed the Analytical Engine",
+      "happened_at": "2026-01-12",
+      "activity_type": { "name": "Coffee" },
+      "attendees": { "contacts": [{ "id": 101, "first_name": "Ada", "last_name": "Lovelace", "complete_name": "Ada Lovelace" }] }
+    }
+  ],
+  "meta": { "current_page": 1, "last_page": 1, "total": 1 }
+}

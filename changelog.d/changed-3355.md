@@ -1,1 +1,0 @@
-- **The web sidebar groups its destinations with dividers** ([#3355](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3355)): four visual sections make the flat navigation easier to scan, with no route, label or ordering change.

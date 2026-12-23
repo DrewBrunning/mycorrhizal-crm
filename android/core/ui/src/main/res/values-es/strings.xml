@@ -20,7 +20,7 @@
     <string name="dashboard_no_birthdays">No hay cumpleaños próximos</string>
     <string name="dashboard_no_reminders">No hay recordatorios próximos</string>
     <string name="dashboard_no_favorites_body">Los favoritos dejan a un clic a las personas con las que más hablas: marca a alguien con una estrella en Contactos o en su página.</string>
-    <string name="dashboard_no_birthdays_body">Los cumpleaños salen de tus contactos: agrega uno en la página de un contacto para verlo aquí cuando se acerque.</string>
+    <string name="dashboard_no_birthdays_body">Los cumpleaños salen de tus contactos: añade uno en la página de un contacto para verlo aquí cuando se acerque.</string>
     <string name="dashboard_no_reminders_body">Los recordatorios te devuelven un seguimiento el día que elijas: crea uno desde la página de un contacto.</string>
     <string name="dashboard_no_contacts">No hay contactos disponibles</string>
     <!-- Issue #1824: "Showing N of M" caption under a dashboard block the server capped; quantity follows the total (M). -->
@@ -70,6 +70,7 @@
         <item quantity="other">%1$d días de retraso</item>
     </plurals>
     <string name="dashboard_stay_in_touch_no_interactions">Aún no hay interacciones</string>
+    <string name="dashboard_add_activity_for">Agregar actividad para %1$s</string>
     <string name="dashboard_stay_in_touch_keep">Mantente en contacto</string>
     <string name="dashboard_add_reminder">Añadir recordatorio</string>
     <string name="cd_quick_capture">Captura rápida</string>
@@ -93,7 +94,10 @@
     <string name="login_connect_to_server">Conéctate a tu servidor Mycorrhizal</string>
     <string name="login_server_url">URL del servidor</string>
     <string name="login_server_url_hint">https://crm.example.com</string>
-    <string name="login_saved_servers">Servidores guardados</string>
+    <string name="login_server">Servidor</string>
+    <string name="login_choose_server">Elige un servidor</string>
+    <string name="login_this_device">Este dispositivo</string>
+    <string name="login_this_device_only">Solo este dispositivo</string>
     <string name="login_add_server">Añadir un servidor</string>
     <string name="login_forget_server">Olvidar %1$s</string>
     <string name="login_forget_server_title">¿Olvidar este servidor?</string>
@@ -105,7 +109,10 @@
     <string name="login_api_token_hint">mycorrhizal_…</string>
     <string name="login_sso">Iniciar sesión con SSO</string>
     <string name="login_sso_disabled_hint">Introduce la URL de un servidor para usar SSO</string>
+    <string name="login_sso_not_configured_hint">Este servidor no tiene el inicio de sesión único (SSO) configurado</string>
     <string name="oidc_login_failed">El inicio de sesión con SSO falló. Inténtalo de nuevo o inicia sesión con tu contraseña.</string>
+    <string name="oidc_second_factor_required">Esta cuenta usa la verificación en dos pasos y la app todavía no puede completar ese paso después del SSO. Inicia sesión con tu contraseña y tu segundo factor, o usa el SSO en la app web.</string>
+    <string name="oidc_link_requires_sign_in">Ya existe una cuenta con este correo protegida con autenticación en dos pasos. Inicia sesión con tu contraseña o llave de acceso.</string>
     <string name="login_sign_in">Iniciar sesión</string>
     <string name="login_error_valid_server_url">Introduce una URL de servidor válida, p. ej. https://crm.example.com</string>
     <string name="login_error_identifier_required">Se requiere nombre de usuario o correo electrónico</string>
@@ -296,6 +303,7 @@
     <string name="contact_custom_field_edit_named">Editar %1$s</string>
     <string name="contact_custom_field_value_label">Valor</string>
     <string name="contact_edit">Editar contacto</string>
+    <string name="contact_add_activity_quick">Agregar actividad</string>
     <string name="contact_birthday_label">Cumpleaños: %1$s</string>
     <string name="contact_deceased_badge">Fallecido</string>
     <string name="contact_deceased_date_label">Falleció: %1$s</string>
@@ -387,7 +395,7 @@
     <string name="mobile_link_video_call">Videollamada</string>
     <string name="mobile_link_meeting">Reunión</string>
     <string name="cd_call">Llamar</string>
-    <string name="cd_text">Mensaje</string>
+    <string name="cd_text">SMS</string>
     <string name="cd_compose_email">Redactar correo</string>
     <string name="cd_copy_email">Copiar correo electrónico</string>
     <string name="cd_copy_phone">Copiar número de teléfono</string>
@@ -409,7 +417,7 @@
     <string name="contact_middle_name">Segundo nombre</string>
     <string name="contact_suffix">Sufijo</string>
     <string name="contact_kind">Tipo</string>
-    <string name="contact_kind_human">Persona</string>
+    <string name="contact_kind_human">Humano</string>
     <string name="contact_kind_animal">Animal</string>
     <string name="contact_language">Idioma</string>
     <string name="contact_circles_select">Seleccionar círculo…</string>
@@ -420,6 +428,7 @@
          añadir/eliminar para los editores de varios valores. -->
     <string name="contact_phone_number">Número de teléfono</string>
     <string name="contact_online_service_value">Dirección / URL</string>
+    <string name="contact_online_service_handle_or_url">Usuario o URL</string>
     <string name="contact_title_or_role">Título o rol</string>
     <string name="contact_personal_info_value">Experiencia / afición / interés</string>
     <string name="contact_url">URL</string>
@@ -440,6 +449,7 @@
     <string name="contact_example_phone">+1 555 123 4567</string>
     <string name="contact_phone_format_hint">Se recomienda el formato internacional.</string>
     <string name="contact_example_online_service">https://… o user@server</string>
+    <string name="contact_example_online_service_handle">@alice o https://…</string>
     <string name="contact_example_url">https://example.com</string>
     <string name="contact_example_language_tag">de-AT</string>
     <string name="contact_example_languages">de, en-US, de-AT</string>
@@ -470,7 +480,7 @@
     <string name="contact_title_kind_title">Cargo</string>
     <string name="contact_title_kind_role">Rol</string>
     <string name="contact_personal_info_kind_expertise">Experiencia</string>
-    <string name="contact_personal_info_kind_hobby">Pasatiempo</string>
+    <string name="contact_personal_info_kind_hobby">Afición</string>
     <string name="contact_personal_info_kind_interest">Interés</string>
     <!-- Issue #832: SpeakToAs.grammaticalGenders[].value enum -->
     <string name="contact_gramgender_animate">Animado</string>
@@ -485,7 +495,7 @@
     <string name="contact_anniversary_kind_wedding">Boda</string>
     <!-- Issue #832: Card.kind enum (RFC 9553 §2.1.4) — distinct from crm.kind (human/animal) -->
     <string name="contact_card_kind_label">Tipo</string>
-    <string name="contact_card_kind_individual">Individual</string>
+    <string name="contact_card_kind_individual">Persona</string>
     <string name="contact_card_kind_group">Grupo</string>
     <string name="contact_card_kind_org">Organización</string>
     <string name="contact_card_kind_location">Ubicación</string>
@@ -505,9 +515,9 @@
     <string name="contact_address_region">Provincia / región</string>
     <string name="contact_address_postal">Código postal</string>
     <string name="contact_address_country">País</string>
-    <string name="contact_address_pobox">Apartado de correos</string>
+    <string name="contact_address_pobox">Apartado postal</string>
     <string name="contact_address_apartment">Apartamento / suite</string>
-    <string name="contact_address_floor">Planta</string>
+    <string name="contact_address_floor">Piso</string>
     <string name="contact_address_additional">Campos adicionales</string>
     <string name="map_show_list">Mostrar como lista</string>
     <string name="map_show_map">Mostrar mapa</string>
@@ -660,11 +670,11 @@
     <string name="settings_passkeys_invalid_proof">La verificación falló. Inténtalo de nuevo.</string>
     <string name="settings_two_factor_qr_content_description">Código QR para tu aplicación de autenticación. Escanéalo o introduce la clave de configuración manual de abajo.</string>
     <string name="data_relationships_section">Relaciones</string>
-    <string name="data_relationships_description">Deje que la aplicación encuentre relaciones que sus relaciones existentes implican. Las sugerencias solo son propuestas: revíselas antes de aceptarlas.</string>
+    <string name="data_relationships_description">Deja que la aplicación encuentre relaciones que tus relaciones existentes implican. Las sugerencias solo son propuestas: revísalas antes de aceptarlas.</string>
     <plurals name="data_relationships_generated">
-        <item quantity="one">Se generó %1$d sugerencia de relación nueva; revísela en la pantalla de Relaciones de un contacto.</item>
-        <item quantity="many">Se generaron %1$d sugerencias de relaciones nuevas; revíselas en la pantalla de Relaciones de un contacto.</item>
-        <item quantity="other">Se generaron %1$d sugerencias de relaciones nuevas; revíselas en la pantalla de Relaciones de un contacto.</item>
+        <item quantity="one">Se generó %1$d sugerencia de relación nueva; revísala en la pantalla de Relaciones de un contacto.</item>
+        <item quantity="many">Se generaron %1$d sugerencias de relaciones nuevas; revísalas en la pantalla de Relaciones de un contacto.</item>
+        <item quantity="other">Se generaron %1$d sugerencias de relaciones nuevas; revísalas en la pantalla de Relaciones de un contacto.</item>
     </plurals>
     <string name="data_relationships_none">No hay sugerencias de relaciones nuevas.</string>
     <string name="data_address_section">Direcciones</string>
@@ -788,6 +798,13 @@
     <string name="biometric_enroll_not_now">Ahora no</string>
     <string name="biometric_enroll_never">No volver a preguntar</string>
     <string name="biometric_enroll_error">No se pudo configurar el inicio de sesión biométrico. Inténtalo de nuevo.</string>
+    <string name="biometric_reauth_title">Confirma que eres tú</string>
+    <string name="biometric_reauth_body">Introduce tu contraseña para activar el inicio de sesión biométrico en este dispositivo.</string>
+    <string name="biometric_reauth_body_code">Introduce tu contraseña y un código de tu app de autenticación (o un código de recuperación) para activar el inicio de sesión biométrico en este dispositivo.</string>
+    <string name="biometric_reauth_password">Contraseña actual</string>
+    <string name="biometric_reauth_code">Código de verificación</string>
+    <string name="biometric_reauth_confirm">Activar</string>
+    <string name="biometric_reauth_error">No pudimos verificarlo. Revisa tu contraseña y el código e inténtalo de nuevo.</string>
     <string name="settings_biometric_signin_enabled">El inicio de sesión biométrico está activado en este dispositivo</string>
     <string name="settings_biometric_signin_remove">Desactivar el inicio de sesión biométrico</string>
     <string name="biometric_remove_error">No se pudo desactivar el inicio de sesión biométrico. Comprueba tu conexión e inténtalo de nuevo.</string>
@@ -815,7 +832,7 @@
     <!-- Settings: webhooks (M25) -->
     <string name="settings_webhooks_title">Webhooks</string>
     <string name="settings_webhooks_description">Recibe notificaciones HTTP POST cuando ocurren eventos en tu CRM.</string>
-    <string name="settings_webhooks_add">Agregar webhook</string>
+    <string name="settings_webhooks_add">Añadir webhook</string>
     <string name="settings_webhooks_edit">Editar</string>
     <string name="settings_webhooks_edit_named">Editar %1$s</string>
     <string name="settings_webhooks_delete">Eliminar</string>
@@ -914,7 +931,7 @@
         <item quantity="other">%1$d tokens revocados</item>
     </plurals>
     <string name="settings_api_tokens_rotate_title">Rotar token</string>
-    <string name="settings_api_tokens_rotate_body">Rotar \"%1$s\" lo revoca de inmediato y emite un nuevo token con el mismo nombre y alcance. El nuevo token solo se mostrará una vez.</string>
+    <string name="settings_api_tokens_rotate_body">Rotar «%1$s» lo revoca de inmediato y emite un nuevo token con el mismo nombre y alcance. El nuevo token solo se mostrará una vez.</string>
     <string name="settings_api_tokens_rotate_confirm">Rotar</string>
 
     <!-- Settings: calendar sync — CalDAV/iCal (issue #390's Android follow-up, #628) -->
@@ -967,9 +984,9 @@
 
     <!-- Sync-health line (issue #390 / INT-04 #467), shared by calendar and contact subscriptions -->
     <plurals name="settings_sync_health_failing">
-        <item quantity="one">Fallando desde %1$s — %2$d fallo consecutivo</item>
-        <item quantity="many">Fallando desde %1$s — %2$d fallos consecutivos</item>
-        <item quantity="other">Fallando desde %1$s — %2$d fallos consecutivos</item>
+        <item quantity="one">Con errores desde %1$s — %2$d fallo consecutivo</item>
+        <item quantity="many">Con errores desde %1$s — %2$d fallos consecutivos</item>
+        <item quantity="other">Con errores desde %1$s — %2$d fallos consecutivos</item>
     </plurals>
     <string name="settings_sync_health_last_success">último éxito %1$s</string>
     <string name="settings_sync_health_never_succeeded">último éxito: nunca</string>
@@ -987,6 +1004,8 @@
     <string name="settings_sync_health_terminal_auth_expiry">Las credenciales almacenadas han caducado. Edita esta suscripción con una contraseña nueva para reanudar la sincronización.</string>
     <string name="settings_sync_health_terminal_authz_revoked">Se revocó el acceso en el servidor remoto. Edita esta suscripción con una contraseña nueva para reanudar la sincronización.</string>
     <string name="settings_sync_health_terminal_remote_deleted">El calendario o la libreta de direcciones remota ya no existe. Elimina esta suscripción o apúntala a una nueva.</string>
+    <string name="settings_sync_health_terminal_redirected">El servidor movió esta libreta de direcciones o calendario a %1$s. Edita esta suscripción y cambia su URL a esa dirección.</string>
+    <string name="settings_sync_health_terminal_redirected_no_url">El servidor redirigió esta libreta de direcciones o calendario a otro lugar. Comprueba la URL y luego edita esta suscripción.</string>
     <string name="settings_sync_health_terminal_generic">La sincronización se detuvo tras fallos repetidos. Revisa la URL y las credenciales de la suscripción.</string>
     <string name="settings_sync_health_stale_never">Nunca tuvo éxito</string>
     <plurals name="settings_sync_health_stale_days">
@@ -1006,6 +1025,7 @@
     <string name="settings_notifications_ntfy_token">Token de acceso de ntfy</string>
     <string name="settings_notifications_ntfy_token_hint_new">Opcional. Solo es necesario si tu servidor ntfy exige autenticación para publicar.</string>
     <string name="settings_notifications_ntfy_token_hint_existing">Ya hay un token guardado. Déjalo vacío para mantenerlo.</string>
+    <string name="settings_notifications_token_hint_url_changed">La URL del servidor ha cambiado. Vuelve a introducir el token al guardar.</string>
     <string name="settings_notifications_ntfy_token_hint_removing">El token guardado se eliminará al guardar.</string>
     <string name="settings_notifications_ntfy_token_remove">Quitar token</string>
     <string name="settings_notifications_gotify">Gotify</string>
@@ -1059,7 +1079,7 @@
     <string name="immich_settings_description">Conecta Immich para vincular fotos y personas a tus contactos.</string>
     <string name="immich_settings_base_url">URL del servidor Immich</string>
     <string name="immich_settings_api_key">Token de API</string>
-    <string name="immich_settings_api_key_hint_existing">Ya hay una clave guardada. Deja el campo vacío para conservarla.</string>
+    <string name="immich_settings_api_key_hint_existing">Ya hay una clave almacenada. Deja el campo vacío para conservarla.</string>
     <string name="immich_settings_api_key_hint_new">Crea una clave de API en los ajustes de tu cuenta de Immich.</string>
     <string name="immich_settings_sync_enabled">Sincronizar automáticamente</string>
     <string name="immich_settings_test">Probar conexión</string>
@@ -1148,6 +1168,7 @@
     <!-- Issue #1029: known-contacts-only capture filter + its local diagnostics counter. -->
     <string name="settings_include_unknown_numbers">Registrar también números desconocidos</string>
     <string name="settings_filtered_unknown_count">Números desconocidos filtrados: %1$d</string>
+    <string name="settings_failed_outbox_count">Interacciones que no se pudieron sincronizar: %1$d</string>
     <string name="settings_call_sms_unavailable">El registro de llamadas y mensajes no está disponible en esta versión.</string>
     <!-- Issue #721: runtime-permission flow for the tracking toggles. -->
     <string name="settings_permission_rationale_title">Permiso necesario</string>
@@ -1170,6 +1191,13 @@
     <string name="settings_about_built">Compilado</string>
     <string name="settings_about_server_version">Versión del servidor</string>
     <string name="settings_about_server_built">Servidor compilado</string>
+    <string name="settings_about_offline_data">Guardado para usar sin conexión</string>
+    <string name="settings_about_offline_never">Aún no se ha cargado por completo</string>
+    <plurals name="settings_about_offline_count">
+        <item quantity="one">%1$d guardado</item>
+        <item quantity="many">%1$d guardados</item>
+        <item quantity="other">%1$d guardados</item>
+    </plurals>
     <string name="settings_about_copy">Copiar detalles de la compilación</string>
     <string name="settings_about_licenses">Licencias de terceros</string>
     <string name="settings_about_feedback">Enviar comentarios</string>
@@ -1292,7 +1320,7 @@
     <string name="cd_skip_reminder">Omitir recordatorio</string>
     <string name="reminder_skip">Omitir</string>
     <string name="reminder_skip_confirm">¿Omitir este recordatorio? Para recordatorios recurrentes, esto reprogramará a la próxima ocurrencia sin registrarlo en la línea de tiempo.</string>
-    <string name="reminder_email_chip">Email</string>
+    <string name="reminder_email_chip">Correo</string>
     <string name="reminder_recurrence_once">Una vez</string>
     <string name="reminder_recurrence_weekly">Semanal</string>
     <string name="reminder_recurrence_monthly">Mensual</string>
@@ -1370,7 +1398,7 @@
     <string name="timeline_type_note">Nota</string>
     <string name="timeline_type_activity">Actividad</string>
     <string name="timeline_type_completion">Recordatorio completado</string>
-    <string name="timeline_type_life_event">Evento de vida</string>
+    <string name="timeline_type_life_event">Acontecimiento vital</string>
     <string name="timeline_type_external_activity">Actividad externa</string>
     <string name="timeline_type_gift">Regalo</string>
     <string name="timeline_bucket_all">Todo el tiempo</string>
@@ -1521,6 +1549,7 @@
     <string name="action_rename">Renombrar</string>
     <string name="action_retry">Reintentar</string>
     <string name="saved_data_banner_message">Mostrando datos guardados</string>
+    <string name="saved_data_banner_last_updated">Última actualización: %1$s</string>
 
 
     <!-- Tags -->
@@ -1561,6 +1590,9 @@
     <string name="settings_custom_fields_new_title">Nuevo campo personalizado</string>
     <string name="settings_custom_fields_edit_title">Editar campo personalizado</string>
     <string name="settings_custom_fields_delete_named">Eliminar %1$s</string>
+    <string name="settings_custom_fields_delete_button">Eliminar campo personalizado</string>
+    <string name="settings_custom_fields_delete_title">¿Eliminar campo personalizado?</string>
+    <string name="settings_custom_fields_delete_confirm">¿Eliminar «%1$s»? Esto también elimina sus valores guardados.</string>
     <string name="settings_custom_fields_retire_button">Retirar campo personalizado</string>
     <string name="settings_custom_fields_retire_title">¿Retirar el campo personalizado?</string>
     <string name="settings_custom_fields_retire_confirm">¿Retirar «%1$s»? Desaparece de los formularios, pero se conservan sus valores guardados. Puedes restaurarlo cuando quieras desde Campos retirados.</string>
@@ -1584,8 +1616,8 @@
     <string name="settings_custom_fields_migrate_sample_ids">Ejemplos (ID de registro): %1$s</string>
     <string name="settings_custom_fields_migrate_define_title">Migrar a un campo nuevo</string>
     <string name="settings_custom_fields_migrate_define_hint">Define el campo nuevo al que se moverán los valores de «%1$s». No se cambia nada hasta que confirmes en el siguiente paso.</string>
-    <string name="settings_custom_fields_migrate_continue">Revisar la migración</string>
-    <string name="settings_custom_fields_migrate_review_title">Revisar la migración</string>
+    <string name="settings_custom_fields_migrate_continue">Revisar migración</string>
+    <string name="settings_custom_fields_migrate_review_title">Revisar migración</string>
     <string name="settings_custom_fields_migrate_done_title">Migración aplicada</string>
     <string name="settings_custom_fields_migrate_review_intro">Mueve los valores de «%1$s» al campo nuevo «%2$s». El campo anterior y sus valores no cambian.</string>
     <string name="settings_custom_fields_migrate_mapping_title">Correspondencia de valores (opcional)</string>
@@ -1596,17 +1628,18 @@
     <string name="settings_custom_fields_migrate_remove_mapping">Quitar correspondencia %1$d</string>
     <string name="settings_custom_fields_migrate_preview_title">Vista previa</string>
     <string name="settings_custom_fields_migrate_refresh_preview">Actualizar vista previa</string>
-    <string name="settings_custom_fields_migrate_previewing">Calculando la vista previa…</string>
+    <string name="settings_custom_fields_migrate_previewing">Calculando vista previa…</string>
     <string name="settings_custom_fields_migrate_preview_counts">Valores en total: %1$d. A migrar: %2$d. A descartar: %3$d.</string>
-    <string name="settings_custom_fields_migrate_preview_stale">La correspondencia cambió. Actualiza la vista previa antes de aplicar.</string>
+    <string name="settings_custom_fields_migrate_preview_stale">La correspondencia ha cambiado. Actualiza la vista previa antes de aplicar.</string>
     <string name="settings_custom_fields_migrate_drop_reason_invalid_value">el valor no es válido para el campo nuevo</string>
+    <string name="settings_custom_fields_migrate_drop_reason_multiple_values">el valor es una lista que no encaja en el nuevo campo de valor único</string>
     <string name="settings_custom_fields_migrate_drop_reason_other">otro motivo</string>
     <string name="settings_custom_fields_migrate_dropped_examples">Descartados (ID de registro): %1$s</string>
     <string name="settings_custom_fields_migrate_migrated_examples">Migrados (ID de registro): %1$s</string>
     <string name="settings_custom_fields_migrate_confirm">Lo entiendo. A migrar: %1$d. A descartar: %2$d. Los valores descartados permanecen en el campo anterior.</string>
     <string name="settings_custom_fields_migrate_apply">Migrar valores</string>
     <string name="settings_custom_fields_migrate_applying">Migrando…</string>
-    <string name="settings_custom_fields_migrate_preview_error">No se pudo generar la vista previa de la migración.</string>
+    <string name="settings_custom_fields_migrate_preview_error">No se pudo calcular la vista previa de la migración.</string>
     <string name="settings_custom_fields_migrate_apply_error">La migración falló y no se cambió nada.</string>
     <string name="settings_custom_fields_migrate_applied_summary">Se creó «%1$s». Migrados: %2$d. Descartados: %3$d.</string>
     <string name="settings_custom_fields_migrate_retire_offer_body">«%1$s» aún conserva sus valores. Retíralo ahora para ocultarlo o consérvalo como referencia.</string>
@@ -1642,7 +1675,7 @@
     <string name="settings_custom_fields_projection">Proyección de estándares</string>
     <string name="settings_custom_fields_projection_internal">Solo interno</string>
     <string name="settings_custom_fields_projection_vcard">Extensión vCard</string>
-    <string name="settings_custom_fields_vcard_name">Nombre de propiedad vCard</string>
+    <string name="settings_custom_fields_vcard_name">Nombre de la propiedad vCard</string>
     <string name="settings_custom_fields_sensitivity">Sensibilidad</string>
     <string name="settings_custom_fields_error_label_required">La etiqueta es obligatoria</string>
     <string name="settings_custom_fields_error_key_required">La clave es obligatoria</string>
@@ -1692,9 +1725,9 @@
     <string name="households_text_everyone">Escribir a todos</string>
     <string name="group_text_everyone_unavailable">Para escribir a todos, al menos dos miembros necesitan un número de teléfono.</string>
     <plurals name="households_suggestions_generated">
-        <item quantity="one">%1$d nueva relación sugerida generada. Revísala en las páginas de contacto de los miembros.</item>
+        <item quantity="one">Se generó %1$d nueva relación sugerida. Revísala en las páginas de contacto de los miembros.</item>
         <item quantity="many">%1$d nuevas relaciones sugeridas generadas. Revísalas en las páginas de contacto de los miembros.</item>
-        <item quantity="other">%1$d nuevas relaciones sugeridas generadas. Revísalas en las páginas de contacto de los miembros.</item>
+        <item quantity="other">Se generaron %1$d nuevas relaciones sugeridas. Revísalas en las páginas de contacto de los miembros.</item>
     </plurals>
     <string name="households_no_new_suggestions">Sin sugerencias nuevas — las relaciones existentes ya cubren este hogar.</string>
     <string name="households_suggest_addresses">Sugerir hogares desde una dirección compartida</string>
@@ -1707,6 +1740,25 @@
     <string name="households_address">Dirección</string>
     <string name="households_add_address">Añadir dirección</string>
     <string name="households_remove_address">Quitar dirección</string>
+    <string name="households_apply_address">Aplicar dirección a los miembros</string>
+    <string name="households_apply_mode_fill_empty">Rellenar direcciones de casa vacías</string>
+    <string name="households_apply_mode_replace_home">Reemplazar dirección de casa</string>
+    <string name="households_apply_loading">Comprobando miembros…</string>
+    <string name="households_apply_applying">Aplicando…</string>
+    <string name="households_apply_sensitive_members">Coincide con una dirección privada o secreta en %1$s</string>
+    <string name="households_apply_sensitive_ack">Entiendo que esta dirección puede proceder de un contacto privado o secreto</string>
+    <string name="households_apply_previous_address">Antes: %1$s</string>
+    <string name="households_apply_outcome_added_preview">Se añadirá</string>
+    <string name="households_apply_outcome_added">Añadida</string>
+    <string name="households_apply_outcome_replaced_preview">Se reemplazará</string>
+    <string name="households_apply_outcome_replaced">Reemplazada</string>
+    <string name="households_apply_outcome_unchanged">Ya tiene esta dirección</string>
+    <string name="households_apply_outcome_skipped_has_home">Tiene una dirección de casa (se omite)</string>
+    <string name="households_apply_outcome_skipped_stale">Cambiado en otro lugar (se omite)</string>
+    <string name="households_apply_outcome_skipped_not_current">Ya no es un miembro actual (se omite)</string>
+    <string name="households_apply_outcome_skipped_pet">Mascota (se omite)</string>
+    <string name="households_apply_outcome_failed">Error</string>
+    <string name="households_apply_outcome_unknown">Resultado desconocido</string>
     <string name="contact_household_lives_at">Vive en</string>
     <string name="contact_household_your_role">Rol: %1$s</string>
     <string name="contact_household_also_here">También aquí:</string>
@@ -1779,7 +1831,7 @@
     <string name="network_error_no_vcard_uid">El contacto no tiene UID de VCard</string>
 
     <!-- Contact shares (M15) -->
-    <string name="shares_title">Compartición de contactos</string>
+    <string name="shares_title">Comparticiones de contactos</string>
     <string name="shares_tab_incoming">Copias recibidas</string>
     <string name="shares_tab_outgoing">Copias enviadas</string>
     <string name="shares_incoming_empty">Aún no hay comparticiones entrantes</string>
@@ -1803,7 +1855,7 @@
     <string name="shares_accept_dialog_confirm">Confirmar</string>
     <string name="shares_accept_dialog_confirming">Confirmando…</string>
     <string name="shares_share_dialog_title">Compartir contacto</string>
-    <string name="shares_share_dialog_description">Envía una copia filtrada y única de este contacto a otro usuario de esta instancia. Ellos deciden si aceptarla.</string>
+    <string name="shares_share_dialog_description">Envía una copia filtrada y de un solo uso de este contacto a otro usuario de esta instancia. Esa persona decide si acepta la compartición.</string>
     <string name="shares_recipient">Destinatario</string>
     <string name="shares_recipient_search_hint">Escribe al menos 3 letras del nombre de usuario</string>
     <string name="shares_recipient_no_match">No hay usuarios que coincidan</string>
@@ -1811,9 +1863,9 @@
     <string name="shares_share_button">Compartir</string>
     <string name="shares_sharing">Compartiendo…</string>
     <string name="shares_fields_label">Campos a incluir</string>
-    <string name="shares_reveal_button">Activar campos confidenciales</string>
-    <string name="shares_reveal_title">¿Incluir datos confidenciales?</string>
-    <string name="shares_reveal_confirm">Algunos de estos campos pueden contener información privada o confidencial, como relaciones privadas o campos personalizados. Permanecen excluidos salvo que los incluyas aquí deliberadamente.</string>
+    <string name="shares_reveal_button">Activar campos sensibles</string>
+    <string name="shares_reveal_title">¿Incluir datos sensibles?</string>
+    <string name="shares_reveal_confirm">Algunos de estos campos pueden contener información privada o sensible, como relaciones privadas o campos personalizados. Permanecen excluidos a menos que los incluyas aquí deliberadamente.</string>
     <string name="shares_reveal_confirm_button">Activar</string>
     <string name="shares_section_emails">Correos electrónicos</string>
     <string name="shares_section_phones">Teléfonos</string>
@@ -1856,26 +1908,26 @@
     <string name="shares_grant_remove">Quitar</string>
     <string name="shares_grant_reconfirm">Revisar y volver a confirmar</string>
     <string name="shares_grant_edit">Editar</string>
-    <string name="shares_grant_decline_message">¿Rechazar lo compartido (%1$s) de %2$s? Esa persona lo verá como rechazado o finalizado.</string>
+    <string name="shares_grant_decline_message">¿Rechazar el recurso compartido (%1$s) de %2$s? Esa persona lo verá como rechazado o finalizado.</string>
     <string name="shares_grant_block_title">¿Bloquear a %1$s?</string>
-    <string name="shares_grant_block_message">Esto rechaza lo compartido y termina todo lo que %1$s comparte contigo. No se le avisa del bloqueo; verá lo que compartió como rechazado o finalizado. Lo que comparta en el futuro no aparecerá aquí. Puedes desbloquearlo más tarde.</string>
-    <string name="shares_grant_leave_title">¿Dejar de recibir lo compartido?</string>
-    <string name="shares_grant_leave_message">%1$s dejará de ser visible para ti. Esa persona verá lo compartido como rechazado o finalizado. Para verlo de nuevo, %2$s tendrá que volver a compartirlo contigo.</string>
-    <string name="shares_grant_revoke_title">¿Revocar lo compartido?</string>
+    <string name="shares_grant_block_message">Esto rechaza este recurso compartido y termina todo lo que %1$s comparte contigo. No se le avisa del bloqueo; verá lo que compartió como rechazado o finalizado. Lo que comparta en el futuro no aparecerá aquí. Puedes desbloquearlo más tarde.</string>
+    <string name="shares_grant_leave_title">¿Dejar de recibir este recurso?</string>
+    <string name="shares_grant_leave_message">%1$s dejará de ser visible para ti. Esa persona verá el recurso compartido como rechazado o finalizado. Para verlo de nuevo, %2$s tendrá que volver a compartirlo contigo.</string>
+    <string name="shares_grant_revoke_title">¿Revocar este recurso compartido?</string>
     <string name="shares_grant_revoke_message">%1$s perderá el acceso la próxima vez que lo cargue. Lo que ya haya visto no se puede recuperar.</string>
-    <string name="shares_grant_remove_title">¿Quitar lo compartido?</string>
-    <string name="shares_grant_remove_message">Lo compartido con %1$s ha terminado. Al quitarlo, desaparece de esta lista.</string>
+    <string name="shares_grant_remove_title">¿Quitar este recurso compartido?</string>
+    <string name="shares_grant_remove_message">El recurso compartido con %1$s ha terminado. Al quitarlo, desaparece de esta lista.</string>
     <string name="shares_grant_reconfirm_title">¿Volver a compartir estas secciones?</string>
-    <string name="shares_grant_reconfirm_message">Algunos elementos de lo compartido se marcaron como privados o secretos, por eso estas secciones no se muestran a %1$s. Revisa su contenido antes de volver a compartirlas.</string>
+    <string name="shares_grant_reconfirm_message">Algunos elementos del recurso compartido se marcaron como privados o secretos, por eso estas secciones no se muestran a %1$s. Revisa su contenido antes de volver a compartirlas.</string>
     <string name="shares_grant_reconfirm_confirm">Volver a compartir</string>
     <string name="shares_grant_needs_reconfirm">Algunas secciones no se muestran hasta que las revises</string>
     <string name="shares_blocked_title">Remitentes bloqueados</string>
-    <string name="shares_revoked_reason_owner">Revocaste lo compartido</string>
-    <string name="shares_revoked_reason_entity_deleted">El elemento compartido se eliminó</string>
+    <string name="shares_revoked_reason_owner">Revocaste el recurso compartido</string>
+    <string name="shares_revoked_reason_entity_deleted">Se eliminó el elemento compartido</string>
     <string name="shares_revoked_reason_recipient_deleted">Se eliminó la cuenta del destinatario</string>
     <string name="shares_content_title">Compartido conmigo</string>
     <string name="shares_content_from">Compartido por %1$s</string>
-    <string name="shares_content_unavailable">Esto compartido ya no está disponible</string>
+    <string name="shares_content_unavailable">Este recurso compartido ya no está disponible.</string>
     <string name="shares_content_offline_hint">El contenido compartido nunca se guarda en este dispositivo, por lo que no se puede mostrar sin conexión.</string>
     <string name="shares_content_nickname">También conocido como %1$s</string>
     <string name="shares_content_location">Lugar</string>
@@ -1883,7 +1935,7 @@
     <string name="shares_content_ends">Termina</string>
     <string name="shares_content_type">Tipo</string>
     <string name="shares_content_members_truncated">Solo se muestran algunos miembros</string>
-    <string name="shares_edit_title">Editar lo compartido</string>
+    <string name="shares_edit_title">Editar recurso compartido</string>
     <string name="shares_edit_hint">Puedes quitar secciones o cambiar la caducidad. Para compartir más, crea un nuevo recurso compartido.</string>
     <string name="shares_expiry_label">Caducidad</string>
     <string name="shares_expiry_keep">Dejar como está</string>
@@ -2037,7 +2089,7 @@
     <!-- M18: field richness across the four timeline entities -->
     <string name="life_events_select_category">Selecciona una categoría…</string>
     <string name="life_events_select_category_first">Selecciona primero una categoría</string>
-    <string name="life_events_custom_type">Añadir un nuevo tipo de evento vital</string>
+    <string name="life_events_custom_type">Añadir un nuevo tipo de acontecimiento vital</string>
     <string name="life_events_custom_type_label">Nombre del evento personalizado</string>
     <string name="life_events_date">Fecha</string>
     <string name="life_events_related">Relacionado con</string>
@@ -2061,7 +2113,7 @@
     <string name="gifts_date">Fecha</string>
     <string name="gifts_amount">Importe</string>
     <string name="gifts_currency">Moneda</string>
-    <string name="gifts_life_event">Evento vital</string>
+    <string name="gifts_life_event">Acontecimiento vital</string>
     <string name="gifts_activity">Actividad</string>
     <string name="gifts_none">Ninguno</string>
     <string name="gifts_value_currency_required">El importe y la moneda deben indicarse juntos</string>
@@ -2106,7 +2158,7 @@
     <string name="preferences_category_dislike">Evitar regalar</string>
     <string name="preferences_key_favorite">Favorito</string>
     <string name="preferences_key_like">Le gusta</string>
-    <string name="preferences_key_dislike">No gusta</string>
+    <string name="preferences_key_dislike">No le gusta</string>
     <string name="preferences_key_allergy">Alergia</string>
     <string name="preferences_key_show">Serie</string>
     <string name="preferences_key_movie">Película</string>
@@ -2201,14 +2253,14 @@
         <item quantity="other">%1$d etiquetas</item>
     </plurals>
     <plurals name="merge_count_life_events">
-        <item quantity="one">%1$d evento de vida</item>
-        <item quantity="many">%1$d eventos de vida</item>
-        <item quantity="other">%1$d eventos de vida</item>
+        <item quantity="one">%1$d acontecimiento vital</item>
+        <item quantity="many">%1$d acontecimientos vitales</item>
+        <item quantity="other">%1$d acontecimientos vitales</item>
     </plurals>
     <plurals name="merge_count_life_event_references">
-        <item quantity="one">%1$d referencia de evento de vida</item>
-        <item quantity="many">%1$d referencias de eventos de vida</item>
-        <item quantity="other">%1$d referencias de eventos de vida</item>
+        <item quantity="one">%1$d referencia de acontecimiento vital</item>
+        <item quantity="many">%1$d referencias de acontecimientos vitales</item>
+        <item quantity="other">%1$d referencias de acontecimientos vitales</item>
     </plurals>
     <plurals name="merge_count_agenda">
         <item quantity="one">%1$d elemento de agenda de conversación</item>
@@ -2337,7 +2389,7 @@
 
     <!-- Dataset export (issue #710, web parity) -->
     <string name="data_export_section">Exportar</string>
-    <string name="data_export_description">Descargue una copia de sus datos. Los campos confidenciales (privados/secretos) se excluyen por defecto.</string>
+    <string name="data_export_description">Descarga una copia de tus datos. Los campos sensibles (privados/secretos) se excluyen por defecto.</string>
     <string name="data_export_csv">Exportar copia de seguridad CSV</string>
     <string name="data_export_vcard4">Exportar vCard 4.0</string>
     <string name="data_export_vcard3">Exportar vCard 3.0</string>
@@ -2453,6 +2505,7 @@
     <string name="import_diff_kind_address">dirección</string>
     <string name="import_diff_kind_url">sitio web</string>
     <string name="import_diff_kind_impp">IM</string>
+    <string name="import_diff_kind_online_service">Perfil en línea</string>
     <plurals name="import_vcf_result">
         <item quantity="one">Importación completada: %1$d creado, %2$d actualizados, %3$d omitidos.</item>
         <item quantity="many">Importación completada: %1$d creados, %2$d actualizados, %3$d omitidos.</item>
@@ -2524,8 +2577,8 @@
     <string name="import_field_tags">Etiquetas</string>
 
     <!-- Historial de importación (paridad web, issue #651 / #834) -->
-    <string name="import_history_entry">Historial de importación</string>
-    <string name="import_history_title">Historial de importación</string>
+    <string name="import_history_entry">Historial de importaciones</string>
+    <string name="import_history_title">Historial de importaciones</string>
     <plurals name="import_history_created_count">
         <item quantity="one">%1$d creado</item>
         <item quantity="many">%1$d creados</item>
@@ -2629,7 +2682,7 @@
     <string name="a11y_state_saving">Guardando</string>
     <string name="a11y_state_expanded">Expandido</string>
     <string name="a11y_state_collapsed">Contraído</string>
-    <string name="a11y_share_field_locked">Bloqueado hasta que se activen los campos confidenciales</string>
+    <string name="a11y_share_field_locked">Bloqueado hasta que se activen los campos sensibles</string>
     <!-- Operational-event timeline (issue #424) -->
     <string name="sysevents_title">Eventos del sistema</string>
     <string name="sysevents_description">Un registro cronológico de eventos operativos: tareas programadas, sincronizaciones, copias de seguridad y migraciones. El primer lugar donde mirar cuando algo no funciona.</string>
@@ -2767,7 +2820,7 @@
     <string name="occasions_sensitivity_normal">Normal</string>
     <string name="occasions_sensitivity_private">Privado</string>
     <string name="occasions_sensitivity_secret">Secreto</string>
-    <string name="occasions_event_dialog_hint">Un evento puntual que estás planeando. Agrega invitados después de guardar y anota lo que te dijo cada persona.</string>
+    <string name="occasions_event_dialog_hint">Un evento puntual que estás planeando. Añade invitados después de guardar y anota lo que te dijo cada persona.</string>
     <string name="occasions_create_title">Crear un evento</string>
     <string name="occasions_edit_title">Editar evento</string>
     <string name="occasions_delete_title">Eliminar evento</string>
@@ -2777,7 +2830,7 @@
     <string name="occasions_no_attendees">Todavía no hay nadie invitado</string>
     <string name="occasions_add_attendee">Añadir invitado</string>
     <string name="occasions_remove_attendee">Quitar invitado</string>
-    <string name="occasions_remove_attendee_named">Quitar invitado %1$s</string>
+    <string name="occasions_remove_attendee_named">Quitar al invitado %1$s</string>
     <string name="occasions_remove_confirm">¿Quitar a %1$s de este evento?</string>
     <string name="occasions_rsvp_pending">Pendiente</string>
     <string name="occasions_rsvp_accepted">Aceptado</string>
@@ -2790,6 +2843,7 @@
     <string name="occasions_no_circles">Aún no hay círculos</string>
     <string name="occasions_search_contacts">Buscar contactos</string>
     <string name="occasions_rsvp_hint">Anota lo que te dijo cada invitado: desde aquí no se envía ninguna invitación.</string>
+    <string name="occasions_attendees_unavailable_offline">Asistentes no disponibles sin conexión</string>
     <string name="occasions_error_missing_event_id">No se pudo abrir este evento (falta el id).</string>
     <string name="occasions_validation_title_required">Introduce un título para este evento.</string>
     <string name="occasions_validation_start_required">Elige una fecha y hora de inicio.</string>
@@ -2801,7 +2855,7 @@
     <string name="occasion_ob_edit_title">Editar ocasión</string>
     <string name="occasion_ob_empty">Aún no hay ocasiones fijas</string>
     <string name="occasion_ob_empty_body">Añade una para una tarjeta, un regalo o una invitación recurrente.</string>
-    <string name="occasion_ob_hint">Una regla fija, como una tarjeta o un regalo anual. Una ocasión activa crea su propio recordatorio con la antelación indicada.</string>
+    <string name="occasion_ob_hint">Una regla recurrente, como una tarjeta o un regalo anual. Una ocasión activa crea su propio recordatorio con la antelación indicada.</string>
     <string name="occasion_ob_kind">Tipo</string>
     <string name="occasion_ob_kind_hint">Elige tarjeta, regalo o invitación, o escribe tu propia etiqueta</string>
     <string name="occasion_ob_kind_card">Tarjeta</string>
@@ -2851,14 +2905,14 @@
     <string name="occasion_card_list_skipped_private_address">solo dirección privada: %1$d</string>
     <string name="occasion_card_list_reasons_separator">", "</string>
     <string name="occasion_card_list_no_recipients">Ningún destinatario tiene una dirección postal.</string>
-    <string name="occasion_card_list_no_obligations">Aún no hay ocasiones de tarjeta activas. Añada una desde la página de un contacto.</string>
+    <string name="occasion_card_list_no_obligations">Aún no hay ocasiones de tarjeta activas. Añade una desde la página de un contacto.</string>
     <string name="occasion_gift_list_title">Lista de compras de regalos</string>
     <string name="occasion_gift_list_description">Regalos próximos y si tienes una idea, ya lo compraste o ya lo entregaste.</string>
     <string name="occasion_gift_list_empty">No hacen falta regalos en este periodo.</string>
     <string name="occasion_window_30">30 días</string>
     <string name="occasion_window_90">90 días</string>
     <string name="occasion_today">Hoy</string>
-    <string name="occasion_gift_status_needed">Necesario</string>
+    <string name="occasion_gift_status_needed">Pendiente</string>
     <string name="occasion_gift_status_idea">Idea</string>
     <string name="occasion_gift_status_purchased">Comprado</string>
     <string name="occasion_gift_status_given">Entregado</string>
@@ -2868,8 +2922,8 @@
     <string name="occasion_widget_empty">No hay ocasiones próximas en este periodo.</string>
     <string name="occasion_source_birthday">Cumpleaños</string>
     <string name="occasion_source_anniversary">Aniversario</string>
-    <string name="occasion_source_life_event">Evento vital</string>
-    <string name="occasion_source_obligation">Obligación</string>
+    <string name="occasion_source_life_event">Acontecimiento vital</string>
+    <string name="occasion_source_obligation">Compromiso</string>
     <plurals name="occasion_in_days">
         <item quantity="one">en %1$d día</item>
         <item quantity="many">en %1$d días</item>
@@ -2989,7 +3043,7 @@
     <string name="bundle_restore_error_failed">La restauración no se completó. No se cambió nada.</string>
     <string name="meerkat_import_entry">Importar desde Meerkat</string>
     <string name="meerkat_import_title">Importar desde Meerkat</string>
-    <string name="meerkat_import_description">Conéctese a su servidor Meerkat en funcionamiento y se leerán sus contactos y su historial a través de la API, fotos incluidas. No se escribe nada hasta que revise y confirme.</string>
+    <string name="meerkat_import_description">Conéctate a tu servidor Meerkat en funcionamiento y se leerán tus contactos y tu historial a través de la API, fotos incluidas. No se escribe nada hasta que revises y confirmes.</string>
     <string name="meerkat_import_url_label">Dirección de Meerkat</string>
     <string name="meerkat_import_url_help">La dirección con la que abre Meerkat, p. ej. https://meerkat.example.com</string>
     <string name="meerkat_import_mode_token">Token</string>
@@ -3012,7 +3066,7 @@
         <item quantity="other">Se encontraron %1$d contactos</item>
     </plurals>
     <string name="meerkat_import_start">Iniciar importación</string>
-    <string name="meerkat_import_working">Leyendo sus datos de Meerkat…</string>
+    <string name="meerkat_import_working">Leyendo tus datos de Meerkat…</string>
     <string name="import_loss_category_unsupported">No importado</string>
     <string name="import_loss_category_invalid">Rechazado</string>
     <string name="import_loss_category_lossy">Importado con pérdida de detalle</string>
@@ -3038,7 +3092,7 @@
     <string name="monica_import_url_help">La dirección web con la que abres Monica, p. ej. https://app.monicahq.com</string>
     <string name="monica_import_token_label">Token de API</string>
     <string name="monica_import_token_help">Crea uno en Monica, en Ajustes y luego API. Se usa una vez y solo se conserva para esta importación.</string>
-    <string name="monica_import_include_relationships">Incluir las relaciones entre contactos</string>
+    <string name="monica_import_include_relationships">Incluir relaciones entre contactos</string>
     <string name="monica_import_include_extras">Incluir llamadas, tareas, regalos y deudas</string>
     <string name="monica_import_connect">Conectar</string>
     <string name="monica_import_connecting">Conectando…</string>
@@ -3058,7 +3112,7 @@
         <item quantity="many">%1$d notas</item>
         <item quantity="other">%1$d notas</item>
     </plurals>
-    <string name="monica_import_estimate">Obtenerlo todo tarda unos %1$d min.</string>
+    <string name="monica_import_estimate">Descargarlo todo tarda unos %1$d min.</string>
     <string name="monica_import_start">Iniciar importación</string>
     <string name="monica_import_working">Obteniendo tus datos de Monica…</string>
     <plurals name="monica_import_loss">
@@ -3087,12 +3141,12 @@
     <string name="geopulse_settings_description">Conecta una instancia de GeoPulse autoalojada para convertir un día de historial de ubicaciones en sugerencias de actividad. No se importa nada automáticamente: eliges una fecha, revisas los lugares y decides con quién estabas. El token de API se guarda cifrado en tu servidor.</string>
     <string name="geopulse_settings_base_url">URL del servidor GeoPulse</string>
     <string name="geopulse_settings_base_url_required">La URL del servidor es obligatoria.</string>
-    <string name="geopulse_settings_base_url_invalid">La URL del servidor debe ser una dirección http:// o https://.</string>
+    <string name="geopulse_settings_base_url_invalid">La URL del servidor debe ser una URL http:// o https://.</string>
     <string name="geopulse_settings_api_key">Token de API</string>
     <string name="geopulse_settings_api_key_hint_existing">Ya hay un token guardado. Deja el campo vacío para conservarlo.</string>
     <string name="geopulse_settings_api_key_hint_new">Crea un token en GeoPulse (Perfil → Seguridad) y pégalo aquí.</string>
     <string name="geopulse_settings_api_key_required">El token de API es obligatorio para conectar.</string>
-    <string name="geopulse_settings_api_key_required_origin_change">La dirección del servidor ha cambiado, así que vuelve a introducir el token de API. El token guardado nunca se envía a otro servidor.</string>
+    <string name="geopulse_settings_api_key_required_origin_change">La dirección del servidor ha cambiado, así que vuelve a introducir el token de API. El token guardado nunca se envía a un servidor distinto.</string>
     <string name="geopulse_settings_test">Probar conexión</string>
     <string name="geopulse_settings_testing">Probando…</string>
     <string name="geopulse_settings_test_success">Prueba de conexión correcta</string>
@@ -3103,14 +3157,14 @@
     <string name="geopulse_settings_remove_confirm">¿Desconectar GeoPulse? Se conservan las actividades que ya registraste desde el historial de ubicaciones.</string>
     <string name="geopulse_entry_point">Registrar desde el historial de ubicaciones</string>
     <string name="geopulse_title">Registrar desde el historial de ubicaciones</string>
-    <string name="geopulse_description">Elige una fecha para ver los lugares que registró GeoPulse. No se guarda nada hasta que registres uno, y tú decides con quién estabas.</string>
+    <string name="geopulse_description">Elige una fecha para ver los lugares que GeoPulse registró. No se guarda nada hasta que registres uno, y tú decides con quién estabas.</string>
     <string name="geopulse_date">Fecha</string>
     <string name="geopulse_look_up">Buscar</string>
     <string name="geopulse_looking_up">Buscando…</string>
     <string name="geopulse_open_settings">Abrir ajustes de GeoPulse</string>
     <string name="geopulse_no_stays">GeoPulse no tiene estancias registradas para esta fecha.</string>
     <string name="geopulse_unnamed_place">Lugar sin nombre</string>
-    <string name="geopulse_already_logged">Ya registrado</string>
+    <string name="geopulse_already_logged">Ya registrada</string>
     <string name="geopulse_log_activity">Registrar actividad</string>
     <string name="geopulse_log_activity_at">Registrar actividad en %1$s, %2$s</string>
     <string name="geopulse_announce_found">Lugares encontrados: %1$d</string>
@@ -3120,7 +3174,7 @@
     <string name="geopulse_duration_minutes">%1$d min</string>
     <string name="geopulse_duration_hours">%1$d h</string>
     <string name="geopulse_duration_hours_minutes">%1$d h %2$d min</string>
-    <string name="conflict_title">Cambiado en otro lugar</string>
+    <string name="conflict_title">Modificado en otro lugar</string>
     <string name="conflict_message_edit">Esto se cambió en otro dispositivo o en la aplicación web después de que lo abrieras. Tu edición no se guardó. Carga la última versión para descartar tu edición y ver la actual, o sigue editando para copiar tus cambios primero.</string>
     <string name="conflict_message_delete">Esto se cambió en otro dispositivo o en la aplicación web después de que lo abrieras, por lo que no se eliminó. Carga la última versión para ver la actual.</string>
     <string name="conflict_message_edit_closed">Esto se cambió en otro dispositivo o en la aplicación web después de que lo abrieras. Tu edición no se guardó. Carga la última versión para ver la actual.</string>
@@ -3136,7 +3190,7 @@
     <string name="settings_custom_fields_group">Grupo</string>
     <string name="settings_custom_fields_group_hint">Opcional. Los campos del mismo grupo se muestran juntos en un contacto.</string>
     <string name="settings_custom_fields_error_group_too_long">El grupo debe tener 100 caracteres o menos</string>
-    <string name="contact_ambient_toggle">Contacto cotidiano: lo veo constantemente</string>
+    <string name="contact_ambient_toggle">Contacto ambiental: lo veo a todas horas</string>
     <string name="ambient_explainer">Cuenta como contacto habitual sin registrar actividades</string>
     <string name="ambient_reason_household">Vive contigo (hogar)</string>
     <string name="ambient_reason_flag">Marcado como contacto cotidiano</string>
@@ -3145,7 +3199,7 @@
     <string name="contact_type_voice">Voz</string>
     <string name="contact_type_video">Vídeo</string>
     <string name="contact_type_pager">Buscapersonas</string>
-    <string name="contact_type_text">Texto</string>
+    <string name="contact_type_text">SMS</string>
     <string name="contact_type_textphone">Teléfono de texto</string>
     <string name="contact_type_main_number">Número principal</string>
     <string name="activity_type_photo">Foto</string>
@@ -3264,14 +3318,14 @@
     <string name="reach_out_kind_target_behind">Por debajo del objetivo</string>
     <string name="reach_out_behind_target">Por debajo de tu objetivo %1$s · último contacto %2$s</string>
     <!-- Issue #1728: contact-page drill-downs moved out of the edit form. -->
-    <string name="contact_skills_interests">Aptitudes e intereses</string>
+    <string name="contact_skills_interests">Habilidades e intereses</string>
     <string name="contact_work">Trabajo</string>
-    <string name="contact_skills_add">Añadir aptitud o interés</string>
-    <string name="contact_skills_edit">Editar aptitud o interés</string>
-    <string name="contact_skills_empty">Aún no hay aptitudes ni intereses</string>
-    <string name="contact_skills_empty_body">Añade pericias, aficiones e intereses para recordar lo que le importa.</string>
+    <string name="contact_skills_add">Añadir habilidad o interés</string>
+    <string name="contact_skills_edit">Editar habilidad o interés</string>
+    <string name="contact_skills_empty">Aún no hay habilidades ni intereses</string>
+    <string name="contact_skills_empty_body">Añade experiencia, aficiones e intereses para recordar lo que le importa.</string>
     <string name="contact_skills_kind">Tipo</string>
-    <string name="contact_skills_value">Aptitud o interés</string>
+    <string name="contact_skills_value">Habilidad o interés</string>
     <string name="contact_skills_level">Nivel</string>
     <string name="contact_personal_info_label">Etiqueta</string>
     <string name="contact_skills_notes">Notas</string>
@@ -3324,7 +3378,7 @@
     <string name="entity_activity">la interacción</string>
     <string name="entity_reminder">el recordatorio</string>
     <string name="entity_custom_field">el campo personalizado</string>
-    <string name="entity_life_event">el acontecimiento de vida</string>
+    <string name="entity_life_event">el acontecimiento vital</string>
     <string name="entity_gift">el regalo</string>
     <string name="entity_preference">la preferencia</string>
     <string name="entity_agenda">el elemento de agenda</string>
@@ -3382,7 +3436,7 @@
         <item quantity="other">Recencia y frecuencia suman %1$d frente al objetivo «%2$s» (%3$s)</item>
     </plurals>
     <string name="score_reason_target_ambient">Contacto ambiental, siempre al día</string>
-    <string name="error_request_ref">(ref: %1$s)</string>
+    <string name="error_request_ref">(ref.: %1$s)</string>
     <string name="login_error_invalid_credentials">Credenciales no válidas</string>
     <string name="register_error_disabled">El registro está desactivado en este servidor</string>
     <string name="error_client_network">No se puede conectar con tu servidor. Comprueba tu conexión e inténtalo de nuevo.</string>
@@ -3427,8 +3481,8 @@
     <string name="error_reason_validation_min">%1$s debe tener al menos %2$s caracteres</string>
     <string name="error_reason_validation_max">%1$s debe tener como máximo %2$s caracteres</string>
     <string name="error_reason_validation_phone">%1$s debe ser un número de teléfono válido</string>
-    <string name="error_reason_validation_birthday">%1$s debe tener el formato AAAA-MM-DD (use MM-DD si se desconoce el año)</string>
-    <string name="error_reason_validation_strong_password">%1$s es demasiado débil. Use una contraseña más larga (15+ caracteres) o una frase de contraseña (20+ caracteres). Evite contraseñas comunes.</string>
+    <string name="error_reason_validation_birthday">%1$s debe tener el formato AAAA-MM-DD (usa MM-DD si se desconoce el año)</string>
+    <string name="error_reason_validation_strong_password">%1$s es demasiado débil. Usa una contraseña más larga (15+ caracteres) o una frase de contraseña (20+ caracteres). Evita contraseñas comunes.</string>
     <string name="error_reason_validation_unique_circles">%1$s no puede contener círculos duplicados</string>
     <string name="error_reason_validation_no_at_sign">%1$s no puede contener el carácter @</string>
     <string name="error_reason_validation_url">%1$s debe ser una URL válida</string>
@@ -3473,12 +3527,12 @@
     <string name="error_reason_meerkat_import_in_progress">Esta importación ya se está preparando</string>
     <string name="error_reason_meerkat_not_prepared">La base de datos de Meerkat aún no está preparada</string>
     <string name="error_reason_meerkat_api_error">%1$s</string>
-    <string name="error_reason_meerkat_upstream_error">No se pudo contactar con la instancia de Meerkat o envió una respuesta ilegible. Compruebe la dirección y que la instancia esté en línea.%1$s</string>
+    <string name="error_reason_meerkat_upstream_error">No se pudo contactar con la instancia de Meerkat o envió una respuesta ilegible. Comprueba la dirección y que la instancia esté en línea.%1$s</string>
     <string name="error_reason_meerkat_sign_in_input_missing">Introduce un token de API de Meerkat o un nombre de usuario y una contraseña</string>
     <string name="error_reason_meerkat_remote_too_many_contacts">Contactos en esta cuenta de Meerkat: %1$d. La importación admite como máximo %2$d</string>
     <string name="error_reason_meerkat_version_untested">Esta versión de Meerkat no está probada con el importador. Confirma para intentarlo de todos modos; no se escribe nada hasta que revises la vista previa.</string>
     <string name="error_reason_meerkat_fetch_unreachable">No se pudo acceder a la instancia de Meerkat</string>
-    <string name="error_reason_meerkat_fetch_unreadable">El servidor de Meerkat envió una respuesta que el importador no pudo leer. Revise la URL</string>
+    <string name="error_reason_meerkat_fetch_unreadable">El servidor de Meerkat envió una respuesta que el importador no pudo leer. Revisa la URL</string>
     <string name="error_reason_common_database_error">Algo salió mal al guardar o cargar tus datos</string>
     <string name="error_reason_common_database_busy">El servidor está ocupado. Inténtalo de nuevo en un momento</string>
     <string name="error_reason_auth_invalid_credentials">Nombre de usuario, correo electrónico o contraseña no válidos</string>
@@ -3504,6 +3558,8 @@
     <string name="error_reason_calendar_subscription_not_found">No se encontró: suscripción de calendario</string>
     <string name="error_reason_circle_not_found">No se encontró: círculo</string>
     <string name="error_reason_circle_already_exists">Ya existe un círculo con este nombre</string>
+    <string name="error_reason_contact_saved_view_not_found">No se encontró: vista guardada</string>
+    <string name="error_reason_contact_saved_view_already_exists">Ya existe una vista guardada con este nombre</string>
     <string name="error_reason_circle_membership_not_found">No se encontró: pertenencia al círculo</string>
     <string name="error_reason_circle_membership_already_exists">Ya existe: pertenencia al círculo</string>
     <string name="error_reason_contact_not_found">No se encontró: contacto</string>
@@ -3730,6 +3786,7 @@
     <string name="error_reason_integration_request_invalid">Falló la validación de la solicitud</string>
     <string name="error_reason_integration_id_invalid">Debe ser un número entero positivo</string>
     <string name="error_reason_integration_password_reentry_required">Vuelve a introducir la contraseña al cambiar el servidor</string>
+    <string name="error_reason_integration_token_reentry_required">Vuelve a introducir el token al cambiar el servidor</string>
     <string name="error_reason_integration_webhook_limit">Se alcanzó el máximo de 20 webhooks por usuario</string>
     <string name="error_reason_calendar_subscription_limit">Se alcanzó el máximo de 10 suscripciones de calendario por usuario</string>
     <string name="error_reason_calendar_url_scheme_invalid">Debe ser una URL http, https o webcal</string>
@@ -3760,10 +3817,21 @@
     <string name="error_reason_attachment_file_missing">No se ha subido ningún archivo</string>
     <string name="error_reason_attachment_file_too_large">Archivo demasiado grande. El tamaño máximo es %1$s MB</string>
     <string name="error_reason_attachment_invalid_id">ID de adjunto no válido</string>
+    <string name="error_reason_attachment_metadata_strip_failed">No se pudieron eliminar los datos de ubicación y de cámara de la foto. Vuelve a guardar o exportar la imagen y súbela de nuevo</string>
     <string name="error_reason_attachment_unsupported_type">No se admiten archivos SVG ni HTML</string>
     <string name="error_reason_audit_event_past_retention">Este evento de auditoría está fuera de su periodo de retención y ya no se puede deshacer</string>
     <string name="error_reason_audit_undo_entity_unsupported">deshacer no es compatible con %1$s</string>
     <string name="error_reason_audit_undo_update_only">deshacer solo admite eventos de actualización</string>
+    <string name="error_reason_auth_device_auth_pending">Esperando a que se apruebe el inicio de sesión</string>
+    <string name="error_reason_auth_device_auth_slow_down">Consultas demasiado frecuentes; espera %1$s s entre solicitudes</string>
+    <string name="error_reason_auth_device_auth_denied">La solicitud de inicio de sesión fue rechazada</string>
+    <string name="error_reason_auth_device_auth_expired">La solicitud de inicio de sesión ha caducado; vuelve a empezar</string>
+    <string name="error_reason_auth_device_auth_invalid_grant">Esta solicitud de inicio de sesión no es válida o ya se ha usado</string>
+    <string name="error_reason_auth_device_auth_user_code_invalid">Ese código no es válido o ha caducado</string>
+    <string name="error_reason_auth_device_auth_invalid_request">A la solicitud de inicio de sesión le falta un parámetro, o está repetido o mal formado: %1$s</string>
+    <string name="error_reason_auth_device_auth_invalid_client">Esta aplicación no puede autenticarse como cliente; envía solo su client_id</string>
+    <string name="error_reason_auth_device_auth_invalid_scope">No se reconoce el acceso solicitado: %1$s</string>
+    <string name="error_reason_auth_device_auth_unsupported_grant_type">Este método de inicio de sesión no es compatible</string>
     <string name="error_reason_auth_interactive_session_required">Este endpoint requiere una sesión interactiva; los tokens de API no pueden gestionar credenciales</string>
     <string name="error_reason_auth_login_request_invalid">%1$s</string>
     <string name="error_reason_auth_passkey_removal_verify_other">Esa es la clave de acceso que se está eliminando. Verifica con otra clave de acceso.</string>
@@ -3818,6 +3886,8 @@
     <string name="error_reason_graph_from_required">from (un Contact.VCardUID) es obligatorio</string>
     <string name="error_reason_graph_full_invalid">full debe ser true o false</string>
     <string name="error_reason_household_address_stale">El hogar ya no tiene esa dirección; vuelve a ejecutar el escaneo de sugerencias de direcciones</string>
+    <string name="error_reason_household_address_missing">El hogar no tiene ninguna dirección que aplicar</string>
+    <string name="error_reason_household_address_sensitive_source">Aplicar esta dirección del hogar reemplazaría o copiaría una dirección privada o secreta</string>
     <string name="error_reason_household_members_address_mismatch">estos contactos no comparten dirección</string>
     <string name="error_reason_household_members_already_together">Estos contactos ya están juntos en un hogar</string>
     <string name="error_reason_household_members_distinct_required">se requieren al menos dos contactos distintos para formar un hogar</string>
@@ -3832,7 +3902,7 @@
     <string name="error_reason_import_field_mapping_target_invalid">Un valor importado solo puede ir a un campo personalizado que se aplique a los contactos</string>
     <string name="error_reason_import_field_mapping_unknown_field">Elige un campo existente para «%1$s» o elige otra acción.</string>
     <string name="error_reason_import_field_mappings_invalid">%1$s</string>
-    <string name="error_reason_import_row_date_invalid">Fecha no válida (fila %1$d). Use AAAA-MM-DD, o \u002D\u002DMM-DD sin año</string>
+    <string name="error_reason_import_row_date_invalid">Fecha no válida (fila %1$d). Usa AAAA-MM-DD, o \u002D\u002DMM-DD sin año</string>
     <string name="error_reason_import_file_unreadable">%1$s</string>
     <string name="error_reason_integration_request_body_invalid">%1$s</string>
     <string name="error_reason_integration_save_failed">%1$s</string>
@@ -4079,7 +4149,7 @@
     <string name="shared_entities_suggestions_description">Nombres idénticos o muy parecidos. Nada se fusiona a menos que lo decidas.</string>
     <string name="shared_entities_suggestions_load">Buscar duplicados</string>
     <string name="shared_entities_suggestions_none">No se encontraron duplicados.</string>
-    <string name="shared_entities_suggestions_failed">No se pudieron buscar duplicados.</string>
+    <string name="shared_entities_suggestions_failed">No se pudo buscar duplicados.</string>
     <string name="shared_entities_suggestions_dismiss">No es un duplicado</string>
     <string name="shared_entities_suggestions_pair">%1$s y %2$s</string>
     <string name="shared_entities_suggestions_open">Abrir %1$s</string>
@@ -4213,7 +4283,7 @@
     <string name="assistant_activity_response">Respuesta</string>
     <string name="assistant_activity_params_truncated">Parámetros truncados</string>
     <string name="assistant_activity_response_truncated">Respuesta truncada</string>
-    <string name="assistant_activity_nothing_recorded">Nada registrado</string>
+    <string name="assistant_activity_nothing_recorded">No se registró nada</string>
     <string name="assistant_activity_result_all">Todos los resultados</string>
     <string name="assistant_activity_result_succeeded">Correcta</string>
     <string name="assistant_activity_result_refused">Rechazada</string>
@@ -4229,6 +4299,18 @@
     <string name="assistant_activity_reason_internal_error">El servidor tuvo un error interno</string>
     <string name="assistant_activity_reason_cancelled">El cliente canceló la llamada</string>
     <string name="assistant_activity_reason_deadline_exceeded">La llamada tardó demasiado</string>
+    <string name="assistant_activity_reason_auth_token_scope_required">Este token solo puede leer; necesita permiso de escritura</string>
+    <string name="assistant_activity_reason_validation_request_failed">La solicitud no era válida</string>
+    <string name="assistant_activity_reason_common_precondition_failed">El elemento cambió desde que se leyó; vuelva a leerlo e inténtelo de nuevo</string>
+    <string name="assistant_activity_reason_contact_uid_immutable">El identificador de un contacto no se puede cambiar</string>
+    <string name="assistant_activity_reason_note_requires_content_or_image">Una nota necesita texto o al menos una imagen</string>
+    <string name="assistant_activity_reason_activity_end_before_start">La fecha de fin no puede ser anterior a la fecha de inicio</string>
+    <string name="assistant_activity_reason_account_resource_quota_reached">La cuenta ha alcanzado su límite para este elemento</string>
+    <string name="assistant_activity_reason_common_idempotency_key_too_long">La clave de reintento es demasiado larga</string>
+    <string name="assistant_activity_reason_common_idempotency_key_reused">La clave de reintento ya se usó para otra solicitud</string>
+    <string name="assistant_activity_reason_common_request_in_progress">Una solicitud con esta clave de reintento sigue en curso</string>
+    <string name="assistant_activity_reason_common_request_result_unavailable">Una solicitud anterior con esta clave de reintento se completó, pero su resultado no está disponible; no la repita</string>
+    <string name="assistant_activity_reason_common_request_body_unreadable">No se pudo leer la solicitud</string>
     <string name="settings_api_tokens_mcp_read_only">MCP: solo lectura</string>
     <string name="settings_api_tokens_mcp_read_write">MCP: lectura y escritura</string>
     <string name="settings_api_tokens_scope_api_help">Acceso de lectura y escritura a la API para scripts y automatización. No se puede usar mediante MCP. La gestión de credenciales siempre requiere una sesión iniciada.</string>

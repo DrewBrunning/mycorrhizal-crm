@@ -82,6 +82,11 @@ export default defineConfig({
     // any flake becomes a hard failure at least once a day. PR/push keep
     // the retry-and-report-only behavior.
     retry: process.env.CI ? (process.env.GITHUB_EVENT_NAME === 'schedule' ? 0 : 1) : 0,
+    // A test file that forgets to restore a spy cannot leak it into the next
+    // test (issue #3468). setupTests.ts still fails the *offending* test when
+    // it leaves `console.error` mocked, so the leak is visible rather than
+    // silently papered over.
+    restoreMocks: true,
     // Vitest's default 5s test timeout is too tight for MUI dialog tests
     // under v8 coverage instrumentation on loaded CI runners (see the
     // 13-click deselection test in ExportFieldPickerDialog.test.tsx, which

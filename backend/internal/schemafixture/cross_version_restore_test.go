@@ -329,6 +329,7 @@ func TestCrossVersionRestoreOntoNewerRelease(t *testing.T) {
 			before := withoutOperationalTables(captureContentSnapshot(t, f.DB))
 			beforeContacts := contactRecords(t, f.DB, f.Dataset)
 			beforeCounts := tableCounts(t, f.DB)
+			declared := loadExpectationFiles(t, expectDir, from.Version, latest)
 			closeFixtureDB(t, f.DB)
 
 			snap := backupOf(t, f.Path)
@@ -340,11 +341,10 @@ func TestCrossVersionRestoreOntoNewerRelease(t *testing.T) {
 			assert.EqualValues(t, latest, version, "restore onto a newer release must migrate forward to current")
 			assertIntegrity(t, dbPath, "ok")
 
-			assertRowCountsPreserved(t, from.Tag+" restore->current", beforeCounts, tableCounts(t, db))
+			assertRowCountsPreservedWithDeclaredAdditions(t, from.Tag+" restore->current", beforeCounts, tableCounts(t, db), declaredAddedRowCounts(declared))
 
 			after := withoutOperationalTables(captureContentSnapshot(t, db))
 			afterContacts := contactRecords(t, db, f.Dataset)
-			declared := loadExpectationFiles(t, expectDir, from.Version, latest)
 			if len(declared) == 0 {
 				assertContentIdentical(t, from.Tag, before, after)
 				assertContactsSemanticallyEqual(t, from.Tag, beforeContacts, afterContacts)

@@ -13,7 +13,8 @@ func ip(n int) *int { return &n }
 
 // TestParseDatePartial_AllForms pins every accepted DATE-AND-OR-TIME spelling
 // (extended, dashed, compact, reduced, timestamp) and the verbatim fallback for
-// an unparseable value.
+// an unparseable value. Issue #3495: each row exercises one case arm, so a
+// flipped case-expression mutant must break it.
 func TestParseDatePartial_AllForms(t *testing.T) {
 	t.Parallel()
 	partial := func(y, m, d *int) contactmodel.AnniversaryDate {
@@ -44,6 +45,8 @@ func TestParseDatePartial_AllForms(t *testing.T) {
 
 // TestFormatDatePartial_AllForms pins the export spelling of every precision
 // the neutral PartialDate can carry, and the timestamp truncation.
+// Issue #3495: each row exercises one case arm, so a flipped case-expression
+// mutant must break it.
 func TestFormatDatePartial_AllForms(t *testing.T) {
 	t.Parallel()
 	pd := func(y, m, d *int) contactmodel.AnniversaryDate {

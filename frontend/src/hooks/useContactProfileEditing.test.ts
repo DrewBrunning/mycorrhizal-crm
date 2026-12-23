@@ -1,5 +1,6 @@
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, expect, type Mock, test, vi } from 'vitest';
+import { silenceAppConsoleErrors } from '../testSupport/consoleErrors';
 import '../i18n/config';
 import { ApiError } from '../api/client';
 import { type ContactRecordResponse, updateContactRecord } from '../api/contacts';
@@ -32,7 +33,7 @@ let showError: Mock<(value: unknown) => void>;
 let alertSpy: ReturnType<typeof vi.spyOn>;
 
 beforeEach(() => {
-  vi.spyOn(console, 'error').mockImplementation(() => {});
+  silenceAppConsoleErrors();
   alertSpy = vi.spyOn(window, 'alert').mockImplementation(() => {});
   setRecord = vi.fn();
   showError = vi.fn();

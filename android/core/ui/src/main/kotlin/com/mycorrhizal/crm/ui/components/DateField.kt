@@ -518,6 +518,7 @@ private fun DateFieldPickerDialog(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
                         .fillMaxWidth()
+                        .focusRing()
                         .toggleable(
                             value = yearUnknown,
                             onValueChange = { yearUnknown = it },

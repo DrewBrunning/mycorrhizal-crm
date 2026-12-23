@@ -23,6 +23,8 @@ not the authoritative dependency record.
 - **Author:** Pictogrammers (https://pictogrammers.com/)
 - **License:** Apache License, Version 2.0
 - **License URL:** https://www.apache.org/licenses/LICENSE-2.0
+- **Vendored paths:** `assets/link-field-type-icons.json` (the 54 link-field-type paths from `@mdi/js` 7.4.47)
+- **Generated copies:** `frontend/src/linkFieldTypeIcons.generated.ts`, `android/core/ui/src/main/kotlin/com/mycorrhizal/crm/ui/icons/MdiLinkIconPaths.kt`
 
 ---
 

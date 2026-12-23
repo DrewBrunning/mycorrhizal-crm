@@ -612,3 +612,45 @@ func planDetails(plan []struct {
 	}
 	return out
 }
+
+// Issue #3457: INV-A5 must cover every FTS5 index the rebuild covers. Adding a
+// virtual table without a pair here lets its drift go undetected.
+func TestDataIntegrity_INV_A5_PairsCoverEveryFTSTable(t *testing.T) {
+	db := dbtest.New(t)
+	var ftsTables []string
+	require.NoError(t, db.Raw(
+		`SELECT name FROM sqlite_master WHERE type = 'table' AND sql LIKE 'CREATE VIRTUAL TABLE%USING fts5%' ORDER BY name`).
+		Scan(&ftsTables).Error)
+	require.NotEmpty(t, ftsTables)
+	covered := map[string]bool{}
+	for _, p := range derivedFTSPairs {
+		covered[p.fts] = true
+	}
+	for _, name := range ftsTables {
+		assert.True(t, covered[name], "FTS5 table %s is not checked by INV-A5 (add it to derivedFTSPairs)", name)
+	}
+}
+
+func TestDataIntegrity_INV_A5_FieldValuesFTSDivergence(t *testing.T) {
+	db, cfg := integrityTestDB(t)
+	u := mkUser(t, db, "alice")
+	c := mkContact(t, db, u.ID, "A")
+	def := models.FieldDefinition{
+		UserID: u.ID, Label: "Nick", Key: "nick", Target: models.FieldDefinitionTargetContact,
+		Type: models.FieldTypeString, Projection: "internal-only", Sensitivity: "normal",
+	}
+	require.NoError(t, db.Create(&def).Error)
+	require.NoError(t, db.Create(&models.FieldValue{
+		FieldDefinitionID: def.ID, UserID: u.ID, EntityID: c.VCardUID, Value: json.RawMessage(`"zed"`),
+	}).Error)
+
+	r := runDataChecks(t, db, cfg)
+	_, clean := findingFor(r, "derived_index.fts_row_count_divergent", 0)
+	require.False(t, clean, "a freshly indexed value must not diverge: %+v", r.Findings)
+
+	require.NoError(t, db.Exec("DELETE FROM field_values_fts").Error)
+	r = runDataChecks(t, db, cfg)
+	f, ok := findingFor(r, "derived_index.fts_row_count_divergent", 0)
+	require.True(t, ok, "expected INV-A5 finding for field_values_fts, got: %+v", r.Findings)
+	assert.Contains(t, f.Detail, "field_values_fts")
+}

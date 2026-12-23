@@ -5,6 +5,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
@@ -21,9 +22,13 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performCustomAccessibilityActionWithLabel
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import com.mycorrhizal.crm.data.session.SessionManager
 import com.mycorrhizal.crm.domain.repository.AuthRepository
 import com.mycorrhizal.crm.domain.repository.SessionState
 import com.mycorrhizal.crm.model.network.Birthday
@@ -48,7 +53,6 @@ import com.mycorrhizal.crm.ui.theme.MycorrhizalTheme
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
-import java.time.LocalDate
 import kotlinx.coroutines.flow.flowOf
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -73,6 +77,7 @@ private val TODAY: java.time.LocalDate = java.time.LocalDate.of(2026, 11, 13)
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
+@OptIn(ExperimentalTestApi::class)
 class DashboardScreenTest {
 
     @get:Rule
@@ -152,6 +157,7 @@ class DashboardScreenTest {
         onBackUpNow: () -> Unit = {},
         onDismissBackupReminder: () -> Unit = {},
         onCreateReminder: () -> Unit = {},
+        onAddActivity: (Int) -> Unit = {},
         onOccasionsDaysChange: (Int) -> Unit = {},
         darkTheme: Boolean = false,
         fontScale: Float = 1f
@@ -173,6 +179,7 @@ class DashboardScreenTest {
                         onBackUpNow = onBackUpNow,
                         onDismissBackupReminder = onDismissBackupReminder,
                         onCreateReminder = onCreateReminder,
+                        onAddActivity = onAddActivity,
                         onOccasionsDaysChange = onOccasionsDaysChange
                     )
                 }
@@ -198,7 +205,7 @@ class DashboardScreenTest {
 
         // Favorites (issue #212): first section, the shared components-first
         // display name (issue #1762) — not the old nickname-only variant.
-        composeTestRule.onNodeWithText("Favorites").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Favourites").assertIsDisplayed()
         composeTestRule.onNodeWithText("Zebra \"Z\" Smith").assertIsDisplayed()
 
         // Overdue cadences.
@@ -221,7 +228,7 @@ class DashboardScreenTest {
 
         // Birthdays: age rendered from the full date, in the eu date format.
         scrollTo("Alice Wonder")
-        val age = LocalDate.now().year - 1990
+        val age = TODAY.year - 1990
         composeTestRule.onNodeWithText("Alice Wonder").assertIsDisplayed()
         composeTestRule.onNodeWithText("25.12. ($age years old)").assertIsDisplayed()
 
@@ -252,7 +259,7 @@ class DashboardScreenTest {
         composeTestRule.onNodeWithTag("dashboard-column-two").assertIsDisplayed()
         composeTestRule.onNodeWithTag("dashboard-list").assertDoesNotExist()
         // Column one carries favorites/overdue/reach-out; column two birthdays/reminders/stay-in-touch.
-        composeTestRule.onNodeWithText("Favorites").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Favourites").assertIsDisplayed()
         composeTestRule.onNodeWithText("Alice Wonder").assertIsDisplayed()
     }
 
@@ -302,7 +309,7 @@ class DashboardScreenTest {
     fun `empty widgets show their empty text and the overdue section stays hidden`() {
         setContent(DashboardUiState())
 
-        composeTestRule.onNodeWithText("No favorites yet").assertIsDisplayed()
+        composeTestRule.onNodeWithText("No favourites yet").assertIsDisplayed()
         scrollTo("No upcoming birthdays")
         composeTestRule.onNodeWithText("No upcoming birthdays").assertIsDisplayed()
         scrollTo("No upcoming reminders")
@@ -689,13 +696,16 @@ class DashboardScreenTest {
     private fun setScreenContent(
         darkTheme: Boolean,
         onCreateNote: () -> Unit = {},
-        onCreateReminder: () -> Unit = {}
+        onCreateReminder: () -> Unit = {},
+        onCreateActivity: () -> Unit = {}
     ) {
         val apiClient = mockk<ApiClient>()
         coEvery { apiClient.getUpcomingOccasions(any()) } returns
             Result.success(com.mycorrhizal.crm.model.network.UpcomingOccasionsResponse())
         val authRepository = mockk<AuthRepository>()
+        val sessionManager = mockk<SessionManager>()
         every { authRepository.observeSession() } returns flowOf(SessionState())
+        every { sessionManager.observeActiveProfile() } returns flowOf(null)
         coEvery { apiClient.getDashboard() } returns Result.success(fullDashboard())
         val viewModel = DashboardViewModel(
             apiClient,
@@ -705,7 +715,8 @@ class DashboardScreenTest {
                     com.mycorrhizal.crm.domain.backup.BundleBackupStatus()
                 )
             },
-            mockk<com.mycorrhizal.crm.domain.repository.ActivityRepository>(relaxed = true)
+            mockk<com.mycorrhizal.crm.domain.repository.ActivityRepository>(relaxed = true),
+            sessionManager
         )
 
         composeTestRule.setContent {
@@ -715,6 +726,7 @@ class DashboardScreenTest {
                     onMenuClick = {},
                     onCreateNote = onCreateNote,
                     onCreateReminder = onCreateReminder,
+                    onCreateActivity = onCreateActivity,
                     viewModel = viewModel
                 )
             }
@@ -810,7 +822,7 @@ class DashboardScreenTest {
 
         composeTestRule.onNodeWithTag("dashboard-summary")
             .assertIsDisplayed()
-            .assert(hasText("1 person · 3 favorites · 2 reminders this week"))
+            .assert(hasText("1 person · 3 favourites · 2 reminders this week"))
     }
 
     @Test
@@ -982,10 +994,10 @@ class DashboardScreenTest {
         setContent(DashboardUiState())
 
         // Same copy as the web dashboard (#3164), split at the first sentence.
-        scrollTo("No favorites yet")
-        composeTestRule.onNodeWithText("No favorites yet").assertIsDisplayed()
+        scrollTo("No favourites yet")
+        composeTestRule.onNodeWithText("No favourites yet").assertIsDisplayed()
         composeTestRule.onNodeWithText(
-            "Favorites keep the people you check in with most one click away — " +
+            "Favourites keep the people you check in with most one click away — " +
                 "star someone in Contacts or on their page."
         ).assertIsDisplayed()
         scrollTo("No upcoming birthdays")
@@ -1006,11 +1018,11 @@ class DashboardScreenTest {
     fun `the empty favourites and birthdays cards add no button and announce as a live region (3173)`() {
         setContent(DashboardUiState())
 
-        scrollTo("No favorites yet")
+        scrollTo("No favourites yet")
         // Web parity: only the reminders card has an action ("Add reminder").
         composeTestRule.onNode(
             SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion)
-                .and(hasText("No favorites yet"))
+                .and(hasText("No favourites yet"))
         ).assertIsDisplayed()
         scrollTo("No upcoming birthdays")
         composeTestRule.onNode(
@@ -1144,5 +1156,70 @@ class DashboardScreenTest {
         composeTestRule.onNodeWithText("Log interaction").assertIsDisplayed()
         composeTestRule.onNodeWithText("New note").assertIsDisplayed()
         composeTestRule.onNodeWithText("New reminder").assertIsDisplayed()
+        composeTestRule.onNodeWithText("New activity").assertIsDisplayed()
+    }
+
+    // --- Issue #3831: quick add-activity actions on Android ---
+
+    @Test
+    fun `the quick action menu's activity entry invokes its callback`() {
+        var activity = false
+        setScreenContent(darkTheme = false, onCreateActivity = { activity = true })
+
+        composeTestRule.onNodeWithTag("dashboard-quick-capture").performClick()
+        composeTestRule.onNodeWithText("New activity").performClick()
+
+        assertTrue(activity)
+    }
+
+    @Test
+    fun `the quick action interaction entry opens the quick capture form`() {
+        setScreenContent(darkTheme = false)
+
+        composeTestRule.onNodeWithTag("dashboard-quick-capture").performClick()
+        composeTestRule.onNodeWithText("Log interaction").performClick()
+
+        composeTestRule.onNodeWithText("No contact").assertIsDisplayed()
+        composeTestRule.onNodeWithText("New note").assertDoesNotExist()
+    }
+
+    @Test
+    fun `swiping a favorite contact card left reveals add activity for that contact`() {
+        var addedFor: Int? = null
+        setContent(populatedState(), onAddActivity = { addedFor = it })
+
+        composeTestRule.onNodeWithTag("dashboard-favorite-9").performTouchInput { swipeLeft() }
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithContentDescription("Add activity for Zebra \"Z\" Smith")
+            .assertIsDisplayed()
+            .performClick()
+
+        assertEquals(9, addedFor)
+    }
+
+    @Test
+    fun `swiping a stay in touch contact card left reveals add activity for that contact`() {
+        var addedFor: Int? = null
+        setContent(populatedState(), onAddActivity = { addedFor = it })
+
+        scrollTo("Rex \"Rex\" Jones")
+        composeTestRule.onNodeWithTag("dashboard-random-4").performTouchInput { swipeLeft() }
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithContentDescription("Add activity for Rex \"Rex\" Jones")
+            .assertIsDisplayed()
+            .performClick()
+
+        assertEquals(4, addedFor)
+    }
+
+    @Test
+    fun `the add activity swipe action is also exposed as a custom accessibility action`() {
+        var addedFor: Int? = null
+        setContent(populatedState(), onAddActivity = { addedFor = it })
+
+        composeTestRule.onNodeWithTag("dashboard-favorite-9")
+            .performCustomAccessibilityActionWithLabel("Add activity for Zebra \"Z\" Smith")
+
+        assertEquals(9, addedFor)
     }
 }

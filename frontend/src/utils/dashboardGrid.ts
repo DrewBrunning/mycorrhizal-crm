@@ -1,4 +1,4 @@
-// Issue #1784: the dashboard section grid. The permanent sidebar (256px, from
+// Issue #1784: the dashboard section grid. The permanent sidebar (320px, from
 // `md`/900px up) eats a quarter of the viewport, so four columns at `md` left
 // ~150px per column and overflowed the page in German. Four columns need a
 // viewport of roughly 1400px (>= ~265px per column once the sidebar and page

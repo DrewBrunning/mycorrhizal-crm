@@ -52,6 +52,28 @@ func TestImport_AddressExpanded(t *testing.T) {
 	}
 }
 
+// TestImport_AddressCountryCodeAndLabel is the import mirror of the export
+// CC/LABEL assertion: both parameters map onto their neutral Address fields.
+func TestImport_AddressCountryCodeAndLabel(t *testing.T) {
+	t.Parallel()
+	raw := []byte("BEGIN:VCARD\r\nVERSION:4.0\r\nUID:addr-cc-label\r\nFN:Test\r\n" +
+		"ADR;CC=US;LABEL=\"1 Main St\":;;;;;;;;;;;;;;;;;\r\nEND:VCARD\r\n")
+	rec, _, err := Adapter{}.Import(raw)
+	if err != nil {
+		t.Fatalf("Import: %v", err)
+	}
+	if len(rec.Card.Addresses) != 1 {
+		t.Fatalf("Addresses = %+v", rec.Card.Addresses)
+	}
+	a := rec.Card.Addresses[0]
+	if a.CountryCode != "US" {
+		t.Errorf("CountryCode = %q, want US", a.CountryCode)
+	}
+	if a.Full != "1 Main St" {
+		t.Errorf("Full = %q, want %q", a.Full, "1 Main St")
+	}
+}
+
 func TestImport_AddressGeo(t *testing.T) {
 	t.Parallel()
 	raw := rfctest.LoadFixture("adr-expanded.v4.vcf")

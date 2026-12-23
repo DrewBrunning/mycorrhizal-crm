@@ -1,6 +1,7 @@
 package services
 
 import (
+	"context"
 	"errors"
 	"mycorrhizal/config"
 	"mycorrhizal/logger"
@@ -23,7 +24,10 @@ var auditPurgeMinInterval = JobCatchupWindow(24 * time.Hour)
 // method, and the 000016 UPDATE trigger blocks every other mutation.
 //
 // The delete breaks the tamper-evident hash chain at its head (issue #381), so
-// after any deletion the survivors are re-linked via models.RecomputeAuditChain.
+// after any deletion the survivors are re-linked — but only when the chain was
+// verified intact before the delete, in the same transaction
+// (models.GuardedAuditDelete, issue #3744). An already-broken chain is deleted
+// from but not re-hashed, and the gap is reported.
 //
 // It returns the delete error, or a failure to re-link the chain after a
 // successful delete, so the scheduled caller records a failing run as `failed`
@@ -36,18 +40,20 @@ func PurgeExpiredAuditEvents(db *gorm.DB, cfg config.Config) error {
 	}
 	cutoff := Now().Add(-time.Duration(cfg.AuditRetentionDays) * 24 * time.Hour)
 
-	result := db.Exec("DELETE FROM audit_events WHERE created_at < ?", cutoff)
-	if result.Error != nil {
-		logger.Error().Err(result.Error).Msg("audit purge: failed to delete expired audit events")
+	var rows int64
+	gap, err := models.GuardedAuditDelete(db, func(tx *gorm.DB) error {
+		result := tx.Exec("DELETE FROM audit_events WHERE created_at < ?", cutoff)
+		rows = result.RowsAffected
 		return result.Error
+	})
+	if err != nil {
+		logger.Error().Err(err).Msg("audit purge: failed to delete expired audit events or re-link the chain")
+		return err
 	}
-	if result.RowsAffected > 0 {
-		logger.Info().Int64("rows", result.RowsAffected).Time("cutoff", cutoff).Msg("Purged expired audit events")
-		if err := models.RecomputeAuditChain(db); err != nil {
-			logger.Error().Err(err).Msg("audit purge: failed to re-link the audit hash chain after purge")
-			return err
-		}
+	if rows > 0 {
+		logger.Info().Int64("rows", rows).Time("cutoff", cutoff).Msg("Purged expired audit events")
 	}
+	models.ReportAuditChainGap(context.Background(), db, gap, "retention_purge")
 	return nil
 }
 
@@ -94,7 +100,7 @@ func PurgeExpiredReachOutSuggestions(db *gorm.DB, cfg config.Config) error {
 // (issue #975).
 func PurgeExpiredAuditEventsScheduled(db *gorm.DB, cfg config.Config) (err error) {
 	acquired, lockErr := acquireJobLock(db, models.JobNameAuditPurge, auditPurgeMinInterval)
-	if lockErr != nil { // # pragma: no cover — acquireJobLock never returns an error (job_lock.go returns err == nil, nil)
+	if lockErr != nil { // # pragma: no cover — this branch only propagates the error whose acquireJobLock cases are covered in job_lock_test.go
 		logger.Error().Err(lockErr).Msg("audit purge: failed to check job lock") // # pragma: no cover — see the comment above
 		return lockErr                                                           // # pragma: no cover — see the comment above
 	}

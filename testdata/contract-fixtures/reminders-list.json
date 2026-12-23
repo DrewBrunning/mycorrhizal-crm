@@ -1,0 +1,37 @@
+{
+  "reminders": [
+    {
+      "CreatedAt": "2026-12-01T09:00:00Z",
+      "DeletedAt": null,
+      "ID": 42,
+      "UpdatedAt": "2026-12-01T09:00:00Z",
+      "by_mail": true,
+      "completed": false,
+      "contact_id": 11,
+      "email_sent": false,
+      "last_sent": null,
+      "message": "Call the fixture contact",
+      "recurrence": "once",
+      "remind_at": "2026-12-15T17:00:00Z",
+      "reoccur_from_completion": false,
+      "revision": 1
+    },
+    {
+      "CreatedAt": "2026-12-02T09:00:00Z",
+      "DeletedAt": null,
+      "ID": 43,
+      "UpdatedAt": "2026-12-02T09:00:00Z",
+      "by_mail": null,
+      "completed": false,
+      "contact_id": 11,
+      "email_sent": true,
+      "last_sent": "2026-12-02T09:00:00Z",
+      "message": "Send the fixture holiday card",
+      "occasion_obligation_id": "6f1c2c9e-8b3d-4c6a-9e2f-1a2b3c4d5e6f",
+      "recurrence": "yearly",
+      "remind_at": "2026-12-20T09:00:00Z",
+      "reoccur_from_completion": true,
+      "revision": 2
+    }
+  ]
+}

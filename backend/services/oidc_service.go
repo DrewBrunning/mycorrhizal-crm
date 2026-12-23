@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -203,6 +204,69 @@ type OIDCClaims struct {
 	EmailVerified bool
 	Name          string
 	Provider      string
+	// AMR is the ID token's `amr` claim (RFC 8176 authentication method
+	// references): how the provider authenticated this sign-in. Taken from
+	// the verified ID token only, never UserInfo. See OIDCAMRIsMultiFactor.
+	AMR []string
+}
+
+// ErrOIDCLinkRequiresSignIn is returned when a provider identity would be
+// linked by email onto an account that must not be linked that way: one with
+// a local second factor, or one already linked to a different subject at this
+// provider (GHSA-vc54-fx27-hrjw).
+var ErrOIDCLinkRequiresSignIn = errors.New("OIDC: this account cannot be linked by email; sign in another way")
+
+// amr values (RFC 8176 section 2) grouped by authentication factor class.
+// "mfa"/"mca" are the provider's own multi-factor assertion. Values that are
+// not a factor (user presence, risk-based, geolocation, ...) are absent.
+var amrFactorClass = map[string]string{
+	"pwd": "knowledge", "pin": "knowledge", "kba": "knowledge",
+	"hwk": "possession", "swk": "possession", "sc": "possession",
+	"otp": "possession", "sms": "possession", "tel": "possession",
+	"face": "inherence", "fpt": "inherence", "iris": "inherence",
+	"retina": "inherence", "vbm": "inherence",
+}
+
+// OIDCAMRIsMultiFactor reports whether a provider sign-in, as described by its
+// amr claim, already used two authentication factors: either the provider
+// asserts it ("mfa", or "mca" multiple-channel), or the methods span at least
+// two distinct factor classes (knowledge, possession, inherence) — password +
+// authenticator code, or a device key + biometric. A missing claim is one
+// factor (GHSA-vc54-fx27-hrjw).
+func OIDCAMRIsMultiFactor(amr []string) bool {
+	classes := map[string]bool{}
+	for _, m := range amr {
+		m = strings.ToLower(strings.TrimSpace(m))
+		if m == "mfa" || m == "mca" {
+			return true
+		}
+		if c, ok := amrFactorClass[m]; ok {
+			classes[c] = true
+		}
+	}
+	return len(classes) >= 2
+}
+
+// stringList decodes a JSON array of strings, tolerating a lone string and
+// null, for claims like amr that some providers flatten.
+type stringList []string
+
+func (l *stringList) UnmarshalJSON(data []byte) error {
+	if string(data) == "null" {
+		*l = nil
+		return nil
+	}
+	var one string
+	if err := json.Unmarshal(data, &one); err == nil {
+		*l = stringList{one}
+		return nil
+	}
+	var many []string
+	if err := json.Unmarshal(data, &many); err != nil {
+		return err
+	}
+	*l = many
+	return nil
 }
 
 // flexibleBool decodes a JSON boolean that some providers send as a quoted
@@ -232,6 +296,8 @@ type idTokenClaims struct {
 	PreferredUsername string       `json:"preferred_username"`
 	// AuthorizedParty is the `azp` claim, checked in verifyAuthorizedParty.
 	AuthorizedParty string `json:"azp"`
+	// AMR is the `amr` claim (OIDC Core 2, RFC 8176).
+	AMR stringList `json:"amr"`
 }
 
 // displayName prefers `name` but accepts `preferred_username`, so a provider
@@ -282,6 +348,7 @@ func (p *OIDCProvider) ClaimsFor(ctx context.Context, idToken *oidc.IDToken, tok
 		EmailVerified: bool(raw.EmailVerified),
 		Name:          raw.displayName(),
 		Provider:      providerURL,
+		AMR:           []string(raw.AMR),
 	}
 
 	if claims.Email == "" || claims.Name == "" {
@@ -359,6 +426,23 @@ func FindOrProvisionUser(db *gorm.DB, claims *OIDCClaims, cfg *config.Config) (*
 	if claims.Email != "" && (claims.EmailVerified || cfg.OIDC.TrustEmail) {
 		err = db.Where("email = ?", strings.ToLower(claims.Email)).First(&user).Error
 		if err == nil {
+			// GHSA-vc54-fx27-hrjw: email-linking proves only control of the
+			// mailbox. It must not attach a provider identity to an account
+			// protected by a local second factor (whatever amr the provider
+			// sends: anyone able to self-register at the IdP with that email
+			// could enrol their own MFA there), nor move an account already
+			// linked to another subject at this provider.
+			if user.OIDCSubject != nil && *user.OIDCSubject != "" && *user.OIDCSubject != claims.Subject &&
+				user.OIDCProvider != nil && *user.OIDCProvider == claims.Provider {
+				return nil, ErrOIDCLinkRequiresSignIn
+			}
+			methods, mErr := SecondFactorMethods(db, user)
+			if mErr != nil {
+				return nil, fmt.Errorf("checking second factors before OIDC link: %w", mErr)
+			}
+			if len(methods) > 0 {
+				return nil, ErrOIDCLinkRequiresSignIn
+			}
 			user.OIDCSubject = &claims.Subject
 			user.OIDCProvider = &claims.Provider
 			if saveErr := db.Save(&user).Error; saveErr != nil {

@@ -15,6 +15,7 @@ import {
   testImmichConnection,
   unlinkImmichPerson,
 } from '../api/immich';
+import { silenceAppConsoleErrors } from '../testSupport/consoleErrors';
 import { UserFacingError } from '../utils/userFacingError';
 import { useImmich } from './useImmich';
 
@@ -40,7 +41,7 @@ vi.mock('../api/immich', async (importOriginal) => {
 });
 
 beforeEach(() => {
-  vi.spyOn(console, 'error').mockImplementation(() => {});
+  silenceAppConsoleErrors();
   for (const fn of [
     getImmichConfig,
     saveImmichConfig,

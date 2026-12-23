@@ -161,6 +161,13 @@ type RelationshipEdge struct {
 	// share-grant re-confirmation check in AfterSave (issue #2578). It lives on
 	// the struct because GORM hands each hook a fresh session.
 	priorSensitivity string
+
+	// priorProjected/priorSourceID/priorTargetID are captured by BeforeSave so
+	// AfterUpdate can tell whether the stored edge was projected into the
+	// endpoints' served cards (relationship_edge_projection_bump.go, #3447).
+	priorProjected bool
+	priorSourceID  string
+	priorTargetID  string
 }
 
 // BeforeCreate generates a UUID for new edges, mirroring Contact.VCardUID's

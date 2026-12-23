@@ -71,7 +71,12 @@ func (h *Handler) GinHandler() gin.HandlerFunc {
 			return
 		}
 
-		h.handler.ServeHTTP(c.Writer, c.Request)
+		// go-webdav omits per-card privileges and always answers a PUT with 201
+		// (issue #3438); post-process both for the caller's own address book.
+		ownCollection := "/carddav/addressbooks/" + username.(string) + "/contacts/"
+		w, req := wrapDAVResponse(c.Writer, c.Request, ownCollection)
+		h.handler.ServeHTTP(w, req)
+		w.finish(ownCollection)
 	}
 }
 

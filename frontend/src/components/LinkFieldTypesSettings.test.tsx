@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import '../i18n/config';
 import {
@@ -10,6 +10,8 @@ import {
   updateLinkFieldType,
 } from '../api/linkFieldTypes';
 import { SnackbarProvider } from '../context/SnackbarContext';
+import { LINK_FIELD_TYPE_ICON_FALLBACK, LINK_FIELD_TYPE_ICON_OPTIONS } from '../linkFieldTypeIcons';
+import { LINK_FIELD_TYPE_ICON_PATHS } from '../linkFieldTypeIcons.generated';
 import { UserFacingError } from '../utils/userFacingError';
 import LinkFieldTypesSettings from './LinkFieldTypesSettings';
 
@@ -62,7 +64,21 @@ test('shows the empty state when there are no link field types', async () => {
   vi.mocked(getLinkFieldTypes).mockResolvedValue([]);
   renderSettings();
 
-  await waitFor(() => expect(screen.getByText('No link field types yet.')).toBeInTheDocument());
+  await waitFor(() => expect(screen.getByText('No link types yet.')).toBeInTheDocument());
+});
+
+test('uses the sentence-case Link types naming on the page and add dialog', async () => {
+  vi.mocked(getLinkFieldTypes).mockResolvedValue([]);
+  renderSettings();
+
+  await waitFor(() =>
+    expect(screen.getByRole('heading', { name: 'Link types' })).toBeInTheDocument(),
+  );
+  const addButton = screen.getByRole('button', { name: 'Add link type' });
+  expect(addButton).toBeInTheDocument();
+
+  fireEvent.click(addButton);
+  expect(screen.getByRole('heading', { name: 'Add link type' })).toBeInTheDocument();
 });
 
 test('lists a link field type under its category, flagging seeded defaults', async () => {
@@ -97,7 +113,7 @@ test('creating a link field type posts the form', async () => {
   );
 
   renderSettings();
-  await waitFor(() => expect(screen.getByText('No link field types yet.')).toBeInTheDocument());
+  await waitFor(() => expect(screen.getByText('No link types yet.')).toBeInTheDocument());
 
   fireEvent.click(screen.getByRole('button', { name: /add link type/i }));
   fireEvent.change(screen.getByLabelText('Name *'), { target: { value: 'Custom Chat' } });
@@ -155,7 +171,7 @@ test('deleting a link field type requires confirmation', async () => {
 
   fireEvent.click(screen.getByLabelText('Delete To Delete'));
   expect(deleteLinkFieldType).not.toHaveBeenCalled();
-  expect(screen.getByText('Delete Link Type')).toBeInTheDocument();
+  expect(screen.getByText('Delete link type')).toBeInTheDocument();
 
   fireEvent.click(screen.getAllByRole('button', { name: /^delete$/i }).slice(-1)[0]);
 
@@ -213,4 +229,385 @@ test('the first item in a category cannot move further up', async () => {
 
   expect(screen.getByLabelText('Move Signal up')).toBeDisabled();
   expect(screen.getByLabelText('Move Signal down')).toBeDisabled();
+});
+
+// Issue #3873: the add/edit dialog previews what a template resolves to.
+test('shows a live preview for a template containing {value}', async () => {
+  vi.mocked(getLinkFieldTypes).mockResolvedValue([]);
+  renderSettings();
+  await waitFor(() => expect(screen.getByText('No link types yet.')).toBeInTheDocument());
+
+  fireEvent.click(screen.getByRole('button', { name: /add link type/i }));
+  fireEvent.change(screen.getByLabelText('Name *'), { target: { value: 'X' } });
+  const protocolField = screen.getByLabelText('Link Template');
+
+  fireEvent.change(protocolField, { target: { value: 'https://x.com/{value}' } });
+  expect(screen.getByText('Example: https://x.com/alice')).toBeInTheDocument();
+  expect(protocolField).not.toHaveAttribute('aria-invalid', 'true');
+  expect(screen.getByRole('button', { name: /^save$/i })).toBeEnabled();
+
+  // Every {value} occurrence is substituted, like resolveOnlineServiceLink.
+  fireEvent.change(protocolField, { target: { value: 'https://x.com/{value}?ref={value}' } });
+  expect(screen.getByText('Example: https://x.com/alice?ref=alice')).toBeInTheDocument();
+});
+
+test('warns and disables Save when adding a template without {value}', async () => {
+  vi.mocked(getLinkFieldTypes).mockResolvedValue([]);
+  renderSettings();
+  await waitFor(() => expect(screen.getByText('No link types yet.')).toBeInTheDocument());
+
+  fireEvent.click(screen.getByRole('button', { name: /add link type/i }));
+  fireEvent.change(screen.getByLabelText('Name *'), { target: { value: 'Broken' } });
+  fireEvent.change(screen.getByLabelText('Link Template'), {
+    target: { value: 'https://x.com/' },
+  });
+
+  expect(
+    screen.getByText('Add {value} where the username goes, or this type will never link.'),
+  ).toBeInTheDocument();
+  expect(screen.getByLabelText('Link Template')).toHaveAttribute('aria-invalid', 'true');
+  expect(screen.getByRole('button', { name: /^save$/i })).toBeDisabled();
+});
+
+test('warns and disables Save when an edit changes a valid template to one without {value}', async () => {
+  vi.mocked(getLinkFieldTypes).mockResolvedValue([
+    linkFieldType({ id: '4', name: 'Valid', protocol: 'https://x.com/{value}' }),
+  ]);
+  renderSettings();
+  await waitFor(() => expect(screen.getByText('Valid')).toBeInTheDocument());
+
+  fireEvent.click(screen.getByLabelText('Edit Valid'));
+  expect(screen.getByText('Example: https://x.com/alice')).toBeInTheDocument();
+
+  fireEvent.change(screen.getByLabelText('Link Template'), {
+    target: { value: 'https://x.com/' },
+  });
+  expect(
+    screen.getByText('Add {value} where the username goes, or this type will never link.'),
+  ).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: /^save$/i })).toBeDisabled();
+});
+
+test('an unchanged stored template without {value} warns but still saves an unrelated edit', async () => {
+  vi.mocked(getLinkFieldTypes).mockResolvedValue([
+    linkFieldType({ id: '4', name: 'Legacy', protocol: 'https://x.com/' }),
+  ]);
+  vi.mocked(updateLinkFieldType).mockResolvedValue(
+    linkFieldType({
+      id: '4',
+      name: 'Legacy',
+      protocol: 'https://x.com/',
+      category: 'social',
+      is_default: false,
+    }),
+  );
+  renderSettings();
+  await waitFor(() => expect(screen.getByText('Legacy')).toBeInTheDocument());
+
+  fireEvent.click(screen.getByLabelText('Edit Legacy'));
+  expect(
+    screen.getByText('Add {value} where the username goes, or this type will never link.'),
+  ).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: /^save$/i })).toBeEnabled();
+
+  fireEvent.mouseDown(screen.getByLabelText('Category *'));
+  fireEvent.click(screen.getByRole('option', { name: 'Social' }));
+  expect(
+    screen.getByText('Add {value} where the username goes, or this type will never link.'),
+  ).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: /^save$/i })).toBeEnabled();
+
+  fireEvent.click(screen.getByRole('button', { name: /^save$/i }));
+  await waitFor(() =>
+    expect(updateLinkFieldType).toHaveBeenCalledWith(
+      '4',
+      expect.objectContaining({ protocol: 'https://x.com/', category: 'social' }),
+    ),
+  );
+});
+
+test('changing a stored template without {value} to another invalid template disables Save', async () => {
+  vi.mocked(getLinkFieldTypes).mockResolvedValue([
+    linkFieldType({ id: '4', name: 'Legacy', protocol: 'https://x.com/' }),
+  ]);
+  renderSettings();
+  await waitFor(() => expect(screen.getByText('Legacy')).toBeInTheDocument());
+
+  fireEvent.click(screen.getByLabelText('Edit Legacy'));
+  expect(screen.getByRole('button', { name: /^save$/i })).toBeEnabled();
+
+  fireEvent.change(screen.getByLabelText('Link Template'), {
+    target: { value: 'https://x.com/u/' },
+  });
+  expect(
+    screen.getByText('Add {value} where the username goes, or this type will never link.'),
+  ).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: /^save$/i })).toBeDisabled();
+});
+
+test('shows an unsafe-template error and disables Save for a dangerous scheme', async () => {
+  vi.mocked(getLinkFieldTypes).mockResolvedValue([]);
+  renderSettings();
+  await waitFor(() => expect(screen.getByText('No link types yet.')).toBeInTheDocument());
+
+  fireEvent.click(screen.getByRole('button', { name: /add link type/i }));
+  fireEvent.change(screen.getByLabelText('Name *'), { target: { value: 'Unsafe' } });
+  fireEvent.change(screen.getByLabelText('Link Template'), {
+    target: { value: 'javascript:alert(1)//{value}' },
+  });
+
+  expect(screen.getByText("This link template isn't allowed.")).toBeInTheDocument();
+  expect(screen.getByLabelText('Link Template')).toHaveAttribute('aria-invalid', 'true');
+  expect(screen.getByRole('button', { name: /^save$/i })).toBeDisabled();
+});
+
+test('an empty template shows the existing help without error and still allows Save', async () => {
+  vi.mocked(getLinkFieldTypes).mockResolvedValue([]);
+  renderSettings();
+  await waitFor(() => expect(screen.getByText('No link types yet.')).toBeInTheDocument());
+
+  fireEvent.click(screen.getByRole('button', { name: /add link type/i }));
+  fireEvent.change(screen.getByLabelText('Name *'), { target: { value: 'Later' } });
+
+  expect(screen.getByText(/A URL with \{value\} in place of the handle/)).toBeInTheDocument();
+  expect(screen.getByLabelText('Link Template')).not.toHaveAttribute('aria-invalid', 'true');
+  expect(screen.getByRole('button', { name: /^save$/i })).toBeEnabled();
+
+  // Clearing a template that was briefly invalid returns to the clean state.
+  const protocolField = screen.getByLabelText('Link Template');
+  fireEvent.change(protocolField, { target: { value: 'https://x.com/' } });
+  expect(screen.getByRole('button', { name: /^save$/i })).toBeDisabled();
+  fireEvent.change(protocolField, { target: { value: '' } });
+  expect(screen.getByText(/A URL with \{value\} in place of the handle/)).toBeInTheDocument();
+  expect(screen.queryByText(/Add \{value\} where/)).toBeNull();
+  expect(screen.getByRole('button', { name: /^save$/i })).toBeEnabled();
+});
+
+test("flags rows with no working {value} template with a Won't link chip", async () => {
+  vi.mocked(getLinkFieldTypes).mockResolvedValue([
+    linkFieldType({ id: 'a', name: 'Discord', protocol: '', category: 'messaging' }),
+    linkFieldType({
+      id: 'b',
+      name: 'WhatsApp',
+      protocol: 'https://wa.me/{value}',
+      category: 'messaging',
+      position: 1,
+    }),
+    linkFieldType({
+      id: 'c',
+      name: 'Broken',
+      protocol: 'https://x.com/',
+      category: 'social',
+      is_default: false,
+      position: 2,
+    }),
+  ]);
+  renderSettings();
+  await waitFor(() => expect(screen.getByText('Discord')).toBeInTheDocument());
+
+  const discordRow = screen.getByText('Discord').closest('li') as HTMLElement;
+  const whatsappRow = screen.getByText('WhatsApp').closest('li') as HTMLElement;
+  const brokenRow = screen.getByText('Broken').closest('li') as HTMLElement;
+
+  expect(within(discordRow).getByText("Won't link")).toBeInTheDocument();
+  expect(within(brokenRow).getByText("Won't link")).toBeInTheDocument();
+  expect(within(whatsappRow).queryByText("Won't link")).toBeNull();
+});
+
+// Issue #3886: web renders the shared generated icon set and a closed picker.
+test('renders shared-set row icons and falls back for unknown or missing icons', async () => {
+  vi.mocked(getLinkFieldTypes).mockResolvedValue([
+    linkFieldType({
+      id: 'a',
+      name: 'Mastodon',
+      protocol: 'https://mastodon.social/@{value}',
+      category: 'social',
+      icon: 'mdiMastodon',
+      is_default: false,
+    }),
+    linkFieldType({
+      id: 'b',
+      name: 'Legacy',
+      protocol: 'https://x.com/{value}',
+      category: 'social',
+      icon: 'mdiTumblr',
+      is_default: false,
+      position: 1,
+    }),
+    linkFieldType({
+      id: 'c',
+      name: 'Junk',
+      protocol: 'https://x.com/{value}',
+      category: 'social',
+      icon: 'junk',
+      is_default: false,
+      position: 2,
+    }),
+    linkFieldType({
+      id: 'd',
+      name: 'Empty',
+      protocol: 'https://x.com/{value}',
+      category: 'social',
+      icon: '',
+      is_default: false,
+      position: 3,
+    }),
+    linkFieldType({
+      id: 'e',
+      name: 'Missing',
+      protocol: 'https://x.com/{value}',
+      category: 'social',
+      is_default: false,
+      position: 4,
+    }),
+  ]);
+  renderSettings();
+  await waitFor(() => expect(screen.getByText('Mastodon')).toBeInTheDocument());
+
+  const iconPath = (name: string) =>
+    screen.getByText(name).closest('li')?.querySelector('svg path')?.getAttribute('d');
+
+  expect(iconPath('Mastodon')).toBe(LINK_FIELD_TYPE_ICON_PATHS.mdiMastodon);
+  expect(iconPath('Mastodon')).not.toBe(LINK_FIELD_TYPE_ICON_FALLBACK);
+  for (const name of ['Legacy', 'Junk', 'Empty', 'Missing']) {
+    expect(iconPath(name)).toBe(LINK_FIELD_TYPE_ICON_FALLBACK);
+  }
+});
+
+test('the icon picker is a closed list of shared icons plus Default link icon', async () => {
+  vi.mocked(getLinkFieldTypes).mockResolvedValue([]);
+  renderSettings();
+  await waitFor(() => expect(screen.getByText('No link types yet.')).toBeInTheDocument());
+
+  fireEvent.click(screen.getByRole('button', { name: /add link type/i }));
+  const dialog = screen.getByRole('dialog');
+  const iconSelect = within(dialog).getByRole('combobox', { name: 'Icon' });
+
+  expect(iconSelect).toHaveTextContent('Default link icon');
+  expect(iconSelect.tagName).not.toBe('INPUT');
+  expect(within(dialog).queryByRole('textbox', { name: 'Icon' })).toBeNull();
+  expect(screen.getByText('Pick an icon from the list.')).toBeInTheDocument();
+
+  fireEvent.mouseDown(iconSelect);
+  expect(screen.getAllByRole('option')).toHaveLength(LINK_FIELD_TYPE_ICON_OPTIONS.length + 1);
+  expect(screen.getByRole('option', { name: 'Default link icon' })).toBeInTheDocument();
+  expect(
+    screen
+      .getByRole('option', { name: 'Default link icon' })
+      .querySelector('svg path')
+      ?.getAttribute('d'),
+  ).toBe(LINK_FIELD_TYPE_ICON_FALLBACK);
+  expect(screen.queryByRole('option', { name: /shown as the default icon/i })).toBeNull();
+
+  const instagramOption = screen.getByRole('option', { name: 'mdiInstagram' });
+  expect(instagramOption.querySelector('svg path')?.getAttribute('d')).toBe(
+    LINK_FIELD_TYPE_ICON_PATHS.mdiInstagram,
+  );
+  expect(screen.getByRole('option', { name: 'mdiMastodon' })).toBeInTheDocument();
+});
+
+test('choosing an icon from the closed list posts its name', async () => {
+  vi.mocked(getLinkFieldTypes).mockResolvedValue([]);
+  vi.mocked(createLinkFieldType).mockResolvedValue(
+    linkFieldType({ id: '9', name: 'Custom', category: 'social', icon: 'mdiInstagram' }),
+  );
+  renderSettings();
+  await waitFor(() => expect(screen.getByText('No link types yet.')).toBeInTheDocument());
+
+  fireEvent.click(screen.getByRole('button', { name: /add link type/i }));
+  fireEvent.change(screen.getByLabelText('Name *'), { target: { value: 'Custom' } });
+  fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Icon' }));
+  fireEvent.click(screen.getByRole('option', { name: 'mdiInstagram' }));
+
+  expect(screen.getByRole('combobox', { name: 'Icon' })).toHaveTextContent('mdiInstagram');
+  fireEvent.click(screen.getByRole('button', { name: /^save$/i }));
+
+  await waitFor(() =>
+    expect(createLinkFieldType).toHaveBeenCalledWith(
+      expect.objectContaining({ name: 'Custom', icon: 'mdiInstagram' }),
+    ),
+  );
+});
+
+test('editing a legacy icon shows it preselected and saves it unchanged', async () => {
+  vi.mocked(getLinkFieldTypes).mockResolvedValue([
+    linkFieldType({
+      id: '4',
+      name: 'Legacy',
+      protocol: 'https://x.com/{value}',
+      icon: 'mdiTumblr',
+      is_default: false,
+    }),
+  ]);
+  vi.mocked(updateLinkFieldType).mockResolvedValue(
+    linkFieldType({
+      id: '4',
+      name: 'Legacy',
+      protocol: 'https://x.com/{value}',
+      icon: 'mdiTumblr',
+      is_default: false,
+    }),
+  );
+  renderSettings();
+  await waitFor(() => expect(screen.getByText('Legacy')).toBeInTheDocument());
+
+  fireEvent.click(screen.getByLabelText('Edit Legacy'));
+  const iconSelect = screen.getByRole('combobox', { name: 'Icon' });
+  expect(iconSelect).toHaveTextContent('mdiTumblr — shown as the default icon');
+  expect(iconSelect.querySelector('svg path')?.getAttribute('d')).toBe(
+    LINK_FIELD_TYPE_ICON_FALLBACK,
+  );
+
+  fireEvent.click(screen.getByRole('button', { name: /^save$/i }));
+  await waitFor(() =>
+    expect(updateLinkFieldType).toHaveBeenCalledWith(
+      '4',
+      expect.objectContaining({ icon: 'mdiTumblr' }),
+    ),
+  );
+});
+
+test('picking another icon replaces a legacy value and drops the legacy option', async () => {
+  vi.mocked(getLinkFieldTypes).mockResolvedValue([
+    linkFieldType({
+      id: '4',
+      name: 'Legacy',
+      protocol: 'https://x.com/{value}',
+      icon: 'mdiTumblr',
+      is_default: false,
+    }),
+  ]);
+  vi.mocked(updateLinkFieldType).mockResolvedValue(
+    linkFieldType({
+      id: '4',
+      name: 'Legacy',
+      protocol: 'https://x.com/{value}',
+      icon: 'mdiInstagram',
+      is_default: false,
+    }),
+  );
+  renderSettings();
+  await waitFor(() => expect(screen.getByText('Legacy')).toBeInTheDocument());
+
+  fireEvent.click(screen.getByLabelText('Edit Legacy'));
+  const iconSelect = screen.getByRole('combobox', { name: 'Icon' });
+  fireEvent.mouseDown(iconSelect);
+  expect(
+    screen.getByRole('option', { name: 'mdiTumblr — shown as the default icon' }),
+  ).toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole('option', { name: 'mdiInstagram' }));
+  expect(iconSelect).toHaveTextContent('mdiInstagram');
+
+  fireEvent.mouseDown(iconSelect);
+  expect(screen.queryByRole('option', { name: /shown as the default icon/i })).toBeNull();
+  fireEvent.keyDown(screen.getByRole('listbox'), { key: 'Escape' });
+
+  fireEvent.click(screen.getByRole('button', { name: /^save$/i }));
+  await waitFor(() =>
+    expect(updateLinkFieldType).toHaveBeenCalledWith(
+      '4',
+      expect.objectContaining({ icon: 'mdiInstagram' }),
+    ),
+  );
 });

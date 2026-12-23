@@ -203,6 +203,9 @@ func TestPurgeTaskWrappers_PropagateFailureToJobRuns(t *testing.T) {
 		{models.JobNameMCPCallPurge, func(db *gorm.DB) func() error {
 			return mcpCallPurgeTask(db, config.Config{MCPCallRetentionDays: 90})
 		}},
+		{models.JobNameDeviceAuthPurge, func(db *gorm.DB) func() error {
+			return deviceAuthPurgeTask(db)
+		}},
 		{models.JobNameNotificationDeliveryPurge, func(db *gorm.DB) func() error {
 			return notificationDeliveryPurgeTask(db, config.Config{NotificationDeliveryRetentionDays: 90})
 		}},

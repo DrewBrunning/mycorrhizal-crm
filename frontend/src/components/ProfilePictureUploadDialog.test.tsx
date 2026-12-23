@@ -287,3 +287,139 @@ test('pressing Enter with an empty URL is a no-op', () => {
   expect(screen.queryByLabelText('Zoom')).not.toBeInTheDocument();
   expect(screen.queryByRole('alert')).not.toBeInTheDocument();
 });
+
+// --- paste from the clipboard (issue #3442) ---------------------------------
+
+const imageFile = (name = 'shot.png', type = 'image/png') => new File(['pixels'], name, { type });
+
+function pasteEvent(
+  target: Element | Document,
+  { files = [], items }: { files?: File[]; items?: { kind: string; type: string; file?: File }[] },
+) {
+  const clipboardData = {
+    files,
+    types: files.length ? ['Files'] : ['text/plain'],
+    items: (items ?? []).map((i) => ({
+      kind: i.kind,
+      type: i.type,
+      getAsFile: () => i.file ?? null,
+    })),
+    getData: () => '',
+  };
+  // fireEvent returns false when preventDefault() was called.
+  return fireEvent.paste(target, { clipboardData });
+}
+
+test('pasting an image file feeds the same crop step as choosing a file', async () => {
+  renderDialog();
+
+  pasteEvent(document.body, { files: [imageFile()] });
+
+  await waitFor(() => expect(screen.getByLabelText('Zoom')).toBeInTheDocument());
+});
+
+test('a screenshot that only appears in clipboard items is picked up', async () => {
+  renderDialog();
+
+  pasteEvent(document.body, {
+    items: [
+      { kind: 'string', type: 'text/plain' },
+      { kind: 'file', type: 'image/png', file: imageFile() },
+    ],
+  });
+
+  await waitFor(() => expect(screen.getByLabelText('Zoom')).toBeInTheDocument());
+});
+
+test('a text-only paste does nothing', () => {
+  renderDialog();
+
+  const notPrevented = pasteEvent(document.body, {
+    items: [{ kind: 'string', type: 'text/plain' }],
+  });
+
+  expect(notPrevented).toBe(true);
+  expect(screen.queryByLabelText('Zoom')).not.toBeInTheDocument();
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+});
+
+test('a pasted non-image file is ignored silently', () => {
+  renderDialog();
+
+  const notPrevented = pasteEvent(document.body, {
+    files: [new File(['x'], 'notes.pdf', { type: 'application/pdf' })],
+  });
+
+  expect(notPrevented).toBe(true);
+  expect(screen.queryByLabelText('Zoom')).not.toBeInTheDocument();
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+});
+
+test('with several files the first image wins', async () => {
+  const readAsDataURL = vi.spyOn(FileReader.prototype, 'readAsDataURL');
+  renderDialog();
+
+  pasteEvent(document.body, {
+    files: [
+      new File(['x'], 'notes.pdf', { type: 'application/pdf' }),
+      imageFile('first.png'),
+      imageFile('second.png'),
+    ],
+  });
+
+  await waitFor(() => expect(screen.getByLabelText('Zoom')).toBeInTheDocument());
+  expect(readAsDataURL).toHaveBeenCalledTimes(1);
+  // Files all deep-equal each other, so compare by name.
+  expect((readAsDataURL.mock.calls[0][0] as File).name).toBe('first.png');
+  readAsDataURL.mockRestore();
+});
+
+test('a pasted image still goes through the size limit', () => {
+  renderDialog();
+  const oversized = imageFile('huge.png');
+  Object.defineProperty(oversized, 'size', { value: 11 * 1024 * 1024 });
+
+  pasteEvent(document.body, { files: [oversized] });
+
+  expect(screen.getByText('File is too large. Maximum size is 10MB.')).toBeInTheDocument();
+  expect(screen.queryByLabelText('Zoom')).not.toBeInTheDocument();
+});
+
+test('paste inside the URL field is left alone', () => {
+  renderDialog();
+  const input = screen.getByPlaceholderText('Paste image URL...');
+
+  const notPrevented = pasteEvent(input, { files: [imageFile()] });
+
+  expect(notPrevented).toBe(true);
+  expect(screen.queryByLabelText('Zoom')).not.toBeInTheDocument();
+});
+
+test('paste does nothing while the dialog is closed', () => {
+  const { rerender } = renderDialog();
+  rerender(<ProfilePictureUploadDialog open={false} onClose={vi.fn()} onUpload={vi.fn()} />);
+
+  const notPrevented = pasteEvent(document.body, { files: [imageFile()] });
+
+  expect(notPrevented).toBe(true);
+  expect(screen.queryByLabelText('Zoom')).not.toBeInTheDocument();
+});
+
+test('a paste in the crop step replaces the image', async () => {
+  const readAsDataURL = vi.spyOn(FileReader.prototype, 'readAsDataURL');
+  renderDialog();
+  selectFile(imageFile('one.png'));
+  await waitFor(() => expect(screen.getByLabelText('Zoom')).toBeInTheDocument());
+
+  pasteEvent(document.body, { files: [imageFile('two.png')] });
+
+  await waitFor(() => expect(readAsDataURL).toHaveBeenCalledTimes(2));
+  expect((readAsDataURL.mock.calls[1][0] as File).name).toBe('two.png');
+  readAsDataURL.mockRestore();
+});
+
+test('the picker advertises that pasting works', () => {
+  renderDialog();
+
+  expect(screen.getByText('You can also paste an image from the clipboard')).toBeInTheDocument();
+});

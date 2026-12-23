@@ -182,8 +182,9 @@ var noHomeFields = []NoHomeField{
 // keyed by concept_id. Every entry is grounded in the correspondence table's
 // own notes column.
 var v4LossyReason = map[string]string{
-	"anniversary.place.birth": "Address structure flattened to BIRTHPLACE TEXT/URI (RFC 6474 §2.1); structure lossy, warns",
-	"anniversary.place.death": "Address structure flattened to DEATHPLACE TEXT/URI (RFC 6474 §2.2); structure lossy, warns",
+	"anniversary.place.birth":       "Address structure flattened to BIRTHPLACE TEXT/URI (RFC 6474 §2.1); structure lossy, warns",
+	"anniversary.place.death":       "Address structure flattened to DEATHPLACE TEXT/URI (RFC 6474 §2.2); structure lossy, warns",
+	"onlineservice.link-unresolved": "handle could not be resolved to a real link from the link-type registry; exported as plain text or omitted (warns)",
 }
 
 // v3Special overrides the mechanical vCard 3.0 classification for the rows
@@ -228,9 +229,10 @@ var v4Special = map[string]Cell{
 // present) but lossy, keyed by concept_id. Grounded in the table's notes /
 // the adapter's own warn diagnostics.
 var v3LossyReason = map[string]string{
-	"adr":               "v3 ADR has only the 7 legacy fields; RFC 9553/9554 component kinds beyond those and the CC parameter are dropped with a warn",
-	"anniversary.birth": "v3 BDAY is date-only; time-of-day dropped (warns)",
-	"note":              "v3 NOTE drops the AUTHOR/AUTHOR-NAME/CREATED params (RFC 9554-only; warns)",
+	"adr":                           "v3 ADR has only the 7 legacy fields; RFC 9553/9554 component kinds beyond those and the CC parameter are dropped with a warn",
+	"anniversary.birth":             "v3 BDAY is date-only; time-of-day dropped (warns)",
+	"note":                          "v3 NOTE drops the AUTHOR/AUTHOR-NAME/CREATED params (RFC 9554-only; warns)",
+	"onlineservice.link-unresolved": "handle could not be resolved to a real link from the link-type registry; exported as plain text or omitted (warns)",
 }
 
 // jsSpecial overrides the mechanical JSContact classification for the two
@@ -276,14 +278,14 @@ func classifyV4(r Row) Cell {
 		return special
 	}
 	label := propLabel(r.V4Prop)
+	if reason := v4LossyReason[r.ConceptID]; reason != "" {
+		return Cell{Bucket: BucketLossy, Label: label, Reason: reason}
+	}
 	switch {
 	case r.V4Prop == "-":
 		return unsupportedCell(FormatVCard4)
 	case strings.HasPrefix(r.V4Prop, "X-"):
 		return Cell{Bucket: BucketExtended, Label: label, Reason: "X- property"}
-	}
-	if reason := v4LossyReason[r.ConceptID]; reason != "" {
-		return Cell{Bucket: BucketLossy, Label: label, Reason: reason}
 	}
 	if r.Transform == "identity" {
 		return Cell{Bucket: BucketExact, Label: label}
@@ -298,6 +300,9 @@ func classifyV3(r Row) Cell {
 		return special
 	}
 	label := propLabel(r.V3Prop)
+	if reason := v3LossyReason[r.ConceptID]; reason != "" {
+		return Cell{Bucket: BucketLossy, Label: label, Reason: reason}
+	}
 	switch {
 	case r.V3Prop == "-":
 		return unsupportedCell(FormatVCard3)
@@ -305,9 +310,6 @@ func classifyV3(r Row) Cell {
 		return v4Special["pt.vcard"]
 	case strings.HasPrefix(r.V3Prop, "X-"):
 		return Cell{Bucket: BucketExtended, Label: label, Reason: "X- property"}
-	}
-	if reason := v3LossyReason[r.ConceptID]; reason != "" {
-		return Cell{Bucket: BucketLossy, Label: label, Reason: reason}
 	}
 	if r.Transform == "identity" {
 		return Cell{Bucket: BucketExact, Label: label}

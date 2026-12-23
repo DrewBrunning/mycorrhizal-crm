@@ -5,10 +5,15 @@ name: Alpine apk pin bump
 # at the same moment, so a pin goes from valid to unsatisfiable between two
 # builds ("breaks: world[...]", #1062/#1131, tzdata 2026e -> 2026f). There is no
 # earlier warning to be had, so this keeps the recovery PR ready instead:
-# every six hours it asks each Dockerfile's final-stage base image for the
-# current version of every pinned package and, when any moved, opens (or
-# updates) one PR that bumps them. docker-pin-check.yml remains the cache-busted
-# build that proves a pin is still installable.
+# every six hours it asks each Dockerfile's final-stage base image, once per
+# published platform (linux/amd64 + linux/arm64, arm64 under QEMU), for the
+# current version of every pinned package and, when every platform agrees a
+# pin moved, opens (or updates) one PR that bumps them. Alpine's arm64 builder
+# can lag x86_64 by a day; a pin the platforms disagree on is held, and when no
+# single pin installs on both yet the PR body / run summary says so (busybox
+# 1.37.0-r34, PR #3792, broke the v1.9.0 arm64 build-candidate). The PR's
+# `apk pins install` checks (docker-build-check.yml) and the nightly
+# docker-pin-check.yml prove each pin installs on both platforms.
 #
 # The PR is opened with the release GitHub App's token, not GITHUB_TOKEN: a PR
 # opened with GITHUB_TOKEN triggers no workflows, so it would never get its
@@ -52,11 +57,32 @@ jobs:
           ref: main
           persist-credentials: false
 
+      # The arm64 index is queried by running the arm64 base image.
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+        with:
+          platforms: arm64
+
       - name: Bump pins to the current Alpine index
         run: |
+          set -euo pipefail
           bash .github/scripts/alpine-pin-bump.sh \
-            Dockerfile backend/Dockerfile frontend/Dockerfile \
-            | sed "s|^|- |" >"$RUNNER_TEMP/bumps.txt"
+            Dockerfile backend/Dockerfile frontend/Dockerfile >"$RUNNER_TEMP/report.txt"
+          # "<file>: <pkg> <old> -> <new>" lines are bumps; "<file>: <pkg> held
+          # at ..." lines are pins no single version satisfies on every
+          # platform yet.
+          { grep -F ' held at ' "$RUNNER_TEMP/report.txt" || true; } | sed "s|^|- |" >"$RUNNER_TEMP/split.txt"
+          { grep -vF ' held at ' "$RUNNER_TEMP/report.txt" || true; } | sed "s|^|- |" >"$RUNNER_TEMP/bumps.txt"
+          if [ -s "$RUNNER_TEMP/split.txt" ]; then
+            {
+              echo "## Alpine platforms split"
+              echo
+              echo "No single pin installs on every published platform yet; these stay pinned until Alpine's lagging arch catches up:"
+              echo
+              cat "$RUNNER_TEMP/split.txt"
+            } >>"$GITHUB_STEP_SUMMARY"
+            while IFS= read -r line; do echo "::warning::${line#- }"; done <"$RUNNER_TEMP/split.txt"
+          fi
 
       - name: Open, update or close the bump PR
         env:
@@ -68,6 +94,12 @@ jobs:
           existing="$(gh pr list --repo "$REPO" --head "$BRANCH" --state open --json number --jq '.[0].number // empty')"
 
           if [ ! -s "$RUNNER_TEMP/bumps.txt" ]; then
+            if [ -s "$RUNNER_TEMP/split.txt" ]; then
+              # Nothing to commit, but main's pins are not current either: a
+              # split pin is broken on one platform. Leave any open PR alone.
+              echo "No pin can move yet; Alpine's platforms are split (see the run summary)."
+              exit 0
+            fi
             echo "All apk pins are current."
             if [ -n "$existing" ]; then
               gh pr close "$existing" --repo "$REPO" --delete-branch \
@@ -83,7 +115,15 @@ jobs:
             echo
             cat "$RUNNER_TEMP/bumps.txt"
             echo
-            echo "Opened by \`.github/workflows/alpine-pin-bump.yml\`; each pin comes from \`apk search -e\` against the Dockerfile's own final-stage base image. Base-image digests are unchanged. The image build / reproducibility checks on this PR prove the new pins install."
+            if [ -s "$RUNNER_TEMP/split.txt" ]; then
+              echo "### Not bumped: Alpine's platforms are split"
+              echo
+              echo "Alpine's per-arch indexes disagree on these and the current pin is already gone from one of them, so no single pin installs on every published platform yet. They stay pinned; a later run bumps them once the lagging arch catches up. Until then a cold build of the affected image fails on that platform."
+              echo
+              cat "$RUNNER_TEMP/split.txt"
+              echo
+            fi
+            echo "Opened by \`.github/workflows/alpine-pin-bump.yml\`; each pin comes from \`apk search -e\` against the Dockerfile's own final-stage base image on every published platform (linux/amd64, linux/arm64), and only moves when they all agree. Base-image digests are unchanged. The \`apk pins install\` checks on this PR prove the new pins install on both platforms."
             echo
             echo "no-changelog: base-image package pins, no user-visible effect"
           } >"$RUNNER_TEMP/body.md"

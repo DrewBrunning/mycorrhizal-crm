@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     branches: [main, "release/**"]
   # Issue #578, B4: nightly is the full-length fuzz pass (-fuzztime=2m, see
   # FUZZTIME below) and re-runs the whole suite (Tier 3), which is why the
@@ -16,8 +17,19 @@ on:
   # zizmor's cache-poisoning audit; workflow_dispatch needs write access,
   # unlike a push). Not for ad hoc manual runs.
   workflow_dispatch:
+    inputs:
+      nightly:
+        description: 'Run the nightly depth now: full suite, deep property budget, and the long fuzz pass (schedule-equivalent).'
+        required: false
+        type: boolean
+        default: false
   workflow_call:
     inputs:
+      nightly:
+        description: 'Run the nightly depth now: full suite, deep property budget, and the long fuzz pass (schedule-equivalent).'
+        required: false
+        type: boolean
+        default: false
       runner:
         description: 'Runner image label (issue #1659 runner-image-preflight.yml). Empty keeps ubuntu-latest.'
         required: false
@@ -32,20 +44,25 @@ on:
 # matrix to finish. The group is event-partitioned so `schedule` and
 # `push:main` runs never share a group (which would serialize them) and are
 # never cancelled by a PR; only `pull_request` events cancel in progress.
+# Issue #3707: `github.workflow` is the CALLER's name when this runs as a
+# reusable workflow, so release.yml and nightly-tests-on-demand.yml (both
+# workflow_dispatch on main) get separate lanes instead of queueing behind --
+# or cancelling -- each other (internal/compatci/reusable_concurrency_test.go).
 concurrency:
-  group: unit-tests-${{ github.event_name }}-${{ github.ref }}
+  group: unit-tests-${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
 
 jobs:
-  # Issue #264: path-gated checks. This job always runs and computes which
-  # areas changed (.github/filters.yaml); a suite job below skipped by its
-  # `if:` reports "Success", so every check here can be a required branch
-  # check without unrelated areas blocking a PR.
+  # Issue #264: path-gated checks. This job runs on every non-draft event and
+  # computes which areas changed (.github/filters.yaml); a suite job below
+  # skipped by its `if:` reports "Success", so every check here can be a
+  # required branch check without unrelated areas blocking a PR. A draft skips
+  # the whole workflow (issue #3551); ready_for_review starts it.
   changes:
-    if: (github.event_name != 'schedule' || github.repository == 'DrewBrunning/mycorrhizal-crm')
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && ((github.event_name != 'schedule' || github.repository == 'DrewBrunning/mycorrhizal-crm'))
     permissions:
       contents: read
       pull-requests: read
@@ -119,9 +136,10 @@ jobs:
   # IS required (main-protection + release-gates.json) and is composed by the
   # release gate, so a stale notice now blocks a merge instead of being
   # advisory. The expensive dependency install + regeneration steps are
-  # path-gated on the `notices` filter; the job itself still always runs for
-  # the citation checks.
+  # path-gated on the `notices` filter; the job itself still runs for the
+  # citation checks on every non-draft run.
   docs-citations:
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     permissions:
       contents: read
     name: Docs & security-doc citations
@@ -144,12 +162,13 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      # Issue #1910: repo-wide spelling gate. This job runs unconditionally
-      # (docs/** maps to no path filter), so it is the right home for a check
-      # that covers code, docs, and the English UI strings alike. The action
-      # is pinned by commit SHA; _typos.toml owns the excludes and allowlist.
+      # Issue #1910: repo-wide spelling gate. This job is path-unconditional
+      # on non-draft runs (docs/** maps to no path filter), so it is the right
+      # home for a check that covers code, docs, and the English UI strings
+      # alike. The action is pinned by commit SHA; _typos.toml owns the
+      # excludes and allowlist.
       - name: Check spelling (typos)
-        uses: crate-ci/typos@276087d9a4f06398b3e04825487805e2d7375888 # v1.52.2
+        uses: crate-ci/typos@530a344fe896d73d3051f14d9985d10463c95fba # v1.53.0
         with:
           config: ./_typos.toml
 
@@ -166,7 +185,7 @@ jobs:
       # committed with `--no-verify` or through the web UI was missed:
       # TruffleHog and Trivy do not know the `mycorrhizal_` format, and GitHub
       # push protection cannot take custom patterns on this repository. This
-      # job is already required and runs unconditionally, so adding the
+      # job is already required and path-unconditional, so adding the
       # full-history scan here blocks a merge without a new status context.
       # gitleaks is pinned in backend/tools.mod (a CI-only module graph), so the
       # rule engine version is reproducible and checksum-verified. The published
@@ -206,7 +225,7 @@ jobs:
       # job used to do is required before the generator can run.
       - name: Set up Node.js (third-party notices)
         if: env.RUN_NOTICES == 'true'
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: frontend/package.json
           cache: 'yarn'
@@ -241,7 +260,8 @@ jobs:
       # Issue #939's census gate compares every stated level claim / count
       # with the checklists. It is a Go test, so it otherwise ran only in the
       # path-filtered backend legs: an Android+docs PR (#1744) flipped a MASVS
-      # row, skipped them, and broke main (#1747). Run it here unconditionally.
+      # row, skipped them, and broke main (#1747). Run it here on every
+      # non-draft run.
       - name: Verify ASVS/MASVS claims match the checklist census
         working-directory: backend
         run: go test ./cmd/citecheck -run '^TestVerificationReportClaimsMatchCensus$' -count=1
@@ -301,6 +321,15 @@ jobs:
         working-directory: backend
         run: go run ./cmd/governancecheck
 
+      # Issue #3551: a workflow with a `pull_request:` trigger must skip every
+      # job on a draft and declare `ready_for_review`, otherwise drafts queue
+      # the whole matrix. This required job is the right home (it is
+      # path-unconditional), and the same checker runs in .githooks/pre-commit.
+      # PyYAML ships on the ubuntu-latest image; the script fails closed if it
+      # is missing rather than silently passing.
+      - name: Verify PR workflows guard draft PRs
+        run: python3 .github/scripts/check-draft-filters.py
+
       # Issue #979: codecov.yml maps to no path filter, so a one-line edit to
       # it would otherwise merge on human review alone. Asserts its
       # patch-status targets match coverage.md and every ignore: entry
@@ -349,7 +378,7 @@ jobs:
     name: Changelog note for operator-visible change
     runs-on: ${{ inputs.runner || 'ubuntu-latest' }}
     needs: changes
-    if: github.event_name == 'pull_request' && needs.changes.outputs.changelog-relevant == 'true'
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && (github.event_name == 'pull_request' && needs.changes.outputs.changelog-relevant == 'true')
     permissions:
       contents: read
       pull-requests: read
@@ -402,6 +431,7 @@ jobs:
     timeout-minutes: 5
     needs: changes
     if: >-
+      (github.event_name != 'pull_request' || github.event.pull_request.draft == false) &&
       github.repository == 'DrewBrunning/mycorrhizal-crm' &&
       github.event_name == 'pull_request' &&
       github.event.pull_request.head.repo.full_name == github.repository &&
@@ -459,14 +489,16 @@ jobs:
       contents: read
     name: Backend checks (fmt/vet/bench/fuzz/lint)
     runs-on: ${{ inputs.runner || 'ubuntu-latest' }}
-    # Issue #712: nightly fuzz is 8 targets at -fuzztime=2m (~16m) plus
-    # golang/go#75804 hardening retries (up to +2m/target), so schedule gets
-    # real headroom; PRs stay tight.
-    timeout-minutes: ${{ github.event_name == 'schedule' && 40 || 20 }}
+    # Issue #3921: the push/PR job runs ~19-20m (22 fuzz targets at 15s plus
+    # per-target build ~10m, vacuum lint ~4.5m, vet/bench/lints/module setup
+    # ~5m), so the old 20m ceiling cancelled a green run just before vacuum
+    # finished. 30m leaves headroom for runner variance; schedule/nightly
+    # still gets 40m.
+    timeout-minutes: ${{ (github.event_name == 'schedule' || inputs.nightly) && 40 || 30 }}
     needs: changes
     # Scheduled runs always run the full suite (no diff to gate on) -- same
     # exemption pattern as zizmor.yml/sast.yml.
-    if: github.event_name == 'schedule' || needs.changes.outputs.backend == 'true' || needs.changes.outputs.openapi == 'true' || needs.changes.outputs.workflows == 'true'
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && (github.event_name == 'schedule' || inputs.nightly || needs.changes.outputs.backend == 'true' || needs.changes.outputs.openapi == 'true' || needs.changes.outputs.workflows == 'true')
 
     steps:
       - name: Checkout repository
@@ -549,7 +581,7 @@ jobs:
         working-directory: backend
         # Issue #578, B4: the PR/push path is the short smoke (15s — the
         # regression tripwire). Issue #1625/#1626: the nightly schedule no
-        # longer runs here (21 targets would overrun this job's budget); it is
+        # longer runs here (22 targets would overrun this job's budget); it is
         # sharded by package in the `fuzz-nightly` job above at 2m each.
         if: github.event_name != 'schedule'
         env:
@@ -609,7 +641,7 @@ jobs:
         working-directory: backend
         run: go tool -modfile=tools.mod vacuum lint -r vacuum.yaml -b -q --no-update-check openapi.yaml
 
-  # Issues #1625/#1626: the nightly fuzz pass now covers 21 native targets.
+  # Issues #1625/#1626: the nightly fuzz pass now covers 22 native targets.
   # At the full 2m budget that overruns the single `backend-checks` job, so the
   # nightly schedule shards by package — one matrix leg per package running
   # only its own targets via FUZZ_PACKAGE at 2m each. The PR/push smoke stays
@@ -620,7 +652,7 @@ jobs:
     permissions:
       contents: read
     name: Fuzz nightly (${{ matrix.package }})
-    if: github.event_name == 'schedule'
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && (github.event_name == 'schedule' || inputs.nightly)
     runs-on: ${{ inputs.runner || 'ubuntu-latest' }}
     timeout-minutes: 35
     needs: changes
@@ -690,9 +722,9 @@ jobs:
     # staying under the 75-minute release-gate poll deadline
     # (docs/development/release-gates.md). If still not enough, split
     # `services` into more shards, not another timeout bump.
-    timeout-minutes: ${{ github.event_name == 'schedule' && 240 || 65 }}
+    timeout-minutes: ${{ (github.event_name == 'schedule' || inputs.nightly) && 240 || 65 }}
     needs: changes
-    if: github.event_name == 'schedule' || needs.changes.outputs.backend == 'true' || needs.changes.outputs.openapi == 'true' || needs.changes.outputs.workflows == 'true'
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && (github.event_name == 'schedule' || inputs.nightly || needs.changes.outputs.backend == 'true' || needs.changes.outputs.openapi == 'true' || needs.changes.outputs.workflows == 'true')
     strategy:
       # One slow/failing leg must not cancel the others — we want full signal
       # from every leg on every run.
@@ -719,16 +751,16 @@ jobs:
       # timeout and was cancelled outright. workflow_dispatch is now an
       # explicit third arm at the push tier; any future event name defaults
       # to the same safe tier rather than nightly depth.
-      RAPID_CHECKS: ${{ github.event_name == 'pull_request' && '200' || (github.event_name == 'schedule' && '8000' || '1000') }}
+      RAPID_CHECKS: ${{ github.event_name == 'pull_request' && '200' || ((github.event_name == 'schedule' || inputs.nightly) && '8000' || '1000') }}
       # issue #1014: services-2 (H-Z, which catches every
       # Search*/TestSearchMutationPath_* test) needed 55m (job time ~45m)
       # after two smaller bumps both undershot -- real cost, unrelated to
       # the RAPID_CHECKS tier bug above. Kept generous; stays under the
       # 75-minute release-gate poll deadline with margin for queueing.
-      GO_TEST_TIMEOUT: ${{ github.event_name == 'schedule' && '200m' || '55m' }}
+      GO_TEST_TIMEOUT: ${{ (github.event_name == 'schedule' || inputs.nightly) && '200m' || '55m' }}
       # Same tiered treatment for the pre-rapid seeded property tests
       # (address_normalization_property_test.go): 200/2000/10000 (#1014).
-      ADDRESS_PROPERTY_ITERATIONS: ${{ github.event_name == 'pull_request' && '200' || (github.event_name == 'schedule' && '10000' || '2000') }}
+      ADDRESS_PROPERTY_ITERATIONS: ${{ github.event_name == 'pull_request' && '200' || ((github.event_name == 'schedule' || inputs.nightly) && '10000' || '2000') }}
 
     steps:
       - name: Checkout repository
@@ -872,7 +904,16 @@ jobs:
           LEG: ${{ matrix.leg }}
           PKGS: ${{ steps.pkgs.outputs.list }}
           RUN: ${{ steps.pkgs.outputs.run }}
-          RERUN_FAILS: ${{ github.event_name == 'schedule' && '0' || '1' }}
+          RERUN_FAILS: ${{ (github.event_name == 'schedule' || inputs.nightly) && '0' || '1' }}
+          # Issue #3707 follow-up: at nightly depth the `property` leg's
+          # -race pass took 2h26m-3h34m of its 240-minute limit, because the
+          # race detector instruments the pure-Go SQLite engine
+          # (modernc.org/sqlite) -- the same 8000 checks without -race take
+          # ~15m. Race findings depend on concurrency, not on how many
+          # generated inputs are tried, so this pass stays at the push tier
+          # for that leg and the gating "Deep property pass" step below
+          # carries the 8000-check search (internal/compatci/property_depth_test.go).
+          RAPID_CHECKS: ${{ (matrix.leg == 'property' && (github.event_name == 'schedule' || inputs.nightly)) && '1000' || env.RAPID_CHECKS }}
         run: >
           go tool -modfile=tools.mod gotestsum
           --rerun-fails="$RERUN_FAILS" --rerun-fails-max-failures=20
@@ -887,8 +928,25 @@ jobs:
       # from failing the leg; the aggregator drops the Codecov upload
       # entirely if a leg's profile is missing rather than uploading a
       # partial (carryforward holds the last known number).
+      # Issue #3707 follow-up: the property leg's nightly-depth search (job
+      # RAPID_CHECKS, 8000) without -race. Gating, zero-retry (the schedule
+      # policy), and it writes the leg's coverprofile, so the coverage pass
+      # below skips this leg at nightly depth instead of running the same
+      # 8000 checks a second time. !cancelled() so a red -race pass still
+      # gets the deep search's signal.
+      - name: Deep property pass (nightly depth, no -race)
+        if: "!cancelled() && matrix.leg == 'property' && (github.event_name == 'schedule' || inputs.nightly)"
+        working-directory: backend
+        env:
+          LEG: ${{ matrix.leg }}
+          PKGS: ${{ steps.pkgs.outputs.list }}
+          RUN: ${{ steps.pkgs.outputs.run }}
+        run: |
+          read -ra pkgs <<< "$PKGS"
+          go test "${pkgs[@]}" -run "$RUN" -timeout="$GO_TEST_TIMEOUT" -coverprofile="coverage-${LEG}.out" -covermode=atomic
+
       - name: Collect coverage (no retry)
-        if: always()
+        if: always() && (matrix.leg != 'property' || !(github.event_name == 'schedule' || inputs.nightly))
         continue-on-error: true
         working-directory: backend
         env:
@@ -914,7 +972,7 @@ jobs:
       # 8000-iteration run would blow the job timeout; RAPID_CHECKS is pinned
       # low because this pass probes ordering, not search depth.
       - name: Order-dependence pass (shuffle + count=2, nightly only)
-        if: github.event_name == 'schedule' && matrix.leg != 'property'
+        if: (github.event_name == 'schedule' || inputs.nightly) && matrix.leg != 'property'
         working-directory: backend
         env:
           LEG: ${{ matrix.leg }}
@@ -997,7 +1055,7 @@ jobs:
     # upstream jobs are path-gated out — they come back "skipped", which the
     # gate step treats as green (same net effect as the old single job's
     # `if:` making a skipped job report Success, issue #264).
-    if: always() && (github.event_name != 'schedule' || github.repository == 'DrewBrunning/mycorrhizal-crm')
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && (always() && (github.event_name != 'schedule' || github.repository == 'DrewBrunning/mycorrhizal-crm'))
 
     steps:
       - name: Gate on backend-checks and backend-tests
@@ -1254,7 +1312,7 @@ jobs:
     needs: changes
     # Scheduled runs must always run the full suite (there is no diff to gate
     # on) — same exemption pattern as zizmor.yml/sast.yml.
-    if: github.event_name == 'schedule' || needs.changes.outputs.frontend == 'true' || needs.changes.outputs.openapi == 'true' || needs.changes.outputs.workflows == 'true'
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && (github.event_name == 'schedule' || needs.changes.outputs.frontend == 'true' || needs.changes.outputs.openapi == 'true' || needs.changes.outputs.workflows == 'true')
 
     steps:
       - name: Checkout repository
@@ -1263,7 +1321,7 @@ jobs:
           persist-credentials: false
 
       - name: Setup Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           # COMPAT-01 (#472) / COMPAT-02 (#473): read the floor from
           # package.json's "engines.node" (>=24.15.0, the intersection of
@@ -1288,6 +1346,16 @@ jobs:
           node --test 'scripts/themes/*.test.mjs'
           node scripts/themes/generate.mjs --target web --check
           node scripts/themes/generate.mjs --target android --check
+
+      # #3885: the shared link-field-type icon set. The generator's drift test
+      # proves both committed artifacts (the web TS module and the Android
+      # Kotlin table) equal its output; --check independently names a drifted
+      # file (a hand edit or a changed JSON that was not regenerated).
+      - name: Link-field-type icons (drift test + generated-artifact check)
+        run: |
+          node --test scripts/link-icons/generate.test.mjs
+          node scripts/link-icons/generate.mjs --target web --check
+          node scripts/link-icons/generate.mjs --target android --check
 
       - name: Run tests with coverage (shuffled)
         working-directory: frontend
@@ -1438,7 +1506,7 @@ jobs:
     runs-on: ${{ inputs.runner || 'ubuntu-latest' }}
     timeout-minutes: 15
     needs: changes
-    if: github.event_name == 'schedule' || needs.changes.outputs.frontend == 'true' || needs.changes.outputs.openapi == 'true' || needs.changes.outputs.workflows == 'true'
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && (github.event_name == 'schedule' || needs.changes.outputs.frontend == 'true' || needs.changes.outputs.openapi == 'true' || needs.changes.outputs.workflows == 'true')
 
     steps:
       - name: Checkout repository
@@ -1447,7 +1515,7 @@ jobs:
           persist-credentials: false
 
       - name: Setup Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           # COMPAT-01 (issue #472): floor comes from frontend/package.json's
           # "engines.node" rather than a hardcoded number here.

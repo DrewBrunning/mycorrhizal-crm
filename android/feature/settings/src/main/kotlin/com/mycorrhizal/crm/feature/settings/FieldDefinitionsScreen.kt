@@ -64,6 +64,7 @@ import com.mycorrhizal.crm.ui.components.BrandFab
 import com.mycorrhizal.crm.ui.components.EmptyState
 import com.mycorrhizal.crm.ui.components.ErrorState
 import com.mycorrhizal.crm.ui.components.FabListContentPadding
+import com.mycorrhizal.crm.ui.components.FocusRingPlacement
 import com.mycorrhizal.crm.ui.components.LoadingSkeleton
 import com.mycorrhizal.crm.ui.components.RefreshableContent
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
@@ -430,6 +431,7 @@ private fun FieldDefinitionListItem(
         Column(
             modifier = Modifier
                 .weight(1f)
+                .focusRing(placement = FocusRingPlacement.Inside)
                 .clickable(role = Role.Button, onClick = onEdit)
                 .padding(start = 16.dp, top = 8.dp, bottom = 8.dp)
         ) {

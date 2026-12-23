@@ -2,6 +2,7 @@ package com.mycorrhizal.crm.ui
 
 import java.io.File
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -16,7 +17,14 @@ import org.junit.Test
  */
 class LocalesConsistencyTest {
 
-    private val locales = listOf("values", "values-de", "values-es", "values-fr", "values-it")
+    private val locales = listOf(
+        "values",
+        "values-de",
+        "values-es",
+        "values-fr",
+        "values-it",
+        "values-nl"
+    )
 
     private fun keysFor(valuesDir: String): Set<String> {
         val file = File("src/main/res/$valuesDir/strings.xml")
@@ -60,6 +68,55 @@ class LocalesConsistencyTest {
                     value(locale, key) != english
                 )
             }
+        }
+    }
+
+    /**
+     * Issue #3737: the notification health/test reason strings are the UI's
+     * translated vocabulary for backend reason codes, so every non-English
+     * locale must actually translate them rather than carrying English text.
+     */
+    @Test
+    fun `notification health reason strings are translated in every non-English locale`() {
+        fun value(dir: String, key: String): String =
+            Regex("""<string name="${Regex.escape(key)}"[^>]*>([^<]*)</string>""")
+                .find(contentFor(dir))?.groupValues?.get(1) ?: error("$key missing in $dir")
+        val keys = listOf(
+            "notif_health_reason_auth_rejected",
+            "notif_health_reason_endpoint_not_found",
+            "notif_health_reason_rate_limited",
+            "notif_health_reason_provider_unavailable",
+            "notif_health_reason_request_rejected",
+            "notif_health_reason_unreachable",
+            "notif_health_reason_blocked_address",
+            "notif_health_reason_not_configured",
+            "notif_health_reason_unknown"
+        )
+        for (key in keys) {
+            val english = value("values", key)
+            for (locale in locales.drop(1)) {
+                assertTrue(
+                    "$key is still the English text in $locale",
+                    value(locale, key) != english
+                )
+            }
+        }
+    }
+
+    /** Issue #3747: the no-OIDC SSO reason is real copy in every locale, not English. */
+    @Test
+    fun `the no-sso reason is translated in every non-English locale`() {
+        fun value(dir: String, key: String): String =
+            Regex("""<string name="${Regex.escape(key)}"[^>]*>([^<]*)</string>""")
+                .find(contentFor(dir))?.groupValues?.get(1) ?: error("$key missing in $dir")
+        val key = "login_sso_not_configured_hint"
+        val english = value("values", key)
+        for (locale in locales.drop(1)) {
+            val translated = value(locale, key)
+            assertTrue(
+                "$key is still the English text in $locale",
+                translated != english
+            )
         }
     }
 
@@ -163,6 +220,44 @@ class LocalesConsistencyTest {
 
     /** The key's namespace/prefix group: everything before the first underscore. */
     private fun namespaceOf(key: String): String = key.substringBefore('_')
+
+    @Test
+    fun `notification token reentry strings name the token and never a password in every locale`() {
+        val tokenWords = mapOf(
+            "values" to "token",
+            "values-de" to "Token",
+            "values-es" to "token",
+            "values-fr" to "jeton",
+            "values-it" to "token",
+            "values-nl" to "token"
+        )
+        val passwordWords = mapOf(
+            "values" to "password",
+            "values-de" to "Passwort",
+            "values-es" to "contraseña",
+            "values-fr" to "mot de passe",
+            "values-it" to "password",
+            "values-nl" to "wachtwoord"
+        )
+        val keys = listOf(
+            "error_reason_integration_token_reentry_required",
+            "settings_notifications_token_hint_url_changed"
+        )
+        for (locale in locales) {
+            val values = valuesFor(locale)
+            for (key in keys) {
+                val text = values[key] ?: error("$locale is missing $key")
+                assertTrue(
+                    "$locale $key must name the token: $text",
+                    text.contains(tokenWords.getValue(locale), ignoreCase = true)
+                )
+                assertFalse(
+                    "$locale $key must not mention a password: $text",
+                    text.contains(passwordWords.getValue(locale), ignoreCase = true)
+                )
+            }
+        }
+    }
 
     /**
      * Mirrors the frontend's `locales.test.ts` per-namespace check: a whole

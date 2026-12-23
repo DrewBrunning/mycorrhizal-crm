@@ -30,11 +30,23 @@ func activityContacts(db *gorm.DB, userID uint, ids []uint) ([]models.Contact, *
 	if len(ids) == 0 {
 		return contacts, nil
 	}
-	if err := db.Where("user_id = ? AND id IN ?", userID, ids).Find(&contacts).Error; err != nil {
+	// De-duplicate the ids first: [own, own] names one owned contact, so the
+	// row count must be compared against the distinct id count, not the raw
+	// input length (otherwise a legitimate duplicate 404s).
+	uniqueIDs := make([]uint, 0, len(ids))
+	seen := make(map[uint]struct{}, len(ids))
+	for _, id := range ids {
+		if _, ok := seen[id]; ok {
+			continue
+		}
+		seen[id] = struct{}{}
+		uniqueIDs = append(uniqueIDs, id)
+	}
+	if err := db.Where("user_id = ? AND id IN ?", userID, uniqueIDs).Find(&contacts).Error; err != nil {
 		logger.Error().Err(err).Uints("contact_ids", ids).Msg("Error finding contacts with IDs")
 		return nil, apperrors.ErrNotFound("One or more contacts")
 	}
-	if len(contacts) != len(ids) {
+	if len(contacts) != len(uniqueIDs) {
 		return nil, apperrors.ErrNotFound("One or more contacts")
 	}
 	return contacts, nil
@@ -150,23 +162,46 @@ func UpdateActivity(ctx context.Context, db *gorm.DB, cfg config.Config, userID 
 		activity.ExternalRef = *in.ExternalRef
 	}
 
+	var contacts []models.Contact
 	if in.ContactIDs != nil {
-		contacts, cErr := activityContacts(db, userID, in.ContactIDs)
+		var cErr *apperrors.AppError
+		contacts, cErr = activityContacts(db, userID, in.ContactIDs)
 		if cErr != nil {
 			return nil, cErr
 		}
-		if err := db.Model(&activity).Association("Contacts").Replace(contacts); err != nil {
-			logger.Error().Err(err).Msg("Error updating contacts association")
-			return nil, apperrors.ErrDatabase("Failed to update contacts association").WithError(err)
-		}
 	}
 
-	if err := db.Save(&activity).Error; err != nil {
-		if conflict := ClassifyRevisionConflict("Activity", err); conflict != nil {
-			return nil, conflict
+	// The association replace and the row save commit together: a failed or
+	// conflicting save must not leave the contact links already replaced
+	// (issue #3409). The typed AppError is returned from the closure and
+	// unwrapped below so 412/500 statuses survive (backend trap 8).
+	txErr := db.Transaction(func(tx *gorm.DB) error {
+		if in.ContactIDs != nil {
+			if err := tx.Model(&activity).Association("Contacts").Replace(contacts); err != nil {
+				// Replace re-saves the owner row, so it can hit the revision
+				// compare-and-swap too.
+				if conflict := ClassifyRevisionConflict("Activity", err); conflict != nil {
+					return conflict
+				}
+				logger.Error().Err(err).Msg("Error updating contacts association")
+				return apperrors.ErrDatabase("Failed to update contacts association").WithError(err)
+			}
 		}
-		logger.Error().Err(err).Msg("Error saving activity")
-		return nil, apperrors.ErrDatabase("Failed to save activity").WithError(err)
+		if err := tx.Save(&activity).Error; err != nil {
+			if conflict := ClassifyRevisionConflict("Activity", err); conflict != nil {
+				return conflict
+			}
+			logger.Error().Err(err).Msg("Error saving activity")
+			return apperrors.ErrDatabase("Failed to save activity").WithError(err)
+		}
+		return nil
+	})
+	if txErr != nil {
+		var ae *apperrors.AppError
+		if errors.As(txErr, &ae) {
+			return nil, ae
+		}
+		return nil, apperrors.ErrDatabase("Failed to save activity").WithError(txErr)
 	}
 
 	// The write is already committed, so a failed re-read must not answer 5xx

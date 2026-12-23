@@ -21,8 +21,18 @@ data class PendingInteraction(
      * server replay its stored response instead (exactly-once). Null only for
      * rows written before the key column existed and not yet backfilled.
      */
-    val idempotencyKey: String? = null
+    val idempotencyKey: String? = null,
+    /** Issue #3454: failed 5xx sync attempts so far (connectivity failures do not count). */
+    val attempts: Int = 0,
+    /** Issue #3454: the server will never accept this row; it no longer retries. */
+    val failedPermanently: Boolean = false
 )
+
+/**
+ * Issue #3454: a row whose sync keeps failing with a 5xx is parked after this many attempts,
+ * so one bad row cannot be retried forever.
+ */
+const val OUTBOX_MAX_ATTEMPTS: Int = 20
 
 /**
  * ANDROID-02 (issue #479) recommended action 7: the unsynced outbox is
@@ -84,6 +94,41 @@ interface PendingInteractionRepository {
      * row stuck in the queue forever.
      */
     suspend fun clearMatchedContact(id: Long)
+
+    /** Issue #3454: counts one more failed 5xx attempt and returns the row's new total. */
+    suspend fun recordFailedAttempt(id: Long): Int
+
+    /**
+     * Issue #3454: parks the row — the server rejected it for good (400/422) or it reached
+     * [OUTBOX_MAX_ATTEMPTS]. It stays stored, but [unsynced] no longer returns it.
+     */
+    suspend fun markFailedPermanently(id: Long)
+
+    /** Issue #3454: rows parked by [markFailedPermanently], shown in Settings > Tracking. */
+    suspend fun failedPermanentlyCount(): Int
+}
+
+/**
+ * Issue #3453: the outbox's ownership tagging, kept apart from
+ * [PendingInteractionRepository] so capture/sync code never sees it: only the
+ * session manager tags rows around an expiry and settles them at the next login.
+ */
+interface OutboxOwnership {
+    /**
+     * Issue #3453: a session is expiring with unsynced rows. Tags every live
+     * unsynced row with [ownerKey] (`<profileId>:<userId>`) so it survives the
+     * expiry wipe, and hides it from [PendingInteractionRepository.unsynced] (the sync path) until that
+     * owner signs back in.
+     */
+    suspend fun assignOwner(ownerKey: String)
+
+    /**
+     * Issue #3453: [ownerKey] just signed in. Rows retained for any OTHER
+     * owner are deleted (a different user must never receive, or sync, a
+     * predecessor's call/SMS metadata); rows retained for [ownerKey] become
+     * live again and flush on the next sync run.
+     */
+    suspend fun adoptOwner(ownerKey: String)
 }
 
 /** User prefs controlling which device features are enabled (§8.3 opt-in toggles). */

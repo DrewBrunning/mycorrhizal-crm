@@ -1,0 +1,13 @@
+{
+  "description": "CSV formula-injection neutralization vectors shared by the Go export, the web import report and the Android import report (issue #3473). Every input is a value a spreadsheet would evaluate as a formula; the expected output is the value with the conventional leading apostrophe. Leading whitespace is included because Excel strips it before deciding, and the fullwidth equals sign is included because a localized spreadsheet treats it as the same operator.",
+  "vectors": [
+    { "name": "equals", "input": "=", "output": "'=" },
+    { "name": "plus", "input": "+", "output": "'+" },
+    { "name": "minus", "input": "-", "output": "'-" },
+    { "name": "at", "input": "@", "output": "'@" },
+    { "name": "tab", "input": "\t", "output": "'\t" },
+    { "name": "carriage-return", "input": "\r", "output": "'\r" },
+    { "name": "leading-space-equals", "input": " =1", "output": "' =1" },
+    { "name": "fullwidth-equals", "input": "＝1", "output": "'＝1" }
+  ]
+}

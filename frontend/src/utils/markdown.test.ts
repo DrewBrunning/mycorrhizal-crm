@@ -48,6 +48,47 @@ describe('parseInlineMarkdown', () => {
     ]);
   });
 
+  it('parses a link with a title and marks it external (#3468)', () => {
+    expect(parseInlineMarkdown('[e](https://e.com "title")')).toEqual([
+      {
+        kind: 'link',
+        href: 'https://e.com',
+        external: true,
+        children: [{ kind: 'text', text: 'e' }],
+      },
+    ]);
+  });
+
+  it('splits text around a code span (#3468)', () => {
+    expect(parseInlineMarkdown('a `b` c')).toEqual([
+      { kind: 'text', text: 'a ' },
+      { kind: 'code', text: 'b' },
+      { kind: 'text', text: ' c' },
+    ]);
+  });
+
+  it('unescapes \\*x\\* to literal emphasis markers (#3468)', () => {
+    expect(parseInlineMarkdown('\\*x\\*')).toEqual([{ kind: 'text', text: '*x*' }]);
+  });
+
+  it('distinguishes strong and em markers (#3468)', () => {
+    expect(parseInlineMarkdown('**b** _i_')).toEqual([
+      { kind: 'strong', children: [{ kind: 'text', text: 'b' }] },
+      { kind: 'text', text: ' ' },
+      { kind: 'em', children: [{ kind: 'text', text: 'i' }] },
+    ]);
+  });
+
+  it('trims surrounding whitespace from a URL (#3468)', () => {
+    expect(sanitizeUrl(' https://e.com')).toBe('https://e.com');
+  });
+
+  it('never emits a U+2028 line separator (#3468)', () => {
+    const href = sanitizeUrl('https://e.com/a\u2028b');
+    expect(href).toBe('https://e.com/ab');
+    expect(href).not.toContain('\u2028');
+  });
+
   it('handles unterminated and nested markers without throwing', () => {
     for (const s of [
       '**bold',

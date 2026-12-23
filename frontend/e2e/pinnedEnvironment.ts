@@ -65,6 +65,23 @@ export const PINNED_CSS = `
   height: 1px;
   overflow: hidden;
 }
+/*
+ * Issue #3468: screenshots and measured layout must sample the settled UI.
+ * MUI's Fade/Grow/Slide and the app's CSS transitions otherwise race the
+ * capture (visual.spec.ts hard-failed 13 times with no retry pass). Disabling
+ * them here, next to the pinned font, makes the rendering environment fully
+ * deterministic rather than relying on each test to wait it out.
+ */
+*,
+*::before,
+*::after {
+  animation-duration: 0s !important;
+  animation-delay: 0s !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0s !important;
+  transition-delay: 0s !important;
+  caret-color: transparent !important;
+}
 `;
 
 /**

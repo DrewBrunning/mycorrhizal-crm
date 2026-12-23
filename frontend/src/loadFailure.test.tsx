@@ -3,6 +3,7 @@
 // announced role="alert" with Retry and the request ref), must NOT show its
 // empty-state copy, and Retry must refetch in place. The fetch stub is the
 // only seam, so the real hook -> API client -> error-message path is exercised.
+
 import { ThemeProvider } from '@mui/material';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ReactElement } from 'react';
@@ -26,6 +27,7 @@ import i18n from './i18n/config';
 import NotesPage from './NotesPage';
 import OccasionsPage from './OccasionsPage';
 import SystemEventsPage from './SystemEventsPage';
+import { silenceAppConsoleErrors } from './testSupport/consoleErrors';
 import { lightTheme } from './theme';
 import UsersPage from './UsersPage';
 
@@ -50,7 +52,7 @@ beforeEach(() => {
     removeEventListener: vi.fn(),
     dispatchEvent: vi.fn(),
   }));
-  vi.spyOn(console, 'error').mockImplementation(() => {});
+  silenceAppConsoleErrors();
 });
 
 afterEach(() => {

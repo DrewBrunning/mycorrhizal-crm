@@ -56,6 +56,7 @@ import com.mycorrhizal.crm.model.network.ShareFieldSections
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.AccessibleIconButton
 import com.mycorrhizal.crm.ui.components.ErrorState
+import com.mycorrhizal.crm.ui.components.FocusRingPlacement
 import com.mycorrhizal.crm.ui.components.LoadingSkeleton
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
@@ -207,6 +208,7 @@ fun ShareContactScreen(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .heightIn(min = MinOptionRowHeight)
+                                    .focusRing(placement = FocusRingPlacement.Row)
                                     .selectionIndicator(checked && !locked)
                                     .toggleable(
                                         value = if (locked) false else checked,
@@ -396,6 +398,7 @@ private fun ModeOption(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = MinOptionRowHeight)
+            .focusRing(placement = FocusRingPlacement.Row)
             .selectionIndicator(selected)
             .selectable(
                 selected = selected,

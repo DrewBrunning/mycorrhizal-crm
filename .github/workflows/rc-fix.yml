@@ -16,6 +16,7 @@ name: RC fix criterion
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     branches: ['release/**']
 
 # Branch-scoped cancellation: a force-push to an open PR cancels this
@@ -33,7 +34,7 @@ permissions:
 jobs:
   rc-fix-criterion:
     name: RC fix is traceable to a finding
-    if: github.repository == 'DrewBrunning/mycorrhizal-crm'
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && (github.repository == 'DrewBrunning/mycorrhizal-crm')
     runs-on: ubuntu-latest
     permissions:
       contents: read

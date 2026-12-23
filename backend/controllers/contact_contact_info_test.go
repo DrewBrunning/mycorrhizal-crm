@@ -93,7 +93,7 @@ func walkContactInfoPages(t *testing.T, router *gin.Engine, baseQuery string, li
 func TestGetContacts_ContactInfoFilterOffByDefault(t *testing.T) {
 	db, router := setupRouter(t)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	router.GET("/contacts", GetContacts)
 
 	for _, c := range []models.Contact{
@@ -123,7 +123,7 @@ func TestGetContacts_ContactInfoFilterOffByDefault(t *testing.T) {
 func TestGetContacts_ContactInfoFilterNullScalars(t *testing.T) {
 	db, router := setupRouter(t)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	router.GET("/contacts", GetContacts)
 
 	require.NoError(t, db.Create(&models.Contact{UserID: user.ID, Firstname: "Alice", Email: "alice@example.com"}).Error)
@@ -143,7 +143,7 @@ func TestGetContacts_ContactInfoFilterNullScalars(t *testing.T) {
 func TestGetContacts_ContactInfoFilterFlatScalars(t *testing.T) {
 	db, router := setupRouter(t)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	router.GET("/contacts", GetContacts)
 
 	for _, c := range []models.Contact{
@@ -168,7 +168,7 @@ func TestGetContacts_ContactInfoFilterFlatScalars(t *testing.T) {
 func TestGetContacts_ContactInfoFilterArrayOnly(t *testing.T) {
 	db, router := setupRouter(t)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	router.GET("/contacts", GetContacts)
 
 	require.NoError(t, db.Session(&gorm.Session{SkipHooks: true}).Create(&models.Contact{
@@ -211,7 +211,7 @@ func TestGetContacts_ContactInfoFilterArrayOnly(t *testing.T) {
 func TestGetContacts_ContactInfoFilterHiddenCountScoped(t *testing.T) {
 	db, router := setupRouter(t)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	router.GET("/contacts", GetContacts)
 
 	require.NoError(t, db.Create(&models.Contact{UserID: user.ID, Firstname: "Alice", Email: "alice@example.com"}).Error)
@@ -236,7 +236,7 @@ func TestGetContacts_ContactInfoFilterHiddenCountScoped(t *testing.T) {
 func TestGetContacts_ContactInfoFilterComposesWithCircle(t *testing.T) {
 	db, router := setupRouter(t)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	router.GET("/contacts", GetContacts)
 
 	circle := models.Circle{Name: "Friends", UserID: user.ID}
@@ -292,7 +292,7 @@ func TestGetContacts_ContactInfoFilterRejectsMalformed(t *testing.T) {
 func TestGetContacts_ContactInfoFilterFeedUnaffected(t *testing.T) {
 	db, router := setupRouterWithRetention(t, 30)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	router.GET("/contacts", GetContacts)
 
 	contactable := models.Contact{UserID: user.ID, Firstname: "Alice", Email: "alice@example.com"}
@@ -355,7 +355,7 @@ func TestGetContacts_ContactInfoFilterRealMigratedSchema(t *testing.T) {
 func TestGetContacts_ContactInfoFilterPagesFilteredSet(t *testing.T) {
 	db, router := setupRouter(t)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	router.GET("/contacts", GetContacts)
 
 	// Five contactable + two stubs. Contactable names are unique; stubs
@@ -384,7 +384,7 @@ func TestGetContacts_ContactInfoFilterPagesFilteredSet(t *testing.T) {
 func TestGetContacts_ContactInfoFilterNameSort(t *testing.T) {
 	db, router := setupRouter(t)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	router.GET("/contacts", GetContacts)
 
 	require.NoError(t, db.Create(&models.Contact{UserID: user.ID, Firstname: "Zoe", Email: "zoe@example.com"}).Error)
@@ -404,7 +404,7 @@ func TestGetContacts_ContactInfoFilterNameSort(t *testing.T) {
 func TestGetContacts_ContactInfoFilterIncludesRelations(t *testing.T) {
 	db, router := setupRouter(t)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	router.GET("/contacts", GetContacts)
 
 	contactable := models.Contact{UserID: user.ID, Firstname: "Alice", Email: "alice@example.com"}

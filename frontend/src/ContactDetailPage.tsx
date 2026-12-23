@@ -1387,6 +1387,7 @@ export default function ContactDetailPage() {
           record.archived ? (...args) => void handleUnarchiveContact(...args) : undefined
         }
         onToggleFavorite={(...args) => void handleToggleFavorite(...args)}
+        onAddActivity={() => setActivityDialogOpen(true)}
         onSetTargetCloseness={handleSetTargetCloseness}
         onAcceptCadenceOffer={handleSaveCadence}
         onMergeContact={() => setMergeDialogOpen(true)}

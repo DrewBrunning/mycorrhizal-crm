@@ -28,7 +28,7 @@ restating it.
 
 ## How the Docker Setup Works
 
-Mycorrhizal CRM runs as a single all-in-one container. Inside it, nginx serves the React SPA and proxies `/api/`, `/health`, `/mcp`, `/carddav/`, `/caldav/`, `/.well-known/carddav`, and `/.well-known/assetlinks.json` (see [Native Android passkeys](#native-android-passkeys-optional-public-https-only)) to the Go backend on `127.0.0.1:8081`; the backend is never exposed to the host directly. Only the nginx port is published (default `7300`). This same-origin proxy is built in, so nothing extra is required.
+Mycorrhizal CRM runs as a single all-in-one container. Inside it, nginx serves the React SPA and proxies `/api/`, `/health`, `/mcp`, `/carddav/`, `/caldav/`, `/.well-known/carddav`, `/.well-known/assetlinks.json` (see [Native Android passkeys](#native-android-passkeys-optional-public-https-only)) and `/.well-known/oauth-authorization-server` (see [Device sign-in discovery](#device-sign-in-discovery-https-only)) to the Go backend on `127.0.0.1:8081`; the backend is never exposed to the host directly. Only the nginx port is published (default `7300`). This same-origin proxy is built in, so nothing extra is required.
 
 Rate limiters (auth, API, CardDAV, account lockout) are in-memory and per-process; they reset on restart and are not shared across replicas if you run more than one backend instance.
 
@@ -104,7 +104,7 @@ host with a different name, or a switch from an IP address to a domain:
   database but no browser will offer them for the new RP ID. Changing only the scheme or port
   keeps the RP ID, but the new origin must still equal `FRONTEND_URL` exactly.
 - A user who has TOTP or recovery codes keeps signing in with those, then removes the dead passkeys
-  and enrolls new ones under the new name (Settings → Passkeys).
+  and enrolls new ones under the new name (Settings → Account → Passkeys).
 - A **passkey-only** user (no TOTP) must sign in with a single-use **recovery code**. If none are
   left, an admin clears their second factor with `POST /api/v1/admin/users/:id/reset-2fa`
   (the "Reset 2FA" action on the admin Users page), after which they re-enroll.
@@ -158,6 +158,26 @@ Obtainium (GitHub Releases) build only; until the Google Play and F-Droid signin
 If the app reports that the server is not set up for Android passkeys, check the four points above
 first. The server does not call Google, so it cannot tell you whether Google can see the file.
 
+### Device sign-in discovery (HTTPS only)
+
+Apps and command-line tools can sign in with a short code approved on the web at `/device` (the OAuth
+device flow, RFC 8628). Such a client needs only your instance's URL: it reads
+`GET /.well-known/oauth-authorization-server` (RFC 8414 metadata) to find the device and token
+endpoints. The backend serves that document — HTTP 200, `application/json`, no authentication — only
+when `FRONTEND_URL` is an `https://` URL with no path; the issuer it names is that URL. Otherwise the
+path is a plain `404` and clients must be given the endpoints (`/api/v1/device-auth` and
+`/api/v1/device-auth/token`) directly. Any port and any host, including a private one, are fine.
+
+The bundled nginx already forwards the path. **An external reverse proxy that serves its own files or a
+catch-all page for `/.well-known/` must forward `/.well-known/oauth-authorization-server` to the
+container**, or the SPA's `index.html` will answer instead. Check it with
+`curl -i https://<your-host>/.well-known/oauth-authorization-server` — you should see `200` and
+`application/json`, not HTML.
+
+The document advertises no authorization endpoint. An AI assistant connecting to `/mcp` without a
+configured API token may look here for OAuth, find none it can use and stop with an error, just as it
+does when the path is absent; give it an API token with the `mcp` scope instead.
+
 ## Contact map and geocoding
 
 The [contact map](map.html) works out of the box: it loads tiles from the free hosted OpenFreeMap service, and geocoding
@@ -190,7 +210,7 @@ for the isolation guarantee, the per-user vs per-instance split, the registratio
 behaviour, and exactly what an admin can and cannot see.
 
 **If more than one person will use the instance, set `DISABLE_REGISTRATION=true`** and
-create each account yourself from the admin panel (Settings → Admin). The first account
+create each account yourself from the admin panel (Settings → Administration). The first account
 registered on a fresh instance is automatically an admin. Open self-service registration
 is fine for a single-user instance and for a small group you fully trust; it is not the
 setting the abuse controls are tuned for.
@@ -226,6 +246,8 @@ On first SSO login, the backend attempts to match the OIDC identity to an existi
 
 1. **Subject match** — if the user has logged in via this provider before, their account is found directly.
 2. **Email match** — if the provider returns a *verified* email that matches an existing account, the OIDC identity is linked to that account automatically. Unverified emails are ignored to prevent account takeover (except if `OIDC_TRUST_EMAIL=true` is set).
+
+   **Accounts with a second factor:** if the account has an authenticator app or a passkey, signing in through the provider still asks for that second factor, unless the provider's ID token reports multi-factor sign-in (`amr` of `mfa`, or two distinct methods such as password plus one-time code). Email linking never attaches a provider to such an account. If your provider already enforces its own strong sign-in and you accept relying on it, set `OIDC_TRUST_PROVIDER_MFA=true` to skip the local step for accounts already linked to the provider; the server logs a warning at start-up, and the Android app can then sign in with SSO too.
 3. **Auto-provision** — if `OIDC_AUTO_PROVISION=true` and no account matched, a new account is created using the email/name from the provider.
 
 If auto-provisioning is disabled and no match is found, the user sees an error and must be registered manually first.
@@ -252,7 +274,7 @@ migration the server writes a verified pre-migration snapshot** of the database
 into a `pre-migration/` directory beside `SQLITE_DB_PATH` (issue #530), and
 **refuses to migrate if it cannot** (`ErrPreMigrationBackupFailed`).
 `MYCORRHIZAL_PRE_MIGRATION_BACKUP_DIR` moves the target; nothing disables the
-backup. It is the database only — photos and attachments are unchanged by
+backup. It is the database only — photos, attachments and gallery images are unchanged by
 migrations — and it does not replace the routine four-piece `make backup`
 below. It is retained under your control: the app never deletes it. Keep the
 `pre-migration/` directory off any backup-rotation purge path, since it holds
@@ -298,7 +320,7 @@ restarting a healthy app because an optional integration is down).
   are pending or dirty. Gate inbound traffic on this, not on `/health`.
 - `/health` returns `healthy`, `degraded`, or `unhealthy` — the roll-up of the DB read/write probe,
   migration lag, the last DB-integrity-check and restore-drill outcomes, background-job locks, and
-  reachability of server-scoped integrations (OIDC, email, FCM). It reports only that one status
+  reachability of server-scoped integrations (OIDC, email, FCM, APNs relay). It reports only that one status
   word plus the running build's version/commit and the client-compatibility fields; the **per-facet
   breakdown** (job names, integrity/restore-drill/data-integrity state, integration reachability) is
   **admin-only** — `GET /api/v1/admin/system-status` returns it (issue #864).
@@ -373,7 +395,7 @@ backup:
 | SQLite database | `SQLITE_DB_PATH` (default `mycorrhizal.db` / `/app/data/mycorrhizal.db` in the image) | `DATA_PATH` (default `./data`) |
 | Profile photos | `PROFILE_PHOTO_DIR` (default `/app/static/photos`) | `PHOTOS_PATH` (default `./photos`) |
 | Attachments (N7) | `ATTACHMENTS_DIR` (default a sibling of the photos) | `ATTACHMENTS_PATH` (default `./attachments`) |
-| Gallery images (ADR 0040) | `IMAGES_DIR` (default an `images` sibling of the photos) | mount the same volume as photos, or a dedicated one |
+| Gallery images (ADR 0040) | `IMAGES_DIR` (default an `images` sibling of the photos) | `IMAGES_PATH` (default `./images`) |
 
 `backupverify` and the restore drill also reconcile `IMAGES_DIR` (`BACKUP_IMAGES_DIR` overrides it in
 the CLI; with neither set, an existing `images` sibling of the photo directory is checked): every live
@@ -450,34 +472,36 @@ it unless you pass `BACKUP_ALLOW_UNSIGNED=1` (see "Verifying a backup set is
 complete" below). Prefer `make backup` when you can; it is the path that
 authenticates the snapshot.
 
-Then back up the two directories (they cannot be snapshotted via SQLite):
+Then back up the three directories (they cannot be snapshotted via SQLite):
 
 ```sh
 rsync -a /path/to/photos/ /backups/photos/
 rsync -a /path/to/attachments/ /backups/attachments/
+rsync -a /path/to/images/ /backups/images/
 ```
 
 For the all-in-one Docker image, the host paths are whatever `DATA_PATH`/`PHOTOS_PATH`/
-`ATTACHMENTS_PATH` resolve to (defaults `./data`, `./photos`, `./attachments` next to your
-`docker-compose.yml`), so `make backup` from the host against `SQLITE_DB_PATH=./data/mycorrhizal.db`
-backups up the same file the container writes.
+`ATTACHMENTS_PATH`/`IMAGES_PATH` resolve to (defaults `./data`, `./photos`, `./attachments`,
+`./images` next to your `docker-compose.yml`), so `make backup` from the host against
+`SQLITE_DB_PATH=./data/mycorrhizal.db` backups up the same file the container writes.
 
 ### Offline backup (downtime, simplest)
 
 1. Stop the server: `docker compose stop`. A clean stop checkpoints the
    WAL, so the `.db` file is then complete on its own.
-2. Copy the database, photos, and attachments:
+2. Copy the database, photos, attachments, and gallery images:
    ```sh
    cp /path/to/data/mycorrhizal.db /backups/mycorrhizal.db
    rsync -a /path/to/photos/ /backups/photos/
    rsync -a /path/to/attachments/ /backups/attachments/
+   rsync -a /path/to/images/ /backups/images/
    ```
 3. Start the server again: `docker compose start`.
 
 ### Verifying a backup set is complete
 
 `make backup` verifies the database it writes (`PRAGMA integrity_check`); it says nothing about
-whether the photo and attachment directories you copied alongside it still line up with that
+whether the photo, attachment and gallery-image directories you copied alongside it still line up with that
 database. A database that restores perfectly can still hold an attachment row whose file was never
 copied — the failure is silent until someone opens that attachment. `make backup-verify`
 (`backend/cmd/backupverify`) closes that gap: point it at an assembled set and it reconciles every
@@ -632,7 +656,7 @@ drill: a stopped backup cron goes stale even while the drill keeps passing. The 
 snapshot deliberately does *not* count as a routine backup.
 
 Either job logs and fires a webhook (`db.integrity_check_failed` / `db.restore_drill_failed`, see
-Settings → Webhooks) on failure, so "test restores regularly" above is now something the app does
+Settings → Integrations → Webhooks) on failure, so "test restores regularly" above is now something the app does
 for you rather than a manual chore.
 
 Since issue #428 these failures also flow through **alerting on state transitions**: a scheduled
@@ -756,7 +780,7 @@ including whether each type survives in backups, is §10 of `docs/security/data-
 **What a backup actually contains.** The DB snapshot holds every user's data at full sensitivity:
 `private`/`secret` contact fields, email addresses, notes, lifecycle data, attachment metadata, the
 audit trail, password hashes, API-token hashes, and TOTP recovery-code hashes — plus soft-deleted
-rows still inside their undo window (see below). The two plaintext directories (photos, attachments)
+rows still inside their undo window (see below). The three plaintext directories (photos, attachments, gallery images)
 complete the backup. The snapshot does **not** contain the secrets that unlock it: `JWT_SECRET_KEY`
 and `DATA_ENCRYPTION_KEY` live in the operator's environment, never in the database. Access to a
 backup is operator access — whoever can read the filesystem or backup store it lands in can read the

@@ -598,6 +598,39 @@ func TestTriggerWebhooksNoActiveSubscriptionsDeliversNothing(t *testing.T) {
 	assert.Empty(t, deliveries)
 }
 
+// TestTriggerWebhooksIgnoresCanceledRequestContext reproduces the failure
+// where a handler passes a request-scoped db (db.WithContext(reqCtx)) into
+// TriggerWebhooksAsync: the request finishes and cancels the context before
+// the fire-and-forget goroutine's lookup runs, so the lookup fails with
+// "context canceled" and logs an unexpected error. The caller's cancellation
+// must not abort webhook fan-out or its delivery persistence.
+func TestTriggerWebhooksIgnoresCanceledRequestContext(t *testing.T) {
+	db := setupWebhookRetryTestDB(t)
+
+	var hits int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		atomic.AddInt32(&hits, 1)
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer server.Close()
+
+	const userID = uint(1)
+	wh := models.Webhook{UserID: userID, Name: "match", URL: server.URL, Events: []string{"contact.created"}, Secret: "s1", IsActive: true}
+	require.NoError(t, db.Create(&wh).Error)
+
+	ctx, cancel := context.WithCancel(context.Background())
+	requestScopedDB := db.WithContext(ctx)
+	cancel()
+
+	TriggerWebhooks(ctx, requestScopedDB, config.Config{}, userID, "contact.created", map[string]string{"name": "Ada"})
+	WaitForWebhookGoroutines()
+
+	assert.Equal(t, int32(1), atomic.LoadInt32(&hits), "a canceled request context must not suppress webhook delivery")
+	var deliveries []models.WebhookDelivery
+	require.NoError(t, db.Find(&deliveries).Error)
+	require.Len(t, deliveries, 1, "a canceled request context must not prevent recording the delivery")
+}
+
 // TestTriggerWebhooksDBQueryErrorIsNoop covers the webhooks-lookup error
 // branch: if the initial query fails, TriggerWebhooks must log and return
 // without attempting any delivery, rather than panicking on a nil/empty slice.

@@ -51,7 +51,10 @@ export interface PushSubscriptionInput {
 
 export interface NotificationTestResult {
   ok: boolean;
-  error?: string;
+  /** Failure reason class from the health-row vocabulary; present when ok is false. */
+  reason?: string;
+  /** `{status}` for an HTTP rejection; otherwise empty. */
+  reason_params?: { status?: number };
 }
 
 // DeviceRegistration is a mobile push device token registered by a native
@@ -157,7 +160,7 @@ export async function deleteDeviceRegistration(id: number): Promise<void> {
 // FailureReason* / TargetKind* constants and must stay in sync with them (and
 // with the Android copy) — there is no dynamic type-list endpoint, by design.
 export type ChannelHealthState = 'ok' | 'failing' | 'disabled';
-export type DeviceKind = 'web' | 'fcm';
+export type DeviceKind = 'web' | 'fcm' | 'apns';
 
 export interface DeviceHealth {
   kind: DeviceKind;
@@ -196,7 +199,10 @@ export interface NotificationHealth {
 
 export interface ReenableResult {
   ok: boolean;
-  error?: string;
+  /** Failure reason class from the health-row vocabulary; present when ok is false. */
+  reason?: string;
+  /** `{status}` for an HTTP rejection; otherwise empty. */
+  reason_params?: { status?: number };
   health: NotificationHealth;
 }
 

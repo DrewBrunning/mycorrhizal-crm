@@ -26,18 +26,31 @@ MCP uses the **same per-user API token** as the REST API, sent as a bearer crede
 Authorization: Bearer mycorrhizal_<...>
 ```
 
-Create and revoke tokens under **Settings → API Tokens**. The endpoint runs behind the same
+Create and revoke tokens under **Settings → Account → API Tokens**. The endpoint runs behind the same
 `AuthMiddleware`, rate limit and CORS policy as `/api/v1`, and every tool runs as the credential's owner.
 
 | Credential | Result |
 |---|---|
-| Full-scope API token as `Authorization: Bearer mycorrhizal_...` | accepted |
+| Full-scope API token as `Authorization: Bearer mycorrhizal_...` | accepted, read and write tools |
+| Token with the `mcp` scope only (**MCP / AI assistant** in the web token dialog) | accepted, read tools only; a write tool is refused |
 | A browser session (the `auth_token` cookie, or a session JWT as a bearer token) | accepted, exactly as on `/api/v1` — the cookie takes precedence over an `Authorization` header when both are sent |
 | CardDAV-scoped API token | rejected, `403` |
 | HTTP Basic credential | rejected, `401` (the header must start with `Bearer `) |
 | No credential, or an expired/revoked token | rejected, `401` |
 
-An MCP client should use a dedicated full-scope API token so it can be revoked on its own.
+Give each MCP client its own token so it can be revoked on its own.
+
+### Connecting an assistant
+
+1. In **Settings → Account → App passwords & API tokens**, create a token. For a read-only assistant choose
+   **MCP / AI assistant**. For an assistant that may also create and update contacts, notes and
+   activities, choose **Full access (legacy)**: it is the preset that carries both `mcp` and `api:write`.
+   The Android token screens label an MCP-only token **MCP (read only)** and say when a
+   full-access token lets an assistant make changes.
+2. Copy the token (it is shown once) into your assistant's MCP settings, with the endpoint
+   `https://<your-instance>/mcp`.
+3. Check what it does under **Settings → Privacy & security → Assistant activity** (see [Call history](#call-history) and
+   [Settings](settings.html#assistant-activity)). Revoke the token to cut the assistant off.
 
 ## Tools
 
@@ -53,6 +66,7 @@ server lists only the entries marked *served*. The table below is checked agains
 | `list_timeline` | read | served | `getContactTimeline` |
 | `run_cadence_report` | read | served | `listOverdueCadences` |
 | `export_contact_markdown` | read | served | `exportContactMarkdown` |
+| `list_contacts` | read | served | `listContacts` |
 | `create_contact` | write | served | `createContact` |
 | `update_contact` | write | served | `updateContact` |
 | `favourite_contact` | write | served | `favoriteContact` |
@@ -62,8 +76,16 @@ server lists only the entries marked *served*. The table below is checked agains
 | `create_activity` | write | served | `createActivity` |
 | `update_activity` | write | served | `updateActivity` |
 
-The five read tools match `GET /api/v1/search`, `/contacts/:id/detail`, `/contacts/:id/timeline`,
-`/cadence-policies/overdue` and `/contacts/:id/export.md`.
+The six read tools match `GET /api/v1/search`, `/contacts/:id/detail`, `/contacts/:id/timeline`,
+`/cadence-policies/overdue`, `/contacts/:id/export.md` and `/contacts`.
+
+`list_contacts` enumerates your contacts cheaply ("who haven't I...", matching a list of names to
+contacts). It wraps `GET /contacts` and returns only the slim `ContactSummary` (id, uid, names,
+primary email and phone, organisation, archived, favourite and a few other list fields), never the full
+record; use `get_contact` for one person. It is paged with `limit` (default 25, max 100, clamped) and an
+opaque `cursor`: pass the `next_cursor` of a page back as `cursor` until it is empty, and each contact
+appears once. Newest-changed first; archived contacts are left out unless `include_archived` is true.
+It lists only your own contacts. For search by name or text use `search_contacts`.
 
 ### Write tools (contacts, notes, activities)
 
@@ -95,7 +117,8 @@ none is planned for this surface.
   unassigned note); `update_note` is a full replacement, so an omitted `contact_id` unlinks the note, as
   `PUT` does. `create_activity` links the contacts in `contact_ids`; on `update_activity` an omitted
   `description`, `location`, `end_date`, `type` or `contact_ids` keeps the stored value, `""` clears
-  `description`/`location`/`end_date`/`type` and `[]` unlinks every contact. A contact, note or
+  `description`/`location`/`end_date`/`type` and `[]` unlinks every contact. `create_note` and `update_note` return a flat note object (`id`, `contact_id`, `content`, `date`, `uuid`,
+  `revision`, `created_at`, `updated_at`), not the embedded-contact REST model. A contact, note or
   activity id that is not yours is "not found". Notes and activities have no private/secret tier, so
   there is nothing to withhold or preserve; free text (note content, titles, descriptions) is never
   stored in the call history. Images and attachments are not available over MCP.
@@ -128,6 +151,9 @@ Every tool accepts an optional `include_sensitive` boolean, **default `false`**.
 - `export_contact_markdown` returns the same Markdown text as `GET /contacts/:id/export.md`. Here
   `include_sensitive: true` raises the ceiling to **private** only; **secret** data is never returned
   through MCP, whatever the input. The tool takes no input that can reach the secret tier.
+- `list_contacts` returns only summary fields, none of which carries a private/secret tier (a contact
+  row has no sensitivity of its own; addresses and personal info are not in the summary), so
+  `include_sensitive` is accepted for uniformity and changes nothing.
 - `run_cadence_report` carries no sensitivity-tiered fields (contact display fields and dates only), so
   the flag is accepted for uniformity and changes nothing.
 The token already belongs to you, so this is the same opt-in the REST API offers — not a new trust

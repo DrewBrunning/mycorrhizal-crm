@@ -1,0 +1,1 @@
+- **Dutch language support.** Mycorrhizal CRM is now available in Dutch (Nederlands) on the web and Android apps, and in emails, push notifications, calendar entries and feeds. Choose it under Settings > Language. See [issue 3750](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3750).

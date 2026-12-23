@@ -116,7 +116,7 @@ func TestUndoAuditEvent_RejectsDeleteOperation(t *testing.T) {
 	req, _ := http.NewRequest("POST", "/audit/"+auditItoa(event.ID)+"/undo", nil)
 	w := httptest.NewRecorder()
 	router.ServeHTTP(w, req)
-	assert.Equal(t, http.StatusBadRequest, w.Code, "undo of a delete event must be rejected")
+	alAssertError(t, w, http.StatusBadRequest, "INVALID_INPUT", "operation")
 }
 
 func TestUndoAuditEvent_RejectsPastRetention(t *testing.T) {
@@ -145,7 +145,7 @@ func TestUndoAuditEvent_RejectsPastRetention(t *testing.T) {
 	req, _ := http.NewRequest("POST", "/audit/"+auditItoa(event.ID)+"/undo", nil)
 	w := httptest.NewRecorder()
 	router.ServeHTTP(w, req)
-	assert.Equal(t, http.StatusGone, w.Code, "undo past retention must be rejected with 410")
+	alAssertError(t, w, http.StatusGone, "GONE", "")
 }
 
 func TestUndoAuditEvent_RejectsAnotherUsersEvent(t *testing.T) {
@@ -160,12 +160,22 @@ func TestUndoAuditEvent_RejectsAnotherUsersEvent(t *testing.T) {
 	require.NoError(t, db.Save(&contact).Error)
 
 	var event models.AuditEvent
-	require.NoError(t, db.Where("entity_id = ?", contact.VCardUID).First(&event).Error)
+	require.NoError(t, db.Where("entity_type = ? AND entity_id = ? AND operation = ?",
+		models.AuditEntityContact, contact.VCardUID, models.AuditOpUpdate).First(&event).Error)
+
+	var before models.Contact
+	require.NoError(t, db.First(&before, contact.ID).Error)
 
 	req, _ := http.NewRequest("POST", "/audit/"+auditItoa(event.ID)+"/undo", nil)
 	w := httptest.NewRecorder()
 	router.ServeHTTP(w, req)
-	assert.Equal(t, http.StatusNotFound, w.Code, "another user's audit event must not be visible")
+	alAssertError(t, w, http.StatusNotFound, "NOT_FOUND", "")
+
+	var after models.Contact
+	require.NoError(t, db.Unscoped().First(&after, contact.ID).Error)
+	assert.Equal(t, before, after, "a rejected cross-user undo must not change the contact")
+	assert.Equal(t, "Edited", after.Firstname, "another user's contact must not be reverted")
+	assert.Equal(t, other.ID, after.UserID)
 }
 
 func TestListAuditEvents_ScopedToUser(t *testing.T) {

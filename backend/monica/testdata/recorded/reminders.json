@@ -1,0 +1,15 @@
+{
+  "data": [
+    {
+      "id": 701,
+      "title": "Ask about the Analytical Engine",
+      "description": "One-time reminder",
+      "frequency_type": "one_time",
+      "frequency_number": 0,
+      "initial_date": "2026-02-01",
+      "next_expected_date": "2026-02-01",
+      "contact": { "id": 101, "first_name": "Ada", "last_name": "Lovelace", "complete_name": "Ada Lovelace" }
+    }
+  ],
+  "meta": { "current_page": 1, "last_page": 1, "total": 1 }
+}

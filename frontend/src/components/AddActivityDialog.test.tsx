@@ -1,9 +1,15 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { silenceAppConsoleErrors } from '../testSupport/consoleErrors';
 import '../i18n/config';
 import { addContactToActivities, getActivities, uploadActivityImage } from '../api/activities';
-import { type Contact, getContacts } from '../api/contacts';
+import {
+  type Contact,
+  type ContactRecordResponse,
+  getContactRecord,
+  getContacts,
+} from '../api/contacts';
 import { DateFormatProvider } from '../DateFormatProvider';
 import { pickDate } from '../testSupport/dateField';
 import AddActivityDialog from './AddActivityDialog';
@@ -17,11 +23,14 @@ afterEach(() => {
   // keeps the dialog open with its content intact) would otherwise leak into
   // the next test's fresh render.
   sessionStorage.clear();
+  // The console-error spy installed by silenceAppConsoleErrors() must not
+  // survive the test (issue #3468).
+  vi.restoreAllMocks();
 });
 
 vi.mock('../api/contacts', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../api/contacts')>();
-  return { ...actual, getContacts: vi.fn() };
+  return { ...actual, getContacts: vi.fn(), getContactRecord: vi.fn() };
 });
 
 vi.mock('../api/activities', async (importOriginal) => {
@@ -36,6 +45,25 @@ vi.mock('../api/activities', async (importOriginal) => {
 
 function contact(overrides: Partial<Contact> = {}): Contact {
   return { ID: 1, firstname: 'Alice', lastname: 'Johnson', ...overrides };
+}
+
+function contactRecord(overrides: Partial<ContactRecordResponse> = {}): ContactRecordResponse {
+  return {
+    id: 1,
+    uid: 'uid-1',
+    etag: 'etag-1',
+    revision: 1,
+    card: {
+      name: {
+        components: [
+          { kind: 'given', value: 'Alice' },
+          { kind: 'surname', value: 'Johnson' },
+        ],
+      },
+    },
+    crm: {},
+    ...overrides,
+  };
 }
 
 beforeEach(() => {
@@ -67,6 +95,8 @@ beforeEach(() => {
   } as never);
   vi.mocked(getContacts).mockReset();
   vi.mocked(getContacts).mockResolvedValue({ contacts: [contact()], next_cursor: '' } as never);
+  vi.mocked(getContactRecord).mockReset();
+  vi.mocked(getContactRecord).mockResolvedValue(contactRecord());
 });
 
 function renderDialog(props: Partial<React.ComponentProps<typeof AddActivityDialog>> = {}) {
@@ -134,17 +164,401 @@ test('saves with the entered title, description, location, and date', async () =
 });
 
 test('preselects the contact passed via preselectedContactId', async () => {
-  vi.mocked(getContacts).mockResolvedValue({
-    contacts: [
-      contact({ ID: 1, firstname: 'Alice', lastname: 'Johnson' }),
-      contact({ ID: 2, firstname: 'Bob', lastname: 'Smith' }),
-    ],
-    next_cursor: '',
-  } as never);
+  vi.mocked(getContactRecord).mockResolvedValue(
+    contactRecord({
+      id: 2,
+      card: {
+        name: {
+          components: [
+            { kind: 'given', value: 'Bob' },
+            { kind: 'surname', value: 'Smith' },
+          ],
+        },
+      },
+    }),
+  );
 
   renderDialog({ preselectedContactId: 2 });
 
   await waitFor(() => expect(screen.getByText('Bob Smith')).toBeInTheDocument());
+  expect(getContactRecord).toHaveBeenCalledWith(2);
+});
+
+// Issue #3939: the old lookup searched the first 100 contacts, so a dashboard
+// quick-add for someone outside that page saved the activity unlinked.
+test('links a preselected contact that is not in the contact-list page', async () => {
+  vi.mocked(getContacts).mockResolvedValue({
+    contacts: [contact({ ID: 99, firstname: 'Other', lastname: 'Person' })],
+    next_cursor: '',
+  } as never);
+  vi.mocked(getContactRecord).mockResolvedValue(
+    contactRecord({
+      id: 501,
+      uid: 'uid-501',
+      card: {
+        name: {
+          components: [
+            { kind: 'given', value: 'Far' },
+            { kind: 'surname', value: 'Away' },
+          ],
+        },
+      },
+    }),
+  );
+  const onSave = vi.fn().mockResolvedValue(undefined);
+
+  renderDialog({ onSave, preselectedContactId: 501 });
+
+  expect(await screen.findByText('Far Away')).toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText('Title *'), { target: { value: 'Coffee' } });
+  fireEvent.click(screen.getByRole('button', { name: /^save$/i }));
+
+  await waitFor(() =>
+    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ contact_ids: [501] })),
+  );
+});
+
+test('disables Save while the preselected contact is still loading', async () => {
+  let resolveRecord: (record: ContactRecordResponse) => void = () => {};
+  vi.mocked(getContactRecord).mockReturnValue(
+    new Promise<ContactRecordResponse>((resolve) => {
+      resolveRecord = resolve;
+    }),
+  );
+
+  renderDialog({ preselectedContactId: 1 });
+  await waitFor(() => expect(getContactRecord).toHaveBeenCalledWith(1));
+
+  fireEvent.change(screen.getByLabelText('Title *'), { target: { value: 'Coffee' } });
+  await pickDate('Date *', '2026-05-01');
+  expect(screen.getByRole('button', { name: /^save$/i })).toBeDisabled();
+
+  await act(async () => {
+    resolveRecord(contactRecord());
+  });
+  await waitFor(() => expect(screen.getByRole('button', { name: /^save$/i })).toBeEnabled());
+});
+
+test('a failed preselected-contact load shows Retry and recovers on retry', async () => {
+  silenceAppConsoleErrors();
+  vi.mocked(getContactRecord)
+    .mockRejectedValueOnce(new Error('boom'))
+    .mockResolvedValueOnce(contactRecord({ id: 1 }));
+
+  renderDialog({ preselectedContactId: 1 });
+
+  expect(await screen.findByText("Couldn't load the selected contact.")).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: /^save$/i })).toBeDisabled();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+
+  expect(await screen.findByText('Alice Johnson')).toBeInTheDocument();
+  expect(screen.queryByText("Couldn't load the selected contact.")).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: /^save$/i })).toBeEnabled();
+  expect(getContactRecord).toHaveBeenCalledTimes(2);
+});
+
+test('ignores a late preselected-contact answer for a previous contact', async () => {
+  let resolveA: (record: ContactRecordResponse) => void = () => {};
+  let resolveB: (record: ContactRecordResponse) => void = () => {};
+  vi.mocked(getContactRecord).mockImplementation((id) =>
+    id === 101
+      ? new Promise<ContactRecordResponse>((resolve) => {
+          resolveA = resolve;
+        })
+      : new Promise<ContactRecordResponse>((resolve) => {
+          resolveB = resolve;
+        }),
+  );
+
+  const view = render(
+    <DateFormatProvider>
+      <AddActivityDialog
+        open
+        onClose={vi.fn()}
+        onSave={vi.fn().mockResolvedValue(undefined)}
+        preselectedContactId={101}
+      />
+    </DateFormatProvider>,
+  );
+  await waitFor(() => expect(getContactRecord).toHaveBeenCalledWith(101));
+
+  view.rerender(
+    <DateFormatProvider>
+      <AddActivityDialog
+        open={false}
+        onClose={vi.fn()}
+        onSave={vi.fn().mockResolvedValue(undefined)}
+        preselectedContactId={101}
+      />
+    </DateFormatProvider>,
+  );
+  view.rerender(
+    <DateFormatProvider>
+      <AddActivityDialog
+        open
+        onClose={vi.fn()}
+        onSave={vi.fn().mockResolvedValue(undefined)}
+        preselectedContactId={202}
+      />
+    </DateFormatProvider>,
+  );
+  await waitFor(() => expect(getContactRecord).toHaveBeenCalledWith(202));
+
+  await act(async () => {
+    resolveB(
+      contactRecord({
+        id: 202,
+        card: {
+          name: {
+            components: [
+              { kind: 'given', value: 'Bea' },
+              { kind: 'surname', value: 'Second' },
+            ],
+          },
+        },
+      }),
+    );
+  });
+  expect(await screen.findByText('Bea Second')).toBeInTheDocument();
+
+  await act(async () => {
+    resolveA(
+      contactRecord({
+        id: 101,
+        card: {
+          name: {
+            components: [
+              { kind: 'given', value: 'Ann' },
+              { kind: 'surname', value: 'First' },
+            ],
+          },
+        },
+      }),
+    );
+  });
+  expect(screen.queryByText('Ann First')).not.toBeInTheDocument();
+  expect(screen.getByText('Bea Second')).toBeInTheDocument();
+});
+
+test('ignores a late preselected-contact failure after the dialog closes', async () => {
+  const spy = silenceAppConsoleErrors();
+  let rejectRequest: (error: Error) => void = () => {};
+  vi.mocked(getContactRecord).mockImplementation((id) =>
+    id === 101
+      ? new Promise<ContactRecordResponse>((_, reject) => {
+          rejectRequest = reject;
+        })
+      : Promise.resolve(
+          contactRecord({
+            id: 202,
+            card: {
+              name: {
+                components: [
+                  { kind: 'given', value: 'Bea' },
+                  { kind: 'surname', value: 'Second' },
+                ],
+              },
+            },
+          }),
+        ),
+  );
+
+  const view = renderDialog({ preselectedContactId: 101 });
+  await waitFor(() => expect(getContactRecord).toHaveBeenCalledWith(101));
+  view.rerender(
+    <DateFormatProvider>
+      <AddActivityDialog
+        open={false}
+        onClose={vi.fn()}
+        onSave={vi.fn().mockResolvedValue(undefined)}
+        preselectedContactId={101}
+      />
+    </DateFormatProvider>,
+  );
+  view.rerender(
+    <DateFormatProvider>
+      <AddActivityDialog
+        open
+        onClose={vi.fn()}
+        onSave={vi.fn().mockResolvedValue(undefined)}
+        preselectedContactId={202}
+      />
+    </DateFormatProvider>,
+  );
+
+  expect(await screen.findByText('Bea Second')).toBeInTheDocument();
+  await waitFor(() => expect(screen.getByRole('button', { name: /^save$/i })).toBeEnabled());
+
+  await act(async () => {
+    rejectRequest(new Error('boom'));
+  });
+
+  expect(spy).toHaveBeenCalledWith('Failed to load preselected contact:', expect.any(Error));
+  expect(screen.queryByText("Couldn't load the selected contact.")).not.toBeInTheDocument();
+  expect(screen.getByText('Bea Second')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: /^save$/i })).toBeEnabled();
+});
+
+test('keeps contacts picked while the preselected load failed when retrying', async () => {
+  silenceAppConsoleErrors();
+  vi.mocked(getContacts).mockResolvedValue({
+    contacts: [contact({ ID: 2, firstname: 'Bob', lastname: 'Smith' })],
+    next_cursor: '',
+  } as never);
+  vi.mocked(getContactRecord)
+    .mockRejectedValueOnce(new Error('boom'))
+    .mockResolvedValueOnce(contactRecord({ id: 1 }));
+  const onSave = vi.fn().mockResolvedValue(undefined);
+
+  renderDialog({ preselectedContactId: 1, onSave });
+  expect(await screen.findByText("Couldn't load the selected contact.")).toBeInTheDocument();
+  await waitFor(() => expect(getContacts).toHaveBeenCalled());
+
+  fireEvent.mouseDown(screen.getByLabelText('Contacts'));
+  fireEvent.click(await screen.findByRole('option', { name: 'Bob Smith' }));
+
+  fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+  expect(await screen.findByText('Alice Johnson')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: /^save$/i })).toBeEnabled();
+
+  fireEvent.change(screen.getByLabelText('Title *'), { target: { value: 'Coffee' } });
+  fireEvent.click(screen.getByRole('button', { name: /^save$/i }));
+
+  await waitFor(() =>
+    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ contact_ids: [1, 2] })),
+  );
+});
+
+test('keeps contacts picked while the preselected load is still in flight', async () => {
+  let resolveRecord: (record: ContactRecordResponse) => void = () => {};
+  vi.mocked(getContactRecord).mockReturnValue(
+    new Promise<ContactRecordResponse>((resolve) => {
+      resolveRecord = resolve;
+    }),
+  );
+  vi.mocked(getContacts).mockResolvedValue({
+    contacts: [contact({ ID: 2, firstname: 'Bob', lastname: 'Smith' })],
+    next_cursor: '',
+  } as never);
+  const onSave = vi.fn().mockResolvedValue(undefined);
+
+  renderDialog({ preselectedContactId: 1, onSave });
+  await waitFor(() => expect(getContactRecord).toHaveBeenCalledWith(1));
+  await waitFor(() => expect(getContacts).toHaveBeenCalled());
+
+  fireEvent.mouseDown(screen.getByLabelText('Contacts'));
+  fireEvent.click(await screen.findByRole('option', { name: 'Bob Smith' }));
+
+  await act(async () => {
+    resolveRecord(contactRecord({ id: 1 }));
+  });
+  expect(await screen.findByText('Alice Johnson')).toBeInTheDocument();
+  await waitFor(() => expect(screen.getByRole('button', { name: /^save$/i })).toBeEnabled());
+
+  fireEvent.change(screen.getByLabelText('Title *'), { target: { value: 'Coffee' } });
+  fireEvent.click(screen.getByRole('button', { name: /^save$/i }));
+
+  await waitFor(() =>
+    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ contact_ids: [1, 2] })),
+  );
+});
+
+test('removing the loaded preselected chip saves an unlinked activity', async () => {
+  const onSave = vi.fn().mockResolvedValue(undefined);
+  renderDialog({ preselectedContactId: 1, onSave });
+
+  expect(await screen.findByText('Alice Johnson')).toBeInTheDocument();
+  fireEvent.click(screen.getByTestId('CancelIcon'));
+  expect(screen.queryByText('Alice Johnson')).not.toBeInTheDocument();
+
+  fireEvent.change(screen.getByLabelText('Title *'), { target: { value: 'Solo coffee' } });
+  fireEvent.click(screen.getByRole('button', { name: /^save$/i }));
+
+  await waitFor(() =>
+    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ contact_ids: [] })),
+  );
+});
+
+test('no preselected contact skips the record lookup and Save works', async () => {
+  const onSave = vi.fn().mockResolvedValue(undefined);
+  renderDialog({ onSave });
+
+  expect(getContactRecord).not.toHaveBeenCalled();
+  fireEvent.change(screen.getByLabelText('Title *'), { target: { value: 'Coffee' } });
+  fireEvent.click(screen.getByRole('button', { name: /^save$/i }));
+
+  await waitFor(() =>
+    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ contact_ids: [] })),
+  );
+});
+
+test('a contact record without given or surname shows the display name on the chip', async () => {
+  vi.mocked(getContactRecord).mockResolvedValue(
+    contactRecord({
+      id: 7,
+      card: {
+        name: { components: [{ kind: 'title', value: 'Dr.' }] },
+        nicknames: [{ name: 'Buddy' }],
+      },
+    }),
+  );
+
+  renderDialog({ preselectedContactId: 7 });
+
+  await waitFor(() => expect(screen.getByText('Dr. "Buddy"')).toBeInTheDocument());
+});
+
+test('a contact record with only a full name shows it on the chip', async () => {
+  vi.mocked(getContactRecord).mockResolvedValue(
+    contactRecord({ id: 7, card: { name: { full: 'Acme Corp' } } }),
+  );
+
+  renderDialog({ preselectedContactId: 7 });
+
+  await waitFor(() => expect(screen.getByText('Acme Corp')).toBeInTheDocument());
+});
+
+test('a contact record with given and surname keeps its nickname on the chip', async () => {
+  vi.mocked(getContactRecord).mockResolvedValue(
+    contactRecord({
+      id: 6,
+      card: {
+        name: {
+          components: [
+            { kind: 'given', value: 'Alice' },
+            { kind: 'surname', value: 'Johnson' },
+          ],
+        },
+        nicknames: [{ name: 'Al' }],
+      },
+    }),
+  );
+
+  renderDialog({ preselectedContactId: 6 });
+
+  await waitFor(() => expect(screen.getByText('Alice "Al" Johnson')).toBeInTheDocument());
+});
+
+test('a contact record with only a given name or only a surname still forms the chip label', async () => {
+  vi.mocked(getContactRecord).mockResolvedValueOnce(
+    contactRecord({
+      id: 8,
+      card: { name: { components: [{ kind: 'surname', value: 'Solo' }] } },
+    }),
+  );
+  const view = renderDialog({ preselectedContactId: 8 });
+  expect(await screen.findByText('Solo')).toBeInTheDocument();
+  view.unmount();
+
+  vi.mocked(getContactRecord).mockResolvedValueOnce(
+    contactRecord({
+      id: 9,
+      card: { name: { components: [{ kind: 'given', value: 'Solo' }] } },
+    }),
+  );
+  renderDialog({ preselectedContactId: 9 });
+  expect(await screen.findByText('Solo')).toBeInTheDocument();
 });
 
 test('selecting a contact from the autocomplete includes it in contact_ids', async () => {
@@ -566,7 +980,7 @@ describe('add to existing activities (issue #2007)', () => {
 
   test('a failed activity search shows an error', async () => {
     vi.mocked(getActivities).mockRejectedValue(new Error('boom'));
-    vi.spyOn(console, 'error').mockImplementation(() => {});
+    silenceAppConsoleErrors();
     await openExistingMode();
     expect(await screen.findByText('Failed to load activities')).toBeInTheDocument();
   });
@@ -635,10 +1049,29 @@ describe('add to existing activities (issue #2007)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Add to existing' }));
     expect(await screen.findByText(/Group dinner/)).toBeInTheDocument();
   });
+
+  test('a failed preselected-contact load does not block adding to existing activities', async () => {
+    silenceAppConsoleErrors();
+    vi.mocked(getContactRecord).mockRejectedValue(new Error('boom'));
+    vi.mocked(addContactToActivities).mockResolvedValue({
+      contact_id: 1,
+      results: [{ activity_id: 11, status: 'added' }],
+    });
+    const onClose = vi.fn();
+    renderDialog({ preselectedContactId: 1, onClose });
+
+    expect(await screen.findByText("Couldn't load the selected contact.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Add to existing' }));
+    fireEvent.click(await screen.findByRole('checkbox', { name: /Group dinner/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^add to selected$/i }));
+
+    await waitFor(() => expect(addContactToActivities).toHaveBeenCalledWith(1, [11]));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+  });
 });
 
 test('a failed contact load is logged and does not break the dialog', async () => {
-  const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const spy = silenceAppConsoleErrors();
   vi.mocked(getContacts).mockRejectedValue(new Error('boom'));
   renderDialog();
   await waitFor(() =>
@@ -647,19 +1080,21 @@ test('a failed contact load is logged and does not break the dialog', async () =
   expect(screen.getByLabelText('Title *')).toBeInTheDocument();
 });
 
-test('a failed preselected-contact load is logged and does not break the dialog', async () => {
-  const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
-  vi.mocked(getContacts).mockRejectedValue(new Error('boom'));
+test('a failed preselected-contact load is logged, shows Retry, and does not break the dialog', async () => {
+  const spy = silenceAppConsoleErrors();
+  vi.mocked(getContactRecord).mockRejectedValue(new Error('boom'));
   renderDialog({ preselectedContactId: 1 });
-  await waitFor(() =>
-    expect(spy).toHaveBeenCalledWith('Failed to load preselected contact:', expect.any(Error)),
-  );
+  expect(await screen.findByText("Couldn't load the selected contact.")).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: /^save$/i })).toBeDisabled();
   expect(screen.getByLabelText('Title *')).toBeInTheDocument();
+  expect(spy).toHaveBeenCalledWith('Failed to load preselected contact:', expect.any(Error));
 });
 
 test('a closed dialog loads nothing', () => {
   renderDialog({ open: false, preselectedContactId: 1 });
   expect(getContacts).not.toHaveBeenCalled();
+  expect(getContactRecord).not.toHaveBeenCalled();
   expect(getActivities).not.toHaveBeenCalled();
 });
 

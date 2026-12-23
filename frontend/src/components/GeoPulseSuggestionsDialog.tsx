@@ -212,7 +212,7 @@ export default function GeoPulseSuggestionsDialog({
             {geopulse.suggestionsError && (
               <Alert severity="error">
                 {geopulse.suggestionsError}{' '}
-                <Link component={RouterLink} to="/settings" onClick={onClose}>
+                <Link component={RouterLink} to="/settings/integrations" onClick={onClose}>
                   {t('geopulse.dialog.openSettings')}
                 </Link>
               </Alert>

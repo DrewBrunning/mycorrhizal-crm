@@ -253,6 +253,22 @@ func mergeAddresses(loaded, fresh []contactmodel.Address) []contactmodel.Address
 // reconstructing it from flat would drop its Full line. The caller must pass
 // the Card copy (models trap #3: prefer the persisted record over the flat
 // derivation).
+//
+// Matching policy (deliberately NOT shared with the MCP helper):
+//   - ID match: the SERVER copy wins verbatim. A DAV client can never have
+//     seen a private/secret address, so any ID it echoes is stale.
+//   - ID-less: normalized address line only (matchAddressIndex). The
+//     component list is not consulted.
+//
+// services.PreserveHiddenSensitiveElements (MCP update_contact, ADR 0047
+// section 4) differs on both counts: there the CALLER's copy wins on an ID
+// match (the assistant may have read with include_sensitive, so a supplied
+// element is a deliberate edit) and the ID-less fallback is the full component
+// list. Merging them would change one surface's behaviour, so they stay
+// separate; controllers/sensitive_preservation_equivalence_test.go pins the
+// outcomes the two surfaces must share. The personalInfo half of this PUT is
+// MergePersonalInfoFromRemote; CarryForwardAddressSensitivity is the
+// subscription-sync counterpart.
 func PreserveSensitiveAddresses(existing []contactmodel.Address, incoming []contactmodel.Address) []contactmodel.Address {
 	hasSensitive := false
 	for i := range existing {

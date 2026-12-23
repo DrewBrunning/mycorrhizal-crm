@@ -156,7 +156,7 @@ test('a disabled channel explains why and Re-enable sends the request then shows
   expect(screen.queryByRole('button', { name: 'Re-enable ntfy' })).toBeNull();
 });
 
-test('a failed re-enable test is reported but the refreshed state is shown', async () => {
+test('a failed re-enable test shows the translated reason, never the raw transport error', async () => {
   const disabled: ChannelHealth = {
     ...base,
     state: 'disabled',
@@ -167,14 +167,47 @@ test('a failed re-enable test is reported but the refreshed state is shown', asy
     () => health([disabled]),
     () => ({
       ok: false,
-      error: 'connection refused',
+      reason: 'unreachable',
+      reason_params: {},
+      // A legacy/raw diagnostic in the payload must never be rendered.
+      error:
+        'Post "https://ntfy.invalid.example/": dial tcp: lookup ntfy.invalid.example on 127.0.0.53:53: no such host',
       health: health([{ ...base, consecutive_failures: 1 }]),
     }),
   ]);
   renderIt();
   fireEvent.click(await screen.findByRole('button', { name: 'Re-enable ntfy' }));
   expect(
-    await screen.findByText('ntfy re-enabled, but the test failed: connection refused'),
+    await screen.findByText(
+      'ntfy re-enabled, but the test failed: the service could not be reached',
+    ),
+  ).toBeInTheDocument();
+  expect(screen.queryByText(/ntfy\.invalid\.example|dial tcp|127\.0\.0\.53/)).toBeNull();
+});
+
+test('a failed re-enable test carries the HTTP status into the translated reason', async () => {
+  const disabled: ChannelHealth = {
+    ...base,
+    state: 'disabled',
+    consecutive_failures: 10,
+    reason: 'auth_rejected',
+    reason_params: { status: 401 },
+  };
+  mockFetch([
+    () => health([disabled]),
+    () => ({
+      ok: false,
+      reason: 'auth_rejected',
+      reason_params: { status: 401 },
+      health: health([{ ...base, consecutive_failures: 1 }]),
+    }),
+  ]);
+  renderIt();
+  fireEvent.click(await screen.findByRole('button', { name: 'Re-enable ntfy' }));
+  expect(
+    await screen.findByText(
+      'ntfy re-enabled, but the test failed: the service rejected the credentials (HTTP 401)',
+    ),
   ).toBeInTheDocument();
 });
 
@@ -227,6 +260,80 @@ test('push devices are listed under the channel and re-enabled individually', as
     channel: 'push',
     target_kind: 'fcm',
     target_id: 9,
+  });
+});
+
+test('an apns device is listed as mobile and re-enabled with target_kind apns', async () => {
+  const push: ChannelHealth = {
+    ...base,
+    channel: 'push',
+    state: 'failing',
+    consecutive_failures: 10,
+    reason: 'endpoint_not_found',
+    reason_params: { status: 410 },
+    devices: [
+      {
+        kind: 'apns',
+        id: 11,
+        label: '',
+        state: 'disabled',
+        consecutive_failures: 10,
+        last_success_at: null,
+        last_failure_at: '2026-12-02T06:00:00Z',
+        reason: 'endpoint_not_found',
+        reason_params: { status: 410 },
+        disabled_at: '2026-12-02T06:00:00Z',
+      },
+    ],
+  };
+  const calls = mockFetch([() => health([push]), () => ({ ok: true, health: health([base]) })]);
+  renderIt();
+  const mobile = await screen.findByRole('group', { name: 'Mobile device' });
+  expect(within(mobile).getByText('Disabled')).toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Re-enable Mobile device' }));
+  await waitFor(() => expect(calls).toHaveLength(2));
+  expect(JSON.parse(String(calls[1].init?.body))).toEqual({
+    channel: 'push',
+    target_kind: 'apns',
+    target_id: 11,
+  });
+});
+
+test('an unlabelled web device is named Browser and re-enabled with target_kind web', async () => {
+  const push: ChannelHealth = {
+    ...base,
+    channel: 'push',
+    state: 'failing',
+    consecutive_failures: 10,
+    reason: 'endpoint_not_found',
+    reason_params: { status: 404 },
+    devices: [
+      {
+        kind: 'web',
+        id: 8,
+        label: '',
+        state: 'disabled',
+        consecutive_failures: 10,
+        last_success_at: null,
+        last_failure_at: '2026-12-02T06:00:00Z',
+        reason: 'endpoint_not_found',
+        reason_params: { status: 404 },
+        disabled_at: '2026-12-02T06:00:00Z',
+      },
+    ],
+  };
+  const calls = mockFetch([() => health([push]), () => ({ ok: true, health: health([base]) })]);
+  renderIt();
+  const browser = await screen.findByRole('group', { name: 'Browser' });
+  expect(within(browser).getByText('Disabled')).toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Re-enable Browser' }));
+  await waitFor(() => expect(calls).toHaveLength(2));
+  expect(JSON.parse(String(calls[1].init?.body))).toEqual({
+    channel: 'push',
+    target_kind: 'web',
+    target_id: 8,
   });
 });
 

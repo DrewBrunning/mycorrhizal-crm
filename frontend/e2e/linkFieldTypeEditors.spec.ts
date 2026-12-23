@@ -158,7 +158,7 @@ test.describe('T44 — the LinkFieldType registry reaches the editors', () => {
     }
   });
 
-  test('Instant messaging uses the registry-aware editor and preserves a pre-existing entry with no service', async ({
+  test('Instant messaging uses the registry-aware editor with Service, URI and Username and preserves a pre-existing entry', async ({
     page,
   }) => {
     const restore = await withRegistryFieldsEnabled(page);
@@ -189,18 +189,16 @@ test.describe('T44 — the LinkFieldType registry reaches the editors', () => {
       // Display: the full-URI entry links directly (no registry match needed).
       await expect(page.locator('a[href="xmpp:alice@example.com"]').first()).toBeVisible();
 
-      // Editor: OnlineServiceEditor in uriOnly mode — service + address, no
-      // separate user/handle field, and the same registry Autocomplete.
+      // Editor: the same Service, URI and Username fields as social profiles,
+      // with the registry Autocomplete filtered to messaging types.
       const imppRow = fieldRow(page, 'Instant messaging');
       await imppRow.hover();
       await stableClick(imppRow.getByLabel('Edit'));
 
       const serviceInput = page.getByRole('combobox', { name: 'Service' });
       await expect(serviceInput).toBeVisible();
-      await expect(page.getByLabel('Address', { exact: true })).toHaveValue(
-        'xmpp:alice@example.com',
-      );
-      await expect(page.getByLabel('Username')).toHaveCount(0);
+      await expect(page.getByLabel('URI', { exact: true })).toHaveValue('xmpp:alice@example.com');
+      await expect(page.getByLabel('Username')).toHaveValue('');
 
       // The registry is offered here too (seeded WhatsApp is always present).
       await serviceInput.click();

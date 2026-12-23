@@ -2,6 +2,7 @@ import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { type Activity, getActivities, getContactActivities } from '../api/activities';
 import i18n from '../i18n/config';
+import { silenceAppConsoleErrors } from '../testSupport/consoleErrors';
 import { UserFacingError } from '../utils/userFacingError';
 import { useActivities } from './useActivities';
 
@@ -18,7 +19,7 @@ vi.mock('../api/activities', async (importOriginal) => {
 });
 
 beforeEach(() => {
-  vi.spyOn(console, 'error').mockImplementation(() => {});
+  silenceAppConsoleErrors();
   vi.mocked(getActivities).mockReset();
   vi.mocked(getContactActivities).mockReset();
 });

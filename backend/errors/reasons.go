@@ -443,16 +443,29 @@ const (
 	ReasonFeedEntityIdNotAllowed              ReasonCode = "feed_entity_id_not_allowed"
 
 	// Remaining contact/core-entity and request-validation errors (issue #2105).
-	ReasonAccountAttachmentQuotaReached         ReasonCode = "account_attachment_quota_reached"
-	ReasonAccountResourceQuotaReached           ReasonCode = "account_resource_quota_reached"
-	ReasonAdminErrorWindowInvalid               ReasonCode = "admin_error_window_invalid"
-	ReasonAttachmentFileMissing                 ReasonCode = "attachment_file_missing"
-	ReasonAttachmentFileTooLarge                ReasonCode = "attachment_file_too_large"
-	ReasonAttachmentInvalidID                   ReasonCode = "attachment_invalid_id"
-	ReasonAttachmentUnsupportedType             ReasonCode = "attachment_unsupported_type"
-	ReasonAuditEventPastRetention               ReasonCode = "audit_event_past_retention"
-	ReasonAuditUndoEntityUnsupported            ReasonCode = "audit_undo_entity_unsupported"
-	ReasonAuditUndoUpdateOnly                   ReasonCode = "audit_undo_update_only"
+	ReasonAccountAttachmentQuotaReached ReasonCode = "account_attachment_quota_reached"
+	ReasonAccountResourceQuotaReached   ReasonCode = "account_resource_quota_reached"
+	ReasonAdminErrorWindowInvalid       ReasonCode = "admin_error_window_invalid"
+	ReasonAttachmentFileMissing         ReasonCode = "attachment_file_missing"
+	ReasonAttachmentFileTooLarge        ReasonCode = "attachment_file_too_large"
+	ReasonAttachmentInvalidID           ReasonCode = "attachment_invalid_id"
+	ReasonAttachmentMetadataStripFailed ReasonCode = "attachment_metadata_strip_failed"
+	ReasonAttachmentUnsupportedType     ReasonCode = "attachment_unsupported_type"
+	ReasonAuditEventPastRetention       ReasonCode = "audit_event_past_retention"
+	ReasonAuditUndoEntityUnsupported    ReasonCode = "audit_undo_entity_unsupported"
+	ReasonAuditUndoUpdateOnly           ReasonCode = "audit_undo_update_only"
+	// RFC 8628 device authorization (issue #3440). The poll errors carry the
+	// RFC error token in details.error as well.
+	ReasonAuthDeviceAuthPending                 ReasonCode = "auth_device_auth_pending"
+	ReasonAuthDeviceAuthSlowDown                ReasonCode = "auth_device_auth_slow_down"
+	ReasonAuthDeviceAuthDenied                  ReasonCode = "auth_device_auth_denied"
+	ReasonAuthDeviceAuthExpired                 ReasonCode = "auth_device_auth_expired"
+	ReasonAuthDeviceAuthInvalidGrant            ReasonCode = "auth_device_auth_invalid_grant"
+	ReasonAuthDeviceAuthUserCodeInvalid         ReasonCode = "auth_device_auth_user_code_invalid"
+	ReasonAuthDeviceAuthInvalidRequest          ReasonCode = "auth_device_auth_invalid_request"
+	ReasonAuthDeviceAuthInvalidClient           ReasonCode = "auth_device_auth_invalid_client"
+	ReasonAuthDeviceAuthInvalidScope            ReasonCode = "auth_device_auth_invalid_scope"
+	ReasonAuthDeviceAuthUnsupportedGrantType    ReasonCode = "auth_device_auth_unsupported_grant_type"
 	ReasonAuthInteractiveSessionRequired        ReasonCode = "auth_interactive_session_required"
 	ReasonAuthLoginRequestInvalid               ReasonCode = "auth_login_request_invalid"
 	ReasonAuthPasskeyRemovalVerifyOther         ReasonCode = "auth_passkey_removal_verify_other" // #nosec G101 -- reason code, not a credential
@@ -477,6 +490,8 @@ const (
 	ReasonContactFieldValueInvalid              ReasonCode = "contact_field_value_invalid"
 	ReasonContactGiftCurrencyRequired           ReasonCode = "contact_gift_currency_required"
 	ReasonContactHasContactInfoInvalid          ReasonCode = "contact_has_contact_info_invalid"
+	ReasonContactSavedViewNotFound              ReasonCode = "contact_saved_view_not_found"
+	ReasonContactSavedViewAlreadyExists         ReasonCode = "contact_saved_view_already_exists"
 	ReasonContactInvalidID                      ReasonCode = "contact_invalid_id"
 	ReasonContactLifeEventEndBeforeStart        ReasonCode = "contact_life_event_end_before_start"
 	ReasonContactLinkFieldOrderIncomplete       ReasonCode = "contact_link_field_order_incomplete"
@@ -507,6 +522,8 @@ const (
 	ReasonGraphFromRequired                     ReasonCode = "graph_from_required"
 	ReasonGraphFullInvalid                      ReasonCode = "graph_full_invalid"
 	ReasonHouseholdAddressStale                 ReasonCode = "household_address_stale"
+	ReasonHouseholdAddressMissing               ReasonCode = "household_address_missing"
+	ReasonHouseholdAddressSensitiveSource       ReasonCode = "household_address_sensitive_source"
 	ReasonHouseholdMembersAddressMismatch       ReasonCode = "household_members_address_mismatch"
 	ReasonHouseholdMembersAlreadyTogether       ReasonCode = "household_members_already_together"
 	ReasonHouseholdMembersDistinctRequired      ReasonCode = "household_members_distinct_required"
@@ -696,6 +713,8 @@ var reasonRegistry = map[ReasonCode]reasonSpec{
 	ReasonCircleMembershipNotFound:                  {Template: "Circle membership not found"},
 	ReasonCircleMembershipAlreadyExists:             {Template: "Circle membership already exists"},
 	ReasonContactNotFound:                           {Template: "Contact not found"},
+	ReasonContactSavedViewNotFound:                  {Template: "Saved view not found"},
+	ReasonContactSavedViewAlreadyExists:             {Template: "Saved view already exists"},
 	ReasonContactShareNotFound:                      {Template: "Contact share not found"},
 	ReasonContactSubscriptionNotFound:               {Template: "Contact subscription not found"},
 	ReasonContactConversationAgendaItemNotFound:     {Template: "Conversation agenda item not found"},
@@ -949,10 +968,21 @@ var reasonRegistry = map[ReasonCode]reasonSpec{
 	ReasonAttachmentFileMissing:                 {Template: "No file uploaded", Params: nil},
 	ReasonAttachmentFileTooLarge:                {Template: "File too large. Maximum size is {max_mb}MB", Params: []string{"max_mb"}},
 	ReasonAttachmentInvalidID:                   {Template: "Invalid attachment ID", Params: nil},
+	ReasonAttachmentMetadataStripFailed:         {Template: "The photo's location and camera data could not be removed. Re-save or re-export the image and upload it again", Params: nil},
 	ReasonAttachmentUnsupportedType:             {Template: "SVG and HTML files are not supported", Params: nil},
 	ReasonAuditEventPastRetention:               {Template: "This audit event is past its retention window and can no longer be undone", Params: nil},
 	ReasonAuditUndoEntityUnsupported:            {Template: "undo is not supported for {entity_type}", Params: []string{"entity_type"}},
 	ReasonAuditUndoUpdateOnly:                   {Template: "undo supports update events only", Params: nil},
+	ReasonAuthDeviceAuthPending:                 {Template: "Waiting for the sign-in to be approved", Params: nil},
+	ReasonAuthDeviceAuthSlowDown:                {Template: "Polling too fast; wait {interval} s between requests", Params: []string{"interval"}},
+	ReasonAuthDeviceAuthDenied:                  {Template: "The sign-in request was denied", Params: nil},
+	ReasonAuthDeviceAuthExpired:                 {Template: "The sign-in request expired; start again", Params: nil},
+	ReasonAuthDeviceAuthInvalidGrant:            {Template: "This sign-in request is not valid or was already used", Params: nil},
+	ReasonAuthDeviceAuthUserCodeInvalid:         {Template: "That code is not valid or has expired", Params: nil},
+	ReasonAuthDeviceAuthInvalidRequest:          {Template: "The sign-in request has a missing, repeated or malformed parameter: {field}", Params: []string{"field"}},
+	ReasonAuthDeviceAuthInvalidClient:           {Template: "This app cannot authenticate as a client; send only its client_id", Params: nil},
+	ReasonAuthDeviceAuthInvalidScope:            {Template: "The requested access is not recognised: {scope}", Params: []string{"scope"}},
+	ReasonAuthDeviceAuthUnsupportedGrantType:    {Template: "This sign-in method is not supported", Params: nil},
 	ReasonAuthInteractiveSessionRequired:        {Template: "This endpoint requires an interactive session; API tokens cannot manage credentials", Params: nil},
 	ReasonAuthLoginRequestInvalid:               {Template: "{reason}", Params: []string{"reason"}},
 	ReasonAuthPasskeyRemovalVerifyOther:         {Template: "That is the passkey being removed. Verify with a different passkey.", Params: nil},
@@ -1007,6 +1037,8 @@ var reasonRegistry = map[ReasonCode]reasonSpec{
 	ReasonGraphFromRequired:                     {Template: "from (a Contact.VCardUID) is required", Params: nil},
 	ReasonGraphFullInvalid:                      {Template: "full must be true or false", Params: nil},
 	ReasonHouseholdAddressStale:                 {Template: "The household no longer has that address — re-run the address suggestion scan", Params: nil},
+	ReasonHouseholdAddressMissing:               {Template: "The household has no address to apply", Params: nil},
+	ReasonHouseholdAddressSensitiveSource:       {Template: "Applying this household address would replace or copy a private or secret address", Params: nil},
 	ReasonHouseholdMembersAddressMismatch:       {Template: "these contacts do not share an address", Params: nil},
 	ReasonHouseholdMembersAlreadyTogether:       {Template: "These contacts are already in a household together", Params: nil},
 	ReasonHouseholdMembersDistinctRequired:      {Template: "at least two distinct contacts are required to form a household", Params: nil},
@@ -1073,6 +1105,7 @@ var notFoundReasons = map[string]ReasonCode{
 	"Circle":                             ReasonCircleNotFound,
 	"Circle membership":                  ReasonCircleMembershipNotFound,
 	"Contact":                            ReasonContactNotFound,
+	"Saved view":                         ReasonContactSavedViewNotFound,
 	"Contact share":                      ReasonContactShareNotFound,
 	"Share grant":                        ReasonShareGrantNotFound,
 	"Contact subscription":               ReasonContactSubscriptionNotFound,
@@ -1139,6 +1172,7 @@ var alreadyExistsReasons = map[string]ReasonCode{
 	"Paperless link":                 ReasonPaperlessLinkAlreadyExists,
 	"Passkey":                        ReasonAuthPasskeyAlreadyExists,
 	"Relationship edge":              ReasonRelationshipEdgeAlreadyExists,
+	"Saved view":                     ReasonContactSavedViewAlreadyExists,
 	"Seafile link":                   ReasonSeafileLinkAlreadyExists,
 	"Tagging":                        ReasonContactTaggingAlreadyExists,
 	"User":                           ReasonAccountUserAlreadyExists,

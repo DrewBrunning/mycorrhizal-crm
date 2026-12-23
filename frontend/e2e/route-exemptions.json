@@ -1,1 +1,3 @@
-{}
+{
+  "/circle-tag-triage": "Migration-only legacy circle/tag triage page: it has no navigation entry and is reachable only by typing the URL, and the e2e stack does not seed legacy-circle data, so there is no user journey to drive against the real backend. Its behaviour is covered by src/CircleTagTriagePage.test.tsx and its failed-load state by src/loadFailure.test.tsx."
+}

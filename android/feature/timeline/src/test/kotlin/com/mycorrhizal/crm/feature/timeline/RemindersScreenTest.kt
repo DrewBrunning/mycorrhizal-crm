@@ -24,12 +24,16 @@ import com.mycorrhizal.crm.domain.repository.SessionState
 import com.mycorrhizal.crm.model.network.Reminder
 import com.mycorrhizal.crm.model.network.ReminderRecurrence
 import com.mycorrhizal.crm.model.util.DateFormat
+import com.mycorrhizal.crm.ui.LocalToday
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.theme.MycorrhizalTheme
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
+import java.time.Clock
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 import kotlinx.coroutines.flow.flowOf
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -46,6 +50,12 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class RemindersScreenTest {
 
+    private val fixedToday: LocalDate = LocalDate.of(2026, 3, 7)
+    private val clock = Clock.fixed(
+        Instant.parse("2026-03-08T07:30:00Z"),
+        ZoneId.of("America/Los_Angeles")
+    )
+
     @get:Rule
     val composeTestRule = createComposeRule()
 
@@ -61,6 +71,7 @@ class RemindersScreenTest {
             MycorrhizalTheme {
                 RemindersScreenContent(
                     uiState = state,
+                    today = fixedToday,
                     onBack = onBack,
                     onCreateReminder = onCreateReminder,
                     onEditReminder = onEditReminder,
@@ -188,7 +199,7 @@ class RemindersScreenTest {
 
     @Test
     fun `a reminder due before today is overdue and shows the overdue chip`() {
-        val yesterday = LocalDate.now().minusDays(1).toString()
+        val yesterday = fixedToday.minusDays(1).toString()
         setContent(
             RemindersUiState(
                 contactId = 5,
@@ -204,7 +215,7 @@ class RemindersScreenTest {
     @Test
     fun `a reminder due today is not overdue`() {
         // M20 test case 2: due today is NOT styled overdue — the off-by-one worth pinning.
-        val today = LocalDate.now().toString()
+        val today = fixedToday.toString()
         setContent(
             RemindersUiState(
                 contactId = 5,
@@ -289,7 +300,7 @@ class RemindersScreenTest {
 
     // --- #3256: Overdue / Upcoming groups with relative dates ---------------
 
-    private fun dueIn(days: Long) = "${LocalDate.now().plusDays(days)}T00:00:00Z"
+    private fun dueIn(days: Long) = "${fixedToday.plusDays(days)}T00:00:00Z"
 
     private fun mixed(vararg offsets: Long) = RemindersUiState(
         contactId = 5,
@@ -350,7 +361,7 @@ class RemindersScreenTest {
 
     @Test
     fun `date chip carries the absolute date in its accessible name`() {
-        val due = LocalDate.now().plusDays(28)
+        val due = fixedToday.plusDays(28)
         setContent(mixed(28))
         val absolute = DateFormat.formatTimestamp("${due}T00:00:00Z", DateFormat.EU)
         composeTestRule.onNode(hasContentDescription("$absolute, in 4 weeks, ${due}T00:00:00Z"))
@@ -363,7 +374,12 @@ class RemindersScreenTest {
             CompositionLocalProvider(
                 LocalDensity provides Density(LocalDensity.current.density, fontScale = 2f)
             ) {
-                MycorrhizalTheme { RemindersScreenContent(uiState = mixed(-3, 28)) }
+                MycorrhizalTheme {
+                    RemindersScreenContent(
+                        uiState = mixed(-3, 28),
+                        today = fixedToday
+                    )
+                }
             }
         }
         composeTestRule.onAllNodesWithContentDescription("Complete reminder")[0]
@@ -391,7 +407,8 @@ class RemindersScreenTest {
         val viewModel = RemindersViewModel(
             reminderRepository,
             authRepository,
-            SavedStateHandle(mapOf("contactId" to 1))
+            SavedStateHandle(mapOf("contactId" to 1)),
+            clock
         )
 
         composeTestRule.setContent {
@@ -407,5 +424,24 @@ class RemindersScreenTest {
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithText("Call Dana").assertIsDisplayed()
+    }
+
+    @Test
+    fun `a list item without an explicit today counts from the provided LocalToday`() {
+        composeTestRule.setContent {
+            CompositionLocalProvider(LocalToday provides fixedToday) {
+                MycorrhizalTheme {
+                    ReminderListItem(
+                        reminder = Reminder(id = 1, message = "Call Dana", remindAt = dueIn(-1)),
+                        onClick = {},
+                        onComplete = {},
+                        onDelete = {},
+                        isCompleting = false
+                    )
+                }
+            }
+        }
+
+        composeTestRule.onNodeWithText("yesterday").assertIsDisplayed()
     }
 }

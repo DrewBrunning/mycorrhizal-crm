@@ -41,6 +41,8 @@ import { useSnackbar } from '../context/SnackbarContext';
 import { browserSupportsPush, subscribeBrowserPush } from '../pushSubscription';
 import { formatDateTime as formatLocalDateTime } from '../timeFormat';
 import { getErrorMessageOr } from '../utils/errorHandler';
+import { notificationReasonLabel } from '../utils/notificationReason';
+import LoadError from './LoadError';
 import NotificationDeliveryHealth from './NotificationDeliveryHealth';
 
 // isPrivateAddressURL does a lightweight client-side check for the most
@@ -97,15 +99,22 @@ export default function NotificationSettings() {
   const [testResult, setTestResult] = useState<{
     channel: NotificationChannel;
     ok: boolean;
-    error?: string;
+    reason?: string;
+    reason_params?: { status?: number };
+    /** Client-side request failure, already translated; never a server diagnostic. */
+    clientError?: string;
   } | null>(null);
 
   const [subscriptions, setSubscriptions] = useState<PushSubscription[]>([]);
   const [subsLoading, setSubsLoading] = useState(false);
+  const [subsLoaded, setSubsLoaded] = useState(false);
+  const [subsError, setSubsError] = useState('');
   const [enablingPush, setEnablingPush] = useState(false);
 
   const [devices, setDevices] = useState<DeviceRegistration[]>([]);
   const [devicesLoading, setDevicesLoading] = useState(false);
+  const [devicesLoaded, setDevicesLoaded] = useState(false);
+  const [devicesError, setDevicesError] = useState('');
 
   const loadConfig = useCallback(async () => {
     try {
@@ -130,25 +139,37 @@ export default function NotificationSettings() {
 
   const loadSubscriptions = useCallback(async () => {
     setSubsLoading(true);
+    setSubsLoaded(false);
+    setSubsError('');
     try {
       setSubscriptions(await getPushSubscriptions());
-    } catch {
-      // Device list failure is non-fatal; the rest of the card still works.
+      setSubsLoaded(true);
+    } catch (err) {
+      // Device list failure is non-fatal; the rest of the card still works,
+      // but the list must not claim there are no devices.
+      setSubsError(getErrorMessageOr(err, t('notifications.settings.push.devicesLoadFailed')));
     } finally {
       setSubsLoading(false);
     }
-  }, []);
+  }, [t]);
 
   const loadDevices = useCallback(async () => {
     setDevicesLoading(true);
+    setDevicesLoaded(false);
+    setDevicesError('');
     try {
       setDevices(await getDeviceRegistrations());
-    } catch {
-      // Mobile device list failure is non-fatal; the rest of the card still works.
+      setDevicesLoaded(true);
+    } catch (err) {
+      // Mobile device list failure is non-fatal; the rest of the card still
+      // works, but the list must not claim there are no devices.
+      setDevicesError(
+        getErrorMessageOr(err, t('notifications.settings.push.mobileDevicesLoadFailed')),
+      );
     } finally {
       setDevicesLoading(false);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     void loadConfig();
@@ -212,12 +233,17 @@ export default function NotificationSettings() {
         });
       }
       const result = await testNotificationChannel(channel);
-      setTestResult({ channel, ok: result.ok, error: result.error });
+      setTestResult({
+        channel,
+        ok: result.ok,
+        reason: result.reason,
+        reason_params: result.reason_params,
+      });
     } catch (err) {
       setTestResult({
         channel,
         ok: false,
-        error: getErrorMessageOr(err, t('notifications.settings.testFailed')),
+        clientError: getErrorMessageOr(err, t('notifications.settings.testFailed')),
       });
     } finally {
       setTesting(null);
@@ -284,6 +310,10 @@ export default function NotificationSettings() {
 
   const ntfyPrivate = isPrivateAddressURL(ntfyUrl);
   const gotifyPrivate = isPrivateAddressURL(gotifyUrl);
+  // Unknown is not zero: only disable the push test once both lists loaded
+  // successfully and are empty.
+  const noKnownPushDevices =
+    subsLoaded && devicesLoaded && subscriptions.length === 0 && devices.length === 0;
 
   return (
     <Card sx={{ mb: 2 }}>
@@ -547,17 +577,9 @@ export default function NotificationSettings() {
                   </Typography>
                   {subsLoading && <CircularProgress size={14} />}
                 </Box>
-                {subscriptions.length === 0 ? (
-                  <Typography
-                    variant="caption"
-                    sx={{
-                      color: 'text.secondary',
-                      fontStyle: 'italic',
-                    }}
-                  >
-                    {t('notifications.settings.push.noDevices')}
-                  </Typography>
-                ) : (
+                {subsError ? (
+                  <LoadError message={subsError} onRetry={() => void loadSubscriptions()} />
+                ) : subscriptions.length > 0 ? (
                   <List dense sx={{ py: 0 }}>
                     {subscriptions.map((sub) => (
                       <ListItem
@@ -589,7 +611,17 @@ export default function NotificationSettings() {
                       </ListItem>
                     ))}
                   </List>
-                )}
+                ) : subsLoaded ? (
+                  <Typography
+                    variant="caption"
+                    sx={{
+                      color: 'text.secondary',
+                      fontStyle: 'italic',
+                    }}
+                  >
+                    {t('notifications.settings.push.noDevices')}
+                  </Typography>
+                ) : null}
                 <Box sx={{ mt: 1 }}>
                   <Button
                     variant="outlined"
@@ -597,11 +629,7 @@ export default function NotificationSettings() {
                     startIcon={<PlayArrowIcon />}
                     onClick={() => void handleTest('push')}
                     aria-describedby={pushLabelId}
-                    disabled={
-                      testing === 'push' ||
-                      !notifyPush ||
-                      (subscriptions.length === 0 && devices.length === 0)
-                    }
+                    disabled={testing === 'push' || !notifyPush || noKnownPushDevices}
                   >
                     {testing === 'push'
                       ? t('notifications.settings.testing')
@@ -629,17 +657,9 @@ export default function NotificationSettings() {
                   </Typography>
                   {devicesLoading && <CircularProgress size={14} />}
                 </Box>
-                {devices.length === 0 ? (
-                  <Typography
-                    variant="caption"
-                    sx={{
-                      color: 'text.secondary',
-                      fontStyle: 'italic',
-                    }}
-                  >
-                    {t('notifications.settings.push.noMobileDevices')}
-                  </Typography>
-                ) : (
+                {devicesError ? (
+                  <LoadError message={devicesError} onRetry={() => void loadDevices()} />
+                ) : devices.length > 0 ? (
                   <List dense sx={{ py: 0 }}>
                     {devices.map((device) => (
                       <ListItem
@@ -672,7 +692,17 @@ export default function NotificationSettings() {
                       </ListItem>
                     ))}
                   </List>
-                )}
+                ) : devicesLoaded ? (
+                  <Typography
+                    variant="caption"
+                    sx={{
+                      color: 'text.secondary',
+                      fontStyle: 'italic',
+                    }}
+                  >
+                    {t('notifications.settings.push.noMobileDevices')}
+                  </Typography>
+                ) : null}
               </Box>
             </Box>
 
@@ -683,7 +713,13 @@ export default function NotificationSettings() {
                       channel: t(`notifications.settings.channels.${testResult.channel}`),
                     })
                   : t('notifications.settings.testFailed', {
-                      error: testResult.error || 'unknown',
+                      error: testResult.reason
+                        ? notificationReasonLabel(
+                            t,
+                            testResult.reason,
+                            testResult.reason_params?.status,
+                          )
+                        : (testResult.clientError ?? notificationReasonLabel(t, undefined)),
                     })}
               </Alert>
             )}

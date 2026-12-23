@@ -1,0 +1,322 @@
+name: Nightly tests (on demand)
+
+# Run the nightly test battery now, without waiting for GitHub's scheduled
+# queue (which can lag by many hours) and without hand-dispatching each
+# workflow. This is the "all nightly test suites" wrapper; it composes the
+# same reusable workflows the schedule triggers, via `workflow_call`, so a
+# run has one aggregate conclusion instead of a set of independent dispatch
+# runs to watch.
+#
+# This deliberately does NOT become a second definition of "releasable":
+# release-validate.yml remains the release gate composition. This wrapper is
+# the nightly-tier convenience entry point, and every callee is the same
+# workflow (and the same job conditions) the schedule already runs.
+#
+# `all` is the full battery and is deliberately expensive: mutation testing,
+# the soak, and several emulator suites run in parallel, so expect hours of
+# runner time. Use a narrower scope for a quick signal.
+#
+# `scope` selects a group:
+#   all           every nightly test suite in this wrapper (default)
+#   core          unit/e2e/android + sast/zizmor/container-hardening
+#   nightly-only  unit-tests + android-tests only, with the schedule-only
+#                 jobs enabled (long fuzz, Android FOSS E2E, a11y, PIT)
+#   release-tier  the slow release-tier suites
+#   advisory      mutation, CVE, secret, reproducibility, pin checks
+#   security      CodeQL (advisory security scan)
+#   weekly        soak (weekly in the schedule)
+#
+# Dispatch-only: never scheduled, so cmd/nightlyalertcheck does not need to
+# register it. Do not add a schedule trigger here; the scheduled tier still
+# lives in each workflow's own `schedule:`.
+
+on:
+  workflow_dispatch:
+    inputs:
+      scope:
+        description: 'Which nightly test group to run.'
+        required: true
+        type: choice
+        default: all
+        options:
+          - all
+          - core
+          - nightly-only
+          - release-tier
+          - advisory
+          - security
+          - weekly
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nightly-tests-on-demand
+  cancel-in-progress: false
+
+jobs:
+  unit-tests:
+    if: ${{ inputs.scope == 'all' || inputs.scope == 'core' || inputs.scope == 'nightly-only' }}
+    uses: ./.github/workflows/unit-tests.yml
+    with:
+      nightly: true
+    permissions:
+      contents: read
+      pull-requests: read
+      # unit-tests.yml's codecov-patch-stub job declares this; inert off PRs.
+      statuses: write
+    secrets:
+      CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
+
+  e2e-tests:
+    if: ${{ inputs.scope == 'all' || inputs.scope == 'core' }}
+    uses: ./.github/workflows/e2e-tests.yml
+    with:
+      nightly: true
+    permissions:
+      contents: read
+      pull-requests: read
+      actions: read
+      packages: read
+
+  android-tests:
+    if: ${{ inputs.scope == 'all' || inputs.scope == 'core' || inputs.scope == 'nightly-only' }}
+    uses: ./.github/workflows/android-tests.yml
+    with:
+      nightly: true
+      # Keep the nightly semantics: do not suppress the macrobenchmark (the
+      # release composer passes true only to avoid a fourth emulator on a cut).
+      release_compose: false
+    permissions:
+      contents: read
+      pull-requests: read
+      actions: read
+    secrets:
+      CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
+
+  sast:
+    if: ${{ inputs.scope == 'all' || inputs.scope == 'core' }}
+    uses: ./.github/workflows/sast.yml
+    permissions:
+      contents: read
+      pull-requests: read
+      security-events: write
+
+  zizmor:
+    if: ${{ inputs.scope == 'all' || inputs.scope == 'core' }}
+    uses: ./.github/workflows/zizmor.yml
+    permissions:
+      contents: read
+      pull-requests: read
+      actions: read
+      security-events: write
+
+  container-hardening:
+    if: ${{ inputs.scope == 'all' || inputs.scope == 'core' }}
+    uses: ./.github/workflows/container-hardening.yml
+    permissions:
+      contents: read
+      pull-requests: read
+      security-events: write
+      packages: read
+
+  min-version-tests:
+    if: ${{ inputs.scope == 'all' || inputs.scope == 'release-tier' }}
+    uses: ./.github/workflows/min-version-tests.yml
+    permissions:
+      contents: read
+
+  migration-tests:
+    if: ${{ inputs.scope == 'all' || inputs.scope == 'release-tier' }}
+    uses: ./.github/workflows/migration-tests.yml
+    permissions:
+      contents: read
+      pull-requests: read
+      actions: read
+    secrets:
+      CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
+
+  arm64-tests:
+    if: ${{ inputs.scope == 'all' || inputs.scope == 'release-tier' }}
+    uses: ./.github/workflows/arm64-tests.yml
+    permissions:
+      contents: read
+
+  carddav-e2e:
+    if: ${{ inputs.scope == 'all' || inputs.scope == 'release-tier' }}
+    uses: ./.github/workflows/carddav-e2e.yml
+    permissions:
+      contents: read
+      pull-requests: read
+
+  integration-real-servers:
+    if: ${{ inputs.scope == 'all' || inputs.scope == 'release-tier' }}
+    uses: ./.github/workflows/integration-real-servers.yml
+    permissions:
+      contents: read
+      pull-requests: read
+
+  chaos-tests:
+    if: ${{ inputs.scope == 'all' || inputs.scope == 'release-tier' }}
+    uses: ./.github/workflows/chaos-tests.yml
+    permissions:
+      contents: read
+      pull-requests: read
+
+  schemathesis:
+    if: ${{ inputs.scope == 'all' || inputs.scope == 'release-tier' }}
+    uses: ./.github/workflows/schemathesis.yml
+    with:
+      nightly: true
+    permissions:
+      contents: read
+      pull-requests: read
+
+  differential-e2e:
+    if: ${{ inputs.scope == 'all' || inputs.scope == 'release-tier' }}
+    uses: ./.github/workflows/differential-e2e.yml
+    permissions:
+      contents: read
+      pull-requests: read
+
+  reference-clients-e2e:
+    # Serialize the emulator-heavy suites, exactly as release-validate.yml
+    # does: the DAVx5 leg and android-tests' emulator jobs must not compete
+    # for nested-virtualization capacity (issue #1174). When android-tests is
+    # not in this scope there is nothing to wait for.
+    needs: android-tests
+    if: ${{ !cancelled() && (inputs.scope == 'all' || inputs.scope == 'release-tier') && (inputs.scope == 'release-tier' || needs.android-tests.result == 'success' || needs.android-tests.result == 'skipped') }}
+    uses: ./.github/workflows/reference-clients-e2e.yml
+    with:
+      nightly: true
+    permissions:
+      contents: read
+      pull-requests: read
+
+  zap-dast:
+    if: ${{ inputs.scope == 'all' || inputs.scope == 'release-tier' }}
+    uses: ./.github/workflows/zap-dast.yml
+    permissions:
+      contents: read
+      packages: read
+
+  deploy-smoke:
+    if: ${{ inputs.scope == 'all' || inputs.scope == 'release-tier' }}
+    uses: ./.github/workflows/deploy-smoke.yml
+    with:
+      nightly: true
+    permissions:
+      contents: read
+      pull-requests: read
+      packages: read
+
+  go-mutation:
+    if: ${{ inputs.scope == 'all' || inputs.scope == 'advisory' }}
+    uses: ./.github/workflows/go-mutation.yml
+    permissions:
+      contents: read
+
+  stryker:
+    if: ${{ inputs.scope == 'all' || inputs.scope == 'advisory' }}
+    uses: ./.github/workflows/stryker.yml
+    permissions:
+      contents: read
+
+  grype:
+    if: ${{ inputs.scope == 'all' || inputs.scope == 'advisory' }}
+    uses: ./.github/workflows/grype.yml
+    permissions:
+      contents: read
+      security-events: write
+
+  trufflehog:
+    if: ${{ inputs.scope == 'all' || inputs.scope == 'advisory' }}
+    uses: ./.github/workflows/trufflehog.yml
+    permissions:
+      contents: read
+
+  reproducibility:
+    if: ${{ inputs.scope == 'all' || inputs.scope == 'advisory' }}
+    uses: ./.github/workflows/reproducibility.yml
+    with:
+      nightly: true
+    permissions:
+      contents: read
+      # reproducibility.yml's Detect Changes job reads PR metadata.
+      pull-requests: read
+
+  docker-pin-check:
+    if: ${{ inputs.scope == 'all' || inputs.scope == 'advisory' }}
+    uses: ./.github/workflows/docker-pin-check.yml
+    permissions:
+      contents: read
+
+  codeql:
+    if: ${{ inputs.scope == 'all' || inputs.scope == 'security' }}
+    uses: ./.github/workflows/codeql.yml
+    with:
+      nightly: true
+    permissions:
+      contents: read
+      pull-requests: read
+      actions: read
+      security-events: write
+
+  soak:
+    if: ${{ inputs.scope == 'all' || inputs.scope == 'weekly' }}
+    uses: ./.github/workflows/soak.yml
+    permissions:
+      contents: read
+
+  summary:
+    if: always()
+    needs:
+      - unit-tests
+      - e2e-tests
+      - android-tests
+      - sast
+      - zizmor
+      - container-hardening
+      - min-version-tests
+      - migration-tests
+      - arm64-tests
+      - carddav-e2e
+      - integration-real-servers
+      - chaos-tests
+      - schemathesis
+      - differential-e2e
+      - reference-clients-e2e
+      - zap-dast
+      - deploy-smoke
+      - go-mutation
+      - stryker
+      - grype
+      - trufflehog
+      - reproducibility
+      - docker-pin-check
+      - codeql
+      - soak
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Summarize the composed nightly battery
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          set -eu
+          printf '%s' "$NEEDS" | jq -r '
+            to_entries[]
+            | select(.value.result != null)
+            | "\(.value.result)\t\(.key)"
+          ' | sort | tee -a "$GITHUB_STEP_SUMMARY"
+          failed="$(printf '%s' "$NEEDS" | jq -r '
+            [to_entries[]
+             | select(.value.result != "success" and .value.result != "skipped")]
+            | length
+          ')"
+          if [ "$failed" -ne 0 ]; then
+            echo "::error::${failed} composed nightly suite(s) did not pass"
+            exit 1
+          fi

@@ -42,6 +42,9 @@ import (
 //   - etagForm        — emit the RFC 7232 quoted form (default), an unquoted
 //     value, or a weak W/"…" value (issue #2003)
 //   - emptySyncToken  — omit the sync-token from sync-collection responses
+//   - invalidTokenStatus — answer an unknown sync-token with that status and
+//     a <valid-sync-token/> error body, as RFC 6578 §3.2 / SabreDAV do
+//     (issue #3448), instead of silently treating it as a first sync
 type fakeCardDAVServer struct {
 	t *testing.T
 
@@ -60,12 +63,34 @@ type fakeCardDAVServer struct {
 	suppressETags  bool
 	etagForm       fakeETagForm
 	emptySyncToken bool
+	// invalidTokenStatus, when non-zero, makes a sync-collection REPORT that
+	// carries a non-empty token the server did not issue fail with this status
+	// and a DAV:error/valid-sync-token body (RFC 6578 §3.2).
+	invalidTokenStatus int
 	// failRequests makes every request return 503 — the "server is down"
 	// mode the offline-window/reconnection test toggles.
 	failRequests bool
+	// forbidAll makes every request return a bare 403 (no error body): the
+	// "credentials are genuinely refused" mode (issue #3448).
+	forbidAll bool
 	// failQuery makes only addressbook-query REPORTs fail (503) — the
 	// "sync-collection works but the full refetch does not" degradation mode.
 	failQuery bool
+
+	// pageSize, when > 0, makes sync-collection REPORTs truncate their
+	// response at N entries and append the RFC 6578 §5/"507 Insufficient
+	// Storage" marker for the collection, with an intermediate sync-token the
+	// client can resume from (issue #3465 item 2). Before this knob the fake
+	// never truncated, so the client's paging behaviour was untested.
+	pageSize int
+
+	// reportHook, when set, runs before the fake takes its own mutex for a
+	// REPORT. Tests use it to hold one sync-collection request open and prove
+	// the per-subscription lock serializes two runs (issue #3465 item 3).
+	// Calling it before the mutex is load-bearing: with the mutex held, two
+	// real concurrent REPORTs would be serialized by the fake itself and could
+	// never demonstrate the production lock is what prevents overlap.
+	reportHook func()
 
 	counts fakeCardDAVCounts
 }
@@ -152,12 +177,20 @@ func (f *fakeCardDAVServer) bookURL() string { return f.Server.URL + f.bookPath 
 func (f *fakeCardDAVServer) Close() { f.Server.Close() }
 
 func (f *fakeCardDAVServer) handle(w http.ResponseWriter, r *http.Request) {
+	if r.Method == "REPORT" && f.reportHook != nil {
+		f.reportHook()
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.t.Helper()
 
 	if f.failRequests {
 		w.WriteHeader(http.StatusServiceUnavailable)
+		return
+	}
+
+	if f.forbidAll {
+		w.WriteHeader(http.StatusForbidden)
 		return
 	}
 
@@ -215,6 +248,13 @@ func parseFakeToken(token string) (int, bool) {
 	return n, true
 }
 
+// knowsToken reports whether the server issued token (a parseable token no
+// newer than the collection's current one).
+func (f *fakeCardDAVServer) knowsToken(token string) bool {
+	n, ok := parseFakeToken(token)
+	return ok && n <= f.nextToken
+}
+
 func xmlEscape(s string) string {
 	r := strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;")
 	return r.Replace(s)
@@ -249,14 +289,14 @@ func (f *fakeCardDAVServer) deletedResponse(sb *strings.Builder, href string) {
 `, href)
 }
 
-func (f *fakeCardDAVServer) writeMultistatus(w http.ResponseWriter, sb *strings.Builder, includeToken bool) {
+func (f *fakeCardDAVServer) writeMultistatus(w http.ResponseWriter, sb *strings.Builder, token string) {
 	w.Header().Set("Content-Type", "application/xml; charset=utf-8")
 	w.WriteHeader(http.StatusMultiStatus)
 	var out strings.Builder
 	out.WriteString(`<?xml version="1.0" encoding="utf-8"?>` + "\n")
 	out.WriteString(`<d:multistatus xmlns:d="DAV:" xmlns:card="urn:ietf:params:xml:ns:carddav">` + "\n")
-	if includeToken && !f.emptySyncToken {
-		fmt.Fprintf(&out, "  <d:sync-token>%s</d:sync-token>\n", f.currentToken())
+	if token != "" && !f.emptySyncToken {
+		fmt.Fprintf(&out, "  <d:sync-token>%s</d:sync-token>\n", token)
 	}
 	out.WriteString(sb.String())
 	out.WriteString(`</d:multistatus>`)
@@ -348,10 +388,18 @@ func (f *fakeCardDAVServer) serveReport(w http.ResponseWriter, r *http.Request) 
 	}
 
 	var sb strings.Builder
+	token := f.currentToken()
 	switch root.XMLName.Local {
 	case "sync-collection":
 		f.counts.SyncCollection++
-		f.serveSyncCollection(&sb, root.SyncToken)
+		if f.invalidTokenStatus != 0 && root.SyncToken != "" && !f.knowsToken(root.SyncToken) {
+			w.Header().Set("Content-Type", "application/xml; charset=utf-8")
+			w.WriteHeader(f.invalidTokenStatus)
+			_, _ = w.Write([]byte(`<?xml version="1.0" encoding="utf-8"?>` + "\n" +
+				`<d:error xmlns:d="DAV:"><d:valid-sync-token/></d:error>`))
+			return
+		}
+		token = f.serveSyncCollection(&sb, root.SyncToken)
 	case "addressbook-query":
 		f.counts.Query++
 		if f.failQuery {
@@ -366,44 +414,105 @@ func (f *fakeCardDAVServer) serveReport(w http.ResponseWriter, r *http.Request) 
 		w.WriteHeader(http.StatusNotImplemented)
 		return
 	}
-	f.writeMultistatus(w, &sb, true)
+	f.writeMultistatus(w, &sb, token)
 }
 
-func (f *fakeCardDAVServer) serveSyncCollection(sb *strings.Builder, reqToken string) {
+type fakeSyncEntry struct {
+	href    string
+	token   int
+	deleted bool
+}
+
+func (f *fakeCardDAVServer) serveSyncCollection(sb *strings.Builder, reqToken string) string {
 	// A delta since the requested token. Unparseable/empty token = the client
 	// has no usable server state = first sync = send the entire current
 	// membership as created (deletions can't be known without a baseline).
 	reqN, ok := parseFakeToken(reqToken)
 	if !ok {
-		for _, href := range sortedCardKeys(f.cards) {
-			f.cardResponse(sb, href, f.cards[href])
+		// First sync: every current card, ordered by the token of its latest
+		// mutation so a page's token is a resume point that cannot skip a card.
+		latest := make(map[string]int, len(f.cards))
+		for href := range f.cards {
+			latest[href] = 0
 		}
-		return
+		for _, ch := range f.changeLog {
+			if _, present := latest[ch.href]; present {
+				latest[ch.href] = ch.token
+			}
+		}
+		ordered := make([]fakeSyncEntry, 0, len(latest))
+		for href, token := range latest {
+			ordered = append(ordered, fakeSyncEntry{href: href, token: token})
+		}
+		sort.Slice(ordered, func(i, j int) bool {
+			if ordered[i].token != ordered[j].token {
+				return ordered[i].token < ordered[j].token
+			}
+			return ordered[i].href < ordered[j].href
+		})
+		return f.writeSyncPage(sb, ordered)
 	}
 	if reqN >= f.nextToken {
-		return // no changes since the token — the "unchanged CTag" case
+		return f.currentToken() // no changes since the token — the "unchanged CTag" case
 	}
 
 	// Replay the change log since reqN, keeping the LAST change per href (a
 	// href may have been updated then deleted, or deleted then recreated).
-	latest := make(map[string]fakeCardDAVChange)
+	latest := make(map[string]fakeSyncEntry)
 	for _, ch := range f.changeLog {
 		if ch.token > reqN {
-			latest[ch.href] = ch
+			latest[ch.href] = fakeSyncEntry{href: ch.href, token: ch.token, deleted: ch.deleted}
 		}
 	}
-	hrefs := make([]string, 0, len(latest))
-	for href := range latest {
-		hrefs = append(hrefs, href)
+	ordered := make([]fakeSyncEntry, 0, len(latest))
+	for _, ch := range latest {
+		ordered = append(ordered, ch)
 	}
-	sort.Strings(hrefs)
-	for _, href := range hrefs {
-		if card, present := f.cards[href]; present {
-			f.cardResponse(sb, href, card)
+	sort.Slice(ordered, func(i, j int) bool {
+		if ordered[i].token != ordered[j].token {
+			return ordered[i].token < ordered[j].token
+		}
+		return ordered[i].href < ordered[j].href
+	})
+	return f.writeSyncPage(sb, ordered)
+}
+
+// writeSyncPage writes at most pageSize entries, then the 507 marker and
+// intermediate token when truncated.
+func (f *fakeCardDAVServer) writeSyncPage(sb *strings.Builder, ordered []fakeSyncEntry) string {
+	limit := len(ordered)
+	if f.pageSize > 0 && f.pageSize < limit {
+		limit = f.pageSize
+	}
+	for _, entry := range ordered[:limit] {
+		if entry.deleted {
+			f.deletedResponse(sb, entry.href)
+			continue
+		}
+		if card, present := f.cards[entry.href]; present {
+			f.cardResponse(sb, entry.href, card)
 		} else {
-			f.deletedResponse(sb, href)
+			f.deletedResponse(sb, entry.href)
 		}
 	}
+	if limit < len(ordered) {
+		f.writeInsufficientStorage(sb)
+		return fmt.Sprintf("fake-sync-token-%06d", ordered[limit-1].token)
+	}
+	return f.currentToken()
+}
+
+// writeInsufficientStorage appends the RFC 6578 §5 truncated-response marker:
+// a response for the collection itself with a 507 status. A client that
+// understands paging treats the response's sync-token as an intermediate
+// resume point and asks again; one that does not must fall back rather than
+// silently believe the page is the whole address book.
+func (f *fakeCardDAVServer) writeInsufficientStorage(sb *strings.Builder) {
+	fmt.Fprintf(sb, `  <d:response>
+    <d:href>%s</d:href>
+    <d:status>HTTP/1.1 507 Insufficient Storage</d:status>
+  </d:response>
+`, f.bookPath)
 }
 
 func (f *fakeCardDAVServer) serveFullListing(sb *strings.Builder) {
@@ -436,7 +545,7 @@ func (f *fakeCardDAVServer) servePropfind(w http.ResponseWriter, r *http.Request
     </d:propstat>
   </d:response>
 `, f.bookPath, f.currentToken(), f.currentToken())
-	f.writeMultistatus(w, &sb, false)
+	f.writeMultistatus(w, &sb, f.currentToken())
 }
 
 func sortedCardKeys(cards map[string]*fakeCardDAVCard) []string {

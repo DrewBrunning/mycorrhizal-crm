@@ -41,6 +41,11 @@ type OIDCConfig struct {
 	// common self-hosted setup and must keep working. Same opt-in shape as the
 	// other *_BLOCK_PRIVATE_URLS knobs (INT-02, issue #465).
 	BlockPrivateURLs bool `cfgreg:"env=OIDC_BLOCK_PRIVATE_URLS;type=bool;default=false;required=false;restart=true;desc=Route OIDC discovery/token/JWKS/UserInfo calls through the SSRF-guarded dialer"`
+	// TrustProviderMFA accepts the identity provider's sign-in as the account's
+	// second factor, so an account already linked to the provider skips the
+	// local TOTP/passkey step-up that GHSA-vc54-fx27-hrjw added. Default off.
+	// It never relaxes email linking (ErrOIDCLinkRequiresSignIn).
+	TrustProviderMFA bool `cfgreg:"env=OIDC_TRUST_PROVIDER_MFA;type=bool;default=false;required=false;restart=true;desc=Accept the OIDC provider's sign-in as the second factor for accounts already linked to it, skipping the local TOTP/passkey step-up; weakens 2FA to the provider's strength and never relaxes email linking"`
 }
 
 // maxOIDCProviderNameRunes bounds OIDC_PROVIDER_NAME (display-only).
@@ -118,7 +123,7 @@ type Config struct {
 	CookieDomain                      string   `cfgreg:"env=COOKIE_DOMAIN;type=string;range=hostname, optionally dot-prefixed;default=;required=false;restart=true;desc=Domain for the auth cookie"` // Domain for auth cookie (empty = current domain only)
 	RegistrationDisabled              bool     `cfgreg:"env=DISABLE_REGISTRATION;type=bool;default=false;required=false;restart=true;desc=Disable new user registration"`
 	ShareDirectoryMode                string   `cfgreg:"env=SHARE_DIRECTORY_MODE;type=enum;enum=all|search;default=all;required=false;restart=true;desc=Share-recipient directory: all lists every user; search returns only username-prefix matches for a query of 3+ characters (becomes the default in v2.0.0)"`
-	WebhookBlockPrivateURLs           bool     `cfgreg:"env=WEBHOOK_BLOCK_PRIVATE_URLS;type=bool;default=false;required=false;restart=true;desc=Block webhook deliveries to private/loopback addresses"`
+	WebhookBlockPrivateURLs           bool     `cfgreg:"env=WEBHOOK_BLOCK_PRIVATE_URLS;type=bool;default=false;required=false;restart=true;desc=Block webhook deliveries and notification channels (ntfy, Gotify, push) to private/loopback addresses"`
 	CalDAVSyncIntervalHours           int      `cfgreg:"env=CALDAV_SYNC_INTERVAL_HOURS;type=int;range=>=1, invalid value refuses to boot;default=6;required=false;restart=true;desc=Interval for the scheduled calendar sync job, in hours"`
 	CalDAVBlockPrivateURLs            bool     `cfgreg:"env=CALDAV_BLOCK_PRIVATE_URLS;type=bool;default=false;required=false;restart=true;desc=Block calendar sync requests to private/loopback addresses"`
 	DeleteRetentionDays               int      `cfgreg:"env=DELETED_RETENTION_DAYS;type=int;range=>=0, 0 disables the purge;default=30;required=false;restart=true;desc=Days soft-deleted rows survive before the purge job hard-deletes them"`
@@ -185,6 +190,8 @@ type Config struct {
 	GeocoderProvider              string `cfgreg:"env=GEOCODER_PROVIDER;type=string;range=none, nominatim or maptiler;default=none;required=false;restart=true;desc=Geocoding provider for the explicit per-address find-coordinates action; none disables geocoding entirely, otherwise the address text of that one address is sent to the provider"`
 	GeocoderAPIKey                string `cfgreg:"env=GEOCODER_API_KEY;type=string;range=required when GEOCODER_PROVIDER=maptiler;default=;required=false;restart=true;desc=API key for the maptiler geocoder (unused for nominatim, which takes no key)"`
 	FCMServiceAccountFile         string `cfgreg:"env=FCM_SERVICE_ACCOUNT_FILE;type=string;range=path to an existing file;default=;required=false;restart=true;desc=Path to the Firebase service-account JSON for FCM mobile push"`
+	APNSRelayURL                  string `cfgreg:"env=APNS_RELAY_URL;type=string;range=absolute https URL;default=;required=false;restart=true;desc=Optional operator-run HTTPS relay URL for APNs push delivery; the server POSTs {token, title, body, data} so the relay can hold Apple credentials"`
+	APNSRelayToken                string `cfgreg:"env=APNS_RELAY_TOKEN;type=string;default=;required=false;restart=true;desc=Optional bearer token sent to the APNs relay (never logged or returned)"`
 	DBIntegrityCheckEnabled       bool   `cfgreg:"env=DB_INTEGRITY_CHECK_ENABLED;type=bool;default=true;required=false;restart=true;desc=Enable the scheduled live-DB PRAGMA integrity_check job"`
 	DBIntegrityCheckIntervalHours int    `cfgreg:"env=DB_INTEGRITY_CHECK_INTERVAL_HOURS;type=int;range=>=1, invalid value refuses to boot;default=24;required=false;restart=true;desc=Interval for the scheduled DB integrity check, in hours"`
 	DBRestoreDrillEnabled         bool   `cfgreg:"env=DB_RESTORE_DRILL_ENABLED;type=bool;default=true;required=false;restart=true;desc=Enable the scheduled backup-restore drill job"`
@@ -709,6 +716,8 @@ func LoadConfig() *Config {
 	cfg.GeocoderProvider = strings.ToLower(strings.TrimSpace(getEnv("GEOCODER_PROVIDER", cfg.GeocoderProvider)))
 	cfg.GeocoderAPIKey = getEnv("GEOCODER_API_KEY", cfg.GeocoderAPIKey)
 	cfg.FCMServiceAccountFile = getEnv("FCM_SERVICE_ACCOUNT_FILE", cfg.FCMServiceAccountFile)
+	cfg.APNSRelayURL = getEnv("APNS_RELAY_URL", cfg.APNSRelayURL)
+	cfg.APNSRelayToken = getEnv("APNS_RELAY_TOKEN", cfg.APNSRelayToken)
 	cfg.DBIntegrityCheckEnabled = getBoolEnv("DB_INTEGRITY_CHECK_ENABLED", cfg.DBIntegrityCheckEnabled)
 	cfg.DBIntegrityCheckIntervalHours = checkedInt("DB_INTEGRITY_CHECK_INTERVAL_HOURS", cfg.DBIntegrityCheckIntervalHours)
 	cfg.DBRestoreDrillEnabled = getBoolEnv("DB_RESTORE_DRILL_ENABLED", cfg.DBRestoreDrillEnabled)
@@ -799,6 +808,7 @@ func LoadConfig() *Config {
 	cfg.OIDC.TrustEmail = getBoolEnv("OIDC_TRUST_EMAIL", false)
 	cfg.OIDC.Scopes = getScopesEnv(getEnv("OIDC_SCOPES", ""))
 	cfg.OIDC.BlockPrivateURLs = getBoolEnv("OIDC_BLOCK_PRIVATE_URLS", false)
+	cfg.OIDC.TrustProviderMFA = getBoolEnv("OIDC_TRUST_PROVIDER_MFA", false)
 
 	cfg.derive()
 
@@ -1468,6 +1478,20 @@ func (c *Config) Validate() []ValidationError {
 		}
 	}
 
+	// APNS_RELAY_URL (issue #3905) is the operator-run relay that forwards APNs
+	// pushes using the operator's own Apple credentials. It must be an absolute
+	// HTTPS URL: a bearer token rides on the request, so plain HTTP would leak
+	// it, and a malformed value should fail at boot instead of on the first
+	// reminder. Empty means APNs delivery stays disabled.
+	if relayURL := c.APNSRelayURL; relayURL != "" {
+		if u, err := url.Parse(relayURL); err != nil || u.Scheme != "https" || u.Host == "" {
+			errors = append(errors, ValidationError{
+				Field:   "APNS_RELAY_URL",
+				Message: fmt.Sprintf("APNS_RELAY_URL %q must be an absolute https URL, e.g. https://relay.example.com/apns. Unset it to leave APNs delivery disabled.", relayURL),
+			})
+		}
+	}
+
 	// Validate Resend configuration if emails are enabled
 	if c.UseResend {
 		if c.ResendAPIKey == "" {
@@ -1779,6 +1803,15 @@ func (c *Config) blockPrivateURLsFlags() []blockPrivateURLsFlag {
 		{"MEERKAT_BLOCK_PRIVATE_URLS", c.MeerkatBlockPrivateURLs},
 		{"OIDC_BLOCK_PRIVATE_URLS", c.OIDC.BlockPrivateURLs},
 	}
+}
+
+// OIDCTrustProviderMFAWarning is the boot warning for OIDC_TRUST_PROVIDER_MFA:
+// it returns "" unless the opt-in is active on an enabled OIDC configuration.
+func (c *Config) OIDCTrustProviderMFAWarning() string {
+	if !c.OIDC.Enabled || !c.OIDC.TrustProviderMFA {
+		return ""
+	}
+	return "OIDC_TRUST_PROVIDER_MFA=true: a sign-in through the identity provider skips local TOTP/passkey verification for accounts already linked to it, so those accounts are only as strong as the provider's own sign-in. Email linking onto a two-factor account is still refused. See docs/configuration-reference.md."
 }
 
 // PublicExposureWarnings returns advisory boot messages about the SSRF-guard

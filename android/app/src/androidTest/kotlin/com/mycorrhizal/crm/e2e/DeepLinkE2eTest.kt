@@ -51,7 +51,7 @@ class DeepLinkE2eTest : E2eBaseTest() {
     fun contactLinkOpensTheSeededContactDetail() {
         deliver("mycorrhizal://contacts/$contactId")
         waitForText(displayName)
-        waitForContentDescription("Mark $displayName as favorite")
+        waitForContentDescription("Mark $displayName as favourite")
     }
 
     @Test

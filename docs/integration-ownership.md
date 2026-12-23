@@ -38,7 +38,7 @@ follows them:
 
 | Where | Who configures it | Examples |
 |---|---|---|
-| **Server environment (`.env`)** | The operator | Email (Resend/SMTP), OIDC, HIBP, update-check, inbound CardDAV/CalDAV *serve* enablement, the SSRF knobs, FCM (Android push), retention windows |
+| **Server environment (`.env`)** | The operator | Email (Resend/SMTP), OIDC, HIBP, update-check, inbound CardDAV/CalDAV *serve* enablement, the SSRF knobs, FCM (Android push), APNs relay (iOS push), retention windows |
 | **Per user, in the app** | The user, in Settings | Remote CardDAV/CalDAV subscriptions, Immich/Paperless/Seafile/WebDAV connections, webhooks, ntfy/Gotify/push channels, push/device registrations |
 
 Two operator facts shape everything below:
@@ -71,8 +71,8 @@ integration in the classification registry to its <a id> on this page. -->
 
 | Integration | Who configures it | Data lives | If it is down, you see |
 |---|---|---|---|
-| [CardDAV sync](integration-ownership.html#carddav) | User (Settings) | Local contacts + remote address book | Sync failure / terminal alert in Settings → Data |
-| [CalDAV sync](integration-ownership.html#caldav) | User (Settings) | Local activities + remote calendar | Sync failure / terminal alert in Settings → Data |
+| [CardDAV sync](integration-ownership.html#carddav) | User (Settings) | Local contacts + remote address book | Sync failure / terminal alert in Settings → Integrations |
+| [CalDAV sync](integration-ownership.html#caldav) | User (Settings) | Local activities + remote calendar | Sync failure / terminal alert in Settings → Integrations |
 | [Immich](integration-ownership.html#immich) | User (Settings) | Remote; links + timeline locally | Missing enrichment / dead photo links |
 | [Address geocoding](integration-ownership.html#geocoder) | Operator (`.env`) | None (cache in memory only; off by default) | "Find coordinates" fails; the map still plots stored coordinates |
 | [Paperless](integration-ownership.html#paperless) | User (Settings) | Remote; links + cached titles locally | Links stop resolving |
@@ -102,7 +102,7 @@ integration in the classification registry to its <a id> on this page. -->
   not part of the classification registry.
 - **Optional.** Yes.
 - **Configured by.** The **user**, per subscription (URL, username, password) in
-  Settings → Data. The operator's only knob is the SSRF guard
+  Settings → Integrations. The operator's only knob is the SSRF guard
   (`CALDAV_BLOCK_PRIVATE_URLS`, shared with CalDAV). The served direction is
   enabled by the operator (`CARDDAV_ENABLED`).
 - **Ownership.** Mycorrhizal owns: importing/reconciling correctly, honoring the
@@ -119,7 +119,7 @@ integration in the classification registry to its <a id> on this page. -->
   Redirects are followed here (DAV servers legitimately redirect), and Go drops
   the Basic-auth header on a cross-host hop. Changing the subscription URL to a
   different server requires re-entering the password.
-- **Diagnosing it.** Settings → Data on the subscription (status, terminal
+- **Diagnosing it.** Settings → Integrations, on the subscription (status, terminal
   reason, last success) → fix the credential at the source and use **Sync now**.
   A subscription edit clears a terminal state. For the served direction,
   `GET /admin/diagnostics` and the CardDAV logs (`docker compose logs`).
@@ -157,7 +157,7 @@ integration in the classification registry to its <a id> on this page. -->
   Redirects are followed here (DAV servers legitimately redirect), and Go drops
   the Basic-auth header on a cross-host hop. Changing the subscription URL to a
   different server requires re-entering the password.
-- **Diagnosing it.** Settings → Data on the calendar subscription (terminal
+- **Diagnosing it.** Settings → Integrations, on the calendar subscription (terminal
   reason, last success, `calendar sync` system events), then the remote
   calendar's own health.
 - **Removing it.** Deleting the subscription deletes its event links; **imported
@@ -192,7 +192,7 @@ integration in the classification registry to its <a id> on this page. -->
   them), so a wrong http/https or path in the base URL shows as "check the
   base URL". Changing the server address to a different server requires
   re-entering the API key; a path-only change keeps the stored one.
-- **Diagnosing it.** Settings → the Immich config's sync state, `immich` system
+- **Diagnosing it.** Settings → Integrations → the Immich config's sync state, `immich` system
   events / `integration_failed`, and `GET /admin/diagnostics` (`integration_immich`).
 - **Removing it.** Deleting the config stops future enrichment **and keeps every
   person link and timeline entry** — they are your data. Removing the
@@ -259,7 +259,7 @@ integration in the classification registry to its <a id> on this page. -->
   them), so a wrong http/https or path in the base URL shows as "check the
   base URL". Changing the server address to a different server requires
   re-entering the API token; a path-only change keeps the stored one.
-- **Diagnosing it.** Settings → the config's state, `GET /admin/diagnostics`
+- **Diagnosing it.** Settings → Integrations → the config's state, `GET /admin/diagnostics`
   (`integration_paperless`).
 - **Removing it.** Deleting the config keeps the links (dead references).
   Deleting an individual link removes that link only. Deleting the contact
@@ -299,7 +299,7 @@ integration in the classification registry to its <a id> on this page. -->
   never followed (your token would travel with them), so a wrong http/https or
   path in the base URL shows as "check the base URL". Changing the base URL to
   a different server requires re-entering the API token.
-- **Diagnosing it.** Settings → **Test connection** (reachability vs. token),
+- **Diagnosing it.** Settings → Integrations → **Test connection** (reachability vs. token),
   `GET /admin/diagnostics` (`integration_geopulse`).
 - **Removing it.** Deleting the config keeps every activity you confirmed.
   Remote location history is never touched.
@@ -329,7 +329,7 @@ integration in the classification registry to its <a id> on this page. -->
   them), so a wrong http/https or path in the base URL shows as "check the
   base URL". Changing the server address to a different server requires
   re-entering the API token; a path-only change keeps the stored one.
-- **Diagnosing it.** Settings → config state; `GET /admin/diagnostics`
+- **Diagnosing it.** Settings → Integrations → config state; `GET /admin/diagnostics`
   (`integration_seafile`).
 - **Removing it.** Config deletion keeps links; individual link deletion removes
   that link; remote files are never touched.
@@ -361,7 +361,7 @@ integration in the classification registry to its <a id> on this page. -->
   Delivery is retried on a schedule and stops when a failure is classified
   permanent.
 - **Optional.** Yes.
-- **Configured by.** The **user** (Settings → Webhooks): URL, events, secret.
+- **Configured by.** The **user** (Settings → Integrations → Webhooks): URL, events, secret.
   Operator knobs: `WEBHOOK_BLOCK_PRIVATE_URLS` (default off — LAN receivers are
   legitimate), `WEBHOOK_DELIVERY_RETENTION_DAYS` (default 30).
 - **Sensitivity.** Contact events carry the contact's addresses, including
@@ -370,7 +370,7 @@ integration in the classification registry to its <a id> on this page. -->
   filtered in v2.0.0 ([#2888](https://github.com/DrewBrunning/mycorrhizal-crm/issues/2888),
   [#2071](https://github.com/DrewBrunning/mycorrhizal-crm/issues/2071)); a webhook
   that still relies on the default carries the RFC 8594 deprecation headers in
-  its API response, and Settings → Webhooks explains the coming default. `note.*`, `activity.*` and `reminder.*` carry no
+  its API response, and Settings → Integrations → Webhooks explains the coming default. `note.*`, `activity.*` and `reminder.*` carry no
   sensitivity classification and are unchanged.
 - **Ownership.** Mycorrhizal owns retrying, honoring `Retry-After`, classifying
   permanent failures, and bounding the delivery history. The user/operator owns
@@ -383,7 +383,7 @@ integration in the classification registry to its <a id> on this page. -->
   them), so a wrong http/https or path in the base URL shows as "check the
   base URL". Changing the server address to a different server requires
   re-entering the app password; a path-only change keeps the stored one.
-- **Diagnosing it.** Settings → Webhooks: per-webhook delivery health and recent
+- **Diagnosing it.** Settings → Integrations → Webhooks: per-webhook delivery health and recent
   deliveries, the "Test" button (reports the real response/error), and the
   `webhook_delivery_failed` system events. Retention: delivery rows carry a copy
   of the triggering entity and are **deleted after the retention window** — that
@@ -402,23 +402,27 @@ integration in the classification registry to its <a id> on this page. -->
 
 - **What they do.** Deliver reminder notifications to a user-chosen ntfy topic,
   a Gotify server, or the user's browser (Web Push / VAPID). All three are
-  per-user channels under Settings → Notifications (see `docs/notifications.md`
+  per-user channels under Settings → Tracking & notifications (see `docs/notifications.md`
   for how-to).
 - **Optional.** Yes, individually and collectively.
 - **Configured by.** The **user**, per channel. Operator impact is minimal:
   browser push needs HTTPS; mobile push can use FCM
-  (`FCM_SERVICE_ACCOUNT_FILE`); the VAPID keypair is generated automatically and
-  stored in the database (no env). ntfy/Gotify tokens are stored encrypted.
+  (`FCM_SERVICE_ACCOUNT_FILE`) for Android and an operator-run APNs relay
+  (`APNS_RELAY_URL`, optional `APNS_RELAY_TOKEN`) for iOS; devices whose sender
+  is not configured are reported as undeliverable. The VAPID keypair is
+  generated automatically and stored in the database (no env). ntfy/Gotify
+  tokens are stored encrypted.
 - **Ownership.** Mycorrhizal owns sending, the delivery record, and surfacing
   the real reason a send failed. The user owns the channel credentials/topic;
   the operator owns network reachability to ntfy/Gotify servers and the HTTPS
   requirement for Web Push.
 - **If it is unavailable.** Reminders silently do not arrive on that channel.
-  The **Send test notification** button reports the real failure reason; the
-  admin channel-health panel (`/system-events`) shows per-channel
+  The **Send test notification** button reports the translated failure reason
+  class (the raw network diagnostic stays in the server log); the admin
+  channel-health panel (`/system-events`) shows per-channel
   configured/failing/no-devices/unconfigured. A push endpoint that stops
   existing (404/410) auto-prunes the subscription.
-- **Diagnosing it.** Settings → Notifications → Send test notification first;
+- **Diagnosing it.** Settings → Tracking & notifications → Send test notification first;
   then `notification_<channel>` checks in `GET /admin/diagnostics` and the
   notification channel health panel.
 - **Removing it.** Disabling is per-channel (clearing the config / toggling the
@@ -601,16 +605,17 @@ operator checklist is the "SSRF hardening" row in
 
 One sweep, then per-integration surfaces:
 
-1. **`GET /admin/diagnostics`** (web: Settings → System events → **Run
+1. **`GET /admin/diagnostics`** (web: Settings → Administration → System events → **Run
    diagnostics**; Android: Settings → System events) probes every configured
    integration's reachability in one pass, honoring the private-URL knobs, and
    reports per-check `ok`/`warning`/`error` — the fastest "is it them or is it
    us?" answer.
-2. **Settings → Data** for CardDAV/CalDAV subscriptions: status, terminal
+2. **Settings → Integrations** for CardDAV/CalDAV subscriptions: status, terminal
    reason, staleness, **Sync now**.
-3. **Settings → Webhooks**: per-webhook delivery health and receipts; **Test**.
-4. **Settings → Notifications**: **Send test notification** reports the real
-   channel failure.
+3. **Settings → Integrations → Webhooks**: per-webhook delivery health and receipts; **Test**.
+4. **Settings → Tracking & notifications**: **Send test notification** reports the
+   translated channel failure reason class (the server log carries the raw
+   diagnostic).
 5. **The system-event timeline** (`/system-events`): `sync_failed`,
    `integration_failed`, and webhook-delivery events give the *when* and the
    correlation ID to grep the server log with (`docs/operations/observability.md`).

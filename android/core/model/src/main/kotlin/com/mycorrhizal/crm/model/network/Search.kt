@@ -6,10 +6,11 @@ import com.squareup.moshi.JsonClass
 /**
  * GET /search (T11/WP-86; folded into the Android contact list by T87): cross-entity full-text
  * search across notes, activities and (#2472) reusable entities. The response's `contacts` group
- * is deliberately never rendered — T87 discards it as a list, since the contact list's own
- * `?search=` query (T85, FTS) is the sole authority for contact results; rendering both would show
- * two disagreeing contact lists on one screen. Only each hit's id and `matched_on` (#2630) and custom-field match (#3360) are
- * read, to label the contact list's own rows with why they matched ([matchedOnByContactId]).
+ * is not rendered as a second list — T87 treats the contact list's own `?search=` query (T85, FTS)
+ * as the authority for contact results, since two lists would disagree on one screen. Each hit's
+ * `matched_on` (#2630) and custom-field match (#3360) label the list's own rows with why they
+ * matched ([matchedOnByContactId]). The one addition (#3647): a contact whose *only* match is a
+ * custom-field value, which that query does not search, is merged into the same list as a row.
  */
 @JsonClass(generateAdapter = true)
 data class SearchResult(
@@ -20,7 +21,10 @@ data class SearchResult(
     val activities: List<SearchActivityHit> = emptyList(),
     /** Reusable entities (organisation/place/pet) matched by name (#2472); older servers omit it. */
     val entities: List<SearchEntityHit> = emptyList(),
-    /** Contact hits, read only for [SearchContactHit.matchedOn]; never rendered as a list. */
+    /**
+     * Contact hits: read for their match labels, and (#3647) for contacts found only by a
+     * custom-field value, which the contact list's own query cannot return.
+     */
     val contacts: List<SearchContactHit> = emptyList()
 ) {
     /**
@@ -69,10 +73,24 @@ private fun customFieldMatchOf(
  * query matched. [matchedOn] is a subset of `name`, `organization`, `email`, `phone`, `address`
  * in that order (a hardcoded mirror of the backend vocabulary; unknown tokens are ignored by the
  * UI) and is null when the server omits it.
+ *
+ * The identity and summary fields below exist so a contact found only by a custom-field value
+ * (which `GET /contacts?search=` does not search) can be listed as a row (#3647, [toSummary]).
  */
 @JsonClass(generateAdapter = true)
 data class SearchContactHit(
     val id: Int = 0,
+    val uid: String? = null,
+    val firstname: String? = null,
+    val lastname: String? = null,
+    val nickname: String? = null,
+    val fn: String? = null,
+    @Json(name = "primary_email") val primaryEmail: String? = null,
+    @Json(name = "primary_phone") val primaryPhone: String? = null,
+    val org: String? = null,
+    val photo: String? = null,
+    val archived: Boolean = false,
+    @Json(name = "is_favorite") val isFavorite: Boolean = false,
     @Json(name = "matched_on") val matchedOn: List<String>? = null,
     /** Custom field the query matched (#3158): its current label; null from an older server. */
     @Json(name = "matched_field") val matchedField: String? = null,
@@ -83,6 +101,22 @@ data class SearchContactHit(
 ) {
     fun customFieldMatch(): CustomFieldMatch? =
         customFieldMatchOf(matchedField, matchedFieldSensitivity, excerpt)
+
+    /** The list row for this hit (#3647); the circle membership is not part of a search hit. */
+    fun toSummary(): ContactSummary = ContactSummary(
+        id = id,
+        uid = uid,
+        firstname = firstname,
+        lastname = lastname,
+        nickname = nickname,
+        fn = fn,
+        primaryEmail = primaryEmail,
+        primaryPhone = primaryPhone,
+        org = org,
+        photo = photo,
+        archived = archived,
+        isFavorite = isFavorite
+    )
 }
 
 /** One matched reusable entity; `kind` and `sensitivity` are the wire tokens (see [EntityKind]). */

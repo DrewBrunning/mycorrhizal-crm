@@ -5,9 +5,9 @@ on:
     branches: [main]
   pull_request:
     branches: [main, "release/**"]
-    # Draft PRs run the fast checks only; marking ready or adding `ci:full`
-    # starts the heavy suites (see the run_heavy gate below and
-    # .github/AGENTS.md "Draft PRs and the heavy-suite gate").
+    # A draft PR queues no jobs here (the job-level guard below skips every
+    # one); marking ready fires ready_for_review and runs the full suite. See
+    # .github/AGENTS.md "Draft PRs".
     types: [opened, synchronize, reopened, ready_for_review, labeled]
   # Issue #578, B5: the instrumented E2E job (android-e2e) moved OFF the PR
   # path onto push:main + nightly + on demand; `test` (Robolectric + detekt
@@ -16,16 +16,27 @@ on:
     - cron: '0 4 * * *' # 04:00 UTC nightly
   workflow_dispatch:
     inputs:
-      # The ATF scan (below) is deliberately not on the PR gate or the nightly
-      # schedule yet: its first runs show what a full-preset scan finds so the
-      # findings can be triaged into fixes and reasoned suppressions.
+      # The ATF scan (below) runs nightly and on demand. It is still advisory:
+      # its findings are the triage queue, not a merge gate. Issue #3472 added
+      # the schedule trigger so the scan keeps producing that queue instead of
+      # only running when someone remembers to dispatch it.
       run_a11y_scan:
-        description: 'Run the on-demand Accessibility Test Framework scan (emulator, ~10-15 min; not a gate).'
+        description: 'Run the Accessibility Test Framework scan now (emulator, ~10-15 min; also runs nightly; not a gate).'
+        required: false
+        type: boolean
+        default: false
+      nightly:
+        description: 'Run the nightly tier now: FOSS E2E, a11y scan, PIT mutation, and no-retry emulator semantics (schedule-equivalent).'
         required: false
         type: boolean
         default: false
   workflow_call:
     inputs:
+      nightly:
+        description: 'Run the nightly tier now: FOSS E2E, a11y scan, PIT mutation, and no-retry emulator semantics (schedule-equivalent).'
+        required: false
+        type: boolean
+        default: false
       release_compose:
         description: 'True when called by the release composer (release-validate.yml): skip non-gating advisory jobs to reduce runner contention (issue #1174).'
         required: false
@@ -46,7 +57,7 @@ on:
 # `push:main` runs never share a group (which would serialize them) and are
 # never cancelled by a PR; only `pull_request` events cancel in progress.
 concurrency:
-  group: android-tests-${{ github.event_name }}-${{ github.ref }}
+  group: android-tests-${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
@@ -55,7 +66,7 @@ permissions:
 jobs:
   # Issue #264: path-gated checks — see unit-tests.yml for the pattern.
   changes:
-    if: (github.event_name != 'schedule' || github.repository == 'DrewBrunning/mycorrhizal-crm')
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && ((github.event_name != 'schedule' || github.repository == 'DrewBrunning/mycorrhizal-crm'))
     permissions:
       contents: read
       pull-requests: read
@@ -108,10 +119,11 @@ jobs:
           INFRA_CHANGED: ${{ steps.filter.outputs.infra }}
           WORKFLOWS_CHANGED: ${{ steps.filter.outputs.workflows }}
 
-      # Draft gate (item 1): heavy suites run for every non-PR event, for a
-      # non-draft PR (except an unrelated `labeled` event), and for any PR
-      # carrying `ci:full`. Fast required checks stay ungated; the `test`
-      # aggregator below is not gated so the required context always reports.
+      # Heavy suites run for every non-PR event, for a non-draft PR (except an
+      # unrelated `labeled` event), and for a `ci:full` label on a non-draft
+      # PR. Every job, including the `test` aggregator below, also carries the
+      # draft guard, so a draft skips the whole workflow; ready_for_review
+      # starts it.
       - name: Resolve heavy-suite gate
         id: heavy
         run: |
@@ -145,7 +157,7 @@ jobs:
     # it the test-retry plugin's maxRetries=0-on-schedule tier would never
     # fire on a normal night (paths-filter is usually false with no
     # android/** change).
-    if: needs.changes.outputs.run_heavy == 'true' && (github.event_name == 'schedule' || needs.changes.outputs.android == 'true' || needs.changes.outputs.openapi == 'true' || needs.changes.outputs.workflows == 'true')
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && (needs.changes.outputs.run_heavy == 'true' && (github.event_name == 'schedule' || needs.changes.outputs.android == 'true' || needs.changes.outputs.openapi == 'true' || needs.changes.outputs.workflows == 'true'))
 
     steps:
       - name: Checkout repository
@@ -167,7 +179,7 @@ jobs:
       # call: the Gradle daemon captures PATH when it starts, and the
       # buildEmbeddedServer Exec task inherits that environment. With the
       # runner's preinstalled Go (1.24.x) the task fails go.mod's `go >= 1.27`
-      # requirement ("go.mod requires go >= 1.27.4 (running go 1.24.13)").
+      # requirement ("go.mod requires go >= 1.27.5 (running go 1.24.13)").
       - name: Set up Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
@@ -243,7 +255,7 @@ jobs:
       - name: Unit + integration tests (incl. Robolectric)
         working-directory: android
         env:
-          RERUN_FLAG: ${{ github.event_name == 'schedule' && '--rerun-tasks' || '' }}
+          RERUN_FLAG: ${{ (github.event_name == 'schedule' || inputs.nightly) && '--rerun-tasks' || '' }}
         run: bash "$GITHUB_WORKSPACE/.github/scripts/gradle-retry-transient.sh" --warning-mode=fail ${RERUN_FLAG:+"$RERUN_FLAG"} testDebugUnitTest :app:testObtainiumDebugUnitTest :app:testFossDebugUnitTest -Proborazzi.test.verify=true
 
       # Issue #2534: the goldens are verified by the unit-test step above; this
@@ -374,7 +386,7 @@ jobs:
     # it the test-retry plugin's maxRetries=0-on-schedule tier would never
     # fire on a normal night (paths-filter is usually false with no
     # android/** change).
-    if: needs.changes.outputs.run_heavy == 'true' && (github.event_name == 'schedule' || needs.changes.outputs.android == 'true' || needs.changes.outputs.openapi == 'true' || needs.changes.outputs.workflows == 'true')
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && (needs.changes.outputs.run_heavy == 'true' && (github.event_name == 'schedule' || needs.changes.outputs.android == 'true' || needs.changes.outputs.openapi == 'true' || needs.changes.outputs.workflows == 'true'))
 
     steps:
       - name: Checkout repository
@@ -396,7 +408,7 @@ jobs:
       # call: the Gradle daemon captures PATH when it starts, and the
       # buildEmbeddedServer Exec task inherits that environment. With the
       # runner's preinstalled Go (1.24.x) the task fails go.mod's `go >= 1.27`
-      # requirement ("go.mod requires go >= 1.27.4 (running go 1.24.13)").
+      # requirement ("go.mod requires go >= 1.27.5 (running go 1.24.13)").
       - name: Set up Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
@@ -421,7 +433,7 @@ jobs:
     # it the test-retry plugin's maxRetries=0-on-schedule tier would never
     # fire on a normal night (paths-filter is usually false with no
     # android/** change).
-    if: needs.changes.outputs.run_heavy == 'true' && (github.event_name == 'schedule' || needs.changes.outputs.android == 'true' || needs.changes.outputs.openapi == 'true' || needs.changes.outputs.workflows == 'true')
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && (needs.changes.outputs.run_heavy == 'true' && (github.event_name == 'schedule' || needs.changes.outputs.android == 'true' || needs.changes.outputs.openapi == 'true' || needs.changes.outputs.workflows == 'true'))
 
     steps:
       - name: Checkout repository
@@ -443,7 +455,7 @@ jobs:
       # call: the Gradle daemon captures PATH when it starts, and the
       # buildEmbeddedServer Exec task inherits that environment. With the
       # runner's preinstalled Go (1.24.x) the task fails go.mod's `go >= 1.27`
-      # requirement ("go.mod requires go >= 1.27.4 (running go 1.24.13)").
+      # requirement ("go.mod requires go >= 1.27.5 (running go 1.24.13)").
       - name: Set up Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
@@ -493,7 +505,7 @@ jobs:
     # backend/** is included because the embedded server binary is
     # cross-compiled from backend/ here; a backend-only change can break the
     # GOOS=android build and must not merge untested (#1262).
-    if: needs.changes.outputs.run_heavy == 'true' && (github.event_name == 'schedule' || needs.changes.outputs.android == 'true' || needs.changes.outputs.openapi == 'true' || needs.changes.outputs.backend == 'true' || needs.changes.outputs.workflows == 'true')
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && (needs.changes.outputs.run_heavy == 'true' && (github.event_name == 'schedule' || needs.changes.outputs.android == 'true' || needs.changes.outputs.openapi == 'true' || needs.changes.outputs.backend == 'true' || needs.changes.outputs.workflows == 'true'))
 
     steps:
       - name: Checkout repository
@@ -515,7 +527,7 @@ jobs:
       # call: the Gradle daemon captures PATH when it starts, and the
       # buildEmbeddedServer Exec task inherits that environment. With the
       # runner's preinstalled Go (1.24.x) the task fails go.mod's `go >= 1.27`
-      # requirement ("go.mod requires go >= 1.27.4 (running go 1.24.13)").
+      # requirement ("go.mod requires go >= 1.27.5 (running go 1.24.13)").
       - name: Set up Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
@@ -673,8 +685,12 @@ jobs:
     name: Android (Gradle)
     runs-on: ${{ inputs.runner || 'ubuntu-latest' }}
     timeout-minutes: 5
-    needs: [changes, android-unit, android-lint, android-analysis, android-assemble]
-    if: always() && (github.event_name != 'schedule' || github.repository == 'DrewBrunning/mycorrhizal-crm')
+    # Issue #3472: the PR smoke leg is a dependency so a red emulator smoke run
+    # blocks the required `Android (Gradle)` context. It is skipped on drafts,
+    # non-Android PRs and non-PR events, and a skipped dependency is not a
+    # failure (the step below only fails on failure/cancelled).
+    needs: [changes, android-unit, android-lint, android-analysis, android-assemble, android-e2e-smoke]
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && (always() && (github.event_name != 'schedule' || github.repository == 'DrewBrunning/mycorrhizal-crm'))
     steps:
       - name: Every Android leg passed or was path-skipped
         env:
@@ -684,6 +700,92 @@ jobs:
           case " $RESULTS " in
             *" failure "*|*" cancelled "*) echo "::error::an Android leg failed or was cancelled"; exit 1 ;;
           esac
+
+  # Issue #3505: non-gating PIT mutation testing for :core:network and
+  # :core:data. Deliberately NOT a dependency of the `test` aggregator above,
+  # not a release-gate entry, and never triggered by pull_request — it only
+  # runs on the existing nightly `schedule` (and manual dispatch), so a PR
+  # cannot wait on it. The bounded class sets live in each module's
+  # build.gradle.kts; thresholds are 0 until the recorded baseline has two
+  # weeks of nightly data (android/AGENTS.md). A tooling failure still reddens
+  # this job, which `nightly-failure-alert.yml` reports because android-tests.yml
+  # is already a registered scheduled workflow.
+  android-mutation:
+    permissions:
+      contents: read
+    name: Android mutation (pitest, non-gating)
+    runs-on: ${{ inputs.runner || 'ubuntu-latest' }}
+    timeout-minutes: 60
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && (github.event_name != 'schedule' || github.repository == 'DrewBrunning/mycorrhizal-crm') && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || inputs.nightly)
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Validate Gradle wrapper
+        uses: gradle/actions/wrapper-validation@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+
+      - name: Set up JDK
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 25
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+
+      # PIT 1.22.1 (the plugin default) forks its own JVMs, so the module test
+      # suites are bounded by targetClasses/targetTests rather than by a
+      # separate test invocation. The wrapper's retry is inert on `schedule`
+      # (the zero-retry tier) and only covers transient artifact downloads on
+      # manual dispatch.
+      - name: Run PIT on the bounded core:network and core:data targets
+        working-directory: android
+        run: bash "$GITHUB_WORKSPACE/.github/scripts/gradle-retry-transient.sh" --console=plain :core:network:pitestDebug :core:data:pitestDebug
+
+      # The score is a trend signal, not a threshold: report it in the run
+      # summary/artifacts so it can be compared with the dated baseline in
+      # android/AGENTS.md before deciding whether to ratchet or gate.
+      - name: Summarize mutation scores
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import glob
+          import xml.etree.ElementTree as ET
+
+          print("| Module | Mutations | Killed | Survived | No coverage | Timed out | Score |")
+          print("|---|---:|---:|---:|---:|---:|---:|")
+          for module in ("core/network", "core/data"):
+              reports = glob.glob(f"android/{module}/build/reports/pitest/*/mutations.xml")
+              if not reports:
+                  print(f"| `{module}` | – | – | – | – | – | no report |")
+                  continue
+              root = ET.parse(reports[0]).getroot()
+              mutations = root.findall("mutation")
+              total = len(mutations)
+              killed = sum(m.get("status") == "KILLED" for m in mutations)
+              survived = sum(m.get("status") == "SURVIVED" for m in mutations)
+              no_coverage = sum(m.get("status") == "NO_COVERAGE" for m in mutations)
+              timed_out = sum(m.get("status") == "TIMED_OUT" for m in mutations)
+              # PIT's own mutation score counts a TIMED_OUT mutant as detected
+              # (killed) and keeps it in the denominator; match that so the
+              # summary equals the HTML report's "Generated ... Killed ...".
+              detected = killed + timed_out
+              score = f"{100.0 * detected / total:.1f}%" if total else "n/a"
+              print(f"| `{module}` | {total} | {killed} | {survived} | {no_coverage} | {timed_out} | {score} |")
+          PY
+
+      - name: Upload PIT reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-pitest-reports
+          path: |
+            android/core/network/build/reports/pitest/
+            android/core/data/build/reports/pitest/
+          retention-days: 30
 
   # Issue #238: instrumented E2E (app/src/androidTest) -- the real app
   # against the real docker-compose.test.yml backend on an emulator, the
@@ -700,13 +802,13 @@ jobs:
       actions: read
     name: Android E2E (emulator)
     runs-on: ${{ inputs.runner || 'ubuntu-latest' }}
-    timeout-minutes: 60
+    timeout-minutes: 75
     needs: changes
     # Unconditional on schedule/dispatch; path-gated on push:main (android/**,
     # the openapi contract, infra). Pure backend/** changes don't re-run the
     # emulator suite (covered by unit-tests.yml's Go checks); pull_request
     # matches no branch here, so a PR never triggers it.
-    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_call') || (github.event_name == 'push' && (needs.changes.outputs.android == 'true' || needs.changes.outputs.openapi == 'true' || needs.changes.outputs.infra == 'true' || needs.changes.outputs.workflows == 'true'))
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_call') || (github.event_name == 'push' && (needs.changes.outputs.android == 'true' || needs.changes.outputs.openapi == 'true' || needs.changes.outputs.infra == 'true' || needs.changes.outputs.workflows == 'true')))
 
     steps:
       - name: Checkout repository
@@ -777,6 +879,14 @@ jobs:
       # adb reverse tunnels the device's 127.0.0.1:7300 to the host loopback
       # (the Pixel 8a runbook's exact path), immune to emulator NAT quirks.
       #
+      # Issue #3697: assemble before the emulator starts. On 2026-12-12 (run
+      # 49036361905) a cold build spent ~10 of attempt 1's 20 minutes, so the
+      # timeout fired ~2.5 minutes before the ~13-minute suite could finish.
+      # The build now has its own budget and the retry reuses its outputs.
+      - name: Build instrumented test APKs
+        working-directory: android
+        run: bash "$GITHUB_WORKSPACE/.github/scripts/gradle-retry-transient.sh" :app:assembleObtainiumDebug :app:assembleObtainiumDebugAndroidTest
+
       # Issue #268: retried once on failure -- AGP's connected tasks have no
       # test-retry-plugin equivalent, so this job does it manually. Two
       # attempts, each a FRESH emulator boot: a retry inside `script` reuses
@@ -786,13 +896,17 @@ jobs:
       # retry); attempt 2 runs only when attempt 1 failed and not scheduled.
       # Attempt 1's JUnit XML is preserved under app/build/flaky-attempt-1/
       # as the flake signal.
+      #
+      # Issue #3697: the action cannot be trusted to finish its own teardown
+      # (see android-e2e-run.sh), so the suite is launched through that wrapper.
       - name: Run instrumented E2E tests
         id: android-e2e-attempt-1
         # A hung test (#2494: LocalizedErrorE2eTest never finished) otherwise
         # burns the whole job timeout; a step timeout fails it fast so the
-        # fresh-emulator retry runs. A full pass takes ~10 min.
-        timeout-minutes: 20
-        continue-on-error: ${{ github.event_name != 'schedule' }}
+        # fresh-emulator retry runs. The suite is ~13 min (79 tests on
+        # 2026-12-12) plus boot and install; the build is done above.
+        timeout-minutes: 25
+        continue-on-error: ${{ !(github.event_name == 'schedule' || inputs.nightly) }}
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: 35
@@ -808,7 +922,7 @@ jobs:
             adb reverse tcp:7300 tcp:7300
             adb reverse tcp:7301 tcp:7301
             adb reverse tcp:7302 tcp:7302
-            ./gradlew :app:connectedObtainiumDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.serverUrl=http://127.0.0.1:7300 -Pandroid.testInstrumentationRunnerArguments.requireReferences=true -Pandroid.testInstrumentationRunnerArguments.notAnnotation=com.mycorrhizal.crm.e2e.OnDemandA11yScan
+            bash "$GITHUB_WORKSPACE/.github/scripts/android-e2e-run.sh" :app:connectedObtainiumDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.serverUrl=http://127.0.0.1:7300 -Pandroid.testInstrumentationRunnerArguments.requireReferences=true -Pandroid.testInstrumentationRunnerArguments.notAnnotation=com.mycorrhizal.crm.e2e.OnDemandA11yScan
 
       - name: Preserve attempt-1 instrumented results (flake triage)
         if: steps.android-e2e-attempt-1.outcome == 'failure'
@@ -827,9 +941,10 @@ jobs:
         id: android-e2e-attempt-2
         # A hung test (#2494: LocalizedErrorE2eTest never finished) otherwise
         # burns the whole job timeout; a step timeout fails it fast so the
-        # fresh-emulator retry runs. A full pass takes ~10 min.
-        timeout-minutes: 20
-        if: ${{ steps.android-e2e-attempt-1.outcome == 'failure' && github.event_name != 'schedule' }}
+        # fresh-emulator retry runs. The suite is ~13 min (79 tests on
+        # 2026-12-12) plus boot and install; the build is done above.
+        timeout-minutes: 25
+        if: ${{ steps.android-e2e-attempt-1.outcome == 'failure' && !(github.event_name == 'schedule' || inputs.nightly) }}
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: 35
@@ -842,7 +957,22 @@ jobs:
             adb reverse tcp:7300 tcp:7300
             adb reverse tcp:7301 tcp:7301
             adb reverse tcp:7302 tcp:7302
-            ./gradlew :app:connectedObtainiumDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.serverUrl=http://127.0.0.1:7300 -Pandroid.testInstrumentationRunnerArguments.requireReferences=true -Pandroid.testInstrumentationRunnerArguments.notAnnotation=com.mycorrhizal.crm.e2e.OnDemandA11yScan
+            bash "$GITHUB_WORKSPACE/.github/scripts/android-e2e-run.sh" :app:connectedObtainiumDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.serverUrl=http://127.0.0.1:7300 -Pandroid.testInstrumentationRunnerArguments.requireReferences=true -Pandroid.testInstrumentationRunnerArguments.notAnnotation=com.mycorrhizal.crm.e2e.OnDemandA11yScan
+
+      # Issue #3472: name the failing tests. Nightly runs 47028902610 and
+      # 47271195185 failed with only "There were failing tests" in the log, so
+      # the alerts were closed without triage. This runs whenever the job
+      # failed OR attempt 1 did (a green retry still names the flake), reads
+      # the nested connected results plus the preserved first attempt, and
+      # writes `Class#method: <first line>` to the log and job summary.
+      - name: Name failing instrumented tests
+        if: failure() || steps.android-e2e-attempt-1.outcome == 'failure'
+        working-directory: android
+        run: |
+          set -o pipefail
+          python3 "$GITHUB_WORKSPACE/.github/scripts/report-failing-instrumented-tests.py" \
+            app/build/outputs/androidTest-results/connected \
+            app/build/flaky-attempt-1 | tee -a "$GITHUB_STEP_SUMMARY"
 
       # Issue #268: if the suite passed only after a retry, the preserved
       # flaky-attempt-* XMLs are the flake signal.
@@ -912,6 +1042,235 @@ jobs:
           docker compose -f docker-compose.test.yml down -v
           docker compose -p mycorrhizal-compat -f docker-compose.compat-test.yml down -v
 
+  # Issue #3472: the full emulator suite stays off the PR path (#578), but a
+  # non-draft PR that touches android/** gets a smoke subset -- login -> list ->
+  # detail -> edit, the offline-queue reconnect path, and the deep links. Draft
+  # PRs and non-Android changes skip it through the shared run_heavy gate. The
+  # `test` aggregator below needs this job, so a red smoke run blocks the
+  # required `Android (Gradle)` context without adding a new required context.
+  android-e2e-smoke:
+    permissions:
+      contents: read
+    name: Android E2E smoke (emulator, PR)
+    runs-on: ${{ inputs.runner || 'ubuntu-latest' }}
+    timeout-minutes: 45
+    needs: changes
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && (needs.changes.outputs.run_heavy == 'true' && github.event_name == 'pull_request' && needs.changes.outputs.android == 'true')
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Validate Gradle wrapper
+        uses: gradle/actions/wrapper-validation@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+
+      - name: Set up JDK
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 25
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Build all-in-one backend image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          push: false
+          load: true
+          tags: mycorrhizal-crm-test:latest
+          cache-from: type=gha,scope=combined
+          cache-to: type=gha,scope=combined,mode=max
+
+      - name: Start test backend
+        run: |
+          docker compose -f docker-compose.test.yml up -d
+          echo "Waiting for services to be ready..."
+          timeout 120 bash -c 'until curl -s http://localhost:7300/health/live > /dev/null 2>&1; do sleep 2; done'
+          echo "App is ready"
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      # Same fresh-emulator retry policy as the full E2E jobs: a PR/push flake
+      # gets one fresh boot, and attempt 1's XML is preserved so the failure
+      # reporter can still name it if the retry passes.
+      - name: Run instrumented smoke subset
+        id: android-e2e-smoke-attempt-1
+        timeout-minutes: 15
+        continue-on-error: true
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          working-directory: ./android
+          disable-animations: true
+          script: |
+            adb reverse tcp:7300 tcp:7300
+            bash "$GITHUB_WORKSPACE/.github/scripts/android-e2e-run.sh" :app:connectedObtainiumDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.serverUrl=http://127.0.0.1:7300 -Pandroid.testInstrumentationRunnerArguments.requireReferences=true -Pandroid.testInstrumentationRunnerArguments.class=com.mycorrhizal.crm.e2e.LoginListDetailEditTest,com.mycorrhizal.crm.e2e.OfflineSyncE2eTest#queueWhileOfflineThenReconnect_syncsExactlyOneServerRecordPerEntry,com.mycorrhizal.crm.e2e.DeepLinkE2eTest
+
+      - name: Preserve attempt-1 smoke results
+        if: steps.android-e2e-smoke-attempt-1.outcome == 'failure'
+        working-directory: android
+        run: |
+          mkdir -p app/build/flaky-attempt-1
+          if [ -d app/build/outputs/androidTest-results/connected ]; then
+            find app/build/outputs/androidTest-results/connected -name '*.xml' \
+              -exec cp {} app/build/flaky-attempt-1/ \;
+          fi
+
+      - name: Run instrumented smoke subset (retry, fresh emulator)
+        id: android-e2e-smoke-attempt-2
+        timeout-minutes: 15
+        if: steps.android-e2e-smoke-attempt-1.outcome == 'failure'
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          working-directory: ./android
+          disable-animations: true
+          script: |
+            adb reverse tcp:7300 tcp:7300
+            bash "$GITHUB_WORKSPACE/.github/scripts/android-e2e-run.sh" :app:connectedObtainiumDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.serverUrl=http://127.0.0.1:7300 -Pandroid.testInstrumentationRunnerArguments.requireReferences=true -Pandroid.testInstrumentationRunnerArguments.class=com.mycorrhizal.crm.e2e.LoginListDetailEditTest,com.mycorrhizal.crm.e2e.OfflineSyncE2eTest#queueWhileOfflineThenReconnect_syncsExactlyOneServerRecordPerEntry,com.mycorrhizal.crm.e2e.DeepLinkE2eTest
+
+      # Issue #3472: a red retry names the tests instead of only "There were
+      # failing tests"; a green retry still names the attempt-1 flake.
+      - name: Name failing instrumented tests (PR smoke)
+        if: failure() || steps.android-e2e-smoke-attempt-1.outcome == 'failure'
+        working-directory: android
+        run: |
+          set -o pipefail
+          python3 "$GITHUB_WORKSPACE/.github/scripts/report-failing-instrumented-tests.py" \
+            app/build/outputs/androidTest-results/connected \
+            app/build/flaky-attempt-1 | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Show container logs on failure
+        if: failure()
+        run: docker compose -f docker-compose.test.yml logs mycorrhizal
+
+      - name: Stop services
+        if: always()
+        run: docker compose -f docker-compose.test.yml down -v
+
+  # Issue #3472: the `foss` (F-Droid) build has no Firebase/GMS, but no
+  # instrumented job ever ran it, so a crash or a registration attempt in its
+  # push seam could ship unseen. Nightly only: LoginListDetailEditTest drives
+  # the real login -> list -> detail -> edit flow (which triggers the session's
+  # DeviceRegistrationManager), and NotificationDeviceLifecycleTest's real-seam
+  # case asserts the FOSS availability is false and registration degrades to a
+  # successful no-op instead of crashing. `play` is source-identical to
+  # obtainium (both use src/fcm), so it is covered by the obtainium legs.
+  android-e2e-foss:
+    permissions:
+      contents: read
+    name: Android E2E (foss, nightly)
+    runs-on: ${{ inputs.runner || 'ubuntu-latest' }}
+    timeout-minutes: 45
+    # Nightly is the zero-retry flake signal, and this leg is only useful as a
+    # nightly signal; forks have no upstream scheduled runs.
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && ((github.event_name == 'schedule' || inputs.nightly) && github.repository == 'DrewBrunning/mycorrhizal-crm')
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Validate Gradle wrapper
+        uses: gradle/actions/wrapper-validation@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+
+      - name: Set up JDK
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 25
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Build all-in-one backend image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          push: false
+          load: true
+          tags: mycorrhizal-crm-test:latest
+          cache-from: type=gha,scope=combined
+          cache-to: type=gha,scope=combined,mode=max
+
+      - name: Start test backend
+        run: |
+          docker compose -f docker-compose.test.yml up -d
+          echo "Waiting for services to be ready..."
+          timeout 120 bash -c 'until curl -s http://localhost:7300/health/live > /dev/null 2>&1; do sleep 2; done'
+          echo "App is ready"
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      # The class filter is the issue's two classes. NotificationDeviceLifecycleTest
+      # includes the real FOSS seam case; LoginListDetailEditTest also proves the
+      # login path's session teardown/registration wiring does not crash without
+      # Firebase. No retry: the nightly tier is the zero-retry flake signal.
+      - name: Run FOSS instrumented tests
+        timeout-minutes: 20
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          working-directory: ./android
+          disable-animations: true
+          script: |
+            adb reverse tcp:7300 tcp:7300
+            ./gradlew :app:connectedFossDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.serverUrl=http://127.0.0.1:7300 -Pandroid.testInstrumentationRunnerArguments.requireReferences=true -Pandroid.testInstrumentationRunnerArguments.class=com.mycorrhizal.crm.e2e.LoginListDetailEditTest,com.mycorrhizal.crm.e2e.NotificationDeviceLifecycleTest
+
+      - name: Name failing instrumented tests (foss)
+        if: failure()
+        working-directory: android
+        run: |
+          set -o pipefail
+          python3 "$GITHUB_WORKSPACE/.github/scripts/report-failing-instrumented-tests.py" \
+            app/build/outputs/androidTest-results/connected | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload FOSS E2E results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-e2e-foss-results
+          path: |
+            android/app/build/reports/androidTests/
+            android/app/build/outputs/androidTest-results/
+          retention-days: 7
+
+      - name: Show container logs on failure
+        if: failure()
+        run: docker compose -f docker-compose.test.yml logs mycorrhizal
+
+      - name: Stop services
+        if: always()
+        run: docker compose -f docker-compose.test.yml down -v
+
   # COMPAT-02 (#473): the same instrumented E2E suite as android-e2e above,
   # but at API 26 -- the declared minSdk floor -- instead of API 35, proving
   # the floor is a fact, not just a build-file number.
@@ -928,8 +1287,8 @@ jobs:
       actions: read
     name: Android E2E (emulator, minSdk 26)
     runs-on: ${{ inputs.runner || 'ubuntu-latest' }}
-    timeout-minutes: 60
-    if: (github.event_name != 'schedule' || github.repository == 'DrewBrunning/mycorrhizal-crm') && ((github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_call'))
+    timeout-minutes: 75
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && ((github.event_name != 'schedule' || github.repository == 'DrewBrunning/mycorrhizal-crm') && ((github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_call')))
 
     steps:
       - name: Checkout repository
@@ -984,6 +1343,12 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
+      # Issue #3697: same split as android-e2e above -- the cold build must not
+      # eat the emulator step's budget, and the shared wrapper owns teardown.
+      - name: Build instrumented test APKs (API 26)
+        working-directory: android
+        run: bash "$GITHUB_WORKSPACE/.github/scripts/gradle-retry-transient.sh" :app:assembleObtainiumDebug :app:assembleObtainiumDebugAndroidTest
+
       # Two attempts, each a FRESH emulator boot (see android-e2e above).
       # Attempt 1 is continue-on-error except on `schedule` (#974); attempt 2
       # runs only when attempt 1 failed and we are not on `schedule`.
@@ -991,9 +1356,10 @@ jobs:
         id: android-e2e-min-sdk-attempt-1
         # A hung test (#2494: LocalizedErrorE2eTest never finished) otherwise
         # burns the whole job timeout; a step timeout fails it fast so the
-        # fresh-emulator retry runs. A full pass takes ~10 min.
-        timeout-minutes: 20
-        continue-on-error: ${{ github.event_name != 'schedule' }}
+        # fresh-emulator retry runs. The suite is ~13 min (79 tests on
+        # 2026-12-12) plus boot and install; the build is done above.
+        timeout-minutes: 25
+        continue-on-error: ${{ !(github.event_name == 'schedule' || inputs.nightly) }}
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: 26
@@ -1006,7 +1372,7 @@ jobs:
             adb reverse tcp:7300 tcp:7300
             adb reverse tcp:7301 tcp:7301
             adb reverse tcp:7302 tcp:7302
-            ./gradlew :app:connectedObtainiumDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.serverUrl=http://127.0.0.1:7300 -Pandroid.testInstrumentationRunnerArguments.requireReferences=true -Pandroid.testInstrumentationRunnerArguments.notAnnotation=com.mycorrhizal.crm.e2e.OnDemandA11yScan
+            bash "$GITHUB_WORKSPACE/.github/scripts/android-e2e-run.sh" :app:connectedObtainiumDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.serverUrl=http://127.0.0.1:7300 -Pandroid.testInstrumentationRunnerArguments.requireReferences=true -Pandroid.testInstrumentationRunnerArguments.notAnnotation=com.mycorrhizal.crm.e2e.OnDemandA11yScan
 
       - name: Preserve attempt-1 instrumented results (API 26, flake triage)
         if: steps.android-e2e-min-sdk-attempt-1.outcome == 'failure'
@@ -1023,9 +1389,10 @@ jobs:
         id: android-e2e-min-sdk-attempt-2
         # A hung test (#2494: LocalizedErrorE2eTest never finished) otherwise
         # burns the whole job timeout; a step timeout fails it fast so the
-        # fresh-emulator retry runs. A full pass takes ~10 min.
-        timeout-minutes: 20
-        if: ${{ steps.android-e2e-min-sdk-attempt-1.outcome == 'failure' && github.event_name != 'schedule' }}
+        # fresh-emulator retry runs. The suite is ~13 min (79 tests on
+        # 2026-12-12) plus boot and install; the build is done above.
+        timeout-minutes: 25
+        if: ${{ steps.android-e2e-min-sdk-attempt-1.outcome == 'failure' && !(github.event_name == 'schedule' || inputs.nightly) }}
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: 26
@@ -1038,7 +1405,19 @@ jobs:
             adb reverse tcp:7300 tcp:7300
             adb reverse tcp:7301 tcp:7301
             adb reverse tcp:7302 tcp:7302
-            ./gradlew :app:connectedObtainiumDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.serverUrl=http://127.0.0.1:7300 -Pandroid.testInstrumentationRunnerArguments.requireReferences=true -Pandroid.testInstrumentationRunnerArguments.notAnnotation=com.mycorrhizal.crm.e2e.OnDemandA11yScan
+            bash "$GITHUB_WORKSPACE/.github/scripts/android-e2e-run.sh" :app:connectedObtainiumDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.serverUrl=http://127.0.0.1:7300 -Pandroid.testInstrumentationRunnerArguments.requireReferences=true -Pandroid.testInstrumentationRunnerArguments.notAnnotation=com.mycorrhizal.crm.e2e.OnDemandA11yScan
+
+      # Issue #3472: same failure visibility as the API-35 job above -- a green
+      # retry still names the first attempt's failing tests, and a hard failure
+      # always names them in the log and job summary.
+      - name: Name failing instrumented tests (API 26)
+        if: failure() || steps.android-e2e-min-sdk-attempt-1.outcome == 'failure'
+        working-directory: android
+        run: |
+          set -o pipefail
+          python3 "$GITHUB_WORKSPACE/.github/scripts/report-failing-instrumented-tests.py" \
+            app/build/outputs/androidTest-results/connected \
+            app/build/flaky-attempt-1 | tee -a "$GITHUB_STEP_SUMMARY"
 
       # Issue #1483: a JUnit Assume failure is a *skip*, and a skip is green on
       # this required, release-gating job. Fail unless the skipped set equals
@@ -1102,7 +1481,7 @@ jobs:
     name: Android below minSdk fails clearly (API 24)
     runs-on: ${{ inputs.runner || 'ubuntu-latest' }}
     timeout-minutes: 30
-    if: (github.event_name != 'schedule' || github.repository == 'DrewBrunning/mycorrhizal-crm') && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_call'))
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && ((github.event_name != 'schedule' || github.repository == 'DrewBrunning/mycorrhizal-crm') && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_call')))
 
     steps:
       - name: Checkout repository
@@ -1134,7 +1513,7 @@ jobs:
 
       - name: Assert install fails clearly on an API 24 device (below minSdk 26)
         id: below-minsdk-attempt-1
-        continue-on-error: ${{ github.event_name != 'schedule' }}
+        continue-on-error: ${{ !(github.event_name == 'schedule' || inputs.nightly) }}
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: 24
@@ -1151,7 +1530,7 @@ jobs:
 
       - name: Assert install fails clearly on an API 24 device (retry, fresh emulator)
         id: below-minsdk-attempt-2
-        if: ${{ steps.below-minsdk-attempt-1.outcome == 'failure' && github.event_name != 'schedule' }}
+        if: ${{ steps.below-minsdk-attempt-1.outcome == 'failure' && !(github.event_name == 'schedule' || inputs.nightly) }}
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: 24
@@ -1162,23 +1541,29 @@ jobs:
           disable-animations: true
           script: bash "$GITHUB_WORKSPACE/.github/scripts/assert-below-min-sdk-install.sh"
 
-  # On-demand Google Accessibility Test Framework (ATF) scan -- the engine
-  # behind the Accessibility Scanner app. Deliberately NOT scheduled and NOT
-  # part of the PR gate: the first runs exist to show what a full-preset,
-  # no-suppression scan finds, so the findings can be triaged into fixes or
-  # reasoned suppressions before this becomes a gate.
+  # Google Accessibility Test Framework (ATF) scan -- the engine behind the
+  # Accessibility Scanner app. Issue #3472: it runs nightly as well as on
+  # demand, so its findings stay visible and feed the nightly-failure alarm
+  # (android-tests.yml is already registered in nightly-failure-alert.yml and
+  # nightly-failure-reconcile.yml; nightlyalertcheck covers that registration).
   #
-  # Trigger: Actions -> Android Tests -> Run workflow -> tick run_a11y_scan.
-  # The probe classes are excluded from android-e2e via notAnnotation, so the
-  # required emulator gate never pays for the scan.
+  # It is still advisory, NOT a merge gate. The current findings have not all
+  # been triaged: the scan needs an API-34+ emulator and the implementer of
+  # #3472 had none, so the scheduled run is the triage input, not evidence that
+  # the findings are fixed. The triage path is docs/development/testing.md
+  # ("On-demand accessibility scan (ATF probe)").
+  #
+  # Trigger: the nightly schedule, or Actions -> Android Tests -> Run workflow
+  # -> tick run_a11y_scan. The probe classes are excluded from android-e2e via
+  # notAnnotation, so the required emulator gate never pays for the scan.
   android-a11y-scan:
     permissions:
       contents: read
       actions: read
-    name: Android a11y scan (ATF, on demand)
+    name: Android a11y scan (ATF, nightly)
     runs-on: ${{ inputs.runner || 'ubuntu-latest' }}
     timeout-minutes: 40
-    if: (github.event_name != 'schedule' || github.repository == 'DrewBrunning/mycorrhizal-crm') && github.event_name == 'workflow_dispatch' && inputs.run_a11y_scan
+    if: ${{ (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && ((github.event_name != 'schedule' || github.repository == 'DrewBrunning/mycorrhizal-crm') && (github.event_name == 'schedule' || inputs.nightly || (github.event_name == 'workflow_dispatch' && inputs.run_a11y_scan))) }}
 
     steps:
       - name: Checkout repository
@@ -1228,6 +1613,13 @@ jobs:
       # No retry on purpose: a red run IS the output of this job. The findings
       # land in the JUnit failure text and the job summary; a retry would only
       # double the report (and hide the first one).
+      #
+      # The nightly runs ONLY ComposeA11yChecksTest (issue #3637): the legacy
+      # hierarchy probe AccessibilitySweepTest is kept for manual comparison, fails on
+      # any finding by design, and its KDoc says a red run is not a regression
+      # (ATF estimates colours from a screenshot and NOT_RUNs most checks on
+      # Compose). Scheduling it turned the nightly alarm red every night. A
+      # manual dispatch still runs both.
       - name: Run the ATF scan
         timeout-minutes: 25
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
@@ -1240,7 +1632,7 @@ jobs:
           disable-animations: true
           script: |
             adb reverse tcp:7300 tcp:7300
-            ./gradlew :app:connectedObtainiumDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.serverUrl=http://127.0.0.1:7300 -Pandroid.testInstrumentationRunnerArguments.requireReferences=true -Pandroid.testInstrumentationRunnerArguments.annotation=com.mycorrhizal.crm.e2e.OnDemandA11yScan
+            ./gradlew :app:connectedObtainiumDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.serverUrl=http://127.0.0.1:7300 -Pandroid.testInstrumentationRunnerArguments.requireReferences=true -Pandroid.testInstrumentationRunnerArguments.annotation=com.mycorrhizal.crm.e2e.OnDemandA11yScan ${{ (github.event_name == 'schedule' || inputs.nightly) && '-Pandroid.testInstrumentationRunnerArguments.class=com.mycorrhizal.crm.e2e.ComposeA11yChecksTest' || '' }}
 
       # The findings are the point of the run, so surface them where they can be
       # read without downloading the artifact.
@@ -1302,7 +1694,7 @@ jobs:
     needs: changes
     # Skipped when the release composer calls this workflow: non-gating and
     # would only add a fourth emulator to a contended release run (#1174).
-    if: ${{ (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_call') || (github.event_name == 'push' && (needs.changes.outputs.android == 'true' || needs.changes.outputs.openapi == 'true' || needs.changes.outputs.infra == 'true' || needs.changes.outputs.workflows == 'true'))) && !inputs.release_compose }}
+    if: ${{ (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && ((github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_call') || (github.event_name == 'push' && (needs.changes.outputs.android == 'true' || needs.changes.outputs.openapi == 'true' || needs.changes.outputs.infra == 'true' || needs.changes.outputs.workflows == 'true'))) && !inputs.release_compose) }}
 
     steps:
       - name: Checkout repository
@@ -1366,7 +1758,7 @@ jobs:
         # job before the retry step is evaluated. The helper is advisory, but
         # the nightly tier stays zero-retry so a red nightly remains the flake
         # signal (docs/development/testing.md, "Nightly failure alerting").
-        continue-on-error: ${{ github.event_name != 'schedule' }}
+        continue-on-error: ${{ !(github.event_name == 'schedule' || inputs.nightly) }}
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: 35
@@ -1381,7 +1773,7 @@ jobs:
 
       - name: Run macrobenchmark (retry, fresh emulator)
         id: macrobenchmark-attempt-2
-        if: ${{ steps.macrobenchmark-attempt-1.outcome == 'failure' && github.event_name != 'schedule' }}
+        if: ${{ steps.macrobenchmark-attempt-1.outcome == 'failure' && !(github.event_name == 'schedule' || inputs.nightly) }}
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: 35

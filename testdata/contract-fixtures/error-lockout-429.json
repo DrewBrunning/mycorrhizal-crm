@@ -1,0 +1,10 @@
+{
+  "error": "Account temporarily locked",
+  "message": "Account temporarily locked. Try again in 90 seconds.",
+  "reason_code": "auth_account_locked",
+  "reason_params": {
+    "retry_after": 90
+  },
+  "retry_after": 90,
+  "retry_after_at": "2026-12-09T12:01:30Z"
+}

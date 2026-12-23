@@ -225,9 +225,9 @@ func TestMeerkatAPI_RerunDoesNotDuplicate(t *testing.T) {
 	assert.Equal(t, 3, second.DuplicateCount, "a re-run sees every contact as already imported")
 
 	var contacts, rels int64
-	db.Model(&models.Contact{}).Where("user_id = ? AND firstname LIKE ?", user.ID, "Person%").Count(&contacts)
+	require.NoError(t, db.Model(&models.Contact{}).Where("user_id = ? AND firstname LIKE ?", user.ID, "Person%").Count(&contacts).Error)
 	assert.EqualValues(t, 3, contacts, "no duplicate contacts")
-	db.Model(&models.RelationshipEdge{}).Count(&rels)
+	require.NoError(t, db.Model(&models.RelationshipEdge{}).Count(&rels).Error)
 	assert.EqualValues(t, 1, rels, "no duplicate relationship edge")
 }
 
@@ -317,7 +317,7 @@ func TestMeerkatAPI_UntestedVersionNeedsAcceptance(t *testing.T) {
 	require.Nil(t, mgr.StartFetch(db, user.ID, models.MeerkatFetchRequest{SessionID: resp.SessionID, AcceptUntested: true}, meerkatTestLogger()))
 	waitMeerkatPhase(t, mgr, user.ID, resp.SessionID, models.SourceImportPhaseReady)
 	var n int64
-	db.Model(&models.Contact{}).Where("user_id = ? AND firstname LIKE ?", user.ID, "Person%").Count(&n)
+	require.NoError(t, db.Model(&models.Contact{}).Where("user_id = ? AND firstname LIKE ?", user.ID, "Person%").Count(&n).Error)
 	assert.Zero(t, n, "preview only: nothing is written until confirm")
 }
 

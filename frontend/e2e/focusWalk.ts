@@ -18,7 +18,14 @@ const PREV_MARKER = 'data-tabwalk-prev';
  * previous stop.
  */
 export async function describeActiveStop(page: Page): Promise<FocusStop & { tag: string }> {
-  return page.evaluate(() => {
+  return page.evaluate(async () => {
+    // Issue #3468: give layout/scroll two frames to settle after focus moves
+    // before probing what covers the control. Checking in the same frame as
+    // the focus change sampled mid-scroll geometry.
+    const afterTwoFrames = () =>
+      new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+      );
     const isObscured = (node: HTMLElement) => {
       const r = node.getBoundingClientRect();
       const x0 = Math.max(r.left, 0);
@@ -76,6 +83,7 @@ export async function describeActiveStop(page: Page): Promise<FocusStop & { tag:
         followsPrevious: null,
       };
     }
+    await afterTwoFrames();
     return { tag: el.tagName.toLowerCase(), ...describe(el), followsPrevious: null };
   });
 }
@@ -122,6 +130,12 @@ export async function walkTabOrder(
       await page.keyboard.press(backward ? 'Shift+Tab' : 'Tab');
       const active = await page.evaluate(
         async ({ elMarker, firstMarker, prevMarker, backward }) => {
+          // Issue #3468: let the browser finish scroll-into-view and the
+          // focus ring transition (two frames) before deciding a control is
+          // covered. The old same-frame probe was the flake.
+          await new Promise<void>((resolve) =>
+            requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+          );
           const isObscured = (node: HTMLElement) => {
             const r = node.getBoundingClientRect();
             const x0 = Math.max(r.left, 0);
@@ -192,9 +206,10 @@ export async function walkTabOrder(
             el.setAttribute(elMarker, String(win.__tabwalkSeq));
           }
 
-          const first = document.querySelector<HTMLElement>(`[${firstMarker}]`);
+          const previousFirst = document.querySelector<HTMLElement>(`[${firstMarker}]`);
+          const first = previousFirst ?? (el === document.body ? null : el);
           const prev = document.querySelector<HTMLElement>(`[${prevMarker}]`);
-          const sameAsFirst = first === el;
+          const sameAsFirst = previousFirst !== null && previousFirst === el;
           const stalledNow = prev === el;
           // "Next" is the direction of travel: after the previous stop going
           // forward, before it going backward.
@@ -204,7 +219,15 @@ export async function walkTabOrder(
           const followsPrevious =
             prev && prev !== el ? (prev.compareDocumentPosition(el) & ahead) !== 0 : null;
 
-          if (!first) el.setAttribute(firstMarker, '');
+          // Anchor the wrap-around marker on the first *recorded* stop. The
+          // first Shift+Tab can land on <body> because the browser has not
+          // wrapped to the last control yet; the caller counts that press as a
+          // pending body and does not record it. Pinning the marker to <body>
+          // (the old `if (!first)`) made sameAsFirst permanently false, so the
+          // backward walk ran all 400 steps and the test raced its 30s timeout
+          // (#3703). Re-anchor instead when the marked node has been replaced:
+          // a loading -> loaded re-render can drop the attribute with the node.
+          if (previousFirst === null && first !== null) first.setAttribute(firstMarker, '');
           if (prev && prev !== el) prev.removeAttribute(prevMarker);
           el.setAttribute(prevMarker, '');
 

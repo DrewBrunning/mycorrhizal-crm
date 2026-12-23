@@ -1,0 +1,20 @@
+{
+  "contact_shares": [
+    {
+      "contact_display_name": "Fixture Sibling",
+      "created_at": "2026-12-02T11:00:00Z",
+      "from_user_id": 1,
+      "id": "3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e6f",
+      "responded_at": null,
+      "status": "pending",
+      "to_user_id": 2,
+      "updated_at": "2026-12-02T11:00:00Z"
+    }
+  ],
+  "limit": 25,
+  "next_cursor": "",
+  "total": 1,
+  "usernames": {
+    "2": "fixture-recipient"
+  }
+}

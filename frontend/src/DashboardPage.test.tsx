@@ -1,14 +1,25 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { createActivity } from './api/activities';
 import { listCircles } from './api/circles';
+import { ApiError } from './api/client';
 import { dismissContactSyncConflict, restoreContactSyncConflict } from './api/contactSyncConflicts';
+import {
+  type Contact,
+  type ContactRecordResponse,
+  type ContactsResponse,
+  getContactRecord,
+  getContacts,
+} from './api/contacts';
 import { type DashboardResponse, getDashboard } from './api/dashboard';
 import { getUpcomingOccasions, type UpcomingOccasion } from './api/occasionObligations';
 import { completeReminder, getUpcomingReminders, skipReminder } from './api/reminders';
 import DashboardPage from './DashboardPage';
 import { DateFormatProvider } from './DateFormatProvider';
 import i18n from './i18n/config';
+import { silenceAppConsoleErrors } from './testSupport/consoleErrors';
+import { makeActivity } from './testSupport/factories';
 import { localISODate } from './utils/localDate';
 import { UserFacingError } from './utils/userFacingError';
 
@@ -36,6 +47,14 @@ vi.mock('./api/reminders', async (importOriginal) => {
     skipReminder: vi.fn(),
   };
 });
+vi.mock('./api/activities', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./api/activities')>();
+  return { ...actual, createActivity: vi.fn() };
+});
+vi.mock('./api/contacts', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./api/contacts')>();
+  return { ...actual, getContacts: vi.fn(), getContactRecord: vi.fn() };
+});
 vi.mock('./api/circles', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./api/circles')>();
   return { ...actual, listCircles: vi.fn() };
@@ -48,6 +67,28 @@ vi.mock('./api/occasionObligations', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./api/occasionObligations')>();
   return { ...actual, getUpcomingOccasions: vi.fn() };
 });
+
+function contactsPage(contacts: Contact[]): ContactsResponse {
+  return { contacts, next_cursor: '', limit: 100 };
+}
+
+function contactRecord(id: number, firstname: string, lastname: string): ContactRecordResponse {
+  return {
+    id,
+    uid: `uid-${id}`,
+    etag: 'etag-1',
+    revision: 1,
+    card: {
+      name: {
+        components: [
+          { kind: 'given', value: firstname },
+          { kind: 'surname', value: lastname },
+        ],
+      },
+    },
+    crm: {},
+  };
+}
 
 const getDashboardMock = vi.mocked(getDashboard);
 const getUpcomingRemindersMock = vi.mocked(getUpcomingReminders);
@@ -81,6 +122,9 @@ function emptyDashboard(): DashboardResponse {
 }
 
 beforeEach(() => {
+  vi.mocked(getContacts).mockResolvedValue(contactsPage([]));
+  vi.mocked(getContactRecord).mockReset();
+  vi.mocked(getContactRecord).mockResolvedValue(contactRecord(4, 'Fay', 'Vorite'));
   getDashboardMock.mockReset();
   getUpcomingRemindersMock.mockReset();
   completeReminderMock.mockReset();
@@ -106,6 +150,7 @@ function renderPage() {
         <Routes>
           <Route path="/dashboard" element={<DashboardPage />} />
           <Route path="/contacts/:id" element={<div>CONTACT DETAIL PAGE</div>} />
+          <Route path="/entities/:id" element={<div>ENTITY DETAIL PAGE</div>} />
         </Routes>
       </DateFormatProvider>
     </MemoryRouter>,
@@ -113,7 +158,7 @@ function renderPage() {
 }
 
 test('a failed dashboard fetch shows the error with a Try again that reloads it (issue #1478)', async () => {
-  vi.spyOn(console, 'error').mockImplementation(() => {});
+  silenceAppConsoleErrors();
   getDashboardMock.mockRejectedValueOnce(new UserFacingError('Service unavailable'));
   getDashboardMock.mockResolvedValueOnce(emptyDashboard());
 
@@ -187,6 +232,121 @@ test('fetches the dashboard composite once and renders all four blocks', async (
   expect(getDashboardMock).toHaveBeenCalledTimes(1);
 });
 
+// Issue #3809: a quick add-activity button on dashboard contact cards opens the
+// dialog for that contact without navigating to the contact page.
+test('the quick add-activity button on a favorite opens the dialog preselected', async () => {
+  getDashboardMock.mockResolvedValue({
+    ...emptyDashboard(),
+    favorites: [{ ID: 4, firstname: 'Fay', lastname: 'Vorite', is_favorite: true }],
+    random_contacts: [{ ID: 2, firstname: 'Randy', lastname: 'Contact', archived: false }],
+  });
+  vi.mocked(createActivity).mockResolvedValue(makeActivity({ ID: 9 }));
+  renderPage();
+
+  expect(
+    await screen.findByRole('button', { name: 'Add activity for Randy Contact' }),
+  ).toBeInTheDocument();
+  fireEvent.click(await screen.findByRole('button', { name: 'Add activity for Fay Vorite' }));
+  const dialog = await screen.findByRole('dialog');
+  expect(await within(dialog).findByText('Fay Vorite')).toBeInTheDocument();
+  expect(getContactRecord).toHaveBeenCalledWith(4);
+  fireEvent.change(within(dialog).getByRole('textbox', { name: 'Title' }), {
+    target: { value: 'Coffee' },
+  });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+
+  await waitFor(() =>
+    expect(createActivity).toHaveBeenCalledWith(
+      expect.objectContaining({ title: 'Coffee', contact_ids: [4] }),
+    ),
+  );
+});
+
+test('favorite and random contact cards show their circles and each opens quick-add', async () => {
+  listCirclesMock.mockResolvedValue({
+    circles: [
+      {
+        id: 'c1',
+        name: 'Climbers',
+        created_at: '2026-01-01T00:00:00Z',
+        updated_at: '2026-01-01T00:00:00Z',
+      },
+    ],
+    total: 1,
+    next_cursor: '',
+    limit: 200,
+    members: [
+      { id: 1, circle_id: 'c1', member_vcard_uid: 'uid-4' },
+      { id: 2, circle_id: 'c1', member_vcard_uid: 'uid-2' },
+    ],
+  });
+  getDashboardMock.mockResolvedValue({
+    ...emptyDashboard(),
+    favorites: [{ ID: 4, uid: 'uid-4', firstname: 'Fay', lastname: 'Vorite', is_favorite: true }],
+    random_contacts: [
+      { ID: 2, uid: 'uid-2', firstname: 'Randy', lastname: 'Contact', archived: false },
+    ],
+  });
+  renderPage();
+
+  expect(await screen.findAllByText('Climbers')).toHaveLength(2);
+  fireEvent.click(await screen.findByRole('button', { name: 'Add activity for Randy Contact' }));
+  expect(await screen.findByRole('dialog')).toBeInTheDocument();
+});
+
+async function openQuickAddDialogAndSave() {
+  getDashboardMock.mockResolvedValue({
+    ...emptyDashboard(),
+    favorites: [{ ID: 4, firstname: 'Fay', lastname: 'Vorite', is_favorite: true }],
+  });
+  vi.mocked(getContactRecord).mockResolvedValue(contactRecord(4, 'Fay', 'Vorite'));
+  renderPage();
+  fireEvent.click(await screen.findByRole('button', { name: 'Add activity for Fay Vorite' }));
+  const dialog = await screen.findByRole('dialog');
+  fireEvent.change(within(dialog).getByRole('textbox', { name: 'Title' }), {
+    target: { value: 'Coffee' },
+  });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+  return dialog;
+}
+
+test('saving from the quick-add dialog creates the activity for that contact and closes', async () => {
+  vi.mocked(createActivity).mockResolvedValue(makeActivity({ ID: 9 }));
+  await openQuickAddDialogAndSave();
+
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  expect(createActivity).toHaveBeenCalledWith(
+    expect.objectContaining({ title: 'Coffee', contact_ids: [4] }),
+  );
+});
+
+test('a failed quick-add save keeps the dialog open with an error', async () => {
+  silenceAppConsoleErrors();
+  vi.mocked(createActivity).mockRejectedValue(new ApiError('boom', 'INTERNAL', 500));
+  const dialog = await openQuickAddDialogAndSave();
+
+  expect(await within(dialog).findByText('Failed to save activity')).toBeInTheDocument();
+  expect(screen.getByRole('dialog')).toBeInTheDocument();
+});
+
+test('a refusal on end_date is surfaced on the dialog field, not as a generic failure', async () => {
+  vi.mocked(createActivity).mockRejectedValue(
+    new ApiError(
+      'Invalid value for field end_date',
+      'INVALID_INPUT',
+      400,
+      { field: 'end_date', reason: 'end date precedes the start date' },
+      undefined,
+      'activity_end_before_start',
+    ),
+  );
+  const dialog = await openQuickAddDialogAndSave();
+
+  expect(
+    await within(dialog).findByText('The end date cannot be before the start date'),
+  ).toBeInTheDocument();
+});
+
 // #3164: each empty card says what the block shows and where to act. The
 // dashboard has no create action of its own, so the cards point at the
 // contact page instead of adding buttons (the all-clear dashboard stays clean).
@@ -195,7 +355,7 @@ const NO_BIRTHDAYS =
 const NO_REMINDERS =
   "Nothing due right now. Reminders bring a follow-up back to you on the day you choose — set one from a contact's page.";
 const NO_FAVORITES =
-  'No favorites yet. Favorites keep the people you check in with most one click away — star someone in Contacts or on their page.';
+  'No favourites yet. Favourites keep the people you check in with most one click away — star someone in Contacts or on their page.';
 
 test("empty dashboard renders each column's empty state without crashing", async () => {
   getDashboardMock.mockResolvedValue(emptyDashboard());
@@ -633,7 +793,7 @@ test('an offline dashboard load shows the offline message, not the raw fetch err
   const original = Object.getOwnPropertyDescriptor(window.navigator, 'onLine');
   Object.defineProperty(window.navigator, 'onLine', { configurable: true, value: false });
   try {
-    vi.spyOn(console, 'error').mockImplementation(() => {});
+    silenceAppConsoleErrors();
     getDashboardMock.mockRejectedValueOnce(new TypeError('Failed to fetch'));
 
     renderPage();
@@ -698,7 +858,7 @@ test('summary line is singular for 1 and plural otherwise, with no extra request
   });
   renderPage();
   expect(await screen.findByTestId('dashboard-summary')).toHaveTextContent(
-    '1 person · 3 favorites · 2 reminders this week',
+    '1 person · 3 favourites · 2 reminders this week',
   );
   expect(getDashboardMock).toHaveBeenCalledTimes(1);
 });
@@ -719,4 +879,45 @@ test('summary line uses the active locale plural forms', async () => {
   } finally {
     await i18n.changeLanguage('en');
   }
+});
+
+// Issue #3839: a pet's derived birthday links to the entity, not a contact.
+test('a pet birthday row links to the pet entity and is labelled as a pet', async () => {
+  getDashboardMock.mockResolvedValue({
+    ...emptyDashboard(),
+    birthdays: [
+      {
+        type: 'pet',
+        kind: 'pet',
+        name: 'Rex',
+        birthday: '2019-08-20',
+        contact_id: 0,
+        entity_id: 'ent-1',
+        next_date: '2026-08-20',
+        age: 7,
+      },
+      { type: 'contact', name: 'Bea Birthday', birthday: '--08-21', contact_id: 1 },
+    ],
+    birthdays_total: 2,
+  });
+
+  renderPage();
+
+  const petLink = await screen.findByRole('link', { name: /^Rex/ });
+  expect(petLink).toHaveAttribute('href', '/entities/ent-1');
+  expect(within(petLink).getByText('Pet')).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: /^Bea Birthday/ })).toHaveAttribute(
+    'href',
+    '/contacts/1',
+  );
+  expect(
+    within(screen.getByRole('link', { name: /^Bea Birthday/ })).queryByText('Pet'),
+  ).not.toBeInTheDocument();
+});
+
+test('the dashboard composite is requested with pet birthdays included', async () => {
+  getDashboardMock.mockResolvedValue(emptyDashboard());
+  renderPage();
+  await waitFor(() => expect(getDashboardMock).toHaveBeenCalled());
+  expect(getDashboardMock).toHaveBeenCalledWith({ includePets: true });
 });

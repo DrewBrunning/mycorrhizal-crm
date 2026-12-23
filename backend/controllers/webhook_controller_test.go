@@ -16,7 +16,7 @@ import (
 	"gorm.io/gorm"
 )
 
-func seedWebhook(db *gorm.DB, userID uint, url string) models.Webhook {
+func seedWebhook(t *testing.T, db *gorm.DB, userID uint, url string) models.Webhook {
 	wh := models.Webhook{
 		UserID:   userID,
 		Name:     "Test Hook",
@@ -25,7 +25,7 @@ func seedWebhook(db *gorm.DB, userID uint, url string) models.Webhook {
 		Secret:   "testsecret",
 		IsActive: true,
 	}
-	db.Create(&wh)
+	require.NoError(t, db.Create(&wh).Error)
 	return wh
 }
 
@@ -43,13 +43,13 @@ func routerForUser(db *gorm.DB, userID uint) *gin.Engine {
 func TestListWebhooks(t *testing.T) {
 	db, _ := setupRouter(t)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	router := routerForUser(db, user.ID)
 	router.GET("/webhooks", ListWebhooks)
 
-	seedWebhook(db, user.ID, "https://example.com/a")
-	seedWebhook(db, user.ID, "https://example.com/b")
+	seedWebhook(t, db, user.ID, "https://example.com/a")
+	seedWebhook(t, db, user.ID, "https://example.com/b")
 
 	req, _ := http.NewRequest("GET", "/webhooks", nil)
 	w := httptest.NewRecorder()
@@ -67,13 +67,13 @@ func TestListWebhooks(t *testing.T) {
 func TestListWebhooksDeliveryHealth(t *testing.T) {
 	db, _ := setupRouter(t)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	router := routerForUser(db, user.ID)
 	router.GET("/webhooks", ListWebhooks)
 
-	whFailed := seedWebhook(db, user.ID, "https://example.com/dead")
-	whQuiet := seedWebhook(db, user.ID, "https://example.com/quiet")
+	whFailed := seedWebhook(t, db, user.ID, "https://example.com/dead")
+	whQuiet := seedWebhook(t, db, user.ID, "https://example.com/quiet")
 
 	code200, code404 := 200, 404
 	errStr := "unexpected status 404"
@@ -120,7 +120,7 @@ func TestListWebhooksDeliveryHealth(t *testing.T) {
 func TestCreateWebhook(t *testing.T) {
 	db, _ := setupRouter(t)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	router := routerForUser(db, user.ID)
 	router.POST("/webhooks", withValidated(func() any { return &models.WebhookInput{} }), CreateWebhook)
@@ -147,7 +147,7 @@ func TestCreateWebhook(t *testing.T) {
 	assert.NotNil(t, resp["id"])
 
 	var count int64
-	db.Model(&models.Webhook{}).Where("user_id = ?", user.ID).Count(&count)
+	require.NoError(t, db.Model(&models.Webhook{}).Where("user_id = ?", user.ID).Count(&count).Error)
 	assert.Equal(t, int64(1), count)
 }
 
@@ -159,7 +159,7 @@ func TestCreateWebhook(t *testing.T) {
 func TestCreateWebhook_TooManyEventTokens(t *testing.T) {
 	db, _ := setupRouter(t)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	router := routerForUser(db, user.ID)
 	// The real ValidateJSONMiddleware (not withValidated) so the max=16
@@ -186,7 +186,7 @@ func TestCreateWebhook_TooManyEventTokens(t *testing.T) {
 	assert.Equal(t, http.StatusBadRequest, w.Code, "an Events array beyond the token count must be rejected")
 
 	var count int64
-	db.Model(&models.Webhook{}).Where("user_id = ?", user.ID).Count(&count)
+	require.NoError(t, db.Model(&models.Webhook{}).Where("user_id = ?", user.ID).Count(&count).Error)
 	assert.Zero(t, count, "the over-limit webhook must not be persisted")
 }
 
@@ -199,7 +199,7 @@ func TestCreateWebhook_TooManyEventTokens(t *testing.T) {
 func TestCreateWebhookInactive(t *testing.T) {
 	db, _ := setupRouter(t)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	router := routerForUser(db, user.ID)
 	router.POST("/webhooks", withValidated(func() any { return &models.WebhookInput{} }), CreateWebhook)
@@ -230,20 +230,20 @@ func TestCreateWebhookInactive(t *testing.T) {
 func TestCreateWebhookLimit(t *testing.T) {
 	db, _ := setupRouter(t)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	router := routerForUser(db, user.ID)
 	router.POST("/webhooks", withValidated(func() any { return &models.WebhookInput{} }), CreateWebhook)
 
 	for i := 0; i < maxWebhooksPerUser; i++ {
-		db.Create(&models.Webhook{
+		require.NoError(t, db.Create(&models.Webhook{
 			UserID:   user.ID,
 			Name:     "Hook " + strconv.Itoa(i),
 			URL:      "https://example.com/" + strconv.Itoa(i),
 			Events:   []string{"contact.created"},
 			Secret:   "secret",
 			IsActive: true,
-		})
+		}).Error)
 	}
 
 	input := models.WebhookInput{Name: "One Too Many", URL: "https://example.com/extra", Events: []string{"contact.created"}}
@@ -263,12 +263,12 @@ func TestCreateWebhookLimit(t *testing.T) {
 func TestGetWebhook(t *testing.T) {
 	db, _ := setupRouter(t)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	router := routerForUser(db, user.ID)
 	router.GET("/webhooks/:id", GetWebhook)
 
-	wh := seedWebhook(db, user.ID, "https://example.com/hook")
+	wh := seedWebhook(t, db, user.ID, "https://example.com/hook")
 
 	req, _ := http.NewRequest("GET", "/webhooks/"+strconv.Itoa(int(wh.ID)), nil)
 	w := httptest.NewRecorder()
@@ -284,7 +284,7 @@ func TestGetWebhook(t *testing.T) {
 func TestGetWebhookNotFound(t *testing.T) {
 	db, _ := setupRouter(t)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	router := routerForUser(db, user.ID)
 	router.GET("/webhooks/:id", GetWebhook)
@@ -299,12 +299,12 @@ func TestGetWebhookNotFound(t *testing.T) {
 func TestUpdateWebhook(t *testing.T) {
 	db, _ := setupRouter(t)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	router := routerForUser(db, user.ID)
 	router.PUT("/webhooks/:id", withValidated(func() any { return &models.WebhookInput{} }), UpdateWebhook)
 
-	wh := seedWebhook(db, user.ID, "https://example.com/hook")
+	wh := seedWebhook(t, db, user.ID, "https://example.com/hook")
 
 	update := models.WebhookInput{
 		Name:     "Renamed Hook",
@@ -330,12 +330,12 @@ func TestUpdateWebhook(t *testing.T) {
 func TestDeleteWebhook(t *testing.T) {
 	db, _ := setupRouter(t)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	router := routerForUser(db, user.ID)
 	router.DELETE("/webhooks/:id", DeleteWebhook)
 
-	wh := seedWebhook(db, user.ID, "https://example.com/hook")
+	wh := seedWebhook(t, db, user.ID, "https://example.com/hook")
 
 	req, _ := http.NewRequest("DELETE", "/webhooks/"+strconv.Itoa(int(wh.ID)), nil)
 	w := httptest.NewRecorder()
@@ -362,12 +362,12 @@ func TestTestWebhook(t *testing.T) {
 
 	db, _ := setupRouter(t)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	router := routerForUser(db, user.ID)
 	router.POST("/webhooks/:id/test", TestWebhook)
 
-	wh := seedWebhook(db, user.ID, target.URL)
+	wh := seedWebhook(t, db, user.ID, target.URL)
 
 	req, _ := http.NewRequest("POST", "/webhooks/"+strconv.Itoa(int(wh.ID))+"/test", nil)
 	w := httptest.NewRecorder()
@@ -383,15 +383,15 @@ func TestTestWebhook(t *testing.T) {
 func TestGetWebhookDeliveries(t *testing.T) {
 	db, _ := setupRouter(t)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	router := routerForUser(db, user.ID)
 	router.GET("/webhooks/:id/deliveries", GetWebhookDeliveries)
 
-	wh := seedWebhook(db, user.ID, "https://example.com/hook")
+	wh := seedWebhook(t, db, user.ID, "https://example.com/hook")
 	code := 200
-	db.Create(&models.WebhookDelivery{WebhookID: wh.ID, EventType: "contact.created", Payload: "{}", StatusCode: &code, Attempts: 1})
-	db.Create(&models.WebhookDelivery{WebhookID: wh.ID, EventType: "note.created", Payload: "{}", StatusCode: &code, Attempts: 1})
+	require.NoError(t, db.Create(&models.WebhookDelivery{WebhookID: wh.ID, EventType: "contact.created", Payload: "{}", StatusCode: &code, Attempts: 1}).Error)
+	require.NoError(t, db.Create(&models.WebhookDelivery{WebhookID: wh.ID, EventType: "note.created", Payload: "{}", StatusCode: &code, Attempts: 1}).Error)
 
 	req, _ := http.NewRequest("GET", "/webhooks/"+strconv.Itoa(int(wh.ID))+"/deliveries", nil)
 	w := httptest.NewRecorder()
@@ -406,12 +406,12 @@ func TestGetWebhookDeliveries(t *testing.T) {
 func TestWebhookUserIsolation(t *testing.T) {
 	db, _ := setupRouter(t)
 	var user1 models.User
-	db.First(&user1)
+	require.NoError(t, db.First(&user1).Error)
 
 	user2 := models.User{Username: "other", Password: "pass", Email: "other@example.com"}
-	db.Create(&user2)
+	require.NoError(t, db.Create(&user2).Error)
 
-	wh := seedWebhook(db, user1.ID, "https://example.com/hook")
+	wh := seedWebhook(t, db, user1.ID, "https://example.com/hook")
 
 	router := routerForUser(db, user2.ID)
 	router.GET("/webhooks/:id", GetWebhook)

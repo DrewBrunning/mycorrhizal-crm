@@ -6,6 +6,8 @@ import (
 	"sort"
 	"strings"
 
+	"mycorrhizal/contactmodel"
+	"mycorrhizal/internal/onlineurl"
 	"mycorrhizal/models"
 
 	"gorm.io/gorm"
@@ -94,7 +96,14 @@ func ComputeContactMergeResolution(keeper, loser *models.Contact) *models.Contac
 	res.Phones = unionPhones(keeper.Phones, loser.Phones)
 	res.Addresses = unionAddresses(keeper.Addresses, loser.Addresses)
 	res.URLs = unionURLs(keeper.URLs, loser.URLs)
-	res.IMPPs = unionIMPPs(keeper.IMPPs, loser.IMPPs)
+	keeperImpps := models.EffectiveImppAddresses(keeper)
+	usedIDs := onlineServiceIDSet(keeperImpps, keeper.Card.SocialProfiles, keeper.Card.OtherOnlineServices)
+	res.ImppAddresses, _ = unionOnlineServices(keeperImpps, models.EffectiveImppAddresses(loser), usedIDs)
+	res.IMPPs = projectIMPPs(res.ImppAddresses)
+	var addedSocial, addedOther []contactmodel.OnlineService
+	res.SocialProfiles, addedSocial = unionOnlineServices(keeper.Card.SocialProfiles, loser.Card.SocialProfiles, usedIDs)
+	res.OtherOnlineServices, addedOther = unionOnlineServices(keeper.Card.OtherOnlineServices, loser.Card.OtherOnlineServices, usedIDs)
+	res.AddedOnlineServices = append(addedSocial, addedOther...)
 	res.Circles = unionCircles(keeper.Circles, loser.Circles)
 	return res
 }
@@ -135,7 +144,9 @@ func ApplyContactMergeResolution(keeper *models.Contact, res *models.ContactMerg
 	keeper.Phones = res.Phones
 	keeper.Addresses = res.Addresses
 	keeper.URLs = res.URLs
-	keeper.IMPPs = res.IMPPs
+	models.SetImppAddresses(keeper, res.ImppAddresses)
+	keeper.Card.SocialProfiles = res.SocialProfiles
+	keeper.Card.OtherOnlineServices = res.OtherOnlineServices
 	keeper.Circles = res.Circles
 	return nil
 }
@@ -212,23 +223,153 @@ func unionURLs(a, b []models.ContactURL) []models.ContactURL {
 	return out
 }
 
-// unionIMPPs dedups on (case-insensitive type, case-insensitive value).
-func unionIMPPs(a, b []models.ContactIMPP) []models.ContactIMPP {
-	seen := map[string]bool{}
-	var out []models.ContactIMPP
-	add := func(i models.ContactIMPP) {
-		key := strings.ToLower(strings.TrimSpace(i.Type)) + "|" + strings.ToLower(strings.TrimSpace(i.Value))
-		if seen[key] {
+// onlineServiceKey is the union key shared by instant-messaging rows and the
+// Card-only online-service arrays (issues #3942, #3946): an existing URI wins
+// as the identity (service+URI, trimmed case-insensitively); otherwise a
+// username-only row keys on service+username; both blank returns "" so the
+// caller can apply the array-specific blank-row rule.
+func onlineServiceKey(row contactmodel.OnlineService) string {
+	service := strings.ToLower(strings.TrimSpace(row.Service))
+	if uri := onlineServiceURIKey(row.URI); uri != "" {
+		return "uri|" + service + "|" + uri
+	}
+	return onlineServiceUserKey(row)
+}
+
+// onlineServiceURIKey normalizes the URI part of an online-service identity
+// key so a scheme-less URI stored on the contact matches its https:// form
+// written by vCard export (#3962). It changes only the comparison key; the
+// stored row keeps the URI as typed.
+func onlineServiceURIKey(raw string) string {
+	trimmed := strings.TrimSpace(raw)
+	if normalized, ok := onlineurl.NormalizeSchemelessURL(trimmed); ok {
+		trimmed = normalized
+	}
+	return strings.ToLower(trimmed)
+}
+
+// onlineServiceUserKey is the shared service+username key used both as the
+// identity of a username-only row and as the secondary matcher that recognizes
+// a username-only row and its URI-resolved export (issues #3942, #3946).
+func onlineServiceUserKey(row contactmodel.OnlineService) string {
+	user := strings.ToLower(strings.TrimSpace(row.User))
+	if user == "" {
+		return ""
+	}
+	return "user|" + strings.ToLower(strings.TrimSpace(row.Service)) + "|" + user
+}
+
+// onlineServiceIDSet seeds the shared ID set for all three online-service
+// arrays. JSContact stores them in one ID-keyed map, so IDs must be unique
+// across the whole contact, not just within one array (issue #3946 review).
+func onlineServiceIDSet(lists ...[]contactmodel.OnlineService) map[string]bool {
+	ids := make(map[string]bool)
+	for _, rows := range lists {
+		for _, row := range rows {
+			if row.ID != "" {
+				ids[row.ID] = true
+			}
+		}
+	}
+	return ids
+}
+
+// unionOnlineServices is the merge-side wrapper around mergeOnlineServiceRows:
+// keeper rows are preserved verbatim and loser rows are merged using the
+// merge key (service+URI, or service+username when the URI is blank).
+func unionOnlineServices(keeper, loser []contactmodel.OnlineService, usedIDs map[string]bool) (merged, added []contactmodel.OnlineService) {
+	merged, added, _ = mergeOnlineServiceRows(keeper, loser, onlineServiceKey, usedIDs)
+	return merged, added
+}
+
+// mergeOnlineServiceRows merges incoming online-service rows into existing
+// ones using primaryKey for identity, plus a service+username fallback when
+// exactly one side has no URI (so a username-only row matches its resolved
+// export). Existing rows are always preserved — duplicate keeper rows and
+// their metadata must never be deleted by a merge. For a primary-key match the
+// keeper's username wins unless it is empty; for the username-only fallback a
+// missing URI is filled in. A copied row whose ID is already used anywhere on
+// the contact loses its ID so the ID-keyed JSContact map cannot drop a row.
+// It returns the merged rows, the rows appended from incoming, and the
+// existing rows that were filled in place (for import preview/note reporting).
+func mergeOnlineServiceRows(existing, incoming []contactmodel.OnlineService, primaryKey func(contactmodel.OnlineService) string, usedIDs map[string]bool) (merged, added, filled []contactmodel.OnlineService) {
+	merged = append([]contactmodel.OnlineService(nil), existing...)
+	filledPos := make(map[int]int)
+	markFilled := func(idx int) {
+		if pos, ok := filledPos[idx]; ok {
+			filled[pos] = merged[idx]
 			return
 		}
-		seen[key] = true
-		out = append(out, i)
+		filledPos[idx] = len(filled)
+		filled = append(filled, merged[idx])
 	}
-	for _, i := range a {
-		add(i)
+	for _, row := range incoming {
+		if contactOnlineServiceBlank(row) {
+			continue
+		}
+		rowKey := primaryKey(row)
+		matched := false
+		for i := range merged {
+			cand := &merged[i]
+			if primaryKey(*cand) != rowKey {
+				continue
+			}
+			if strings.TrimSpace(cand.User) == "" && strings.TrimSpace(row.User) != "" {
+				cand.User = row.User
+				markFilled(i)
+			}
+			matched = true
+		}
+		if matched {
+			continue
+		}
+
+		if userKey := onlineServiceUserKey(row); userKey != "" {
+			rowHasURI := strings.TrimSpace(row.URI) != ""
+			for i := range merged {
+				cand := &merged[i]
+				if onlineServiceUserKey(*cand) != userKey {
+					continue
+				}
+				candHasURI := strings.TrimSpace(cand.URI) != ""
+				switch {
+				case !candHasURI && rowHasURI:
+					cand.URI = row.URI
+					markFilled(i)
+					matched = true
+				case candHasURI && !rowHasURI:
+					matched = true
+				}
+				if matched {
+					break
+				}
+			}
+		}
+		if matched {
+			continue
+		}
+
+		copied := row
+		if copied.ID != "" && usedIDs[copied.ID] {
+			copied.ID = ""
+		}
+		if copied.ID != "" {
+			usedIDs[copied.ID] = true
+		}
+		merged = append(merged, copied)
+		added = append(added, copied)
 	}
-	for _, i := range b {
-		add(i)
+	return merged, added, filled
+}
+
+// projectIMPPs is the flat ContactIMPP projection of full online-service rows.
+func projectIMPPs(rows []contactmodel.OnlineService) []models.ContactIMPP {
+	if rows == nil {
+		return nil
+	}
+	out := make([]models.ContactIMPP, len(rows))
+	for i, row := range rows {
+		out[i] = models.ContactIMPP{Type: row.Service, Value: row.URI}
 	}
 	return out
 }
@@ -579,9 +720,13 @@ func RepointContactAssociations(
 		if !ok {
 			return 0, fmt.Errorf("contact merge: unresolved field value conflict for %q", conflict.Field)
 		}
+		storedValue, sealErr := models.SealFieldValueForDefinition(tx, userID, conflict.Field, chosen)
+		if sealErr != nil {
+			return 0, fmt.Errorf("contact merge: sealing field value for %q: %w", conflict.Label, sealErr)
+		}
 		if err := tx.Exec(
 			"UPDATE field_values SET value = ? WHERE entity_id = ? AND user_id = ? AND field_definition_id = ?",
-			chosen, keeper.VCardUID, userID, conflict.Field,
+			storedValue, keeper.VCardUID, userID, conflict.Field,
 		).Error; err != nil {
 			return 0, err
 		}
@@ -1178,6 +1323,13 @@ func BuildContactMergeNoteContent(
 			fmt.Fprintf(&b, "- %s: set to %q (was %q, merged contact had %q)\n", conflict.Label, chosen, conflict.KeeperValue, conflict.LoserValue)
 		}
 	}
+	if len(res.AddedOnlineServices) > 0 {
+		labels := make([]string, 0, len(res.AddedOnlineServices))
+		for _, row := range res.AddedOnlineServices {
+			labels = append(labels, formatOnlineServiceForMergeNote(row))
+		}
+		fmt.Fprintf(&b, "\nAdded from the merged contact: %s\n", strings.Join(labels, ", "))
+	}
 
 	b.WriteString("\nRe-pointed: ")
 	fmt.Fprintf(&b, "%d notes, %d activities, %d reminders, %d reminder completions, "+
@@ -1195,4 +1347,18 @@ func BuildContactMergeNoteContent(
 		fmt.Fprintf(&b, "%d CardDAV sync link(s) on the merged contact were discarded (not re-pointed).\n", counts.ContactSyncLinks)
 	}
 	return b.String()
+}
+
+// formatOnlineServiceForMergeNote renders one copied row as "<service>: <URI
+// or username>" for the merge note's added-rows line (issue #3946).
+func formatOnlineServiceForMergeNote(row contactmodel.OnlineService) string {
+	value := strings.TrimSpace(row.URI)
+	if value == "" {
+		value = strings.TrimSpace(row.User)
+	}
+	service := strings.TrimSpace(row.Service)
+	if service == "" {
+		return value
+	}
+	return service + ": " + value
 }

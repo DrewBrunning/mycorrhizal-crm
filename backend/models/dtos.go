@@ -153,6 +153,61 @@ type DismissHouseholdSuggestionInput struct {
 	MemberVCardUIDs []string `json:"member_vcard_uids" validate:"required,min=2,dive,required,uuid4"`
 }
 
+// ApplyHouseholdAddressInput is the DTO for POST
+// /households/{id}/apply-address (ADR 0051 §3). mode defaults to fill_empty;
+// an empty member_vcard_uids list means every member; dry_run previews without
+// writing; acknowledge_sensitive opts into applying over an above-normal
+// matching address. MemberRevisions maps a member's vCard UID to the revision
+// the preview returned for it; a confirming call without an entry for a member
+// treats that member as stale and writes nothing (ignored when DryRun).
+type ApplyHouseholdAddressInput struct {
+	Mode                 string            `json:"mode,omitempty" validate:"omitempty,oneof=fill_empty replace_home"`
+	MemberVCardUIDs      []string          `json:"member_vcard_uids" validate:"omitempty,dive,required,uuid4"`
+	DryRun               bool              `json:"dry_run"`
+	AcknowledgeSensitive bool              `json:"acknowledge_sensitive"`
+	MemberRevisions      map[string]string `json:"member_revisions,omitempty"`
+}
+
+// HouseholdApplyOutcome* are the per-member outcomes of apply-address
+// (ADR 0051 §2.4/§3).
+const (
+	HouseholdApplyOutcomeAdded             = "added"
+	HouseholdApplyOutcomeReplaced          = "replaced"
+	HouseholdApplyOutcomeUnchanged         = "unchanged"
+	HouseholdApplyOutcomeSkippedHasHome    = "skipped_has_home"
+	HouseholdApplyOutcomeSkippedStale      = "skipped_stale"
+	HouseholdApplyOutcomeSkippedNotCurrent = "skipped_not_current"
+	HouseholdApplyOutcomeSkippedPet        = "skipped_pet"
+	HouseholdApplyOutcomeFailed            = "failed"
+)
+
+// ApplyHouseholdAddressSensitiveSource reports whether any household member's
+// address matching the household's normalized key is above normal sensitivity.
+type ApplyHouseholdAddressSensitiveSource struct {
+	Triggered       bool     `json:"triggered"`
+	MemberVCardUIDs []string `json:"member_vcard_uids"`
+}
+
+// ApplyHouseholdAddressMember is one member's outcome in the apply-address
+// response. revision is the contact's ETag (current for unchanged/skipped/
+// preview, post-write for added/replaced).
+type ApplyHouseholdAddressMember struct {
+	MemberVCardUID  string                `json:"member_vcard_uid"`
+	Outcome         string                `json:"outcome"`
+	Revision        string                `json:"revision"`
+	PreviousAddress *contactmodel.Address `json:"previous_address,omitempty"`
+	ReasonCode      string                `json:"reason_code,omitempty"`
+}
+
+// ApplyHouseholdAddressResponse is the 200 body of POST
+// /households/{id}/apply-address.
+type ApplyHouseholdAddressResponse struct {
+	DryRun          bool                                 `json:"dry_run"`
+	Mode            string                               `json:"mode"`
+	SensitiveSource ApplyHouseholdAddressSensitiveSource `json:"sensitive_source"`
+	Members         []ApplyHouseholdAddressMember        `json:"members"`
+}
+
 // ApplyContactAddressSuggestionInput is the DTO for POST
 // /contacts/address-suggestions/apply: it names a single address suggestion by
 // its identity (the recipient contact, the source that implies the shared
@@ -334,9 +389,11 @@ type FieldDefinitionReorderInput struct {
 // the replacement schema (target is inherited from the old definition and may
 // be omitted). Mapping keys are the old value's string representation (a
 // string value unquoted, other scalars as their JSON text); values are the raw
-// JSON value to write under the new definition. A value absent from the
-// mapping is attempted unchanged ("identity"); values that do not validate
-// under NewDefinition are reported as dropped, never silently written.
+// JSON value to write under the new definition. A whole-value mapping wins;
+// otherwise a value is attempted unchanged ("identity") and then losslessly
+// coerced for a multi/single change or a number/boolean -> string/text type
+// change (#3407). Values that still do not validate under NewDefinition are
+// reported as dropped, never silently written.
 type FieldDefinitionMigrationInput struct {
 	NewDefinition FieldDefinitionInput       `json:"new_definition" validate:"required"`
 	Mapping       map[string]json.RawMessage `json:"mapping,omitempty"`
@@ -496,7 +553,7 @@ type UserRegistrationInput struct {
 	Username string `json:"username" validate:"required,min=1,max=50,no_at_sign"`
 	Email    string `json:"email" validate:"required,email"`
 	Password string `json:"password" validate:"required,min=8,strong_password"`
-	Language string `json:"language" validate:"omitempty,oneof=en de it es fr"`
+	Language string `json:"language" validate:"omitempty,oneof=en de it es fr nl"`
 }
 
 // PasswordResetRequestInput captures email for initiating password reset
@@ -565,13 +622,20 @@ type ContactResponse struct {
 	PhotoThumbnail string `json:"photo_thumbnail"`
 }
 
-// Birthday represents an upcoming contact birthday
+// Birthday represents an upcoming birthday: a contact's, or (opt-in, issue
+// #3839) a pet entity's. Contact items never carry the pet-only fields.
 type Birthday struct {
-	Type           string `json:"type"`                      // always "contact"
+	Type           string `json:"type"`                      // "contact", or "pet" for a derived pet item
 	Name           string `json:"name"`                      // Unified display name
 	Birthday       string `json:"birthday"`                  // Birthday in YYYY-MM-DD format
 	PhotoThumbnail string `json:"photo_thumbnail,omitempty"` // Profile picture thumbnail (base64)
-	ContactID      uint   `json:"contact_id"`                // Contact ID
+	ContactID      uint   `json:"contact_id"`                // Contact ID (0 for a pet item)
+	// Pet-only, all omitted on a contact item (issue #3839). A pet birthday is
+	// derived at read time from Entity core birth; nothing is stored.
+	Kind     string `json:"kind,omitempty"`      // "pet"
+	EntityID string `json:"entity_id,omitempty"` // the pet entity's id
+	NextDate string `json:"next_date,omitempty"` // next occurrence, YYYY-MM-DD
+	Age      *int   `json:"age,omitempty"`       // age turning on NextDate; only when the birth year is known
 }
 
 // GraphNode represents a node in the network visualization (contact or activity)
@@ -938,8 +1002,15 @@ type LinkFieldTypeReorderInput struct {
 // DeviceGrantInput is the DTO for creating a device grant (issue #722's fully
 // biometric login). The label is a free-form device name shown in the
 // management list so the user can recognise ("Pixel 8a", "work tablet").
+//
+// Minting a grant enables passwordless sign-in, so it needs re-authentication:
+// CurrentPassword, plus Code (a live TOTP or recovery code) when the account
+// has TOTP on — unless the session is inside the post-login window of a fresh
+// interactive sign-in (services.FreshLoginWindow).
 type DeviceGrantInput struct {
-	Label string `json:"label" validate:"omitempty,max=100"`
+	Label           string `json:"label" validate:"omitempty,max=100"`
+	CurrentPassword string `json:"current_password" validate:"omitempty,max=1024"`
+	Code            string `json:"code" validate:"omitempty,max=64"`
 }
 
 // DeviceGrantResponse is what the management list returns — never the token.
@@ -1157,4 +1228,147 @@ type EntityContactLink struct {
 // EntityContactsResponse is GET /entities/{id}/contacts.
 type EntityContactsResponse struct {
 	Contacts []EntityContactLink `json:"contacts"`
+}
+
+// DeviceAuthStartInput is the RFC 8628 §3.1 device authorization request
+// (issue #3440), sent form-encoded (application/x-www-form-urlencoded) as the
+// RFC requires, or as the equivalent JSON object. ClientID identifies the
+// public client and must be repeated on every token request. Scope is the
+// space-delimited API-token scope set to request (RFC 6749 §3.3); empty means
+// the default full set. Name is an optional extension parameter: the label the
+// approver sees and the minted token's name, defaulting to ClientID.
+// ClientSecret exists only to refuse it: these are public clients, so any
+// attempt at client authentication is invalid_client.
+type DeviceAuthStartInput struct {
+	ClientID     string `form:"client_id" json:"client_id" validate:"omitempty,max=100,printascii"`
+	Scope        string `form:"scope" json:"scope" validate:"omitempty,max=200"`
+	Name         string `form:"name" json:"name" validate:"omitempty,max=100"`
+	ClientSecret string `form:"client_secret" json:"client_secret" validate:"omitempty,max=1024"`
+}
+
+// DeviceAuthStartResponse is the RFC 8628 §3.2 device authorization response.
+// DeviceCode is the client's polling secret and UserCode is what the user types
+// on the web approval screen at VerificationURI; VerificationURIComplete
+// carries the code in the URI for a QR code or link. Both codes are returned
+// exactly once.
+type DeviceAuthStartResponse struct {
+	DeviceCode              string `json:"device_code"`
+	UserCode                string `json:"user_code"`
+	VerificationURI         string `json:"verification_uri"`
+	VerificationURIComplete string `json:"verification_uri_complete"`
+	ExpiresIn               int    `json:"expires_in"`
+	Interval                int    `json:"interval"`
+}
+
+// DeviceAuthTokenInput is the client's token request (RFC 8628 §3.4), form
+// encoded or the equivalent JSON. GrantType must be
+// urn:ietf:params:oauth:grant-type:device_code and ClientID must match the
+// flow's. Presence is checked in the handler so a missing parameter is the
+// RFC's invalid_request rather than a generic validation error.
+type DeviceAuthTokenInput struct {
+	GrantType    string `form:"grant_type" json:"grant_type" validate:"omitempty,max=200"`
+	DeviceCode   string `form:"device_code" json:"device_code" validate:"omitempty,max=128"`
+	ClientID     string `form:"client_id" json:"client_id" validate:"omitempty,max=100"`
+	ClientSecret string `form:"client_secret" json:"client_secret" validate:"omitempty,max=1024"`
+}
+
+// DeviceAuthTokenResponse is the RFC 6749 §5.1 access token response a
+// successful poll returns: the one API token the approved flow mints. Scope is
+// the granted scopes, space-delimited. AccessToken is shown exactly once;
+// TokenID (an extension member) is the ApiToken it can be found and revoked
+// under, and Scopes repeats Scope as an array.
+type DeviceAuthTokenResponse struct {
+	AccessToken string   `json:"access_token"`
+	TokenType   string   `json:"token_type"`
+	ExpiresIn   int64    `json:"expires_in"`
+	Scope       string   `json:"scope"`
+	TokenID     uint     `json:"token_id"`
+	Scopes      []string `json:"scopes"`
+}
+
+// DeviceAuthOAuthError is the RFC 6749 §5.2 error response both public
+// device-authorization endpoints return: Error is the RFC error code
+// (invalid_request, invalid_client, invalid_scope, unsupported_grant_type,
+// invalid_grant, or RFC 8628 §3.5's authorization_pending, slow_down,
+// access_denied, expired_token) and ErrorDescription the English text.
+// ReasonCode and ReasonParams are extension members carrying this API's
+// translatable reason (ADR 0038).
+type DeviceAuthOAuthError struct {
+	Error            string         `json:"error"`
+	ErrorDescription string         `json:"error_description"`
+	ReasonCode       string         `json:"reason_code"`
+	ReasonParams     map[string]any `json:"reason_params"`
+}
+
+// DeviceAuthVerifyInput looks up a pending flow by its user code so the web
+// approval screen can show what is asking before the user decides.
+type DeviceAuthVerifyInput struct {
+	UserCode string `json:"user_code" validate:"required,max=32"`
+}
+
+// DeviceAuthVerifyResponse names the pending flow behind a user code.
+type DeviceAuthVerifyResponse struct {
+	Name      string    `json:"name"`
+	ClientID  string    `json:"client_id"`
+	Scopes    []string  `json:"scopes"`
+	CreatedAt time.Time `json:"created_at"`
+	ExpiresAt time.Time `json:"expires_at"`
+}
+
+// DeviceAuthApproveInput approves or denies a pending flow. Approving mints a
+// long-lived credential from a session, so it needs re-authentication:
+// CurrentPassword, plus Code (a live TOTP or recovery code) when the account
+// has TOTP on. Denying needs neither.
+type DeviceAuthApproveInput struct {
+	UserCode        string `json:"user_code" validate:"required,max=32"`
+	Decision        string `json:"decision" validate:"required,oneof=approve deny"`
+	CurrentPassword string `json:"current_password" validate:"omitempty,max=1024"`
+	Code            string `json:"code" validate:"omitempty,max=64"`
+}
+
+// DeviceAuthApproveResponse reports the decision recorded for the flow.
+type DeviceAuthApproveResponse struct {
+	Status string `json:"status"`
+	Name   string `json:"name"`
+}
+
+// Birthday filter modes (issue #3441). A user's mode is all unless they chose
+// otherwise, which is the behaviour before the filter existed.
+const (
+	BirthdayFilterModeAll     = "all"
+	BirthdayFilterModeInclude = "include"
+	BirthdayFilterModeExclude = "exclude"
+)
+
+// BirthdayFilterInput is the PUT /users/me/birthday-filter body: a whole-object
+// replace of the mode and its circle set.
+type BirthdayFilterInput struct {
+	Mode      string   `json:"mode" validate:"required,oneof=all include exclude"`
+	CircleIDs []string `json:"circle_ids" validate:"dive,uuid4"`
+}
+
+// BirthdayFilterResponse is the GET/PUT /users/me/birthday-filter response.
+type BirthdayFilterResponse struct {
+	Mode      string   `json:"mode"`
+	CircleIDs []string `json:"circle_ids"`
+}
+
+// SavedContactViewInput is the POST /contact-views body (issue #3835): a view
+// name plus the filters and sort it stores. Sort/order mirror the contact list's
+// supported sort control. CircleID must be one of the caller's own circles.
+type SavedContactViewInput struct {
+	Name            string  `json:"name" validate:"required,min=1,max=100"`
+	Search          string  `json:"search" validate:"max=256"`
+	CircleID        *string `json:"circle_id" validate:"omitempty,max=64"`
+	Favorites       bool    `json:"favorites"`
+	HasContactInfo  bool    `json:"has_contact_info"`
+	IncludeArchived bool    `json:"include_archived"`
+	Sort            string  `json:"sort" validate:"required,oneof=name updated_at"`
+	Order           string  `json:"order" validate:"required,oneof=asc desc"`
+}
+
+// SavedContactViewRenameInput is the PATCH /contact-views/{id} body. Only the
+// name can change, so a view whose circle is gone can still be renamed.
+type SavedContactViewRenameInput struct {
+	Name string `json:"name" validate:"required,min=1,max=100"`
 }

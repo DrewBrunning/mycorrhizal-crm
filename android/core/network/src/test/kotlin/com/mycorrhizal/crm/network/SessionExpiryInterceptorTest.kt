@@ -134,7 +134,7 @@ class SessionExpiryInterceptorTest {
         val response = get(client(notifier))
 
         assertEquals(401, response.code)
-        assertEquals("expired", response.body?.string())
+        assertEquals("expired", response.body.string())
     }
 
     @Test

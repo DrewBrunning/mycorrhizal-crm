@@ -24,7 +24,7 @@ type User struct {
 	Username   string `gorm:"unique" validate:"required,min=1,max=50,no_at_sign"`
 	Password   string `validate:"required,min=8,strong_password"`
 	Email      string `gorm:"unique" validate:"required,email"`
-	Language   string `gorm:"default:'en'" json:"language" validate:"omitempty,oneof=en de it es fr"`
+	Language   string `gorm:"default:'en'" json:"language" validate:"omitempty,oneof=en de it es fr nl"`
 	DateFormat string `gorm:"default:'eu'" json:"date_format" validate:"omitempty,oneof=eu us iso ca eu-hyphen us-mmm us-mmmm eu-mmm eu-mmmm"`
 	// TimeFormat is the user's 12/24-hour preference (issue #1830, migration
 	// 000077): auto (platform/locale default) | 12h | 24h. Keep the oneof in
@@ -81,6 +81,12 @@ type User struct {
 	// (ContactFieldOverride, HideEmptyOverrideKey) wins over it. Cosmetic
 	// only; surfaced through the field-visibility endpoints, not the user JSON.
 	HideEmptyFields bool `gorm:"column:hide_empty_fields;not null;default:false" json:"-"`
+
+	// BirthdayFilterMode is the account's upcoming-birthdays filter (migration
+	// 000104, issue #3441): all | include | exclude. The selected circles are
+	// the circles with Circle.BirthdayFilter set. "all" (the default) is the
+	// pre-filter behaviour. CRM-only preference; never on the Card.
+	BirthdayFilterMode string `gorm:"column:birthday_filter_mode;not null;default:all" json:"-"`
 
 	// N8 two-factor auth (migration 000024). TOTPSecretEncrypted holds the TOTP
 	// shared secret AES-256-GCM encrypted at rest (services.EncryptCredential,

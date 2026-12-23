@@ -112,6 +112,20 @@ func TestRender_LocalisedHeadings(t *testing.T) {
 	assert.Contains(t, Render(d, "de"), "Hallo", "user content stays as written")
 }
 
+func TestRender_SingularDayCounts(t *testing.T) {
+	d := Document{
+		DisplayName: "Ada",
+		Cadence:     &Cadence{IntervalDays: 1},
+		Occasions:   []Occasion{{Label: "Card", Month: 12, Day: 25, LeadDays: 1}},
+	}
+	en := Render(d, "en")
+	assert.Contains(t, en, "- Every day")
+	assert.Contains(t, en, "reminder 1 day ahead")
+	nl := Render(d, "nl")
+	assert.Contains(t, nl, "- Elke dag")
+	assert.Contains(t, nl, "herinnering 1 dag vooraf")
+}
+
 func TestRender_EveryLocaleHasEveryKey(t *testing.T) {
 	require.NoError(t, i18n.Init())
 	for _, lang := range i18n.SupportedLanguages {

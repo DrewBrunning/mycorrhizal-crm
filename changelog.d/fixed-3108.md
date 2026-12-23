@@ -1,0 +1,1 @@
+- **Keyboard focus ring on every Android card and row** ([#3108](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3108)): dashboard cards, contact, note and settings rows, checkbox, switch and radio options, photos and the login server picker now show the ring when focused with a keyboard or D-pad.

@@ -1,11 +1,17 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { silenceAppConsoleErrors } from './testSupport/consoleErrors';
 import './i18n/config';
 import { getCurrentUser } from './api/admin';
 import { type BulkOperationResult, runBulkOperation } from './api/bulkOperations';
 import { listCircles } from './api/circles';
-import { commitContactMerge, previewContactMerge } from './api/contactMerge';
+import { ApiError } from './api/client';
+import {
+  type ContactMergePreviewResponse,
+  commitContactMerge,
+  previewContactMerge,
+} from './api/contactMerge';
 import {
   type Contact,
   favoriteContact,
@@ -13,13 +19,22 @@ import {
   getContacts,
   unfavoriteContact,
 } from './api/contacts';
-import { getFieldDefinitions } from './api/fieldDefinitions';
+import { type FieldDefinition, getFieldDefinitions } from './api/fieldDefinitions';
+import {
+  createSavedContactView,
+  deleteSavedContactView,
+  listSavedContactViews,
+  renameSavedContactView,
+  type SavedContactView,
+} from './api/savedViews';
 import { searchAll } from './api/search';
 import { listTags } from './api/tags';
 import ContactsPage from './ContactsPage';
 import { AnnouncerProvider } from './context/AnnouncerContext';
 import { SnackbarProvider } from './context/SnackbarContext';
 import { DateFormatProvider } from './DateFormatProvider';
+import { expectNoA11yViolations } from './testSupport/axe';
+import { makeContact, makeSearchResult } from './testSupport/factories';
 import { UserFacingError } from './utils/userFacingError';
 
 // This codebase's vitest setup does not auto-cleanup between tests.
@@ -47,6 +62,12 @@ vi.mock('./api/fieldDefinitions', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./api/fieldDefinitions')>();
   return { ...actual, getFieldDefinitions: vi.fn() };
 });
+vi.mock('./api/savedViews', () => ({
+  listSavedContactViews: vi.fn(),
+  createSavedContactView: vi.fn(),
+  renameSavedContactView: vi.fn(),
+  deleteSavedContactView: vi.fn(),
+}));
 vi.mock('./api/admin', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./api/admin')>();
   return { ...actual, getCurrentUser: vi.fn() };
@@ -59,13 +80,7 @@ vi.mock('./api/search', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./api/search')>();
   return {
     ...actual,
-    searchAll: vi.fn(async (q: string) => ({
-      query: q,
-      resolved_relation: '',
-      contacts: [],
-      notes: [],
-      activities: [],
-    })),
+    searchAll: vi.fn(async (q: string) => makeSearchResult({ query: q })),
   };
 });
 vi.mock('./api/contactMerge', async (importOriginal) => {
@@ -89,6 +104,10 @@ beforeEach(() => {
   vi.mocked(listCircles).mockReset();
   vi.mocked(listTags).mockReset();
   vi.mocked(getFieldDefinitions).mockReset();
+  vi.mocked(listSavedContactViews).mockReset();
+  vi.mocked(createSavedContactView).mockReset();
+  vi.mocked(renameSavedContactView).mockReset();
+  vi.mocked(deleteSavedContactView).mockReset();
   vi.mocked(getCurrentUser).mockReset();
   vi.mocked(runBulkOperation).mockReset();
   vi.mocked(searchAll).mockReset();
@@ -96,8 +115,15 @@ beforeEach(() => {
   vi.mocked(commitContactMerge).mockReset();
 
   vi.mocked(getCurrentUser).mockResolvedValue({
+    id: 1,
+    email: 'fixture@example.com',
+    username: 'fixture',
+    language: 'en',
+    is_admin: false,
+    created_at: '2026-01-01T00:00:00Z',
+    updated_at: '2026-01-01T00:00:00Z',
     enabled_contact_fields: null,
-  } as never);
+  });
   vi.mocked(getContactCounts).mockResolvedValue({
     all: 0,
     favorites: 0,
@@ -106,36 +132,83 @@ beforeEach(() => {
   vi.mocked(listCircles).mockResolvedValue({
     circles: [],
     members: [],
+    total: 0,
     next_cursor: '',
     limit: 100,
-  } as never);
+  });
   vi.mocked(listTags).mockResolvedValue({
     tags: [],
     contacts: [],
+    total: 0,
     next_cursor: '',
     limit: 100,
-  } as never);
+  });
   vi.mocked(getFieldDefinitions).mockResolvedValue({
     field_definitions: [],
-  } as never);
-  vi.mocked(searchAll).mockResolvedValue({
-    query: '',
-    resolved_relation: '',
-    contacts: [],
-    notes: [],
-    activities: [],
-  } as never);
+    total: 0,
+    next_cursor: '',
+    limit: 100,
+  });
+  vi.mocked(listSavedContactViews).mockResolvedValue([]);
+  vi.mocked(searchAll).mockResolvedValue(makeSearchResult());
 });
 
 function contact(id: number, uid: string, firstname: string, isFavorite = false): Contact {
-  return {
+  // Rows assert the bare name; the fixture defaults add a nickname and the
+  // primary email/phone line, which this suite tests separately.
+  return makeContact({
     ID: id,
     uid,
     firstname,
     lastname: '',
-    archived: false,
+    nickname: undefined,
+    email: undefined,
+    phone: undefined,
     is_favorite: isFavorite,
+  });
+}
+
+function savedView(overrides: Partial<SavedContactView> = {}): SavedContactView {
+  return {
+    id: 'view-1',
+    name: 'Saved view',
+    search: '',
+    circle_id: null,
+    circle_name: null,
+    favorites: false,
+    has_contact_info: false,
+    include_archived: false,
+    sort: 'name',
+    order: 'asc',
+    created_at: '2026-01-01T00:00:00Z',
+    updated_at: '2026-01-01T00:00:00Z',
+    ...overrides,
   };
+}
+
+function circle(name: string) {
+  return { id: `circle-${name}`, created_at: '', updated_at: '', name };
+}
+
+// FieldDefinition has required wire metadata the page ignores; fill it once so
+// each test only spells out the fields it asserts on (#3510 removed `as never`).
+function fieldDefinition(
+  overrides: Partial<FieldDefinition> & Pick<FieldDefinition, 'id' | 'label' | 'key' | 'type'>,
+): FieldDefinition {
+  const base: FieldDefinition = {
+    id: '',
+    label: '',
+    key: '',
+    type: 'string',
+    target: 'contact',
+    projection: 'internal-only',
+    sensitivity: 'normal',
+    position: 0,
+    group: '',
+    created_at: '2026-01-01T00:00:00Z',
+    updated_at: '2026-01-01T00:00:00Z',
+  };
+  return { ...base, ...overrides };
 }
 
 // #211: AnnouncerProvider's live region echoes the same "N selected" text
@@ -192,6 +265,8 @@ function renderPage(initialEntry = '/contacts') {
                 }
               />
               <Route path="/contacts/:id" element={<div>CONTACT DETAIL PAGE</div>} />
+              <Route path="/network" element={<div>NETWORK PAGE</div>} />
+              <Route path="/map" element={<div>MAP PAGE</div>} />
             </Routes>
           </AnnouncerProvider>
         </SnackbarProvider>
@@ -201,7 +276,7 @@ function renderPage(initialEntry = '/contacts') {
 }
 
 test('a failed first-page fetch shows the error with a Try again, not a silently empty list (issue #1478)', async () => {
-  vi.spyOn(console, 'error').mockImplementation(() => {});
+  silenceAppConsoleErrors();
   vi.mocked(getContacts).mockRejectedValueOnce(new UserFacingError('Contacts are unavailable'));
   vi.mocked(getContacts).mockResolvedValueOnce({
     contacts: [contact(1, 'uid-1', 'Alice')],
@@ -355,7 +430,7 @@ test('changing a filter returns to page one', async () => {
   renderPage('/contacts?page=2');
   await screen.findByText('Carol');
 
-  fireEvent.click(screen.getByLabelText('Show favorites'));
+  fireEvent.click(screen.getByLabelText('Show favourites'));
 
   await waitFor(() =>
     expect(getContacts).toHaveBeenLastCalledWith(
@@ -434,9 +509,10 @@ test('a bulk tag add sends the selected VCardUIDs and nothing else', async () =>
   vi.mocked(listTags).mockResolvedValue({
     tags: [{ id: 't1', created_at: '', updated_at: '', name: 'vip' }],
     contacts: [],
+    total: 0,
     next_cursor: '',
     limit: 100,
-  } as never);
+  });
 
   renderPage();
   await screen.findByLabelText('Select Alice');
@@ -549,8 +625,13 @@ test('bulk unarchive sends the unarchive action for the selected contacts', asyn
 test('bulk Edit fields sends only the filled and cleared fields plus custom values', async () => {
   mockTwoPages();
   vi.mocked(getFieldDefinitions).mockResolvedValue({
-    field_definitions: [{ id: 'd1', label: 'Pronouns', key: 'pronouns', type: 'string' }],
-  } as never);
+    field_definitions: [
+      fieldDefinition({ id: 'd1', label: 'Pronouns', key: 'pronouns', type: 'string' }),
+    ],
+    total: 1,
+    next_cursor: '',
+    limit: 100,
+  });
   vi.mocked(runBulkOperation).mockResolvedValue({
     action: 'update_fields',
     total: 1,
@@ -563,7 +644,7 @@ test('bulk Edit fields sends only the filled and cleared fields plus custom valu
 
   fireEvent.click(screen.getByLabelText('Select Alice'));
   fireEvent.click(screen.getByText('Edit fields'));
-  fireEvent.change(await screen.findByLabelText('Organization'), {
+  fireEvent.change(await screen.findByLabelText('Organisation'), {
     target: { value: 'Acme' },
   });
   fireEvent.click(screen.getByLabelText('Clear: Job title'));
@@ -584,17 +665,26 @@ test('bulk Edit fields sends only the filled and cleared fields plus custom valu
     }),
   );
   // The dialog closes once the operation finishes.
-  await waitFor(() => expect(screen.queryByLabelText('Organization')).toBeNull());
+  await waitFor(() => expect(screen.queryByLabelText('Organisation')).toBeNull());
 });
 
 test('bulk Edit fields offers only contact custom fields, never organisation/place/pet ones (ADR 0043)', async () => {
   mockTwoPages();
   vi.mocked(getFieldDefinitions).mockResolvedValue({
     field_definitions: [
-      { id: 'd1', label: 'Pronouns', key: 'pronouns', type: 'string', target: 'contact' },
-      { id: 'd2', label: 'Account number', key: 'acct', type: 'string', target: 'organisation' },
+      fieldDefinition({ id: 'd1', label: 'Pronouns', key: 'pronouns', type: 'string' }),
+      fieldDefinition({
+        id: 'd2',
+        label: 'Account number',
+        key: 'acct',
+        type: 'string',
+        target: 'organisation',
+      }),
     ],
-  } as never);
+    total: 2,
+    next_cursor: '',
+    limit: 100,
+  });
   renderPage();
   await screen.findByLabelText('Select Alice');
   fireEvent.click(screen.getByLabelText('Select Alice'));
@@ -611,10 +701,10 @@ test('bulk Edit fields still opens when custom fields fail to load, and Cancel c
 
   fireEvent.click(screen.getByLabelText('Select Alice'));
   fireEvent.click(screen.getByText('Edit fields'));
-  expect(await screen.findByLabelText('Organization')).toBeInTheDocument();
+  expect(await screen.findByLabelText('Organisation')).toBeInTheDocument();
 
   fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-  await waitFor(() => expect(screen.queryByLabelText('Organization')).toBeNull());
+  await waitFor(() => expect(screen.queryByLabelText('Organisation')).toBeNull());
   expect(runBulkOperation).not.toHaveBeenCalled();
 });
 
@@ -650,9 +740,10 @@ test('changing the circle filter clears an in-progress selection', async () => {
   vi.mocked(listCircles).mockResolvedValue({
     circles: [{ id: 'c1', created_at: '', updated_at: '', name: 'Friends' }],
     members: [],
+    total: 1,
     next_cursor: '',
     limit: 100,
-  } as never);
+  });
 
   renderPage();
   const aliceBox = await screen.findByLabelText('Select Alice');
@@ -673,9 +764,10 @@ test('clearing the circle chip drops the filter and returns to page one', async 
   vi.mocked(listCircles).mockResolvedValue({
     circles: [{ id: 'c1', created_at: '', updated_at: '', name: 'Friends' }],
     members: [],
+    total: 1,
     next_cursor: '',
     limit: 100,
-  } as never);
+  });
   renderPage('/contacts?page=2');
   await screen.findByText('Carol');
 
@@ -963,7 +1055,7 @@ test('toggling the contact-info filter clears an in-progress selection', async (
 // the user picks the keeper). A successful merge clears the selection and
 // refetches so the dead loser row can't linger.
 
-const noConflictPreview = {
+const noConflictPreview: ContactMergePreviewResponse = {
   keep_id: 1,
   merge_id: 2,
   resolution: {
@@ -999,18 +1091,15 @@ const noConflictPreview = {
 
 test('selecting exactly two contacts and merging opens the pair-mode dialog, then refreshes and clears', async () => {
   mockTwoPages();
-  vi.mocked(previewContactMerge).mockImplementation(
-    async (keepId, mergeId) =>
-      ({
-        ...noConflictPreview,
-        keep_id: keepId,
-        merge_id: mergeId,
-      }) as never,
-  );
+  vi.mocked(previewContactMerge).mockImplementation(async (keepId, mergeId) => ({
+    ...noConflictPreview,
+    keep_id: keepId,
+    merge_id: mergeId,
+  }));
   vi.mocked(commitContactMerge).mockResolvedValue({
     message: 'merged',
     contact: {},
-  } as never);
+  });
   renderPage();
   await screen.findByLabelText('Select Alice');
 
@@ -1047,11 +1136,12 @@ test('selecting exactly two contacts and merging opens the pair-mode dialog, the
 
 test('merging a pair with the second contact as keeper names that contact', async () => {
   mockTwoPages();
-  vi.mocked(previewContactMerge).mockImplementation(
-    async (keepId, mergeId) =>
-      ({ ...noConflictPreview, keep_id: keepId, merge_id: mergeId }) as never,
-  );
-  vi.mocked(commitContactMerge).mockResolvedValue({ message: 'merged', contact: {} } as never);
+  vi.mocked(previewContactMerge).mockImplementation(async (keepId, mergeId) => ({
+    ...noConflictPreview,
+    keep_id: keepId,
+    merge_id: mergeId,
+  }));
+  vi.mocked(commitContactMerge).mockResolvedValue({ message: 'merged', contact: {} });
   renderPage();
   await screen.findByLabelText('Select Alice');
   fireEvent.click(screen.getByLabelText('Select Alice'));
@@ -1082,14 +1172,15 @@ test('merging three selected contacts picks a primary and folds the others in on
     next_cursor: '',
     limit: 50,
   });
-  vi.mocked(previewContactMerge).mockImplementation(
-    async (keepId, mergeId) =>
-      ({ ...noConflictPreview, keep_id: keepId, merge_id: mergeId }) as never,
-  );
+  vi.mocked(previewContactMerge).mockImplementation(async (keepId, mergeId) => ({
+    ...noConflictPreview,
+    keep_id: keepId,
+    merge_id: mergeId,
+  }));
   vi.mocked(commitContactMerge).mockResolvedValue({
     message: 'merged',
     contact: {},
-  } as never);
+  });
   renderPage();
   await screen.findByLabelText('Select Alice');
 
@@ -1220,9 +1311,9 @@ test('renders a filled star for a favorite and an outline star otherwise', async
   await screen.findByLabelText('Select Alice');
   // The star buttons carry the per-contact aria-labels.
   const aliceStar = screen.getByRole('button', {
-    name: 'Unmark Alice as favorite',
+    name: 'Unmark Alice as favourite',
   });
-  const bobStar = screen.getByRole('button', { name: 'Mark Bob as favorite' });
+  const bobStar = screen.getByRole('button', { name: 'Mark Bob as favourite' });
   expect(aliceStar).toBeInTheDocument();
   expect(bobStar).toBeInTheDocument();
   // #2536: the row's name is data; the marker is the e2e scan's contract.
@@ -1246,12 +1337,12 @@ test('clicking the star on a non-favorite POSTs to favorite and fills the star',
   renderPage();
 
   await screen.findByLabelText('Select Alice');
-  const star = screen.getByRole('button', { name: 'Mark Alice as favorite' });
+  const star = screen.getByRole('button', { name: 'Mark Alice as favourite' });
   fireEvent.click(star);
 
   expect(favoriteContact).toHaveBeenCalledWith(1);
   await waitFor(() =>
-    expect(screen.getByRole('button', { name: 'Unmark Alice as favorite' })).toBeInTheDocument(),
+    expect(screen.getByRole('button', { name: 'Unmark Alice as favourite' })).toBeInTheDocument(),
   );
 });
 
@@ -1272,12 +1363,12 @@ test('clicking the star on a favorite POSTs to unfavorite and empties the star',
   renderPage();
 
   await screen.findByLabelText('Select Alice');
-  const star = screen.getByRole('button', { name: 'Unmark Alice as favorite' });
+  const star = screen.getByRole('button', { name: 'Unmark Alice as favourite' });
   fireEvent.click(star);
 
   expect(unfavoriteContact).toHaveBeenCalledWith(1);
   await waitFor(() =>
-    expect(screen.getByRole('button', { name: 'Mark Alice as favorite' })).toBeInTheDocument(),
+    expect(screen.getByRole('button', { name: 'Mark Alice as favourite' })).toBeInTheDocument(),
   );
 });
 
@@ -1301,12 +1392,12 @@ test('a failed favorite toggle rolls back the optimistic star and refetches', as
     limit: 10,
   });
 
-  fireEvent.click(screen.getByRole('button', { name: 'Mark Alice as favorite' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Mark Alice as favourite' }));
 
-  await waitFor(() => expect(alertSpy).toHaveBeenCalledWith('Failed to update favorite'));
+  await waitFor(() => expect(alertSpy).toHaveBeenCalledWith('Failed to update favourite'));
   // Rolled back to the non-favorite star, not left on the optimistic "filled" state.
   await waitFor(() =>
-    expect(screen.getByRole('button', { name: 'Mark Alice as favorite' })).toBeInTheDocument(),
+    expect(screen.getByRole('button', { name: 'Mark Alice as favourite' })).toBeInTheDocument(),
   );
   expect(vi.mocked(getContacts).mock.calls.length).toBeGreaterThanOrEqual(2);
   alertSpy.mockRestore();
@@ -1329,7 +1420,7 @@ test('clicking the star does not navigate to the contact detail page', async () 
   renderPage();
 
   await screen.findByLabelText('Select Alice');
-  fireEvent.click(screen.getByRole('button', { name: 'Mark Alice as favorite' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Mark Alice as favourite' }));
 
   // The star click must stopPropagation: the row's card navigation must not fire.
   expect(screen.queryByText('CONTACT DETAIL PAGE')).not.toBeInTheDocument();
@@ -1342,9 +1433,9 @@ test('toggling the favorites switch refetches with favorites: true', async () =>
     limit: 10,
   });
   renderPage();
-  await screen.findByText('Show favorites');
+  await screen.findByText('Show favourites');
 
-  const favoritesSwitch = screen.getByLabelText('Show favorites');
+  const favoritesSwitch = screen.getByLabelText('Show favourites');
   expect(favoritesSwitch).not.toBeChecked();
   fireEvent.click(favoritesSwitch);
 
@@ -1375,15 +1466,17 @@ function setPhoneViewport(phone: boolean) {
 afterEach(() => {
   // @ts-expect-error -- restore jsdom's "no matchMedia" default
   delete window.matchMedia;
+  vi.restoreAllMocks();
 });
 
 test('rows carry the primary email · phone line and tag chips (rendered from md up)', async () => {
   vi.mocked(listTags).mockResolvedValue({
     tags: [{ id: 't1', name: 'Climbing', created_at: '', updated_at: '' }],
     contacts: [{ id: 1, tag_id: 't1', contact_vcard_uid: 'uid-1' }],
+    total: 1,
     next_cursor: '',
     limit: 100,
-  } as never);
+  });
   vi.mocked(getContacts).mockResolvedValue({
     contacts: [
       {
@@ -1432,7 +1525,7 @@ test('phones: filters collapse behind one button, Import/Review move to an overf
   fireEvent.click(screen.getByRole('button', { name: 'Filters' }));
   const dialog = await screen.findByRole('dialog', { name: 'Filters' });
   expect(within(dialog).getByLabelText('Show archived')).toBeInTheDocument();
-  expect(within(dialog).getByLabelText('Show favorites')).toBeInTheDocument();
+  expect(within(dialog).getByLabelText('Show favourites')).toBeInTheDocument();
   fireEvent.click(within(dialog).getByLabelText('Only with contact info'));
   await waitFor(() =>
     expect(getContacts).toHaveBeenCalledWith(expect.objectContaining({ hasContactInfo: true })),
@@ -1487,7 +1580,7 @@ function mockNoContacts() {
     next_cursor: '',
     limit: 50,
     total: 0,
-  } as never);
+  });
 }
 
 test('an empty account explains the page and its button opens the add dialog', async () => {
@@ -1512,16 +1605,7 @@ test('phones: the empty-state button is a 44px touch target', async () => {
 
 test('a search with no matches shows the no-results line, not the empty state', async () => {
   mockNoContacts();
-  vi.mocked(searchAll).mockImplementation(
-    async (q: string) =>
-      ({
-        query: q,
-        resolved_relation: '',
-        contacts: [],
-        notes: [],
-        activities: [],
-      }) as never,
-  );
+  vi.mocked(searchAll).mockImplementation(async (q: string) => makeSearchResult({ query: q }));
   renderPage('/contacts?search=zz');
 
   await waitFor(() => expect(screen.getByText('No results for "zz".')).toBeInTheDocument());
@@ -1549,7 +1633,7 @@ test("an account holding only the user's own card still shows the empty state be
     next_cursor: '',
     limit: 50,
     total: 1,
-  } as never);
+  });
   renderPage();
 
   const empty = await screen.findByTestId('contacts-empty');
@@ -1568,7 +1652,7 @@ test('one contact that is not the own card shows no empty state', async () => {
     next_cursor: '',
     limit: 50,
     total: 1,
-  } as never);
+  });
   renderPage();
 
   await screen.findByLabelText('Select Ada');
@@ -1603,6 +1687,52 @@ test('wider screens: Add/Import/Review render in the page header, filters stay w
   expect(closestSticky(screen.getByLabelText('Only with contact info'))).toBe(sticky);
 });
 
+// #3844: List / Network / Map are views over the same contacts. The switcher
+// lives in the #3048 page-header slot (not above the header), each view is a
+// router link, and only the current view carries aria-current="page".
+test('the page-header view switcher links List, Network and Map with List current', async () => {
+  mockTwoPages();
+  renderPage();
+  await screen.findByLabelText('Select Alice');
+
+  const header = screen.getByTestId('page-header');
+  const group = within(header).getByRole('group', { name: 'People views' });
+  const list = within(group).getByRole('link', { name: 'List' });
+  const network = within(group).getByRole('link', { name: 'Network' });
+  const map = within(group).getByRole('link', { name: 'Map' });
+  expect(list).toHaveAttribute('href', '/contacts');
+  expect(list).toHaveAttribute('aria-current', 'page');
+  expect(network).toHaveAttribute('href', '/network');
+  expect(network).not.toHaveAttribute('aria-current');
+  expect(map).toHaveAttribute('href', '/map');
+  expect(map).not.toHaveAttribute('aria-current');
+  for (const link of [list, network, map]) {
+    // These are links, not toggle buttons with a second selection state.
+    expect(link).not.toHaveAttribute('aria-pressed');
+  }
+  expect(within(group).getAllByRole('link')).toHaveLength(3);
+
+  await expectNoA11yViolations();
+});
+
+test('choosing Network from Contacts navigates to /network', async () => {
+  mockTwoPages();
+  renderPage();
+  await screen.findByLabelText('Select Alice');
+
+  fireEvent.click(screen.getByRole('link', { name: 'Network' }));
+  expect(await screen.findByText('NETWORK PAGE')).toBeInTheDocument();
+});
+
+test('choosing Map from Contacts navigates to /map', async () => {
+  mockTwoPages();
+  renderPage();
+  await screen.findByLabelText('Select Alice');
+
+  fireEvent.click(screen.getByRole('link', { name: 'Map' }));
+  expect(await screen.findByText('MAP PAGE')).toBeInTheDocument();
+});
+
 // --- Issue #3255: count-bearing quick-filter pills -------------------------
 
 test('count pills show the three totals and toggle the existing filter state', async () => {
@@ -1623,7 +1753,7 @@ test('count pills show the three totals and toggle the existing filter state', a
 
   const all = await screen.findByRole('button', { name: 'All 2' });
   expect(all).toHaveAttribute('aria-pressed', 'true');
-  expect(screen.getByRole('button', { name: 'Favorites 1' })).toHaveAttribute(
+  expect(screen.getByRole('button', { name: 'Favourites 1' })).toHaveAttribute(
     'aria-pressed',
     'false',
   );
@@ -1632,14 +1762,14 @@ test('count pills show the three totals and toggle the existing filter state', a
     'false',
   );
 
-  fireEvent.click(screen.getByRole('button', { name: 'Favorites 1' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Favourites 1' }));
   await waitFor(() =>
     expect(screen.getByTestId('location-search').textContent).toContain('favorites=true'),
   );
   expect(getContacts).toHaveBeenLastCalledWith(
     expect.objectContaining({ favorites: true, offset: 0 }),
   );
-  expect(screen.getByRole('button', { name: 'Favorites 1' })).toHaveAttribute(
+  expect(screen.getByRole('button', { name: 'Favourites 1' })).toHaveAttribute(
     'aria-pressed',
     'true',
   );
@@ -1671,7 +1801,7 @@ test('a zero-count pill is disabled and still shows 0', async () => {
 
   renderPage();
   await screen.findByText('Alice');
-  const favorites = await screen.findByRole('button', { name: 'Favorites 0' });
+  const favorites = await screen.findByRole('button', { name: 'Favourites 0' });
   expect(favorites).toBeDisabled();
 });
 
@@ -1700,17 +1830,17 @@ test('favoriting a row refetches the counts', async () => {
     total: 1,
   });
   vi.mocked(getContactCounts).mockResolvedValue({ all: 1, favorites: 0, has_contact_info: 1 });
-  vi.mocked(favoriteContact).mockResolvedValue(contact(1, 'uid-1', 'Alice', true) as never);
+  vi.mocked(favoriteContact).mockResolvedValue(contact(1, 'uid-1', 'Alice', true));
 
   renderPage();
   await screen.findByText('Alice');
   await waitFor(() => expect(getContactCounts).toHaveBeenCalledTimes(1));
 
-  fireEvent.click(screen.getByRole('button', { name: 'Mark Alice as favorite' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Mark Alice as favourite' }));
   await waitFor(() => expect(getContactCounts).toHaveBeenCalledTimes(2));
 });
 
-test('phones: the page header carries no actions (FAB + overflow menu instead)', async () => {
+test('phones: the page header carries the view switcher but not the desktop action buttons (FAB + overflow menu instead)', async () => {
   setPhoneViewport(true);
   mockTwoPages();
   renderPage();
@@ -1718,5 +1848,351 @@ test('phones: the page header carries no actions (FAB + overflow menu instead)',
   expect(
     within(screen.getByTestId('page-header')).getByRole('heading', { level: 1 }),
   ).toBeInTheDocument();
-  expect(screen.queryByTestId('page-header-actions')).toBeNull();
+  const actions = screen.getByTestId('page-header-actions');
+  expect(within(actions).getByRole('group', { name: 'People views' })).toBeInTheDocument();
+  for (const name of ['Add Contact', 'Import', 'Review duplicates']) {
+    expect(within(actions).queryByRole('button', { name })).toBeNull();
+  }
+});
+
+// --- Issue #3835: saved contact-list views -----------------------------------
+
+function mockFamilyCircle() {
+  vi.mocked(listCircles).mockResolvedValue({
+    circles: [circle('Family')],
+    members: [],
+    total: 1,
+    next_cursor: '',
+    limit: 100,
+  });
+}
+
+const familyView = () =>
+  savedView({
+    id: 'view-family',
+    name: 'Close family',
+    circle_id: 'circle-Family',
+    circle_name: 'Family',
+    favorites: true,
+    sort: 'updated_at',
+    order: 'desc',
+  });
+
+const locationSearch = () => screen.getByTestId('location-search').textContent ?? '';
+const chip = (name: string) => screen.getByRole('button', { name });
+const saveViewButton = () => screen.getByRole('button', { name: 'Save view' });
+const menuButton = (name: string) => screen.getByRole('button', { name: `Actions for ${name}` });
+
+async function chooseMenuItem(view: string, item: string) {
+  menuButton(view).focus();
+  fireEvent.click(menuButton(view));
+  fireEvent.click(await screen.findByRole('menuitem', { name: item }));
+  return screen.findByRole('dialog');
+}
+
+const dialogGone = () =>
+  waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+test('saves circle, favourites and sort, then applying the view restores them on page 1 with one request (TC11)', async () => {
+  mockTwoPages();
+  mockFamilyCircle();
+  vi.mocked(createSavedContactView).mockResolvedValue(familyView());
+
+  renderPage('/contacts?favorites=true&sort=updated_at&order=desc');
+  await screen.findByLabelText('Select Alice');
+  fireEvent.mouseDown(screen.getByLabelText('Filter by Circle'));
+  fireEvent.click(await screen.findByRole('option', { name: 'Family' }));
+
+  fireEvent.click(saveViewButton());
+  const dialog = await screen.findByRole('dialog');
+  const nameInput = within(dialog).getByLabelText('View name');
+  fireEvent.change(nameInput, { target: { value: '  Close family ' } });
+  fireEvent.keyDown(nameInput, { key: 'Enter' });
+  await dialogGone();
+  expect(createSavedContactView).toHaveBeenCalledWith({
+    name: 'Close family',
+    search: '',
+    circle_id: 'circle-Family',
+    favorites: true,
+    has_contact_info: false,
+    include_archived: false,
+    sort: 'updated_at',
+    order: 'desc',
+  });
+  expect(chip('Close family')).toHaveAttribute('aria-pressed', 'true');
+
+  // Clear the filters and move to page 2.
+  fireEvent.mouseDown(screen.getByLabelText('Filter by Circle'));
+  fireEvent.click(await screen.findByRole('option', { name: 'All Circles' }));
+  fireEvent.click(screen.getByLabelText('Show favourites'));
+  fireEvent.mouseDown(screen.getByLabelText('Sort'));
+  fireEvent.click(await screen.findByRole('option', { name: 'Name (A–Z)' }));
+  fireEvent.click(await screen.findByRole('button', { name: /next page/i }));
+  await screen.findByLabelText('Select Carol');
+  expect(chip('Close family')).toHaveAttribute('aria-pressed', 'false');
+
+  vi.mocked(getContacts).mockClear();
+  fireEvent.click(chip('Close family'));
+  await screen.findByLabelText('Select Alice');
+
+  expect(getContacts).toHaveBeenCalledTimes(1);
+  expect(getContacts).toHaveBeenCalledWith(
+    expect.objectContaining({
+      circle: 'Family',
+      favorites: true,
+      sort: 'updated_at',
+      order: 'desc',
+      offset: 0,
+    }),
+  );
+  expect(locationSearch()).not.toContain('page=');
+  expect(chip('Close family')).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('applying a view without search or archived clears both (TC12)', async () => {
+  mockTwoPages();
+  vi.mocked(listSavedContactViews).mockResolvedValue([
+    savedView({ id: 'v', name: 'Only stars', favorites: true }),
+  ]);
+  renderPage('/contacts?search=ada');
+  await screen.findByRole('button', { name: 'Only stars' });
+  fireEvent.click(screen.getByLabelText('Show archived'));
+
+  vi.mocked(getContacts).mockClear();
+  fireEvent.click(chip('Only stars'));
+
+  await waitFor(() => expect(locationSearch()).toContain('favorites=true'));
+  expect(locationSearch()).not.toContain('search=');
+  expect(screen.getByLabelText('Show archived')).not.toBeChecked();
+  expect(screen.getByRole('textbox', { name: /search/i })).toHaveValue('');
+  expect(getContacts).toHaveBeenCalledTimes(1);
+  expect(getContacts).toHaveBeenCalledWith(
+    expect.objectContaining({ search: '', includeArchived: false, favorites: true }),
+  );
+});
+
+test('a search still being typed does not override the applied view', async () => {
+  mockTwoPages();
+  vi.mocked(listSavedContactViews).mockResolvedValue([
+    savedView({
+      id: 'v',
+      name: 'Archived Ada',
+      search: 'ada',
+      has_contact_info: true,
+      include_archived: true,
+      order: 'desc',
+    }),
+  ]);
+  renderPage();
+  await screen.findByRole('button', { name: 'Archived Ada' });
+  const searchBox = screen.getByRole('textbox', { name: /search/i });
+  fireEvent.change(searchBox, { target: { value: 'zzz' } });
+  fireEvent.click(chip('Archived Ada'));
+
+  // Let the 300ms search debounce run.
+  await act(() => new Promise((resolve) => setTimeout(resolve, 400)));
+  expect(searchBox).toHaveValue('ada');
+  expect(locationSearch()).toContain('search=ada');
+  expect(locationSearch()).toContain('has_contact_info=true');
+  expect(screen.getByLabelText('Show archived')).toBeChecked();
+  expect(chip('Archived Ada')).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('Save view is disabled with no filter and the default sort (TC13)', async () => {
+  mockTwoPages();
+  renderPage();
+  await screen.findByLabelText('Select Alice');
+  expect(saveViewButton()).toBeDisabled();
+  fireEvent.click(screen.getByLabelText('Show favourites'));
+  expect(saveViewButton()).toBeEnabled();
+});
+
+test.each([
+  '/contacts?sort=updated_at&order=asc',
+  '/contacts?order=desc',
+  '/contacts?has_contact_info=true',
+  '/contacts?search=ada',
+])('Save view is enabled for %s', async (url) => {
+  mockTwoPages();
+  renderPage(url);
+  await screen.findByLabelText('Select Alice');
+  expect(saveViewButton()).toBeEnabled();
+});
+
+test('a view whose circle no longer exists applies the rest and says so (TC14)', async () => {
+  mockTwoPages();
+  mockFamilyCircle();
+  vi.mocked(listSavedContactViews).mockResolvedValue([{ ...familyView(), circle_name: null }]);
+  renderPage();
+  fireEvent.click(await screen.findByRole('button', { name: 'Close family' }));
+
+  expect(await screen.findByTestId('saved-view-notice')).toHaveTextContent(
+    'The circle in this view no longer exists, so it was left out.',
+  );
+  await waitFor(() =>
+    expect(getContacts).toHaveBeenLastCalledWith(
+      expect.objectContaining({ circle: '', favorites: true, sort: 'updated_at', order: 'desc' }),
+    ),
+  );
+  expect(screen.queryByTestId('contacts-error')).not.toBeInTheDocument();
+  // The filters do not match the view exactly: its circle is missing.
+  expect(chip('Close family')).toHaveAttribute('aria-pressed', 'false');
+});
+
+test('a failed circles request does not claim the circle is gone, and saving waits for it', async () => {
+  silenceAppConsoleErrors();
+  mockTwoPages();
+  vi.mocked(listCircles).mockRejectedValue(new Error('circles down'));
+  vi.mocked(listSavedContactViews).mockResolvedValue([familyView()]);
+  renderPage();
+  fireEvent.click(await screen.findByRole('button', { name: 'Close family' }));
+
+  await waitFor(() =>
+    expect(getContacts).toHaveBeenLastCalledWith(expect.objectContaining({ circle: 'Family' })),
+  );
+  expect(screen.queryByTestId('saved-view-notice')).not.toBeInTheDocument();
+  expect(screen.getByLabelText('Filter by Circle')).toHaveTextContent('Family');
+  expect(chip('Close family')).toHaveAttribute('aria-pressed', 'true');
+  // Without the circle list there is no ID to store.
+  expect(saveViewButton()).toBeDisabled();
+});
+
+test('rename and delete keep the current filters and hand focus on (TC15)', async () => {
+  mockTwoPages();
+  vi.mocked(listSavedContactViews).mockResolvedValue([
+    savedView({ id: 'a', name: 'Alpha' }),
+    savedView({ id: 'b', name: 'Beta' }),
+  ]);
+  vi.mocked(renameSavedContactView).mockResolvedValue(savedView({ id: 'a', name: 'Aardvark' }));
+  vi.mocked(deleteSavedContactView).mockResolvedValue(undefined);
+  renderPage('/contacts?favorites=true');
+  await screen.findByRole('button', { name: 'Alpha' });
+
+  let dialog = await chooseMenuItem('Alpha', 'Rename');
+  const input = within(dialog).getByLabelText('View name');
+  expect(input).toHaveValue('Alpha');
+  fireEvent.change(input, { target: { value: 'Aardvark' } });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+  await dialogGone();
+  expect(renameSavedContactView).toHaveBeenCalledWith('a', 'Aardvark');
+  expect(screen.queryByRole('button', { name: 'Alpha' })).not.toBeInTheDocument();
+  await waitFor(() => expect(menuButton('Aardvark')).toHaveFocus());
+
+  dialog = await chooseMenuItem('Aardvark', 'Delete');
+  expect(dialog).toHaveTextContent('Aardvark');
+  expect(deleteSavedContactView).not.toHaveBeenCalled();
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Delete' }));
+  await waitFor(() =>
+    expect(screen.queryByRole('button', { name: 'Aardvark' })).not.toBeInTheDocument(),
+  );
+  expect(deleteSavedContactView).toHaveBeenCalledWith('a');
+  await waitFor(() => expect(menuButton('Beta')).toHaveFocus());
+  expect(locationSearch()).toBe('?favorites=true');
+
+  dialog = await chooseMenuItem('Beta', 'Delete');
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Delete' }));
+  await waitFor(() =>
+    expect(screen.queryByRole('button', { name: 'Beta' })).not.toBeInTheDocument(),
+  );
+  await waitFor(() => expect(screen.getByText('Saved views')).toHaveFocus());
+});
+
+test('cancelling rename, delete or save changes nothing and returns focus', async () => {
+  mockTwoPages();
+  vi.mocked(listSavedContactViews).mockResolvedValue([savedView({ id: 'a', name: 'Alpha' })]);
+  renderPage('/contacts?favorites=true');
+  await screen.findByRole('button', { name: 'Alpha' });
+
+  for (const item of ['Rename', 'Delete']) {
+    const dialog = await chooseMenuItem('Alpha', item);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await dialogGone();
+    await waitFor(() => expect(menuButton('Alpha')).toHaveFocus());
+  }
+
+  saveViewButton().focus();
+  fireEvent.click(saveViewButton());
+  const dialog = await screen.findByRole('dialog');
+  fireEvent.change(within(dialog).getByLabelText('View name'), { target: { value: 'No' } });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+  await dialogGone();
+  await waitFor(() => expect(saveViewButton()).toHaveFocus());
+
+  expect(renameSavedContactView).not.toHaveBeenCalled();
+  expect(deleteSavedContactView).not.toHaveBeenCalled();
+  expect(createSavedContactView).not.toHaveBeenCalled();
+});
+
+test('changing the sort after applying a view deselects its chip (TC16)', async () => {
+  mockTwoPages();
+  mockFamilyCircle();
+  vi.mocked(listSavedContactViews).mockResolvedValue([familyView()]);
+  renderPage();
+  fireEvent.click(await screen.findByRole('button', { name: 'Close family' }));
+  await waitFor(() => expect(chip('Close family')).toHaveAttribute('aria-pressed', 'true'));
+
+  fireEvent.mouseDown(screen.getByLabelText('Sort'));
+  fireEvent.click(await screen.findByRole('option', { name: 'Name (A–Z)' }));
+  await waitFor(() => expect(chip('Close family')).toHaveAttribute('aria-pressed', 'false'));
+});
+
+test('a failed views request leaves the contact list working (TC17)', async () => {
+  mockTwoPages();
+  vi.mocked(listSavedContactViews).mockRejectedValue(new Error('views down'));
+  renderPage();
+  await screen.findByLabelText('Select Alice');
+  expect(screen.queryByText('views down')).not.toBeInTheDocument();
+
+  fireEvent.click(screen.getByLabelText('Show favourites'));
+  await waitFor(() =>
+    expect(getContacts).toHaveBeenLastCalledWith(expect.objectContaining({ favorites: true })),
+  );
+  expect(saveViewButton()).toBeEnabled();
+});
+
+test('a duplicate saved-view name shows the translated server reason in the dialog', async () => {
+  mockTwoPages();
+  vi.mocked(createSavedContactView).mockRejectedValue(
+    new ApiError(
+      'Saved view already exists',
+      'ALREADY_EXISTS',
+      409,
+      undefined,
+      undefined,
+      'contact_saved_view_already_exists',
+    ),
+  );
+  renderPage('/contacts?favorites=true');
+  await screen.findByLabelText('Select Alice');
+  fireEvent.click(saveViewButton());
+  const dialog = await screen.findByRole('dialog');
+  fireEvent.change(within(dialog).getByLabelText('View name'), { target: { value: 'Taken' } });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+
+  expect(await within(dialog).findByText('Saved view already exists')).toBeInTheDocument();
+  await expectNoA11yViolations(dialog);
+});
+
+test('a failed saved-view delete reports the error and keeps the view', async () => {
+  mockTwoPages();
+  vi.mocked(listSavedContactViews).mockResolvedValue([savedView({ id: 'a', name: 'Keep me' })]);
+  vi.mocked(deleteSavedContactView).mockRejectedValue(new Error('server down'));
+  renderPage();
+  await screen.findByRole('button', { name: 'Keep me' });
+
+  const dialog = await chooseMenuItem('Keep me', 'Delete');
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Delete' }));
+
+  expect(await screen.findByText("Couldn't delete view")).toBeInTheDocument();
+  await dialogGone();
+  expect(chip('Keep me')).toBeInTheDocument();
+  await waitFor(() => expect(menuButton('Keep me')).toHaveFocus());
+});
+
+test('the saved views bar has no axe violations', async () => {
+  mockTwoPages();
+  vi.mocked(listSavedContactViews).mockResolvedValue([savedView({ id: 'a', name: 'Alpha' })]);
+  renderPage();
+  await screen.findByRole('button', { name: 'Alpha' });
+  await expectNoA11yViolations(screen.getByRole('region', { name: 'Saved views' }));
 });

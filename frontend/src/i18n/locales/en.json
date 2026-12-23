@@ -101,7 +101,8 @@
     "households": "Households",
     "circlesTags": "Circles & Tags",
     "profile": "Settings",
-    "settingsSubpages": "Settings sub-pages",
+    "sharing": "Sharing",
+    "subpages": "{{name}} sub-pages",
     "users": "Users",
     "data": "Data",
     "shares": "Shares",
@@ -120,6 +121,16 @@
     "sharedByMe": "Shared by me",
     "sharedPendingBadge_one": "{{count}} share waiting for your answer",
     "sharedPendingBadge_other": "{{count}} shares waiting for your answer"
+  },
+  "peopleViews": {
+    "label": "People views",
+    "list": "List"
+  },
+  "groupViews": {
+    "label": "Group views",
+    "circles": "Circles",
+    "tags": "Tags",
+    "households": "Households"
   },
   "household": {
     "title": "Households",
@@ -173,17 +184,46 @@
     "dismissSuggestion": "Dismiss",
     "suggestionAccepted": "Household created from the suggestion",
     "suggestionDismissed": "Suggestion dismissed",
-    "addressSuggestionsAvailable": "New address suggestions are available — review them under Settings → Data.",
+    "addressSuggestionsAvailable": "New address suggestions are available — review them under Data.",
     "address": "Address",
     "livesAt": "Lives at",
     "yourRole": "Role: {{role}}",
-    "alsoHere": "Also here:"
+    "alsoHere": "Also here:",
+    "applyAddress": {
+      "button": "Apply address to members",
+      "title": "Apply address to members",
+      "modeLabel": "Mode",
+      "modes": {
+        "fill_empty": "Fill empty home addresses",
+        "replace_home": "Replace home addresses"
+      },
+      "outcomes": {
+        "added": "Added",
+        "replaced": "Replaced",
+        "unchanged": "Unchanged",
+        "skipped_has_home": "Has a home address (skipped)",
+        "skipped_stale": "Contact changed (skipped)",
+        "skipped_not_current": "Not a current member (skipped)",
+        "skipped_pet": "Pet (skipped)",
+        "failed": "Failed"
+      },
+      "preview": {
+        "added": "Will add",
+        "replaced": "Will replace"
+      },
+      "previousAddress": "Previous address: {{address}}",
+      "sensitiveWarning": "This address matches a private or secret address on: {{members}}",
+      "sensitiveCheckbox": "I understand this address may come from a private or secret contact",
+      "apply": "Apply",
+      "applying": "Applying…",
+      "previewReady": "Preview ready",
+      "finished": "Finished applying",
+      "saveFirst": "Save your changes before applying the address"
+    }
   },
   "circlesTags": {
     "title": "Circles & Tags",
     "description": "Manage the circles and tags used to group contacts. Renaming or deleting one here applies everywhere it's used.",
-    "tabCircles": "Circles",
-    "tabTags": "Tags",
     "newCirclePlaceholder": "New circle name…",
     "newTagPlaceholder": "New tag name…",
     "add": "Add",
@@ -237,9 +277,10 @@
     "title": "Dashboard",
     "upcomingBirthdays": "Upcoming Birthdays",
     "randomContacts": "Stay in Touch",
-    "favorites": "Favorites",
-    "favoritesInfo": "Your favorite-marked contacts — a quick-access list beside the random suggestion.",
-    "noFavorites": "No favorites yet. Favorites keep the people you check in with most one click away — star someone in Contacts or on their page.",
+    "favorites": "Favourites",
+    "favoritesInfo": "Your favourite-marked contacts — a quick-access list beside the random suggestion.",
+    "addActivityFor": "Add activity for {{name}}",
+    "noFavorites": "No favourites yet. Favourites keep the people you check in with most one click away — star someone in Contacts or on their page.",
     "upcomingReminders": "Upcoming Reminders",
     "noBirthdays": "No birthdays in the next two weeks. Birthdays come from your contacts — add one on a contact's page to see it here as it comes up.",
     "noContacts": "No contacts available",
@@ -247,13 +288,14 @@
     "yearsOld": "({{age}} years old)",
     "turnsAge": "(turns {{age}})",
     "birthdaysInfo": "Shows birthdays for at least the next two weeks.",
+    "petBirthday": "Pet",
     "remindersInfo": "Shows at least all reminders due up to and including today. Reminders will stay visible until they are marked as completed.",
     "stayInTouchInfo": "Shows five random contacts to help you stay connected. The list is refreshed on every page reload.",
     "showingOf": "Showing {{shown}} of {{total}}",
     "summaryPeople_one": "{{count}} person",
     "summaryPeople_other": "{{count}} people",
-    "summaryFavorites_one": "{{count}} favorite",
-    "summaryFavorites_other": "{{count}} favorites",
+    "summaryFavorites_one": "{{count}} favourite",
+    "summaryFavorites_other": "{{count}} favourites",
     "summaryDueWeek_one": "{{count}} reminder this week",
     "summaryDueWeek_other": "{{count}} reminders this week",
     "dueToday": "Due today",
@@ -286,10 +328,17 @@
     "passkeyFailed": "Passkey sign-in failed. Please try again or enter a code.",
     "passkeyLogin": "Sign in with a passkey",
     "passkeyLoginCancelled": "Passkey sign-in was cancelled. You can try again or use your password.",
-    "passkeyLoginFailed": "Passkey sign-in failed. Try again or use your password.",
+    "passkeyLoginFailed": "Passkey sign-in failed. Please try again or use your password.",
     "tooManyAttempts": "Too many failed attempts. Please try again later.",
     "passkeyStartFailed": "Unable to start passkey sign-in.",
-    "passkeyVerifyFailed": "Passkey could not be verified."
+    "passkeyVerifyFailed": "Passkey could not be verified.",
+    "oidcDenied": "SSO sign-in was cancelled or denied.",
+    "oidcNoAccount": "No account found for your SSO identity. Contact your administrator.",
+    "oidcNoEmail": "Your SSO provider did not return an email address. Ask your administrator to grant the 'email' scope.",
+    "oidcError": "An error occurred during SSO sign-in. Please try again.",
+    "oidcLinkRequiresSignIn": "An account with this email already exists and is protected by two-factor authentication. Sign in with your password or passkey instead.",
+    "oidcSecondFactorRequired": "This account uses two-factor authentication. Sign in with your password and code, or with a passkey.",
+    "oidcSecondFactorDescription": "You signed in with SSO. Your account also uses two-factor authentication: enter the 6-digit code from your authenticator app, or one of your recovery codes."
   },
   "sessionExpired": {
     "bannerMessage": "Your session has expired.",
@@ -433,18 +482,18 @@
       "success": "Contact created successfully!"
     },
     "showArchived": "Show archived",
-    "showFavorites": "Show favorites",
-    "favoriteContact": "Mark {{name}} as favorite",
-    "unfavoriteContact": "Unmark {{name}} as favorite",
-    "favoriteError": "Failed to update favorite",
+    "showFavorites": "Show favourites",
+    "favoriteContact": "Mark {{name}} as favourite",
+    "unfavoriteContact": "Unmark {{name}} as favourite",
+    "favoriteError": "Failed to update favourite",
     "onlyWithContactInfo": "Only with contact info",
     "countPill": {
       "all": "All",
       "all_one": "All {{count}}",
       "all_other": "All {{count}}",
-      "favorites": "Favorites",
-      "favorites_one": "Favorites {{count}}",
-      "favorites_other": "Favorites {{count}}",
+      "favorites": "Favourites",
+      "favorites_one": "Favourites {{count}}",
+      "favorites_other": "Favourites {{count}}",
       "hasContactInfo": "Has contact info",
       "hasContactInfo_one": "Has contact info {{count}}",
       "hasContactInfo_other": "Has contact info {{count}}"
@@ -556,7 +605,8 @@
           "phone": "phone",
           "address": "address",
           "url": "website",
-          "impp": "IM"
+          "impp": "IM",
+          "online_service": "Online profile"
         },
         "allResolved": "All conflicts resolved — review the decisions below.",
         "fixRow": "Fix this row",
@@ -621,7 +671,7 @@
     "prefix": "Prefix",
     "middleName": "Middle Name",
     "suffix": "Suffix",
-    "organization": "Organization",
+    "organization": "Organisation",
     "department": "Department",
     "jobTitle": "Job Title",
     "role": "Role",
@@ -657,10 +707,12 @@
     "onlineServices": {
       "service": "Service",
       "uri": "URI",
-      "impp": "Address",
       "user": "Username",
       "contexts": "Contexts",
-      "label": "Label"
+      "label": "Label",
+      "linksTo": "Links to {{url}}",
+      "uriTreatedAsHandle": "Treated as a {{service}} username",
+      "uriNotLink": "Not a link. Pick a service so this row is tappable, or enter a full URL."
     },
     "speakToAs": {
       "pronouns": "Pronouns",
@@ -708,7 +760,7 @@
     "cardKind": {
       "individual": "Individual",
       "group": "Group",
-      "org": "Organization",
+      "org": "Organisation",
       "location": "Location",
       "application": "Application",
       "device": "Device"
@@ -763,7 +815,22 @@
       "sensitivityHelpSecret": "Same as Private, for addresses you want treated with the most care. Kept on your own map and backups; withheld from sync, exports, shares and MCP unless explicitly included.",
       "sensitivityIndicator": "Private or secret address: withheld from sync, exports, shares and MCP"
     },
-    "reviewDuplicates": "Review duplicates"
+    "reviewDuplicates": "Review duplicates",
+    "savedViews": {
+      "label": "Saved views",
+      "saveCurrent": "Save view",
+      "nameLabel": "View name",
+      "save": "Save",
+      "renameTitle": "Rename view",
+      "actionsFor": "Actions for {{name}}",
+      "rename": "Rename",
+      "delete": "Delete",
+      "saveFailed": "Couldn't save view",
+      "deleteFailed": "Couldn't delete view",
+      "missingCircle": "The circle in this view no longer exists, so it was left out.",
+      "deleteTitle": "Delete view",
+      "deleteConfirm": "Delete the saved view \"{{name}}\"? Your contacts are not affected."
+    }
   },
   "timeline": {
     "reminderCompleted": "Reminder Completed",
@@ -845,6 +912,7 @@
     "note": "Note",
     "addNote": "Add Note",
     "addActivity": "Add Activity",
+    "addActivityQuick": "Quick add activity",
     "edit": "Edit",
     "save": "Save",
     "cancel": "Cancel",
@@ -879,8 +947,8 @@
     "unarchive": "Unarchive",
     "archivedBadge": "Archived",
     "deceasedBadge": "Deceased",
-    "favoriteContact": "Mark as favorite",
-    "unfavoriteContact": "Unmark as favorite",
+    "favoriteContact": "Mark as favourite",
+    "unfavoriteContact": "Unmark as favourite",
     "youBadge": "You",
     "archiveConfirmation": "Are you sure you want to archive this contact? All reminders will be deleted. You can unarchive later, but reminders won't be restored.",
     "tags": "Tags",
@@ -907,7 +975,7 @@
       "createTitle": "Add skill or interest",
       "editTitle": "Edit skill or interest",
       "empty": "No skills or interests yet.",
-      "favorite": "Favorite",
+      "favorite": "Favourite",
       "other": "Other",
       "validation": {
         "valueRequired": "Enter a skill, hobby or interest.",
@@ -915,11 +983,11 @@
       }
     },
     "work": {
-      "organizations": "Organizations",
+      "organizations": "Organisations",
       "titles": "Titles & roles",
-      "addOrganization": "Add organization",
-      "createOrganization": "Add organization",
-      "editOrganization": "Edit organization",
+      "addOrganization": "Add organisation",
+      "createOrganization": "Add organisation",
+      "editOrganization": "Edit organisation",
       "addTitle": "Add title or role",
       "createTitleDialog": "Add title or role",
       "editTitleDialog": "Edit title or role",
@@ -927,7 +995,7 @@
       "titleName": "Title",
       "addWorkInformation": "Add work information",
       "editWorkInformation": "Edit work information",
-      "noOrganizations": "No organizations yet.",
+      "noOrganizations": "No organisations yet.",
       "noTitles": "No titles or roles yet.",
       "noWorkInformation": "No work information yet.",
       "kindOptions": {
@@ -952,10 +1020,10 @@
       }
     },
     "fieldVisibility": {
-      "customize": "Customize fields",
+      "customize": "Customise fields",
       "addField": "Add a field",
       "dialog": {
-        "title": "Customize fields for this contact",
+        "title": "Customise fields for this contact",
         "description": "Choose which fields appear on this contact. This only changes what you see: it does not change the contact's data or what syncs.",
         "emptyFields": "Empty fields",
         "hideEmptyInherit": "Use my account setting ({{state}})",
@@ -1025,7 +1093,7 @@
     "date": "Date",
     "cancel": "Cancel",
     "save": "Save",
-    "required": "Content is required",
+    "required": "Note content is required",
     "saveError": "Failed to save note"
   },
   "shareTarget": {
@@ -1056,7 +1124,8 @@
     "addToSelected": "Add to selected",
     "existingLoadFailed": "Failed to load activities",
     "existingSaveFailed": "Failed to add to the selected activities",
-    "existingPartialFailure": "Could not be updated: {{names}}"
+    "existingPartialFailure": "Could not be updated: {{names}}",
+    "preselectedLoadFailed": "Couldn't load the selected contact."
   },
   "activities": {
     "title": "Activities",
@@ -1136,7 +1205,7 @@
       "work_education": "Work & Education",
       "travel_experiences": "Travel & Experiences",
       "family_relationships": "Family & Relationships",
-      "uncategorized": "Other / Uncategorized"
+      "uncategorized": "Other / Uncategorised"
     },
     "types": {
       "married": "Married",
@@ -1171,8 +1240,8 @@
       "learned_a_new_instrument": "Learned a new instrument",
       "learned_a_new_language": "Learned a new language",
       "got_a_tattoo_or_piercing": "Got a tattoo or piercing",
-      "got_a_license": "Got a license",
-      "traveled": "Traveled",
+      "got_a_license": "Got a licence",
+      "traveled": "Travelled",
       "got_an_achievement_or_award": "Got an achievement or award",
       "changed_beliefs": "Changed beliefs",
       "spoke_for_the_first_time": "Spoke for the first time",
@@ -1287,7 +1356,7 @@
     "editFieldsClear": "Clear",
     "editFieldsCustomHeading": "Custom fields",
     "editFieldsApply": "Apply",
-    "field_organization": "Organization",
+    "field_organization": "Organisation",
     "field_department": "Department",
     "field_job_title": "Job title",
     "field_role": "Role",
@@ -1392,7 +1461,7 @@
   "immich": {
     "settings": {
       "title": "Immich",
-      "description": "Connect a self-hosted Immich instance to link contacts to their recognized people and surface photo appearances on their timeline. The API key is stored encrypted and is only used to read from your own server.",
+      "description": "Connect a self-hosted Immich instance to link contacts to their recognised people and surface photo appearances on their timeline. The API key is stored encrypted and is only used to read from your own server.",
       "baseUrl": "Base URL",
       "apiKey": "API Key",
       "apiKeyHintNew": "Paste the Immich API key from your account settings (Admin → API Keys).",
@@ -1420,7 +1489,7 @@
     },
     "panel": {
       "notLinkedTitle": "Immich",
-      "notLinkedHint": "Link this contact to a person recognized by your Immich server to see their photos here.",
+      "notLinkedHint": "Link this contact to a person recognised by your Immich server to see their photos here.",
       "linkButton": "Link a person",
       "linkedPerson": "Linked person",
       "openInImmich": "Open in Immich",
@@ -1588,6 +1657,7 @@
     "title": "Upload Profile Picture",
     "selectImage": "Select an image",
     "dragOrClick": "Click to browse or drag and drop",
+    "pasteHint": "You can also paste an image from the clipboard",
     "changeImage": "Change image",
     "zoom": "Zoom",
     "uploading": "Uploading...",
@@ -1603,6 +1673,40 @@
   },
   "settings": {
     "title": "Settings",
+    "sections": {
+      "account": {
+        "title": "Account",
+        "description": "Password, two-factor, passkeys, sessions, API tokens, your contact and account deletion."
+      },
+      "appearance": {
+        "title": "Appearance",
+        "description": "Language, date and time formats, theme."
+      },
+      "privacy": {
+        "title": "Privacy & security",
+        "description": "Biometric devices and assistant activity."
+      },
+      "contactFields": {
+        "title": "Contacts & fields",
+        "description": "Field visibility, custom fields and link types."
+      },
+      "tracking": {
+        "title": "Tracking & notifications",
+        "description": "Notifications and birthday reminders."
+      },
+      "integrations": {
+        "title": "Integrations",
+        "description": "Calendar and contact sync, feeds, webhooks, photos and files."
+      },
+      "administration": {
+        "title": "Administration",
+        "description": "User management, system events and system status."
+      },
+      "about": {
+        "title": "About",
+        "description": "Version and build details."
+      }
+    },
     "language": {
       "title": "Language",
       "label": "Language",
@@ -1644,8 +1748,8 @@
         "dark": "Dark mode"
       },
       "palette": {
-        "label": "Color theme",
-        "description": "Choose the color scheme. It works together with light and dark mode above.",
+        "label": "Colour theme",
+        "description": "Choose the colour scheme. It works together with light and dark mode above.",
         "lowContrastNote": "Lichen is an opt-in low-contrast comfort theme. Its text and borders knowingly fall below the WCAG AA contrast minimum, so some people will find it harder to read.",
         "groups": {
           "everyday": "Everyday",
@@ -1777,7 +1881,12 @@
         "submitting": "Please wait...",
         "useAnotherPasskey": "Verify with another passkey instead"
       },
-      "davWarning": "If you sync contacts or calendars with CardDAV/CalDAV, create an app password before adding a passkey. Your account password will stop working there."
+      "davWarning": "If you sync contacts or calendars with CardDAV/CalDAV, create an app password before adding a passkey. Your account password will stop working there.",
+      "reauth": {
+        "title": "Confirm it's you",
+        "description": "Enter your password to add a passkey.",
+        "descriptionWithFactor": "Enter your password and a current code from your authenticator app or a recovery code — or verify with a passkey you already have — to add a passkey."
+      }
     },
     "secondFactorProof": {
       "title": "Verify it's you",
@@ -1785,7 +1894,8 @@
       "codeLabel": "Verification code",
       "confirm": "Verify and continue",
       "submitting": "Please wait...",
-      "usePasskey": "Verify with a passkey instead"
+      "usePasskey": "Verify with a passkey instead",
+      "passwordLabel": "Current password"
     },
     "deleteAccount": {
       "title": "Delete account",
@@ -1849,7 +1959,7 @@
       "healthFailing_other": "Failing since {{since}} — {{count}} consecutive failures",
       "healthLastSuccess": "last success {{date}}",
       "healthNeverSucceeded": "never synced successfully",
-      "healthLastRun": "Last run: {{created}} created, {{updated}} updated, {{skipped}} unchanged",
+      "healthLastRun": "Last sync: {{created}} created, {{updated}} updated, {{skipped}} skipped",
       "addTitle": "Add calendar",
       "editTitle": "Edit calendar",
       "name": "Name",
@@ -1884,7 +1994,7 @@
       "syncFailed": "Sync failed",
       "syncFailedCount_one": "Sync failed ×{{count}}",
       "syncFailedCount_other": "Sync failed ×{{count}}",
-      "healthLastRun": "Last run: {{created}} created, {{updated}} updated, {{archived}} archived, {{skipped}} unchanged",
+      "healthLastRun": "Last sync: {{created}} created, {{updated}} updated, {{archived}} archived, {{skipped}} skipped",
       "addTitle": "Add address book",
       "editTitle": "Edit address book",
       "name": "Name",
@@ -1904,11 +2014,13 @@
       "terminalAuthExpiry": "The saved password or token was rejected. Update the credentials, then sync again to resume.",
       "terminalAuthzRevoked": "Access to this server was revoked. Restore access on the server, then edit this subscription.",
       "terminalRemoteDeleted": "The remote address book or calendar no longer exists. Check the URL, or remove this subscription.",
+      "terminalRedirected": "The server moved this address book or calendar to {{url}}. Edit this subscription and change its URL to that address.",
+      "terminalRedirectedNoUrl": "The server redirected this address book or calendar elsewhere. Check the URL, then edit this subscription.",
       "terminalClientError": "The server rejected the request. Check the URL and settings.",
       "terminalGeneric": "Syncing has stopped and will not retry on its own until this is fixed.",
-      "staleDays_one": "Last successful sync: {{count}} day ago",
-      "staleDays_other": "Last successful sync: {{count}} days ago",
-      "staleRecent": "Last successful sync: {{date}}",
+      "staleDays_one": "Last successful sync {{count}} day ago",
+      "staleDays_other": "Last successful sync {{count}} days ago",
+      "staleRecent": "Last successful sync {{date}}",
       "neverSucceeded": "This subscription has never synced successfully."
     },
     "about": {
@@ -2014,7 +2126,7 @@
         "purgeAria": "Delete permanently: {{name}}"
       },
       "purgeDialog": {
-        "title": "Delete field permanently",
+        "title": "Delete field permanently?",
         "warning": "Permanently deleting \"{{fieldName}}\" erases the field and every value stored in it, on all records. This cannot be undone.",
         "backupHint": "Consider exporting your account data first. Then type the field key to confirm.",
         "confirmLabel": "Type {{key}} to confirm",
@@ -2120,7 +2232,7 @@
         "emails": "Emails",
         "phones": "Phones",
         "addresses": "Addresses",
-        "organizations": "Organizations",
+        "organizations": "Organisations",
         "anniversaries": "Anniversaries",
         "media": "Photos",
         "online_services": "Online services",
@@ -2147,14 +2259,17 @@
       "success": "Your contacts have been exported successfully."
     },
     "linkFieldTypes": {
-      "title": "Link Field Types",
+      "title": "Link types",
       "description": "Configure messaging and social link types — how a service name and handle resolve to a tappable link.",
-      "add": "Add Link Type",
-      "addTitle": "Add Link Type",
-      "editTitle": "Edit Link Type",
+      "add": "Add link type",
+      "addTitle": "Add link type",
+      "editTitle": "Edit link type",
       "name": "Name",
       "protocol": "Link Template",
       "protocolHelp": "A URL with {value} in place of the handle, e.g. https://example.com/{value}. Leave blank if there's no working link yet.",
+      "preview": "Example: {{url}}",
+      "missingPlaceholder": "Add {value} where the username goes, or this type will never link.",
+      "unsafeTemplate": "This link template isn't allowed.",
       "category": "Category",
       "categoryOptions": {
         "messaging": "Messaging",
@@ -2162,17 +2277,20 @@
         "other": "Other"
       },
       "icon": "Icon",
-      "iconHelp": "Pick from the list or type a custom MDI icon name.",
+      "iconHelp": "Pick an icon from the list.",
+      "iconDefault": "Default link icon",
+      "iconLegacy": "{{name}} — shown as the default icon",
       "defaultBadge": "Default",
+      "noLinkChip": "Won't link",
       "noProtocol": "No link template set",
-      "loading": "Loading link field types...",
-      "empty": "No link field types yet.",
+      "loading": "Loading link types…",
+      "empty": "No link types yet.",
       "edit": "Edit {{name}}",
       "delete": "Delete {{name}}",
       "moveUp": "Move {{name}} up",
       "moveDown": "Move {{name}} down",
       "deleteDialog": {
-        "title": "Delete Link Type",
+        "title": "Delete link type",
         "message": "Delete \"{{name}}\"? Any contact fields matching it will no longer be tappable."
       }
     },
@@ -2332,7 +2450,7 @@
         "connect": "Connect",
         "connecting": "Connecting…",
         "useFile": "Upload the database file instead",
-        "insecure": "This address uses plain http, so your credentials and contacts travel over the network not encrypted. Only continue on a network you trust.",
+        "insecure": "This address uses plain http, so your credentials and contacts travel over the network unencrypted. Only continue on a network you trust.",
         "untested": "This Meerkat version was not recognised ({{reason}}). The import may be incomplete or fail.",
         "untestedOlder": "This Meerkat looks older than v1.0: its contacts lack fields the importer reads. The import may be incomplete or fail.",
         "untestedNewer": "This Meerkat looks newer than the versions the importer was tested with. The import may be incomplete or fail.",
@@ -2378,7 +2496,7 @@
       "entity": "Organisation, place or pet",
       "entityEdge": "Linked to"
     },
-    "filterByContact": "Center on Contact",
+    "filterByContact": "Centre on Contact",
     "showCircles": "Circles",
     "graphSummary": "Network diagram: {{contacts}}, {{activities}}, {{circles}}, {{connections}}. The same information is available in the list view below.",
     "graphSummaryContacts_one": "{{count}} contact",
@@ -2485,7 +2603,7 @@
     "enterManually": "Enter details manually",
     "linkToContact": "Link to existing contact",
     "selectContact": "Select contact",
-    "searchContacts": "Type to search contacts...",
+    "searchContacts": "Type to search for a contact...",
     "noContactsFound": "No contacts found",
     "typeToSearch": "Start typing to search",
     "nameRequired": "Name is required",
@@ -2498,7 +2616,7 @@
     "rejectNamed": "Reject {{name}}",
     "rejectMessage": "Are you sure you want to reject this suggested relationship?",
     "unknownContact": "Unknown contact",
-    "addressSuggestionsAvailable": "New address suggestions are available — review them under Settings → Data.",
+    "addressSuggestionsAvailable": "New address suggestions are available — review them under Data.",
     "otherPartyReadOnlyHint": "To edit this person's own details, open their contact page.",
     "startDate": "Start (optional)",
     "endDate": "End (optional)",
@@ -2568,7 +2686,10 @@
       "scopeCalDAV": "Calendar (CalDAV)",
       "scopeBoth": "Contacts + calendar",
       "scopeAPI": "API / automation",
+      "scopeAPIRead": "API (read only)",
+      "scopeAPIWrite": "API (read and write)",
       "scopeMCP": "MCP / AI assistant",
+      "scopeMCPWrite": "MCP / AI assistant (write tools available)",
       "scopeHelp": {
         "full": "All scopes. Credential and identity management still require an interactive session.",
         "contacts": "Read/write contacts over CardDAV only.",
@@ -2770,7 +2891,19 @@
       "tool_error": "The tool reported an error",
       "internal_error": "The server hit an internal error",
       "cancelled": "The client cancelled the call",
-      "deadline_exceeded": "The call took too long"
+      "deadline_exceeded": "The call took too long",
+      "auth_token_scope_required": "This token can only read; it needs write access",
+      "validation_request_failed": "The request was not valid",
+      "common_precondition_failed": "The item changed since it was read; read it again and try again",
+      "contact_uid_immutable": "The identifier of a contact cannot be changed",
+      "note_requires_content_or_image": "A note needs text or at least one image",
+      "activity_end_before_start": "The end date cannot be before the start date",
+      "account_resource_quota_reached": "The account has reached its limit for this item",
+      "common_idempotency_key_too_long": "The retry key is too long",
+      "common_idempotency_key_reused": "The retry key was already used for a different request",
+      "common_request_in_progress": "A request with this retry key is still in progress",
+      "common_request_result_unavailable": "An earlier request with this retry key completed, but its result is unavailable; do not retry it",
+      "common_request_body_unreadable": "The request could not be read"
     },
     "from": "From"
   },
@@ -2827,7 +2960,7 @@
       "isAdmin": "Administrator"
     },
     "deleteDialog": {
-      "title": "Delete User",
+      "title": "Delete user?",
       "message": "Are you sure you want to delete user \"{{username}}\"?",
       "warning": "This will permanently delete the user and all their data including contacts, activities, notes, and reminders."
     },
@@ -2874,7 +3007,7 @@
     "title": "Merge Contacts",
     "description": "Merge {{name}} into another contact. {{name}} will be removed and its data combined into the contact you choose below.",
     "selectTarget": "Merge into",
-    "searchContacts": "Type to search contacts...",
+    "searchContacts": "Type to search for a contact...",
     "noContactsFound": "No contacts found",
     "typeToSearch": "Start typing to search",
     "noConflicts": "No conflicts to resolve. Ready to merge.",
@@ -2981,22 +3114,27 @@
       "previewTitle": "Preview",
       "refreshPreview": "Update preview",
       "previewing": "Calculating preview…",
-      "previewCounts": "{{total}} values: {{migrated}} will be migrated, {{dropped}} will be dropped.",
+      "previewCounts_one": "{{count}} value: {{migrated}} will be migrated, {{dropped}} will be dropped.",
+      "previewCounts_other": "{{count}} values: {{migrated}} will be migrated, {{dropped}} will be dropped.",
       "previewStale": "The mapping changed. Update the preview before applying.",
       "dropReasonLine_one": "{{count}} value dropped: {{reason}}",
       "dropReasonLine_other": "{{count}} values dropped: {{reason}}",
       "dropReasons": {
-        "invalid_value": "the value is not valid for the new field"
+        "invalid_value": "the value is not valid for the new field",
+        "multiple_values": "the value is a list that does not fit the new single-value field"
       },
       "droppedExamples": "Dropped (record IDs): {{ids}}",
       "migratedExamples": "Migrated (record IDs): {{ids}}",
-      "confirm": "I understand: {{migrated}} values will be migrated and {{dropped}} dropped. Dropped values stay on the old field.",
+      "confirm_one": "I understand: {{count}} value will be migrated and {{dropped}} dropped. Dropped values stay on the old field.",
+      "confirm_other": "I understand: {{count}} values will be migrated and {{dropped}} dropped. Dropped values stay on the old field.",
       "apply": "Migrate values",
       "applying": "Migrating…",
       "previewError": "Could not preview the migration.",
       "applyError": "The migration failed and nothing was changed.",
-      "appliedSummary": "Created \"{{name}}\": {{migrated}} values migrated, {{dropped}} dropped.",
-      "appliedToast": "{{migrated}} values migrated to \"{{name}}\".",
+      "appliedSummary_one": "Created \"{{name}}\": {{count}} value migrated, {{dropped}} dropped.",
+      "appliedSummary_other": "Created \"{{name}}\": {{count}} values migrated, {{dropped}} dropped.",
+      "appliedToast_one": "{{count}} value migrated to \"{{name}}\".",
+      "appliedToast_other": "{{count}} values migrated to \"{{name}}\".",
       "retireOfferBody": "\"{{name}}\" still has its values. Retire it now to hide it, or keep it for reference.",
       "retireOld": "Retire old field",
       "keepOld": "Keep old field"
@@ -3031,7 +3169,7 @@
       "jewelry_type": "Jewelry — type",
       "jewelry_other": "Jewelry — other",
       "flowers": "Flowers",
-      "color": "Color",
+      "color": "Colour",
       "hobby": "Activity/hobby",
       "dislike_activity": "Activity dislike",
       "fragrance": "Fragrance",
@@ -3040,9 +3178,9 @@
       "dislike": "Avoid gifting"
     },
     "key": "Type",
-    "keyHint": "Kind of preference, e.g. favorite, dislike, allergy",
+    "keyHint": "Kind of preference, e.g. favourite, dislike, allergy",
     "keys": {
-      "favorite": "Favorite",
+      "favorite": "Favourite",
       "like": "Like",
       "dislike": "Dislike",
       "allergy": "Allergy",
@@ -3186,7 +3324,8 @@
     },
     "offer": {
       "title": "Create a cadence?",
-      "body": "Stay in touch with {{name}} every {{days}} days?",
+      "body_one": "Stay in touch with {{name}} every day?",
+      "body_other": "Stay in touch with {{name}} every {{count}} days?",
       "accept": "Create cadence",
       "dismiss": "Not now"
     }
@@ -3222,7 +3361,7 @@
       "prefix": "Prefix",
       "suffix": "Suffix",
       "nickname": "Nickname",
-      "organization": "Organization",
+      "organization": "Organisation",
       "department": "Department",
       "job_title": "Job title",
       "role": "Role",
@@ -3638,10 +3777,12 @@
         "enabling": "Enabling…",
         "devices": "Registered devices",
         "noDevices": "No devices registered yet.",
+        "devicesLoadFailed": "Could not load registered devices.",
         "removeDevice": "Remove this device",
         "removeDeviceNamed": "Remove device {{name}}",
         "mobileDevicesTitle": "Mobile devices",
-        "noMobileDevices": "No mobile devices registered yet."
+        "noMobileDevices": "No mobile devices registered yet.",
+        "mobileDevicesLoadFailed": "Could not load mobile devices."
       },
       "pushEnabled": "Browser notifications enabled",
       "pushPermissionDenied": "Notification permission was denied. Allow it in your browser and try again.",
@@ -3760,7 +3901,7 @@
   },
   "systemEvents": {
     "title": "System events",
-    "description": "A chronological record of operational events — scheduled jobs, synchronization runs, backups, migrations. The first place to look when something isn't working.",
+    "description": "A chronological record of operational events — scheduled jobs, synchronisation runs, backups, migrations. The first place to look when something isn't working.",
     "filters": {
       "component": "Component",
       "severity": "Severity",
@@ -3817,7 +3958,8 @@
       "viewRelated": "View related"
     },
     "relatedBanner": "Showing every event in chain {{id}}.",
-    "errorsBanner": "Showing {{n}} events from one error group.",
+    "errorsBanner_one": "Showing {{count}} event from one error group.",
+    "errorsBanner_other": "Showing {{count}} events from one error group.",
     "empty": "No system events match your filters.",
     "emptyNoFilters": "No system events recorded yet."
   },
@@ -3998,7 +4140,8 @@
       "search_index_rebuild": "Search index rebuild",
       "derived_columns_rebuild": "Derived columns rebuild",
       "mcp_call_purge": "MCP call history purge",
-      "notification_delivery_purge": "Notification delivery history purge"
+      "notification_delivery_purge": "Notification delivery history purge",
+      "device_auth_purge": "Device authorisation purge"
     }
   },
   "errorAggregation": {
@@ -4007,7 +4150,8 @@
     "refresh": "Refresh",
     "empty": "No repeated errors in the last {{hours}}h.",
     "recurring": "Recurring",
-    "viewEvents": "View {{n}} events",
+    "viewEvents_one": "View {{count}} event",
+    "viewEvents_other": "View {{count}} events",
     "columns": {
       "count": "Count",
       "component": "Component",
@@ -4031,7 +4175,9 @@
     "enabledUsers": "Enabled users",
     "deliveredCount": "Delivered: {{delivered}} / {{attempted}}",
     "deviceCount": "Devices: {{n}}",
+    "undeliverableDevices": "Undeliverable devices: {{n}}",
     "fcmConfigured": "FCM configured",
+    "apnsConfigured": "APNs relay configured",
     "lastSuccess": "Last success",
     "lastFailure": "Last failure",
     "never": "never",
@@ -4086,6 +4232,23 @@
     "success": "CardDAV/CalDAV password policy updated.",
     "error": "Unable to update the CardDAV/CalDAV password policy.",
     "loadError": "Unable to load the CardDAV/CalDAV password policy."
+  },
+  "birthdayFilter": {
+    "title": "Birthday reminders",
+    "description": "Choose whose birthdays are listed on the dashboard and in birthday reminders, including the daily email and birthday webhooks. “All contacts” is the default and behaves exactly as before.",
+    "modeLabel": "Which birthdays to list",
+    "modeAll": "All contacts",
+    "modeInclude": "Only selected circles",
+    "modeExclude": "All contacts except selected circles",
+    "includedCircles": "Included circles",
+    "excludedCircles": "Excluded circles",
+    "help": "Contacts that are left out keep their birthday and age on their card; they are only not listed or reminded about.",
+    "save": "Save birthday filter",
+    "saving": "Saving…",
+    "saveSuccess": "Birthday filter saved.",
+    "saveError": "Unable to save the birthday filter.",
+    "loadError": "Unable to load the birthday filter.",
+    "loading": "Loading the birthday filter"
   },
   "carddavSyncScope": {
     "title": "CardDAV sync scope",
@@ -4226,6 +4389,8 @@
       "calendar_subscription_not_found": "Calendar subscription not found",
       "circle_not_found": "Circle not found",
       "circle_already_exists": "A circle with this name already exists",
+      "contact_saved_view_not_found": "Saved view not found",
+      "contact_saved_view_already_exists": "Saved view already exists",
       "circle_membership_not_found": "Circle membership not found",
       "circle_membership_already_exists": "Circle membership already exists",
       "contact_not_found": "Contact not found",
@@ -4475,10 +4640,21 @@
       "attachment_file_missing": "No file uploaded",
       "attachment_file_too_large": "File too large. Maximum size is {{max_mb}}MB",
       "attachment_invalid_id": "Invalid attachment ID",
+      "attachment_metadata_strip_failed": "The photo's location and camera data could not be removed. Re-save or re-export the image and upload it again",
       "attachment_unsupported_type": "SVG and HTML files are not supported",
       "audit_event_past_retention": "This audit event is past its retention window and can no longer be undone",
       "audit_undo_entity_unsupported": "undo is not supported for {{entity_type}}",
       "audit_undo_update_only": "undo supports update events only",
+      "auth_device_auth_pending": "Waiting for the sign-in to be approved",
+      "auth_device_auth_slow_down": "Polling too fast; wait {{interval}} s between requests",
+      "auth_device_auth_denied": "The sign-in request was denied",
+      "auth_device_auth_expired": "The sign-in request expired; start again",
+      "auth_device_auth_invalid_grant": "This sign-in request is not valid or was already used",
+      "auth_device_auth_user_code_invalid": "That code is not valid or has expired",
+      "auth_device_auth_invalid_request": "The sign-in request has a missing, repeated or malformed parameter: {{field}}",
+      "auth_device_auth_invalid_client": "This app cannot authenticate as a client; send only its client_id",
+      "auth_device_auth_invalid_scope": "The requested access is not recognised: {{scope}}",
+      "auth_device_auth_unsupported_grant_type": "This sign-in method is not supported",
       "auth_interactive_session_required": "This endpoint requires an interactive session; API tokens cannot manage credentials",
       "auth_login_request_invalid": "{{reason}}",
       "auth_passkey_removal_verify_other": "That is the passkey being removed. Verify with a different passkey.",
@@ -4590,7 +4766,9 @@
       "note_requires_content_or_image": "A note needs text or at least one image",
       "image_processing_busy": "Image processing is busy; try again shortly",
       "image_not_found": "Image not found",
-      "image_insufficient_storage": "Not enough disk space to store the image"
+      "image_insufficient_storage": "Not enough disk space to store the image",
+      "household_address_missing": "The household has no address to apply",
+      "household_address_sensitive_source": "Applying this household address would replace or copy a private or secret address"
     }
   },
   "activityImages": {
@@ -4683,8 +4861,8 @@
       "pet": "Add pet"
     },
     "empty": {
-      "organisation": "No organisations yet. Add one, or create them from your contacts in Settings.",
-      "place": "No places yet. Add one, or create them from your contacts in Settings.",
+      "organisation": "No organisations yet. Add one, or create them from your contacts under Data.",
+      "place": "No places yet. Add one, or create them from your contacts under Data.",
       "pet": "No pets yet."
     },
     "search": "Search by name",
@@ -4735,7 +4913,7 @@
       "details": "Details",
       "noDetails": "No details yet.",
       "customFields": "Custom fields",
-      "noCustomFields": "No custom fields for this kind yet. Add one under Settings, Custom fields.",
+      "noCustomFields": "No custom fields for this kind yet. Add one under Settings → Contacts & fields.",
       "customFieldsSaved": "Custom field saved.",
       "edit": "Edit",
       "delete": "Delete",
@@ -4970,7 +5148,7 @@
       "leaveBody": "You will lose access to {{label}} from {{username}}. They would have to share it with you again.",
       "blockTitle": "Block this sender?",
       "blockBody": "This declines everything {{username}} has pending with you and ends everything they currently share with you. They are not told that you blocked them. You can unblock them below.",
-      "blockConfirm": "Block {{username}}",
+      "blockConfirm": "Block {{username}}?",
       "accepted": "Accepted {{label}} from {{username}}.",
       "declined": "Declined {{label}} from {{username}}.",
       "left": "Stopped receiving {{label}} from {{username}}.",
@@ -5015,7 +5193,7 @@
       "revokedReason": {
         "owner_revoked": "You revoked it",
         "entity_deleted": "The shared item was deleted",
-        "recipient_deleted": "The recipient's account was removed"
+        "recipient_deleted": "The recipient's account was deleted"
       },
       "revoke": "Revoke",
       "revokeLabel": "Revoke {{label}} for {{username}}",
@@ -5045,5 +5223,31 @@
       "editGone": "This share is no longer available to edit.",
       "actionFailed": "That did not work: {{message}}"
     }
+  },
+  "deviceAuth": {
+    "title": "Sign in a device",
+    "intro": "Enter the code shown on the device you want to sign in.",
+    "codeLabel": "Code",
+    "continue": "Continue",
+    "asking": "“{{name}}” is asking to sign in to your account.",
+    "checkCode": "Check that this code matches the one on the device:",
+    "access": "If you approve, it gets this access:",
+    "warning": "Only approve a device you are holding and that you just started signing in on. Approving gives it access to your account until you revoke it under Settings > Account > API tokens.",
+    "currentPassword": "Current password",
+    "passwordHelp": "Required to approve. Accounts that sign in only through single sign-on can leave it empty.",
+    "authenticatorCode": "Authenticator code",
+    "approve": "Approve",
+    "deny": "Deny",
+    "approved": "{{name}} is signed in. You can return to the device.",
+    "denied": "Request denied. The device was not signed in."
+  },
+  "passkeyOffer": {
+    "title": "Sign in faster with a passkey?",
+    "description": "Use your device's fingerprint, face or screen lock to sign in next time — no password needed. You can add or remove passkeys any time in Settings.",
+    "add": "Add a passkey",
+    "notNow": "Not now",
+    "never": "Don't ask again",
+    "done": "Done",
+    "recoveryCodes": "Passkey added. Save these recovery codes somewhere safe — each one signs you in once if you lose your device. They are shown only now."
   }
 }

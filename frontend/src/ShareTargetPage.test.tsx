@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router';
+import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import './i18n/config';
 import { getContacts } from './api/contacts';
@@ -38,16 +38,21 @@ beforeEach(() => {
   );
 });
 
+// A DATA router, not <MemoryRouter>: the dialog's discard guard arms a
+// useBlocker, which only exists under a data router (issue #3582). A plain
+// MemoryRouter silently skipped the blocker and hid the save-navigation bug.
 function renderAt(path: string) {
+  const router = createMemoryRouter(
+    [
+      { path: '/share', element: <ShareTargetPage /> },
+      { path: '/notes', element: <div>notes page</div> },
+      { path: '/', element: <div>dashboard</div> },
+    ],
+    { initialEntries: [path] },
+  );
   return render(
     <DateFormatProvider>
-      <MemoryRouter initialEntries={[path]}>
-        <Routes>
-          <Route path="/share" element={<ShareTargetPage />} />
-          <Route path="/notes" element={<div>notes page</div>} />
-          <Route path="/" element={<div>dashboard</div>} />
-        </Routes>
-      </MemoryRouter>
+      <RouterProvider router={router} />
     </DateFormatProvider>,
   );
 }
@@ -63,6 +68,8 @@ test('prefills the note composer from the stored share and consumes it', async (
   expect(createUnassignedNote).not.toHaveBeenCalled();
 });
 
+// Issue #3582: the dialog is dirty (prefilled share text) and armed a navigation
+// blocker; a successful save must release it so the redirect is not suspended.
 test('saving creates the note only on the explicit tap, then goes to notes', async () => {
   const key = await storeSharedDraft(caches, window.location.origin, 'keep this');
   renderAt(`/share?key=${key}`);
@@ -71,6 +78,7 @@ test('saving creates the note only on the explicit tap, then goes to notes', asy
   await waitFor(() => expect(createUnassignedNote).toHaveBeenCalledTimes(1));
   expect(vi.mocked(createUnassignedNote).mock.calls[0][0].content).toBe('keep this');
   expect(await screen.findByText('notes page')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: /discard/i })).toBeNull();
 });
 
 test('backing out discards the draft and writes nothing', async () => {

@@ -17,9 +17,9 @@ func TestCreateDataDecayPolicy(t *testing.T) {
 	router.POST("/data-decay-policies", withValidated(func() any { return &models.DataDecayPolicyInput{} }), CreateDataDecayPolicy)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	contact := models.Contact{UserID: user.ID, Firstname: "Alice"}
-	db.Create(&contact)
+	require.NoError(t, db.Create(&contact).Error)
 
 	w := doCadenceJSON(t, router, "POST", "/data-decay-policies", models.DataDecayPolicyInput{
 		EntityID: contact.VCardUID, IntervalDays: 365,
@@ -44,9 +44,9 @@ func TestCreateDataDecayPolicyExplicitInactive(t *testing.T) {
 	router.POST("/data-decay-policies", withValidated(func() any { return &models.DataDecayPolicyInput{} }), CreateDataDecayPolicy)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	contact := models.Contact{UserID: user.ID, Firstname: "Alice"}
-	db.Create(&contact)
+	require.NoError(t, db.Create(&contact).Error)
 
 	inactive := false
 	w := doCadenceJSON(t, router, "POST", "/data-decay-policies", models.DataDecayPolicyInput{
@@ -55,7 +55,7 @@ func TestCreateDataDecayPolicyExplicitInactive(t *testing.T) {
 	assert.Equal(t, http.StatusCreated, w.Code, w.Body.String())
 
 	var reloaded models.DataDecayPolicy
-	db.First(&reloaded, "entity_id = ?", contact.VCardUID)
+	require.NoError(t, db.First(&reloaded, "entity_id = ?", contact.VCardUID).Error)
 	assert.False(t, reloaded.Active, "an explicit active:false must survive creation")
 }
 
@@ -64,10 +64,10 @@ func TestCreateDataDecayPolicyRejectsDuplicate(t *testing.T) {
 	router.POST("/data-decay-policies", withValidated(func() any { return &models.DataDecayPolicyInput{} }), CreateDataDecayPolicy)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	contact := models.Contact{UserID: user.ID, Firstname: "Alice"}
-	db.Create(&contact)
-	db.Create(&models.DataDecayPolicy{UserID: user.ID, EntityID: contact.VCardUID, IntervalDays: 365, Active: true})
+	require.NoError(t, db.Create(&contact).Error)
+	require.NoError(t, db.Create(&models.DataDecayPolicy{UserID: user.ID, EntityID: contact.VCardUID, IntervalDays: 365, Active: true}).Error)
 
 	w := doCadenceJSON(t, router, "POST", "/data-decay-policies", models.DataDecayPolicyInput{
 		EntityID: contact.VCardUID, IntervalDays: 180,
@@ -83,11 +83,11 @@ func TestCreateDataDecayPolicyRejectsForeignContact(t *testing.T) {
 	router.POST("/data-decay-policies", withValidated(func() any { return &models.DataDecayPolicyInput{} }), CreateDataDecayPolicy)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	otherUser := models.User{Username: "other", Password: "x", Email: "other@example.com"}
 	require.NoError(t, db.Create(&otherUser).Error)
 	othersContact := models.Contact{UserID: otherUser.ID, Firstname: "Not Yours"}
-	db.Create(&othersContact)
+	require.NoError(t, db.Create(&othersContact).Error)
 
 	w := doCadenceJSON(t, router, "POST", "/data-decay-policies", models.DataDecayPolicyInput{
 		EntityID: othersContact.VCardUID, IntervalDays: 365,
@@ -108,13 +108,13 @@ func TestGetDataDecayPolicyScopedToOwner(t *testing.T) {
 	router.GET("/data-decay-policies/:id", GetDataDecayPolicy)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	otherUser := models.User{Username: "other", Password: "x", Email: "other@example.com"}
 	require.NoError(t, db.Create(&otherUser).Error)
 	contact := models.Contact{UserID: otherUser.ID, Firstname: "Not Yours"}
-	db.Create(&contact)
+	require.NoError(t, db.Create(&contact).Error)
 	policy := models.DataDecayPolicy{UserID: otherUser.ID, EntityID: contact.VCardUID, IntervalDays: 365, Active: true}
-	db.Create(&policy)
+	require.NoError(t, db.Create(&policy).Error)
 
 	w := doCadenceJSON(t, router, "GET", "/data-decay-policies/"+policy.ID, nil)
 	assert.Equal(t, http.StatusNotFound, w.Code, "a policy owned by another user must not be readable")
@@ -125,13 +125,13 @@ func TestListDataDecayPoliciesByEntity(t *testing.T) {
 	router.GET("/data-decay-policies", ListDataDecayPolicies)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	alice := models.Contact{UserID: user.ID, Firstname: "Alice"}
 	bob := models.Contact{UserID: user.ID, Firstname: "Bob"}
-	db.Create(&alice)
-	db.Create(&bob)
-	db.Create(&models.DataDecayPolicy{UserID: user.ID, EntityID: alice.VCardUID, IntervalDays: 365, Active: true})
-	db.Create(&models.DataDecayPolicy{UserID: user.ID, EntityID: bob.VCardUID, IntervalDays: 180, Active: true})
+	require.NoError(t, db.Create(&alice).Error)
+	require.NoError(t, db.Create(&bob).Error)
+	require.NoError(t, db.Create(&models.DataDecayPolicy{UserID: user.ID, EntityID: alice.VCardUID, IntervalDays: 365, Active: true}).Error)
+	require.NoError(t, db.Create(&models.DataDecayPolicy{UserID: user.ID, EntityID: bob.VCardUID, IntervalDays: 180, Active: true}).Error)
 
 	w := doCadenceJSON(t, router, "GET", "/data-decay-policies?entity_id="+alice.VCardUID, nil)
 	assert.Equal(t, http.StatusOK, w.Code)
@@ -151,12 +151,12 @@ func TestListDataDecayPoliciesScopedToUser(t *testing.T) {
 	router.GET("/data-decay-policies", ListDataDecayPolicies)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	otherUser := models.User{Username: "other", Password: "x", Email: "other@example.com"}
 	require.NoError(t, db.Create(&otherUser).Error)
 	otherContact := models.Contact{UserID: otherUser.ID, Firstname: "Not Yours"}
-	db.Create(&otherContact)
-	db.Create(&models.DataDecayPolicy{UserID: otherUser.ID, EntityID: otherContact.VCardUID, IntervalDays: 365, Active: true})
+	require.NoError(t, db.Create(&otherContact).Error)
+	require.NoError(t, db.Create(&models.DataDecayPolicy{UserID: otherUser.ID, EntityID: otherContact.VCardUID, IntervalDays: 365, Active: true}).Error)
 
 	w := doCadenceJSON(t, router, "GET", "/data-decay-policies", nil)
 	assert.Equal(t, http.StatusOK, w.Code)
@@ -173,11 +173,11 @@ func TestUpdateDataDecayPolicy(t *testing.T) {
 	router.PUT("/data-decay-policies/:id", withValidated(func() any { return &models.DataDecayPolicyInput{} }), UpdateDataDecayPolicy)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	contact := models.Contact{UserID: user.ID, Firstname: "Alice"}
-	db.Create(&contact)
+	require.NoError(t, db.Create(&contact).Error)
 	policy := models.DataDecayPolicy{UserID: user.ID, EntityID: contact.VCardUID, IntervalDays: 365, Active: true}
-	db.Create(&policy)
+	require.NoError(t, db.Create(&policy).Error)
 
 	inactive := false
 	w := doCadenceJSON(t, router, "PUT", "/data-decay-policies/"+policy.ID, models.DataDecayPolicyInput{
@@ -186,7 +186,7 @@ func TestUpdateDataDecayPolicy(t *testing.T) {
 	assert.Equal(t, http.StatusOK, w.Code, w.Body.String())
 
 	var reloaded models.DataDecayPolicy
-	db.First(&reloaded, "id = ?", policy.ID)
+	require.NoError(t, db.First(&reloaded, "id = ?", policy.ID).Error)
 	assert.Equal(t, 90, reloaded.IntervalDays)
 	assert.False(t, reloaded.Active)
 }
@@ -196,12 +196,12 @@ func TestUpdateDataDecayPolicyDoesNotTouchLastVerifiedAt(t *testing.T) {
 	router.PUT("/data-decay-policies/:id", withValidated(func() any { return &models.DataDecayPolicyInput{} }), UpdateDataDecayPolicy)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	contact := models.Contact{UserID: user.ID, Firstname: "Alice"}
-	db.Create(&contact)
+	require.NoError(t, db.Create(&contact).Error)
 	verifiedAt := time.Now().AddDate(0, 0, -10)
 	policy := models.DataDecayPolicy{UserID: user.ID, EntityID: contact.VCardUID, IntervalDays: 365, Active: true, LastVerifiedAt: &verifiedAt}
-	db.Create(&policy)
+	require.NoError(t, db.Create(&policy).Error)
 
 	w := doCadenceJSON(t, router, "PUT", "/data-decay-policies/"+policy.ID, models.DataDecayPolicyInput{
 		EntityID: contact.VCardUID, IntervalDays: 90,
@@ -209,7 +209,7 @@ func TestUpdateDataDecayPolicyDoesNotTouchLastVerifiedAt(t *testing.T) {
 	assert.Equal(t, http.StatusOK, w.Code, w.Body.String())
 
 	var reloaded models.DataDecayPolicy
-	db.First(&reloaded, "id = ?", policy.ID)
+	require.NoError(t, db.First(&reloaded, "id = ?", policy.ID).Error)
 	require.NotNil(t, reloaded.LastVerifiedAt)
 	assert.WithinDuration(t, verifiedAt, *reloaded.LastVerifiedAt, time.Second, "a plain update must never touch last_verified_at")
 }
@@ -219,18 +219,33 @@ func TestUpdateDataDecayPolicyScopedToOwner(t *testing.T) {
 	router.PUT("/data-decay-policies/:id", withValidated(func() any { return &models.DataDecayPolicyInput{} }), UpdateDataDecayPolicy)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
+	// The intruder's own contact so the payload passes the per-contact
+	// ownership check — only the policy's own user_id scoping can reject it.
+	ownContact := models.Contact{UserID: user.ID, Firstname: "Mine"}
+	require.NoError(t, db.Create(&ownContact).Error)
 	otherUser := models.User{Username: "other", Password: "x", Email: "other@example.com"}
 	require.NoError(t, db.Create(&otherUser).Error)
 	contact := models.Contact{UserID: otherUser.ID, Firstname: "Not Yours"}
-	db.Create(&contact)
+	require.NoError(t, db.Create(&contact).Error)
 	policy := models.DataDecayPolicy{UserID: otherUser.ID, EntityID: contact.VCardUID, IntervalDays: 365, Active: true}
-	db.Create(&policy)
+	require.NoError(t, db.Create(&policy).Error)
+
+	var before models.DataDecayPolicy
+	require.NoError(t, db.First(&before, "id = ?", policy.ID).Error)
 
 	w := doCadenceJSON(t, router, "PUT", "/data-decay-policies/"+policy.ID, models.DataDecayPolicyInput{
-		EntityID: contact.VCardUID, IntervalDays: 90,
+		EntityID: ownContact.VCardUID, IntervalDays: 90,
 	})
-	assert.Equal(t, http.StatusNotFound, w.Code)
+	alAssertError(t, w, http.StatusNotFound, "NOT_FOUND", "")
+
+	var after models.DataDecayPolicy
+	require.NoError(t, db.Unscoped().First(&after, "id = ?", before.ID).Error)
+	assert.Equal(t, before, after, "a rejected cross-user update must not change the data decay policy")
+	assert.Equal(t, contact.VCardUID, after.EntityID)
+	assert.Equal(t, 365, after.IntervalDays)
+	assert.True(t, after.Active)
+	assert.Equal(t, otherUser.ID, after.UserID)
 }
 
 func TestUpdateDataDecayPolicyRejectsEntityChangeToExisting(t *testing.T) {
@@ -238,15 +253,15 @@ func TestUpdateDataDecayPolicyRejectsEntityChangeToExisting(t *testing.T) {
 	router.PUT("/data-decay-policies/:id", withValidated(func() any { return &models.DataDecayPolicyInput{} }), UpdateDataDecayPolicy)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	alice := models.Contact{UserID: user.ID, Firstname: "Alice"}
 	bob := models.Contact{UserID: user.ID, Firstname: "Bob"}
-	db.Create(&alice)
-	db.Create(&bob)
+	require.NoError(t, db.Create(&alice).Error)
+	require.NoError(t, db.Create(&bob).Error)
 
-	db.Create(&models.DataDecayPolicy{UserID: user.ID, EntityID: alice.VCardUID, IntervalDays: 365, Active: true})
+	require.NoError(t, db.Create(&models.DataDecayPolicy{UserID: user.ID, EntityID: alice.VCardUID, IntervalDays: 365, Active: true}).Error)
 	policyB := models.DataDecayPolicy{UserID: user.ID, EntityID: bob.VCardUID, IntervalDays: 180, Active: true}
-	db.Create(&policyB)
+	require.NoError(t, db.Create(&policyB).Error)
 
 	w := doCadenceJSON(t, router, "PUT", "/data-decay-policies/"+policyB.ID, models.DataDecayPolicyInput{
 		EntityID: alice.VCardUID, IntervalDays: 90,
@@ -264,20 +279,20 @@ func TestDeleteDataDecayPolicySoftDeletesAndAllowsRecreate(t *testing.T) {
 	router.POST("/data-decay-policies", withValidated(func() any { return &models.DataDecayPolicyInput{} }), CreateDataDecayPolicy)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	contact := models.Contact{UserID: user.ID, Firstname: "Alice"}
-	db.Create(&contact)
+	require.NoError(t, db.Create(&contact).Error)
 	policy := models.DataDecayPolicy{UserID: user.ID, EntityID: contact.VCardUID, IntervalDays: 365, Active: true}
-	db.Create(&policy)
+	require.NoError(t, db.Create(&policy).Error)
 
 	w := doCadenceJSON(t, router, "DELETE", "/data-decay-policies/"+policy.ID, nil)
 	assert.Equal(t, http.StatusOK, w.Code)
 
 	var count int64
-	db.Model(&models.DataDecayPolicy{}).Where("id = ?", policy.ID).Count(&count)
+	require.NoError(t, db.Model(&models.DataDecayPolicy{}).Where("id = ?", policy.ID).Count(&count).Error)
 	assert.Zero(t, count)
 	var unscoped int64
-	db.Unscoped().Model(&models.DataDecayPolicy{}).Where("id = ?", policy.ID).Count(&unscoped)
+	require.NoError(t, db.Unscoped().Model(&models.DataDecayPolicy{}).Where("id = ?", policy.ID).Count(&unscoped).Error)
 	assert.EqualValues(t, 1, unscoped, "DataDecayPolicy must soft-delete (user-authored content, T26)")
 
 	recreate := doCadenceJSON(t, router, "POST", "/data-decay-policies", models.DataDecayPolicyInput{
@@ -291,12 +306,12 @@ func TestVerifyDataDecayPolicyStampsLastVerifiedAt(t *testing.T) {
 	router.POST("/data-decay-policies/:id/verify", VerifyDataDecayPolicy)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	contact := models.Contact{UserID: user.ID, Firstname: "Alice"}
-	db.Create(&contact)
+	require.NoError(t, db.Create(&contact).Error)
 	// Overdue from the start: created "long ago" with a short interval.
 	policy := models.DataDecayPolicy{UserID: user.ID, EntityID: contact.VCardUID, IntervalDays: 1, Active: true}
-	db.Create(&policy)
+	require.NoError(t, db.Create(&policy).Error)
 	db.Model(&policy).UpdateColumn("created_at", time.Now().AddDate(0, 0, -30))
 
 	before := time.Now()
@@ -310,7 +325,7 @@ func TestVerifyDataDecayPolicyStampsLastVerifiedAt(t *testing.T) {
 	assert.Zero(t, resp.Health.OverdueBy, "verifying resets the health baseline, so it is no longer overdue")
 
 	var reloaded models.DataDecayPolicy
-	db.First(&reloaded, "id = ?", policy.ID)
+	require.NoError(t, db.First(&reloaded, "id = ?", policy.ID).Error)
 	require.NotNil(t, reloaded.LastVerifiedAt)
 }
 
@@ -319,19 +334,19 @@ func TestVerifyDataDecayPolicyScopedToOwner(t *testing.T) {
 	router.POST("/data-decay-policies/:id/verify", VerifyDataDecayPolicy)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	otherUser := models.User{Username: "other", Password: "x", Email: "other@example.com"}
 	require.NoError(t, db.Create(&otherUser).Error)
 	contact := models.Contact{UserID: otherUser.ID, Firstname: "Not Yours"}
-	db.Create(&contact)
+	require.NoError(t, db.Create(&contact).Error)
 	policy := models.DataDecayPolicy{UserID: otherUser.ID, EntityID: contact.VCardUID, IntervalDays: 365, Active: true}
-	db.Create(&policy)
+	require.NoError(t, db.Create(&policy).Error)
 
 	w := doCadenceJSON(t, router, "POST", "/data-decay-policies/"+policy.ID+"/verify", nil)
 	assert.Equal(t, http.StatusNotFound, w.Code, "verifying another user's policy must 404")
 
 	var reloaded models.DataDecayPolicy
-	db.First(&reloaded, "id = ?", policy.ID)
+	require.NoError(t, db.First(&reloaded, "id = ?", policy.ID).Error)
 	assert.Nil(t, reloaded.LastVerifiedAt, "the foreign policy must be untouched")
 }
 
@@ -340,19 +355,19 @@ func TestGetOverdueDataDecayPolicies(t *testing.T) {
 	router.GET("/data-decay-policies/overdue", GetOverdueDataDecayPolicies)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	overdueContact := models.Contact{UserID: user.ID, Firstname: "Stale"}
-	db.Create(&overdueContact)
+	require.NoError(t, db.Create(&overdueContact).Error)
 	overduePolicy := models.DataDecayPolicy{UserID: user.ID, EntityID: overdueContact.VCardUID, IntervalDays: 30, Active: true}
-	db.Create(&overduePolicy)
+	require.NoError(t, db.Create(&overduePolicy).Error)
 	overdueVerified := time.Now().AddDate(0, 0, -40)
 	db.Model(&overduePolicy).UpdateColumn("last_verified_at", overdueVerified)
 
 	freshContact := models.Contact{UserID: user.ID, Firstname: "Fresh"}
-	db.Create(&freshContact)
+	require.NoError(t, db.Create(&freshContact).Error)
 	freshPolicy := models.DataDecayPolicy{UserID: user.ID, EntityID: freshContact.VCardUID, IntervalDays: 30, Active: true}
-	db.Create(&freshPolicy)
+	require.NoError(t, db.Create(&freshPolicy).Error)
 	freshVerified := time.Now().AddDate(0, 0, -1)
 	db.Model(&freshPolicy).UpdateColumn("last_verified_at", freshVerified)
 

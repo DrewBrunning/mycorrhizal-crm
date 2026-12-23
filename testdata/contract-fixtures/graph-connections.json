@@ -1,0 +1,46 @@
+{
+  "chains": [
+    {
+      "deceased": false,
+      "depth": 1,
+      "health_band": "moss",
+      "health_score": 82,
+      "steps": [
+        {
+          "contact_id": 12,
+          "contact_name": "Fixture Sibling",
+          "contact_vcard_uid": "0836c948-4c37-4ac8-bb27-358936e6b67c",
+          "relation": "sibling_of"
+        }
+      ],
+      "target_id": 12,
+      "target_name": "Fixture Sibling",
+      "target_vcard_uid": "0836c948-4c37-4ac8-bb27-358936e6b67c"
+    },
+    {
+      "depth": 2,
+      "health_band": "chanterelle",
+      "health_score": null,
+      "steps": [
+        {
+          "contact_id": 12,
+          "contact_name": "Fixture Sibling",
+          "contact_vcard_uid": "0836c948-4c37-4ac8-bb27-358936e6b67c",
+          "relation": "sibling_of"
+        },
+        {
+          "contact_id": 13,
+          "contact_name": "Fixture Nephew",
+          "contact_vcard_uid": "6a1d2c3b-4e5f-4a7b-8c9d-0e1f2a3b4c5d",
+          "relation": "child_of"
+        }
+      ],
+      "target_id": 13,
+      "target_name": "Fixture Nephew",
+      "target_vcard_uid": "6a1d2c3b-4e5f-4a7b-8c9d-0e1f2a3b4c5d"
+    }
+  ],
+  "depth": 3,
+  "from_name": "Fixture Primary",
+  "from_vcard_uid": "458bc9ba-b9a7-4853-a3f8-d9cd907bbc9f"
+}

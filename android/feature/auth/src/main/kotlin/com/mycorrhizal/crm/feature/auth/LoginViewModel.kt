@@ -16,6 +16,7 @@ import com.mycorrhizal.crm.data.passkey.offersPasskey
 import com.mycorrhizal.crm.data.passkey.secondFactorPrompt
 import com.mycorrhizal.crm.data.session.SessionManager
 import com.mycorrhizal.crm.domain.profile.ServerProfile
+import com.mycorrhizal.crm.domain.profile.ServerProfileKind
 import com.mycorrhizal.crm.domain.profile.defaultProfileLabel
 import com.mycorrhizal.crm.domain.repository.AuthRepository
 import com.mycorrhizal.crm.domain.repository.DeviceGrantRepository
@@ -59,6 +60,9 @@ data class LoginUiState(
     // Issue #3148: remembered Remote servers, and a counter the screen watches
     // to overwrite its field when the VM sets the URL (select / add / forget).
     val servers: List<RememberedServer> = emptyList(),
+    // Issue #3866: whether the active profile is the Local one, so the single
+    // Server row and the picker's This device row show it as selected.
+    val localProfileActive: Boolean = false,
     val serverUrlRevision: Int = 0,
     val addingServer: Boolean = false,
     val mode: LoginMode = LoginMode.PASSWORD,
@@ -86,7 +90,11 @@ data class LoginUiState(
     // Issue #722 follow-up: the login screen offers biometric re-auth from the
     // stored device grant when the active profile has one, the local device can
     // complete the OS check, and the typed URL still matches that profile.
-    val biometricAvailable: Boolean = false
+    val biometricAvailable: Boolean = false,
+    // Issue #3747: whether the entered server advertises OIDC via
+    // GET /auth/oidc/config. Only true after a successful check confirms
+    // `enabled=true`, so a server without SSO never opens the 404 login route.
+    val ssoEnabled: Boolean = false
 )
 
 /**
@@ -143,6 +151,8 @@ class LoginViewModel @Inject constructor(
 
     private var passkeyAvailabilityJob: Job? = null
     private var biometricAvailabilityJob: Job? = null
+    private var ssoAvailabilityJob: Job? = null
+    private var ssoCheckedUrl: String? = null
 
     init {
         // Issue #3148: the signed-out surface lists the remembered servers (the
@@ -151,8 +161,14 @@ class LoginViewModel @Inject constructor(
             combine(
                 sessionManager.observeProfiles(),
                 sessionManager.observeActiveProfile()
-            ) { profiles, active -> profiles.toRemembered(active?.id) }
-                .collect { list -> _uiState.update { it.copy(servers = list) } }
+            ) { profiles, active ->
+                profiles.toRemembered(active?.id) to (active?.kind is ServerProfileKind.Local)
+            }
+                .collect { (list, localActive) ->
+                    _uiState.update {
+                        it.copy(servers = list, localProfileActive = localActive)
+                    }
+                }
         }
         // Issue #723: pre-fill the server URL persisted across logout (a
         // self-hoster's origin effectively never changes, so re-entering it
@@ -177,6 +193,7 @@ class LoginViewModel @Inject constructor(
             }
             refreshPasskeyAvailability()
             refreshBiometricAvailability()
+            refreshSsoAvailability()
         }
         // v1.8.0 live-testing follow-up: enrollment can finish after this
         // ViewModel was created (the post-login offer, or the app-lock toggle in
@@ -201,6 +218,34 @@ class LoginViewModel @Inject constructor(
             if (debounce) delay(PASSKEY_AVAILABILITY_DEBOUNCE_MS)
             val available = passkeyAvailability.isAvailable()
             _uiState.update { it.copy(passkeyAvailable = available) }
+        }
+    }
+
+    /**
+     * Issue #3747: fetch the server's public OIDC config before offering SSO.
+     * Only an `enabled=true` response enables the action; a disabled config or
+     * a failed check leaves it disabled with an explanation instead of opening
+     * the backend's unregistered OIDC login route (a raw 404 page).
+     */
+    private fun refreshSsoAvailability(debounce: Boolean = false) {
+        ssoAvailabilityJob?.cancel()
+        val url = _uiState.value.serverUrl.trim().trimEnd('/')
+        if (!Validators.isValidServerUrl(url)) {
+            ssoCheckedUrl = null
+            _uiState.update { it.copy(ssoEnabled = false) }
+            return
+        }
+        if (ssoCheckedUrl != url) {
+            _uiState.update { it.copy(ssoEnabled = false) }
+        }
+        ssoAvailabilityJob = viewModelScope.launch {
+            if (debounce) delay(SSO_AVAILABILITY_DEBOUNCE_MS)
+            val enabled = authRepository.getAuthConfig().getOrNull()?.enabled == true
+            // Ignore a stale response if the field changed while it was in flight.
+            if (_uiState.value.serverUrl.trim().trimEnd('/') == url) {
+                ssoCheckedUrl = url
+                _uiState.update { it.copy(ssoEnabled = enabled) }
+            }
         }
     }
 
@@ -251,6 +296,7 @@ class LoginViewModel @Inject constructor(
         }
         refreshPasskeyAvailability()
         refreshBiometricAvailability()
+        refreshSsoAvailability()
     }
 
     // Issue #3148: keystroke-driven URL writes (and the add-server profile
@@ -278,6 +324,7 @@ class LoginViewModel @Inject constructor(
             }
             refreshPasskeyAvailability(debounce = true)
             refreshBiometricAvailability(debounce = true)
+            refreshSsoAvailability(debounce = true)
             return
         }
         // Persist immediately (not just on submit): the register and
@@ -286,6 +333,7 @@ class LoginViewModel @Inject constructor(
         persistInOrder { sessionManager.setServerUrl(trimmed) }
         refreshPasskeyAvailability(debounce = true)
         refreshBiometricAvailability(debounce = true)
+        refreshSsoAvailability(debounce = true)
     }
 
     fun onModeChange(mode: LoginMode) {
@@ -704,6 +752,7 @@ class LoginViewModel @Inject constructor(
     private companion object {
         /** Long enough to swallow a typed URL, short enough to feel immediate. */
         const val PASSKEY_AVAILABILITY_DEBOUNCE_MS = 500L
+        const val SSO_AVAILABILITY_DEBOUNCE_MS = 500L
     }
 
     /** Drops the step to the code-only prompt (gate closed) and remembers why, for the copy. */
@@ -745,7 +794,8 @@ class LoginViewModel @Inject constructor(
             twoFactorStep = true,
             twoFactorMethods = _uiState.value.twoFactorMethods,
             twoFactorPrompt = _uiState.value.twoFactorPrompt,
-            passkeyIssue = _uiState.value.passkeyIssue
+            passkeyIssue = _uiState.value.passkeyIssue,
+            ssoEnabled = _uiState.value.ssoEnabled
         )
         _uiState.value = when {
             apiError is ApiError.Client && apiError.code == 401 ->

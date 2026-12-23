@@ -101,6 +101,9 @@ test('passkey account: Add asks for a proof first and sends the code with begin'
 
   fireEvent.click(screen.getByRole('button', { name: 'Add a passkey' }));
   const dialog = await screen.findByRole('dialog');
+  fireEvent.change(within(dialog).getByLabelText('Current password *'), {
+    target: { value: 'hunter22' },
+  });
   // Nothing was sent, and no authenticator prompt was raised, before the proof.
   expect(called(fetchMock, 'register/begin')).toBe(false);
   expect(create).not.toHaveBeenCalled();
@@ -113,7 +116,10 @@ test('passkey account: Add asks for a proof first and sends the code with begin'
   fireEvent.click(confirm);
 
   expect(await screen.findByText('Passkey added.')).toBeInTheDocument();
-  expect(bodyOf(fetchMock, 'register/begin')).toEqual({ code: 'AAAAA-BBBBB-CCCCC' });
+  expect(bodyOf(fetchMock, 'register/begin')).toEqual({
+    current_password: 'hunter22',
+    code: 'AAAAA-BBBBB-CCCCC',
+  });
   expect(create).toHaveBeenCalledTimes(1);
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
 });
@@ -132,6 +138,9 @@ test('passkey account: the proof can be an assertion from an existing passkey', 
 
   fireEvent.click(screen.getByRole('button', { name: 'Add a passkey' }));
   const dialog = await screen.findByRole('dialog');
+  fireEvent.change(within(dialog).getByLabelText('Current password *'), {
+    target: { value: 'hunter22' },
+  });
   fireEvent.click(within(dialog).getByRole('button', { name: 'Verify with a passkey instead' }));
 
   expect(await screen.findByText('Passkey added.')).toBeInTheDocument();
@@ -139,7 +148,10 @@ test('passkey account: the proof can be an assertion from an existing passkey', 
   expect(create).toHaveBeenCalledTimes(1);
   // The proof ceremony is over all passkeys (nothing is being removed).
   expect(bodyOf(fetchMock, 'assert/begin')).toEqual({});
-  expect(bodyOf(fetchMock, 'register/begin')).toMatchObject({ assertion: { id: 'cred-id' } });
+  expect(bodyOf(fetchMock, 'register/begin')).toMatchObject({
+    current_password: 'hunter22',
+    assertion: { id: 'cred-id' },
+  });
 });
 
 test('TOTP-only account: proof is required for the first passkey, by code only', async () => {
@@ -160,6 +172,9 @@ test('TOTP-only account: proof is required for the first passkey, by code only',
     expect(screen.queryByRole('dialog')).toBeInTheDocument();
   });
   const dialog = screen.getByRole('dialog');
+  fireEvent.change(within(dialog).getByLabelText('Current password *'), {
+    target: { value: 'hunter22' },
+  });
   // No passkey exists to prove with.
   expect(
     within(dialog).queryByRole('button', { name: 'Verify with a passkey instead' }),
@@ -171,7 +186,10 @@ test('TOTP-only account: proof is required for the first passkey, by code only',
   });
   fireEvent.click(within(dialog).getByRole('button', { name: 'Verify and continue' }));
   expect(await screen.findByText('Passkey added.')).toBeInTheDocument();
-  expect(bodyOf(fetchMock, 'register/begin')).toEqual({ code: '123456' });
+  expect(bodyOf(fetchMock, 'register/begin')).toEqual({
+    current_password: 'hunter22',
+    code: '123456',
+  });
 });
 
 test('a wrong code keeps the proof dialog open with the backend message', async () => {
@@ -189,6 +207,9 @@ test('a wrong code keeps the proof dialog open with the backend message', async 
 
   fireEvent.click(screen.getByRole('button', { name: 'Add a passkey' }));
   const dialog = await screen.findByRole('dialog');
+  fireEvent.change(within(dialog).getByLabelText('Current password *'), {
+    target: { value: 'hunter22' },
+  });
   fireEvent.change(within(dialog).getByLabelText('Verification code *'), {
     target: { value: '000000' },
   });
@@ -215,6 +236,9 @@ test('a cancelled proof prompt is reported in the dialog and enrolls nothing', a
 
   fireEvent.click(screen.getByRole('button', { name: 'Add a passkey' }));
   const dialog = await screen.findByRole('dialog');
+  fireEvent.change(within(dialog).getByLabelText('Current password *'), {
+    target: { value: 'hunter22' },
+  });
   fireEvent.click(within(dialog).getByRole('button', { name: 'Verify with a passkey instead' }));
 
   expect(
@@ -239,6 +263,9 @@ test('a non-Error proof failure falls back to the generic message; Cancel closes
 
   fireEvent.click(screen.getByRole('button', { name: 'Add a passkey' }));
   const dialog = await screen.findByRole('dialog');
+  fireEvent.change(within(dialog).getByLabelText('Current password *'), {
+    target: { value: 'hunter22' },
+  });
   fireEvent.click(within(dialog).getByRole('button', { name: 'Verify with a passkey instead' }));
   expect(
     await within(dialog).findByText('Verification failed. Please try again.'),

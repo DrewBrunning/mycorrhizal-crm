@@ -76,6 +76,9 @@ func TestReconfirmHooks_SingleStatementFailuresFailTheWrite(t *testing.T) {
 		w.link = models.ContactEntityLink{UserID: a.ID, ContactVCardUID: w.contact.VCardUID, EntityID: w.place.ID,
 			Kind: w.place.Kind, Role: "resident", IsPrimary: true, Sensitivity: "normal"}
 		require.NoError(t, db.Create(&w.link).Error)
+		// Creating the edge and link bumped the contact's revision; reload so the
+		// revision-CAS write below is not made from a stale struct.
+		require.NoError(t, db.First(&w.contact, w.contact.ID).Error)
 		require.NoError(t, db.Model(&w.contact).Updates(map[string]any{"firstname": "Alice"}).Error)
 		return w
 	}

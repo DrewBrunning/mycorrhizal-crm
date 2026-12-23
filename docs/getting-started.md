@@ -63,6 +63,8 @@ candidate and post-publish digests.
 | `DISABLE_REGISTRATION` | When set to `true`, new user registration is disabled (existing users can still log in). Default is `false`. **Recommended for any multi-user instance** — see [Supported versions → The deployment shape](supported-versions.html#the-deployment-shape) |
 | `DATA_PATH` | Host directory where the database file should be stored |
 | `PHOTOS_PATH` | Host directory where the contact photos should be stored |
+| `ATTACHMENTS_PATH` | Host directory where contact attachments should be stored |
+| `IMAGES_PATH` | Host directory where gallery images and thumbnails should be stored |
 | `IMAGE_TAG` | Published image tag to run (default `latest`). Pin a release such as `1.5.0`, or `1.5.0@sha256:<digest>` for an exact image, for reproducible upgrades |
 | `JWT_EXPIRY_HOURS` | Token expiry, i.e. after how many hours you will need to sign into the application again. Default is 96 hours (4 days) |
 | `OIDC_PROVIDER_URL` | Issuer URL of your OIDC provider (i.e. endpoint URI for your provider). Required to enable SSO |
@@ -70,6 +72,7 @@ candidate and post-publish digests.
 | `OIDC_CLIENT_ID` | OAuth2 client ID registered with your OIDC provider |
 | `OIDC_CLIENT_SECRET` | OAuth2 client secret registered with your OIDC provider |
 | `OIDC_AUTO_PROVISION` | When `true`, a new account is automatically created on first SSO login. Default is `false` |
+| `OIDC_TRUST_PROVIDER_MFA` | When `true`, a sign-in through your provider counts as the second factor for accounts already linked to it, so they skip the local authenticator or passkey step. Default is `false`: since v1.9.0 such accounts must pass their own second factor unless the provider reports multi-factor sign-in (`amr`). Email linking onto an account with a second factor is refused either way |
 | `OIDC_TRUST_EMAIL` | When `true`, skips the `email_verified`  requirement when linking an OIDC identity to an existing account by email. Safe to enable for self-hosted providers (e.g. Authentik) where you control all user accounts. Default is `false` |
 | `OIDC_SCOPES` | Comma-separated list of OAuth2/OIDC scopes to request. Default is `openid,email,profile` |
 | `REMINDER_TIME` | Time of day at which reminder notifications are sent, in `HH:MM` format (24-hour). Default is `06:00`. **Server-wide, not per user** — every user on the deployment shares this one clock. See [Temporal semantics (ADR 0015)](adrs/0015-temporal-semantics.md) for the DST and timezone rules |
@@ -79,7 +82,10 @@ SSO is disabled unless all three of `OIDC_PROVIDER_URL`, `OIDC_CLIENT_ID`, and `
 
 Other variables are found in the [sample env file](https://github.com/DrewBrunning/mycorrhizal-crm/blob/main/.env.example).
 
-The backend process runs as a non-root user (default UID/GID 1001), and a startup script chowns the data and photo directories to that user. Run `id` on your host to find your UID and GID and set them as `PUID`/`PGID` in your `.env` file if you prefer folders to be owned by your host user (optional).
+The backend process runs as a non-root user (default UID/GID 1001), and a startup script chowns the
+data, photo, attachment and gallery-image directories to that user. Run `id` on your host to find
+your UID and GID and set them as `PUID`/`PGID` in your `.env` file if you prefer folders to be owned
+by your host user (optional).
 
 ## Post-Installation Setup
 
@@ -96,10 +102,11 @@ and the uninstall/reinstall constraint when switching between them.
 
 ## Backup
 
-Make regular backups of your data: the SQLite database **and** the photo and attachments
-directories (they live outside the database file). See [Deployment → Backups](deployment.html#backups)
-for the tested online and offline procedures — in particular, do not copy the `.db` file while the
-server is running, since the database uses WAL mode.
+Make regular backups of your data: the SQLite database **and** the photo, attachment and
+gallery-image directories (they live outside the database file). See
+[Deployment → Backups](deployment.html#backups) for the tested online and offline procedures — in
+particular, do not copy the `.db` file while the server is running, since the database uses WAL
+mode.
 
 `make backup` signs each snapshot (a detached `.manifest.json`, issue #943) using a key derived from
 your at-rest master key, so it must run with the same `DATA_ENCRYPTION_KEY` (or `JWT_SECRET_KEY`) the

@@ -17,19 +17,21 @@ import (
 )
 
 type notificationChannelHealthRow struct {
-	Channel             string  `json:"channel"`
-	Status              string  `json:"status"`
-	Configured          bool    `json:"configured"`
-	Reachable           bool    `json:"reachable"`
-	EnabledUserCount    int64   `json:"enabled_user_count"`
-	DeviceCount         int64   `json:"device_count"`
-	FCMConfigured       bool    `json:"fcm_configured"`
-	ConsecutiveFailures int     `json:"consecutive_failures"`
-	LastError           string  `json:"last_error"`
-	AttemptedCount      int64   `json:"attempted_count"`
-	DeliveredCount      int64   `json:"delivered_count"`
-	LastSentAt          *string `json:"last_sent_at"`
-	LastFailedAt        *string `json:"last_failed_at"`
+	Channel                  string  `json:"channel"`
+	Status                   string  `json:"status"`
+	Configured               bool    `json:"configured"`
+	Reachable                bool    `json:"reachable"`
+	EnabledUserCount         int64   `json:"enabled_user_count"`
+	DeviceCount              int64   `json:"device_count"`
+	UndeliverableDeviceCount int64   `json:"undeliverable_device_count"`
+	FCMConfigured            bool    `json:"fcm_configured"`
+	APNSConfigured           bool    `json:"apns_configured"`
+	ConsecutiveFailures      int     `json:"consecutive_failures"`
+	LastError                string  `json:"last_error"`
+	AttemptedCount           int64   `json:"attempted_count"`
+	DeliveredCount           int64   `json:"delivered_count"`
+	LastSentAt               *string `json:"last_sent_at"`
+	LastFailedAt             *string `json:"last_failed_at"`
 }
 
 func getNotificationHealth(t *testing.T, router *gin.Engine) []notificationChannelHealthRow {
@@ -129,4 +131,57 @@ func TestGetNotificationChannelHealth(t *testing.T) {
 		assert.Equal(t, "no_devices", push.Status)
 		assert.False(t, push.Reachable)
 	})
+
+	t.Run("an apns-only device is reported undeliverable", func(t *testing.T) {
+		user := models.User{Username: "ctrl-apns-user", Email: "ctrl-apns@example.com", Password: "password123", NotifyPush: true}
+		require.NoError(t, db.Create(&user).Error)
+		require.NoError(t, db.Create(&models.DeviceRegistration{
+			UserID: user.ID, Token: "apns-token", Client: string(models.PushClientAPNS),
+		}).Error)
+
+		rows := getNotificationHealth(t, router)
+		var push *notificationChannelHealthRow
+		for i := range rows {
+			if rows[i].Channel == "push" {
+				push = &rows[i]
+			}
+		}
+		require.NotNil(t, push)
+		assert.Equal(t, "no_devices", push.Status)
+		assert.True(t, push.Configured)
+		assert.Zero(t, push.DeviceCount)
+		assert.Equal(t, int64(1), push.UndeliverableDeviceCount)
+		assert.False(t, push.APNSConfigured)
+	})
+}
+
+func TestGetNotificationChannelHealth_APNSRelayConfigured(t *testing.T) {
+	db := dbtest.New(t)
+	user := models.User{Username: "ctrl-apns-relay", Email: "ctrl-apns-relay@example.com", Password: "password123", NotifyPush: true}
+	require.NoError(t, db.Create(&user).Error)
+	require.NoError(t, db.Create(&models.DeviceRegistration{
+		UserID: user.ID, Token: "apns-token", Client: string(models.PushClientAPNS),
+	}).Error)
+
+	gin.SetMode(gin.ReleaseMode)
+	router := gin.New()
+	router.Use(func(c *gin.Context) {
+		c.Set("db", db)
+		c.Set("cfg", config.Config{APNSRelayURL: "https://relay.example.com/apns"})
+		c.Next()
+	})
+	router.GET("/admin/notification-health", GetNotificationChannelHealth)
+
+	rows := getNotificationHealth(t, router)
+	var push *notificationChannelHealthRow
+	for i := range rows {
+		if rows[i].Channel == "push" {
+			push = &rows[i]
+		}
+	}
+	require.NotNil(t, push)
+	assert.Equal(t, "healthy", push.Status)
+	assert.True(t, push.APNSConfigured)
+	assert.Equal(t, int64(1), push.DeviceCount)
+	assert.Zero(t, push.UndeliverableDeviceCount)
 }

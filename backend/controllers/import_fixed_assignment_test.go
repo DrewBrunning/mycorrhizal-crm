@@ -72,7 +72,7 @@ func TestImportFixedAssignment_PreviewShowsAssignmentAndCounts(t *testing.T) {
 	db, router := setupRouter(t)
 	registerImportRoutes(router, &config.Config{})
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	circle, tag := seedFixedAssignmentEntities(t, db, user.ID)
 
 	sid := uploadFixedAssignmentCSV(t, router, csvFixture(
@@ -112,7 +112,7 @@ func TestImportFixedAssignment_ConfirmAppliesToEveryCreatedContact(t *testing.T)
 	db, router := setupRouter(t)
 	registerImportRoutes(router, &config.Config{})
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	circle, tag := seedFixedAssignmentEntities(t, db, user.ID)
 
 	sid := uploadFixedAssignmentCSV(t, router, csvFixture(
@@ -139,7 +139,7 @@ func TestImportFixedAssignment_DedupesAgainstPerRowMapping(t *testing.T) {
 	db, router := setupRouter(t)
 	registerImportRoutes(router, &config.Config{})
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	circle, _ := seedFixedAssignmentEntities(t, db, user.ID)
 
 	csv := []byte("First Name,Last Name,Email,Groups\nA,One,a1@example.com,conference 2026\n")
@@ -169,7 +169,7 @@ func TestImportFixedAssignment_RejectsForeignAndUnknownIDs(t *testing.T) {
 	db, router := setupRouter(t)
 	registerImportRoutes(router, &config.Config{})
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	circle, tag := seedFixedAssignmentEntities(t, db, user.ID)
 
 	other := models.User{Username: "other-fixed", Email: "other-fixed@example.com", Password: "x"}
@@ -222,7 +222,7 @@ func TestImportFixedAssignment_ReImportUpdateIsIdempotent(t *testing.T) {
 	db, router := setupRouter(t)
 	registerImportRoutes(router, &config.Config{})
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	circle, tag := seedFixedAssignmentEntities(t, db, user.ID)
 
 	run := func() {
@@ -254,7 +254,7 @@ func TestImportFixedAssignment_RecordsSessionViaVCFConfirm(t *testing.T) {
 	db, router := setupRouter(t)
 	registerImportRoutes(router, &config.Config{})
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	circle, tag := seedFixedAssignmentEntities(t, db, user.ID)
 
 	vw := httptest.NewRecorder()

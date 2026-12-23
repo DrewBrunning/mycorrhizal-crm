@@ -58,8 +58,12 @@ export default defineConfig({
   use: {
     baseURL: 'http://localhost:7300',
 
-    // Collect trace when retrying the failed test
-    trace: 'on-first-retry',
+    // Issue #3676: record the FIRST attempt and keep its trace only when it
+    // fails -- including when the retry then passes (a flake). `on-first-retry`
+    // only ever recorded the passing retry, so a flaky first attempt left no
+    // evidence. Passing tests write no trace. e2e-tests.yml uploads these
+    // from green runs too (artifact `flaky-traces-*`).
+    trace: 'retain-on-first-failure',
 
     screenshot: 'only-on-failure',
     video: 'on-first-retry',
@@ -83,6 +87,11 @@ export default defineConfig({
       name: 'chromium',
       use: {
         ...devices['Desktop Chrome'],
+        // Issue #3468: a worker-controlled request bypasses `context.route`,
+        // which would let a service worker slip a settings write past the
+        // shared-user guard (isolation.spec.ts). The specs that prove service
+        // worker behaviour opt back in explicitly.
+        serviceWorkers: 'block',
       },
       dependencies: ['setup'],
       testIgnore: [
@@ -120,6 +129,9 @@ export default defineConfig({
       name: 'firefox',
       use: {
         ...devices['Desktop Firefox'],
+        // See the chromium project: blocked so context.route() cannot be
+        // bypassed; serviceWorker.spec/firefoxSmoke opt in explicitly.
+        serviceWorkers: 'block',
       },
       dependencies: ['setup'],
       testMatch: process.env.E2E_ALL_BROWSERS ? /.*\.spec\.ts/ : /firefoxSmoke\.spec\.ts/,

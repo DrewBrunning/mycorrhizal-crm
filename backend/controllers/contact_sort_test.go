@@ -85,7 +85,7 @@ func reverseStrings(in []string) []string {
 func TestGetContacts_NameSortOrdersByName(t *testing.T) {
 	db, router := setupRouter(t)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	router.GET("/contacts", GetContacts)
 
 	contacts := []models.Contact{
@@ -118,7 +118,7 @@ func TestGetContacts_NameSortOrdersByName(t *testing.T) {
 func TestGetContacts_NameSortPagingIsTotal(t *testing.T) {
 	db, router := setupRouter(t)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	router.GET("/contacts", GetContacts)
 
 	// Sorted by sort_name, then id. The three Smiths tie; Grace's padded
@@ -175,7 +175,7 @@ func TestGetContacts_NameSortRejectsUnknownSort(t *testing.T) {
 func TestGetContacts_NameSortRejectsSince(t *testing.T) {
 	db, router := setupRouterWithRetention(t, 30)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	router.GET("/contacts", GetContacts)
 
 	c := models.Contact{UserID: user.ID, Firstname: "Alice"}
@@ -203,7 +203,7 @@ func TestGetContacts_NameSortRejectsSince(t *testing.T) {
 func TestGetContacts_NameSortRejectsCrossShapedCursor(t *testing.T) {
 	db, router := setupRouter(t)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	router.GET("/contacts", GetContacts)
 
 	c := models.Contact{UserID: user.ID, Firstname: "Alice"}
@@ -228,7 +228,7 @@ func TestGetContacts_NameSortRejectsCrossShapedCursor(t *testing.T) {
 func TestGetContacts_NameSortComposesWithSearch(t *testing.T) {
 	db, router := setupRouter(t)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	router.GET("/contacts", GetContacts)
 
 	require.NoError(t, db.Create(&models.Contact{UserID: user.ID, Firstname: "Zed", Lastname: "Smith"}).Error)
@@ -277,7 +277,7 @@ func TestGetContacts_NameSortRealMigratedSchema(t *testing.T) {
 func TestGetContacts_CreatedAtSortOrdersByCreationTime(t *testing.T) {
 	db, router := setupRouter(t)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	router.GET("/contacts", GetContacts)
 
 	base := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
@@ -310,7 +310,7 @@ func TestGetContacts_CreatedAtSortOrdersByCreationTime(t *testing.T) {
 func TestGetContacts_CreatedAtSortPagingIsTotal(t *testing.T) {
 	db, router := setupRouter(t)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	router.GET("/contacts", GetContacts)
 
 	base := time.Date(2026, 2, 1, 8, 0, 0, 0, time.UTC)
@@ -354,7 +354,7 @@ func TestGetContacts_CreatedAtSortPagingIsTotal(t *testing.T) {
 func TestGetContacts_CreatedAtSortRejectsSince(t *testing.T) {
 	db, router := setupRouterWithRetention(t, 30)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	router.GET("/contacts", GetContacts)
 
 	c := models.Contact{UserID: user.ID, Firstname: "Alice"}
@@ -374,7 +374,7 @@ func TestGetContacts_CreatedAtSortRejectsSince(t *testing.T) {
 func TestGetContacts_CreatedAtSortRejectsCrossShapedCursor(t *testing.T) {
 	db, router := setupRouter(t)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	router.GET("/contacts", GetContacts)
 
 	c := models.Contact{UserID: user.ID, Firstname: "Alice"}

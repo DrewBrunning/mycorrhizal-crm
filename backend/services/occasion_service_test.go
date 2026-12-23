@@ -306,3 +306,14 @@ func TestOccasionDateMonthDay_TooShortIsInvalid(t *testing.T) {
 	_, _, ok := occasionDateMonthDay("2026")
 	assert.False(t, ok)
 }
+
+// TestResolveAnnualOccurrence_LeapDayBeforeALeapYear is the #3450 regression:
+// from mid-2027 the next 29-Feb occurrence is 2028-02-29 (a real leap day),
+// not 2028-03-01.
+func TestResolveAnnualOccurrence_LeapDayBeforeALeapYear(t *testing.T) {
+	now := time.Date(2027, 6, 1, 0, 0, 0, 0, time.UTC)
+	days, date, ok := resolveAnnualOccurrence(2, 29, now)
+	require.True(t, ok)
+	assert.Equal(t, "2028-02-29", date)
+	assert.Equal(t, 273, days)
+}

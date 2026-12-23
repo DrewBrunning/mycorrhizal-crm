@@ -109,6 +109,7 @@ func buildIdemTable() map[string]idemRow {
 		"POST /api/v1/field-definitions",
 		"POST /api/v1/field-definitions/:id/migrate",
 		"POST /api/v1/link-field-types",
+		"POST /api/v1/contact-views",
 		"POST /api/v1/relationship-edges",
 		"POST /api/v1/external-identities",
 		"POST /api/v1/external-activities",
@@ -150,6 +151,7 @@ func buildIdemTable() map[string]idemRow {
 		"POST /api/v1/households/suggestions/accept",
 		"POST /api/v1/households/suggestions/dismiss",
 		"POST /api/v1/households/:id/suggest-relationships",
+		"POST /api/v1/households/:id/apply-address",
 		"POST /api/v1/relationship-edges/suggest",
 		"POST /api/v1/contacts/bulk",
 		"POST /api/v1/contacts/merge",
@@ -272,6 +274,12 @@ func buildIdemTable() map[string]idemRow {
 		"POST /api/v1/webauthn/login/passwordless/begin",
 		"POST /api/v1/webauthn/login/passwordless/finish",
 		"POST /api/v1/auth/device/session",
+		// Issue #3440: a replayed start opens a second unused flow; a replayed
+		// poll or decision is answered by the flow's own single-use state.
+		"POST /api/v1/device-auth",
+		"POST /api/v1/device-auth/token",
+		"POST /api/v1/device-auth/verify",
+		"POST /api/v1/device-auth/approve",
 		"POST /api/v1/logout",
 		"POST /api/v1/check-password-strength",
 		"POST /api/v1/password-reset/request",

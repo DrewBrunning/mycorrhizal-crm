@@ -1,6 +1,7 @@
 import { act, cleanup, renderHook } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, type Mock, test, vi } from 'vitest';
+import { silenceAppConsoleErrors } from '../testSupport/consoleErrors';
 import '../i18n/config';
 import { ApiError } from '../api/client';
 import { type ContactRecordResponse, updateContactRecord } from '../api/contacts';
@@ -33,7 +34,7 @@ let refreshLifeEvents: ReturnType<typeof vi.fn<(uid: string) => Promise<void>>>;
 let showError: Mock<(value: unknown) => void>;
 
 beforeEach(() => {
-  vi.spyOn(console, 'error').mockImplementation(() => {});
+  silenceAppConsoleErrors();
   localStorage.clear();
   setRecord = vi.fn();
   refreshLifeEvents = vi.fn(async () => {});

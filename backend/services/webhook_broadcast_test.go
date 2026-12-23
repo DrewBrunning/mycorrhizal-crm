@@ -6,7 +6,6 @@ import (
 	"net/http/httptest"
 	"sync/atomic"
 	"testing"
-	"time"
 
 	"mycorrhizal/config"
 	"mycorrhizal/internal/dbtest"
@@ -76,14 +75,14 @@ func TestTriggerWebhooksForAllUsers(t *testing.T) {
 	// affected.
 	require.NoError(t, db.Model(&inactiveWebhook).Update("is_active", false).Error)
 
-	triggerWebhooksForAllUsers(context.Background(), db, config.Config{}, eventType, map[string]interface{}{"detail": "corruption found"})
+	queued := triggerWebhooksForAllUsers(context.Background(), db, config.Config{}, eventType, map[string]interface{}{"detail": "corruption found"})
+	require.Equal(t, 1, queued, "exactly the one subscribed active webhook must be enqueued")
 
-	require.Eventually(t, func() bool {
-		return atomic.LoadInt32(&subscribedHits) >= 1
-	}, 3*time.Second, 10*time.Millisecond, "the subscribed active webhook must receive a delivery")
+	// Deliveries run in tracked goroutines; wait for them instead of racing
+	// the first hit with Eventually + a fixed sleep.
+	WaitForWebhookGoroutines()
 
-	time.Sleep(150 * time.Millisecond)
-	assert.Equal(t, int32(1), atomic.LoadInt32(&subscribedHits))
+	assert.Equal(t, int32(1), atomic.LoadInt32(&subscribedHits), "the subscribed active webhook must receive a delivery")
 	assert.Zero(t, atomic.LoadInt32(&otherEventHits), "a webhook not subscribed to this event must not fire")
 	assert.Zero(t, atomic.LoadInt32(&inactiveHits), "an inactive webhook must not fire")
 }

@@ -5,9 +5,15 @@ import reactHooks from 'eslint-plugin-react-hooks';
 import security from 'eslint-plugin-security';
 import tseslint from 'typescript-eslint';
 import noRawErrorMessage from './eslint-rules/no-raw-error-message.js';
+import noRawFetchStub from './eslint-rules/no-raw-fetch-stub.js';
 
-// Repo-local rules (issue #2920). Tested by eslint-rules/*.test.mjs.
-const localRules = { rules: { 'no-raw-error-message': noRawErrorMessage } };
+// Repo-local rules (issue #2920, #3511). Tested by eslint-rules/*.test.mjs.
+const localRules = {
+  rules: {
+    'no-raw-error-message': noRawErrorMessage,
+    'no-raw-fetch-stub': noRawFetchStub,
+  },
+};
 
 // Issue #2920 item 3: existing hand-assembled month/day sites, counted and
 // reasoned. The list is the same committed file `scripts/check-month-day-format.mjs`
@@ -17,6 +23,14 @@ const monthDayAllowlist = JSON.parse(
 );
 const monthDayAllowlistedFiles = Object.keys(monthDayAllowlist.files);
 const monthDayExemptFiles = ['src/DateFormatProvider.tsx', ...monthDayAllowlistedFiles];
+
+// Issue #3511 (parent #3466 item 4): every src/api test has to exercise the
+// real fetch via msw (src/test/mswServer.ts), so the handler asserts the
+// method/URL/body. Files that still hand-stub the global are a per-file ratchet
+// listed in eslint-rules/raw-fetch-stub-allowlist.json; it only shrinks.
+const rawFetchStubAllowlist = JSON.parse(
+  readFileSync(new URL('./eslint-rules/raw-fetch-stub-allowlist.json', import.meta.url), 'utf8'),
+);
 
 // #3041: colours come from the theme (palette keys, theme.palette, or the
 // generated --color-* variables), never from a literal in a component. The
@@ -62,6 +76,21 @@ export const monthDaySelector = {
   message:
     'Do not assemble a month and day by hand. Use formatMonthDay(month, day, locale) from DateFormatProvider (#2920).',
 };
+
+// Issue #3510 (parent #3466 item 3): an `as never` in a mock's resolved/returned
+// value silences exactly the API drift the typed factories exist to expose (the
+// useSearch `ID` vs `id` typo compiled only because of it). Migrated files are
+// absent from the allowlist below, so a new cast there fails; the remaining
+// legacy files are a per-file ratchet tracked by the parent issue.
+export const asNeverMockSelector = {
+  selector:
+    'CallExpression[callee.property.name=/^mock(ResolvedValue|ReturnValue)(Once)?$/] TSAsExpression[typeAnnotation.type="TSNeverKeyword"]',
+  message:
+    'Do not mock with `as never`: use a typed factory (src/testSupport/factories.ts) or a fully typed object (#3510).',
+};
+const asNeverMockAllowlist = JSON.parse(
+  readFileSync(new URL('./eslint-rules/as-never-mock-allowlist.json', import.meta.url), 'utf8'),
+);
 
 export default tseslint.config(
   {
@@ -245,6 +274,17 @@ export default tseslint.config(
     },
   },
   {
+    // Issue #3511: a raw fetch stub in an api test proves only the mock's
+    // shape. Migrated files are absent from the allowlist, so a new
+    // `vi.stubGlobal('fetch')` / `vi.spyOn(globalThis, 'fetch')` fails here.
+    files: ['src/api/*.test.ts'],
+    ignores: rawFetchStubAllowlist.files,
+    plugins: { local: localRules },
+    rules: {
+      'local/no-raw-fetch-stub': 'error',
+    },
+  },
+  {
     // Playwright specs legitimately build RegExps from variables in assertions.
     files: ['e2e/**'],
     rules: {
@@ -261,6 +301,16 @@ export default tseslint.config(
     files: ['e2e/fixtures.ts'],
     rules: {
       'react-hooks/rules-of-hooks': 'off',
+    },
+  },
+  {
+    // Issue #3510: typed factories replace `as never` mocks. This block runs
+    // after the month/day/colour blocks, so it restates the month/day selector
+    // (tests are colour-exempt but not month/day-exempt).
+    files: ['src/**/*.test.{ts,tsx}'],
+    ignores: asNeverMockAllowlist.files,
+    rules: {
+      'no-restricted-syntax': ['error', monthDaySelector, asNeverMockSelector],
     },
   },
 );

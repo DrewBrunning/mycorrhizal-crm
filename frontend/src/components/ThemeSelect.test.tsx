@@ -23,7 +23,7 @@ const renderPicker = () =>
 
 test('lists every theme under its group heading, ordered, with a swatch preview each', () => {
   renderPicker();
-  fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Color theme' }));
+  fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Colour theme' }));
   const text = screen.getByRole('listbox').textContent ?? '';
   const order = [
     'Everyday',
@@ -44,7 +44,7 @@ test('lists every theme under its group heading, ordered, with a swatch preview 
 
 test('every option shows its theme description under the name', () => {
   renderPicker();
-  fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Color theme' }));
+  fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Colour theme' }));
   for (const id of ['mycorrhizal', 'sprout', 'bold-contrast', 'dim-light']) {
     const label = id === 'mycorrhizal' ? 'Mycorrhizal' : id;
     const option = screen.getByRole('option', { name: (name) => name.startsWith(label) });
@@ -56,16 +56,19 @@ test('every option shows its theme description under the name', () => {
 
 test('choosing a theme persists it and re-themes', () => {
   renderPicker();
-  fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Color theme' }));
+  fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Colour theme' }));
   fireEvent.click(screen.getByRole('option', { name: /sprout/ }));
   expect(window.localStorage.getItem('themeId')).toBe('sprout');
   expect(document.documentElement.getAttribute('data-theme')).toBe('sprout');
 });
 
-test('the low-contrast theme states its trade-off; others do not', () => {
+test('the low-contrast theme states its trade-off after selection, not in its menu row', () => {
   renderPicker();
   expect(screen.queryByRole('note')).toBeNull();
-  fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Color theme' }));
+  fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Colour theme' }));
+  // The option row is name + short description only, matching Android (#3871).
+  expect(screen.getByRole('option', { name: /dim-light/ })).not.toHaveTextContent(/WCAG AA/);
+  expect(screen.queryByRole('note')).toBeNull();
   fireEvent.click(screen.getByRole('option', { name: /dim-light/ }));
   expect(screen.getByRole('note')).toHaveTextContent(/WCAG AA/);
 });

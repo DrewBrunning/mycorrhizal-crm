@@ -1,6 +1,7 @@
 package vcard4
 
 import (
+	"strings"
 	"testing"
 
 	"mycorrhizal/contactmodel"
@@ -61,6 +62,32 @@ func TestExport_NameSurname2AndGeneration(t *testing.T) {
 		t.Fatalf("Export: %v", err)
 	}
 	rfctest.AssertVCardLine(t, out, "N", nil, "Garcia;;;;;Torres;II")
+}
+
+// TestExport_NameEmptyWarns pins the RFC 6350 §6.2.1 requirement that FN is
+// mandatory: with no Full and no components to derive one from, export still
+// emits an empty FN and reports why via a name.full warning. It must not
+// invent an N line for a name that has no components.
+func TestExport_NameEmptyWarns(t *testing.T) {
+	t.Parallel()
+	rec := &contactmodel.Record{}
+	out, diags, err := Adapter{}.Export(rec)
+	if err != nil {
+		t.Fatalf("Export: %v", err)
+	}
+	rfctest.AssertVCardLine(t, out, "FN", nil, "")
+	if strings.Contains(string(out), "\r\nN:") {
+		t.Errorf("empty name emitted an N line:\n%s", out)
+	}
+	var found bool
+	for _, d := range diags {
+		if d.Concept == "name.full" && d.Severity == "warn" {
+			found = true
+		}
+	}
+	if !found {
+		t.Errorf("expected a name.full warning for the empty FN, got %+v", diags)
+	}
 }
 
 func TestExport_NameDerivedFN(t *testing.T) {

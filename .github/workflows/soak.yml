@@ -28,12 +28,25 @@ on:
         description: 'Harness self-test: inject a leak (goroutines|heap|fds|limiter|wal); the run is expected to FAIL'
         required: false
         default: ''
+  # Exposed so nightly-tests-on-demand.yml can compose the whole nightly tier.
+  workflow_call:
+    inputs:
+      duration:
+        description: 'Workload duration (Go duration, e.g. 45m)'
+        required: false
+        type: string
+        default: '45m'
+      fault:
+        description: 'Harness self-test: inject a leak; the run is expected to FAIL'
+        required: false
+        type: string
+        default: ''
 
 permissions:
   contents: read
 
 concurrency:
-  group: soak-${{ github.ref }}
+  group: soak-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:

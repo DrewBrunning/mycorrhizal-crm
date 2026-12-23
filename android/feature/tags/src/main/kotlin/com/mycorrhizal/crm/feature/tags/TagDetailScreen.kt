@@ -42,6 +42,7 @@ import com.mycorrhizal.crm.ui.components.AccessibleIconButton
 import com.mycorrhizal.crm.ui.components.BrandFab
 import com.mycorrhizal.crm.ui.components.EmptyState
 import com.mycorrhizal.crm.ui.components.FabListContentPadding
+import com.mycorrhizal.crm.ui.components.FocusRingPlacement
 import com.mycorrhizal.crm.ui.components.LoadingSkeleton
 import com.mycorrhizal.crm.ui.components.RefreshableContent
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
@@ -172,7 +173,7 @@ private fun TaggedContactRow(
             .fillMaxWidth()
             .then(
                 if (resolvedContactId != null) {
-                    Modifier.clickable {
+                    Modifier.focusRing(placement = FocusRingPlacement.Inside).clickable {
                         onNavigateToContact(
                             resolvedContactId
                         )

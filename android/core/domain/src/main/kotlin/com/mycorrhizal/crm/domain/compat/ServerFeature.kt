@@ -36,8 +36,19 @@ private val SERVER_BASELINE: AppVersion = AppVersion(1, 0, 0)
  * baseline, so the baseline gate dominates and none of them hides anything on a supported
  * server. A capability added after v1.0.0 gets a floor above the baseline, which is the only
  * case [ServerCapabilities.isSupported] can act on: SHARE_GRANTS, ENTITIES and IMPORT_RUN_REPORT
- * (v1.7.0, issue #2527) are the first, followed by IMPORT_ROW_EDITS (v1.7.0, issue #2551) and CARD_LIST_SUMMARY (v1.7.0, issue #2786), then IMPORT_ROW_DATE_EDITS (v1.8.0, issue #2720); their
+ * (v1.7.0, issue #2527) are the first, followed by IMPORT_ROW_EDITS (v1.7.0, issue #2551) and CARD_LIST_SUMMARY (v1.7.0, issue #2786), then IMPORT_ROW_DATE_EDITS (v1.8.0, issue #2720), then MCP_CALLS, CUSTOM_FIELD_LIFECYCLE and MARKDOWN_EXPORT (v1.9.0), then HOUSEHOLD_ADDRESS_APPLY (v1.10.0); their
  * entry points are hidden on a v1.6.x server.
+ *
+ * ## Adding an endpoint (issue #3714)
+ *
+ * A new endpoint in `ApiClient.kt` needs a floor here, or a written reason it needs none.
+ * `ServerFeatureEndpointFloorTest` (`:core:domain`) fails until the endpoint is classified in
+ * `src/test/resources/endpoint-floors/classified-since-v1.8.0.txt` as `FEATURE <this enum's name>`
+ * or `ALLOW <reason>`; its failure message prints the line to add. It cannot see a new query
+ * parameter or changed semantics on a route the app already called (`DELETE /field-definitions/{id}`
+ * retiring instead of deleting is the example), so gate those by hand and pin them in
+ * `OldServerCompatibilityTest` (`:app`), which resolves a v1.8.2 `/health` through the real
+ * client and view model into the real screens.
  *
  * Raising a floor (moving a capability onto a newer server) is a MAINT-02
  * breaking-change event and needs a recorded rationale, exactly like the
@@ -233,5 +244,44 @@ enum class ServerFeature(val minServerVersion: AppVersion) {
      * release, after v1.8.0). Gates Settings > Account > Assistant activity; the embedded
      * (on-device) server does not serve it either, so that screen is also hidden there.
      */
-    MCP_CALLS(AppVersion(1, 9, 0))
+    MCP_CALLS(AppVersion(1, 9, 0)),
+
+    /**
+     * The custom-field lifecycle (ADR 0046; first in the v1.9.0 release, after v1.8.0):
+     * `DELETE /field-definitions/{id}` RETIRES the definition and keeps its values. A v1.8.x
+     * server answers the same call with a hard delete that cascades to every saved value, so the
+     * edit form's Retire button and dialog (which promise the values are kept and restorable) fall
+     * back to the v1.8 "Delete custom field" wording that warns the values go. Restore, purge and
+     * migrate are reachable only from a v1.9.0 server's own responses (the retired list and the
+     * guarded-edit refusal), so they need no separate gate.
+     */
+    CUSTOM_FIELD_LIFECYCLE(AppVersion(1, 9, 0)),
+
+    /**
+     * One contact as a Markdown document: `GET /contacts/{id}/export.md` (#3154, #3358; first in
+     * the v1.9.0 release, after v1.8.0). Gates the "Share as Markdown" / "Save as Markdown" items
+     * in the contact's Export submenu; a v1.8.x server would answer 404.
+     *
+     * Notification delivery health (`GET /notifications/health`, #3157) needs no entry: the
+     * section loads lazily and stays hidden when the call fails, so a v1.8.x server degrades on
+     * its own. The birthday circle filter (#3441) has no Android surface.
+     */
+    MARKDOWN_EXPORT(AppVersion(1, 9, 0)),
+
+    /**
+     * Copy a household's stored address onto its current members:
+     * `POST /households/{id}/apply-address` (ADR 0051, #3851/#3853; first in the v1.10.0 release,
+     * after v1.9.0). Gates the household detail screen's "Apply address to members" action; a
+     * v1.9.x server has no such route.
+     */
+    HOUSEHOLD_ADDRESS_APPLY(AppVersion(1, 10, 0)),
+
+    /**
+     * Occasion-event list attendee expansion: `GET /occasion-events?include=attendees` (ADR 0048;
+     * first in the v1.10.0 release, after v1.9.x). Gates the Android list refresh asking for
+     * attendee rosters to mirror offline; a v1.9.x server ignores the parameter and returns
+     * events without attendees, so the client records attendee offline support as unavailable
+     * and the detail screen says attendees need a connection.
+     */
+    OCCASION_EVENT_LIST_ATTENDEES(AppVersion(1, 10, 0))
 }

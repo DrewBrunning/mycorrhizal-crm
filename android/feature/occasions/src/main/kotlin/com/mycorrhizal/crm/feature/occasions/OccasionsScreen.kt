@@ -63,6 +63,8 @@ import com.mycorrhizal.crm.ui.components.DiscardChangesDialog
 import com.mycorrhizal.crm.ui.components.EmptyState
 import com.mycorrhizal.crm.ui.components.ErrorState
 import com.mycorrhizal.crm.ui.components.FabListContentPadding
+import com.mycorrhizal.crm.ui.components.FocusRingPlacement
+import com.mycorrhizal.crm.ui.components.SavedDataBanner
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
 import com.mycorrhizal.crm.ui.components.focusRing
@@ -144,6 +146,9 @@ fun OccasionsScreen(
     ) { padding ->
         val orderedEvents = remember(state.events) { orderOccasionEvents(state.events) }
         Column(Modifier.fillMaxSize().padding(padding)) {
+            if (state.showingSavedData) {
+                SavedDataBanner(onRetry = viewModel::load, lastSyncedAt = state.lastSyncedAt)
+            }
             Text(
                 text = stringResource(R.string.occasions_description),
                 style = MaterialTheme.typography.bodyMedium,
@@ -278,7 +283,11 @@ private fun OccasionEventRow(
     onDelete: () -> Unit
 ) {
     Column(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onOpen).padding(vertical = 8.dp)
+        modifier = Modifier
+            .fillMaxWidth()
+            .focusRing(placement = FocusRingPlacement.Row)
+            .clickable(onClick = onOpen)
+            .padding(vertical = 8.dp)
     ) {
         Text(
             event.title,

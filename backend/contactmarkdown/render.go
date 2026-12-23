@@ -649,7 +649,11 @@ func (r *renderer) cadence(c *Cadence) {
 	if c == nil || c.IntervalDays <= 0 {
 		return
 	}
-	lines := []string{"- " + r.t("cadence.every", map[string]string{"days": strconv.Itoa(c.IntervalDays)})}
+	key := "cadence.every_other"
+	if c.IntervalDays == 1 {
+		key = "cadence.every_one"
+	}
+	lines := []string{"- " + r.t(key, map[string]string{"days": strconv.Itoa(c.IntervalDays)})}
 	if len(c.QualifyingTypes) > 0 {
 		lines = append(lines, r.kv(r.t("cadence.qualifying"), joinInline(c.QualifyingTypes)))
 	}
@@ -734,7 +738,11 @@ func (r *renderer) occasions(list []Occasion) {
 			extra = append(extra, r.t("occasion.anchor", map[string]string{"date": fmt.Sprintf("--%02d-%02d", o.Month, o.Day)}))
 		}
 		if o.LeadDays > 0 {
-			extra = append(extra, r.t("occasion.lead", map[string]string{"days": strconv.Itoa(o.LeadDays)}))
+			leadKey := "occasion.lead_other"
+			if o.LeadDays == 1 {
+				leadKey = "occasion.lead_one"
+			}
+			extra = append(extra, r.t(leadKey, map[string]string{"days": strconv.Itoa(o.LeadDays)}))
 		}
 		if o.Inactive {
 			extra = append(extra, r.t("occasion.inactive"))

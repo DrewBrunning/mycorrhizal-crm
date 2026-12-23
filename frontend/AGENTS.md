@@ -19,9 +19,9 @@ This file is the frontend contract. Android shares the trap IDs below.
    validators.** There is no dynamic type-list endpoint, by design. Add a backend token → update the
    frontend/Android copies by hand, with a comment saying they must stay in sync.
 
-5. <a id="trap-5"></a>**All five locale files get real translations** (`en`, `de`, `es`, `fr`, `it`),
+5. <a id="trap-5"></a>**All six locale files get real translations** (`en`, `de`, `es`, `fr`, `it`, `nl`),
    not English placeholders. `src/i18n/locales.test.ts` enforces that every `en` key exists in each
-   locale, no orphan keys except the CLDR-only `_many` forms, identical interpolation placeholders,
+   locale, no orphan keys except the CLDR-only `_many` forms (`es`/`fr`/`it`; `nl` uses `_one`/`_other` only), identical interpolation placeholders,
    and no *namespace* byte-identical to English. It cannot assert per-key difference — proper nouns
    and cognates are legitimately identical in bulk.
 
@@ -82,6 +82,11 @@ This file is the frontend contract. Android shares the trap IDs below.
   `assets/themes/*.json` via `node scripts/themes/generate.mjs --target web` — never hand-edited;
   drift test `scripts/themes/generate.test.mjs` (CI: `Frontend (Vitest)`). The contrast rules are
   `docs/design/theme-standards.md`; a new theme is a data-only file.
+- **Link-field-type icons are generated** (#3885): `src/linkFieldTypeIcons.generated.ts` comes from
+  `assets/link-field-type-icons.json` via `node scripts/link-icons/generate.mjs --target web` —
+  never hand-edited; drift test `scripts/link-icons/generate.test.mjs` (CI: `Frontend (Vitest)`).
+  The same JSON generates Android's `MdiLinkIconPaths.kt` (`--target android`); the web
+  resolver (`src/linkFieldTypeIcons.ts`) reads `src/linkFieldTypeIcons.generated.ts`.
 - **Bounded containers use `components/Surface.tsx`** (#3047): `<Surface variant="panel|inset">` reads the
   theme's `border.subtle`/`surface.*` roles and the control radius. `MuiPaper`/`MuiCard` default to the
   outlined look in `buildTheme`; only floating layers (menus, popovers, dialogs, toasts) keep a shadow. In

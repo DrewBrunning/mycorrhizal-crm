@@ -50,6 +50,13 @@ class MultiValueSpecResourcesTest {
             "https://… or user@server",
             item = "online service"
         ),
+        Expected(
+            "LinkAwareOnlineServiceSpec",
+            LinkAwareOnlineServiceSpec(emptyList()),
+            "Handle or URL",
+            "@alice or https://…",
+            item = "online service"
+        ),
         Expected("LinkSpec", LinkSpec, "URL", "https://example.com", item = "link"),
         Expected("TitleSpec", TitleSpec, "Title or role", item = "title"),
         Expected(

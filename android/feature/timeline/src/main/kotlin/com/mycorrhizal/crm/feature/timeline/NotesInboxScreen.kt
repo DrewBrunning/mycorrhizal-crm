@@ -52,8 +52,10 @@ import com.mycorrhizal.crm.ui.components.BrandFab
 import com.mycorrhizal.crm.ui.components.EmptyState
 import com.mycorrhizal.crm.ui.components.ErrorState
 import com.mycorrhizal.crm.ui.components.FabListContentPadding
+import com.mycorrhizal.crm.ui.components.FocusRingPlacement
 import com.mycorrhizal.crm.ui.components.LoadingSkeleton
 import com.mycorrhizal.crm.ui.components.RefreshableContent
+import com.mycorrhizal.crm.ui.components.SavedDataBanner
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
@@ -165,6 +167,9 @@ fun NotesInboxScreenContent(
         snackbarHost = { SnackbarHost(snackbarHostState) }
     ) { padding ->
         Column(modifier = Modifier.fillMaxSize().padding(padding)) {
+            if (state.showingSavedData) {
+                SavedDataBanner(onRetry = onRefresh, lastSyncedAt = state.lastSyncedAt)
+            }
             NotesScopeFilter(scope = state.scope, onScopeChange = onScopeChange)
             RefreshableContent(
                 isRefreshing = state.isLoading && state.notes.isNotEmpty(),
@@ -316,6 +321,7 @@ private fun InboxNoteRow(
         },
         modifier = modifier
             .fillMaxWidth()
+            .focusRing(placement = FocusRingPlacement.Inside)
             .clickable(onClick = onClick)
     )
 }

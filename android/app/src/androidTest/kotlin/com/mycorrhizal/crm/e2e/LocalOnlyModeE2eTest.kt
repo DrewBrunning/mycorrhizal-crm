@@ -66,7 +66,7 @@ class LocalOnlyModeE2eTest {
         Request.Builder().url("$LOCAL_SERVER_SENTINEL_URL/health").build()
     ).execute().use { response ->
         assertTrue("expected a healthy embedded server", response.isSuccessful)
-        JSONObject(response.body!!.string())
+        JSONObject(response.body.string())
     }
 
     private fun Request.Builder.api(endpoint: LocalServerEndpoint, path: String) = apply {
@@ -92,7 +92,7 @@ class LocalOnlyModeE2eTest {
     private fun trashIds(client: OkHttpClient, endpoint: LocalServerEndpoint): Set<Long> {
         val body = client.get(endpoint, "/trash/contacts?limit=200").use {
             check(it.isSuccessful) { "GET trash failed: ${it.code}" }
-            JSONObject(it.body!!.string())
+            JSONObject(it.body.string())
         }
         val contacts = body.getJSONArray("contacts")
         return (0 until contacts.length()).mapTo(mutableSetOf()) {
@@ -171,8 +171,8 @@ class LocalOnlyModeE2eTest {
                 )
                 .toString()
             val created = client.post(endpoint, "/contacts", createBody).use {
-                check(it.isSuccessful) { "POST contact failed: ${it.code} ${it.body?.string()}" }
-                JSONObject(it.body!!.string())
+                check(it.isSuccessful) { "POST contact failed: ${it.code} ${it.body.string()}" }
+                JSONObject(it.body.string())
             }
             val contact = created.optJSONObject("contact") ?: created
             val id = contact.getLong("id")

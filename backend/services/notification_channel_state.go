@@ -17,6 +17,7 @@ import (
 	"mycorrhizal/models"
 
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 // User-facing notification delivery health (issue #3157).
@@ -64,8 +65,9 @@ const (
 
 // Push device kinds for a per-device health row.
 const (
-	TargetKindWeb = "web"
-	TargetKindFCM = "fcm"
+	TargetKindWeb  = "web"
+	TargetKindFCM  = "fcm"
+	TargetKindAPNS = "apns"
 )
 
 // ChannelTarget addresses a health row: the zero value is the whole channel.
@@ -148,6 +150,13 @@ func isChannelDisabled(db *gorm.DB, cfg config.Config, userID uint, ch models.No
 // with the flag on and the threshold reached, disables the channel -- except
 // email when it is the user's only usable channel, which is kept and surfaced
 // as a warning instead.
+//
+// The write is an upsert on the unique (user, channel, device_kind, device_id)
+// target, not load-then-Save: two first failures at the same moment both see no
+// row, and a plain Save would have the second INSERT lose to
+// idx_notification_channel_health_target (issue #3416). A failure increments
+// the stored counter atomically, so a concurrent failure can never lose an
+// increment.
 func recordChannelOutcome(ctx context.Context, db *gorm.DB, cfg config.Config, user models.User, ch models.NotificationChannel, t ChannelTarget, deliveryErr error) {
 	st, err := loadChannelState(db, user.ID, ch, t)
 	if err != nil {
@@ -158,18 +167,27 @@ func recordChannelOutcome(ctx context.Context, db *gorm.DB, cfg config.Config, u
 	if st == nil {
 		st = &models.NotificationChannelState{UserID: user.ID, Channel: string(ch), TargetKind: t.Kind, TargetID: t.ID}
 	}
+	updates := map[string]any{"updated_at": now}
 	if deliveryErr == nil {
 		st.ConsecutiveFailures = 0
 		st.LastSuccessAt = &now
 		st.DisabledAt = nil
+		updates["consecutive_failures"] = 0
+		updates["last_success_at"] = st.LastSuccessAt
+		updates["disabled_at"] = nil
 	} else {
 		st.ConsecutiveFailures++
 		st.LastFailureAt = &now
 		st.LastFailureReason, st.LastFailureStatus = classifyDeliveryError(deliveryErr)
+		updates["consecutive_failures"] = gorm.Expr("consecutive_failures + 1")
+		updates["last_failure_at"] = st.LastFailureAt
+		updates["last_failure_reason"] = st.LastFailureReason
+		updates["last_failure_status"] = st.LastFailureStatus
 		if cfg.NotificationAutoDisable && st.DisabledAt == nil &&
 			st.ConsecutiveFailures >= NotificationAutoDisableThreshold &&
 			(ch != models.ChannelEmail || otherChannelUsable(db, cfg, user, ch)) {
 			st.DisabledAt = &now
+			updates["disabled_at"] = now
 			logger.Ctx(ctx).Warn().
 				Str(logger.FieldEvent, "notification_channel_disabled").
 				Str(logger.FieldComponent, logger.ComponentNotify).
@@ -179,8 +197,17 @@ func recordChannelOutcome(ctx context.Context, db *gorm.DB, cfg config.Config, u
 				Msg("notification channel disabled after repeated failures")
 		}
 	}
-	if err := db.Save(st).Error; err != nil {
-		logger.Ctx(ctx).Warn().Err(err).Uint("user_id", user.ID).Msg("Failed to save notification channel state")
+	// The loaded row's ID is deliberately dropped: a fresh row inserts (ID 0)
+	// and an existing row conflicts on the unique target index and takes the
+	// atomic update instead.
+	row := *st
+	row.ID = 0
+	res := db.Clauses(clause.OnConflict{
+		Columns:   []clause.Column{{Name: "user_id"}, {Name: "channel"}, {Name: "device_kind"}, {Name: "device_id"}},
+		DoUpdates: clause.Assignments(updates),
+	}).Create(&row)
+	if res.Error != nil {
+		logger.Ctx(ctx).Warn().Err(res.Error).Uint("user_id", user.ID).Msg("Failed to save notification channel state")
 	}
 }
 
@@ -203,12 +230,13 @@ func otherChannelUsable(db *gorm.DB, cfg config.Config, user models.User, except
 }
 
 // pushHasUsableDevice reports whether at least one registered push device is
-// not disabled.
+// not disabled and has a sender on this server (an APNs device only counts
+// once a relay URL is configured).
 func pushHasUsableDevice(db *gorm.DB, cfg config.Config, userID uint) bool {
 	var subs []models.PushSubscription
 	var devs []models.DeviceRegistration
 	if db.Where("user_id = ?", userID).Find(&subs).Error != nil ||
-		db.Where("user_id = ? AND client = ?", userID, string(models.PushClientFCM)).Find(&devs).Error != nil {
+		db.Where("user_id = ?", userID).Find(&devs).Error != nil {
 		return true // cannot tell; err on the side of "usable"
 	}
 	for _, s := range subs {
@@ -217,7 +245,11 @@ func pushHasUsableDevice(db *gorm.DB, cfg config.Config, userID uint) bool {
 		}
 	}
 	for _, d := range devs {
-		if !isChannelDisabled(db, cfg, userID, models.ChannelPush, ChannelTarget{TargetKindFCM, d.ID}) {
+		target := deviceChannelTarget(d)
+		if target.Kind == TargetKindAPNS && !apnsRelayConfigured(cfg) {
+			continue
+		}
+		if !isChannelDisabled(db, cfg, userID, models.ChannelPush, target) {
 			return true
 		}
 	}
@@ -230,6 +262,18 @@ func deleteChannelState(db *gorm.DB, userID uint, t ChannelTarget) {
 		userID, string(models.ChannelPush), t.Kind, t.ID).Delete(&models.NotificationChannelState{}).Error; err != nil {
 		logger.Warn().Err(err).Uint("user_id", userID).Msg("Failed to delete notification channel state")
 	}
+}
+
+// deleteChannelHealth removes a user's whole-channel health row (issue #3411).
+// Unlike a push device's row, which is removed with the device, this is for a
+// channel whose destination the user just changed: the row describes the OLD
+// URL/topic/token, so keeping it would leave a fixed channel auto-disabled (or
+// "failing") on evidence about something that no longer exists. The row is
+// deleted rather than reset, so the health view says "no data yet" until the
+// next run, which is accurate for a new destination.
+func deleteChannelHealth(db *gorm.DB, userID uint, ch models.NotificationChannel) error {
+	return db.Where("user_id = ? AND channel = ? AND device_kind = ? AND device_id = ?",
+		userID, string(ch), "", 0).Delete(&models.NotificationChannelState{}).Error
 }
 
 // DeleteNotificationChannelStates removes every health row of a user (account
@@ -394,7 +438,7 @@ func GetUserNotificationHealth(db *gorm.DB, cfg config.Config, user models.User)
 				return out, err
 			}
 			var devs []models.DeviceRegistration
-			if err := db.Where("user_id = ? AND client = ?", user.ID, string(models.PushClientFCM)).Order("id").Find(&devs).Error; err != nil {
+			if err := db.Where("user_id = ?", user.ID).Order("id").Find(&devs).Error; err != nil {
 				return out, err
 			}
 			if len(subs)+len(devs) == 0 {
@@ -405,7 +449,8 @@ func GetUserNotificationHealth(db *gorm.DB, cfg config.Config, user models.User)
 				h.Devices = append(h.Devices, deviceHealth(cfg, TargetKindWeb, s.ID, s.DeviceLabel, lookup(ch, ChannelTarget{TargetKindWeb, s.ID})))
 			}
 			for _, d := range devs {
-				h.Devices = append(h.Devices, deviceHealth(cfg, TargetKindFCM, d.ID, d.DeviceLabel, lookup(ch, ChannelTarget{TargetKindFCM, d.ID})))
+				target := deviceChannelTarget(d)
+				h.Devices = append(h.Devices, deviceHealth(cfg, target.Kind, d.ID, d.DeviceLabel, lookup(ch, target)))
 			}
 			aggregatePush(&h)
 		}
@@ -555,12 +600,25 @@ func reenablePush(ctx context.Context, db *gorm.DB, cfg config.Config, user mode
 			recordChannelOutcome(ctx, db, cfg, user, models.ChannelPush, t, serr)
 			return serr, nil
 		}
-		stale, serr := sendFCMMessage(ctx, cfg, sa, dev.Token, title, message, nil)
-		if serr == nil && stale {
-			serr = errors.New("device registration is no longer valid (status 404)")
+		return testFCMDevice(ctx, db, cfg, user, dev, sa, title, message), nil
+
+	case TargetKindAPNS:
+		var dev models.DeviceRegistration
+		if err := db.Where("id = ? AND user_id = ? AND client = ?", t.ID, user.ID, string(models.PushClientAPNS)).Take(&dev).Error; err != nil {
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				return nil, ErrChannelTargetNotFound
+			}
+			return nil, err
 		}
-		recordChannelOutcome(ctx, db, cfg, user, models.ChannelPush, t, serr)
-		return serr, nil
+		if err := base.Where("device_kind = ? AND device_id = ?", t.Kind, t.ID).Delete(&models.NotificationChannelState{}).Error; err != nil {
+			return nil, err
+		}
+		if !apnsRelayConfigured(cfg) {
+			serr := errors.New("APNs relay is not configured on this server")
+			recordChannelOutcome(ctx, db, cfg, user, models.ChannelPush, t, serr)
+			return serr, nil
+		}
+		return testAPNSDevice(ctx, db, cfg, user, dev, title, message), nil
 	}
 
 	// No target: re-enable every device of the channel and test them together.
@@ -572,11 +630,13 @@ func reenablePush(ctx context.Context, db *gorm.DB, cfg config.Config, user mode
 		return nil, err
 	}
 	var devs []models.DeviceRegistration
-	if err := db.Where("user_id = ? AND client = ?", user.ID, string(models.PushClientFCM)).Find(&devs).Error; err != nil {
+	if err := db.Where("user_id = ?", user.ID).Find(&devs).Error; err != nil {
 		return nil, err
 	}
 	var first error
+	attempted := false
 	for _, s := range subs {
+		attempted = true
 		terr, perr := reenablePush(ctx, db, cfg, user, ChannelTarget{TargetKindWeb, s.ID}, title, message)
 		if perr != nil {
 			return nil, perr
@@ -585,17 +645,58 @@ func reenablePush(ctx context.Context, db *gorm.DB, cfg config.Config, user mode
 			first = terr
 		}
 	}
-	for _, d := range devs {
-		terr, perr := reenablePush(ctx, db, cfg, user, ChannelTarget{TargetKindFCM, d.ID}, title, message)
-		if perr != nil {
-			return nil, perr
+	if len(devs) > 0 {
+		fcmAccount, fcmErr := LoadFCMServiceAccount(cfg.FCMServiceAccountFile)
+		if fcmErr != nil {
+			logger.Warn().Err(fcmErr).Msg("FCM service account misconfigured; mobile push test skipped")
 		}
-		if first == nil {
-			first = terr
+		for _, d := range devs {
+			switch models.PushClient(d.Client) {
+			case models.PushClientAPNS:
+				if !apnsRelayConfigured(cfg) {
+					logger.Debug().Uint("device_id", d.ID).Msg("APNS relay is not configured; skipping mobile push device")
+					continue
+				}
+				attempted = true
+				terr := testAPNSDevice(ctx, db, cfg, user, d, title, message)
+				if first == nil {
+					first = terr
+				}
+			case models.PushClientFCM:
+				if fcmAccount == nil {
+					logger.Debug().Uint("device_id", d.ID).Msg("FCM is not configured; skipping mobile push device")
+					continue
+				}
+				attempted = true
+				terr := testFCMDevice(ctx, db, cfg, user, d, fcmAccount, title, message)
+				if first == nil {
+					first = terr
+				}
+			}
 		}
 	}
 	if len(subs)+len(devs) == 0 {
 		first = errors.New("no push devices registered")
+	} else if !attempted && len(devs) > 0 {
+		first = errors.New("mobile push delivery is not configured on this server")
 	}
 	return first, nil
+}
+
+func testFCMDevice(ctx context.Context, db *gorm.DB, cfg config.Config, user models.User, dev models.DeviceRegistration, sa *fcmServiceAccount, title, message string) error {
+	stale, serr := sendFCMMessage(ctx, cfg, sa, dev.Token, title, message, nil)
+	if serr == nil && stale {
+		serr = errors.New("device registration is no longer valid (status 404)")
+	}
+	recordChannelOutcome(ctx, db, cfg, user, models.ChannelPush, deviceChannelTarget(dev), serr)
+	return serr
+}
+
+func testAPNSDevice(ctx context.Context, db *gorm.DB, cfg config.Config, user models.User, dev models.DeviceRegistration, title, message string) error {
+	stale, serr := sendAPNSMessage(ctx, cfg, dev.Token, title, message, nil)
+	if serr == nil && stale {
+		serr = errors.New("device registration is no longer valid (status 410)")
+	}
+	recordChannelOutcome(ctx, db, cfg, user, models.ChannelPush, deviceChannelTarget(dev), serr)
+	return serr
 }

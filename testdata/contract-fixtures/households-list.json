@@ -1,0 +1,45 @@
+{
+  "households": [
+    {
+      "address": {
+        "components": [
+          {
+            "kind": "locality",
+            "value": "Springfield"
+          }
+        ],
+        "full": "742 Evergreen Terrace, Springfield"
+      },
+      "created_at": "2026-08-21T00:08:50Z",
+      "id": "5f0c2a1e-8b3d-4c6a-9e2f-1a2b3c4d5e6f",
+      "name": "The Fixture Family",
+      "type": "family_unit",
+      "updated_at": "2026-08-21T00:08:50Z"
+    }
+  ],
+  "limit": 25,
+  "members": [
+    {
+      "created_at": "2026-08-21T00:08:50Z",
+      "household_id": "5f0c2a1e-8b3d-4c6a-9e2f-1a2b3c4d5e6f",
+      "id": 3,
+      "member_vcard_uid": "458bc9ba-b9a7-4853-a3f8-d9cd907bbc9f",
+      "role": "adult",
+      "since": "2020-01-01",
+      "updated_at": "2026-08-21T00:08:50Z"
+    }
+  ],
+  "next_cursor": "",
+  "sync": {
+    "full_resync": [
+      "households",
+      "circles"
+    ],
+    "incremental": [
+      "contacts",
+      "notes"
+    ],
+    "mode": "full_resync"
+  },
+  "total": 1
+}

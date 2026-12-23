@@ -724,6 +724,14 @@ func GetContactsRandom(c *gin.Context) {
 	})
 }
 
+// birthdayOptions reads the opt-in pet-birthday flags (issue #3839).
+func birthdayOptions(c *gin.Context) services.BirthdayOptions {
+	return services.BirthdayOptions{
+		IncludePets:      c.Query("include_pets") == "true",
+		IncludeSensitive: c.Query("include_sensitive") == "true",
+	}
+}
+
 func GetUpcomingBirthdays(c *gin.Context) {
 	db := c.MustGet("db").(*gorm.DB)
 
@@ -736,7 +744,7 @@ func GetUpcomingBirthdays(c *gin.Context) {
 	if !ok {
 		return
 	}
-	birthdays, err := services.GetUpcomingBirthdays(db, userID, now)
+	birthdays, err := services.GetUpcomingBirthdaysWithOptions(db, userID, now, birthdayOptions(c))
 	if err != nil {
 		apperrors.AbortWithError(c, apperrors.ErrDatabase("Failed to retrieve upcoming birthdays").WithError(err))
 		return

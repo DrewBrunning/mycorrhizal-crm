@@ -26,7 +26,7 @@ export interface DuplicatePairsResponse {
   limit: number;
 }
 
-interface DuplicatePairDTO {
+export interface DuplicatePairDTO {
   a: ContactSummaryDTO;
   b: ContactSummaryDTO;
   reasons: DuplicateReason[];

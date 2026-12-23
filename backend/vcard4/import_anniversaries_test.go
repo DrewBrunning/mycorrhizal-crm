@@ -72,6 +72,36 @@ func TestImport_AnniversaryDeath(t *testing.T) {
 	}
 }
 
+// TestImport_AnniversaryCalendarScale pins RFC 6474 §2.1's CALSCALE
+// parameter on a year-less date (the Chinese calendar example from the
+// parent issue): the scale must be stored alongside the partial date.
+func TestImport_AnniversaryCalendarScale(t *testing.T) {
+	t.Parallel()
+	raw := []byte("BEGIN:VCARD\r\nVERSION:4.0\r\nUID:anniv-calscale\r\nFN:Test\r\n" +
+		"BDAY;CALSCALE=chinese:--0315\r\nEND:VCARD\r\n")
+	rec, _, err := Adapter{}.Import(raw)
+	if err != nil {
+		t.Fatalf("Import: %v", err)
+	}
+	if len(rec.Card.Anniversaries) != 1 {
+		t.Fatalf("Anniversaries = %+v", rec.Card.Anniversaries)
+	}
+	a := rec.Card.Anniversaries[0]
+	if a.Kind != "birth" {
+		t.Errorf("Kind = %q, want birth", a.Kind)
+	}
+	pd := a.Date.Partial
+	if pd == nil {
+		t.Fatalf("Date.Partial = nil, want a partial date")
+	}
+	if pd.CalendarScale != "chinese" {
+		t.Errorf("CalendarScale = %q, want chinese", pd.CalendarScale)
+	}
+	if pd.Month == nil || *pd.Month != 3 || pd.Day == nil || *pd.Day != 15 {
+		t.Errorf("partial date = month=%v day=%v, want 3/15", pd.Month, pd.Day)
+	}
+}
+
 func TestImport_AnniversaryDeathValueText(t *testing.T) {
 	t.Parallel()
 	// RFC 6474 §2.3's VALUE=text free-text variant has no neutral

@@ -4712,7 +4712,7 @@ class ApiClientTest {
     fun `re-enable posts the target and parses the refreshed health`() = runBlocking {
         server.enqueue(
             MockResponse().setResponseCode(200).setBody(
-                """{"ok":false,"error":"connection refused","health":{"channels":[{"channel":"ntfy","state":"ok"}]}}"""
+                """{"ok":false,"reason":"unreachable","reason_params":{},"health":{"channels":[{"channel":"ntfy","state":"ok"}]}}"""
             )
         )
 
@@ -4721,7 +4721,7 @@ class ApiClientTest {
         ).getOrThrow()
 
         assertEquals(false, result.ok)
-        assertEquals("connection refused", result.error)
+        assertEquals("unreachable", result.reason)
         assertEquals("ok", result.health?.channels?.single()?.state)
         val request = server.takeRequest()
         assertEquals("POST", request.method)
@@ -4791,7 +4791,7 @@ class ApiClientTest {
     fun `test notification channel parses a diagnosed failure as ok false`() = runBlocking {
         server.enqueue(
             MockResponse().setResponseCode(200).setBody(
-                """{"ok": false, "error": "ntfy is not configured - set a URL and topic and save first"}"""
+                """{"ok": false, "reason": "not_configured", "reason_params": {}}"""
             )
         )
 
@@ -4799,7 +4799,7 @@ class ApiClientTest {
 
         assertTrue(result.isSuccess)
         assertTrue(!result.getOrThrow().ok)
-        assertTrue(result.getOrThrow().error!!.contains("not configured"))
+        assertEquals("not_configured", result.getOrThrow().reason)
     }
 
     @Test
@@ -5107,6 +5107,23 @@ class ApiClientTest {
     }
 
     @Test
+    fun `create device grant sends the re-authentication fields only when given`() = runBlocking {
+        val created = """{"id":5,"label":"Pixel","token":"grant"}"""
+        server.enqueue(MockResponse().setResponseCode(201).setBody(created))
+        server.enqueue(MockResponse().setResponseCode(201).setBody(created))
+
+        assertTrue(client.createDeviceGrant("Pixel", "hunter22", "123456").isSuccess)
+        val withReauth = server.takeRequest().body.readUtf8()
+        assertTrue(withReauth, withReauth.contains("\"current_password\":\"hunter22\""))
+        assertTrue(withReauth, withReauth.contains("\"code\":\"123456\""))
+
+        assertTrue(client.createDeviceGrant("Pixel").isSuccess)
+        val bare = server.takeRequest().body.readUtf8()
+        assertFalse(bare, bare.contains("current_password"))
+        assertFalse(bare, bare.contains("\"code\""))
+    }
+
+    @Test
     fun `list device grants normalizes an empty array`() = runBlocking {
         server.enqueue(MockResponse().setResponseCode(200).setBody("""{"device_grants":[]}"""))
 
@@ -5249,6 +5266,26 @@ class ApiClientTest {
         val request = server.takeRequest()
         assertEquals("/api/v1/calendars", request.path)
     }
+
+    @Test
+    fun `list calendar subscriptions parses the redirected terminal reason and its url param`() =
+        runBlocking {
+            server.enqueue(
+                MockResponse().setResponseCode(200).setBody(
+                    """{"calendars":[
+                        {"id":1,"name":"Moved","url":"https://example.com/a/","username":"","has_password":false,
+                         "sync_enabled":true,"past_days":5,"future_days":10,"last_sync_status":"error",
+                         "terminal_failure_at":"2026-12-11T00:00:00Z","terminal_reason":"redirected",
+                         "terminal_reason_params":{"url":"https://example.com/new/"}}
+                    ]}"""
+                )
+            )
+
+            val calendar = client.listCalendarSubscriptions().getOrThrow().single()
+
+            assertEquals("redirected", calendar.terminalReason)
+            assertEquals("https://example.com/new/", calendar.terminalReasonParams["url"])
+        }
 
     @Test
     fun `create calendar subscription posts the input and returns the raw subscription`() =

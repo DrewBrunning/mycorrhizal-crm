@@ -17,12 +17,18 @@
 // Reading the result in any way (`.Error`, `.RowsAffected`, passing it on,
 // assigning it to a variable) is not flagged. An explicit `_ = db.X().Error`
 // is a visible, reviewable decision to drop the error and is also not
-// flagged. Test files are skipped.
+// flagged.
+//
+// Test files are skipped outside the package directories listed in
+// testFileFinishers. There, the read finishers in queryFinishers are enforced
+// too: a discarded Count/Find/First error reads as "no rows", so an assertion
+// on the result passes for the wrong reason (issue #3478).
 package gormerr
 
 import (
 	"go/ast"
 	"go/types"
+	"path/filepath"
 	"strings"
 
 	"golang.org/x/tools/go/analysis"
@@ -80,16 +86,21 @@ func run(pass *analysis.Pass) (any, error) {
 		(*ast.GoStmt)(nil),
 	}
 	insp.Preorder(nodeFilter, func(n ast.Node) {
-		if strings.HasSuffix(pass.Fset.Position(n.Pos()).Filename, "_test.go") {
-			return
+		allowed := finishers
+		if filename := pass.Fset.Position(n.Pos()).Filename; strings.HasSuffix(filename, "_test.go") {
+			var ok bool
+			allowed, ok = testFileFinishers[filepath.Base(filepath.Dir(filename))]
+			if !ok {
+				return
+			}
 		}
 		switch stmt := n.(type) {
 		case *ast.ExprStmt:
-			check(pass, stmt.X, "")
+			check(pass, stmt.X, "", allowed)
 		case *ast.DeferStmt:
-			check(pass, stmt.Call, "deferred ")
+			check(pass, stmt.Call, "deferred ", allowed)
 		case *ast.GoStmt:
-			check(pass, stmt.Call, "go ")
+			check(pass, stmt.Call, "go ", allowed)
 		case *ast.AssignStmt:
 			if len(stmt.Rhs) != 1 {
 				return
@@ -99,13 +110,41 @@ func run(pass *analysis.Pass) (any, error) {
 					return
 				}
 			}
-			check(pass, stmt.Rhs[0], "blank-assigned ")
+			check(pass, stmt.Rhs[0], "blank-assigned ", allowed)
 		}
 	})
 	return nil, nil
 }
 
-func check(pass *analysis.Pass, expr ast.Expr, kind string) {
+// queryFinishers are the read finishers whose discarded error is
+// indistinguishable from "no rows" in an assertion. They are enforced in the
+// test files of the packages below (issue #3478).
+var queryFinishers = map[string]bool{
+	"Count": true,
+	"Find":  true,
+	"First": true,
+}
+
+// controllerFinishers is queryFinishers plus Create: a bare Create seed in a
+// controller test silently leaves the row's id empty and turns the request
+// under test into a route-not-found 404 that can pass for the wrong reason
+// (issue #3477).
+var controllerFinishers = map[string]bool{
+	"Create": true,
+	"Count":  true,
+	"Find":   true,
+	"First":  true,
+}
+
+// testFileFinishers lists, per package directory, the finisher set enforced in
+// its _test.go files. A directory absent here keeps the historical test-file
+// exemption.
+var testFileFinishers = map[string]map[string]bool{
+	"controllers": controllerFinishers,
+	"services":    queryFinishers,
+}
+
+func check(pass *analysis.Pass, expr ast.Expr, kind string, allowed map[string]bool) {
 	call, ok := ast.Unparen(expr).(*ast.CallExpr)
 	if !ok {
 		return
@@ -115,7 +154,7 @@ func check(pass *analysis.Pass, expr ast.Expr, kind string) {
 		return
 	}
 	fn, ok := pass.TypesInfo.Uses[sel.Sel].(*types.Func)
-	if !ok || !finishers[fn.Name()] || !isGormDBMethod(fn) {
+	if !ok || !allowed[fn.Name()] || !isGormDBMethod(fn) {
 		return
 	}
 	pass.Reportf(call.Pos(), "%sresult of (*gorm.DB).%s is discarded: its .Error is never checked (CLAUDE.md backend trap #4)", kind, fn.Name())

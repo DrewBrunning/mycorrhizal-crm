@@ -92,10 +92,12 @@ import com.mycorrhizal.crm.ui.components.DropdownOption
 import com.mycorrhizal.crm.ui.components.EmptyState
 import com.mycorrhizal.crm.ui.components.ErrorState
 import com.mycorrhizal.crm.ui.components.FabListContentPadding
+import com.mycorrhizal.crm.ui.components.FocusRingPlacement
 import com.mycorrhizal.crm.ui.components.FormScaffold
 import com.mycorrhizal.crm.ui.components.LabelledDropdown
 import com.mycorrhizal.crm.ui.components.LoadingSkeleton
 import com.mycorrhizal.crm.ui.components.RefreshableContent
+import com.mycorrhizal.crm.ui.components.SavedDataBanner
 import com.mycorrhizal.crm.ui.components.ScreenTitle
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
 import com.mycorrhizal.crm.ui.components.WriteConflictDialog
@@ -200,6 +202,9 @@ internal fun EntityListScaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) }
     ) { padding ->
         Column(modifier = Modifier.fillMaxSize().padding(padding)) {
+            if (uiState.showingSavedData) {
+                SavedDataBanner(onRetry = onRefresh, lastSyncedAt = uiState.lastSyncedAt)
+            }
             RefreshableContent(
                 isRefreshing = uiState.isLoading && uiState.items.isNotEmpty(),
                 onRefresh = onRefresh,
@@ -275,6 +280,7 @@ internal fun EntityListScaffold(
                                         Row(
                                             modifier = Modifier
                                                 .fillMaxWidth()
+                                                .focusRing(placement = FocusRingPlacement.Inside)
                                                 .clickable(onClick = { onItemClick(item.id) })
                                                 .padding(horizontal = 16.dp, vertical = 12.dp),
                                             verticalAlignment = Alignment.CenterVertically,
@@ -744,6 +750,7 @@ internal fun LifeEventForm(
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
+                .focusRing()
                 .toggleable(
                     value = remind,
                     onValueChange = { remind = it },
@@ -1763,6 +1770,7 @@ private fun GiftShoppingNotesSection(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .focusRing(MaterialTheme.shapes.medium, FocusRingPlacement.Inside)
                 .clickable { onExpandedChange(!expanded) }
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -1995,11 +2003,11 @@ internal fun GiftPreferencesPanel(
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.fillMaxWidth().clickable {
-                            onEdit(
-                                item
-                            )
-                        }.padding(vertical = 4.dp)
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .focusRing(placement = FocusRingPlacement.Row)
+                            .clickable { onEdit(item) }
+                            .padding(vertical = 4.dp)
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(

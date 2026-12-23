@@ -38,7 +38,7 @@ func TestUpdateHouseholdWithoutAddressKeyKeepsAddress(t *testing.T) {
 	db, router := setupRouter(t)
 	registerHouseholdRoutes(t, router)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	h := householdWithAddress(t, user.ID)
 	require.NoError(t, db.Create(&h).Error)
 
@@ -56,7 +56,7 @@ func TestUpdateHouseholdExplicitNullClearsAddress(t *testing.T) {
 	db, router := setupRouter(t)
 	registerHouseholdRoutes(t, router)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	h := householdWithAddress(t, user.ID)
 	require.NoError(t, db.Create(&h).Error)
 
@@ -72,7 +72,7 @@ func TestUpdateHouseholdAddressReplaces(t *testing.T) {
 	db, router := setupRouter(t)
 	registerHouseholdRoutes(t, router)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	h := householdWithAddress(t, user.ID)
 	require.NoError(t, db.Create(&h).Error)
 
@@ -89,7 +89,7 @@ func TestListHouseholdsFiltersByMember(t *testing.T) {
 	db, router := setupRouter(t)
 	registerHouseholdRoutes(t, router)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	member := createHouseholdTestContact(t, db, user.ID, "Alice", "")
 	other := createHouseholdTestContact(t, db, user.ID, "Bob", "")
 
@@ -129,7 +129,7 @@ func TestListHouseholdsMemberFilterIgnoresAnotherUsersHouseholds(t *testing.T) {
 	db, router := setupRouter(t)
 	registerHouseholdRoutes(t, router)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	otherUser := models.User{Username: "other-filter", Password: "x", Email: "other-filter@example.com"}
 	require.NoError(t, db.Create(&otherUser).Error)
 	theirs := models.Household{UserID: otherUser.ID, Name: "Theirs", Type: models.HouseholdTypeOther}

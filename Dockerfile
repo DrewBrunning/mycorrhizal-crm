@@ -8,7 +8,7 @@
 # =============================================================================
 # Stage 1: Build Go backend (cross-compiled, CGO disabled - pure-Go SQLite)
 # =============================================================================
-FROM --platform=$BUILDPLATFORM golang:1.27.4-alpine@sha256:70bd7ddea8b6cbe5d6943cde279d6b67feb10cc924fb9100d1d8757c1575b280 AS backend-builder
+FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine@sha256:373193bcdbf03ded14f4fce730caddd5fd877bebf719d7829c50a75589e45c8d AS backend-builder
 
 ARG TARGETOS
 ARG TARGETARCH
@@ -177,17 +177,29 @@ FROM alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5
 # index and upgrades busybox, busybox-binsh and ssl_client together. Exact pin,
 # like the rest of this list (DL3018); if Alpine prunes r32 the build fails
 # loudly and the pin is bumped, as with libssl3 above (#1062/#1131).
+# 2026-12-10 (alpine-pin-bump, automated): nginx 1.30.8-r2 -> 1.30.9-r0. Alpine pruned the old version from the index.
+# 2026-12-16 (alpine-pin-bump, automated): busybox 1.37.0-r32 -> 1.37.0-r34. Alpine pruned the old version from the index.
+# 2026-12-17: x86_64 pin r34 -> r35 (Alpine pruned r34).
+# 2026-12-16 (v1.9.0 cut): busybox was pinned per architecture while Alpine's
+# aarch64 v3.24 builder lagged behind x86_64 (no single revision installed on
+# both; both sides carried the CVE-2026-140044 fix).
+# 2026-12-17: x86_64 busybox 1.37.0-r34 -> 1.37.0-r35 (Alpine pruned r34); aarch64
+# still had only 1.37.0-r32.
+# 2026-12-21: aarch64 caught up and publishes 1.37.0-r35 too, so busybox is back
+# in the single exact-pin list (tracked by alpine-pin-bump.sh again) and the
+# per-architecture case is gone. The stale aarch64 r32 pin had broken the
+# multi-arch build-candidate in the release dry-run rehearsal (#3916).
 RUN apk add --no-cache \
     ca-certificates=20261020-r0 \
     tzdata=2026f-r0 \
-    nginx=1.30.8-r2 \
+    nginx=1.30.9-r0 \
     supervisor=4.3.0-r1 \
     shadow=4.20.4-r0 \
     libc6-compat=1.1.0-r4 \
     libssl3=3.5.10-r0 \
     libcrypto3=3.5.10-r0 \
     zlib=1.4-r0 \
-    busybox=1.37.0-r32 \
+    busybox=1.37.0-r35 \
     && rm -f /var/log/apk.log \
     && find / -xdev -type f \( -perm -4000 -o -perm -2000 \) -exec chmod a-s {} +
 
@@ -196,9 +208,11 @@ WORKDIR /app
 # Non-root user the backend process runs as
 RUN addgroup -g 1001 -S appgroup && adduser -u 1001 -S appuser -G appgroup
 
-# Runtime directories
-RUN mkdir -p /app/data /app/static/photos /app/static/attachments /var/log/supervisor /run/nginx && \
-    chown -R appuser:appgroup /app/data /app/static/photos /app/static/attachments
+# Runtime directories. /app/static itself is owned by appuser because the
+# backend creates its default IMAGES_DIR (/app/static/images) beside the photo
+# directory on first upload (ADR 0040, issue #3956).
+RUN mkdir -p /app/data /app/static/photos /app/static/attachments /app/static/images /var/log/supervisor /run/nginx && \
+    chown -R appuser:appgroup /app/data /app/static
 
 # Copy Go binary and static assets from the backend builder
 COPY --from=backend-builder /app/mycorrhizal /app/mycorrhizal

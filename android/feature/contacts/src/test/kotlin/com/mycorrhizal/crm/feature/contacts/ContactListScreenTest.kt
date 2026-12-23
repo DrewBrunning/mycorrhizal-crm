@@ -871,8 +871,8 @@ class ContactListScreenTest {
             .assertTextContains("All 12", substring = true)
             .assertContentDescriptionEquals("All 12, selected")
         composeTestRule.onNodeWithTag("favorites-toggle")
-            .assertTextContains("Favorites 3", substring = true)
-            .assertContentDescriptionEquals("Favorites 3, not selected")
+            .assertTextContains("Favourites 3", substring = true)
+            .assertContentDescriptionEquals("Favourites 3, not selected")
         composeTestRule.onNodeWithTag("has-contact-info-toggle")
             .assertTextContains("Has contact info 5", substring = true)
             .assertContentDescriptionEquals("Has contact info 5, not selected")
@@ -889,7 +889,7 @@ class ContactListScreenTest {
         )
 
         composeTestRule.onNodeWithTag("favorites-toggle")
-            .assertTextContains("Favorites 0", substring = true)
+            .assertTextContains("Favourites 0", substring = true)
             .assertIsNotEnabled()
     }
 
@@ -944,8 +944,10 @@ class ContactListScreenTest {
             )
         )
 
-        composeTestRule.onNodeWithContentDescription("Unmark Alice as favorite").assertIsDisplayed()
-        composeTestRule.onNodeWithContentDescription("Mark Bob as favorite").assertIsDisplayed()
+        composeTestRule
+            .onNodeWithContentDescription("Unmark Alice as favourite")
+            .assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("Mark Bob as favourite").assertIsDisplayed()
     }
 
     @Test
@@ -961,7 +963,7 @@ class ContactListScreenTest {
             onContactClick = { navigatedId = it }
         )
 
-        composeTestRule.onNodeWithContentDescription("Mark Alice as favorite").performClick()
+        composeTestRule.onNodeWithContentDescription("Mark Alice as favourite").performClick()
 
         assertEquals(1, toggledContactId)
         // The nested clickable consumes the tap — no row navigation (Compose's
@@ -1695,6 +1697,75 @@ class ContactListScreenTest {
         composeTestRule.onAllNodesWithText("Matched on", substring = true).assertCountEquals(0)
     }
 
+    // #3647: GET /contacts?search= cannot return a contact found only by a custom-field value.
+    @Test
+    fun `a contact found only by a custom field is listed with its match`() {
+        setContent(
+            ContactListUiState(
+                isLoading = false,
+                searchQuery = "hogwarts",
+                contacts = emptyList(),
+                searchResult = SearchResult(
+                    query = "hogwarts",
+                    contacts = listOf(
+                        SearchContactHit(
+                            id = 21,
+                            firstname = "Quinn",
+                            lastname = "Quokka",
+                            matchedOn = listOf("custom_field"),
+                            matchedField = "School",
+                            matchedFieldSensitivity = "normal",
+                            excerpt = "Hogwarts"
+                        )
+                    )
+                )
+            )
+        )
+        composeTestRule.onNodeWithText("Quinn Quokka").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Matched in School").assertIsDisplayed()
+        composeTestRule.onAllNodesWithText("No contacts match", substring = true)
+            .assertCountEquals(0)
+    }
+
+    // #3734: GET /contacts/counts does not search custom fields either, so a custom-field-only
+    // hit must still count toward — and keep enabled — the quick-filter chips.
+    @Test
+    fun `count chips include a contact found only by a custom field`() {
+        setContent(
+            ContactListUiState(
+                isLoading = false,
+                searchQuery = "pottery",
+                contacts = emptyList(),
+                counts = ContactCounts(all = 0, favorites = 0, hasContactInfo = 0),
+                searchResult = SearchResult(
+                    query = "pottery",
+                    contacts = listOf(
+                        SearchContactHit(
+                            id = 21,
+                            firstname = "Priya",
+                            lastname = "Raman",
+                            primaryEmail = "priya@example.com",
+                            isFavorite = true,
+                            matchedOn = listOf("custom_field"),
+                            matchedField = "Old hobby",
+                            matchedFieldSensitivity = "normal",
+                            excerpt = "pottery"
+                        )
+                    )
+                )
+            )
+        )
+        composeTestRule.onNodeWithTag("all-toggle")
+            .assertTextContains("All 1", substring = true)
+            .assertIsEnabled()
+        composeTestRule.onNodeWithTag("favorites-toggle")
+            .assertTextContains("Favourites 1", substring = true)
+            .assertIsEnabled()
+        composeTestRule.onNodeWithTag("has-contact-info-toggle")
+            .assertTextContains("Has contact info 1", substring = true)
+            .assertIsEnabled()
+    }
+
     @Test
     fun `a private custom field match shows the label and never a value`() {
         setContent(
@@ -1839,7 +1910,7 @@ class ContactListScreenTest {
     @Test
     @Config(qualifiers = "de")
     fun `custom field match is worded in German`() = assertLocalisedMatch(
-        "Gefunden im Datenfeld: School"
+        "Treffer in School"
     )
 
     @Test

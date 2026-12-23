@@ -206,6 +206,8 @@ func TestRandomCredentialLabel(t *testing.T) {
 }
 
 // Issue #1793: an unnamed passkey should be recognisable, not "Passkey a419".
+// Issue #3495: the final switch's four arms are case-expression mutants, so
+// this table is the required direct test for each of them.
 func TestDefaultCredentialLabel(t *testing.T) {
 	tests := []struct {
 		name string

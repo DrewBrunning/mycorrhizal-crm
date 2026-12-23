@@ -38,23 +38,59 @@ import contactCountsRaw from '@testdata/contract-fixtures/contact-counts.json';
 import contactDetailRaw from '@testdata/contract-fixtures/contact-detail.json';
 import contactNotesRaw from '@testdata/contract-fixtures/contact-notes.json';
 import contactRemindersRaw from '@testdata/contract-fixtures/contact-reminders.json';
+import contactSharesIncomingRaw from '@testdata/contract-fixtures/contact-shares-incoming.json';
+import contactSharesIncomingEmptyRaw from '@testdata/contract-fixtures/contact-shares-incoming-empty.json';
+import contactSharesOutgoingRaw from '@testdata/contract-fixtures/contact-shares-outgoing.json';
+import contactSharesOutgoingEmptyRaw from '@testdata/contract-fixtures/contact-shares-outgoing-empty.json';
 import contactsListRaw from '@testdata/contract-fixtures/contacts-list.json';
 import dashboardRaw from '@testdata/contract-fixtures/dashboard.json';
+import entitiesListRaw from '@testdata/contract-fixtures/entities-list.json';
+import graphRaw from '@testdata/contract-fixtures/graph.json';
+import graphConnectionsRaw from '@testdata/contract-fixtures/graph-connections.json';
+import householdsListRaw from '@testdata/contract-fixtures/households-list.json';
 import lifeEventsListRaw from '@testdata/contract-fixtures/life-events-list.json';
+import contractManifestRaw from '@testdata/contract-fixtures/manifest.json';
+import mcpCallsListRaw from '@testdata/contract-fixtures/mcp-calls-list.json';
+import mcpCallsListEmptyRaw from '@testdata/contract-fixtures/mcp-calls-list-empty.json';
+import notesListRaw from '@testdata/contract-fixtures/notes-list.json';
+import notesListEmptyRaw from '@testdata/contract-fixtures/notes-list-empty.json';
+import notificationHealthRaw from '@testdata/contract-fixtures/notification-health.json';
+import notificationHealthEmptyRaw from '@testdata/contract-fixtures/notification-health-empty.json';
 import occasionEventsListRaw from '@testdata/contract-fixtures/occasion-events-list.json';
+import occasionsUpcomingRaw from '@testdata/contract-fixtures/occasions-upcoming.json';
+import occasionsUpcomingEmptyRaw from '@testdata/contract-fixtures/occasions-upcoming-empty.json';
 import relationshipEdgesListRaw from '@testdata/contract-fixtures/relationship-edges-list.json';
+import remindersListRaw from '@testdata/contract-fixtures/reminders-list.json';
+import remindersListEmptyRaw from '@testdata/contract-fixtures/reminders-list-empty.json';
+import searchRaw from '@testdata/contract-fixtures/search.json';
+import systemEventsListRaw from '@testdata/contract-fixtures/system-events-list.json';
+import systemEventsListEmptyRaw from '@testdata/contract-fixtures/system-events-list-empty.json';
 import tagsListRaw from '@testdata/contract-fixtures/tags-list.json';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import type { GraphResponse } from '../types/graph';
 import { getActivities } from './activities';
 import { listCircles } from './circles';
 import { getContactDetail } from './contactDetail';
+import {
+  type ContactShareListResponse,
+  getIncomingContactShares,
+  getOutgoingContactShares,
+} from './contactShares';
 import { getContactCounts, getContacts } from './contacts';
 import { getDashboard } from './dashboard';
+import { type EntityListResponse, listEntities } from './entities';
+import { type GraphConnectionsResponse, getConnections, getGraph } from './graph';
+import { type HouseholdListResponse, listHouseholds } from './households';
 import { getLifeEvents } from './lifeEvents';
-import { getContactNotes } from './notes';
+import { listMcpCalls, type McpCallList } from './mcpCalls';
+import { getContactNotes, getUnassignedNotes, type NotesResponse } from './notes';
+import { getNotificationHealth, type NotificationHealth } from './notifications';
 import { getOccasionEvents } from './occasionEvents';
+import { getUpcomingOccasions, type UpcomingOccasionsResponse } from './occasionObligations';
 import { getRelationshipEdges } from './relationshipEdges';
-import { getRemindersForContact } from './reminders';
+import { getRemindersForContact, listAllReminders, type Reminder } from './reminders';
+import { type SearchResult, searchAll } from './search';
+import { getSystemEvents, type SystemEventsResponse } from './systemEvents';
 import { listTags } from './tags';
 
 afterEach(() => {
@@ -62,8 +98,97 @@ afterEach(() => {
 });
 
 function stubFetchOnce(body: unknown): void {
-  vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce({ ok: true, json: async () => body }));
+  vi.stubGlobal(
+    'fetch',
+    vi.fn().mockResolvedValueOnce({
+      ok: true,
+      json: async () => body,
+      // handleResponse (used by mcpCalls) reads text(), not json().
+      text: async () => JSON.stringify(body),
+    }),
+  );
 }
+
+// The table below looks collections up by key, so it needs an index signature;
+// the API functions return their real named interfaces.
+const asCollections = <T>(value: T): Record<string, unknown> =>
+  value as unknown as Record<string, unknown>;
+
+// Issue #3508: a generated fixture with no consumer is dead weight that will
+// silently rot. The generator's manifest is the source of truth for what
+// exists; this registry is the source of truth for who reads it. A new pin
+// without an entry here fails the test below with the bare filename.
+const WEB_FIXTURE_CONSUMERS = [
+  'activities-list.json',
+  'circles-list.json',
+  'contact-counts.json',
+  'contact-detail.json',
+  'contact-notes.json',
+  'contact-reminders.json',
+  'contact-shares-incoming-empty.json',
+  'contact-shares-incoming.json',
+  'contact-shares-outgoing-empty.json',
+  'contact-shares-outgoing.json',
+  'contacts-list.json',
+  'dashboard.json',
+  'entities-list.json',
+  'graph-connections.json',
+  'graph.json',
+  'households-list.json',
+  'life-events-list.json',
+  'mcp-calls-list-empty.json',
+  'mcp-calls-list.json',
+  'notes-list-empty.json',
+  'notes-list.json',
+  'notification-health-empty.json',
+  'notification-health.json',
+  'occasion-events-list.json',
+  'occasions-upcoming-empty.json',
+  'occasions-upcoming.json',
+  'relationship-edges-list.json',
+  'reminders-list-empty.json',
+  'reminders-list.json',
+  'search.json',
+  'system-events-list-empty.json',
+  'system-events-list.json',
+  'tags-list.json',
+] as const;
+
+// The two capability examples are parsed by Android's ContractFixtureTest
+// (getHealth, via the shared resources.srcDirs copy) rather than this suite.
+const EXTERNAL_FIXTURE_CONSUMERS: Record<string, string> = {
+  'health.json': 'android/core/network ContractFixtureTest.getHealth',
+  'health-embedded.json': 'android/core/network ContractFixtureTest.getHealth',
+  // Error envelopes (issue #3469) are parsed by Android's ApiClient error mapping.
+  'error-validation.json': 'android/core/network ContractFixtureTest (error envelopes)',
+  'error-lockout-429.json': 'android/core/network ContractFixtureTest (error envelopes)',
+  'error-412.json': 'android/core/network ContractFixtureTest (error envelopes)',
+};
+
+describe('contract fixtures: every generated fixture has a consumer', () => {
+  test('the generated manifest and the consumer registry cover each other', () => {
+    const generated = contractManifestRaw.fixtures;
+    expect(generated.length).toBeGreaterThan(0);
+
+    const registered = new Set<string>([
+      ...WEB_FIXTURE_CONSUMERS,
+      ...Object.keys(EXTERNAL_FIXTURE_CONSUMERS),
+    ]);
+
+    for (const filename of generated) {
+      expect(
+        registered.has(filename),
+        `generated fixture ${filename} has no consumer: wire it into this suite or declare its external consumer`,
+      ).toBe(true);
+    }
+    for (const filename of registered) {
+      expect(
+        generated,
+        `${filename} is registered as consumed but the generator does not emit it`,
+      ).toContain(filename);
+    }
+  });
+});
 
 describe('contract fixtures: GET /contacts', () => {
   test('the raw capture has contacts as an array', () => {
@@ -170,88 +295,261 @@ describe('contract fixtures: GET /dashboard', () => {
 });
 
 // List endpoints: each fixture is the spec's `example:` for that endpoint's
-// 200 response. Two checks per fixture, mirroring the ones above: the raw
-// collection key is an array on the wire, and the real API function parses
-// it through unchanged (row count and row contents preserved).
+// 200 response. Two checks per endpoint, mirroring the ones above: every
+// collection key is an array on the raw wire (trap 8: absent and [] are
+// indistinguishable after decoding), and the real API function parses it
+// through unchanged (row count and row contents preserved). Issue #3509 pins
+// both the populated and the empty response for the endpoints it lists.
 describe('contract fixtures: list endpoints', () => {
   const cases: Array<{
     name: string;
     raw: Record<string, unknown>;
-    key: string;
+    // Every collection key the endpoint returns. Search and graph are
+    // composite, so one row pins all of their arrays.
+    keys: readonly string[];
     parse: () => Promise<unknown>;
-    // Where the parsed rows live: the function returns the envelope, or the
-    // bare array (getRemindersForContact unwraps `reminders`).
-    unwrap: (parsed: unknown) => unknown;
+    // The parsed response's collections. Most endpoints return the envelope;
+    // getRemindersForContact and listAllReminders unwrap `reminders`.
+    collections: (parsed: unknown) => Record<string, unknown>;
+    // Empty fixtures have no rows by design; all others must be non-empty.
+    nonEmpty?: boolean;
   }> = [
     {
       name: 'GET /contacts/:id/notes',
       raw: contactNotesRaw,
-      key: 'notes',
+      keys: ['notes'],
       parse: () => getContactNotes(11),
-      unwrap: (p) => (p as { notes: unknown }).notes,
+      collections: (p) => p as { notes: unknown },
     },
     {
       name: 'GET /activities',
       raw: activitiesListRaw,
-      key: 'activities',
+      keys: ['activities'],
       parse: () => getActivities({}),
-      unwrap: (p) => (p as { activities: unknown }).activities,
+      collections: (p) => p as { activities: unknown },
     },
     {
       name: 'GET /contacts/:id/reminders',
       raw: contactRemindersRaw,
-      key: 'reminders',
+      keys: ['reminders'],
       parse: () => getRemindersForContact(11),
-      unwrap: (p) => p,
+      collections: (p) => ({ reminders: p }),
     },
     {
       name: 'GET /relationship-edges',
       raw: relationshipEdgesListRaw,
-      key: 'relationship_edges',
+      keys: ['relationship_edges'],
       parse: () => getRelationshipEdges({ contactId: '458bc9ba-b9a7-4853-a3f8-d9cd907bbc9f' }),
-      unwrap: (p) => (p as { relationship_edges: unknown }).relationship_edges,
+      collections: (p) => p as { relationship_edges: unknown },
     },
     {
       name: 'GET /life-events',
       raw: lifeEventsListRaw,
-      key: 'life_events',
+      keys: ['life_events'],
       parse: () => getLifeEvents(),
-      unwrap: (p) => (p as { life_events: unknown }).life_events,
+      collections: (p) => p as { life_events: unknown },
     },
     {
       name: 'GET /circles',
       raw: circlesListRaw,
-      key: 'circles',
+      keys: ['circles'],
       parse: () => listCircles(),
-      unwrap: (p) => (p as { circles: unknown }).circles,
+      collections: (p) => p as { circles: unknown },
     },
     {
       name: 'GET /tags',
       raw: tagsListRaw,
-      key: 'tags',
+      keys: ['tags'],
       parse: () => listTags(),
-      unwrap: (p) => (p as { tags: unknown }).tags,
+      collections: (p) => p as { tags: unknown },
     },
     {
       name: 'GET /occasion-events',
       raw: occasionEventsListRaw,
-      key: 'occasion_events',
+      keys: ['occasion_events'],
       parse: () => getOccasionEvents(),
-      unwrap: (p) => (p as { occasion_events: unknown }).occasion_events,
+      collections: (p) => p as { occasion_events: unknown },
+    },
+    // Issue #3508: the composite/collection endpoints this suite did not pin.
+    {
+      name: 'GET /search',
+      raw: searchRaw,
+      keys: ['contacts', 'notes', 'activities', 'entities'],
+      parse: () => searchAll('Fixture'),
+      collections: (p) => asCollections(p as SearchResult),
+    },
+    {
+      name: 'GET /graph',
+      raw: graphRaw,
+      keys: ['nodes', 'edges', 'entity_nodes', 'entity_edges'],
+      parse: () => getGraph({ includeEntities: true }),
+      collections: (p) => asCollections(p as GraphResponse),
+    },
+    {
+      name: 'GET /graph/connections',
+      raw: graphConnectionsRaw,
+      keys: ['chains'],
+      parse: () => getConnections({ from: '458bc9ba-b9a7-4853-a3f8-d9cd907bbc9f' }),
+      collections: (p) => asCollections(p as GraphConnectionsResponse),
+    },
+    {
+      name: 'GET /households',
+      raw: householdsListRaw,
+      keys: ['households', 'members'],
+      parse: () => listHouseholds({ include_members: true }),
+      collections: (p) => asCollections(p as HouseholdListResponse),
+    },
+    {
+      name: 'GET /entities',
+      raw: entitiesListRaw,
+      keys: ['entities'],
+      parse: () => listEntities({}),
+      collections: (p) => asCollections(p as EntityListResponse),
+    },
+    // Issue #3509: the remaining list endpoints, populated and empty. These are
+    // exactly the responses a client crashes on when a backend change turns a
+    // present [] into an absent key.
+    {
+      name: 'GET /reminders',
+      raw: remindersListRaw,
+      keys: ['reminders'],
+      parse: () => listAllReminders(),
+      collections: (p) => ({ reminders: p }),
+    },
+    {
+      name: 'GET /reminders (empty)',
+      raw: remindersListEmptyRaw,
+      keys: ['reminders'],
+      parse: () => listAllReminders(),
+      collections: (p) => ({ reminders: p }),
+      nonEmpty: false,
+    },
+    {
+      name: 'GET /notes',
+      raw: notesListRaw,
+      keys: ['notes'],
+      parse: () => getUnassignedNotes(),
+      collections: (p) => p as { notes: unknown },
+    },
+    {
+      name: 'GET /notes (empty)',
+      raw: notesListEmptyRaw,
+      keys: ['notes'],
+      parse: () => getUnassignedNotes(),
+      collections: (p) => p as { notes: unknown },
+      nonEmpty: false,
+    },
+    {
+      name: 'GET /occasions/upcoming',
+      raw: occasionsUpcomingRaw,
+      keys: ['occasions'],
+      parse: () => getUpcomingOccasions(),
+      collections: (p) => p as { occasions: unknown },
+    },
+    {
+      name: 'GET /occasions/upcoming (empty)',
+      raw: occasionsUpcomingEmptyRaw,
+      keys: ['occasions'],
+      parse: () => getUpcomingOccasions(),
+      collections: (p) => p as { occasions: unknown },
+      nonEmpty: false,
+    },
+    {
+      name: 'GET /contact-shares/incoming',
+      raw: contactSharesIncomingRaw,
+      keys: ['contact_shares'],
+      parse: () => getIncomingContactShares(),
+      collections: (p) => asCollections(p as ContactShareListResponse),
+    },
+    {
+      name: 'GET /contact-shares/incoming (empty)',
+      raw: contactSharesIncomingEmptyRaw,
+      keys: ['contact_shares'],
+      parse: () => getIncomingContactShares(),
+      collections: (p) => asCollections(p as ContactShareListResponse),
+      nonEmpty: false,
+    },
+    {
+      name: 'GET /contact-shares/outgoing',
+      raw: contactSharesOutgoingRaw,
+      keys: ['contact_shares'],
+      parse: () => getOutgoingContactShares(),
+      collections: (p) => asCollections(p as ContactShareListResponse),
+    },
+    {
+      name: 'GET /contact-shares/outgoing (empty)',
+      raw: contactSharesOutgoingEmptyRaw,
+      keys: ['contact_shares'],
+      parse: () => getOutgoingContactShares(),
+      collections: (p) => asCollections(p as ContactShareListResponse),
+      nonEmpty: false,
+    },
+    {
+      name: 'GET /admin/system-events',
+      raw: systemEventsListRaw,
+      keys: ['system_events'],
+      parse: () => getSystemEvents(),
+      collections: (p) => asCollections(p as SystemEventsResponse),
+    },
+    {
+      name: 'GET /admin/system-events (empty)',
+      raw: systemEventsListEmptyRaw,
+      keys: ['system_events'],
+      parse: () => getSystemEvents(),
+      collections: (p) => asCollections(p as SystemEventsResponse),
+      nonEmpty: false,
+    },
+    {
+      name: 'GET /notifications/health',
+      raw: notificationHealthRaw,
+      keys: ['channels'],
+      parse: () => getNotificationHealth(),
+      collections: (p) => asCollections(p as NotificationHealth),
+    },
+    {
+      name: 'GET /notifications/health (empty)',
+      raw: notificationHealthEmptyRaw,
+      keys: ['channels'],
+      parse: () => getNotificationHealth(),
+      collections: (p) => asCollections(p as NotificationHealth),
+      nonEmpty: false,
+    },
+    {
+      name: 'GET /mcp-calls',
+      raw: mcpCallsListRaw,
+      keys: ['items'],
+      parse: () => listMcpCalls(),
+      collections: (p) => asCollections(p as McpCallList),
+    },
+    {
+      name: 'GET /mcp-calls (empty)',
+      raw: mcpCallsListEmptyRaw,
+      keys: ['items'],
+      parse: () => listMcpCalls(),
+      collections: (p) => asCollections(p as McpCallList),
+      nonEmpty: false,
     },
   ];
 
   for (const c of cases) {
-    test(`${c.name}: raw ${c.key} is a non-empty array and parses through`, async () => {
-      const rows = c.raw[c.key];
-      expect(Array.isArray(rows), `${c.key} should be an array`).toBe(true);
-      expect((rows as unknown[]).length).toBeGreaterThan(0);
+    test(`${c.name}: every collection is an array and parses through`, async () => {
+      for (const key of c.keys) {
+        const rows = c.raw[key];
+        expect(Array.isArray(rows), `${key} should be an array on the raw wire`).toBe(true);
+        if (c.nonEmpty !== false) {
+          expect((rows as unknown[]).length, `${key} should not be empty`).toBeGreaterThan(0);
+        }
+      }
 
       stubFetchOnce(c.raw);
-      const parsed = c.unwrap(await c.parse());
+      const parsed = c.collections(await c.parse());
 
-      expect(Array.isArray(parsed)).toBe(true);
-      expect(parsed).toEqual(rows);
+      for (const key of c.keys) {
+        expect(Array.isArray(parsed[key]), `${key} should still be an array after parsing`).toBe(
+          true,
+        );
+        expect(parsed[key], `${key} should survive parsing unchanged`).toEqual(c.raw[key]);
+      }
     });
   }
 
@@ -268,6 +566,380 @@ describe('contract fixtures: list endpoints', () => {
   test('a reminder can carry by_mail: null (nullable column)', () => {
     expect(contactRemindersRaw.reminders[0].by_mail).toBeNull();
     expect(contactRemindersRaw.reminders[0].last_sent).toBeNull();
+  });
+});
+
+// Issue #3508: representative-field checks on the four new composite fixtures,
+// decoding each through the production API function's declared TS type.
+describe('contract fixtures: search, graph, households and entities fields', () => {
+  test('GET /search decodes into SearchResult with one hit per section', async () => {
+    stubFetchOnce(searchRaw);
+
+    const result: SearchResult = await searchAll('Fixture');
+
+    expect(result.query).toBe('Fixture');
+    expect(result.resolved_relation).toBe('sibling_of');
+    expect(result.contacts[0]).toMatchObject({
+      id: 11,
+      firstname: 'Fixture',
+      lastname: 'Primary',
+      archived: false,
+      matched_on: ['name', 'email'],
+    });
+    // contact_id is nullable on the wire: the unfiled note keeps the key.
+    expect(result.notes.map((note) => note.contact_id)).toEqual([11, null]);
+    expect(result.activities[0]).toMatchObject({
+      id: 2,
+      uuid: '56c3cf8a-2c2e-4e9d-a5c4-fa0081de1d32',
+      title: 'Fixture activity',
+    });
+    expect(result.entities[0]).toMatchObject({
+      kind: 'organisation',
+      name: 'Fixture Org',
+      sensitivity: 'normal',
+      matched_on: ['name'],
+    });
+    expect(result.entities[1]).toMatchObject({ kind: 'place', sensitivity: 'private' });
+  });
+
+  test('GET /graph decodes into GraphResponse with contact, activity and entity nodes', async () => {
+    stubFetchOnce(graphRaw);
+
+    const graph: GraphResponse = await getGraph({ includeEntities: true });
+
+    expect(graph.scoped).toBe(true);
+    expect(graph.from_vcard_uid).toBe('458bc9ba-b9a7-4853-a3f8-d9cd907bbc9f');
+    expect(graph.depth).toBe(2);
+    expect(graph.nodes.find((node) => node.id === 'c-11')).toMatchObject({
+      type: 'contact',
+      label: 'Fixture Primary',
+      health_score: 72,
+      health_band: 'moss',
+      deceased: false,
+    });
+    expect(graph.nodes.find((node) => node.id === 'c-12')?.health_score).toBeNull();
+    expect(graph.edges[0]).toMatchObject({ type: 'relationship', source: 'c-11', target: 'c-12' });
+    expect(graph.entity_nodes?.[0]).toMatchObject({
+      kind: 'organisation',
+      label: 'Fixture Org',
+    });
+    // `role` is documented on the wire but not in the current hand-written
+    // GraphResponse type, so pin it on the parsed object directly.
+    expect((graph.entity_edges?.[0] as unknown as { role?: string } | undefined)?.role).toBe(
+      'employee',
+    );
+  });
+
+  test('GET /graph/connections decodes chains and their steps', async () => {
+    stubFetchOnce(graphConnectionsRaw);
+
+    const connections: GraphConnectionsResponse = await getConnections({
+      from: '458bc9ba-b9a7-4853-a3f8-d9cd907bbc9f',
+      depth: 3,
+      relation: 'sibling_of',
+    });
+
+    expect(connections.from_name).toBe('Fixture Primary');
+    expect(connections.depth).toBe(3);
+    expect(connections.chains.map((chain) => chain.depth)).toEqual([1, 2]);
+    expect(connections.chains[0]).toMatchObject({
+      target_id: 12,
+      target_vcard_uid: '0836c948-4c37-4ac8-bb27-358936e6b67c',
+      target_name: 'Fixture Sibling',
+      health_band: 'moss',
+      deceased: false,
+    });
+    expect(connections.chains[0].steps[0]).toMatchObject({
+      contact_vcard_uid: '0836c948-4c37-4ac8-bb27-358936e6b67c',
+      contact_name: 'Fixture Sibling',
+      relation: 'sibling_of',
+    });
+    // contact_id is on the wire (and now in the spec) but not in the current
+    // hand-written GraphChainStep type.
+    expect((connections.chains[0].steps[0] as unknown as { contact_id?: number }).contact_id).toBe(
+      12,
+    );
+  });
+
+  test('GET /households decodes the page and its members', async () => {
+    stubFetchOnce(householdsListRaw);
+
+    const page: HouseholdListResponse = await listHouseholds({ include_members: true });
+
+    expect(page.total).toBe(1);
+    expect(page.next_cursor).toBe('');
+    expect(page.limit).toBe(25);
+    expect(page.households[0]).toMatchObject({
+      id: '5f0c2a1e-8b3d-4c6a-9e2f-1a2b3c4d5e6f',
+      name: 'The Fixture Family',
+      type: 'family_unit',
+    });
+    expect(page.households[0].address?.full).toBe('742 Evergreen Terrace, Springfield');
+    expect(page.members?.[0]).toMatchObject({
+      household_id: '5f0c2a1e-8b3d-4c6a-9e2f-1a2b3c4d5e6f',
+      member_vcard_uid: '458bc9ba-b9a7-4853-a3f8-d9cd907bbc9f',
+      role: 'adult',
+    });
+    // `sync` is part of the documented response but not the hand-written TS
+    // type; pin its mode on the raw JSON.
+    expect(householdsListRaw.sync.mode).toBe('full_resync');
+  });
+
+  test('GET /entities decodes the page and each entity kind', async () => {
+    stubFetchOnce(entitiesListRaw);
+
+    const page: EntityListResponse = await listEntities({});
+
+    expect(page.limit).toBe(25);
+    expect(page.next_cursor).toBe('');
+    expect(page.entities[0]).toMatchObject({
+      kind: 'organisation',
+      name: 'Fixture Org',
+      sensitivity: 'normal',
+      revision: 1,
+      link_count: 2,
+    });
+    expect(page.entities[0].core).toEqual(entitiesListRaw.entities[0].core);
+    expect(page.entities[1]).toMatchObject({
+      kind: 'place',
+      name: 'Fixture Park',
+      sensitivity: 'private',
+      link_count: 0,
+    });
+  });
+});
+
+// Issue #3509: representative-field checks on each newly pinned response,
+// decoding through the production API function's declared TS type so a drifted
+// field name or widened enum fails at compile time as well as at runtime.
+describe('contract fixtures: reminders, notes, occasions, shares, events, health and MCP fields', () => {
+  test('GET /reminders decodes into Reminder[] with its nullable fields', async () => {
+    stubFetchOnce(remindersListRaw);
+
+    const result: Reminder[] = await listAllReminders();
+
+    expect(result).toHaveLength(2);
+    expect(result[0]).toMatchObject({
+      ID: 42,
+      message: 'Call the fixture contact',
+      by_mail: true,
+      recurrence: 'once',
+      completed: false,
+      contact_id: 11,
+      revision: 1,
+    });
+    expect(result[0].last_sent).toBeNull();
+    expect(result[1]).toMatchObject({
+      ID: 43,
+      by_mail: null,
+      recurrence: 'yearly',
+      reoccur_from_completion: true,
+      email_sent: true,
+    });
+    expect(result[1].occasion_obligation_id).toBeDefined();
+  });
+
+  test('GET /reminders (empty) parses to an empty array', async () => {
+    stubFetchOnce(remindersListEmptyRaw);
+
+    expect(await listAllReminders()).toEqual([]);
+  });
+
+  test('GET /notes decodes into NotesResponse, including an unfiled note', async () => {
+    stubFetchOnce(notesListRaw);
+
+    const result: NotesResponse = await getUnassignedNotes();
+
+    expect(result.next_cursor).toBe('');
+    expect(result.limit).toBe(25);
+    expect(result.notes[0]).toMatchObject({
+      ID: 24,
+      content: 'Coffee with the fixture contact',
+      contact_id: 11,
+      revision: 3,
+    });
+    expect(result.notes[1].contact_id).toBeNull();
+    expect('contact_id' in result.notes[1]).toBe(true);
+  });
+
+  test('GET /notes (empty) parses to an empty page', async () => {
+    stubFetchOnce(notesListEmptyRaw);
+
+    const result: NotesResponse = await getUnassignedNotes();
+
+    expect(result.notes).toEqual([]);
+    expect(result.next_cursor).toBe('');
+  });
+
+  test('GET /occasions/upcoming decodes into UpcomingOccasionsResponse', async () => {
+    stubFetchOnce(occasionsUpcomingRaw);
+
+    const result: UpcomingOccasionsResponse = await getUpcomingOccasions();
+
+    expect(result.days).toBe(30);
+    expect(result.occasions[0]).toMatchObject({
+      contact_id: 11,
+      source: 'birthday',
+      label: 'Birthday',
+      date: '2026-12-15',
+      days_until: 6,
+    });
+    expect(result.occasions[1]).toMatchObject({ source: 'obligation', kind: 'card' });
+  });
+
+  test('GET /occasions/upcoming (empty) parses to an empty list', async () => {
+    stubFetchOnce(occasionsUpcomingEmptyRaw);
+
+    const result: UpcomingOccasionsResponse = await getUpcomingOccasions();
+
+    expect(result.occasions).toEqual([]);
+    expect(result.days).toBe(30);
+  });
+
+  test('GET /contact-shares/incoming decodes into ContactShareListResponse', async () => {
+    stubFetchOnce(contactSharesIncomingRaw);
+
+    const result: ContactShareListResponse = await getIncomingContactShares();
+
+    expect(result.total).toBe(1);
+    expect(result.usernames['2']).toBe('fixture-sender');
+    expect(result.contact_shares[0]).toMatchObject({
+      from_user_id: 2,
+      to_user_id: 1,
+      contact_display_name: 'Fixture Primary',
+      status: 'accepted',
+    });
+  });
+
+  test('GET /contact-shares/incoming (empty) parses to an empty page', async () => {
+    stubFetchOnce(contactSharesIncomingEmptyRaw);
+
+    const result: ContactShareListResponse = await getIncomingContactShares();
+
+    expect(result.contact_shares).toEqual([]);
+    expect(result.usernames).toEqual({});
+    expect(result.next_cursor).toBe('');
+  });
+
+  test('GET /contact-shares/outgoing decodes into ContactShareListResponse', async () => {
+    stubFetchOnce(contactSharesOutgoingRaw);
+
+    const result: ContactShareListResponse = await getOutgoingContactShares();
+
+    expect(result.usernames['2']).toBe('fixture-recipient');
+    expect(result.contact_shares[0]).toMatchObject({
+      from_user_id: 1,
+      to_user_id: 2,
+      status: 'pending',
+      responded_at: null,
+    });
+  });
+
+  test('GET /contact-shares/outgoing (empty) parses to an empty page', async () => {
+    stubFetchOnce(contactSharesOutgoingEmptyRaw);
+
+    const result: ContactShareListResponse = await getOutgoingContactShares();
+
+    expect(result.contact_shares).toEqual([]);
+    expect(result.total).toBe(0);
+  });
+
+  test('GET /admin/system-events decodes into SystemEventsResponse', async () => {
+    stubFetchOnce(systemEventsListRaw);
+
+    const result: SystemEventsResponse = await getSystemEvents();
+
+    expect(result.total).toBe(2);
+    expect(result.system_events[0]).toMatchObject({
+      id: 91,
+      event_type: 'job_completed',
+      severity: 'info',
+      component: 'scheduler',
+      result: 'success',
+      duration_ms: 42,
+    });
+    expect(typeof result.system_events[0].correlation_id).toBe('string');
+    expect(result.system_events[1]).toMatchObject({
+      event_type: 'notification_failed',
+      severity: 'warn',
+      result: 'failure',
+      user_id: 1,
+    });
+  });
+
+  test('GET /admin/system-events (empty) parses to an empty timeline', async () => {
+    stubFetchOnce(systemEventsListEmptyRaw);
+
+    const result: SystemEventsResponse = await getSystemEvents();
+
+    expect(result.system_events).toEqual([]);
+    expect(result.total).toBe(0);
+  });
+
+  test('GET /notifications/health decodes into NotificationHealth', async () => {
+    stubFetchOnce(notificationHealthRaw);
+
+    const result: NotificationHealth = await getNotificationHealth();
+
+    expect(result.auto_disable_enabled).toBe(true);
+    expect(result.email_bounce_handling).toBe('unavailable');
+    expect(result.channels[0]).toMatchObject({
+      channel: 'email',
+      state: 'ok',
+      enabled: true,
+      devices: [],
+    });
+    expect(result.channels[1]).toMatchObject({
+      channel: 'push',
+      state: 'failing',
+      consecutive_failures: 3,
+    });
+    expect(result.channels[1].devices[0]).toMatchObject({
+      kind: 'web',
+      id: 7,
+      label: 'Fixture browser',
+    });
+  });
+
+  test('GET /notifications/health (empty) parses to no channels', async () => {
+    stubFetchOnce(notificationHealthEmptyRaw);
+
+    const result: NotificationHealth = await getNotificationHealth();
+
+    expect(result.channels).toEqual([]);
+    expect(result.auto_disable_enabled).toBe(false);
+  });
+
+  test('GET /mcp-calls decodes into McpCallList', async () => {
+    stubFetchOnce(mcpCallsListRaw);
+
+    const result: McpCallList = await listMcpCalls();
+
+    expect(result.limit).toBe(25);
+    expect(result.next_cursor).toBe('');
+    expect(result.items[0]).toMatchObject({
+      id: 12,
+      credential_kind: 'api_token',
+      tool: 'search_contacts',
+      result: 'succeeded',
+      params_truncated: false,
+    });
+    expect(result.items[1]).toMatchObject({
+      id: 13,
+      credential_kind: 'session',
+      result: 'refused',
+      reason_code: 'not_found',
+    });
+    expect(result.items[1].api_token_id).toBeNull();
+  });
+
+  test('GET /mcp-calls (empty) parses to an empty page', async () => {
+    stubFetchOnce(mcpCallsListEmptyRaw);
+
+    const result: McpCallList = await listMcpCalls();
+
+    expect(result.items).toEqual([]);
+    expect(result.limit).toBe(25);
   });
 });
 

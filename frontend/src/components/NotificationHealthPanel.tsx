@@ -175,6 +175,13 @@ function ChannelCard({ health }: { health: NotificationChannelHealth }) {
           >
             {t('notificationHealth.deviceCount', { n: health.device_count })}
           </Typography>
+          {health.undeliverable_device_count > 0 && (
+            <Typography variant="caption" color="warning.main">
+              {t('notificationHealth.undeliverableDevices', {
+                n: health.undeliverable_device_count,
+              })}
+            </Typography>
+          )}
           {health.fcm_configured && (
             <Typography
               variant="caption"
@@ -183,6 +190,16 @@ function ChannelCard({ health }: { health: NotificationChannelHealth }) {
               }}
             >
               {t('notificationHealth.fcmConfigured')}
+            </Typography>
+          )}
+          {health.apns_configured && (
+            <Typography
+              variant="caption"
+              sx={{
+                color: 'text.secondary',
+              }}
+            >
+              {t('notificationHealth.apnsConfigured')}
             </Typography>
           )}
         </>

@@ -85,6 +85,10 @@ func occasionDateMonthDay(value string) (month, day int, ok bool) {
 // query), this returns every match in the window: the two serve different
 // surfaces and are deliberately not unified.
 //
+// Birthday rows follow the user's birthday filter (issue #3736), matching the
+// Upcoming Birthdays card and the reminders. Anniversaries, life events and
+// obligations are not birthdays, so they stay listed.
+//
 // Sensitivity: OccasionObligation rows above `normal` sensitivity are
 // excluded unless includeSensitive is true (the standard query-level filter
 // every sensitivity-bearing entity uses). LifeEvent carries no Sensitivity
@@ -93,19 +97,33 @@ func occasionDateMonthDay(value string) (month, day int, ok bool) {
 func GetUpcomingOccasions(db *gorm.DB, userID uint, now time.Time, days int, includeSensitive bool) ([]models.UpcomingOccasion, error) {
 	var out []models.UpcomingOccasion
 
-	var contacts []models.Contact
+	type occasionContact struct {
+		ID             uint
+		VCardUID       string `gorm:"column:vcard_uid"`
+		Firstname      string
+		Lastname       string
+		Nickname       string
+		Birthday       string
+		Anniversary    string
+		BirthdayListed bool `gorm:"column:birthday_listed"`
+	}
+	var contacts []occasionContact
 	// Narrow projection (issue #1791): the encrypted Card column is decoded
 	// on every row that selects it, and nothing below reads it -- only the
 	// display name and the two flat date scalars. Selecting "all" decoded the
 	// card of every contact with a birthday (thousands at the `large` scale).
-	if err := db.Select("id", "vcard_uid", "firstname", "lastname", "nickname", "birthday", "anniversary").
+	filterSQL, filterArgs := birthdayFilterPredicate(userID)
+	if err := db.Model(&models.Contact{}).
+		Select("id, vcard_uid, firstname, lastname, nickname, birthday, anniversary, CASE WHEN "+filterSQL+" THEN 1 ELSE 0 END AS birthday_listed", filterArgs...).
 		Where("user_id = ? AND archived = ? AND (birthday IS NOT NULL AND birthday != '' OR anniversary IS NOT NULL AND anniversary != '')", userID, false).
-		Find(&contacts).Error; err != nil {
+		Scan(&contacts).Error; err != nil {
 		return nil, fmt.Errorf("failed to retrieve contacts for upcoming occasions: %w", err)
 	}
 	for _, contact := range contacts {
-		name := contactDisplayName(&contact)
-		if contact.Birthday != "" {
+		name := contactDisplayName(&models.Contact{
+			Firstname: contact.Firstname, Lastname: contact.Lastname, Nickname: contact.Nickname,
+		})
+		if contact.BirthdayListed && contact.Birthday != "" {
 			if month, day, ok := occasionDateMonthDay(contact.Birthday); ok {
 				if daysUntil, date, ok := resolveAnnualOccurrence(month, day, now); ok && daysUntil <= days {
 					out = append(out, models.UpcomingOccasion{

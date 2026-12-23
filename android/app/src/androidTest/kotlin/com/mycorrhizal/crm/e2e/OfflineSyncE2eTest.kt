@@ -304,6 +304,50 @@ class OfflineSyncE2eTest : E2eBaseTest() {
         assertExactlyOneServerActivity(message, "unmatched message")
     }
 
+    /** Issue #3453 (decision option A): a session that expires with unsynced rows must not lose
+     *  them. The rows stay (owner-tagged, hidden from the sync path) through the expiry, and the
+     *  SAME user's next login makes them live, so the next run creates exactly one server
+     *  Activity per queued row. */
+    @Test
+    fun sessionExpiryWhileOutboxNonEmpty_doesNotLoseQueuedInteractions() = runBlocking {
+        val first = queue(
+            kind = InteractionCapture.KIND_CALL,
+            direction = InteractionCapture.DIR_INCOMING,
+            phoneNumber = uniquePhone("expa"),
+            timestampMillis = freshTimestamp()
+        )
+        val second = queue(
+            kind = InteractionCapture.KIND_MESSAGE,
+            direction = InteractionCapture.DIR_INCOMING,
+            phoneNumber = uniquePhone("expb"),
+            timestampMillis = freshTimestamp()
+        )
+
+        // The harness keeps its own session; revoking "other" sessions ends the app's.
+        assertTrue("expected the app's session to be revoked", backend.revokeOtherSessions() >= 1)
+
+        // The run's first authenticated call 401s; the expiry wiring ends the session and the
+        // app returns to the login screen. The rows must survive that wipe.
+        assertEquals(WorkInfo.State.SUCCEEDED, runSyncWorkerOnce())
+        waitForText("Sign in")
+        assertEquals(
+            "no row may reach the server while the session is gone",
+            0,
+            serverActivitiesFor(first).size + serverActivitiesFor(second).size
+        )
+
+        // The same user signs back in: their retained rows are live again and the next run
+        // flushes each of them exactly once.
+        loginViaUi()
+        waitForText("Dashboard")
+        assertEquals(2, pendingRepo.unsynced().size)
+        assertEquals(WorkInfo.State.SUCCEEDED, runSyncWorkerOnce())
+        assertTrue("outbox must be drained", pendingRepo.unsynced().isEmpty())
+
+        assertExactlyOneServerActivity(first, "retained across the expiry")
+        assertExactlyOneServerActivity(second, "retained across the expiry")
+    }
+
     /** Recommended action 3: an ambiguous failure — the server committed, the client never saw
      *  the response — must not duplicate on retry. The outbox row's Idempotency-Key makes the
      *  retry replay the stored outcome instead. */

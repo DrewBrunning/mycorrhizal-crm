@@ -10,7 +10,7 @@ async function deleteLinkTypeIfPresent(
   page: import('@playwright/test').Page,
   name: string,
 ): Promise<void> {
-  await page.goto('/settings');
+  await page.goto('/settings/contacts-fields');
   const deleteButton = page.getByLabel(`Delete ${name}`);
   if (!(await deleteButton.isVisible({ timeout: 1000 }).catch(() => false))) return;
   await deleteButton.click();
@@ -44,8 +44,8 @@ test.describe('LinkFieldTypes settings', () => {
     const name = `E2ELinkType${Date.now()}`;
 
     try {
-      await page.goto('/settings');
-      await expect(page.getByRole('heading', { name: 'Link Field Types' })).toBeVisible();
+      await page.goto('/settings/contacts-fields');
+      await expect(page.getByRole('heading', { name: 'Link types' })).toBeVisible();
 
       await page.getByRole('button', { name: /add link type/i }).click();
       const dialog = page.getByRole('dialog');
@@ -65,7 +65,7 @@ test.describe('LinkFieldTypes settings', () => {
     const name = `E2ELinkTypeEdit${Date.now()}`;
 
     try {
-      await page.goto('/settings');
+      await page.goto('/settings/contacts-fields');
       await page.getByRole('button', { name: /add link type/i }).click();
       const createDialog = page.getByRole('dialog');
       await createDialog.getByLabel(/^name/i).fill(name);
@@ -90,7 +90,7 @@ test.describe('LinkFieldTypes settings', () => {
   test('delete a custom link type with confirmation', async ({ page }) => {
     const name = `E2ELinkTypeDelete${Date.now()}`;
 
-    await page.goto('/settings');
+    await page.goto('/settings/contacts-fields');
     await page.getByRole('button', { name: /add link type/i }).click();
     const dialog = page.getByRole('dialog');
     await dialog.getByLabel(/^name/i).fill(name);
@@ -100,7 +100,7 @@ test.describe('LinkFieldTypes settings', () => {
 
     await page.getByLabel(`Delete ${name}`).click();
     const confirmDialog = page.getByRole('dialog');
-    await expect(confirmDialog.getByText('Delete Link Type')).toBeVisible();
+    await expect(confirmDialog.getByText('Delete link type')).toBeVisible();
     await confirmDialog.getByRole('button', { name: /^delete$/i }).click();
     await expect(confirmDialog).toBeHidden();
 
@@ -111,7 +111,7 @@ test.describe('LinkFieldTypes settings', () => {
     const name = `E2ELinkTypeReorder${Date.now()}`;
 
     try {
-      await page.goto('/settings');
+      await page.goto('/settings/contacts-fields');
       await page.getByRole('button', { name: /add link type/i }).click();
       const dialog = page.getByRole('dialog');
       await dialog.getByLabel(/^name/i).fill(name);

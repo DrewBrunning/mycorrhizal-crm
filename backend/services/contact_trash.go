@@ -336,8 +336,13 @@ func RestoreContact(db *gorm.DB, userID, contactID uint, now time.Time) (*Restor
 // could not be (referent gone, or the natural key was re-created meanwhile).
 func restoreRows(tx *gorm.DB, userID uint, table string, rows []map[string]any) (int, error) {
 	restorer := snapshotRestorers[table]
+	datetimeCols, err := datetimeColumns(tx, table)
+	if err != nil {
+		return 0, err
+	}
 	skipped := 0
 	for _, row := range rows {
+		restoreDatetimeValues(row, datetimeCols)
 		if restorer.valid != nil {
 			ok, err := restorer.valid(tx, userID, row)
 			if err != nil {
@@ -364,6 +369,46 @@ func restoreRows(tx *gorm.DB, userID uint, table string, rows []map[string]any) 
 		}
 	}
 	return skipped, nil
+}
+
+// datetimeColumns returns the DATETIME/TIMESTAMP columns of table, read once
+// per restore from the real schema (never a model's derived names).
+func datetimeColumns(tx *gorm.DB, table string) (map[string]bool, error) {
+	var info []struct {
+		Name string
+		Type string
+	}
+	if err := tx.Raw(fmt.Sprintf("PRAGMA table_info(%q)", table)).Scan(&info).Error; err != nil {
+		return nil, err
+	}
+	cols := map[string]bool{}
+	for _, c := range info {
+		switch strings.ToUpper(strings.TrimSpace(c.Type)) {
+		case "DATETIME", "TIMESTAMP":
+			cols[c.Name] = true
+		}
+	}
+	return cols, nil
+}
+
+// restoreDatetimeValues re-parses a snapshotted DATETIME column's RFC 3339 text
+// back into a time.Time before the row is inserted (issue #3449). Capture scans
+// the column through the sqlite driver, which hands back a time.Time; JSON then
+// encodes it as RFC 3339 with a "T" ("2025-06-01T15:30:00-04:00"). Inserting
+// that string stores a different text format from the one a GORM write produces
+// ("2025-06-01 15:30:00-04:00"). SQLite compares datetimes as text, so restored
+// rows would sort and range differently from untouched ones. Parsing back lets
+// the driver write the canonical format.
+func restoreDatetimeValues(row map[string]any, cols map[string]bool) {
+	for col := range cols {
+		s, ok := row[col].(string)
+		if !ok {
+			continue
+		}
+		if t, err := time.Parse(time.RFC3339Nano, s); err == nil {
+			row[col] = t
+		}
+	}
 }
 
 // TrashEntry is one row of the trash listing.

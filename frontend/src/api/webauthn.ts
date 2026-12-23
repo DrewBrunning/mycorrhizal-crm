@@ -40,12 +40,12 @@ export async function listPasskeys(): Promise<Passkey[]> {
 // DOMException (see isCeremonyCancelled) so the caller can tell it apart from
 // a backend failure.
 //
-// Issue #1337: once the account already holds a second factor (TOTP or a
-// passkey) the backend refuses begin without a live `proof`, which is sent
-// alongside the name.
+// The backend refuses begin without re-authentication — `current_password`,
+// plus a live second-factor proof once the account holds one (issue #1337) —
+// except in the post-login window; `proof` is sent alongside the name.
 export async function registerPasskey(
   name?: string,
-  proof?: SecondFactorProof,
+  proof?: PasskeyEnrollmentProof,
 ): Promise<PasskeyEnrollment> {
   const beginResponse = await apiFetch(`${API_BASE_URL}/webauthn/register/begin`, {
     method: 'POST',
@@ -69,6 +69,14 @@ export async function registerPasskey(
 }
 
 export type SecondFactorProof = { code: string } | { assertion: Record<string, unknown> };
+// Adding a passkey re-authenticates (current_password, plus a second-factor
+// proof once one exists). An empty body is accepted only inside the
+// single-use post-login window of a fresh sign-in (PasskeyEnrollmentOffer).
+export interface PasskeyEnrollmentProof {
+  current_password?: string;
+  code?: string;
+  assertion?: Record<string, unknown>;
+}
 export type PasskeyRemovalProof = SecondFactorProof;
 
 /** Relabel one of the caller's passkeys (issue #1793). */

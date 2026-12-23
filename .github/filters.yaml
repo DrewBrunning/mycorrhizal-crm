@@ -122,6 +122,9 @@ backend:
   # class of gap).
   - 'testdata/**'
   - 'docs/golden-fixtures/**'
+  # The shared link-field-type icon set (#3885) is read by the backend parity
+  # guard models.TestDefaultLinkFieldTypeIconsAreInTheSharedTable.
+  - 'assets/link-field-type-icons.json'
 
 # Theme palette changes re-run the app-wide accessibility matrix for every
 # theme, not just the default one (see e2e-tests.yml's A11Y_ALL_THEMES).
@@ -142,6 +145,11 @@ frontend:
   # colors.css are checked by the Frontend (Vitest) job.
   - 'assets/themes/**'
   - 'scripts/themes/**'
+  # Link-field-type icon set and generator (#3885): the web path table is
+  # generated from assets/link-field-type-icons.json and checked by the
+  # Frontend (Vitest) job's drift step.
+  - 'assets/link-field-type-icons.json'
+  - 'scripts/link-icons/**'
   # Shared repo-root fixtures consumed by vitest through `@testdata`:
   # contract fixtures, the deep-link vectors and the geo: URI parity fixture.
   - 'testdata/contract-fixtures/**'
@@ -153,6 +161,13 @@ android:
   # Theme files generate GeneratedThemes.kt (#3041).
   - 'assets/themes/**'
   - 'scripts/themes/**'
+  # Link-field-type icon set and generator (#3885): the JSON generates
+  # MdiLinkIconPaths.kt, exercised by core:ui's MdiLinkIconsTest (#3887).
+  - 'assets/link-field-type-icons.json'
+  - 'scripts/link-icons/**'
+  # The shared link-type matching vectors (#3870) are read by core:model's
+  # OnlineServiceLinksTest.
+  - 'testdata/link-type-matching.json'
   # The Android JVM tests stage these same shared fixtures as resources
   # (core:network, core:model, core:data and app).
   - 'testdata/contract-fixtures/**'
@@ -330,6 +345,16 @@ workflows:
   # .github/ but are linted/tested by actionlint.yml.
   - 'scripts/android-local-mode-device-test.sh'
   - 'scripts/tests/**'
+
+# apkpins: the Dockerfiles' exact apk pins and the script that bumps/checks
+# them. Gates docker-build-check.yml's per-platform `apk pins install` jobs
+# (linux/amd64 + linux/arm64), so a pin one platform's Alpine index lacks
+# fails before merge (PR #3792).
+apkpins:
+  - 'Dockerfile'
+  - 'backend/Dockerfile'
+  - 'frontend/Dockerfile'
+  - '.github/scripts/alpine-pin-bump.sh'
 
 # shell (issue #1904): actionlint's own shellcheck pass sees only workflow
 # `run:` blocks, so every standalone shell script needs its own gate. This

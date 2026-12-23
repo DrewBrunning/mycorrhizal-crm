@@ -9,6 +9,7 @@ import {
   listContactEntityLinks,
   updateContactEntityLink,
 } from '../api/entities';
+import { silenceAppConsoleErrors } from '../testSupport/consoleErrors';
 import { useContactEntityLinks } from './useContactEntityLinks';
 
 afterEach(() => {
@@ -51,7 +52,7 @@ function link(overrides: Partial<ContactEntityLink> = {}): ContactEntityLink {
 }
 
 beforeEach(() => {
-  vi.spyOn(console, 'error').mockImplementation(() => {});
+  silenceAppConsoleErrors();
   vi.clearAllMocks();
   listMock.mockResolvedValue([link()]);
 });

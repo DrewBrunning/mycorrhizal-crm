@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -199,4 +200,67 @@ func TestBuildContactMarkdownForMCP_NeverIncludesSecret(t *testing.T) {
 		assert.NotContains(t, closed.Markdown, x)
 	}
 	assert.Equal(t, MarkdownCeilingNormal, MarkdownCeilingForRESTFlag(false))
+}
+
+// TestBuildContactMarkdown_RelationToTrashedContactIsOmitted pins the current
+// behaviour for an edge whose other endpoint is soft-deleted (#3419). The
+// relation builder resolves names from live contacts only (contactNames uses
+// GORM's soft-delete scope), so an edge with a missing endpoint is dropped
+// rather than rendered with a blank or fabricated name. The renderer has no
+// relation-level unknown-name fallback today, so the section is absent entirely;
+// the live edge alongside it proves the relation path itself still works.
+func TestBuildContactMarkdown_RelationToTrashedContactIsOmitted(t *testing.T) {
+	b, user, c := mdSeed(t)
+	db := b.db
+
+	live := models.Contact{UserID: user.ID, Firstname: "Live", Lastname: "Relation"}
+	trashed := models.Contact{UserID: user.ID, Firstname: "Trashed", Lastname: "Relation"}
+	require.NoError(t, db.Create(&live).Error)
+	require.NoError(t, db.Create(&trashed).Error)
+	for _, target := range []string{live.VCardUID, trashed.VCardUID} {
+		require.NoError(t, db.Create(&models.RelationshipEdge{
+			UserID: user.ID, SourceID: c.VCardUID, TargetID: target,
+			Type: "friend_of", Source: "user-confirmed", Status: models.RelationshipStatusConfirmed, Confidence: 1,
+		}).Error)
+	}
+	require.NoError(t, db.Delete(&trashed).Error)
+
+	out, err := BuildContactMarkdown(db, user.ID, &c, "", MarkdownCeilingNormal)
+	require.NoError(t, err, "a relation to a soft-deleted contact must not panic")
+
+	assert.NotContains(t, out.Markdown, "Trashed", "the soft-deleted endpoint's name must not appear")
+	assert.NotContains(t, out.Markdown, "Trashed Relation")
+	assert.Contains(t, out.Markdown, "Live Relation", "the live edge still renders")
+	assert.Equal(t, 1, strings.Count(out.Markdown, "friend of"), "only the live edge renders")
+	assert.NotContains(t, out.Markdown, "Unnamed contact", "no fabricated unknown-name placeholder")
+}
+
+// TestBuildContactMarkdown_RetiredCustomFieldOmitted pins ADR 0046: retiring a
+// definition hides its value from the Markdown export even though the value row
+// is deliberately preserved for a later restore (#3419).
+func TestBuildContactMarkdown_RetiredCustomFieldOmitted(t *testing.T) {
+	b, user, c := mdSeed(t)
+	def := models.FieldDefinition{
+		UserID: user.ID, Label: "Retired Label", Key: "retired_label",
+		Target: models.FieldDefinitionTargetContact, Type: models.FieldTypeText,
+		Projection: "internal-only", Sensitivity: models.RelationshipSensitivityNormal,
+	}
+	require.NoError(t, b.db.Create(&def).Error)
+	require.NoError(t, b.db.Create(&models.FieldValue{
+		FieldDefinitionID: def.ID, UserID: user.ID, EntityID: c.VCardUID,
+		Value: json.RawMessage(`"Retired Value"`),
+	}).Error)
+
+	out, err := BuildContactMarkdown(b.db, user.ID, &c, "", MarkdownCeilingNormal)
+	require.NoError(t, err)
+	assert.Contains(t, out.Markdown, "Retired Label")
+	assert.Contains(t, out.Markdown, "Retired Value")
+
+	require.NoError(t, b.db.Model(&models.FieldDefinition{}).Where("id = ?", def.ID).
+		Update("retired_at", time.Now().UTC()).Error)
+
+	out, err = BuildContactMarkdown(b.db, user.ID, &c, "", MarkdownCeilingNormal)
+	require.NoError(t, err)
+	assert.NotContains(t, out.Markdown, "Retired Label")
+	assert.NotContains(t, out.Markdown, "Retired Value")
 }

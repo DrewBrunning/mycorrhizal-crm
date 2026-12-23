@@ -70,6 +70,44 @@ on:
 	assert.Contains(t, findings[0], "has a schedule: trigger but no name:")
 }
 
+func TestScheduledWorkflowsMissingDispatch_FlagsScheduleOnly(t *testing.T) {
+	files := map[string][]byte{
+		"schedule-only.yml": []byte(`
+name: Schedule only
+on:
+  schedule:
+    - cron: '5 2 * * *'
+`),
+		"dispatchable.yml": []byte(`
+name: Dispatchable
+on:
+  schedule:
+    - cron: '5 2 * * *'
+  workflow_dispatch: {}
+`),
+		"not-scheduled.yml": []byte(`
+name: Not scheduled
+on:
+  workflow_dispatch: {}
+`),
+	}
+	findings := ScheduledWorkflowsMissingDispatch(files)
+	require.Len(t, findings, 1)
+	assert.Contains(t, findings[0], "schedule-only.yml")
+	assert.Contains(t, findings[0], "no workflow_dispatch")
+}
+
+func TestScheduledWorkflowsMissingDispatch_EmptyScheduleIsNotScheduled(t *testing.T) {
+	files := map[string][]byte{
+		"empty.yml": []byte(`
+name: Empty
+on:
+  schedule:
+`),
+	}
+	assert.Empty(t, ScheduledWorkflowsMissingDispatch(files))
+}
+
 func TestRegisteredWorkflowNames_ReturnsSortedList(t *testing.T) {
 	yaml := []byte(`
 name: Nightly failure alert

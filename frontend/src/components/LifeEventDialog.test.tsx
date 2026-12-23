@@ -56,7 +56,7 @@ test('edit mode falls back to Uncategorized instead of crashing on an unrecogniz
     initial: { type: 'some event', category: 'not_a_real_category' },
   });
 
-  expect(screen.getByLabelText('Category *')).toHaveTextContent('Other / Uncategorized');
+  expect(screen.getByLabelText('Category *')).toHaveTextContent('Other / Uncategorised');
   expect(screen.getByLabelText('Event Type *')).toHaveValue('some event');
 });
 
@@ -136,12 +136,12 @@ test('edit mode pre-fills category and type for a predefined event', () => {
   expect(screen.getByLabelText('Event Type *')).toHaveTextContent('Married');
 });
 
-test('edit mode falls back to the "Other / Uncategorized" bucket for a pre-migration event with no category, and shows its raw type as free text', () => {
+test('edit mode falls back to the "Other / Uncategorised" bucket for a pre-migration event with no category, and shows its raw type as free text', () => {
   renderDialog({
     initial: { type: 'started a podcast' },
   });
 
-  expect(screen.getByLabelText('Category *')).toHaveTextContent('Other / Uncategorized');
+  expect(screen.getByLabelText('Category *')).toHaveTextContent('Other / Uncategorised');
   // Uncategorized renders Type as a plain free-text TextField (real <input>).
   expect(screen.getByLabelText('Event Type *')).toHaveValue('started a podcast');
 });
@@ -161,14 +161,14 @@ test('re-saving an uncategorized legacy event without picking a category omits c
 });
 
 // A new event must always be filed under one of the five real categories —
-// "Other / Uncategorized" exists only to display/edit data that predates
+// "Other / Uncategorised" exists only to display/edit data that predates
 // categorization gracefully, not as something a user can newly opt into.
-test('a brand-new event cannot be filed as "Other / Uncategorized" — the option is not offered', () => {
+test('a brand-new event cannot be filed as "Other / Uncategorised" — the option is not offered', () => {
   renderDialog();
 
   fireEvent.mouseDown(screen.getByLabelText('Category *'));
   expect(screen.getByText('Home & Living')).toBeInTheDocument();
-  expect(screen.queryByText('Other / Uncategorized')).not.toBeInTheDocument();
+  expect(screen.queryByText('Other / Uncategorised')).not.toBeInTheDocument();
 });
 
 // Once a legacy uncategorized event is deliberately re-filed under a real
@@ -180,7 +180,7 @@ test('re-filing a legacy uncategorized event under a real category removes the U
   await chooseCategory('Home & Living');
 
   fireEvent.mouseDown(screen.getByRole('combobox', { name: /category/i }));
-  expect(screen.queryByText('Other / Uncategorized')).not.toBeInTheDocument();
+  expect(screen.queryByText('Other / Uncategorised')).not.toBeInTheDocument();
 });
 
 // ADR 0025: an event may span a period; the end date must round-trip through

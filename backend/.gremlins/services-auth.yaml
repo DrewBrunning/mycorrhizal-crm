@@ -12,6 +12,7 @@ unleash:
         - ^alerting_service\.go$
         - ^ambient_contacts\.go$
         - ^audit_purge_service\.go$
+        - ^birthday_filter\.go$
         - ^birthday_service\.go$
         - ^cadence_service\.go$
         - ^calendar_sync_service\.go$
@@ -30,19 +31,22 @@ unleash:
         - ^contact_record_write\.go$
         - ^contact_score_service\.go$
         - ^contact_share_purge_service\.go$
+        - ^contact_sort_name_fold_backfill\.go$
         - ^contact_sync_service\.go$
         - ^contact_trash\.go$
         - ^contact_write\.go$
         - ^credential_crypto\.go$
         - ^custom_field_lifecycle_service\.go$
-        - ^custom_field_reindex\.go$
         - ^custom_field_service\.go$
         - ^data_decay_service\.go$
         - ^data_integrity_repair\.go$
         - ^data_integrity_service\.go$
+        - ^dav_redirect\.go$
         - ^db_integrity_service\.go$
         - ^deep_health\.go$
         - ^derived_contact_columns_service\.go$
+        - ^device_auth_purge_service\.go$
+        - ^device_auth_service\.go$
         - ^device_grant_service\.go$
         - ^diagnostics\.go$
         - ^duplicate_service\.go$
@@ -54,6 +58,7 @@ unleash:
         - ^entity_trash\.go$
         - ^error_aggregation\.go$
         - ^etag_normalize\.go$
+        - ^fresh_login\.go$
         - ^geocoder\.go$
         - ^geocoder_client\.go$
         - ^geopulse_client\.go$
@@ -109,9 +114,12 @@ unleash:
         - ^origin\.go$
         - ^paperless_client\.go$
         - ^paperless_service\.go$
+        - ^pet_birthday\.go$
+        - ^projection_echo_backfill\.go$
         - ^purge_service\.go$
         - ^reach_out_target_service\.go$
         - ^reach_out_trigger_service\.go$
+        - ^related_echo_backfill\.go$
         - ^reminder_service\.go$
         - ^restore_drill_service\.go$
         - ^seafile_client\.go$
@@ -119,6 +127,7 @@ unleash:
         - ^search_consistency_service\.go$
         - ^search_custom_fields\.go$
         - ^search_service\.go$
+        - ^secret_field_value_backfill\.go$
         - ^self_contact\.go$
         - ^share_grant\.go$
         - ^share_grant_lifecycle\.go$
@@ -146,3 +155,6 @@ unleash:
     threshold:
         efficacy: 95
         mutant-coverage: 82
+mutants:
+    invert-logical:
+        enabled: true

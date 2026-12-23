@@ -155,6 +155,11 @@ ignore:
   # Same for the web twin: literal palette data, held to the source JSON by
   # `generate.mjs --target web --check`; no consumer imports it yet (part 1/3).
   - "frontend/src/themes/generated/tokens.ts"
+  # Issue #3885: the shared link-field-type icon path table (literal SVG path
+  # strings, no logic), emitted by scripts/link-icons/generate.mjs and held to
+  # assets/link-field-type-icons.json by scripts/link-icons/generate.test.mjs;
+  # no consumer imports it yet (the web resolver is #3886).
+  - "frontend/src/linkFieldTypeIcons.generated.ts"
   # Issue #263: the macrobenchmark harness is on-device instrumentation code
   # (androidx.benchmark.macro) — not unit-testable and deliberately outside the
   # JaCoCo aggregation (the module skips the coverage convention plugin). Keep

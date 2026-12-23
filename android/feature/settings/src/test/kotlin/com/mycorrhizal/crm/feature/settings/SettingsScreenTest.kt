@@ -43,9 +43,11 @@ import com.mycorrhizal.crm.domain.repository.AutoLockDelay
 import com.mycorrhizal.crm.domain.repository.BiometricEnrollmentStatus
 import com.mycorrhizal.crm.domain.repository.LocalAuthCapabilities
 import com.mycorrhizal.crm.domain.repository.LocalAuthSettingsRepository
+import com.mycorrhizal.crm.domain.repository.PendingInteractionRepository
 import com.mycorrhizal.crm.domain.repository.SessionState
 import com.mycorrhizal.crm.domain.repository.TrackingSettingsRepository
 import com.mycorrhizal.crm.model.network.ServerHealth
+import com.mycorrhizal.crm.model.network.TwoFactorStatusResponse
 import com.mycorrhizal.crm.network.ApiError
 import com.mycorrhizal.crm.testing.a11y.assertAccessibleSemantics
 import com.mycorrhizal.crm.ui.theme.GeneratedThemes
@@ -467,8 +469,8 @@ class SettingsScreenTest {
             composeTestRule.onNodeWithText(title).assertExists()
         }
         val last = themesByGroup().last().second.last()
-        // The menu scrolls once descriptions and the low-contrast note make it taller than the
-        // test screen, so bring the last option into view before clicking it.
+        // The menu scrolls once descriptions make it taller than the test screen, so bring the
+        // last option into view before clicking it.
         composeTestRule.onNodeWithTag(themeOptionTag(last)).performScrollTo().performClick()
         assertEquals(last, changedTo)
     }
@@ -503,6 +505,10 @@ class SettingsScreenTest {
     private val lowContrastNote: String
         get() = androidx.test.core.app.ApplicationProvider.getApplicationContext<Context>()
             .getString(com.mycorrhizal.crm.ui.R.string.settings_theme_low_contrast_note)
+
+    private val lowContrastDescription: String
+        get() = androidx.test.core.app.ApplicationProvider.getApplicationContext<Context>()
+            .getString(com.mycorrhizal.crm.ui.R.string.theme_low_contrast_description)
 
     private fun showThemePicker(themeId: String = AppSettingsRepository.THEME_ID_DEFAULT) {
         show { AppearanceSettingsContent(state = SettingsUiState(themeId = themeId)) }
@@ -550,6 +556,24 @@ class SettingsScreenTest {
     @Test
     fun `the closed picker shows the low-contrast note while that theme is active`() {
         showThemePicker("low-contrast")
+
+        composeTestRule.onAllNodesWithText(lowContrastNote, substring = true).assertCountEquals(1)
+    }
+
+    @Test
+    fun `choosing the low-contrast theme reveals the note under the closed picker`() {
+        var state by mutableStateOf(
+            SettingsUiState(themeId = AppSettingsRepository.THEME_ID_DEFAULT)
+        )
+        show {
+            AppearanceSettingsContent(
+                state = state,
+                onThemeIdChange = { state = state.copy(themeId = it) }
+            )
+        }
+        composeTestRule.onNodeWithTag(THEME_PICKER_TAG).performClick()
+        composeTestRule.onNodeWithTag(themeOptionTag("low-contrast"))
+            .performScrollTo().performClick()
 
         composeTestRule.onAllNodesWithText(lowContrastNote, substring = true).assertCountEquals(1)
     }
@@ -632,20 +656,29 @@ class SettingsScreenTest {
         ).assertExists()
     }
 
+    // #3871: the menu row keeps the same height as every other option -- name plus short
+    // description only, matching web. The full trade-off note stays under the closed picker.
     @Test
-    fun `the low-contrast option carries its note before it is chosen`() {
+    fun `the low-contrast menu option shows only its description, not the full note`() {
         showThemePicker()
         composeTestRule.onNodeWithTag(THEME_PICKER_TAG).performClick()
 
-        val note = lowContrastNote
         composeTestRule.onNodeWithTag(themeOptionTag("low-contrast"))
-            .assertTextContains(note, substring = true)
-        // Only that option carries it: the note is not repeated under the picker or elsewhere.
-        composeTestRule.onAllNodesWithText(note, substring = true).assertCountEquals(1)
-        composeTestRule.onNodeWithTag(themeOptionTag("high-contrast")).assert(
+            .assertTextContains(lowContrastDescription, substring = true)
+        composeTestRule.onAllNodesWithText(lowContrastNote, substring = true).assertCountEquals(0)
+    }
+
+    @Test
+    fun `the low-contrast note is not repeated inside the menu while that theme is active`() {
+        showThemePicker("low-contrast")
+        composeTestRule.onNodeWithTag(THEME_PICKER_TAG).performClick()
+
+        // The one visible note is the closed picker's note, not inside the active menu row.
+        composeTestRule.onAllNodesWithText(lowContrastNote, substring = true).assertCountEquals(1)
+        composeTestRule.onNodeWithTag(themeOptionTag("low-contrast")).assert(
             SemanticsMatcher("has no low-contrast note") { node ->
                 node.config.getOrElse(SemanticsProperties.Text) { emptyList() }
-                    .none { it.text.contains(note) }
+                    .none { it.text.contains(lowContrastNote) }
             }
         )
     }
@@ -702,6 +735,57 @@ class SettingsScreenTest {
         composeTestRule.onNodeWithText("Immediately").performClick()
         composeTestRule.onNodeWithText("5 minutes").performClick()
         assertEquals(AutoLockDelay.FIVE_MINUTES, delay)
+    }
+
+    // Enabling biometric sign-in from Settings re-authenticates: the dialog takes the password,
+    // and a code too when TOTP is on; Confirm stays disabled until they are filled.
+    @Test
+    fun `the biometric re-auth dialog collects the password and code`() {
+        var submitted: Pair<String, String>? = null
+        show {
+            PrivacySettingsContent(
+                state = SettingsUiState(
+                    requireLocalAuth = true,
+                    biometricReauth = BiometricReauthPrompt(needsCode = true)
+                ),
+                onSubmitBiometricReauth = { password, code -> submitted = password to code }
+            )
+        }
+
+        composeTestRule.onNodeWithText("Confirm it's you").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("biometric-reauth-confirm").assertIsNotEnabled()
+        composeTestRule.onNodeWithTag("biometric-reauth-password").performTextInput("hunter22")
+        composeTestRule.onNodeWithTag("biometric-reauth-confirm").assertIsNotEnabled()
+        composeTestRule.onNodeWithTag("biometric-reauth-code").performTextInput("123456")
+        composeTestRule.onNodeWithTag("biometric-reauth-confirm").performClick()
+        assertEquals("hunter22" to "123456", submitted)
+    }
+
+    @Test
+    fun `without TOTP the biometric re-auth dialog asks for the password only`() {
+        var cancelled = false
+        show {
+            PrivacySettingsContent(
+                state = SettingsUiState(
+                    requireLocalAuth = true,
+                    biometricReauth = BiometricReauthPrompt(
+                        needsCode = false,
+                        errorRes = com.mycorrhizal.crm.ui.R.string.biometric_reauth_error
+                    )
+                ),
+                onCancelBiometricReauth = { cancelled = true }
+            )
+        }
+
+        composeTestRule.onNodeWithTag("biometric-reauth-code").assertDoesNotExist()
+        composeTestRule.onNodeWithText(
+            "We couldn't verify that",
+            substring = true
+        ).assertIsDisplayed()
+        composeTestRule.onNodeWithTag("biometric-reauth-password").performTextInput("hunter22")
+        composeTestRule.onNodeWithTag("biometric-reauth-confirm").assertIsEnabled()
+        composeTestRule.onNodeWithText("Cancel").performClick()
+        assertTrue(cancelled)
     }
 
     @Test
@@ -828,26 +912,26 @@ class SettingsScreenTest {
 
     @Test
     fun `contacts and fields rows invoke their callbacks, custom link actions is a chevron row`() {
+        // Issue #3894: no entities row (it is a drawer destination, ADR 0050 §5);
+        // ServerVersionGatingTest pins its absence on every server version.
         val opened = mutableListOf<String>()
         show {
             ContactsFieldsSettingsContent(
                 onCustomFields = { opened += "fields" },
                 onContactFieldSettings = { opened += "contact-fields" },
                 onCustomLinks = { opened += "links" },
-                onCircleTagTriage = { opened += "triage" },
-                onEntities = { opened += "entities" }
+                onCircleTagTriage = { opened += "triage" }
             )
         }
 
         listOf(
             "Custom fields",
             "Contact field settings",
-            "Organisations, places & pets",
             "Custom link actions",
             "Circle & tag triage"
         )
             .forEach { composeTestRule.onNodeWithText(it).performClick() }
-        assertEquals(listOf("fields", "contact-fields", "entities", "links", "triage"), opened)
+        assertEquals(listOf("fields", "contact-fields", "links", "triage"), opened)
     }
 
     // --- Tracking & notifications --------------------------------------------------------------
@@ -910,6 +994,18 @@ class SettingsScreenTest {
     fun `the filtered unknown count is shown when nonzero`() {
         show { TrackingSettingsContent(state = SettingsUiState(filteredUnknownCount = 12)) }
         composeTestRule.onNodeWithText("Unknown numbers filtered: 12").assertIsDisplayed()
+    }
+
+    @Test
+    fun `the failed outbox count is shown when nonzero (issue 3454)`() {
+        show { TrackingSettingsContent(state = SettingsUiState(failedOutboxCount = 3)) }
+        composeTestRule.onNodeWithText("Interactions that could not sync: 3").assertIsDisplayed()
+    }
+
+    @Test
+    fun `the failed outbox count is hidden at zero (issue 3454)`() {
+        show { TrackingSettingsContent(state = SettingsUiState(failedOutboxCount = 0)) }
+        composeTestRule.onNodeWithText("Interactions that could not sync: 0").assertDoesNotExist()
     }
 
     // --- Issue #721: tracking-permission denial dialogs ----------------------------------------
@@ -1126,7 +1222,7 @@ class SettingsScreenTest {
                 onLicenses = { opened = true }
             )
         }
-        composeTestRule.onNodeWithText("Third-party licenses").performScrollTo().performClick()
+        composeTestRule.onNodeWithText("Third-party licences").performScrollTo().performClick()
         assertTrue(opened)
     }
 
@@ -1207,7 +1303,7 @@ class SettingsScreenTest {
         show { ThirdPartyLicensesContent(libs = null) }
         composeTestRule.onNodeWithTag("licenses-empty").assertIsDisplayed()
         composeTestRule.onNodeWithText(
-            "No license information is available in this build."
+            "No licence information is available in this build."
         ).assertIsDisplayed()
     }
 
@@ -1305,6 +1401,8 @@ class SettingsScreenTest {
                 language = "en"
             )
         )
+        coEvery { authRepository.getTwoFactorStatus() } returns
+            Result.success(TwoFactorStatusResponse(enabled = false))
         coEvery { appSettings.themePreference() } returns flowOf(AppSettingsRepository.THEME_SYSTEM)
         coEvery { appSettings.themeId() } returns flowOf(AppSettingsRepository.THEME_ID_DEFAULT)
         val serverCompatibility =
@@ -1315,6 +1413,7 @@ class SettingsScreenTest {
         return SettingsViewModel(
             authRepository,
             trackingSettings,
+            mockk<PendingInteractionRepository>(relaxed = true),
             appSettings,
             localAuthSettings,
             localAuthCapabilities,
@@ -1325,6 +1424,9 @@ class SettingsScreenTest {
             PasskeyAvailability { false },
             release,
             serverCompatibility,
+            mockk<com.mycorrhizal.crm.domain.repository.OfflineCacheDiagnosticsRepository> {
+                coEvery { stats() } returns emptyList()
+            },
             appContext
         )
     }
@@ -1409,6 +1511,28 @@ class SettingsScreenTest {
         ) { ChangePasswordScreen(onBack = {}, onLoggedOut = {}, viewModel = it) }
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithText("Current password").assertIsDisplayed()
+    }
+
+    @Test
+    fun `about screen shows offline counts per area`() {
+        show {
+            AboutSettingsContent(
+                state = SettingsUiState(
+                    buildInfo = release,
+                    offlineData = listOf(
+                        com.mycorrhizal.crm.domain.repository.OfflineCacheAreaStats(
+                            com.mycorrhizal.crm.domain.repository.OfflineCacheArea.NOTES,
+                            3
+                        )
+                    )
+                )
+            )
+        }
+
+        composeTestRule.onNodeWithText("Saved for offline use").performScrollTo()
+            .assertIsDisplayed()
+        composeTestRule.onNodeWithText("3 saved · Not fully loaded yet").performScrollTo()
+            .assertIsDisplayed()
     }
 
     @Test

@@ -1,5 +1,7 @@
 package models
 
+import "mycorrhizal/contactmodel"
+
 // ContactMergeFieldConflict is one field where the keep and merge contacts
 // disagree and a user decision is required. Covers three kinds of conflict:
 // a scalar Contact field (Field is the fixed snake_case key from
@@ -36,6 +38,24 @@ type ContactMergeResolution struct {
 	URLs      []ContactURL     `json:"urls"`
 	IMPPs     []ContactIMPP    `json:"impps"`
 	Circles   []string         `json:"circles"`
+
+	// ImppAddresses is the row-aware form of IMPPs (issue #3942): it carries
+	// the Card-specific username, contexts, label and preference that the flat
+	// ContactIMPP projection cannot express. Hidden from the preview JSON so
+	// the wire shape does not change; IMPPs remains the projected flat view.
+	ImppAddresses []contactmodel.OnlineService `json:"-"`
+
+	// SocialProfiles and OtherOnlineServices are the merged row arrays for
+	// the two Card-only online-service collections (issue #3946). Each is
+	// merged only with the same array on the other contact. Hidden from the
+	// preview JSON; ApplyContactMergeResolution assigns them to keeper.Card.
+	SocialProfiles      []contactmodel.OnlineService `json:"-"`
+	OtherOnlineServices []contactmodel.OnlineService `json:"-"`
+
+	// AddedOnlineServices records the rows copied from the merged-away
+	// contact into SocialProfiles/OtherOnlineServices, so the merge note can
+	// name them without re-deriving provenance. Hidden from the preview JSON.
+	AddedOnlineServices []contactmodel.OnlineService `json:"-"`
 
 	// ResolvedScalars holds every scalar field's outcome that did NOT need a
 	// user decision: keyed same as Conflicts[i].Field. Includes fields where

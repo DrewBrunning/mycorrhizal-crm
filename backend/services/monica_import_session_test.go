@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"image"
 	"image/color"
 	"image/png"
@@ -255,14 +256,14 @@ func TestMonicaImportSession_FullFlow_AddAndMerge(t *testing.T) {
 	assert.GreaterOrEqual(t, status.Result.NotesCreated, 1)
 
 	var contactCount int64
-	db.Model(&models.Contact{}).Where("user_id = ?", user.ID).Count(&contactCount)
+	require.NoError(t, db.Model(&models.Contact{}).Where("user_id = ?", user.ID).Count(&contactCount).Error)
 	assert.Equal(t, int64(2), contactCount)
 	var mergedGrace models.Contact
 	require.NoError(t, db.First(&mergedGrace, grace.ID).Error)
 	assert.Equal(t, "grace@example.com", mergedGrace.Email, "the Monica email was merged in")
 
 	var runs int64
-	db.Model(&models.ImportRun{}).Where("user_id = ? AND format = ?", user.ID, models.ImportFormatMonica).Count(&runs)
+	require.NoError(t, db.Model(&models.ImportRun{}).Where("user_id = ? AND format = ?", user.ID, models.ImportFormatMonica).Count(&runs).Error)
 	assert.Equal(t, int64(1), runs)
 
 	assert.NotContains(t, logBuf.String(), monicaTestToken)
@@ -303,7 +304,7 @@ func TestMonicaImportSession_ReRunIsIdempotent(t *testing.T) {
 	assert.Equal(t, 2, second.Skipped, "both contacts skipped as already imported")
 
 	var contactCount int64
-	db.Model(&models.Contact{}).Where("user_id = ?", user.ID).Count(&contactCount)
+	require.NoError(t, db.Model(&models.Contact{}).Where("user_id = ?", user.ID).Count(&contactCount).Error)
 	assert.Equal(t, int64(2), contactCount)
 }
 
@@ -337,7 +338,7 @@ func TestMonicaImportSession_AvatarDownloadedAfterImport(t *testing.T) {
 	assert.Equal(t, 0, status.Result.PhotosFailed)
 
 	var withPhoto int64
-	db.Model(&models.Contact{}).Where("user_id = ? AND photo <> ''", user.ID).Count(&withPhoto)
+	require.NoError(t, db.Model(&models.Contact{}).Where("user_id = ? AND photo <> ''", user.ID).Count(&withPhoto).Error)
 	assert.Equal(t, int64(1), withPhoto)
 }
 
@@ -377,7 +378,7 @@ func TestMonicaImportSession_AvatarFailurePathCounted(t *testing.T) {
 	assert.Contains(t, logBuf.String(), "Failed to fetch Monica avatar", "the per-photo failure is logged")
 
 	var withPhoto int64
-	db.Model(&models.Contact{}).Where("user_id = ? AND photo <> ''", user.ID).Count(&withPhoto)
+	require.NoError(t, db.Model(&models.Contact{}).Where("user_id = ? AND photo <> ''", user.ID).Count(&withPhoto).Error)
 	assert.Equal(t, int64(1), withPhoto, "only the contact whose avatar fetched has a photo")
 	assert.NotContains(t, logBuf.String(), monicaTestToken)
 }
@@ -511,6 +512,75 @@ func TestMonicaImportSession_CancelDropsSession(t *testing.T) {
 	require.NotNil(t, mgr.Cancel(user.ID, "nope"))
 }
 
+// TestMonicaImportManager_CountActiveIsPerUser pins issue #415's per-user
+// session cap: CountActive counts only the caller's live sessions, so another
+// user's sessions never consume this user's allowance. Mutation testing found
+// the cross-user skip and the live-session increment were never executed.
+func TestMonicaImportManager_CountActiveIsPerUser(t *testing.T) {
+	mgr := NewMonicaImportManager()
+	now := Now()
+	live := func(id string, userID uint) *monicaImportSession {
+		return &monicaImportSession{
+			id: id, userID: userID,
+			expiresAt: now.Add(time.Hour), hardExpiry: now.Add(2 * time.Hour),
+		}
+	}
+
+	mgr.mu.Lock()
+	for i := 0; i < MaxMonicaImportSessionsPerUser; i++ {
+		id := fmt.Sprintf("user-1-%d", i)
+		mgr.sessions[id] = live(id, 1)
+	}
+	mgr.sessions["user-2-0"] = live("user-2-0", 2)
+	mgr.mu.Unlock()
+
+	assert.Equal(t, MaxMonicaImportSessionsPerUser, mgr.CountActive(1),
+		"the first user is at, not over, their cap")
+	assert.Equal(t, 1, mgr.CountActive(2),
+		"another user's sessions count only for that user, never against the first user's cap")
+	require.Positive(t, MaxMonicaImportSessionsPerUser, "the per-user session cap must be a positive number")
+}
+
+// TestMonicaImportSession_CountActiveRequiresBothExpiries mirrors the Meerkat
+// cap test: a session is live only while BOTH its sliding expiry and its
+// absolute hard expiry are in the future, and another user's session never
+// counts toward this user's quota.
+func TestMonicaImportSession_CountActiveRequiresBothExpiries(t *testing.T) {
+	monica.DisableRateLimitForTesting()
+	srv := mockMonica(t, mockMonicaOptions{})
+	defer srv.Close()
+
+	mgr := NewMonicaImportManager()
+	resp, appErr := mgr.Connect(context.Background(), 7,
+		models.MonicaConnectRequest{BaseURL: srv.URL, APIToken: monicaTestToken}, false)
+	require.Nil(t, appErr)
+	other, appErr := mgr.Connect(context.Background(), 8,
+		models.MonicaConnectRequest{BaseURL: srv.URL, APIToken: monicaTestToken}, false)
+	require.Nil(t, appErr)
+
+	now := Now()
+	mgr.mu.Lock()
+	s := mgr.sessions[resp.SessionID]
+	s.expiresAt = now.Add(time.Hour)
+	s.hardExpiry = now.Add(-time.Minute)
+	mgr.mu.Unlock()
+	assert.Equal(t, 0, mgr.CountActive(7), "a hard-expired session must not count even with a future sliding expiry")
+
+	mgr.mu.Lock()
+	s.expiresAt = now.Add(-time.Minute)
+	s.hardExpiry = now.Add(time.Hour)
+	mgr.mu.Unlock()
+	assert.Equal(t, 0, mgr.CountActive(7), "a sliding-expired session must not count even with a future hard expiry")
+
+	mgr.mu.Lock()
+	s.expiresAt = now.Add(time.Hour)
+	s.hardExpiry = now.Add(time.Hour)
+	mgr.mu.Unlock()
+	assert.Equal(t, 1, mgr.CountActive(7), "a fully live session counts once")
+	assert.Equal(t, 1, mgr.CountActive(8), "another user's live session counts only for that user")
+	mgr.Delete(other.SessionID)
+}
+
 func TestMonicaImportSession_CleanupExpiredRemovesSession(t *testing.T) {
 	monica.DisableRateLimitForTesting()
 	srv := mockMonica(t, mockMonicaOptions{})
@@ -612,7 +682,7 @@ func TestMonicaImportManager_RunImportCancelledContext(t *testing.T) {
 	assert.Equal(t, models.MonicaPhaseCancelled, st.Phase)
 
 	var count int64
-	db.Model(&models.Contact{}).Where("user_id = ?", user.ID).Count(&count)
+	require.NoError(t, db.Model(&models.Contact{}).Where("user_id = ?", user.ID).Count(&count).Error)
 	assert.Equal(t, int64(0), count)
 }
 

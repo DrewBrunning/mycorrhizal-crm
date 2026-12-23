@@ -27,7 +27,7 @@ func TestCreateCircle(t *testing.T) {
 	assert.Equal(t, http.StatusOK, w.Code)
 
 	var count int64
-	db.Model(&models.Circle{}).Count(&count)
+	require.NoError(t, db.Model(&models.Circle{}).Count(&count).Error)
 	assert.EqualValues(t, 1, count)
 }
 
@@ -36,12 +36,12 @@ func TestGetCircleIncludesMembers(t *testing.T) {
 	router.GET("/circles/:id", GetCircle)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	contact := models.Contact{UserID: user.ID, Firstname: "Alice"}
-	db.Create(&contact)
+	require.NoError(t, db.Create(&contact).Error)
 	circle := models.Circle{UserID: user.ID, Name: "College friends"}
-	db.Create(&circle)
-	db.Create(&models.CircleMember{CircleID: circle.ID, UserID: user.ID, MemberVCardUID: contact.VCardUID})
+	require.NoError(t, db.Create(&circle).Error)
+	require.NoError(t, db.Create(&models.CircleMember{CircleID: circle.ID, UserID: user.ID, MemberVCardUID: contact.VCardUID}).Error)
 
 	req, _ := http.NewRequest("GET", "/circles/"+circle.ID, nil)
 	w := httptest.NewRecorder()
@@ -70,9 +70,9 @@ func TestListCircles(t *testing.T) {
 	router.GET("/circles", ListCircles)
 
 	var user models.User
-	db.First(&user)
-	db.Create(&models.Circle{UserID: user.ID, Name: "College friends"})
-	db.Create(&models.Circle{UserID: user.ID, Name: "Cam Girl friends"})
+	require.NoError(t, db.First(&user).Error)
+	require.NoError(t, db.Create(&models.Circle{UserID: user.ID, Name: "College friends"}).Error)
+	require.NoError(t, db.Create(&models.Circle{UserID: user.ID, Name: "Cam Girl friends"}).Error)
 
 	req, _ := http.NewRequest("GET", "/circles", nil)
 	w := httptest.NewRecorder()
@@ -91,9 +91,9 @@ func TestUpdateCircle(t *testing.T) {
 	router.PUT("/circles/:id", withValidated(func() any { return &models.CircleInput{} }), UpdateCircle)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	circle := models.Circle{UserID: user.ID, Name: "Old name"}
-	db.Create(&circle)
+	require.NoError(t, db.Create(&circle).Error)
 
 	payload := models.CircleInput{Name: "New name"}
 	jsonValue, _ := json.Marshal(payload)
@@ -105,7 +105,7 @@ func TestUpdateCircle(t *testing.T) {
 	assert.Equal(t, http.StatusOK, w.Code)
 
 	var reloaded models.Circle
-	db.First(&reloaded, "id = ?", circle.ID)
+	require.NoError(t, db.First(&reloaded, "id = ?", circle.ID).Error)
 	assert.Equal(t, "New name", reloaded.Name)
 }
 
@@ -114,12 +114,12 @@ func TestDeleteCircleCascadesMembers(t *testing.T) {
 	router.DELETE("/circles/:id", DeleteCircle)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	contact := models.Contact{UserID: user.ID, Firstname: "Alice"}
-	db.Create(&contact)
+	require.NoError(t, db.Create(&contact).Error)
 	circle := models.Circle{UserID: user.ID, Name: "College friends"}
-	db.Create(&circle)
-	db.Create(&models.CircleMember{CircleID: circle.ID, UserID: user.ID, MemberVCardUID: contact.VCardUID})
+	require.NoError(t, db.Create(&circle).Error)
+	require.NoError(t, db.Create(&models.CircleMember{CircleID: circle.ID, UserID: user.ID, MemberVCardUID: contact.VCardUID}).Error)
 
 	req, _ := http.NewRequest("DELETE", "/circles/"+circle.ID, nil)
 	w := httptest.NewRecorder()
@@ -128,7 +128,7 @@ func TestDeleteCircleCascadesMembers(t *testing.T) {
 	assert.Equal(t, http.StatusOK, w.Code)
 
 	var count int64
-	db.Model(&models.Circle{}).Count(&count)
+	require.NoError(t, db.Model(&models.Circle{}).Count(&count).Error)
 	assert.Zero(t, count)
 }
 
@@ -137,11 +137,11 @@ func TestAddCircleMember(t *testing.T) {
 	router.POST("/circles/:id/members", withValidated(func() any { return &models.CircleMemberInput{} }), AddCircleMember)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	contact := models.Contact{UserID: user.ID, Firstname: "Alice"}
-	db.Create(&contact)
+	require.NoError(t, db.Create(&contact).Error)
 	circle := models.Circle{UserID: user.ID, Name: "College friends"}
-	db.Create(&circle)
+	require.NoError(t, db.Create(&circle).Error)
 
 	payload := models.CircleMemberInput{MemberVCardUID: contact.VCardUID}
 	jsonValue, _ := json.Marshal(payload)
@@ -153,7 +153,7 @@ func TestAddCircleMember(t *testing.T) {
 	assert.Equal(t, http.StatusOK, w.Code)
 
 	var count int64
-	db.Model(&models.CircleMember{}).Count(&count)
+	require.NoError(t, db.Model(&models.CircleMember{}).Count(&count).Error)
 	assert.EqualValues(t, 1, count)
 }
 
@@ -162,12 +162,12 @@ func TestAddCircleMemberRejectsDuplicate(t *testing.T) {
 	router.POST("/circles/:id/members", withValidated(func() any { return &models.CircleMemberInput{} }), AddCircleMember)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	contact := models.Contact{UserID: user.ID, Firstname: "Alice"}
-	db.Create(&contact)
+	require.NoError(t, db.Create(&contact).Error)
 	circle := models.Circle{UserID: user.ID, Name: "College friends"}
-	db.Create(&circle)
-	db.Create(&models.CircleMember{CircleID: circle.ID, UserID: user.ID, MemberVCardUID: contact.VCardUID})
+	require.NoError(t, db.Create(&circle).Error)
+	require.NoError(t, db.Create(&models.CircleMember{CircleID: circle.ID, UserID: user.ID, MemberVCardUID: contact.VCardUID}).Error)
 
 	payload := models.CircleMemberInput{MemberVCardUID: contact.VCardUID}
 	jsonValue, _ := json.Marshal(payload)
@@ -187,13 +187,13 @@ func TestAddCircleMemberRejectsContactFromAnotherUser(t *testing.T) {
 	router.POST("/circles/:id/members", withValidated(func() any { return &models.CircleMemberInput{} }), AddCircleMember)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	otherUser := models.User{Username: "other", Password: "x", Email: "other@example.com"}
 	require.NoError(t, db.Create(&otherUser).Error)
 	othersContact := models.Contact{UserID: otherUser.ID, Firstname: "Not Yours"}
-	db.Create(&othersContact)
+	require.NoError(t, db.Create(&othersContact).Error)
 	circle := models.Circle{UserID: user.ID, Name: "College friends"}
-	db.Create(&circle)
+	require.NoError(t, db.Create(&circle).Error)
 
 	payload := models.CircleMemberInput{MemberVCardUID: othersContact.VCardUID}
 	jsonValue, _ := json.Marshal(payload)
@@ -202,7 +202,10 @@ func TestAddCircleMemberRejectsContactFromAnotherUser(t *testing.T) {
 	w := httptest.NewRecorder()
 	router.ServeHTTP(w, req)
 
-	assert.Equal(t, http.StatusNotFound, w.Code)
+	alAssertError(t, w, http.StatusNotFound, "NOT_FOUND", "")
+	var count int64
+	require.NoError(t, db.Model(&models.CircleMember{}).Count(&count).Error)
+	assert.Zero(t, count, "a rejected add must not insert a circle member")
 }
 
 func TestRemoveCircleMember(t *testing.T) {
@@ -210,12 +213,12 @@ func TestRemoveCircleMember(t *testing.T) {
 	router.DELETE("/circles/:id/members/:vcard_uid", RemoveCircleMember)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	contact := models.Contact{UserID: user.ID, Firstname: "Alice"}
-	db.Create(&contact)
+	require.NoError(t, db.Create(&contact).Error)
 	circle := models.Circle{UserID: user.ID, Name: "College friends"}
-	db.Create(&circle)
-	db.Create(&models.CircleMember{CircleID: circle.ID, UserID: user.ID, MemberVCardUID: contact.VCardUID})
+	require.NoError(t, db.Create(&circle).Error)
+	require.NoError(t, db.Create(&models.CircleMember{CircleID: circle.ID, UserID: user.ID, MemberVCardUID: contact.VCardUID}).Error)
 
 	req, _ := http.NewRequest("DELETE", "/circles/"+circle.ID+"/members/"+contact.VCardUID, nil)
 	w := httptest.NewRecorder()
@@ -224,7 +227,7 @@ func TestRemoveCircleMember(t *testing.T) {
 	assert.Equal(t, http.StatusOK, w.Code)
 
 	var count int64
-	db.Model(&models.CircleMember{}).Count(&count)
+	require.NoError(t, db.Model(&models.CircleMember{}).Count(&count).Error)
 	assert.Zero(t, count)
 }
 
@@ -233,9 +236,9 @@ func TestRemoveCircleMemberNotFound(t *testing.T) {
 	router.DELETE("/circles/:id/members/:vcard_uid", RemoveCircleMember)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	circle := models.Circle{UserID: user.ID, Name: "College friends"}
-	db.Create(&circle)
+	require.NoError(t, db.Create(&circle).Error)
 	other := models.Contact{UserID: user.ID, Firstname: "Bob"}
 	require.NoError(t, db.Create(&other).Error)
 	require.NoError(t, db.Create(&models.CircleMember{CircleID: circle.ID, UserID: user.ID, MemberVCardUID: other.VCardUID}).Error)

@@ -341,6 +341,72 @@ func TestAcceptAddressHouseholdSuggestion(t *testing.T) {
 	}
 }
 
+// #3850 / ADR 0051 §2.5 derivation gate: Household.Address is persisted only
+// when every member's matched address is normal sensitivity. Contact has no
+// contact-level sensitivity (ADR 0042), so the address's own Sensitivity is
+// the only above-normal signal on a member.
+func TestAcceptAddressHouseholdSuggestion_SensitivityGate(t *testing.T) {
+	base := models.ContactAddress{Street: "1 Main St", City: "Springfield", Postal: "62701", Country: "USA"}
+	withSens := func(s string) models.ContactAddress {
+		a := base
+		a.Sensitivity = s
+		return a
+	}
+	cases := []struct {
+		name        string
+		a, b        models.ContactAddress
+		wantAddress bool
+	}{
+		{"both empty", base, base, true},
+		{"both explicit normal", withSens("normal"), withSens("normal"), true},
+		{"one private", withSens("private"), base, false},
+		{"other one private", base, withSens("private"), false},
+		{"one secret", base, withSens("secret"), false},
+		{"mixed normal and secret", withSens("normal"), withSens("secret"), false},
+		{"both secret", withSens("secret"), withSens("secret"), false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			db, user := householdAddressTestDB(t)
+			a := addrContact(t, db, user.ID, "Alice", tc.a, false)
+			b := addrContact(t, db, user.ID, "Bob", tc.b, false)
+
+			hh, err := AcceptAddressHouseholdSuggestion(db, user.ID, []string{a.VCardUID, b.VCardUID}, "", "")
+			require.NoError(t, err)
+			if tc.wantAddress {
+				require.NotNil(t, hh.Address)
+			} else {
+				assert.Nil(t, hh.Address, "an above-normal source must not become a plain household address")
+			}
+
+			// Persisted state matches the returned value, and membership is
+			// created either way.
+			var stored models.Household
+			require.NoError(t, db.First(&stored, "id = ?", hh.ID).Error)
+			assert.Equal(t, tc.wantAddress, stored.Address != nil)
+			var count int64
+			require.NoError(t, db.Model(&models.HouseholdMember{}).Where("household_id = ?", hh.ID).Count(&count).Error)
+			assert.EqualValues(t, 2, count)
+		})
+	}
+}
+
+// A sensitive address that is NOT the shared one does not block the household
+// address: only the matched address on each member is a source.
+func TestAcceptAddressHouseholdSuggestion_UnrelatedSensitiveAddressDoesNotBlock(t *testing.T) {
+	db, user := householdAddressTestDB(t)
+	shared := models.ContactAddress{Street: "1 Main St", City: "Springfield", Country: "USA"}
+	a := addrContact(t, db, user.ID, "Alice", shared, false)
+	b := addrContact(t, db, user.ID, "Bob", shared, false)
+	b.Addresses = append(b.Addresses, models.ContactAddress{Street: "9 Hidden Rd", City: "Elsewhere", Country: "USA", Sensitivity: "secret"})
+	require.NoError(t, db.Save(&b).Error)
+
+	hh, err := AcceptAddressHouseholdSuggestion(db, user.ID, []string{a.VCardUID, b.VCardUID}, "", "")
+	require.NoError(t, err)
+	require.NotNil(t, hh.Address)
+	assert.Equal(t, "1 Main St", hh.Address.Components[0].Value)
+}
+
 func TestAcceptAddressHouseholdSuggestion_Validation(t *testing.T) {
 	db, user := householdAddressTestDB(t)
 

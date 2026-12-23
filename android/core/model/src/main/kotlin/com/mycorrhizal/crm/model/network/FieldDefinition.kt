@@ -162,8 +162,9 @@ data class FieldDefinitionReorderInput(val order: List<String>)
 /**
  * POST /field-definitions/{id}/migrate/preview and /migrate request body (ADR 0046 decision 2).
  * [mapping] keys are the old value's string form (strings unquoted, other scalars as JSON text);
- * values are the raw JSON to write under [newDefinition]. A value absent from the mapping is
- * attempted unchanged. Null omits the key.
+ * values are the raw JSON to write under [newDefinition]. A whole-value mapping wins; otherwise the
+ * server attempts the value unchanged and then coerces it losslessly for a multi/single change or a
+ * number/boolean to string/text change. Null omits the key.
  */
 @JsonClass(generateAdapter = true)
 data class FieldDefinitionMigrationInput(

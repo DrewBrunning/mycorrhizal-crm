@@ -162,8 +162,19 @@ type pwSpec struct {
 }
 
 type pwSuite struct {
+	Title  string    `json:"title"`
+	File   string    `json:"file"`
 	Specs  []pwSpec  `json:"specs"`
 	Suites []pwSuite `json:"suites"`
+}
+
+// baseName is path.Base without importing path for the slash variants a
+// Playwright JSON file can carry on any host.
+func baseName(p string) string {
+	if i := strings.LastIndexAny(p, `/\`); i >= 0 {
+		return p[i+1:]
+	}
+	return p
 }
 
 // ParsePlaywright reads Playwright's --reporter=json output. Per test:
@@ -177,11 +188,17 @@ func ParsePlaywright(r io.Reader) (Observations, error) {
 		return nil, fmt.Errorf("playwright: %w", err)
 	}
 	obs := Observations{}
-	var walk func(s pwSuite)
-	walk = func(s pwSuite) {
+	// Issue #3468: include the describe title chain in the test id. Two specs
+	// with the same title in different describes of one file used to collapse
+	// into one ledger row, hiding (or attributing) a flake to the wrong test.
+	// The top-level suite is the file itself, so skip a suite whose title is
+	// just the file name.
+	var walk func(s pwSuite, describes []string)
+	walk = func(s pwSuite, describes []string) {
 		for _, sp := range s.Specs {
+			parts := append(append([]string{}, describes...), sp.Title)
 			for _, t := range sp.Tests {
-				id := sp.File + " > " + sp.Title
+				id := sp.File + " > " + strings.Join(parts, " > ")
 				if t.ProjectName != "" {
 					id += " [" + t.ProjectName + "]"
 				}
@@ -196,11 +213,15 @@ func ParsePlaywright(r io.Reader) (Observations, error) {
 			}
 		}
 		for _, c := range s.Suites {
-			walk(c)
+			next := describes
+			if c.Title != "" && c.Title != c.File && c.Title != baseName(c.File) {
+				next = append(append([]string{}, describes...), c.Title)
+			}
+			walk(c, next)
 		}
 	}
 	for _, s := range root.Suites {
-		walk(s)
+		walk(s, nil)
 	}
 	return obs, nil
 }

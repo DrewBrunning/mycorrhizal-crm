@@ -1370,7 +1370,7 @@ func TestTriggerPurge(t *testing.T) {
 	// 60 days ago are past the 30-day window; a pending share created 5 days
 	// ago must survive.
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	old := time.Now().AddDate(0, 0, -60)
 
@@ -1406,9 +1406,9 @@ func TestTriggerPurge(t *testing.T) {
 	assert.Equal(t, http.StatusOK, w.Code)
 
 	var count int64
-	db.Model(&models.ContactShare{}).Where("id IN ?", []string{stalePending.ID, staleAccepted.ID}).Count(&count)
+	require.NoError(t, db.Model(&models.ContactShare{}).Where("id IN ?", []string{stalePending.ID, staleAccepted.ID}).Count(&count).Error)
 	assert.Zero(t, count, "shares past the retention window must be purged by the admin trigger")
-	db.Model(&models.ContactShare{}).Where("id = ?", freshPending.ID).Count(&count)
+	require.NoError(t, db.Model(&models.ContactShare{}).Where("id = ?", freshPending.ID).Count(&count).Error)
 	assert.Equal(t, int64(1), count, "a pending share inside the window must survive the admin trigger")
 
 	// Issue #622: the endpoint must also reach the webhook-delivery purge. A
@@ -1433,9 +1433,9 @@ func TestTriggerPurge(t *testing.T) {
 	assert.Equal(t, http.StatusOK, w.Code)
 
 	var deliveryCount int64
-	db.Model(&models.WebhookDelivery{}).Where("id = ?", staleDelivery.ID).Count(&deliveryCount)
+	require.NoError(t, db.Model(&models.WebhookDelivery{}).Where("id = ?", staleDelivery.ID).Count(&deliveryCount).Error)
 	assert.Zero(t, deliveryCount, "a delivery past the retention window must be purged by the admin trigger")
-	db.Model(&models.WebhookDelivery{}).Where("id = ?", freshDelivery.ID).Count(&deliveryCount)
+	require.NoError(t, db.Model(&models.WebhookDelivery{}).Where("id = ?", freshDelivery.ID).Count(&deliveryCount).Error)
 	assert.Equal(t, int64(1), deliveryCount, "a delivery inside the window must survive the admin trigger")
 }
 
@@ -1476,7 +1476,7 @@ func TestPurgeSoftDeletedRows_DeletesRowsPastWindow(t *testing.T) {
 	cfg := config.Config{DeleteRetentionDays: 30}
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	// Create a note soft-deleted 60 days ago
 	oldCutoff := time.Now().AddDate(0, 0, -60)
@@ -1501,11 +1501,11 @@ func TestPurgeSoftDeletedRows_DeletesRowsPastWindow(t *testing.T) {
 	services.PurgeSoftDeletedRows(db, cfg)
 
 	var oldCount int64
-	db.Unscoped().Model(&models.Note{}).Where("id = ?", note.ID).Count(&oldCount)
+	require.NoError(t, db.Unscoped().Model(&models.Note{}).Where("id = ?", note.ID).Count(&oldCount).Error)
 	assert.Zero(t, oldCount, "note outside retention window must be hard-deleted")
 
 	var unscopedRecent int64
-	db.Unscoped().Model(&models.Note{}).Count(&unscopedRecent)
+	require.NoError(t, db.Unscoped().Model(&models.Note{}).Count(&unscopedRecent).Error)
 	assert.EqualValues(t, 1, unscopedRecent, "note inside window must still exist under Unscoped()")
 }
 
@@ -1516,7 +1516,7 @@ func TestPurgeSoftDeletedRows_NeverTouchesLiveRows(t *testing.T) {
 	cfg := config.Config{DeleteRetentionDays: 1}
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	liveNote := models.Note{
 		UserID:  user.ID,
@@ -1528,7 +1528,7 @@ func TestPurgeSoftDeletedRows_NeverTouchesLiveRows(t *testing.T) {
 	services.PurgeSoftDeletedRows(db, cfg)
 
 	var count int64
-	db.Model(&models.Note{}).Where("id = ?", liveNote.ID).Count(&count)
+	require.NoError(t, db.Model(&models.Note{}).Where("id = ?", liveNote.ID).Count(&count).Error)
 	assert.EqualValues(t, 1, count, "live rows must never be touched")
 }
 
@@ -1539,7 +1539,7 @@ func TestPurgeSoftDeletedRows_HandlesPreferences(t *testing.T) {
 	cfg := config.Config{DeleteRetentionDays: 30}
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	contact := models.Contact{UserID: user.ID, Firstname: "PrefPurge"}
 	require.NoError(t, db.Create(&contact).Error)
@@ -1567,11 +1567,11 @@ func TestPurgeSoftDeletedRows_HandlesPreferences(t *testing.T) {
 	services.PurgeSoftDeletedRows(db, cfg)
 
 	var unscopedOld int64
-	db.Unscoped().Model(&models.Preference{}).Where("id = ?", oldPref.ID).Count(&unscopedOld)
+	require.NoError(t, db.Unscoped().Model(&models.Preference{}).Where("id = ?", oldPref.ID).Count(&unscopedOld).Error)
 	assert.Zero(t, unscopedOld, "preference outside retention window must be hard-deleted")
 
 	var unscopedRecent int64
-	db.Unscoped().Model(&models.Preference{}).Where("id = ?", recentPref.ID).Count(&unscopedRecent)
+	require.NoError(t, db.Unscoped().Model(&models.Preference{}).Where("id = ?", recentPref.ID).Count(&unscopedRecent).Error)
 	assert.EqualValues(t, 1, unscopedRecent, "preference inside window must still exist under Unscoped()")
 }
 
@@ -1584,7 +1584,7 @@ func TestPurgeCleansUpPreferencesOfPurgedContact(t *testing.T) {
 	cfg := config.Config{DeleteRetentionDays: 30}
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	oldCutoff := time.Now().AddDate(0, 0, -60)
 	contact := models.Contact{UserID: user.ID, Firstname: "PurgeMe"}
@@ -1601,6 +1601,6 @@ func TestPurgeCleansUpPreferencesOfPurgedContact(t *testing.T) {
 	services.PurgeSoftDeletedRows(db, cfg)
 
 	var unscopedPref int64
-	db.Unscoped().Model(&models.Preference{}).Where("id = ?", pref.ID).Count(&unscopedPref)
+	require.NoError(t, db.Unscoped().Model(&models.Preference{}).Where("id = ?", pref.ID).Count(&unscopedPref).Error)
 	assert.Zero(t, unscopedPref, "preference referencing a purged contact must be cleaned up")
 }

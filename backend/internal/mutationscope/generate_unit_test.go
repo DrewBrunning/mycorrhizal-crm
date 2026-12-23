@@ -54,6 +54,8 @@ func TestGenerateOneWholePackageHasNoExcludes(t *testing.T) {
 	assert.Contains(t, content, "exclude-files: []")
 	assert.Contains(t, content, "efficacy: 42")
 	assert.Contains(t, content, "mutant-coverage: 24")
+	assert.Contains(t, content, "mutants:\n    invert-logical:\n        enabled: true",
+		"every generated config must opt in to INVERT_LOGICAL explicitly; gremlins v0.6.0 disables it by default")
 }
 
 func TestGenerateOnePropagatesMissingPackageDir(t *testing.T) {

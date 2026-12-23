@@ -28,7 +28,7 @@ Alternatively, API tokens can be used in the `Authorization` header:
 Authorization: Bearer mycorrhizal_<token>
 ```
 
-App passwords / API tokens are created and managed by each user under Settings → API tokens (`/api/v1/api-tokens`); a token is limited to its explicit scopes (`carddav`, `caldav`, `api:read`, `api:write`, `mcp`), never has admin rights, and cannot manage credentials or enroll a second factor. Credential and identity management require an interactive session. The plaintext token is only returned once at creation time.
+App passwords / API tokens are created and managed by each user under **Settings → Account → API tokens** (`/api/v1/api-tokens`); a token is limited to its explicit scopes (`carddav`, `caldav`, `api:read`, `api:write`, `mcp`), never has admin rights, and cannot manage credentials or enroll a second factor. Credential and identity management require an interactive session. The plaintext token is only returned once at creation time.
 
 ## Error Responses
 
@@ -71,6 +71,8 @@ Every request and response carries an `X-Request-ID` header created by the middl
 ## Endpoints
 
 ### Auth
+
+Building a native or third-party client (including iOS)? See [Third-party clients](development/third-party-clients.html). The OIDC login accepts `client=android` or the generic `client=native`: the app supplies its own `state` and an S256 `code_challenge`, the browser returns to the fixed `mycorrhizal://oidc/callback` deep link with a PKCE-bound exchange code, and the app redeems it at `POST /auth/oidc/native/exchange`.
 
 | Method | Path | Description |
 |---|---|---|
@@ -132,7 +134,7 @@ These routes, and everything else under `/webauthn/*`, are absent from an embedd
 | `DELETE` | `/contacts/:id/target-closeness` | Clear the target and dismiss its pending "behind target" suggestions |
 | `GET` | `/contacts/circles` | List all circles in use |
 | `GET` | `/contacts/random` | Get five random contacts |
-| `GET` | `/contacts/birthdays` | Get upcoming birthdays |
+| `GET` | `/contacts/birthdays` | Get upcoming birthdays. `?include_pets=true` also lists pets (`type`/`kind` `pet`, `entity_id`, `next_date`, `age` when the birth year is known); `?include_sensitive=true` adds private and secret pets |
 | `POST` | `/contacts/:id/profile_picture` | Upload a profile picture (multipart) |
 | `GET` | `/contacts/:id/profile_picture` | Get a contact's profile picture |
 | `GET` | `/proxy/image` | Proxy an external image URL for upload preview |
@@ -252,9 +254,9 @@ pasting into a note, or handing to an assistant.
 - **Query:** `include_sensitive=true` (or `1`) adds private/secret rows. It is the same opt-in as
   every other outward-copy surface; any other value, or none, excludes them. Exclusion happens in
   the queries (custom fields, relationships, preferences, occasions, linked organisations/places/
-  pets) and in the Card projection (addresses, hobby interests). The web download sends it for the
-  owner's own copy; a client acting for a restricted scope (the Android default, an MCP tool)
-  omits it.
+  pets) and in the Card projection (addresses, hobby interests). The web app's download and copy
+  and the Android share/save never send it, so they leave private and secret rows out; the MCP
+  tool has its own private-only ceiling (see [MCP](mcp.html#sensitivity)).
 - **Response:** `200`, `Content-Type: text/markdown; charset=utf-8`, `Content-Disposition:
   attachment; filename="<ascii>.md"; filename*=UTF-8''<utf8>.md`, `Content-Language` (the language of
   the headings), `Cache-Control: no-store`. The filename is made safe for common filesystems
@@ -310,7 +312,7 @@ Private Atom feeds ([ADR 0030](adrs/0030-feeds-atom-emission.md)). Feed manageme
 
 | Method | Path | Description |
 |---|---|---|
-| `GET` | `/dashboard` | The dashboard composite. Each list block (`birthdays`, `upcoming_reminders`, `overdue`, `reach_out_suggestions`, `contact_sync_conflicts`, `data_decay_overdue`) holds at most 25 rows, most urgent first; the matching `*_total` field carries the uncapped count. `contacts_total`, `favorites_total` and `reminders_due_week_total` supply the one-line summary |
+| `GET` | `/dashboard` | The dashboard composite. Each list block (`birthdays`, `upcoming_reminders`, `overdue`, `reach_out_suggestions`, `contact_sync_conflicts`, `data_decay_overdue`) holds at most 25 rows, most urgent first; the matching `*_total` field carries the uncapped count. `contacts_total`, `favorites_total` and `reminders_due_week_total` supply the one-line summary. `?include_pets=true` (and `include_sensitive=true`) add pet birthdays to `birthdays`, as on `/contacts/birthdays` |
 
 ### App passwords / API tokens
 

@@ -7,6 +7,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -82,12 +83,17 @@ fun ImageThumbnail(
     sensitivity: String? = null,
     onClick: (() -> Unit)? = null
 ) {
+    val shape = RoundedCornerShape(8.dp)
+    val interaction = if (onClick != null) {
+        Modifier.focusRing(shape).clip(shape).clickable(onClick = onClick)
+    } else {
+        Modifier.clip(shape)
+    }
     Box(
         modifier = modifier
             .size(size)
-            .clip(RoundedCornerShape(8.dp))
+            .then(interaction)
             .background(MaterialTheme.colorScheme.surfaceVariant)
-            .let { if (onClick != null) it.clickable(onClick = onClick) else it }
     ) {
         AsyncImage(
             model = resolveServerUri(model, LocalServerUrl.current),
@@ -241,7 +247,11 @@ fun <T> OwnerImageSection(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        LazyRow(
+            // Room for the first and last thumbnail's focus ring, which the row would clip.
+            contentPadding = PaddingValues(horizontal = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
             items(images, key = { imageId(it) }) { image ->
                 Box {
                     ImageThumbnail(

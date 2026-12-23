@@ -70,11 +70,39 @@ func TestLinkFieldType_RealMigratedSchema(t *testing.T) {
 		LinkFieldTypes []models.LinkFieldType `json:"link_field_types"`
 	}
 	require.NoError(t, json.Unmarshal(listResp.Body.Bytes(), &listed))
+	require.Len(t, listed.LinkFieldTypes, 23)
 	require.Len(t, listed.LinkFieldTypes, len(models.LinkFieldTypeDefaults))
 	byName := map[string]models.LinkFieldType{}
 	for _, lt := range listed.LinkFieldTypes {
 		byName[lt.Name] = lt
 	}
+	for _, want := range []struct {
+		name     string
+		protocol string
+		icon     string
+		position int
+	}{
+		{"Steam", "https://steamcommunity.com/id/{value}", "mdiSteam", 19},
+		{"Xbox", "https://account.xbox.com/en-us/profile?gamertag={value}", "mdiMicrosoftXbox", 20},
+		{"PlayStation", "", "mdiSonyPlaystation", 21},
+		{"Nintendo Switch", "", "mdiNintendoSwitch", 22},
+	} {
+		lt, ok := byName[want.name]
+		require.Truef(t, ok, "%s default must be seeded", want.name)
+		assert.True(t, lt.IsDefault, want.name)
+		assert.Equal(t, models.LinkFieldTypeCategorySocial, lt.Category, want.name)
+		assert.Equal(t, want.protocol, lt.Protocol, want.name)
+		assert.Equal(t, want.icon, lt.Icon, want.name)
+		assert.Equal(t, want.position, lt.Position, want.name)
+		assert.Truef(t, middleware.ValidateVar(lt.ID, "uuid4"), "%s id %q must satisfy uuid4", want.name, lt.ID)
+	}
+	require.Equal(t, []string{"Signal", "Messenger", "WhatsApp", "Telegram", "Discord", "Wire", "Session", "Line", "Element", "GroupMe", "Slack", "X/Twitter", "BlueSky", "Instagram", "Threads", "TikTok", "Reddit", "Spotify", "Twitch", "Steam", "Xbox", "PlayStation", "Nintendo Switch"}, func() []string {
+		names := make([]string, len(listed.LinkFieldTypes))
+		for i, lt := range listed.LinkFieldTypes {
+			names[i] = lt.Name
+		}
+		return names
+	}(), "new users get the 19 messaging/social defaults followed by the four gaming defaults")
 	whatsapp, ok := byName["WhatsApp"]
 	require.True(t, ok, "WhatsApp default must be seeded")
 	assert.True(t, whatsapp.IsDefault)

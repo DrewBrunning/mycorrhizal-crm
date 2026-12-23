@@ -11,7 +11,7 @@ import {
 } from './fixtures';
 import { API_BASE_URL } from './global-setup';
 
-// Custom field definitions (Settings -> Data -> "Custom Fields", T7) and the
+// Custom field definitions (Settings -> Contacts & fields -> "Custom Fields", T7) and the
 // Preferred languages contact field (opt-in, not in
 // DEFAULT_ENABLED_CONTACT_FIELDS) had zero Playwright coverage before this
 // file. Preferred languages toggles the worker user's account-level
@@ -47,7 +47,7 @@ async function withPreferredLanguagesEnabled(page: Page): Promise<() => Promise<
 // two boxes up from its containing row (caption -> flex column -> row box,
 // which also holds the hover-only Edit button). Same helper as
 // linkFieldTypeEditors.spec.ts.
-// The Settings -> Data page has several "Add" buttons (one per card); scope to
+// The Contacts & fields page has several "Add" buttons (one per card); scope to
 // the Custom Fields card by its heading.
 function customFieldsCard(page: Page): Locator {
   return page
@@ -71,7 +71,7 @@ async function purgeDefinition(
     .catch(() => {});
 }
 
-test.describe('Custom field definitions (Settings -> Data)', () => {
+test.describe('Custom field definitions (Settings -> Contacts & fields)', () => {
   test('create, edit, retire, restore, and purge a custom field definition', async ({
     page,
     request,
@@ -82,7 +82,7 @@ test.describe('Custom field definitions (Settings -> Data)', () => {
     let created = false;
 
     try {
-      await page.goto('/settings/data');
+      await page.goto('/settings/contacts-fields');
       await waitForLoading(page);
 
       await customFieldsCard(page).getByRole('button', { name: 'Add' }).click();
@@ -143,7 +143,7 @@ test.describe('Custom field definitions (Settings -> Data)', () => {
         .getByRole('region', { name: 'Retired fields' })
         .getByRole('button', { name: `Delete permanently: ${updatedLabel}` })
         .click();
-      const purgeDialog = page.getByRole('dialog', { name: 'Delete field permanently' });
+      const purgeDialog = page.getByRole('dialog', { name: 'Delete field permanently?' });
       const purgeButton = purgeDialog.getByRole('button', { name: 'Delete permanently' });
       await expect(purgeButton).toBeDisabled();
       await purgeDialog.getByLabel(/Type .* to confirm/).fill(key);
@@ -168,7 +168,7 @@ test.describe('Custom field definitions (Settings -> Data)', () => {
   });
 
   test('label is required to save a new custom field', async ({ page }) => {
-    await page.goto('/settings/data');
+    await page.goto('/settings/contacts-fields');
     await waitForLoading(page);
 
     await customFieldsCard(page).getByRole('button', { name: 'Add' }).click();
@@ -208,7 +208,7 @@ test.describe('Custom field definitions (Settings -> Data)', () => {
     }
 
     try {
-      await page.goto('/settings/data');
+      await page.goto('/settings/contacts-fields');
       await waitForLoading(page);
 
       // Create two definitions; each create refreshes the list, so both are

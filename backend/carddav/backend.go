@@ -17,6 +17,7 @@ import (
 	"net/http"
 	"os"
 	"path"
+	"reflect"
 	"strconv"
 	"strings"
 	"time"
@@ -402,6 +403,12 @@ func (b *Backend) ListAddressObjects(ctx context.Context, urlPath string, req *c
 
 	objects := make([]carddav.AddressObject, 0, len(contacts))
 	records := models.RecordsForContactsForSync(contacts, b.getPhotoDir(ctx), db)
+	// One registry query per address-book listing; Apply clones each record's
+	// online-service slices before resolving handle-only rows (#3904).
+	linkTypes := models.LoadLinkFieldTypesForExport(db, userID)
+	for i := range records {
+		models.ApplyLinkTypesToVCardRecord(records[i], linkTypes)
+	}
 	for i := range contacts {
 		objects = append(objects, *b.contactToAddressObject(ctx, &contacts[i], records[i]))
 	}
@@ -488,11 +495,56 @@ func (b *Backend) PutAddressObject(ctx context.Context, urlPath string, card vca
 		}
 	}
 
+	// The handler answers 204 instead of go-webdav's fixed 201 for a replace
+	// (issue #3438); tell it this PUT targets an existing, in-scope contact.
+	if !isNew {
+		markPutReplaced(ctx)
+	}
+
+	// RFC 7232 §3.1/§3.2 preconditions on existence (issue #3446). The lookup
+	// above is live-only, so a trashed contact counts as absent here: an
+	// If-Match write must not resurrect it as a fresh live row, and
+	// If-None-Match: * (what DAVx5 and vdirsyncer send on create) must not
+	// overwrite an existing card. Runs after the scope check so a 412 can never
+	// probe an out-of-scope resource.
+	if opts != nil {
+		if !isNew && opts.IfNoneMatch.IsSet() && opts.IfNoneMatch.IsWildcard() {
+			return nil, webdav.NewHTTPError(http.StatusPreconditionFailed, fmt.Errorf("resource already exists"))
+		}
+		if isNew && opts.IfMatch.IsSet() {
+			return nil, webdav.NewHTTPError(http.StatusPreconditionFailed, fmt.Errorf("resource does not exist"))
+		}
+	}
+
 	// Check ETag for conflict detection on updates (If-Match header)
 	if !isNew && opts != nil && opts.IfMatch.IsSet() {
 		matched, err := opts.IfMatch.MatchETag(contact.ETag)
 		if err != nil || !matched {
 			return nil, webdav.NewHTTPError(http.StatusPreconditionFailed, fmt.Errorf("ETag mismatch: resource has been modified"))
+		}
+	}
+
+	// Echo detection (issue #3465): a client's normal sync loop is GET → PUT
+	// the same card back. Re-applying that card is lossy for anything the wire
+	// format cannot carry (vCard 4.0 has no free-text EMAIL/TEL label, for
+	// one) and would bump revision/ETag on every sync, making every client
+	// re-fetch forever. If the incoming card is exactly what this contact
+	// would be served right now at the card's own version, it is a no-op:
+	// return the current resource without writing. This check runs after the
+	// If-Match guard, so a stale conditional write still gets its 412.
+	if !isNew {
+		version := "4.0"
+		if strings.HasPrefix(strings.TrimSpace(card.Value(vcard.FieldVersion)), "3") {
+			version = "3.0"
+		}
+		echoCtx := context.WithValue(ctx, acceptHeader, "text/vcard;version="+version)
+		// Compare against the raw stored-card export (without vCard link-type
+		// synthesis): if a handle-only row was served with a synthesized URL,
+		// the client's echo of that URL is a real persistable change, not a
+		// byte-identical no-op. Once stored, the raw export carries the URL and
+		// later echoes match again.
+		if expected := b.contactToAddressObjectWithLinkResolution(echoCtx, &contact, nil, false); reflect.DeepEqual(expected.Card, card) {
+			return b.contactToAddressObject(echoCtx, &contact, nil), nil
 		}
 	}
 
@@ -543,6 +595,15 @@ func (b *Backend) PutAddressObject(ctx context.Context, urlPath string, card vca
 	// ApplyRecordToContact. Runs on the stored contact, before the apply.
 	if err := models.SuppressEntityProjectionEcho(b.getDB(ctx), &contact, record); err != nil {
 		return nil, webdav.NewHTTPError(http.StatusInternalServerError, fmt.Errorf("carddav: failed to check entity projection: %w", err))
+	}
+	// Same for RELATED: the graph's projected edges are never stored passthrough
+	// (GHSA-vc54-fx27-hrjw).
+	if err := models.SuppressRelationshipProjectionEcho(b.getDB(ctx), &contact, record); err != nil {
+		return nil, webdav.NewHTTPError(http.StatusInternalServerError, fmt.Errorf("carddav: failed to check relationship projection: %w", err))
+	}
+	// And for the projected hobby preferences and X- custom fields.
+	if err := models.SuppressPreferenceAndFieldProjectionEcho(b.getDB(ctx), &contact, record); err != nil {
+		return nil, webdav.NewHTTPError(http.StatusInternalServerError, fmt.Errorf("carddav: failed to check preference and field projection: %w", err))
 	}
 
 	// The same full-overwrite rule applies to personalInfo (issue #1738): an
@@ -684,6 +745,14 @@ func (b *Backend) now(ctx context.Context) time.Time {
 // bytes from the Backend), the bytes are decoded back into a vcard.Card here
 // to satisfy that interface.
 func (b *Backend) contactToAddressObject(ctx context.Context, contact *models.Contact, record *contactmodel.Record) *carddav.AddressObject {
+	return b.contactToAddressObjectWithLinkResolution(ctx, contact, record, true)
+}
+
+// contactToAddressObjectWithLinkResolution is contactToAddressObject with the
+// optional vCard link-type synthesis step. resolveLinks=false is used only by
+// PutAddressObject's echo check, which must compare the client's card against
+// the raw stored export so a synthesized link is written back once (#3904).
+func (b *Backend) contactToAddressObjectWithLinkResolution(ctx context.Context, contact *models.Contact, record *contactmodel.Record, resolveLinks bool) *carddav.AddressObject {
 	username := b.getUsername(ctx)
 
 	if record == nil {
@@ -694,6 +763,16 @@ func (b *Backend) contactToAddressObject(ctx context.Context, contact *models.Co
 		// path passes a record built by RecordsForContactsForSync instead, the
 		// same filtered view with the projections loaded once per address book.
 		record = models.RecordForContactForSync(contact, b.getPhotoDir(ctx), b.db)
+		if resolveLinks {
+			userID := contact.UserID
+			if userID == 0 {
+				if id, err := b.getUserID(ctx); err == nil {
+					userID = id
+				}
+			}
+			linkTypes := models.LoadLinkFieldTypesForExport(b.db, userID)
+			models.ApplyLinkTypesToVCardRecord(record, linkTypes)
+		}
 	}
 
 	// Determine UID for path

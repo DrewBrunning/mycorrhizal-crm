@@ -529,10 +529,10 @@ func TestShareGrantBlock_EndsGrantsSenderSeesPendingNoLeak(t *testing.T) {
 	assert.Contains(t, w.Body.String(), "sg_owner")
 	assert.Equal(t, 204, e.do(e.A, http.MethodDelete, "/share-grants/blocks/"+strconv.Itoa(int(e.B.ID)), nil).Code, "deleting someone else's block row is a no-op, never touches B's")
 	var cnt int64
-	e.db.Model(&models.ShareBlock{}).Count(&cnt)
+	require.NoError(t, e.db.Model(&models.ShareBlock{}).Count(&cnt).Error)
 	assert.Equal(t, int64(1), cnt, "A cannot unblock themselves via B's id (scoped by blocker)")
 	assert.Equal(t, 204, e.do(e.B, http.MethodDelete, "/share-grants/blocks/"+strconv.Itoa(int(e.A.ID)), nil).Code)
-	e.db.Model(&models.ShareBlock{}).Count(&cnt)
+	require.NoError(t, e.db.Model(&models.ShareBlock{}).Count(&cnt).Error)
 	assert.Zero(t, cnt)
 }
 
@@ -908,7 +908,7 @@ func TestReconfirm_SectionWithheldUntilOwnerReconfirms(t *testing.T) {
 	assert.Contains(t, e.do(e.B, http.MethodGet, "/share-grants/"+id+"/content", nil).Body.String(), "chess")
 
 	var audits int64
-	e.db.Model(&models.AuditEvent{}).Where("entity_type = ? AND entity_id = ? AND user_id = ?", "share_grant", id, e.A.ID).Count(&audits)
+	require.NoError(t, e.db.Model(&models.AuditEvent{}).Where("entity_type = ? AND entity_id = ? AND user_id = ?", "share_grant", id, e.A.ID).Count(&audits).Error)
 	assert.Positive(t, audits, "reconfirm is audited on the owner's trail")
 }
 
@@ -1240,7 +1240,7 @@ func TestBlockSender_EndsActiveAndPendingGrantsAndBlocks(t *testing.T) {
 	assert.Contains(t, w.Body.String(), `"status":"pending"`)
 
 	var cnt int64
-	e.db.Model(&models.ShareBlock{}).Where("blocker_user_id = ? AND blocked_user_id = ?", e.B.ID, e.A.ID).Count(&cnt)
+	require.NoError(t, e.db.Model(&models.ShareBlock{}).Where("blocker_user_id = ? AND blocked_user_id = ?", e.B.ID, e.A.ID).Count(&cnt).Error)
 	assert.Equal(t, int64(1), cnt)
 }
 
@@ -1256,7 +1256,7 @@ func TestBlockSender_IdempotentAndStableCreatedAt(t *testing.T) {
 	require.Equal(t, 200, second.Code, "re-blocking is idempotent")
 	assert.Equal(t, noTimestamp(first.Body.String()), noTimestamp(second.Body.String()))
 	var cnt int64
-	e.db.Model(&models.ShareBlock{}).Count(&cnt)
+	require.NoError(t, e.db.Model(&models.ShareBlock{}).Count(&cnt).Error)
 	assert.Equal(t, int64(1), cnt)
 	// Still idempotent after the sender's rows are gone: the block is the proof.
 	e.db.Exec("DELETE FROM share_grants")
@@ -1300,7 +1300,7 @@ func TestBlockSender_IdenticalNotFound(t *testing.T) {
 		assert.Equal(t, "no-store", w.Header().Get("Cache-Control"), name)
 	}
 	var cnt int64
-	e.db.Model(&models.ShareBlock{}).Count(&cnt)
+	require.NoError(t, e.db.Model(&models.ShareBlock{}).Count(&cnt).Error)
 	assert.Zero(t, cnt, "a refused block writes nothing")
 
 	// Unauthenticated.
@@ -1354,6 +1354,6 @@ func TestCreateShareBlock_MissingValidatedBodyIsRefused(t *testing.T) {
 	r.ServeHTTP(w, req)
 	assert.GreaterOrEqual(t, w.Code, 400)
 	var cnt int64
-	e.db.Model(&models.ShareBlock{}).Count(&cnt)
+	require.NoError(t, e.db.Model(&models.ShareBlock{}).Count(&cnt).Error)
 	assert.Zero(t, cnt)
 }

@@ -132,7 +132,7 @@ func TestMeerkatImportSession_FullFlow_SourceUserPickerAndImport(t *testing.T) {
 	assert.Greater(t, st.Result.Created, 0)
 
 	var runs int64
-	db.Model(&models.ImportRun{}).Where("user_id = ? AND format = ?", user.ID, models.ImportFormatMeerkat).Count(&runs)
+	require.NoError(t, db.Model(&models.ImportRun{}).Where("user_id = ? AND format = ?", user.ID, models.ImportFormatMeerkat).Count(&runs).Error)
 	assert.Equal(t, int64(1), runs)
 
 	// Re-running the same import is idempotent.
@@ -196,7 +196,7 @@ func TestMeerkatImportSession_ConfirmWithMergeAction(t *testing.T) {
 
 	// Ada was merged, not duplicated.
 	var adaCount int64
-	db.Model(&models.Contact{}).Where("user_id = ? AND firstname = ? AND lastname = ?", user.ID, "Ada", "Lovelace").Count(&adaCount)
+	require.NoError(t, db.Model(&models.Contact{}).Where("user_id = ? AND firstname = ? AND lastname = ?", user.ID, "Ada", "Lovelace").Count(&adaCount).Error)
 	assert.Equal(t, int64(1), adaCount)
 
 	var mergedAda models.Contact
@@ -205,7 +205,7 @@ func TestMeerkatImportSession_ConfirmWithMergeAction(t *testing.T) {
 
 	// CreateMergeNote wrote an audit note on the existing contact.
 	var mergeNotes int64
-	db.Model(&models.Note{}).Where("contact_id = ? AND content LIKE ?", localAda.ID, "Meerkat Import updated this contact.%").Count(&mergeNotes)
+	require.NoError(t, db.Model(&models.Note{}).Where("contact_id = ? AND content LIKE ?", localAda.ID, "Meerkat Import updated this contact.%").Count(&mergeNotes).Error)
 	assert.Equal(t, int64(1), mergeNotes, "a merge note records what the update changed")
 }
 
@@ -267,6 +267,39 @@ func TestMeerkatImportSession_OwnershipEnforced(t *testing.T) {
 	require.NotNil(t, appErr)
 	assert.Equal(t, http.StatusNotFound, appErr.HTTPStatus)
 	assert.Equal(t, wantImportSessionUnknownMessage, appErr.Message)
+}
+
+// TestMeerkatImportSession_CountActiveRequiresBothExpiries pins the live
+// predicate: a session is live only while BOTH its sliding expiry and its
+// absolute hard expiry are in the future, and another user's session never
+// counts toward this user's quota.
+func TestMeerkatImportSession_CountActiveRequiresBothExpiries(t *testing.T) {
+	mgr := NewMeerkatImportManager()
+	upload, appErr := mgr.Upload(7, fileHeaderFrom(t, "meerkat.db", meerkatFixtureBytes(t)))
+	require.Nil(t, appErr)
+	_, appErr = mgr.Upload(8, fileHeaderFrom(t, "meerkat.db", meerkatFixtureBytes(t)))
+	require.Nil(t, appErr)
+
+	now := Now()
+	mgr.mu.Lock()
+	s := mgr.sessions[upload.SessionID]
+	s.expiresAt = now.Add(time.Hour)
+	s.hardExpiry = now.Add(-time.Minute)
+	mgr.mu.Unlock()
+	assert.Equal(t, 0, mgr.CountActive(7), "a hard-expired session must not count even with a future sliding expiry")
+
+	mgr.mu.Lock()
+	s.expiresAt = now.Add(-time.Minute)
+	s.hardExpiry = now.Add(time.Hour)
+	mgr.mu.Unlock()
+	assert.Equal(t, 0, mgr.CountActive(7), "a sliding-expired session must not count even with a future hard expiry")
+
+	mgr.mu.Lock()
+	s.expiresAt = now.Add(time.Hour)
+	s.hardExpiry = now.Add(time.Hour)
+	mgr.mu.Unlock()
+	assert.Equal(t, 1, mgr.CountActive(7), "a fully live session counts once")
+	assert.Equal(t, 1, mgr.CountActive(8), "another user's live session counts only for that user")
 }
 
 func TestMeerkatImportSession_CleanupExpiredRemovesTempDir(t *testing.T) {

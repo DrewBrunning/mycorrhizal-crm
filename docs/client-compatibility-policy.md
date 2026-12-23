@@ -133,8 +133,32 @@ not attempted at all:
   in the import review (`IMPORT_ROW_DATE_EDITS`, issue #2720: a `v1.7.x` server
   ignores the `birthday`/`anniversary` fields of a row edit) first ship in
   `v1.8.0`, so their floor is `v1.8.0` and the date rows are hidden against a
-  `v1.7.x` server. The web client
-  needs no such gate: it is served by the same release as the API.
+  `v1.7.x` server. Three capabilities first ship in `v1.9.0`. The MCP call
+  history (`MCP_CALLS`, issue #3354) and the Markdown contact export
+  (`MARKDOWN_EXPORT`, issue #3358) are hidden against a `v1.8.x` server. The
+  custom-field lifecycle (`CUSTOM_FIELD_LIFECYCLE`, ADR 0046) changes wording
+  instead: the same `DELETE /field-definitions/{id}` retires a field on
+  `v1.9.0` but hard-deletes it and every saved value on `v1.8.x`, so against a
+  `v1.8.x` server the edit form says "Delete custom field" and warns that the
+  values are removed instead of promising a restore. Notification delivery
+  health (issue #3157) needs no floor: its section stays hidden when the
+  older server answers `404`. The household address apply action
+  (`HOUSEHOLD_ADDRESS_APPLY`, ADR 0051, #3851/#3853: `POST /households/{id}/apply-address`)
+  first ships in `v1.10.0`, so the household detail action is hidden against a `v1.9.x`
+  server. The web client needs no such gate: it is served by the same release as the API.
+  The Dutch app language needs no floor either: the app applies it locally, and an older server
+  keeps its saved email language.
+
+Two Android tests keep this from drifting (issue #3714). `ServerFeatureEndpointFloorTest`
+(`android/core/domain`) scans `ApiClient.kt` for the endpoints it calls and fails when one that
+was not in the v1.8.0 app is neither mapped to a `ServerFeature` floor above the baseline nor
+listed with a written reason, so a new endpoint cannot ship ungated by accident; its failure
+message prints the line to add to `endpoint-floors/classified-since-v1.8.0.txt`. It cannot see
+a new query parameter, or changed behaviour on a route the app already called, so those are gated
+by hand. `OldServerCompatibilityTest` (`android/app`) covers the other half: a fake server reports
+`v1.8.2` on `/health`, the real client and view model resolve it, and the custom-field edit
+screen, the contact Export submenu and Settings > Account must show the `v1.8.x` behaviour (with a
+`v1.9.0` control) and never request a `v1.9.0` route.
 
 ## Server-side floor enforcement
 

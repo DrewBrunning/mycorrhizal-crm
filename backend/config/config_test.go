@@ -1116,6 +1116,47 @@ func TestValidate_FCMServiceAccountFileMissing(t *testing.T) {
 	assert.True(t, hasFieldError(errs, "FCM_SERVICE_ACCOUNT_FILE"), "a missing FCM service-account file must be rejected, got: %v", errs)
 }
 
+func TestValidate_APNSRelayURL(t *testing.T) {
+	t.Run("empty is accepted (relay optional)", func(t *testing.T) {
+		cfg := validConfig()
+		cfg.APNSRelayURL = ""
+		assert.False(t, hasFieldError(cfg.Validate(), "APNS_RELAY_URL"))
+	})
+	t.Run("https absolute URL accepted", func(t *testing.T) {
+		cfg := validConfig()
+		cfg.APNSRelayURL = "https://relay.example.com/apns/push"
+		cfg.APNSRelayToken = "relay-secret"
+		assert.False(t, hasFieldError(cfg.Validate(), "APNS_RELAY_URL"))
+	})
+	for _, bad := range []string{
+		"http://relay.example.com/apns",
+		"relay.example.com/apns",
+		"https://",
+		"ftp://relay.example.com/apns",
+		"://bad",
+	} {
+		t.Run("rejects "+bad, func(t *testing.T) {
+			cfg := validConfig()
+			cfg.APNSRelayURL = bad
+			errs := cfg.Validate()
+			assert.True(t, hasFieldError(errs, "APNS_RELAY_URL"), "APNS_RELAY_URL %q must be rejected, got: %v", bad, errs)
+		})
+	}
+}
+
+func TestLoadConfig_APNSRelayEnv(t *testing.T) {
+	t.Setenv("PROFILE_PHOTO_DIR", "/tmp/photos")
+	t.Setenv("SQLITE_DB_PATH", "/tmp/test.db")
+	t.Setenv("FRONTEND_URL", "http://localhost:5173")
+	t.Setenv("APNS_RELAY_URL", "https://relay.example.com/apns")
+	t.Setenv("APNS_RELAY_TOKEN", "relay-secret")
+
+	cfg := LoadConfig()
+	require.NotNil(t, cfg)
+	assert.Equal(t, "https://relay.example.com/apns", cfg.APNSRelayURL)
+	assert.Equal(t, "relay-secret", cfg.APNSRelayToken)
+}
+
 func TestValidate_UseSMTPEnforcesRequiredFields(t *testing.T) {
 	cfg := validConfig()
 	cfg.UseSMTP = true
@@ -1729,4 +1770,16 @@ func TestLoadConfig_MCPCallRetentionDays(t *testing.T) {
 	assert.Equal(t, 7, LoadConfig().MCPCallRetentionDays)
 	t.Setenv("MCP_CALL_RETENTION_DAYS", "0")
 	assert.Equal(t, 0, LoadConfig().MCPCallRetentionDays, "0 disables the purge and is not clamped")
+}
+
+func TestOIDCTrustProviderMFA_DefaultsOffAndWarnsWhenOn(t *testing.T) {
+	cfg := &Config{}
+	assert.False(t, cfg.OIDC.TrustProviderMFA)
+	assert.Empty(t, cfg.OIDCTrustProviderMFAWarning())
+
+	cfg.OIDC.TrustProviderMFA = true
+	assert.Empty(t, cfg.OIDCTrustProviderMFAWarning(), "no warning while OIDC itself is disabled")
+
+	cfg.OIDC.Enabled = true
+	assert.Contains(t, cfg.OIDCTrustProviderMFAWarning(), "OIDC_TRUST_PROVIDER_MFA")
 }

@@ -538,11 +538,19 @@ func TestGetContactTimeline_ScopedToOwner(t *testing.T) {
 
 	other := models.User{Username: "t66-other", Password: "password123!A", Email: "t66-other@example.com"}
 	require.NoError(t, env.db.Create(&other).Error)
-	othersContact := models.Contact{UserID: other.ID, Firstname: "Not", Lastname: "Yours"}
+	othersContact := models.Contact{UserID: other.ID, Firstname: "VictimTimelineContact3476", Lastname: "Marker"}
 	require.NoError(t, env.db.Create(&othersContact).Error)
+	// A victim note ensures a leaked timeline page would carry marker text,
+	// not just the wrong status.
+	require.NoError(t, env.db.Create(&models.Note{
+		UserID: other.ID, ContactID: &othersContact.ID, Content: "victim-timeline-marker-3476", Date: time.Now(),
+	}).Error)
 
 	w := env.get(t, "/contacts/"+idString(othersContact.ID)+"/timeline")
-	assert.Equal(t, http.StatusNotFound, w.Code)
+	alAssertError(t, w, http.StatusNotFound, "NOT_FOUND", "")
+	assert.NotContains(t, w.Body.String(), "victim-timeline-marker-3476", "another user's timeline must not be readable")
+	assert.NotContains(t, w.Body.String(), othersContact.VCardUID, "a leaked 200 must not carry the victim's contact uid")
+	assert.NotContains(t, w.Body.String(), "VictimTimelineContact3476", "a leaked 200 must not carry the victim's name")
 }
 
 // TestGetContactDetail_TimelineBlocksBounded pins the M4 composite bound

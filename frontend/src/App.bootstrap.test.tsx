@@ -22,6 +22,8 @@ const user = { user_id: 1, username: 'alice', is_admin: false, self_contact_vcar
 
 beforeEach(async () => {
   fetchMock.mockReset();
+  window.history.replaceState({}, '', '/');
+  window.dispatchEvent(new PopStateEvent('popstate'));
   await i18n.changeLanguage('en');
 });
 
@@ -29,6 +31,8 @@ afterEach(async () => {
   cleanup();
   localStorage.clear();
   sessionStorage.clear();
+  window.history.replaceState({}, '', '/');
+  window.dispatchEvent(new PopStateEvent('popstate'));
   await i18n.changeLanguage('en');
 });
 
@@ -61,6 +65,22 @@ test('returning from the SSO redirect probes /users/me once to restore the sessi
   renderApp();
   await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
   expect(sessionStorage.getItem('oidc_pending')).toBeNull();
+});
+
+test('returning from the SSO redirect restores a stored relative return path', async () => {
+  sessionStorage.setItem('oidc_pending', '1');
+  sessionStorage.setItem('oidc_return_path', '/device?user_code=ABCD-EFGH');
+  fetchMock.mockImplementation(async () => {
+    localStorage.setItem('user_info', JSON.stringify(user));
+    return user;
+  });
+  renderApp();
+  await waitFor(() =>
+    expect(`${window.location.pathname}${window.location.search}`).toBe(
+      '/device?user_code=ABCD-EFGH',
+    ),
+  );
+  expect(sessionStorage.getItem('oidc_return_path')).toBeNull();
 });
 
 // #2685

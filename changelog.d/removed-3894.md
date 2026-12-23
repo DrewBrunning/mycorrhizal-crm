@@ -1,0 +1,1 @@
+- **Android Settings no longer lists "Organisations, places & pets" under Contacts & fields** ([#3894](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3894)): they are content, not a setting. Open them from the navigation drawer, under People.

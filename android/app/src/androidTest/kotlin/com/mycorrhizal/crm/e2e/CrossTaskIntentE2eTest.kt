@@ -11,9 +11,12 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.runner.lifecycle.ActivityLifecycleCallback
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
 import androidx.test.runner.lifecycle.Stage
 import com.mycorrhizal.crm.MainActivity
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -83,7 +86,7 @@ class CrossTaskIntentE2eTest {
     @Test
     fun warmContactLinkFromOutsideTheTaskOpensTheContactAndIsConsumedOnce() {
         viewCrossTask("mycorrhizal://contacts/$contactId")
-        waitFor(hasContentDescription("Mark $displayName as favorite"))
+        waitFor(hasContentDescription("Mark $displayName as favourite"))
 
         // #1268 consume-once: the handled link is stripped from the retained intent...
         compose.waitForIdle()
@@ -100,7 +103,7 @@ class CrossTaskIntentE2eTest {
             "a recreate must not re-navigate to the consumed link",
             0,
             compose.onAllNodes(
-                hasContentDescription("Mark $displayName as favorite")
+                hasContentDescription("Mark $displayName as favourite")
             ).fetchSemanticsNodes().size
         )
     }
@@ -148,7 +151,7 @@ class CrossTaskIntentE2eTest {
             "a rejected link must not navigate",
             0,
             compose.onAllNodes(
-                hasContentDescription("Mark $displayName as favorite")
+                hasContentDescription("Mark $displayName as favourite")
             ).fetchSemanticsNodes().size
         )
     }
@@ -157,7 +160,7 @@ class CrossTaskIntentE2eTest {
     fun coldContactLinkFromOutsideTheTaskOpensTheContact() {
         finishAllActivities()
         viewCrossTask("mycorrhizal://contacts/$contactId")
-        waitFor(hasContentDescription("Mark $displayName as favorite"), COLD_TIMEOUT_MS)
+        waitFor(hasContentDescription("Mark $displayName as favourite"), COLD_TIMEOUT_MS)
     }
 
     // --- ACTION_SEND share target (#1271) ------------------------------------
@@ -258,19 +261,27 @@ class CrossTaskIntentE2eTest {
     private fun activity(): MainActivity? = mainActivities().firstOrNull()
 
     private fun awaitActivity(timeoutMs: Long = COLD_TIMEOUT_MS) {
-        val deadline = System.currentTimeMillis() + timeoutMs
-        while (System.currentTimeMillis() < deadline) {
+        val monitor = ActivityLifecycleMonitorRegistry.getInstance()
+        val latch = CountDownLatch(1)
+        val callback = object : ActivityLifecycleCallback {
+            override fun onActivityLifecycleChanged(activity: android.app.Activity, stage: Stage) {
+                if (activity is MainActivity && stage == Stage.RESUMED) latch.countDown()
+            }
+        }
+        instrumentation.runOnMainSync { monitor.addLifecycleCallback(callback) }
+        try {
+            // The activity may already be RESUMED before the callback registers.
             var resumed = false
             instrumentation.runOnMainSync {
-                resumed = ActivityLifecycleMonitorRegistry.getInstance()
-                    .getActivitiesInStage(
-                        Stage.RESUMED
-                    ).filterIsInstance<MainActivity>().isNotEmpty()
+                resumed = monitor.getActivitiesInStage(Stage.RESUMED)
+                    .filterIsInstance<MainActivity>().isNotEmpty()
             }
-            if (resumed) return
-            Thread.sleep(200)
+            if (!resumed && !latch.await(timeoutMs, TimeUnit.MILLISECONDS)) {
+                error("MainActivity never resumed")
+            }
+        } finally {
+            instrumentation.runOnMainSync { monitor.removeLifecycleCallback(callback) }
         }
-        error("MainActivity never resumed")
     }
 
     /** Finishes every live MainActivity directly and polls (bounded, never throws) for them to go. */

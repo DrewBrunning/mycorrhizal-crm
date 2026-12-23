@@ -101,7 +101,8 @@
     "households": "Haushalte",
     "circlesTags": "Kreise & Tags",
     "profile": "Einstellungen",
-    "settingsSubpages": "Unterseiten der Einstellungen",
+    "sharing": "Freigabe",
+    "subpages": "Unterseiten: {{name}}",
     "users": "Benutzer",
     "data": "Daten",
     "shares": "Freigaben",
@@ -120,6 +121,16 @@
     "sharedByMe": "Von mir geteilt",
     "sharedPendingBadge_one": "{{count}} Freigabe wartet auf Ihre Antwort",
     "sharedPendingBadge_other": "{{count}} Freigaben warten auf Ihre Antwort"
+  },
+  "peopleViews": {
+    "label": "Personenansichten",
+    "list": "Liste"
+  },
+  "groupViews": {
+    "label": "Gruppenansichten",
+    "circles": "Kreise",
+    "tags": "Tags",
+    "households": "Haushalte"
   },
   "household": {
     "title": "Haushalte",
@@ -173,17 +184,46 @@
     "dismissSuggestion": "Verwerfen",
     "suggestionAccepted": "Haushalt aus dem Vorschlag erstellt",
     "suggestionDismissed": "Vorschlag verworfen",
-    "addressSuggestionsAvailable": "Neue Adressvorschläge verfügbar – unter Einstellungen → Daten prüfen.",
+    "addressSuggestionsAvailable": "Neue Adressvorschläge verfügbar – unter „Daten“ prüfen.",
     "address": "Adresse",
     "livesAt": "Wohnt in",
     "yourRole": "Rolle: {{role}}",
-    "alsoHere": "Außerdem hier:"
+    "alsoHere": "Außerdem hier:",
+    "applyAddress": {
+      "button": "Adresse auf Mitglieder anwenden",
+      "title": "Adresse auf Mitglieder anwenden",
+      "modeLabel": "Modus",
+      "modes": {
+        "fill_empty": "Leere Wohnadressen ausfüllen",
+        "replace_home": "Wohnadressen ersetzen"
+      },
+      "outcomes": {
+        "added": "Hinzugefügt",
+        "replaced": "Ersetzt",
+        "unchanged": "Unverändert",
+        "skipped_has_home": "Hat eine Wohnadresse (übersprungen)",
+        "skipped_stale": "Kontakt geändert (übersprungen)",
+        "skipped_not_current": "Kein aktuelles Mitglied (übersprungen)",
+        "skipped_pet": "Haustier (übersprungen)",
+        "failed": "Fehlgeschlagen"
+      },
+      "preview": {
+        "added": "Wird hinzugefügt",
+        "replaced": "Wird ersetzt"
+      },
+      "previousAddress": "Vorherige Adresse: {{address}}",
+      "sensitiveWarning": "Diese Adresse entspricht einer privaten oder geheimen Adresse bei: {{members}}",
+      "sensitiveCheckbox": "Ich verstehe, dass diese Adresse von einem privaten oder geheimen Kontakt stammen kann",
+      "apply": "Anwenden",
+      "applying": "Wird angewendet…",
+      "previewReady": "Vorschau bereit",
+      "finished": "Anwenden abgeschlossen",
+      "saveFirst": "Speichern Sie Ihre Änderungen, bevor Sie die Adresse übernehmen"
+    }
   },
   "circlesTags": {
     "title": "Kreise & Tags",
     "description": "Verwalten Sie die Kreise und Tags, mit denen Sie Kontakte gruppieren. Umbenennen oder Löschen wirkt sich überall aus, wo sie verwendet werden.",
-    "tabCircles": "Kreise",
-    "tabTags": "Tags",
     "newCirclePlaceholder": "Neuer Kreisname…",
     "newTagPlaceholder": "Neuer Tag…",
     "add": "Hinzufügen",
@@ -216,10 +256,10 @@
       "orange": "Orange",
       "yellow": "Gelb",
       "green": "Grün",
-      "teal": "Petrol",
+      "teal": "Türkis",
       "blue": "Blau",
       "purple": "Violett",
-      "pink": "Pink",
+      "pink": "Rosa",
       "grey": "Grau"
     },
     "timelineTypes": {
@@ -239,6 +279,7 @@
     "randomContacts": "Bleiben Sie in Kontakt",
     "favorites": "Favoriten",
     "favoritesInfo": "Ihre als Favorit markierten Kontakte — eine schnelle Zugriffsliste neben dem Zufalls-Vorschlag.",
+    "addActivityFor": "Aktivität für {{name}} hinzufügen",
     "noFavorites": "Noch keine Favoriten. Favoriten halten die Menschen, mit denen Sie am häufigsten Kontakt haben, einen Klick entfernt – markieren Sie jemanden unter Kontakte oder auf seiner Seite mit einem Stern.",
     "upcomingReminders": "Anstehende Erinnerungen",
     "noBirthdays": "Keine Geburtstage in den nächsten zwei Wochen. Geburtstage stammen aus Ihren Kontakten – tragen Sie einen auf der Seite eines Kontakts ein, damit er hier rechtzeitig erscheint.",
@@ -247,9 +288,10 @@
     "yearsOld": "({{age}} Jahre alt)",
     "turnsAge": "(wird {{age}})",
     "birthdaysInfo": "Zeigt Geburtstage für mindestens die nächsten zwei Wochen.",
+    "petBirthday": "Haustier",
     "remindersInfo": "Zeigt mindestens alle Erinnerungen, die bis einschließlich heute fällig sind. Erinnerungen bleiben sichtbar, bis sie als erledigt markiert werden.",
     "stayInTouchInfo": "Zeigt fünf zufällige Kontakte, um in Verbindung zu bleiben. Die Liste wird bei jedem Neuladen der Seite aktualisiert.",
-    "showingOf": "{{shown}} von {{total}} werden angezeigt",
+    "showingOf": "{{shown}} von {{total}} angezeigt",
     "summaryPeople_one": "{{count}} Person",
     "summaryPeople_other": "{{count}} Personen",
     "summaryFavorites_one": "{{count}} Favorit",
@@ -289,7 +331,14 @@
     "passkeyLoginFailed": "Die Anmeldung mit Passkey ist fehlgeschlagen. Versuchen Sie es erneut oder verwenden Sie Ihr Passwort.",
     "tooManyAttempts": "Zu viele fehlgeschlagene Versuche. Bitte versuchen Sie es später erneut.",
     "passkeyStartFailed": "Die Anmeldung mit Passkey konnte nicht gestartet werden.",
-    "passkeyVerifyFailed": "Der Passkey konnte nicht überprüft werden."
+    "passkeyVerifyFailed": "Der Passkey konnte nicht überprüft werden.",
+    "oidcDenied": "Die SSO-Anmeldung wurde abgebrochen oder abgelehnt.",
+    "oidcNoAccount": "Für Ihre SSO-Identität wurde kein Konto gefunden. Wenden Sie sich an Ihre Administration.",
+    "oidcNoEmail": "Ihr SSO-Anbieter hat keine E-Mail-Adresse übermittelt. Bitten Sie Ihre Administration, den Scope 'email' freizugeben.",
+    "oidcError": "Bei der SSO-Anmeldung ist ein Fehler aufgetreten. Bitte versuchen Sie es erneut.",
+    "oidcLinkRequiresSignIn": "Ein Konto mit dieser E-Mail-Adresse existiert bereits und ist mit Zwei-Faktor-Authentifizierung geschützt. Melden Sie sich stattdessen mit Ihrem Passwort oder Passkey an.",
+    "oidcSecondFactorRequired": "Dieses Konto verwendet Zwei-Faktor-Authentifizierung. Melden Sie sich mit Passwort und Code oder mit einem Passkey an.",
+    "oidcSecondFactorDescription": "Sie haben sich per SSO angemeldet. Ihr Konto verwendet zusätzlich Zwei-Faktor-Authentifizierung: Geben Sie den 6-stelligen Code aus Ihrer Authentifizierungs-App oder einen Ihrer Wiederherstellungscodes ein."
   },
   "sessionExpired": {
     "bannerMessage": "Ihre Sitzung ist abgelaufen.",
@@ -304,11 +353,11 @@
     "title": "Passwort zurücksetzen",
     "description": "Geben Sie die E-Mail-Adresse Ihres Kontos ein. Wir senden Ihnen ein Zurücksetzungstoken.",
     "email": "E-Mail",
-    "requestButton": "Reset-E-Mail senden",
+    "requestButton": "Zurücksetzungs-E-Mail senden",
     "requesting": "Wird gesendet...",
     "confirmButton": "Passwort zurücksetzen",
     "confirming": "Wird zurückgesetzt...",
-    "token": "Reset-Token",
+    "token": "Zurücksetzungstoken",
     "newPassword": "Neues Passwort",
     "confirmPassword": "Neues Passwort bestätigen",
     "closeButton": "Zur Anmeldung",
@@ -318,7 +367,7 @@
     "doneDescription": "Sie können sich jetzt mit dem neuen Passwort anmelden.",
     "checkEmail": "Wir haben ein Token an {{email}} gesendet. Bitte fügen Sie es unten ein, um ein neues Passwort festzulegen.",
     "errors": {
-      "requestFailed": "Der Reset konnte nicht gestartet werden. Bitte versuchen Sie es erneut.",
+      "requestFailed": "Das Zurücksetzen konnte nicht gestartet werden. Bitte versuchen Sie es erneut.",
       "confirmFailed": "Das Passwort konnte nicht zurückgesetzt werden. Prüfen Sie das Token und versuchen Sie es erneut."
     },
     "validation": {
@@ -412,7 +461,7 @@
     "address": "Adresse",
     "howWeMet": "Wie wir uns kennengelernt haben",
     "workInformation": "Arbeitsinformationen",
-    "contactInformation": "Zusätzliche Kontaktinformationen",
+    "contactInformation": "Weitere Kontaktinformationen",
     "circles": "Kreise",
     "addCircleNamed": "Kreis hinzufügen",
     "selectCircle": "Vorhandenen Kreis auswählen...",
@@ -519,7 +568,7 @@
         }
       },
       "preview": {
-        "duplicateOf": "Entspricht: {{name}} ({{reason}})",
+        "duplicateOf": "Übereinstimmung: {{name}} ({{reason}})",
         "toCreate_one": "{{count}} zu erstellen",
         "toCreate_other": "{{count}} zu erstellen",
         "toUpdate_one": "{{count}} zu aktualisieren",
@@ -556,7 +605,8 @@
           "phone": "Telefon",
           "address": "Adresse",
           "url": "Website",
-          "impp": "IM"
+          "impp": "IM",
+          "online_service": "Online-Profil"
         },
         "allResolved": "Alle Konflikte gelöst – überprüfen Sie die Entscheidungen unten.",
         "fixRow": "Diese Zeile korrigieren",
@@ -668,15 +718,15 @@
     "speakToAs": {
       "pronouns": "Pronomen",
       "contexts": "Kontexte",
-      "grammaticalGender": "Grammatikalisches Geschlecht",
+      "grammaticalGender": "Grammatisches Geschlecht",
       "language": "Sprache",
       "gramGender": {
-        "animate": "belebt",
-        "common": "allgemein",
-        "feminine": "weiblich",
-        "inanimate": "unbelebt",
-        "masculine": "männlich",
-        "neuter": "sächlich"
+        "animate": "Belebt",
+        "common": "Utrum",
+        "feminine": "Feminin",
+        "inanimate": "Unbelebt",
+        "masculine": "Maskulin",
+        "neuter": "Neutrum"
       }
     },
     "personalInfo": {
@@ -737,10 +787,12 @@
     "onlineServices": {
       "service": "Dienst",
       "uri": "URI",
-      "impp": "Adresse",
       "user": "Benutzername",
       "contexts": "Kontexte",
-      "label": "Bezeichnung"
+      "label": "Bezeichnung",
+      "linksTo": "Verweist auf {{url}}",
+      "uriTreatedAsHandle": "Wird als {{service}}-Benutzername behandelt",
+      "uriNotLink": "Kein Link. Wählen Sie einen Dienst, damit diese Zeile anklickbar ist, oder geben Sie eine vollständige URL ein."
     },
     "importedResources": {
       "title": "Importierte Ressourcen",
@@ -763,7 +815,22 @@
     "keywordsLabel": "Schlagwörter",
     "cardNotesLabel": "Notizen (vCard)",
     "preferredLanguagesLabel": "Bevorzugte Sprachen",
-    "reviewDuplicates": "Duplikate prüfen"
+    "reviewDuplicates": "Duplikate prüfen",
+    "savedViews": {
+      "label": "Gespeicherte Ansichten",
+      "saveCurrent": "Ansicht speichern",
+      "nameLabel": "Ansichtsname",
+      "save": "Speichern",
+      "renameTitle": "Ansicht umbenennen",
+      "actionsFor": "Aktionen für {{name}}",
+      "rename": "Umbenennen",
+      "delete": "Löschen",
+      "saveFailed": "Ansicht konnte nicht gespeichert werden",
+      "deleteFailed": "Ansicht konnte nicht gelöscht werden",
+      "missingCircle": "Der Kreis in dieser Ansicht existiert nicht mehr und wurde daher weggelassen.",
+      "deleteTitle": "Ansicht löschen",
+      "deleteConfirm": "Die gespeicherte Ansicht „{{name}}“ löschen? Ihre Kontakte bleiben unverändert."
+    }
   },
   "timeline": {
     "reminderCompleted": "Erinnerung erledigt",
@@ -845,6 +912,7 @@
     "note": "Notiz",
     "addNote": "Notiz hinzufügen",
     "addActivity": "Aktivität hinzufügen",
+    "addActivityQuick": "Aktivität schnell hinzufügen",
     "edit": "Bearbeiten",
     "save": "Speichern",
     "cancel": "Abbrechen",
@@ -876,7 +944,7 @@
     "stayInTouch": "In Kontakt bleiben",
     "catchUpWith": "Treffen mit {{name}}",
     "archive": "Archivieren",
-    "unarchive": "Wiederherstellen",
+    "unarchive": "Archivierung aufheben",
     "archivedBadge": "Archiviert",
     "deceasedBadge": "Verstorben",
     "favoriteContact": "Als Favorit markieren",
@@ -1056,7 +1124,8 @@
     "addToSelected": "Zu Auswahl hinzufügen",
     "existingLoadFailed": "Aktivitäten konnten nicht geladen werden",
     "existingSaveFailed": "Hinzufügen zu den ausgewählten Aktivitäten fehlgeschlagen",
-    "existingPartialFailure": "Konnte nicht aktualisiert werden: {{names}}"
+    "existingPartialFailure": "Konnte nicht aktualisiert werden: {{names}}",
+    "preselectedLoadFailed": "Der ausgewählte Kontakt konnte nicht geladen werden."
   },
   "activities": {
     "title": "Aktivitäten",
@@ -1084,7 +1153,7 @@
     "filterLabel": "Anzeigen",
     "filterAll": "Alle Notizen",
     "filterUnfiled": "Nicht zugewiesen",
-    "noResults": "Keine Notizen entsprechen den Filtern",
+    "noResults": "Keine Notizen entsprechen Ihren Filtern",
     "fromDate": "Von",
     "toDate": "Bis",
     "info": "Hier sehen Sie alle Ihre Notizen. Notieren Sie schnell Gedanken und weisen Sie sie später einem Kontakt zu; zugewiesene Notizen erscheinen auch in der Chronik des Kontakts. Wählen Sie „Nicht zugewiesen“, um nur Notizen ohne Kontakt zu sehen.",
@@ -1097,12 +1166,12 @@
   "lifeEvent": {
     "title": "Lebensereignisse",
     "add": "Ereignis hinzufügen",
-    "editTitle": "Ereignis bearbeiten",
+    "editTitle": "Lebensereignis bearbeiten",
     "createTitle": "Ereignis hinzufügen",
     "category": "Kategorie",
     "type": "Ereignistyp",
-    "addCustomType": "Neuen Ereignistyp hinzufügen",
-    "customTypeLabel": "Name des benutzerdefinierten Ereignisses",
+    "addCustomType": "Neuen Lebensereignistyp hinzufügen",
+    "customTypeLabel": "Eigener Ereignisname",
     "selectCategoryFirst": "Zuerst eine Kategorie auswählen",
     "dateYear": "Jahr",
     "dateMonth": "Monat",
@@ -1239,7 +1308,7 @@
     "addTag": "Tag hinzufügen",
     "removeTag": "Tag entfernen",
     "archive": "Archivieren",
-    "unarchive": "Wiederherstellen",
+    "unarchive": "Archivierung aufheben",
     "editFields": "Felder bearbeiten",
     "editFieldsTitle_one": "Felder für {{count}} Kontakt bearbeiten",
     "editFieldsTitle_other": "Felder für {{count}} Kontakte bearbeiten",
@@ -1292,7 +1361,7 @@
     "nextMonth": "Nächster Monat",
     "openCalendar": "Kalender öffnen",
     "dateInvalid": "Geben Sie ein gültiges Datum im Format {{format}} ein.",
-    "dateOutOfRange": "Dieses Datum liegt außerhalb des erlaubten Bereichs.",
+    "dateOutOfRange": "Dieses Datum liegt außerhalb des zulässigen Bereichs.",
     "clear": "Leeren",
     "copy": "Kopieren",
     "copied": "In die Zwischenablage kopiert",
@@ -1327,7 +1396,7 @@
     }
   },
   "externalLinks": {
-    "title": "Externe Verknüpfungen",
+    "title": "Externe Links",
     "otherLinks": "Andere Integrationen",
     "activity": {
       "photoAppearance": "Foto-Auftritt",
@@ -1356,7 +1425,7 @@
       "baseUrl": "Basis-URL",
       "apiKey": "API-Schlüssel",
       "apiKeyHintNew": "Fügen Sie den Immich-API-Schlüssel aus Ihren Kontoeinstellungen ein (Admin → API-Schlüssel).",
-      "apiKeyHintExisting": "Ein Schlüssel ist bereits gespeichert. Lassen Sie das Feld leer, um ihn zu behalten.",
+      "apiKeyHintExisting": "Es ist bereits ein Schlüssel gespeichert. Lassen Sie das Feld leer, um ihn zu behalten.",
       "apiKeyRequiredOriginChange": "Die Serveradresse wurde geändert, geben Sie daher den API-Schlüssel erneut ein. Der gespeicherte Schlüssel wird nie an einen anderen Server gesendet.",
       "syncEnabled": "Foto-Auftritte automatisch synchronisieren",
       "saveButton": "Verbindung speichern",
@@ -1419,9 +1488,9 @@
       "description": "Verbinden Sie eine selbst gehostete Paperless-ngx-Instanz, um Kontakte mit Dokumenten (Verträge, Scans, Formulare) zu verknüpfen. Das API-Token wird verschlüsselt gespeichert und nur zum Lesen von Ihrem eigenen Server verwendet.",
       "baseUrl": "Basis-URL",
       "apiToken": "API-Token",
-      "apiTokenHintNew": "API-Token aus Ihrer Paperless-Instanz einfügen (Einstellungen → API-Token).",
+      "apiTokenHintNew": "Fügen Sie das API-Token Ihrer Paperless-Instanz ein (Einstellungen → API-Token).",
       "apiTokenHintExisting": "Es ist bereits ein Token gespeichert. Feld leer lassen, um es zu behalten.",
-      "apiTokenRequiredOriginChange": "Die Serveradresse wurde geändert, geben Sie daher das API-Token erneut ein. Das gespeicherte Token wird nie an einen anderen Server gesendet.",
+      "apiTokenRequiredOriginChange": "Die Serveradresse hat sich geändert, geben Sie daher das API-Token erneut ein. Das gespeicherte Token wird nie an einen anderen Server gesendet.",
       "saveButton": "Verbindung speichern",
       "removeButton": "Verbindung entfernen",
       "testConnectionButton": "Verbindung testen",
@@ -1449,7 +1518,7 @@
       "apiKey": "API-Token",
       "apiKeyHintNew": "Erstellen Sie in GeoPulse ein Token (Profil → Sicherheit) und fügen Sie es hier ein.",
       "apiKeyHintExisting": "Es ist bereits ein Token gespeichert. Lass das Feld leer, um es zu behalten.",
-      "apiKeyRequiredOriginChange": "Die Serveradresse wurde geändert, geben Sie daher das API-Token erneut ein. Das gespeicherte Token wird nie an einen anderen Server gesendet.",
+      "apiKeyRequiredOriginChange": "Die Serveradresse hat sich geändert, geben Sie daher das API-Token erneut ein. Das gespeicherte Token wird nie an einen anderen Server gesendet.",
       "saveButton": "Verbindung speichern",
       "removeButton": "Verbindung entfernen",
       "testConnectionButton": "Verbindung testen",
@@ -1463,7 +1532,7 @@
     },
     "dialog": {
       "title": "Aktivität aus Standortverlauf erfassen",
-      "description": "Wählen Sie ein Datum, um die von GeoPulse erfassten Orte zu sehen. Es wird nichts gespeichert, bis Sie einen erfasst, und Sie entscheiden, mit wem Sie dort waren.",
+      "description": "Wählen Sie ein Datum, um die von GeoPulse aufgezeichneten Orte zu sehen. Nichts wird gespeichert, bis Sie einen erfassen, und Sie entscheiden, mit wem Sie dort waren.",
       "date": "Datum",
       "lookUp": "Abrufen",
       "lookingUp": "Wird abgerufen…",
@@ -1478,7 +1547,7 @@
       "announceNone": "Keine Orte gefunden",
       "photos_one": "Foto in der Nähe ({{count}})",
       "photos_other": "Fotos in der Nähe ({{count}})",
-      "photosUnavailable": "Fotos konnten nicht abgefragt werden.",
+      "photosUnavailable": "Fotos konnten nicht geprüft werden.",
       "durationMinutes_one": "{{count}} Min.",
       "durationMinutes_other": "{{count}} Min.",
       "durationHours_one": "{{count}} Std.",
@@ -1492,7 +1561,7 @@
       "description": "Verbinden Sie einen selbst gehosteten Seafile-Server, um Kontakte mit Dateien und Ordnern in Ihren Bibliotheken zu verknüpfen. Das API-Token wird verschlüsselt gespeichert und nur zum Lesen von Ihrem eigenen Server verwendet.",
       "baseUrl": "Server-URL",
       "apiToken": "API-Token",
-      "apiTokenHintNew": "API-Token aus Ihrem Seafile-Konto einfügen (Avatar → Einstellungen → API-Token).",
+      "apiTokenHintNew": "Fügen Sie das API-Token Ihres Seafile-Kontos ein (Avatar → Einstellungen → API-Token).",
       "apiTokenHintExisting": "Es ist bereits ein Token gespeichert. Feld leer lassen, um es zu behalten.",
       "apiTokenRequiredOriginChange": "Die Serveradresse wurde geändert, geben Sie daher das API-Token erneut ein. Das gespeicherte Token wird nie an einen anderen Server gesendet.",
       "saveButton": "Verbindung speichern",
@@ -1523,7 +1592,7 @@
       "username": "Benutzername",
       "appPassword": "App-Passwort",
       "appPasswordHintNew": "Erstellen Sie ein App-Passwort in Ihrer Instanz (Persönliche Einstellungen → Sicherheit → App-Passwörter) und fügen Sie es hier ein.",
-      "appPasswordHintExisting": "Es ist bereits ein App-Passwort gespeichert. Feld leer lassen, um es zu behalten.",
+      "appPasswordHintExisting": "Es ist bereits ein App-Passwort gespeichert. Lassen Sie das Feld leer, um es zu behalten.",
       "appPasswordRequiredOriginChange": "Die Serveradresse wurde geändert, geben Sie daher das App-Passwort erneut ein. Das gespeicherte Passwort wird nie an einen anderen Server gesendet.",
       "saveButton": "Verbindung speichern",
       "removeButton": "Verbindung entfernen",
@@ -1548,6 +1617,7 @@
     "title": "Profilbild hochladen",
     "selectImage": "Bild auswählen",
     "dragOrClick": "Klicken zum Durchsuchen oder per Drag & Drop",
+    "pasteHint": "Sie können auch ein Bild aus der Zwischenablage einfügen",
     "changeImage": "Bild ändern",
     "zoom": "Zoom",
     "uploading": "Hochladen...",
@@ -1563,6 +1633,40 @@
   },
   "settings": {
     "title": "Einstellungen",
+    "sections": {
+      "account": {
+        "title": "Konto",
+        "description": "Passwort, Zwei-Faktor-Authentifizierung, Passkeys, Sitzungen, API-Token, Ihr Kontakt und Kontolöschung."
+      },
+      "appearance": {
+        "title": "Darstellung",
+        "description": "Sprache, Datums- und Zeitformate, Design."
+      },
+      "privacy": {
+        "title": "Datenschutz & Sicherheit",
+        "description": "Biometrische Geräte und Assistentenaktivität."
+      },
+      "contactFields": {
+        "title": "Kontakte & Felder",
+        "description": "Sichtbarkeit von Feldern, benutzerdefinierte Felder und Linktypen."
+      },
+      "tracking": {
+        "title": "Erfassung & Benachrichtigungen",
+        "description": "Benachrichtigungen und Geburtstagserinnerungen."
+      },
+      "integrations": {
+        "title": "Integrationen",
+        "description": "Kalender- und Kontaktsynchronisierung, Feeds, Webhooks, Fotos und Dateien."
+      },
+      "administration": {
+        "title": "Administration",
+        "description": "Benutzerverwaltung, Systemereignisse und Systemstatus."
+      },
+      "about": {
+        "title": "Info",
+        "description": "Versions- und Build-Details."
+      }
+    },
     "language": {
       "title": "Sprache",
       "label": "Sprache",
@@ -1737,7 +1841,12 @@
         "submitting": "Bitte warten...",
         "useAnotherPasskey": "Stattdessen mit einem anderen Passkey bestätigen"
       },
-      "davWarning": "Wenn Sie Kontakte oder Kalender über CardDAV/CalDAV synchronisieren, erstellen Sie vor dem Hinzufügen eines Passkeys ein App-Passwort. Ihr Kontopasswort funktioniert dort dann nicht mehr."
+      "davWarning": "Wenn Sie Kontakte oder Kalender über CardDAV/CalDAV synchronisieren, erstellen Sie vor dem Hinzufügen eines Passkeys ein App-Passwort. Ihr Kontopasswort funktioniert dort dann nicht mehr.",
+      "reauth": {
+        "title": "Bestätigen Sie Ihre Identität",
+        "description": "Geben Sie Ihr Passwort ein, um einen Passkey hinzuzufügen.",
+        "descriptionWithFactor": "Geben Sie Ihr Passwort und einen aktuellen Code aus Ihrer Authenticator-App oder einen Wiederherstellungscode ein – oder bestätigen Sie mit einem vorhandenen Passkey –, um einen Passkey hinzuzufügen."
+      }
     },
     "secondFactorProof": {
       "title": "Bestätigen Sie, dass Sie es sind",
@@ -1745,7 +1854,8 @@
       "codeLabel": "Bestätigungscode",
       "confirm": "Bestätigen und fortfahren",
       "submitting": "Bitte warten...",
-      "usePasskey": "Stattdessen mit einem Passkey bestätigen"
+      "usePasskey": "Stattdessen mit einem Passkey bestätigen",
+      "passwordLabel": "Aktuelles Passwort"
     },
     "deleteAccount": {
       "title": "Konto löschen",
@@ -1770,8 +1880,8 @@
       "bundleButton": "Kontobündel exportieren",
       "bundleExporting": "Wird exportiert…",
       "bundleConfirmTitle": "Kontobündel exportieren?",
-      "bundleConfirmMessage": "Das Bündel ist eine vollständige Sicherung. Es enthält alles, was Sie als privat oder geheim markiert haben, sowie Beziehungen, die noch auf Ihre Bestätigung warten, lesbar in einer unverschlüsselten Datei. Bewahren Sie es sicher auf und geben Sie es nicht weiter. Um jemand anderem eine Kopie zu geben, verwenden Sie stattdessen den vCard- oder JSContact-Export. Dateianhänge sind nicht enthalten.",
-      "bundleConfirmAction": "Bündel herunterladen",
+      "bundleConfirmMessage": "Das Bundle ist eine vollständige Sicherung. Es enthält alles, was Sie als privat oder geheim markiert haben, sowie Beziehungen, die noch auf Ihre Bestätigung warten, lesbar in einer unverschlüsselten Datei. Bewahren Sie es sicher auf und geben Sie es nicht weiter. Um jemand anderem eine Kopie zu geben, verwenden Sie stattdessen den vCard- oder JSContact-Export. Dateianhänge sind nicht enthalten.",
+      "bundleConfirmAction": "Bundle herunterladen",
       "bundleSuccess": "Das Kontobündel wurde heruntergeladen.",
       "bundleError": "Das Kontobündel konnte nicht exportiert werden. Bitte versuchen Sie es erneut.",
       "downloadButton": "CSV herunterladen",
@@ -1805,8 +1915,8 @@
       "syncFailed": "Synchronisation fehlgeschlagen",
       "syncFailedCount_one": "Synchronisation fehlgeschlagen ×{{count}}",
       "syncFailedCount_other": "Synchronisation fehlgeschlagen ×{{count}}",
-      "healthFailing_one": "Fehlerhaft seit {{since}} — {{count}} Fehlversuch in Folge",
-      "healthFailing_other": "Fehlerhaft seit {{since}} — {{count}} Fehlversuche in Folge",
+      "healthFailing_one": "Fehlerhaft seit {{since}} — {{count}} aufeinanderfolgender Fehlversuch",
+      "healthFailing_other": "Fehlerhaft seit {{since}} — {{count}} aufeinanderfolgende Fehlversuche",
       "healthLastSuccess": "letzter Erfolg {{date}}",
       "healthNeverSucceeded": "noch nie erfolgreich synchronisiert",
       "healthLastRun": "Letzter Lauf: {{created}} neu, {{updated}} aktualisiert, {{skipped}} unverändert",
@@ -1827,7 +1937,7 @@
       "deleteConfirm": "„{{name}}“ entfernen? Bereits importierte Aktivitäten bleiben erhalten."
     },
     "contactSync": {
-      "title": "Kontakt-Synchronisierung",
+      "title": "Kontaktsynchronisierung",
       "description": "Kontakte aus einem CardDAV-Adressbuch importieren. Synchronisierte Kontakte werden zu normalen, bearbeitbaren Kontakten; eine spätere Synchronisierung aktualisiert oder archiviert sie.",
       "dialogInfo": "Geben Sie die direkte URL einer CardDAV-Adressbuch-Sammlung ein. Kontakte werden abgerufen; Änderungen auf dem Server überschreiben lokale Bearbeitungen in den Feldern, die der Server sendet. Die Synchronisierung läuft, wenn Sie sie hier auslösen.",
       "add": "Adressbuch hinzufügen",
@@ -1864,6 +1974,8 @@
       "terminalAuthExpiry": "Das gespeicherte Passwort oder Token wurde abgelehnt. Aktualisieren Sie die Zugangsdaten und synchronisieren Sie erneut, um fortzufahren.",
       "terminalAuthzRevoked": "Der Zugriff auf diesen Server wurde entzogen. Stellen Sie den Zugriff auf dem Server wieder her und bearbeiten Sie dann dieses Abonnement.",
       "terminalRemoteDeleted": "Das entfernte Adressbuch oder der Kalender existiert nicht mehr. Prüfen Sie die URL oder entfernen Sie dieses Abonnement.",
+      "terminalRedirected": "Der Server hat dieses Adressbuch oder diesen Kalender nach {{url}} verschoben. Bearbeiten Sie dieses Abonnement und ändern Sie die URL auf diese Adresse.",
+      "terminalRedirectedNoUrl": "Der Server hat dieses Adressbuch oder diesen Kalender umgeleitet. Prüfen Sie die URL und bearbeiten Sie dann dieses Abonnement.",
       "terminalClientError": "Der Server hat die Anfrage abgelehnt. Prüfen Sie die URL und die Einstellungen.",
       "terminalGeneric": "Die Synchronisierung wurde gestoppt und wird nicht von selbst erneut versucht, bis dies behoben ist.",
       "staleDays_one": "Letzte erfolgreiche Synchronisierung: vor {{count}} Tag",
@@ -1883,7 +1995,7 @@
     },
     "webhooks": {
       "title": "Webhooks",
-      "description": "HTTP-POST-Benachrichtigungen empfangen, wenn Ereignisse auftreten.",
+      "description": "HTTP-POST-Benachrichtigungen empfangen, wenn Ereignisse in Ihrem CRM auftreten.",
       "add": "Webhook hinzufügen",
       "addTitle": "Webhook hinzufügen",
       "editTitle": "Webhook bearbeiten",
@@ -1895,7 +2007,7 @@
       "active": "Aktiv",
       "includeSensitive": "Private und geheime Daten einschließen",
       "includeSensitiveHelp": "Private und geheime Adressen samt ihren Kartenkoordinaten senden. Ausschalten, um sie aus Kontakt-Ereignissen auszulassen.",
-      "includeSensitiveDefaultNote": "Dieser Webhook folgt der Servervorgabe, die derzeit private und geheime Daten einschließt. In v2.0.0 lässt sie sie aus; wählen Sie „Volle Daten beibehalten“, um das aktuelle Verhalten festzulegen.",
+      "includeSensitiveDefaultNote": "Dieser Webhook folgt der Servervorgabe, die derzeit private und geheime Daten einschließt. In v2.0.0 lässt die Vorgabe sie aus; wählen Sie „Volle Daten beibehalten“, um das aktuelle Verhalten festzulegen.",
       "defaultNotice": "Einige Webhooks folgen der Servervorgabe, die heute private und geheime Daten einschließt. In v2.0.0 lässt die Vorgabe sie aus; öffnen Sie einen Webhook und wählen Sie „Volle Daten beibehalten“.",
       "inactive": "Inaktiv",
       "eventsCount": "Ereignisse",
@@ -1957,17 +2069,17 @@
       "add": "Hinzufügen",
       "moveUp": "{{name}} nach oben verschieben",
       "moveDown": "{{name}} nach unten verschieben",
-      "retire": "Archivieren",
-      "retireAria": "{{name}} archivieren",
+      "retire": "Stilllegen",
+      "retireAria": "{{name}} stilllegen",
       "retireDialog": {
-        "title": "Feld archivieren",
-        "message": "„{{fieldName}}“ archivieren? Das Feld verschwindet aus Formularen, Suche und Exporten, alle Werte bleiben jedoch erhalten. Unter „Archivierte Felder“ können Sie es jederzeit wiederherstellen.",
+        "title": "Feld stilllegen",
+        "message": "„{{fieldName}}“ stilllegen? Das Feld verschwindet aus Formularen, Suche und Exporten, alle Werte bleiben jedoch erhalten. Unter „Stillgelegte Felder“ können Sie es jederzeit wiederherstellen.",
         "cancel": "Abbrechen",
-        "confirm": "Archivieren"
+        "confirm": "Stilllegen"
       },
       "retired": {
-        "title": "Archivierte Felder",
-        "description": "Archivierte Felder sind überall ausgeblendet, behalten aber ihre Werte. Stellen Sie eines wieder her oder löschen Sie es endgültig.",
+        "title": "Stillgelegte Felder",
+        "description": "Stillgelegte Felder sind überall ausgeblendet, behalten aber ihre Werte. Stellen Sie eines wieder her oder löschen Sie es endgültig.",
         "restore": "Wiederherstellen",
         "restoreAria": "{{name}} wiederherstellen",
         "purge": "Endgültig löschen",
@@ -2094,12 +2206,12 @@
         "languages": "Bevorzugte Sprachen",
         "custom_fields": "Benutzerdefinierte Felder"
       },
-      "revealButton": "Sensible Felder anzeigen",
-      "revealTitle": "Sensible Daten einbeziehen?",
-      "revealConfirm": "Einige dieser Felder können private oder sensible Informationen enthalten, z. B. private Beziehungen oder benutzerdefinierte Felder. Sie bleiben ausgeschlossen, es sei denn, Sie beziehen sie hier bewusst ein.",
+      "revealButton": "Vertrauliche Felder aktivieren",
+      "revealTitle": "Vertrauliche Daten einbeziehen?",
+      "revealConfirm": "Einige dieser Felder können private oder vertrauliche Informationen enthalten, z. B. private Beziehungen oder benutzerdefinierte Felder. Sie bleiben ausgeschlossen, es sei denn, Sie beziehen sie hier bewusst ein.",
       "revealCancel": "Abbrechen",
-      "revealConfirmButton": "Anzeigen",
-      "revealedHint": "Sensible Felder sind jetzt freigeschaltet. Durch Auswahl eines Felds werden dessen private oder sensible Daten in diesen Export einbezogen.",
+      "revealConfirmButton": "Aktivieren",
+      "revealedHint": "Vertrauliche Felder sind jetzt freigeschaltet. Durch Auswahl eines Felds werden dessen private oder vertrauliche Daten in diesen Export einbezogen.",
       "exportButton": "Exportieren",
       "exporting": "Wird exportiert...",
       "exportError": "Kontakte konnten nicht exportiert werden. Bitte versuchen Sie es erneut.",
@@ -2107,7 +2219,7 @@
       "success": "Ihre Kontakte wurden erfolgreich exportiert."
     },
     "linkFieldTypes": {
-      "title": "Link-Feldtypen",
+      "title": "Link-Typen",
       "description": "Nachrichten- und Social-Media-Linktypen konfigurieren — wie ein Dienstname und ein Benutzername zu einem anklickbaren Link werden.",
       "add": "Link-Typ hinzufügen",
       "addTitle": "Link-Typ hinzufügen",
@@ -2115,6 +2227,9 @@
       "name": "Name",
       "protocol": "Link-Vorlage",
       "protocolHelp": "Eine URL mit {value} anstelle des Benutzernamens, z. B. https://example.com/{value}. Leer lassen, wenn noch kein funktionierender Link existiert.",
+      "preview": "Beispiel: {{url}}",
+      "missingPlaceholder": "Fügen Sie {value} an der Stelle des Benutzernamens hinzu, sonst verlinkt dieser Typ niemals.",
+      "unsafeTemplate": "Diese Link-Vorlage ist nicht zulässig.",
       "category": "Kategorie",
       "categoryOptions": {
         "messaging": "Messaging",
@@ -2122,11 +2237,14 @@
         "other": "Sonstiges"
       },
       "icon": "Symbol",
-      "iconHelp": "Aus der Liste wählen oder einen eigenen MDI-Symbolnamen eingeben.",
+      "iconHelp": "Wählen Sie ein Symbol aus der Liste.",
+      "iconDefault": "Standard-Link-Symbol",
+      "iconLegacy": "{{name}} — wird als Standardsymbol angezeigt",
       "defaultBadge": "Standard",
+      "noLinkChip": "Kein Link",
       "noProtocol": "Keine Link-Vorlage festgelegt",
-      "loading": "Link-Feldtypen werden geladen...",
-      "empty": "Noch keine Link-Feldtypen.",
+      "loading": "Link-Typen werden geladen…",
+      "empty": "Noch keine Link-Typen.",
       "edit": "{{name}} bearbeiten",
       "delete": "{{name}} löschen",
       "moveUp": "{{name}} nach oben verschieben",
@@ -2240,7 +2358,7 @@
         "includeExtras": "Anrufe, Aufgaben, Geschenke und Schulden einbeziehen",
         "connect": "Verbinden",
         "connecting": "Verbindung wird hergestellt…",
-        "found": "Gefunden: {{contacts}}, {{activities}} und {{notes}}.",
+        "found": "{{contacts}}, {{activities}} und {{notes}} gefunden.",
         "foundContacts_one": "{{count}} Kontakt",
         "foundContacts_other": "{{count}} Kontakte",
         "foundActivities_one": "{{count}} Aktivität",
@@ -2307,7 +2425,7 @@
       "title": "Kontobündel importieren",
       "connect": {
         "description": "Übertragen Sie Ihre Daten aus einem lokalen Profil oder einer anderen Mycorrhizal-Instanz auf diesen Server. Laden Sie die Kontobündel-Datei hoch, die in der anderen Installation exportiert wurde.",
-        "chooseFile": "Bündeldatei auswählen",
+        "chooseFile": "Bundle-Datei auswählen",
         "uploading": "Wird hochgeladen…",
         "fileHelp": "Die JSON-Kontobündel-Datei, exportiert über „Kontobündel exportieren“. Nach dem Import wird nichts aufbewahrt.",
         "found": "{{contacts}}, {{relationships}}, {{notes}}.",
@@ -2458,7 +2576,7 @@
     "rejectNamed": "{{name}} ablehnen",
     "rejectMessage": "Möchten Sie diese vorgeschlagene Beziehung wirklich ablehnen?",
     "unknownContact": "Unbekannter Kontakt",
-    "addressSuggestionsAvailable": "Neue Adressvorschläge verfügbar – unter Einstellungen → Daten prüfen.",
+    "addressSuggestionsAvailable": "Neue Adressvorschläge verfügbar – unter „Daten“ prüfen.",
     "otherPartyReadOnlyHint": "Um die Angaben dieser Person zu bearbeiten, öffnen Sie deren Kontaktseite.",
     "startDate": "Beginn (optional)",
     "endDate": "Ende (optional)",
@@ -2528,7 +2646,10 @@
       "scopeCalDAV": "Kalender (CalDAV)",
       "scopeBoth": "Kontakte + Kalender",
       "scopeAPI": "API / Automatisierung",
+      "scopeAPIRead": "API (nur lesen)",
+      "scopeAPIWrite": "API (lesen und schreiben)",
       "scopeMCP": "MCP / KI-Assistent",
+      "scopeMCPWrite": "MCP / KI-Assistent (Schreibwerkzeuge verfügbar)",
       "scopeHelp": {
         "full": "Alle Berechtigungen. Die Verwaltung von Anmeldedaten und Identität erfordert weiterhin eine interaktive Sitzung.",
         "contacts": "Kontakte nur über CardDAV lesen und schreiben.",
@@ -2678,9 +2799,9 @@
     "empty": "Keine aktiven Sitzungen"
   },
   "assistantActivity": {
-    "title": "Assistenten-Aktivität",
-    "description": "Was KI-Assistenten, die über MCP verbunden sind, mit Ihrem Konto gemacht haben, neueste zuerst. Es werden nur maskierte Zusammenfassungen gespeichert: Anzahlen, Limits, Daten und Feldnamen, nie Kontaktdaten, Tokens oder Notizen. Einträge werden nach Ablauf der Aufbewahrungsfrist entfernt.",
-    "filters": "Assistenten-Aktivität filtern",
+    "title": "Assistentenaktivität",
+    "description": "Was KI-Assistenten, die über MCP verbunden sind, mit Ihrem Konto getan haben, neueste zuerst. Es werden nur maskierte Zusammenfassungen gespeichert: Anzahlen, Limits, Daten und Feldnamen, niemals Kontaktdaten, Tokens oder Notizen. Einträge werden nach Ablauf der Aufbewahrungsfrist entfernt.",
+    "filters": "Assistentenaktivität filtern",
     "tool": "Werkzeug",
     "operation": "Operation",
     "credential": "Zugangsdaten",
@@ -2695,15 +2816,15 @@
     "paramsTruncated": "Parameter gekürzt",
     "responseTruncated": "Antwort gekürzt",
     "nothingRecorded": "Nichts aufgezeichnet",
-    "detailTitle": "Details zum Assistenten-Aufruf",
+    "detailTitle": "Details zum Assistentenaufruf",
     "detailPrivacy": "Maskierte Zusammenfassung: nur IDs, Anzahlen, Limits, Daten und Feldnamen.",
     "detailLoadError": "Dieser Aufruf konnte nicht geladen werden",
-    "loading": "Assistenten-Aktivität wird geladen",
-    "loadError": "Assistenten-Aktivität konnte nicht geladen werden",
-    "empty": "Noch keine Assistenten-Aktivität",
+    "loading": "Assistentenaktivität wird geladen",
+    "loadError": "Assistentenaktivität konnte nicht geladen werden",
+    "empty": "Noch keine Assistentenaktivität",
     "emptyFiltered": "Keine Aufrufe entsprechen diesen Filtern",
-    "showing_one": "{{count}} Aufruf wird angezeigt",
-    "showing_other": "{{count}} Aufrufe werden angezeigt",
+    "showing_one": "{{count}} Aufruf angezeigt",
+    "showing_other": "{{count}} Aufrufe angezeigt",
     "to": "Bis",
     "apply": "Filter anwenden",
     "clear": "Filter zurücksetzen",
@@ -2726,11 +2847,23 @@
       "invalid_arguments": "Die Argumente des Werkzeugs waren ungültig",
       "unknown_tool": "Das Werkzeug existiert nicht",
       "not_served": "Das Werkzeug ist für diese Zugangsdaten nicht verfügbar",
-      "not_found": "Das Element wurde nicht gefunden",
+      "not_found": "Der Eintrag wurde nicht gefunden",
       "tool_error": "Das Werkzeug hat einen Fehler gemeldet",
       "internal_error": "Auf dem Server ist ein interner Fehler aufgetreten",
       "cancelled": "Der Client hat den Aufruf abgebrochen",
-      "deadline_exceeded": "Der Aufruf hat zu lange gedauert"
+      "deadline_exceeded": "Der Aufruf hat zu lange gedauert",
+      "auth_token_scope_required": "Dieses Token darf nur lesen; es benötigt Schreibzugriff",
+      "validation_request_failed": "Die Anfrage war ungültig",
+      "common_precondition_failed": "Der Eintrag wurde inzwischen geändert; lesen Sie ihn erneut und versuchen Sie es noch einmal",
+      "contact_uid_immutable": "Die Kennung eines Kontakts kann nicht geändert werden",
+      "note_requires_content_or_image": "Eine Notiz benötigt Text oder mindestens ein Bild",
+      "activity_end_before_start": "Das Enddatum darf nicht vor dem Startdatum liegen",
+      "account_resource_quota_reached": "Das Konto hat das Limit für diesen Eintrag erreicht",
+      "common_idempotency_key_too_long": "Der Wiederholungsschlüssel ist zu lang",
+      "common_idempotency_key_reused": "Der Wiederholungsschlüssel wurde bereits für eine andere Anfrage verwendet",
+      "common_request_in_progress": "Eine Anfrage mit diesem Wiederholungsschlüssel läuft noch",
+      "common_request_result_unavailable": "Eine frühere Anfrage mit diesem Wiederholungsschlüssel wurde abgeschlossen, ihr Ergebnis ist aber nicht verfügbar; wiederholen Sie sie nicht",
+      "common_request_body_unreadable": "Die Anfrage konnte nicht gelesen werden"
     },
     "from": "Von"
   },
@@ -2768,7 +2901,7 @@
       "actions": "Aktionen"
     },
     "roles": {
-      "admin": "Admin",
+      "admin": "Administrator",
       "user": "Benutzer"
     },
     "editDialog": {
@@ -2918,26 +3051,26 @@
       "number": "Zahl",
       "boolean": "Ja/Nein",
       "date": "Datum",
-      "datetime": "Datum & Zeit",
+      "datetime": "Datum & Uhrzeit",
       "uri": "URL",
       "email": "E-Mail",
       "phone": "Telefon",
       "enum": "Auswahl"
     },
-    "multi": "Mehrere Werte erlauben",
+    "multi": "Mehrere Werte zulassen",
     "multiShort": "Mehrfach",
     "multiHint": "Ein Wert pro Zeile. Leere Zeilen werden ignoriert.",
     "value": "Wert",
     "selectValue": "Wert auswählen",
     "booleanValue": "Aktiviert",
     "datetimeFormat": "Format: 2024-06-01T12:00:00Z",
-    "maxLength": "Max. Länge",
+    "maxLength": "Maximale Länge",
     "pattern": "Muster (Regex)",
     "patternHint": "z. B. ^[A-Z]{3}$",
     "min": "Min",
     "max": "Max",
-    "enumValues": "Erlaubte Werte",
-    "enumValuesRequired": "Auswahlfelder benötigen mindestens einen erlaubten Wert.",
+    "enumValues": "Zulässige Werte",
+    "enumValuesRequired": "Auswahlfelder benötigen mindestens einen zulässigen Wert.",
     "projection": "Exportzuordnung",
     "projectionInternal": "Nur intern (wird nie exportiert)",
     "projectionVcard": "vCard-Eigenschaft",
@@ -2955,7 +3088,7 @@
     "targets": {
       "contact": "Kontakt"
     },
-    "retireSuccess": "Benutzerdefiniertes Feld archiviert.",
+    "retireSuccess": "Benutzerdefiniertes Feld stillgelegt.",
     "restoreSuccess": "Benutzerdefiniertes Feld wiederhergestellt.",
     "purgeSuccess": "Feld endgültig gelöscht.",
     "purgeSuccessCount_one": "Feld und {{count}} Wert endgültig gelöscht.",
@@ -2970,7 +3103,7 @@
       "sampleIds": "Beispiele (Datensatz-IDs): {{ids}}",
       "continue": "Migration prüfen",
       "reviewTitle": "Migration prüfen",
-      "doneTitle": "Migration angewendet",
+      "doneTitle": "Migration durchgeführt",
       "reviewIntro": "Die Werte von „{{from}}“ werden in das neue Feld „{{to}}“ übertragen. Das alte Feld und seine Werte bleiben unverändert.",
       "mappingTitle": "Wertzuordnung (optional)",
       "mappingHint": "Nicht aufgeführte Werte werden unverändert übernommen. Fügen Sie eine Zeile hinzu, um einen alten Wert in einen anderen neuen umzuwandeln.",
@@ -2981,24 +3114,29 @@
       "previewTitle": "Vorschau",
       "refreshPreview": "Vorschau aktualisieren",
       "previewing": "Vorschau wird berechnet …",
-      "previewCounts": "{{total}} Werte: {{migrated}} werden migriert, {{dropped}} werden verworfen.",
+      "previewCounts_one": "{{count}} Wert: davon {{migrated}} migriert, {{dropped}} verworfen.",
+      "previewCounts_other": "{{count}} Werte: davon {{migrated}} migriert, {{dropped}} verworfen.",
       "previewStale": "Die Zuordnung wurde geändert. Aktualisieren Sie die Vorschau, bevor Sie fortfahren.",
       "dropReasonLine_one": "{{count}} Wert verworfen: {{reason}}",
       "dropReasonLine_other": "{{count}} Werte verworfen: {{reason}}",
       "dropReasons": {
-        "invalid_value": "der Wert ist für das neue Feld nicht gültig"
+        "invalid_value": "der Wert ist für das neue Feld nicht gültig",
+        "multiple_values": "der Wert ist eine Liste, die nicht zum neuen Feld mit einem Einzelwert passt"
       },
       "droppedExamples": "Verworfen (Datensatz-IDs): {{ids}}",
       "migratedExamples": "Migriert (Datensatz-IDs): {{ids}}",
-      "confirm": "Ich verstehe: {{migrated}} Werte werden migriert und {{dropped}} verworfen. Verworfene Werte bleiben im alten Feld.",
+      "confirm_one": "Ich verstehe: {{count}} Wert wird migriert und {{dropped}} verworfen. Verworfene Werte bleiben im alten Feld.",
+      "confirm_other": "Ich verstehe: {{count}} Werte werden migriert und {{dropped}} verworfen. Verworfene Werte bleiben im alten Feld.",
       "apply": "Werte migrieren",
       "applying": "Wird migriert …",
-      "previewError": "Die Migration konnte nicht in der Vorschau berechnet werden.",
+      "previewError": "Die Migrationsvorschau konnte nicht erstellt werden.",
       "applyError": "Die Migration ist fehlgeschlagen; es wurde nichts geändert.",
-      "appliedSummary": "„{{name}}“ wurde erstellt: {{migrated}} Werte migriert, {{dropped}} verworfen.",
-      "appliedToast": "{{migrated}} Werte in „{{name}}“ migriert.",
-      "retireOfferBody": "„{{name}}“ enthält noch seine Werte. Archivieren Sie das Feld jetzt, um es auszublenden, oder behalten Sie es als Referenz.",
-      "retireOld": "Altes Feld archivieren",
+      "appliedSummary_one": "„{{name}}“ wurde erstellt: {{count}} Wert migriert, {{dropped}} verworfen.",
+      "appliedSummary_other": "„{{name}}“ wurde erstellt: {{count}} Werte migriert, {{dropped}} verworfen.",
+      "appliedToast_one": "{{count}} Wert in „{{name}}“ migriert.",
+      "appliedToast_other": "{{count}} Werte in „{{name}}“ migriert.",
+      "retireOfferBody": "„{{name}}“ enthält noch seine Werte. Legen Sie das Feld jetzt still, um es auszublenden, oder behalten Sie es als Referenz.",
+      "retireOld": "Altes Feld stilllegen",
       "keepOld": "Altes Feld behalten"
     }
   },
@@ -3099,7 +3237,7 @@
     }
   },
   "ambient": {
-    "toggleLabel": "Umgebungskontakt – ich sehe die Person ständig",
+    "toggleLabel": "Alltagskontakt – ich sehe die Person ständig",
     "toggleHelper": "Zählt als regelmäßiger Kontakt, ohne dass Aktivitäten erfasst werden",
     "reasonHousehold": "Umgebungskontakt (lebt mit Ihnen zusammen)",
     "reasonFlag": "Umgebungskontakt (markiert)"
@@ -3186,7 +3324,8 @@
     },
     "offer": {
       "title": "Kontaktrhythmus anlegen?",
-      "body": "Mit {{name}} alle {{days}} Tage in Kontakt bleiben?",
+      "body_one": "Mit {{name}} jeden Tag in Kontakt bleiben?",
+      "body_other": "Mit {{name}} alle {{count}} Tage in Kontakt bleiben?",
       "accept": "Rhythmus anlegen",
       "dismiss": "Jetzt nicht"
     }
@@ -3382,12 +3521,12 @@
       "anchorMonth": "Monat",
       "anchorDay": "Tag",
       "anchorDateUnset": "Nicht festgelegt",
-      "dayClamped": "Der {{month}} hat höchstens {{max}} Tage, deshalb wurde der Tag geleert. Wählen Sie den Tag erneut aus.",
+      "dayClamped": "{{month}} hat höchstens {{max}} Tage, deshalb wurde der Tag geleert. Wählen Sie den Tag erneut aus.",
       "noDate": "Kein Datum – keine Erinnerung",
       "leadTimeDays": "Vorlaufzeit (Tage)",
-      "leadTimeDaysHint": "Wie viele Tage vorher erinnert werden soll, z. B. 14 für „Geschenk zwei Wochen vorher“",
-      "leadTimeDisplay_one": "{{count}} Tag Vorlauf",
-      "leadTimeDisplay_other": "{{count}} Tage Vorlauf",
+      "leadTimeDaysHint": "Wie viele Tage vor dem Datum Sie erinnert werden möchten, z. B. 14 für „Geschenk zwei Wochen vorher“",
+      "leadTimeDisplay_one": "{{count}} Tag Vorlaufzeit",
+      "leadTimeDisplay_other": "{{count}} Tage Vorlaufzeit",
       "active": "Aktiv",
       "inactive": "Inaktiv",
       "sensitivity": "Vertraulichkeit",
@@ -3404,7 +3543,7 @@
         "invalidLeadTime": "Geben Sie eine gültige Anzahl an Vorlauftagen ein.",
         "saveFailed": "Anlass konnte nicht gespeichert werden."
       },
-      "dialogHint": "Eine wiederkehrende Regel, etwa eine jährliche Karte oder ein Geschenk. Ein aktiver Anlass erzeugt zum Vorlaufzeitpunkt automatisch eine eigene Erinnerung."
+      "dialogHint": "Eine wiederkehrende Regel, etwa eine jährliche Karte oder ein Geschenk. Ein aktiver Anlass erstellt zur Vorlaufzeit automatisch eine eigene Erinnerung."
     },
     "cardList": {
       "title": "Kartenliste",
@@ -3422,7 +3561,7 @@
       "noObligations": "Noch keine aktiven Kartenanlässe. Fügen Sie auf der Seite eines Kontakts einen hinzu."
     },
     "giftShoppingList": {
-      "title": "Geschenkeliste",
+      "title": "Geschenke-Einkaufsliste",
       "empty": "In diesem Zeitraum werden keine Geschenke benötigt.",
       "status": {
         "needed": "Benötigt",
@@ -3451,7 +3590,7 @@
       "noAttendees": "Noch niemand eingeladen.",
       "addAttendee": "Hinzufügen",
       "addAttendeeNamed": "{{name}} hinzufügen",
-      "removeAttendeeNamed": "Teilnehmer {{name}} entfernen",
+      "removeAttendeeNamed": "Gast {{name}} entfernen",
       "suggestFromCircles": "Gäste aus Kreisen vorschlagen",
       "selectCircles": "Kreise",
       "suggest": "Vorschlagen",
@@ -3553,7 +3692,7 @@
     "acceptDialog": {
       "title": "Geteilten Kontakt prüfen",
       "description": "Wählen Sie, was mit diesem geteilten Kontakt geschehen soll, bevor er hinzugefügt wird.",
-      "duplicateOf": "Stimmt überein mit: {{name}} ({{reason}})",
+      "duplicateOf": "Übereinstimmung: {{name}} ({{reason}})",
       "actionLabel": "Aktion",
       "actionAdd": "Als neu hinzufügen",
       "actionUpdate": "Vorhandenen aktualisieren",
@@ -3638,10 +3777,12 @@
         "enabling": "Wird aktiviert…",
         "devices": "Registrierte Geräte",
         "noDevices": "Noch keine Geräte registriert.",
+        "devicesLoadFailed": "Die registrierten Geräte konnten nicht geladen werden.",
         "removeDevice": "Dieses Gerät entfernen",
         "removeDeviceNamed": "Gerät {{name}} entfernen",
         "mobileDevicesTitle": "Mobilgeräte",
-        "noMobileDevices": "Noch keine Mobilgeräte registriert."
+        "noMobileDevices": "Noch keine Mobilgeräte registriert.",
+        "mobileDevicesLoadFailed": "Die Mobilgeräte konnten nicht geladen werden."
       },
       "pushEnabled": "Browser-Benachrichtigungen aktiviert",
       "pushPermissionDenied": "Die Benachrichtigungsberechtigung wurde verweigert. Erlauben Sie sie in Ihrem Browser und versuchen Sie es erneut.",
@@ -3817,7 +3958,8 @@
       "viewRelated": "Zugehörige anzeigen"
     },
     "relatedBanner": "Alle Ereignisse in Kette {{id}} werden angezeigt.",
-    "errorsBanner": "{{n}} Ereignisse aus einer Fehlergruppe werden angezeigt.",
+    "errorsBanner_one": "{{count}} Ereignis aus einer Fehlergruppe wird angezeigt.",
+    "errorsBanner_other": "{{count}} Ereignisse aus einer Fehlergruppe werden angezeigt.",
     "empty": "Keine Systemereignisse entsprechen Ihren Filtern.",
     "emptyNoFilters": "Noch keine Systemereignisse aufgezeichnet."
   },
@@ -3998,7 +4140,8 @@
       "search_index_rebuild": "Suchindex neu aufbauen",
       "derived_columns_rebuild": "Abgeleitete Spalten neu aufbauen",
       "mcp_call_purge": "Bereinigung des MCP-Aufrufverlaufs",
-      "notification_delivery_purge": "Zustellungsverlauf der Benachrichtigungen bereinigen"
+      "notification_delivery_purge": "Zustellungsverlauf der Benachrichtigungen bereinigen",
+      "device_auth_purge": "Bereinigung der Geräteautorisierungen"
     }
   },
   "errorAggregation": {
@@ -4007,7 +4150,8 @@
     "refresh": "Aktualisieren",
     "empty": "Keine wiederholten Fehler in den letzten {{hours}} Stunden.",
     "recurring": "Wiederkehrend",
-    "viewEvents": "{{n}} Ereignisse anzeigen",
+    "viewEvents_one": "{{count}} Ereignis anzeigen",
+    "viewEvents_other": "{{count}} Ereignisse anzeigen",
     "columns": {
       "count": "Anzahl",
       "component": "Komponente",
@@ -4031,7 +4175,9 @@
     "enabledUsers": "Aktivierte Benutzer",
     "deliveredCount": "Zugestellt: {{delivered}} / {{attempted}}",
     "deviceCount": "Geräte: {{n}}",
+    "undeliverableDevices": "Nicht zustellbare Geräte: {{n}}",
     "fcmConfigured": "FCM eingerichtet",
+    "apnsConfigured": "APNs-Relay eingerichtet",
     "lastSuccess": "Letzte Zustellung",
     "lastFailure": "Letzter Fehler",
     "never": "nie",
@@ -4087,6 +4233,23 @@
     "error": "Die Richtlinie für das CardDAV-/CalDAV-Passwort konnte nicht aktualisiert werden.",
     "loadError": "Die Richtlinie für das CardDAV-/CalDAV-Passwort konnte nicht geladen werden."
   },
+  "birthdayFilter": {
+    "title": "Geburtstagserinnerungen",
+    "description": "Legen Sie fest, wessen Geburtstage im Dashboard und in Geburtstagserinnerungen angezeigt werden, auch in der täglichen E-Mail und in Geburtstags-Webhooks. „Alle Kontakte“ ist die Voreinstellung und verhält sich wie bisher.",
+    "modeLabel": "Welche Geburtstage angezeigt werden",
+    "modeAll": "Alle Kontakte",
+    "modeInclude": "Nur ausgewählte Kreise",
+    "modeExclude": "Alle Kontakte außer ausgewählten Kreisen",
+    "includedCircles": "Eingeschlossene Kreise",
+    "excludedCircles": "Ausgeschlossene Kreise",
+    "help": "Ausgelassene Kontakte behalten Geburtstag und Alter auf ihrer Karte; sie werden nur nicht aufgelistet und es gibt keine Erinnerung.",
+    "save": "Geburtstagsfilter speichern",
+    "saving": "Wird gespeichert …",
+    "saveSuccess": "Geburtstagsfilter gespeichert.",
+    "saveError": "Der Geburtstagsfilter konnte nicht gespeichert werden.",
+    "loadError": "Der Geburtstagsfilter konnte nicht geladen werden.",
+    "loading": "Geburtstagsfilter wird geladen"
+  },
   "carddavSyncScope": {
     "title": "CardDAV-Synchronisierungsbereich",
     "description": "Wählen Sie, welche Kontakte das einzelne CardDAV-Adressbuch bereitstellt. „Alle Kontakte“ ist die Voreinstellung und verhält sich genau wie bisher. Das betrifft nur CardDAV-Clients; Weboberfläche, REST-API und Android-App behalten immer alle Kontakte.",
@@ -4114,7 +4277,7 @@
     }
   },
   "errors": {
-    "requestRef": "(Ref.: {{id}})",
+    "requestRef": "(Referenz: {{id}})",
     "reason": {
       "common_test_only": "Prüfung {{n}}",
       "import_circles_not_found": "Einer oder mehrere Kreise wurden nicht gefunden",
@@ -4226,6 +4389,8 @@
       "calendar_subscription_not_found": "Kalenderabonnement nicht gefunden",
       "circle_not_found": "Kreis nicht gefunden",
       "circle_already_exists": "Ein Kreis mit diesem Namen existiert bereits",
+      "contact_saved_view_not_found": "Gespeicherte Ansicht nicht gefunden",
+      "contact_saved_view_already_exists": "Eine gespeicherte Ansicht mit diesem Namen existiert bereits",
       "circle_membership_not_found": "Kreismitgliedschaft nicht gefunden",
       "circle_membership_already_exists": "Kreismitgliedschaft existiert bereits",
       "contact_not_found": "Kontakt nicht gefunden",
@@ -4475,10 +4640,21 @@
       "attachment_file_missing": "Keine Datei hochgeladen",
       "attachment_file_too_large": "Datei zu groß. Die maximale Größe ist {{max_mb}} MB",
       "attachment_invalid_id": "Ungültige Anhang-ID",
+      "attachment_metadata_strip_failed": "Standort- und Kameradaten des Fotos konnten nicht entfernt werden. Speichern oder exportieren Sie das Bild erneut und laden Sie es noch einmal hoch",
       "attachment_unsupported_type": "SVG- und HTML-Dateien werden nicht unterstützt",
       "audit_event_past_retention": "Dieses Audit-Ereignis liegt außerhalb der Aufbewahrungsfrist und kann nicht mehr rückgängig gemacht werden",
       "audit_undo_entity_unsupported": "Rückgängig machen wird für {{entity_type}} nicht unterstützt",
       "audit_undo_update_only": "Rückgängig machen unterstützt nur Aktualisierungsereignisse",
+      "auth_device_auth_pending": "Warten auf die Freigabe der Anmeldung",
+      "auth_device_auth_slow_down": "Zu häufige Abfragen; warten Sie {{interval}} s zwischen den Anfragen",
+      "auth_device_auth_denied": "Die Anmeldeanfrage wurde abgelehnt",
+      "auth_device_auth_expired": "Die Anmeldeanfrage ist abgelaufen; bitte beginnen Sie erneut",
+      "auth_device_auth_invalid_grant": "Diese Anmeldeanfrage ist ungültig oder wurde bereits verwendet",
+      "auth_device_auth_user_code_invalid": "Dieser Code ist ungültig oder abgelaufen",
+      "auth_device_auth_invalid_request": "Der Anmeldeanfrage fehlt ein Parameter, oder er ist doppelt oder fehlerhaft: {{field}}",
+      "auth_device_auth_invalid_client": "Diese App kann sich nicht als Client authentifizieren; senden Sie nur ihre client_id",
+      "auth_device_auth_invalid_scope": "Der angeforderte Zugriff ist unbekannt: {{scope}}",
+      "auth_device_auth_unsupported_grant_type": "Diese Anmeldemethode wird nicht unterstützt",
       "auth_interactive_session_required": "Dieser Endpunkt erfordert eine interaktive Sitzung; API-Token können keine Anmeldedaten verwalten",
       "auth_login_request_invalid": "{{reason}}",
       "auth_passkey_removal_verify_other": "Das ist der Passkey, der entfernt wird. Bestätigen Sie mit einem anderen Passkey.",
@@ -4590,7 +4766,9 @@
       "note_requires_content_or_image": "Eine Notiz braucht Text oder mindestens ein Bild",
       "image_processing_busy": "Die Bildverarbeitung ist ausgelastet; versuchen Sie es gleich noch einmal",
       "image_not_found": "Bild nicht gefunden",
-      "image_insufficient_storage": "Nicht genügend Speicherplatz für das Bild"
+      "image_insufficient_storage": "Nicht genügend Speicherplatz für das Bild",
+      "household_address_missing": "Der Haushalt hat keine Adresse, die angewendet werden kann",
+      "household_address_sensitive_source": "Wenn Sie diese Haushaltsadresse anwenden, würde eine private oder geheime Adresse ersetzt oder kopiert"
     }
   },
   "activityImages": {
@@ -4629,7 +4807,7 @@
     "uploading": "Wird hochgeladen..."
   },
   "contactImages": {
-    "actions": "Foto-Aktionen",
+    "actions": "Fotoaktionen",
     "add": "Fotos hinzufügen",
     "adopt": "Zu Kontaktfotos hinzufügen",
     "adoptDuplicate": "Dieses Foto ist bereits in den Kontaktfotos.",
@@ -4683,8 +4861,8 @@
       "pet": "Haustier hinzufügen"
     },
     "empty": {
-      "organisation": "Noch keine Organisationen. Fügen Sie eine hinzu oder erstellen Sie sie in den Einstellungen aus Ihren Kontakten.",
-      "place": "Noch keine Orte. Fügen Sie einen hinzu oder erstellen Sie sie in den Einstellungen aus Ihren Kontakten.",
+      "organisation": "Noch keine Organisationen. Fügen Sie eine hinzu oder erstellen Sie sie aus Ihren Kontakten unter „Daten“.",
+      "place": "Noch keine Orte. Fügen Sie einen hinzu oder erstellen Sie sie aus Ihren Kontakten unter „Daten“.",
       "pet": "Noch keine Haustiere."
     },
     "search": "Nach Name suchen",
@@ -4735,7 +4913,7 @@
       "details": "Details",
       "noDetails": "Noch keine Details.",
       "customFields": "Eigene Felder",
-      "noCustomFields": "Für diese Art gibt es noch keine eigenen Felder. Legen Sie eines unter Einstellungen, Daten, Eigene Felder an.",
+      "noCustomFields": "Für diese Art gibt es noch keine eigenen Felder. Legen Sie eines unter Einstellungen → Kontakte & Felder an.",
       "customFieldsSaved": "Eigenes Feld gespeichert.",
       "edit": "Bearbeiten",
       "delete": "Löschen",
@@ -5014,7 +5192,7 @@
       "members_other": "Teilt derzeit {{count}} Personen",
       "revokedReason": {
         "owner_revoked": "Sie haben sie widerrufen",
-        "entity_deleted": "Das geteilte Element wurde gelöscht",
+        "entity_deleted": "Der geteilte Eintrag wurde gelöscht",
         "recipient_deleted": "Das Konto des Empfängers wurde entfernt"
       },
       "revoke": "Widerrufen",
@@ -5030,7 +5208,7 @@
       "reconfirmNeeded": "Für {{username}} ausgeblendet, bis Sie bestätigen: {{sections}}. Ein Eintrag in einem Bereich wurde privat oder geheim, daher bleibt der ganze Bereich verborgen, bis Sie ihn geprüft haben.",
       "reconfirm": "Prüfen und erneut bestätigen",
       "reconfirmLabel": "Prüfen und erneut bestätigen: {{label}} für {{username}}",
-      "reconfirmTitle": "Diese Bereiche wieder teilen?",
+      "reconfirmTitle": "Diese Bereiche erneut teilen?",
       "reconfirmBody": "Prüfen Sie auf der Kontaktseite, was diese Bereiche jetzt enthalten. Nach Ihrer Bestätigung sieht {{username}} sie wieder: {{sections}}. Als privat oder geheim markierte Einträge werden weiterhin nie geteilt.",
       "reconfirmConfirm": "Bestätigen",
       "reconfirmed": "{{label}} für {{username}} erneut bestätigt.",
@@ -5045,5 +5223,31 @@
       "editGone": "Diese Freigabe kann nicht mehr bearbeitet werden.",
       "actionFailed": "Das hat nicht geklappt: {{message}}"
     }
+  },
+  "deviceAuth": {
+    "title": "Gerät anmelden",
+    "intro": "Geben Sie den Code ein, der auf dem Gerät angezeigt wird, das Sie anmelden möchten.",
+    "codeLabel": "Code",
+    "continue": "Weiter",
+    "asking": "„{{name}}“ möchte sich bei Ihrem Konto anmelden.",
+    "checkCode": "Prüfen Sie, ob dieser Code mit dem auf dem Gerät übereinstimmt:",
+    "access": "Wenn Sie zustimmen, erhält es diesen Zugriff:",
+    "warning": "Geben Sie nur ein Gerät frei, das Sie in der Hand halten und auf dem Sie gerade die Anmeldung gestartet haben. Die Freigabe gewährt ihm Zugriff auf Ihr Konto, bis Sie ihn unter Einstellungen > Konto > API-Tokens widerrufen.",
+    "currentPassword": "Aktuelles Passwort",
+    "passwordHelp": "Zur Freigabe erforderlich. Konten, die sich nur über Single Sign-On anmelden, können es leer lassen.",
+    "authenticatorCode": "Authentifizierungscode",
+    "approve": "Freigeben",
+    "deny": "Ablehnen",
+    "approved": "{{name}} ist angemeldet. Sie können zum Gerät zurückkehren.",
+    "denied": "Anfrage abgelehnt. Das Gerät wurde nicht angemeldet."
+  },
+  "passkeyOffer": {
+    "title": "Schneller anmelden mit einem Passkey?",
+    "description": "Melden Sie sich beim nächsten Mal mit Fingerabdruck, Gesicht oder Bildschirmsperre Ihres Geräts an – ganz ohne Passwort. Passkeys können Sie jederzeit in den Einstellungen hinzufügen oder entfernen.",
+    "add": "Passkey hinzufügen",
+    "notNow": "Nicht jetzt",
+    "never": "Nicht mehr fragen",
+    "done": "Fertig",
+    "recoveryCodes": "Passkey hinzugefügt. Bewahren Sie diese Wiederherstellungscodes sicher auf – jeder meldet Sie einmal an, falls Sie Ihr Gerät verlieren. Sie werden nur jetzt angezeigt."
   }
 }

@@ -63,7 +63,7 @@ func PurgeExpiredSystemEventsScheduled(db *gorm.DB, cfg config.Config) (err erro
 	ctx := logger.JobContext(models.JobNameSystemEventPurge)
 
 	acquired, lockErr := acquireJobLock(db, models.JobNameSystemEventPurge, systemEventPurgeMinInterval)
-	if lockErr != nil { // # pragma: no cover — acquireJobLock never returns an error (job_lock.go returns err == nil, nil)
+	if lockErr != nil { // # pragma: no cover — this branch only propagates the error whose acquireJobLock cases are covered in job_lock_test.go
 		logger.Ctx(ctx).Error().Err(lockErr).
 			Str(logger.FieldEvent, "job_failed").
 			Str(logger.FieldOperation, models.JobNameSystemEventPurge).

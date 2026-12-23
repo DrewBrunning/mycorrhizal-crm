@@ -246,3 +246,53 @@ func containsAll(haystack, needles []string) bool {
 	}
 	return true
 }
+
+// TestAcceptAddressHouseholdSuggestion_SensitiveSourceHasNoAddress_RealSchema is
+// #3850 (ADR 0051 §2.5): accepting a suggestion whose matched address is above
+// normal sensitivity creates the household and its members but persists no
+// household address, and another user's contacts are never consulted.
+func TestAcceptAddressHouseholdSuggestion_SensitiveSourceHasNoAddress_RealSchema(t *testing.T) {
+	db := dbtest.NewAt(t, filepath.Join(t.TempDir(), "addr-sens-real.db"))
+	user := models.User{Username: "addrsens", Password: "password123!A", Email: "addrsens@example.com"}
+	require.NoError(t, db.Create(&user).Error)
+
+	gin.SetMode(gin.ReleaseMode)
+	router := gin.New()
+	router.Use(func(c *gin.Context) {
+		c.Set("db", db)
+		c.Set("userID", user.ID)
+		c.Next()
+	})
+	router.POST("/households/suggestions/accept", middleware.ValidateJSONMiddleware(&models.AcceptHouseholdSuggestionInput{}), AcceptAddressHouseholdSuggestion)
+
+	mk := func(name, sensitivity string) models.Contact {
+		c := models.Contact{UserID: user.ID, Firstname: name, Addresses: []models.ContactAddress{
+			{Street: "5 Secret Ln", City: "Springfield", Region: "IL", Postal: "62704", Sensitivity: sensitivity},
+		}}
+		require.NoError(t, db.Create(&c).Error)
+		return c
+	}
+	alice := mk("Alice", "")
+	bob := mk("Bob", "secret")
+
+	body, err := json.Marshal(models.AcceptHouseholdSuggestionInput{MemberVCardUIDs: []string{alice.VCardUID, bob.VCardUID}})
+	require.NoError(t, err)
+	req, _ := http.NewRequest("POST", "/households/suggestions/accept", bytes.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	w := httptest.NewRecorder()
+	router.ServeHTTP(w, req)
+	require.Equal(t, http.StatusCreated, w.Code, w.Body.String())
+
+	var resp struct {
+		Household models.Household `json:"household"`
+	}
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &resp))
+	assert.Nil(t, resp.Household.Address)
+
+	var stored models.Household
+	require.NoError(t, db.First(&stored, "id = ?", resp.Household.ID).Error)
+	assert.Nil(t, stored.Address)
+	var members int64
+	require.NoError(t, db.Model(&models.HouseholdMember{}).Where("household_id = ?", stored.ID).Count(&members).Error)
+	assert.EqualValues(t, 2, members)
+}

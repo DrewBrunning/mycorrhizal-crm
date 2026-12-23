@@ -1,0 +1,1 @@
+- **Tapping the web drawer's group label now opens its sub-pages** ([#3867](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3867)): the label navigates to the group and expands its children, while the chevron still only expands or collapses the group.
