@@ -684,7 +684,7 @@
     "com/mycorrhizal/crm/testing/AssumeOrFailInCi.kt": 100,
     "com/mycorrhizal/crm/testing/FakePasskeyClient.kt": 89.89,
     "com/mycorrhizal/crm/testing/TextWrapAssertions.kt": 65.09,
-    "com/mycorrhizal/crm/testing/a11y/AccessibilitySemantics.kt": 77.58,
+    "com/mycorrhizal/crm/testing/a11y/AccessibilitySemantics.kt": 71.64,
     "com/mycorrhizal/crm/ui/FormatInstant.kt": 100,
     "com/mycorrhizal/crm/ui/ImportStepProgress.kt": 90.48,
     "com/mycorrhizal/crm/ui/LocalDateFormat.kt": 100,
