@@ -62,6 +62,7 @@ object SettingsRoutes {
     const val BIRTHDAY_FILTER = "settings/birthday-filter"
     const val INTEGRATIONS = "settings/integrations"
     const val CARDDAV_SCOPE = "settings/carddav-scope"
+    const val FEEDS = "settings/feeds"
     const val ADMINISTRATION = "settings/administration"
     const val ABOUT = "settings/about"
     const val ABOUT_GLOSSARY = "settings/about/glossary"
@@ -88,11 +89,12 @@ internal data class SettingsGating(
     val notificationChannelsSupported: Boolean,
     val birthdayFilterSupported: Boolean,
     val cardDavSyncScopeSupported: Boolean,
+    val feedsSupported: Boolean,
     val integrationsSupported: Boolean
 ) {
     /** The Integrations group has at least one row on this deployment. */
     val anyIntegration: Boolean get() = webhooksSupported || calendarSyncSupported ||
-        cardDavSyncScopeSupported || integrationsSupported
+        cardDavSyncScopeSupported || feedsSupported || integrationsSupported
 }
 
 @Composable
@@ -152,6 +154,10 @@ internal fun rememberSettingsGating(): SettingsGating {
         cardDavSyncScopeSupported = !capabilities.isEmbedded &&
             ServerCapabilities.isSupported(serverVersion, ServerFeature.CARDDAV_SYNC_SCOPE) &&
             capabilities.supports(ServerCapability.CARDDAV),
+        // Issue #3902 (ADR 0030): the /feeds routes first shipped in v1.3.0; the on-device
+        // server serves no outbound feeds, so the row is hidden there too.
+        feedsSupported = !capabilities.isEmbedded &&
+            ServerCapabilities.isSupported(serverVersion, ServerFeature.FEEDS),
         // Issue #1367 / ADR 0028 Decision 2 amendment: the embedded (on-device) server is storage
         // only, so the outbound file/photo integrations are absent there. They have no capability
         // token of their own (a token would make an older remote server that predates it look like

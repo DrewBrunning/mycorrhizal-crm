@@ -4101,4 +4101,51 @@
         <item quantity="other">Door op te slaan worden %1$d contacten bij de volgende synchronisatie van je apparaten verwijderd. Mycorrhizal bewaart de items. Doorgaan?</item>
     </plurals>
     <string name="settings_carddav_scope_no_circles">Nog geen kringen</string>
+
+    <!-- Issue #3902: Settings > Integrations > Feeds (web feeds.* texts). -->
+    <string name="settings_feeds_title">Feeds</string>
+    <string name="settings_feeds_description">Met privé Atom-feeds kan een feedreader de tijdlijnen van je contacten volgen. Iedereen met de URL van een feed kan die lezen totdat je hem intrekt.</string>
+    <string name="settings_feeds_create_button">Feed aanmaken</string>
+    <string name="settings_feeds_no_feeds">Nog geen feeds</string>
+    <string name="settings_feeds_never">Nooit</string>
+    <string name="settings_feeds_kind_contact">Eén contact</string>
+    <string name="settings_feeds_kind_aggregate">Alle contacten</string>
+    <string name="settings_feeds_detail_headlines">Koppen</string>
+    <string name="settings_feeds_detail_full">Volledig</string>
+    <string name="settings_feeds_columns_last_accessed">Laatst geopend</string>
+    <string name="settings_feeds_revoke_all_button">Alles intrekken</string>
+    <string name="settings_feeds_rotate_aria">Feed %1$s vernieuwen</string>
+    <string name="settings_feeds_revoke_aria">Feed %1$s intrekken</string>
+    <string name="settings_feeds_rotate_dialog_title">Feed vernieuwen</string>
+    <string name="settings_feeds_rotate_dialog_message">Als je \"%1$s\" vernieuwt, wordt de URL direct ingetrokken en krijg je een nieuwe met dezelfde instellingen. De nieuwe URL wordt maar één keer getoond.</string>
+    <string name="settings_feeds_rotate_dialog_confirm">Vernieuwen</string>
+    <string name="settings_feeds_revoke_dialog_title">Feed intrekken</string>
+    <string name="settings_feeds_revoke_dialog_message">Weet je zeker dat je \"%1$s\" wilt intrekken? De URL werkt direct niet meer. Dit kan niet ongedaan worden gemaakt.</string>
+    <string name="settings_feeds_revoke_dialog_confirm">Intrekken</string>
+    <string name="settings_feeds_revoke_all_dialog_title">Alle feeds intrekken</string>
+    <string name="settings_feeds_revoke_all_dialog_confirm">Alles intrekken</string>
+    <string name="settings_feeds_created_dialog_title">Feed aangemaakt</string>
+    <string name="settings_feeds_created_dialog_done">Klaar, ik heb het bewaard</string>
+    <string name="settings_feeds_rotated_dialog_title">Feed vernieuwd</string>
+    <string name="settings_feeds_create_dialog_title">Feed aanmaken</string>
+    <string name="settings_feeds_create_dialog_name_label">Feednaam</string>
+    <string name="settings_feeds_create_dialog_detail_label">Detail</string>
+    <string name="settings_feeds_create_dialog_full_warning">Notitietekst, activiteitsdetails en cadeaubeschrijvingen worden gekopieerd naar je feedreader.</string>
+    <string name="settings_feeds_create_dialog_reader_copy_notice">Een feedreader bewaart een eigen kopie van alles wat de feed bevat, en deze app kan die kopie later niet verwijderen. Kies bij voorkeur een zelfgehoste of lokale feedreader.</string>
+    <string name="settings_feeds_create_dialog_create_button">Aanmaken</string>
+    <string name="settings_feeds_url_copy">Kopiëren</string>
+    <string name="settings_feeds_url_warning">Deze URL wordt één keer getoond. Iedereen die hem heeft, kan deze feed lezen totdat je hem intrekt.</string>
+    <string name="settings_feeds_all_contacts">Alle contacten</string>
+    <string name="settings_feeds_detail_help_headlines">Alleen titels en datums van items. Geen notitietekst of details.</string>
+    <string name="settings_feeds_detail_help_full">Bevat notitietekst, activiteitsdetails en cadeaubeschrijvingen.</string>
+    <string name="settings_feeds_create_dialog_description">Maakt een privé-URL aan waarop een feedreader zich kan abonneren.</string>
+    <string name="settings_feeds_url_label">Feed-URL</string>
+    <plurals name="settings_feeds_revoke_all_success">
+        <item quantity="one">%1$d feed ingetrokken</item>
+        <item quantity="other">%1$d feeds ingetrokken</item>
+    </plurals>
+    <plurals name="settings_feeds_revoke_all_dialog_message">
+        <item quantity="one">Weet je zeker dat je %1$d feed wilt intrekken? De URL werkt direct niet meer. Dit kan niet ongedaan worden gemaakt.</item>
+        <item quantity="other">Weet je zeker dat je alle %1$d feeds wilt intrekken? Hun URL’s werken direct niet meer. Dit kan niet ongedaan worden gemaakt.</item>
+    </plurals>
 </resources>

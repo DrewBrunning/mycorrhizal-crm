@@ -6,6 +6,7 @@ import com.mycorrhizal.crm.feature.settings.FakeFeedServer.Companion.address
 import com.mycorrhizal.crm.feature.settings.FakeFeedServer.Companion.news
 import com.mycorrhizal.crm.feature.settings.FakeFeedServer.Companion.noConnection
 import com.mycorrhizal.crm.feature.settings.FakeFeedServer.Companion.serverError
+import com.mycorrhizal.crm.feature.settings.FakeFeedServer.Companion.timeout
 import com.mycorrhizal.crm.feature.settings.FakeFeedServer.Companion.weekly
 import com.mycorrhizal.crm.model.network.Feed
 import com.mycorrhizal.crm.model.network.FeedInput
@@ -187,6 +188,25 @@ class FeedsViewModelTest {
         }
     }
 
+    @Test
+    fun `a create whose answer is lost reloads the list so the feed can be rotated`() = test {
+        val server = FakeFeedServer().apply { createLostAnswer = timeout() }
+        val vm = loaded(server)
+
+        run(vm, createWeekly)
+
+        assertTrue(vm.state.error is ApiError.Timeout)
+        assertAddressOnlyIn(vm.state, null)
+        assertEquals(listOf("new-1"), vm.state.feeds.map { it.id })
+        assertEquals("initial list plus the reload", 2, server.count("list"))
+
+        // The feed exists, so its row has to be usable even though its URL was lost.
+        run(vm) { rotate(vm.state.feeds.single()) }
+        assertEquals(1, server.count("rotate new-1"))
+        assertAddressOnlyIn(vm.state, address(2))
+        assertEquals(address(2), server.working.values.single())
+    }
+
     // --- The address is shown once ---------------------------------------------------------------
 
     @Test
@@ -326,6 +346,27 @@ class FeedsViewModelTest {
         }
     }
 
+    @Test
+    fun `a rotation whose answer is lost reloads the list with the replacement feed`() = test {
+        val server = FakeFeedServer(weekly, news).apply { rotateLostAnswer = noConnection() }
+        val vm = loaded(server)
+
+        run(vm) { rotate(weekly) }
+
+        assertTrue(vm.state.error is ApiError.Network)
+        assertAddressOnlyIn(vm.state, null)
+        assertEquals(
+            listOf("new-1", "f-news"),
+            vm.state.feeds.map { it.id }
+        )
+        assertEquals("initial list plus the reload", 2, server.count("list"))
+
+        // The old address is dead; the reloaded replacement id can be revoked.
+        run(vm) { revoke(vm.state.feeds.first()) }
+        assertEquals(1, server.count("revoke new-1"))
+        assertEquals(listOf("f-news"), vm.state.feeds.map { it.id })
+    }
+
     // --- Revoking --------------------------------------------------------------------------------
 
     @Test
@@ -377,17 +418,16 @@ class FeedsViewModelTest {
         }
 
     @Test
-    fun `revoking a feed that is already gone does not leave it without a word`() = test {
+    fun `revoking a feed that is already gone is done and removes the row`() = test {
         val server = FakeFeedServer(weekly, news)
         val vm = loaded(server)
         server.revokeElsewhere("f-weekly")
 
         run(vm) { revoke(weekly) }
 
-        // Whether the 404 counts as done or as an error is open.
-        assertTrue(vm.state.error != null || vm.state.feeds == listOf(news))
-        run(vm) { load() }
+        assertNull(vm.state.error)
         assertEquals(listOf(news), vm.state.feeds)
+        assertEquals(1, server.count("revoke f-weekly"))
     }
 
     @Test

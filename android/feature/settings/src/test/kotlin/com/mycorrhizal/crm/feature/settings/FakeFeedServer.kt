@@ -37,6 +37,10 @@ internal class FakeFeedServer(vararg feeds: Feed) : FeedRepository {
     var revokeError: ApiError? = null
     var revokeAllError: ApiError? = null
 
+    /** Create/rotate that changes the server and then loses the answer (decision for #3902). */
+    var createLostAnswer: ApiError? = null
+    var rotateLostAnswer: ApiError? = null
+
     /** The count the server answers, when it is not the number of rows on screen. */
     var revokedCount: Int? = null
 
@@ -68,6 +72,20 @@ internal class FakeFeedServer(vararg feeds: Feed) : FeedRepository {
         calls += "create"
         creates += input
         createGate?.await()
+        createLostAnswer?.let { failure ->
+            issue(
+                Feed(
+                    id = "",
+                    name = input.name,
+                    kind = input.kind,
+                    entityId = input.entityId.orEmpty(),
+                    detail = input.detail ?: "headlines",
+                    createdAt = "",
+                    lastAccessedAt = null
+                )
+            )
+            return Result.failure(failure)
+        }
         return answer(createError) {
             issue(
                 Feed(
@@ -86,6 +104,12 @@ internal class FakeFeedServer(vararg feeds: Feed) : FeedRepository {
     override suspend fun rotate(id: String): Result<FeedCreateResponse> {
         calls += "rotate $id"
         rotateGate?.await()
+        rotateLostAnswer?.let { failure ->
+            val old = feeds.single { it.id == id }
+            revokeElsewhere(id)
+            issue(old)
+            return Result.failure(failure)
+        }
         return answer(rotateError ?: missing(id)) {
             val old = feeds.single { it.id == id }
             revokeElsewhere(id)
@@ -163,6 +187,8 @@ internal class FakeFeedServer(vararg feeds: Feed) : FeedRepository {
         val news = weekly.copy(id = "f-news", name = "News", createdAt = "2026-10-01T08:15:00Z")
 
         fun noConnection(): ApiError = ApiError.Network(IOException("offline"))
+
+        fun timeout(): ApiError = ApiError.Timeout(java.net.SocketTimeoutException("timed out"))
 
         fun serverError(): ApiError = ApiError.Server(500, RAW_SERVER_TEXT)
 

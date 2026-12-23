@@ -100,6 +100,7 @@ fun IntegrationsSettingsScreen(
     onCalendarSync: () -> Unit = {},
     onWebhooks: () -> Unit = {},
     onCardDavSyncScope: () -> Unit = {},
+    onFeeds: () -> Unit = {},
     onImmichSettings: () -> Unit = {},
     onPaperlessSettings: () -> Unit = {},
     onSeafileSettings: () -> Unit = {},
@@ -114,6 +115,7 @@ fun IntegrationsSettingsScreen(
             onCalendarSync = onCalendarSync,
             onWebhooks = onWebhooks,
             onCardDavSyncScope = onCardDavSyncScope,
+            onFeeds = onFeeds,
             onImmichSettings = onImmichSettings,
             onPaperlessSettings = onPaperlessSettings,
             onSeafileSettings = onSeafileSettings,
@@ -130,6 +132,7 @@ fun IntegrationsSettingsContent(
     onCalendarSync: () -> Unit = {},
     onWebhooks: () -> Unit = {},
     onCardDavSyncScope: () -> Unit = {},
+    onFeeds: () -> Unit = {},
     onImmichSettings: () -> Unit = {},
     onPaperlessSettings: () -> Unit = {},
     onSeafileSettings: () -> Unit = {},
@@ -158,6 +161,13 @@ fun IntegrationsSettingsContent(
             SettingsNavigationRow(
                 title = stringResource(R.string.settings_carddav_scope_title),
                 onClick = onCardDavSyncScope
+            )
+        }
+        // Issue #3902 (ADR 0030): private Atom feeds, hidden below v1.3.0 and on the embedded server.
+        if (gating.feedsSupported) {
+            SettingsNavigationRow(
+                title = stringResource(R.string.settings_feeds_title),
+                onClick = onFeeds
             )
         }
         if (gating.integrationsSupported) {

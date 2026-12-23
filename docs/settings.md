@@ -326,7 +326,14 @@ involved, which is how feed readers work. Treat it like a password:
 Each account can have at most **50 active feeds**. Creating a 51st fails with "feed limit reached
 (maximum 50 active feeds)"; revoke one you no longer use. Rotating does not count against the cap.
 
-Feeds are managed in the web app only; the Android app has no feed management screen.
+On Android, **Settings → Integrations → Feeds** lists the account's feeds and can create an
+aggregate feed, rotate one, revoke one or **Revoke All**. Per-contact creation stays on the web,
+but contact feeds created there are listed and can be rotated or revoked on Android. The row
+appears on servers from `v1.3.0` and is hidden on the on-device server. The one-time URL dialog
+closes only with **Done, I saved it** (Back and a tap outside do nothing); **Copy** marks the
+clipboard entry as sensitive, and **Share** sends only the URL. The URL is never logged or kept
+in saved state, and the list reloads after a create or rotate whose answer is lost so the feed
+can still be revoked or rotated; revoking a feed already revoked elsewhere counts as done.
 
 
 ## Account bundle export

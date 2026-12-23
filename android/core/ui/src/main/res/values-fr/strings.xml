@@ -4461,4 +4461,53 @@
         <item quantity="other">L’enregistrement supprimera %1$d contacts de vos appareils lors de la prochaine synchronisation. Mycorrhizal conserve les enregistrements. Continuer ?</item>
     </plurals>
     <string name="settings_carddav_scope_no_circles">Aucun cercle pour l’instant</string>
+
+    <!-- Issue #3902: Settings > Integrations > Feeds (web feeds.* texts). -->
+    <string name="settings_feeds_title">Flux</string>
+    <string name="settings_feeds_description">Les flux Atom privés permettent à un lecteur de flux de suivre les chronologies de vos contacts. Toute personne possédant l\'URL d\'un flux peut le lire tant que vous ne l\'avez pas révoqué.</string>
+    <string name="settings_feeds_create_button">Créer un flux</string>
+    <string name="settings_feeds_no_feeds">Aucun flux pour le moment</string>
+    <string name="settings_feeds_never">Jamais</string>
+    <string name="settings_feeds_kind_contact">Un contact</string>
+    <string name="settings_feeds_kind_aggregate">Tous les contacts</string>
+    <string name="settings_feeds_detail_headlines">Titres</string>
+    <string name="settings_feeds_detail_full">Complet</string>
+    <string name="settings_feeds_columns_last_accessed">Dernier accès</string>
+    <string name="settings_feeds_revoke_all_button">Tout révoquer</string>
+    <string name="settings_feeds_rotate_aria">Renouveler le flux %1$s</string>
+    <string name="settings_feeds_revoke_aria">Révoquer le flux %1$s</string>
+    <string name="settings_feeds_rotate_dialog_title">Renouveler le flux</string>
+    <string name="settings_feeds_rotate_dialog_message">Renouveler « %1$s » révoque immédiatement son URL et en émet une nouvelle avec les mêmes paramètres. La nouvelle URL ne sera affichée qu\'une seule fois.</string>
+    <string name="settings_feeds_rotate_dialog_confirm">Renouveler</string>
+    <string name="settings_feeds_revoke_dialog_title">Révoquer le flux</string>
+    <string name="settings_feeds_revoke_dialog_message">Voulez-vous vraiment révoquer « %1$s » ? Son URL cesse de fonctionner immédiatement. Cette action est irréversible.</string>
+    <string name="settings_feeds_revoke_dialog_confirm">Révoquer</string>
+    <string name="settings_feeds_revoke_all_dialog_title">Révoquer tous les flux</string>
+    <string name="settings_feeds_revoke_all_dialog_confirm">Tout révoquer</string>
+    <string name="settings_feeds_created_dialog_title">Flux créé</string>
+    <string name="settings_feeds_created_dialog_done">Terminé, je l\'ai enregistrée</string>
+    <string name="settings_feeds_rotated_dialog_title">Flux renouvelé</string>
+    <string name="settings_feeds_create_dialog_title">Créer un flux</string>
+    <string name="settings_feeds_create_dialog_name_label">Nom du flux</string>
+    <string name="settings_feeds_create_dialog_detail_label">Détail</string>
+    <string name="settings_feeds_create_dialog_full_warning">Le texte des notes, les détails des activités et les descriptions des cadeaux seront copiés dans votre lecteur de flux.</string>
+    <string name="settings_feeds_create_dialog_reader_copy_notice">Un lecteur de flux conserve sa propre copie de tout ce que contient le flux, et cette application ne pourra pas supprimer cette copie par la suite. Privilégiez un lecteur de flux auto-hébergé ou local.</string>
+    <string name="settings_feeds_create_dialog_create_button">Créer</string>
+    <string name="settings_feeds_url_copy">Copier</string>
+    <string name="settings_feeds_url_warning">Cette URL n\'est affichée qu\'une seule fois. Toute personne qui la possède peut lire ce flux tant que vous ne l\'avez pas révoqué.</string>
+    <string name="settings_feeds_all_contacts">Tous les contacts</string>
+    <string name="settings_feeds_detail_help_headlines">Titres et dates des entrées uniquement. Ni texte de note ni détails.</string>
+    <string name="settings_feeds_detail_help_full">Inclut le texte des notes, les détails des activités et les descriptions des cadeaux.</string>
+    <string name="settings_feeds_create_dialog_description">Crée une URL privée à laquelle un lecteur de flux peut s\'abonner.</string>
+    <string name="settings_feeds_url_label">URL du flux</string>
+    <plurals name="settings_feeds_revoke_all_success">
+        <item quantity="one">%1$d flux révoqué</item>
+        <item quantity="many">%1$d flux révoqués</item>
+        <item quantity="other">%1$d flux révoqués</item>
+    </plurals>
+    <plurals name="settings_feeds_revoke_all_dialog_message">
+        <item quantity="one">Voulez-vous vraiment révoquer %1$d flux ? Son URL cesse de fonctionner immédiatement. Cette action est irréversible.</item>
+        <item quantity="many">Voulez-vous vraiment révoquer les %1$d flux ? Leurs URL cessent de fonctionner immédiatement. Cette action est irréversible.</item>
+        <item quantity="other">Voulez-vous vraiment révoquer les %1$d flux ? Leurs URL cessent de fonctionner immédiatement. Cette action est irréversible.</item>
+    </plurals>
 </resources>

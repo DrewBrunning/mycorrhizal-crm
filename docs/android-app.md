@@ -108,7 +108,7 @@ duplicates and exports a remote one does.
 A local profile is **storage only** (ADR 0028 Decision 2, amended 2026-09-29):
 it has no network or multi-user surface. Immich, Paperless, Seafile, Nextcloud, GeoPulse,
 calendar and contact subscriptions, the Monica import and live Meerkat fetch,
-notification channels, admin/user management, webhooks, API tokens and DAV are
+notification channels, admin/user management, webhooks, API tokens, private Atom feeds and DAV are
 not available on-device, and their Settings entries are hidden. Reminders are
 not pushed to external channels. File-based imports and exports work as usual.
 
@@ -404,6 +404,13 @@ The navigation drawer (and, at Medium/Expanded widths, the rail) is built from o
   together. If the server does not answer a sync, the section says it may still be running; if it does not answer an
   add, edit or delete, the list is re-read before anything is sent again. The screen is hidden on the on-device
   server.
+- **Settings → Integrations → Feeds** lists private Atom feeds and creates an aggregate feed (name and
+  **Headlines** or **Full** detail, with the Full warning and the reader-copy notice). Create and rotate return
+  a one-time feed URL shown once in a dialog whose Back and outside tap do nothing; **Copy** marks the clipboard
+  entry sensitive and **Share** sends only the URL, and the URL is never logged or kept in saved state. Rotate,
+  Revoke and Revoke All each ask first, and revoking a feed already gone counts as done; contact feeds created
+  on the web are listed and can be rotated or revoked. The row appears on servers from `v1.3.0` and is hidden on
+  the on-device server.
 
 ## Design system
 
@@ -420,6 +427,8 @@ its empty states are tracked in issue #1779).
   string with a Title Case word that is not a listed proper noun. A proper noun the test does not know (a new
   integration name) is added to its `properNouns` set with the change that introduces it.
   Approved exception: the English `settings_api_tokens_create_title` is "Create API Token" (issue #2166), listed in the test's `exceptions` map; other locales stay sentence case.
+  The English `settings_feeds_*` action and dialog labels are Title Case because they match the web
+  `feeds.*` texts word for word (issue #3902, `FeedsStringsTest`), and are listed in that `exceptions` map too.
 - **Empty states** use the one shared `EmptyState` composable in `core/ui` (`StateComponents.kt`): an optional
   icon, a **title** of the form `No <things> yet` with no trailing period, at most one sentence of **body**
   saying what the list is for, and, wherever the screen can create the thing, the **primary create action** as a

@@ -1,10 +1,13 @@
 package com.mycorrhizal.crm.feature.settings
 
+import android.content.ClipDescription
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.os.Parcel
+import android.os.SystemClock
+import android.view.MotionEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.ComponentDialog
 import androidx.compose.runtime.CompositionLocalProvider
@@ -157,6 +160,24 @@ class FeedsScreenTest {
         composeTestRule.runOnUiThread {
             (ShadowDialog.getLatestDialog() as ComponentDialog)
                 .onBackPressedDispatcher.onBackPressed()
+        }
+        composeTestRule.waitForIdle()
+    }
+
+    /** A tap outside the dialog's content, as the platform dispatches it to the dialog. */
+    private fun tapOutside() {
+        val dialog = ShadowDialog.getLatestDialog()
+        val now = SystemClock.uptimeMillis()
+        composeTestRule.runOnUiThread {
+            val down = MotionEvent.obtain(now, now, MotionEvent.ACTION_DOWN, -1f, -1f, 0)
+            val up = MotionEvent.obtain(now, now + 10, MotionEvent.ACTION_UP, -1f, -1f, 0)
+            try {
+                dialog.dispatchTouchEvent(down)
+                dialog.dispatchTouchEvent(up)
+            } finally {
+                down.recycle()
+                up.recycle()
+            }
         }
         composeTestRule.waitForIdle()
     }
@@ -536,7 +557,36 @@ class FeedsScreenTest {
         assertEquals(address(1), clip.getItemAt(0).text.toString())
         // Android shows the label to other apps and in its own clipboard overlay.
         assertFalse("in the label", TOKEN in "${clip.description.label}")
+        assertEquals(
+            "the clipped address is a credential",
+            true,
+            clip.description.extras?.getBoolean(ClipDescription.EXTRA_IS_SENSITIVE)
+        )
         assertAddressShown(address(1))
+    }
+
+    @Test
+    fun `Back does not close the dialog with the address`() {
+        show(FakeFeedServer())
+        createWeekly()
+
+        pressBack()
+
+        assertAddressShown(address(1))
+        assertDialog(open = true)
+        closeAddress()
+    }
+
+    @Test
+    fun `a tap outside does not close the dialog with the address`() {
+        show(FakeFeedServer())
+        createWeekly()
+
+        tapOutside()
+
+        assertAddressShown(address(1))
+        assertDialog(open = true)
+        closeAddress()
     }
 
     @Suppress("DEPRECATION") // Bundle.get: whatever the type of an extra is.
@@ -676,6 +726,21 @@ class FeedsScreenTest {
         assertShown(SERVER_ERROR)
         assertNotShown(RAW_SERVER_TEXT)
         assertRow("f-weekly", shown = true)
+    }
+
+    @Test
+    fun `revoking a feed already gone on the server removes the row without an error`() {
+        val server = FakeFeedServer(weekly, news)
+        show(server)
+        server.revokeElsewhere("f-weekly")
+
+        tap(revokeButton("Weekly"))
+        tap(dialogButton(REVOKE))
+
+        assertRow("f-weekly", shown = false)
+        assertRow("f-news", shown = true)
+        assertNotShown(OFFLINE)
+        assertNotShown(SERVER_ERROR)
     }
 
     private fun assertChangesNothing(leave: () -> Unit) {

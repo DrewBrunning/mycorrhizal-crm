@@ -40,7 +40,8 @@ private val SERVER_BASELINE: AppVersion = AppVersion(1, 0, 0)
  * IMPORT_ROW_EDITS (v1.7.0, issue #2551) and CARD_LIST_SUMMARY (v1.7.0, issue #2786), then
  * IMPORT_ROW_DATE_EDITS (v1.8.0, issue #2720), then MCP_CALLS, CUSTOM_FIELD_LIFECYCLE,
  * BIRTHDAY_FILTER and MARKDOWN_EXPORT (v1.9.0), then HOUSEHOLD_ADDRESS_APPLY,
- * OCCASION_EVENT_LIST_ATTENDEES and SELF_CONTACT_CLEAR (v1.10.0).
+ * OCCASION_EVENT_LIST_ATTENDEES and SELF_CONTACT_CLEAR (v1.10.0). FEEDS (v1.3.0, issue
+ * #3902) predates the later floors but was added to the client afterwards.
  *
  * ## Adding an endpoint (issue #3714)
  *
@@ -275,6 +276,13 @@ enum class ServerFeature(val minServerVersion: AppVersion) {
      * guarded-edit refusal), so they need no separate gate.
      */
     CUSTOM_FIELD_LIFECYCLE(AppVersion(1, 9, 0)),
+
+    /**
+     * Private Atom feed management: `/feeds*` (ADR 0030; first shipped in the v1.3.0 release).
+     * Gates Settings > Integrations' Feeds row and screen; the embedded on-device server
+     * serves no outbound feeds, so that row is hidden there too.
+     */
+    FEEDS(AppVersion(1, 3, 0)),
 
     /**
      * The user's birthday circle filter (#3441; first in the v1.9.0 release, after v1.8.0):
