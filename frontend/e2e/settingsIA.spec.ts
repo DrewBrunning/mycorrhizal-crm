@@ -144,6 +144,23 @@ test.describe('Settings hub and sub-pages', () => {
   }
 });
 
+test.describe('Administration as a non-admin (#3970)', () => {
+  test('TC3: opening it lands on the dashboard, and Back returns to the page before it', async ({
+    page,
+  }) => {
+    await page.goto('/contacts');
+    await waitForLoading(page);
+    await expectPage(page, ['Contacts', '/contacts']);
+
+    await page.goto(ADMINISTRATION[1]);
+    await expectPage(page, ['Dashboard', '/']);
+    await waitForLoading(page);
+
+    await page.goBack();
+    await expectPage(page, ['Contacts', '/contacts']);
+  });
+});
+
 test.describe('Settings as an admin (#3893)', () => {
   // The shared `testuser` is the auto-admin; per-worker users are not.
   test.use({ sharedUser: true });
