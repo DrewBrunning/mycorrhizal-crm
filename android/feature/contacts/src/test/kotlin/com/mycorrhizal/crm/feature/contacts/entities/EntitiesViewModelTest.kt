@@ -244,7 +244,7 @@ class EntitiesViewModelTest {
             advanceUntilIdle()
             coVerify(exactly = 2) { repository.list(any(), any(), any(), any()) }
         }
-    // --- duplicate suggestions (#2499) -----------------------------------------------------
+        // --- duplicate suggestions (#2499) -----------------------------------------------------
 
     private fun pair(a: String, b: String, reason: String = "exact_name") = EntitySuggestionPair(
         reason = reason,

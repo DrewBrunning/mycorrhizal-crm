@@ -32,10 +32,10 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-@RunWith(RobolectricTestRunner::class)
 // A taller window so the full-screen flows (filter toolbar + LazyColumn rows)
 // fit in the viewport — at Robolectric's tiny default (320x414) the filter
 // toolbar consumes most of the height and list rows render with zero bounds.
+@RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "w480dp-h1600dp")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class AuditScreenTest {
