@@ -293,7 +293,7 @@ alert payload (counts only), and identifiers failing from many IPs are surfaced 
 
 - **Webhooks** — `alert.raised` / `alert.cleared`, broadcast to every subscriber (like the current
   `db.*` operator events). One event pair; the specific condition, state, detail, failure count and
-  `since` timestamp are in the payload. Subscribe under Settings → Webhooks.
+  `since` timestamp are in the payload. Subscribe under Settings → Integrations → Webhooks.
 - **Personal channels** (email / ntfy / Gotify / push) — sent to **admin users only** (`is_admin`),
   through each admin's own notification config. Infra health is an operator concern, not something
   to page every user of a shared instance about.

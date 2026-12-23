@@ -90,7 +90,7 @@ See [Notifications](notifications.html) for what each channel needs, how they di
 
 ## Birthday reminders (birthday filter)
 
-**Settings → Birthday reminders** chooses whose birthdays are listed and reminded:
+**Settings → Tracking & notifications → Birthday reminders** chooses whose birthdays are listed and reminded:
 
 - **All contacts** (the default);
 - **Only selected circles**: pick the **Included circles**;
@@ -100,7 +100,7 @@ Choose **Save birthday filter**. The filter applies to the dashboard's **Upcomin
 
 ## API tokens
 
-**Settings → App passwords & API tokens** creates tokens for apps, scripts and AI assistants. When you create one, pick its **Access**:
+**Settings → Account → App passwords & API tokens** creates tokens for apps, scripts and AI assistants. When you create one, pick its **Access**:
 
 | Access | What the token can do |
 |---|---|
@@ -115,7 +115,7 @@ A token's value is shown once, when it is created or rotated. **Revoke** stops i
 
 ## Assistant activity
 
-**Settings → Assistant activity** (web, and **Settings → Account → Assistant activity** on Android) lists what AI assistants connected through [MCP](mcp.html) did with your account, newest first. That includes reads, writes, refusals and errors. Filter by tool, result and date, and open **Details** for one call.
+**Settings → Privacy & security → Assistant activity** (web, and **Settings → Account → Assistant activity** on Android) lists what AI assistants connected through [MCP](mcp.html) did with your account, newest first. That includes reads, writes, refusals and errors. Filter by tool, result and date, and open **Details** for one call.
 
 Only masked summaries are kept: ids, counts, limits, dates, the search text and the names of the fields a write changed. Values, note and activity text, and private or secret details are never stored. A note says when a summary was truncated. History is kept for a retention window the server operator sets (90 days by default). It is deleted with your account and is not part of the account bundle.
 
@@ -127,18 +127,18 @@ Some apps and command-line tools sign in with a short code instead of your passw
 2. Check that the code on the screen matches the one on the device, and read which app is asking and what **access** it will get.
 3. Enter your **Current password** (and your **Authenticator code** if 2FA is on), then choose **Approve**. Accounts that sign in only through single sign-on leave the password empty. **Deny** refuses the request.
 
-Only approve a device you are holding and that you just started signing in on. A code is valid for 10 minutes and works once. The app receives a revocable API token with the access it asked for. It appears under **Settings → App passwords & API tokens**, where **Revoke** signs the app out. Operators: see [Deployment](deployment.html#device-sign-in-discovery-https-only) for the discovery endpoint.
+Only approve a device you are holding and that you just started signing in on. A code is valid for 10 minutes and works once. The app receives a revocable API token with the access it asked for. It appears under **Settings → Account → App passwords & API tokens**, where **Revoke** signs the app out. Operators: see [Deployment](deployment.html#device-sign-in-discovery-https-only) for the discovery endpoint.
 
 ## GeoPulse connection
 
 <a id="geopulse"></a>
 
-**Settings → GeoPulse** connects a self-hosted [GeoPulse](https://github.com/tess1o/geopulse) instance so you
+**Settings → Integrations → GeoPulse** connects a self-hosted [GeoPulse](https://github.com/tess1o/geopulse) instance so you
 can turn a day of location history into activity suggestions
 ([ADR 0033](adrs/0033-geopulse-location-correlation.md)). It is optional and does nothing until configured.
 
 1. In GeoPulse, create an API token (**Profile → Security**).
-2. In **Settings → GeoPulse**, enter the **Base URL** of your GeoPulse server (an `http://` or `https://` URL,
+2. In **Settings → Integrations → GeoPulse**, enter the **Base URL** of your GeoPulse server (an `http://` or `https://` URL,
    for example `http://geopulse:8080`) and paste the **API Token**, then **Save connection**. The token is stored
    encrypted and never shown again; leave the field empty on later saves to keep the stored one.
 3. **Test connection** (shown once a token is stored) checks that the server is reachable and the token is
@@ -164,7 +164,7 @@ new-activity dialog pre-filled with the place and date, you choose who you were 
 
 ## Two-factor authentication
 
-**Settings → Two-factor authentication** adds a second step to signing in with your password. The
+**Settings → Account → Two-factor authentication** adds a second step to signing in with your password. The
 second step is either a 6-digit code from an authenticator app (TOTP) or a [passkey](#passkeys) —
 whichever you have enrolled, and either one is enough. CardDAV sync and API tokens are not affected.
 
@@ -219,7 +219,7 @@ an identity provider". Second-factor policy for those accounts belongs to the id
 
 ## Passkeys
 
-**Settings → Passkeys** lets you use your device's fingerprint, face or screen lock (or a hardware
+**Settings → Account → Passkeys** lets you use your device's fingerprint, face or screen lock (or a hardware
 security key) to sign in. On the web, a passkey can be your **only** sign-in method: choose
 **Sign in with a passkey** on the sign-in page and confirm with your device, with no username or
 password to type. A passkey also works alongside an authenticator app: after a password login, either
@@ -276,7 +276,7 @@ Android passkeys are an operator opt-in and only work on publicly reachable HTTP
 
 ## Feeds
 
-**Settings → Feeds** (below API tokens) creates private [Atom](https://www.rfc-editor.org/rfc/rfc4287)
+**Settings → Integrations → Feeds** creates private [Atom](https://www.rfc-editor.org/rfc/rfc4287)
 feeds so a feed reader can follow the timelines of your contacts. Design details are in
 [ADR 0030](adrs/0030-feeds-atom-emission.md).
 
@@ -318,9 +318,9 @@ Feeds are managed in the web app only; the Android app has no feed management sc
 The **account bundle** is a single JSON file holding a complete, re-importable copy of your data. It
 is served by `GET /api/v1/export/account` (see the [API reference](api-reference.html)) and is what the
 [Android app](android-app.html) writes with **Export account bundle to file** and uses to move a
-local-only profile to a server. In the web app, **Settings → Data → Export account bundle** (in the
+local-only profile to a server. In the web app, **Data → Export account bundle** (in the
 **Export Data** card) downloads one after a confirmation that it includes everything you marked
-private or secret; **Settings → Data → Import account bundle** takes a bundle exported from another
+private or secret; **Data → Import account bundle** takes a bundle exported from another
 Mycorrhizal instance or from a local-only Android profile. File attachments are not part of the
 bundle.
 
@@ -349,7 +349,7 @@ Successful exports also report the limit in an `X-Mycorrhizal-Bundle-Max-Bytes` 
 
 ### Moving data between instances
 
-Export the bundle from the source, then import it on the destination with **Settings → Data → Import
+Export the bundle from the source, then import it on the destination with **Data → Import
 account bundle**. You get the same review step as other imports, with per-contact add, merge or skip.
 The import is a one-time move, never a live sync, and re-running it does not duplicate contacts that
 already arrived. For moving an Android local-only profile to a server, see

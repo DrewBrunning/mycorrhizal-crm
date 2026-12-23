@@ -617,7 +617,7 @@ happy-path-plus-one-failure spec (the lower layers own the matrix):
 | `passkeys.spec.ts` | Chromium CDP **virtual authenticator** (`WebAuthn.enable` + `addVirtualAuthenticator`): register in Settings → log out → passkey is the second factor → wrong-code removal refused → recovery-code removal. Skipped on non-Chromium (no CDP WebAuthn domain; #1479) |
 | `systemEvents.spec.ts` | a webhook receiver answering 404 makes the delivery path record an `integration_failed` event; asserts severity/component/result on `/system-events`, detail, a server-side filter, and "Load more" growing past the first 100 rows; also `/system-status` and the non-admin 403 |
 | `apiTokens.spec.ts` | create → one-time secret + clipboard → bearer-only client gets 200 (cookie-less 401) → secret absent after reload → revoke → same bearer 401 |
-| `legacyRedirects.spec.ts` | `/api-tokens` → `/settings`, `/tags` → `/circles?tab=tags` |
+| `legacyRedirects.spec.ts` | `/api-tokens` → `/settings/account` (and Back returns to the previous page), `/tags` → `/circles?tab=tags` |
 
 **Intentionally E2E-exempt: GeoPulse (#160).** It is an outbound integration to
 a user-hosted GeoPulse server; the default test stack has none and the feature

@@ -26,7 +26,7 @@ MCP uses the **same per-user API token** as the REST API, sent as a bearer crede
 Authorization: Bearer mycorrhizal_<...>
 ```
 
-Create and revoke tokens under **Settings → API Tokens**. The endpoint runs behind the same
+Create and revoke tokens under **Settings → Account → API Tokens**. The endpoint runs behind the same
 `AuthMiddleware`, rate limit and CORS policy as `/api/v1`, and every tool runs as the credential's owner.
 
 | Credential | Result |
@@ -42,14 +42,14 @@ Give each MCP client its own token so it can be revoked on its own.
 
 ### Connecting an assistant
 
-1. In **Settings → App passwords & API tokens**, create a token. For a read-only assistant choose
+1. In **Settings → Account → App passwords & API tokens**, create a token. For a read-only assistant choose
    **MCP / AI assistant**. For an assistant that may also create and update contacts, notes and
    activities, choose **Full access (legacy)**: it is the preset that carries both `mcp` and `api:write`.
    The Android token screens label an MCP-only token **MCP (read only)** and say when a
    full-access token lets an assistant make changes.
 2. Copy the token (it is shown once) into your assistant's MCP settings, with the endpoint
    `https://<your-instance>/mcp`.
-3. Check what it does under **Settings → Assistant activity** (see [Call history](#call-history) and
+3. Check what it does under **Settings → Privacy & security → Assistant activity** (see [Call history](#call-history) and
    [Settings](settings.html#assistant-activity)). Revoke the token to cut the assistant off.
 
 ## Tools

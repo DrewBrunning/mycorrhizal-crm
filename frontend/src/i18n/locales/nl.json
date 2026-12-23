@@ -3777,10 +3777,12 @@
         "enabling": "Inschakelen…",
         "devices": "Geregistreerde apparaten",
         "noDevices": "Nog geen apparaten geregistreerd.",
+        "devicesLoadFailed": "Kan geregistreerde apparaten niet laden.",
         "removeDevice": "Dit apparaat verwijderen",
         "removeDeviceNamed": "Apparaat {{name}} verwijderen",
         "mobileDevicesTitle": "Mobiele apparaten",
-        "noMobileDevices": "Nog geen mobiele apparaten geregistreerd."
+        "noMobileDevices": "Nog geen mobiele apparaten geregistreerd.",
+        "mobileDevicesLoadFailed": "Kan mobiele apparaten niet laden."
       },
       "pushEnabled": "Browsermeldingen ingeschakeld",
       "pushPermissionDenied": "Toestemming voor meldingen is geweigerd. Sta het toe in je browser en probeer het opnieuw.",

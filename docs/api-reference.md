@@ -28,7 +28,7 @@ Alternatively, API tokens can be used in the `Authorization` header:
 Authorization: Bearer mycorrhizal_<token>
 ```
 
-App passwords / API tokens are created and managed by each user under Settings → API tokens (`/api/v1/api-tokens`); a token is limited to its explicit scopes (`carddav`, `caldav`, `api:read`, `api:write`, `mcp`), never has admin rights, and cannot manage credentials or enroll a second factor. Credential and identity management require an interactive session. The plaintext token is only returned once at creation time.
+App passwords / API tokens are created and managed by each user under **Settings → Account → API tokens** (`/api/v1/api-tokens`); a token is limited to its explicit scopes (`carddav`, `caldav`, `api:read`, `api:write`, `mcp`), never has admin rights, and cannot manage credentials or enroll a second factor. Credential and identity management require an interactive session. The plaintext token is only returned once at creation time.
 
 ## Error Responses
 

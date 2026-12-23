@@ -58,6 +58,11 @@
 //     its required sections, a table row for every theme in assets/themes/
 //     (id, label, group, tier, colour-vision target), and the picker's English
 //     lowContrastNote verbatim. See accessibility.go.
+//
+//  10. Settings paths (issue #3893, ADR 0050 §6). User docs name the current
+//     Settings groups, and CardDAV/CalDAV subscription diagnostics name
+//     Settings → Integrations rather than the top-level Data page. See
+//     settings_paths.go.
 package main
 
 import (
@@ -111,6 +116,7 @@ func collectFindings(root string) []string {
 	findings = append(findings, checkPublishedFrontMatter(root)...)
 	findings = append(findings, checkPublishedMdLinks(root)...)
 	findings = append(findings, checkAccessibilityStatement(root)...)
+	findings = append(findings, checkSettingsPaths(root)...)
 	return findings
 }
 

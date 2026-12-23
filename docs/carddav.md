@@ -33,13 +33,13 @@ Android does not include a native CardDAV client. You will need a third-party ap
 4. Enter:
    - **Base URL**: Your Mycorrhizal CRM URL followed by `/carddav/` (e.g., `https://mycorrhizal.example.com/carddav/`)
    - **User name**: Your Mycorrhizal CRM username or email
-   - **Password**: An app password created in **Settings → API tokens** (see below)
+   - **Password**: An app password created in **Settings → Account → API tokens** (see below)
 5. DAVx5 will detect the address book. Select it and sync.
 6. Your Mycorrhizal CRM contacts will appear in your phone's Contacts app.
 
 **Two-factor accounts need an app password.** If TOTP or a passkey is enrolled on your account, the account password is refused on CardDAV and CalDAV (the server answers `403` with `X-Mycorrhizal-Auth-Error: account-password-not-allowed-for-dav`). Create an app password instead:
 
-1. In Mycorrhizal CRM, go to **Settings → API tokens** and create a token.
+1. In Mycorrhizal CRM, go to **Settings → Account → API tokens** and create a token.
 2. Choose the **contacts** preset (CardDAV only), or **full** if the same token is also used for other things.
 3. Optionally choose no expiry for a DAV-only token. The default is 90 days.
 4. Copy the token when it is shown (it is displayed only once) and paste it into DAVx5's **Password** field. If the account already exists in DAVx5, edit it there and replace the password.
@@ -50,7 +50,7 @@ Android does not include a native CardDAV client. You will need a third-party ap
 - **Conflict detection**: Mycorrhizal CRM uses ETags to detect conflicts. If a contact has been modified on both the server and the client since the last sync, the client will be notified and can resolve the conflict.
 - **Supported fields**: Mycorrhizal CRM syncs all fields though now all fields might be visible in your client. In case you add additional fields on your client (like a secondary address) the fields will be preserved in the Mycorrhizal database but will not show in the Mycorrhizal CRM frontend.
 - **CRM-only fields survive a vCard overwrite**: circles, how-we-met, work information, contact information, the entity kind, and entry periods have no vCard property. A CardDAV PUT replaces the whole resource, so when the incoming card does not carry those fields the server keeps the stored values instead of clearing them; the same rule applies to contacts pulled in by a CardDAV subscription. Edit or clear them in the Mycorrhizal UI. Ordinary vCard fields remain fully client-controlled.
-- **Sync only selected circles**: Settings → CardDAV sync scope can keep the address book at "all contacts" (the default), sync only chosen circles, or sync everything except chosen circles. There is still one address book and one URL. The filter applies to listings, multiget, REPORT and resource GET, so an out-of-scope contact is not served at all. Sensitivity filtering is independent: a private/secret address is still withheld from an in-scope contact.
+- **Sync only selected circles**: Settings → Integrations → CardDAV sync scope can keep the address book at "all contacts" (the default), sync only chosen circles, or sync everything except chosen circles. There is still one address book and one URL. The filter applies to listings, multiget, REPORT and resource GET, so an out-of-scope contact is not served at all. Sensitivity filtering is independent: a private/secret address is still withheld from an in-scope contact.
 - **The first sync after narrowing deletes those contacts on the device.** DAVx5 and Apple Contacts compare the server listing with their local copy and remove anything the server no longer lists. This is client-side only: Mycorrhizal deletes no contact and keeps the full record. Widening the scope downloads the contacts again on the next sync.
 - **Out-of-scope edits are refused.** A CardDAV PUT to an existing contact outside the scope returns `403` and writes nothing (a stale edit loses to the scope, but the server copy is intact). A DELETE of an out-of-scope contact returns `404`, so a phone cleaning up a stale local copy does not loop. A newly created contact in "only selected circles" is filed into the configured default circle; if that default is missing, the create is refused rather than saved invisibly.
 - **Subscribed contacts have no circle.** A contact pulled in by an inbound CardDAV subscription is an ordinary contact with no circle, so it is not served under "only selected circles"; it is served under "all" and "all except selected circles" unless one of its circles is excluded.

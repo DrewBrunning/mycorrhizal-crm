@@ -3906,10 +3906,12 @@
         "enabling": "Attivazione in corso…",
         "devices": "Dispositivi registrati",
         "noDevices": "Nessun dispositivo registrato.",
+        "devicesLoadFailed": "Impossibile caricare i dispositivi registrati.",
         "removeDevice": "Rimuovi questo dispositivo",
         "removeDeviceNamed": "Rimuovi il dispositivo {{name}}",
         "mobileDevicesTitle": "Dispositivi mobili",
-        "noMobileDevices": "Nessun dispositivo mobile registrato."
+        "noMobileDevices": "Nessun dispositivo mobile registrato.",
+        "mobileDevicesLoadFailed": "Impossibile caricare i dispositivi mobili."
       },
       "pushEnabled": "Notifiche del browser attivate",
       "pushPermissionDenied": "Permesso di notifica negato. Consenti le notifiche nel browser e riprova.",

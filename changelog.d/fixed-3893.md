@@ -1,0 +1,1 @@
+- **Failed notification device lists now say they could not be loaded** ([#3893](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3893)): the Notifications card no longer claims there are no registered devices when loading them fails.
