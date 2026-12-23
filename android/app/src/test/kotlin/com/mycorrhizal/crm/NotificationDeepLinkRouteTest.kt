@@ -277,7 +277,8 @@ class NotificationDeepLinkRouteTest {
     // is the boundary.)
     @Test
     fun `the manifest resolves allowed deep-link hosts to MainActivity and nothing else`() {
-        val pm = androidx.test.core.app.ApplicationProvider.getApplicationContext<Application>().packageManager
+        val pm =
+            androidx.test.core.app.ApplicationProvider.getApplicationContext<Application>().packageManager
         fun resolves(uri: String) = pm.queryIntentActivities(
             Intent(Intent.ACTION_VIEW, Uri.parse(uri)).addCategory(Intent.CATEGORY_BROWSABLE),
             0
@@ -389,7 +390,8 @@ class NotificationDeepLinkRouteTest {
 
     @Test
     fun `the manifest offers ACTION_SEND text plain to MainActivity only`() {
-        val pm = androidx.test.core.app.ApplicationProvider.getApplicationContext<Application>().packageManager
+        val pm =
+            androidx.test.core.app.ApplicationProvider.getApplicationContext<Application>().packageManager
         fun resolves(type: String) = pm.queryIntentActivities(
             Intent(Intent.ACTION_SEND).setType(type),
             0
