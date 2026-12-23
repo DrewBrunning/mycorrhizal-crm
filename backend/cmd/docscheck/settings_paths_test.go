@@ -1,116 +1,110 @@
 package main
 
 import (
-	"fmt"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"testing"
 )
 
-// Issue #3893 TC8 (ADR 0050 §6): web Settings is a hub of groups, so a user doc
-// that sends the reader to "Settings → Passkeys" names a page that no longer
-// exists; the path is "Settings → Account → Passkeys".
-
-// oldSettingsPathRe is the issue's `git grep` pattern: a card, or a page that
-// left Settings, named directly under Settings without its group.
-var oldSettingsPathRe = regexp.MustCompile(
-	`Settings *(→|>) *(API|App passwords|Passkeys|Two-factor|Notifications|Birthday|Feeds|Webhooks|GeoPulse|CardDAV|Data|Export|Admin\b|System events|Assistant)`)
-
-// androidSettingsPaths are the hits that describe the Android app, which the
-// issue leaves alone. Each entry is a file and the text around the hit, so a
-// web path added to the same file is still reported.
-var androidSettingsPaths = []struct{ file, text string }{
-	{"docs/android-app.md", "(Settings > Two-factor authentication)"},
-	{"docs/deployment.md", "Settings → System events on Android"},
-	{"docs/integration-ownership.md", "Android: Settings → System events"},
-	{"docs/operations/observability.md", "`/system-events` (web) and Settings → System events"},
-	{"docs/security/data-retention-lifecycle.md", "(Settings → Data → \"Restore from bundle\", offered only on an empty `Local` profile)"},
-	{"docs/settings.md", "The Android app has the same flow (Settings → GeoPulse,"},
-}
-
-func withoutAndroidSettingsPaths(file, line string) string {
-	for _, a := range androidSettingsPaths {
-		if a.file == file {
-			line = strings.ReplaceAll(line, a.text, "")
+// writeSettingsPathsFixture adds the minimum user-doc content that
+// checkSettingsPaths requires to the shared docscheck fixture tree.
+func writeSettingsPathsFixture(t *testing.T, root string) {
+	t.Helper()
+	appendDoc := func(rel, content string) {
+		p := filepath.Join(root, filepath.FromSlash(rel))
+		existing, err := os.ReadFile(p) // #nosec G304 -- fixed fixture paths under t.TempDir()
+		if err != nil && !os.IsNotExist(err) {
+			t.Fatal(err)
+		}
+		body := string(existing)
+		if body == "" && strings.HasPrefix(rel, "docs/") {
+			body = "---\ntitle: x\n---\n\n"
+		}
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(body+content+"\n"), 0o644); err != nil {
+			t.Fatal(err)
 		}
 	}
-	return line
+
+	appendDoc("README.md", "Settings → Tracking & notifications")
+	appendDoc("docs/api-reference.md", "Settings → Account")
+	appendDoc("docs/carddav.md", "Settings → Account\nSettings → Integrations")
+	appendDoc("docs/deployment.md", "Settings → Account\nSettings → Administration\nSettings → Integrations")
+	appendDoc("docs/integration-ownership.md", strings.Join([]string{
+		"| CardDAV | Sync failure / terminal alert in Settings → Integrations |",
+		"| CalDAV | Sync failure / terminal alert in Settings → Integrations |",
+		"per subscription (URL, username, password) in Settings → Integrations.",
+		"Settings → Integrations, on the subscription (status",
+		"Settings → Integrations, on the calendar subscription",
+		"Settings → Administration",
+		"Settings → Tracking & notifications",
+		"**Settings → Integrations** for CardDAV/CalDAV subscriptions",
+	}, "\n"))
+	appendDoc("docs/mcp.md", "Settings → Account\nSettings → Privacy & security")
+	appendDoc("docs/notifications.md", "Settings → Tracking & notifications")
+	appendDoc("docs/settings.md", strings.Join([]string{
+		"Settings → Account → Passkeys",
+		"Settings → Account → Two-factor authentication",
+		"Settings → Integrations",
+		"Settings → Privacy & security",
+		"Settings → Tracking & notifications",
+	}, "\n"))
+	appendDoc("docs/operations/observability.md", "Settings → Integrations")
 }
 
-// readUserDocs returns README.md and every docs page, keyed by
-// repo-relative path. docs/changelog.md is generated for the site and its
-// entries describe past releases.
-func readUserDocs(t *testing.T) map[string]string {
-	t.Helper()
+// TestUserDocsSettingsPaths is the repository gate for TC8 (ADR 0050 §6): the
+// same check runs in the docscheck command so a docs-only PR exercises it too.
+func TestUserDocsSettingsPaths(t *testing.T) {
 	root, err := findRepoRoot()
 	if err != nil {
 		t.Fatal(err)
 	}
-	files := []string{"README.md"}
-	for _, rel := range listMarkdown(filepath.Join(root, "docs")) {
-		files = append(files, "docs/"+filepath.ToSlash(rel))
-	}
-	docs := map[string]string{}
-	for _, rel := range files {
-		if rel == "docs/changelog.md" {
-			continue
-		}
-		body, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(rel)))
-		if err != nil {
-			t.Fatal(err)
-		}
-		docs[rel] = string(body)
-	}
-	return docs
-}
-
-func TestUserDocsNameNoOldSettingsPath(t *testing.T) {
-	docs := readUserDocs(t)
-	for _, want := range []string{"README.md", "docs/settings.md", "docs/operations/observability.md"} {
-		if docs[want] == "" {
-			t.Fatalf("%s was not scanned", want)
-		}
-	}
-	for file, body := range docs {
-		for i, line := range strings.Split(body, "\n") {
-			for _, hit := range oldSettingsPathRe.FindAllString(withoutAndroidSettingsPaths(file, line), -1) {
-				t.Errorf("%s:%d: %q is not a web path any more; name its settings group (ADR 0050 §6)", file, i+1, hit)
-			}
-		}
+	if findings := checkSettingsPaths(root); len(findings) > 0 {
+		t.Fatalf("user docs settings paths:\n%s", strings.Join(findings, "\n"))
 	}
 }
 
-// TestUserDocsNameTheNewSettingsPaths stops the test above from being satisfied
-// by deleting the directions instead of correcting them.
-func TestUserDocsNameTheNewSettingsPaths(t *testing.T) {
-	docs := readUserDocs(t)
-	for _, tc := range []struct{ file, path string }{
-		{"README.md", "Tracking & notifications"},
-		{"docs/api-reference.md", "Account"},
-		{"docs/carddav.md", "Account"},
-		{"docs/carddav.md", "Integrations"},
-		{"docs/deployment.md", "Account"},
-		{"docs/deployment.md", "Administration"},
-		{"docs/deployment.md", "Integrations"},
-		{"docs/integration-ownership.md", "Administration"},
-		{"docs/integration-ownership.md", "Integrations"},
-		{"docs/integration-ownership.md", "Tracking & notifications"},
-		{"docs/mcp.md", "Account"},
-		{"docs/mcp.md", "Privacy & security"},
-		{"docs/notifications.md", "Tracking & notifications"},
-		// The page already names Settings → Account for Android, so ask for the cards.
-		{"docs/settings.md", "Account → Passkeys"},
-		{"docs/settings.md", "Account → Two-factor authentication"},
-		{"docs/settings.md", "Integrations"},
-		{"docs/settings.md", "Privacy & security"},
-		{"docs/settings.md", "Tracking & notifications"},
-	} {
-		t.Run(fmt.Sprintf("%s names %s", tc.file, tc.path), func(t *testing.T) {
-			if want := "Settings → " + tc.path; !strings.Contains(docs[tc.file], want) {
-				t.Errorf("%s does not mention %q", tc.file, want)
-			}
-		})
+func TestSettingsPathsDetectsOldPath(t *testing.T) {
+	root := fixtureTree(t)
+	write(t, root, "docs/extra.md", "---\ntitle: x\n---\n\nSettings → Notifications\n")
+	if got := strings.Join(checkSettingsPaths(root), "\n"); !strings.Contains(got, "is not a web path any more") {
+		t.Fatalf("findings %q do not reject the old Settings path", got)
+	}
+}
+
+func TestSettingsPathsDetectsMissingNewPath(t *testing.T) {
+	root := fixtureTree(t)
+	write(t, root, "docs/mcp.md", "---\ntitle: x\n---\n\n")
+	if got := strings.Join(checkSettingsPaths(root), "\n"); !strings.Contains(got, `docs/mcp.md does not mention "Settings → Account"`) {
+		t.Fatalf("findings %q do not report the missing Settings path", got)
+	}
+}
+
+func TestSettingsPathsDetectsWrongSubscriptionDirection(t *testing.T) {
+	root := fixtureTree(t)
+	p := filepath.Join(root, "docs/integration-ownership.md")
+	body, err := os.ReadFile(p) // #nosec G304 -- fixture path under t.TempDir()
+	if err != nil {
+		t.Fatal(err)
+	}
+	broken := strings.ReplaceAll(string(body), "terminal alert in Settings → Integrations", "terminal alert in Data")
+	if err := os.WriteFile(p, []byte(broken), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(checkSettingsPaths(root), "\n"); !strings.Contains(got, "CardDAV/CalDAV sync failures must name Settings → Integrations") {
+		t.Fatalf("findings %q do not report the subscription direction", got)
+	}
+}
+
+func TestSettingsPathsDetectsMissingRequiredDoc(t *testing.T) {
+	root := fixtureTree(t)
+	if err := os.Remove(filepath.Join(root, "README.md")); err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(checkSettingsPaths(root), "\n"); !strings.Contains(got, "README.md: missing from the user-doc settings-path check") {
+		t.Fatalf("findings %q do not report the missing README", got)
 	}
 }

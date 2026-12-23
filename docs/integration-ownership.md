@@ -71,8 +71,8 @@ integration in the classification registry to its <a id> on this page. -->
 
 | Integration | Who configures it | Data lives | If it is down, you see |
 |---|---|---|---|
-| [CardDAV sync](integration-ownership.html#carddav) | User (Settings) | Local contacts + remote address book | Sync failure / terminal alert in Data |
-| [CalDAV sync](integration-ownership.html#caldav) | User (Settings) | Local activities + remote calendar | Sync failure / terminal alert in Data |
+| [CardDAV sync](integration-ownership.html#carddav) | User (Settings) | Local contacts + remote address book | Sync failure / terminal alert in Settings → Integrations |
+| [CalDAV sync](integration-ownership.html#caldav) | User (Settings) | Local activities + remote calendar | Sync failure / terminal alert in Settings → Integrations |
 | [Immich](integration-ownership.html#immich) | User (Settings) | Remote; links + timeline locally | Missing enrichment / dead photo links |
 | [Address geocoding](integration-ownership.html#geocoder) | Operator (`.env`) | None (cache in memory only; off by default) | "Find coordinates" fails; the map still plots stored coordinates |
 | [Paperless](integration-ownership.html#paperless) | User (Settings) | Remote; links + cached titles locally | Links stop resolving |
@@ -102,7 +102,7 @@ integration in the classification registry to its <a id> on this page. -->
   not part of the classification registry.
 - **Optional.** Yes.
 - **Configured by.** The **user**, per subscription (URL, username, password) in
-  Data. The operator's only knob is the SSRF guard
+  Settings → Integrations. The operator's only knob is the SSRF guard
   (`CALDAV_BLOCK_PRIVATE_URLS`, shared with CalDAV). The served direction is
   enabled by the operator (`CARDDAV_ENABLED`).
 - **Ownership.** Mycorrhizal owns: importing/reconciling correctly, honoring the
@@ -119,7 +119,7 @@ integration in the classification registry to its <a id> on this page. -->
   Redirects are followed here (DAV servers legitimately redirect), and Go drops
   the Basic-auth header on a cross-host hop. Changing the subscription URL to a
   different server requires re-entering the password.
-- **Diagnosing it.** Data on the subscription (status, terminal
+- **Diagnosing it.** Settings → Integrations, on the subscription (status, terminal
   reason, last success) → fix the credential at the source and use **Sync now**.
   A subscription edit clears a terminal state. For the served direction,
   `GET /admin/diagnostics` and the CardDAV logs (`docker compose logs`).
@@ -157,7 +157,7 @@ integration in the classification registry to its <a id> on this page. -->
   Redirects are followed here (DAV servers legitimately redirect), and Go drops
   the Basic-auth header on a cross-host hop. Changing the subscription URL to a
   different server requires re-entering the password.
-- **Diagnosing it.** Data on the calendar subscription (terminal
+- **Diagnosing it.** Settings → Integrations, on the calendar subscription (terminal
   reason, last success, `calendar sync` system events), then the remote
   calendar's own health.
 - **Removing it.** Deleting the subscription deletes its event links; **imported
@@ -610,7 +610,7 @@ One sweep, then per-integration surfaces:
    integration's reachability in one pass, honoring the private-URL knobs, and
    reports per-check `ok`/`warning`/`error` — the fastest "is it them or is it
    us?" answer.
-2. **Data** for CardDAV/CalDAV subscriptions: status, terminal
+2. **Settings → Integrations** for CardDAV/CalDAV subscriptions: status, terminal
    reason, staleness, **Sync now**.
 3. **Settings → Integrations → Webhooks**: per-webhook delivery health and receipts; **Test**.
 4. **Settings → Tracking & notifications**: **Send test notification** reports the
