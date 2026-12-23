@@ -1,0 +1,274 @@
+package com.mycorrhizal.crm.feature.settings
+
+import com.mycorrhizal.crm.feature.settings.FakeSelfContactServer.Companion.ALICE_NAME
+import com.mycorrhizal.crm.feature.settings.FakeSelfContactServer.Companion.alice
+import com.mycorrhizal.crm.feature.settings.FakeSelfContactServer.Companion.bob
+import com.mycorrhizal.crm.testing.MainDispatcherRule
+import com.mycorrhizal.crm.ui.R
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+
+/** Issue #3897: Settings > Account > Your contact. TC numbers are the ticket's. */
+@OptIn(ExperimentalCoroutinesApi::class)
+class SelfContactViewModelTest {
+
+    @get:Rule
+    val mainDispatcherRule = MainDispatcherRule()
+
+    private fun test(body: suspend TestScope.() -> Unit) =
+        runTest(mainDispatcherRule.testDispatcher) { body() }
+
+    /** A view model whose first lookup has finished, unless a gate holds it. */
+    private fun TestScope.loaded(server: FakeSelfContactServer): SelfContactViewModel =
+        server.viewModel().also { advanceUntilIdle() }
+
+    private fun TestScope.clear(vm: SelfContactViewModel) {
+        vm.clear()
+        advanceUntilIdle()
+    }
+
+    private val SelfContactViewModel.state get() = uiState.value
+
+    private fun assertShowsAlice(vm: SelfContactViewModel) {
+        assertTrue(vm.state.isSet)
+        assertEquals(alice, vm.state.contact)
+    }
+
+    private fun assertNothingSet(vm: SelfContactViewModel) {
+        assertFalse(vm.state.isSet)
+        assertNull(vm.state.contact)
+    }
+
+    // --- What the row shows ----------------------------------------------------------------------
+
+    @Test
+    fun `TC1 the contact marked as me is looked up by its uid`() = test {
+        val server = FakeSelfContactServer("uid-alice", bob, alice)
+        val vm = loaded(server)
+
+        assertShowsAlice(vm)
+        assertEquals(ALICE_NAME, vm.state.contact?.displayName)
+        assertEquals(setOf(listOf("uid-alice")), server.lookups.toSet())
+        assertFalse(vm.state.isClearing)
+        assertNull(vm.state.error)
+        assertNull("nothing was cleared yet", vm.state.messageRes)
+        assertEquals("opening only reads", emptyList<String?>(), server.updates)
+    }
+
+    @Test
+    fun `TC3 without a contact marked as me nothing is set and nothing is looked up`() = test {
+        val server = FakeSelfContactServer(null, alice)
+        val vm = loaded(server)
+
+        assertNothingSet(vm)
+        assertEquals(emptyList<List<String>>(), server.lookups)
+    }
+
+    private fun TestScope.assertSetButUnknown(server: FakeSelfContactServer) {
+        val vm = loaded(server)
+
+        assertTrue("Clear must stay available", vm.state.isSet)
+        assertNull(vm.state.contact)
+        assertEquals(setOf(listOf("uid-alice")), server.lookups.toSet())
+
+        clear(vm)
+
+        assertEquals(listOf<String?>(null), server.updates)
+        assertNothingSet(vm)
+    }
+
+    @Test
+    fun `TC6 a contact the lookup does not return stays set, and can be cleared`() = test {
+        assertSetButUnknown(FakeSelfContactServer("uid-alice", bob))
+    }
+
+    @Test
+    fun `TC6 a failed lookup stays set, and can be cleared`() = test {
+        assertSetButUnknown(
+            FakeSelfContactServer("uid-alice", alice)
+                .apply { lookupError = FakeSelfContactServer.serverError() }
+        )
+    }
+
+    @Test
+    fun `TC6 a lookup without a connection stays set`() = test {
+        val server = FakeSelfContactServer("uid-alice", alice)
+            .apply { lookupError = FakeSelfContactServer.noConnection() }
+        val vm = loaded(server)
+
+        assertTrue(vm.state.isSet)
+        assertNull(vm.state.contact)
+    }
+
+    // --- The pointer changes while Settings is open ----------------------------------------------
+
+    @Test
+    fun `TC7 marking a contact on its own page shows it without a restart`() = test {
+        val server = FakeSelfContactServer(null, alice, bob)
+        val vm = loaded(server)
+        assertNothingSet(vm)
+
+        // What ContactDetailViewModel.toggleMe does.
+        server.authRepository.updateSelfContact("uid-bob")
+        advanceUntilIdle()
+
+        assertTrue(vm.state.isSet)
+        assertEquals(bob, vm.state.contact)
+        assertEquals(setOf(listOf("uid-bob")), server.lookups.toSet())
+    }
+
+    @Test
+    fun `marking someone else replaces the contact`() = test {
+        val server = FakeSelfContactServer("uid-alice", alice, bob)
+        val vm = loaded(server)
+        assertShowsAlice(vm)
+
+        server.mark("uid-bob")
+        advanceUntilIdle()
+
+        assertEquals(bob, vm.state.contact)
+    }
+
+    @Test
+    fun `the old contact is not kept when the new one cannot be found`() = test {
+        val server = FakeSelfContactServer("uid-alice", alice)
+        val vm = loaded(server)
+        assertShowsAlice(vm)
+
+        server.mark("uid-gone")
+        advanceUntilIdle()
+
+        assertTrue(vm.state.isSet)
+        assertNull(vm.state.contact)
+    }
+
+    @Test
+    fun `a lookup that failed for one contact works for the next`() = test {
+        val server = FakeSelfContactServer("uid-bob", alice, bob)
+            .apply { lookupError = FakeSelfContactServer.noConnection() }
+        val vm = loaded(server)
+        assertNull(vm.state.contact)
+
+        server.lookupError = null
+        server.mark("uid-alice")
+        advanceUntilIdle()
+
+        assertShowsAlice(vm)
+    }
+
+    @Test
+    fun `a late lookup does not bring back a contact that was unmarked meanwhile`() = test {
+        val gate = CompletableDeferred<Unit>()
+        val server = FakeSelfContactServer("uid-alice", alice)
+            .apply { lookupGates["uid-alice"] = gate }
+        val vm = loaded(server)
+        assertEquals("the lookup is under way", listOf("uid-alice"), server.lookups.single())
+
+        server.mark(null)
+        advanceUntilIdle()
+        gate.complete(Unit)
+        advanceUntilIdle()
+
+        assertNothingSet(vm)
+    }
+
+    @Test
+    fun `a late lookup does not replace the contact marked after it`() = test {
+        val gate = CompletableDeferred<Unit>()
+        val server = FakeSelfContactServer("uid-bob", alice, bob)
+            .apply { lookupGates["uid-bob"] = gate }
+        val vm = loaded(server)
+
+        server.mark("uid-alice")
+        advanceUntilIdle()
+        assertShowsAlice(vm)
+        gate.complete(Unit)
+        advanceUntilIdle()
+
+        assertShowsAlice(vm)
+    }
+
+    // --- Clear -----------------------------------------------------------------------------------
+
+    @Test
+    fun `TC4 clearing sends null and then shows nothing set`() = test {
+        val gate = CompletableDeferred<Unit>()
+        val server = FakeSelfContactServer("uid-alice", alice).apply { updateGate = gate }
+        val vm = loaded(server)
+
+        clear(vm)
+        assertTrue(vm.state.isClearing)
+        assertNull("not cleared yet", vm.state.messageRes)
+
+        gate.complete(Unit)
+        advanceUntilIdle()
+
+        assertEquals(listOf<String?>(null), server.updates)
+        assertNothingSet(vm)
+        assertFalse(vm.state.isClearing)
+        assertNull(vm.state.error)
+        assertEquals(R.string.settings_self_contact_clear_success, vm.state.messageRes)
+        // The badge on Alice reads the same session value (see the contacts feature's tests).
+        assertNull(server.session.value.selfContactVCardUid)
+    }
+
+    @Test
+    fun `TC5 a failed clear keeps the contact and shows the error`() = test {
+        val failure = FakeSelfContactServer.serverError()
+        val server = FakeSelfContactServer("uid-alice", alice).apply { updateError = failure }
+        val vm = loaded(server)
+
+        clear(vm)
+
+        assertEquals(listOf<String?>(null), server.updates)
+        assertShowsAlice(vm)
+        assertSame(failure, vm.state.error)
+        assertFalse(vm.state.isClearing)
+        assertNull(vm.state.messageRes)
+    }
+
+    @Test
+    fun `clearing again after a failure works and removes the error`() = test {
+        val failure = FakeSelfContactServer.noConnection()
+        val server = FakeSelfContactServer("uid-alice", alice).apply { updateError = failure }
+        val vm = loaded(server)
+        clear(vm)
+        assertSame(failure, vm.state.error)
+
+        server.updateError = null
+        clear(vm)
+
+        assertEquals(listOf<String?>(null, null), server.updates)
+        assertNothingSet(vm)
+        assertNull(vm.state.error)
+        assertEquals(R.string.settings_self_contact_clear_success, vm.state.messageRes)
+    }
+
+    @Test
+    fun `a second Clear while the first is in flight sends nothing`() = test {
+        val gate = CompletableDeferred<Unit>()
+        val server = FakeSelfContactServer("uid-alice", alice).apply { updateGate = gate }
+        val vm = loaded(server)
+
+        // Two taps before anything has run, then one while the request waits for its answer.
+        vm.clear()
+        vm.clear()
+        advanceUntilIdle()
+        clear(vm)
+        gate.complete(Unit)
+        advanceUntilIdle()
+
+        assertEquals(listOf<String?>(null), server.updates)
+        assertNothingSet(vm)
+    }
+}

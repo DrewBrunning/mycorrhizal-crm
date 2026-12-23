@@ -75,6 +75,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -126,17 +127,17 @@ class ContactDetailViewModelTest {
         dateFormat: String? = null,
         selfContactVCardUid: String? = null,
         enabledContactFields: List<String>? = null,
-        fieldVisibility: ContactFieldVisibility = ContactFieldVisibility()
+        fieldVisibility: ContactFieldVisibility = ContactFieldVisibility(),
+        session: Flow<SessionState> = flowOf(
+            SessionState(
+                dateFormat = dateFormat,
+                selfContactVCardUid = selfContactVCardUid,
+                enabledContactFields = enabledContactFields
+            )
+        )
     ): ContactDetailViewModel {
         coEvery { contactRepository.getDeviceLookupKey(any()) } returns null
-        every { authRepository.observeSession() } returns
-            flowOf(
-                SessionState(
-                    dateFormat = dateFormat,
-                    selfContactVCardUid = selfContactVCardUid,
-                    enabledContactFields = enabledContactFields
-                )
-            )
+        every { authRepository.observeSession() } returns session
         coEvery { fieldDefinitionRepository.list() } returns Result.success(emptyList())
         coEvery {
             fieldDefinitionRepository.contactValues(
@@ -1732,6 +1733,25 @@ class ContactDetailViewModelTest {
         advanceUntilIdle()
 
         assertEquals("u5", vm.uiState.value.selfContactVCardUid)
+    }
+
+    // Issue #3897 TC4: Settings > Account > Clear changes the session while this page is open.
+    @Test
+    fun `the self contact is gone from the open page once it is cleared in Settings`() = runTest(
+        mainDispatcherRule.testDispatcher
+    ) {
+        coEvery { contactRepository.getContact(5) } returns Result.success(
+            ContactRecordResponse(id = 5, uid = "u5", card = Card(name = Name(full = "Dana White")))
+        )
+        val session = MutableStateFlow(SessionState(selfContactVCardUid = "u5"))
+        val vm = viewModel(5, session = session)
+        advanceUntilIdle()
+        assertEquals("u5", vm.uiState.value.selfContactVCardUid)
+
+        session.update { it.copy(selfContactVCardUid = null) }
+        advanceUntilIdle()
+
+        assertNull(vm.uiState.value.selfContactVCardUid)
     }
 
     @Test

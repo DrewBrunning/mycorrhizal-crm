@@ -1463,11 +1463,13 @@ class SettingsScreenTest {
     fun `account screen has no accessibility violations and Back works`() {
         var back = 0
         val davPassword = FakeDavPasswordServer().viewModel()
+        val selfContact = FakeSelfContactServer(null).viewModel()
         setScreen(darkTheme = false) {
             AccountSettingsScreen(
                 onBack = { back++ },
                 viewModel = it,
-                davPasswordViewModel = davPassword
+                davPasswordViewModel = davPassword,
+                selfContactViewModel = selfContact
             )
         }
         composeTestRule.waitForIdle()

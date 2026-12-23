@@ -27,8 +27,11 @@ import io.mockk.mockk
 import io.mockk.slot
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -62,10 +65,14 @@ class ContactListViewModelTest {
     /** Fresh repository + ApiClient mocks and ViewModel; stubs the cache stream the VM collects
      *  on init, defaults /search to an empty (never-called-in-most-tests) result, stubs the
      *  M23 circle/tag list loads so the dropdown/picker state is deterministic, and stubs the
-     *  T90/#831 session stream with [selfContactVCardUid] (null by default — no contact marked). */
+     *  T90/#831 session stream with [selfContactVCardUid] (null by default — no contact marked),
+     *  or with [session] for a test that changes it. */
     private fun newViewModel(
         selfContactVCardUid: String? = null,
-        savedState: SavedStateHandle = SavedStateHandle()
+        savedState: SavedStateHandle = SavedStateHandle(),
+        session: Flow<SessionState> = flowOf(
+            SessionState(selfContactVCardUid = selfContactVCardUid)
+        )
     ): ListVmFixture {
         val repo = mockk<ContactRepository>()
         val apiClient = mockk<ApiClient>()
@@ -82,9 +89,7 @@ class ContactListViewModelTest {
         coEvery { apiClient.search(any(), any(), any()) } returns Result.success(SearchResult())
         coEvery { circleRepository.list() } returns Result.success(emptyList())
         coEvery { tagRepository.list() } returns Result.success(emptyList())
-        every { authRepository.observeSession() } returns flowOf(
-            SessionState(selfContactVCardUid = selfContactVCardUid)
-        )
+        every { authRepository.observeSession() } returns session
         every { appSettingsRepository.contactSortPreference() } returns flowOf(
             AppSettingsRepository.CONTACT_SORT_NAME
         )
@@ -1393,6 +1398,32 @@ class ContactListViewModelTest {
         advanceUntilIdle()
 
         assertEquals("u1", fixture.viewModel.uiState.value.selfContactVCardUid)
+    }
+
+    // Issue #3897 TC4: Settings > Account > Clear changes the session while this list is open.
+    @Test
+    fun `the self contact is gone from the open list once it is cleared in Settings`() = runTest(
+        mainDispatcherRule.testDispatcher
+    ) {
+        val session = MutableStateFlow(SessionState(selfContactVCardUid = "u1"))
+        val fixture = newViewModel(session = session)
+        coEvery {
+            fixture.contactRepository.listContacts(
+                cursor = null,
+                limit = 50,
+                search = null,
+                sort = "name",
+                order = "asc"
+            )
+        } returns
+            Result.success(page(ContactSummary(id = 1, uid = "u1", fn = "Alice")))
+        advanceUntilIdle()
+        assertEquals("u1", fixture.viewModel.uiState.value.selfContactVCardUid)
+
+        session.update { it.copy(selfContactVCardUid = null) }
+        advanceUntilIdle()
+
+        assertNull(fixture.viewModel.uiState.value.selfContactVCardUid)
     }
 
     @Test

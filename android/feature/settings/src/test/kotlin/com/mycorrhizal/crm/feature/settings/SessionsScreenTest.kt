@@ -609,6 +609,7 @@ class SessionsScreenTest {
             every { events } returns MutableStateFlow(null)
         }
         val davPassword = FakeDavPasswordServer().viewModel()
+        val selfContact = FakeSelfContactServer(null).viewModel()
         composeTestRule.setContent {
             CompositionLocalProvider(
                 LocalServerVersion provides version,
@@ -619,7 +620,8 @@ class SessionsScreenTest {
                         onBack = {},
                         onSessions = onSessions,
                         viewModel = settings,
-                        davPasswordViewModel = davPassword
+                        davPasswordViewModel = davPassword,
+                        selfContactViewModel = selfContact
                     )
                 }
             }
