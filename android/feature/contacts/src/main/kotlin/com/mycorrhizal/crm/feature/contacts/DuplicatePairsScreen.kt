@@ -54,6 +54,7 @@ import com.mycorrhizal.crm.model.network.DuplicatePair
 import com.mycorrhizal.crm.model.network.DuplicateReasons
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.EmptyState
+import com.mycorrhizal.crm.ui.components.FocusRingPlacement
 import com.mycorrhizal.crm.ui.components.RefreshableContent
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
 import com.mycorrhizal.crm.ui.components.focusRing
@@ -410,6 +411,7 @@ private fun MergeKeeperDialog(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
                             .fillMaxWidth()
+                            .focusRing(placement = FocusRingPlacement.Row)
                             .selectable(
                                 selected = keeperUid == contact.uid,
                                 onClick = { keeperUid = contact.uid.orEmpty() },

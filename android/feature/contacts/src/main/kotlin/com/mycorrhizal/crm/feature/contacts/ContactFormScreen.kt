@@ -54,6 +54,7 @@ import com.mycorrhizal.crm.ui.components.AddressGeocodeState
 import com.mycorrhizal.crm.ui.components.AutofillOutlinedTextField
 import com.mycorrhizal.crm.ui.components.DateField
 import com.mycorrhizal.crm.ui.components.EmailSpec
+import com.mycorrhizal.crm.ui.components.FocusRingPlacement
 import com.mycorrhizal.crm.ui.components.FormScaffold
 import com.mycorrhizal.crm.ui.components.LinkAwareOnlineServiceSpec
 import com.mycorrhizal.crm.ui.components.LinkSpec
@@ -340,6 +341,7 @@ fun ContactFormContent(
             modifier = Modifier
                 .fillMaxWidth()
                 .testTag("contact-ambient-toggle")
+                .focusRing(placement = FocusRingPlacement.Inside)
                 .toggleable(
                     value = state.ambient == true,
                     onValueChange = onAmbientChange,

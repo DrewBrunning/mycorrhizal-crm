@@ -69,6 +69,7 @@ import com.mycorrhizal.crm.ui.components.DropdownOption
 import com.mycorrhizal.crm.ui.components.EmptyState
 import com.mycorrhizal.crm.ui.components.ErrorState
 import com.mycorrhizal.crm.ui.components.FabListContentPadding
+import com.mycorrhizal.crm.ui.components.FocusRingPlacement
 import com.mycorrhizal.crm.ui.components.FormScaffold
 import com.mycorrhizal.crm.ui.components.LabelledDropdown
 import com.mycorrhizal.crm.ui.components.LoadingSkeleton
@@ -357,7 +358,7 @@ private fun RelationshipEdgeRow(
             .fillMaxWidth()
             .let { m ->
                 if (resolvedContactId != null) {
-                    m.clickable {
+                    m.focusRing(placement = FocusRingPlacement.Inside).clickable {
                         onNavigateToContact(
                             resolvedContactId
                         )
@@ -627,7 +628,7 @@ fun RelationshipEdgeForm(
                     )
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.selectable(
+                        modifier = Modifier.focusRing().selectable(
                             selected = !linkedMode,
                             onClick = { linkedMode = false },
                             role = Role.RadioButton
@@ -642,7 +643,7 @@ fun RelationshipEdgeForm(
                     }
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.selectable(
+                        modifier = Modifier.focusRing().selectable(
                             selected = linkedMode,
                             onClick = { linkedMode = true },
                             role = Role.RadioButton
@@ -724,6 +725,7 @@ fun RelationshipEdgeForm(
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .heightIn(min = 48.dp)
+                                            .focusRing(placement = FocusRingPlacement.Row)
                                             .clickable(
                                                 role = Role.Button
                                             ) { selectedContact = contact }

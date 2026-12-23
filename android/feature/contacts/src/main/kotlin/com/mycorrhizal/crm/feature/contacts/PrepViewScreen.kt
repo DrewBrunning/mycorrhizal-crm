@@ -58,6 +58,7 @@ import com.mycorrhizal.crm.model.util.DateFormat.display
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.AmbientExplanation
 import com.mycorrhizal.crm.ui.components.AppCard
+import com.mycorrhizal.crm.ui.components.FocusRingPlacement
 import com.mycorrhizal.crm.ui.components.LoadingSkeleton
 import com.mycorrhizal.crm.ui.components.RefreshableContent
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
@@ -506,7 +507,13 @@ private fun RelationshipRow(rel: BriefingRelationship, onOpenContact: (Int) -> U
         modifier = Modifier
             .fillMaxWidth()
             .then(
-                if (targetId != null) Modifier.clickable { onOpenContact(targetId) } else Modifier
+                if (targetId != null) {
+                    Modifier
+                        .focusRing(placement = FocusRingPlacement.Inside)
+                        .clickable { onOpenContact(targetId) }
+                } else {
+                    Modifier
+                }
             )
             .padding(horizontal = 16.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,

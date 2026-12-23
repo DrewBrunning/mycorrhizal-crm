@@ -17,7 +17,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.mycorrhizal.crm.model.network.ContactSummary
 import com.mycorrhizal.crm.ui.R
+import com.mycorrhizal.crm.ui.components.FocusRingPlacement
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
+import com.mycorrhizal.crm.ui.components.focusRing
 
 /**
  * Debounced contact-search field shared by the note and activity forms'
@@ -80,6 +82,7 @@ fun ContactSearchField(
                                 style = MaterialTheme.typography.bodyMedium,
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .focusRing(placement = FocusRingPlacement.Row)
                                     .clickable { onPick(contact) }
                                     .padding(vertical = 8.dp)
                             )

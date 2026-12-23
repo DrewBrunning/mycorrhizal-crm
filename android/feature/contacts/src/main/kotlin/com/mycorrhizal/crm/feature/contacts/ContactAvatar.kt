@@ -27,6 +27,7 @@ import com.mycorrhizal.crm.ui.LocalServerUrl
 import com.mycorrhizal.crm.ui.avatar.InitialsAvatar
 import com.mycorrhizal.crm.ui.avatar.contactInitials
 import com.mycorrhizal.crm.ui.avatar.contactInitialsFromName
+import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.resolveServerUri
 
 /**
@@ -77,7 +78,8 @@ fun ContactAvatar(
     val sized = modifier.size(size)
     Box(
         modifier = if (onClick != null) {
-            sized.clickable(onClickLabel = onClickLabel, role = Role.Button, onClick = onClick)
+            sized.focusRing(CircleShape)
+                .clickable(onClickLabel = onClickLabel, role = Role.Button, onClick = onClick)
         } else {
             sized
         },

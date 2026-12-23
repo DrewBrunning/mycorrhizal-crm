@@ -107,6 +107,7 @@ import com.mycorrhizal.crm.ui.components.BrandFab
 import com.mycorrhizal.crm.ui.components.EmptyState
 import com.mycorrhizal.crm.ui.components.ErrorState
 import com.mycorrhizal.crm.ui.components.FabListContentPadding
+import com.mycorrhizal.crm.ui.components.FocusRingPlacement
 import com.mycorrhizal.crm.ui.components.LoadingSkeleton
 import com.mycorrhizal.crm.ui.components.RefreshableContent
 import com.mycorrhizal.crm.ui.components.SavedDataBanner
@@ -712,6 +713,7 @@ fun ContactListScreenContent(
                                 style = MaterialTheme.typography.bodyLarge,
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .focusRing(placement = FocusRingPlacement.Row)
                                     .clickable {
                                         when (target) {
                                             BulkPickerTarget.CIRCLE -> pendingCircleId = id
@@ -1179,6 +1181,7 @@ private fun BulkMergePrimaryDialog(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
                             .fillMaxWidth()
+                            .focusRing()
                             .selectionIndicator(primary == id)
                             .selectable(
                                 selected = primary == id,
@@ -1242,6 +1245,7 @@ fun ContactListItem(
     Row(
         modifier = modifier
             .fillMaxWidth()
+            .focusRing(placement = FocusRingPlacement.Inside)
             .selectionIndicator(selected && selectMode)
             .combinedClickable(
                 onClick = onClick,
@@ -1442,6 +1446,7 @@ private fun SearchNotesActivitiesSection(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .focusRing(MaterialTheme.shapes.medium, FocusRingPlacement.Inside)
                         .clickable { expanded = !expanded }
                         .padding(horizontal = 16.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -1528,7 +1533,9 @@ private fun SearchEntitiesSection(entities: List<SearchEntityHit>, onOpenEntity:
                             SearchCustomFieldMatchLines(hit.customFieldMatch())
                         }
                     },
-                    modifier = Modifier.clickable { onOpenEntity(hit.id) }
+                    modifier = Modifier
+                        .focusRing(placement = FocusRingPlacement.Inside)
+                        .clickable { onOpenEntity(hit.id) }
                 )
             }
         }
@@ -1587,7 +1594,7 @@ private fun SearchActivityRow(activity: SearchActivityHit, onContactClick: (Int)
             .fillMaxWidth()
             .let {
                 if (firstContactId != null) {
-                    it.clickable {
+                    it.focusRing(placement = FocusRingPlacement.Inside).clickable {
                         onContactClick(
                             firstContactId
                         )

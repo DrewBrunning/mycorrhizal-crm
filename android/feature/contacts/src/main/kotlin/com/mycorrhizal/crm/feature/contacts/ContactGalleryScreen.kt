@@ -374,6 +374,7 @@ private fun PhotoTile(
     Box(
         modifier = Modifier
             .aspectRatio(1f)
+            .focusRing(RoundedCornerShape(8.dp))
             .clip(RoundedCornerShape(8.dp))
             .background(MaterialTheme.colorScheme.surfaceVariant)
             .clickable(onClick = onView)
@@ -474,6 +475,7 @@ private fun SensitivityDialog(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
                             .fillMaxWidth()
+                            .focusRing()
                             .selectable(
                                 selected = current == value,
                                 role = Role.RadioButton,

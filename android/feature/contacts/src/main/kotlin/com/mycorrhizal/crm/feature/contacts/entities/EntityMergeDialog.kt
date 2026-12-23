@@ -42,6 +42,7 @@ import com.mycorrhizal.crm.model.util.DateFormat
 import com.mycorrhizal.crm.network.ApiError
 import com.mycorrhizal.crm.ui.LocalDateFormat
 import com.mycorrhizal.crm.ui.R
+import com.mycorrhizal.crm.ui.components.FocusRingPlacement
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
@@ -150,6 +151,7 @@ fun EntityMergeDialog(
                         items(candidates, key = { it.id }) { candidate ->
                             Row(
                                 modifier = Modifier.fillMaxWidth()
+                                    .focusRing(placement = FocusRingPlacement.Row)
                                     .selectionIndicator(candidate.id == selectedId)
                                     .selectable(
                                         selected = candidate.id == selectedId,
@@ -214,6 +216,7 @@ fun EntityMergeDialog(
                         fillable.forEach { field ->
                             Row(
                                 modifier = Modifier.fillMaxWidth()
+                                    .focusRing(placement = FocusRingPlacement.Row)
                                     .selectionIndicator(field in fill)
                                     .toggleable(
                                         value = field in fill,
@@ -281,6 +284,7 @@ private fun KeepOption(
 ) {
     Row(
         modifier = Modifier.fillMaxWidth()
+            .focusRing(placement = FocusRingPlacement.Row)
             .selectionIndicator(selected)
             .selectable(selected = selected, role = Role.RadioButton, onClick = onSelect)
             .heightIn(min = MIN_ROW_HEIGHT)

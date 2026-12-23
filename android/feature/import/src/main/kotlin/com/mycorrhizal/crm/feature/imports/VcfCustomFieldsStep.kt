@@ -43,6 +43,7 @@ import com.mycorrhizal.crm.model.network.ImportFieldMapping
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.AppCard
 import com.mycorrhizal.crm.ui.components.DropdownOption
+import com.mycorrhizal.crm.ui.components.FocusRingPlacement
 import com.mycorrhizal.crm.ui.components.LabelledDropdown
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
 import com.mycorrhizal.crm.ui.components.focusRing
@@ -224,6 +225,7 @@ private fun ActionOption(
         verticalAlignment = Alignment.Top,
         modifier = Modifier
             .fillMaxWidth()
+            .focusRing(placement = FocusRingPlacement.Row)
             .selectable(
                 selected = selected,
                 enabled = enabled,

@@ -1,24 +1,15 @@
 package com.mycorrhizal.crm.feature.auth
 
-import androidx.compose.ui.ExperimentalComposeUiApi
-import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.InputModeManager
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.test.SemanticsMatcher
-import androidx.compose.ui.test.assertIsFocused
-import androidx.compose.ui.test.captureToImage
-import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.requestFocus
-import com.mycorrhizal.crm.testing.RingSide
-import com.mycorrhizal.crm.testing.focusRingSides
+import com.mycorrhizal.crm.testing.assertFocusRingOnAllSides
 import com.mycorrhizal.crm.ui.theme.GeneratedThemes
 import com.mycorrhizal.crm.ui.theme.MycorrhizalTheme
-import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -82,24 +73,12 @@ class LoginFocusRingTest {
         }
     }
 
-    @OptIn(ExperimentalComposeUiApi::class)
-    private fun assertRingOnAllSides(control: SemanticsMatcher) {
-        composeTestRule.runOnIdle { inputModeManager.requestInputMode(InputMode.Keyboard) }
-        val node = composeTestRule.onNode(control and hasClickAction())
-        node.requestFocus()
-        composeTestRule.waitForIdle()
-        node.assertIsFocused()
-        assertEquals(
-            "ring sides of ${control.description}",
-            RingSide.entries.toSet(),
-            focusRingSides(
-                image = composeTestRule.onRoot().captureToImage(),
-                bounds = node.fetchSemanticsNode().boundsInRoot,
-                density = composeTestRule.density,
-                color = GeneratedThemes.getValue(THEME).light.focusRing
-            )
+    private fun assertRingOnAllSides(control: SemanticsMatcher) =
+        composeTestRule.assertFocusRingOnAllSides(
+            control,
+            inputModeManager,
+            GeneratedThemes.getValue(THEME).light.focusRing
         )
-    }
 
     private companion object {
         const val THEME = "mycorrhizal"

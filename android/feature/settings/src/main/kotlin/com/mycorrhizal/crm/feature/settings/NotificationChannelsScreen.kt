@@ -400,6 +400,7 @@ private fun ChannelToggle(label: String, checked: Boolean, onCheckedChange: (Boo
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .focusRing()
             .toggleable(value = checked, onValueChange = onCheckedChange, role = Role.Switch),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically

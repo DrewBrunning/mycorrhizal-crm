@@ -48,6 +48,7 @@ import com.mycorrhizal.crm.ui.components.AccessibleIconButton
 import com.mycorrhizal.crm.ui.components.BrandFab
 import com.mycorrhizal.crm.ui.components.EmptyState
 import com.mycorrhizal.crm.ui.components.FabListContentPadding
+import com.mycorrhizal.crm.ui.components.FocusRingPlacement
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
 import com.mycorrhizal.crm.ui.components.focusRing
@@ -277,6 +278,7 @@ internal fun ServerProfileRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .focusRing(placement = FocusRingPlacement.Inside)
                 .clickable(enabled = !isBusy && !isActive) { onSelect() }
                 .padding(horizontal = 16.dp, vertical = 12.dp)
                 .testTag("server-row-${profile.id}"),

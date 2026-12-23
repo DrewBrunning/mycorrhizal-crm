@@ -27,6 +27,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mycorrhizal.crm.model.network.WebDAVItem
 import com.mycorrhizal.crm.ui.R
+import com.mycorrhizal.crm.ui.components.FocusRingPlacement
 import com.mycorrhizal.crm.ui.components.focusRing
 
 /**
@@ -83,6 +84,7 @@ fun NextcloudFilePickerDialog(
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
+                                        .focusRing(placement = FocusRingPlacement.Row)
                                         .clickable {
                                             if (isDir) {
                                                 onEnterDir(

@@ -72,6 +72,7 @@ import com.mycorrhizal.crm.ui.components.DropdownOption
 import com.mycorrhizal.crm.ui.components.EmptyState
 import com.mycorrhizal.crm.ui.components.ErrorState
 import com.mycorrhizal.crm.ui.components.FabListContentPadding
+import com.mycorrhizal.crm.ui.components.FocusRingPlacement
 import com.mycorrhizal.crm.ui.components.FormScaffold
 import com.mycorrhizal.crm.ui.components.LabelledDropdown
 import com.mycorrhizal.crm.ui.components.LoadingSkeleton
@@ -214,6 +215,7 @@ fun ContactOccasionsScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .focusRing(placement = FocusRingPlacement.Inside)
                                 .clickable {
                                     editingId = obligation.id
                                     showForm = true
@@ -581,6 +583,7 @@ private fun OccasionObligationForm(
                 modifier = Modifier
                     .fillMaxWidth()
                     // toggleable (not clickable + role) so TalkBack announces on/off.
+                    .focusRing()
                     .toggleable(
                         value = active,
                         role = Role.Switch,

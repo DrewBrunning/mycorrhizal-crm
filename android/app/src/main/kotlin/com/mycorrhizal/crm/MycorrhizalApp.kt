@@ -220,6 +220,7 @@ import com.mycorrhizal.crm.ui.LocalServerUrl
 import com.mycorrhizal.crm.ui.LocalServerVersion
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.EmptyState
+import com.mycorrhizal.crm.ui.components.FocusRingPlacement
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.selectionIndicator
@@ -1229,6 +1230,7 @@ private fun DrawerHeader(
         modifier = Modifier
             .fillMaxWidth()
             .focusProperties { canFocus = focusable }
+            .focusRing(placement = FocusRingPlacement.Inside)
             .clickable(onClickLabel = stringResource(R.string.nav_header_action), onClick = onClick)
             .padding(16.dp)
             .testTag("drawer-header")

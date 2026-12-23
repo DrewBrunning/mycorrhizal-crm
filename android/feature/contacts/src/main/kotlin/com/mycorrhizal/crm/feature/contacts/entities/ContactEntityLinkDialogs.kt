@@ -40,6 +40,7 @@ import com.mycorrhizal.crm.model.network.EntityLinkRoles
 import com.mycorrhizal.crm.model.network.EntitySensitivity
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.DropdownOption
+import com.mycorrhizal.crm.ui.components.FocusRingPlacement
 import com.mycorrhizal.crm.ui.components.LabelledDropdown
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
 import com.mycorrhizal.crm.ui.components.focusRing
@@ -194,6 +195,7 @@ internal fun ContactEntityLinkDialog(
                     Row(
                         modifier = Modifier.fillMaxWidth()
                             .heightIn(min = 48.dp)
+                            .focusRing(placement = FocusRingPlacement.Row)
                             .toggleable(
                                 value = primary,
                                 role = Role.Switch,
@@ -329,6 +331,7 @@ private fun EntityPicker(
 private fun PickRow(selected: Boolean, text: String, tag: String, onClick: () -> Unit) {
     Row(
         modifier = Modifier.fillMaxWidth()
+            .focusRing(placement = FocusRingPlacement.Row)
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
             .heightIn(min = 48.dp)
             .padding(vertical = 4.dp)

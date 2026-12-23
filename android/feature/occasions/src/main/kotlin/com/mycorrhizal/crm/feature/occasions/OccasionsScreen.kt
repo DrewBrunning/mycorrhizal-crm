@@ -63,6 +63,7 @@ import com.mycorrhizal.crm.ui.components.DiscardChangesDialog
 import com.mycorrhizal.crm.ui.components.EmptyState
 import com.mycorrhizal.crm.ui.components.ErrorState
 import com.mycorrhizal.crm.ui.components.FabListContentPadding
+import com.mycorrhizal.crm.ui.components.FocusRingPlacement
 import com.mycorrhizal.crm.ui.components.SavedDataBanner
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
@@ -282,7 +283,11 @@ private fun OccasionEventRow(
     onDelete: () -> Unit
 ) {
     Column(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onOpen).padding(vertical = 8.dp)
+        modifier = Modifier
+            .fillMaxWidth()
+            .focusRing(placement = FocusRingPlacement.Row)
+            .clickable(onClick = onOpen)
+            .padding(vertical = 8.dp)
     ) {
         Text(
             event.title,

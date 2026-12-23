@@ -30,6 +30,8 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import com.mycorrhizal.crm.model.network.SourceImportIssue
 import com.mycorrhizal.crm.ui.R
+import com.mycorrhizal.crm.ui.components.FocusRingPlacement
+import com.mycorrhizal.crm.ui.components.focusRing
 
 /**
  * Issue #2524 (web: `SourceImportLossReport.tsx`): the order categories are shown in, most
@@ -109,6 +111,7 @@ private fun LossGroupSection(group: LossGroup, tagPrefix: String) {
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         modifier = Modifier
             .fillMaxWidth()
+            .focusRing(placement = FocusRingPlacement.Row)
             .clickable(role = Role.Button) { expanded = !expanded }
             .semantics { stateDescription = stateText }
             .padding(vertical = 12.dp)
