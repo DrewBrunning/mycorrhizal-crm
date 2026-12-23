@@ -75,6 +75,8 @@ class ServerCapabilityGatingTest {
         composeTestRule.onNodeWithText("Two-factor authentication").assertDoesNotExist()
         composeTestRule.onNodeWithText("Webhooks").assertDoesNotExist()
         composeTestRule.onNodeWithText("API tokens").assertDoesNotExist()
+        // Issue #3896: a single local profile has no sessions to manage.
+        composeTestRule.onNodeWithText("Active sessions").assertDoesNotExist()
         composeTestRule.onNodeWithText("Notification channels").assertDoesNotExist()
         composeTestRule.onNodeWithText("User management").assertDoesNotExist()
         composeTestRule.onNodeWithText("System events").assertDoesNotExist()
@@ -105,7 +107,7 @@ class ServerCapabilityGatingTest {
         // Fail open: an unreachable /health never strips settings.
         listOf(
             "Two-factor authentication", "Webhooks", "API tokens", "Calendar sync", "Immich", "GeoPulse",
-            "Notification channels", "User management", "System events"
+            "Notification channels", "User management", "System events", "Active sessions"
         ).forEach { composeTestRule.onNodeWithText(it).assertExists() }
     }
 }
