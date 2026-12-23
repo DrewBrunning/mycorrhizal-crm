@@ -140,22 +140,29 @@ interface CachedCadencePolicyDao {
 }
 
 @Dao
-interface CachedLinkFieldTypeDao {
+abstract class CachedLinkFieldTypeDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun upsertAll(items: List<CachedLinkFieldType>)
+    abstract suspend fun upsertAll(items: List<CachedLinkFieldType>)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun upsert(item: CachedLinkFieldType)
+    abstract suspend fun upsert(item: CachedLinkFieldType)
 
     @Query("SELECT * FROM cached_link_field_types ORDER BY position ASC, name ASC")
-    suspend fun getAll(): List<CachedLinkFieldType>
+    abstract suspend fun getAll(): List<CachedLinkFieldType>
 
     @Query("SELECT * FROM cached_link_field_types ORDER BY position ASC, name ASC")
-    fun observeAll(): Flow<List<CachedLinkFieldType>>
+    abstract fun observeAll(): Flow<List<CachedLinkFieldType>>
 
     @Query("DELETE FROM cached_link_field_types WHERE id = :id")
-    suspend fun deleteById(id: String)
+    abstract suspend fun deleteById(id: String)
 
     @Query("DELETE FROM cached_link_field_types")
-    suspend fun deleteAll()
+    abstract suspend fun deleteAll()
+
+    /** Full-resync replacement in one transaction so observers never see an empty cache. */
+    @Transaction
+    open suspend fun replaceAll(items: List<CachedLinkFieldType>) {
+        deleteAll()
+        upsertAll(items)
+    }
 }

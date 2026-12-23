@@ -5,6 +5,7 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.mycorrhizal.crm.data.local.AppDatabase
 import com.mycorrhizal.crm.data.local.CachedLinkFieldType
+import com.mycorrhizal.crm.data.local.CachedLinkFieldTypeDao
 import com.mycorrhizal.crm.model.network.LinkFieldType
 import com.mycorrhizal.crm.model.network.LinkFieldTypeInput
 import com.mycorrhizal.crm.model.network.LinkFieldTypesResponse
@@ -14,6 +15,8 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
 import java.io.IOException
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -86,6 +89,14 @@ class LinkFieldTypeRepositoryImplTest {
         position = position
     )
 
+    private fun rows(prefix: String, count: Int) = List(count) { index ->
+        cached(
+            id = "$prefix$index",
+            name = "$prefix$index",
+            position = index
+        )
+    }
+
     @Test
     fun `list mirrors the fetched types into the cache`() = runTest {
         val fetched = listOf(
@@ -140,6 +151,36 @@ class LinkFieldTypeRepositoryImplTest {
         assertTrue(result.isSuccess)
         assertEquals(listOf("fresh"), db.cachedLinkFieldTypeDao().getAll().map { it.id })
         assertEquals(listOf("fresh"), repository.observe().first().map { it.id })
+    }
+
+    @Test
+    fun `a refresh cancelled between delete and insert leaves the cache non-empty`() = runTest {
+        val realDao = db.cachedLinkFieldTypeDao()
+        realDao.upsertAll(listOf(cached("old", name = "Old")))
+        coEvery { apiClient.listLinkFieldTypes() } returns Result.success(
+            LinkFieldTypesResponse(linkFieldTypes = listOf(type("new", name = "New")))
+        )
+        val cancelledRepository = LinkFieldTypeRepositoryImpl(
+            apiClient,
+            CancelledAfterDeleteDao(realDao)
+        )
+
+        runCatching { cancelledRepository.list() }
+
+        assertEquals(listOf("new"), realDao.getAll().map { it.id })
+    }
+
+    @Test
+    fun `replaceAll rolls back the delete when an insert fails`() = runTest {
+        val dao = db.cachedLinkFieldTypeDao()
+        dao.upsertAll(rows("old", 1))
+        db.openHelper.writableDatabase.execSQL(
+            "CREATE TEMP TRIGGER fail_insert BEFORE INSERT ON cached_link_field_types " +
+                "BEGIN SELECT RAISE(ABORT, 'insert failed'); END"
+        )
+
+        assertTrue(runCatching { dao.replaceAll(rows("new", 1)) }.isFailure)
+        assertEquals(listOf("old0"), dao.getAll().map { it.id })
     }
 
     @Test
@@ -375,4 +416,28 @@ class LinkFieldTypeRepositoryImplTest {
         assertEquals(listOf("lft-1", "lft-2"), stored.map { it.id })
         assertEquals(listOf(1, 2), stored.map { it.position })
     }
+}
+
+/**
+ * Issue #3875: simulates the page closing right after the old two-step replacement's
+ * delete. A single atomic replace bypasses [deleteAll] and commits the full list.
+ */
+private class CancelledAfterDeleteDao(private val delegate: CachedLinkFieldTypeDao) :
+    CachedLinkFieldTypeDao() {
+    override suspend fun upsertAll(items: List<CachedLinkFieldType>) = delegate.upsertAll(items)
+
+    override suspend fun upsert(item: CachedLinkFieldType) = delegate.upsert(item)
+
+    override suspend fun getAll(): List<CachedLinkFieldType> = delegate.getAll()
+
+    override fun observeAll(): Flow<List<CachedLinkFieldType>> = delegate.observeAll()
+
+    override suspend fun deleteById(id: String) = delegate.deleteById(id)
+
+    override suspend fun deleteAll() {
+        delegate.deleteAll()
+        throw CancellationException("the contact page closed")
+    }
+
+    override suspend fun replaceAll(items: List<CachedLinkFieldType>) = delegate.replaceAll(items)
 }
