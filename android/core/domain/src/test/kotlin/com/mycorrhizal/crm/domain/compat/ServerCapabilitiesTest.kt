@@ -174,6 +174,18 @@ class ServerCapabilitiesTest {
     }
 
     @Test
+    fun `TC12 the CardDAV sync scope is floored at 1_6_0`() {
+        // Issue #3900: /users/me/carddav-sync-scope first shipped in v1.6.0 (#1993, ADR 0041).
+        val feature = ServerFeature.CARDDAV_SYNC_SCOPE
+        assertEquals(v(1, 6, 0), feature.minServerVersion)
+        assertFalse(ServerCapabilities.isSupported(v(1, 5, 1), feature))
+        assertFalse(ServerCapabilities.isSupported(v(1, 5, 99), feature))
+        assertTrue(ServerCapabilities.isSupported(v(1, 6, 0), feature))
+        assertTrue(ServerCapabilities.isSupported(v(1, 10, 0), feature))
+        assertTrue(ServerCapabilities.isSupported(null, feature))
+    }
+
+    @Test
     fun `household address apply is floored at 1_10_0`() {
         // POST /households/{id}/apply-address first ships in v1.10.0 (#3851, #3853).
         val feature = ServerFeature.HOUSEHOLD_ADDRESS_APPLY
