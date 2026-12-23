@@ -3,6 +3,7 @@ package com.mycorrhizal.crm.ui
 import com.mycorrhizal.crm.model.MoshiProvider
 import java.io.File
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -142,6 +143,29 @@ class SystemStatusStringsTest {
                 web.getValue("storage.growth30d").replace("30", days),
                 android[androidName("storage.growth${days}d")]
             )
+        }
+    }
+
+    @Test
+    fun `decision texts are present in all six locales and translated`() {
+        val english = androidTexts("values")
+        val extra = mapOf(
+            "database_migrations_title" to "Database & migrations",
+            "health_facets_data_integrity" to "Data integrity check",
+            "health_job_stuck" to "Stuck",
+            "health_job_running" to "Running"
+        )
+        extra.forEach { (key, value) ->
+            assertEquals(value, english["settings_system_status_$key"])
+        }
+        listOf("values-de", "values-es", "values-fr", "values-it", "values-nl").forEach { dir ->
+            val texts = androidTexts(dir)
+            extra.keys.forEach { key ->
+                val name = "settings_system_status_$key"
+                val translated = texts[name]
+                assertTrue("$dir is missing $name", translated != null)
+                assertTrue("$dir still has English for $name", translated != english[name])
+            }
         }
     }
 

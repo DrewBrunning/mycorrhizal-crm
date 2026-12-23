@@ -31,6 +31,7 @@ import com.mycorrhizal.crm.feature.settings.FakeSystemStatusServer.Companion.wit
 import com.mycorrhizal.crm.feature.settings.FakeSystemStatusServer.Companion.withJobs
 import com.mycorrhizal.crm.feature.settings.FakeSystemStatusServer.Companion.withStorage
 import com.mycorrhizal.crm.model.network.BuildInfo
+import com.mycorrhizal.crm.model.network.DirectoryUsage
 import com.mycorrhizal.crm.model.network.HealthCheckDetail
 import com.mycorrhizal.crm.model.network.SystemStatusConfig
 import com.mycorrhizal.crm.model.network.SystemStatusConfigValidation
@@ -262,6 +263,20 @@ class SystemStatusScreenTest {
     }
 
     @Test
+    fun `the sixth data integrity check is shown when present and omitted when absent`() {
+        // Issue #3903 decision: data_integrity is the sixth check; an older server omits it.
+        show(
+            healthy.withHealth {
+                copy(dataIntegrity = HealthCheckDetail("ok", null))
+            }
+        )
+        assertRow("health", "Data integrity check", "OK")
+
+        show(healthy.withHealth { copy(dataIntegrity = null) })
+        assertNotIn("health", "Data integrity check")
+    }
+
+    @Test
     fun `TC5 the reason of an unhealthy check and the name of a stuck job are shown`() {
         show(
             healthy.withHealth {
@@ -282,11 +297,13 @@ class SystemStatusScreenTest {
         show(healthy.withJobs(idle, job("backup", locked = true, stuck = true)))
         val stuck = textIn("health")
         assertTrue(stuck, "backup" in stuck)
+        assertRow("health", "backup", "Stuck")
 
         // This one has never finished a run.
         show(healthy.withJobs(idle, job("backup", locked = true)))
         val locked = textIn("health")
         assertTrue(locked, "backup" in locked)
+        assertRow("health", "backup", "Running")
 
         assertNotEquals("stuck and locked read the same", stuck, locked)
         assertNotIn("health", "reminders")
@@ -479,6 +496,21 @@ class SystemStatusScreenTest {
     }
 
     @Test
+    fun `storage directories show path, size, file count and the truncated marker`() {
+        show(
+            healthy.withStorage {
+                copy(
+                    directories = listOf(
+                        DirectoryUsage("/data/photos", 1536, 12, truncated = true)
+                    )
+                )
+            }
+        )
+
+        assertIn("storage", "/data/photos", "1.5 KB", "12", "approx.")
+    }
+
+    @Test
     fun `a warning and a critical threshold are named in words with the percentage`() {
         show(healthy.withStorage { copy(threshold = "warning", usagePercent = 78) })
         assertIn("storage", "Warning: 78% of storage used")
@@ -576,6 +608,27 @@ class SystemStatusScreenTest {
 
         assertIn("update", "Update available: 1.11.0")
         assertShown("Update available: 1.11.0")
+    }
+
+    @Test
+    fun `the update section is hidden when the check is off or the latest version is unknown`() {
+        listOf(
+            healthy.update.copy(enabled = false),
+            healthy.update.copy(enabled = true, latest = null),
+            healthy.update.copy(enabled = true, latest = "")
+        ).forEach { update ->
+            show(healthy.copy(update = update))
+            assertNotIn(null, "Update check")
+        }
+    }
+
+    @Test
+    fun `the update section says when the app is on the latest release`() {
+        listOf(false, null).forEach { available ->
+            show(healthy.copy(update = outdated.update.copy(updateAvailable = available)))
+            assertIn("update", "Update check", "You are running the latest release.")
+            assertNotIn(null, "Update available")
+        }
     }
 
     @Test
@@ -784,7 +837,7 @@ class SystemStatusScreenTest {
         val SECTIONS = listOf(
             "Health checks",
             "Version & uptime",
-            "Database",
+            "Database & migrations",
             "Storage",
             "Configuration",
             "Update check"

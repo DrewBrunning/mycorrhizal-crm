@@ -87,6 +87,7 @@ import com.mycorrhizal.crm.data.repository.ServerCompatibilityRepositoryImpl
 import com.mycorrhizal.crm.data.repository.SessionsRepositoryImpl
 import com.mycorrhizal.crm.data.repository.ShareGrantRepositoryImpl
 import com.mycorrhizal.crm.data.repository.SystemEventRepositoryImpl
+import com.mycorrhizal.crm.data.repository.SystemStatusRepositoryImpl
 import com.mycorrhizal.crm.data.repository.TagRepositoryImpl
 import com.mycorrhizal.crm.data.repository.TrackingSettingsRepositoryImpl
 import com.mycorrhizal.crm.data.repository.TrashRepositoryImpl
@@ -160,6 +161,7 @@ import com.mycorrhizal.crm.domain.repository.ServerCompatibilityRepository
 import com.mycorrhizal.crm.domain.repository.SessionsRepository
 import com.mycorrhizal.crm.domain.repository.ShareGrantRepository
 import com.mycorrhizal.crm.domain.repository.SystemEventRepository
+import com.mycorrhizal.crm.domain.repository.SystemStatusRepository
 import com.mycorrhizal.crm.domain.repository.TagRepository
 import com.mycorrhizal.crm.domain.repository.TrackingSettingsRepository
 import com.mycorrhizal.crm.domain.repository.TrashRepository
@@ -538,6 +540,12 @@ abstract class DataBindsModule {
     @Binds
     @Singleton
     abstract fun bindSystemEventRepository(impl: SystemEventRepositoryImpl): SystemEventRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindSystemStatusRepository(
+        impl: SystemStatusRepositoryImpl
+    ): SystemStatusRepository
 
     @Binds
     @Singleton

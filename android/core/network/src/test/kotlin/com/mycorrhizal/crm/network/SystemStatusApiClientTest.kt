@@ -23,6 +23,7 @@ import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -168,6 +169,20 @@ class SystemStatusApiClientTest {
     }
 
     @Test
+    fun `the sixth data-integrity check is parsed when present and null when absent`() =
+        runBlocking {
+            // Issue #3903 decision: the server counts data_integrity in the overall roll-up, so
+            // the client must carry the optional sixth facet without requiring older servers to send it.
+            answer(FULL_JSON)
+            assertEquals(
+                HealthCheckDetail("ok", null),
+                client.getSystemStatus().getOrThrow().health.dataIntegrity
+            )
+            answer(MINIMAL_JSON)
+            assertNull(client.getSystemStatus().getOrThrow().health.dataIntegrity)
+        }
+
+    @Test
     fun `sizes above 2 to the 31 and a shrinking database keep their value`() = runBlocking {
         answer(
             MINIMAL_JSON
@@ -266,6 +281,7 @@ class SystemStatusApiClientTest {
                 database = HealthCheckDetail("ok", "r-database"),
                 migrations = HealthCheckDetail("degraded", "r-migrations"),
                 integrityCheck = HealthCheckDetail("unhealthy", "r-integrity"),
+                dataIntegrity = HealthCheckDetail("ok", null),
                 restoreDrill = HealthCheckDetail("not_configured", "r-restore"),
                 backgroundJobs = BackgroundJobsCheck(
                     status = "degraded",

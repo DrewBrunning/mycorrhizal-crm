@@ -182,6 +182,7 @@ import com.mycorrhizal.crm.feature.settings.ServersScreen
 import com.mycorrhizal.crm.feature.settings.SessionsScreen
 import com.mycorrhizal.crm.feature.settings.SettingsRoutes
 import com.mycorrhizal.crm.feature.settings.SettingsScreen
+import com.mycorrhizal.crm.feature.settings.SystemStatusScreen
 import com.mycorrhizal.crm.feature.settings.ThirdPartyLicensesScreen
 import com.mycorrhizal.crm.feature.settings.TrackingSettingsScreen
 import com.mycorrhizal.crm.feature.settings.TwoFactorScreen
@@ -2223,7 +2224,9 @@ private fun AppNavGraph(
                 // Issue #348: admin user management.
                 onManageUsers = { navController.navigate("admin/users") },
                 // Issue #424: the operational-event timeline.
-                onSystemEvents = { navController.navigate("admin/system-events") }
+                onSystemEvents = { navController.navigate("admin/system-events") },
+                // Issue #3903: the instance-wide operational snapshot.
+                onSystemStatus = { navController.navigate(SettingsRoutes.SYSTEM_STATUS) }
             )
         }
         composable(SettingsRoutes.ABOUT) {
@@ -2280,6 +2283,14 @@ private fun AppNavGraph(
         // instance-wide — the route lives outside the drawer set.
         composable("admin/system-events") {
             SystemEventsScreen(
+                onBack = { navController.popBackStack() }
+            )
+        }
+        // Issue #3903: the instance-wide operational snapshot (web's /system-status),
+        // reached from Settings > Administration (admin-only). Admin-only and instance-wide,
+        // so the route lives outside the drawer set.
+        composable(SettingsRoutes.SYSTEM_STATUS) {
+            SystemStatusScreen(
                 onBack = { navController.popBackStack() }
             )
         }
