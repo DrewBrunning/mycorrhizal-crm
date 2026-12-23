@@ -4380,4 +4380,10 @@
         <item quantity="many">%1$d autres sessions révoquées</item>
         <item quantity="other">%1$d autres sessions révoquées</item>
     </plurals>
+
+    <!-- Settings: Your contact (issue #3897) -->
+    <string name="settings_self_contact_title">Votre contact</string>
+    <string name="settings_self_contact_clear_success">Votre contact a été effacé.</string>
+    <string name="settings_self_contact_none">Non défini</string>
+    <string name="settings_self_contact_hint">Ouvrez un contact et choisissez « C\'est moi ».</string>
 </resources>

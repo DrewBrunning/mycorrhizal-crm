@@ -357,7 +357,7 @@ The navigation drawer (and, at Medium/Expanded widths, the rail) is built from o
   At Medium/Expanded the rail renders the People group plus **More** (issue #1776); More is selected while the current
   route lives in one of the groups behind it.
 - **Unassigned notes** lists only notes that have no contact, so it is named for that set; **New note** creates one.
-- **Settings** is a short index of groups, each a sub-screen: **Account** (session, Servers, Change password,
+- **Settings** is a short index of groups, each a sub-screen: **Account** (Your contact, session, Servers, Change password,
   Two-factor authentication, Passkeys, Active sessions, CardDAV/CalDAV password, API tokens), **Appearance** (language, date format, theme), **Privacy &
   security** (App lock, Block screenshots), **Contacts & fields**, **Tracking & notifications**, **Integrations**,
   **Administration** (admin accounts only), **About**, and **Log out**. **App lock** is one switch: turning it on
@@ -376,6 +376,10 @@ The navigation drawer (and, at Medium/Expanded widths, the rail) is built from o
   revoked under **Settings → Privacy & security → Enrolled devices**
   ([#4021](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4021)). API-token sign-ins and the on-device server
   do not show the row.
+- **Settings → Account → Your contact** shows the contact marked as you (the one with the **You** badge on its
+  contact page) and opens that contact when tapped; **Clear** removes the mark. With nothing marked it shows
+  **Not set** and points to the contact page's **This is me** action, which stays the place to choose a contact.
+  The row appears on every server, including the on-device server.
 
 ## Design system
 

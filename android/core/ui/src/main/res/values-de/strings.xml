@@ -4232,4 +4232,10 @@
         <item quantity="one">%1$d andere Sitzung widerrufen</item>
         <item quantity="other">%1$d andere Sitzungen widerrufen</item>
     </plurals>
+
+    <!-- Settings: Your contact (issue #3897) -->
+    <string name="settings_self_contact_title">Ihr eigener Kontakt</string>
+    <string name="settings_self_contact_clear_success">Eigener Kontakt entfernt.</string>
+    <string name="settings_self_contact_none">Nicht festgelegt</string>
+    <string name="settings_self_contact_hint">Öffnen Sie einen Kontakt und wählen Sie „Das bin ich“.</string>
 </resources>

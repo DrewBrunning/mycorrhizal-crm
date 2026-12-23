@@ -66,6 +66,25 @@ class SelfContactViewModelTest {
     }
 
     @Test
+    fun `the lookup is marked loading until it answers`() = test {
+        val gate = CompletableDeferred<Unit>()
+        val server = FakeSelfContactServer("uid-alice", alice)
+            .apply { lookupGates["uid-alice"] = gate }
+        val vm = server.viewModel()
+        advanceUntilIdle()
+
+        assertTrue(vm.state.isSet)
+        assertNull("not resolved yet", vm.state.contact)
+        assertTrue(vm.state.isLoading)
+
+        gate.complete(Unit)
+        advanceUntilIdle()
+
+        assertShowsAlice(vm)
+        assertFalse(vm.state.isLoading)
+    }
+
+    @Test
     fun `TC3 without a contact marked as me nothing is set and nothing is looked up`() = test {
         val server = FakeSelfContactServer(null, alice)
         val vm = loaded(server)

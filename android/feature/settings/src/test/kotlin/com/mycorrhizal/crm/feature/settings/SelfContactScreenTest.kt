@@ -161,6 +161,7 @@ class SelfContactScreenTest {
         show(server)
 
         assertShown(NOT_SET)
+        assertNotShown(HINT)
         clear.assertIsDisplayed().assertIsEnabled()
         assertNotTappable(NOT_SET)
 
@@ -179,6 +180,23 @@ class SelfContactScreenTest {
         FakeSelfContactServer("uid-alice", alice)
             .apply { lookupError = FakeSelfContactServer.serverError() }
     )
+
+    @Test
+    fun `while the contact is looked up the row shows neither Not set nor the hint`() {
+        val gate = CompletableDeferred<Unit>()
+        val server = FakeSelfContactServer("uid-alice", alice)
+            .apply { lookupGates["uid-alice"] = gate }
+        show(server)
+
+        assertShown(TITLE)
+        assertNotShown(NOT_SET)
+        assertNotShown(HINT)
+
+        composeTestRule.runOnIdle { gate.complete(Unit) }
+        composeTestRule.waitForIdle()
+
+        link(ALICE_NAME).assertIsDisplayed()
+    }
 
     @Test
     fun `a contact without a name still opens and clears`() {
@@ -281,13 +299,11 @@ class SelfContactScreenTest {
         assertNothingSet()
     }
 
-    /** The ticket has both an error text of its own and the app's usual one; either will do. */
+    /** A failed Clear shows the app's usual localized error, not web's saveError or raw text. */
     private fun assertClearFailed(usualText: String) {
         link(ALICE_NAME).assertIsDisplayed()
         clear.assertIsEnabled()
-        composeTestRule.onNode(
-            hasText(SAVE_ERROR, substring = true) or hasText(usualText, substring = true)
-        ).assertIsDisplayed()
+        assertShown(usualText)
         assertNotShown(FakeSelfContactServer.RAW_SERVER_TEXT)
         assertNotShown(CLEARED)
     }
@@ -444,6 +460,5 @@ class SelfContactScreenTest {
         const val HINT = "Open a contact and choose This is me."
         const val CLEAR = "Clear"
         const val CLEARED = "Self contact cleared."
-        const val SAVE_ERROR = "Couldn't update your self contact."
     }
 }

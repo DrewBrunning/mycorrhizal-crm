@@ -4022,4 +4022,10 @@
         <item quantity="one">%1$d andere sessie ingetrokken</item>
         <item quantity="other">%1$d andere sessies ingetrokken</item>
     </plurals>
+
+    <!-- Settings: Your contact (issue #3897) -->
+    <string name="settings_self_contact_title">Jouw contact</string>
+    <string name="settings_self_contact_clear_success">Eigen contact gewist.</string>
+    <string name="settings_self_contact_none">Niet ingesteld</string>
+    <string name="settings_self_contact_hint">Open een contact en kies ‘Dit ben ik’.</string>
 </resources>

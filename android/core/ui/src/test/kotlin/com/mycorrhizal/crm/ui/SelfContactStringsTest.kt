@@ -7,17 +7,18 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Issue #3897: the "Your contact" texts. Four are the web app's `settings.selfContact.*`, word for
+ * Issue #3897: the "Your contact" texts. Two are the web app's `settings.selfContact.*`, word for
  * word in every locale, read from the web's own files. "Not set" and the hint are new: the hint has
  * to name the action exactly as that locale's contact page labels it (`contact_mark_as_me`).
+ *
+ * Web's `saveSuccess` and `saveError` have no Android surface (settled in the PR discussion for
+ * #3897): this row never sets a contact, and a failed Clear shows the app's usual localized error.
  */
 class SelfContactStringsTest {
 
     private val webKeys = mapOf(
         "settings_self_contact_title" to "title",
-        "settings_self_contact_save_success" to "saveSuccess",
-        "settings_self_contact_clear_success" to "clearSuccess",
-        "settings_self_contact_save_error" to "saveError"
+        "settings_self_contact_clear_success" to "clearSuccess"
     )
 
     private fun webTexts(locale: String): Map<String, String> {

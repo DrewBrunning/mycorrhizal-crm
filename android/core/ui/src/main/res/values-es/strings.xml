@@ -4378,4 +4378,10 @@
         <item quantity="many">%1$d otras sesiones revocadas</item>
         <item quantity="other">%1$d otras sesiones revocadas</item>
     </plurals>
+
+    <!-- Settings: Your contact (issue #3897) -->
+    <string name="settings_self_contact_title">Tu contacto</string>
+    <string name="settings_self_contact_clear_success">Tu contacto se borró.</string>
+    <string name="settings_self_contact_none">No definido</string>
+    <string name="settings_self_contact_hint">Abre un contacto y elige «Este soy yo».</string>
 </resources>

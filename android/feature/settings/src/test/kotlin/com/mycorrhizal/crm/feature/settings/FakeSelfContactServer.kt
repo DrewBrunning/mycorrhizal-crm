@@ -20,7 +20,8 @@ import kotlinx.coroutines.flow.update
  *
  * Every other repository call fails the test. That matters for `fetchCurrentUser()`: the server
  * answers GET /users/me for an account without a self contact by creating a new one
- * (`EnsureSelfContact` in backend/services/user_service.go), which would undo a Clear.
+ * (`EnsureSelfContact` in backend/services/user_service.go), which would undo a Clear until the
+ * server fix in #3987 lands.
  */
 internal class FakeSelfContactServer(selfUid: String?, vararg contacts: ContactSummary) {
 
