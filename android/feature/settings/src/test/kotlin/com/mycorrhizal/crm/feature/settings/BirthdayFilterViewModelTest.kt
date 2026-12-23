@@ -399,6 +399,26 @@ class BirthdayFilterViewModelTest {
     }
 
     @Test
+    fun `a mode change or tick is ignored while a save is in flight`() = test {
+        val gate = CompletableDeferred<Unit>()
+        val server = FakeBirthdayFilterServer(include(family)).apply { saveGate = gate }
+        val vm = opened(server)
+        vm.toggle(friends)
+
+        save(vm)
+        // The gate is still closed, so the save is in flight.
+        vm.setMode("all")
+        vm.toggle(work)
+
+        assertEquals("include", vm.state.mode)
+        assertEquals(setOf(family.id, friends.id), vm.state.selectedIds)
+        gate.complete(Unit)
+        advanceUntilIdle()
+
+        assertSent(server, include(family, friends))
+    }
+
+    @Test
     fun `a second tap on Save sends nothing`() = test {
         val gate = CompletableDeferred<Unit>()
         val server = FakeBirthdayFilterServer(include(family)).apply { saveGate = gate }
@@ -421,6 +441,28 @@ class BirthdayFilterViewModelTest {
     // --- Saved filters the screen cannot fully show ----------------------------------------------
 
     private val deletedCircle = Circle(id = "c0-deleted", name = "Deleted")
+
+    @Test
+    fun `loading drops a saved circle that no longer exists without counting as a change`() = test {
+        val server = FakeBirthdayFilterServer(include(deletedCircle, family))
+        val vm = opened(server)
+
+        assertShows(vm, include(family))
+        assertCannotSave(vm, server)
+    }
+
+    @Test
+    fun `switching only the mode does not send a saved circle that no longer exists`() = test {
+        val server = FakeBirthdayFilterServer(include(deletedCircle, family))
+        val vm = opened(server)
+
+        vm.setMode("exclude")
+        assertTrue(vm.state.canSave)
+        save(vm)
+
+        assertSent(server, exclude(family))
+        assertNull(vm.state.saveError)
+    }
 
     @Test
     fun `a saved circle that no longer exists is not sent with the next change`() = test {

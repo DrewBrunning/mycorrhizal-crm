@@ -20,6 +20,11 @@ DELETE /account | ALLOW exists since v1.0.0 (ADR 0020, #972), the supported serv
 GET /mcp-calls | FEATURE MCP_CALLS
 GET /mcp-calls/{} | FEATURE MCP_CALLS
 
+# v1.9.0 birthday filter (#3441, Android #3899): the Tracking & notifications row is hidden
+# below 1.9.0.
+GET /users/me/birthday-filter | FEATURE BIRTHDAY_FILTER
+PUT /users/me/birthday-filter | FEATURE BIRTHDAY_FILTER
+
 # v1.5.1 CardDAV/CalDAV account-password policy (#2010, Android #3895): the Account switch is
 # hidden below 1.5.1 and on the embedded server.
 PATCH /users/dav-password-policy | FEATURE DAV_PASSWORD_POLICY

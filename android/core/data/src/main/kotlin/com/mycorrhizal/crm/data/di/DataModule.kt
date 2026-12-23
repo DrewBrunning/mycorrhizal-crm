@@ -37,6 +37,7 @@ import com.mycorrhizal.crm.data.repository.AppSettingsRepositoryImpl
 import com.mycorrhizal.crm.data.repository.AttachmentRepositoryImpl
 import com.mycorrhizal.crm.data.repository.AuditRepositoryImpl
 import com.mycorrhizal.crm.data.repository.AuthRepositoryImpl
+import com.mycorrhizal.crm.data.repository.BirthdayFilterRepositoryImpl
 import com.mycorrhizal.crm.data.repository.BulkOperationRepositoryImpl
 import com.mycorrhizal.crm.data.repository.CadencePolicyRepositoryImpl
 import com.mycorrhizal.crm.data.repository.CalendarSubscriptionRepositoryImpl
@@ -105,6 +106,7 @@ import com.mycorrhizal.crm.domain.repository.AppSettingsRepository
 import com.mycorrhizal.crm.domain.repository.AttachmentRepository
 import com.mycorrhizal.crm.domain.repository.AuditRepository
 import com.mycorrhizal.crm.domain.repository.AuthRepository
+import com.mycorrhizal.crm.domain.repository.BirthdayFilterRepository
 import com.mycorrhizal.crm.domain.repository.BulkOperationRepository
 import com.mycorrhizal.crm.domain.repository.CadencePolicyRepository
 import com.mycorrhizal.crm.domain.repository.CalendarSubscriptionRepository
@@ -552,6 +554,12 @@ abstract class DataBindsModule {
     @Binds
     @Singleton
     abstract fun bindCircleRepository(impl: CircleRepositoryImpl): CircleRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindBirthdayFilterRepository(
+        impl: BirthdayFilterRepositoryImpl
+    ): BirthdayFilterRepository
 
     @Binds
     @Singleton

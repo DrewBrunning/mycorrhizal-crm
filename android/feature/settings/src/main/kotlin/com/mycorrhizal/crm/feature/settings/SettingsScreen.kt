@@ -59,6 +59,7 @@ object SettingsRoutes {
     const val DEVICE_GRANTS = "settings/privacy/device-grants"
     const val CONTACTS_FIELDS = "settings/contacts-fields"
     const val TRACKING = "settings/tracking"
+    const val BIRTHDAY_FILTER = "settings/birthday-filter"
     const val INTEGRATIONS = "settings/integrations"
     const val ADMINISTRATION = "settings/administration"
     const val ABOUT = "settings/about"
@@ -84,6 +85,7 @@ internal data class SettingsGating(
     val assistantActivitySupported: Boolean,
     val calendarSyncSupported: Boolean,
     val notificationChannelsSupported: Boolean,
+    val birthdayFilterSupported: Boolean,
     val integrationsSupported: Boolean
 ) {
     /** The Integrations group has at least one row on this deployment. */
@@ -136,6 +138,12 @@ internal fun rememberSettingsGating(): SettingsGating {
             ServerCapabilities.isSupported(serverVersion, ServerFeature.MCP_CALLS),
         calendarSyncSupported = capabilities.supports(ServerCapability.CALENDAR),
         notificationChannelsSupported = capabilities.supports(ServerCapability.PUSH),
+        // Issue #3899: the birthday filter endpoints first shipped in v1.9.0; the on-device
+        // server serves them too, so only the version floors this row.
+        birthdayFilterSupported = ServerCapabilities.isSupported(
+            serverVersion,
+            ServerFeature.BIRTHDAY_FILTER
+        ),
         // Issue #1367 / ADR 0028 Decision 2 amendment: the embedded (on-device) server is storage
         // only, so the outbound file/photo integrations are absent there. They have no capability
         // token of their own (a token would make an older remote server that predates it look like

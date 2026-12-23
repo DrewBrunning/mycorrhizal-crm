@@ -133,9 +133,11 @@ not attempted at all:
   in the import review (`IMPORT_ROW_DATE_EDITS`, issue #2720: a `v1.7.x` server
   ignores the `birthday`/`anniversary` fields of a row edit) first ship in
   `v1.8.0`, so their floor is `v1.8.0` and the date rows are hidden against a
-  `v1.7.x` server. Three capabilities first ship in `v1.9.0`. The MCP call
-  history (`MCP_CALLS`, issue #3354) and the Markdown contact export
-  (`MARKDOWN_EXPORT`, issue #3358) are hidden against a `v1.8.x` server. The
+  `v1.7.x` server. Four capabilities first ship in `v1.9.0`. The MCP call
+  history (`MCP_CALLS`, issue #3354), the Markdown contact export
+  (`MARKDOWN_EXPORT`, issue #3358) and the birthday filter
+  (`BIRTHDAY_FILTER`, issue #3899: `GET`/`PUT /users/me/birthday-filter`) are
+  hidden against a `v1.8.x` server. The
   custom-field lifecycle (`CUSTOM_FIELD_LIFECYCLE`, ADR 0046) changes wording
   instead: the same `DELETE /field-definitions/{id}` retires a field on
   `v1.9.0` but hard-deletes it and every saved value on `v1.8.x`, so against a

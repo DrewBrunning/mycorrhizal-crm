@@ -96,7 +96,7 @@ See [Notifications](notifications.html) for what each channel needs, how they di
 - **Only selected circles**: pick the **Included circles**;
 - **All contacts except selected circles**: pick the **Excluded circles**, for example to leave out a large work circle.
 
-Choose **Save birthday filter**. The filter applies to the dashboard's **Upcoming Birthdays**, the daily reminder email and the `birthday.occurred` webhook. It also applies to the Android app's dashboard and birthday notifications, which come from the server; the setting itself is changed on the web. Contacts that are left out keep their birthday and age on their card; they are only not listed or reminded about.
+Choose **Save birthday filter**. The filter applies to the dashboard's **Upcoming Birthdays**, the daily reminder email and the `birthday.occurred` webhook. It also applies to the Android app's dashboard and birthday notifications, which come from the server; on servers from `v1.9.0` (and on the on-device server) change it in **Settings → Tracking & notifications → Birthday reminders**. Contacts that are left out keep their birthday and age on their card; they are only not listed or reminded about.
 
 ## API tokens
 

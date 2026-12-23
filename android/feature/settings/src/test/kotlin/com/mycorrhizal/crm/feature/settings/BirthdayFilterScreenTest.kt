@@ -90,8 +90,8 @@ class BirthdayFilterScreenTest {
         composeTestRule.waitForIdle()
     }
 
-    /** Of the three modes, only [label] is the chosen one. */
-    private fun assertMode(label: String) = listOf(ALL, INCLUDE, EXCLUDE).forEach {
+    /** Of the three modes, only [label] is the chosen one; null means none is. */
+    private fun assertMode(label: String?) = listOf(ALL, INCLUDE, EXCLUDE).forEach {
         val chosen = (isSelected() and hasText(it)) or
             (isDropDown and hasContentDescriptionExactly("$MODE_LABEL, $it"))
         composeTestRule.onAllNodes(chosen).assertCountEquals(if (it == label) 1 else 0)
@@ -113,7 +113,9 @@ class BirthdayFilterScreenTest {
 
     private fun assertNoCircles() {
         composeTestRule.onAllNodes(isToggleable()).assertCountEquals(0)
-        listOf(INCLUDED, EXCLUDED, "Family", "Friends", "Work").forEach { assertNotShown(it) }
+        listOf(INCLUDED, EXCLUDED, NO_CIRCLES, "Family", "Friends", "Work").forEach {
+            assertNotShown(it)
+        }
     }
 
     /** Neither a mode, a circle nor Save can be used. */
@@ -171,6 +173,20 @@ class BirthdayFilterScreenTest {
     }
 
     @Test
+    fun `an unknown mode shows none selected and all contacts can still be chosen`() {
+        val server = FakeBirthdayFilterServer(BirthdayFilter("favorites", listOf(family.id)))
+        show(server)
+
+        assertMode(null)
+        save.assertIsNotEnabled()
+
+        pickMode(ALL)
+        assertMode(ALL)
+        save.assertIsEnabled().performClick()
+        assertEquals(FakeBirthdayFilterServer.ALL, server.filter)
+    }
+
+    @Test
     fun `TC2 two ticked circles are saved and are still there after reopening`() {
         val server = FakeBirthdayFilterServer()
         var viewModel by mutableStateOf(server.viewModel())
@@ -223,8 +239,11 @@ class BirthdayFilterScreenTest {
         show(server)
 
         pickMode(INCLUDE)
-
         composeTestRule.onAllNodes(isToggleable()).assertCountEquals(0)
+        assertShown(NO_CIRCLES)
+        save.assertIsNotEnabled().performClick()
+        pickMode(EXCLUDE)
+        assertShown(NO_CIRCLES)
         save.assertIsNotEnabled().performClick()
         assertEquals(emptyList<BirthdayFilter>(), server.saves)
     }
@@ -293,6 +312,25 @@ class BirthdayFilterScreenTest {
 
         assertEquals(1, server.saves.size)
         assertShown(SUCCESS)
+    }
+
+    @Test
+    fun `the mode and circles are disabled while a save is in flight`() {
+        val gate = CompletableDeferred<Unit>()
+        val server = FakeBirthdayFilterServer(include(family)).apply { saveGate = gate }
+        show(server)
+        circle("Work").performClick()
+
+        save.performClick()
+        composeTestRule.waitForIdle()
+        assertNothingToEdit()
+
+        gate.complete(Unit)
+        composeTestRule.waitForIdle()
+
+        assertEquals(1, server.saves.size)
+        circle("Family").assertIsEnabled()
+        circle("Work").assertIsOn().assertIsEnabled()
     }
 
     @Test
@@ -439,6 +477,7 @@ class BirthdayFilterScreenTest {
         const val EXCLUDE = "All contacts except selected circles"
         const val INCLUDED = "Included circles"
         const val EXCLUDED = "Excluded circles"
+        const val NO_CIRCLES = "No circles yet"
         const val SAVE = "Save birthday filter"
         const val SUCCESS = "Birthday filter saved."
         const val NO_CONNECTION = "Couldn't reach the server"

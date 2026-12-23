@@ -1,0 +1,1 @@
+- **Choose whose birthdays are reminded from Android Settings** ([#3899](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3899)): Settings → Tracking & notifications can list and remind about everyone, only selected circles, or everyone except selected circles.

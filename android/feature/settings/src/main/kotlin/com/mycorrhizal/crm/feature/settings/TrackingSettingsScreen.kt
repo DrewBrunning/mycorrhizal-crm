@@ -54,6 +54,7 @@ private fun openAppSettings(context: android.content.Context) {
 fun TrackingSettingsScreen(
     onBack: () -> Unit,
     onNotificationChannels: () -> Unit = {},
+    onBirthdayFilter: () -> Unit = {},
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -117,6 +118,7 @@ fun TrackingSettingsScreen(
             onNotificationsChange = viewModel::setNotificationsEnabled,
             onIncludeUnknownChange = viewModel::setIncludeUnknownNumbers,
             onNotificationChannels = onNotificationChannels,
+            onBirthdayFilter = onBirthdayFilter,
             onPermissionDialogDismiss = viewModel::onPermissionDialogDismiss,
             onPermissionDialogRetry = viewModel::onPermissionDialogRetry,
             onPermissionDialogOpenSettings = {
@@ -138,6 +140,7 @@ fun TrackingSettingsContent(
     // Issue #1029: the unknown-number capture escape hatch.
     onIncludeUnknownChange: (Boolean) -> Unit = {},
     onNotificationChannels: () -> Unit = {},
+    onBirthdayFilter: () -> Unit = {},
     // Issue #721: tracking-permission denial dialogs (rationale / open settings).
     onPermissionDialogDismiss: () -> Unit = {},
     onPermissionDialogRetry: () -> Unit = {},
@@ -196,6 +199,13 @@ fun TrackingSettingsContent(
             SettingsNavigationRow(
                 stringResource(R.string.settings_notifications_title),
                 onClick = onNotificationChannels
+            )
+        }
+        // Issue #3899: the birthday circle filter endpoints (web parity).
+        if (gating.birthdayFilterSupported) {
+            SettingsNavigationRow(
+                title = stringResource(R.string.settings_birthday_filter_title),
+                onClick = onBirthdayFilter
             )
         }
     }

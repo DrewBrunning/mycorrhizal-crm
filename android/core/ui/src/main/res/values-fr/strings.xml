@@ -4397,4 +4397,18 @@
     <string name="settings_delete_account_promotion_notice">Vous êtes le seul administrateur de cette instance et d\'autres comptes existent encore. Choisissez qui deviendra le nouvel administrateur avant que votre compte puisse être supprimé.</string>
     <string name="settings_delete_account_promote_user_label">Promouvoir en administrateur</string>
     <string name="settings_delete_account_confirm_button">Supprimer définitivement mon compte</string>
+
+    <!-- Settings: birthday filter (issue #3899) -->
+    <string name="settings_birthday_filter_title">Rappels d’anniversaire</string>
+    <string name="settings_birthday_filter_description">Choisissez les anniversaires affichés dans le tableau de bord et dans les rappels d’anniversaire, y compris l’e-mail quotidien et les webhooks d’anniversaire. « Tous les contacts » est la valeur par défaut et fonctionne exactement comme avant.</string>
+    <string name="settings_birthday_filter_mode_label">Quels anniversaires afficher</string>
+    <string name="settings_birthday_filter_mode_all">Tous les contacts</string>
+    <string name="settings_birthday_filter_mode_include">Uniquement les cercles sélectionnés</string>
+    <string name="settings_birthday_filter_mode_exclude">Tous les contacts sauf les cercles sélectionnés</string>
+    <string name="settings_birthday_filter_included_circles">Cercles inclus</string>
+    <string name="settings_birthday_filter_excluded_circles">Cercles exclus</string>
+    <string name="settings_birthday_filter_no_circles">Aucun cercle pour l’instant</string>
+    <string name="settings_birthday_filter_help">Les contacts écartés conservent leur anniversaire et leur âge sur leur fiche ; ils ne sont simplement ni listés ni rappelés.</string>
+    <string name="settings_birthday_filter_save">Enregistrer le filtre d’anniversaires</string>
+    <string name="settings_birthday_filter_save_success">Filtre d’anniversaires enregistré.</string>
 </resources>
