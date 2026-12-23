@@ -36,7 +36,7 @@ RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} go build \
     -o mycorrhizal .
 
 # Runtime stage
-FROM alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
+FROM alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
 
 # Install runtime dependencies (versions pinned per hadolint DL3018 against
 # the alpine:3.24 index).
@@ -84,7 +84,8 @@ FROM alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5
 # still had only 1.37.0-r32.
 # 2026-12-21: aarch64 caught up and publishes 1.37.0-r35 too, so busybox is back
 # in the single exact-pin list (tracked by alpine-pin-bump.sh again).
-RUN apk add --no-cache ca-certificates=20261020-r0 tzdata=2026f-r0 shadow=4.20.4-r0 su-exec=0.3-r0 libc6-compat=1.1.0-r4 libssl3=3.5.10-r0 libcrypto3=3.5.10-r0 zlib=1.4-r0 busybox=1.37.0-r35
+# 2026-12-23 (alpine-pin-bump, automated): shadow 4.20.4-r0 -> 4.20.5-r0, libc6-compat 1.1.0-r4 -> 1.1.0-r5, busybox 1.37.0-r35 -> 1.38.0-r13. Alpine pruned the old version from the index on every published platform.
+RUN apk add --no-cache ca-certificates=20261020-r0 tzdata=2026f-r0 shadow=4.20.5-r0 su-exec=0.3-r0 libc6-compat=1.1.0-r5 libssl3=3.5.10-r0 libcrypto3=3.5.10-r0 zlib=1.4-r0 busybox=1.38.0-r13
 
 WORKDIR /app
 

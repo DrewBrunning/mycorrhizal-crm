@@ -35,7 +35,7 @@ THIRD_PARTY_SOURCES.md, shipped in the container at
 | `github.com/ebitengine/purego` | `v0.10.1` | Apache-2.0 | https://pkg.go.dev/github.com/ebitengine/purego@v0.10.1 |
 | `github.com/emersion/go-ical` | `v0.0.0-20250609112844-439c63cef608` | MIT | https://pkg.go.dev/github.com/emersion/go-ical@v0.0.0-20250609112844-439c63cef608 |
 | `github.com/emersion/go-vcard` | `v0.1.0` | MIT | https://pkg.go.dev/github.com/emersion/go-vcard@v0.1.0 |
-| `github.com/emersion/go-webdav` | `v0.8.0` | MIT | https://pkg.go.dev/github.com/emersion/go-webdav@v0.8.0 |
+| `github.com/emersion/go-webdav` | `v0.8.1` | MIT | https://pkg.go.dev/github.com/emersion/go-webdav@v0.8.1 |
 | `github.com/fxamacker/cbor/v2` | `v2.10.0` | MIT | https://pkg.go.dev/github.com/fxamacker/cbor/v2@v2.10.0 |
 | `github.com/gabriel-vasile/mimetype` | `v1.4.16` | MIT | https://pkg.go.dev/github.com/gabriel-vasile/mimetype@v1.4.16 |
 | `github.com/gen2brain/heic` | `v0.7.2` | MIT | https://pkg.go.dev/github.com/gen2brain/heic@v0.7.2 |
@@ -85,9 +85,9 @@ THIRD_PARTY_SOURCES.md, shipped in the container at
 | `github.com/yosida95/uritemplate/v3` | `v3.0.2` | BSD-3-Clause | https://pkg.go.dev/github.com/yosida95/uritemplate/v3@v3.0.2 |
 | `go.mongodb.org/mongo-driver/v2` | `v2.8.0` | Apache-2.0 | https://pkg.go.dev/go.mongodb.org/mongo-driver/v2@v2.8.0 |
 | `go.uber.org/atomic` | `v1.11.0` | MIT | https://pkg.go.dev/go.uber.org/atomic@v1.11.0 |
-| `golang.org/x/crypto` | `v0.61.0` | BSD-3-Clause | https://pkg.go.dev/golang.org/x/crypto@v0.61.0 |
+| `golang.org/x/crypto` | `v0.62.0` | BSD-3-Clause | https://pkg.go.dev/golang.org/x/crypto@v0.62.0 |
 | `golang.org/x/mod` | `v0.44.0` | BSD-3-Clause | https://pkg.go.dev/golang.org/x/mod@v0.44.0 |
-| `golang.org/x/net` | `v0.64.0` | BSD-3-Clause | https://pkg.go.dev/golang.org/x/net@v0.64.0 |
+| `golang.org/x/net` | `v0.65.0` | BSD-3-Clause | https://pkg.go.dev/golang.org/x/net@v0.65.0 |
 | `golang.org/x/oauth2` | `v0.38.0` | BSD-3-Clause | https://pkg.go.dev/golang.org/x/oauth2@v0.38.0 |
 | `golang.org/x/sync` | `v0.25.0` | BSD-3-Clause | https://pkg.go.dev/golang.org/x/sync@v0.25.0 |
 | `golang.org/x/sys` | `v0.51.0` | BSD-3-Clause | https://pkg.go.dev/golang.org/x/sys@v0.51.0 |
