@@ -70,6 +70,7 @@ internal fun SettingsScaffold(
     title: String,
     onBack: (() -> Unit)? = null,
     onMenuClick: (() -> Unit)? = null,
+    backEnabled: Boolean = true,
     content: @Composable (Modifier) -> Unit
 ) {
     Scaffold(
@@ -77,7 +78,7 @@ internal fun SettingsScaffold(
             TopAppBar(
                 navigationIcon = {
                     if (onBack != null) {
-                        AccessibleIconButton(onClick = onBack) {
+                        AccessibleIconButton(onClick = onBack, enabled = backEnabled) {
                             Icon(
                                 Icons.AutoMirrored.Outlined.ArrowBack,
                                 contentDescription = stringResource(R.string.cd_back)

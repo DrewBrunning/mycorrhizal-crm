@@ -147,6 +147,51 @@ class RetryInterceptorTest {
     }
 
     @Test
+    fun `does not retry the tagged account deletion on 5xx`() {
+        val client = OkHttpClient.Builder()
+            .addInterceptor(RetryInterceptor(maxRetries = 2, baseDelayMs = 1)).build()
+        server.enqueue(MockResponse().setResponseCode(500))
+        server.enqueue(MockResponse().setResponseCode(200))
+
+        val response = client.newCall(
+            Request.Builder().url(server.url("/api/v1/account"))
+                .delete("{}".toRequestBody())
+                .tag(AccountDeletionRequestTag::class.java, AccountDeletionRequestTag)
+                .build()
+        ).execute()
+
+        assertEquals(500, response.code)
+        assertEquals(1, server.requestCount)
+    }
+
+    @Test
+    fun `does not retry the tagged account deletion on a network error`() {
+        val attempts = AtomicInteger()
+        val reset = Interceptor {
+            attempts.incrementAndGet()
+            throw IOException("reset")
+        }
+        val client = OkHttpClient.Builder()
+            .addInterceptor(RetryInterceptor(maxRetries = 3, baseDelayMs = 1))
+            .addInterceptor(reset)
+            .build()
+
+        try {
+            client.newCall(
+                Request.Builder().url(server.url("/api/v1/account"))
+                    .delete("{}".toRequestBody())
+                    .tag(AccountDeletionRequestTag::class.java, AccountDeletionRequestTag)
+                    .build()
+            ).execute()
+            fail("expected an IOException")
+        } catch (_: IOException) {
+            // expected
+        }
+
+        assertEquals(1, attempts.get())
+    }
+
+    @Test
     fun `does not retry a 429`() {
         val client = OkHttpClient.Builder()
             .addInterceptor(RetryInterceptor(maxRetries = 2, baseDelayMs = 1)).build()

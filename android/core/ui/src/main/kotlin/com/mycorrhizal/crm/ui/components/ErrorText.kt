@@ -104,6 +104,10 @@ private fun ApiError.clientMessage(): String = when (this) {
 
     is ApiError.ArchivedProfile -> stringResource(R.string.error_client_archived_profile)
 
+    is ApiError.AccountDeletionRequiresPromotion -> stringResource(
+        R.string.error_reason_account_sole_admin_promotion_required
+    )
+
     is ApiError.Unknown -> stringResource(R.string.error_client_unknown)
 }
 

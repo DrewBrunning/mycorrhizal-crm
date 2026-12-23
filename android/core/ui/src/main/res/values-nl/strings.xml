@@ -4028,4 +4028,14 @@
     <string name="settings_self_contact_clear_success">Eigen contact gewist.</string>
     <string name="settings_self_contact_none">Niet ingesteld</string>
     <string name="settings_self_contact_hint">Open een contact en kies ‘Dit ben ik’.</string>
+
+    <!-- Settings: delete account (issue #3898) -->
+    <string name="settings_delete_account_title">Account verwijderen</string>
+    <string name="settings_delete_account_description">Verwijder je account en al je gegevens permanent — contacten, activiteiten, notities, herinneringen, alles. Dit kan niet ongedaan worden gemaakt.</string>
+    <string name="settings_delete_account_current_password_label">Huidig wachtwoord</string>
+    <string name="settings_delete_account_totp_code_label">Verificatiecode</string>
+    <string name="settings_delete_account_totp_code_help">Zescijferige code uit je authenticator-app.</string>
+    <string name="settings_delete_account_promotion_notice">Je bent de enige beheerder van deze instantie en er bestaan nog andere accounts. Kies wie de nieuwe beheerder wordt voordat je account kan worden verwijderd.</string>
+    <string name="settings_delete_account_promote_user_label">Benoemen tot beheerder</string>
+    <string name="settings_delete_account_confirm_button">Mijn account permanent verwijderen</string>
 </resources>

@@ -53,6 +53,7 @@ object SettingsRoutes {
     const val ACCOUNT = "settings/account"
     const val CHANGE_PASSWORD = "settings/account/password"
     const val SESSIONS = "settings/sessions"
+    const val DELETE_ACCOUNT = "settings/delete-account"
     const val APPEARANCE = "settings/appearance"
     const val PRIVACY = "settings/privacy"
     const val DEVICE_GRANTS = "settings/privacy/device-grants"
@@ -76,6 +77,7 @@ internal data class SettingsGating(
     val twoFactorSupported: Boolean,
     val davPasswordPolicySupported: Boolean,
     val sessionsSupported: Boolean,
+    val deleteAccountSupported: Boolean,
     val selfContactClearSupported: Boolean,
     val webhooksSupported: Boolean,
     val apiTokensSupported: Boolean,
@@ -120,6 +122,8 @@ internal fun rememberSettingsGating(): SettingsGating {
             ServerCapabilities.isSupported(serverVersion, ServerFeature.DAV_PASSWORD_POLICY),
         // Issue #3896: a single local profile has no server-side sessions to list or revoke.
         sessionsSupported = !capabilities.isEmbedded,
+        // Issue #3898: the embedded server only has local profiles, deleted under Servers.
+        deleteAccountSupported = !capabilities.isEmbedded,
         // #3987: up to v1.9.2 the next profile read marks a new contact after a clear. The
         // embedded server ships with the app, so it has the fix.
         selfContactClearSupported = capabilities.isEmbedded ||

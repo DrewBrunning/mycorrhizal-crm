@@ -3,8 +3,11 @@ package com.mycorrhizal.crm.network
 import com.mycorrhizal.crm.model.MoshiProvider
 import com.mycorrhizal.crm.model.network.ErrorReasonCode
 import com.mycorrhizal.crm.model.network.UserDirectoryEntry
+import java.io.IOException
 import java.net.SocketTimeoutException
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.runBlocking
+import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
@@ -358,6 +361,46 @@ class DeleteAccountApiClientTest {
         assertEquals(1, server.requestCount)
         assertTrue("was $error", error is ApiError.Timeout)
         assertEquals(0, expiries)
+    }
+
+    /**
+     * Issue #3898 decisions: the one destructive call is never replayed. A 5xx after a committed
+     * delete could answer 401 on the repeat, and a 2FA account's first code is already consumed.
+     */
+    @Test
+    fun `a 5xx answer is not retried, so a committed deletion is never repeated`() {
+        val retrying = client {
+            addInterceptor(RetryInterceptor(maxRetries = 3, baseDelayMs = 1))
+        }
+        server.enqueue(
+            MockResponse().setResponseCode(500)
+                .setBody("""{"error":{"code":"DATABASE_ERROR","message":"boom"}}""")
+        )
+        server.enqueue(MockResponse().setResponseCode(200).setBody("{}"))
+
+        val error = failure(delete(using = retrying))
+
+        assertTrue("was $error", error is ApiError.Server)
+        assertEquals("the request was sent exactly once", 1, server.requestCount)
+    }
+
+    @Test
+    fun `a lost connection is not retried either`() {
+        val attempts = AtomicInteger()
+        val retrying = client {
+            addInterceptor(RetryInterceptor(maxRetries = 3, baseDelayMs = 1))
+            addInterceptor(
+                Interceptor { chain ->
+                    attempts.incrementAndGet()
+                    throw IOException("connection reset")
+                }
+            )
+        }
+
+        val error = failure(delete(using = retrying))
+
+        assertTrue("was $error", error is ApiError.Network)
+        assertEquals("the request was sent exactly once", 1, attempts.get())
     }
 
     private companion object {

@@ -5,11 +5,13 @@ import com.mycorrhizal.crm.data.session.FakeSessionPrefsStorage
 import com.mycorrhizal.crm.data.session.FakeTokenStorage
 import com.mycorrhizal.crm.data.session.SessionDataCleaner
 import com.mycorrhizal.crm.data.session.SessionTeardown
+import com.mycorrhizal.crm.domain.repository.DeviceGrantRepository
 import com.mycorrhizal.crm.domain.repository.SessionState
 import com.mycorrhizal.crm.model.network.UserDirectoryEntry
 import com.mycorrhizal.crm.network.ApiClient
 import com.mycorrhizal.crm.network.ApiError
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.mockk
 import java.io.IOException
 import java.net.SocketTimeoutException
@@ -55,7 +57,9 @@ class DeleteAccountRepositoryTest {
             sessionTeardown = SessionTeardown { events += "teardown" }
         )
 
-        val repository = AuthRepositoryImpl(apiClient, session, mockk(relaxed = true))
+        val deviceGrants = mockk<DeviceGrantRepository>(relaxed = true)
+
+        val repository = AuthRepositoryImpl(apiClient, session, deviceGrants)
 
         suspend fun signIn() = session.setSession(SERVER, "fake-jwt", signedIn)
 
@@ -147,6 +151,24 @@ class DeleteAccountRepositoryTest {
         assertTrue("was $error", error is ApiError.Network)
         assertFalse("fake-password" in error!!.stackTraceToString())
     }
+
+    @Test
+    fun `a deletion removes the stored biometric grant, while a failure leaves it alone`() =
+        runTest {
+            val success = Harness().apply { answer(Result.success(Unit)) }
+            success.repository.deleteAccount("fake-password", null, null).getOrThrow()
+            coVerify(exactly = 1) {
+                success.deviceGrants.clearStoredGrantAfterAccountDeletion()
+            }
+
+            val failed = Harness().apply {
+                answer(Result.failure(ApiError.Client(400, "wrong password")))
+            }
+            assertTrue(failed.repository.deleteAccount("fake-password", null, null).isFailure)
+            coVerify(exactly = 0) {
+                failed.deviceGrants.clearStoredGrantAfterAccountDeletion()
+            }
+        }
 
     private companion object {
         const val SERVER = "https://crm.example.com"

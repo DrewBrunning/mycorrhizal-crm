@@ -4384,4 +4384,14 @@
     <string name="settings_self_contact_clear_success">Tu contacto se borró.</string>
     <string name="settings_self_contact_none">No definido</string>
     <string name="settings_self_contact_hint">Abre un contacto y elige «Este soy yo».</string>
+
+    <!-- Settings: delete account (issue #3898) -->
+    <string name="settings_delete_account_title">Eliminar cuenta</string>
+    <string name="settings_delete_account_description">Elimina permanentemente tu cuenta y todos tus datos: contactos, actividades, notas, recordatorios, todo. Esta acción no se puede deshacer.</string>
+    <string name="settings_delete_account_current_password_label">Contraseña actual</string>
+    <string name="settings_delete_account_totp_code_label">Código de verificación</string>
+    <string name="settings_delete_account_totp_code_help">Código de 6 dígitos de tu aplicación de autenticación.</string>
+    <string name="settings_delete_account_promotion_notice">Eres el único administrador de esta instancia y todavía existen otras cuentas. Elige quién será el nuevo administrador antes de poder eliminar tu cuenta.</string>
+    <string name="settings_delete_account_promote_user_label">Ascender a administrador</string>
+    <string name="settings_delete_account_confirm_button">Eliminar mi cuenta de forma permanente</string>
 </resources>

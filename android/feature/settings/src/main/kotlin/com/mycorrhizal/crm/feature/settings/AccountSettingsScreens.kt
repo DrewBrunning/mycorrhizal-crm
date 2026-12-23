@@ -59,6 +59,7 @@ fun AccountSettingsScreen(
     onApiTokens: () -> Unit = {},
     onSessions: () -> Unit = {},
     onAssistantActivity: () -> Unit = {},
+    onDeleteAccount: () -> Unit = {},
     viewModel: SettingsViewModel = hiltViewModel(),
     davPasswordViewModel: DavPasswordViewModel? = null,
     selfContactViewModel: SelfContactViewModel = hiltViewModel()
@@ -99,6 +100,7 @@ fun AccountSettingsScreen(
             onApiTokens = onApiTokens,
             onSessions = onSessions,
             onAssistantActivity = onAssistantActivity,
+            onDeleteAccount = onDeleteAccount,
             selfContactState = selfContactState,
             onSelfContactClear = selfContactViewModel::clear,
             davPasswordState = davState,
@@ -120,6 +122,7 @@ fun AccountSettingsContent(
     onApiTokens: () -> Unit = {},
     onSessions: () -> Unit = {},
     onAssistantActivity: () -> Unit = {},
+    onDeleteAccount: () -> Unit = {},
     selfContactState: SelfContactUiState = SelfContactUiState(),
     onSelfContactClear: () -> Unit = {},
     davPasswordState: DavPasswordUiState = DavPasswordUiState(),
@@ -203,6 +206,15 @@ fun AccountSettingsContent(
             SettingsNavigationRow(
                 stringResource(R.string.assistant_activity_title),
                 onClick = onAssistantActivity
+            )
+        }
+        // Issue #3898: self-service account deletion (ADR 0020). The on-device server has only
+        // local profiles, deleted under Servers; keep this last so later rows stay above it.
+        if (gating.deleteAccountSupported) {
+            SettingsNavigationRow(
+                stringResource(R.string.settings_delete_account_title),
+                onClick = onDeleteAccount,
+                destructive = true
             )
         }
     }

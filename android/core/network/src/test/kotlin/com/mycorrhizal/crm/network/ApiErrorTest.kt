@@ -173,5 +173,9 @@ class ApiErrorTest {
             ApiError.Server(502, "fixed", "EXTERNAL_SERVICE_ERROR").displayMessage
         )
         assertEquals("room", ApiError.Server(507, "room").displayMessage)
+        assertEquals(
+            "You are the only admin; choose another user to promote to admin before deleting your account",
+            ApiError.AccountDeletionRequiresPromotion(emptyList()).displayMessage
+        )
     }
 }

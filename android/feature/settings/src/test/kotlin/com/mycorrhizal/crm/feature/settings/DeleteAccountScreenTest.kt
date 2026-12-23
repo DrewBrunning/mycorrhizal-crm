@@ -459,6 +459,48 @@ class DeleteAccountScreenTest {
         assertLoginShown(server)
     }
 
+    @Test
+    fun `being asked for a new admin clears the used code but keeps the password`() {
+        val server = soleAdmin(authenticatorApp = true)
+        show(server)
+        type(PASSWORD, CODE)
+        tapDelete()
+
+        assertShown("You are the only admin on this instance")
+        assertEquals("the consumed code is cleared", "", codeField.editableText())
+        confirm.assertIsNotEnabled()
+
+        choose("alex")
+        codeField.performTextInput(NEXT_CODE)
+        composeTestRule.waitForIdle()
+        confirm.assertIsEnabled()
+        tapDelete()
+
+        assertEquals(Request(PASSWORD, NEXT_CODE, alex.id), server.requests.last())
+        assertLoginShown(server)
+    }
+
+    @Test
+    fun `when the two-factor status cannot be read, Retry reloads it and Delete stays disabled`() {
+        val server = FakeAccountServer(authenticatorApp = true).apply {
+            statusError = FakeAccountServer.noConnection()
+        }
+        show(server)
+
+        assertShown("Couldn't reach the server")
+        confirm.assertIsNotEnabled()
+
+        server.statusError = null
+        composeTestRule.onNodeWithText("Retry").performClick()
+        composeTestRule.waitForIdle()
+        codeField.assertIsDisplayed()
+        type(PASSWORD, CODE)
+        tapDelete()
+
+        assertEquals(Request(PASSWORD, CODE, null), server.requests.last())
+        assertLoginShown(server)
+    }
+
     // --- Failures --------------------------------------------------------------------------------
 
     private fun assertFailure(

@@ -12,6 +12,10 @@
 # only the Android call is new.
 DELETE /sessions | ALLOW exists since v0.6.12, below the supported server floor v1.0.0
 
+# Issue #3898: DELETE /account predates v1.0.0 (ADR 0020, #972), so every supported server
+# already answers it; only the Android call is new.
+DELETE /account | ALLOW exists since v1.0.0 (ADR 0020, #972), the supported server floor
+
 # v1.9.0 MCP call history (#3351): Settings > Account > Assistant activity is hidden below 1.9.0.
 GET /mcp-calls | FEATURE MCP_CALLS
 GET /mcp-calls/{} | FEATURE MCP_CALLS
