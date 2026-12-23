@@ -39,9 +39,9 @@ test.describe('Mobile navigation (T33)', () => {
     for (const name of [/dashboard/i, /households/i, /activities/i, /network/i]) {
       await expect(page.getByRole('link', { name })).toBeVisible();
     }
-    // #2175: Shares is a sub-item of Settings; open the group first.
-    await page.getByRole('button', { name: 'Settings sub-pages' }).click();
-    await expect(page.getByRole('link', { name: /shares/i })).toBeVisible();
+    // #3892: Sharing is a top-level nav group; open it to reach its children.
+    await page.getByRole('button', { name: 'Sharing sub-pages' }).click();
+    await expect(page.getByRole('link', { name: 'Shared with me' })).toBeVisible();
   });
 
   test('account-level destinations collapse into the account menu', async ({ page }) => {

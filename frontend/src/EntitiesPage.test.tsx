@@ -135,7 +135,11 @@ test('searching sends the query for the current kind', async () => {
 test('shows a per-kind empty state and a retryable error', async () => {
   listMock.mockResolvedValueOnce({ entities: [], limit: 50, next_cursor: '' });
   renderPage();
-  expect(await screen.findByText(/No organisations yet/)).toBeInTheDocument();
+  expect(
+    await screen.findByText(
+      'No organisations yet. Add one, or create them from your contacts under Data.',
+    ),
+  ).toBeInTheDocument();
 
   cleanup();
   listMock.mockRejectedValueOnce(new Error('boom'));

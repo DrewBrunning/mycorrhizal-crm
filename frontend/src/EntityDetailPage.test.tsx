@@ -139,6 +139,12 @@ test('shows the entity, its details and the linked people with role, period and 
   expect(screen.getByText('Big client')).toBeInTheDocument();
   // Two distinct contacts (Alice, Bob) even though the entity has 3 links in its count.
   expect(screen.getByText('Linked to 2 contacts')).toBeInTheDocument();
+  const customFields = screen.getByRole('region', { name: 'Custom fields' });
+  expect(
+    within(customFields).getByText(
+      'No custom fields for this kind yet. Add one under Settings → Contacts & fields.',
+    ),
+  ).toBeInTheDocument();
 
   const people = screen.getByRole('region', { name: 'People' });
   const alice = within(people).getByRole('link', { name: 'Alice Anderson' });

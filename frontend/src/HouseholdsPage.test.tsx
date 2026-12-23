@@ -234,9 +234,7 @@ test('a successful create that finds address suggestions nudges the user to revi
   fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
   expect(
-    await screen.findByText(
-      'New address suggestions are available — review them under Settings → Data.',
-    ),
+    await screen.findByText('New address suggestions are available — review them under Data.'),
   ).toBeInTheDocument();
 });
 

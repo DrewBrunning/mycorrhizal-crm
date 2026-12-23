@@ -2376,7 +2376,7 @@ test.each([
     await waitFor(() =>
       expect(calls.some((c) => c.url.endsWith('/contacts/address-suggestions'))).toBe(true),
     );
-    const nudge = 'New address suggestions are available — review them under Settings → Data.';
+    const nudge = 'New address suggestions are available — review them under Data.';
     if (nudged) {
       expect(await screen.findByText(nudge)).toBeInTheDocument();
     } else {

@@ -48,15 +48,12 @@ import EventNoteIcon from '@mui/icons-material/EventNote';
 import ExpandLessIcon from '@mui/icons-material/ExpandLess';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import GroupIcon from '@mui/icons-material/Group';
-import HealthAndSafetyIcon from '@mui/icons-material/HealthAndSafety';
 import HistoryIcon from '@mui/icons-material/History';
 import HomeWorkIcon from '@mui/icons-material/HomeWork';
 import LogoutIcon from '@mui/icons-material/Logout';
 import MapIcon from '@mui/icons-material/Map';
 import MenuIcon from '@mui/icons-material/Menu';
-import MonitorHeartIcon from '@mui/icons-material/MonitorHeart';
 import OpenInNewIcon from '@mui/icons-material/OpenInNew';
-import PeopleIcon from '@mui/icons-material/People';
 import SearchIcon from '@mui/icons-material/Search';
 import SettingsIcon from '@mui/icons-material/Settings';
 import ShareIcon from '@mui/icons-material/Share';
@@ -156,22 +153,25 @@ import SharedByMePage from './SharedByMePage';
 import SharedWithMePage from './SharedWithMePage';
 import SystemEventsPage from './SystemEventsPage';
 import SystemStatusPage from './SystemStatusPage';
+import { SETTINGS_AREAS } from './settingsAreas';
 import UsersPage from './UsersPage';
 import './App.css';
 import { AuthContext, useAuth } from './context/AuthContext';
 import { PendingSharesContext } from './context/PendingSharesContext';
 
-// T98: 180 -> 256 -> 320. A ListItemButton spends 48px of its width on padding
-// plus a 56px icon slot, so the usable text slot is drawerWidth - 104.
-// Multi-word labels wrap at spaces, but a single long token cannot wrap without
-// mid-word hyphenation. At 1.0625rem EB Garamond Regular, the longest unbroken
-// nav token is Dutch "Systeemgebeurtenissen" at 148.2px, which needs 252.2px:
-// 256 left only 3.8px, too close for platform font-rendering differences.
-// 320 gives a 216px slot (~68px headroom) for Dutch and German compounds; the
-// longest multi-word label ("Organisaties, plaatsen en huisdieren", 230.2px)
-// wraps normally at spaces. The temporary mobile drawer is capped at
-// 100vw - 48px below md so a 320px phone keeps a tappable backdrop; that still
-// leaves a 168px text slot at 320px viewport, enough for the longest token.
+// T98: 180 -> 256 -> 320. A top-level ListItemButton spends 48px of its width
+// on padding plus a 56px icon slot, so its usable text slot is drawerWidth - 104
+// (216px at 320). Settings children add `pl: 3` (8px more padding), so their
+// slot is drawerWidth - 112 (208px at 320). Multi-word labels wrap at spaces,
+// but a single long token cannot wrap without mid-word hyphenation. At
+// 1.0625rem EB Garamond Regular, the longest unbroken nav token is now German
+// "Benachrichtigungen" (a nested Settings child) at ~128.8px, which needs
+// ~240.8px with the nested overhead: 256 would leave only ~15px, too close for
+// platform font-rendering differences. 320 leaves ~79px headroom. The longest
+// multi-word label ("Organisaties, plaatsen en huisdieren", ~229.9px) wraps
+// normally at spaces. The temporary mobile drawer is capped at 100vw - 48px
+// below md so a 320px phone keeps a tappable backdrop; at a 320px viewport the
+// nested text slot is still 160px, enough for the 128.8px longest token.
 // The first React.lazy route in the app (ADR 0031): MapLibre GL JS is heavy, so the
 // map page (and the `map-vendor` chunk it pulls in) loads only when /map is opened.
 const MapPage = lazy(() => import('./MapPage'));
@@ -244,6 +244,8 @@ interface NavItem {
   /** Icon shown while a collapsible group is closed (carries the child's badge, #2690). */
   collapsedIcon?: ReactElement;
   path: string;
+  /** Extra routes that select this item (e.g. an admin group's page routes). */
+  matchPaths?: string[];
   /** Sub-items rendered under this one (a collapsible group). */
   children?: NavItem[];
   /** #3355: the section this top-level item belongs to (labelled in the drawer). */
@@ -254,7 +256,7 @@ interface NavItem {
 // the phone AppBar) and which are "account-level" (collapsed into the account
 // menu). Everything else is secondary and lives in the hamburger drawer.
 const PRIMARY_NAV_PATHS = ['/contacts', '/notes'];
-const ACCOUNT_NAV_PATHS = ['/settings', '/settings/data', '/users'];
+const ACCOUNT_NAV_PATHS = ['/settings', '/settings/data', '/settings/administration'];
 
 // Scroll to top on route change
 function ScrollToTop() {
@@ -406,17 +408,14 @@ function AppContent({
   // eslint-disable-next-line react-hooks/exhaustive-deps -- token changes trigger admin status recalculation
   const userIsAdmin = useMemo(() => isAdmin(), [token]);
 
-  // #2175: the drawer is a two-level tree. Daily destinations stay at the top
-  // level; Shares, Audit log, Data and the admin pages are sub-items of
-  // Settings (their URLs are unchanged). To add a page to the Settings group
-  // -- the upcoming Shares (#2292) and Entities (#2301) pages -- push a NavItem
-  // onto `settingsChildren` below; a child shows as current when the URL is
-  // under its path, and the group highlights and opens with it. Gate
-  // admin-only pages behind `userIsAdmin` like Users/System events/System
-  // status. Routes live in the <Routes> block; this list only places them.
+  // ADR 0050 §6 (#3892): the drawer follows the information architecture.
+  // Settings holds only the configuration groups from SETTINGS_AREAS (with
+  // Administration gated behind userIsAdmin); Sharing, Audit log, Data, Trash
+  // and Entities are top-level destinations. Routes live in the <Routes>
+  // block; this list only places them.
   const navTree = useMemo<NavItem[]>(() => {
     // #2690: the pending-share badge sits on "Shared with me" AND on the
-    // collapsed Settings parent (renderNavItem swaps it onto the child when
+    // collapsed Sharing parent (renderNavItem swaps it onto the child when
     // the group opens), so it is visible from every page.
     const withPendingBadge = (icon: ReactElement): ReactElement =>
       pendingShares > 0 ? (
@@ -431,27 +430,25 @@ function AppContent({
       ) : (
         icon
       );
-    const settingsChildren: NavItem[] = [
-      // Shares: the one-time contact-sharing page, then the standing-share pages
-      // (#2292). "Shared with me" carries the pending-share badge.
-      { text: t('nav.shares'), icon: <ShareIcon />, path: '/shares' },
+    // /shares itself is the parent item; this list holds only the two
+    // standing-share pages (#2292). "Shared with me" carries the pending-share
+    // badge.
+    const sharingChildren: NavItem[] = [
       {
         text: t('nav.sharedWithMe'),
         icon: withPendingBadge(<CallReceivedIcon />),
         path: '/shared-with-me',
       },
       { text: t('nav.sharedByMe'), icon: <CallMadeIcon />, path: '/shared-by-me' },
-      { text: t('nav.entities'), icon: <DomainIcon />, path: '/entities' },
-      { text: t('nav.audit'), icon: <HistoryIcon />, path: '/audit' },
-      { text: t('nav.data'), icon: <StorageIcon />, path: '/settings/data' },
     ];
-    if (userIsAdmin) {
-      settingsChildren.push(
-        { text: t('nav.users'), icon: <PeopleIcon />, path: '/users' },
-        { text: t('nav.systemEvents'), icon: <MonitorHeartIcon />, path: '/system-events' },
-        { text: t('nav.systemStatus'), icon: <HealthAndSafetyIcon />, path: '/system-status' },
-      );
-    }
+    const settingsChildren: NavItem[] = SETTINGS_AREAS.filter(
+      (area) => !area.adminOnly || userIsAdmin,
+    ).map((area) => ({
+      text: t(area.titleKey),
+      icon: area.icon,
+      path: area.path,
+      matchPaths: area.alsoMatches,
+    }));
     return [
       { text: t('nav.dashboard'), icon: <DashboardIcon />, path: '/', section: 'daily' },
       { text: t('nav.contacts'), icon: <ContactsIcon />, path: '/contacts', section: 'daily' },
@@ -490,11 +487,21 @@ function AppContent({
         section: 'plan',
       },
       { text: t('nav.circlesTags'), icon: <GroupIcon />, path: '/circles', section: 'plan' },
+      { text: t('nav.entities'), icon: <DomainIcon />, path: '/entities', section: 'plan' },
+      {
+        text: t('nav.sharing'),
+        icon: <ShareIcon />,
+        collapsedIcon: withPendingBadge(<ShareIcon />),
+        path: '/shares',
+        section: 'manage',
+        children: sharingChildren,
+      },
+      { text: t('nav.audit'), icon: <HistoryIcon />, path: '/audit', section: 'manage' },
+      { text: t('nav.data'), icon: <StorageIcon />, path: '/settings/data', section: 'manage' },
       { text: t('nav.trash'), icon: <DeleteIcon />, path: '/trash', section: 'manage' },
       {
         text: t('nav.profile'),
         icon: <SettingsIcon />,
-        collapsedIcon: withPendingBadge(<SettingsIcon />),
         path: '/settings',
         section: 'manage',
         children: settingsChildren,
@@ -526,37 +533,57 @@ function AppContent({
   // lives:
   //   primary — used constantly, kept as visible icons in the AppBar below sm
   //              (Contacts, Notes)
-  //   account — Settings, Data settings, User Management; collapsed into the
+  //   account — Settings, Data settings, Administration; collapsed into the
   //              account menu instead of the main nav row
   //   everything else is secondary and lives in the hamburger drawer.
   const primaryNavItems = useMemo(
     () => mainNavItems.filter((item) => PRIMARY_NAV_PATHS.includes(item.path)),
     [mainNavItems],
   );
-  const accountNavItems = useMemo(
-    () => mainNavItems.filter((item) => ACCOUNT_NAV_PATHS.includes(item.path)),
-    [mainNavItems],
-  );
+  const accountNavItems = useMemo(() => {
+    const byPath = new Map(mainNavItems.map((item) => [item.path, item]));
+    return ACCOUNT_NAV_PATHS.flatMap((path) => {
+      const item = byPath.get(path);
+      return item ? [item] : [];
+    });
+  }, [mainNavItems]);
 
-  // #2154: select exactly one destination -- the longest nav path matching on
-  // a path-segment boundary -- so /settings/data does not also light up
-  // Settings (/settings), and /contacts-archive does not match /contacts.
+  // #2154: select exactly one destination -- the longest nav path (including
+  // any matchPaths) matching on a path-segment boundary -- and return the
+  // owning item's path, so /users selects Administration and /settings/data
+  // does not also light up Settings (/settings), while /contacts-archive does
+  // not match /contacts.
   const currentNavPath = useMemo(() => {
     let best: string | null = null;
-    for (const { path } of mainNavItems) {
-      const matches =
-        path === '/'
-          ? location.pathname === '/'
-          : location.pathname === path || location.pathname.startsWith(`${path}/`);
-      if (matches && (best === null || path.length > best.length)) best = path;
+    let bestMatchLength = -1;
+    const matchesPath = (path: string) =>
+      path === '/'
+        ? location.pathname === '/'
+        : location.pathname === path || location.pathname.startsWith(`${path}/`);
+    for (const item of mainNavItems) {
+      for (const candidate of [item.path, ...(item.matchPaths ?? [])]) {
+        if (!matchesPath(candidate)) continue;
+        if (best === null || candidate.length > bestMatchLength) {
+          best = item.path;
+          bestMatchLength = candidate.length;
+        }
+      }
     }
     return best;
   }, [mainNavItems, location.pathname]);
 
-  // #2175: a group (Settings) is open when the current page is inside it,
-  // unless the user toggled it on this very page. The override is keyed to the
-  // pathname so navigating re-derives the default (open on a child route).
-  const [groupOverride, setGroupOverride] = useState<{ at: string; open: boolean } | null>(null);
+  // #2175/#3892: a group is open when the current page is on it or inside it,
+  // unless the user toggled that group on this very page. Overrides are keyed
+  // by group path and cleared when the pathname changes so navigating
+  // re-derives the default. The `at === location.pathname` check in
+  // renderNavItem still matters: it avoids one render with the stale override
+  // before this effect runs.
+  const [groupOverrides, setGroupOverrides] = useState<
+    Record<string, { at: string; open: boolean }>
+  >({});
+  useEffect(() => {
+    setGroupOverrides((prev) => (Object.keys(prev).length === 0 ? prev : {}));
+  }, [location.pathname]);
 
   const navLinkSx = {
     // #211: a left border, not a background tint -- the tint measured 1.19:1,
@@ -586,7 +613,13 @@ function AppContent({
     // current page; only the item the URL actually matches carries
     // aria-current="page" (the parent says "true": the current page is inside).
     const isSelected = isCurrent || childCurrent;
-    const open = groupOverride?.at === location.pathname ? groupOverride.open : childCurrent;
+    // #3867: a group is open on its own page as well as on a child route, so
+    // clicking the label lands on the group with its children expanded.
+    const override = groupOverrides[item.path];
+    const open =
+      override?.at === location.pathname
+        ? override.open
+        : childCurrent || (!!children && isCurrent);
     const groupId = `nav-group-${item.path.replace(/\W+/g, '-')}`;
     return (
       <Fragment key={item.path}>
@@ -597,10 +630,15 @@ function AppContent({
               <IconButton
                 edge="end"
                 size="small"
-                aria-label={t('nav.settingsSubpages')}
+                aria-label={t('nav.subpages', { name: item.text })}
                 aria-expanded={open}
                 aria-controls={groupId}
-                onClick={() => setGroupOverride({ at: location.pathname, open: !open })}
+                onClick={() =>
+                  setGroupOverrides((prev) => ({
+                    ...prev,
+                    [item.path]: { at: location.pathname, open: !open },
+                  }))
+                }
               >
                 {open ? <ExpandLessIcon /> : <ExpandMoreIcon />}
               </IconButton>

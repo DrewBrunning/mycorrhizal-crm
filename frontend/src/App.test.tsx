@@ -8,6 +8,7 @@ import { AnnouncerProvider } from './context/AnnouncerContext';
 import { SnackbarProvider } from './context/SnackbarContext';
 import { DateFormatProvider } from './DateFormatProvider';
 import i18n from './i18n/config';
+import { SETTINGS_AREAS } from './settingsAreas';
 import { expectValidAriaReferences } from './testSupport/a11y';
 import { expectNoA11yViolations } from './testSupport/axe';
 import { DEFAULT_THEME_ID, getThemeDefinition } from './themes';
@@ -164,7 +165,8 @@ test('a storage event for user_info refreshes the signed-in state', async () => 
 });
 
 // #3289: one account menu at every breakpoint; the standalone Logout button is
-// gone. The menu carries Settings, Data, admin Users, Send feedback and Logout.
+// gone. The menu carries Settings, Data, Send feedback and Logout; #3892 moved
+// the admin entry from Users to Administration.
 test.each([1280, 600, 375])(
   'the account menu is available at %ipx and no standalone Logout remains (#3289)',
   (width) => {
@@ -189,6 +191,11 @@ test.each([1280, 600, 375])(
     expect(
       within(menu).queryByRole('menuitem', { name: i18n.t('nav.users') }),
     ).not.toBeInTheDocument();
+    expect(
+      within(menu).queryByRole('menuitem', {
+        name: i18n.t('settings.sections.administration.title'),
+      }),
+    ).not.toBeInTheDocument();
 
     const feedback = within(menu).getByRole('menuitem', {
       name: (accessibleName: string) => accessibleName.startsWith(i18n.t('app.sendFeedback')),
@@ -203,17 +210,29 @@ test.each([1280, 600, 375])(
   },
 );
 
-test('the account menu offers Users to an admin at every width (#3289)', () => {
+test('the account menu offers Settings, Data and Administration to an admin (#3892)', () => {
   setViewportWidth(1280);
   vi.mocked(isAdmin).mockReturnValue(true);
   setLoggedInUser(true);
   renderApp();
 
   const { menu } = openAccountMenu();
-  expect(within(menu).getByRole('menuitem', { name: i18n.t('nav.users') })).toHaveAttribute(
+  expect(within(menu).getByRole('menuitem', { name: i18n.t('nav.profile') })).toHaveAttribute(
     'href',
-    '/users',
+    '/settings',
   );
+  expect(within(menu).getByRole('menuitem', { name: i18n.t('nav.data') })).toHaveAttribute(
+    'href',
+    '/settings/data',
+  );
+  expect(
+    within(menu).getByRole('menuitem', {
+      name: i18n.t('settings.sections.administration.title'),
+    }),
+  ).toHaveAttribute('href', '/settings/administration');
+  expect(
+    within(menu).queryByRole('menuitem', { name: i18n.t('nav.users') }),
+  ).not.toBeInTheDocument();
 });
 
 test('Escape closes the account menu and returns focus to its trigger (#3289)', async () => {
@@ -258,8 +277,8 @@ test('the sidebar groups destinations under section labels in the existing order
   expect(outline).toEqual([
     ['Daily', 'Dashboard', 'Contacts', 'Activities', 'Notes'],
     ['Explore', 'Network', 'Map'],
-    ['Plan & groups', 'Occasions', 'Households', 'Circles & Tags'],
-    ['Manage', 'Trash', 'Settings'],
+    ['Plan & groups', 'Occasions', 'Households', 'Circles & Tags', 'Organisations, places & pets'],
+    ['Manage', 'Sharing', 'Audit log', 'Data', 'Trash', 'Settings'],
   ]);
 });
 
@@ -312,13 +331,14 @@ test('renders the signed-out app shell', () => {
   expect(screen.getByRole('heading', { level: 1, name: 'Login' })).toBeInTheDocument();
 });
 
-test('a non-admin user does not see the System status nav entry', () => {
+test('a non-admin user does not see admin destinations in the drawer', () => {
   vi.mocked(isAdmin).mockReturnValue(false);
   setLoggedInUser(false);
 
   renderApp();
 
-  // Admin-only destinations are all hidden from non-admins.
+  // Admin-only destinations are hidden from non-admins.
+  expect(screen.queryByText('Administration')).not.toBeInTheDocument();
   expect(screen.queryByText('System status')).not.toBeInTheDocument();
   expect(screen.queryByText('System events')).not.toBeInTheDocument();
   expect(screen.queryByText('Users')).not.toBeInTheDocument();
@@ -326,14 +346,14 @@ test('a non-admin user does not see the System status nav entry', () => {
   expect(screen.getAllByText('Contacts').length).toBeGreaterThan(0);
 });
 
-test('an admin sees the System status nav entry', () => {
+test('an admin sees the Administration group in the drawer', () => {
   vi.mocked(isAdmin).mockReturnValue(true);
   setLoggedInUser(true);
 
-  renderApp();
+  visit('/settings');
 
-  expect(screen.getByText('System status')).toBeInTheDocument();
-  expect(screen.getByText('System events')).toBeInTheDocument();
+  expect(navLink('Administration')).toHaveAttribute('href', '/settings/administration');
+  expect(navLink('Settings')).toHaveAttribute('aria-current', 'page');
 });
 
 test('typing a search query shows the clear button, which resets the query', () => {
@@ -489,45 +509,151 @@ test('a path that merely shares a string prefix with a nav item is not current f
   expect(currentNavPaths()).toEqual([]);
 });
 
-// #2175: Shares, Audit log, Data, Users, System events and System status are
-// sub-items of Settings. URLs are unchanged; the group highlights with its child.
-const SETTINGS_CHILD_ROUTES: { path: string; label: string; adminOnly: boolean }[] = [
-  { path: '/shares', label: 'Shares', adminOnly: false },
-  { path: '/shared-with-me', label: 'Shared with me', adminOnly: false },
-  { path: '/shared-by-me', label: 'Shared by me', adminOnly: false },
-  { path: '/audit', label: 'Audit log', adminOnly: false },
-  { path: '/settings/data', label: 'Data', adminOnly: false },
-  { path: '/users', label: 'Users', adminOnly: true },
-  { path: '/system-events', label: 'System events', adminOnly: true },
-  { path: '/system-status', label: 'System status', adminOnly: true },
-];
+function navLinkMaybe(label: string): HTMLElement | undefined {
+  const nav = screen.getByRole('navigation', { name: 'Main navigation' });
+  return Array.from(nav.querySelectorAll('a')).find((a) => a.textContent === label);
+}
 
 function navLink(label: string): HTMLElement {
-  const nav = screen.getByRole('navigation', { name: 'Main navigation' });
-  const link = Array.from(nav.querySelectorAll('a')).find((a) => a.textContent === label);
+  const link = navLinkMaybe(label);
   if (!link) throw new Error(`no nav link ${label}`);
   return link;
 }
 
-test.each(SETTINGS_CHILD_ROUTES)(
-  '$path highlights Settings and its own sub-item, only one as current page',
-  ({ path, label }) => {
-    vi.mocked(isAdmin).mockReturnValue(true);
-    setLoggedInUser(true);
-    window.history.pushState({}, '', path);
-    window.dispatchEvent(new PopStateEvent('popstate'));
-    renderApp();
+function groupLinks(name: string): HTMLElement[] {
+  const toggle = screen.getByRole('button', { name: `${name} sub-pages` });
+  const group = document.getElementById(toggle.getAttribute('aria-controls') as string);
+  if (!group) throw new Error(`no ${name} nav group`);
+  return Array.from(group.querySelectorAll('a'));
+}
 
-    expect(currentNavPaths()).toEqual([path]);
-    expect(navLink(label)).toHaveClass('Mui-selected');
+function visitAs(path: string, admin: boolean) {
+  vi.mocked(isAdmin).mockReturnValue(admin);
+  setLoggedInUser(admin);
+  window.history.pushState({}, '', path);
+  window.dispatchEvent(new PopStateEvent('popstate'));
+  renderApp();
+}
+
+// #3892: Settings holds only the configuration groups from ADR 0050 §6;
+// Sharing, Audit log, Data and Entities are top-level destinations.
+test('the open Settings group lists only the member settings groups (#3892)', () => {
+  visitAs('/settings', false);
+  const labels = groupLinks('Settings').map((a) => a.textContent);
+  expect(labels).toEqual(
+    SETTINGS_AREAS.filter((area) => !area.adminOnly).map((area) => i18n.t(area.titleKey)),
+  );
+  for (const oldChild of [
+    'Shares',
+    'Shared with me',
+    'Shared by me',
+    'Audit log',
+    'Data',
+    'Organisations, places & pets',
+    'Users',
+    'System events',
+    'System status',
+  ]) {
+    expect(labels).not.toContain(oldChild);
+  }
+});
+
+test('an admin Settings group lists all eight settings groups in order (#3892)', () => {
+  visitAs('/settings', true);
+  expect(groupLinks('Settings').map((a) => a.textContent)).toEqual(
+    SETTINGS_AREAS.map((area) => i18n.t(area.titleKey)),
+  );
+});
+
+test.each(SETTINGS_AREAS.filter((area) => !area.adminOnly))(
+  '$path makes $id the only current page and highlights Settings (#3892)',
+  (area) => {
+    visitAs(area.path, false);
+    const title = i18n.t(area.titleKey);
+    expect(currentNavPaths()).toEqual([area.path]);
+    expect(navLink(title)).toHaveAttribute('aria-current', 'page');
+    expect(navLink(title)).toHaveClass('Mui-selected');
     expect(navLink('Settings')).toHaveClass('Mui-selected');
-    // The group is open on a child route so the user sees where they are.
+    expect(navLink('Settings')).toHaveAttribute('aria-current', 'true');
     expect(screen.getByRole('button', { name: 'Settings sub-pages' })).toHaveAttribute(
       'aria-expanded',
       'true',
     );
   },
 );
+
+test.each([
+  ['/shares', 'Sharing'],
+  ['/audit', 'Audit log'],
+  ['/settings/data', 'Data'],
+  ['/entities', 'Organisations, places & pets'],
+  ['/trash', 'Trash'],
+])('%s is a top-level page and does not highlight Settings (#3892)', (path, label) => {
+  visitAs(path, false);
+  expect(currentNavPaths()).toEqual([path]);
+  expect(navLink(label)).toHaveAttribute('aria-current', 'page');
+  expect(navLink(label)).toHaveClass('Mui-selected');
+  expect(navLink('Settings')).not.toHaveClass('Mui-selected');
+  expect(navLink('Settings')).not.toHaveAttribute('aria-current');
+  if (path === '/shares') {
+    expect(screen.getByRole('button', { name: 'Sharing sub-pages' })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
+  } else {
+    expect(screen.getByRole('button', { name: 'Settings sub-pages' })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
+  }
+});
+
+test.each([
+  ['/shared-with-me', 'Shared with me'],
+  ['/shared-by-me', 'Shared by me'],
+])('%s highlights and opens Sharing without highlighting Settings (#3892)', (path, label) => {
+  visitAs(path, false);
+  expect(currentNavPaths()).toEqual([path]);
+  expect(navLink(label)).toHaveAttribute('aria-current', 'page');
+  expect(navLink(label)).toHaveClass('Mui-selected');
+  expect(navLink('Sharing')).toHaveClass('Mui-selected');
+  expect(navLink('Sharing')).toHaveAttribute('aria-current', 'true');
+  expect(screen.getByRole('button', { name: 'Sharing sub-pages' })).toHaveAttribute(
+    'aria-expanded',
+    'true',
+  );
+  expect(navLink('Settings')).not.toHaveClass('Mui-selected');
+  expect(navLink('Settings')).not.toHaveAttribute('aria-current');
+  expect(screen.getByRole('button', { name: 'Settings sub-pages' })).toHaveAttribute(
+    'aria-expanded',
+    'false',
+  );
+});
+
+test.each(['/settings/administration', '/users', '/system-events', '/system-status'])(
+  '%s marks Administration as the only current page under Settings (#3892)',
+  (path) => {
+    visitAs(path, true);
+    const title = i18n.t('settings.sections.administration.title');
+    expect(currentNavPaths()).toEqual(['/settings/administration']);
+    expect(navLink(title)).toHaveAttribute('aria-current', 'page');
+    expect(navLink(title)).toHaveClass('Mui-selected');
+    expect(navLink('Settings')).toHaveClass('Mui-selected');
+    expect(navLink('Settings')).toHaveAttribute('aria-current', 'true');
+    expect(screen.getByRole('button', { name: 'Settings sub-pages' })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
+  },
+);
+
+test('a non-admin sees no Administration link in the drawer or account menu (#3892)', () => {
+  visitAs('/contacts', false);
+  const title = i18n.t('settings.sections.administration.title');
+  expect(navLinkMaybe(title)).toBeUndefined();
+  const { menu } = openAccountMenu();
+  expect(within(menu).queryByRole('menuitem', { name: title })).not.toBeInTheDocument();
+});
 
 test('Settings does not highlight on an unrelated route and its group starts collapsed', () => {
   vi.mocked(isAdmin).mockReturnValue(false);
@@ -539,37 +665,142 @@ test('Settings does not highlight on an unrelated route and its group starts col
   );
 });
 
-test('the Settings toggle expands and collapses the sub-items', () => {
+// #3867: clicking a group label navigates to the group's own page and also
+// opens its child list; the chevron remains the only toggle that does not
+// navigate.
+test('the Settings label navigates and opens the group (#3867)', async () => {
   vi.mocked(isAdmin).mockReturnValue(false);
-  visit('/contacts');
+  visit('/');
   const toggle = screen.getByRole('button', { name: 'Settings sub-pages' });
-  fireEvent.click(toggle);
+  expect(toggle).toHaveAttribute('aria-expanded', 'false');
+
+  fireEvent.click(navLink('Settings'));
+  await waitFor(() => expect(window.location.pathname).toBe('/settings'));
+  expect(navLink('Settings')).toHaveAttribute('aria-current', 'page');
   expect(toggle).toHaveAttribute('aria-expanded', 'true');
-  expect(navLink('Audit log')).toHaveAttribute('href', '/audit');
+});
+
+test('the Settings label navigates and opens the group from /contacts (#3892)', async () => {
+  visitAs('/contacts', false);
+  const toggle = screen.getByRole('button', { name: 'Settings sub-pages' });
+  expect(toggle).toHaveAttribute('aria-expanded', 'false');
+
+  fireEvent.click(navLink('Settings'));
+  await waitFor(() => expect(window.location.pathname).toBe('/settings'));
+  expect(navLink('Settings')).toHaveAttribute('aria-current', 'page');
+  expect(toggle).toHaveAttribute('aria-expanded', 'true');
+});
+
+test('the Sharing label navigates to /shares and opens its children (#3892)', async () => {
+  visitAs('/contacts', false);
+  const toggle = screen.getByRole('button', { name: 'Sharing sub-pages' });
+  expect(toggle).toHaveAttribute('aria-expanded', 'false');
+
+  fireEvent.click(navLink('Sharing'));
+  await waitFor(() => expect(window.location.pathname).toBe('/shares'));
+  expect(navLink('Sharing')).toHaveAttribute('aria-current', 'page');
+  expect(toggle).toHaveAttribute('aria-expanded', 'true');
+});
+
+test('a direct load of /settings expands the Settings group (#3867)', () => {
+  vi.mocked(isAdmin).mockReturnValue(false);
+  visit('/settings');
+  expect(navLink('Settings')).toHaveAttribute('aria-current', 'page');
+  expect(screen.getByRole('button', { name: 'Settings sub-pages' })).toHaveAttribute(
+    'aria-expanded',
+    'true',
+  );
+});
+
+test('the Settings chevron collapses the group without navigating (#3867)', async () => {
+  vi.mocked(isAdmin).mockReturnValue(false);
+  visit('/settings');
+  const toggle = screen.getByRole('button', { name: 'Settings sub-pages' });
+  expect(toggle).toHaveAttribute('aria-expanded', 'true');
+
   fireEvent.click(toggle);
+  expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  expect(window.location.pathname).toBe('/settings');
+  expect(navLink('Settings')).toHaveAttribute('aria-current', 'page');
+
+  // Clicking the label again does not change the pathname, so the manual close
+  // sticks; changing the path re-derives the default and opens the group.
+  fireEvent.click(navLink('Settings'));
+  expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  fireEvent.click(navLink('Contacts'));
+  await waitFor(() => expect(window.location.pathname).toBe('/contacts'));
+  expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  fireEvent.click(navLink('Settings'));
+  await waitFor(() => expect(window.location.pathname).toBe('/settings'));
+  expect(toggle).toHaveAttribute('aria-expanded', 'true');
+});
+
+test('leaving Settings closes the group again (#3867)', async () => {
+  vi.mocked(isAdmin).mockReturnValue(false);
+  visit('/settings');
+  const toggle = screen.getByRole('button', { name: 'Settings sub-pages' });
+  expect(toggle).toHaveAttribute('aria-expanded', 'true');
+
+  fireEvent.click(navLink('Contacts'));
+  await waitFor(() => expect(window.location.pathname).toBe('/contacts'));
   expect(toggle).toHaveAttribute('aria-expanded', 'false');
 });
 
-test('admin-only sub-items are absent for non-admins and present for admins', () => {
+test('tapping the Settings label in the mobile drawer closes it and opens /settings (#3867)', async () => {
+  setViewportWidth(375);
+  vi.mocked(isAdmin).mockReturnValue(false);
+  visit('/');
+  const nav = openMobileDrawerNav();
+  const settingsLink = nav.querySelector('a[href="/settings"]');
+  if (!settingsLink) throw new Error('no Settings link in the mobile drawer');
+  fireEvent.click(settingsLink);
+
+  await waitFor(() => expect(window.location.pathname).toBe('/settings'));
+  await waitFor(() => expect(document.getElementById('mobile-nav-drawer')).toBeNull());
+});
+
+test('the Settings chevron opens and closes its sub-pages without navigating (#3892)', () => {
+  vi.mocked(isAdmin).mockReturnValue(false);
+  visit('/contacts');
+  const toggle = screen.getByRole('button', { name: 'Settings sub-pages' });
+  expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  fireEvent.click(toggle);
+  expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  expect(navLink('Appearance')).toHaveAttribute('href', '/settings/appearance');
+  expect(window.location.pathname).toBe('/contacts');
+  fireEvent.click(toggle);
+  expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  expect(window.location.pathname).toBe('/contacts');
+});
+
+test('Sharing and Settings can be opened independently with their chevrons (#3892)', () => {
+  visitAs('/contacts', false);
+  const sharing = screen.getByRole('button', { name: 'Sharing sub-pages' });
+  const settings = screen.getByRole('button', { name: 'Settings sub-pages' });
+  fireEvent.click(sharing);
+  fireEvent.click(settings);
+  expect(sharing).toHaveAttribute('aria-expanded', 'true');
+  expect(settings).toHaveAttribute('aria-expanded', 'true');
+  fireEvent.click(sharing);
+  expect(sharing).toHaveAttribute('aria-expanded', 'false');
+  expect(settings).toHaveAttribute('aria-expanded', 'true');
+});
+
+test('the Administration Settings child is absent for non-admins and present for admins (#3892)', () => {
   vi.mocked(isAdmin).mockReturnValue(false);
   visit('/settings');
-  for (const { label, adminOnly } of SETTINGS_CHILD_ROUTES) {
-    const nav = screen.getByRole('navigation', { name: 'Main navigation' });
-    const present = Array.from(nav.querySelectorAll('a')).some((a) => a.textContent === label);
-    expect(present).toBe(!adminOnly);
-  }
+  expect(navLinkMaybe('Administration')).toBeUndefined();
+  expect(groupLinks('Settings').map((a) => a.textContent)).not.toContain('Administration');
   cleanup();
-  vi.mocked(isAdmin).mockReturnValue(true);
-  setLoggedInUser(true);
-  renderApp();
-  expect(navLink('Users')).toHaveAttribute('href', '/users');
-  expect(navLink('System status')).toHaveAttribute('href', '/system-status');
+  visitAs('/settings', true);
+  expect(navLink('Administration')).toHaveAttribute('href', '/settings/administration');
 });
 
 test('browser Back and Forward keep the highlight in step with the URL', async () => {
   vi.mocked(isAdmin).mockReturnValue(false);
   visit('/audit');
   expect(currentNavPaths()).toEqual(['/audit']);
+  expect(navLink('Audit log')).toHaveClass('Mui-selected');
   fireEvent.click(navLink('Data'));
   await waitFor(() => expect(currentNavPaths()).toEqual(['/settings/data']));
   await act(async () => {
@@ -577,7 +808,8 @@ test('browser Back and Forward keep the highlight in step with the URL', async (
     await new Promise((r) => setTimeout(r, 50));
   });
   await waitFor(() => expect(currentNavPaths()).toEqual(['/audit']));
-  expect(navLink('Settings')).toHaveClass('Mui-selected');
+  expect(navLink('Audit log')).toHaveClass('Mui-selected');
+  expect(navLink('Settings')).not.toHaveClass('Mui-selected');
 });
 
 // Standing shares (#2292, ADR 0042 decision 11): the recipient's pending count
@@ -586,7 +818,7 @@ test('the Shared with me nav entry carries the pending-share badge', async () =>
   const { getShareGrantNotifications } = await import('./api/shareGrants');
   vi.mocked(getShareGrantNotifications).mockResolvedValue({ pending_count: 3, notifications: [] });
   setLoggedInUser(false);
-  // On the page itself the Settings group is open, so the one badge is on the child.
+  // On the page itself the Sharing group is open, so the one badge is on the child.
   window.history.pushState({}, '', '/shared-with-me');
   window.dispatchEvent(new PopStateEvent('popstate'));
   renderApp();
@@ -605,10 +837,11 @@ test('no badge when nothing is pending', async () => {
   expect(screen.queryByLabelText(/waiting for your answer/)).toBeNull();
 });
 
-// #2690: the Settings group is collapsed on every page but its own, so the
-// "Shared with me" badge inside it was never visible. The collapsed Settings
+// #2690: the Sharing group is collapsed on every page but its own, so the
+// "Shared with me" badge inside it was never visible. The collapsed Sharing
 // parent carries the count; the child badge takes over once the group opens.
 const PENDING_ONE = '1 share waiting for your answer';
+const PENDING_TWO = '2 shares waiting for your answer';
 
 async function setPending(count: number) {
   const { getShareGrantNotifications } = await import('./api/shareGrants');
@@ -673,24 +906,31 @@ function visibleBadges(name: string): HTMLElement[] {
   });
 }
 
-test('a pending share shows a visible badge on the collapsed Settings group (#2690)', async () => {
-  await setPending(1);
+test('two pending shares show one visible badge on the collapsed Sharing group, which links to /shares (#2690, #3892)', async () => {
+  await setPending(2);
   vi.mocked(isAdmin).mockReturnValue(false);
-  visit('/');
-  await waitFor(() => expect(visibleBadges(PENDING_ONE)).toHaveLength(1));
-  expect(visibleBadges(PENDING_ONE)[0].closest('a')).toHaveAttribute('href', '/settings');
+  visit('/contacts');
+  await waitFor(() => expect(visibleBadges(PENDING_TWO)).toHaveLength(1));
+  const link = visibleBadges(PENDING_TWO)[0].closest('a');
+  expect(link).toHaveAttribute('href', '/shares');
+  expect(link).toHaveTextContent('Sharing');
+  expect(screen.getByRole('button', { name: 'Sharing sub-pages' })).toHaveAttribute(
+    'aria-expanded',
+    'false',
+  );
 });
 
-test('expanding Settings moves the badge onto Shared with me, never two at once (#2690)', async () => {
-  await setPending(1);
+test('opening Sharing moves the badge onto Shared with me, never two at once (#2690, #3892)', async () => {
+  await setPending(2);
   vi.mocked(isAdmin).mockReturnValue(false);
-  visit('/');
-  await waitFor(() => expect(visibleBadges(PENDING_ONE)).toHaveLength(1));
-  fireEvent.click(screen.getByRole('button', { name: 'Settings sub-pages' }));
+  visit('/contacts');
+  await waitFor(() => expect(visibleBadges(PENDING_TWO)).toHaveLength(1));
+  fireEvent.click(screen.getByRole('button', { name: 'Sharing sub-pages' }));
   await waitFor(() =>
-    expect(visibleBadges(PENDING_ONE)[0]?.closest('a')).toHaveAttribute('href', '/shared-with-me'),
+    expect(visibleBadges(PENDING_TWO)[0]?.closest('a')).toHaveAttribute('href', '/shared-with-me'),
   );
-  expect(visibleBadges(PENDING_ONE)).toHaveLength(1);
+  expect(visibleBadges(PENDING_TWO)).toHaveLength(1);
+  expect(window.location.pathname).toBe('/contacts');
 });
 
 // #2906: the IconButton's aria-label used to override the Badge's role="img"
