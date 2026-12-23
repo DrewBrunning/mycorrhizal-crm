@@ -203,6 +203,31 @@ class LinkFieldTypeRepositoryImplTest {
         assertNull(result.getOrThrow()[1].icon)
     }
 
+    /** Issue #3876: the Link types screen is read-only while its rows come from the cache. */
+    @Test
+    fun `list marks rows as served from the cache only when the fetch failed`() = runTest {
+        coEvery { apiClient.listLinkFieldTypes() } returns Result.success(
+            LinkFieldTypesResponse(linkFieldTypes = listOf(type("lft-1"), type("lft-2")))
+        )
+        assertEquals(
+            listOf(false, false),
+            repository.list().getOrThrow().map { it.servedFromCache }
+        )
+
+        coEvery { apiClient.listLinkFieldTypes() } returns Result.failure(
+            ApiError.Network(IOException("offline"))
+        )
+        assertEquals(
+            listOf(true, true),
+            repository.list().getOrThrow().map { it.servedFromCache }
+        )
+
+        coEvery { apiClient.listLinkFieldTypes() } returns Result.success(
+            LinkFieldTypesResponse(linkFieldTypes = listOf(type("lft-1")))
+        )
+        assertEquals(listOf(false), repository.list().getOrThrow().map { it.servedFromCache })
+    }
+
     @Test
     fun `observe still emits the last cached list after the API fails`() = runTest {
         db.cachedLinkFieldTypeDao().upsertAll(
