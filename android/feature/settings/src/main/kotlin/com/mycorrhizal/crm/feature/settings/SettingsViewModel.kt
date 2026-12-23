@@ -646,9 +646,13 @@ class SettingsViewModel @Inject constructor(
     // --- M25: profile & channels ---
 
     /**
-     * Persist the language server-side and locally, then request a locale
-     * change. The activity recreates on [SettingsEvent.LocaleChanged] so the
-     * `values-XX` resources resolve in the new language without a restart.
+     * Persist the language locally and, when the server does not know it yet,
+     * best-effort server-side, then request a locale change. The activity
+     * recreates on [SettingsEvent.LocaleChanged] so the `values-XX` resources
+     * resolve in the new language without a restart. Issue #3945: the display
+     * language is a device setting, so an older server rejecting the value or
+     * an offline server never loses the local choice; the server copy only
+     * controls server-written text such as emails.
      */
     fun updateLanguage(language: String) {
         // #2937: "System default" clears the in-app override and the OS per-app locale; it has
@@ -661,21 +665,29 @@ class SettingsViewModel @Inject constructor(
             }
             return
         }
-        val current = _uiState.value.session.language
+        val serverKnows = language == _uiState.value.session.language
+        val deviceUses = language == AppLocale.languageTag
         // Issue #1921: re-selecting the current language still reconciles the OS
         // per-app locale, which the user may have changed from system Settings
         // to a different value. applyToSystem is a no-op when they already match.
-        if (language == current) {
+        // Issue #3945: check the device tag too — after a rejected change the
+        // server still says "en" while the app shows Dutch, so switching back to
+        // English must not take this early return.
+        if (serverKnows && deviceUses) {
             AppLocale.applyToSystem(appContext, language)
             return
         }
         viewModelScope.launch {
-            authRepository.updateLanguage(language).onSuccess {
-                appSettings.setLanguageOverride(language)
-                // The OS picker (API 33+) is kept in step with the in-app choice.
-                AppLocale.applyToSystem(appContext, language)
-                _events.value = SettingsEvent.LocaleChanged
+            if (!serverKnows) {
+                // Best-effort: an older server 400s on a new language and an
+                // offline one fails, but the device display language still
+                // applies. Run first because LocaleChanged recreates the activity.
+                authRepository.updateLanguage(language)
             }
+            appSettings.setLanguageOverride(language)
+            // The OS picker (API 33+) is kept in step with the in-app choice.
+            AppLocale.applyToSystem(appContext, language)
+            _events.value = SettingsEvent.LocaleChanged
         }
     }
 
