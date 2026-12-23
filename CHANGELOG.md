@@ -15,6 +15,7 @@ adheres to [Semantic Versioning](https://semver.org/).
 > **Upgrade**
 > - **No database migrations and no breaking changes.** Take a backup first, as for any upgrade.
 > - **Using the bundled Docker Compose file?** Add the gallery-images volume so uploaded images persist across container re-creation: `IMAGES_PATH=./images` in `.env` and `- ${IMAGES_PATH:-./images}:/app/static/images` under the service's `volumes` in `docker-compose.yml`. Existing v1.9.1 deployments could not upload gallery images; if you used a local workaround and already have gallery files, move them into the new images directory.
+> - Includes a base-image pin refresh (`busybox=1.37.0-r35` across architectures) so the multi-arch images build; no runtime change.
 
 ### Fixed
 
