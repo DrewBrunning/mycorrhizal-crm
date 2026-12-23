@@ -245,7 +245,7 @@ class CalendarSyncScreenTest {
     }
 
     @Test
-    fun `a contact subscription row is read-only and shows pending conflicts`() {
+    fun `a contact subscription row shows its last run and pending conflicts`() {
         val subscription = ContactSubscription(
             id = 1,
             name = "Address Book",
@@ -256,7 +256,13 @@ class CalendarSyncScreenTest {
         )
         composeTestRule.setContent {
             MycorrhizalTheme {
-                ContactSubscriptionRow(subscription = subscription)
+                CalendarSyncContent(
+                    state = CalendarSyncUiState(contactSubscriptions = listOf(subscription)),
+                    onBack = {},
+                    onSync = {},
+                    onSave = { _, _ -> },
+                    onDelete = {}
+                )
             }
         }
 
