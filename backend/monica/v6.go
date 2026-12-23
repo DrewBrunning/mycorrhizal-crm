@@ -123,11 +123,23 @@ type V6Contact struct {
 	IsPartial           bool           `json:"is_partial"`
 	IsFavourite         bool           `json:"is_favourite"`
 	IsArchived          bool           `json:"is_archived"`
+	IsDeceased          bool           `json:"is_deceased"`
+	DeceasedOn          *V6DeathDate   `json:"deceased_on"`
+	RemembranceReminder *string        `json:"remembrance_reminder"`
 	Nickname            *string        `json:"nickname"`
 	MaidenName          *string        `json:"maiden_name"`
 	NameRepresentations []V6Name       `json:"name_representations"`
 	AvatarFile          *string        `json:"avatar_file"`
 	Values              []V6FieldValue `json:"values"`
+}
+
+// V6DeathDate is a contact's death date as far as it is known; any part may
+// be missing (and the whole object is null on a living contact). Monica added
+// it in v6.0.0-preview.3.
+type V6DeathDate struct {
+	Day   *int `json:"day"`
+	Month *int `json:"month"`
+	Year  *int `json:"year"`
 }
 
 // V6Name is one way of writing a contact's name (written, transliterated or
@@ -152,19 +164,30 @@ type V6Name struct {
 // value's own label (email "Work", for example) and ListItems carries a
 // select/multiselect choice's text.
 type V6FieldValue struct {
-	Section       string   `json:"section"`
-	Field         string   `json:"field"`
-	Row           *int     `json:"row"`
-	ParentField   *string  `json:"parent_field"`
-	Value         any      `json:"value"`
-	Label         *string  `json:"label"`
-	LabelWording  *string  `json:"label_wording"`
-	YearUnknown   bool     `json:"year_is_unknown"`
-	MonthUnknown  bool     `json:"month_is_unknown"`
-	File          *string  `json:"file"`
-	Related       *string  `json:"related_contact"`
-	RelatedEntity *string  `json:"related_entity"`
-	ListItems     []string `json:"list_items"`
+	Section       string          `json:"section"`
+	Field         string          `json:"field"`
+	Row           *int            `json:"row"`
+	ParentField   *string         `json:"parent_field"`
+	Value         any             `json:"value"`
+	Label         *string         `json:"label"`
+	LabelWording  *string         `json:"label_wording"`
+	YearUnknown   bool            `json:"year_is_unknown"`
+	MonthUnknown  bool            `json:"month_is_unknown"`
+	Calendar      string          `json:"calendar"`
+	CalendarDate  *V6CalendarDate `json:"calendar_date"`
+	File          *string         `json:"file"`
+	Related       *string         `json:"related_contact"`
+	RelatedEntity *string         `json:"related_entity"`
+	ListItems     []string        `json:"list_items"`
+}
+
+// V6CalendarDate is a recurring date's parts in its own calendar. It is null
+// for Gregorian values; the value_date in Value is always Gregorian.
+type V6CalendarDate struct {
+	Year        *int `json:"year"`
+	Month       *int `json:"month"`
+	Day         *int `json:"day"`
+	IsLeapMonth bool `json:"is_leap_month"`
 }
 
 // V6Relationship is one relationship record. Contact is contact_a (the person
@@ -196,6 +219,8 @@ type V6LifeEvent struct {
 	Title           *string        `json:"title"`
 	Narrative       *string        `json:"narrative"`
 	Location        *string        `json:"location"`
+	UserWasThere    *bool          `json:"user_was_there"`
+	IsInPerson      *bool          `json:"is_in_person"`
 	Participants    []string       `json:"participants"`
 	Values          []V6FieldValue `json:"values"`
 	IsShareable     bool           `json:"is_shareable"`
@@ -205,18 +230,19 @@ type V6LifeEvent struct {
 // V6Reminder is a reminder on a contact. Value names the date field it reads
 // when Source is field_value; a manual reminder has StartsOn instead.
 type V6Reminder struct {
-	UUID      string          `json:"uuid"`
-	CreatedAt string          `json:"created_at"`
-	Record    string          `json:"record"`
-	Name      string          `json:"name"`
-	Source    string          `json:"source"`
-	Value     *V6ReminderDate `json:"value"`
-	StartsOn  *string         `json:"starts_on"`
-	Cadence   string          `json:"cadence"`
-	Interval  int             `json:"frequency_interval"`
-	TimeOfDay *string         `json:"time_of_day"`
-	Timezone  *string         `json:"timezone"`
-	IsActive  bool            `json:"is_active"`
+	UUID           string          `json:"uuid"`
+	CreatedAt      string          `json:"created_at"`
+	Record         string          `json:"record"`
+	Name           string          `json:"name"`
+	Source         string          `json:"source"`
+	Value          *V6ReminderDate `json:"value"`
+	StartsOn       *string         `json:"starts_on"`
+	Cadence        string          `json:"cadence"`
+	Interval       int             `json:"frequency_interval"`
+	TimeOfDay      *string         `json:"time_of_day"`
+	Timezone       *string         `json:"timezone"`
+	IsActive       bool            `json:"is_active"`
+	InactiveReason *string         `json:"inactive_reason"`
 }
 
 // V6ReminderDate points at the date value a field-sourced reminder reads.

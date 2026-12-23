@@ -11,7 +11,7 @@
 
 Monica's rewrite replaced `main` on 2026-11-24 and ships as **v6.0.0-preview.x** ("Monica v3" in
 the code, "Monica classic" for the old app; the prototype was written against preview.1 and
-rechecked against preview.2). Its data model does not resemble classic Monica:
+rechecked against preview.2 and preview.3). Its data model does not resemble classic Monica:
 
 - an account holds **vaults**;
 - a vault holds **contacts** and non-person **profiles** (entities such as pets or companies);
@@ -21,14 +21,23 @@ rechecked against preview.2). Its data model does not resemble classic Monica:
 - the JSON API is documented as OpenAPI at `/docs/api`.
 
 The issue deliberately waits for a stable tag before shipping. This ADR records what a prototype
-against preview.1 found, and what preview.2 left unchanged, so the eventual implementation starts
-from evidence rather than guesses.
+against preview.1 found, and what preview.2 and preview.3 changed or left unchanged, so the
+eventual implementation starts from evidence rather than guesses.
 
 Preview.2 (2026-12-05) did not move the import contract. The account export is still document
 version `2.0-preview.1` with the same create/poll/download endpoints and the same
 `sensitive-fields` rule; `/api/v1/status` still reports `version` (it only gained an additive
 `mobile` block). It did add the contact-pages read described below and OAuth sign-in for the
 official mobile apps; a personal API key remains the import credential.
+
+Preview.3 also left `WriteAccountExport::VERSION` at `2.0-preview.1`, the create/poll/download
+endpoints and the sensitive-fields rule unchanged. It added fields to the document:
+`is_deceased`, `deceased_on` and `remembrance_reminder` on contacts; `calendar` and `calendar_date`
+on field values; `user_was_there` and `is_in_person` on life events; and `inactive_reason` on
+reminders. The prototype reads the death date as the contact's death anniversary and names the new
+facets it cannot carry (non-Gregorian recurrence, life-event attendance and mode, the remembrance
+pointer, bare death markers) in the loss report. The unchanged version number is a warning: additive changes are not
+visible to the major-version gate, so each preview or tag needs a contract recheck.
 
 ## What the prototype found
 
@@ -100,16 +109,18 @@ transactionally and idempotently.
 |---|---|---|
 | display name representation (`prefix`, given, additional, family, suffix) | `Card.Name` components + `Full` | non-display transliterations/phonetics are not carried |
 | nickname, maiden name | `Card.Nicknames`, surname2 component | |
+| `is_deceased`, `deceased_on` | death anniversary, partial date | bare marker without a date is `transformed` |
+| `remembrance_reminder` | — | named `lossy`; the referenced reminder imports/skips through `reminders[]` |
 | `email`, `phone`, `website`, `address` values | `Card.Emails`, `Phones`, `Links`, `Addresses` | extended address line folds into the street line |
-| `birthday` (`year_is_unknown`) | birth anniversary, partial date | |
+| `birthday` (`year_is_unknown`, `calendar`) | birth anniversary, partial date | non-Gregorian value imports its Gregorian date and is named `lossy`; recurrence follows Gregorian |
 | `gender`, categories, hobbies/passions, languages | `CRMEnvelope.Gender`, tags, `Card.PersonalInfo`, preferred languages | |
 | `description`, notes, job role, organisation, how-we-met | `CRMEnvelope.ContactInformation`, `Card.Notes`, titles, organisations, `HowWeMet` | |
 | dietary preferences / favourite food and drink | food/drink `Preference` | |
 | every other template field | — | `unsupported`, named per contact and field |
 | avatar file | embedded `Card.Media` photo (export carries the bytes) | missing file is named |
 | relationships | directed edge, `contact_a` → `contact_b` | user-defined/no-key types fall back to `related_to`; status/notes/period kept in metadata |
-| life events | `Activity` with all contact participants | life-event template fields and non-contact participants named |
-| reminders | `Reminder`, cadence folded to the local vocabulary | interval multiples that cannot fold are named; inactive/past one-time rows skipped |
+| life events | `Activity` with all contact participants | life-event template fields and non-contact participants named; `user_was_there=false` and a set `is_in_person` named `lossy` |
+| reminders | `Reminder`, cadence folded to the local vocabulary | interval multiples that cannot fold are named; inactive rows (with `inactive_reason`) and past one-time rows skipped |
 | groups | `Circle` with current members | roles, dates, notes, files, reminders named |
 | profiles (entities) | — | `unsupported`, named per profile |
 | partial contacts | — | `skipped` (as the classic mapper does) |
@@ -132,9 +143,10 @@ to fork the UI now.
   not an implementation detail; the import cannot run with a default key. The alternatives avoid it
   only partly: the preview.2 contact-pages read still needs the scope for sensitive values, and the
   vCard-per-contact route is flag-gated and 60× slower.
-- **The export format is a moving target.** `WriteAccountExport::VERSION` is `2.0-preview.1`; the
-  importer accepts `2.x` and refuses other majors. A stable tag must re-capture fixtures and re-run
-  the hand-verify pins.
+- **The export format is a moving target.** `WriteAccountExport::VERSION` is still
+  `2.0-preview.1`, even after preview.3 added fields; the importer accepts `2.x` and refuses other
+  majors. Every preview needs a contract recheck, and a stable tag must re-capture fixtures and
+  re-run the hand-verify pins.
 - **The prototype fixture is hand-built from the exporter's source, not captured from a real
   instance.** It exercises the shape and the pipeline; the issue's "fixtures captured from a real v6
   instance" step remains open.
@@ -157,11 +169,11 @@ to fork the UI now.
 5. How should a live v6 preview show the export's background job (creation, queue wait, size) in the
    wizard's progress phases?
 6. Does the export mark individual values as sensitive? Preview.2's contact-pages read marks
-   sensitivity per field, but the export still carries no per-value flag and the hand-built fixture
-   has none, so every value imports as `normal`. A real capture must answer this before shipping: a
-   sensitive value imported as `normal` leaves the instance through CardDAV sync and shares, so it
-   needs to map to `private`/`secret`.
+   sensitivity per field, but the export still carries no per-value flag (preview.3 did not add one)
+   and the hand-built fixture has none, so every value imports as `normal`. A real capture must
+   answer this before shipping: a sensitive value imported as `normal` leaves the instance through
+   CardDAV sync and shares, so it needs to map to `private`/`secret`.
 7. Should the importer delete the server-side export once it has downloaded it? The document holds
    every sensitive value of the account and otherwise stays on the Monica instance until it
    expires. The prototype does not call a delete route because none is confirmed in the export
-   API; the capture should check for one.
+   API (preview.3 still exposes no delete route); the capture should check for one.

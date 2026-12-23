@@ -566,3 +566,157 @@ func hasV6IssueFor(plan *ImportSourcePlan, record, field, category string) bool 
 	}
 	return false
 }
+
+// TestMonicaV6DeceasedContactMapsToDeathAnniversary: preview.3 exports a
+// contact's deceased flag and date on the contact instead of a template
+// value. A date becomes the death anniversary (the neutral model's deceased
+// state); a bare marker with no date is named, as the classic mapper does.
+func TestMonicaV6DeceasedContactMapsToDeathAnniversary(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name string
+		date *monica.V6DeathDate
+		want contactmodel.PartialDate
+	}{
+		{
+			name: "full date",
+			date: &monica.V6DeathDate{Day: v6Ptr(20), Month: v6Ptr(1), Year: v6Ptr(2024)},
+			want: contactmodel.PartialDate{Year: v6Ptr(2024), Month: v6Ptr(1), Day: v6Ptr(20)},
+		},
+		{
+			name: "year unknown",
+			date: &monica.V6DeathDate{Day: v6Ptr(20), Month: v6Ptr(1)},
+			want: contactmodel.PartialDate{Month: v6Ptr(1), Day: v6Ptr(20)},
+		},
+		{
+			name: "month unknown",
+			date: &monica.V6DeathDate{Year: v6Ptr(2024)},
+			want: contactmodel.PartialDate{Year: v6Ptr(2024)},
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			plan := MapMonicaV6Export(v6SinglePersonExport(monica.V6Contact{
+				IsDeceased: true,
+				DeceasedOn: tc.date,
+				Values: []monica.V6FieldValue{
+					{Section: "general", Field: "birthday", Value: "1950-05-06"},
+				},
+			}, nil), time.Now())
+			mc := v6PlanContact(t, plan, "p")
+			death := mc.Record.Card.DeathAnniversary()
+			require.NotNil(t, death)
+			assert.Equal(t, contactmodel.AnniversaryKindDeath, death.Kind)
+			require.NotNil(t, death.Date.Partial)
+			assert.Equal(t, tc.want.Year, death.Date.Partial.Year)
+			assert.Equal(t, tc.want.Month, death.Date.Partial.Month)
+			assert.Equal(t, tc.want.Day, death.Date.Partial.Day)
+			assert.False(t, hasV6IssueFor(plan, "monica contact/p", "is_deceased", ImportIssueCategoryTransformed))
+		})
+	}
+
+	for _, tc := range []struct {
+		name string
+		date *monica.V6DeathDate
+	}{
+		{"null date", nil},
+		{"unknown parts", &monica.V6DeathDate{}},
+	} {
+		t.Run("bare marker "+tc.name, func(t *testing.T) {
+			plan := MapMonicaV6Export(v6SinglePersonExport(monica.V6Contact{IsDeceased: true, DeceasedOn: tc.date}, nil), time.Now())
+			mc := v6PlanContact(t, plan, "p")
+			assert.Nil(t, mc.Record.Card.DeathAnniversary())
+			assert.True(t, hasV6IssueFor(plan, "monica contact/p", "is_deceased", ImportIssueCategoryTransformed))
+		})
+	}
+
+	alive := MapMonicaV6Export(v6SinglePersonExport(monica.V6Contact{}, nil), time.Now())
+	assert.Nil(t, v6PlanContact(t, alive, "p").Record.Card.DeathAnniversary())
+	assert.False(t, hasV6IssueFor(alive, "monica contact/p", "is_deceased", ImportIssueCategoryTransformed))
+}
+
+// TestMonicaV6RemembranceReminderPointerIsNamedLoss: the pointer marks which
+// reminder is the death-anniversary reminder. The reminder row itself imports
+// or skips through reminders[], but the designation has no neutral home.
+func TestMonicaV6RemembranceReminderPointerIsNamedLoss(t *testing.T) {
+	t.Parallel()
+	exp := v6SinglePersonExport(monica.V6Contact{
+		IsDeceased:          true,
+		DeceasedOn:          &monica.V6DeathDate{Day: v6Ptr(20), Month: v6Ptr(2), Year: v6Ptr(2024)},
+		RemembranceReminder: v6Ptr("rem"),
+	}, nil)
+	plan := MapMonicaV6Export(exp, time.Now())
+	assert.True(t, hasV6IssueFor(plan, "monica contact/p", "remembrance_reminder", ImportIssueCategoryLossy))
+	assert.False(t, hasV6IssueFor(MapMonicaV6Export(v6SinglePersonExport(monica.V6Contact{}, nil), time.Now()),
+		"monica contact/p", "remembrance_reminder", ImportIssueCategoryLossy), "no pointer loses nothing")
+}
+
+// TestMonicaV6NonGregorianDateIsNamedLossy: the account export converts a
+// non-Gregorian recurring date into a Gregorian value_date, so importing it
+// as a Gregorian anniversary is useful but changes its yearly recurrence.
+// That must be named, never silent.
+func TestMonicaV6NonGregorianDateIsNamedLossy(t *testing.T) {
+	t.Parallel()
+	exp := v6SinglePersonExport(monica.V6Contact{Values: []monica.V6FieldValue{{
+		Section: "general", Field: "birthday", Value: "1980-03-25",
+		Calendar:     "hebrew",
+		CalendarDate: &monica.V6CalendarDate{Year: v6Ptr(5740), Month: v6Ptr(7), Day: v6Ptr(8)},
+	}}}, nil)
+	plan := MapMonicaV6Export(exp, time.Now())
+	mc := v6PlanContact(t, plan, "p")
+	require.Len(t, mc.Record.Card.Anniversaries, 1)
+	assert.Equal(t, "birth", mc.Record.Card.Anniversaries[0].Kind)
+	assert.True(t, hasV6IssueFor(plan, "monica contact/p", "value.birthday.calendar", ImportIssueCategoryLossy))
+	for _, issue := range plan.Report.Issues {
+		if issue.Field == "value.birthday.calendar" {
+			assert.Contains(t, issue.Message, "hebrew")
+		}
+	}
+
+	for _, calendar := range []string{"", "gregorian"} {
+		plain := MapMonicaV6Export(v6SinglePersonExport(monica.V6Contact{Values: []monica.V6FieldValue{{
+			Section: "general", Field: "birthday", Value: "1980-03-25", Calendar: calendar,
+		}}}, nil), time.Now())
+		assert.False(t, hasV6IssueFor(plain, "monica contact/p", "value.birthday.calendar", ImportIssueCategoryLossy), calendar)
+	}
+}
+
+// TestMonicaV6LifeEventFlagsAreNamedLosses: preview.3 exports whether the
+// user was there and whether the event was in person. The neutral Activity
+// carries neither, so the dropped facts must be named.
+func TestMonicaV6LifeEventFlagsAreNamedLosses(t *testing.T) {
+	t.Parallel()
+	exp := v6SinglePersonExport(monica.V6Contact{}, func(v *monica.V6Vault) {
+		v.LifeEvents = []monica.V6LifeEvent{
+			{UUID: "lossy", HappenedOn: "2025-04-30", Participants: []string{"p"}, UserWasThere: v6Ptr(false), IsInPerson: v6Ptr(true)},
+			{UUID: "remote", HappenedOn: "2025-04-30", Participants: []string{"p"}, UserWasThere: v6Ptr(true), IsInPerson: v6Ptr(false)},
+			{UUID: "plain", HappenedOn: "2025-04-30", Participants: []string{"p"}, UserWasThere: v6Ptr(true)},
+		}
+	})
+	plan := MapMonicaV6Export(exp, time.Now())
+	assert.True(t, hasV6IssueFor(plan, "monica life_event/lossy", "user_was_there", ImportIssueCategoryLossy))
+	assert.True(t, hasV6IssueFor(plan, "monica life_event/lossy", "is_in_person", ImportIssueCategoryLossy))
+	assert.False(t, hasV6IssueFor(plan, "monica life_event/remote", "user_was_there", ImportIssueCategoryLossy))
+	assert.True(t, hasV6IssueFor(plan, "monica life_event/remote", "is_in_person", ImportIssueCategoryLossy))
+	assert.False(t, hasV6IssueFor(plan, "monica life_event/plain", "user_was_there", ImportIssueCategoryLossy))
+	assert.False(t, hasV6IssueFor(plan, "monica life_event/plain", "is_in_person", ImportIssueCategoryLossy))
+}
+
+// TestMonicaV6InactiveReminderReasonIsReported: preview.3 gives an inactive
+// reminder a machine reason; the skipped report should name it.
+func TestMonicaV6InactiveReminderReasonIsReported(t *testing.T) {
+	t.Parallel()
+	exp := v6SinglePersonExport(monica.V6Contact{}, func(v *monica.V6Vault) {
+		v.Reminders = []monica.V6Reminder{{
+			UUID: "r", Record: "p", Name: "Birthday", Cadence: "yearly",
+			IsActive: false, InactiveReason: v6Ptr("contact_deceased"),
+		}}
+	})
+	plan := MapMonicaV6Export(exp, time.Now())
+	assert.True(t, hasV6IssueFor(plan, "monica reminder/r", "reminder", ImportIssueCategorySkipped))
+	for _, issue := range plan.Report.Issues {
+		if issue.Record == "monica reminder/r" {
+			assert.Contains(t, issue.Message, "contact_deceased")
+		}
+	}
+}

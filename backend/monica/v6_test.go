@@ -142,6 +142,82 @@ func TestLoadV6ExportRefusesUnknownVersion(t *testing.T) {
 	assert.ErrorIs(t, err, ErrV6ExportFormat)
 }
 
+// TestLoadV6ExportReadsPreview3Fields pins the additive fields Monica
+// v6.0.0-preview.3 added to the account export while leaving the document
+// version at 2.0-preview.1.
+func TestLoadV6ExportReadsPreview3Fields(t *testing.T) {
+	t.Parallel()
+	raw := `{
+	  "version": "2.0-preview.1",
+	  "app_version": "6.0.0-preview.3",
+	  "account": {"vaults": [{
+	    "uuid": "v",
+	    "contacts": [{
+	      "uuid": "c",
+	      "is_deceased": true,
+	      "deceased_on": {"day": 20, "month": 1, "year": 2024},
+	      "remembrance_reminder": "rem-1",
+	      "values": [{
+	        "section": "s", "field": "birthday", "value": "1980-03-25",
+	        "calendar": "hebrew",
+	        "calendar_date": {"year": 5740, "month": 7, "day": 8, "is_leap_month": false}
+	      }]
+	    }],
+	    "life_events": [{
+	      "uuid": "le", "happened_on": "2025-04-30",
+	      "user_was_there": false, "is_in_person": true
+	    }],
+	    "reminders": [{
+	      "uuid": "rem-1", "record": "c", "name": "Anniversary",
+	      "cadence": "yearly", "is_active": false, "inactive_reason": "contact_deceased"
+	    }]
+	  }]}
+	}`
+	exp, err := LoadV6Export(strings.NewReader(raw))
+	require.NoError(t, err)
+	require.Equal(t, "6.0.0-preview.3", exp.AppVersion)
+	require.Len(t, exp.Account.Vaults, 1)
+	vault := exp.Account.Vaults[0]
+
+	require.Len(t, vault.Contacts, 1)
+	contact := vault.Contacts[0]
+	assert.True(t, contact.IsDeceased)
+	require.NotNil(t, contact.DeceasedOn)
+	require.NotNil(t, contact.DeceasedOn.Day)
+	assert.Equal(t, 20, *contact.DeceasedOn.Day)
+	require.NotNil(t, contact.DeceasedOn.Month)
+	assert.Equal(t, 1, *contact.DeceasedOn.Month)
+	require.NotNil(t, contact.DeceasedOn.Year)
+	assert.Equal(t, 2024, *contact.DeceasedOn.Year)
+	require.NotNil(t, contact.RemembranceReminder)
+	assert.Equal(t, "rem-1", *contact.RemembranceReminder)
+
+	require.Len(t, contact.Values, 1)
+	value := contact.Values[0]
+	assert.Equal(t, "hebrew", value.Calendar)
+	require.NotNil(t, value.CalendarDate)
+	require.NotNil(t, value.CalendarDate.Year)
+	assert.Equal(t, 5740, *value.CalendarDate.Year)
+	require.NotNil(t, value.CalendarDate.Month)
+	assert.Equal(t, 7, *value.CalendarDate.Month)
+	require.NotNil(t, value.CalendarDate.Day)
+	assert.Equal(t, 8, *value.CalendarDate.Day)
+	assert.False(t, value.CalendarDate.IsLeapMonth)
+
+	require.Len(t, vault.LifeEvents, 1)
+	lifeEvent := vault.LifeEvents[0]
+	require.NotNil(t, lifeEvent.UserWasThere)
+	assert.False(t, *lifeEvent.UserWasThere)
+	require.NotNil(t, lifeEvent.IsInPerson)
+	assert.True(t, *lifeEvent.IsInPerson)
+
+	require.Len(t, vault.Reminders, 1)
+	reminder := vault.Reminders[0]
+	assert.False(t, reminder.IsActive)
+	require.NotNil(t, reminder.InactiveReason)
+	assert.Equal(t, "contact_deceased", *reminder.InactiveReason)
+}
+
 func TestCountV6ErrorStatuses(t *testing.T) {
 	t.Parallel()
 	cases := []struct {

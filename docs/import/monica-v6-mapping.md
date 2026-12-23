@@ -14,8 +14,8 @@ decision and its open questions are in
 [ADR 0045](../adrs/0045-monica-v6-import.html).
 
 The prototype is a **draft**: it was written against `v6.0.0-preview.1` and rechecked against
-`v6.0.0-preview.2`, and should not be treated as a released importer until Monica ships a
-non-preview v6 tag and the fixture is re-captured from a real instance.
+`v6.0.0-preview.2` and `v6.0.0-preview.3`, and should not be treated as a released importer until
+Monica ships a non-preview v6 tag and the fixture is re-captured from a real instance.
 
 ## Path
 
@@ -44,6 +44,14 @@ generic authentication error.
 Preview.2 left the export contract unchanged: document version `2.0-preview.1`, the same
 create/poll/download endpoints, and the same scope rule.
 
+Preview.3 also kept document version `2.0-preview.1`, the same create/poll/download endpoints and
+the same scope rule, but added fields to the document: `is_deceased`, `deceased_on` and
+`remembrance_reminder` on contacts; `calendar` and `calendar_date` on field values;
+`user_was_there` and `is_in_person` on life events; and `inactive_reason` on reminders. The
+prototype parses them, maps the death date to the contact's death anniversary, and names what it
+cannot carry in the loss report. Because the version number was not bumped, each preview still
+needs a contract recheck.
+
 ## Detection
 
 | Probe (first match wins) | Generation | Supported |
@@ -64,18 +72,20 @@ A 401/403 from a credentialed probe means the token is wrong, not that the gener
 | `nickname`, `maiden_name` | `Card.Nicknames`, surname2 component | |
 | `is_favourite`, `is_archived` | `Contact.IsFavorite`, `Contact.Archived` | CRM-local flags |
 | `is_me` | `plan.SelfContact` | merged onto the destination's own “Me” |
+| `is_deceased`, `deceased_on` | death `Card.Anniversaries` entry | partial `deceased_on` parts survive; a bare marker with no date is named `transformed` |
+| `remembrance_reminder` | — | named `lossy`: the pointer has no neutral home, while the referenced row in `reminders[]` imports or skips on its own |
 | `is_partial` | — | reported `skipped`; relationships, life-event participation and reminders pointing at it are skipped too and named |
 | values `email` / `phone` / `website` | `Card.Emails` / `Phones` / `Links` | value label becomes the entry label |
 | values `address` | `Card.Addresses` | structured parts + country code; an extended line folds into the street line (named lossy) |
-| value `birthday` (+ `year_is_unknown`) | birth `Card.Anniversaries` | partial date survives as `--MM-DD` |
+| value `birthday` (+ `year_is_unknown`, `calendar`) | birth `Card.Anniversaries` | partial date survives as `--MM-DD`; a non-Gregorian value is imported as its Gregorian date and named `lossy` because the yearly recurrence follows the Gregorian calendar |
 | values `gender`, `categories`, `hobbies`, `passions`, `languages_*` | `CRMEnvelope.Gender`, tags, `Card.PersonalInfo`, preferred languages | categories become tags, not circles |
 | values `description`, `notes`, `job_role`, `organisation`, `met_*` | `ContactInformation`, `Card.Notes`, titles, organisations, `HowWeMet` | |
 | values `dietary_preferences`, `favourite_dishes`, `favourite_drinks`, `allergies` | food/drink `Preference` | repeated rows of one field keep distinct refs (the row number is part of the ref) |
 | any other template field | — | `unsupported`, named per contact and field |
 | `avatar_file` | embedded `Card.Media` photo | the export carries base64 bytes; the engine persists them through the existing photo path |
 | `relationships[]` | `RelationshipEdge` | direction below; status/notes/period preserved in metadata |
-| `life_events[]` | `Activity` | all contact participants; life-event template fields and non-contact participants are named losses |
-| `reminders[]` | `Reminder` | cadence folded; `time_of_day` applied in the reminder's own `timezone`; inactive and past one-time rows skipped |
+| `life_events[]` | `Activity` | all contact participants; life-event template fields and non-contact participants are named losses; `user_was_there=false` and a set `is_in_person` are named `lossy` (the activity carries neither) |
+| `reminders[]` | `Reminder` | cadence folded; `time_of_day` applied in the reminder's own `timezone`; inactive rows (with `inactive_reason` in the report) and past one-time rows skipped |
 | `groups[]` | `Circle` | current members only; roles, membership and group dates, notes, files and reminders are named losses |
 | `entities[]` (profiles) | — | `unsupported`, named per profile |
 | unreadable/unknown export major | — | refused (`monica_v6_export_format`) |
@@ -115,9 +125,10 @@ time keeps the start of the day; each is named `lossy` rather than applied silen
 ## Fixture and tests
 
 `backend/testdata/monica-v6-fixture/export.json` is a **hand-built** export document modelled on
-`WriteAccountExport` in Monica's source: five contacts (including the self contact and a partial),
-known and unknown template fields, an embedded avatar, three relationships (including a user-defined
-type), a life event, manual and birthday reminders, a group and a profile. It is not captured from a
+`WriteAccountExport` in Monica's source at preview.3: five contacts (including the self contact, a
+partial and a deceased contact), known and unknown template fields, a non-Gregorian birthday, an
+embedded avatar, three relationships (including a user-defined type), a life event with attendance
+flags, manual, birthday and remembrance reminders, a group and a profile. It is not captured from a
 running instance; that remains an open item on #689.
 
 - `backend/monica/detect_test.go` — every generation probe, the rejected-token path, and that the
@@ -143,14 +154,22 @@ running instance; that remains an open item on #689.
 - **Groups lose their structure.** Roles, membership dates, notes, files and group reminders fold
   to plain circle membership and are reported.
 - **Life-event fields and entity participants are lost** and reported.
+- **Life-event attendance and mode are not carried.** `user_was_there=false` and any set
+  `is_in_person` are named `lossy`; the neutral `Activity` has neither.
+- **Non-Gregorian recurring dates lose their calendar.** A `birthday` written in another calendar
+  imports as its Gregorian date and is named `lossy`; the neutral model stores Gregorian partial
+  dates only, so the yearly recurrence follows the Gregorian calendar.
+- **The remembrance reminder link is not preserved.** The referenced reminder row imports or skips
+  through `reminders[]`; the pointer itself has no neutral home and is named `lossy`.
 - **Translations/phonetic name representations are not carried** (named per contact).
 - **Sensitivity is not mapped.** Every imported value lands as `normal`. If Monica's export marks
   values as sensitive, they would leave the instance through sync and shares until mapped; see the
   ADR's open questions.
 - **The server-side export is not deleted after download.** It stays on the Monica instance until
   Monica expires it.
-- **The export format is a preview.** A different major is refused; a stable tag must re-capture
-  the fixture.
+- **The export format is a preview.** A different major is refused; preview.3 added fields while
+  keeping version `2.0-preview.1`, so each preview needs a contract recheck and a stable tag must
+  re-capture the fixture.
 - **The wizard's classic options are only partly generation-aware.** The relationship checkbox
   filters relationships; life events, reminders and groups are always imported because a v6 export
   always carries them.

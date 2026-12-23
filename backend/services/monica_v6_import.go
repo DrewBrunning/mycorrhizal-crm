@@ -206,6 +206,26 @@ func MapMonicaV6Export(exp *monica.V6Export, now time.Time) *ImportSourcePlan {
 					Message:  "life-event template field " + v6ValueLabel(v) + " has no neutral home",
 				})
 			}
+			if le.UserWasThere != nil && !*le.UserWasThere {
+				plan.Report.appendIssue(ImportIssue{
+					Record:   ref.String(),
+					Field:    "user_was_there",
+					Category: ImportIssueCategoryLossy,
+					Message:  "the user was not recorded as present; the event was imported as a normal activity",
+				})
+			}
+			if le.IsInPerson != nil {
+				mode := "in person"
+				if !*le.IsInPerson {
+					mode = "remote"
+				}
+				plan.Report.appendIssue(ImportIssue{
+					Record:   ref.String(),
+					Field:    "is_in_person",
+					Category: ImportIssueCategoryLossy,
+					Message:  "the event was recorded as " + mode + "; the neutral activity has no in-person flag",
+				})
+			}
 			plan.Activities = append(plan.Activities, mapped)
 		}
 
@@ -220,11 +240,15 @@ func MapMonicaV6Export(exp *monica.V6Export, now time.Time) *ImportSourcePlan {
 				continue
 			}
 			if !r.IsActive {
+				message := "inactive in Monica"
+				if reason := v6StringPtr(r.InactiveReason); reason != "" {
+					message += " (" + reason + ")"
+				}
 				plan.Report.appendIssue(ImportIssue{
 					Record:   v6Ref("reminder", r.UUID).String(),
 					Field:    "reminder",
 					Category: ImportIssueCategorySkipped,
-					Message:  "inactive in Monica",
+					Message:  message,
 				})
 				continue
 			}
@@ -426,6 +450,14 @@ func mapMonicaV6Contact(c monica.V6Contact, ref SourceRef, fileURI func(string) 
 			}
 		case "birthday":
 			if date := v6PartialDate(v6ScalarString(v.Value), v.YearUnknown, v.MonthUnknown); date != nil {
+				if v6NonGregorianCalendar(v.Calendar) {
+					plan.Report.appendIssue(ImportIssue{
+						Record:   ref.String(),
+						Field:    "value.birthday.calendar",
+						Category: ImportIssueCategoryLossy,
+						Message:  "the birthday is written in the " + v.Calendar + " calendar; its Gregorian date was imported, so the yearly recurrence will follow the Gregorian calendar",
+					})
+				}
 				card.Anniversaries = append(card.Anniversaries, contactmodel.Anniversary{Kind: "birth", Date: contactmodel.AnniversaryDate{Partial: date}})
 			}
 		case "description":
@@ -510,6 +542,26 @@ func mapMonicaV6Contact(c monica.V6Contact, ref SourceRef, fileURI func(string) 
 				Message:  "template field " + label + " has no neutral mapping",
 			})
 		}
+	}
+	if c.IsDeceased {
+		if death := v6DeathDate(c.DeceasedOn); death != nil {
+			card.Anniversaries = append(card.Anniversaries, contactmodel.Anniversary{Kind: contactmodel.AnniversaryKindDeath, Date: contactmodel.AnniversaryDate{Partial: death}})
+		} else {
+			plan.Report.appendIssue(ImportIssue{
+				Record:   ref.String(),
+				Field:    "is_deceased",
+				Category: ImportIssueCategoryTransformed,
+				Message:  "deceased marker without a date is not represented (no neutral home for a bare death flag)",
+			})
+		}
+	}
+	if v6StringPtr(c.RemembranceReminder) != "" {
+		plan.Report.appendIssue(ImportIssue{
+			Record:   ref.String(),
+			Field:    "remembrance_reminder",
+			Category: ImportIssueCategoryLossy,
+			Message:  "the contact's remembrance reminder link has no neutral home; the reminder row itself imports or skips through the reminders list",
+		})
 	}
 	if len(howWeMet) > 0 {
 		record.Envelope.HowWeMet = strings.Join(howWeMet, " — ")
@@ -618,6 +670,34 @@ func v6PartialDate(value string, yearUnknown, monthUnknown bool) *contactmodel.P
 	default:
 		return &contactmodel.PartialDate{Year: &year, Month: &month, Day: &day}
 	}
+}
+
+// v6DeathDate converts the export's deceased_on parts to the neutral partial
+// date. The export omits unknown parts (year unknown, or only the year); all
+// parts missing means there is no date to record.
+func v6DeathDate(d *monica.V6DeathDate) *contactmodel.PartialDate {
+	if d == nil || (d.Day == nil && d.Month == nil && d.Year == nil) {
+		return nil
+	}
+	partial := &contactmodel.PartialDate{}
+	if d.Year != nil {
+		year := *d.Year
+		partial.Year = &year
+	}
+	if d.Month != nil {
+		month := *d.Month
+		partial.Month = &month
+	}
+	if d.Day != nil {
+		day := *d.Day
+		partial.Day = &day
+	}
+	return partial
+}
+
+func v6NonGregorianCalendar(calendar string) bool {
+	calendar = strings.ToLower(strings.TrimSpace(calendar))
+	return calendar != "" && calendar != "gregorian"
 }
 
 func v6ValueDate(value any) (string, bool) {

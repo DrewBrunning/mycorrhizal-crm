@@ -89,6 +89,13 @@ func TestMonicaV6Import_FixtureLandsInRealMigratedSchema(t *testing.T) {
 	assert.Equal(t, "--01-20", dwight.Birthday, "year-unknown birthday survives as a partial date")
 	require.Len(t, dwight.Card.Notes, 1)
 	assert.Equal(t, "Assistant to the regional manager.", dwight.Card.Notes[0].Note)
+	assert.True(t, dwight.Card.IsDeceased(), "preview.3 is_deceased/deceased_on becomes the death anniversary")
+	death := dwight.Card.DeathAnniversary()
+	require.NotNil(t, death)
+	require.NotNil(t, death.Date.Partial)
+	assert.Equal(t, 2024, *death.Date.Partial.Year)
+	assert.Equal(t, 2, *death.Date.Partial.Month)
+	assert.Equal(t, 20, *death.Date.Partial.Day)
 
 	// Categories become tags, one per label, with every holder.
 	var tags []models.Tag
@@ -141,14 +148,18 @@ func TestMonicaV6Import_FixtureLandsInRealMigratedSchema(t *testing.T) {
 	require.NoError(t, db.Table("activity_contacts").Where("activity_id = ?", activities[0].ID).Count(&activityContacts).Error)
 	assert.EqualValues(t, 2, activityContacts)
 
-	// Reminders: one manual, one read from Pam's birthday.
+	// Reminders: one manual, one read from Pam's birthday, and Dwight's
+	// remembrance reminder from the preview.3 `remembrance_reminder` link.
 	var reminders []models.Reminder
 	require.NoError(t, db.Where("user_id = ?", user.ID).Find(&reminders).Error)
-	require.Len(t, reminders, 2)
+	require.Len(t, reminders, 3)
 	remindersByMessage := map[string]models.Reminder{}
 	for _, r := range reminders {
 		remindersByMessage[r.Message] = r
 	}
+	remembrance, ok := remindersByMessage["Anniversary of Dwight Schrute's death"]
+	require.True(t, ok, "the reminder row behind remembrance_reminder is imported")
+	assert.Equal(t, "yearly", remembrance.Recurrence)
 	birthday := remindersByMessage["Birthday"]
 	assert.Equal(t, "yearly", birthday.Recurrence)
 	assert.Equal(t, "2027-03-25", birthday.RemindAt.Format("2006-01-02"))
@@ -172,6 +183,7 @@ func TestMonicaV6Import_FixtureLandsInRealMigratedSchema(t *testing.T) {
 	// The loss report names the profile, the custom template field, the
 	// life-event field, the group details and the partial contact.
 	var sawProfile, sawUnknownField, sawLifeEventField, sawPartial, sawGroupNotes bool
+	var sawCalendarLoss, sawInPersonLoss, sawUserNotThere, sawRemembranceLoss bool
 	for _, issue := range report.Issues {
 		switch {
 		case issue.Record == "monica profile/entity-goat" && issue.Category == ImportIssueCategoryUnsupported:
@@ -184,6 +196,14 @@ func TestMonicaV6Import_FixtureLandsInRealMigratedSchema(t *testing.T) {
 			sawPartial = true
 		case issue.Field == "group.notes":
 			sawGroupNotes = true
+		case issue.Record == "monica contact/contact-cece" && issue.Field == "value.birthday.calendar" && issue.Category == ImportIssueCategoryLossy:
+			sawCalendarLoss = true
+		case issue.Record == "monica life_event/life-lunch" && issue.Field == "is_in_person" && issue.Category == ImportIssueCategoryLossy:
+			sawInPersonLoss = true
+		case issue.Record == "monica life_event/life-lunch" && issue.Field == "user_was_there" && issue.Category == ImportIssueCategoryLossy:
+			sawUserNotThere = true
+		case issue.Record == "monica contact/contact-dwight" && issue.Field == "remembrance_reminder" && issue.Category == ImportIssueCategoryLossy:
+			sawRemembranceLoss = true
 		}
 	}
 	assert.True(t, sawProfile, "profile loss must be named")
@@ -191,6 +211,10 @@ func TestMonicaV6Import_FixtureLandsInRealMigratedSchema(t *testing.T) {
 	assert.True(t, sawLifeEventField, "life-event field loss must be named")
 	assert.True(t, sawPartial, "partial contact must be reported skipped")
 	assert.True(t, sawGroupNotes, "group notes must be named")
+	assert.True(t, sawCalendarLoss, "a non-Gregorian birthday must be named lossy")
+	assert.True(t, sawInPersonLoss, "a life event's in-person flag must be named lossy")
+	assert.True(t, sawUserNotThere, "a life event the user missed must be named lossy")
+	assert.True(t, sawRemembranceLoss, "the remembrance_reminder pointer must be named lossy")
 }
 
 func TestMonicaV6Import_ReRunIsIdempotent(t *testing.T) {

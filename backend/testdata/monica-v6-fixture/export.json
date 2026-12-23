@@ -1,6 +1,6 @@
 {
   "version": "2.0-preview.1",
-  "app_version": "6.0.0-preview.1",
+  "app_version": "6.0.0-preview.3",
   "exported_at": "2026-08-01T00:00:00Z",
   "account": {
     "structures": [],
@@ -72,6 +72,9 @@
             "is_partial": false,
             "is_favourite": false,
             "is_archived": true,
+            "is_deceased": true,
+            "deceased_on": {"day": 20, "month": 2, "year": 2024},
+            "remembrance_reminder": "reminder-remembrance",
             "nickname": null,
             "maiden_name": null,
             "name_representations": [
@@ -113,7 +116,7 @@
             ],
             "avatar_file": null,
             "values": [
-              {"section": "general", "field": "birthday", "value": "2018-10-01"}
+              {"section": "general", "field": "birthday", "value": "2018-10-01", "calendar": "hebrew", "calendar_date": {"year": 5779, "month": 7, "day": 22, "is_leap_month": false}}
             ]
           }
         ],
@@ -198,6 +201,8 @@
             "title": "Lunch at Cugino's",
             "narrative": "Pam and Dwight argued about the beet salad.",
             "location": "Scranton",
+            "user_was_there": false,
+            "is_in_person": true,
             "participants": ["contact-pam", "contact-dwight", "entity-goat"],
             "values": [
               {"section": "meal", "field": "dish", "value": "Chicken parm"}
@@ -217,7 +222,8 @@
             "frequency_interval": 1,
             "time_of_day": "09:00:00",
             "timezone": "America/New_York",
-            "is_active": true
+            "is_active": true,
+            "inactive_reason": null
           },
           {
             "uuid": "reminder-birthday",
@@ -231,7 +237,23 @@
             "frequency_interval": 1,
             "time_of_day": "09:00:00",
             "timezone": "America/New_York",
-            "is_active": true
+            "is_active": true,
+            "inactive_reason": null
+          },
+          {
+            "uuid": "reminder-remembrance",
+            "created_at": "2025-06-03T00:00:00Z",
+            "record": "contact-dwight",
+            "name": "Anniversary of Dwight Schrute's death",
+            "source": "manual",
+            "value": null,
+            "starts_on": "2026-02-20",
+            "cadence": "yearly",
+            "frequency_interval": 1,
+            "time_of_day": "09:00:00",
+            "timezone": "America/New_York",
+            "is_active": true,
+            "inactive_reason": null
           }
         ],
         "files": [
