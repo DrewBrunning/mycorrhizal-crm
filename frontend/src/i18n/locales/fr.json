@@ -1908,6 +1908,7 @@
       "currentPasswordLabel": "Mot de passe actuel",
       "totpCodeLabel": "Code de vérification",
       "totpCodeHelp": "Code à 6 chiffres de votre application d'authentification.",
+      "totpCodeAgain": "Votre dernier code a déjà été utilisé. Saisissez-en un nouveau depuis votre application d'authentification.",
       "promotionNotice": "Vous êtes le seul administrateur de cette instance et d'autres comptes existent encore. Choisissez qui deviendra le nouvel administrateur avant que votre compte puisse être supprimé.",
       "promoteUserLabel": "Promouvoir en administrateur",
       "confirmButton": "Supprimer définitivement mon compte",

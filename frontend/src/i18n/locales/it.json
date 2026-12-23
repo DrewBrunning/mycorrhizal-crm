@@ -1908,6 +1908,7 @@
       "currentPasswordLabel": "Password attuale",
       "totpCodeLabel": "Codice di verifica",
       "totpCodeHelp": "Codice a 6 cifre dalla tua app di autenticazione.",
+      "totpCodeAgain": "Il tuo ultimo codice è già stato utilizzato. Inserisci un nuovo codice dalla tua app di autenticazione.",
       "promotionNotice": "Sei l'unico amministratore di questa istanza e esistono ancora altri account. Scegli chi diventerà il nuovo amministratore prima che il tuo account possa essere eliminato.",
       "promoteUserLabel": "Promuovi ad amministratore",
       "confirmButton": "Elimina definitivamente il mio account",

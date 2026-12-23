@@ -1866,6 +1866,7 @@
       "currentPasswordLabel": "Aktuelles Passwort",
       "totpCodeLabel": "Bestätigungscode",
       "totpCodeHelp": "6-stelliger Code aus Ihrer Authentifizierungs-App.",
+      "totpCodeAgain": "Ihr letzter Code wurde bereits verwendet. Geben Sie einen neuen Code aus Ihrer Authentifizierungs-App ein.",
       "promotionNotice": "Sie sind der einzige Administrator dieser Instanz, und es existieren noch weitere Konten. Wählen Sie, wer neuer Administrator wird, bevor Ihr Konto gelöscht werden kann.",
       "promoteUserLabel": "Zum Administrator befördern",
       "confirmButton": "Mein Konto dauerhaft löschen",

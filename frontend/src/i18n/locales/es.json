@@ -1908,6 +1908,7 @@
       "currentPasswordLabel": "Contraseña actual",
       "totpCodeLabel": "Código de verificación",
       "totpCodeHelp": "Código de 6 dígitos de tu aplicación de autenticación.",
+      "totpCodeAgain": "Tu último código ya se ha utilizado. Introduce uno nuevo de tu aplicación de autenticación.",
       "promotionNotice": "Eres el único administrador de esta instancia y todavía existen otras cuentas. Elige quién será el nuevo administrador antes de poder eliminar tu cuenta.",
       "promoteUserLabel": "Ascender a administrador",
       "confirmButton": "Eliminar mi cuenta de forma permanente",

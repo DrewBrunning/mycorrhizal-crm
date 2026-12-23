@@ -42,6 +42,7 @@ export default function DeleteAccountSettings() {
   const [open, setOpen] = useState(false);
   const [password, setPassword] = useState('');
   const [totpCode, setTotpCode] = useState('');
+  const [totpCodeUsed, setTotpCodeUsed] = useState(false);
   const [candidates, setCandidates] = useState<AccountDeletionCandidate[] | null>(null);
   const [promoteUserId, setPromoteUserId] = useState<number | ''>('');
   const [busy, setBusy] = useState(false);
@@ -60,6 +61,7 @@ export default function DeleteAccountSettings() {
     setOpen(false);
     setPassword('');
     setTotpCode('');
+    setTotpCodeUsed(false);
     setCandidates(null);
     setPromoteUserId('');
     setError('');
@@ -79,6 +81,12 @@ export default function DeleteAccountSettings() {
     } catch (err) {
       if (err instanceof AccountDeletionRequiresPromotionError) {
         setCandidates(err.candidates);
+        // Issue #3989: the 409 consumed this one-time code. Clear it so the
+        // next submit cannot reuse it, and say why in the field's help text.
+        if (totpEnabled) {
+          setTotpCode('');
+          setTotpCodeUsed(true);
+        }
         setError('');
       } else {
         setError(getErrorMessageOr(err, t('settings.deleteAccount.error')));
@@ -147,7 +155,11 @@ export default function DeleteAccountSettings() {
                   required
                   fullWidth
                   size="small"
-                  helperText={t('settings.deleteAccount.totpCodeHelp')}
+                  helperText={
+                    totpCodeUsed
+                      ? t('settings.deleteAccount.totpCodeAgain')
+                      : t('settings.deleteAccount.totpCodeHelp')
+                  }
                 />
               )}
               {needsPromotion && (
