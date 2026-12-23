@@ -143,6 +143,19 @@ func TestCommittedReleaseWorkflow(t *testing.T) {
 	assert.Empty(t, CheckRelease(string(b)))
 }
 
+// TestCommittedReleaseWorkflowPushesSelectedRef pins patch-release support:
+// the final-release fixture push must target the ref being cut (main for a
+// normal final release, a release/vX.Y.Z maintenance branch for a patch
+// release), never a hard-coded main.
+func TestCommittedReleaseWorkflowPushesSelectedRef(t *testing.T) {
+	b, err := os.ReadFile(filepath.Join(repoRoot(t), ".github", "workflows", "release.yml"))
+	require.NoError(t, err)
+	text := string(b)
+	assert.Contains(t, text, `push origin "HEAD:refs/heads/${REF}"`)
+	assert.NotContains(t, text, `push origin "HEAD:refs/heads/main"`)
+	assert.Contains(t, text, "REF: ${{ inputs.ref }}")
+}
+
 // TestCommittedPromoteRCWorkflow does the same for promote-rc.yml.
 func TestCommittedPromoteRCWorkflow(t *testing.T) {
 	b, err := os.ReadFile(filepath.Join(repoRoot(t), ".github", "workflows", "promote-rc.yml"))

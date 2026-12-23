@@ -78,7 +78,7 @@ on:
         required: true
         type: string
       ref:
-        description: 'Branch to cut from -- main for a final release, release/vX.Y.0 for an RC (RC-02, issue #446)'
+        description: 'Branch to cut from -- main for a normal final release, a release/vX.Y.Z maintenance branch for a patch release, or release/vX.Y.0 for an RC (RC-02, issue #446)'
         required: false
         type: string
         default: main
@@ -661,18 +661,21 @@ jobs:
           git commit -m "release: register $VERSION schema fixture (issue #529, #499)"
           echo "RELEASE_COMMIT=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
 
-      - name: Push main
+      - name: Push release ref
         if: ${{ !inputs.dry_run && env.IS_RC != 'true' }}
         env:
           GH_APP_TOKEN: ${{ steps.app-token.outputs.token }}
+          REF: ${{ inputs.ref }}
         run: |
           set -eu
-          # No-op on a resume: RELEASE_COMMIT is already origin/main's tip.
+          # No-op on a resume: RELEASE_COMMIT is already the tip of the release
+          # ref. Patch releases cut from a release/vX.Y.Z branch push that
+          # branch, never a hard-coded main.
           # Ephemeral credential helper for the push only; ${GH_APP_TOKEN}
           # must expand at git-helper runtime, not when this script is parsed.
           # shellcheck disable=SC2016
           helper='!f() { echo "username=x-access-token"; echo "password=${GH_APP_TOKEN}"; }; f'
-          git -c credential.helper="$helper" push origin "HEAD:refs/heads/main"
+          git -c credential.helper="$helper" push origin "HEAD:refs/heads/${REF}"
 
       # ADR 0021 (#1164): the durable release-readiness record, emitted once
       # every gate has passed and the release commit is final. A re-dispatch
@@ -796,7 +799,7 @@ jobs:
               echo "### Release ${VERSION} cut"
               echo
               echo "- \`{Tag: \"${VERSION}\", Version: ${MIGRATION_VERSION}}\` registered in \`backend/internal/schemafixture/releases.go\`"
-              echo "- \`backend/database/testdata/schemas/${VERSION}.sql\` committed to \`main\` ($(git rev-parse --short HEAD))"
+              echo "- \`backend/database/testdata/schemas/${VERSION}.sql\` committed to \`${REF}\` ($(git rev-parse --short HEAD))"
               echo "- every mandatory gate + release-tier suite green (or deadline-warned) before the tag"
               echo "- tag \`${VERSION}\` pushed to that commit"
               if [ "${RESUME:-false}" = "true" ]; then
