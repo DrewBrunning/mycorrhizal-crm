@@ -553,10 +553,14 @@ function AppContent({
     return best;
   }, [mainNavItems, location.pathname]);
 
-  // #2175: a group (Settings) is open when the current page is inside it,
-  // unless the user toggled it on this very page. The override is keyed to the
-  // pathname so navigating re-derives the default (open on a child route).
+  // #2175: a group is open when the current page is inside it, unless the
+  // user toggled it on this very page. The override is keyed to the pathname
+  // and cleared when the pathname changes so navigating re-derives the
+  // default (open on a group's own page or on a child route).
   const [groupOverride, setGroupOverride] = useState<{ at: string; open: boolean } | null>(null);
+  useEffect(() => {
+    setGroupOverride(null);
+  }, [location.pathname]);
 
   const navLinkSx = {
     // #211: a left border, not a background tint -- the tint measured 1.19:1,
@@ -586,7 +590,12 @@ function AppContent({
     // current page; only the item the URL actually matches carries
     // aria-current="page" (the parent says "true": the current page is inside).
     const isSelected = isCurrent || childCurrent;
-    const open = groupOverride?.at === location.pathname ? groupOverride.open : childCurrent;
+    // #3867: a group is open on its own page as well as on a child route, so
+    // clicking the label lands on the group with its children expanded.
+    const open =
+      groupOverride?.at === location.pathname
+        ? groupOverride.open
+        : childCurrent || (!!children && isCurrent);
     const groupId = `nav-group-${item.path.replace(/\W+/g, '-')}`;
     return (
       <Fragment key={item.path}>

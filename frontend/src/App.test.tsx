@@ -539,6 +539,89 @@ test('Settings does not highlight on an unrelated route and its group starts col
   );
 });
 
+// #3867: clicking a group label navigates to the group's own page and also
+// opens its child list; the chevron remains the only toggle that does not
+// navigate.
+test('the Settings label navigates and opens the group (#3867)', async () => {
+  vi.mocked(isAdmin).mockReturnValue(false);
+  visit('/');
+  const toggle = screen.getByRole('button', { name: 'Settings sub-pages' });
+  expect(toggle).toHaveAttribute('aria-expanded', 'false');
+
+  fireEvent.click(navLink('Settings'));
+  await waitFor(() => expect(window.location.pathname).toBe('/settings'));
+  expect(navLink('Settings')).toHaveAttribute('aria-current', 'page');
+  expect(toggle).toHaveAttribute('aria-expanded', 'true');
+});
+
+test('a direct load of /settings expands the Settings group (#3867)', () => {
+  vi.mocked(isAdmin).mockReturnValue(false);
+  visit('/settings');
+  expect(navLink('Settings')).toHaveAttribute('aria-current', 'page');
+  expect(screen.getByRole('button', { name: 'Settings sub-pages' })).toHaveAttribute(
+    'aria-expanded',
+    'true',
+  );
+});
+
+test('the Settings chevron collapses the group without navigating (#3867)', async () => {
+  vi.mocked(isAdmin).mockReturnValue(false);
+  visit('/settings');
+  const toggle = screen.getByRole('button', { name: 'Settings sub-pages' });
+  expect(toggle).toHaveAttribute('aria-expanded', 'true');
+
+  fireEvent.click(toggle);
+  expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  expect(window.location.pathname).toBe('/settings');
+  expect(navLink('Settings')).toHaveAttribute('aria-current', 'page');
+
+  // Clicking the label again does not change the pathname, so the manual close
+  // sticks; changing the path re-derives the default and opens the group.
+  fireEvent.click(navLink('Settings'));
+  expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  fireEvent.click(navLink('Contacts'));
+  await waitFor(() => expect(window.location.pathname).toBe('/contacts'));
+  expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  fireEvent.click(navLink('Settings'));
+  await waitFor(() => expect(window.location.pathname).toBe('/settings'));
+  expect(toggle).toHaveAttribute('aria-expanded', 'true');
+});
+
+test('a Settings child route leaves the group open and marks the parent as containing the page (#3867)', () => {
+  vi.mocked(isAdmin).mockReturnValue(false);
+  visit('/shares');
+  expect(navLink('Shares')).toHaveAttribute('aria-current', 'page');
+  expect(navLink('Settings')).toHaveAttribute('aria-current', 'true');
+  expect(screen.getByRole('button', { name: 'Settings sub-pages' })).toHaveAttribute(
+    'aria-expanded',
+    'true',
+  );
+});
+
+test('leaving Settings closes the group again (#3867)', async () => {
+  vi.mocked(isAdmin).mockReturnValue(false);
+  visit('/settings');
+  const toggle = screen.getByRole('button', { name: 'Settings sub-pages' });
+  expect(toggle).toHaveAttribute('aria-expanded', 'true');
+
+  fireEvent.click(navLink('Contacts'));
+  await waitFor(() => expect(window.location.pathname).toBe('/contacts'));
+  expect(toggle).toHaveAttribute('aria-expanded', 'false');
+});
+
+test('tapping the Settings label in the mobile drawer closes it and opens /settings (#3867)', async () => {
+  setViewportWidth(375);
+  vi.mocked(isAdmin).mockReturnValue(false);
+  visit('/');
+  const nav = openMobileDrawerNav();
+  const settingsLink = nav.querySelector('a[href="/settings"]');
+  if (!settingsLink) throw new Error('no Settings link in the mobile drawer');
+  fireEvent.click(settingsLink);
+
+  await waitFor(() => expect(window.location.pathname).toBe('/settings'));
+  await waitFor(() => expect(document.getElementById('mobile-nav-drawer')).toBeNull());
+});
+
 test('the Settings toggle expands and collapses the sub-items', () => {
   vi.mocked(isAdmin).mockReturnValue(false);
   visit('/contacts');
