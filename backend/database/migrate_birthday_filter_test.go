@@ -45,6 +45,7 @@ func TestMigrationsAddBirthdayFilter(t *testing.T) {
 	_, err = db.Exec("UPDATE users SET birthday_filter_mode = 'bogus' WHERE id = ?", userID)
 	assert.Error(t, err, "mode is CHECK-constrained")
 	require.NoError(t, db.Close())
+	require.NoError(t, MigrateDown(dbPath)) // 000110_self_contact_initialized
 	require.NoError(t, MigrateDown(dbPath)) // 000109_saved_contact_views
 
 	require.NoError(t, MigrateDown(dbPath)) // 000108_link_field_type_gaming_defaults
