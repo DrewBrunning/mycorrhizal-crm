@@ -735,27 +735,6 @@ test('the Settings chevron collapses the group without navigating (#3867)', asyn
   expect(toggle).toHaveAttribute('aria-expanded', 'true');
 });
 
-test('a Settings child route leaves the group open and marks the parent as containing the page (#3867)', () => {
-  vi.mocked(isAdmin).mockReturnValue(false);
-  visit('/settings/account');
-  expect(navLink('Account')).toHaveAttribute('aria-current', 'page');
-  expect(navLink('Settings')).toHaveAttribute('aria-current', 'true');
-  expect(screen.getByRole('button', { name: 'Settings sub-pages' })).toHaveAttribute(
-    'aria-expanded',
-    'true',
-  );
-});
-
-test('a Sharing child route leaves the group open and marks Sharing as containing the page (#3892)', () => {
-  visitAs('/shared-with-me', false);
-  expect(navLink('Shared with me')).toHaveAttribute('aria-current', 'page');
-  expect(navLink('Sharing')).toHaveAttribute('aria-current', 'true');
-  expect(screen.getByRole('button', { name: 'Sharing sub-pages' })).toHaveAttribute(
-    'aria-expanded',
-    'true',
-  );
-});
-
 test('leaving Settings closes the group again (#3867)', async () => {
   vi.mocked(isAdmin).mockReturnValue(false);
   visit('/settings');

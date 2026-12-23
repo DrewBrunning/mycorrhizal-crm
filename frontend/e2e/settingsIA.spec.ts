@@ -19,12 +19,14 @@ test.describe('Settings hub and sub-pages', () => {
       ['Integrations', '/settings/integrations'],
       ['About', '/settings/about'],
     ] as const;
+    const main = page.getByRole('main');
     for (const [name, href] of areas) {
-      await expect(page.getByRole('link', { name: new RegExp(name) })).toHaveAttribute(
+      await expect(main.getByRole('link', { name: new RegExp(name) })).toHaveAttribute(
         'href',
         href,
       );
     }
+    // Page-wide: also checks the drawer hides Administration from members.
     await expect(page.getByRole('link', { name: /Administration/ })).toHaveCount(0);
   });
 

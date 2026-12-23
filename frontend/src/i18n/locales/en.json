@@ -184,7 +184,7 @@
     "dismissSuggestion": "Dismiss",
     "suggestionAccepted": "Household created from the suggestion",
     "suggestionDismissed": "Suggestion dismissed",
-    "addressSuggestionsAvailable": "New address suggestions are available — review them under Settings → Data.",
+    "addressSuggestionsAvailable": "New address suggestions are available — review them under Data.",
     "address": "Address",
     "livesAt": "Lives at",
     "yourRole": "Role: {{role}}",
@@ -2616,7 +2616,7 @@
     "rejectNamed": "Reject {{name}}",
     "rejectMessage": "Are you sure you want to reject this suggested relationship?",
     "unknownContact": "Unknown contact",
-    "addressSuggestionsAvailable": "New address suggestions are available — review them under Settings → Data.",
+    "addressSuggestionsAvailable": "New address suggestions are available — review them under Data.",
     "otherPartyReadOnlyHint": "To edit this person's own details, open their contact page.",
     "startDate": "Start (optional)",
     "endDate": "End (optional)",
@@ -4859,8 +4859,8 @@
       "pet": "Add pet"
     },
     "empty": {
-      "organisation": "No organisations yet. Add one, or create them from your contacts under Settings → Data.",
-      "place": "No places yet. Add one, or create them from your contacts under Settings → Data.",
+      "organisation": "No organisations yet. Add one, or create them from your contacts under Data.",
+      "place": "No places yet. Add one, or create them from your contacts under Data.",
       "pet": "No pets yet."
     },
     "search": "Search by name",
@@ -4911,7 +4911,7 @@
       "details": "Details",
       "noDetails": "No details yet.",
       "customFields": "Custom fields",
-      "noCustomFields": "No custom fields for this kind yet. Add one under Settings, Custom fields.",
+      "noCustomFields": "No custom fields for this kind yet. Add one under Settings → Contacts & fields.",
       "customFieldsSaved": "Custom field saved.",
       "edit": "Edit",
       "delete": "Delete",

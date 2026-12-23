@@ -159,17 +159,19 @@ import './App.css';
 import { AuthContext, useAuth } from './context/AuthContext';
 import { PendingSharesContext } from './context/PendingSharesContext';
 
-// T98: 180 -> 256 -> 320. A ListItemButton spends 48px of its width on padding
-// plus a 56px icon slot, so the usable text slot is drawerWidth - 104.
-// Multi-word labels wrap at spaces, but a single long token cannot wrap without
-// mid-word hyphenation. At 1.0625rem EB Garamond Regular, the longest unbroken
-// nav token is Dutch "Systeemgebeurtenissen" at 148.2px, which needs 252.2px:
-// 256 left only 3.8px, too close for platform font-rendering differences.
-// 320 gives a 216px slot (~68px headroom) for Dutch and German compounds; the
-// longest multi-word label ("Organisaties, plaatsen en huisdieren", 230.2px)
-// wraps normally at spaces. The temporary mobile drawer is capped at
-// 100vw - 48px below md so a 320px phone keeps a tappable backdrop; that still
-// leaves a 168px text slot at 320px viewport, enough for the longest token.
+// T98: 180 -> 256 -> 320. A top-level ListItemButton spends 48px of its width
+// on padding plus a 56px icon slot, so its usable text slot is drawerWidth - 104
+// (216px at 320). Settings children add `pl: 3` (8px more padding), so their
+// slot is drawerWidth - 112 (208px at 320). Multi-word labels wrap at spaces,
+// but a single long token cannot wrap without mid-word hyphenation. At
+// 1.0625rem EB Garamond Regular, the longest unbroken nav token is now German
+// "Benachrichtigungen" (a nested Settings child) at ~128.8px, which needs
+// ~240.8px with the nested overhead: 256 would leave only ~15px, too close for
+// platform font-rendering differences. 320 leaves ~79px headroom. The longest
+// multi-word label ("Organisaties, plaatsen en huisdieren", ~229.9px) wraps
+// normally at spaces. The temporary mobile drawer is capped at 100vw - 48px
+// below md so a 320px phone keeps a tappable backdrop; at a 320px viewport the
+// nested text slot is still 160px, enough for the 128.8px longest token.
 // The first React.lazy route in the app (ADR 0031): MapLibre GL JS is heavy, so the
 // map page (and the `map-vendor` chunk it pulls in) loads only when /map is opened.
 const MapPage = lazy(() => import('./MapPage'));
@@ -428,8 +430,9 @@ function AppContent({
       ) : (
         icon
       );
-    // Shares: the one-time contact-sharing page, then the standing-share pages
-    // (#2292). "Shared with me" carries the pending-share badge.
+    // /shares itself is the parent item; this list holds only the two
+    // standing-share pages (#2292). "Shared with me" carries the pending-share
+    // badge.
     const sharingChildren: NavItem[] = [
       {
         text: t('nav.sharedWithMe'),
@@ -572,12 +575,14 @@ function AppContent({
   // #2175/#3892: a group is open when the current page is on it or inside it,
   // unless the user toggled that group on this very page. Overrides are keyed
   // by group path and cleared when the pathname changes so navigating
-  // re-derives the default.
+  // re-derives the default. The `at === location.pathname` check in
+  // renderNavItem still matters: it avoids one render with the stale override
+  // before this effect runs.
   const [groupOverrides, setGroupOverrides] = useState<
     Record<string, { at: string; open: boolean }>
   >({});
   useEffect(() => {
-    setGroupOverrides({});
+    setGroupOverrides((prev) => (Object.keys(prev).length === 0 ? prev : {}));
   }, [location.pathname]);
 
   const navLinkSx = {

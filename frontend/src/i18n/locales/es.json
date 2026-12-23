@@ -190,7 +190,7 @@
     "dismissSuggestion": "Descartar",
     "suggestionAccepted": "Hogar creado a partir de la sugerencia",
     "suggestionDismissed": "Sugerencia descartada",
-    "addressSuggestionsAvailable": "Hay nuevas sugerencias de direcciones — revísalas en Ajustes → Datos.",
+    "addressSuggestionsAvailable": "Hay nuevas sugerencias de direcciones — revísalas en Datos.",
     "address": "Dirección",
     "livesAt": "Vive en",
     "yourRole": "Rol: {{role}}",
@@ -2660,7 +2660,7 @@
     "rejectNamed": "Rechazar {{name}}",
     "rejectMessage": "¿Estás seguro de que quieres rechazar esta relación sugerida?",
     "unknownContact": "Contacto desconocido",
-    "addressSuggestionsAvailable": "Hay nuevas sugerencias de direcciones — revísalas en Ajustes → Datos.",
+    "addressSuggestionsAvailable": "Hay nuevas sugerencias de direcciones — revísalas en Datos.",
     "otherPartyReadOnlyHint": "Para editar los datos de esta persona, abre su página de contacto.",
     "startDate": "Inicio (opcional)",
     "endDate": "Fin (opcional)",
@@ -4998,8 +4998,8 @@
       "pet": "Añadir mascota"
     },
     "empty": {
-      "organisation": "Aún no hay organizaciones. Añade una o créalas desde tus contactos en Ajustes → Datos.",
-      "place": "Aún no hay lugares. Añade uno o créalos desde tus contactos en Ajustes → Datos.",
+      "organisation": "Aún no hay organizaciones. Añade una o créalas desde tus contactos en Datos.",
+      "place": "Aún no hay lugares. Añade uno o créalos desde tus contactos en Datos.",
       "pet": "Aún no hay mascotas."
     },
     "search": "Buscar por nombre",
@@ -5053,7 +5053,7 @@
       "details": "Detalles",
       "noDetails": "Aún no hay detalles.",
       "customFields": "Campos personalizados",
-      "noCustomFields": "Aún no hay campos personalizados para este tipo. Añade uno en Ajustes, Datos, Campos personalizados.",
+      "noCustomFields": "Aún no hay campos personalizados para este tipo. Añade uno en Ajustes → Contactos y campos.",
       "customFieldsSaved": "Campo personalizado guardado.",
       "edit": "Editar",
       "delete": "Eliminar",

@@ -190,7 +190,7 @@
     "dismissSuggestion": "Ignorer",
     "suggestionAccepted": "Foyer créé à partir de la suggestion",
     "suggestionDismissed": "Suggestion ignorée",
-    "addressSuggestionsAvailable": "De nouvelles suggestions d'adresses sont disponibles — examinez-les sous Paramètres → Données.",
+    "addressSuggestionsAvailable": "De nouvelles suggestions d'adresses sont disponibles — examinez-les dans Données.",
     "address": "Adresse",
     "livesAt": "Habite à",
     "yourRole": "Rôle : {{role}}",
@@ -2660,7 +2660,7 @@
     "rejectNamed": "Refuser {{name}}",
     "rejectMessage": "Êtes-vous sûr de vouloir refuser cette relation suggérée ?",
     "unknownContact": "Contact inconnu",
-    "addressSuggestionsAvailable": "De nouvelles suggestions d'adresses sont disponibles — examinez-les sous Paramètres → Données.",
+    "addressSuggestionsAvailable": "De nouvelles suggestions d'adresses sont disponibles — examinez-les dans Données.",
     "otherPartyReadOnlyHint": "Pour modifier les informations de cette personne, ouvrez sa fiche contact.",
     "startDate": "Début (facultatif)",
     "endDate": "Fin (facultatif)",
@@ -4998,8 +4998,8 @@
       "pet": "Ajouter un animal"
     },
     "empty": {
-      "organisation": "Aucune organisation pour le moment. Ajoutez-en une ou créez-les depuis vos contacts sous Paramètres → Données.",
-      "place": "Aucun lieu pour le moment. Ajoutez-en un ou créez-les depuis vos contacts sous Paramètres → Données.",
+      "organisation": "Aucune organisation pour le moment. Ajoutez-en une ou créez-les depuis vos contacts dans Données.",
+      "place": "Aucun lieu pour le moment. Ajoutez-en un ou créez-les depuis vos contacts dans Données.",
       "pet": "Aucun animal pour le moment."
     },
     "search": "Rechercher par nom",
@@ -5053,7 +5053,7 @@
       "details": "Détails",
       "noDetails": "Pas encore de détails.",
       "customFields": "Champs personnalisés",
-      "noCustomFields": "Aucun champ personnalisé pour ce type pour le moment. Ajoutez-en un dans Paramètres, Données, Champs personnalisés.",
+      "noCustomFields": "Aucun champ personnalisé pour ce type pour le moment. Ajoutez-en un dans Paramètres → Contacts et champs.",
       "customFieldsSaved": "Champ personnalisé enregistré.",
       "edit": "Modifier",
       "delete": "Supprimer",
