@@ -4013,11 +4013,11 @@
     <string name="settings_sessions_expiry">Verloopt</string>
     <string name="settings_sessions_unknown_time">onbekend</string>
     <string name="settings_sessions_revoke_dialog_title">Sessie intrekken?</string>
-    <string name="settings_sessions_revoke_dialog_body">%1$s uitloggen? Het apparaat moet opnieuw inloggen.</string>
+    <string name="settings_sessions_revoke_dialog_body">%1$s uitloggen? Als biometrisch inloggen op dat apparaat aanstaat, kan het weer inloggen totdat je het intrekt onder Privacy &amp; beveiliging &gt; Geregistreerde apparaten.</string>
     <string name="settings_sessions_revoke_current_dialog_title">Dit apparaat uitloggen?</string>
     <string name="settings_sessions_revoke_current_dialog_body">Je wordt uitgelogd en moet opnieuw inloggen. Andere apparaten blijven ingelogd.</string>
     <string name="settings_sessions_revoke_others_dialog_title">Alle andere apparaten uitloggen?</string>
-    <string name="settings_sessions_revoke_others_dialog_body">Alle andere apparaten worden uitgelogd en moeten opnieuw inloggen. Je blijft hier ingelogd.</string>
+    <string name="settings_sessions_revoke_others_dialog_body">Alle andere apparaten worden uitgelogd. Apparaten met biometrisch inloggen kunnen weer inloggen totdat je ze intrekt onder Privacy &amp; beveiliging &gt; Geregistreerde apparaten. Je blijft hier ingelogd.</string>
     <plurals name="settings_sessions_revoke_others_success">
         <item quantity="one">%1$d andere sessie ingetrokken</item>
         <item quantity="other">%1$d andere sessies ingetrokken</item>

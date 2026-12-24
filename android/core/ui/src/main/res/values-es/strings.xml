@@ -4368,11 +4368,11 @@
     <string name="settings_sessions_expiry">Caduca</string>
     <string name="settings_sessions_unknown_time">desconocida</string>
     <string name="settings_sessions_revoke_dialog_title">¿Revocar sesión?</string>
-    <string name="settings_sessions_revoke_dialog_body">¿Cerrar la sesión de %1$s? Tendrá que volver a iniciar sesión.</string>
+    <string name="settings_sessions_revoke_dialog_body">¿Cerrar la sesión de %1$s? Si tiene activado el inicio de sesión biométrico, puede volver a entrar hasta que lo revoques en Privacidad y seguridad &gt; Dispositivos registrados.</string>
     <string name="settings_sessions_revoke_current_dialog_title">¿Cerrar sesión en este dispositivo?</string>
     <string name="settings_sessions_revoke_current_dialog_body">Se cerrará tu sesión y tendrás que iniciar sesión de nuevo. Los demás dispositivos seguirán conectados.</string>
     <string name="settings_sessions_revoke_others_dialog_title">¿Cerrar sesión en los demás dispositivos?</string>
-    <string name="settings_sessions_revoke_others_dialog_body">Se cerrará la sesión en los demás dispositivos y tendrán que iniciar sesión de nuevo. Tú sigues conectado aquí.</string>
+    <string name="settings_sessions_revoke_others_dialog_body">Se cerrará la sesión en los demás dispositivos. Los que tengan activado el inicio de sesión biométrico pueden volver a entrar hasta que los revoques en Privacidad y seguridad &gt; Dispositivos registrados. Tú sigues conectado aquí.</string>
     <plurals name="settings_sessions_revoke_others_success">
         <item quantity="one">%1$d otra sesión revocada</item>
         <item quantity="many">%1$d otras sesiones revocadas</item>

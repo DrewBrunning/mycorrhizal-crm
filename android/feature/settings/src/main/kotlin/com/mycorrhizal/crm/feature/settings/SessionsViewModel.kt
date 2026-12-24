@@ -56,6 +56,9 @@ class SessionsViewModel @Inject constructor(
     private var loading = false
     private var loggingOut = false
 
+    /** Numbers every list request: an answer that a newer request has overtaken is dropped. */
+    private var latestListRequest = 0
+
     init {
         load()
     }
@@ -64,14 +67,25 @@ class SessionsViewModel @Inject constructor(
         if (loading) return
         loading = true
         _uiState.update {
-            it.copy(isLoading = true, loadError = null, error = null, messageRes = null)
+            it.copy(
+                isLoading = true,
+                loadError = null,
+                error = null,
+                messageRes = null,
+                revokedOthersCount = null
+            )
         }
+        val request = ++latestListRequest
         viewModelScope.launch {
             try {
                 repository.list().fold(
                     onSuccess = { list ->
                         _uiState.update {
-                            it.copy(isLoading = false, sessions = list, loadError = null)
+                            it.copy(
+                                isLoading = false,
+                                sessions = if (request == latestListRequest) list else it.sessions,
+                                loadError = null
+                            )
                         }
                     },
                     onFailure = { failure ->
@@ -96,6 +110,7 @@ class SessionsViewModel @Inject constructor(
             it.copy(
                 error = null,
                 messageRes = null,
+                revokedOthersCount = null,
                 busyIds = it.busyIds + session.id
             )
         }
@@ -112,12 +127,13 @@ class SessionsViewModel @Inject constructor(
                         error = null
                     )
                 }
-                refreshListAfterAction()
             } else {
                 _uiState.update {
                     it.copy(busyIds = it.busyIds - session.id, error = failure)
                 }
             }
+            // Also after a failure: a lost answer can hide a revoke the server carried out.
+            refreshListAfterAction()
         }
     }
 
@@ -162,7 +178,6 @@ class SessionsViewModel @Inject constructor(
                             error = null
                         )
                     }
-                    refreshListAfterAction()
                 },
                 onFailure = { failure ->
                     _uiState.update {
@@ -170,18 +185,22 @@ class SessionsViewModel @Inject constructor(
                     }
                 }
             )
+            refreshListAfterAction()
         }
     }
 
     /**
-     * Reloads after a successful action. The success message and revoke-others count survive a
-     * failed reload; the row removal stays in place and the reload error is shown instead.
+     * Reloads after an action. The action's message, count and error survive the reload; a reload
+     * error is shown only when the action itself left none.
      */
     private suspend fun refreshListAfterAction() {
-        repository.list().fold(
+        val request = ++latestListRequest
+        val result = repository.list()
+        if (request != latestListRequest) return
+        result.fold(
             onSuccess = { list -> _uiState.update { it.copy(sessions = list) } },
             onFailure = { failure ->
-                _uiState.update { it.copy(error = failure.toApiError()) }
+                _uiState.update { it.copy(error = it.error ?: failure.toApiError()) }
             }
         )
     }

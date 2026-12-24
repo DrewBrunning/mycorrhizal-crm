@@ -1,8 +1,11 @@
 package com.mycorrhizal.crm.feature.settings
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
@@ -18,6 +21,9 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.Density
 import com.mycorrhizal.crm.domain.compat.ServerCapabilitiesInfo
 import com.mycorrhizal.crm.domain.repository.SessionState
 import com.mycorrhizal.crm.feature.settings.FakeSessionsServer.Companion.desktop
@@ -76,11 +82,14 @@ class SessionsScreenTest {
     private fun show(
         server: FakeSessionsServer,
         dateFormat: String = DateFormat.EU,
-        is24Hour: Boolean = true
+        is24Hour: Boolean = true,
+        fontScale: Float = 1f
     ) {
         val viewModel = server.viewModel()
         composeTestRule.setContent {
+            val density = LocalDensity.current
             CompositionLocalProvider(
+                LocalDensity provides Density(density.density, fontScale),
                 LocalDateFormat provides dateFormat,
                 LocalIs24Hour provides is24Hour
             ) {
@@ -217,6 +226,40 @@ class SessionsScreenTest {
         show(FakeSessionsServer(thisDevice, laptop.copy(userAgent = "  ")))
 
         assertRowShows("sid-laptop", "Unknown device")
+    }
+
+    @Test
+    fun `an unrecognised user agent is shown under Unknown device`() {
+        show(FakeSessionsServer(thisDevice.copy(userAgent = "okhttp/5.1.0"), laptop))
+
+        assertRowShows("sid-this", "Unknown device", "okhttp/5.1.0")
+    }
+
+    @Test
+    fun `a recognised user agent is not repeated raw`() {
+        val agent = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 " +
+            "(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+        show(FakeSessionsServer(thisDevice, laptop.copy(userAgent = agent)))
+
+        assertFalse(rowText("sid-laptop"), "Mozilla" in rowText("sid-laptop"))
+    }
+
+    @Test
+    @Config(sdk = [35], qualifiers = "w320dp-h1600dp")
+    fun `a long device name at large text leaves the This device chip on one line`() {
+        val samsung = thisDevice.copy(
+            userAgent = "Mozilla/5.0 (Linux; Android 14; SM-S918B) AppleWebKit/537.36 " +
+                "(KHTML, like Gecko) SamsungBrowser/23.0 Chrome/115.0.0.0 Mobile Safari/537.36"
+        )
+        show(FakeSessionsServer(samsung), fontScale = 2f)
+
+        val layouts = mutableListOf<TextLayoutResult>()
+        composeTestRule.onNodeWithText(THIS_DEVICE, useUnmergedTree = true)
+            .assertIsDisplayed()
+            .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        assertEquals(1, layouts.single().lineCount)
+        val chip = layouts.single()
+        assertTrue("the chip is narrowed", chip.size.width >= chip.multiParagraph.maxIntrinsicWidth)
     }
 
     @Test
@@ -406,6 +449,35 @@ class SessionsScreenTest {
 
         signOutButton("sid-this").performClick()
         composeTestRule.onNode(aboutThisDevice).assertIsDisplayed()
+    }
+
+    @Test
+    fun `neither dialog about another device promises that it must sign in again`() {
+        show(FakeSessionsServer(thisDevice, laptop))
+        val biometric = inDialog and hasText("biometric", substring = true)
+
+        signOutButton("sid-laptop").performClick()
+        composeTestRule.onNode(biometric).assertIsDisplayed()
+        cancel()
+
+        signOutOthers.performClick()
+        composeTestRule.onNode(biometric).assertIsDisplayed()
+    }
+
+    @Test
+    fun `signing out this device shows progress until it is done`() {
+        val gate = CompletableDeferred<Unit>()
+        val server = FakeSessionsServer(thisDevice, laptop).apply { logoutGate = gate }
+        show(server)
+        val progress = SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo)
+        composeTestRule.onAllNodes(progress).assertCountEquals(0)
+
+        signOutButton("sid-this").performClick()
+        confirm()
+
+        composeTestRule.onAllNodes(progress).assertCountEquals(1)
+        gate.complete(Unit)
+        composeTestRule.waitForIdle()
     }
 
     @Test

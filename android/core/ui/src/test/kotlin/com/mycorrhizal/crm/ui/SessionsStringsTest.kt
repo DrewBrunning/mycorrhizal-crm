@@ -2,6 +2,8 @@ package com.mycorrhizal.crm.ui
 
 import java.io.File
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -91,6 +93,29 @@ class SessionsStringsTest {
             web.filterKeys { it.startsWith(plural) }.mapKeys { it.key.removePrefix(plural) },
             androidPlural(valuesDir)
         )
+    }
+
+    /**
+     * Revoking a session does not revoke the device's biometric grant (issue #4021), so neither
+     * dialog about another device may promise that it has to sign in again.
+     */
+    private fun assertWarnsAboutBiometrics(valuesDir: String, stem: String, promise: String) {
+        val texts = androidTexts(valuesDir)
+        listOf("revoke_dialog_body", "revoke_others_dialog_body").forEach { key ->
+            val text = texts.getValue("settings_sessions_$key")
+            assertTrue("$valuesDir $key: $text", text.contains(stem, ignoreCase = true))
+            assertFalse("$valuesDir $key: $text", text.contains(promise, ignoreCase = true))
+        }
+    }
+
+    @Test
+    fun `no locale promises that a revoked device must sign in again`() {
+        assertWarnsAboutBiometrics("values", "biometric", "need to sign in")
+        assertWarnsAboutBiometrics("values-de", "biometri", "erneut anmelden")
+        assertWarnsAboutBiometrics("values-es", "biométri", "de nuevo")
+        assertWarnsAboutBiometrics("values-fr", "biométri", "devr")
+        assertWarnsAboutBiometrics("values-it", "biometric", "dovr")
+        assertWarnsAboutBiometrics("values-nl", "biometri", "opnieuw inloggen")
     }
 
     @Test

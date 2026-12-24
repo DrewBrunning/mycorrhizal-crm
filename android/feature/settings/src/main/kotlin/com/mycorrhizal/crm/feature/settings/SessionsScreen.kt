@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -29,6 +30,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -302,9 +304,12 @@ private fun SessionRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
+            // Weighted without filling: the chip is measured first, so a long name wraps
+            // instead of squeezing the chip out.
             Text(
                 text = deviceLabel,
-                style = MaterialTheme.typography.bodyLarge
+                style = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier.weight(1f, fill = false)
             )
             if (session.current) {
                 Surface(
@@ -319,6 +324,18 @@ private fun SessionRow(
                     )
                 }
             }
+        }
+        // An unrecognised client (the app itself sends OkHttp's default) still needs telling
+        // apart, so show what it sent.
+        val rawUserAgent = session.userAgent.trim()
+        if (rawUserAgent.isNotEmpty() && formatUserAgent(rawUserAgent).isBlank()) {
+            Text(
+                text = rawUserAgent,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
         }
         if (session.ip.isNotBlank()) {
             Text(
@@ -343,8 +360,15 @@ private fun SessionRow(
         }
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.End
+            horizontalArrangement = Arrangement.End,
+            verticalAlignment = Alignment.CenterVertically
         ) {
+            if (session.current && busy) {
+                CircularProgressIndicator(
+                    modifier = Modifier.padding(end = 8.dp).size(20.dp),
+                    strokeWidth = 2.dp
+                )
+            }
             TextButton(
                 onClick = onRevoke,
                 enabled = !busy,

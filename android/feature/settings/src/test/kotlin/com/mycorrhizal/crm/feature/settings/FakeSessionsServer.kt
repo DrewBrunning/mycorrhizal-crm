@@ -28,6 +28,9 @@ internal class FakeSessionsServer(vararg sessions: SessionInfo) : SessionsReposi
     /** The count the server answers, when it is not the number of rows on screen. */
     var revokedCount: Int? = null
 
+    /** The revoke takes effect, but its answer is lost on the way back. */
+    var loseRevokeResponse = false
+
     /** While set, the call waits for it after it is recorded. */
     var listGate: CompletableDeferred<Unit>? = null
     var revokeGate: CompletableDeferred<Unit>? = null
@@ -50,29 +53,37 @@ internal class FakeSessionsServer(vararg sessions: SessionInfo) : SessionsReposi
 
     override suspend fun list(): Result<List<SessionInfo>> {
         calls += "list"
-        listGate?.await()
-        return answer(listError) { sessions }
+        // What the server read when the request reached it, however late the answer arrives.
+        val snapshot = sessions
+        val gate = listGate
+        gate?.await()
+        return answer(listError) { snapshot }
     }
 
     override suspend fun revoke(id: String): Result<Unit> {
         calls += "revoke $id"
         revokeGate?.await()
         val target = sessions.firstOrNull { it.id == id }
-        return answer(revokeError ?: if (target == null) notFound() else null) {
+        val result = answer(revokeError ?: if (target == null) notFound() else null) {
             sessions = sessions - target!!
             if (target.current) signedOut = true
         }
+        return lost(result)
     }
 
     override suspend fun revokeOthers(): Result<Int> {
         calls += "revokeOthers"
         revokeOthersGate?.await()
-        return answer(revokeOthersError) {
+        val result = answer(revokeOthersError) {
             val others = sessions.count { !it.current }
             sessions = sessions.filter { it.current }
             revokedCount ?: others
         }
+        return lost(result)
     }
+
+    private fun <T> lost(result: Result<T>): Result<T> =
+        if (loseRevokeResponse && result.isSuccess) Result.failure(noConnection()) else result
 
     private fun <T> answer(error: ApiError?, value: () -> T): Result<T> {
         val failure = if (signedOut) ApiError.Client(401, "session revoked") else error

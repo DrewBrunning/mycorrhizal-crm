@@ -11,11 +11,13 @@ import com.mycorrhizal.crm.network.LOCAL_SERVER_SENTINEL_URL
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 /**
  * In-memory-backed [SessionManager] used by unit tests and as the base for
@@ -308,7 +310,14 @@ class DefaultSessionManager(
             true
         }
 
-    override suspend fun clearSession(keepServerUrl: Boolean, retainOutbox: Boolean) {
+    // Ending a session is not cancellable: the user's confirmation must hold even when the
+    // screen that asked is left (which cancels its scope) while the teardown is still waiting
+    // on the network. The teardown's own runCatching would otherwise swallow the cancellation
+    // and the next suspending write would throw before the token was dropped.
+    override suspend fun clearSession(keepServerUrl: Boolean, retainOutbox: Boolean) =
+        withContext(NonCancellable) { endSession(keepServerUrl, retainOutbox) }
+
+    private suspend fun endSession(keepServerUrl: Boolean, retainOutbox: Boolean) {
         transition {
             // Issue #2051: keep the clearing guard up for the whole teardown and
             // wipe, not just the teardown call. A 401 that arrives after the

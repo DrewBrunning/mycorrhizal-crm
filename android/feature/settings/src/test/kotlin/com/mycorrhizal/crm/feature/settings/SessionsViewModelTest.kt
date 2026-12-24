@@ -4,6 +4,7 @@ import com.mycorrhizal.crm.feature.settings.FakeSessionsServer.Companion.desktop
 import com.mycorrhizal.crm.feature.settings.FakeSessionsServer.Companion.laptop
 import com.mycorrhizal.crm.feature.settings.FakeSessionsServer.Companion.thisDevice
 import com.mycorrhizal.crm.model.network.SessionInfo
+import com.mycorrhizal.crm.network.ApiError
 import com.mycorrhizal.crm.testing.MainDispatcherRule
 import com.mycorrhizal.crm.ui.R
 import kotlinx.coroutines.CompletableDeferred
@@ -290,6 +291,84 @@ class SessionsViewModelTest {
 
         assertEquals(1, server.count("revokeOthers"))
         assertEquals("a second answer would say 0", 1, vm.state.revokedOthersCount)
+    }
+
+    // --- Failures, overlaps and old messages -------------------------------------------------------
+
+    @Test
+    fun `a revoke whose answer is lost reloads, and keeps saying it failed`() = test {
+        val server = FakeSessionsServer(thisDevice, laptop, desktop)
+        val vm = loaded(server)
+        server.loseRevokeResponse = true
+
+        revoke(vm, laptop)
+
+        assertEquals(listOf("list", "revoke sid-laptop", "list"), server.calls)
+        assertEquals(listOf(thisDevice, desktop), vm.state.sessions)
+        assertTrue(vm.state.error is ApiError.Network)
+        assertNull(vm.state.messageRes)
+    }
+
+    @Test
+    fun `signing out the others with a lost answer reloads, and keeps saying it failed`() = test {
+        val server = FakeSessionsServer(thisDevice, laptop, desktop)
+        val vm = loaded(server)
+        server.loseRevokeResponse = true
+
+        revokeOthers(vm)
+
+        assertEquals(listOf("list", "revokeOthers", "list"), server.calls)
+        assertEquals(listOf(thisDevice), vm.state.sessions)
+        assertTrue(vm.state.error is ApiError.Network)
+        assertNull(vm.state.revokedOthersCount)
+    }
+
+    @Test
+    fun `a failed revoke keeps its own error when the reload fails too`() = test {
+        val failure = FakeSessionsServer.serverError()
+        val server = FakeSessionsServer(thisDevice, laptop).apply { revokeError = failure }
+        val vm = loaded(server)
+        server.listError = FakeSessionsServer.noConnection()
+
+        revoke(vm, laptop)
+
+        assertEquals(2, server.count("list"))
+        assertSame(failure, vm.state.error)
+        assertEquals(listOf(thisDevice, laptop), vm.state.sessions)
+    }
+
+    @Test
+    fun `a late reload from an earlier revoke does not bring a revoked row back`() = test {
+        val server = FakeSessionsServer(thisDevice, laptop, desktop)
+        val vm = loaded(server)
+        val slow = CompletableDeferred<Unit>()
+        server.listGate = slow
+        revoke(vm, laptop)
+        server.listGate = null
+
+        revoke(vm, desktop)
+        slow.complete(Unit)
+        advanceUntilIdle()
+
+        assertEquals(listOf(thisDevice), vm.state.sessions)
+    }
+
+    @Test
+    fun `revoking a session clears the earlier count of signed-out sessions`() = test {
+        val server = FakeSessionsServer(thisDevice, laptop, desktop)
+        val vm = loaded(server)
+        revokeOthers(vm)
+        server.sessions = listOf(thisDevice, laptop)
+        vm.load()
+        advanceUntilIdle()
+        assertNull("a reload clears the count", vm.state.revokedOthersCount)
+
+        revokeOthers(vm)
+        server.sessions = listOf(thisDevice, laptop)
+        revoke(vm, laptop)
+
+        assertNull(vm.state.revokedOthersCount)
+        assertEquals(R.string.settings_sessions_revoke_success, vm.state.messageRes)
     }
 
     // --- This device -----------------------------------------------------------------------------

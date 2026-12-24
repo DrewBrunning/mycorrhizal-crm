@@ -1,0 +1,1 @@
+- **Android sign-out can no longer be cancelled halfway** ([#3896](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3896)): pressing Back while the app is signing out now still signs you out.

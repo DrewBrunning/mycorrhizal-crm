@@ -4252,11 +4252,11 @@
     <string name="settings_sessions_expiry">Expires</string>
     <string name="settings_sessions_unknown_time">unknown</string>
     <string name="settings_sessions_revoke_dialog_title">Revoke session?</string>
-    <string name="settings_sessions_revoke_dialog_body">Sign out %1$s? It will need to sign in again.</string>
+    <string name="settings_sessions_revoke_dialog_body">Sign out %1$s? If it has biometric sign-in turned on, it may sign back in until you revoke it under Privacy &amp; security &gt; Enrolled devices.</string>
     <string name="settings_sessions_revoke_current_dialog_title">Sign out this device?</string>
     <string name="settings_sessions_revoke_current_dialog_body">You will be signed out and will need to sign in again. Other devices stay signed in.</string>
     <string name="settings_sessions_revoke_others_dialog_title">Log out all other devices?</string>
-    <string name="settings_sessions_revoke_others_dialog_body">All other devices will be signed out and will need to sign in again. You stay signed in here.</string>
+    <string name="settings_sessions_revoke_others_dialog_body">All other devices will be signed out. Devices with biometric sign-in turned on may sign back in until you revoke them under Privacy &amp; security &gt; Enrolled devices. You stay signed in here.</string>
     <plurals name="settings_sessions_revoke_others_success">
         <item quantity="one">%1$d other session revoked</item>
         <item quantity="other">%1$d other sessions revoked</item>

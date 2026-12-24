@@ -4223,11 +4223,11 @@
     <string name="settings_sessions_expiry">Läuft ab</string>
     <string name="settings_sessions_unknown_time">unbekannt</string>
     <string name="settings_sessions_revoke_dialog_title">Sitzung widerrufen?</string>
-    <string name="settings_sessions_revoke_dialog_body">Melden Sie %1$s ab? Das Gerät muss sich erneut anmelden.</string>
+    <string name="settings_sessions_revoke_dialog_body">Melden Sie %1$s ab? Ist dort die biometrische Anmeldung aktiviert, kann sich das Gerät wieder anmelden, bis Sie es unter Datenschutz &amp; Sicherheit &gt; Registrierte Geräte widerrufen.</string>
     <string name="settings_sessions_revoke_current_dialog_title">Dieses Gerät abmelden?</string>
     <string name="settings_sessions_revoke_current_dialog_body">Sie werden abgemeldet und müssen sich erneut anmelden. Andere Geräte bleiben angemeldet.</string>
     <string name="settings_sessions_revoke_others_dialog_title">Von allen anderen Geräten abmelden?</string>
-    <string name="settings_sessions_revoke_others_dialog_body">Alle anderen Geräte werden abgemeldet und müssen sich erneut anmelden. Sie bleiben hier angemeldet.</string>
+    <string name="settings_sessions_revoke_others_dialog_body">Alle anderen Geräte werden abgemeldet. Geräte mit aktivierter biometrischer Anmeldung können sich wieder anmelden, bis Sie sie unter Datenschutz &amp; Sicherheit &gt; Registrierte Geräte widerrufen. Sie bleiben hier angemeldet.</string>
     <plurals name="settings_sessions_revoke_others_success">
         <item quantity="one">%1$d andere Sitzung widerrufen</item>
         <item quantity="other">%1$d andere Sitzungen widerrufen</item>

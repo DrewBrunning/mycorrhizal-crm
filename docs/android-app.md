@@ -371,8 +371,11 @@ The navigation drawer (and, at Medium/Expanded widths, the rail) is built from o
   an app password; API-token sign-ins and the on-device server do not show it.
 - **Settings → Account → Active sessions** lists the account's signed-in sessions with a short device description,
   IP address, last-active and expiry times. Each session can be revoked after confirmation, or all other devices
-  logged out at once; signing out this device follows the same path as Settings → Log out. API-token sign-ins and
-  the on-device server do not show the row.
+  logged out at once; signing out this device follows the same path as Settings → Log out. Revoking another session
+  does not revoke that device's biometric sign-in: a device with it turned on may sign back in until it is also
+  revoked under **Settings → Privacy & security → Enrolled devices**
+  ([#4021](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4021)). API-token sign-ins and the on-device server
+  do not show the row.
 
 ## Design system
 
