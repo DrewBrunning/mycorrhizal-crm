@@ -68,6 +68,7 @@ class CardDavSyncScopeViewModel @Inject constructor(
 
     private var loading = false
     private var saving = false
+
     /** Null after an unanswered save: the server may hold either scope. */
     private var savedMode: String? = MODE_ALL
     private var savedIds: Set<String> = emptySet()
