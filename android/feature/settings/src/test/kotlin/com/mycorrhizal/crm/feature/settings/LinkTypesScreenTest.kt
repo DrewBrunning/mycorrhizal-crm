@@ -13,6 +13,7 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
@@ -28,6 +29,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextReplacement
+import androidx.test.espresso.Espresso
 import com.mycorrhizal.crm.model.network.LinkFieldType
 import com.mycorrhizal.crm.model.network.LinkFieldTypeInput
 import com.mycorrhizal.crm.testing.a11y.assertAccessibleSemantics
@@ -248,15 +250,26 @@ class LinkTypesScreenTest {
     }
 
     @Test
-    fun `opening Add after a failed load keeps the error instead of saying the list is empty`() {
-        show { listError = FakeLinkFieldTypeRepository.noConnection() }
+    fun `Add is disabled while loading and after a failed load, and enabled after Retry`() {
+        val gate = CompletableDeferred<Unit>()
+        val repository = show(signal) {
+            listGate = gate
+            listError = FakeLinkFieldTypeRepository.noConnection()
+        }
 
-        text(NO_CONNECTION).assertIsDisplayed()
-        button("Add link type").performClick()
+        button("Add link type").assertIsNotEnabled()
+
+        gate.complete(Unit)
         composeTestRule.waitForIdle()
+        button("Add link type").assertIsNotEnabled()
+        button("Add link type").performClick()
+        assertNoDialog()
+        text(NO_CONNECTION).assertIsDisplayed()
 
-        text(NO_CONNECTION).assertExists()
-        text("No link types yet").assertDoesNotExist()
+        repository.listError = null
+        text("Retry").performClick()
+        composeTestRule.waitForIdle()
+        button("Add link type").assertIsEnabled()
     }
 
     @Test
@@ -330,6 +343,51 @@ class LinkTypesScreenTest {
 
         assertOrder("Signal", "Pager")
         text(NO_CONNECTION).assertIsDisplayed()
+    }
+
+    @Test
+    fun `the move buttons are disabled while a reorder runs`() {
+        val gate = CompletableDeferred<Unit>()
+        show(signal, pager) { writeGate = gate }
+
+        button("Move Signal down").performClick()
+        composeTestRule.waitForIdle()
+        button("Move Signal up").assertIsNotEnabled()
+        button("Move Pager up").assertIsNotEnabled()
+        button("Move Signal down").assertIsNotEnabled()
+
+        gate.complete(Unit)
+        composeTestRule.waitForIdle()
+        button("Move Signal up").assertIsEnabled()
+    }
+
+    @Test
+    fun `an out of date list can be reloaded from the error`() {
+        val repository = show(signal, pager) {
+            writeError = FakeLinkFieldTypeRepository.incompleteOrder()
+        }
+
+        button("Move Signal down").performClick()
+        composeTestRule.waitForIdle()
+        repository.writeError = null
+        repository.listError = null
+        text("Retry").performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText(INCOMPLETE_ORDER, substring = true).assertDoesNotExist()
+        text("Signal").assertIsDisplayed()
+    }
+
+    @Test
+    fun `an action error can be dismissed`() {
+        show(signal, pager) { writeError = FakeLinkFieldTypeRepository.noConnection() }
+
+        button("Move Signal down").performClick()
+        composeTestRule.waitForIdle()
+        button("Close").performClick()
+        composeTestRule.waitForIdle()
+
+        text(NO_CONNECTION).assertDoesNotExist()
     }
 
     // --- Add and edit ----------------------------------------------------------------------------
@@ -483,6 +541,31 @@ class LinkTypesScreenTest {
     @Test
     fun `TC9 a template without the placeholder shows an error until it is corrected`() =
         assertTemplateRefused("https://example.com/")
+
+    @Test
+    fun `Save and Cancel are disabled until the save ends`() {
+        val gate = CompletableDeferred<Unit>()
+        val repository = show(signal) { writeGate = gate }
+
+        button("Edit Signal").performClick()
+        dialogButton("Save").performClick()
+        composeTestRule.waitForIdle()
+
+        dialogButton("Cancel").assertIsNotEnabled()
+        composeTestRule.onNode(
+            hasAnyAncestor(isDialog()) and hasClickAction() and
+                hasAnyDescendant(hasContentDescription("Saving")),
+            useUnmergedTree = true
+        ).assertIsNotEnabled()
+        Espresso.pressBack()
+        composeTestRule.waitForIdle()
+        nameField.assertExists()
+
+        gate.complete(Unit)
+        composeTestRule.waitForIdle()
+        assertNoDialog()
+        assertEquals(1, repository.updated.size)
+    }
 
     @Test
     fun `a blank name is not saved`() {
@@ -703,6 +786,7 @@ class LinkTypesScreenTest {
 
         /** `SavedDataBanner`, the shared hint for a list served from the offline copy. */
         const val OFFLINE_HINT = "Showing saved data"
+        const val INCOMPLETE_ORDER = "must include every one of the user's link field types"
         const val TEMPLATE_HELP =
             "Use {value} where the handle goes, e.g. https://example.com/{value}"
         const val LEGACY_SUFFIX = "shown as the default icon"

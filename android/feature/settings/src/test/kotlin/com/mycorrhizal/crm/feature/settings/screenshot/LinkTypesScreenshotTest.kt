@@ -68,6 +68,7 @@ class LinkTypesScreenshotTest {
 
         /** Fixed fixture: changing any value here is a deliberate golden update. */
         val STATE = LinkTypesUiState(
+            hasLoaded = true,
             types = listOf(
                 LinkFieldType(
                     id = "signal",

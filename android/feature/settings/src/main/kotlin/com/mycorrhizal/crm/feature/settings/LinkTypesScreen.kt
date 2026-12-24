@@ -20,6 +20,7 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.ArrowDownward
 import androidx.compose.material.icons.outlined.ArrowUpward
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material3.AlertDialog
@@ -88,7 +89,8 @@ fun LinkTypesScreen(onBack: () -> Unit, viewModel: LinkTypesViewModel = hiltView
         onProtocolChange = viewModel::onProtocolChange,
         onCategoryChange = viewModel::onCategoryChange,
         onIconChange = viewModel::onIconChange,
-        onSave = viewModel::save
+        onSave = viewModel::save,
+        onErrorShown = viewModel::onErrorShown
     )
 }
 
@@ -108,10 +110,10 @@ fun LinkTypesScreenContent(
     onProtocolChange: (String) -> Unit = {},
     onCategoryChange: (String) -> Unit = {},
     onIconChange: (String) -> Unit = {},
-    onSave: () -> Unit = {}
+    onSave: () -> Unit = {},
+    onErrorShown: () -> Unit = {}
 ) {
     var deleteTarget by remember { mutableStateOf<LinkFieldType?>(null) }
-    val offline = uiState.showingSavedData
 
     Scaffold(
         topBar = {
@@ -137,7 +139,7 @@ fun LinkTypesScreenContent(
             )
         },
         floatingActionButton = {
-            BrandFab(onClick = onAdd, enabled = !offline) {
+            BrandFab(onClick = onAdd, enabled = uiState.canEdit) {
                 Icon(
                     Icons.Outlined.Add,
                     contentDescription = stringResource(R.string.settings_link_types_add)
@@ -151,7 +153,7 @@ fun LinkTypesScreenContent(
             }
             val actionError = uiState.error?.takeIf { uiState.types.isNotEmpty() }
             if (actionError != null) {
-                LinkTypesActionError(actionError)
+                LinkTypesActionError(actionError, onRetry = onRetry, onDismiss = onErrorShown)
             }
             Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
                 val loadError = uiState.error
@@ -167,7 +169,6 @@ fun LinkTypesScreenContent(
 
                     else -> LinkTypesList(
                         uiState = uiState,
-                        offline = offline,
                         onEdit = onEdit,
                         onDelete = { deleteTarget = it },
                         onMove = onMove
@@ -215,22 +216,35 @@ private fun LoadingIndicator() {
 }
 
 @Composable
-private fun LinkTypesActionError(error: ApiError) {
-    Text(
-        text = error.localizedMessage(),
-        color = MaterialTheme.colorScheme.error,
-        style = MaterialTheme.typography.bodyMedium,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp)
-            .semantics { liveRegion = LiveRegionMode.Assertive }
-    )
+private fun LinkTypesActionError(error: ApiError, onRetry: () -> Unit, onDismiss: () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = error.localizedMessage(),
+            color = MaterialTheme.colorScheme.error,
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier
+                .weight(1f)
+                .padding(vertical = 8.dp)
+                .semantics { liveRegion = LiveRegionMode.Assertive }
+        )
+        TextButton(onClick = onRetry, modifier = Modifier.focusRing()) {
+            Text(stringResource(R.string.action_retry))
+        }
+        IconButton(
+            onClick = onDismiss,
+            modifier = Modifier.size(48.dp).focusRing(shape = CircleShape)
+        ) {
+            Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.action_close))
+        }
+    }
 }
 
 @Composable
 private fun LinkTypesList(
     uiState: LinkTypesUiState,
-    offline: Boolean,
     onEdit: (LinkFieldType) -> Unit,
     onDelete: (LinkFieldType) -> Unit,
     onMove: (String, Int) -> Unit
@@ -256,9 +270,9 @@ private fun LinkTypesList(
                 item(key = type.id) {
                     LinkTypeRow(
                         type = type,
-                        enabled = !offline,
-                        canMoveUp = index > 0,
-                        canMoveDown = index < rows.lastIndex,
+                        enabled = uiState.canEdit,
+                        canMoveUp = index > 0 && !uiState.isReordering,
+                        canMoveDown = index < rows.lastIndex && !uiState.isReordering,
                         onMoveUp = { onMove(type.id, -1) },
                         onMoveDown = { onMove(type.id, 1) },
                         onEdit = { onEdit(type) },
@@ -461,7 +475,7 @@ private fun LinkTypeEditorDialog(
     val templateHelper = stringResource(R.string.settings_link_types_protocol_help)
 
     AlertDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { if (!editor.isSaving) onDismiss() },
         title = {
             Text(
                 stringResource(
@@ -522,14 +536,28 @@ private fun LinkTypeEditorDialog(
         confirmButton = {
             TextButton(
                 onClick = onSave,
-                enabled = editor.name.isNotBlank(),
+                enabled = editor.name.isNotBlank() && !editor.isSaving,
                 modifier = Modifier.focusRing()
             ) {
-                Text(stringResource(R.string.action_save))
+                if (editor.isSaving) {
+                    val savingLabel = stringResource(R.string.a11y_state_saving)
+                    CircularProgressIndicator(
+                        modifier = Modifier
+                            .size(18.dp)
+                            .semantics { contentDescription = savingLabel },
+                        strokeWidth = 2.dp
+                    )
+                } else {
+                    Text(stringResource(R.string.action_save))
+                }
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, modifier = Modifier.focusRing()) {
+            TextButton(
+                onClick = onDismiss,
+                enabled = !editor.isSaving,
+                modifier = Modifier.focusRing()
+            ) {
                 Text(stringResource(R.string.action_cancel))
             }
         }

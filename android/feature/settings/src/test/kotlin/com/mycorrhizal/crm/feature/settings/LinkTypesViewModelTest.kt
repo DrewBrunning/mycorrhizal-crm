@@ -103,16 +103,48 @@ class LinkTypesViewModelTest {
     }
 
     @Test
-    fun `opening Add after a failed load keeps the load error`() = test {
+    fun `Add stays closed until a load has succeeded, and opens after Retry`() = test {
+        val gate = CompletableDeferred<Unit>()
         val failure = FakeLinkFieldTypeRepository.noConnection()
-        val repository = FakeLinkFieldTypeRepository().apply { listError = failure }
+        val repository = FakeLinkFieldTypeRepository().apply {
+            listGate = gate
+            listError = failure
+        }
         val vm = loaded(repository)
 
-        assertSame(failure, vm.state.error)
+        assertFalse("while loading", vm.state.canEdit)
         vm.openAdd()
+        assertNull("no dialog while loading", vm.state.editor)
 
+        gate.complete(Unit)
+        advanceUntilIdle()
+        assertFalse("after a failed load", vm.state.canEdit)
+        vm.openAdd()
+        assertNull("no dialog after a failed load", vm.state.editor)
         assertSame(failure, vm.state.error)
+
+        repository.listError = null
+        vm.load()
+        advanceUntilIdle()
+        assertTrue(vm.state.canEdit)
+        vm.openAdd()
         assertNotNull(vm.state.editor)
+    }
+
+    @Test
+    fun `a save is not sent once the list is no longer current`() = test {
+        val repository = FakeLinkFieldTypeRepository(abc)
+        val vm = loaded(repository)
+        vm.openAdd()
+        vm.fillIn()
+
+        repository.offline = true
+        vm.load()
+        advanceUntilIdle()
+        vm.save()
+        advanceUntilIdle()
+
+        assertEquals(0, repository.writeCount)
     }
 
     @Test
@@ -263,6 +295,43 @@ class LinkTypesViewModelTest {
 
         assertEquals(listOf(listOf("b", "a", "c")), repository.reordered)
         assertEquals(listOf("b", "a", "c"), vm.ids)
+    }
+
+    @Test
+    fun `the state says a reorder is running until it ends`() = test {
+        val gate = CompletableDeferred<Unit>()
+        val vm = loaded(FakeLinkFieldTypeRepository(abc).apply { writeGate = gate })
+
+        assertFalse(vm.state.isReordering)
+        vm.move("a", 1)
+        advanceUntilIdle()
+        assertTrue(vm.state.isReordering)
+
+        gate.complete(Unit)
+        advanceUntilIdle()
+        assertFalse(vm.state.isReordering)
+    }
+
+    @Test
+    fun `an edit saved during a reorder sends the new position`() = test {
+        val gate = CompletableDeferred<Unit>()
+        val repository = FakeLinkFieldTypeRepository(abc).apply { writeGate = gate }
+        val vm = loaded(repository)
+
+        vm.move("a", 1)
+        advanceUntilIdle()
+        vm.openEdit(vm.state.types.first { it.id == "a" })
+        vm.onNameChange("Renamed")
+        vm.save()
+        advanceUntilIdle()
+        assertTrue(vm.editor.isSaving)
+
+        gate.complete(Unit)
+        advanceUntilIdle()
+
+        assertEquals(listOf(1), repository.updated.map { it.second.position })
+        assertEquals(1, vm.state.types.first { it.id == "a" }.position)
+        assertNull(vm.state.editor)
     }
 
     // --- Add -------------------------------------------------------------------------------------
@@ -747,6 +816,42 @@ class LinkTypesViewModelTest {
         assertNull(vm.editor.saveError)
         assertNull(vm.state.error)
         assertEquals("WhatsApp", vm.editor.name)
+    }
+
+    @Test
+    fun `the dialog says a save is running until it ends`() = test {
+        val gate = CompletableDeferred<Unit>()
+        val repository = FakeLinkFieldTypeRepository(abc).apply {
+            writeGate = gate
+            writeError = FakeLinkFieldTypeRepository.noConnection()
+        }
+        val vm = loaded(repository)
+
+        vm.openAdd()
+        vm.fillIn()
+        assertFalse(vm.editor.isSaving)
+        vm.save()
+        advanceUntilIdle()
+        assertTrue(vm.editor.isSaving)
+
+        gate.complete(Unit)
+        advanceUntilIdle()
+        assertFalse(vm.editor.isSaving)
+    }
+
+    @Test
+    fun `editing a type removed elsewhere leaves an error to retry from`() = test {
+        val gone = FakeLinkFieldTypeRepository.clientError(404)
+        val repository = FakeLinkFieldTypeRepository(abc)
+        val vm = loaded(repository)
+        repository.writeError = gone
+
+        vm.openEdit(abc[0])
+        vm.save()
+        advanceUntilIdle()
+        vm.closeEditor()
+
+        assertSame(gone, vm.state.error)
     }
 
     // --- Delete ----------------------------------------------------------------------------------
