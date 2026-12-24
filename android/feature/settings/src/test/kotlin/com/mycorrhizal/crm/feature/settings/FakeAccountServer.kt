@@ -1,5 +1,8 @@
 package com.mycorrhizal.crm.feature.settings
 
+import com.mycorrhizal.crm.data.session.SessionManager
+import com.mycorrhizal.crm.domain.profile.ServerProfile
+import com.mycorrhizal.crm.domain.profile.ServerProfileKind
 import com.mycorrhizal.crm.domain.repository.AuthRepository
 import com.mycorrhizal.crm.model.network.ErrorReason
 import com.mycorrhizal.crm.model.network.ErrorReasonCode
@@ -7,10 +10,12 @@ import com.mycorrhizal.crm.model.network.TwoFactorStatusResponse
 import com.mycorrhizal.crm.model.network.UserDirectoryEntry
 import com.mycorrhizal.crm.network.ApiError
 import io.mockk.coEvery
+import io.mockk.every
 import io.mockk.mockk
 import java.io.IOException
 import java.net.SocketTimeoutException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.MutableStateFlow
 
 /**
  * Issue #3898: one account and its deletion, answering in the order `DeleteOwnAccount` in
@@ -76,7 +81,22 @@ internal class FakeAccountServer(
         }
     }
 
-    fun viewModel() = DeleteAccountViewModel(authRepository)
+    /** The server profile the app is using; [switchServer] is Account > Servers. */
+    val activeProfile = MutableStateFlow(profile("profile-a"))
+
+    private val sessionManager = mockk<SessionManager> {
+        every { observeActiveProfile() } returns activeProfile
+        coEvery { activeProfileId() } answers { activeProfile.value.id }
+    }
+
+    fun switchServer() {
+        activeProfile.value = profile("profile-b")
+    }
+
+    fun profile(id: String, label: String = id) =
+        ServerProfile(id, ServerProfileKind.Remote("https://$id.example.com"), label)
+
+    fun viewModel() = DeleteAccountViewModel(authRepository, sessionManager)
 
     fun count(call: String) = calls.count { it == call }
 

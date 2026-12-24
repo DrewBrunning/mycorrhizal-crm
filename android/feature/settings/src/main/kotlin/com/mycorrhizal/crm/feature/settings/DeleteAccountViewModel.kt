@@ -2,6 +2,7 @@ package com.mycorrhizal.crm.feature.settings
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.mycorrhizal.crm.data.session.SessionManager
 import com.mycorrhizal.crm.domain.repository.AuthRepository
 import com.mycorrhizal.crm.model.network.UserDirectoryEntry
 import com.mycorrhizal.crm.network.ApiError
@@ -12,6 +13,9 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -33,12 +37,16 @@ data class DeleteAccountUiState(
     val statusFailed: Boolean = false,
     val codeResetKey: Int = 0,
     /** A promotion answer used up the last authenticator code, so the field says why it is empty. */
-    val codeUsed: Boolean = false
+    val codeUsed: Boolean = false,
+    /** The app moved to another server profile, so this confirmation is for someone else. */
+    val accountChanged: Boolean = false
 )
 
 @HiltViewModel
-class DeleteAccountViewModel @Inject constructor(private val authRepository: AuthRepository) :
-    ViewModel() {
+class DeleteAccountViewModel @Inject constructor(
+    private val authRepository: AuthRepository,
+    private val sessionManager: SessionManager
+) : ViewModel() {
 
     private val _uiState = MutableStateFlow(DeleteAccountUiState())
     val uiState: StateFlow<DeleteAccountUiState> = _uiState.asStateFlow()
@@ -52,12 +60,22 @@ class DeleteAccountViewModel @Inject constructor(private val authRepository: Aut
     private var statusReady = false
 
     init {
+        viewModelScope.launch {
+            sessionManager.observeActiveProfile()
+                .map { it?.id }
+                .distinctUntilChanged()
+                .drop(1)
+                // Drawer navigation saves this screen, so it can come back after a switch.
+                .collect {
+                    _uiState.value = DeleteAccountUiState(isLoading = false, accountChanged = true)
+                }
+        }
         loadStatus()
     }
 
     /** Reads whether the account needs an authenticator code before any delete can be sent. */
     fun loadStatus() {
-        if (loading || deleting || deleted) return
+        if (loading || deleting || deleted || _uiState.value.accountChanged) return
         loading = true
         statusReady = false
         _uiState.update {
@@ -65,7 +83,9 @@ class DeleteAccountViewModel @Inject constructor(private val authRepository: Aut
         }
         viewModelScope.launch {
             try {
-                authRepository.getTwoFactorStatus().fold(
+                val result = authRepository.getTwoFactorStatus()
+                if (_uiState.value.accountChanged) return@launch
+                result.fold(
                     onSuccess = { status ->
                         statusReady = true
                         _uiState.update {
@@ -103,6 +123,7 @@ class DeleteAccountViewModel @Inject constructor(private val authRepository: Aut
     fun delete(password: String, code: String) {
         val current = _uiState.value
         if (deleting || deleted || current.isLoading || !statusReady) return
+        if (current.accountChanged) return
         if (password.isEmpty()) return
         if (current.needsCode && code.trim().isEmpty()) return
         if (current.candidates.isNotEmpty() && current.newAdmin == null) return
@@ -115,11 +136,15 @@ class DeleteAccountViewModel @Inject constructor(private val authRepository: Aut
         viewModelScope.launch {
             withContext(NonCancellable) {
                 try {
+                    val profileId = sessionManager.activeProfileId()
                     authRepository.deleteAccount(password, totpCode, promoteUserId).fold(
                         onSuccess = {
-                            authRepository.logout()
                             deleted = true
-                            _events.value = SettingsEvent.LoggedOut
+                            // After a switch, logging out would end the other server's session.
+                            if (sessionManager.activeProfileId() == profileId) {
+                                authRepository.logout()
+                                _events.value = SettingsEvent.LoggedOut
+                            }
                         },
                         onFailure = { onDeleteFailed(it.toApiError()) }
                     )
@@ -134,6 +159,7 @@ class DeleteAccountViewModel @Inject constructor(private val authRepository: Aut
     }
 
     private fun onDeleteFailed(error: ApiError) {
+        if (_uiState.value.accountChanged) return
         if (error is ApiError.AccountDeletionRequiresPromotion) {
             _uiState.update {
                 it.copy(

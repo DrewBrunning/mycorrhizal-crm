@@ -170,7 +170,7 @@ interface DeviceGrantRepository {
      * biometric grant, so remove the local copy here; the server row died with
      * the account. The next account may be offered enrollment again.
      */
-    suspend fun clearStoredGrantAfterAccountDeletion()
+    suspend fun clearStoredGrantAfterAccountDeletion(profileId: String)
 
     /** POST /api/v1/auth/device/grants/revoke-all — the lost-phone path. */
     suspend fun revokeAllDeviceGrants(): Result<Unit>

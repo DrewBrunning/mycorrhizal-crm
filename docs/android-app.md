@@ -381,7 +381,7 @@ The navigation drawer (and, at Medium/Expanded widths, the rail) is built from o
   an account with two-factor asks for a fresh code after the sole-admin promotion step because the server consumed
   the first one. The only admin on a server with other accounts must choose someone to promote first. Success
   clears the local session and stored biometric sign-in grant like Settings → Log out. API-token sign-ins (which
-  the server refuses) and the on-device server do not show the row (local profiles are removed under Servers).
+  the server refuses) and the on-device server do not show the row (local profiles are removed under Servers). Switching to another server profile closes an open confirmation.
 - **Settings → Account → Your contact** shows the contact marked as you (the one with the **You** badge on its
   contact page) and opens that contact when tapped; **Clear** removes the mark. With nothing marked it shows
   **Not set** and points to the contact page's **This is me** action, which stays the place to choose a contact.

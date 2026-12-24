@@ -51,6 +51,7 @@ import com.mycorrhizal.crm.ui.components.localizedMessage
  * answer has already consumed the code, so the field is cleared for the next one. A successful
  * deletion clears the session through [SettingsEvent.LoggedOut]. Neither the arrow nor system
  * Back leaves while the request is in flight, because dropping the answer would drop the log-out.
+ * It closes itself when the app has moved to another server profile.
  */
 @Composable
 fun DeleteAccountScreen(
@@ -74,12 +75,20 @@ fun DeleteAccountScreen(
             else -> Unit
         }
     }
+    val currentOnBack = rememberUpdatedState(onBack)
+    LaunchedEffect(state.accountChanged) {
+        if (state.accountChanged) {
+            password = ""
+            code = ""
+            currentOnBack.value()
+        }
+    }
     LaunchedEffect(state.codeResetKey) {
         if (state.codeResetKey > 0) code = ""
     }
     BackHandler(enabled = state.isDeleting) { }
 
-    val editable = !state.isDeleting && !state.statusFailed
+    val editable = !state.isDeleting && !state.statusFailed && !state.accountChanged
     val canDelete = editable && !state.isLoading &&
         password.isNotEmpty() &&
         (!state.needsCode || code.trim().isNotEmpty()) &&

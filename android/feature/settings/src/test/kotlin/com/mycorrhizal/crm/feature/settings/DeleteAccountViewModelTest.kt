@@ -571,4 +571,88 @@ class DeleteAccountViewModelTest {
             assertEquals(authenticatorApp, vm.state.codeUsed)
         }
     }
+
+    // --- Another server profile ------------------------------------------------------------------
+
+    @Test
+    fun `after a switch nothing of the previous account is kept and nothing can be sent`() = test {
+        val server = FakeAccountServer(authenticatorApp = true, soleAdminOver = listOf(robin, alex))
+        val vm = opened(server)
+        delete(vm, code = CODE)
+        vm.chooseNewAdmin(alex.id)
+
+        server.switchServer()
+        advanceUntilIdle()
+
+        assertTrue(vm.state.accountChanged)
+        assertEquals(emptyList<UserDirectoryEntry>(), vm.state.candidates)
+        assertNull(vm.state.newAdmin)
+        assertFalse(vm.state.needsCode)
+        assertFalse(vm.state.codeUsed)
+
+        delete(vm, code = NEXT_CODE)
+        vm.loadStatus()
+        advanceUntilIdle()
+
+        assertEquals("sent after the switch", 1, server.requests.size)
+        assertEquals("read after the switch", 1, server.count("status"))
+    }
+
+    @Test
+    fun `a deletion that succeeds after a switch does not log the other server out`() = test {
+        val gate = CompletableDeferred<Unit>()
+        val server = FakeAccountServer().apply { deleteGate = gate }
+        val vm = opened(server)
+        delete(vm)
+
+        server.switchServer()
+        gate.complete(Unit)
+        advanceUntilIdle()
+
+        assertTrue(server.deleted)
+        assertStillSignedIn(vm, server)
+    }
+
+    @Test
+    fun `candidates answered after a switch are not shown`() = test {
+        val gate = CompletableDeferred<Unit>()
+        val server = FakeAccountServer(soleAdminOver = listOf(robin, alex))
+            .apply { deleteGate = gate }
+        val vm = opened(server)
+        delete(vm)
+
+        server.switchServer()
+        gate.complete(Unit)
+        advanceUntilIdle()
+
+        assertEquals(emptyList<UserDirectoryEntry>(), vm.state.candidates)
+        assertNull(vm.state.error)
+    }
+
+    @Test
+    fun `a two-factor status answered after a switch is not shown`() = test {
+        val gate = CompletableDeferred<Unit>()
+        val server = FakeAccountServer(authenticatorApp = true).apply { statusGate = gate }
+        val vm = opened(server)
+
+        server.switchServer()
+        gate.complete(Unit)
+        advanceUntilIdle()
+
+        assertFalse(vm.state.needsCode)
+        assertTrue(vm.state.accountChanged)
+    }
+
+    @Test
+    fun `renaming the active server profile changes nothing`() = test {
+        val server = FakeAccountServer()
+        val vm = opened(server)
+
+        server.activeProfile.value = server.profile("profile-a", label = "Home")
+        advanceUntilIdle()
+
+        assertFalse(vm.state.accountChanged)
+        delete(vm)
+        assertDeletedAndSignedOut(vm, server)
+    }
 }

@@ -63,9 +63,13 @@ class DeleteAccountRepositoryTest {
 
         suspend fun signIn() = session.setSession(SERVER, "fake-jwt", signedIn)
 
+        /** Runs while the request is waiting for its answer. */
+        var whileWaiting: suspend () -> Unit = {}
+
         fun answer(result: Result<Unit>) {
             coEvery { apiClient.deleteAccount(any(), any(), any()) } coAnswers {
                 requests += args.take(ARGUMENTS)
+                whileWaiting()
                 result
             }
         }
@@ -156,17 +160,36 @@ class DeleteAccountRepositoryTest {
     fun `a deletion removes the stored biometric grant, while a failure leaves it alone`() =
         runTest {
             val success = Harness().apply { answer(Result.success(Unit)) }
+            success.signIn()
             success.repository.deleteAccount("fake-password", null, null).getOrThrow()
             coVerify(exactly = 1) {
-                success.deviceGrants.clearStoredGrantAfterAccountDeletion()
+                success.deviceGrants.clearStoredGrantAfterAccountDeletion(any())
             }
 
             val failed = Harness().apply {
                 answer(Result.failure(ApiError.Client(400, "wrong password")))
             }
+            failed.signIn()
             assertTrue(failed.repository.deleteAccount("fake-password", null, null).isFailure)
             coVerify(exactly = 0) {
-                failed.deviceGrants.clearStoredGrantAfterAccountDeletion()
+                failed.deviceGrants.clearStoredGrantAfterAccountDeletion(any())
+            }
+        }
+
+    @Test
+    fun `the grant removed is the deleted account's, even after a switch during the request`() =
+        runTest {
+            val h = Harness().apply { answer(Result.success(Unit)) }
+            h.signIn()
+            val deleted = h.session.activeProfileId()!!
+            val other = h.session.addRemoteProfile("other", "https://other.example.com")
+            h.whileWaiting = { h.session.switchProfile(other.id) }
+
+            h.repository.deleteAccount("fake-password", null, null).getOrThrow()
+
+            assertEquals(other.id, h.session.activeProfileId())
+            coVerify(exactly = 1) {
+                h.deviceGrants.clearStoredGrantAfterAccountDeletion(deleted)
             }
         }
 

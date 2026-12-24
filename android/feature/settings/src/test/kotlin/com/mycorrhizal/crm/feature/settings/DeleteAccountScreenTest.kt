@@ -618,6 +618,23 @@ class DeleteAccountScreenTest {
         assertNotShown(TITLE)
     }
 
+    @Test
+    fun `after a switch to another server the screen leaves and shows nothing of the old one`() {
+        val server = soleAdmin()
+        show(server)
+        type(PASSWORD)
+        tapDelete()
+        assertShown(robin.username)
+
+        composeTestRule.runOnUiThread { server.switchServer() }
+        composeTestRule.waitForIdle()
+
+        assertEquals(1, backs)
+        assertNotShown(robin.username)
+        confirm.assertIsNotEnabled()
+        assertEquals(0, logouts)
+    }
+
     // --- Secrets ---------------------------------------------------------------------------------
 
     @Test

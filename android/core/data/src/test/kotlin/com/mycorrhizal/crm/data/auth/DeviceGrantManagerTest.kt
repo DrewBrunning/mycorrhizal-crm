@@ -316,7 +316,7 @@ class DeviceGrantManagerTest {
             h.settings.setBiometricEnrollmentStatus(BiometricEnrollmentStatus.UNASKED)
         } returns Unit
 
-        h.manager.clearStoredGrantAfterAccountDeletion()
+        h.manager.clearStoredGrantAfterAccountDeletion("profile-1")
 
         coVerify(exactly = 1) { h.storage.clear("profile-1") }
         coVerify {
@@ -329,11 +329,24 @@ class DeviceGrantManagerTest {
         val h = Harness()
         coEvery { h.storage.loadToken("profile-1") } returns null
 
-        h.manager.clearStoredGrantAfterAccountDeletion()
+        h.manager.clearStoredGrantAfterAccountDeletion("profile-1")
 
         coVerify(exactly = 0) { h.storage.clear(any()) }
         coVerify(exactly = 0) { h.settings.setBiometricEnrollmentStatus(any()) }
     }
+
+    @Test
+    fun `a grant deleted for a profile that is no longer active leaves enrollment alone`() =
+        runTest {
+            val h = Harness()
+            coEvery { h.storage.loadToken("profile-2") } returns "grant-token"
+            coEvery { h.storage.clear("profile-2") } returns Unit
+
+            h.manager.clearStoredGrantAfterAccountDeletion("profile-2")
+
+            coVerify(exactly = 1) { h.storage.clear("profile-2") }
+            coVerify(exactly = 0) { h.settings.setBiometricEnrollmentStatus(any()) }
+        }
 
     @Test
     fun `clear is a no-op without an active profile`() = runTest {
