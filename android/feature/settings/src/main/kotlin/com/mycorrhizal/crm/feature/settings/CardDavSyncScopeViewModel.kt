@@ -68,7 +68,8 @@ class CardDavSyncScopeViewModel @Inject constructor(
 
     private var loading = false
     private var saving = false
-    private var savedMode: String = MODE_ALL
+    /** Null after an unanswered save: the server may hold either scope. */
+    private var savedMode: String? = MODE_ALL
     private var savedIds: Set<String> = emptySet()
     private var savedDefaultId: String? = null
     private var savedInScopeCount: Int = 0
@@ -204,13 +205,28 @@ class CardDavSyncScopeViewModel @Inject constructor(
         applyEdit { it.copy(defaultCircleId = id) }
     }
 
-    // detekt(TooGenericExceptionCaught): a save boundary maps any failure to the editable error state.
-    @Suppress("TooGenericExceptionCaught")
     fun save() {
         val state = _uiState.value
         if (saving || state.removalCount != null || !state.canSave) return
-        val input = inputFor(state)
         invalidatePreview()
+        checkAndSave(inputFor(state), confirmedRemoval = 0)
+    }
+
+    fun confirmSave() {
+        val input = pendingInput ?: return
+        val confirmed = _uiState.value.removalCount ?: return
+        if (saving) return
+        checkAndSave(input, confirmed)
+    }
+
+    /**
+     * Re-reads the scope, previews [input] and saves it, unless more contacts would be removed
+     * than the [confirmedRemoval] the user has agreed to; then it asks instead. Runs again on
+     * confirmation, because the scope can change on another client while the dialog is open.
+     */
+    // detekt(TooGenericExceptionCaught): a save boundary maps any failure to the editable error state.
+    @Suppress("TooGenericExceptionCaught")
+    private fun checkAndSave(input: CardDavSyncScopeInput, confirmedRemoval: Int) {
         pendingInput = null
         saving = true
         _uiState.update {
@@ -236,11 +252,20 @@ class CardDavSyncScopeViewModel @Inject constructor(
                     failSave(previewResult.exceptionOrNull().toApiErrorOrUnknown())
                     return@launch
                 }
+                // Save cancelled any pending live preview, so show this one's counts.
+                _uiState.update {
+                    it.copy(
+                        inScopeCount = preview.inScopeCount,
+                        totalCount = preview.totalCount,
+                        hasCounts = true,
+                        warningRes = warningResources(preview.warnings)
+                    )
+                }
                 // The ticket and web compare contact counts only, so replacing one circle with a
                 // different circle of the same size does not ask; the preview endpoint returns
                 // no removed-contact count yet (#3988 tracks that server/web follow-up).
                 val removed = fresh.inScopeCount - preview.inScopeCount
-                if (removed > 0) {
+                if (removed > confirmedRemoval) {
                     pendingInput = input
                     saving = false
                     _uiState.update { current ->
@@ -249,33 +274,6 @@ class CardDavSyncScopeViewModel @Inject constructor(
                     }
                     return@launch
                 }
-                performSave(input)
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (failure: Throwable) {
-                failSave(failure.toApiError())
-            }
-        }
-    }
-
-    // detekt(TooGenericExceptionCaught): a save boundary maps any failure to the editable error state.
-    @Suppress("TooGenericExceptionCaught")
-    fun confirmSave() {
-        val input = pendingInput ?: return
-        if (saving || _uiState.value.removalCount == null) return
-        pendingInput = null
-        saving = true
-        _uiState.update {
-            it.copy(
-                isSaving = true,
-                canSave = false,
-                removalCount = null,
-                saveError = null,
-                messageRes = null
-            )
-        }
-        viewModelScope.launch {
-            try {
                 performSave(input)
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -295,10 +293,16 @@ class CardDavSyncScopeViewModel @Inject constructor(
     }
 
     private suspend fun performSave(input: CardDavSyncScopeInput) {
+        val previousMode = savedMode
+        // Only a refusal proves nothing was stored. After anything else, a thrown failure
+        // included, the server may hold either scope, so every valid choice can be saved.
+        savedMode = null
         val result = repository.save(input)
         val stored = result.getOrNull()
         if (stored == null) {
-            failSave(result.exceptionOrNull().toApiErrorOrUnknown())
+            val error = result.exceptionOrNull().toApiErrorOrUnknown()
+            if (error is ApiError.Client) savedMode = previousMode
+            failSave(error)
         } else {
             completeSave(stored)
         }

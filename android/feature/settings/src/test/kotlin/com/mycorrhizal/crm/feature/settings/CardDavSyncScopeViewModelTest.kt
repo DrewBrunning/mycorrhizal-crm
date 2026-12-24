@@ -1067,6 +1067,102 @@ class CardDavSyncScopeViewModelTest {
         }
     }
 
+    @Test
+    fun `an unanswered save leaves every valid choice saveable, the earlier one too`() = test {
+        listOf(serverError(), noConnection()).forEach { error ->
+            val before = include(family, default = family)
+            val wider = include(family, friends, default = family)
+            val server = FakeCardDavScopeServer(before).apply { saveError = error }
+            val vm = opened(server)
+            vm.toggle(friends)
+            save(vm)
+            assertSame(error, vm.state.saveError)
+
+            // The server stored it, only the answer was lost: the earlier choice must be sendable.
+            server.scope = wider
+            server.saveError = null
+            vm.toggle(friends)
+            advanceUntilIdle()
+
+            assertShows(vm, before)
+            assertCounts(vm, 12)
+            assertTrue(vm.state.canSave)
+            save(vm)
+            assertAsks(vm, server, removed = 1, sentBefore = 1)
+            confirm(vm)
+            assertEquals(before, server.scope)
+        }
+    }
+
+    @Test
+    fun `a refused save stored nothing, so the earlier choice is not a change`() = test {
+        val server = FakeCardDavScopeServer(include(family, default = family))
+        val vm = opened(server)
+        vm.toggle(friends)
+        server.saveError = ApiError.Client(400, "refused")
+        save(vm)
+
+        vm.toggle(friends)
+        advanceUntilIdle()
+
+        assertCannotSave(vm, server)
+        assertCounts(vm, 12)
+    }
+
+    @Test
+    fun `confirming asks again when more contacts would now be removed than were confirmed`() =
+        test {
+            val server = FakeCardDavScopeServer(include(family, work, default = family))
+            val vm = opened(server)
+            vm.toggle(work)
+            save(vm)
+            assertAsks(vm, server, removed = 5)
+
+            // Another device widens the scope while the dialog is open.
+            server.scope = ALL
+            confirm(vm)
+
+            assertAsks(vm, server, removed = 68)
+            confirm(vm)
+            assertSent(server, include(family, default = family))
+        }
+
+    @Test
+    fun `confirming sends nothing when the count can no longer be checked`() = test {
+        listOf<FakeCardDavScopeServer.() -> Unit>(
+            { scopeError = serverError() },
+            { previewError = serverError() }
+        ).forEach { breakServer ->
+            val server = FakeCardDavScopeServer()
+            val vm = opened(server)
+            vm.setMode("include")
+            vm.toggle(family)
+            save(vm)
+
+            server.breakServer()
+            confirm(vm)
+
+            assertSent(server)
+            assertTrue(vm.state.saveError != null)
+            assertNull(vm.state.removalCount)
+            assertTrue(vm.state.canSave)
+        }
+    }
+
+    @Test
+    fun `cancelling a Save tapped before the live preview still shows the count`() = test {
+        val server = FakeCardDavScopeServer()
+        val vm = opened(server)
+        vm.setMode("include")
+        vm.toggle(family)
+        save(vm)
+
+        vm.cancelSave()
+
+        assertTrue(vm.state.hasCounts)
+        assertCounts(vm, 12)
+    }
+
     // --- Saved scopes the screen cannot fully show -----------------------------------------------
 
     private val deletedCircle = Circle(id = "c0-deleted", name = "Deleted")
