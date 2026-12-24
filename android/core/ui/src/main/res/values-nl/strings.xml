@@ -4107,6 +4107,8 @@
     <string name="settings_feeds_description">Met privé Atom-feeds kan een feedreader de tijdlijnen van je contacten volgen. Iedereen met de URL van een feed kan die lezen totdat je hem intrekt.</string>
     <string name="settings_feeds_create_button">Feed aanmaken</string>
     <string name="settings_feeds_no_feeds">Nog geen feeds</string>
+    <string name="settings_feeds_unconfirmed_create">‘%1$s’ is mogelijk aangemaakt zonder dat u het adres hebt ontvangen. Controleer de lijst en vernieuw de feed om een adres te krijgen, of trek hem in.</string>
+    <string name="settings_feeds_unconfirmed_rotate">Het oude adres van ‘%1$s’ werkt mogelijk niet meer en u hebt het nieuwe misschien niet. Vernieuw de feed opnieuw om een nieuw adres te krijgen.</string>
     <string name="settings_feeds_never">Nooit</string>
     <string name="settings_feeds_kind_contact">Eén contact</string>
     <string name="settings_feeds_kind_aggregate">Alle contacten</string>

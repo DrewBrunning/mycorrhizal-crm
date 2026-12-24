@@ -407,8 +407,10 @@ The navigation drawer (and, at Medium/Expanded widths, the rail) is built from o
 - **Settings → Integrations → Feeds** lists private Atom feeds and creates an aggregate feed (name and
   **Headlines** or **Full** detail, with the Full warning and the reader-copy notice). Create and rotate return
   a one-time feed URL shown once in a dialog whose Back and outside tap do nothing; **Copy** marks the clipboard
-  entry sensitive and **Share** sends only the URL, and the URL is never logged or kept in saved state. Rotate,
-  Revoke and Revoke All each ask first, and revoking a feed already gone counts as done; contact feeds created
+  entry sensitive and **Share** sends only the URL, and the URL is never logged or kept in saved state. A create or
+  rotate is sent once; if no answer arrives, or the app is closed before the URL was saved, the screen names the feed
+  that may need a new one, and it cannot be left while an answer is pending. Nothing can be created until the list
+  has loaded. Rotate, Revoke and Revoke All each ask first, and revoking a feed already gone counts as done; contact feeds created
   on the web are listed and can be rotated or revoked. The row appears on servers from `v1.3.0` and is hidden on
   the on-device server.
 

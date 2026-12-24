@@ -4465,6 +4465,8 @@
     <string name="settings_feeds_description">Los feeds Atom privados permiten que un lector de feeds siga las líneas de tiempo de tus contactos. Cualquiera con la URL de un feed puede leerlo hasta que lo revoques.</string>
     <string name="settings_feeds_create_button">Crear feed</string>
     <string name="settings_feeds_no_feeds">Aún no hay feeds</string>
+    <string name="settings_feeds_unconfirmed_create">Es posible que «%1$s» se haya creado sin que hayas recibido su dirección. Revisa la lista y rótalo para obtener una dirección, o revócalo.</string>
+    <string name="settings_feeds_unconfirmed_rotate">Es posible que la dirección anterior de «%1$s» ya no funcione y que no tengas la nueva. Rótalo de nuevo para obtener una dirección nueva.</string>
     <string name="settings_feeds_never">Nunca</string>
     <string name="settings_feeds_kind_contact">Un contacto</string>
     <string name="settings_feeds_kind_aggregate">Todos los contactos</string>

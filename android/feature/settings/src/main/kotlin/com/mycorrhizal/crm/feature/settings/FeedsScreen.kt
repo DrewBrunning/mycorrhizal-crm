@@ -6,6 +6,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.os.PersistableBundle
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,13 +26,13 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -57,6 +58,7 @@ import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.AccessibleIconButton
 import com.mycorrhizal.crm.ui.components.EmptyState
 import com.mycorrhizal.crm.ui.components.ErrorState
+import com.mycorrhizal.crm.ui.components.FocusRingPlacement
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
@@ -78,21 +80,20 @@ private const val MAX_FEED_NAME_CHARS = 100
 @Composable
 fun FeedsScreen(onBack: () -> Unit, viewModel: FeedsViewModel = hiltViewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    var createOpen by remember { mutableStateOf(false) }
     var rotatingFeed by remember { mutableStateOf<Feed?>(null) }
     var revokingFeed by remember { mutableStateOf<Feed?>(null) }
     var revokeAllOpen by remember { mutableStateOf(false) }
 
-    // A successful create closes the form as its one-time address dialog opens.
-    LaunchedEffect(state.revealedUrl) {
-        if (state.revealedUrl != null) {
-            createOpen = false
-        }
-    }
+    val editor = state.editor
+    val defaultName = stringResource(R.string.settings_feeds_all_contacts)
+
+    // Leaving cancels the request, and with it the only copy of the new address.
+    BackHandler(enabled = state.isIssuing) {}
 
     SettingsScaffold(
         title = stringResource(R.string.settings_feeds_title),
-        onBack = onBack
+        onBack = onBack,
+        backEnabled = !state.isIssuing
     ) { padding ->
         SettingsColumn(modifier = padding) {
             Text(
@@ -105,11 +106,8 @@ fun FeedsScreen(onBack: () -> Unit, viewModel: FeedsViewModel = hiltViewModel())
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Button(
-                    onClick = {
-                        viewModel.clearError()
-                        createOpen = true
-                    },
-                    enabled = !state.isSaving,
+                    onClick = { viewModel.openCreate(defaultName) },
+                    enabled = state.hasLoaded && !state.isSaving,
                     modifier = Modifier.weight(1f).focusRing()
                 ) {
                     Text(stringResource(R.string.settings_feeds_create_button))
@@ -125,17 +123,10 @@ fun FeedsScreen(onBack: () -> Unit, viewModel: FeedsViewModel = hiltViewModel())
                     Text(stringResource(R.string.settings_feeds_revoke_all_button))
                 }
             }
-            if (!createOpen) {
-                state.error?.let { error ->
-                    Text(
-                        text = error.localizedMessage(),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .semantics { liveRegion = LiveRegionMode.Assertive }
-                    )
-                }
+            if (editor == null) {
+                state.error?.let { ErrorLine(it) }
+                state.unconfirmed?.let { UnconfirmedNotice(it) }
+                if (state.isIssuing) LinearProgressIndicator(Modifier.fillMaxWidth())
             }
             state.revokedAllCount?.let { count ->
                 Text(
@@ -152,6 +143,13 @@ fun FeedsScreen(onBack: () -> Unit, viewModel: FeedsViewModel = hiltViewModel())
                 )
             }
             val loadError = state.loadError
+            // Rows from an earlier read stay, but must not pass for the current list.
+            if (loadError != null && state.feeds.isNotEmpty()) {
+                ErrorLine(loadError)
+                TextButton(onClick = viewModel::load, modifier = Modifier.focusRing()) {
+                    Text(stringResource(R.string.action_retry))
+                }
+            }
             when {
                 state.isLoading && state.feeds.isEmpty() -> Box(
                     modifier = Modifier.fillMaxSize().padding(32.dp),
@@ -181,17 +179,15 @@ fun FeedsScreen(onBack: () -> Unit, viewModel: FeedsViewModel = hiltViewModel())
         }
     }
 
-    if (createOpen) {
+    if (editor != null) {
         FeedCreateDialog(
+            draft = editor,
             isSaving = state.isSaving,
             error = state.error,
-            onDismiss = {
-                if (!state.isSaving) {
-                    viewModel.clearError()
-                    createOpen = false
-                }
-            },
-            onCreate = { name, detail -> viewModel.create(name, detail) }
+            unconfirmed = state.unconfirmed?.takeUnless { it.rotated },
+            onEdit = viewModel::editDraft,
+            onDismiss = viewModel::closeCreate,
+            onCreate = { viewModel.create(editor.name, editor.detail) }
         )
     }
 
@@ -246,6 +242,31 @@ fun FeedsScreen(onBack: () -> Unit, viewModel: FeedsViewModel = hiltViewModel())
             onDone = viewModel::dismissRevealedUrl
         )
     }
+}
+
+@Composable
+private fun ErrorLine(error: ApiError) {
+    Text(
+        text = error.localizedMessage(),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.error,
+        modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Assertive }
+    )
+}
+
+@Composable
+private fun UnconfirmedNotice(feed: UnconfirmedFeed) {
+    val text = if (feed.rotated) {
+        R.string.settings_feeds_unconfirmed_rotate
+    } else {
+        R.string.settings_feeds_unconfirmed_create
+    }
+    Text(
+        text = stringResource(text, feed.name),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.error,
+        modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Assertive }
+    )
 }
 
 @Composable
@@ -321,15 +342,16 @@ private fun detailLabel(detail: String): String = when (detail) {
 
 @Composable
 private fun FeedCreateDialog(
+    draft: FeedDraft,
     isSaving: Boolean,
     error: ApiError?,
+    unconfirmed: UnconfirmedFeed?,
+    onEdit: (FeedDraft) -> Unit,
     onDismiss: () -> Unit,
-    onCreate: (String, String) -> Unit
+    onCreate: () -> Unit
 ) {
-    val defaultName = stringResource(R.string.settings_feeds_all_contacts)
-    var name by remember { mutableStateOf(defaultName) }
-    var detail by remember { mutableStateOf(DETAIL_HEADLINES) }
-    val trimmedName = name.trim()
+    val detail = draft.detail
+    val trimmedName = draft.name.trim()
     val canCreate = !isSaving &&
         trimmedName.isNotEmpty() &&
         trimmedName.length <= MAX_FEED_NAME_CHARS
@@ -347,17 +369,11 @@ private fun FeedCreateDialog(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                error?.let { failure ->
-                    Text(
-                        text = failure.localizedMessage(),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive }
-                    )
-                }
+                error?.let { ErrorLine(it) }
+                unconfirmed?.let { UnconfirmedNotice(it) }
                 ThemedOutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it },
+                    value = draft.name,
+                    onValueChange = { onEdit(draft.copy(name = it)) },
                     label = {
                         Text(stringResource(R.string.settings_feeds_create_dialog_name_label))
                     },
@@ -373,13 +389,13 @@ private fun FeedCreateDialog(
                     detail = DETAIL_HEADLINES,
                     selected = detail == DETAIL_HEADLINES,
                     help = stringResource(R.string.settings_feeds_detail_help_headlines),
-                    onSelect = { detail = DETAIL_HEADLINES }
+                    onSelect = { onEdit(draft.copy(detail = DETAIL_HEADLINES)) }
                 )
                 DetailOption(
                     detail = DETAIL_FULL,
                     selected = detail == DETAIL_FULL,
                     help = stringResource(R.string.settings_feeds_detail_help_full),
-                    onSelect = { detail = DETAIL_FULL }
+                    onSelect = { onEdit(draft.copy(detail = DETAIL_FULL)) }
                 )
                 if (detail == DETAIL_FULL) {
                     Text(
@@ -397,7 +413,7 @@ private fun FeedCreateDialog(
         },
         confirmButton = {
             TextButton(
-                onClick = { onCreate(name, detail) },
+                onClick = onCreate,
                 enabled = canCreate,
                 modifier = Modifier.focusRing()
             ) {
@@ -427,6 +443,7 @@ private fun DetailOption(detail: String, selected: Boolean, help: String, onSele
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .focusRing(placement = FocusRingPlacement.Row)
             .selectable(selected = selected, onClick = onSelect, role = Role.RadioButton)
             .padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -503,7 +520,11 @@ private fun FeedUrlDialog(url: String, rotated: Boolean, onDone: () -> Unit) {
             )
         },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            // Large text must not push Copy and Share out of reach.
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
                 Text(
                     text = stringResource(R.string.settings_feeds_url_warning),
                     style = MaterialTheme.typography.bodySmall,

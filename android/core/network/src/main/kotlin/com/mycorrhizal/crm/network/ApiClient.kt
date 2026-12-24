@@ -1426,13 +1426,13 @@ class ApiClient(
 
     /** POST /api/v1/feeds — 201; the only create response carries the one-time URL. */
     suspend fun createFeed(input: FeedInput): Result<FeedCreateResponse> =
-        executePost(FEEDS_PATH, input) { _, body ->
+        executePost(FEEDS_PATH, input, oneShot = true) { _, body ->
             moshi.adapter(FeedCreateResponse::class.java).fromJson(body)
         }
 
     /** POST /api/v1/feeds/{id}/rotate — 201; revokes the old URL and returns the new one once. */
     suspend fun rotateFeed(id: String): Result<FeedCreateResponse> =
-        executePostEmpty("$FEEDS_PATH/$id/rotate") { _, body ->
+        executePostEmpty("$FEEDS_PATH/$id/rotate", oneShot = true) { _, body ->
             moshi.adapter(FeedCreateResponse::class.java).fromJson(body)
         }
 

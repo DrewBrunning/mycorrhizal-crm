@@ -50,6 +50,7 @@ import com.mycorrhizal.crm.feature.settings.FakeFeedServer.Companion.address
 import com.mycorrhizal.crm.feature.settings.FakeFeedServer.Companion.news
 import com.mycorrhizal.crm.feature.settings.FakeFeedServer.Companion.noConnection
 import com.mycorrhizal.crm.feature.settings.FakeFeedServer.Companion.serverError
+import com.mycorrhizal.crm.feature.settings.FakeFeedServer.Companion.timeout
 import com.mycorrhizal.crm.feature.settings.FakeFeedServer.Companion.weekly
 import com.mycorrhizal.crm.model.AppVersion
 import com.mycorrhizal.crm.model.network.ErrorReason
@@ -537,6 +538,107 @@ class FeedsScreenTest {
         assertAddressShown(address(1))
         closeAddress()
         assertRow("f-ada", shown = true)
+    }
+
+    @Test
+    fun `nothing can be created until the list was read`() {
+        val gate = CompletableDeferred<Unit>()
+        val server = FakeFeedServer().apply {
+            listGate = gate
+            listError = noConnection()
+        }
+        show(server)
+        composeTestRule.onAllNodes(isCreate).onFirst().assertIsNotEnabled()
+
+        complete(gate)
+
+        composeTestRule.onAllNodes(isCreate).onFirst().assertIsNotEnabled()
+    }
+
+    @Test
+    fun `turning the phone keeps what was typed into the create form`() {
+        val viewModel = FakeFeedServer().viewModel()
+        val restoration = StateRestorationTester(composeTestRule)
+        restoration.setContent {
+            MycorrhizalTheme { FeedsScreen(onBack = {}, viewModel = viewModel) }
+        }
+        composeTestRule.waitForIdle()
+        openCreate()
+        typeName("Weekly")
+        pickDetail("Full")
+
+        restoration.emulateSavedInstanceStateRestore()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNode(hasSetTextAction() and hasText("Weekly")).assertExists()
+        assertDetail("Full")
+    }
+
+    @Test
+    fun `a new form starts afresh`() {
+        show(FakeFeedServer())
+        openCreate()
+        typeName("Weekly")
+        pickDetail("Full")
+        tap(dialogButton(CANCEL))
+
+        openCreate()
+
+        composeTestRule.onNode(hasSetTextAction() and hasText("All contacts")).assertExists()
+        assertDetail("Headlines")
+    }
+
+    @Test
+    fun `a create without an answer says the feed may exist`() {
+        show(FakeFeedServer().apply { createLostAnswer = timeout() })
+
+        createWeekly()
+
+        assertShown("\u201cWeekly\u201d may have been created")
+    }
+
+    @Test
+    fun `a rotation without an answer says the old address may be dead`() {
+        show(FakeFeedServer(weekly).apply { rotateLostAnswer = noConnection() })
+
+        tap(rotateButton("Weekly"))
+        tap(dialogButton("Rotate"))
+
+        assertShown("The old address of \u201cWeekly\u201d may have stopped working")
+    }
+
+    @Test
+    fun `the screen cannot be left while a new address is on its way`() {
+        val gate = CompletableDeferred<Unit>()
+        show(FakeFeedServer(weekly).apply { rotateGate = gate })
+        tap(rotateButton("Weekly"))
+        tap(dialogButton("Rotate"))
+
+        composeTestRule.onNodeWithContentDescription("Back").assertIsNotEnabled()
+        composeTestRule.runOnUiThread {
+            composeTestRule.activity.onBackPressedDispatcher.onBackPressed()
+        }
+        composeTestRule.waitForIdle()
+        assertFalse(composeTestRule.activity.isFinishing)
+
+        complete(gate)
+        assertAddressShown(address(1))
+    }
+
+    @Test
+    fun `rows left from before a failed re-read are marked and can be retried`() {
+        val server = FakeFeedServer(weekly, news)
+        show(server)
+        server.listError = noConnection()
+        tap(revokeButton("Weekly"))
+        tap(dialogButton("Revoke"))
+
+        assertShown(OFFLINE)
+        server.listError = null
+        tap(composeTestRule.onNodeWithText(RETRY))
+
+        assertNotShown(OFFLINE)
+        assertRow("f-news", shown = true)
     }
 
     // --- Copy and Share --------------------------------------------------------------------------

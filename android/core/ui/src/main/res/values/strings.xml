@@ -4346,6 +4346,8 @@
     <string name="settings_feeds_description">Private Atom feeds let a feed reader follow your contacts\' timelines. Anyone with a feed\'s URL can read it until you revoke it.</string>
     <string name="settings_feeds_create_button">Create Feed</string>
     <string name="settings_feeds_no_feeds">No feeds yet</string>
+    <string name="settings_feeds_unconfirmed_create">“%1$s” may have been created without you getting its address. Check the list, then rotate it to get an address, or revoke it.</string>
+    <string name="settings_feeds_unconfirmed_rotate">The old address of “%1$s” may have stopped working, and you may not have the new one. Rotate it again to get a new address.</string>
     <string name="settings_feeds_never">Never</string>
     <string name="settings_feeds_kind_contact">One contact</string>
     <string name="settings_feeds_kind_aggregate">All contacts</string>

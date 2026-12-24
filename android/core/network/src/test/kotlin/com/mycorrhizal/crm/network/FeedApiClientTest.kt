@@ -10,6 +10,7 @@ import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import okhttp3.mockwebserver.RecordedRequest
+import okhttp3.mockwebserver.SocketPolicy
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -221,6 +222,37 @@ class FeedApiClientTest {
                 )
             }
         }
+    }
+
+    /**
+     * OkHttp's own recovery resends a request when a reused connection drops without an answer.
+     * A second create leaves an extra live feed, and a second rotation revokes the first one.
+     */
+    @Test
+    fun `a reused connection that drops does not make OkHttp resend a create or a rotation`() {
+        val writes: List<suspend () -> Result<Any>> = listOf(
+            { client.createFeed(FeedInput(name = "A", kind = "aggregate")) },
+            { client.rotateFeed("f1") }
+        )
+        writes.forEach { write ->
+            val before = server.requestCount
+            answer("""{"feeds":[]}""")
+            server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AFTER_REQUEST))
+            answer("""{"feed":$AGGREGATE_JSON,"url":"/a"}""", 201)
+            runBlocking { client.listFeeds() }.getOrThrow()
+
+            val result = runBlocking { write() }
+
+            assertTrue("was $result", result.exceptionOrNull() is ApiError.Network)
+            assertEquals("sent more than once", before + 2, server.requestCount)
+            // Drop the unused answer before the next round.
+            runBlocking { client.listFeeds() }
+        }
+    }
+
+    @Test
+    fun `printing a create answer does not print the address`() {
+        assertFalse("sekrit" in FeedCreateResponse(aggregate, "https://x/?token=sekrit").toString())
     }
 
     private companion object {

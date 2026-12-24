@@ -1,5 +1,6 @@
 package com.mycorrhizal.crm.feature.settings
 
+import androidx.lifecycle.SavedStateHandle
 import com.mycorrhizal.crm.domain.repository.FeedRepository
 import com.mycorrhizal.crm.model.network.ErrorReason
 import com.mycorrhizal.crm.model.network.ErrorReasonCode
@@ -51,7 +52,7 @@ internal class FakeFeedServer(vararg feeds: Feed) : FeedRepository {
     var revokeGate: CompletableDeferred<Unit>? = null
     var revokeAllGate: CompletableDeferred<Unit>? = null
 
-    fun viewModel() = FeedsViewModel(this)
+    fun viewModel(saved: SavedStateHandle = SavedStateHandle()) = FeedsViewModel(this, saved)
 
     fun count(call: String) = calls.count { it == call }
 

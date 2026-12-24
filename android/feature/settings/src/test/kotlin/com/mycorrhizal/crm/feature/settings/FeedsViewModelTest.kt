@@ -1,5 +1,6 @@
 package com.mycorrhizal.crm.feature.settings
 
+import androidx.lifecycle.SavedStateHandle
 import com.mycorrhizal.crm.feature.settings.FakeFeedServer.Companion.TOKEN
 import com.mycorrhizal.crm.feature.settings.FakeFeedServer.Companion.ada
 import com.mycorrhizal.crm.feature.settings.FakeFeedServer.Companion.address
@@ -38,8 +39,10 @@ class FeedsViewModelTest {
         runTest(mainDispatcherRule.testDispatcher) { body() }
 
     /** A view model whose first load has finished, unless the list is gated. */
-    private fun TestScope.loaded(server: FakeFeedServer): FeedsViewModel =
-        server.viewModel().also { advanceUntilIdle() }
+    private fun TestScope.loaded(
+        server: FakeFeedServer,
+        saved: SavedStateHandle = SavedStateHandle()
+    ): FeedsViewModel = server.viewModel(saved).also { advanceUntilIdle() }
 
     /** Runs [action] and everything it starts. */
     private fun TestScope.run(vm: FeedsViewModel, action: FeedsViewModel.() -> Unit) {
@@ -583,5 +586,113 @@ class FeedsViewModelTest {
             states.mapNotNull { it.revealedUrl }.distinct()
         )
         states.forEach { assertAddressOnlyIn(it, it.revealedUrl) }
+    }
+
+    // --- Answers that never arrived --------------------------------------------------------------
+
+    @Test
+    fun `a create or rotation without an answer is flagged with the feed it concerns`() = test {
+        val created = loaded(FakeFeedServer().apply { createLostAnswer = timeout() })
+        run(created, createWeekly)
+        assertEquals(UnconfirmedFeed("Weekly", rotated = false), created.state.unconfirmed)
+
+        val rotated = loaded(FakeFeedServer(news).apply { rotateLostAnswer = serverError() })
+        run(rotated) { rotate(news) }
+        assertEquals(UnconfirmedFeed("News", rotated = true), rotated.state.unconfirmed)
+    }
+
+    @Test
+    fun `a refusal by the server is not flagged, since nothing changed`() = test {
+        val vm = loaded(FakeFeedServer(weekly))
+        val server = FakeFeedServer(weekly).apply {
+            createError = FakeFeedServer.notFound()
+            rotateError = FakeFeedServer.notFound()
+        }
+        val refused = loaded(server)
+
+        run(refused, createWeekly)
+        assertNull(refused.state.unconfirmed)
+        run(refused) { rotate(weekly) }
+        assertNull(refused.state.unconfirmed)
+        assertNull(vm.state.unconfirmed)
+    }
+
+    @Test
+    fun `the next change takes the warning away`() = test {
+        val server = FakeFeedServer(weekly, news).apply { rotateLostAnswer = timeout() }
+        val vm = loaded(server)
+        run(vm) { rotate(weekly) }
+
+        run(vm) { revoke(news) }
+
+        assertNull(vm.state.unconfirmed)
+    }
+
+    @Test
+    fun `an address lost with the process is reported when the screen comes back`() = test {
+        val inFlight = SavedStateHandle()
+        val server = FakeFeedServer(weekly).apply { rotateGate = CompletableDeferred() }
+        run(server.viewModel(inFlight).also { advanceUntilIdle() }) { rotate(weekly) }
+        server.rotateGate = null
+        assertEquals(
+            UnconfirmedFeed("Weekly", rotated = true),
+            loaded(server, inFlight).state.unconfirmed
+        )
+
+        val onScreen = SavedStateHandle()
+        val shown = loaded(FakeFeedServer(), onScreen)
+        run(shown, createWeekly)
+        assertNull("not a warning while the address is on screen", shown.state.unconfirmed)
+        assertEquals(
+            UnconfirmedFeed("Weekly", rotated = false),
+            loaded(FakeFeedServer(), onScreen).state.unconfirmed
+        )
+        assertFalse(TOKEN in onScreen.keys().joinToString { "${onScreen.get<Any>(it)}" })
+    }
+
+    @Test
+    fun `nothing is reported after the address was saved or the server refused`() = test {
+        val saved = SavedStateHandle()
+        val server = FakeFeedServer(weekly)
+        val vm = loaded(server, saved)
+        run(vm, createWeekly)
+        run(vm) { dismissRevealedUrl() }
+        assertNull(loaded(server, saved).state.unconfirmed)
+
+        server.rotateError = FakeFeedServer.notFound()
+        run(vm) { rotate(weekly) }
+        assertNull(loaded(server, saved).state.unconfirmed)
+    }
+
+    @Test
+    fun `a revoke or revoke all without an answer reads the list again`() = test {
+        listOf<FeedsViewModel.() -> Unit>({ revoke(weekly) }, { revokeAll() }).forEach { action ->
+            val server = FakeFeedServer(weekly)
+            val vm = loaded(server)
+            server.revokeError = timeout()
+            server.revokeAllError = timeout()
+
+            run(vm, action)
+
+            assertEquals(2, server.count("list"))
+        }
+    }
+
+    @Test
+    fun `nothing is sent before the list was read once`() = test {
+        val server = FakeFeedServer(weekly).apply { listError = noConnection() }
+        val vm = loaded(server)
+
+        run(vm, createWeekly)
+
+        assertEquals(0, server.count("create"))
+    }
+
+    @Test
+    fun `printing the state does not print the address`() = test {
+        val vm = loaded(FakeFeedServer())
+        run(vm, createWeekly)
+
+        assertFalse(TOKEN in vm.state.toString())
     }
 }

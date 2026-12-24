@@ -41,7 +41,9 @@ data class FeedInput(
  * one-time subscription address, a credential shown once in the app.
  */
 @JsonClass(generateAdapter = true)
-data class FeedCreateResponse(val feed: Feed, val url: String = "")
+data class FeedCreateResponse(val feed: Feed, val url: String = "") {
+    override fun toString(): String = "FeedCreateResponse(feed=$feed, url=<redacted>)"
+}
 
 /** GET /api/v1/feeds — `{ feeds: [...] }`. */
 @JsonClass(generateAdapter = true)

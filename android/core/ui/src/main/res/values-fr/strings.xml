@@ -4467,6 +4467,8 @@
     <string name="settings_feeds_description">Les flux Atom privés permettent à un lecteur de flux de suivre les chronologies de vos contacts. Toute personne possédant l\'URL d\'un flux peut le lire tant que vous ne l\'avez pas révoqué.</string>
     <string name="settings_feeds_create_button">Créer un flux</string>
     <string name="settings_feeds_no_feeds">Aucun flux pour le moment</string>
+    <string name="settings_feeds_unconfirmed_create">« %1$s » a peut-être été créé sans que vous receviez son adresse. Vérifiez la liste, puis renouvelez-le pour obtenir une adresse, ou révoquez-le.</string>
+    <string name="settings_feeds_unconfirmed_rotate">L’ancienne adresse de « %1$s » ne fonctionne peut-être plus, et vous n’avez peut-être pas la nouvelle. Renouvelez-le à nouveau pour obtenir une nouvelle adresse.</string>
     <string name="settings_feeds_never">Jamais</string>
     <string name="settings_feeds_kind_contact">Un contact</string>
     <string name="settings_feeds_kind_aggregate">Tous les contacts</string>
