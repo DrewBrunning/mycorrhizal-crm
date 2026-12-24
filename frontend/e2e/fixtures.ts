@@ -46,10 +46,10 @@ export const LOGGED_OUT = { cookies: [], origins: [] };
  * Playwright boundingBox()/getBoundingClientRect(). Firefox can report a CSS
  * min-height of exactly 44px as 43.99999237060547 (subpixel/float rounding),
  * which failed the nightly Firefox suite on a compliant target (#3958). The
- * half-pixel slack absorbs layout rounding while still failing a real 43px
- * shortfall.
+ * 0.01px slack absorbs that float error only: 44px is still the requirement,
+ * and a target that renders any visibly smaller fails.
  */
-export const MIN_TOUCH_TARGET_BOX_PX = 43.5;
+export const MIN_TOUCH_TARGET_BOX_PX = 43.99;
 
 // ---------------------------------------------------------------------------
 // Automatic accessibility gate (issue #259). accessibility.spec.ts (#195)
