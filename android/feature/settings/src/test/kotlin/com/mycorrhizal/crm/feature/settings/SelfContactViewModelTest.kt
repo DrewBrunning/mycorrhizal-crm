@@ -1,5 +1,6 @@
 package com.mycorrhizal.crm.feature.settings
 
+import com.mycorrhizal.crm.domain.repository.SessionState
 import com.mycorrhizal.crm.feature.settings.FakeSelfContactServer.Companion.ALICE_NAME
 import com.mycorrhizal.crm.feature.settings.FakeSelfContactServer.Companion.alice
 import com.mycorrhizal.crm.feature.settings.FakeSelfContactServer.Companion.bob
@@ -334,6 +335,55 @@ class SelfContactViewModelTest {
 
         assertUnknown(vm)
         assertNull(vm.state.error)
+    }
+
+    /** What a switch to another signed-in server does to the session (Account > Servers). */
+    private fun TestScope.switchServer(server: FakeSelfContactServer, selfUid: String?) {
+        server.serverUid = selfUid
+        server.session.value = SessionState(isLoggedIn = true)
+        advanceUntilIdle()
+    }
+
+    @Test
+    fun `after a server switch the row is unknown until the new profile is read`() = test {
+        val server = FakeSelfContactServer("uid-alice", alice, bob)
+        val vm = loaded(server)
+        assertShowsAlice(vm)
+
+        switchServer(server, selfUid = "uid-bob")
+        assertUnknown(vm)
+
+        refresh(vm)
+
+        assertTrue(vm.state.isSet)
+        assertEquals(bob, vm.state.contact)
+        assertFalse(vm.state.isLoading)
+    }
+
+    @Test
+    fun `after a switch to a server that cannot be reached the row stays unknown`() = test {
+        val server = FakeSelfContactServer("uid-alice", alice)
+        val vm = loaded(server)
+
+        server.profileError = FakeSelfContactServer.noConnection()
+        switchServer(server, selfUid = "uid-bob")
+        refresh(vm)
+
+        assertUnknown(vm)
+    }
+
+    @Test
+    fun `a lookup under way at a server switch does not bring its contact back`() = test {
+        val gate = CompletableDeferred<Unit>()
+        val server = FakeSelfContactServer("uid-alice", alice)
+            .apply { lookupGates["uid-alice"] = gate }
+        val vm = loaded(server)
+
+        switchServer(server, selfUid = null)
+        gate.complete(Unit)
+        advanceUntilIdle()
+
+        assertUnknown(vm)
     }
 
     // --- Coming back re-reads the pointer --------------------------------------------------------

@@ -70,7 +70,15 @@ class SelfContactViewModel @Inject constructor(
                         val message = if (next.uid == null) it.messageRes else null
                         it.copy(error = null, messageRes = message)
                     }
-                    if (next.isKnown) load(next.uid, keepContact = false)
+                    if (next.isKnown) {
+                        load(next.uid, keepContact = false)
+                    } else {
+                        // A server switch: the previous server's contact must not stay.
+                        lookupJob?.cancel()
+                        _uiState.update {
+                            it.copy(isSet = false, contact = null, isLoading = true)
+                        }
+                    }
                 }
         }
     }
