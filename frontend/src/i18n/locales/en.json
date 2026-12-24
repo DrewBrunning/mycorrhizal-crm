@@ -4016,6 +4016,7 @@
         "database": "Database",
         "migrations": "Migrations",
         "integrity_check": "DB integrity check",
+        "data_integrity": "Data integrity check",
         "restore_drill": "Restore drill",
         "background_jobs": "Background jobs",
         "integrations": "Integrations"

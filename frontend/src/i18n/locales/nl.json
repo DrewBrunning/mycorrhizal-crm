@@ -4016,6 +4016,7 @@
         "database": "Database",
         "migrations": "Migraties",
         "integrity_check": "Database-integriteitscontrole",
+        "data_integrity": "Gegevensintegriteitscontrole",
         "restore_drill": "Hersteltest",
         "background_jobs": "Achtergrondtaken",
         "integrations": "Integraties"

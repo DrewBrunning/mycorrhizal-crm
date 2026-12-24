@@ -1,0 +1,1 @@
+- **Web System status shows the data integrity check** ([#3990](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3990)): the health table now lists it after DB integrity check, so a degraded overall status caused by it is explained instead of showing only OK checks.

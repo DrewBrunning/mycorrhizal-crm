@@ -1,5 +1,5 @@
 import { ThemeProvider } from '@mui/material';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { getSystemStatus, type SystemStatusResponse } from './api/systemStatus';
@@ -31,6 +31,7 @@ function fullStatus(overrides: Partial<SystemStatusResponse> = {}): SystemStatus
       database: { status: 'ok' },
       migrations: { status: 'ok' },
       integrity_check: { status: 'ok' },
+      data_integrity: { status: 'ok' },
       restore_drill: { status: 'not_configured' },
       background_jobs: { status: 'degraded', reason: 'stuck job lock(s): reminders' },
       integrations: {
@@ -153,6 +154,90 @@ test('renders every section from a fully-populated payload', async () => {
   // A threshold of ok renders no banner.
   expect(screen.queryByText(/Warning:/)).not.toBeInTheDocument();
   expect(screen.queryByText(/Critical:/)).not.toBeInTheDocument();
+});
+
+function healthTable(): HTMLElement {
+  return screen.getByRole('region', { name: 'Health checks' });
+}
+
+function healthRow(label: string): HTMLElement {
+  const labelCell = within(healthTable()).getByText(label);
+  const row = labelCell.closest('tr');
+  if (!row) throw new Error(`No health row for ${label}`);
+  return row;
+}
+
+// Issue #3990: data_integrity is the sixth fixed health facet the server
+// counts towards the overall roll-up; the page must list it in the server's
+// order, directly after integrity_check.
+test('lists the data integrity check directly after the DB integrity check', async () => {
+  getMock.mockResolvedValue(
+    fullStatus({
+      health: { ...fullStatus().health, data_integrity: { status: 'ok' } },
+    }),
+  );
+
+  renderPage();
+
+  await screen.findByRole('region', { name: 'Health checks' });
+  const labels = within(healthTable())
+    .getAllByRole('row')
+    .slice(1)
+    .map((row) => within(row).getAllByRole('cell')[0].textContent);
+  expect(labels.indexOf('Data integrity check')).toBe(labels.indexOf('DB integrity check') + 1);
+  expect(within(healthRow('Data integrity check')).getByText('OK')).toBeInTheDocument();
+});
+
+test('a degraded data integrity check shows Degraded and its reason', async () => {
+  getMock.mockResolvedValue(
+    fullStatus({
+      overall: 'degraded',
+      health: {
+        status: 'degraded',
+        database: { status: 'ok' },
+        migrations: { status: 'ok' },
+        integrity_check: { status: 'ok' },
+        data_integrity: { status: 'degraded', reason: 'orphaned rows: 3' },
+        restore_drill: { status: 'not_configured' },
+        background_jobs: { status: 'ok' },
+        integrations: {},
+      },
+    }),
+  );
+
+  renderPage();
+
+  await screen.findByRole('region', { name: 'Health checks' });
+  const row = healthRow('Data integrity check');
+  expect(within(row).getByText('Degraded')).toBeInTheDocument();
+  expect(within(row).getByText('orphaned rows: 3')).toBeInTheDocument();
+});
+
+test('a not_configured data integrity check says Not configured', async () => {
+  getMock.mockResolvedValue(
+    fullStatus({
+      health: { ...fullStatus().health, data_integrity: { status: 'not_configured' } },
+    }),
+  );
+
+  renderPage();
+
+  await screen.findByRole('region', { name: 'Health checks' });
+  expect(within(healthRow('Data integrity check')).getByText('Not configured')).toBeInTheDocument();
+});
+
+test('a response without data_integrity omits the row and renders the other checks', async () => {
+  const { data_integrity: _omitted, ...healthWithoutDataIntegrity } = fullStatus().health;
+  getMock.mockResolvedValue(fullStatus({ health: healthWithoutDataIntegrity }));
+
+  renderPage();
+
+  await screen.findByRole('region', { name: 'Health checks' });
+  expect(within(healthTable()).queryByText('Data integrity check')).not.toBeInTheDocument();
+  expect(within(healthTable()).getByText('Database')).toBeInTheDocument();
+  expect(within(healthTable()).getByText('DB integrity check')).toBeInTheDocument();
+  expect(within(healthTable()).getByText('Restore drill')).toBeInTheDocument();
+  expect(screen.getByText('v0.6.2')).toBeInTheDocument();
 });
 
 test('omitted directories and an empty validation list render the pass state, not a crash', async () => {
