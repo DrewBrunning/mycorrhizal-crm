@@ -1901,7 +1901,8 @@ class ApiClient(
         fromDate: String? = null,
         toDate: String? = null
     ): Result<ContactActivitiesResponse> {
-        val urlBuilder = "$PLACEHOLDER_ORIGIN$CONTACTS_PATH/$contactId/activities".toHttpUrl().newBuilder()
+        val urlBuilder =
+            "$PLACEHOLDER_ORIGIN$CONTACTS_PATH/$contactId/activities".toHttpUrl().newBuilder()
         cursor?.let { urlBuilder.addQueryParameter("cursor", it) }
         limit?.let { urlBuilder.addQueryParameter("limit", it.toString()) }
         search?.takeIf { it.isNotBlank() }?.let { urlBuilder.addQueryParameter("search", it) }
@@ -2225,7 +2226,8 @@ class ApiClient(
         toDate: String? = null,
         sort: String? = null
     ): Result<ContactNotesResponse> {
-        val urlBuilder = "$PLACEHOLDER_ORIGIN$CONTACTS_PATH/$contactId/notes".toHttpUrl().newBuilder()
+        val urlBuilder =
+            "$PLACEHOLDER_ORIGIN$CONTACTS_PATH/$contactId/notes".toHttpUrl().newBuilder()
         cursor?.let { urlBuilder.addQueryParameter("cursor", it) }
         limit?.let { urlBuilder.addQueryParameter("limit", it.toString()) }
         search?.takeIf { it.isNotBlank() }?.let { urlBuilder.addQueryParameter("search", it) }
@@ -2348,7 +2350,8 @@ class ApiClient(
         cursor: String? = null,
         limit: Int = 25
     ): Result<ContactTimelinePage> {
-        val urlBuilder = "$PLACEHOLDER_ORIGIN$CONTACTS_PATH/$contactId/timeline".toHttpUrl().newBuilder()
+        val urlBuilder =
+            "$PLACEHOLDER_ORIGIN$CONTACTS_PATH/$contactId/timeline".toHttpUrl().newBuilder()
         urlBuilder.addQueryParameter("limit", limit.toString())
         val selectedTypes = TimelineTypes.ALL.filter { it in types }
         if (selectedTypes.isNotEmpty() && selectedTypes.size < TimelineTypes.ALL.size) {
@@ -2712,7 +2715,8 @@ class ApiClient(
         cursor: String? = null,
         limit: Int = 25
     ): Result<CircleTimelinePage> {
-        val urlBuilder = "$PLACEHOLDER_ORIGIN$CIRCLES_PATH/$circleId/timeline".toHttpUrl().newBuilder()
+        val urlBuilder =
+            "$PLACEHOLDER_ORIGIN$CIRCLES_PATH/$circleId/timeline".toHttpUrl().newBuilder()
         urlBuilder.addQueryParameter("limit", limit.toString())
         if (!cursor.isNullOrEmpty()) urlBuilder.addQueryParameter("cursor", cursor)
         return executeGet(urlBuilder.build().toString()) { _, body ->
@@ -3196,7 +3200,8 @@ class ApiClient(
 
     /** GET /api/v1/seafile/libraries/:repo_id/dir?path=… — unwrapped. */
     suspend fun listSeafileDir(repoId: String, path: String): Result<List<SeafileItem>> {
-        val urlBuilder = "$PLACEHOLDER_ORIGIN$SEAFILE_PATH/libraries/$repoId/dir".toHttpUrl().newBuilder()
+        val urlBuilder =
+            "$PLACEHOLDER_ORIGIN$SEAFILE_PATH/libraries/$repoId/dir".toHttpUrl().newBuilder()
         urlBuilder.addQueryParameter("path", path)
         return executeGet(urlBuilder.build().toString()) { _, body ->
             moshi.adapter(SeafileItemsResponse::class.java).fromJson(body)?.items

@@ -256,13 +256,7 @@ type Endpoint =
   | 'record';
 
 type Mutation =
-  | 'update'
-  | 'delete'
-  | 'archive'
-  | 'unarchive'
-  | 'favorite'
-  | 'unfavorite'
-  | 'giftUpdate';
+  'update' | 'delete' | 'archive' | 'unarchive' | 'favorite' | 'unfavorite' | 'giftUpdate';
 
 let unrouted: string[] = [];
 // GET /households?member_vcard_uid=... response (#3163); empty = not a member.
@@ -733,6 +727,23 @@ function mockFetch({
 let consoleError: ReturnType<typeof vi.spyOn>;
 
 beforeEach(() => {
+  // jsdom 31.3 implements matchMedia against its 1024px default viewport, so
+  // MUI treats these tests as the compact (<lg) header instead of the wide
+  // layout they assume. Stub the desktop answer here; tests that exercise a
+  // phone or narrow viewport replace this per test.
+  vi.stubGlobal(
+    'matchMedia',
+    vi.fn((query: string) => ({
+      matches: false,
+      media: query,
+      onchange: null,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    })),
+  );
   unrouted = [];
   householdsFixture = noHouseholds;
   localStorage.clear();

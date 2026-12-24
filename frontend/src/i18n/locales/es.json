@@ -1908,6 +1908,7 @@
       "currentPasswordLabel": "Contraseña actual",
       "totpCodeLabel": "Código de verificación",
       "totpCodeHelp": "Código de 6 dígitos de tu aplicación de autenticación.",
+      "totpCodeAgain": "Tu último código ya se ha utilizado. Introduce uno nuevo de tu aplicación de autenticación.",
       "promotionNotice": "Eres el único administrador de esta instancia y todavía existen otras cuentas. Elige quién será el nuevo administrador antes de poder eliminar tu cuenta.",
       "promoteUserLabel": "Ascender a administrador",
       "confirmButton": "Eliminar mi cuenta de forma permanente",
@@ -4148,6 +4149,7 @@
         "database": "Base de datos",
         "migrations": "Migraciones",
         "integrity_check": "Comprobación de integridad de la BD",
+        "data_integrity": "Comprobación de integridad de datos",
         "restore_drill": "Prueba de restauración",
         "background_jobs": "Trabajos en segundo plano",
         "integrations": "Integraciones"

@@ -1906,6 +1906,7 @@
       "currentPasswordLabel": "Huidig wachtwoord",
       "totpCodeLabel": "Verificatiecode",
       "totpCodeHelp": "Zescijferige code uit je authenticator-app.",
+      "totpCodeAgain": "Je laatste code is al gebruikt. Voer een nieuwe in vanuit je authenticator-app.",
       "promotionNotice": "Je bent de enige beheerder van deze instantie en er bestaan nog andere accounts. Kies wie de nieuwe beheerder wordt voordat je account kan worden verwijderd.",
       "promoteUserLabel": "Benoemen tot beheerder",
       "confirmButton": "Mijn account permanent verwijderen",
@@ -4016,6 +4017,7 @@
         "database": "Database",
         "migrations": "Migraties",
         "integrity_check": "Database-integriteitscontrole",
+        "data_integrity": "Gegevensintegriteitscontrole",
         "restore_drill": "Hersteltest",
         "background_jobs": "Achtergrondtaken",
         "integrations": "Integraties"

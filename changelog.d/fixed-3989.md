@@ -1,0 +1,1 @@
+- **Deleting an account on the web asks for a new authenticator code after choosing a new admin** ([#3989](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3989)): the used code is cleared and the field explains why.

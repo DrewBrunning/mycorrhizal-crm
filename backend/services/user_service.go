@@ -123,24 +123,48 @@ func ExcludeSelfContact(query *gorm.DB, userID uint) *gorm.DB {
 	)
 }
 
-// EnsureSelfContact creates a self contact for a user if one doesn't already
-// exist, then stores the VCardUID on the user record. Safe to call multiple
-// times — the second call is a no-op (the contact already exists). Called at
-// registration time (all three paths) so every new user starts with a "Me"
-// contact. Pre-existing users without one are handled lazily when they first
-// hit an endpoint that needs it.
+// EnsureSelfContact creates a self contact for a user at most once per account,
+// then stores the VCardUID and users.self_contact_initialized on the user
+// record. Safe to call multiple times — once the account has a self contact, or
+// has cleared/deleted it (or chosen none), this is a no-op (issue #3987).
+// Called at registration time (all three paths plus the embedded local user) so
+// every new user starts with a "Me" contact. Pre-existing users without one are
+// handled lazily when they first hit an endpoint that needs it.
 func EnsureSelfContact(db *gorm.DB, user *models.User) error {
 	if user.SelfContactVCardUID != nil && *user.SelfContactVCardUID != "" {
 		return nil
 	}
+	if user.SelfContactInitialized {
+		return nil
+	}
 
-	// Atomic: either the contact exists and the pointer is set, or neither.
-	// A contact created here but left unpointed by a failed pointer-write
-	// would be an orphan forever — the next call would pass the nil check
-	// again, create a second contact, and the first would never be cleaned
-	// up. That window matters more now that GetCurrentUser calls this on the
-	// lazy path (T90).
+	// Atomic: either the contact exists with both pointer and flag set, or
+	// nothing changed. A contact created here but left unpointed by a failed
+	// user write would be an orphan forever — the next call would pass the nil
+	// check again, create a second contact, and the first would never be
+	// cleaned up. That window matters more now that GetCurrentUser calls this
+	// on the lazy path (T90).
 	return db.Transaction(func(tx *gorm.DB) error {
+		// Re-read the stored pointer and flag inside the transaction: two
+		// concurrent GET /users/me calls both load an empty pointer, and a
+		// clear or mark can land between the caller's read and this write.
+		// "At most once per account" must hold against the stored state, not
+		// the caller's possibly stale copy.
+		var current models.User
+		if err := tx.Select("id", "self_contact_vcard_uid", "self_contact_initialized").
+			First(&current, user.ID).Error; err != nil {
+			return err
+		}
+		if current.SelfContactVCardUID != nil && *current.SelfContactVCardUID != "" {
+			user.SelfContactVCardUID = current.SelfContactVCardUID
+			user.SelfContactInitialized = current.SelfContactInitialized
+			return nil
+		}
+		if current.SelfContactInitialized {
+			user.SelfContactInitialized = true
+			return nil
+		}
+
 		contact := models.Contact{
 			UserID:    user.ID,
 			Firstname: user.Username,
@@ -149,10 +173,15 @@ func EnsureSelfContact(db *gorm.DB, user *models.User) error {
 			return err
 		}
 		vcardUID := contact.VCardUID
-		if err := tx.Model(user).Update("self_contact_vcard_uid", vcardUID).Error; err != nil {
+		if err := tx.Model(&models.User{}).Where("id = ?", user.ID).
+			Updates(map[string]any{
+				"self_contact_vcard_uid":   vcardUID,
+				"self_contact_initialized": true,
+			}).Error; err != nil {
 			return err
 		}
 		user.SelfContactVCardUID = &vcardUID
+		user.SelfContactInitialized = true
 		return nil
 	})
 }

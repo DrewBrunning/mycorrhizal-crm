@@ -290,7 +290,13 @@ function HealthChecksCard({ status }: { status: SystemStatusResponse }) {
   const health = status.health;
 
   const facets: { key: string; label: string; detail: HealthCheckDetail }[] = [];
-  const fixedFacets = ['database', 'migrations', 'integrity_check', 'restore_drill'] as const;
+  const fixedFacets = [
+    'database',
+    'migrations',
+    'integrity_check',
+    'data_integrity',
+    'restore_drill',
+  ] as const;
   for (const facet of fixedFacets) {
     const detail = health?.[facet];
     if (detail) {

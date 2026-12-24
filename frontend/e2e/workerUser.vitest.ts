@@ -93,6 +93,24 @@ describe('spec auth wiring', () => {
     expect(src).not.toMatch(/async \(\{[^}]*\b(page|request)\b[^}]*\}\)/);
   });
 
+  // A context built with `browser.newContext()` bypasses the `page` fixture and
+  // so its passkey-offer handler. Forgetting it only shows up as an occasional
+  // timeout (#3958), so require the call in every file that opens such a page.
+  it('every file that opens its own browser page dismisses the passkey offer', () => {
+    const offenders = fs
+      .readdirSync(E2E_DIR)
+      .filter((f) => f.endsWith('.ts') && !f.endsWith('.vitest.ts'))
+      .filter((f) => {
+        const src = fs.readFileSync(path.join(E2E_DIR, f), 'utf8');
+        return (
+          src.includes('browser.newContext(') &&
+          src.includes('.newPage(') &&
+          !/^\s*await dismissPasskeyOffer\(/m.test(src)
+        );
+      });
+    expect(offenders).toEqual([]);
+  });
+
   it('the settings lock is gone for good', () => {
     const fixtures = fs.readFileSync(path.join(E2E_DIR, 'fixtures.ts'), 'utf8');
     expect(fixtures).not.toMatch(/USER_SETTINGS_LOCK|withExclusiveUserSettings/);

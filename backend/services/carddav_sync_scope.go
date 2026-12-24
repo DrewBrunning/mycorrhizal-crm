@@ -185,6 +185,28 @@ func CardDAVSyncScopeCounts(db *gorm.DB, userID uint, sel CardDAVSyncScopeSelect
 	return int(in), int(total), nil
 }
 
+// CardDAVSyncScopeRemovedCount returns how many of the caller's live contacts
+// are in the stored scope but not in the proposed selection: the contacts that
+// leave synced devices if the proposal is saved. It is one query using the
+// stored-scope condition and the negated predicate bound to the proposal, so
+// there is no second definition of "in scope" and no id list is loaded first.
+func CardDAVSyncScopeRemovedCount(db *gorm.DB, userID uint, sel CardDAVSyncScopeSelection) (int, error) {
+	circleIDs := sel.CircleIDs
+	if circleIDs == nil {
+		circleIDs = []string{}
+	}
+	proposed, args := cardDAVSyncScopePredicate("?", []any{sel.Mode}, "IN ?", []any{circleIDs})
+	var removed int64
+	if err := db.Model(&models.Contact{}).
+		Where("user_id = ?", userID).
+		Where(CardDAVSyncScopeContactCondition).
+		Where("NOT ("+proposed+")", args...).
+		Count(&removed).Error; err != nil {
+		return 0, err
+	}
+	return int(removed), nil
+}
+
 // CardDAVSyncScopeWarnings derives the read-time warnings (ADR 0041 decision
 // 3) from the current stored state. They are not stored, so a warning survives
 // until the user fixes the scope and cannot be dismissed by accident.
@@ -228,10 +250,15 @@ func CardDAVSyncScopeWarnings(sel CardDAVSyncScopeSelection) []models.CardDAVSyn
 // It assumes the query's model is contacts and refers to contacts.user_id and
 // contacts.vcard_uid. Membership re-joins circles on user_id, so a row written
 // by any future path cannot name another user's circle (backend trap #5).
+//
+// The unary + on cm.user_id keeps the planner off idx_circle_members_user_id,
+// which would read all of the user's memberships once per contact (quadratic;
+// there are no ANALYZE statistics to tell it otherwise). Both sides are
+// INTEGER columns, so it does not change the result.
 func cardDAVSyncScopePredicate(modeSQL string, modeArgs []any, circlesInSQL string, circlesArgs []any) (string, []any) {
 	member := `SELECT 1 FROM circle_members cm
 	        JOIN circles ci ON ci.id = cm.circle_id AND ci.user_id = contacts.user_id
-	        WHERE cm.user_id = contacts.user_id AND cm.member_vcard_uid = contacts.vcard_uid
+	        WHERE +cm.user_id = contacts.user_id AND cm.member_vcard_uid = contacts.vcard_uid
 	        AND cm.circle_id ` + circlesInSQL
 	sql := `(
 	` + modeSQL + ` = 'all'

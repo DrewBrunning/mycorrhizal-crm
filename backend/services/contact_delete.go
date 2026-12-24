@@ -304,9 +304,13 @@ func ContactCascadeRegistry() []CascadeStep {
 			Table: "users", Mode: CascadeMutate,
 			Apply: func(tx *gorm.DB, t ContactCascadeTarget, _ time.Time) error {
 				return tx.Model(&models.User{}).Where("id = ? AND self_contact_vcard_uid = ?", t.UserID, t.VCardUID).
-					Updates(map[string]any{"self_contact_vcard_uid": nil, "self_contact_ambient_set": false}).Error
+					Updates(map[string]any{
+						"self_contact_vcard_uid":   nil,
+						"self_contact_ambient_set": false,
+						"self_contact_initialized": true,
+					}).Error
 			},
-			Reason: "T90: the user's \"Me\" pointer must not dangle on a soft-deleted row; a no-op in the merge path where the pointer was already re-pointed to the keeper",
+			Reason: "T90: the user's \"Me\" pointer must not dangle on a soft-deleted row and the deletion consumes the one automatic self contact (issue #3987); a no-op in the merge path where the pointer was already re-pointed to the keeper",
 		},
 		{
 			Table: "feeds", Mode: CascadeMutate,

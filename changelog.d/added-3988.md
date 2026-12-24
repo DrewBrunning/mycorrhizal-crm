@@ -1,0 +1,1 @@
+- **CardDAV sync scope preview reports how many contacts would be removed** ([#3988](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3988)): the preview response now includes a count of contacts that would leave synced devices, so clients can warn before a narrower scope is saved.

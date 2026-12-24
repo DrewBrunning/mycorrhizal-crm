@@ -2,8 +2,10 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { afterEach, expect, test, vi } from 'vitest';
 import App from './App';
 import { AppThemeProvider } from './AppThemeProvider';
+import { apiFetch } from './api/client';
+import type { DashboardResponse } from './api/dashboard';
 import { searchAll } from './api/search';
-import { isAdmin, logoutAndRedirect } from './auth';
+import { type FetchedUserInfo, fetchAndCacheUserInfo, isAdmin, logoutAndRedirect } from './auth';
 import { AnnouncerProvider } from './context/AnnouncerContext';
 import { SnackbarProvider } from './context/SnackbarContext';
 import { DateFormatProvider } from './DateFormatProvider';
@@ -66,7 +68,33 @@ vi.mock('./api/client', async (importOriginal) => {
 // mount; stub them so the nav-entry tests are deterministic and quiet.
 vi.mock('./api/dashboard', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./api/dashboard')>();
-  return { ...actual, getDashboard: vi.fn().mockResolvedValue({}) };
+  const empty: DashboardResponse = {
+    birthdays: [],
+    random_contacts: [],
+    upcoming_reminders: [],
+    overdue: [],
+    favorites: [],
+    reach_out_suggestions: [],
+    contact_sync_conflicts: [],
+    data_decay_overdue: [],
+    birthdays_total: 0,
+    upcoming_reminders_total: 0,
+    overdue_total: 0,
+    reach_out_suggestions_total: 0,
+    contact_sync_conflicts_total: 0,
+    data_decay_overdue_total: 0,
+    contacts_total: 0,
+    favorites_total: 0,
+    reminders_due_week_total: 0,
+  };
+  return { ...actual, getDashboard: vi.fn().mockResolvedValue(empty) };
+});
+vi.mock('./api/occasionObligations', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./api/occasionObligations')>();
+  return {
+    ...actual,
+    getUpcomingOccasions: vi.fn().mockResolvedValue({ occasions: [], days: 30 }),
+  };
 });
 // Standing shares (#2292): the nav badge reads the pending count; default none.
 vi.mock('./api/shareGrants', async (importOriginal) => {
@@ -644,6 +672,193 @@ test.each(['/settings/administration', '/users', '/system-events', '/system-stat
       'aria-expanded',
       'true',
     );
+  },
+);
+
+// #3970: a direct visit to an Administration page by a non-admin ends on the
+// dashboard, like /users and /system-status. The page never mounts, so it
+// neither flashes nor sends an admin-only request.
+const ADMIN_PAGES = [
+  ['/settings/administration', 'Administration'],
+  ['/system-events', 'System events'],
+] as const;
+
+// Every h1 that was attached or detached from here on, however briefly: a page
+// that mounts and then navigates away is gone before a query could see it.
+function recordPageHeadings(): () => string[] {
+  const seen: string[] = [];
+  const collect = (records: MutationRecord[]) => {
+    for (const record of records) {
+      for (const node of [...record.addedNodes, ...record.removedNodes]) {
+        if (!(node instanceof Element)) continue;
+        const headings = node.matches('h1') ? [node] : [...node.querySelectorAll('h1')];
+        seen.push(...headings.map((h) => h.textContent));
+      }
+    }
+  };
+  const observer = new MutationObserver(collect);
+  observer.observe(document.body, { childList: true, subtree: true });
+  return () => {
+    collect(observer.takeRecords());
+    observer.disconnect();
+    return seen;
+  };
+}
+
+function adminRequests(): string[] {
+  return vi
+    .mocked(apiFetch)
+    .mock.calls.map(([url]) => String(url))
+    .filter((url) => url.includes('/admin/'));
+}
+
+function currentUrl(): string {
+  return window.location.pathname + window.location.search + window.location.hash;
+}
+
+test.each(ADMIN_PAGES)(
+  'TC1: a non-admin opening %s lands on the dashboard without the page mounting (#3970)',
+  async (path, heading) => {
+    const stopRecording = recordPageHeadings();
+    visitAs(path, false);
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Dashboard' })).toBeInTheDocument();
+    expect(currentUrl()).toBe('/');
+    expect(currentNavPaths()).toEqual(['/']);
+    const headings = stopRecording();
+    expect(headings).toContain('Dashboard');
+    expect(headings).not.toContain(heading);
+    expect(adminRequests()).toEqual([]);
+  },
+);
+
+test.each(
+  ADMIN_PAGES.flatMap(([path]) => [`${path}/`, `${path}?severity=error`, `${path}#events`]),
+)('TC1: a non-admin opening %s lands on exactly / (#3970)', async (url) => {
+  visitAs(url, false);
+  expect(await screen.findByRole('heading', { level: 1, name: 'Dashboard' })).toBeInTheDocument();
+  expect(currentUrl()).toBe('/');
+});
+
+// Alerts, toasts and live-region text on the dashboard after opening `path` as a non-admin.
+async function dashboardNotices(path: string): Promise<string[]> {
+  visitAs(path, false);
+  expect(await screen.findByRole('heading', { level: 1, name: 'Dashboard' })).toBeInTheDocument();
+  // AnnouncerContext speaks 50 ms after it is asked to; wait past that.
+  await act(() => new Promise((resolve) => setTimeout(resolve, 100)));
+  expect(currentUrl()).toBe('/');
+  return [...screen.queryAllByRole('alert'), ...screen.queryAllByRole('status')]
+    .map((region) => region.textContent)
+    .filter((text) => text !== '');
+}
+
+test.each(ADMIN_PAGES)(
+  'TC1: the redirect from %s shows nothing that opening / does not (#3970)',
+  async (path) => {
+    const direct = await dashboardNotices('/');
+    cleanup();
+    expect(await dashboardNotices(path)).toEqual(direct);
+  },
+);
+
+test.each(ADMIN_PAGES)(
+  'TC2: an admin opening %s stays there, query string included, and sees the page (#3970)',
+  async (path, heading) => {
+    visitAs(`${path}?severity=error`, true);
+    expect(await screen.findByRole('heading', { level: 1, name: heading })).toBeInTheDocument();
+    expect(currentUrl()).toBe(`${path}?severity=error`);
+    if (path === '/system-events') {
+      // Also proves adminRequests() sees this page's calls, so TC1's empty list means something.
+      expect(adminRequests()).toContainEqual(expect.stringContaining('/admin/system-events?'));
+    } else {
+      const cards = within(screen.getByRole('main')).getAllByRole('link');
+      expect(cards.map((link) => link.getAttribute('href'))).toEqual([
+        '/users',
+        '/system-events',
+        '/system-status',
+      ]);
+    }
+  },
+);
+
+test.each(ADMIN_PAGES)(
+  'TC3: Back after the redirect from %s returns to the page before it (#3970)',
+  async (path) => {
+    window.history.pushState({}, '', '/contacts');
+    visitAs(path, false);
+    expect(await screen.findByRole('heading', { level: 1, name: 'Dashboard' })).toBeInTheDocument();
+    expect(currentUrl()).toBe('/');
+
+    act(() => window.history.back());
+    expect(await screen.findByRole('heading', { level: 1, name: 'Contacts' })).toBeInTheDocument();
+    expect(currentUrl()).toBe('/contacts');
+  },
+);
+
+// Returning from SSO there is no cached user yet: the login page shows at the
+// requested URL until /users/me answers, and only then is the role known.
+async function visitBeforeRoleLoads(path: string): Promise<(admin: boolean) => Promise<void>> {
+  const actual = await vi.importActual<typeof import('./auth')>('./auth');
+  vi.mocked(isAdmin).mockImplementation(actual.isAdmin);
+  let resolveUser: (user: FetchedUserInfo) => void = () => {};
+  vi.mocked(fetchAndCacheUserInfo).mockReturnValueOnce(
+    new Promise((resolve) => {
+      resolveUser = resolve;
+    }),
+  );
+  sessionStorage.setItem('oidc_pending', '1');
+  window.history.pushState({}, '', path);
+  window.dispatchEvent(new PopStateEvent('popstate'));
+  renderApp();
+  return async (admin) => {
+    await act(async () => {
+      setLoggedInUser(admin);
+      resolveUser({ user_id: 1, username: 'alice', is_admin: admin });
+    });
+  };
+}
+
+test.each(ADMIN_PAGES)(
+  'an admin whose role loads after opening %s is not sent away (#3970)',
+  async (path, heading) => {
+    const loadRole = await visitBeforeRoleLoads(path);
+    expect(screen.getByRole('heading', { level: 1, name: 'Login' })).toBeInTheDocument();
+    expect(currentUrl()).toBe(path);
+
+    const stopRecording = recordPageHeadings();
+    await loadRole(true);
+    expect(await screen.findByRole('heading', { level: 1, name: heading })).toBeInTheDocument();
+    expect(currentUrl()).toBe(path);
+    expect(stopRecording()).not.toContain('Dashboard');
+  },
+);
+
+test.each(ADMIN_PAGES)(
+  'a non-admin whose role loads after opening %s never sees the page (#3970)',
+  async (path, heading) => {
+    const loadRole = await visitBeforeRoleLoads(path);
+    expect(screen.getByRole('heading', { level: 1, name: 'Login' })).toBeInTheDocument();
+
+    const stopRecording = recordPageHeadings();
+    await loadRole(false);
+    expect(await screen.findByRole('heading', { level: 1, name: 'Dashboard' })).toBeInTheDocument();
+    expect(currentUrl()).toBe('/');
+    expect(stopRecording()).not.toContain(heading);
+    expect(adminRequests()).toEqual([]);
+  },
+);
+
+test.each(ADMIN_PAGES)(
+  'a signed-out visitor to %s gets the login page at that URL (#3970)',
+  (path) => {
+    vi.mocked(isAdmin).mockReturnValue(false);
+    window.history.pushState({}, '', path);
+    window.dispatchEvent(new PopStateEvent('popstate'));
+    renderApp();
+    // The URL is kept: it is where the visitor is returned to after signing in.
+    expect(screen.getByRole('heading', { level: 1, name: 'Login' })).toBeInTheDocument();
+    expect(currentUrl()).toBe(path);
+    expect(adminRequests()).toEqual([]);
   },
 );
 

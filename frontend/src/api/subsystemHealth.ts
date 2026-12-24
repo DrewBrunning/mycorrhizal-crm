@@ -10,12 +10,7 @@ import { API_BASE_URL, apiFetch, getAuthHeaders, parseErrorResponse } from './cl
 // of the backend (CLAUDE.md frontend trap #4). Keep the three in sync, and in
 // this order (the API preserves it).
 export type Subsystem =
-  | 'contact_sync'
-  | 'calendar_sync'
-  | 'notification'
-  | 'backup'
-  | 'scheduler'
-  | 'webhook';
+  'contact_sync' | 'calendar_sync' | 'notification' | 'backup' | 'scheduler' | 'webhook';
 
 export const SUBSYSTEMS: Subsystem[] = [
   'contact_sync',

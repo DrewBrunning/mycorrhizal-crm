@@ -1906,6 +1906,7 @@
       "currentPasswordLabel": "Current password",
       "totpCodeLabel": "Verification code",
       "totpCodeHelp": "6-digit code from your authenticator app.",
+      "totpCodeAgain": "Your last code has been used. Enter a new one from your authenticator app.",
       "promotionNotice": "You are the only admin on this instance, and other accounts still exist. Choose who becomes the new admin before your account can be deleted.",
       "promoteUserLabel": "Promote to admin",
       "confirmButton": "Permanently delete my account",
@@ -4016,6 +4017,7 @@
         "database": "Database",
         "migrations": "Migrations",
         "integrity_check": "DB integrity check",
+        "data_integrity": "Data integrity check",
         "restore_drill": "Restore drill",
         "background_jobs": "Background jobs",
         "integrations": "Integrations"

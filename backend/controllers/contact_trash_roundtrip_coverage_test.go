@@ -330,10 +330,9 @@ func seedTrashRoundTripFixtures(t *testing.T, db *gorm.DB, user models.User, con
 	seeded["attachments"] = true
 
 	// 28. users (mutate: the "Me" pointer must not dangle).
-	require.NoError(t, db.Model(&models.User{}).Where("id = ?", user.ID).Updates(map[string]any{
-		"self_contact_vcard_uid":   uid,
-		"self_contact_ambient_set": true,
-	}).Error)
+	// Marked the way the app does it, so every self_contact_* column holds a
+	// state an account can really be in (issue #3987).
+	require.NoError(t, services.ApplySelfContact(db, user.ID, uid))
 	seeded["users"] = true
 
 	// 29. feeds (mutate: revoked, never re-armed)

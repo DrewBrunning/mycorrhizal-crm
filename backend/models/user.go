@@ -65,8 +65,18 @@ type User struct {
 
 	// Self-contact VCardUID — every user gets a contact representing themselves
 	// on registration (migration 000018). Null for pre-existing users until
-	// they create or are assigned one. References contacts.vcard_uid.
+	// they create or are assigned one, or after they clear or delete it (the
+	// automatic creation happens at most once; see SelfContactInitialized).
+	// References contacts.vcard_uid.
 	SelfContactVCardUID *string `gorm:"column:self_contact_vcard_uid" json:"self_contact_vcard_uid,omitempty"`
+
+	// SelfContactInitialized records that this account has had a self contact,
+	// or has chosen to have none (migration 000110, issue #3987).
+	// EnsureSelfContact creates the automatic contact at most once: clearing
+	// the pointer, deleting that contact or marking another one sets this flag,
+	// and afterwards EnsureSelfContact is a no-op until the user marks a
+	// contact. CRM-only bookkeeping, never exposed on the API or the Card.
+	SelfContactInitialized bool `gorm:"column:self_contact_initialized;not null;default:false" json:"-"`
 
 	// SelfContactAmbientSet records that choosing "This is me" is what turned
 	// contacts.ambient on for the Me contact (migration 000082, issues

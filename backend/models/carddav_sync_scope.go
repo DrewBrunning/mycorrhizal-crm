@@ -84,5 +84,6 @@ type CardDAVSyncScopePreviewResponse struct {
 	CircleIDs    []string                  `json:"circle_ids"`
 	InScopeCount int                       `json:"in_scope_count"`
 	TotalCount   int                       `json:"total_count"`
+	RemovedCount int                       `json:"removed_count"`
 	Warnings     []CardDAVSyncScopeWarning `json:"warnings"`
 }

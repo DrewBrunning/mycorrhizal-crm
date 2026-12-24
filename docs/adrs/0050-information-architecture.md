@@ -174,7 +174,8 @@ Android's eight groups: names, icons and order**.
 | 7 | **Administration** (admins only) | AdminPanelSettings | `/settings/administration` | `settings/administration` · `AdministrationSettingsScreen` |
 | 8 | **About** | Info | `/settings/about` | `settings/about` · `AboutSettingsScreen` |
 
-`/settings` is the hub: a list of these groups (Administration only for admins). On web the drawer
+`/settings` is the hub: a list of these groups (Administration only for admins). A non-admin who
+opens an Administration page directly is sent to the dashboard. On web the drawer
 shows Settings as a group with the same children; tapping the *label* navigates to `/settings` and
 opens the group, the chevron only expands or collapses. A group with nothing to show on a platform is
 hidden there (call/SMS logging on web).

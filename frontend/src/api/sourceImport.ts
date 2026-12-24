@@ -34,11 +34,7 @@ export type SourceImportPhase =
 export type RowSourceAction = 'add' | 'skip' | 'update';
 
 export type SourceImportIssueCategory =
-  | 'unsupported'
-  | 'lossy'
-  | 'transformed'
-  | 'invalid'
-  | 'skipped';
+  'unsupported' | 'lossy' | 'transformed' | 'invalid' | 'skipped';
 
 // One entry of the pre-confirm loss report (the issue #442 record/field/
 // category shape from services.ImportIssue).

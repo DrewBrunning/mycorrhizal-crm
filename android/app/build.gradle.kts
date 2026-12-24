@@ -324,7 +324,6 @@ dependencies {
     // server when the app is backgrounded.
     implementation(libs.androidx.lifecycle.process)
     implementation(libs.androidx.navigation.compose)
-    implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.core.splashscreen)
     // Issue #722: the app-lock gate shows a BiometricPrompt, which needs a
     // FragmentActivity host (MainActivity) — fragment-ktx is the only fragment
