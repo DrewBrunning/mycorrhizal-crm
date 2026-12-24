@@ -47,6 +47,7 @@ func TestMigrationsAddMCPToolCalls(t *testing.T) {
 	require.NoError(t, sqlDB.QueryRow("SELECT COUNT(*) FROM mcp_tool_calls").Scan(&n))
 	assert.Zero(t, n, "deleting the user removes its history")
 	require.NoError(t, sqlDB.Close())
+	require.NoError(t, MigrateDown(dbPath)) // 000110_self_contact_initialized
 	require.NoError(t, MigrateDown(dbPath)) // 000109_saved_contact_views
 
 	require.NoError(t, MigrateDown(dbPath)) // 000108_link_field_type_gaming_defaults
