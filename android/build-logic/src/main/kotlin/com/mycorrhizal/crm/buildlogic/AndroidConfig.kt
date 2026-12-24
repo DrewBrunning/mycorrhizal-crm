@@ -38,7 +38,8 @@ internal object AndroidConfig {
     // Bumped 35 -> 37 alongside the composeBom update: 2026.08.00's
     // compose-ui/foundation/runtime artifacts require compileSdk 37+.
     // Minor 1: coil 3.7.0 pulls Compose 1.13.0, whose AAR metadata requires
-    // compileSdk 37.1+ (issue #4008).
+    // compileSdk 37.1+ (issue #4008). Mirrored by hand in macrobenchmark/build.gradle.kts
+    // (a com.android.test module that cannot read this internal object): bump both together.
     // Robolectric unit tests are unaffected -- they pin their own simulated
     // SDK independently (configureAndroidTestCommon's enabledSdks below, and
     // each test class's own `@Config(sdk = [35])`), so this only changes what

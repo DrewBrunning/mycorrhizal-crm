@@ -694,7 +694,8 @@ class FieldDefinitionFormViewModelTest {
 
         assertFalse(vm.uiState.value.isDirty)
     }
-        // --- "Applies to" (#2499, web customFields.appliesTo) ----------------------------------
+
+    // --- "Applies to" (#2499, web customFields.appliesTo) ----------------------------------
 
     @Test
     fun `a new definition applies to contacts by default and sends that target`() =

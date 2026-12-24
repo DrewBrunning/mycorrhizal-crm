@@ -45,6 +45,8 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
+// A phone-sized viewport: with the Monica entry the four import entries plus the permission
+// rationale no longer fit Robolectric's default 470dp-tall window.
 /**
  * Issue #214: mounts the real top-level [ImportContactsScreen] (Scaffold +
  * TopAppBar included) against an [ImportContactsViewModel] backed by mocked
@@ -52,8 +54,6 @@ import org.robolectric.annotation.GraphicsMode
  * with `readDeviceContacts` swapped for canned data (no real ContentResolver
  * query) — and sweeps it for static a11y invariants.
  */
-// A phone-sized viewport: with the Monica entry the four import entries plus the permission
-// rationale no longer fit Robolectric's default 470dp-tall window.
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "w360dp-h800dp")
