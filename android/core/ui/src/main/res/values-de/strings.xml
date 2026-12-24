@@ -4317,8 +4317,8 @@
     <string name="settings_feeds_description">Private Atom-Feeds lassen einen Feed-Reader die Zeitleisten Ihrer Kontakte verfolgen. Jeder mit der URL eines Feeds kann ihn lesen, bis Sie ihn widerrufen.</string>
     <string name="settings_feeds_create_button">Feed erstellen</string>
     <string name="settings_feeds_no_feeds">Noch keine Feeds</string>
-    <string name="settings_feeds_unconfirmed_create">„%1$s“ wurde möglicherweise erstellt, ohne dass Sie die Adresse erhalten haben. Prüfen Sie die Liste und erneuern Sie den Feed, um eine Adresse zu erhalten, oder widerrufen Sie ihn.</string>
-    <string name="settings_feeds_unconfirmed_rotate">Die alte Adresse von „%1$s“ funktioniert möglicherweise nicht mehr, und Sie haben die neue eventuell nicht erhalten. Erneuern Sie den Feed noch einmal, um eine neue Adresse zu erhalten.</string>
+    <string name="settings_feeds_unconfirmed_create">„%1$s“ wurde möglicherweise erstellt, ohne dass Sie die Adresse erhalten haben. Falls Sie zu einem Feed mit diesem Namen die Adresse nicht haben, erneuern Sie ihn, um eine neue zu erhalten, oder widerrufen Sie ihn.</string>
+    <string name="settings_feeds_unconfirmed_rotate">Die alte Adresse von „%1$s“ funktioniert möglicherweise nicht mehr, und Sie haben die neue eventuell nicht erhalten. Falls Sie dafür keine funktionierende Adresse haben, erneuern Sie den Feed noch einmal.</string>
     <string name="settings_feeds_never">Nie</string>
     <string name="settings_feeds_kind_contact">Ein Kontakt</string>
     <string name="settings_feeds_kind_aggregate">Alle Kontakte</string>

@@ -592,8 +592,8 @@ class FeedsViewModelTest {
 
     // --- Answers that never arrived --------------------------------------------------------------
 
-    /** The warnings on screen, as name and whether a rotation was lost. */
-    private val FeedsViewModel.warned get() = state.unconfirmed.map { it.name to it.rotated }
+    /** The warnings the screen shows, as name and whether a rotation was lost. */
+    private val FeedsViewModel.warned get() = state.warnings.map { it.name to it.rotated }
 
     private val weeklyRotated = "Weekly" to true
 
@@ -773,6 +773,98 @@ class FeedsViewModelTest {
     }
 
     @Test
+    fun `a create that works on the second try leaves nothing to warn about`() = test {
+        val server = FakeFeedServer().apply { createError = timeout() }
+        val vm = loaded(server)
+        run(vm, createWeekly)
+        server.createError = null
+
+        run(vm, createWeekly)
+        run(vm) { dismissRevealedUrl() }
+
+        assertEquals(emptyList<Pair<String, Boolean>>(), vm.warned)
+    }
+
+    @Test
+    fun `a rotation that works on the second try settles it even on an outdated list`() = test {
+        val server = FakeFeedServer(weekly)
+        val vm = loaded(server)
+        server.rotateError = timeout()
+        server.listError = noConnection()
+        run(vm) { rotate(weekly) }
+        server.rotateError = null
+
+        run(vm) { rotate(weekly) }
+        run(vm) { dismissRevealedUrl() }
+
+        assertEquals(emptyList<Pair<String, Boolean>>(), vm.warned)
+    }
+
+    @Test
+    fun `revoking the row whose rotation was lost settles it when that works`() = test {
+        val server = FakeFeedServer(weekly)
+        val vm = loaded(server)
+        server.rotateError = timeout()
+        server.listError = noConnection()
+        run(vm) { rotate(weekly) }
+
+        run(vm) { revoke(weekly) }
+
+        assertEquals(emptyList<Pair<String, Boolean>>(), vm.warned)
+    }
+
+    @Test
+    fun `after the lost feed is revoked, the second one of that name is left alone`() = test {
+        val server = FakeFeedServer().apply { createLostAnswer = timeout() }
+        val vm = loaded(server)
+        run(vm, createWeekly)
+        server.createLostAnswer = null
+        run(vm, createWeekly)
+        run(vm) { dismissRevealedUrl() }
+        assertEquals(listOf("Weekly" to false), vm.warned)
+
+        run(vm) { revoke(row("new-1")) }
+
+        assertEquals(emptyList<Pair<String, Boolean>>(), vm.warned)
+    }
+
+    @Test
+    fun `a feed that turns up later still gets its warning`() = test {
+        val server = FakeFeedServer().apply { createError = timeout() }
+        val vm = loaded(server)
+        run(vm, createWeekly)
+        assertEquals("no such feed in the list", emptyList<Pair<String, Boolean>>(), vm.warned)
+
+        server.createError = null
+        server.create(FeedInput(name = "Weekly", kind = "aggregate", detail = "headlines"))
+        run(vm) { load() }
+
+        assertEquals(listOf("Weekly" to false), vm.warned)
+    }
+
+    @Test
+    fun `a warning for a feed revoked elsewhere is not shown`() = test {
+        val server = FakeFeedServer(weekly)
+        val vm = lostRotation(server)
+        server.revokeElsewhere("new-1")
+
+        run(vm) { load() }
+
+        assertEquals(emptyList<Pair<String, Boolean>>(), vm.warned)
+    }
+
+    @Test
+    fun `an outdated list shows the warning, since it cannot tell`() = test {
+        val server = FakeFeedServer().apply { createError = timeout() }
+        val vm = loaded(server)
+        server.listError = noConnection()
+
+        run(vm, createWeekly)
+
+        assertEquals(listOf("Weekly" to false), vm.warned)
+    }
+
+    @Test
     fun `a feed that only shares the name does not settle the warning`() = test {
         val namesake = weekly.copy(id = "f-namesake")
         val vm = lostRotation(FakeFeedServer(weekly, namesake))
@@ -828,10 +920,11 @@ class FeedsViewModelTest {
         assertEquals(listOf(weeklyRotated), loaded(server, inFlight).warned)
 
         val onScreen = SavedStateHandle()
-        val shown = loaded(FakeFeedServer(), onScreen)
+        val other = FakeFeedServer()
+        val shown = loaded(other, onScreen)
         run(shown, createWeekly)
         assertEquals("no warning while the address is on screen", 0, shown.warned.size)
-        assertEquals(listOf("Weekly" to false), loaded(FakeFeedServer(), onScreen).warned)
+        assertEquals(listOf("Weekly" to false), loaded(other, onScreen).warned)
         assertFalse(TOKEN in onScreen.keys().joinToString { "${onScreen.get<Any>(it)}" })
     }
 

@@ -125,7 +125,7 @@ fun FeedsScreen(onBack: () -> Unit, viewModel: FeedsViewModel = hiltViewModel())
             }
             if (editor == null) {
                 state.error?.let { ErrorLine(it) }
-                state.unconfirmed.distinctBy { it.name to it.rotated }
+                state.warnings.distinctBy { it.name to it.rotated }
                     .forEach { UnconfirmedNotice(it) }
                 if (state.isIssuing) LinearProgressIndicator(Modifier.fillMaxWidth())
             }
@@ -185,7 +185,7 @@ fun FeedsScreen(onBack: () -> Unit, viewModel: FeedsViewModel = hiltViewModel())
             draft = editor,
             isSaving = state.isSaving,
             error = state.error,
-            unconfirmed = state.unconfirmed.filterNot { it.rotated }.distinctBy { it.name },
+            unconfirmed = state.warnings.filterNot { it.rotated }.distinctBy { it.name },
             onEdit = viewModel::editDraft,
             onDismiss = viewModel::closeCreate,
             onCreate = { viewModel.create(editor.name, editor.detail) }

@@ -47,6 +47,16 @@ data class FeedsUiState(
     /** The server's count from the last successful revoke-all. */
     val revokedAllCount: Int? = null
 ) {
+    /** Whether [feeds] is the server's list as last asked, rather than possibly outdated. */
+    val listIsCurrent: Boolean get() = hasLoaded && !isLoading && loadError == null
+
+    /**
+     * The warnings to show. One that no feed in a current list can mean is held back, not
+     * dropped: the server may still finish the request, and the feed turns up later.
+     */
+    val warnings: List<UnconfirmedFeed>
+        get() = if (listIsCurrent) unconfirmed.filter { feeds.any(it::couldBe) } else unconfirmed
+
     /** The address is a credential: logging the state must not print it. */
     override fun toString(): String = "FeedsUiState(feeds=$feeds, isLoading=$isLoading, " +
         "hasLoaded=$hasLoaded, isSaving=$isSaving, isIssuing=$isIssuing, loadError=$loadError, " +
@@ -74,13 +84,16 @@ data class UnconfirmedFeed(
 }
 
 /**
- * The warnings that rotating or revoking the feed [id] deals with: those that can only mean that
- * feed. None while the list on screen may be out of date.
+ * The warnings that a successful rotation or revocation of the feed [id] deals with: a lost
+ * rotation of that very feed, which the success shows never happened, and, while the list is
+ * current, those that can only mean that feed.
  */
 private fun FeedsUiState.settledBy(id: String): List<UnconfirmedFeed> {
-    if (isLoading || loadError != null) return emptyList()
     val only = listOf(id)
-    return unconfirmed.filter { warning -> feeds.filter(warning::couldBe).map { it.id } == only }
+    return unconfirmed.filter { warning ->
+        warning.targetId == id ||
+            (listIsCurrent && feeds.filter(warning::couldBe).map { it.id } == only)
+    }
 }
 
 private fun List<UnconfirmedFeed>.without(settled: List<UnconfirmedFeed>) =
@@ -95,7 +108,8 @@ private fun List<UnconfirmedFeed>.without(settled: List<UnconfirmedFeed>) =
  * already gone (404) counts as done.
  *
  * A warning about a lost address stays until the one feed it can mean is rotated or
- * revoked, or all are revoked; a refused or unrelated action never drops it.
+ * revoked, or all are revoked; a refused or unrelated action never drops it. A feed
+ * whose address the app was given can never be the one a warning means.
  * [savedState] holds the warnings, and the request whose address is not yet saved
  * (names and ids, never an address), so they survive the process dying.
  */
@@ -210,7 +224,9 @@ class FeedsViewModel @Inject constructor(
                             feeds = listOf(answer.feed) + state.feeds.filterNot {
                                 it.id == replaces || it.id == answer.feed.id
                             },
-                            unconfirmed = state.unconfirmed.without(settled),
+                            unconfirmed = state.unconfirmed.without(settled).map {
+                                it.copy(knownIds = it.knownIds + answer.feed.id)
+                            },
                             revealedUrl = answer.url,
                             revealedRotated = rotated
                         )
