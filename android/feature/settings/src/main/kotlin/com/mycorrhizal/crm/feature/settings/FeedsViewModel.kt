@@ -101,11 +101,11 @@ class FeedsViewModel @Inject constructor(
                     if (token != loadToken) return@onSuccess
                     _uiState.update {
                         it.copy(
-                        isLoading = false,
-                        hasLoaded = true,
-                        feeds = list,
-                        loadError = null
-                    )
+                            isLoading = false,
+                            hasLoaded = true,
+                            feeds = list,
+                            loadError = null
+                        )
                     }
                 }
                 .onFailure { e ->
