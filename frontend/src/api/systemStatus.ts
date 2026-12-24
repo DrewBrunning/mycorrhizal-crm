@@ -34,6 +34,9 @@ export interface DeepHealth {
   database: HealthCheckDetail;
   migrations: HealthCheckDetail;
   integrity_check: HealthCheckDetail;
+  // The sixth fixed facet (issue #3990), counted in the overall roll-up.
+  // Optional so a response from a server that does not send it still works.
+  data_integrity?: HealthCheckDetail;
   restore_drill: HealthCheckDetail;
   background_jobs: BackgroundJobsCheck;
   integrations: Record<string, HealthCheckDetail>;

@@ -76,6 +76,27 @@ describe('drawer group labels (#3892)', () => {
   );
 });
 
+// #3990: the web system-status health table lists the server's sixth fixed
+// facet (data integrity) in every locale, matching the Android wording.
+describe('system status data integrity facet (#3990)', () => {
+  const labels: Record<string, string> = {
+    en: 'Data integrity check',
+    de: 'Datenintegritätsprüfung',
+    es: 'Comprobación de integridad de datos',
+    fr: "Contrôle d'intégrité des données",
+    it: 'Controllo integrità dei dati',
+    nl: 'Gegevensintegriteitscontrole',
+  };
+
+  test.each(Object.entries(allLocales))(
+    '%s has systemStatus.health.facets.data_integrity',
+    (code, locale) => {
+      const keys = flatten(locale);
+      expect(keys.get('systemStatus.health.facets.data_integrity')).toBe(labels[code]);
+    },
+  );
+});
+
 // CLDR's "many" category only exists for these three of the app's languages;
 // German and English use one/other. i18next resolves a missing many form by
 // falling back, but that means a translator's carefully written "many" form

@@ -4016,6 +4016,7 @@
         "database": "Datenbank",
         "migrations": "Migrationen",
         "integrity_check": "DB-Integritätsprüfung",
+        "data_integrity": "Datenintegritätsprüfung",
         "restore_drill": "Wiederherstellungstest",
         "background_jobs": "Hintergrundaufträge",
         "integrations": "Integrationen"

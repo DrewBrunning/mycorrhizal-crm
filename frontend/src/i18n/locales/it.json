@@ -4148,6 +4148,7 @@
         "database": "Database",
         "migrations": "Migrazioni",
         "integrity_check": "Controllo integrità DB",
+        "data_integrity": "Controllo integrità dei dati",
         "restore_drill": "Prova di ripristino",
         "background_jobs": "Processi in background",
         "integrations": "Integrazioni"
