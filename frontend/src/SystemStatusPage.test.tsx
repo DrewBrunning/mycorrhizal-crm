@@ -197,7 +197,7 @@ test('a degraded data integrity check shows Degraded and its reason', async () =
         database: { status: 'ok' },
         migrations: { status: 'ok' },
         integrity_check: { status: 'ok' },
-        data_integrity: { status: 'degraded', reason: 'orphaned rows: 3' },
+        data_integrity: { status: 'degraded', reason: 'the last run reported failed' },
         restore_drill: { status: 'not_configured' },
         background_jobs: { status: 'ok' },
         integrations: {},
@@ -210,7 +210,7 @@ test('a degraded data integrity check shows Degraded and its reason', async () =
   await screen.findByRole('region', { name: 'Health checks' });
   const row = healthRow('Data integrity check');
   expect(within(row).getByText('Degraded')).toBeInTheDocument();
-  expect(within(row).getByText('orphaned rows: 3')).toBeInTheDocument();
+  expect(within(row).getByText('the last run reported failed')).toBeInTheDocument();
 });
 
 test('a not_configured data integrity check says Not configured', async () => {

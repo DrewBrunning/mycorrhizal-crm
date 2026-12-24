@@ -544,6 +544,7 @@ test.describe('status text and landmarks (#1792)', {
           database: { status: 'ok' },
           migrations: { status: 'ok' },
           integrity_check: { status: 'unhealthy', reason: 'check failed' },
+          data_integrity: { status: 'ok' },
           restore_drill: { status: 'degraded', reason: 'drill is overdue' },
           background_jobs: { status: 'ok', jobs: [] },
           integrations: {
