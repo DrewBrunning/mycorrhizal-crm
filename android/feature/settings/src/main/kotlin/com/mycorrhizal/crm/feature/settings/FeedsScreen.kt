@@ -125,7 +125,8 @@ fun FeedsScreen(onBack: () -> Unit, viewModel: FeedsViewModel = hiltViewModel())
             }
             if (editor == null) {
                 state.error?.let { ErrorLine(it) }
-                state.unconfirmed?.let { UnconfirmedNotice(it) }
+                state.unconfirmed.distinctBy { it.name to it.rotated }
+                    .forEach { UnconfirmedNotice(it) }
                 if (state.isIssuing) LinearProgressIndicator(Modifier.fillMaxWidth())
             }
             state.revokedAllCount?.let { count ->
@@ -184,7 +185,7 @@ fun FeedsScreen(onBack: () -> Unit, viewModel: FeedsViewModel = hiltViewModel())
             draft = editor,
             isSaving = state.isSaving,
             error = state.error,
-            unconfirmed = state.unconfirmed?.takeUnless { it.rotated },
+            unconfirmed = state.unconfirmed.filterNot { it.rotated }.distinctBy { it.name },
             onEdit = viewModel::editDraft,
             onDismiss = viewModel::closeCreate,
             onCreate = { viewModel.create(editor.name, editor.detail) }
@@ -345,7 +346,7 @@ private fun FeedCreateDialog(
     draft: FeedDraft,
     isSaving: Boolean,
     error: ApiError?,
-    unconfirmed: UnconfirmedFeed?,
+    unconfirmed: List<UnconfirmedFeed>,
     onEdit: (FeedDraft) -> Unit,
     onDismiss: () -> Unit,
     onCreate: () -> Unit
@@ -370,7 +371,7 @@ private fun FeedCreateDialog(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 error?.let { ErrorLine(it) }
-                unconfirmed?.let { UnconfirmedNotice(it) }
+                unconfirmed.forEach { UnconfirmedNotice(it) }
                 ThemedOutlinedTextField(
                     value = draft.name,
                     onValueChange = { onEdit(draft.copy(name = it)) },

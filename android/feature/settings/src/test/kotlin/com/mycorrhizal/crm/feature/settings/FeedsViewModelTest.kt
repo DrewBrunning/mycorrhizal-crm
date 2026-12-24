@@ -13,6 +13,8 @@ import com.mycorrhizal.crm.model.network.Feed
 import com.mycorrhizal.crm.model.network.FeedInput
 import com.mycorrhizal.crm.network.ApiError
 import com.mycorrhizal.crm.testing.MainDispatcherRule
+import java.net.ConnectException
+import java.net.UnknownHostException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
@@ -590,42 +592,231 @@ class FeedsViewModelTest {
 
     // --- Answers that never arrived --------------------------------------------------------------
 
+    /** The warnings on screen, as name and whether a rotation was lost. */
+    private val FeedsViewModel.warned get() = state.unconfirmed.map { it.name to it.rotated }
+
+    private val weeklyRotated = "Weekly" to true
+
+    /** [weekly] was rotated and the answer lost; the list was read again unless [stale]. */
+    private fun TestScope.lostRotation(
+        server: FakeFeedServer,
+        stale: Boolean = false,
+        saved: SavedStateHandle = SavedStateHandle()
+    ): FeedsViewModel {
+        val vm = loaded(server, saved)
+        server.rotateLostAnswer = timeout()
+        if (stale) server.listError = noConnection()
+        run(vm) { rotate(weekly) }
+        server.rotateLostAnswer = null
+        server.listError = null
+        return vm
+    }
+
+    private fun FeedsViewModel.row(id: String) = state.feeds.single { it.id == id }
+
     @Test
     fun `a create or rotation without an answer is flagged with the feed it concerns`() = test {
         val created = loaded(FakeFeedServer().apply { createLostAnswer = timeout() })
         run(created, createWeekly)
-        assertEquals(UnconfirmedFeed("Weekly", rotated = false), created.state.unconfirmed)
+        assertEquals(listOf("Weekly" to false), created.warned)
 
         val rotated = loaded(FakeFeedServer(news).apply { rotateLostAnswer = serverError() })
         run(rotated) { rotate(news) }
-        assertEquals(UnconfirmedFeed("News", rotated = true), rotated.state.unconfirmed)
+        assertEquals(listOf("News" to true), rotated.warned)
     }
 
     @Test
     fun `a refusal by the server is not flagged, since nothing changed`() = test {
-        val vm = loaded(FakeFeedServer(weekly))
         val server = FakeFeedServer(weekly).apply {
             createError = FakeFeedServer.notFound()
             rotateError = FakeFeedServer.notFound()
         }
-        val refused = loaded(server)
+        val vm = loaded(server)
 
-        run(refused, createWeekly)
-        assertNull(refused.state.unconfirmed)
-        run(refused) { rotate(weekly) }
-        assertNull(refused.state.unconfirmed)
-        assertNull(vm.state.unconfirmed)
+        run(vm, createWeekly)
+        run(vm) { rotate(weekly) }
+
+        assertEquals(emptyList<Pair<String, Boolean>>(), vm.warned)
     }
 
     @Test
-    fun `the next change takes the warning away`() = test {
-        val server = FakeFeedServer(weekly, news).apply { rotateLostAnswer = timeout() }
-        val vm = loaded(server)
+    fun `a request that never left the phone is not flagged`() = test {
+        listOf(UnknownHostException("crm.example"), ConnectException("refused")).forEach { cause ->
+            val server = FakeFeedServer(weekly).apply {
+                createError = ApiError.Network(cause)
+                rotateError = ApiError.Network(cause)
+            }
+            val saved = SavedStateHandle()
+            val vm = loaded(server, saved)
+
+            run(vm, createWeekly)
+            run(vm) { rotate(weekly) }
+
+            assertEquals(emptyList<Pair<String, Boolean>>(), vm.warned)
+            assertEquals(emptyList<Pair<String, Boolean>>(), loaded(server, saved).warned)
+        }
+    }
+
+    @Test
+    fun `rotating the outdated row, as the warning says, keeps the warning`() = test {
+        val saved = SavedStateHandle()
+        val server = FakeFeedServer(weekly)
+        val vm = lostRotation(server, stale = true, saved = saved)
+
         run(vm) { rotate(weekly) }
 
-        run(vm) { revoke(news) }
+        assertEquals(404, (vm.state.error as ApiError.Client).code)
+        assertEquals(listOf(weeklyRotated), vm.warned)
+        assertEquals(listOf(weeklyRotated), loaded(server, saved).warned)
+    }
 
-        assertNull(vm.state.unconfirmed)
+    @Test
+    fun `a refused or unsent create keeps the warning about another feed`() = test {
+        listOf(FakeFeedServer.notFound(), ApiError.Network(ConnectException())).forEach { error ->
+            val saved = SavedStateHandle()
+            val server = FakeFeedServer(weekly)
+            val vm = lostRotation(server, saved = saved)
+            server.createError = error
+
+            run(vm) { create("Other", "headlines") }
+
+            assertEquals(listOf(weeklyRotated), vm.warned)
+            assertEquals(listOf(weeklyRotated), loaded(server, saved).warned)
+        }
+    }
+
+    @Test
+    fun `a second answer that is lost does not push out the first warning`() = test {
+        val saved = SavedStateHandle()
+        val server = FakeFeedServer(weekly, news)
+        val vm = lostRotation(server, saved = saved)
+        server.createLostAnswer = timeout()
+
+        run(vm) { create("Other", "headlines") }
+
+        val both = listOf(weeklyRotated, "Other" to false)
+        assertEquals(both, vm.warned)
+        assertEquals(both, loaded(server, saved).warned)
+    }
+
+    @Test
+    fun `changing some other feed keeps the warning`() = test {
+        val vm = lostRotation(FakeFeedServer(weekly, news))
+
+        run(vm) { rotate(news) }
+        run(vm) { dismissRevealedUrl() }
+        run(vm, createWeekly)
+        run(vm) { dismissRevealedUrl() }
+        run(vm) { revoke(vm.state.feeds.first { it.name == "News" }) }
+
+        assertEquals(listOf(weeklyRotated), vm.warned)
+    }
+
+    @Test
+    fun `rotating or revoking the replacement settles the warning`() = test {
+        listOf<FeedsViewModel.() -> Unit>(
+            { rotate(row("new-1")) },
+            { revoke(row("new-1")) }
+        ).forEach { action ->
+            val saved = SavedStateHandle()
+            val server = FakeFeedServer(weekly, news)
+            val vm = lostRotation(server, saved = saved)
+
+            run(vm, action)
+            run(vm) { dismissRevealedUrl() }
+
+            assertEquals(emptyList<Pair<String, Boolean>>(), vm.warned)
+            assertEquals(emptyList<Pair<String, Boolean>>(), loaded(server, saved).warned)
+        }
+    }
+
+    @Test
+    fun `retrying a rotation that never reached the server settles the warning`() = test {
+        val server = FakeFeedServer(weekly).apply { rotateError = timeout() }
+        val vm = loaded(server)
+        run(vm) { rotate(weekly) }
+        server.rotateError = null
+
+        run(vm) { rotate(weekly) }
+
+        assertEquals(emptyList<Pair<String, Boolean>>(), vm.warned)
+    }
+
+    @Test
+    fun `losing the rotation of the replacement too leaves one warning, still settleable`() = test {
+        val server = FakeFeedServer(weekly)
+        val vm = lostRotation(server)
+        server.rotateLostAnswer = timeout()
+        run(vm) { rotate(row("new-1")) }
+        server.rotateLostAnswer = null
+        assertEquals(listOf(weeklyRotated), vm.warned)
+
+        run(vm) { rotate(row("new-2")) }
+
+        assertEquals(emptyList<Pair<String, Boolean>>(), vm.warned)
+    }
+
+    @Test
+    fun `an outdated list settles nothing`() = test {
+        val server = FakeFeedServer().apply { createLostAnswer = timeout() }
+        val vm = loaded(server)
+        server.listError = noConnection()
+        run(vm, createWeekly)
+        server.createLostAnswer = null
+        run(vm, createWeekly)
+        run(vm) { dismissRevealedUrl() }
+
+        // The list on screen has only the second feed, not the one that was lost.
+        run(vm) { revoke(row("new-2")) }
+
+        assertEquals(listOf("Weekly" to false), vm.warned)
+    }
+
+    @Test
+    fun `a feed that only shares the name does not settle the warning`() = test {
+        val namesake = weekly.copy(id = "f-namesake")
+        val vm = lostRotation(FakeFeedServer(weekly, namesake))
+
+        run(vm) { revoke(namesake) }
+
+        assertEquals(listOf(weeklyRotated), vm.warned)
+    }
+
+    @Test
+    fun `two feeds that could be the lost one are settled only when both are dealt with`() = test {
+        val server = FakeFeedServer().apply { createLostAnswer = timeout() }
+        val vm = loaded(server)
+        run(vm, createWeekly)
+        run(vm, createWeekly)
+
+        run(vm) { revoke(row("new-1")) }
+        assertEquals(List(2) { "Weekly" to false }, vm.warned)
+
+        run(vm) { revoke(row("new-2")) }
+        assertEquals(emptyList<Pair<String, Boolean>>(), vm.warned)
+    }
+
+    @Test
+    fun `revoking all settles every warning`() = test {
+        val saved = SavedStateHandle()
+        val server = FakeFeedServer(weekly, news)
+        val vm = lostRotation(server, saved = saved)
+
+        run(vm) { revokeAll() }
+
+        assertEquals(emptyList<Pair<String, Boolean>>(), vm.warned)
+        assertEquals(emptyList<Pair<String, Boolean>>(), loaded(server, saved).warned)
+    }
+
+    @Test
+    fun `a revoke all that fails keeps the warning`() = test {
+        val server = FakeFeedServer(weekly, news)
+        val vm = lostRotation(server)
+        server.revokeAllError = timeout()
+
+        run(vm) { revokeAll() }
+
+        assertEquals(listOf(weeklyRotated), vm.warned)
     }
 
     @Test
@@ -634,19 +825,13 @@ class FeedsViewModelTest {
         val server = FakeFeedServer(weekly).apply { rotateGate = CompletableDeferred() }
         run(server.viewModel(inFlight).also { advanceUntilIdle() }) { rotate(weekly) }
         server.rotateGate = null
-        assertEquals(
-            UnconfirmedFeed("Weekly", rotated = true),
-            loaded(server, inFlight).state.unconfirmed
-        )
+        assertEquals(listOf(weeklyRotated), loaded(server, inFlight).warned)
 
         val onScreen = SavedStateHandle()
         val shown = loaded(FakeFeedServer(), onScreen)
         run(shown, createWeekly)
-        assertNull("not a warning while the address is on screen", shown.state.unconfirmed)
-        assertEquals(
-            UnconfirmedFeed("Weekly", rotated = false),
-            loaded(FakeFeedServer(), onScreen).state.unconfirmed
-        )
+        assertEquals("no warning while the address is on screen", 0, shown.warned.size)
+        assertEquals(listOf("Weekly" to false), loaded(FakeFeedServer(), onScreen).warned)
         assertFalse(TOKEN in onScreen.keys().joinToString { "${onScreen.get<Any>(it)}" })
     }
 
@@ -657,11 +842,11 @@ class FeedsViewModelTest {
         val vm = loaded(server, saved)
         run(vm, createWeekly)
         run(vm) { dismissRevealedUrl() }
-        assertNull(loaded(server, saved).state.unconfirmed)
+        assertEquals(0, loaded(server, saved).warned.size)
 
         server.rotateError = FakeFeedServer.notFound()
         run(vm) { rotate(weekly) }
-        assertNull(loaded(server, saved).state.unconfirmed)
+        assertEquals(0, loaded(server, saved).warned.size)
     }
 
     @Test

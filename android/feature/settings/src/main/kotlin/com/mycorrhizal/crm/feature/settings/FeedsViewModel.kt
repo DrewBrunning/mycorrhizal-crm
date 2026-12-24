@@ -10,6 +10,8 @@ import com.mycorrhizal.crm.model.network.FeedInput
 import com.mycorrhizal.crm.network.ApiError
 import com.mycorrhizal.crm.network.toApiError
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.net.ConnectException
+import java.net.UnknownHostException
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -36,8 +38,8 @@ data class FeedsUiState(
     val error: ApiError? = null,
     /** The open create form; null while it is closed, so nothing typed outlives it. */
     val editor: FeedDraft? = null,
-    /** A create or rotation whose address the user may never have received. */
-    val unconfirmed: UnconfirmedFeed? = null,
+    /** Every create or rotation whose address the user may never have received. */
+    val unconfirmed: List<UnconfirmedFeed> = emptyList(),
     /** The one-time subscription address currently in the reveal dialog; never persisted. */
     val revealedUrl: String? = null,
     /** Whether [revealedUrl] came from a rotation, selecting the rotated-dialog title. */
@@ -56,7 +58,33 @@ data class FeedsUiState(
 /** What is typed into the create form. */
 data class FeedDraft(val name: String, val detail: String)
 
-data class UnconfirmedFeed(val name: String, val rotated: Boolean)
+/**
+ * A create or rotation without a definite answer. The feed it left behind is the one rotated
+ * ([targetId], if the server never got the request) or a new one of the same name, not among
+ * [knownIds].
+ */
+data class UnconfirmedFeed(
+    val name: String,
+    val rotated: Boolean,
+    val targetId: String? = null,
+    val knownIds: Set<String> = emptySet()
+) {
+    fun couldBe(feed: Feed): Boolean =
+        feed.id == targetId || (feed.name == name && feed.id !in knownIds)
+}
+
+/**
+ * The warnings that rotating or revoking the feed [id] deals with: those that can only mean that
+ * feed. None while the list on screen may be out of date.
+ */
+private fun FeedsUiState.settledBy(id: String): List<UnconfirmedFeed> {
+    if (isLoading || loadError != null) return emptyList()
+    val only = listOf(id)
+    return unconfirmed.filter { warning -> feeds.filter(warning::couldBe).map { it.id } == only }
+}
+
+private fun List<UnconfirmedFeed>.without(settled: List<UnconfirmedFeed>) =
+    filterNot { warning -> settled.any { it === warning } }
 
 /**
  * Private Atom feed management (issue #3902; ADR 0030), mirroring web's
@@ -66,9 +94,10 @@ data class UnconfirmedFeed(val name: String, val rotated: Boolean)
  * list so the server-side result is still actionable. Revoking a feed that is
  * already gone (404) counts as done.
  *
- * While an address has not been confirmed as received, [savedState] holds the
- * feed's name (never the address), so a screen restored after the process died
- * can say which feed needs a new one.
+ * A warning about a lost address stays until the one feed it can mean is rotated or
+ * revoked, or all are revoked; a refused or unrelated action never drops it.
+ * [savedState] holds the warnings, and the request whose address is not yet saved
+ * (names and ids, never an address), so they survive the process dying.
  */
 @HiltViewModel
 class FeedsViewModel @Inject constructor(
@@ -76,14 +105,11 @@ class FeedsViewModel @Inject constructor(
     private val savedState: SavedStateHandle
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(
-        FeedsUiState(
-            unconfirmed = savedState.get<String>(KEY_NAME)?.let {
-                UnconfirmedFeed(it, savedState.get<Boolean>(KEY_ROTATED) == true)
-            }
-        )
-    )
+    private val _uiState = MutableStateFlow(FeedsUiState(unconfirmed = restored()))
     val uiState: StateFlow<FeedsUiState> = _uiState.asStateFlow()
+
+    /** The create or rotation that is running, or whose address is still on screen. */
+    private var pending: UnconfirmedFeed? = null
 
     /** A newer list request (or a mutation's follow-up) supersedes an older one. */
     private var loadToken = 0L
@@ -165,10 +191,13 @@ class FeedsViewModel @Inject constructor(
         replaces: String?,
         call: suspend () -> Result<FeedCreateResponse>
     ) {
+        val before = _uiState.value
+        val settled = replaces?.let { before.settledBy(it) }.orEmpty()
+        val attempt = UnconfirmedFeed(name, rotated, replaces, before.feeds.map { it.id }.toSet())
         beginSaving()
         _uiState.update { it.copy(isIssuing = true) }
-        savedState[KEY_NAME] = name
-        savedState[KEY_ROTATED] = rotated
+        pending = attempt
+        persist()
         viewModelScope.launch {
             call()
                 .onSuccess { answer ->
@@ -181,26 +210,37 @@ class FeedsViewModel @Inject constructor(
                             feeds = listOf(answer.feed) + state.feeds.filterNot {
                                 it.id == replaces || it.id == answer.feed.id
                             },
+                            unconfirmed = state.unconfirmed.without(settled),
                             revealedUrl = answer.url,
                             revealedRotated = rotated
                         )
                     }
+                    persist()
                     refreshAfterChange()
                 }
                 .onFailure { e ->
                     val error = e.toApiError()
-                    // Only a refusal proves that nothing changed. Otherwise the feed may
-                    // exist, or the old address may be dead, and nobody has the new one.
-                    val refused = error is ApiError.Client || error is ApiError.ArchivedProfile
-                    if (refused) forgetIssued()
+                    // A refusal, or no connection at all, proves that this call changed
+                    // nothing. Otherwise the feed may exist, or the old address may be
+                    // dead, and nobody has the new one. A lost rotation replaces the
+                    // warnings about the same feed.
+                    val unchanged = error is ApiError.Client ||
+                        error is ApiError.ArchivedProfile ||
+                        error.neverSent()
+                    pending = null
                     _uiState.update {
                         it.copy(
                             isSaving = false,
                             isIssuing = false,
                             error = error,
-                            unconfirmed = if (refused) null else UnconfirmedFeed(name, rotated)
+                            unconfirmed = if (unchanged) {
+                                it.unconfirmed
+                            } else {
+                                it.unconfirmed.without(settled) + attempt
+                            }
                         )
                     }
+                    persist()
                     refreshAfterChange()
                 }
         }
@@ -209,14 +249,16 @@ class FeedsViewModel @Inject constructor(
     /** Revokes one feed. A 404 means it is already gone (e.g. revoked elsewhere), so it is done. */
     fun revoke(feed: Feed) {
         if (_uiState.value.isSaving) return
+        val settled = _uiState.value.settledBy(feed.id)
         beginSaving()
         viewModelScope.launch {
             repository.revoke(feed.id)
-                .onSuccess { removeRevoked(feed) }
+                .onSuccess { removeRevoked(feed, settled) }
                 .onFailure { e ->
                     val error = e.toApiError()
                     if (error is ApiError.Client && error.code == HTTP_NOT_FOUND) {
-                        removeRevoked(feed)
+                        // Gone before this call, so an outdated row proves nothing.
+                        removeRevoked(feed, settled = emptyList())
                     } else {
                         _uiState.update { it.copy(isSaving = false, error = error) }
                         refreshAfterChange()
@@ -232,14 +274,17 @@ class FeedsViewModel @Inject constructor(
         viewModelScope.launch {
             repository.revokeAll()
                 .onSuccess { count ->
+                    pending = null
                     _uiState.update {
                         it.copy(
                             isSaving = false,
                             error = null,
                             feeds = emptyList(),
+                            unconfirmed = emptyList(),
                             revokedAllCount = count
                         )
                     }
+                    persist()
                     refreshAfterChange()
                 }
                 .onFailure { e ->
@@ -251,8 +296,9 @@ class FeedsViewModel @Inject constructor(
 
     /** Closes the one-time address dialog; the address cannot be shown again. */
     fun dismissRevealedUrl() {
-        forgetIssued()
+        pending = null
         _uiState.update { it.copy(revealedUrl = null, revealedRotated = false) }
+        persist()
     }
 
     /** Clears a transient action error when the create form is opened or cancelled. */
@@ -261,25 +307,44 @@ class FeedsViewModel @Inject constructor(
     }
 
     private fun beginSaving() {
-        forgetIssued()
-        _uiState.update {
-            it.copy(isSaving = true, error = null, unconfirmed = null, revokedAllCount = null)
+        _uiState.update { it.copy(isSaving = true, error = null, revokedAllCount = null) }
+    }
+
+    private fun persist() {
+        val open = _uiState.value.unconfirmed + listOfNotNull(pending)
+        savedState[KEY_UNCONFIRMED] = ArrayList(
+            open.map {
+                ArrayList(
+                    listOf(it.name, it.rotated.toString(), it.targetId.orEmpty()) + it.knownIds
+                )
+            }
+        )
+    }
+
+    private fun restored(): List<UnconfirmedFeed> =
+        savedState.get<ArrayList<ArrayList<String>>>(KEY_UNCONFIRMED).orEmpty().map { entry ->
+            UnconfirmedFeed(
+                name = entry[0],
+                rotated = entry[1].toBoolean(),
+                targetId = entry[2].ifEmpty { null },
+                knownIds = entry.drop(ENTRY_FIELDS).toSet()
+            )
         }
-    }
 
-    private fun forgetIssued() {
-        savedState.remove<String>(KEY_NAME)
-        savedState.remove<Boolean>(KEY_ROTATED)
-    }
+    /** The host was not found or refused the connection, so nothing was sent. */
+    private fun ApiError.neverSent(): Boolean =
+        this is ApiError.Network && (cause is UnknownHostException || cause is ConnectException)
 
-    private fun removeRevoked(feed: Feed) {
+    private fun removeRevoked(feed: Feed, settled: List<UnconfirmedFeed>) {
         _uiState.update {
             it.copy(
                 isSaving = false,
                 error = null,
-                feeds = it.feeds.filterNot { row -> row.id == feed.id }
+                feeds = it.feeds.filterNot { row -> row.id == feed.id },
+                unconfirmed = it.unconfirmed.without(settled)
             )
         }
+        persist()
         refreshAfterChange()
     }
 
@@ -297,7 +362,9 @@ class FeedsViewModel @Inject constructor(
         const val HTTP_NOT_FOUND = 404
         const val KIND_AGGREGATE = "aggregate"
         const val DETAIL_HEADLINES = "headlines"
-        const val KEY_NAME = "unconfirmedFeedName"
-        const val KEY_ROTATED = "unconfirmedFeedRotated"
+        const val KEY_UNCONFIRMED = "unconfirmedFeeds"
+
+        /** Name, rotated and target id; the known ids follow. */
+        const val ENTRY_FIELDS = 3
     }
 }

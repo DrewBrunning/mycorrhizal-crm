@@ -116,6 +116,23 @@ class FeedRepositoryImplTest {
         assertAddress("https://second.example$PATH", PATH)
     }
 
+    @Test
+    fun `TC2 switching servers during the call keeps the address on the server asked`() = runTest {
+        val answer: () -> Result<FeedCreateResponse> = {
+            serverUrl = "https://second.example"
+            Result.success(FeedCreateResponse(feed, PATH))
+        }
+        coEvery { apiClient.createFeed(input) } answers { answer() }
+        coEvery { apiClient.rotateFeed("f1") } answers { answer() }
+
+        val created = repository.create(input).getOrThrow().url
+        serverUrl = "https://crm.example"
+        val rotated = repository.rotate("f1").getOrThrow().url
+
+        assertEquals("https://crm.example$PATH", created)
+        assertEquals("https://crm.example$PATH", rotated)
+    }
+
     // --- The calls -------------------------------------------------------------------------------
 
     @Test

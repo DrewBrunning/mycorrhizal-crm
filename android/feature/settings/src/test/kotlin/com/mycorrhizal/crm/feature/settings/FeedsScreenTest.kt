@@ -668,6 +668,17 @@ class FeedsScreenTest {
     }
 
     @Test
+    @Config(qualifiers = "w320dp-h480dp", fontScale = 2f)
+    fun `on a small screen with large text the dialog scrolls to Copy`() {
+        show(FakeFeedServer())
+        createWeekly()
+
+        tap(dialogButton(COPY))
+
+        assertEquals(address(1), clipboard.primaryClip!!.getItemAt(0).text.toString())
+    }
+
+    @Test
     fun `Back does not close the dialog with the address`() {
         show(FakeFeedServer())
         createWeekly()
