@@ -4274,6 +4274,7 @@
     <string name="settings_delete_account_current_password_label">Current password</string>
     <string name="settings_delete_account_totp_code_label">Verification code</string>
     <string name="settings_delete_account_totp_code_help">6-digit code from your authenticator app.</string>
+    <string name="settings_delete_account_totp_code_again">Your last code has been used. Enter a new one from your authenticator app.</string>
     <string name="settings_delete_account_promotion_notice">You are the only admin on this instance, and other accounts still exist. Choose who becomes the new admin before your account can be deleted.</string>
     <string name="settings_delete_account_promote_user_label">Promote to admin</string>
     <string name="settings_delete_account_confirm_button">Permanently delete my account</string>

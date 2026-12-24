@@ -4393,6 +4393,7 @@
     <string name="settings_delete_account_current_password_label">Mot de passe actuel</string>
     <string name="settings_delete_account_totp_code_label">Code de vérification</string>
     <string name="settings_delete_account_totp_code_help">Code à 6 chiffres de votre application d\'authentification.</string>
+    <string name="settings_delete_account_totp_code_again">Votre dernier code a déjà été utilisé. Saisissez-en un nouveau depuis votre application d\'authentification.</string>
     <string name="settings_delete_account_promotion_notice">Vous êtes le seul administrateur de cette instance et d\'autres comptes existent encore. Choisissez qui deviendra le nouvel administrateur avant que votre compte puisse être supprimé.</string>
     <string name="settings_delete_account_promote_user_label">Promouvoir en administrateur</string>
     <string name="settings_delete_account_confirm_button">Supprimer définitivement mon compte</string>

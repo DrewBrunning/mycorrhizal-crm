@@ -1,9 +1,12 @@
 package com.mycorrhizal.crm.feature.settings
 
+import android.text.InputType
+import android.view.inputmethod.EditorInfo
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -14,6 +17,7 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
@@ -28,6 +32,7 @@ import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.text.TextLayoutResult
 import com.mycorrhizal.crm.domain.compat.ServerCapabilitiesInfo
+import com.mycorrhizal.crm.domain.repository.SessionState
 import com.mycorrhizal.crm.feature.settings.FakeAccountServer.Companion.CODE
 import com.mycorrhizal.crm.feature.settings.FakeAccountServer.Companion.NEXT_CODE
 import com.mycorrhizal.crm.feature.settings.FakeAccountServer.Companion.PASSWORD
@@ -94,10 +99,11 @@ class DeleteAccountScreenTest {
 
     private fun showAccount(
         version: AppVersion? = AppVersion(1, 10, 0),
-        capabilities: ServerCapabilitiesInfo = ServerCapabilitiesInfo.Unknown
+        capabilities: ServerCapabilitiesInfo = ServerCapabilitiesInfo.Unknown,
+        session: SessionState = SessionState()
     ) {
         val settings = mockk<SettingsViewModel> {
-            every { uiState } returns MutableStateFlow(SettingsUiState())
+            every { uiState } returns MutableStateFlow(SettingsUiState(session = session))
             every { events } returns MutableStateFlow(null)
         }
         val davPassword = FakeDavPasswordServer().viewModel()
@@ -539,6 +545,79 @@ class DeleteAccountScreenTest {
             deleteError = FakeAccountServer.noConnection()
         }
 
+    // --- The used code and accessibility ---------------------------------------------------------
+
+    private val isPoliteLiveRegion =
+        SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite)
+
+    @Test
+    fun `being asked for a new admin says and announces that the code was used`() {
+        val server = soleAdmin(authenticatorApp = true)
+        show(server)
+        assertNotShown(CODE_USED)
+        type(PASSWORD, CODE)
+        tapDelete()
+
+        assertShown(CODE_USED)
+        composeTestRule.onNode(hasText(CODE_USED, substring = true), useUnmergedTree = true)
+            .assert(isPoliteLiveRegion)
+        composeTestRule.onNode(hasText(NOTICE, substring = true), useUnmergedTree = true)
+            .assert(isPoliteLiveRegion)
+    }
+
+    @Test
+    fun `the candidates are one group of choices`() {
+        val server = soleAdmin()
+        show(server)
+        type(PASSWORD)
+        tapDelete()
+
+        val group = SemanticsMatcher.keyIsDefined(SemanticsProperties.SelectableGroup)
+        listOf(robin, alex).forEach {
+            composeTestRule.onNode(hasClickAction() and hasText(it.username))
+                .assert(hasAnyAncestor(group))
+        }
+    }
+
+    @Test
+    fun `a server error clears the code, which may have been used`() {
+        val server = FakeAccountServer(authenticatorApp = true).apply {
+            deleteError = FakeAccountServer.serverError()
+        }
+        show(server)
+        type(PASSWORD, CODE)
+
+        tapDelete()
+
+        assertEquals("", codeField.editableText())
+        assertNotShown(CODE_USED)
+        confirm.assertIsNotEnabled()
+    }
+
+    @Test
+    fun `the code field takes letters, for recovery codes`() {
+        val server = FakeAccountServer(authenticatorApp = true)
+        show(server)
+        codeField.performClick()
+        composeTestRule.waitForIdle()
+
+        val info = EditorInfo()
+        composeTestRule.runOnUiThread {
+            checkNotNull(composeTestRule.activity.window.decorView.findFocus())
+                .onCreateInputConnection(info)
+        }
+
+        assertEquals(InputType.TYPE_CLASS_TEXT, info.inputType and InputType.TYPE_MASK_CLASS)
+    }
+
+    @Test
+    fun `an API token sign-in has no row, because the server refuses it`() {
+        showAccount(session = SessionState(isApiToken = true))
+
+        assertShown("Security")
+        assertNotShown(TITLE)
+    }
+
     // --- Secrets ---------------------------------------------------------------------------------
 
     @Test
@@ -591,5 +670,7 @@ class DeleteAccountScreenTest {
         const val TITLE = "Delete account"
         const val CONFIRM = "Permanently delete my account"
         const val PROMOTE = "Promote to admin"
+        const val CODE_USED = "Your last code has been used"
+        const val NOTICE = "You are the only admin on this instance"
     }
 }

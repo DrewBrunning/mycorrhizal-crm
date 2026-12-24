@@ -210,7 +210,8 @@ fun AccountSettingsContent(
         }
         // Issue #3898: self-service account deletion (ADR 0020). The on-device server has only
         // local profiles, deleted under Servers; keep this last so later rows stay above it.
-        if (gating.deleteAccountSupported) {
+        // The server refuses API tokens here, as it does for sessions.
+        if (gating.deleteAccountSupported && !state.session.isApiToken) {
             SettingsNavigationRow(
                 stringResource(R.string.settings_delete_account_title),
                 onClick = onDeleteAccount,

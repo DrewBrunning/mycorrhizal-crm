@@ -1,5 +1,6 @@
 package com.mycorrhizal.crm.feature.settings
 
+import androidx.lifecycle.ViewModelStore
 import com.mycorrhizal.crm.feature.settings.FakeAccountServer.Companion.CODE
 import com.mycorrhizal.crm.feature.settings.FakeAccountServer.Companion.NEXT_CODE
 import com.mycorrhizal.crm.feature.settings.FakeAccountServer.Companion.PASSWORD
@@ -481,6 +482,93 @@ class DeleteAccountViewModelTest {
         assertTrue("the states print their content", states.any { "alex" in it })
         listOf(PASSWORD, WRONG_PASSWORD, CODE, NEXT_CODE).forEach { secret ->
             assertTrue("$secret is in $states", states.none { secret in it })
+        }
+    }
+
+    // --- Leaving while the request is in flight --------------------------------------------------
+
+    /** What the activity being destroyed does to the view model: its scope is cancelled. */
+    private fun clear(vm: DeleteAccountViewModel) {
+        ViewModelStore().apply { put("delete-account", vm) }.clear()
+    }
+
+    @Test
+    fun `clearing the view model during the request still deletes and logs out`() = test {
+        val gate = CompletableDeferred<Unit>()
+        val server = FakeAccountServer().apply { deleteGate = gate }
+        val vm = opened(server)
+        delete(vm)
+
+        clear(vm)
+        advanceUntilIdle()
+        gate.complete(Unit)
+        advanceUntilIdle()
+
+        assertTrue("not deleted", server.deleted)
+        assertEquals("the deleted account's data stayed", 1, server.count("logout"))
+    }
+
+    @Test
+    fun `clearing the view model during the log out lets it finish`() = test {
+        val gate = CompletableDeferred<Unit>()
+        val server = FakeAccountServer().apply { logoutGate = gate }
+        val vm = opened(server)
+        delete(vm)
+
+        clear(vm)
+        advanceUntilIdle()
+        gate.complete(Unit)
+        advanceUntilIdle()
+
+        assertEquals(SettingsEvent.LoggedOut, vm.events.value)
+    }
+
+    // --- A code that may be used up --------------------------------------------------------------
+
+    @Test
+    fun `an answer that leaves the code possibly used asks for it to be cleared`() = test {
+        // The server uses the code up before it deletes, and a lost answer says nothing.
+        listOf(
+            FakeAccountServer.serverError(),
+            FakeAccountServer.timeout(),
+            FakeAccountServer.noConnection()
+        ).forEach { failure ->
+            val server = FakeAccountServer(authenticatorApp = true).apply { deleteError = failure }
+            val vm = opened(server)
+
+            delete(vm, code = CODE)
+
+            assertEquals("$failure", 1, vm.state.codeResetKey)
+            assertFalse("only the 409 is known to use it up", vm.state.codeUsed)
+        }
+    }
+
+    @Test
+    fun `a refusal before the code is used keeps it`() = test {
+        listOf(
+            FakeAccountServer.wrongPassword(),
+            FakeAccountServer.wrongCode(),
+            FakeAccountServer.locked(),
+            FakeAccountServer.demo()
+        ).forEach { failure ->
+            val server = FakeAccountServer(authenticatorApp = true).apply { deleteError = failure }
+            val vm = opened(server)
+
+            delete(vm, code = CODE)
+
+            assertEquals("$failure", 0, vm.state.codeResetKey)
+        }
+    }
+
+    @Test
+    fun `the 409 says the code was used, only when a code was asked for`() = test {
+        listOf(true, false).forEach { authenticatorApp ->
+            val server = FakeAccountServer(authenticatorApp, soleAdminOver = listOf(robin, alex))
+            val vm = opened(server)
+
+            delete(vm, code = CODE)
+
+            assertEquals(authenticatorApp, vm.state.codeUsed)
         }
     }
 }

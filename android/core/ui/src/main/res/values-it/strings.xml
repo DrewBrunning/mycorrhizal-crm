@@ -4391,6 +4391,7 @@
     <string name="settings_delete_account_current_password_label">Password attuale</string>
     <string name="settings_delete_account_totp_code_label">Codice di verifica</string>
     <string name="settings_delete_account_totp_code_help">Codice a 6 cifre dalla tua app di autenticazione.</string>
+    <string name="settings_delete_account_totp_code_again">Il tuo ultimo codice è già stato utilizzato. Inserisci un nuovo codice dalla tua app di autenticazione.</string>
     <string name="settings_delete_account_promotion_notice">Sei l\'unico amministratore di questa istanza e esistono ancora altri account. Scegli chi diventerà il nuovo amministratore prima che il tuo account possa essere eliminato.</string>
     <string name="settings_delete_account_promote_user_label">Promuovi ad amministratore</string>
     <string name="settings_delete_account_confirm_button">Elimina definitivamente il mio account</string>

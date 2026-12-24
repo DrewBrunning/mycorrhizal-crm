@@ -370,8 +370,10 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MultipartBody
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import okio.Buffer
+import okio.BufferedSink
 
 /**
  * Hand-written typed client for the Phase-1 backend surface (login, current
@@ -986,6 +988,9 @@ class ApiClient(
      * signed-in account and all its data. A 409 with usable promotion candidates
      * becomes [ApiError.AccountDeletionRequiresPromotion], so the caller can choose
      * who becomes the new admin and retry with promoteUserId.
+     *
+     * It is never resent automatically: [AccountDeletionRequestTag] stops
+     * [RetryInterceptor], and a one-shot body stops OkHttp's own recovery.
      */
     suspend fun deleteAccount(
         currentPassword: String,
@@ -995,7 +1000,9 @@ class ApiClient(
         val request = Request.Builder()
             .url("$PLACEHOLDER_ORIGIN$ACCOUNT_PATH".toHttpUrl())
             .delete(
-                DeleteAccountRequest(currentPassword, totpCode, promoteUserId).toJsonBody()
+                OneShotBody(
+                    DeleteAccountRequest(currentPassword, totpCode, promoteUserId).toJsonBody()
+                )
             )
             .tag(AccountDeletionRequestTag::class.java, AccountDeletionRequestTag)
             .build()
@@ -1008,6 +1015,17 @@ class ApiClient(
             }
         }
         return result
+    }
+
+    /**
+     * A body OkHttp may send once. `retryOnConnectionFailure` otherwise resends a request on a new
+     * connection when a reused one drops before the answer.
+     */
+    private class OneShotBody(private val body: RequestBody) : RequestBody() {
+        override fun contentType() = body.contentType()
+        override fun contentLength() = body.contentLength()
+        override fun writeTo(sink: BufferedSink) = body.writeTo(sink)
+        override fun isOneShot() = true
     }
 
     /**

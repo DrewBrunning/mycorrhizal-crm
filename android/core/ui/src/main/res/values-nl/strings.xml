@@ -4035,6 +4035,7 @@
     <string name="settings_delete_account_current_password_label">Huidig wachtwoord</string>
     <string name="settings_delete_account_totp_code_label">Verificatiecode</string>
     <string name="settings_delete_account_totp_code_help">Zescijferige code uit je authenticator-app.</string>
+    <string name="settings_delete_account_totp_code_again">Je laatste code is al gebruikt. Voer een nieuwe in vanuit je authenticator-app.</string>
     <string name="settings_delete_account_promotion_notice">Je bent de enige beheerder van deze instantie en er bestaan nog andere accounts. Kies wie de nieuwe beheerder wordt voordat je account kan worden verwijderd.</string>
     <string name="settings_delete_account_promote_user_label">Benoemen tot beheerder</string>
     <string name="settings_delete_account_confirm_button">Mijn account permanent verwijderen</string>

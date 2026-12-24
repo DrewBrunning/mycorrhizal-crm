@@ -2,12 +2,14 @@ package com.mycorrhizal.crm.feature.settings
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.ButtonDefaults
@@ -37,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mycorrhizal.crm.ui.R
+import com.mycorrhizal.crm.ui.components.FocusRingPlacement
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
@@ -115,11 +118,22 @@ fun DeleteAccountScreen(
                         )
                     },
                     supportingText = {
-                        Text(stringResource(R.string.settings_delete_account_totp_code_help))
+                        if (state.codeUsed) {
+                            Text(
+                                text = stringResource(
+                                    R.string.settings_delete_account_totp_code_again
+                                ),
+                                modifier = Modifier.semantics {
+                                    liveRegion = LiveRegionMode.Polite
+                                }
+                            )
+                        } else {
+                            Text(stringResource(R.string.settings_delete_account_totp_code_help))
+                        }
                     },
                     singleLine = true,
                     enabled = editable,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
                     modifier = Modifier.fillMaxWidth()
                 )
             }
@@ -127,36 +141,40 @@ fun DeleteAccountScreen(
                 Text(
                     text = stringResource(R.string.settings_delete_account_promotion_notice),
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
                 )
                 Text(
                     text = stringResource(R.string.settings_delete_account_promote_user_label),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                state.candidates.forEach { candidate ->
-                    val selected = state.newAdmin == candidate.id
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .defaultMinSize(minHeight = 48.dp)
-                            .selectable(
+                Column(modifier = Modifier.selectableGroup()) {
+                    state.candidates.forEach { candidate ->
+                        val selected = state.newAdmin == candidate.id
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .defaultMinSize(minHeight = 48.dp)
+                                .focusRing(placement = FocusRingPlacement.Row)
+                                .selectable(
+                                    selected = selected,
+                                    enabled = editable && !state.isLoading,
+                                    onClick = { viewModel.chooseNewAdmin(candidate.id) },
+                                    role = Role.RadioButton
+                                )
+                                .padding(vertical = 4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            RadioButton(
                                 selected = selected,
+                                onClick = null,
                                 enabled = editable && !state.isLoading,
-                                onClick = { viewModel.chooseNewAdmin(candidate.id) },
-                                role = Role.RadioButton
+                                modifier = Modifier.focusRing(shape = CircleShape)
                             )
-                            .padding(vertical = 4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        RadioButton(
-                            selected = selected,
-                            onClick = null,
-                            enabled = editable && !state.isLoading,
-                            modifier = Modifier.focusRing(shape = CircleShape)
-                        )
-                        Text(candidate.username, style = MaterialTheme.typography.bodyLarge)
+                            Text(candidate.username, style = MaterialTheme.typography.bodyLarge)
+                        }
                     }
                 }
             }

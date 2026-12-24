@@ -8,17 +8,19 @@ import com.mycorrhizal.crm.network.ApiError
 import com.mycorrhizal.crm.network.toApiError
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Issue #3898: Settings > Account > Delete account (web parity: `DeleteAccountSettings.tsx`,
  * ADR 0020). Secrets ([password], [code]) are method arguments only and never enter the state;
- * [codeResetKey] increments when a promotion answer consumed the code so the screen clears its
- * field and asks for a fresh one.
+ * [codeResetKey] increments when an answer consumed, or may have consumed, the code so the screen
+ * clears its field.
  */
 data class DeleteAccountUiState(
     val isLoading: Boolean = true,
@@ -29,7 +31,9 @@ data class DeleteAccountUiState(
     val error: ApiError? = null,
     /** The two-factor status read failed; Retry calls [DeleteAccountViewModel.loadStatus]. */
     val statusFailed: Boolean = false,
-    val codeResetKey: Int = 0
+    val codeResetKey: Int = 0,
+    /** A promotion answer used up the last authenticator code, so the field says why it is empty. */
+    val codeUsed: Boolean = false
 )
 
 @HiltViewModel
@@ -93,6 +97,8 @@ class DeleteAccountViewModel @Inject constructor(private val authRepository: Aut
     /**
      * Sends the deletion after local validation. Nothing is cleared on failure; on success the
      * session is cleared through [AuthRepository.logout] before the one-shot LoggedOut event.
+     * Once sent, the request and the log-out finish even if this ViewModel is cleared: the server
+     * deletes the account either way, and its data must not stay on the phone.
      */
     fun delete(password: String, code: String) {
         val current = _uiState.value
@@ -107,39 +113,53 @@ class DeleteAccountViewModel @Inject constructor(private val authRepository: Aut
         val promoteUserId = current.newAdmin.takeIf { current.candidates.isNotEmpty() }
 
         viewModelScope.launch {
-            try {
-                authRepository.deleteAccount(password, totpCode, promoteUserId).fold(
-                    onSuccess = {
-                        authRepository.logout()
-                        deleted = true
-                        _events.value = SettingsEvent.LoggedOut
-                    },
-                    onFailure = { failure ->
-                        val error = failure.toApiError()
-                        if (error is ApiError.AccountDeletionRequiresPromotion) {
-                            _uiState.update {
-                                it.copy(
-                                    candidates = error.candidates,
-                                    newAdmin = it.newAdmin?.takeIf { id ->
-                                        error.candidates.any { candidate -> candidate.id == id }
-                                    },
-                                    error = null,
-                                    isDeleting = false,
-                                    // The 409 consumed the one-time code; ask for the next one.
-                                    codeResetKey = it.codeResetKey + 1
-                                )
-                            }
-                        } else {
-                            _uiState.update { it.copy(error = error, isDeleting = false) }
-                        }
+            withContext(NonCancellable) {
+                try {
+                    authRepository.deleteAccount(password, totpCode, promoteUserId).fold(
+                        onSuccess = {
+                            authRepository.logout()
+                            deleted = true
+                            _events.value = SettingsEvent.LoggedOut
+                        },
+                        onFailure = { onDeleteFailed(it.toApiError()) }
+                    )
+                } finally {
+                    deleting = false
+                    if (_uiState.value.isDeleting) {
+                        _uiState.update { it.copy(isDeleting = false) }
                     }
-                )
-            } finally {
-                deleting = false
-                if (_uiState.value.isDeleting) {
-                    _uiState.update { it.copy(isDeleting = false) }
                 }
             }
+        }
+    }
+
+    private fun onDeleteFailed(error: ApiError) {
+        if (error is ApiError.AccountDeletionRequiresPromotion) {
+            _uiState.update {
+                it.copy(
+                    candidates = error.candidates,
+                    newAdmin = it.newAdmin?.takeIf { id ->
+                        error.candidates.any { candidate -> candidate.id == id }
+                    },
+                    error = null,
+                    isDeleting = false,
+                    // The 409 consumed the one-time code; ask for the next one.
+                    codeResetKey = it.codeResetKey + 1,
+                    codeUsed = it.needsCode
+                )
+            }
+            return
+        }
+        // A 5xx or a lost answer may come after the server used the code up.
+        val codeMayBeUsed = error is ApiError.Server ||
+            error is ApiError.Timeout ||
+            error is ApiError.Network
+        _uiState.update {
+            it.copy(
+                error = error,
+                isDeleting = false,
+                codeResetKey = it.codeResetKey + if (codeMayBeUsed) 1 else 0
+            )
         }
     }
 

@@ -4245,6 +4245,7 @@
     <string name="settings_delete_account_current_password_label">Aktuelles Passwort</string>
     <string name="settings_delete_account_totp_code_label">Bestätigungscode</string>
     <string name="settings_delete_account_totp_code_help">6-stelliger Code aus Ihrer Authentifizierungs-App.</string>
+    <string name="settings_delete_account_totp_code_again">Ihr letzter Code wurde bereits verwendet. Geben Sie einen neuen Code aus Ihrer Authentifizierungs-App ein.</string>
     <string name="settings_delete_account_promotion_notice">Sie sind der einzige Administrator dieser Instanz, und es existieren noch weitere Konten. Wählen Sie, wer neuer Administrator wird, bevor Ihr Konto gelöscht werden kann.</string>
     <string name="settings_delete_account_promote_user_label">Zum Administrator befördern</string>
     <string name="settings_delete_account_confirm_button">Mein Konto dauerhaft löschen</string>

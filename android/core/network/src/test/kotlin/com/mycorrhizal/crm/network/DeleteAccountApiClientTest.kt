@@ -11,6 +11,7 @@ import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.SocketPolicy
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -401,6 +402,29 @@ class DeleteAccountApiClientTest {
 
         assertTrue("was $error", error is ApiError.Network)
         assertEquals("the request was sent exactly once", 1, attempts.get())
+    }
+
+    /**
+     * OkHttp's own recovery (`retryOnConnectionFailure`, below every interceptor) resends a
+     * request when a reused connection drops without an answer. The status read before the
+     * deletion leaves such a connection, so this is the usual case, not a rare one.
+     */
+    @Test
+    fun `a reused connection that drops does not make OkHttp resend the deletion`() {
+        answer(200, """{"enabled":false}""")
+        server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AFTER_REQUEST))
+        answer(401, """{"error":{"code":"TOKEN_INVALID","message":"Token is invalid"}}""")
+        runBlocking { client.getTwoFactorStatus() }.getOrThrow()
+
+        val error = failure()
+
+        assertTrue("was $error", error is ApiError.Network)
+        assertEquals("GET", server.takeRequest().method)
+        val deletion = server.takeRequest()
+        assertEquals("DELETE", deletion.method)
+        assertEquals("on the connection the status read left open", 1, deletion.sequenceNumber)
+        assertEquals("the deletion was sent exactly once", 2, server.requestCount)
+        assertEquals("a lost answer is not an expired session", 0, expiries)
     }
 
     private companion object {
