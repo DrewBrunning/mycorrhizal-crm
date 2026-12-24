@@ -8,8 +8,9 @@ import (
 	"gorm.io/gorm"
 )
 
-// ApplySelfContact moves the user's "Me" pointer to newUID ("" clears it) and
-// keeps contacts.ambient consistent with it (issues #2193/#2192):
+// ApplySelfContact moves the user's "Me" pointer to newUID ("" clears it),
+// marks the account as having chosen a self contact (users.self_contact_initialized,
+// issue #3987) and keeps contacts.ambient consistent with it (issues #2193/#2192):
 //
 //   - the previous Me contact loses ambient only when
 //     users.self_contact_ambient_set says marking turned it on; the flag is
@@ -67,7 +68,11 @@ func writeSelfContact(tx *gorm.DB, userID uint, uid string, provenance bool) err
 		ptr = uid
 	}
 	return tx.Model(&models.User{}).Where("id = ?", userID).
-		Updates(map[string]any{"self_contact_vcard_uid": ptr, "self_contact_ambient_set": provenance}).Error
+		Updates(map[string]any{
+			"self_contact_vcard_uid":   ptr,
+			"self_contact_ambient_set": provenance,
+			"self_contact_initialized": true,
+		}).Error
 }
 
 // setContactAmbient sets the owned contact's ambient flag and reports whether

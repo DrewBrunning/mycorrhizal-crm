@@ -162,7 +162,7 @@ jobs:
         # security-events: write, so it skips the SARIF upload; the native
         # push/PR/schedule run of this workflow still uploads.
         if: always() && github.event_name != 'workflow_call'
-        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           sarif_file: android/results.sarif
           category: mobsfscan
@@ -234,7 +234,7 @@ jobs:
         # security-events: write, so it skips the SARIF upload; the native
         # push/PR/schedule run of this workflow still uploads.
         if: always() && github.event_name != 'workflow_call'
-        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           sarif_file: backend/results.sarif
           category: semgrep

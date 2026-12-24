@@ -604,8 +604,14 @@ func executeSourceImport(ctx context.Context, tx *gorm.DB, userID uint, plan *Im
 			return err
 		}
 		if isSelf {
+			// Importing a bundle that names a self contact counts as marking
+			// one (issue #3987): the pointer and the initialized flag move
+			// together.
 			if err := tx.Model(&models.User{}).Where("id = ?", userID).
-				Update("self_contact_vcard_uid", contact.VCardUID).Error; err != nil { // # pragma: no cover — defensive error handling, unreachable in a healthy migrated schema
+				Updates(map[string]any{
+					"self_contact_vcard_uid":   contact.VCardUID,
+					"self_contact_initialized": true,
+				}).Error; err != nil { // # pragma: no cover — defensive error handling, unreachable in a healthy migrated schema
 				return err
 			}
 		}

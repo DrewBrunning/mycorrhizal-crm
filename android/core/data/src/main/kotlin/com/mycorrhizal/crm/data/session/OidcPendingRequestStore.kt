@@ -58,9 +58,10 @@ interface OidcPendingRequestStore {
 class EncryptedOidcPendingRequestStore(context: Context) : OidcPendingRequestStore {
 
     private val prefs: SharedPreferences = run {
-        val masterKey = MasterKey.Builder(context) // # pragma: no cover — needs a real Android Keystore
-            .setKeyScheme(MasterKey.KeyScheme.AES256_GCM) // # pragma: no cover
-            .build() // # pragma: no cover
+        val masterKey =
+            MasterKey.Builder(context) // # pragma: no cover — needs a real Android Keystore
+                .setKeyScheme(MasterKey.KeyScheme.AES256_GCM) // # pragma: no cover
+                .build() // # pragma: no cover
         EncryptedSharedPreferences.create( // # pragma: no cover
             context, // # pragma: no cover
             FILE_NAME, // # pragma: no cover
