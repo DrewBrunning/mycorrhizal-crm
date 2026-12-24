@@ -919,4 +919,52 @@ class ContactSyncViewModelTest {
         assertNotNull("reported as saved", vm.state.contactEditor?.error)
         assertEquals(emptyList<Int>(), server.syncs)
     }
+
+    // --- What a lost add leaves behind ----------------------------------------------------------
+
+    @Test
+    fun `a row renamed by a lost correction is not overwritten by a later add`() = test {
+        val server = FakeContactSyncServer()
+        val vm = lostAdd(server)
+        val pals = typedOnce.copy(name = "Pals", url = "https://dav.example.com/pals/")
+        server.lostAnswer = timeout()
+        again(vm, pals)
+        server.lostAnswer = null
+        vm.closeContactEditor()
+
+        add(vm, typedOnce)
+
+        assertEquals(listOf("Family", "Pals", "Friends"), server.books.map { it.name })
+        assertNull(vm.state.contactEditor)
+    }
+
+    @Test
+    fun `two lost answers in the same form still leave one address book`() = test {
+        val server = FakeContactSyncServer()
+        val vm = lostAdd(server)
+        server.lostAnswer = timeout()
+        again(vm, typedOnce.copy(name = "Pals"))
+        again(vm, typedOnce.copy(name = "Mates"))
+        server.lostAnswer = null
+
+        again(vm, typedOnce.copy(name = "Crew"))
+
+        assertEquals(1, server.creates.size)
+        assertEquals(listOf("Family", "Crew"), server.books.map { it.name })
+        assertNull(vm.state.contactEditor)
+    }
+
+    @Test
+    fun `a row changed elsewhere since the lost add is not overwritten`() = test {
+        val server = FakeContactSyncServer()
+        val vm = lostAdd(server)
+        server.update(2, ContactSubscriptionInput(name = "Theirs", url = typedOnce.url))
+        server.updates.clear()
+
+        again(vm, typedOnce)
+
+        assertEquals("Theirs", server.book(2).name)
+        assertEquals(emptyList<FakeContactSyncServer.Update>(), server.updates)
+        assertEquals(listOf("Family", "Theirs", "Friends"), server.books.map { it.name })
+    }
 }

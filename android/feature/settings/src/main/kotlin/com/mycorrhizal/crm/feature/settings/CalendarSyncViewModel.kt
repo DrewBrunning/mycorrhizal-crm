@@ -1,5 +1,9 @@
 package com.mycorrhizal.crm.feature.settings
 
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.mycorrhizal.crm.domain.repository.CalendarSubscriptionRepository
@@ -34,11 +38,28 @@ data class ContactSubscriptionForm(
     val syncEnabled: Boolean = true
 )
 
+/**
+ * What the open form holds, apart from the password. It belongs to one [ContactEditorState], so it
+ * survives rotation and can never reach another form, or outlive the process.
+ */
+@Stable
+class ContactDraft(subscription: ContactSubscription?) {
+    var name by mutableStateOf(subscription?.name.orEmpty())
+    var url by mutableStateOf(subscription?.url.orEmpty())
+    var username by mutableStateOf(subscription?.username.orEmpty())
+    var syncEnabled by mutableStateOf(subscription?.syncEnabled ?: true)
+    var clearPassword by mutableStateOf(false)
+
+    /** Only that a password was typed, never what, so the form can say when it was lost. */
+    var passwordTyped by mutableStateOf(false)
+}
+
 /** The open contact-subscription editor. [subscription] is null when adding a new one. */
 data class ContactEditorState(
     val subscription: ContactSubscription? = null,
     val isSaving: Boolean = false,
-    val error: ApiError? = null
+    val error: ApiError? = null,
+    val draft: ContactDraft = ContactDraft(subscription)
 )
 
 data class CalendarSyncUiState(
@@ -104,25 +125,23 @@ class CalendarSyncViewModel @Inject constructor(
     /** Until a read succeeds, the rows in state are not the rows the server has. */
     private var contactsRead = false
 
+    /** The fields that tell whether a row is what was sent. */
+    private data class Sent(val name: String, val url: String, val username: String?) {
+        constructor(input: ContactSubscriptionInput) : this(input.name, input.url, input.username)
+    }
+
     private data class UnconfirmedAdd(
-        val name: String,
-        val url: String,
-        val username: String?,
+        val added: Sent,
         val knownIds: Set<Int>,
-        /** The row, once a later read has shown it. */
-        val foundId: Int? = null,
+        /** What the same form has since sent to that row, also without an answer. */
+        val corrections: Set<Sent> = emptySet(),
         /** False once another form was opened. */
         val fromThisForm: Boolean = true
     ) {
-        fun isSameAs(input: ContactSubscriptionInput) =
-            name == input.name && url == input.url && username == input.username
-
+        /** The row is matched by what it holds now, so one that was changed since is left alone. */
         fun findIn(books: List<ContactSubscription>) = books.firstOrNull {
-            if (foundId != null) {
-                it.id == foundId
-            } else {
-                it.id !in knownIds && it.name == name && it.url == url && it.username == username
-            }
+            val holds = Sent(it.name, it.url, it.username)
+            it.id !in knownIds && (holds == added || holds in corrections)
         }
     }
 
@@ -272,7 +291,7 @@ class CalendarSyncViewModel @Inject constructor(
     // --- Contact (CardDAV) subscriptions (issue #3901) ------------------------------------------
 
     fun openContactEditor(subscription: ContactSubscription?) {
-        unconfirmedAdd = unconfirmedAdd?.copy(fromThisForm = false)
+        unconfirmedAdd = unconfirmedAdd?.copy(corrections = emptySet(), fromThisForm = false)
         _uiState.update {
             it.copy(contactEditor = ContactEditorState(subscription = subscription))
         }
@@ -304,7 +323,7 @@ class CalendarSyncViewModel @Inject constructor(
     private suspend fun addContact(input: ContactSubscriptionInput) {
         // Adding is not idempotent: after a lost answer, look before sending it again. In the
         // same form, whatever was changed since belongs to the row that add left behind.
-        val earlier = unconfirmedAdd?.takeIf { it.fromThisForm || it.isSameAs(input) }
+        val earlier = unconfirmedAdd?.takeIf { it.fromThisForm || it.added == Sent(input) }
         if (earlier != null || !contactsRead || _uiState.value.contactListFailed) {
             val books = readContacts().getOrElse {
                 showEditorError(it.toApiError())
@@ -312,15 +331,13 @@ class CalendarSyncViewModel @Inject constructor(
             }
             val row = earlier?.findIn(books)
             if (earlier != null && row != null) {
-                unconfirmedAdd = earlier.copy(foundId = row.id, fromThisForm = true)
+                unconfirmedAdd = earlier.copy(fromThisForm = true)
                 completeAdd(row, input)
                 return
             }
         }
         val attempt = UnconfirmedAdd(
-            name = input.name,
-            url = input.url,
-            username = input.username,
+            added = Sent(input),
             knownIds = _uiState.value.contactSubscriptions.map { it.id }.toSet()
         )
         contactSubscriptionRepository.create(input)
@@ -350,9 +367,15 @@ class CalendarSyncViewModel @Inject constructor(
         )
             .onSuccess { onContactAdded(it) }
             .onFailure { e ->
+                val error = e.toApiError()
+                if (error !is ApiError.Client) {
+                    unconfirmedAdd = unconfirmedAdd?.let {
+                        it.copy(corrections = it.corrections + Sent(input))
+                    }
+                }
                 contactRevision++
                 readContacts()
-                showEditorError(e.toApiError())
+                showEditorError(error)
             }
     }
 
@@ -392,6 +415,10 @@ class CalendarSyncViewModel @Inject constructor(
                     contactRevision++
                     readContacts().onSuccess { books ->
                         val now = books.firstOrNull { it.id == id } ?: return@onSuccess
+                        // Its switch goes with the stored password, so it must not stay on.
+                        if (!now.hasPassword) {
+                            _uiState.value.contactEditor?.draft?.clearPassword = false
+                        }
                         _uiState.update {
                             it.copy(contactEditor = it.contactEditor?.copy(subscription = now))
                         }

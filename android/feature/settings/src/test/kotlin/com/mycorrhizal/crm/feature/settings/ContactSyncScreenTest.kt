@@ -41,6 +41,7 @@ import com.mycorrhizal.crm.feature.settings.FakeContactSyncServer.Companion.logi
 import com.mycorrhizal.crm.feature.settings.FakeContactSyncServer.Companion.noConnection
 import com.mycorrhizal.crm.feature.settings.FakeContactSyncServer.Companion.serverError
 import com.mycorrhizal.crm.feature.settings.FakeContactSyncServer.Companion.work
+import com.mycorrhizal.crm.model.network.ContactSubscriptionInput
 import com.mycorrhizal.crm.model.network.ContactSyncResult
 import com.mycorrhizal.crm.testing.a11y.assertAccessibleSemantics
 import com.mycorrhizal.crm.ui.theme.MycorrhizalTheme
@@ -988,5 +989,80 @@ class ContactSyncScreenTest {
 
         composeTestRule.onNode(hasText("Family: ", substring = true))
             .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion))
+    }
+
+    // --- Process death: the saved state comes back, the view model does not -----------------------
+
+    @Test
+    fun `a form opened after process death starts from the list, not from the old form`() {
+        val server = FakeContactSyncServer(listOf(family(), work()))
+        // Not snapshot state: the old form must still be composed when its state is saved.
+        var current = server.viewModel()
+        val restoration = StateRestorationTester(composeTestRule)
+        restoration.setContent {
+            MycorrhizalTheme { CalendarSyncScreen(onBack = {}, viewModel = current) }
+        }
+
+        fun endProcess() {
+            current = server.viewModel()
+            restoration.emulateSavedInstanceStateRestore()
+            composeTestRule.waitForIdle()
+        }
+
+        fun typeAndClear() {
+            choose("Family", "Edit")
+            type(nameField, "Relatives")
+            type(passwordField, NEW_PASSWORD)
+            tap(switch(CLEAR))
+            endProcess()
+        }
+
+        typeAndClear()
+        choose("Work", "Edit")
+        assertEquals("Work", nameField.typed())
+        assertEquals(FakeContactSyncServer.WORK_URL, urlField.typed())
+        assertNotShown(PASSWORD_LOST)
+        tap(save)
+        assertEquals(
+            ContactSubscriptionInput(
+                name = "Work",
+                url = FakeContactSyncServer.WORK_URL,
+                username = "",
+                syncEnabled = false
+            ),
+            server.updates.single().input
+        )
+        assertEquals(2, server.updates.single().id)
+
+        typeAndClear()
+        choose("Family", "Edit")
+        assertEquals("Family", nameField.typed())
+        switch(CLEAR).assertIsOff()
+        assertNotShown(PASSWORD_LOST)
+        cancel()
+
+        typeAndClear()
+        openAdd()
+        listOf(nameField, urlField, usernameField, passwordField).forEach {
+            assertEquals("", it.typed())
+        }
+        assertNotShown(PASSWORD_LOST)
+    }
+
+    @Test
+    fun `a new password is not cleared after two lost answers`() {
+        val server = FakeContactSyncServer().apply { lostAnswer = noConnection() }
+        show(server)
+        choose("Family", "Edit")
+        tap(switch(CLEAR))
+        tap(save)
+        type(passwordField, NEW_PASSWORD)
+        tap(save)
+        assertEquals(NEW_PASSWORD, server.passwords[1])
+
+        server.lostAnswer = null
+        tap(save)
+
+        assertEquals(NEW_PASSWORD, server.passwords[1])
     }
 }
