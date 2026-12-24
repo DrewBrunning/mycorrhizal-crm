@@ -23,6 +23,7 @@ class DeleteAccountStringsTest {
         "currentPasswordLabel",
         "totpCodeLabel",
         "totpCodeHelp",
+        "totpCodeAgain",
         "deleting",
         "error"
     )
