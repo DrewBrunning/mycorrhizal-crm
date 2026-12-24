@@ -186,6 +186,144 @@ class DavPasswordViewModelTest {
         assertFalse(vm.state.checked)
         assertNull(vm.state.messageRes)
         assertEquals(FakeDavPasswordServer.RAW_SERVER_TEXT, vm.state.error?.message)
+        // The refusal means the factors on screen are stale, so they are read again.
+        assertTrue(vm.state.hasSecondFactor)
+        assertFalse(vm.state.canToggle)
+    }
+
+    // --- Saves whose response is lost ------------------------------------------------------------
+
+    @Test
+    fun `a save stored by the server but with a lost response shows the stored value`() = test {
+        val server = FakeDavPasswordServer(allowed = false)
+        val vm = loaded(server)
+        val failure = FakeDavPasswordServer.noConnection()
+        server.lostResponse = failure
+
+        switch(vm, on = true)
+
+        assertTrue(vm.state.checked)
+        assertSame(failure, vm.state.error)
+        assertNull(vm.state.messageRes)
+        assertFalse(vm.state.isSaving)
+        assertTrue(vm.state.canToggle)
+    }
+
+    @Test
+    fun `a lost response that cannot be checked locks the switch until a read succeeds`() = test {
+        val server = FakeDavPasswordServer(allowed = false)
+        val vm = loaded(server)
+        val failure = FakeDavPasswordServer.noConnection()
+        server.lostResponse = failure
+        server.failLoads(FakeDavPasswordServer.serverError())
+
+        switch(vm, on = true)
+
+        assertFalse(vm.state.hasLoaded)
+        assertFalse(vm.state.canToggle)
+        assertFalse(vm.state.isLoading)
+        assertFalse(vm.state.isSaving)
+        assertSame("the save's error stays, not the read's", failure, vm.state.error)
+
+        server.profileError = null
+        server.twoFactorError = null
+        server.passkeyError = null
+        vm.load()
+        advanceUntilIdle()
+
+        assertTrue(vm.state.checked)
+        assertTrue(vm.state.canToggle)
+        assertNull(vm.state.error)
+    }
+
+    // --- Resuming while a save is in flight ------------------------------------------------------
+
+    @Test
+    fun `a reload asked for during a save cannot overwrite the saved value`() = test {
+        val update = CompletableDeferred<Unit>()
+        val read = CompletableDeferred<Unit>()
+        val server = FakeDavPasswordServer(allowed = false).apply { updateGate = update }
+        val vm = loaded(server)
+
+        vm.setAllowed(true)
+        advanceUntilIdle()
+        server.twoFactorGate = read
+        vm.load()
+        advanceUntilIdle()
+        update.complete(Unit)
+        advanceUntilIdle()
+        read.complete(Unit)
+        advanceUntilIdle()
+
+        assertTrue(vm.state.checked)
+        assertEquals(R.string.settings_dav_password_success, vm.state.messageRes)
+        assertTrue(vm.state.canToggle)
+    }
+
+    @Test
+    fun `a reload asked for during a save does not erase the save's error`() = test {
+        val update = CompletableDeferred<Unit>()
+        val read = CompletableDeferred<Unit>()
+        val failure = FakeDavPasswordServer.serverError()
+        val server = FakeDavPasswordServer(allowed = false).apply {
+            updateGate = update
+            updateError = failure
+        }
+        val vm = loaded(server)
+
+        vm.setAllowed(true)
+        advanceUntilIdle()
+        server.twoFactorGate = read
+        vm.load()
+        advanceUntilIdle()
+        update.complete(Unit)
+        advanceUntilIdle()
+        read.complete(Unit)
+        advanceUntilIdle()
+
+        assertSame(failure, vm.state.error)
+        assertFalse(vm.state.checked)
+    }
+
+    @Test
+    fun `a reload asked for during a save runs after it and keeps the save's success`() = test {
+        val update = CompletableDeferred<Unit>()
+        val server = FakeDavPasswordServer(allowed = true).apply { updateGate = update }
+        val vm = loaded(server)
+
+        vm.setAllowed(false)
+        advanceUntilIdle()
+        server.passkeys = 1
+        vm.load()
+        advanceUntilIdle()
+        assertFalse("nothing is read before the save answers", vm.state.hasSecondFactor)
+        update.complete(Unit)
+        advanceUntilIdle()
+
+        assertTrue(vm.state.hasSecondFactor)
+        assertFalse(vm.state.checked)
+        assertEquals(R.string.settings_dav_password_success, vm.state.messageRes)
+        assertNull(vm.state.error)
+    }
+
+    @Test
+    fun `a deferred reload that fails after a saved change locks the switch and says why`() = test {
+        val update = CompletableDeferred<Unit>()
+        val server = FakeDavPasswordServer(allowed = false).apply { updateGate = update }
+        val vm = loaded(server)
+
+        vm.setAllowed(true)
+        advanceUntilIdle()
+        val readFailure = FakeDavPasswordServer.noConnection()
+        server.failLoads(readFailure)
+        vm.load()
+        update.complete(Unit)
+        advanceUntilIdle()
+
+        assertTrue(vm.state.checked)
+        assertEquals(R.string.settings_dav_password_success, vm.state.messageRes)
+        assertSame(readFailure, vm.state.error)
+        assertFalse(vm.state.canToggle)
     }
 
     // --- Second factor ---------------------------------------------------------------------------

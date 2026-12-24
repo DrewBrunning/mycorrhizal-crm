@@ -17,11 +17,11 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
- * Issue #3895: the CardDAV/CalDAV account-password policy at the top of Settings > Account's
- * Security section (web parity: `DAVPasswordSettings.tsx`). [checked] is what the switch shows;
- * with an authenticator app or a passkey enrolled the switch is off and locked, and an API-token
- * sign-in (which the credential routes refuse with 403 `auth_interactive_session_required`) hides
- * the row instead of showing an error.
+ * Issue #3895: the CardDAV/CalDAV account-password policy in Settings > Account's Security
+ * section, directly above API tokens (web parity: `DAVPasswordSettings.tsx`). [checked] is what
+ * the switch shows; with an authenticator app or a passkey enrolled the switch is off and locked,
+ * and an API-token sign-in (which the credential routes refuse with 403
+ * `auth_interactive_session_required`) hides the row instead of showing an error.
  */
 data class DavPasswordUiState(
     val checked: Boolean = false,
@@ -49,6 +49,7 @@ class DavPasswordViewModel @Inject constructor(
 
     private var loading = false
     private var saving = false
+    private var reloadAfterSave = false
 
     init {
         load()
@@ -57,23 +58,40 @@ class DavPasswordViewModel @Inject constructor(
     /**
      * Reads the stored policy, the authenticator-app status and the passkey list. A reload keeps
      * the last known values when a read fails, so a later failure cannot forget a second factor.
+     * Asked for while a save is in flight, it runs once the save has answered, so the two cannot
+     * overwrite each other.
      */
     fun load() {
+        if (saving) {
+            reloadAfterSave = true
+            return
+        }
+        read(keepSaveResult = false)
+    }
+
+    /** [keepSaveResult] leaves the message or error of the save that led to this read on screen. */
+    private fun read(keepSaveResult: Boolean) {
         if (loading) return
         loading = true
-        _uiState.update { it.copy(isLoading = true, error = null, messageRes = null) }
+        _uiState.update {
+            if (keepSaveResult) {
+                it.copy(isLoading = true)
+            } else {
+                it.copy(isLoading = true, error = null, messageRes = null)
+            }
+        }
         viewModelScope.launch {
             try {
                 val profile = authRepository.fetchCurrentUser().getOrElse {
-                    finishLoadFailure(it)
+                    finishLoadFailure(it, keepSaveResult)
                     return@launch
                 }
                 val status = authRepository.getTwoFactorStatus().getOrElse {
-                    finishLoadFailure(it)
+                    finishLoadFailure(it, keepSaveResult)
                     return@launch
                 }
                 val passkeys = passkeyRepository.listPasskeys().getOrElse {
-                    finishLoadFailure(it)
+                    finishLoadFailure(it, keepSaveResult)
                     return@launch
                 }
                 val hasSecondFactor = status.enabled || passkeys.isNotEmpty()
@@ -82,7 +100,7 @@ class DavPasswordViewModel @Inject constructor(
                         isLoading = false,
                         checked = profile.allowDavPassword && !hasSecondFactor,
                         hasSecondFactor = hasSecondFactor,
-                        error = null,
+                        error = if (keepSaveResult) it.error else null,
                         isAvailable = true,
                         hasLoaded = true
                     )
@@ -93,11 +111,16 @@ class DavPasswordViewModel @Inject constructor(
         }
     }
 
-    /** Saves the requested value; the switch shows whatever the server stored. */
+    /**
+     * Saves the requested value; the switch shows whatever the server stored. A failure does not
+     * say whether the server stored it (a lost response, a factor added elsewhere), so everything
+     * is read again, and the switch stays locked unless that read succeeds.
+     */
     fun setAllowed(allowed: Boolean) {
         val current = _uiState.value
         if (saving || !current.canToggle) return
         saving = true
+        reloadAfterSave = false
         _uiState.update { it.copy(isSaving = true, error = null, messageRes = null) }
         viewModelScope.launch {
             try {
@@ -111,6 +134,7 @@ class DavPasswordViewModel @Inject constructor(
                                 messageRes = R.string.settings_dav_password_success
                             )
                         }
+                        if (reloadAfterSave) read(keepSaveResult = true)
                     },
                     onFailure = { failure ->
                         val error = failure.toApiError()
@@ -124,7 +148,10 @@ class DavPasswordViewModel @Inject constructor(
                                 )
                             }
                         } else {
-                            _uiState.update { it.copy(isSaving = false, error = error) }
+                            _uiState.update {
+                                it.copy(isSaving = false, hasLoaded = false, error = error)
+                            }
+                            read(keepSaveResult = true)
                         }
                     }
                 )
@@ -135,7 +162,7 @@ class DavPasswordViewModel @Inject constructor(
     }
 
     /** A failed read keeps the previous second-factor state; an API-token 403 hides the row. */
-    private fun finishLoadFailure(failure: Throwable) {
+    private fun finishLoadFailure(failure: Throwable, keepSaveResult: Boolean) {
         val error = failure.toApiError()
         if (error.isInteractiveSessionRequired()) {
             _uiState.update {
@@ -149,7 +176,9 @@ class DavPasswordViewModel @Inject constructor(
             }
         } else {
             _uiState.update {
-                it.copy(isLoading = false, hasLoaded = false, error = error)
+                // The save's own error says more than the failure to check it.
+                val shown = if (keepSaveResult) it.error ?: error else error
+                it.copy(isLoading = false, hasLoaded = false, error = shown)
             }
         }
     }

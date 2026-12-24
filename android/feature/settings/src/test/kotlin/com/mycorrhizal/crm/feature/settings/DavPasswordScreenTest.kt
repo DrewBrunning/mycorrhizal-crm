@@ -14,8 +14,8 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -137,7 +137,10 @@ class DavPasswordScreenTest {
         val gate = CompletableDeferred<Unit>()
         show(FakeDavPasswordServer(allowed = true).apply { loadGate = gate })
 
-        composeTestRule.onAllNodes(isToggleable() and isEnabled()).assertCountEquals(0)
+        // No switch yet: an "off" switch would state a value nothing has read.
+        composeTestRule.onAllNodes(isToggleable()).assertCountEquals(0)
+        composeTestRule.onNode(hasText(LABEL) and hasStateDescription("Loading")).assertIsDisplayed()
+        composeTestRule.assertAccessibleSemantics()
 
         gate.complete(Unit)
         composeTestRule.waitForIdle()
@@ -264,7 +267,8 @@ class DavPasswordScreenTest {
 
         switch.performClick()
 
-        switch.assertIsOff()
+        switch.assertIsOff().assertIsNotEnabled()
+        assertShown(NOTICE)
         assertShown("cannot be enabled while two-factor authentication is enrolled")
         assertNotShown(FakeDavPasswordServer.RAW_SERVER_TEXT)
     }

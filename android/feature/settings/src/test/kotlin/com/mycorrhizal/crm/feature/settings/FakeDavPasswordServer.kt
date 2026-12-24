@@ -34,6 +34,12 @@ internal class FakeDavPasswordServer(
     /** What the server says it stored, when that is not what was asked for. */
     var storedInstead: Boolean? = null
 
+    /** While set, an update is stored but its response is lost: the caller sees this error. */
+    var lostResponse: ApiError? = null
+
+    /** While set, two-factor status reads wait for it; the policy has been read by then. */
+    var twoFactorGate: CompletableDeferred<Unit>? = null
+
     /** While set, reads of the current policy wait for it. */
     var loadGate: CompletableDeferred<Unit>? = null
 
@@ -46,6 +52,7 @@ internal class FakeDavPasswordServer(
             answer(profileError) { UserProfile(id = 7, allowDavPassword = allowed) }
         }
         coEvery { getTwoFactorStatus() } coAnswers {
+            twoFactorGate?.await()
             answer(twoFactorError) { TwoFactorStatusResponse(enabled = authenticatorApp) }
         }
         coEvery { updateDavPasswordPolicy(any()) } coAnswers { update(firstArg()) }
@@ -73,6 +80,10 @@ internal class FakeDavPasswordServer(
     private suspend fun update(allow: Boolean): Result<Boolean> {
         updates += allow
         updateGate?.await()
+        lostResponse?.let {
+            allowed = allow
+            return Result.failure(it)
+        }
         return answer(updateError ?: refusal(allow)) {
             allowed = storedInstead ?: allow
             allowed

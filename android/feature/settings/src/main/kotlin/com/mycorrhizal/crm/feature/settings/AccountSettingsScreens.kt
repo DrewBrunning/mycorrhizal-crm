@@ -1,8 +1,12 @@
 package com.mycorrhizal.crm.feature.settings
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -15,6 +19,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -170,12 +175,18 @@ fun AccountSettingsContent(
 @Composable
 private fun DavPasswordSection(state: DavPasswordUiState, onCheckedChange: (Boolean) -> Unit) {
     Column(modifier = Modifier.fillMaxWidth()) {
-        SettingsToggleRow(
-            label = stringResource(R.string.settings_dav_password_toggle),
-            checked = state.checked,
-            onCheckedChange = onCheckedChange,
-            enabled = state.canToggle
-        )
+        val label = stringResource(R.string.settings_dav_password_toggle)
+        if (state.isLoading && !state.hasLoaded) {
+            // Nothing has been read yet, and an "off" switch would claim otherwise.
+            DavPasswordLoadingRow(label)
+        } else {
+            SettingsToggleRow(
+                label = label,
+                checked = state.checked,
+                onCheckedChange = onCheckedChange,
+                enabled = state.canToggle
+            )
+        }
         SettingsHelperText(
             if (state.hasSecondFactor) {
                 stringResource(R.string.settings_dav_password_two_factor_notice)
@@ -196,6 +207,27 @@ private fun DavPasswordSection(state: DavPasswordUiState, onCheckedChange: (Bool
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive }
             )
         }
+    }
+}
+
+@Composable
+private fun DavPasswordLoadingRow(label: String) {
+    val loading = stringResource(R.string.a11y_state_loading)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .defaultMinSize(minHeight = 48.dp)
+            .semantics(mergeDescendants = true) { stateDescription = loading }
+            .padding(vertical = 4.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            label,
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.weight(1f).padding(end = 16.dp)
+        )
+        CircularProgressIndicator(modifier = Modifier.size(24.dp))
     }
 }
 
