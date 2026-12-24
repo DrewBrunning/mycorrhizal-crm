@@ -39,8 +39,9 @@ plugins {
 
 android {
     namespace = "com.mycorrhizal.crm.macrobenchmark"
-    // Matches the app / convention-plugin AndroidConfig.COMPILE_SDK.
+    // Matches the app / convention-plugin AndroidConfig.COMPILE_SDK and minor.
     compileSdk = 37
+    compileSdkMinor = 1
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

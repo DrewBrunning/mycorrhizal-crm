@@ -37,12 +37,15 @@ import org.gradle.api.artifacts.VersionCatalogsExtension
 internal object AndroidConfig {
     // Bumped 35 -> 37 alongside the composeBom update: 2026.08.00's
     // compose-ui/foundation/runtime artifacts require compileSdk 37+.
+    // Minor 1: coil 3.7.0 pulls Compose 1.13.0, whose AAR metadata requires
+    // compileSdk 37.1+ (issue #4008).
     // Robolectric unit tests are unaffected -- they pin their own simulated
     // SDK independently (configureAndroidTestCommon's enabledSdks below, and
     // each test class's own `@Config(sdk = [35])`), so this only changes what
     // platform APIs the real app compiles/targets against, not what SDK the
     // test JVM emulates.
     const val COMPILE_SDK = 37
+    const val COMPILE_SDK_MINOR = 1
 
     // COMPAT-01 (issue #472): 26 (Android 8.0 Oreo) because
     // MycorrhizalApplication/MycorrhizalApp create NotificationChannels, an
@@ -70,6 +73,7 @@ internal fun Project.configureAndroidCommon(
 ) {
     extension.apply {
         compileSdk = AndroidConfig.COMPILE_SDK
+        compileSdkMinor = AndroidConfig.COMPILE_SDK_MINOR
         defaultConfig.minSdk = AndroidConfig.MIN_SDK
         // Bytecode stays at 17 although CI builds on JDK 25: F-Droid's build
         // server compiles the FOSS flavor with its own (Debian) JDK, 17 today,
