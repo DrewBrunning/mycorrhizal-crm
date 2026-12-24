@@ -61,9 +61,10 @@ class EncryptedTokenStorage internal constructor(private val prefs: SharedPrefer
          * production path stays encrypted.
          */
         private fun createPrefs(context: Context): SharedPreferences {
-            val masterKey = MasterKey.Builder(context) // # pragma: no cover — needs a real Android Keystore (see EncryptedTokenStorageGuardTest)
-                .setKeyScheme(MasterKey.KeyScheme.AES256_GCM) // # pragma: no cover
-                .build() // # pragma: no cover
+            val masterKey =
+                MasterKey.Builder(context) // # pragma: no cover — needs a real Android Keystore (see EncryptedTokenStorageGuardTest)
+                    .setKeyScheme(MasterKey.KeyScheme.AES256_GCM) // # pragma: no cover
+                    .build() // # pragma: no cover
             return EncryptedSharedPreferences.create( // # pragma: no cover
                 context, // # pragma: no cover
                 FILE_NAME, // # pragma: no cover

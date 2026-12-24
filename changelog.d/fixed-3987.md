@@ -1,0 +1,1 @@
+- **Clearing or deleting "Your contact" now stays cleared** ([#3987](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3987)): the app creates an automatic "Me" contact at most once per account and no longer adds a replacement on the next load after you clear or delete it; marking a contact as yours still works afterwards.
