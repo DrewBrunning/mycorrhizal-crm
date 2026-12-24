@@ -37,7 +37,6 @@ dependencies {
     ksp(libs.hilt.android.compiler)
     implementation(libs.androidx.activity.compose)
     implementation(libs.hilt.lifecycle.viewmodel.compose)
-    implementation(libs.androidx.core.ktx)
     implementation(libs.coil.compose)
     implementation(libs.coil.network.okhttp)
     // Issue #219/#220: uCrop — the profile-photo crop step (gallery + Immich).

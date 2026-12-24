@@ -104,7 +104,8 @@ func GetCurrentUser(c *gin.Context) {
 	// handled lazily "when they first hit an endpoint that needs it," but no
 	// endpoint ever called it — every account created before that migration
 	// has had NULL self_contact_vcard_uid forever. This is that promised
-	// backfill: EnsureSelfContact is idempotent (a no-op once set), so it is
+	// backfill: EnsureSelfContact is idempotent (a no-op once the pointer is
+	// set or users.self_contact_initialized is true, issue #3987), so it is
 	// safe to call unconditionally. It does *create a contact*, so a failure
 	// here is logged and the user is served without a self contact rather
 	// than 500ing the whole session — /users/me must never become a login

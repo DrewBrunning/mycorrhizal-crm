@@ -303,8 +303,14 @@ func RestoreContact(db *gorm.DB, userID, contactID uint, now time.Time) (*Restor
 
 		if payload.SelfContact {
 			// Only if the pointer is still free: never overwrite a newer choice.
+			// Restoring the former Me contact makes it the self contact again
+			// and records that the account has had one (issue #3987).
 			if err := tx.Model(&models.User{}).Where("id = ? AND self_contact_vcard_uid IS NULL", userID).
-				Updates(map[string]any{"self_contact_vcard_uid": contact.VCardUID, "self_contact_ambient_set": payload.SelfAmbientSet}).Error; err != nil {
+				Updates(map[string]any{
+					"self_contact_vcard_uid":   contact.VCardUID,
+					"self_contact_ambient_set": payload.SelfAmbientSet,
+					"self_contact_initialized": true,
+				}).Error; err != nil {
 				return err
 			}
 		}
