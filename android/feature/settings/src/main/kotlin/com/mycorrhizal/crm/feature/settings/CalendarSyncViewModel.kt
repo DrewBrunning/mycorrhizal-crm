@@ -101,17 +101,28 @@ class CalendarSyncViewModel @Inject constructor(
     /** An add that got no answer: the server may have stored it. */
     private var unconfirmedAdd: UnconfirmedAdd? = null
 
+    /** Until a read succeeds, the rows in state are not the rows the server has. */
+    private var contactsRead = false
+
     private data class UnconfirmedAdd(
         val name: String,
         val url: String,
         val username: String?,
-        val knownIds: Set<Int>
+        val knownIds: Set<Int>,
+        /** The row, once a later read has shown it. */
+        val foundId: Int? = null,
+        /** False once another form was opened. */
+        val fromThisForm: Boolean = true
     ) {
         fun isSameAs(input: ContactSubscriptionInput) =
             name == input.name && url == input.url && username == input.username
 
         fun findIn(books: List<ContactSubscription>) = books.firstOrNull {
-            it.id !in knownIds && it.name == name && it.url == url && it.username == username
+            if (foundId != null) {
+                it.id == foundId
+            } else {
+                it.id !in knownIds && it.name == name && it.url == url && it.username == username
+            }
         }
     }
 
@@ -261,6 +272,7 @@ class CalendarSyncViewModel @Inject constructor(
     // --- Contact (CardDAV) subscriptions (issue #3901) ------------------------------------------
 
     fun openContactEditor(subscription: ContactSubscription?) {
+        unconfirmedAdd = unconfirmedAdd?.copy(fromThisForm = false)
         _uiState.update {
             it.copy(contactEditor = ContactEditorState(subscription = subscription))
         }
@@ -290,19 +302,22 @@ class CalendarSyncViewModel @Inject constructor(
     }
 
     private suspend fun addContact(input: ContactSubscriptionInput) {
-        // Adding is not idempotent: after a lost answer, look before sending it again.
-        val earlier = unconfirmedAdd?.takeIf { it.isSameAs(input) }
-        if (earlier != null) {
+        // Adding is not idempotent: after a lost answer, look before sending it again. In the
+        // same form, whatever was changed since belongs to the row that add left behind.
+        val earlier = unconfirmedAdd?.takeIf { it.fromThisForm || it.isSameAs(input) }
+        if (earlier != null || !contactsRead || _uiState.value.contactListFailed) {
             val books = readContacts().getOrElse {
                 showEditorError(it.toApiError())
                 return
             }
-            earlier.findIn(books)?.let {
-                onContactAdded(it)
+            val row = earlier?.findIn(books)
+            if (earlier != null && row != null) {
+                unconfirmedAdd = earlier.copy(foundId = row.id, fromThisForm = true)
+                completeAdd(row, input)
                 return
             }
         }
-        val attempt = earlier ?: UnconfirmedAdd(
+        val attempt = UnconfirmedAdd(
             name = input.name,
             url = input.url,
             username = input.username,
@@ -322,6 +337,22 @@ class CalendarSyncViewModel @Inject constructor(
                     }
                 }
                 showEditorError(error)
+            }
+    }
+
+    /** Sends what the form holds now to the row an unanswered add left on the server. */
+    private suspend fun completeAdd(row: ContactSubscription, input: ContactSubscriptionInput) {
+        // An empty password would keep the stored one, and the form shows none.
+        val clears = input.password == null && row.hasPassword
+        contactSubscriptionRepository.update(
+            row.id,
+            input.copy(clearPassword = if (clears) true else null)
+        )
+            .onSuccess { onContactAdded(it) }
+            .onFailure { e ->
+                contactRevision++
+                readContacts()
+                showEditorError(e.toApiError())
             }
     }
 
@@ -389,6 +420,7 @@ class CalendarSyncViewModel @Inject constructor(
             _uiState.update { state ->
                 result.fold(
                     onSuccess = {
+                        contactsRead = true
                         state.copy(contactSubscriptions = it, contactListFailed = false)
                     },
                     onFailure = { state.copy(contactListFailed = true) }

@@ -2,6 +2,8 @@ package com.mycorrhizal.crm.feature.settings
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -18,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -50,6 +53,7 @@ private fun String.codePointSize(): Int = codePointCount(0, length)
  * One CardDAV address book (issue #3901): its sync health, password state and
  * the Edit / Sync now / Delete menu. Web parity: `ContactSyncSettings.tsx`.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ContactSubscriptionRow(
     subscription: ContactSubscription,
@@ -64,23 +68,27 @@ internal fun ContactSubscriptionRow(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(modifier = Modifier.weight(1f)) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(text = subscription.name, style = MaterialTheme.typography.bodyLarge)
+            // Wraps, so a long name moves the labels below it instead of squeezing them out.
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = subscription.name,
+                    style = MaterialTheme.typography.bodyLarge,
+                    modifier = Modifier.align(Alignment.CenterVertically)
+                )
                 if (!subscription.syncEnabled) {
                     Text(
                         text = stringResource(R.string.settings_calendar_sync_disabled),
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.align(Alignment.CenterVertically)
                     )
                 }
                 if (subscription.hasPassword) {
                     Text(
                         text = stringResource(R.string.settings_contact_sync_password_set),
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.align(Alignment.CenterVertically)
                     )
                 }
             }
@@ -141,7 +149,8 @@ internal fun ContactSubscriptionRow(
 /**
  * Add/edit form for a CardDAV address book (issue #3901). The typed password
  * lives only in this composition's `remember` state — never `rememberSaveable`,
- * never the view model state — so it is not restored after process death.
+ * never the view model state — so it is lost when the screen is recreated, and the form says so.
+ * The other fields are saved across recreation.
  * "Clear password" is offered only when the server says a password is stored;
  * turning it on empties and disables the password field so both are never sent.
  */
@@ -154,12 +163,17 @@ internal fun ContactSubscriptionEditorDialog(
 ) {
     val initial = editor.subscription
     val hasPassword = initial?.hasPassword ?: false
-    var name by remember(initial?.id) { mutableStateOf(initial?.name ?: "") }
-    var url by remember(initial?.id) { mutableStateOf(initial?.url ?: "") }
-    var username by remember(initial?.id) { mutableStateOf(initial?.username ?: "") }
+    var name by rememberSaveable(initial?.id) { mutableStateOf(initial?.name ?: "") }
+    var url by rememberSaveable(initial?.id) { mutableStateOf(initial?.url ?: "") }
+    var username by rememberSaveable(initial?.id) { mutableStateOf(initial?.username ?: "") }
     var password by remember(initial?.id) { mutableStateOf("") }
-    var clearPassword by remember(initial?.id) { mutableStateOf(false) }
-    var syncEnabled by remember(initial?.id) { mutableStateOf(initial?.syncEnabled ?: true) }
+    // Only that something was typed, never what: it survives when the password does not.
+    var passwordTyped by rememberSaveable(initial?.id) { mutableStateOf(false) }
+    val passwordLost = passwordTyped && password.isEmpty()
+    var clearPassword by rememberSaveable(initial?.id) { mutableStateOf(false) }
+    var syncEnabled by rememberSaveable(initial?.id) { mutableStateOf(initial?.syncEnabled ?: true) }
+    // The stored password can go while the form is open, and the switch with it.
+    val clearing = hasPassword && clearPassword
 
     val nameLabel = stringResource(R.string.settings_contact_sync_name)
     val urlLabel = stringResource(R.string.settings_contact_sync_url)
@@ -254,18 +268,29 @@ internal fun ContactSubscriptionEditorDialog(
                 )
                 ThemedOutlinedTextField(
                     value = password,
-                    onValueChange = { password = it },
+                    onValueChange = {
+                        password = it
+                        passwordTyped = it.isNotEmpty()
+                    },
                     label = { Text(passwordLabel) },
-                    enabled = !clearPassword,
+                    enabled = !clearing,
                     singleLine = true,
                     visualTransformation = PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                    supportingText = if (hasPassword || passwordTooLong) {
+                    supportingText = if (hasPassword || passwordLost || passwordTooLong) {
                         {
                             Column {
                                 if (hasPassword) {
                                     Text(
                                         stringResource(R.string.settings_contact_sync_password_keep)
+                                    )
+                                }
+                                if (passwordLost) {
+                                    Text(
+                                        text = stringResource(
+                                            R.string.settings_contact_sync_password_lost
+                                        ),
+                                        color = MaterialTheme.colorScheme.error
                                     )
                                 }
                                 if (passwordTooLong) {
@@ -283,7 +308,10 @@ internal fun ContactSubscriptionEditorDialog(
                         checked = clearPassword,
                         onCheckedChange = { checked ->
                             clearPassword = checked
-                            if (checked) password = ""
+                            if (checked) {
+                                password = ""
+                                passwordTyped = false
+                            }
                         }
                     )
                 }
@@ -313,7 +341,7 @@ internal fun ContactSubscriptionEditorDialog(
                             url = url,
                             username = username,
                             password = password,
-                            clearPassword = clearPassword,
+                            clearPassword = clearing,
                             syncEnabled = syncEnabled
                         )
                     )

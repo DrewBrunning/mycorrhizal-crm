@@ -973,6 +973,8 @@
     </plurals>
     <string name="settings_contact_sync_sync_now">Nu synchroniseren</string>
     <string name="settings_contact_sync_unconfirmed">%1$s: de server heeft deze synchronisatie niet bevestigd. Mogelijk loopt ze nog. Trek omlaag om te vernieuwen en controleer dit voordat je opnieuw synchroniseert.</string>
+    <string name="settings_contact_sync_password_lost">Het ingevoerde wachtwoord is niet bewaard. Voer het opnieuw in.</string>
+    <string name="settings_contact_sync_result_for">%1$s: %2$s</string>
     <string name="settings_contact_sync_add_title">Adresboek toevoegen</string>
     <string name="settings_contact_sync_edit_title">Adresboek bewerken</string>
     <string name="settings_contact_sync_name">Naam</string>

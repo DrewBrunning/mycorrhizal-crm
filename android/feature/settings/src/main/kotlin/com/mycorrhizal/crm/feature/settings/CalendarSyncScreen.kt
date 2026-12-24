@@ -270,17 +270,23 @@ internal fun CalendarSyncContent(
                             }
                             state.lastContactSyncResult?.let { result ->
                                 Text(
-                                    text = "${state.lastContactSyncName}: " + pluralStringResource(
-                                        R.plurals.settings_contact_sync_sync_success,
-                                        result.created,
-                                        result.created,
-                                        result.updated,
-                                        result.archived,
-                                        result.skipped
+                                    text = stringResource(
+                                        R.string.settings_contact_sync_result_for,
+                                        state.lastContactSyncName.orEmpty(),
+                                        pluralStringResource(
+                                            R.plurals.settings_contact_sync_sync_success,
+                                            result.created,
+                                            result.created,
+                                            result.updated,
+                                            result.archived,
+                                            result.skipped
+                                        )
                                     ),
                                     color = MaterialTheme.colorScheme.tertiary,
                                     style = MaterialTheme.typography.bodySmall,
-                                    modifier = Modifier.padding(top = 4.dp)
+                                    modifier = Modifier
+                                        .padding(top = 4.dp)
+                                        .semantics { liveRegion = LiveRegionMode.Polite }
                                 )
                             }
                         }

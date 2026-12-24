@@ -25,6 +25,7 @@ import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextClearance
@@ -878,6 +879,7 @@ class ContactSyncScreenTest {
         const val KEEP = "Leave empty to keep the stored password"
         const val INSECURE = "This address book uses an unencrypted http:// URL"
         const val OFFLINE = "Couldn't reach the server"
+        const val PASSWORD_LOST = "The password you typed was not kept"
     }
 
     // --- Lost answers, unknown lists and results --------------------------------------------------
@@ -920,5 +922,71 @@ class ContactSyncScreenTest {
         choose("Work", "Sync now")
 
         assertShown("Work: ")
+    }
+
+    @Test
+    fun `what was typed survives a recreated screen, and a lost password is pointed out`() {
+        val viewModel = FakeContactSyncServer().viewModel()
+        val restoration = StateRestorationTester(composeTestRule)
+        restoration.setContent {
+            MycorrhizalTheme { CalendarSyncScreen(onBack = {}, viewModel = viewModel) }
+        }
+        choose("Family", "Edit")
+        type(nameField, "Relatives")
+        type(urlField, "https://dav.example.com/relatives/")
+        type(usernameField, "sam")
+        type(passwordField, NEW_PASSWORD)
+        tap(switch(AUTO_SYNC))
+        assertNotShown(PASSWORD_LOST)
+
+        restoration.emulateSavedInstanceStateRestore()
+        composeTestRule.waitForIdle()
+
+        assertEquals("Relatives", nameField.typed())
+        assertEquals("https://dav.example.com/relatives/", urlField.typed())
+        assertEquals("sam", usernameField.typed())
+        switch(AUTO_SYNC).assertIsOff()
+        assertEquals("", passwordField.typed())
+        assertShown(PASSWORD_LOST)
+
+        type(passwordField, NEW_PASSWORD)
+        assertNotShown(PASSWORD_LOST)
+    }
+
+    @Test
+    fun `the password field works again after a lost Clear password answer`() {
+        val server = FakeContactSyncServer().apply { lostAnswer = noConnection() }
+        show(server)
+        choose("Family", "Edit")
+        tap(switch(CLEAR))
+
+        tap(save)
+
+        passwordField.assertIsEnabled()
+        type(passwordField, NEW_PASSWORD)
+        server.lostAnswer = null
+        tap(save)
+        assertEquals(NEW_PASSWORD, server.passwords[1])
+    }
+
+    @Test
+    fun `a long name leaves the labels visible`() {
+        show(
+            FakeContactSyncServer(
+                listOf(family().copy(name = "Family and friends from the old neighbourhood"))
+            )
+        )
+
+        composeTestRule.onNodeWithText("Password set").assertIsDisplayed()
+    }
+
+    @Test
+    fun `sync counts are announced`() {
+        show(FakeContactSyncServer())
+
+        choose("Family", "Sync now")
+
+        composeTestRule.onNode(hasText("Family: ", substring = true))
+            .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion))
     }
 }

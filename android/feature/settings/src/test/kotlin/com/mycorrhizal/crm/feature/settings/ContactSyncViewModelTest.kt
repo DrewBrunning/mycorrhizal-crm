@@ -794,4 +794,129 @@ class ContactSyncViewModelTest {
 
         assertNull(vm.state.lastContactSyncResult)
     }
+
+    // --- Saving again after a lost add ----------------------------------------------------------
+
+    private val typedOnce = ContactSubscriptionForm(
+        name = "Friends",
+        url = "https://dav.example.com/friends/",
+        username = "drew",
+        password = "fake-typo"
+    )
+
+    /** Adds [typedOnce]; the server stores it, but neither the answer nor the list arrives. */
+    private fun TestScope.lostAdd(server: FakeContactSyncServer): CalendarSyncViewModel {
+        val vm = opened(server)
+        server.lostAnswer = timeout()
+        server.listError = noConnection()
+        add(vm, typedOnce)
+        server.lostAnswer = null
+        server.listError = null
+        return vm
+    }
+
+    private fun TestScope.again(vm: CalendarSyncViewModel, form: ContactSubscriptionForm) {
+        vm.saveContact(form)
+        advanceUntilIdle()
+    }
+
+    private fun FakeContactSyncServer.assertOneFriendsBook() =
+        assertEquals(listOf(1, 2), books.map { it.id })
+
+    @Test
+    fun `a corrected password and switch are sent to the address book the lost add left`() = test {
+        val server = FakeContactSyncServer()
+        val vm = lostAdd(server)
+
+        again(vm, typedOnce.copy(password = NEW_PASSWORD, syncEnabled = false))
+
+        assertEquals(1, server.creates.size)
+        server.assertOneFriendsBook()
+        assertEquals(NEW_PASSWORD, server.passwords[2])
+        assertFalse(server.book(2).syncEnabled)
+        assertNull(vm.state.contactEditor)
+        assertFalse(vm.book(2).syncEnabled)
+    }
+
+    @Test
+    fun `a password removed before saving again is removed on the server`() = test {
+        val server = FakeContactSyncServer()
+        val vm = lostAdd(server)
+
+        again(vm, typedOnce.copy(password = ""))
+
+        server.assertOneFriendsBook()
+        assertNull(server.passwords[2])
+        assertNull(vm.state.contactEditor)
+    }
+
+    @Test
+    fun `renaming in the same form changes the address book the lost add left`() = test {
+        val server = FakeContactSyncServer()
+        val vm = lostAdd(server)
+
+        again(vm, typedOnce.copy(name = "Pals"))
+
+        server.assertOneFriendsBook()
+        assertEquals("Pals", server.book(2).name)
+        assertNull(vm.state.contactEditor)
+    }
+
+    @Test
+    fun `a refused or lost correction keeps the form open and adds nothing`() = test {
+        listOf(serverError(), timeout()).forEach { error ->
+            val server = FakeContactSyncServer()
+            val vm = lostAdd(server)
+            val corrected = typedOnce.copy(name = "Pals", password = NEW_PASSWORD)
+            if (error is ApiError.Timeout) server.lostAnswer = error else server.updateError = error
+
+            again(vm, corrected)
+
+            assertNotNull("not saved, and not said", vm.state.contactEditor?.error)
+            server.lostAnswer = null
+            server.updateError = null
+            again(vm, corrected)
+
+            assertEquals(1, server.creates.size)
+            server.assertOneFriendsBook()
+            assertEquals(NEW_PASSWORD, server.passwords[2])
+            assertNull(vm.state.contactEditor)
+        }
+    }
+
+    @Test
+    fun `a different address book added after closing the form is a new one`() = test {
+        val server = FakeContactSyncServer()
+        val vm = lostAdd(server)
+        vm.closeContactEditor()
+
+        add(vm, newBook.copy(name = "Club", url = "https://dav.example.com/club/"))
+
+        assertEquals(listOf("Family", "Friends", "Club"), server.books.map { it.name })
+    }
+
+    @Test
+    fun `an add is not sent while the list has never been read`() = test {
+        val server = FakeContactSyncServer().apply { listError = noConnection() }
+        val vm = opened(server)
+
+        add(vm, newBook)
+
+        assertEquals(emptyList<ContactSubscriptionInput>(), server.creates)
+        assertNotNull(vm.state.contactEditor?.error)
+    }
+
+    @Test
+    fun `an identical address book that was not read yet is not taken for the lost add`() = test {
+        val server = FakeContactSyncServer(listOf(work())).apply { listError = noConnection() }
+        val vm = opened(server)
+        server.listError = null
+        server.createError = noConnection()
+        val same = ContactSubscriptionForm(name = "Work", url = work().url, password = NEW_PASSWORD)
+
+        add(vm, same)
+
+        assertNotNull("reported as saved", vm.state.contactEditor?.error)
+        assertEquals(emptyList<Int>(), server.syncs)
+    }
 }

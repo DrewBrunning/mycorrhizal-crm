@@ -992,6 +992,8 @@
     </plurals>
     <string name="settings_contact_sync_sync_now">Jetzt synchronisieren</string>
     <string name="settings_contact_sync_unconfirmed">%1$s: Der Server hat diese Synchronisierung nicht bestätigt. Möglicherweise läuft sie noch. Ziehen Sie zum Aktualisieren nach unten und prüfen Sie das Ergebnis, bevor Sie erneut synchronisieren.</string>
+    <string name="settings_contact_sync_password_lost">Das eingegebene Passwort wurde nicht behalten. Geben Sie es erneut ein.</string>
+    <string name="settings_contact_sync_result_for">%1$s: %2$s</string>
     <string name="settings_contact_sync_add_title">Adressbuch hinzufügen</string>
     <string name="settings_contact_sync_edit_title">Adressbuch bearbeiten</string>
     <string name="settings_contact_sync_name">Name</string>

@@ -1074,6 +1074,8 @@
     </plurals>
     <string name="settings_contact_sync_sync_now">Sync now</string>
     <string name="settings_contact_sync_unconfirmed">%1$s: the server did not confirm this sync. It may still be running. Pull down to refresh and check before syncing again.</string>
+    <string name="settings_contact_sync_password_lost">The password you typed was not kept. Type it again.</string>
+    <string name="settings_contact_sync_result_for">%1$s: %2$s</string>
     <string name="settings_contact_sync_add_title">Add address book</string>
     <string name="settings_contact_sync_edit_title">Edit address book</string>
     <string name="settings_contact_sync_name">Name</string>

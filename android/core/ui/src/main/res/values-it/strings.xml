@@ -1018,6 +1018,8 @@
     </plurals>
     <string name="settings_contact_sync_sync_now">Sincronizza ora</string>
     <string name="settings_contact_sync_unconfirmed">%1$s: il server non ha confermato questa sincronizzazione. Potrebbe essere ancora in corso. Scorri verso il basso per aggiornare e controlla prima di sincronizzare di nuovo.</string>
+    <string name="settings_contact_sync_password_lost">La password digitata non è stata conservata. Digitala di nuovo.</string>
+    <string name="settings_contact_sync_result_for">%1$s: %2$s</string>
     <string name="settings_contact_sync_add_title">Aggiungi rubrica</string>
     <string name="settings_contact_sync_edit_title">Modifica rubrica</string>
     <string name="settings_contact_sync_name">Nome</string>
