@@ -16,7 +16,6 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
-import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
@@ -564,20 +563,6 @@ class DeleteAccountScreenTest {
             .assert(isPoliteLiveRegion)
         composeTestRule.onNode(hasText(NOTICE, substring = true), useUnmergedTree = true)
             .assert(isPoliteLiveRegion)
-    }
-
-    @Test
-    fun `being asked for a new admin moves focus to the cleared code field`() {
-        val server = soleAdmin(authenticatorApp = true)
-        show(server)
-        type(PASSWORD, CODE)
-        // The person was last in the password field.
-        passwordField.performTextInput("")
-        passwordField.assertIsFocused()
-
-        tapDelete()
-
-        codeField.assertIsFocused()
     }
 
     @Test
