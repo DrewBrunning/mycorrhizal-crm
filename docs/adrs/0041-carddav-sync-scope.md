@@ -95,7 +95,10 @@ and are handled by derived warnings, not rejected.
 `docs/breaking-change-policy.md`; `api-contract-change` skill: OpenAPI, reason codes, contract tests). The `GET`
 response carries `mode`, `circle_ids`, `default_circle_id`, `updated_at`, `in_scope_count`, `total_count` and a
 `warnings` array (decision 3). `POST /api/v1/users/me/carddav-sync-scope/preview` takes a proposed scope and returns
-the counts without persisting, so the UI can show "N contacts will be removed from your phone" before the user saves.
+`in_scope_count`, `total_count`, `removed_count` (live contacts in the stored scope and not in the proposed one),
+and derived warnings without persisting, so the UI can show "N contacts will be removed from your phone" before the
+user saves. `removed_count` is computed in one query from the stored scope predicate and the negated proposed
+predicate; it returns only a number, never names or ids.
 The `PUT` is last-writer-wins on the caller's own settings, like the other per-user configuration rows (the
 `reasonIntegration` class in `backend/routes/conditional_write_matrix_test.go`); it needs no `If-Match`.
 

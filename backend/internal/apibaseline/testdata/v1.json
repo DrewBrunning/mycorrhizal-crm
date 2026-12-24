@@ -14048,6 +14048,11 @@
           ]
         },
         {
+          "name": "removed_count",
+          "type": "integer",
+          "required": true
+        },
+        {
           "name": "total_count",
           "type": "integer",
           "required": true

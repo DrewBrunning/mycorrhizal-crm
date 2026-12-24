@@ -1,7 +1,9 @@
 package services
 
 import (
+	"fmt"
 	"sort"
+	"strings"
 	"testing"
 
 	apperrors "mycorrhizal/errors"
@@ -367,4 +369,258 @@ func TestCardDAVSyncScopeCounts_MatchesCardDAVListing(t *testing.T) {
 			assert.Equal(t, listing(f), in, "mode %s", mode)
 		}
 	})
+}
+
+// TC2: contacts present in both circles are not removed.
+func TestCardDAVSyncScopeRemovedCount_SharedContacts(t *testing.T) {
+	db := dbtest.New(t)
+	owner := models.User{Username: "removed-shared", Password: "password123!A", Email: "removed-shared@example.com"}
+	require.NoError(t, db.Create(&owner).Error)
+	family := models.Circle{UserID: owner.ID, Name: "Family"}
+	work := models.Circle{UserID: owner.ID, Name: "Work"}
+	require.NoError(t, db.Create(&family).Error)
+	require.NoError(t, db.Create(&work).Error)
+	for i := 0; i < 12; i++ {
+		c := models.Contact{UserID: owner.ID, Firstname: fmt.Sprintf("shared-%d", i)}
+		require.NoError(t, db.Create(&c).Error)
+		require.NoError(t, db.Create(&models.CircleMember{CircleID: family.ID, UserID: owner.ID, MemberVCardUID: c.VCardUID}).Error)
+		if i < 5 {
+			require.NoError(t, db.Create(&models.CircleMember{CircleID: work.ID, UserID: owner.ID, MemberVCardUID: c.VCardUID}).Error)
+		}
+	}
+	_, err := ReplaceCardDAVSyncScope(db, owner.ID, CardDAVSyncScopeSelection{
+		Mode: models.CardDAVSyncScopeModeInclude, CircleIDs: []string{family.ID}, DefaultCircleID: &family.ID,
+	})
+	require.NoError(t, err)
+
+	removed, err := CardDAVSyncScopeRemovedCount(db, owner.ID, CardDAVSyncScopeSelection{
+		Mode: models.CardDAVSyncScopeModeInclude, CircleIDs: []string{work.ID}, DefaultCircleID: &work.ID,
+	})
+	require.NoError(t, err)
+	assert.Equal(t, 7, removed)
+}
+
+// TC3: widening the scope removes nothing.
+func TestCardDAVSyncScopeRemovedCount_WideningRemovesNothing(t *testing.T) {
+	f := newScopeFixture(t)
+	_, err := ReplaceCardDAVSyncScope(f.db, f.owner.ID, CardDAVSyncScopeSelection{
+		Mode: models.CardDAVSyncScopeModeInclude, CircleIDs: []string{f.a.ID}, DefaultCircleID: &f.a.ID,
+	})
+	require.NoError(t, err)
+
+	for name, proposed := range map[string]CardDAVSyncScopeSelection{
+		"include two circles": {
+			Mode: models.CardDAVSyncScopeModeInclude, CircleIDs: []string{f.a.ID, f.b.ID}, DefaultCircleID: &f.a.ID,
+		},
+		"all": {Mode: models.CardDAVSyncScopeModeAll},
+	} {
+		t.Run(name, func(t *testing.T) {
+			removed, err := CardDAVSyncScopeRemovedCount(f.db, f.owner.ID, proposed)
+			require.NoError(t, err)
+			assert.Zero(t, removed)
+		})
+	}
+}
+
+// TC5: for every stored/proposed mode pair, removed_count equals the contacts
+// the CardDAV read path serves before saving and no longer serves after.
+func TestCardDAVSyncScopeRemovedCount_EveryModeTransition(t *testing.T) {
+	f := newScopeFixture(t)
+	selections := map[string]CardDAVSyncScopeSelection{
+		"all": {Mode: models.CardDAVSyncScopeModeAll},
+		"include": {
+			Mode: models.CardDAVSyncScopeModeInclude, CircleIDs: []string{f.a.ID}, DefaultCircleID: &f.a.ID,
+		},
+		"exclude": {
+			Mode: models.CardDAVSyncScopeModeExclude, CircleIDs: []string{f.a.ID},
+		},
+	}
+	listingUIDs := func() map[string]bool {
+		var uids []string
+		require.NoError(t, ApplyCardDAVSyncScope(
+			f.db.Model(&models.Contact{}).Where("user_id = ?", f.owner.ID),
+		).Pluck("vcard_uid", &uids).Error)
+		out := make(map[string]bool, len(uids))
+		for _, uid := range uids {
+			out[uid] = true
+		}
+		return out
+	}
+
+	for storedName, stored := range selections {
+		for proposedName, proposed := range selections {
+			t.Run(storedName+" to "+proposedName, func(t *testing.T) {
+				_, err := ReplaceCardDAVSyncScope(f.db, f.owner.ID, stored)
+				require.NoError(t, err)
+				removed, err := CardDAVSyncScopeRemovedCount(f.db, f.owner.ID, proposed)
+				require.NoError(t, err)
+
+				before := listingUIDs()
+				_, err = ReplaceCardDAVSyncScope(f.db, f.owner.ID, proposed)
+				require.NoError(t, err)
+				after := listingUIDs()
+
+				expected := 0
+				for uid := range before {
+					if !after[uid] {
+						expected++
+					}
+				}
+				assert.Equal(t, expected, removed)
+			})
+		}
+	}
+}
+
+// TC6: previewing the stored scope removes nothing.
+func TestCardDAVSyncScopeRemovedCount_UnchangedScope(t *testing.T) {
+	f := newScopeFixture(t)
+	sel := CardDAVSyncScopeSelection{
+		Mode: models.CardDAVSyncScopeModeInclude, CircleIDs: []string{f.a.ID}, DefaultCircleID: &f.a.ID,
+	}
+	_, err := ReplaceCardDAVSyncScope(f.db, f.owner.ID, sel)
+	require.NoError(t, err)
+
+	removed, err := CardDAVSyncScopeRemovedCount(f.db, f.owner.ID, sel)
+	require.NoError(t, err)
+	assert.Zero(t, removed)
+}
+
+// TC7: a soft-deleted contact is not counted.
+func TestCardDAVSyncScopeRemovedCount_ExcludesDeletedContacts(t *testing.T) {
+	f := newScopeFixture(t)
+	deleted := models.Contact{UserID: f.owner.ID, Firstname: "Deleted"}
+	require.NoError(t, f.db.Create(&deleted).Error)
+	require.NoError(t, f.db.Create(&models.CircleMember{
+		CircleID: f.a.ID, UserID: f.owner.ID, MemberVCardUID: deleted.VCardUID,
+	}).Error)
+	require.NoError(t, f.db.Delete(&deleted).Error)
+
+	_, err := ReplaceCardDAVSyncScope(f.db, f.owner.ID, CardDAVSyncScopeSelection{
+		Mode: models.CardDAVSyncScopeModeInclude, CircleIDs: []string{f.a.ID}, DefaultCircleID: &f.a.ID,
+	})
+	require.NoError(t, err)
+	removed, err := CardDAVSyncScopeRemovedCount(f.db, f.owner.ID, CardDAVSyncScopeSelection{
+		Mode: models.CardDAVSyncScopeModeInclude, CircleIDs: []string{f.b.ID}, DefaultCircleID: &f.b.ID,
+	})
+	require.NoError(t, err)
+	assert.Equal(t, 1, removed, "only live c1 leaves; deleted contacts are excluded")
+}
+
+func TestCardDAVSyncScopeRemovedCount_Errors(t *testing.T) {
+	f := newScopeFixture(t)
+	dbtest.HideTable(t, f.db, "carddav_sync_scope_circles")
+
+	_, err := CardDAVSyncScopeRemovedCount(f.db, f.owner.ID, CardDAVSyncScopeSelection{Mode: models.CardDAVSyncScopeModeAll})
+	require.Error(t, err)
+}
+
+// The stored-scope membership subquery must look rows up by
+// (circle_id, member_vcard_uid). Driven by idx_circle_members_user_id it reads
+// every one of the user's memberships once per contact, which is quadratic in
+// the number of contacts (PR #4012 review). The plan is checked for the SQL the
+// services actually run, so no wall-clock timing is involved.
+func TestCardDAVSyncScope_MembershipLookupDoesNotScanByUser(t *testing.T) {
+	f := newScopeFixture(t)
+
+	type statement struct {
+		sql  string
+		vars []any
+	}
+	var captured []statement
+	require.NoError(t, f.db.Callback().Query().After("gorm:query").Register("test:capture_scope_sql", func(tx *gorm.DB) {
+		if sql := tx.Statement.SQL.String(); strings.Contains(sql, "circle_members") {
+			captured = append(captured, statement{sql: sql, vars: append([]any{}, tx.Statement.Vars...)})
+		}
+	}))
+
+	queries := map[string]func() error{
+		"listing": func() error {
+			var contacts []models.Contact
+			return ApplyCardDAVSyncScope(f.db.Where("user_id = ?", f.owner.ID)).Find(&contacts).Error
+		},
+		"single contact": func() error {
+			_, err := ContactInCardDAVSyncScope(f.db, f.owner.ID, f.c1)
+			return err
+		},
+		"preview counts": func() error {
+			_, _, err := CardDAVSyncScopeCounts(f.db, f.owner.ID, CardDAVSyncScopeSelection{
+				Mode: models.CardDAVSyncScopeModeInclude, CircleIDs: []string{f.b.ID},
+			})
+			return err
+		},
+		"removed count": func() error {
+			_, err := CardDAVSyncScopeRemovedCount(f.db, f.owner.ID, CardDAVSyncScopeSelection{
+				Mode: models.CardDAVSyncScopeModeExclude, CircleIDs: []string{f.b.ID},
+			})
+			return err
+		},
+	}
+
+	for name, run := range queries {
+		t.Run(name, func(t *testing.T) {
+			captured = nil
+			require.NoError(t, run())
+			require.Len(t, captured, 1)
+
+			var plan []struct {
+				Detail string `gorm:"column:detail"`
+			}
+			require.NoError(t, f.db.Raw("EXPLAIN QUERY PLAN "+captured[0].sql, captured[0].vars...).Scan(&plan).Error)
+			var details []string
+			for _, row := range plan {
+				details = append(details, row.Detail)
+			}
+			joined := strings.Join(details, "\n")
+			require.Contains(t, joined, "SEARCH cm ", "the membership lookup is in the plan")
+			assert.NotContains(t, joined, "idx_circle_members_user_id")
+		})
+	}
+}
+
+// Every mode returns exactly these contacts, both from the CardDAV listing and
+// from the single-contact check. Rows naming the owner's contact from another
+// user's side (their membership, or their circle) never count.
+func TestCardDAVSyncScope_ModeResults(t *testing.T) {
+	f := newScopeFixture(t)
+	var theirs models.Circle
+	require.NoError(t, f.db.Where("user_id = ?", f.other.ID).First(&theirs).Error)
+	require.NoError(t, f.db.Create(&models.CircleMember{CircleID: theirs.ID, UserID: f.other.ID, MemberVCardUID: f.c3.VCardUID}).Error)
+	require.NoError(t, f.db.Create(&models.CircleMember{CircleID: f.a.ID, UserID: f.other.ID, MemberVCardUID: f.c3.VCardUID}).Error)
+
+	cases := []struct {
+		name    string
+		mode    string
+		circles []string
+		want    []uint
+	}{
+		{"all", models.CardDAVSyncScopeModeAll, nil, []uint{f.c1.ID, f.c2.ID, f.c3.ID}},
+		{"include A", models.CardDAVSyncScopeModeInclude, []string{f.a.ID}, []uint{f.c1.ID, f.c2.ID}},
+		{"include B", models.CardDAVSyncScopeModeInclude, []string{f.b.ID}, []uint{f.c2.ID}},
+		{"include A and B", models.CardDAVSyncScopeModeInclude, []string{f.a.ID, f.b.ID}, []uint{f.c1.ID, f.c2.ID}},
+		{"exclude A", models.CardDAVSyncScopeModeExclude, []string{f.a.ID}, []uint{f.c3.ID}},
+		{"exclude B", models.CardDAVSyncScopeModeExclude, []string{f.b.ID}, []uint{f.c1.ID, f.c3.ID}},
+		{"exclude A and B", models.CardDAVSyncScopeModeExclude, []string{f.a.ID, f.b.ID}, []uint{f.c3.ID}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := ReplaceCardDAVSyncScope(f.db, f.owner.ID, CardDAVSyncScopeSelection{Mode: tc.mode, CircleIDs: tc.circles})
+			require.NoError(t, err)
+
+			var listed []uint
+			require.NoError(t, ApplyCardDAVSyncScope(f.db.Model(&models.Contact{}).Where("user_id = ?", f.owner.ID)).
+				Order("id").Pluck("id", &listed).Error)
+			assert.Equal(t, tc.want, listed)
+
+			var single []uint
+			for _, c := range []models.Contact{f.c1, f.c2, f.c3} {
+				in, err := ContactInCardDAVSyncScope(f.db, f.owner.ID, c)
+				require.NoError(t, err)
+				if in {
+					single = append(single, c.ID)
+				}
+			}
+			assert.Equal(t, tc.want, single)
+		})
+	}
 }
