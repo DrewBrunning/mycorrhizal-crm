@@ -32,8 +32,8 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-@RunWith(RobolectricTestRunner::class)
 // Tall viewport so every lazy row below the filter bar is composed and measurable.
+@RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "w411dp-h4000dp")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class AssistantActivityScreenTest {

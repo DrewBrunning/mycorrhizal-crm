@@ -225,8 +225,8 @@ sealed interface ContactListEvent {
     data object ForceLogout : ContactListEvent
 }
 
-@HiltViewModel
 // The default `SavedStateHandle()` is for callers/tests without a deep link; Hilt always supplies one.
+@HiltViewModel
 @SuppressLint("VisibleForTests")
 class ContactListViewModel @Inject constructor(
     private val contactRepository: ContactRepository,
