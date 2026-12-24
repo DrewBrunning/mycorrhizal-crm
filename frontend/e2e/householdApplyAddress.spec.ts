@@ -4,6 +4,7 @@ import {
   createTestContact,
   deleteTestContact,
   expect,
+  MIN_TOUCH_TARGET_BOX_PX,
   test,
   uniqueToken,
   waitForLoading,
@@ -199,15 +200,15 @@ test.describe('Apply address to members dialog', () => {
           for (const button of await dialog.locator('button').all()) {
             const box = await button.boundingBox();
             expect(box, 'button has a box').not.toBeNull();
-            expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
-            expect(box?.width ?? 0).toBeGreaterThanOrEqual(44);
+            expect(box?.height ?? 0).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_BOX_PX);
+            expect(box?.width ?? 0).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_BOX_PX);
             expect(box?.x ?? -1).toBeGreaterThanOrEqual(0);
             expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(viewport.width + 0.5);
           }
           for (const label of await dialog.locator('label').all()) {
             const box = await label.boundingBox();
             expect(box, 'labelled control row has a box').not.toBeNull();
-            expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+            expect(box?.height ?? 0).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_BOX_PX);
           }
         } finally {
           await cleanupHousehold(page, seeded);

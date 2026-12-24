@@ -1,5 +1,12 @@
 import type { Page } from '@playwright/test';
-import { createTestContact, deleteTestContact, expect, test, uniqueToken } from './fixtures';
+import {
+  createTestContact,
+  deleteTestContact,
+  expect,
+  MIN_TOUCH_TARGET_BOX_PX,
+  test,
+  uniqueToken,
+} from './fixtures';
 import { API_BASE_URL } from './global-setup';
 
 // T32: Network, Settings and User Management were found broken at phone widths
@@ -138,7 +145,10 @@ test.describe('Mobile layout: page headers wrap in every locale (#1785)', () => 
             .locator('button')
             .all()) {
             const box = await button.boundingBox();
-            if (box) expect(box.height, 'header action height').toBeGreaterThanOrEqual(44);
+            if (box)
+              expect(box.height, 'header action height').toBeGreaterThanOrEqual(
+                MIN_TOUCH_TARGET_BOX_PX,
+              );
           }
           // ...and so are icon buttons beside the title (the Activities/Notes info button).
           for (const iconButton of await page
@@ -147,8 +157,12 @@ test.describe('Mobile layout: page headers wrap in every locale (#1785)', () => 
             .all()) {
             const box = await iconButton.boundingBox();
             if (box) {
-              expect(box.height, 'header icon button height').toBeGreaterThanOrEqual(44);
-              expect(box.width, 'header icon button width').toBeGreaterThanOrEqual(44);
+              expect(box.height, 'header icon button height').toBeGreaterThanOrEqual(
+                MIN_TOUCH_TARGET_BOX_PX,
+              );
+              expect(box.width, 'header icon button width').toBeGreaterThanOrEqual(
+                MIN_TOUCH_TARGET_BOX_PX,
+              );
             }
           }
         });

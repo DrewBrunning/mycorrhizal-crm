@@ -1,5 +1,11 @@
 import type { Page } from '@playwright/test';
-import { assertNoBlockingA11yViolations, expect, test, waitForLoading } from './fixtures';
+import {
+  assertNoBlockingA11yViolations,
+  expect,
+  MIN_TOUCH_TARGET_BOX_PX,
+  test,
+  waitForLoading,
+} from './fixtures';
 
 // #3845 (ADR 0050): Circles, Tags and Households share one Groups switcher.
 // /circles keeps ?tab= for Tags, /households stays its own route, and the
@@ -86,8 +92,8 @@ test.describe('375px Groups switcher', () => {
       for (let i = 0; i < 3; i += 1) {
         const box = await links.nth(i).boundingBox();
         expect(box, `switcher target ${i} has no box`).not.toBeNull();
-        expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
-        expect(box?.width ?? 0).toBeGreaterThanOrEqual(44);
+        expect(box?.height ?? 0).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_BOX_PX);
+        expect(box?.width ?? 0).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_BOX_PX);
         expect(box?.x ?? -1).toBeGreaterThanOrEqual(0);
         expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(375.5);
       }

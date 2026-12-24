@@ -21,6 +21,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { type Browser, request } from '@playwright/test';
 import { API_BASE_URL, APP_ORIGIN, seedSampleContacts, TEST_USER } from './global-setup';
+import { dismissPasskeyOffer } from './passkeyOffer';
 
 /** Storage state the `setup` project writes for the shared (admin) `testuser`. */
 export const SHARED_STORAGE_STATE = 'playwright/.auth/user.json';
@@ -137,6 +138,11 @@ export async function provisionWorkerUser(
   const storageStatePath = path.join(stateDir, `${creds.username}.json`);
   try {
     const page = await context.newPage();
+    // This context bypasses the `page` fixture, so install the same
+    // post-sign-in passkey-offer handler here: the password sign-in queues the
+    // one-time offer, and its modal can aria-hide the dashboard heading before
+    // the wait below observes it (#3958).
+    await dismissPasskeyOffer(page);
     await page.goto('/');
     await page.getByLabel(/username or email/i).fill(creds.username);
     await page.getByLabel(/password/i).fill(creds.password);

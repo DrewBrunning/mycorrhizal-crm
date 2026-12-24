@@ -1,5 +1,11 @@
 import type { Page } from '@playwright/test';
-import { assertNoBlockingA11yViolations, expect, test, waitForLoading } from './fixtures';
+import {
+  assertNoBlockingA11yViolations,
+  expect,
+  MIN_TOUCH_TARGET_BOX_PX,
+  test,
+  waitForLoading,
+} from './fixtures';
 
 // #3844 (ADR 0050): Contacts, Network and Map are three views of the same
 // contacts. The switcher is rendered on all three routes, the routes and drawer
@@ -90,8 +96,8 @@ test.describe('375px Contacts view switcher', () => {
       for (let i = 0; i < 3; i += 1) {
         const box = await links.nth(i).boundingBox();
         expect(box, `switcher target ${i} has no box`).not.toBeNull();
-        expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
-        expect(box?.width ?? 0).toBeGreaterThanOrEqual(44);
+        expect(box?.height ?? 0).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_BOX_PX);
+        expect(box?.width ?? 0).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_BOX_PX);
         expect(box?.x ?? -1).toBeGreaterThanOrEqual(0);
         expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(375.5);
       }

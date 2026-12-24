@@ -14,6 +14,7 @@ import {
   deleteTestContact,
   expect,
   LOGGED_OUT,
+  MIN_TOUCH_TARGET_BOX_PX,
   SKIP_A11Y_SCAN,
   skipsColorContrast,
   test,
@@ -348,7 +349,7 @@ test.describe('contact detail back link (#3290)', {
       await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
 
       const box = await back.boundingBox();
-      expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+      expect(box?.height ?? 0).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_BOX_PX);
 
       await back.focus();
       await expect(back).toBeFocused();
