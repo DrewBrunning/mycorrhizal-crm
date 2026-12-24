@@ -326,7 +326,7 @@ jobs:
       # release on a manual recovery run) have no gh-CLI equivalent; replacing
       # it would change release behavior.
       - name: Create GitHub Release # zizmor: ignore[superfluous-actions]
-        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
+        uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3.0.6
         with:
           tag_name: ${{ env.RELEASE_TAG }}
           append_body: true
@@ -489,7 +489,7 @@ jobs:
           persist-credentials: false
 
       - name: Validate Gradle wrapper
-        uses: gradle/actions/wrapper-validation@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        uses: gradle/actions/wrapper-validation@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
 
       - name: Set up JDK
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
@@ -511,7 +511,7 @@ jobs:
           cache: false
 
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
         # zizmor cache-poisoning (issue #358): this job builds the release APK
         # from a tagged commit and the resulting artifact is published, so no
         # cached build state from earlier (PR/other-trigger) runs is restored
@@ -686,7 +686,7 @@ jobs:
       # leaving whatever create-release wrote untouched. Same pinned action
       # as the create step, for symmetry with its append_body recovery path.
       - name: Attach APK to GitHub Release # zizmor: ignore[superfluous-actions]
-        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
+        uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3.0.6
         with:
           tag_name: ${{ env.RELEASE_TAG }}
           files: android/app/build/outputs/apk/obtainium/release/*.apk
@@ -838,7 +838,7 @@ jobs:
       # The AAB is uploaded by the manual Play Console flow, but it belongs on
       # the Release so the artifact for a tag is complete and auditable.
       - name: Attach Play AAB to GitHub Release # zizmor: ignore[superfluous-actions]
-        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
+        uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3.0.6
         with:
           tag_name: ${{ env.RELEASE_TAG }}
           files: ${{ steps.play-aab.outputs.path }}
@@ -1320,7 +1320,7 @@ jobs:
       # scan step failed -- otherwise a red gate shows only "exit code 1".
       - name: Upload Trivy scan results to GitHub Security tab
         if: ${{ always() && hashFiles('trivy-results.sarif') != '' }}
-        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           sarif_file: 'trivy-results.sarif'
 
