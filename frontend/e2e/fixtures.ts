@@ -27,6 +27,7 @@ import {
   inputContrastFailures,
   measureInputTextContrast,
 } from './inputContrast';
+import { dismissPasskeyOffer } from './passkeyOffer';
 import {
   deleteAccountAsAdmin,
   isSettingsMutation,
@@ -36,8 +37,19 @@ import {
 } from './workerUser';
 
 export { expect } from '@playwright/test';
+export { dismissPasskeyOffer } from './passkeyOffer';
 
 export const LOGGED_OUT = { cookies: [], origins: [] };
+
+/**
+ * Comparison floor for WCAG 2.5.5 / Material 44px touch-target assertions on
+ * Playwright boundingBox()/getBoundingClientRect(). Firefox can report a CSS
+ * min-height of exactly 44px as 43.99999237060547 (subpixel/float rounding),
+ * which failed the nightly Firefox suite on a compliant target (#3958). The
+ * 0.01px slack absorbs that float error only: 44px is still the requirement,
+ * and a target that renders any visibly smaller fails.
+ */
+export const MIN_TOUCH_TARGET_BOX_PX = 43.99;
 
 // ---------------------------------------------------------------------------
 // Automatic accessibility gate (issue #259). accessibility.spec.ts (#195)
@@ -517,28 +529,6 @@ export const authTest = base.extend<
     }
   },
 });
-
-/** The post-sign-in passkey offer dialog (see the `page` fixture below). */
-export function passkeyOffer(page: Page): Locator {
-  return page.getByRole('dialog', { name: 'Sign in faster with a passkey?' });
-}
-
-/**
- * Answers "Not now" to the one-time post-sign-in passkey offer
- * (PasskeyEnrollmentOffer) whenever it opens. It appears only after an async
- * passkey lookup, so it can land after the dashboard has rendered and block
- * whatever the page does next.
- *
- * The `page` fixture installs this for every test. A spec that builds its own
- * context with `browser.newContext()` bypasses the fixture, so it must call
- * this itself. A spec that exercises the offer itself calls
- * `page.removeLocatorHandler(passkeyOffer(page))` first.
- */
-export async function dismissPasskeyOffer(page: Page): Promise<void> {
-  await page.addLocatorHandler(passkeyOffer(page), async (dialog) => {
-    await dialog.getByRole('button', { name: 'Not now' }).click();
-  });
-}
 
 export const test = authTest.extend<{ page: Page }>({
   page: async ({ page }, use, testInfo) => {

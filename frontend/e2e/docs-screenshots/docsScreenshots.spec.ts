@@ -1,5 +1,6 @@
 import * as path from 'node:path';
 import { expect, type Page, test } from '@playwright/test';
+import { dismissPasskeyOffer } from '../passkeyOffer';
 
 /**
  * Generates the screenshots the user documentation embeds
@@ -26,6 +27,7 @@ const username = process.env.DOCS_USERNAME;
 const password = process.env.DOCS_PASSWORD;
 
 async function login(page: Page) {
+  await dismissPasskeyOffer(page);
   await page.goto('/');
   await page.getByLabel(/username or email/i).fill(username as string);
   await page.getByLabel(/password/i).fill(password as string);
