@@ -28,8 +28,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -85,13 +83,8 @@ fun DeleteAccountScreen(
             currentOnBack.value()
         }
     }
-    val codeFocus = remember { FocusRequester() }
     LaunchedEffect(state.codeResetKey) {
-        if (state.codeResetKey > 0) {
-            code = ""
-            // After the 409, go to the field that now needs a new code, as web does.
-            if (state.codeUsed && state.error == null) codeFocus.requestFocus()
-        }
+        if (state.codeResetKey > 0) code = ""
     }
     BackHandler(enabled = state.isDeleting) { }
 
@@ -149,12 +142,8 @@ fun DeleteAccountScreen(
                     },
                     singleLine = true,
                     enabled = editable,
-                    // Focus after the 409 must not raise the keyboard over the admin list.
-                    keyboardOptions = KeyboardOptions(
-                        keyboardType = KeyboardType.Ascii,
-                        showKeyboardOnFocus = !state.codeUsed
-                    ),
-                    modifier = Modifier.fillMaxWidth().focusRequester(codeFocus)
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
+                    modifier = Modifier.fillMaxWidth()
                 )
             }
             if (state.candidates.isNotEmpty()) {
