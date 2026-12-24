@@ -879,4 +879,46 @@ class ContactSyncScreenTest {
         const val INSECURE = "This address book uses an unencrypted http:// URL"
         const val OFFLINE = "Couldn't reach the server"
     }
+
+    // --- Lost answers, unknown lists and results --------------------------------------------------
+
+    @Test
+    fun `address books that failed to load stay unknown after the error is gone`() {
+        val vm = show(FakeContactSyncServer().apply { listError = noConnection() })
+        composeTestRule.runOnIdle { vm.onErrorShown() }
+        composeTestRule.waitForIdle()
+
+        assertNotShown("No address books connected yet.")
+    }
+
+    @Test
+    fun `Edit, Sync now and Delete are disabled while the row is being deleted`() {
+        val server = FakeContactSyncServer(listOf(family(), work()))
+        server.deleteGate = CompletableDeferred()
+        show(server)
+        choose("Family", "Delete")
+        tap(button("Delete"))
+
+        openMenu("Family")
+
+        listOf("Edit", "Sync now", "Delete").forEach { button(it).assertIsNotEnabled() }
+    }
+
+    @Test
+    fun `a sync that timed out is not reported as a plain failure`() {
+        show(FakeContactSyncServer().apply { syncError = FakeContactSyncServer.timeout() })
+
+        choose("Family", "Sync now")
+
+        assertShown("Family: the server did not confirm this sync. It may still be running")
+    }
+
+    @Test
+    fun `sync counts name the address book they belong to`() {
+        show(FakeContactSyncServer(listOf(family(), work())))
+
+        choose("Work", "Sync now")
+
+        assertShown("Work: ")
+    }
 }

@@ -1017,6 +1017,7 @@
         <item quantity="other">Sincronización completada: %1$d creados, %2$d actualizados, %3$d archivados, %4$d sin cambios.</item>
     </plurals>
     <string name="settings_contact_sync_sync_now">Sincronizar ahora</string>
+    <string name="settings_contact_sync_unconfirmed">%1$s: el servidor no confirmó esta sincronización. Puede que siga en curso. Desliza hacia abajo para actualizar y compruébalo antes de volver a sincronizar.</string>
     <string name="settings_contact_sync_add_title">Añadir libreta de direcciones</string>
     <string name="settings_contact_sync_edit_title">Editar libreta de direcciones</string>
     <string name="settings_contact_sync_name">Nombre</string>

@@ -51,6 +51,9 @@ internal class FakeContactSyncServer(
     var deleteError: ApiError? = null
     var syncError: ApiError? = null
 
+    /** While set, a write is carried out but its answer never arrives. */
+    var lostAnswer: ApiError? = null
+
     /** While set, a call waits for it after it is recorded and before it does anything. */
     var listGate: CompletableDeferred<Unit>? = null
     var saveGate: CompletableDeferred<Unit>? = null
@@ -74,14 +77,17 @@ internal class FakeContactSyncServer(
 
     override suspend fun list(): Result<List<ContactSubscription>> {
         lists++
+        // The server reads at once; only the answer is held back.
+        val read = books
+        val error = listError
         listGate?.await()
-        return answer(listError) { books }
+        return answer(error) { read }
     }
 
     override suspend fun create(input: ContactSubscriptionInput): Result<ContactSubscription> {
         creates += input
         saveGate?.await()
-        return answer(createError ?: refusal(input)) {
+        return written(createError ?: refusal(input)) {
             val id = (books.maxOfOrNull { it.id } ?: 0) + 1
             input.password?.takeIf { it.isNotEmpty() }?.let { passwords[id] = it }
             store(
@@ -102,7 +108,7 @@ internal class FakeContactSyncServer(
     ): Result<ContactSubscription> {
         updates += Update(id, input)
         saveGate?.await()
-        return answer(updateError ?: missing(id) ?: refusal(input) ?: movesPassword(id, input)) {
+        return written(updateError ?: missing(id) ?: refusal(input) ?: movesPassword(id, input)) {
             val password = input.password.orEmpty()
             if (input.clearPassword == true) {
                 passwords -= id
@@ -124,7 +130,7 @@ internal class FakeContactSyncServer(
     override suspend fun delete(id: Int): Result<Unit> {
         deletes += id
         deleteGate?.await()
-        return answer(deleteError ?: missing(id)) { deleteElsewhere(id) }
+        return written(deleteError ?: missing(id)) { deleteElsewhere(id) }
     }
 
     /** A sync that fails is recorded in the address book, like a good one. */
@@ -192,6 +198,12 @@ internal class FakeContactSyncServer(
     }
 
     private fun origin(url: String) = URI(url).run { Triple(scheme.lowercase(), host, port) }
+
+    private fun <T> written(error: ApiError?, write: () -> T): Result<T> {
+        val result = answer(error, write)
+        val lost = lostAnswer
+        return if (result.isSuccess && lost != null) Result.failure(lost) else result
+    }
 
     private fun <T> answer(error: ApiError?, value: () -> T): Result<T> =
         if (error != null) Result.failure(error) else Result.success(value())

@@ -991,6 +991,7 @@
         <item quantity="other">Synchronisierung abgeschlossen: %1$d erstellt, %2$d aktualisiert, %3$d archiviert, %4$d unverändert.</item>
     </plurals>
     <string name="settings_contact_sync_sync_now">Jetzt synchronisieren</string>
+    <string name="settings_contact_sync_unconfirmed">%1$s: Der Server hat diese Synchronisierung nicht bestätigt. Möglicherweise läuft sie noch. Ziehen Sie zum Aktualisieren nach unten und prüfen Sie das Ergebnis, bevor Sie erneut synchronisieren.</string>
     <string name="settings_contact_sync_add_title">Adressbuch hinzufügen</string>
     <string name="settings_contact_sync_edit_title">Adressbuch bearbeiten</string>
     <string name="settings_contact_sync_name">Name</string>

@@ -1073,6 +1073,7 @@
         <item quantity="other">Sync complete: %1$d created, %2$d updated, %3$d archived, %4$d unchanged.</item>
     </plurals>
     <string name="settings_contact_sync_sync_now">Sync now</string>
+    <string name="settings_contact_sync_unconfirmed">%1$s: the server did not confirm this sync. It may still be running. Pull down to refresh and check before syncing again.</string>
     <string name="settings_contact_sync_add_title">Add address book</string>
     <string name="settings_contact_sync_edit_title">Edit address book</string>
     <string name="settings_contact_sync_name">Name</string>

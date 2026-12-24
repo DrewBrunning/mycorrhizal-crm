@@ -255,9 +255,22 @@ internal fun CalendarSyncContent(
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
+                            state.unconfirmedSyncName?.let { name ->
+                                Text(
+                                    text = stringResource(
+                                        R.string.settings_contact_sync_unconfirmed,
+                                        name
+                                    ),
+                                    color = MaterialTheme.colorScheme.error,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    modifier = Modifier
+                                        .padding(top = 4.dp)
+                                        .semantics { liveRegion = LiveRegionMode.Polite }
+                                )
+                            }
                             state.lastContactSyncResult?.let { result ->
                                 Text(
-                                    text = pluralStringResource(
+                                    text = "${state.lastContactSyncName}: " + pluralStringResource(
                                         R.plurals.settings_contact_sync_sync_success,
                                         result.created,
                                         result.created,
@@ -274,7 +287,8 @@ internal fun CalendarSyncContent(
                     }
                     if (state.contactSubscriptions.isEmpty() &&
                         !state.isLoading &&
-                        state.error == null
+                        state.error == null &&
+                        !state.contactListFailed
                     ) {
                         item {
                             Text(
@@ -292,6 +306,7 @@ internal fun CalendarSyncContent(
                         ContactSubscriptionRow(
                             subscription = subscription,
                             syncing = state.syncingContactIds.contains(subscription.id),
+                            deleting = state.deletingContactIds.contains(subscription.id),
                             onSync = { onSyncContact(subscription) },
                             onEdit = { onOpenContactEditor(subscription) },
                             onDelete = { deletingContact = subscription }

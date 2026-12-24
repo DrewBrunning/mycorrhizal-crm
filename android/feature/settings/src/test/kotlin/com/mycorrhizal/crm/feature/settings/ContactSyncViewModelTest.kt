@@ -654,4 +654,144 @@ class ContactSyncViewModelTest {
         assertTrue("saw only ${states.size} states", states.size > 5)
         assertEquals(emptyList<String>(), states.filter { NEW_PASSWORD in it })
     }
+
+    // --- Lost answers and overlapping reads -----------------------------------------------------
+
+    @Test
+    fun `an added address book whose answer is lost is found again and not added twice`() = test {
+        listOf(serverError(), noConnection(), timeout()).forEach { error ->
+            val server = FakeContactSyncServer().apply { lostAnswer = error }
+            val vm = opened(server)
+
+            add(vm, newBook)
+
+            assertEquals(1, server.creates.size)
+            assertNull("the form stays open", vm.state.contactEditor)
+            assertEquals(listOf("Family", "Friends"), vm.books.map { it.name })
+            assertEquals("its first sync", listOf(2), server.syncs)
+        }
+    }
+
+    @Test
+    fun `saving again after a lost answer looks before it adds`() = test {
+        val server = FakeContactSyncServer()
+        val vm = opened(server)
+        server.lostAnswer = timeout()
+        server.listError = noConnection()
+        add(vm, newBook)
+        assertNotNull(vm.state.contactEditor?.error)
+        server.lostAnswer = null
+
+        vm.saveContact(newBook)
+        advanceUntilIdle()
+
+        assertEquals("added twice without looking", 1, server.creates.size)
+        assertNotNull("the form closed blind", vm.state.contactEditor?.error)
+        assertEquals(false, vm.state.contactEditor?.isSaving)
+
+        server.listError = null
+        vm.saveContact(newBook)
+        advanceUntilIdle()
+
+        assertEquals(1, server.creates.size)
+        assertNull(vm.state.contactEditor)
+        assertEquals(listOf("Family", "Friends"), vm.books.map { it.name })
+    }
+
+    @Test
+    fun `an edit whose answer is lost shows what the server has now`() = test {
+        val server = FakeContactSyncServer(listOf(work())).apply { lostAnswer = timeout() }
+        val vm = opened(server)
+
+        edit(vm, id = 2) { copy(name = "Office", password = NEW_PASSWORD, username = "drew") }
+
+        assertEquals("Office", vm.book(2).name)
+        assertTrue(vm.book(2).hasPassword)
+        assertNotNull(vm.state.contactEditor?.error)
+        assertEquals(
+            "the form knows about the password",
+            true,
+            vm.state.contactEditor?.subscription?.hasPassword
+        )
+    }
+
+    @Test
+    fun `a delete whose answer is lost removes the row without an error`() = test {
+        val server = FakeContactSyncServer().apply { lostAnswer = noConnection() }
+        val vm = opened(server)
+
+        vm.deleteContact(vm.book(1))
+        advanceUntilIdle()
+
+        assertEquals(emptyList<ContactSubscription>(), vm.books)
+        assertNull(vm.state.error)
+    }
+
+    @Test
+    fun `a list read before a delete does not bring the row back`() = test {
+        val server = FakeContactSyncServer(listOf(family(), work()))
+        val vm = opened(server)
+        val gate = CompletableDeferred<Unit>()
+        server.listGate = gate
+        vm.load()
+        advanceUntilIdle()
+
+        vm.deleteContact(vm.book(1))
+        advanceUntilIdle()
+        server.listGate = null
+        gate.complete(Unit)
+        advanceUntilIdle()
+
+        assertEquals(listOf("Work"), vm.books.map { it.name })
+    }
+
+    @Test
+    fun `a list read before an add does not drop the new row`() = test {
+        val server = FakeContactSyncServer()
+        val vm = opened(server)
+        val gate = CompletableDeferred<Unit>()
+        server.listGate = gate
+        vm.load()
+        advanceUntilIdle()
+        server.listGate = null
+
+        add(vm, newBook)
+        gate.complete(Unit)
+        advanceUntilIdle()
+
+        assertEquals(listOf("Family", "Friends"), vm.books.map { it.name })
+    }
+
+    @Test
+    fun `a sync without an answer is marked as possibly still running`() = test {
+        listOf(timeout(), noConnection(), ApiError.Server(504, "")).forEach { error ->
+            val server = FakeContactSyncServer().apply { syncError = error }
+            val vm = opened(server)
+
+            sync(vm)
+
+            assertEquals("Family", vm.state.unconfirmedSyncName)
+        }
+        listOf(loginRefused(), serverError()).forEach { error ->
+            val server = FakeContactSyncServer().apply { syncError = error }
+            val vm = opened(server)
+
+            sync(vm)
+
+            assertNull(vm.state.unconfirmedSyncName)
+        }
+    }
+
+    @Test
+    fun `sync counts name their address book and go when it changes`() = test {
+        val server = FakeContactSyncServer(listOf(family(), work()))
+        val vm = opened(server)
+        sync(vm)
+        assertEquals("Family", vm.state.lastContactSyncName)
+
+        vm.deleteContact(vm.book(1))
+        advanceUntilIdle()
+
+        assertNull(vm.state.lastContactSyncResult)
+    }
 }

@@ -1377,7 +1377,12 @@ class ApiClient(
     /** POST /api/v1/contact-subscriptions — 201; raw response, not wrapped. */
     suspend fun createContactSubscription(
         input: ContactSubscriptionInput
-    ): Result<ContactSubscription> = executePost(CONTACT_SUBSCRIPTIONS_PATH, input) { _, body ->
+    ): Result<ContactSubscription> = executePost(
+        CONTACT_SUBSCRIPTIONS_PATH,
+        input,
+        // Adding is not idempotent: OkHttp must not resend it on its own.
+        oneShot = true
+    ) { _, body ->
         moshi.adapter(ContactSubscription::class.java).fromJson(body)
     }
 
@@ -1397,7 +1402,9 @@ class ApiClient(
     /** POST /api/v1/contact-subscriptions/{id}/sync — triggers an immediate sync (120 s). */
     suspend fun syncContactSubscription(id: Int): Result<ContactSyncResult> = executePostEmpty(
         "$CONTACT_SUBSCRIPTIONS_PATH/$id/sync",
-        readTimeoutSeconds = CONTACT_SYNC_TIMEOUT_SECONDS
+        readTimeoutSeconds = CONTACT_SYNC_TIMEOUT_SECONDS,
+        // A sync can archive contacts, so it is never sent twice either.
+        oneShot = true
     ) { _, body ->
         moshi.adapter(ContactSyncResult::class.java).fromJson(body)
     }
@@ -4682,11 +4689,13 @@ class ApiClient(
         body: Any,
         idempotencyKey: String? = null,
         readTimeoutSeconds: Long? = null,
+        oneShot: Boolean = false,
         mapper: (okhttp3.Response, String) -> T?
     ): Result<T> {
+        val json = body.toJsonBody()
         val requestBuilder = Request.Builder()
             .url("$PLACEHOLDER_ORIGIN$path".toHttpUrl())
-            .post(body.toJsonBody())
+            .post(if (oneShot) OneShotBody(json) else json)
         // CON-04/ADR-0010 (issue #479): an outbox-sync retry must be recognized as one by the
         // server. The key is per logical operation, generated once when the row is recorded.
         if (idempotencyKey != null) {
@@ -4698,11 +4707,13 @@ class ApiClient(
     private suspend fun <T> executePostEmpty(
         path: String,
         readTimeoutSeconds: Long? = null,
+        oneShot: Boolean = false,
         mapper: (okhttp3.Response, String) -> T?
     ): Result<T> {
+        val empty = ByteArray(0).toRequestBody(null)
         val request = Request.Builder()
             .url("$PLACEHOLDER_ORIGIN$path".toHttpUrl())
-            .post(ByteArray(0).toRequestBody(null))
+            .post(if (oneShot) OneShotBody(empty) else empty)
             .build()
         return execute(request, readTimeoutSeconds, mapper)
     }

@@ -10,6 +10,7 @@ import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.SocketPolicy
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -244,6 +245,32 @@ class ContactSubscriptionApiClientTest {
             assertEquals(ErrorReasonCode.CONTACT_SUBSCRIPTION_NOT_FOUND, error.reason?.code)
         }
         assertEquals(calls.size, server.requestCount)
+    }
+
+    /**
+     * OkHttp's own recovery resends a request when a reused connection drops without an answer.
+     * Adding is not idempotent and a sync can archive contacts, so neither may go out twice.
+     */
+    @Test
+    fun `a reused connection that drops does not make OkHttp resend a create or a sync`() {
+        val writes: List<suspend () -> Result<Any>> = listOf(
+            { client.createContactSubscription(ContactSubscriptionInput(name = "A", url = URL)) },
+            { client.syncContactSubscription(7) }
+        )
+        writes.forEach { write ->
+            val before = server.requestCount
+            answer("""{"contact_subscriptions":[]}""")
+            server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AFTER_REQUEST))
+            answerSubscription()
+            runBlocking { client.listContactSubscriptions() }.getOrThrow()
+
+            val result = runBlocking { write() }
+
+            assertTrue("was $result", result.exceptionOrNull() is ApiError.Network)
+            assertEquals("sent more than once", before + 2, server.requestCount)
+            // Drop the unused answer before the next round.
+            runBlocking { client.listContactSubscriptions() }
+        }
     }
 
     private companion object {

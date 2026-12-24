@@ -54,6 +54,7 @@ private fun String.codePointSize(): Int = codePointCount(0, length)
 internal fun ContactSubscriptionRow(
     subscription: ContactSubscription,
     syncing: Boolean,
+    deleting: Boolean,
     onSync: () -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit
@@ -118,17 +119,19 @@ internal fun ContactSubscriptionRow(
             actions = listOf(
                 RowAction(
                     label = stringResource(R.string.action_edit),
-                    onClick = onEdit
+                    onClick = onEdit,
+                    enabled = !deleting
                 ),
                 RowAction(
                     label = stringResource(R.string.settings_contact_sync_sync_now),
                     onClick = onSync,
-                    enabled = !syncing
+                    enabled = !syncing && !deleting
                 ),
                 RowAction(
                     label = stringResource(R.string.action_delete),
                     onClick = onDelete,
-                    destructive = true
+                    destructive = true,
+                    enabled = !deleting
                 )
             )
         )

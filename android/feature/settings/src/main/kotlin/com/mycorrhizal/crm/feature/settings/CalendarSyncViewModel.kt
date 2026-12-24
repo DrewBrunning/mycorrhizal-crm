@@ -57,11 +57,22 @@ data class CalendarSyncUiState(
     val syncingContactIds: Set<Int> = emptySet(),
     /** The most recent contact sync's tallies. */
     val lastContactSyncResult: ContactSyncResult? = null,
+    /** The address book [lastContactSyncResult] belongs to. */
+    val lastContactSyncName: String? = null,
+    /** Set when a sync got no answer: the server may still be running it. */
+    val unconfirmedSyncName: String? = null,
+    /** Ids of contact subscriptions whose delete is in flight. */
+    val deletingContactIds: Set<Int> = emptySet(),
+    /** The last read of the contact subscriptions failed, so an empty list means unknown. */
+    val contactListFailed: Boolean = false,
     /** A transient action error (load/save/delete/sync), shown and then cleared. */
     val error: ApiError? = null
 ) {
     val isEmpty: Boolean get() = calendars.isEmpty() && contactSubscriptions.isEmpty()
 }
+
+private const val HTTP_NOT_FOUND = 404
+private val GATEWAY_CODES = 502..504
 
 /**
  * Calendar (CalDAV/iCal) subscription list/create/edit/delete/sync-now, plus
@@ -84,8 +95,25 @@ class CalendarSyncViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(CalendarSyncUiState())
     val uiState: StateFlow<CalendarSyncUiState> = _uiState.asStateFlow()
 
-    /** Contact subscriptions with a delete in flight, so a repeated tap sends one request. */
-    private val deletingContactIds = mutableSetOf<Int>()
+    /** Bumped by every contact write, so a list read that started before it is not applied. */
+    private var contactRevision = 0
+
+    /** An add that got no answer: the server may have stored it. */
+    private var unconfirmedAdd: UnconfirmedAdd? = null
+
+    private data class UnconfirmedAdd(
+        val name: String,
+        val url: String,
+        val username: String?,
+        val knownIds: Set<Int>
+    ) {
+        fun isSameAs(input: ContactSubscriptionInput) =
+            name == input.name && url == input.url && username == input.username
+
+        fun findIn(books: List<ContactSubscription>) = books.firstOrNull {
+            it.id !in knownIds && it.name == name && it.url == url && it.username == username
+        }
+    }
 
     init {
         load()
@@ -94,7 +122,14 @@ class CalendarSyncViewModel @Inject constructor(
     fun load() {
         if (_uiState.value.isLoading) return
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, error = null) }
+            _uiState.update {
+                it.copy(
+                    isLoading = true,
+                    error = null,
+                    lastContactSyncResult = null,
+                    unconfirmedSyncName = null
+                )
+            }
             calendarRepository.list()
                 .onSuccess { list ->
                     _uiState.update {
@@ -110,8 +145,7 @@ class CalendarSyncViewModel @Inject constructor(
                         )
                     }
                 }
-            contactSubscriptionRepository.list()
-                .onSuccess { list -> _uiState.update { it.copy(contactSubscriptions = list) } }
+            readContacts()
                 .onFailure { e ->
                     // Don't clobber a calendar-load error already on screen with this one.
                     _uiState.update {
@@ -251,73 +285,161 @@ class CalendarSyncViewModel @Inject constructor(
         }
         val input = form.toInput(editing)
         viewModelScope.launch {
-            val result = if (editing == null) {
-                contactSubscriptionRepository.create(input)
-            } else {
-                contactSubscriptionRepository.update(editing.id, input)
+            if (editing == null) addContact(input) else updateContact(editing.id, input)
+        }
+    }
+
+    private suspend fun addContact(input: ContactSubscriptionInput) {
+        // Adding is not idempotent: after a lost answer, look before sending it again.
+        val earlier = unconfirmedAdd?.takeIf { it.isSameAs(input) }
+        if (earlier != null) {
+            val books = readContacts().getOrElse {
+                showEditorError(it.toApiError())
+                return
             }
-            result.onSuccess { saved ->
+            earlier.findIn(books)?.let {
+                onContactAdded(it)
+                return
+            }
+        }
+        val attempt = earlier ?: UnconfirmedAdd(
+            name = input.name,
+            url = input.url,
+            username = input.username,
+            knownIds = _uiState.value.contactSubscriptions.map { it.id }.toSet()
+        )
+        contactSubscriptionRepository.create(input)
+            .onSuccess { onContactAdded(it) }
+            .onFailure { e ->
+                val error = e.toApiError()
+                if (error !is ApiError.Client) {
+                    unconfirmedAdd = attempt
+                    contactRevision++
+                    val landed = readContacts().getOrNull()?.let(attempt::findIn)
+                    if (landed != null) {
+                        onContactAdded(landed)
+                        return
+                    }
+                }
+                showEditorError(error)
+            }
+    }
+
+    private fun onContactAdded(saved: ContactSubscription) {
+        unconfirmedAdd = null
+        contactRevision++
+        _uiState.update { current ->
+            current.copy(
+                contactSubscriptions =
+                    current.contactSubscriptions.filterNot { it.id == saved.id } + saved,
+                contactEditor = null
+            )
+        }
+        // Web: start the first sync at once so the user learns whether the address works.
+        syncContact(saved)
+    }
+
+    private suspend fun updateContact(id: Int, input: ContactSubscriptionInput) {
+        contactSubscriptionRepository.update(id, input)
+            .onSuccess { saved ->
+                contactRevision++
                 _uiState.update { current ->
                     current.copy(
-                        contactSubscriptions = if (editing == null) {
-                            current.contactSubscriptions + saved
-                        } else {
-                            current.contactSubscriptions.map { book ->
-                                if (book.id == editing.id) saved else book
-                            }
+                        contactSubscriptions = current.contactSubscriptions.map { book ->
+                            if (book.id == id) saved else book
                         },
-                        contactEditor = null
-                    )
-                }
-                // Web: start the first sync at once so the user learns whether the address works.
-                if (editing == null) syncContact(saved)
-            }.onFailure { e ->
-                _uiState.update { current ->
-                    val currentEditor = current.contactEditor ?: return@update current
-                    current.copy(
-                        contactEditor = currentEditor.copy(
-                            isSaving = false,
-                            error = e.toApiError()
-                        )
+                        contactEditor = null,
+                        lastContactSyncResult = null,
+                        unconfirmedSyncName = null
                     )
                 }
             }
+            .onFailure { e ->
+                val error = e.toApiError()
+                // Without an answer the edit may be stored; a 404 means the row is gone.
+                if (error !is ApiError.Client || error.code == HTTP_NOT_FOUND) {
+                    contactRevision++
+                    readContacts().onSuccess { books ->
+                        val now = books.firstOrNull { it.id == id } ?: return@onSuccess
+                        _uiState.update {
+                            it.copy(contactEditor = it.contactEditor?.copy(subscription = now))
+                        }
+                    }
+                }
+                showEditorError(error)
+            }
+    }
+
+    private fun showEditorError(error: ApiError) {
+        _uiState.update { current ->
+            val editor = current.contactEditor ?: return@update current
+            current.copy(contactEditor = editor.copy(isSaving = false, error = error))
+        }
+    }
+
+    /**
+     * Reads the contact subscriptions into the state. An answer that a write overtook is stale,
+     * so it is read again instead of being applied.
+     */
+    private suspend fun readContacts(): Result<List<ContactSubscription>> {
+        while (true) {
+            val revision = contactRevision
+            val result = contactSubscriptionRepository.list()
+            if (revision != contactRevision) continue
+            _uiState.update { state ->
+                result.fold(
+                    onSuccess = {
+                        state.copy(contactSubscriptions = it, contactListFailed = false)
+                    },
+                    onFailure = { state.copy(contactListFailed = true) }
+                )
+            }
+            return result
         }
     }
 
     fun deleteContact(subscription: ContactSubscription) {
         val id = subscription.id
-        if (id in deletingContactIds) return
+        if (id in _uiState.value.deletingContactIds) return
         if (_uiState.value.contactSubscriptions.none { it.id == id }) return
-        deletingContactIds += id
-        _uiState.update { it.copy(error = null) }
+        _uiState.update {
+            it.copy(deletingContactIds = it.deletingContactIds + id, error = null)
+        }
         viewModelScope.launch {
             contactSubscriptionRepository.delete(id)
-                .onSuccess {
-                    _uiState.update { state ->
-                        state.copy(
-                            contactSubscriptions = state.contactSubscriptions.filterNot {
-                                it.id == id
-                            }
-                        )
-                    }
-                }
+                .onSuccess { onContactDeleted(subscription) }
                 .onFailure { e ->
                     val error = e.toApiError()
                     // A 404 means someone else (or a retried DELETE) already removed it.
-                    if (error is ApiError.Client && error.code == 404) {
-                        _uiState.update { state ->
-                            state.copy(
-                                contactSubscriptions = state.contactSubscriptions.filterNot {
-                                    it.id == id
-                                }
-                            )
-                        }
+                    if (error is ApiError.Client && error.code == HTTP_NOT_FOUND) {
+                        onContactDeleted(subscription)
+                    } else if (error is ApiError.Client) {
+                        _uiState.update { it.copy(error = error) }
                     } else {
-                        _uiState.update { state -> state.copy(error = error) }
+                        contactRevision++
+                        val books = readContacts().getOrNull()
+                        if (books != null && books.none { it.id == id }) {
+                            onContactDeleted(subscription)
+                        } else {
+                            _uiState.update { it.copy(error = error) }
+                        }
                     }
                 }
-            deletingContactIds -= id
+            _uiState.update { it.copy(deletingContactIds = it.deletingContactIds - id) }
+        }
+    }
+
+    private fun onContactDeleted(subscription: ContactSubscription) {
+        contactRevision++
+        _uiState.update { state ->
+            state.copy(
+                contactSubscriptions =
+                    state.contactSubscriptions.filterNot { it.id == subscription.id },
+                lastContactSyncResult = state.lastContactSyncResult
+                    .takeIf { state.lastContactSyncName != subscription.name },
+                unconfirmedSyncName = state.unconfirmedSyncName
+                    .takeIf { it != subscription.name }
+            )
         }
     }
 
@@ -329,22 +451,43 @@ class CalendarSyncViewModel @Inject constructor(
             it.copy(
                 syncingContactIds = it.syncingContactIds + id,
                 error = null,
-                lastContactSyncResult = null
+                lastContactSyncResult = null,
+                unconfirmedSyncName = null
             )
         }
         viewModelScope.launch {
             contactSubscriptionRepository.sync(id)
                 .onSuccess { result ->
-                    _uiState.update { it.copy(lastContactSyncResult = result) }
+                    _uiState.update {
+                        it.copy(
+                            lastContactSyncResult = result,
+                            lastContactSyncName = subscription.name
+                        )
+                    }
                 }
-                .onFailure { e -> _uiState.update { it.copy(error = e.toApiError()) } }
+                .onFailure { e ->
+                    val error = e.toApiError()
+                    _uiState.update {
+                        it.copy(
+                            error = error,
+                            unconfirmedSyncName = subscription.name
+                                .takeIf { error.mayStillBeRunning() }
+                        )
+                    }
+                }
             _uiState.update { it.copy(syncingContactIds = it.syncingContactIds - id) }
             // Health fields live on the subscription; refresh to pick them up (and drop a row
-            // deleted elsewhere), but never clobber the sync error or counts if that read fails.
-            contactSubscriptionRepository.list().onSuccess { list ->
-                _uiState.update { it.copy(contactSubscriptions = list) }
-            }
+            // deleted elsewhere). A failed read leaves the sync error or counts as they are.
+            contactRevision++
+            readContacts()
         }
+    }
+
+    /** No answer from the server itself: nothing, or only a gateway, replied. */
+    private fun ApiError.mayStillBeRunning(): Boolean = when (this) {
+        is ApiError.Timeout, is ApiError.Network -> true
+        is ApiError.Server -> code in GATEWAY_CODES && errorCode == null && reason == null
+        else -> false
     }
 
     fun onErrorShown() {
