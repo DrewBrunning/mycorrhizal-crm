@@ -384,6 +384,44 @@ class BirthdayFilterViewModelTest {
     }
 
     @Test
+    fun `an unanswered save leaves the old choice saveable, as the server may hold the new one`() =
+        test {
+            listOf(
+                FakeBirthdayFilterServer.noConnection(),
+                FakeBirthdayFilterServer.serverError()
+            ).forEach { failure ->
+                val server = FakeBirthdayFilterServer()
+                val vm = opened(server)
+                vm.setMode("include")
+                vm.toggle(family)
+                server.saveError = failure
+                save(vm)
+
+                vm.setMode("all")
+
+                assertTrue("Save is disabled after $failure", vm.state.canSave)
+                server.saveError = null
+                save(vm)
+                assertEquals(ALL, server.saves.last())
+                assertFalse(vm.state.canSave)
+            }
+        }
+
+    @Test
+    fun `a refused save stored nothing, so going back to the saved choice is no change`() = test {
+        val server = FakeBirthdayFilterServer()
+        val vm = opened(server)
+        vm.setMode("include")
+        vm.toggle(family)
+        server.saveError = ApiError.Client(400, FakeBirthdayFilterServer.RAW_SERVER_TEXT)
+        save(vm)
+
+        vm.setMode("all")
+
+        assertFalse(vm.state.canSave)
+    }
+
+    @Test
     fun `a failed save does not leave the success text of an earlier one`() = test {
         val server = FakeBirthdayFilterServer(include(family))
         val vm = opened(server)

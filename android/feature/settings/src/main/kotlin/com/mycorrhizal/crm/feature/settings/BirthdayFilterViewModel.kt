@@ -55,7 +55,9 @@ class BirthdayFilterViewModel @Inject constructor(
 
     private var loading = false
     private var saving = false
-    private var savedMode: String = MODE_ALL
+
+    /** The mode the server holds; null after a save whose outcome is unknown. */
+    private var savedMode: String? = MODE_ALL
     private var savedIds: Set<String> = emptySet()
     private var knownIds: Set<String> = emptySet()
 
@@ -180,11 +182,15 @@ class BirthdayFilterViewModel @Inject constructor(
                         }
                     },
                     onFailure = { failure ->
+                        val error = failure.toApiError()
+                        // Only a refusal proves nothing was stored. After anything else the
+                        // server may hold either filter, so every valid choice can be saved.
+                        if (error !is ApiError.Client) savedMode = null
                         _uiState.update { current ->
                             updateSaved(
                                 current.copy(
                                     isSaving = false,
-                                    saveError = failure.toApiError(),
+                                    saveError = error,
                                     messageRes = null
                                 )
                             )
