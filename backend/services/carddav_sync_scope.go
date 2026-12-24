@@ -250,10 +250,15 @@ func CardDAVSyncScopeWarnings(sel CardDAVSyncScopeSelection) []models.CardDAVSyn
 // It assumes the query's model is contacts and refers to contacts.user_id and
 // contacts.vcard_uid. Membership re-joins circles on user_id, so a row written
 // by any future path cannot name another user's circle (backend trap #5).
+//
+// The unary + on cm.user_id keeps the planner off idx_circle_members_user_id,
+// which would read all of the user's memberships once per contact (quadratic;
+// there are no ANALYZE statistics to tell it otherwise). Both sides are
+// INTEGER columns, so it does not change the result.
 func cardDAVSyncScopePredicate(modeSQL string, modeArgs []any, circlesInSQL string, circlesArgs []any) (string, []any) {
 	member := `SELECT 1 FROM circle_members cm
 	        JOIN circles ci ON ci.id = cm.circle_id AND ci.user_id = contacts.user_id
-	        WHERE cm.user_id = contacts.user_id AND cm.member_vcard_uid = contacts.vcard_uid
+	        WHERE +cm.user_id = contacts.user_id AND cm.member_vcard_uid = contacts.vcard_uid
 	        AND cm.circle_id ` + circlesInSQL
 	sql := `(
 	` + modeSQL + ` = 'all'

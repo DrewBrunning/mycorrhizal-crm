@@ -3,6 +3,7 @@ package services
 import (
 	"fmt"
 	"sort"
+	"strings"
 	"testing"
 
 	apperrors "mycorrhizal/errors"
@@ -512,4 +513,114 @@ func TestCardDAVSyncScopeRemovedCount_Errors(t *testing.T) {
 
 	_, err := CardDAVSyncScopeRemovedCount(f.db, f.owner.ID, CardDAVSyncScopeSelection{Mode: models.CardDAVSyncScopeModeAll})
 	require.Error(t, err)
+}
+
+// The stored-scope membership subquery must look rows up by
+// (circle_id, member_vcard_uid). Driven by idx_circle_members_user_id it reads
+// every one of the user's memberships once per contact, which is quadratic in
+// the number of contacts (PR #4012 review). The plan is checked for the SQL the
+// services actually run, so no wall-clock timing is involved.
+func TestCardDAVSyncScope_MembershipLookupDoesNotScanByUser(t *testing.T) {
+	f := newScopeFixture(t)
+
+	type statement struct {
+		sql  string
+		vars []any
+	}
+	var captured []statement
+	require.NoError(t, f.db.Callback().Query().After("gorm:query").Register("test:capture_scope_sql", func(tx *gorm.DB) {
+		if sql := tx.Statement.SQL.String(); strings.Contains(sql, "circle_members") {
+			captured = append(captured, statement{sql: sql, vars: append([]any{}, tx.Statement.Vars...)})
+		}
+	}))
+
+	queries := map[string]func() error{
+		"listing": func() error {
+			var contacts []models.Contact
+			return ApplyCardDAVSyncScope(f.db.Where("user_id = ?", f.owner.ID)).Find(&contacts).Error
+		},
+		"single contact": func() error {
+			_, err := ContactInCardDAVSyncScope(f.db, f.owner.ID, f.c1)
+			return err
+		},
+		"preview counts": func() error {
+			_, _, err := CardDAVSyncScopeCounts(f.db, f.owner.ID, CardDAVSyncScopeSelection{
+				Mode: models.CardDAVSyncScopeModeInclude, CircleIDs: []string{f.b.ID},
+			})
+			return err
+		},
+		"removed count": func() error {
+			_, err := CardDAVSyncScopeRemovedCount(f.db, f.owner.ID, CardDAVSyncScopeSelection{
+				Mode: models.CardDAVSyncScopeModeExclude, CircleIDs: []string{f.b.ID},
+			})
+			return err
+		},
+	}
+
+	for name, run := range queries {
+		t.Run(name, func(t *testing.T) {
+			captured = nil
+			require.NoError(t, run())
+			require.Len(t, captured, 1)
+
+			var plan []struct {
+				Detail string `gorm:"column:detail"`
+			}
+			require.NoError(t, f.db.Raw("EXPLAIN QUERY PLAN "+captured[0].sql, captured[0].vars...).Scan(&plan).Error)
+			var details []string
+			for _, row := range plan {
+				details = append(details, row.Detail)
+			}
+			joined := strings.Join(details, "\n")
+			require.Contains(t, joined, "SEARCH cm ", "the membership lookup is in the plan")
+			assert.NotContains(t, joined, "idx_circle_members_user_id")
+		})
+	}
+}
+
+// Every mode returns exactly these contacts, both from the CardDAV listing and
+// from the single-contact check. Rows naming the owner's contact from another
+// user's side (their membership, or their circle) never count.
+func TestCardDAVSyncScope_ModeResults(t *testing.T) {
+	f := newScopeFixture(t)
+	var theirs models.Circle
+	require.NoError(t, f.db.Where("user_id = ?", f.other.ID).First(&theirs).Error)
+	require.NoError(t, f.db.Create(&models.CircleMember{CircleID: theirs.ID, UserID: f.other.ID, MemberVCardUID: f.c3.VCardUID}).Error)
+	require.NoError(t, f.db.Create(&models.CircleMember{CircleID: f.a.ID, UserID: f.other.ID, MemberVCardUID: f.c3.VCardUID}).Error)
+
+	cases := []struct {
+		name    string
+		mode    string
+		circles []string
+		want    []uint
+	}{
+		{"all", models.CardDAVSyncScopeModeAll, nil, []uint{f.c1.ID, f.c2.ID, f.c3.ID}},
+		{"include A", models.CardDAVSyncScopeModeInclude, []string{f.a.ID}, []uint{f.c1.ID, f.c2.ID}},
+		{"include B", models.CardDAVSyncScopeModeInclude, []string{f.b.ID}, []uint{f.c2.ID}},
+		{"include A and B", models.CardDAVSyncScopeModeInclude, []string{f.a.ID, f.b.ID}, []uint{f.c1.ID, f.c2.ID}},
+		{"exclude A", models.CardDAVSyncScopeModeExclude, []string{f.a.ID}, []uint{f.c3.ID}},
+		{"exclude B", models.CardDAVSyncScopeModeExclude, []string{f.b.ID}, []uint{f.c1.ID, f.c3.ID}},
+		{"exclude A and B", models.CardDAVSyncScopeModeExclude, []string{f.a.ID, f.b.ID}, []uint{f.c3.ID}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := ReplaceCardDAVSyncScope(f.db, f.owner.ID, CardDAVSyncScopeSelection{Mode: tc.mode, CircleIDs: tc.circles})
+			require.NoError(t, err)
+
+			var listed []uint
+			require.NoError(t, ApplyCardDAVSyncScope(f.db.Model(&models.Contact{}).Where("user_id = ?", f.owner.ID)).
+				Order("id").Pluck("id", &listed).Error)
+			assert.Equal(t, tc.want, listed)
+
+			var single []uint
+			for _, c := range []models.Contact{f.c1, f.c2, f.c3} {
+				in, err := ContactInCardDAVSyncScope(f.db, f.owner.ID, c)
+				require.NoError(t, err)
+				if in {
+					single = append(single, c.ID)
+				}
+			}
+			assert.Equal(t, tc.want, single)
+		})
+	}
 }
