@@ -290,4 +290,170 @@ class SelfContactViewModelTest {
         assertEquals(listOf<String?>(null), server.updates)
         assertNothingSet(vm)
     }
+
+    // --- The profile has not been read yet -------------------------------------------------------
+
+    private fun assertUnknown(vm: SelfContactViewModel) {
+        assertNothingSet(vm)
+        assertTrue("unknown must not read as not set", vm.state.isLoading)
+    }
+
+    @Test
+    fun `a restored session is unknown until its profile arrives, then shows the contact`() = test {
+        val server = FakeSelfContactServer("uid-alice", alice, profileRead = false)
+        val vm = loaded(server)
+        assertUnknown(vm)
+
+        server.profileArrives()
+        advanceUntilIdle()
+
+        assertShowsAlice(vm)
+        assertFalse(vm.state.isLoading)
+    }
+
+    @Test
+    fun `a restored session whose profile has nothing marked then reads as not set`() = test {
+        val server = FakeSelfContactServer(null, alice, profileRead = false)
+        val vm = loaded(server)
+        assertUnknown(vm)
+
+        server.profileArrives()
+        advanceUntilIdle()
+
+        assertNothingSet(vm)
+        assertFalse(vm.state.isLoading)
+    }
+
+    @Test
+    fun `a failed profile read leaves the pointer unknown without an error`() = test {
+        val server = FakeSelfContactServer("uid-alice", alice, profileRead = false)
+            .apply { profileError = FakeSelfContactServer.noConnection() }
+        val vm = loaded(server)
+
+        refresh(vm)
+
+        assertUnknown(vm)
+        assertNull(vm.state.error)
+    }
+
+    // --- Coming back re-reads the pointer --------------------------------------------------------
+
+    private fun TestScope.refresh(vm: SelfContactViewModel, readProfile: Boolean = true) {
+        vm.refresh(readProfile)
+        advanceUntilIdle()
+    }
+
+    @Test
+    fun `refresh picks up a contact marked elsewhere`() = test {
+        val server = FakeSelfContactServer("uid-alice", alice, bob)
+        val vm = loaded(server)
+
+        server.serverUid = "uid-bob"
+        refresh(vm)
+
+        assertEquals(1, server.profileReads)
+        assertEquals(bob, vm.state.contact)
+    }
+
+    @Test
+    fun `refresh finds out that a clear whose answer was lost did happen`() = test {
+        val server = FakeSelfContactServer("uid-alice", alice)
+            .apply { loseUpdateResponse = true }
+        val vm = loaded(server)
+        clear(vm)
+        assertShowsAlice(vm)
+
+        refresh(vm)
+
+        assertNothingSet(vm)
+        assertNull(vm.state.error)
+    }
+
+    @Test
+    fun `refresh does not read the profile when asked not to`() = test {
+        val server = FakeSelfContactServer("uid-alice", alice)
+        val vm = loaded(server)
+
+        refresh(vm, readProfile = false)
+
+        assertEquals(0, server.profileReads)
+        assertShowsAlice(vm)
+    }
+
+    @Test
+    fun `a refresh during a clear reads only once the clear has answered`() = test {
+        val gate = CompletableDeferred<Unit>()
+        val server = FakeSelfContactServer("uid-alice", alice).apply { updateGate = gate }
+        val vm = loaded(server)
+        clear(vm)
+
+        refresh(vm)
+        assertEquals("read while the clear was in flight", 0, server.profileReads)
+        assertTrue(vm.state.isClearing)
+
+        gate.complete(Unit)
+        advanceUntilIdle()
+
+        assertEquals(1, server.profileReads)
+        assertNothingSet(vm)
+        assertEquals(R.string.settings_self_contact_clear_success, vm.state.messageRes)
+    }
+
+    @Test
+    fun `the read put off until after a failed clear keeps its error`() = test {
+        val gate = CompletableDeferred<Unit>()
+        val failure = FakeSelfContactServer.serverError()
+        val server = FakeSelfContactServer("uid-alice", alice).apply {
+            updateGate = gate
+            updateError = failure
+        }
+        val vm = loaded(server)
+        clear(vm)
+        refresh(vm)
+
+        gate.complete(Unit)
+        advanceUntilIdle()
+
+        assertEquals(1, server.profileReads)
+        assertShowsAlice(vm)
+        assertSame(failure, vm.state.error)
+    }
+
+    // --- Old messages ----------------------------------------------------------------------------
+
+    @Test
+    fun `a failed clear's error goes when the contact is unmarked elsewhere`() = test {
+        val server = FakeSelfContactServer("uid-alice", alice)
+            .apply { updateError = FakeSelfContactServer.serverError() }
+        val vm = loaded(server)
+        clear(vm)
+
+        server.mark(null)
+        advanceUntilIdle()
+
+        assertNull(vm.state.error)
+    }
+
+    @Test
+    fun `coming back removes an old error`() = test {
+        val server = FakeSelfContactServer("uid-alice", alice)
+            .apply { updateError = FakeSelfContactServer.serverError() }
+        val vm = loaded(server)
+        clear(vm)
+
+        refresh(vm, readProfile = false)
+
+        assertNull(vm.state.error)
+    }
+
+    @Test
+    fun `coming back removes an old success message`() = test {
+        val server = FakeSelfContactServer("uid-alice", alice)
+        val vm = loaded(server)
+        clear(vm)
+
+        refresh(vm)
+
+        assertNull(vm.state.messageRes)
+    }
 }

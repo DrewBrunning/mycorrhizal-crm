@@ -259,9 +259,38 @@ class SelfContactScreenTest {
     }
 
     @Test
-    fun `the oldest supported server gets the row`() {
+    fun `the oldest supported server gets the row, without Clear`() {
         show(FakeSelfContactServer("uid-alice", alice), version = AppVersion(1, 0, 0))
         link(ALICE_NAME).assertIsDisplayed()
+        assertNoClear()
+    }
+
+    @Test
+    fun `a server without the fix for a lasting clear offers none and is not re-read`() {
+        val server = FakeSelfContactServer("uid-alice", alice)
+        show(server, version = AppVersion(1, 9, 2))
+
+        link(ALICE_NAME).assertIsDisplayed()
+        assertNoClear()
+        assertEquals("a read can create a contact there", 0, server.profileReads)
+    }
+
+    @Test
+    fun `the first server release with the fix offers Clear`() {
+        show(FakeSelfContactServer("uid-alice", alice), version = AppVersion(1, 10, 0))
+        clear.assertIsDisplayed()
+    }
+
+    @Test
+    fun `before the profile is read the row shows neither Not set nor the hint`() {
+        val server = FakeSelfContactServer("uid-alice", alice, profileRead = false)
+            .apply { profileError = FakeSelfContactServer.noConnection() }
+        show(server)
+
+        assertShown(TITLE)
+        assertNotShown(NOT_SET)
+        assertNotShown(HINT)
+        assertNoClear()
     }
 
     // --- Clear -----------------------------------------------------------------------------------
@@ -391,6 +420,16 @@ class SelfContactScreenTest {
 
         link("Bob Jones").assertIsDisplayed().performClick()
         assertEquals(listOf(52), opened)
+    }
+
+    @Test
+    fun `coming back shows a contact marked on the web`() {
+        val server = FakeSelfContactServer("uid-alice", alice, bob)
+        leaveAndReturn(server, before = { link(ALICE_NAME).assertIsDisplayed() }, meanwhile = {
+            server.serverUid = "uid-bob"
+        })
+
+        link("Bob Jones").assertIsDisplayed()
     }
 
     @Test

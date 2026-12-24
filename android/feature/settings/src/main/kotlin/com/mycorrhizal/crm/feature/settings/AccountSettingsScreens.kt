@@ -38,6 +38,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mycorrhizal.crm.ui.R
+import com.mycorrhizal.crm.ui.components.FocusRingPlacement
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
@@ -66,7 +67,10 @@ fun AccountSettingsScreen(
     val selfContactState by selfContactViewModel.uiState.collectAsStateWithLifecycle()
     val gating = rememberSettingsGating()
     // A contact may be marked, cleared or renamed on its own page; re-read when coming back.
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { selfContactViewModel.refresh() }
+    // Where a read can undo a clear (servers before #3987), only what is on screen is refreshed.
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        selfContactViewModel.refresh(readProfile = gating.selfContactClearSupported)
+    }
     val davViewModel: DavPasswordViewModel?
     val davState: DavPasswordUiState
     if (gating.davPasswordPolicySupported) {
@@ -129,7 +133,8 @@ fun AccountSettingsContent(
         SelfContactSection(
             state = selfContactState,
             onOpenContact = onOpenContact,
-            onClear = onSelfContactClear
+            onClear = onSelfContactClear,
+            clearSupported = gating.selfContactClearSupported
         )
         val dash = stringResource(R.string.settings_value_placeholder)
         SettingsInfoRow(stringResource(R.string.settings_server), state.session.serverUrl ?: dash)
@@ -207,7 +212,8 @@ fun AccountSettingsContent(
 private fun SelfContactSection(
     state: SelfContactUiState,
     onOpenContact: (Int) -> Unit,
-    onClear: () -> Unit
+    onClear: () -> Unit,
+    clearSupported: Boolean
 ) {
     val contact = state.contact
     val value = when {
@@ -229,7 +235,9 @@ private fun SelfContactSection(
                     .weight(1f)
                     .then(
                         if (contact != null) {
-                            Modifier.clickable(role = Role.Button) { onOpenContact(contact.id) }
+                            Modifier
+                                .focusRing(placement = FocusRingPlacement.Row)
+                                .clickable(role = Role.Button) { onOpenContact(contact.id) }
                         } else {
                             Modifier
                         }
@@ -257,7 +265,7 @@ private fun SelfContactSection(
                     )
                 }
             }
-            if (state.isSet) {
+            if (state.isSet && clearSupported) {
                 TextButton(
                     onClick = onClear,
                     enabled = !state.isClearing,

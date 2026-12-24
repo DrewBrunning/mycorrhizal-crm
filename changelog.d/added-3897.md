@@ -1,1 +1,1 @@
-- **Choose and clear your contact from Android Settings** ([#3897](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3897)): Settings → Account shows which contact is you, opens it, and can clear the mark; marking a contact stays on its page.
+- **See and clear your contact in Android Settings** ([#3897](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3897)): Settings → Account shows which contact is you, opens it, and can clear the mark; marking a contact stays on its page.

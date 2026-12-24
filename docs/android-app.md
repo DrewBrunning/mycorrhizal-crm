@@ -379,7 +379,8 @@ The navigation drawer (and, at Medium/Expanded widths, the rail) is built from o
 - **Settings → Account → Your contact** shows the contact marked as you (the one with the **You** badge on its
   contact page) and opens that contact when tapped; **Clear** removes the mark. With nothing marked it shows
   **Not set** and points to the contact page's **This is me** action, which stays the place to choose a contact.
-  The row appears on every server, including the on-device server.
+  The row appears on every server, including the on-device server, but **Clear** needs a server from
+  `v1.10.0` (or the on-device server): older servers mark a new contact again after a clear.
 
 ## Design system
 

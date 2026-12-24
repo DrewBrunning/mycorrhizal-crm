@@ -15,19 +15,41 @@ import kotlinx.coroutines.flow.update
 
 /**
  * Issue #3897: one account's "this is me" pointer and its contacts. Like the real repositories, a
- * successful `updateSelfContact` also moves the pointer in the session, and `resolveByUid` leaves
- * out a contact it does not find.
+ * successful `updateSelfContact` also moves the pointer in the session, `refreshProfile` brings the
+ * server's answer into the session, and `resolveByUid` leaves out a contact it does not find.
  *
- * Every other repository call fails the test. That matters for `fetchCurrentUser()`: the server
- * answers GET /users/me for an account without a self contact by creating a new one
- * (`EnsureSelfContact` in backend/services/user_service.go), which would undo a Clear until the
- * server fix in #3987 lands.
+ * Every other repository call fails the test. Servers before the fix for #3987 (up to v1.9.2)
+ * answer GET /users/me for an account without a self contact by creating a new one
+ * (`EnsureSelfContact` in backend/services/user_service.go), so the reads are counted.
+ *
+ * With [profileRead] false the session is a restored one whose profile has not been read yet.
  */
-internal class FakeSelfContactServer(selfUid: String?, vararg contacts: ContactSummary) {
+internal class FakeSelfContactServer(
+    selfUid: String?,
+    vararg contacts: ContactSummary,
+    profileRead: Boolean = true
+) {
 
     var contacts: List<ContactSummary> = contacts.toList()
 
-    val session = MutableStateFlow(SessionState(selfContactVCardUid = selfUid))
+    /** The pointer the server holds, which the session may not have caught up with. */
+    var serverUid: String? = selfUid
+
+    val session = MutableStateFlow(
+        if (profileRead) {
+            SessionState(username = USERNAME, selfContactVCardUid = selfUid)
+        } else {
+            SessionState()
+        }
+    )
+
+    /** How often the profile was read. */
+    var profileReads = 0
+
+    var profileError: ApiError? = null
+
+    /** The server applies an update but the answer never arrives. */
+    var loseUpdateResponse = false
 
     /** Every requested pointer, recorded before it is answered; null is a clear. */
     val updates = mutableListOf<String?>()
@@ -47,6 +69,7 @@ internal class FakeSelfContactServer(selfUid: String?, vararg contacts: ContactS
     val authRepository = mockk<AuthRepository> {
         every { observeSession() } returns session
         coEvery { updateSelfContact(any()) } coAnswers { update(firstArg()) }
+        coEvery { refreshProfile() } coAnswers { readProfile() }
     }
 
     val contactRepository = mockk<ContactRepository> {
@@ -56,12 +79,31 @@ internal class FakeSelfContactServer(selfUid: String?, vararg contacts: ContactS
     fun viewModel() = SelfContactViewModel(authRepository, contactRepository)
 
     /** The pointer changes somewhere else, for example on the contact's own page. */
-    fun mark(uid: String?) = session.update { it.copy(selfContactVCardUid = uid) }
+    fun mark(uid: String?) {
+        serverUid = uid
+        session.update { it.copy(selfContactVCardUid = uid) }
+    }
+
+    /** The restored session's profile is read, for example by the app's own retry. */
+    fun profileArrives() = session.update {
+        it.copy(username = USERNAME, selfContactVCardUid = serverUid)
+    }
+
+    private fun readProfile(): Result<Unit> {
+        profileReads++
+        profileError?.let { return Result.failure(it) }
+        profileArrives()
+        return Result.success(Unit)
+    }
 
     private suspend fun update(uid: String?): Result<Unit> {
         updates += uid
         updateGate?.await()
         updateError?.let { return Result.failure(it) }
+        if (loseUpdateResponse) {
+            serverUid = uid
+            return Result.failure(noConnection())
+        }
         mark(uid)
         return Result.success(Unit)
     }
@@ -76,6 +118,8 @@ internal class FakeSelfContactServer(selfUid: String?, vararg contacts: ContactS
     companion object {
         /** English developer text that must never reach the screen. */
         const val RAW_SERVER_TEXT = "raw server text"
+
+        private const val USERNAME = "me"
 
         fun noConnection(): ApiError = ApiError.Network(IOException("offline"))
 

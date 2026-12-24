@@ -195,6 +195,13 @@ interface AuthRepository {
     suspend fun updateSelfContact(vcardUid: String?): Result<Unit>
 
     /**
+     * Reads GET /users/me again and applies it to the session (issue #3897), so a "me" pointer
+     * changed elsewhere, or a profile a restored session never got, is picked up. The answer is
+     * dropped when an [updateSelfContact] overlapped the read or the session changed meanwhile.
+     */
+    suspend fun refreshProfile(): Result<Unit>
+
+    /**
      * GET /users/enabled-contact-fields (issue #832 Android parity) — the raw
      * stored value ("Contact field settings" screen), NOT merged into the
      * session (pure read, mirrors [fetchCurrentUser]). Null means the user

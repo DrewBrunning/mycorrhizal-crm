@@ -24,7 +24,8 @@ import kotlinx.coroutines.launch
  *
  * [isSet] is whether the account has a contact marked as "me", whether or not it could be resolved:
  * a trashed contact or a failed lookup still leaves Clear available. [isLoading] is true while the
- * marked contact's summary is being looked up, so the row can avoid briefly saying "Not set".
+ * marked contact's summary is being looked up, and while a restored session's profile has not been
+ * read, so the row does not say "Not set" when it does not know yet.
  */
 data class SelfContactUiState(
     val isSet: Boolean = false,
@@ -44,30 +45,55 @@ class SelfContactViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(SelfContactUiState())
     val uiState: StateFlow<SelfContactUiState> = _uiState.asStateFlow()
 
-    private var currentUid: String? = null
-    private var hasSession = false
+    /** The session's "me" pointer; [isKnown] is false until the profile has been read. */
+    private data class Pointer(val uid: String?, val isKnown: Boolean)
+
+    private var pointer = Pointer(uid = null, isKnown = false)
     private var lookupJob: Job? = null
+    private var readJob: Job? = null
+    private var readAfterClear = false
 
     init {
         viewModelScope.launch {
             authRepository.observeSession()
-                .map { it.selfContactVCardUid }
+                .map {
+                    Pointer(
+                        uid = it.selfContactVCardUid,
+                        isKnown = it.selfContactVCardUid != null || it.username != null
+                    )
+                }
                 .distinctUntilChanged()
-                .collect { uid ->
-                    currentUid = uid
-                    hasSession = true
-                    if (uid != null) {
-                        _uiState.update { it.copy(error = null, messageRes = null) }
+                .collect { next ->
+                    pointer = next
+                    _uiState.update {
+                        // A change to null keeps the message: it is how a Clear reports success.
+                        val message = if (next.uid == null) it.messageRes else null
+                        it.copy(error = null, messageRes = message)
                     }
-                    load(uid, keepContact = false)
+                    if (next.isKnown) load(next.uid, keepContact = false)
                 }
         }
     }
 
-    /** Re-resolves the current contact, for example when the Account screen resumes. */
-    fun refresh() {
-        if (!hasSession || _uiState.value.isLoading) return
-        load(currentUid, keepContact = true)
+    /**
+     * Called when the Account screen resumes: drops old messages, looks the contact up again and,
+     * with [readProfile], re-reads which contact is marked. A read asked for while a clear is in
+     * flight waits for its answer. Pass false for a server on which a read can undo a clear.
+     */
+    fun refresh(readProfile: Boolean) {
+        if (_uiState.value.isClearing) {
+            readAfterClear = readAfterClear || readProfile
+            return
+        }
+        _uiState.update { it.copy(error = null, messageRes = null) }
+        if (!_uiState.value.isLoading) load(pointer.uid, keepContact = true)
+        if (readProfile) read()
+    }
+
+    /** A failed read is silent: the row keeps what it last knew. */
+    private fun read() {
+        readJob?.cancel()
+        readJob = viewModelScope.launch { authRepository.refreshProfile() }
     }
 
     /** Clears the "me" pointer; [AuthRepository.updateSelfContact] updates the session on success. */
@@ -96,6 +122,10 @@ class SelfContactViewModel @Inject constructor(
                     }
                 }
             )
+            if (readAfterClear) {
+                readAfterClear = false
+                read()
+            }
         }
     }
 

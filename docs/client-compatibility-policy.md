@@ -145,7 +145,9 @@ not attempted at all:
   older server answers `404`. The household address apply action
   (`HOUSEHOLD_ADDRESS_APPLY`, ADR 0051, #3851/#3853: `POST /households/{id}/apply-address`)
   first ships in `v1.10.0`, so the household detail action is hidden against a `v1.9.x`
-  server. The web client needs no such gate: it is served by the same release as the API.
+  server. Clearing your contact (`SELF_CONTACT_CLEAR`, issue #3897) is floored at `v1.10.0` too:
+  the route is older, but up to `v1.9.2` the next profile read marks a new contact (#3987), so
+  Settings > Account offers no **Clear** there. The web client needs no such gate: it is served by the same release as the API.
   The Dutch app language needs no floor either: the app applies it locally, and an older server
   keeps its saved email language.
 

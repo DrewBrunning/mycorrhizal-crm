@@ -36,7 +36,7 @@ private val SERVER_BASELINE: AppVersion = AppVersion(1, 0, 0)
  * baseline, so the baseline gate dominates and none of them hides anything on a supported
  * server. A capability added after v1.0.0 gets a floor above the baseline, which is the only
  * case [ServerCapabilities.isSupported] can act on: SHARE_GRANTS, ENTITIES and IMPORT_RUN_REPORT
- * (v1.7.0, issue #2527) are the first, followed by IMPORT_ROW_EDITS (v1.7.0, issue #2551) and CARD_LIST_SUMMARY (v1.7.0, issue #2786), then IMPORT_ROW_DATE_EDITS (v1.8.0, issue #2720), then MCP_CALLS, CUSTOM_FIELD_LIFECYCLE and MARKDOWN_EXPORT (v1.9.0), then HOUSEHOLD_ADDRESS_APPLY (v1.10.0); their
+ * (v1.7.0, issue #2527) are the first, followed by IMPORT_ROW_EDITS (v1.7.0, issue #2551) and CARD_LIST_SUMMARY (v1.7.0, issue #2786), then IMPORT_ROW_DATE_EDITS (v1.8.0, issue #2720), then MCP_CALLS, CUSTOM_FIELD_LIFECYCLE and MARKDOWN_EXPORT (v1.9.0), then HOUSEHOLD_ADDRESS_APPLY and SELF_CONTACT_CLEAR (v1.10.0); their
  * entry points are hidden on a v1.6.x server.
  *
  * ## Adding an endpoint (issue #3714)
@@ -291,5 +291,13 @@ enum class ServerFeature(val minServerVersion: AppVersion) {
      * events without attendees, so the client records attendee offline support as unavailable
      * and the detail screen says attendees need a connection.
      */
-    OCCASION_EVENT_LIST_ATTENDEES(AppVersion(1, 10, 0))
+    OCCASION_EVENT_LIST_ATTENDEES(AppVersion(1, 10, 0)),
+
+    /**
+     * A cleared self contact stays cleared (#3987; first in the v1.10.0 release, after v1.9.x).
+     * The route is older, but up to v1.9.2 the next `GET /users/me` creates a new contact and
+     * marks it, so Settings > Account offers Clear only from this floor, and does not add a
+     * profile read below it. The embedded (on-device) server ships with the app and has the fix.
+     */
+    SELF_CONTACT_CLEAR(AppVersion(1, 10, 0))
 }
