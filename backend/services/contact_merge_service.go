@@ -826,9 +826,15 @@ func RepointContactAssociations(
 	// soft-deleted below. If it pointed at the keeper or is NULL, the WHERE
 	// matches nothing and the write is a no-op.
 	// The ambient provenance (issue #2192) is reset: the keeper's ambient flag is
-	// a union of both records, so "marking turned it on" no longer holds.
+	// a union of both records, so "marking turned it on" no longer holds. The
+	// account has had a self contact, so self_contact_initialized is set too
+	// (issue #3987).
 	if err := tx.Model(&models.User{}).Where("id = ? AND self_contact_vcard_uid = ?", userID, loser.VCardUID).
-		Updates(map[string]any{"self_contact_vcard_uid": keeper.VCardUID, "self_contact_ambient_set": false}).Error; err != nil {
+		Updates(map[string]any{
+			"self_contact_vcard_uid":   keeper.VCardUID,
+			"self_contact_ambient_set": false,
+			"self_contact_initialized": true,
+		}).Error; err != nil {
 		return 0, err
 	}
 

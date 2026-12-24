@@ -599,10 +599,14 @@ func populate(db *gorm.DB, m *Manifest, now time.Time) (*Dataset, error) {
 			return nil, err
 		}
 		if err := db.Model(&models.User{}).Where("id = ?", user.ID).
-			UpdateColumn("self_contact_vcard_uid", selfUID).Error; err != nil {
+			UpdateColumns(map[string]any{
+				"self_contact_vcard_uid":   selfUID,
+				"self_contact_initialized": true,
+			}).Error; err != nil {
 			return nil, fmt.Errorf("canonicalfixture: setting self-contact: %w", err) // # pragma: no cover — a freshly-migrated DB accepts every manifest row; failure here means a broken invariant
 		}
 		user.SelfContactVCardUID = &selfUID
+		user.SelfContactInitialized = true
 		ds.User = user
 	}
 
@@ -732,9 +736,14 @@ func cascadeContact(db *gorm.DB, userID uint, contact models.Contact) error {
 	if err := db.Where("entity_id = ? AND user_id = ?", uid, userID).Delete(&models.OccasionEventAttendee{}).Error; err != nil {
 		return err // # pragma: no cover — a DELETE over an intact schema cannot fail; failure here means a broken invariant
 	}
-	// users.self_contact_vcard_uid must not dangle on a tombstoned row.
+	// users.self_contact_vcard_uid must not dangle on a tombstoned row. A real
+	// delete also sets self_contact_initialized (issue #3987), so the seeded
+	// account matches the state DeleteContact would leave.
 	if err := db.Model(&models.User{}).Where("id = ? AND self_contact_vcard_uid = ?", userID, uid).
-		UpdateColumn("self_contact_vcard_uid", nil).Error; err != nil {
+		UpdateColumns(map[string]any{
+			"self_contact_vcard_uid":   nil,
+			"self_contact_initialized": true,
+		}).Error; err != nil {
 		return err // # pragma: no cover — a DELETE over an intact schema cannot fail; failure here means a broken invariant
 	}
 	return nil
