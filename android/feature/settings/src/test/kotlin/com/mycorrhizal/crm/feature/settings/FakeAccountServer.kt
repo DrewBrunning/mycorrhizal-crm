@@ -60,7 +60,7 @@ internal class FakeAccountServer(
 
     private val unusedCodes = mutableSetOf(CODE, NEXT_CODE)
 
-    /** `logout()` is what Settings > Log out calls; anything else on it fails the test. */
+    /** Anything not stubbed here fails the test. "logout" is the session manager's clearing. */
     val authRepository = mockk<AuthRepository> {
         coEvery { getTwoFactorStatus() } coAnswers {
             calls += "status"
@@ -75,10 +75,6 @@ internal class FakeAccountServer(
             val error = deleteError ?: delete(requests.last())
             if (error == null) Result.success(Unit) else Result.failure(error)
         }
-        coEvery { logout() } coAnswers {
-            calls += "logout"
-            logoutGate?.await()
-        }
     }
 
     /** The server profile the app is using; [switchServer] is Account > Servers. */
@@ -87,6 +83,14 @@ internal class FakeAccountServer(
     private val sessionManager = mockk<SessionManager> {
         every { observeActiveProfile() } returns activeProfile
         coEvery { activeProfileId() } answers { activeProfile.value.id }
+        coEvery { clearDeletedAccountSession(any()) } coAnswers {
+            val stillActive = activeProfile.value.id == firstArg<String?>()
+            if (stillActive) {
+                calls += "logout"
+                logoutGate?.await()
+            }
+            stillActive
+        }
     }
 
     fun switchServer() {

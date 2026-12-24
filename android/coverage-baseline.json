@@ -179,7 +179,7 @@
     "com/mycorrhizal/crm/data/repository/UserManagementRepositoryImpl.kt": 100,
     "com/mycorrhizal/crm/data/session/DataStoreSessionPrefsStorage.kt": 100,
     "com/mycorrhizal/crm/data/session/DefaultAppLockController.kt": 93.41,
-    "com/mycorrhizal/crm/data/session/DefaultSessionManager.kt": 96.86,
+    "com/mycorrhizal/crm/data/session/DefaultSessionManager.kt": 96.95,
     "com/mycorrhizal/crm/data/session/DeviceGrantTokenStorage.kt": 87.22,
     "com/mycorrhizal/crm/data/session/Emitters.kt": 100,
     "com/mycorrhizal/crm/data/session/EncryptedProfileSecretStorage.kt": 98.68,

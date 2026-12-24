@@ -314,11 +314,26 @@ class DefaultSessionManager(
     // screen that asked is left (which cancels its scope) while the teardown is still waiting
     // on the network. The teardown's own runCatching would otherwise swallow the cancellation
     // and the next suspending write would throw before the token was dropped.
-    override suspend fun clearSession(keepServerUrl: Boolean, retainOutbox: Boolean) =
+    override suspend fun clearSession(keepServerUrl: Boolean, retainOutbox: Boolean) {
         withContext(NonCancellable) { endSession(keepServerUrl, retainOutbox) }
+    }
 
-    private suspend fun endSession(keepServerUrl: Boolean, retainOutbox: Boolean) {
-        transition {
+    override suspend fun clearDeletedAccountSession(profileId: String?): Boolean =
+        withContext(NonCancellable) {
+            endSession(keepServerUrl = true, retainOutbox = false, runTeardown = false) {
+                cachedActiveProfileId == profileId
+            }
+        }
+
+    /** [applies] is asked once the lock is held; when it says no, nothing is touched. */
+    private suspend fun endSession(
+        keepServerUrl: Boolean,
+        retainOutbox: Boolean,
+        runTeardown: Boolean = true,
+        applies: () -> Boolean = { true }
+    ): Boolean {
+        return transition {
+            if (!applies()) return@transition false
             // Issue #2051: keep the clearing guard up for the whole teardown and
             // wipe, not just the teardown call. A 401 that arrives after the
             // teardown step but before the token is dropped must not start a
@@ -333,7 +348,7 @@ class DefaultSessionManager(
                 // (already logged out, or a redundant/racing clearSession call), so
                 // a repeat call makes no network request. Best-effort: a teardown
                 // failure must never block the local clear below.
-                if (cachedToken != null) {
+                if (runTeardown && cachedToken != null) {
                     runCatching { sessionTeardown.beforeClear() }
                 }
 
@@ -404,6 +419,7 @@ class DefaultSessionManager(
             } finally {
                 clearingSession.set(false)
             }
+            true
         }
     }
 

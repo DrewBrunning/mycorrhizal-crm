@@ -116,7 +116,7 @@ class DeleteAccountViewModel @Inject constructor(
 
     /**
      * Sends the deletion after local validation. Nothing is cleared on failure; on success the
-     * session is cleared through [AuthRepository.logout] before the one-shot LoggedOut event.
+     * session is cleared through [SessionManager.clearDeletedAccountSession] before the one-shot LoggedOut event.
      * Once sent, the request and the log-out finish even if this ViewModel is cleared: the server
      * deletes the account either way, and its data must not stay on the phone.
      */
@@ -141,8 +141,7 @@ class DeleteAccountViewModel @Inject constructor(
                         onSuccess = {
                             deleted = true
                             // After a switch, logging out would end the other server's session.
-                            if (sessionManager.activeProfileId() == profileId) {
-                                authRepository.logout()
+                            if (sessionManager.clearDeletedAccountSession(profileId)) {
                                 _events.value = SettingsEvent.LoggedOut
                             }
                         },
