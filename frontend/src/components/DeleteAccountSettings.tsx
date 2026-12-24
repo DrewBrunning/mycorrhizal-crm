@@ -14,7 +14,7 @@ import {
   TextField,
   Typography,
 } from '@mui/material';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   type AccountDeletionCandidate,
@@ -47,6 +47,16 @@ export default function DeleteAccountSettings() {
   const [promoteUserId, setPromoteUserId] = useState<number | ''>('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const totpInputRef = useRef<HTMLInputElement>(null);
+  const focusTotpRef = useRef(false);
+
+  // The submit button is disabled while busy and stays disabled after the 409,
+  // which drops focus. Moving it to the cleared code field reads out why.
+  useEffect(() => {
+    if (busy || !focusTotpRef.current) return;
+    focusTotpRef.current = false;
+    totpInputRef.current?.focus();
+  }, [busy]);
 
   useEffect(() => {
     getTwoFactorStatus()
@@ -81,11 +91,15 @@ export default function DeleteAccountSettings() {
     } catch (err) {
       if (err instanceof AccountDeletionRequiresPromotionError) {
         setCandidates(err.candidates);
+        // A chosen account can be gone by the retry; keeping it would spend
+        // another code on a choice the server will not accept.
+        setPromoteUserId((id) => (err.candidates.some((c) => c.id === id) ? id : ''));
         // Issue #3989: the 409 consumed this one-time code. Clear it so the
         // next submit cannot reuse it, and say why in the field's help text.
         if (totpEnabled) {
           setTotpCode('');
           setTotpCodeUsed(true);
+          focusTotpRef.current = true;
         }
         setError('');
       } else {
@@ -151,6 +165,7 @@ export default function DeleteAccountSettings() {
                   type="text"
                   inputMode="numeric"
                   value={totpCode}
+                  inputRef={totpInputRef}
                   onChange={(e) => setTotpCode(e.target.value)}
                   required
                   fullWidth

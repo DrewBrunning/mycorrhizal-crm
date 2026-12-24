@@ -240,6 +240,9 @@ test('TC1: a 409 with two-factor on clears the used code, keeps the password, an
   expect(screen.getByLabelText('Verification code *')).toHaveValue('');
   expect(screen.getByText(newCodeHelpText)).toBeInTheDocument();
   expect(screen.queryByText('6-digit code from your authenticator app.')).not.toBeInTheDocument();
+  // Focus moves to the cleared field so its help text is announced.
+  await waitFor(() => expect(screen.getByLabelText('Verification code *')).toHaveFocus());
+  expect(screen.getByLabelText('Verification code *')).toHaveAccessibleDescription(newCodeHelpText);
 });
 
 test('TC2: after the 409 the delete button waits for a new code once an admin is chosen', async () => {
@@ -373,6 +376,71 @@ test('TC5: a rejected new code shows the error and keeps the picker and chosen a
   expect(screen.getByRole('combobox', { name: 'Promote to admin' })).toHaveTextContent('alice');
   expect(screen.getByLabelText('Verification code *')).toHaveValue('999999');
   expect(logoutAndRedirectMock).not.toHaveBeenCalled();
+});
+
+async function submitTwiceWithSecondCandidates(
+  second: Array<{ id: number; username: string }>,
+  bodies: Array<Record<string, unknown>>,
+) {
+  mockFetchByUrl({
+    '/users/2fa/status': () => jsonResponse({ enabled: true }),
+    '/account': (init?: RequestInit) => {
+      bodies.push(JSON.parse(String(init?.body)) as Record<string, unknown>);
+      if (bodies.length === 1) {
+        return twoFactorPromotionResponse();
+      }
+      if (bodies.length === 2) {
+        return jsonResponse(
+          {
+            error: {
+              code: 'CONFLICT',
+              message: 'choose someone',
+              details: { candidates: second },
+            },
+          },
+          409,
+        );
+      }
+      return jsonResponse({ message: 'Your account and all its data have been deleted.' });
+    },
+  });
+  renderComponent();
+
+  await submitTwoFactorPromotionError();
+  await chooseAdmin('alice');
+  const codeField = screen.getByLabelText('Verification code *');
+  fireEvent.change(codeField, { target: { value: '654321' } });
+  const submit = screen.getByRole('button', { name: 'Permanently delete my account' });
+  submit.focus();
+  fireEvent.click(submit);
+  await waitFor(() => expect(codeField).toHaveValue(''));
+  await waitFor(() => expect(codeField).toHaveFocus());
+  fireEvent.change(codeField, { target: { value: '111111' } });
+}
+
+test('a second 409 drops a chosen admin who is no longer a candidate', async () => {
+  const bodies: Array<Record<string, unknown>> = [];
+  await submitTwiceWithSecondCandidates([{ id: 3, username: 'bob' }], bodies);
+
+  const submit = screen.getByRole('button', { name: 'Permanently delete my account' });
+  expect(submit).toBeDisabled();
+
+  await chooseAdmin('bob');
+  fireEvent.click(submit);
+
+  await waitFor(() => expect(logoutAndRedirectMock).toHaveBeenCalledTimes(1));
+  expect(bodies[2]).toEqual({
+    current_password: 'my-password',
+    totp_code: '111111',
+    promote_user_id: 3,
+  });
+});
+
+test('a second 409 keeps a chosen admin who is still a candidate', async () => {
+  await submitTwiceWithSecondCandidates([{ id: 2, username: 'alice' }], []);
+
+  expect(screen.getByRole('combobox', { name: 'Promote to admin' })).toHaveTextContent('alice');
+  expect(screen.getByRole('button', { name: 'Permanently delete my account' })).not.toBeDisabled();
 });
 
 test('TC6: cancelling after the 409 and reopening resets the fields, picker, and help text', async () => {
