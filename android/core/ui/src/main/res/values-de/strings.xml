@@ -4249,4 +4249,18 @@
     <string name="settings_delete_account_promotion_notice">Sie sind der einzige Administrator dieser Instanz, und es existieren noch weitere Konten. Wählen Sie, wer neuer Administrator wird, bevor Ihr Konto gelöscht werden kann.</string>
     <string name="settings_delete_account_promote_user_label">Zum Administrator befördern</string>
     <string name="settings_delete_account_confirm_button">Mein Konto dauerhaft löschen</string>
+
+    <!-- Settings: birthday filter (issue #3899) -->
+    <string name="settings_birthday_filter_title">Geburtstagserinnerungen</string>
+    <string name="settings_birthday_filter_description">Legen Sie fest, wessen Geburtstage im Dashboard und in Geburtstagserinnerungen angezeigt werden, auch in der täglichen E-Mail und in Geburtstags-Webhooks. „Alle Kontakte“ ist die Voreinstellung und verhält sich wie bisher.</string>
+    <string name="settings_birthday_filter_mode_label">Welche Geburtstage angezeigt werden</string>
+    <string name="settings_birthday_filter_mode_all">Alle Kontakte</string>
+    <string name="settings_birthday_filter_mode_include">Nur ausgewählte Kreise</string>
+    <string name="settings_birthday_filter_mode_exclude">Alle Kontakte außer ausgewählten Kreisen</string>
+    <string name="settings_birthday_filter_included_circles">Eingeschlossene Kreise</string>
+    <string name="settings_birthday_filter_excluded_circles">Ausgeschlossene Kreise</string>
+    <string name="settings_birthday_filter_no_circles">Noch keine Kreise</string>
+    <string name="settings_birthday_filter_help">Ausgelassene Kontakte behalten Geburtstag und Alter auf ihrer Karte; sie werden nur nicht aufgelistet und es gibt keine Erinnerung.</string>
+    <string name="settings_birthday_filter_save">Geburtstagsfilter speichern</string>
+    <string name="settings_birthday_filter_save_success">Geburtstagsfilter gespeichert.</string>
 </resources>

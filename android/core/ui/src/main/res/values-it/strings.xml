@@ -4395,4 +4395,18 @@
     <string name="settings_delete_account_promotion_notice">Sei l\'unico amministratore di questa istanza e esistono ancora altri account. Scegli chi diventerà il nuovo amministratore prima che il tuo account possa essere eliminato.</string>
     <string name="settings_delete_account_promote_user_label">Promuovi ad amministratore</string>
     <string name="settings_delete_account_confirm_button">Elimina definitivamente il mio account</string>
+
+    <!-- Settings: birthday filter (issue #3899) -->
+    <string name="settings_birthday_filter_title">Promemoria dei compleanni</string>
+    <string name="settings_birthday_filter_description">Scegli quali compleanni mostrare nella dashboard e nei promemoria dei compleanni, inclusi l’email giornaliera e i webhook dei compleanni. «Tutti i contatti» è l’impostazione predefinita e funziona esattamente come prima.</string>
+    <string name="settings_birthday_filter_mode_label">Quali compleanni mostrare</string>
+    <string name="settings_birthday_filter_mode_all">Tutti i contatti</string>
+    <string name="settings_birthday_filter_mode_include">Solo le cerchie selezionate</string>
+    <string name="settings_birthday_filter_mode_exclude">Tutti i contatti tranne le cerchie selezionate</string>
+    <string name="settings_birthday_filter_included_circles">Cerchie incluse</string>
+    <string name="settings_birthday_filter_excluded_circles">Cerchie escluse</string>
+    <string name="settings_birthday_filter_no_circles">Ancora nessuna cerchia</string>
+    <string name="settings_birthday_filter_help">I contatti esclusi mantengono compleanno ed età nella loro scheda; semplicemente non vengono elencati né ricordati.</string>
+    <string name="settings_birthday_filter_save">Salva filtro compleanni</string>
+    <string name="settings_birthday_filter_save_success">Filtro compleanni salvato.</string>
 </resources>

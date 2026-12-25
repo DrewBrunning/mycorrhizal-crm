@@ -4039,4 +4039,18 @@
     <string name="settings_delete_account_promotion_notice">Je bent de enige beheerder van deze instantie en er bestaan nog andere accounts. Kies wie de nieuwe beheerder wordt voordat je account kan worden verwijderd.</string>
     <string name="settings_delete_account_promote_user_label">Benoemen tot beheerder</string>
     <string name="settings_delete_account_confirm_button">Mijn account permanent verwijderen</string>
+
+    <!-- Settings: birthday filter (issue #3899) -->
+    <string name="settings_birthday_filter_title">Verjaardagsherinneringen</string>
+    <string name="settings_birthday_filter_description">Kies van wie de verjaardagen worden getoond op het dashboard en in verjaardagsherinneringen, inclusief de dagelijkse e-mail en verjaardagswebhooks. “Alle contacten” is de standaard en werkt precies zoals voorheen.</string>
+    <string name="settings_birthday_filter_mode_label">Welke verjaardagen tonen</string>
+    <string name="settings_birthday_filter_mode_all">Alle contacten</string>
+    <string name="settings_birthday_filter_mode_include">Alleen geselecteerde kringen</string>
+    <string name="settings_birthday_filter_mode_exclude">Alle contacten behalve geselecteerde kringen</string>
+    <string name="settings_birthday_filter_included_circles">Opgenomen kringen</string>
+    <string name="settings_birthday_filter_excluded_circles">Uitgesloten kringen</string>
+    <string name="settings_birthday_filter_no_circles">Nog geen kringen</string>
+    <string name="settings_birthday_filter_help">Contacten die zijn weggelaten behouden hun verjaardag en leeftijd op hun contactkaart; ze worden alleen niet getoond en er wordt geen herinnering voor verstuurd.</string>
+    <string name="settings_birthday_filter_save">Verjaardagsfilter opslaan</string>
+    <string name="settings_birthday_filter_save_success">Verjaardagsfilter opgeslagen.</string>
 </resources>

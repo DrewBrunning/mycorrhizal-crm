@@ -13,6 +13,14 @@ interface CircleRepository {
     suspend fun list(cursor: String? = null, limit: Int = 100): Result<List<Circle>>
 
     /**
+     * Every circle, following the server's page cursors (issue #3899). Does not fall back to
+     * the saved circles offline: a partial or stale list would be misleading for the birthday
+     * filter, whose own value cannot be read offline either. Mirrors every page into the local
+     * cache and replaces the mirror when the walk completes.
+     */
+    suspend fun listAll(): Result<List<Circle>>
+
+    /**
      * The circles a given contact belongs to, derived from the memberships
      * (`GET /circles?include_members=true` filtered client-side by VCard UID).
      * The contact detail payload's `crm.circles` is the legacy flat projection;

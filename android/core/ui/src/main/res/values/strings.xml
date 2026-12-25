@@ -4278,4 +4278,18 @@
     <string name="settings_delete_account_promotion_notice">You are the only admin on this instance, and other accounts still exist. Choose who becomes the new admin before your account can be deleted.</string>
     <string name="settings_delete_account_promote_user_label">Promote to admin</string>
     <string name="settings_delete_account_confirm_button">Permanently delete my account</string>
+
+    <!-- Settings: birthday filter (issue #3899) -->
+    <string name="settings_birthday_filter_title">Birthday reminders</string>
+    <string name="settings_birthday_filter_description">Choose whose birthdays are listed on the dashboard and in birthday reminders, including the daily email and birthday webhooks. “All contacts” is the default and behaves exactly as before.</string>
+    <string name="settings_birthday_filter_mode_label">Which birthdays to list</string>
+    <string name="settings_birthday_filter_mode_all">All contacts</string>
+    <string name="settings_birthday_filter_mode_include">Only selected circles</string>
+    <string name="settings_birthday_filter_mode_exclude">All contacts except selected circles</string>
+    <string name="settings_birthday_filter_included_circles">Included circles</string>
+    <string name="settings_birthday_filter_excluded_circles">Excluded circles</string>
+    <string name="settings_birthday_filter_no_circles">No circles yet</string>
+    <string name="settings_birthday_filter_help">Contacts that are left out keep their birthday and age on their card; they are only not listed or reminded about.</string>
+    <string name="settings_birthday_filter_save">Save birthday filter</string>
+    <string name="settings_birthday_filter_save_success">Birthday filter saved.</string>
 </resources>

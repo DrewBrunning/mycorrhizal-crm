@@ -12,6 +12,7 @@ import com.mycorrhizal.crm.model.network.CircleMember
 import com.mycorrhizal.crm.model.network.CircleMemberInput
 import com.mycorrhizal.crm.model.network.CircleTimelinePage
 import com.mycorrhizal.crm.network.ApiClient
+import com.mycorrhizal.crm.network.ApiError
 import com.mycorrhizal.crm.network.canServeSavedData
 import com.mycorrhizal.crm.network.toApiErrorOrUnknown
 import javax.inject.Inject
@@ -51,6 +52,34 @@ class CircleRepositoryImpl @Inject constructor(
             if (saved.isNotEmpty()) return Result.success(saved)
         }
         return Result.failure(error)
+    }
+
+    override suspend fun listAll(): Result<List<Circle>> {
+        val all = mutableListOf<Circle>()
+        val seenCursors = mutableSetOf<String>()
+        var cursor: String? = null
+        while (true) {
+            val page = apiClient.listCircles(
+                cursor = cursor,
+                limit = ALL_CIRCLES_PAGE_SIZE,
+                includeMembers = false
+            ).getOrElse { failure ->
+                return Result.failure(failure)
+            }
+            circleDao.upsertAll(page.circles.map { it.toCached() })
+            all += page.circles
+            // ListCircles marks the last page with an empty next_cursor, and some callers omit
+            // it; either ends the walk.
+            val next = page.nextCursor?.takeIf { it.isNotEmpty() } ?: break
+            if (!seenCursors.add(next)) {
+                return Result.failure(ApiError.Parse("Repeated circle page cursor"))
+            }
+            cursor = next
+        }
+        // The walk returned the whole set: drop rows it does not contain, as a complete first
+        // page does in list().
+        circleDao.deleteAllExcept(all.map { it.id })
+        return Result.success(all)
     }
 
     override suspend fun circlesForContact(vcardUid: String): Result<List<Circle>> {
@@ -176,5 +205,6 @@ class CircleRepositoryImpl @Inject constructor(
 
     private companion object {
         const val TIMELINE_PAGE_SIZE = 25
+        const val ALL_CIRCLES_PAGE_SIZE = 100
     }
 }

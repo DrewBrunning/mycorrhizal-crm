@@ -141,6 +141,15 @@ class ServerFeatureEndpointFloorTest {
         )
     }
 
+    @Test
+    fun `both birthday filter endpoints are classified behind their feature`() {
+        // Issue #3899: a server before v1.9.0 answers 404, so an ALLOW would not do.
+        listOf("GET /users/me/birthday-filter", "PUT /users/me/birthday-filter").forEach { key ->
+            assertTrue("ApiClient does not call $key", key in current)
+            assertEquals(key, "FEATURE BIRTHDAY_FILTER", classified[key])
+        }
+    }
+
     // --- the scanner itself, on synthetic source ---------------------------------------------
 
     @Test

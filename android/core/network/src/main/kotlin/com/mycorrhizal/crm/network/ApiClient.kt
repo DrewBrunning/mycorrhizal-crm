@@ -31,6 +31,7 @@ import com.mycorrhizal.crm.model.network.AuditEventsResponse
 import com.mycorrhizal.crm.model.network.AuditUndoResponse
 import com.mycorrhizal.crm.model.network.AuthConfig
 import com.mycorrhizal.crm.model.network.BackendError
+import com.mycorrhizal.crm.model.network.BirthdayFilter
 import com.mycorrhizal.crm.model.network.BirthdaysResponse
 import com.mycorrhizal.crm.model.network.BulkContactOperationInput
 import com.mycorrhizal.crm.model.network.BulkOperationResult
@@ -982,6 +983,25 @@ class ApiClient(
     ) { _, body ->
         moshi.adapter(DavPasswordPolicyResponse::class.java).fromJson(body)?.allowDavPassword
     }
+
+    /**
+     * GET /api/v1/users/me/birthday-filter (issue #3899; #3441, first shipped in v1.9.0) —
+     * the account's birthday filter. An account that never set one answers `all` with no
+     * circles; an unknown mode from a newer server is passed on untouched.
+     */
+    suspend fun getBirthdayFilter(): Result<BirthdayFilter> =
+        executeGet("$PLACEHOLDER_ORIGIN$BIRTHDAY_FILTER_PATH") { _, body ->
+            moshi.adapter(BirthdayFilter::class.java).fromJson(body)
+        }
+
+    /**
+     * PUT /api/v1/users/me/birthday-filter (issue #3899; #3441, first shipped in v1.9.0) —
+     * replaces the filter and returns what the server stored.
+     */
+    suspend fun saveBirthdayFilter(filter: BirthdayFilter): Result<BirthdayFilter> =
+        executePut("$PLACEHOLDER_ORIGIN$BIRTHDAY_FILTER_PATH", filter) { _, body ->
+            moshi.adapter(BirthdayFilter::class.java).fromJson(body)
+        }
 
     /**
      * DELETE /api/v1/account (ADR 0020, issue #3898) — permanently delete the
@@ -4974,6 +4994,7 @@ class ApiClient(
         private const val PASSWORD_RESET_REQUEST_PATH = "$API_V1/password-reset/request"
         private const val PASSWORD_RESET_CONFIRM_PATH = "$API_V1/password-reset/confirm"
         private const val USERS_PATH = "$API_V1/users"
+        private const val BIRTHDAY_FILTER_PATH = "$USERS_PATH/me/birthday-filter"
         private const val DAV_PASSWORD_POLICY_PATH = "$USERS_PATH/dav-password-policy"
         private const val ADMIN_USERS_PATH = "$API_V1/admin/users"
         private const val WEBHOOKS_PATH = "$API_V1/webhooks"

@@ -153,6 +153,7 @@ import com.mycorrhizal.crm.feature.settings.ApiTokensScreen
 import com.mycorrhizal.crm.feature.settings.AppearanceSettingsScreen
 import com.mycorrhizal.crm.feature.settings.AssistantActivityScreen
 import com.mycorrhizal.crm.feature.settings.AttachToRemoteScreen
+import com.mycorrhizal.crm.feature.settings.BirthdayFilterScreen
 import com.mycorrhizal.crm.feature.settings.CalendarSyncScreen
 import com.mycorrhizal.crm.feature.settings.ChangePasswordScreen
 import com.mycorrhizal.crm.feature.settings.ContactFieldSettingsScreen
@@ -2182,8 +2183,12 @@ private fun AppNavGraph(
         composable(SettingsRoutes.TRACKING) {
             TrackingSettingsScreen(
                 onBack = { navController.popBackStack() },
-                onNotificationChannels = { navController.navigate("notification-channels") }
+                onNotificationChannels = { navController.navigate("notification-channels") },
+                onBirthdayFilter = { navController.navigate(SettingsRoutes.BIRTHDAY_FILTER) }
             )
+        }
+        composable(SettingsRoutes.BIRTHDAY_FILTER) {
+            BirthdayFilterScreen(onBack = { navController.popBackStack() })
         }
         composable(SettingsRoutes.INTEGRATIONS) {
             IntegrationsSettingsScreen(

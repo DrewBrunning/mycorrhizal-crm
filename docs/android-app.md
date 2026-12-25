@@ -285,7 +285,7 @@ The app is online-first, with a saved copy for reading when the server cannot be
 With a `v1.9.0` server or later:
 
 - A contact's **Export** menu has **Share as Markdown** and **Save as Markdown**: the same readable document as the web export, without private or secret details (see [Contacts](contacts.html#export-a-contact-as-markdown)).
-- The dashboard's upcoming birthdays and the birthday notifications come from the server, so they follow the [birthday filter](settings.html#birthday-reminders-birthday-filter) you set on the web. The app has no screen for changing the filter.
+- The dashboard's upcoming birthdays and the birthday notifications come from the server, so they follow the [birthday filter](settings.html#birthday-reminders-birthday-filter). Change it in **Settings → Tracking & notifications → Birthday reminders** (web parity; the row is hidden on a server older than `v1.9.0` and also appears on the on-device server).
 - **Settings → Contacts & fields** can retire, restore, delete permanently and migrate custom fields, as on the web (see [Settings](settings.html#custom-field-names)).
 - **Settings → Account → Assistant activity** lists what AI assistants did over MCP (see [Settings](settings.html#assistant-activity)).
 - **Settings → Tracking & notifications** shows notification delivery health and **Re-enable** (see [Notifications](notifications.html#delivery-health)).
@@ -387,6 +387,10 @@ The navigation drawer (and, at Medium/Expanded widths, the rail) is built from o
   **Not set** and points to the contact page's **This is me** action, which stays the place to choose a contact.
   The row appears on every server, including the on-device server, but **Clear** needs a server from
   `v1.10.0` (or the on-device server): older servers mark a new contact again after a clear.
+- **Settings → Tracking & notifications → Birthday reminders** chooses whether birthdays come from all contacts,
+  only selected circles, or all contacts except selected circles (web parity). Saving an `only` or `except` filter
+  needs at least one circle; a saved circle that has since been deleted is dropped when the screen opens. The row
+  appears on servers from `v1.9.0` and on the on-device server.
 
 ## Design system
 
