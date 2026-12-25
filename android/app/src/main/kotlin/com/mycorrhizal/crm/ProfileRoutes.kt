@@ -1,5 +1,11 @@
 package com.mycorrhizal.crm
 
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.lifecycle.HasDefaultViewModelProviderFactory
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.ViewModelStoreOwner
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.navigation.NavHostController
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -20,5 +26,20 @@ internal suspend fun NavHostController.discardSavedStacksOnProfileSwitch(
 ) {
     profileIds.filterNotNull().distinctUntilChanged().drop(1).collect {
         graph.forEach { destination -> clearBackStack(destination.id) }
+    }
+}
+
+/**
+ * An owner that keeps ViewModels in [store] but builds them like the surrounding owner does
+ * (so Hilt ViewModels work), for `hiltViewModel(owner)` outside the NavHost.
+ */
+@Composable
+internal fun rememberProfileScopedOwner(store: ViewModelStore): ViewModelStoreOwner {
+    val parent = checkNotNull(LocalViewModelStoreOwner.current) { "no ViewModelStoreOwner" }
+    val factories = parent as HasDefaultViewModelProviderFactory
+    return remember(parent, store) {
+        object : ViewModelStoreOwner, HasDefaultViewModelProviderFactory by factories {
+            override val viewModelStore = store
+        }
     }
 }
