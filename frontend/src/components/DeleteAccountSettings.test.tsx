@@ -612,3 +612,112 @@ test('an expired confirmation asks for a new sign-in', async () => {
   expect(screen.getByRole('button', { name: 'Sign in again with Authelia' })).toBeInTheDocument();
   expect(confirm).toBeDisabled();
 });
+
+// Issue #4023: the submit button is disabled while the request runs, which
+// drops focus in a browser (jsdom does not blur it). Each outcome must place
+// focus on a control to act on next.
+function errorResponse(status: number, details?: Record<string, unknown>) {
+  return jsonResponse({ error: { message: 'Rejected', details } }, status);
+}
+
+async function submitWithPassword(totp: boolean) {
+  fireEvent.click(screen.getByText('Delete my account'));
+  fireEvent.change(await screen.findByLabelText('Current password *'), {
+    target: { value: 'my-password' },
+  });
+  if (totp) {
+    fireEvent.change(await screen.findByLabelText('Verification code *'), {
+      target: { value: '123456' },
+    });
+  }
+  fireEvent.click(screen.getByRole('button', { name: 'Permanently delete my account' }));
+}
+
+test('a promotion 409 without two-factor focuses the admin picker', async () => {
+  mockFetchByUrl({
+    '/users/2fa/status': () => jsonResponse({ enabled: false }),
+    '/account': () => twoFactorPromotionResponse(),
+  });
+  renderComponent();
+
+  await submitWithPassword(false);
+
+  await waitFor(() =>
+    expect(screen.getByRole('combobox', { name: 'Promote to admin' })).toHaveFocus(),
+  );
+});
+
+test.each([
+  ['current_password', 'Current password *'],
+  ['totp_code', 'Verification code *'],
+])('a rejected %s focuses its field', async (field, label) => {
+  mockFetchByUrl({
+    '/users/2fa/status': () => jsonResponse({ enabled: true }),
+    '/account': () => errorResponse(400, { field, reason: 'Rejected' }),
+  });
+  renderComponent();
+
+  await submitWithPassword(true);
+
+  await screen.findByText('Rejected');
+  await waitFor(() => expect(screen.getByLabelText(label)).toHaveFocus());
+});
+
+test('an error that names no field focuses the delete button to retry', async () => {
+  mockFetchByUrl({
+    '/users/2fa/status': () => jsonResponse({ enabled: false }),
+    '/account': () => errorResponse(500),
+  });
+  renderComponent();
+
+  await submitWithPassword(false);
+
+  await screen.findByText('Rejected');
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: 'Permanently delete my account' })).toHaveFocus(),
+  );
+});
+
+test('an expired confirmation focuses the sign-in button', async () => {
+  mockPasswordless({
+    '/account': () => errorResponse(400, { field: 'oidc_reauth_proof' }),
+  });
+  renderComponent('/settings/account?oidc_reauth=ok');
+
+  const confirm = await screen.findByRole('button', { name: 'Permanently delete my account' });
+  await waitFor(() => expect(confirm).not.toBeDisabled());
+  fireEvent.click(confirm);
+
+  await screen.findByText(/confirmation has expired/i);
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: 'Sign in again with Authelia' })).toHaveFocus(),
+  );
+});
+
+test('a failure to start the sign-in returns focus to the sign-in button', async () => {
+  mockPasswordless({ '/account/reauth/oidc': () => errorResponse(429) });
+  renderComponent();
+
+  fireEvent.click(screen.getByText('Delete my account'));
+  const signIn = await screen.findByRole('button', { name: 'Sign in again with Authelia' });
+  fireEvent.click(signIn);
+
+  await screen.findByText('Rejected');
+  await waitFor(() => expect(signIn).toHaveFocus());
+});
+
+test('a request that never gets a response focuses the delete button to retry', async () => {
+  mockFetchByUrl({
+    '/users/2fa/status': () => jsonResponse({ enabled: false }),
+    '/account': () => {
+      throw new TypeError('Failed to fetch');
+    },
+  });
+  renderComponent();
+
+  await submitWithPassword(false);
+
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: 'Permanently delete my account' })).toHaveFocus(),
+  );
+});

@@ -108,6 +108,17 @@ export async function startOIDCReauth(): Promise<string> {
   return data.authorization_url;
 }
 
+// AccountDeletionRejectedError is any other refusal; field names the input the
+// server rejected, so the dialog can focus it (issue #4023).
+export class AccountDeletionRejectedError extends UserFacingError {
+  constructor(
+    message: string,
+    readonly field?: string,
+  ) {
+    super(message);
+  }
+}
+
 // deleteOwnAccount reads the response body itself (rather than delegating to
 // handleResponse) because a 409 needs its `details.candidates` array, not
 // just the flattened string message handleResponse extracts — the body can
@@ -181,5 +192,6 @@ export async function deleteOwnAccount(
   } else if (typeof data === 'string' && data.trim().length > 0) {
     message = data.trim();
   }
-  throw new UserFacingError(message);
+  const field = (details as Record<string, unknown> | undefined)?.field;
+  throw new AccountDeletionRejectedError(message, typeof field === 'string' ? field : undefined);
 }
