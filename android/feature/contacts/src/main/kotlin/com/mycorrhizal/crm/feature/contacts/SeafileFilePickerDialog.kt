@@ -30,8 +30,7 @@ import com.mycorrhizal.crm.model.network.SeafileLibrary
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.FocusRingPlacement
 import com.mycorrhizal.crm.ui.components.focusRing
-import kotlin.math.ln
-import kotlin.math.pow
+import com.mycorrhizal.crm.ui.util.formatFileSize
 
 /**
  * Issue #236: the Seafile file picker, mirroring web's
@@ -187,13 +186,4 @@ internal fun EmptyPickerText(text: String) {
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(vertical = 8.dp)
     )
-}
-
-/** B/KB/MB/GB formatting for a file picker row's size subtitle (mirrors web's `formatFileSize`). */
-internal fun formatFileSize(bytes: Long): String {
-    if (bytes <= 0) return "0 B"
-    val units = arrayOf("B", "KB", "MB", "GB", "TB")
-    val exponent = (ln(bytes.toDouble()) / ln(1024.0)).toInt().coerceIn(0, units.lastIndex)
-    val value = bytes / 1024.0.pow(exponent)
-    return if (exponent == 0) "$bytes B" else "%.1f %s".format(value, units[exponent])
 }

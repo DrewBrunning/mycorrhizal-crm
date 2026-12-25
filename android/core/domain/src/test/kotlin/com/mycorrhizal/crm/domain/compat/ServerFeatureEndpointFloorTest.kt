@@ -197,6 +197,18 @@ class ServerFeatureEndpointFloorTest {
         }
     }
 
+    @Test
+    fun `the system status endpoint is allowed on every supported server`() {
+        // Issue #3903: only the Android call is new, so there is no floor to gate it on.
+        val key = "GET /admin/system-status"
+        assertTrue("ApiClient does not call $key", key in current)
+        assertEquals(
+            "ALLOW exists since v0.6.2, below the supported server floor v1.0.0; " +
+                "admin-only and the screen is hidden unless the multi-user admin gate holds",
+            classified[key]
+        )
+    }
+
     // --- the scanner itself, on synthetic source ---------------------------------------------
 
     @Test

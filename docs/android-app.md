@@ -413,6 +413,12 @@ The navigation drawer (and, at Medium/Expanded widths, the rail) is built from o
   has loaded. Rotate, Revoke and Revoke All each ask first, and revoking a feed already gone counts as done; contact feeds created
   on the web are listed and can be rotated or revoked. The row appears on servers from `v1.3.0` and is hidden on
   the on-device server.
+- **Settings → Administration → System status** (admin accounts only) shows the instance's operational
+  snapshot: overall status, the health checks (including data integrity, background jobs and integrations),
+  version and uptime, database and migrations, storage sizes, growth and thresholds, configuration validation
+  and enabled features, and the opt-in update check. Pulling or **Refresh** keeps the last snapshot visible
+  while a refresh runs, a failure keeps the values and offers **Retry**, and missing optional values are left
+  out rather than shown as zero. The row is hidden on the on-device server.
 
 ## Design system
 

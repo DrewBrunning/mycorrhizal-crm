@@ -57,6 +57,12 @@ code.
 3. **The audit trail** — `/audit`, a *different* record: who changed user-authored CRM data. Not
    operational. See `docs/security/data-retention-lifecycle.md` §3.
 
+The composite **System status** snapshot — overall status, deep-health checks, version and
+uptime, migrations, storage trend and thresholds, configuration validation and the opt-in
+update check — is rendered at `/system-status` (web) and **Settings → Administration → System
+status** (Android, admin-only) over `GET /admin/system-status`. Like the timeline it is read-only
+and secret-free; unlike the timeline it reports the current state rather than history.
+
 ## Log field vocabulary
 
 Operational log lines use a standard set of keys (`backend/logger/fields.go`) so the stream can be

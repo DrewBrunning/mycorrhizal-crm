@@ -1,0 +1,1 @@
+- **View system status from Android Settings** ([#3903](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3903)): admins see overall health, checks, version and uptime, database and migrations, storage, configuration and available updates.

@@ -9,6 +9,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.testing.TestNavHostController
 import androidx.test.core.app.ApplicationProvider
 import com.mycorrhizal.crm.data.session.RoleRefresher
+import com.mycorrhizal.crm.feature.settings.SettingsRoutes
 import com.mycorrhizal.crm.ui.theme.MycorrhizalTheme
 import io.mockk.every
 import io.mockk.mockk
@@ -60,6 +61,8 @@ class AdminRoutesTest {
     fun `admin routes are admin-only and ordinary routes are not`() {
         assertTrue(isAdminOnlyRoute("admin/users"))
         assertTrue(isAdminOnlyRoute("admin/system-events"))
+        // Issue #3903: someone who loses admin on this screen is taken off it.
+        assertTrue(isAdminOnlyRoute(SettingsRoutes.SYSTEM_STATUS))
         assertTrue(isAdminOnlyRoute("admin"))
         // #1833's Settings "Administration" page.
         assertTrue(isAdminOnlyRoute("settings/administration"))

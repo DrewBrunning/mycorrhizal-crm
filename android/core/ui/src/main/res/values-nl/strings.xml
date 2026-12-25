@@ -4150,4 +4150,76 @@
         <item quantity="one">Weet je zeker dat je %1$d feed wilt intrekken? De URL werkt direct niet meer. Dit kan niet ongedaan worden gemaakt.</item>
         <item quantity="other">Weet je zeker dat je alle %1$d feeds wilt intrekken? Hun URL’s werken direct niet meer. Dit kan niet ongedaan worden gemaakt.</item>
     </plurals>
+
+    <!-- Issue #3903: Settings > Administration > System status (web systemStatus.* texts). -->
+    <string name="settings_system_status_title">Systeemstatus</string>
+    <string name="settings_system_status_overall">Algemene status</string>
+    <string name="settings_system_status_refresh">Vernieuwen</string>
+    <string name="settings_system_status_status_healthy">Gezond</string>
+    <string name="settings_system_status_status_degraded">Verminderd</string>
+    <string name="settings_system_status_status_unhealthy">Ongezond</string>
+    <string name="settings_system_status_status_ok">OK</string>
+    <string name="settings_system_status_status_not_configured">Niet ingesteld</string>
+    <string name="settings_system_status_version_title">Versie en uptime</string>
+    <string name="settings_system_status_version_version">Versie</string>
+    <string name="settings_system_status_version_commit">Commit</string>
+    <string name="settings_system_status_version_build_date">Builddatum</string>
+    <string name="settings_system_status_version_started_at">Gestart op</string>
+    <string name="settings_system_status_version_uptime">Uptime</string>
+    <string name="settings_system_status_health_title">Gezondheidscontroles</string>
+    <string name="settings_system_status_health_facets_database">Database</string>
+    <string name="settings_system_status_health_facets_migrations">Migraties</string>
+    <string name="settings_system_status_health_facets_integrity_check">Database-integriteitscontrole</string>
+    <string name="settings_system_status_health_facets_restore_drill">Hersteltest</string>
+    <string name="settings_system_status_health_facets_background_jobs">Achtergrondtaken</string>
+    <string name="settings_system_status_migration_applied">Toegepast</string>
+    <string name="settings_system_status_migration_latest">Nieuwste</string>
+    <string name="settings_system_status_migration_pending">In afwachting</string>
+    <string name="settings_system_status_migration_dirty">Vervuild</string>
+    <string name="settings_system_status_migration_dirty_yes">Ja</string>
+    <string name="settings_system_status_migration_dirty_no">Nee</string>
+    <string name="settings_system_status_config_title">Configuratie</string>
+    <string name="settings_system_status_config_validation_title">Validatie</string>
+    <string name="settings_system_status_config_validation_pass">Alle configuratiecontroles slagen.</string>
+    <string name="settings_system_status_database_sqlite_version">SQLite-versie</string>
+    <string name="settings_system_status_database_journal_mode">Journaalmodus</string>
+    <string name="settings_system_status_database_wal_bytes">Grootte van WAL-bestand</string>
+    <string name="settings_system_status_storage_title">Opslag</string>
+    <string name="settings_system_status_storage_database_size">Databasegrootte</string>
+    <string name="settings_system_status_storage_growth30d">Groei (30 dagen)</string>
+    <string name="settings_system_status_storage_growth7d">Groei (7 dagen)</string>
+    <string name="settings_system_status_storage_growth90d">Groei (90 dagen)</string>
+    <string name="settings_system_status_storage_projected_full">Verwacht vol</string>
+    <string name="settings_system_status_storage_threshold_warning">Waarschuwing: %1$d%% van de opslag gebruikt</string>
+    <string name="settings_system_status_storage_threshold_critical">Kritiek: %1$d%% van de opslag gebruikt</string>
+    <string name="settings_system_status_features_carddav">CardDAV</string>
+    <string name="settings_system_status_features_caldav">CalDAV</string>
+    <string name="settings_system_status_features_oidc">OIDC</string>
+    <string name="settings_system_status_features_email">E-mail</string>
+    <string name="settings_system_status_features_metrics">Metrieken</string>
+    <string name="settings_system_status_features_db_integrity_check">Database-integriteitscontrole</string>
+    <string name="settings_system_status_features_db_restore_drill">Database-hersteltest</string>
+    <string name="settings_system_status_feature_on">Aan</string>
+    <string name="settings_system_status_feature_off">Uit</string>
+    <string name="settings_system_status_update_title">Updatecontrole</string>
+    <string name="settings_system_status_update_available">Update beschikbaar: %1$s</string>
+    <string name="settings_system_status_config_features">Ingeschakelde functies</string>
+    <string name="settings_system_status_storage_filesystem">Bestandssysteem</string>
+    <string name="settings_system_status_storage_used_of">%1$s van %2$s gebruikt</string>
+    <string name="settings_system_status_storage_free">Vrij</string>
+    <string name="settings_system_status_storage_directories">Opslagmappen</string>
+    <plurals name="settings_system_status_storage_file_count">
+        <item quantity="one">%1$d bestand</item>
+        <item quantity="other">%1$d bestanden</item>
+    </plurals>
+    <string name="settings_system_status_storage_approx">ca.</string>
+    <string name="settings_system_status_update_up_to_date">Je gebruikt de nieuwste release.</string>
+    <string name="settings_system_status_update_current">Huidige versie</string>
+    <string name="settings_system_status_update_latest">Nieuwste release</string>
+    <string name="settings_system_status_update_checked_at">Gecontroleerd op</string>
+    <!-- Issue #3903 decisions: combined section title, data-integrity facet, job states. -->
+    <string name="settings_system_status_database_migrations_title">Database en migraties</string>
+    <string name="settings_system_status_health_facets_data_integrity">Gegevensintegriteitscontrole</string>
+    <string name="settings_system_status_health_job_stuck">Vastgelopen</string>
+    <string name="settings_system_status_health_job_running">Actief</string>
 </resources>

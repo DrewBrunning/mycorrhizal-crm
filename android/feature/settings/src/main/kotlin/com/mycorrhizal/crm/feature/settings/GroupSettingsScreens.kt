@@ -207,7 +207,8 @@ fun IntegrationsSettingsContent(
 fun AdministrationSettingsScreen(
     onBack: () -> Unit,
     onManageUsers: () -> Unit = {},
-    onSystemEvents: () -> Unit = {}
+    onSystemEvents: () -> Unit = {},
+    onSystemStatus: () -> Unit = {}
 ) {
     SettingsScaffold(
         title = stringResource(R.string.settings_group_administration),
@@ -216,6 +217,7 @@ fun AdministrationSettingsScreen(
         AdministrationSettingsContent(
             onManageUsers = onManageUsers,
             onSystemEvents = onSystemEvents,
+            onSystemStatus = onSystemStatus,
             modifier = padding
         )
     }
@@ -225,7 +227,8 @@ fun AdministrationSettingsScreen(
 fun AdministrationSettingsContent(
     modifier: Modifier = Modifier,
     onManageUsers: () -> Unit = {},
-    onSystemEvents: () -> Unit = {}
+    onSystemEvents: () -> Unit = {},
+    onSystemStatus: () -> Unit = {}
 ) {
     val gating = rememberSettingsGating()
     SettingsColumn(modifier = modifier) {
@@ -241,6 +244,11 @@ fun AdministrationSettingsContent(
                     onClick = onSystemEvents
                 )
             }
+            // Issue #3903: the instance-wide operational snapshot, below System events.
+            SettingsNavigationRow(
+                stringResource(R.string.settings_system_status_title),
+                onClick = onSystemStatus
+            )
         }
     }
 }

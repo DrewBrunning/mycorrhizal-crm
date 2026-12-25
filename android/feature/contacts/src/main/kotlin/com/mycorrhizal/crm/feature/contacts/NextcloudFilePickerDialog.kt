@@ -29,6 +29,7 @@ import com.mycorrhizal.crm.model.network.WebDAVItem
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.FocusRingPlacement
 import com.mycorrhizal.crm.ui.components.focusRing
+import com.mycorrhizal.crm.ui.util.formatFileSize
 
 /**
  * Issue #236: the Nextcloud/WebDAV file picker, mirroring web's

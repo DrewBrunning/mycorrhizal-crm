@@ -1,5 +1,6 @@
 package com.mycorrhizal.crm.feature.contacts
 
+import com.mycorrhizal.crm.ui.util.formatFileSize
 import org.junit.Assert.assertEquals
 import org.junit.Test
 

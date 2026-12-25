@@ -80,6 +80,8 @@ class ServerCapabilityGatingTest {
         composeTestRule.onNodeWithText("Notification channels").assertDoesNotExist()
         composeTestRule.onNodeWithText("User management").assertDoesNotExist()
         composeTestRule.onNodeWithText("System events").assertDoesNotExist()
+        // TC11 of issue #3903: no operator surface without `registration`.
+        composeTestRule.onNodeWithText("System status").assertDoesNotExist()
         composeTestRule.onNodeWithText("Integrations").assertDoesNotExist()
         composeTestRule.onNodeWithText("Administration").assertDoesNotExist()
         // Issue #1367: storage only — no outbound integrations, no calendar sync.
@@ -107,7 +109,8 @@ class ServerCapabilityGatingTest {
         // Fail open: an unreachable /health never strips settings.
         listOf(
             "Two-factor authentication", "Webhooks", "API tokens", "Calendar sync", "Immich", "GeoPulse",
-            "Notification channels", "User management", "System events", "Active sessions"
+            "Notification channels", "User management", "System events", "System status",
+            "Active sessions"
         ).forEach { composeTestRule.onNodeWithText(it).assertExists() }
     }
 }

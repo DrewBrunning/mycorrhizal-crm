@@ -327,6 +327,7 @@ import com.mycorrhizal.crm.model.network.SourceImportStatus
 import com.mycorrhizal.crm.model.network.SubsystemHealthResponse
 import com.mycorrhizal.crm.model.network.SuggestRelationshipsResponse
 import com.mycorrhizal.crm.model.network.SystemEventsResponse
+import com.mycorrhizal.crm.model.network.SystemStatusResponse
 import com.mycorrhizal.crm.model.network.Tag
 import com.mycorrhizal.crm.model.network.TagDetailResponse
 import com.mycorrhizal.crm.model.network.TagInput
@@ -4394,6 +4395,17 @@ class ApiClient(
         }
 
     /**
+     * GET /admin/system-status — the composite operational snapshot (issue #3903): overall
+     * health, the per-facet deep-health breakdown, build identity, uptime, migration state,
+     * config read-back, SQLite facts, storage sizing/growth and the opt-in update check.
+     * Admin-only, instance-wide, read-only.
+     */
+    suspend fun getSystemStatus(): Result<SystemStatusResponse> =
+        executeGet("$PLACEHOLDER_ORIGIN$ADMIN_SYSTEM_STATUS_PATH") { _, body ->
+            moshi.adapter(SystemStatusResponse::class.java).fromJson(body)
+        }
+
+    /**
      * GET /admin/job-runs — background-job run history (issue #391), newest
      * first, with optional server-side job_name / result / since / until
      * filters. Admin-only, instance-wide. [limit] defaults to 100, max 500.
@@ -5183,6 +5195,7 @@ class ApiClient(
         private const val AUDIT_EXPORT_PATH = "$AUDIT_PATH/export"
         private const val ADMIN_SYSTEM_EVENTS_PATH = "$API_V1/admin/system-events"
         private const val ADMIN_SUBSYSTEM_HEALTH_PATH = "$API_V1/admin/subsystem-health"
+        private const val ADMIN_SYSTEM_STATUS_PATH = "$API_V1/admin/system-status"
         private const val ADMIN_ERROR_AGGREGATION_PATH = "$API_V1/admin/error-aggregation"
         private const val ADMIN_JOB_RUNS_PATH = "$API_V1/admin/job-runs"
         private const val ADMIN_JOB_RUNS_HEALTH_PATH = "$API_V1/admin/job-runs/health"

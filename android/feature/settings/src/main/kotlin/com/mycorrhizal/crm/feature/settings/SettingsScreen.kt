@@ -64,6 +64,7 @@ object SettingsRoutes {
     const val CARDDAV_SCOPE = "settings/carddav-scope"
     const val FEEDS = "settings/feeds"
     const val ADMINISTRATION = "settings/administration"
+    const val SYSTEM_STATUS = "admin/system-status"
     const val ABOUT = "settings/about"
     const val ABOUT_GLOSSARY = "settings/about/glossary"
     const val ABOUT_LICENSES = "settings/about/licenses"
