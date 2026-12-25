@@ -119,6 +119,17 @@ class ServerFeatureEndpointFloorTest {
         assertEquals("FEATURE DAV_PASSWORD_POLICY", classified[key])
     }
 
+    @Test
+    fun `the revoke-other-sessions endpoint is allowed on every supported server`() {
+        // Issue #3896: only the Android call is new, so there is no floor to gate it on.
+        val key = "DELETE /sessions"
+        assertTrue("ApiClient does not call $key", key in current)
+        assertEquals(
+            "ALLOW exists since v0.6.12, below the supported server floor v1.0.0",
+            classified[key]
+        )
+    }
+
     // --- the scanner itself, on synthetic source ---------------------------------------------
 
     @Test

@@ -31,8 +31,20 @@ data class SessionState(
      * resolve this via `ContactFieldKey.resolveEnabledFields` rather than
      * reading it raw.
      */
-    val enabledContactFields: List<String>? = null
-)
+    val enabledContactFields: List<String>? = null,
+    /**
+     * True when this session was established with a `mycorrhizal_` API token rather than an
+     * interactive sign-in. The server refuses credential and session-management routes to API
+     * tokens (403 `auth_interactive_session_required`), so surfaces that manage them hide
+     * themselves (issue #3896; mirrors the DAV password policy row, #3895).
+     */
+    val isApiToken: Boolean = false
+) {
+    companion object {
+        /** Prefix of an API token accepted by POST /auth/login; see LoginViewModel's validation. */
+        const val API_TOKEN_PREFIX = "mycorrhizal_"
+    }
+}
 
 /**
  * Outcome of the password step of interactive login (mirrors web

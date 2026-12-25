@@ -11,11 +11,13 @@ import com.mycorrhizal.crm.network.LOCAL_SERVER_SENTINEL_URL
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 /**
  * In-memory-backed [SessionManager] used by unit tests and as the base for
@@ -236,7 +238,8 @@ class DefaultSessionManager(
             refreshProfiles()
             sessionState.value = state.copy(
                 serverUrl = profileBaseUrl(activeProfileSync()),
-                isLoggedIn = true
+                isLoggedIn = true,
+                isApiToken = isApiTokenToken(token)
             )
         }
     }
@@ -307,7 +310,14 @@ class DefaultSessionManager(
             true
         }
 
-    override suspend fun clearSession(keepServerUrl: Boolean, retainOutbox: Boolean) {
+    // Ending a session is not cancellable: the user's confirmation must hold even when the
+    // screen that asked is left (which cancels its scope) while the teardown is still waiting
+    // on the network. The teardown's own runCatching would otherwise swallow the cancellation
+    // and the next suspending write would throw before the token was dropped.
+    override suspend fun clearSession(keepServerUrl: Boolean, retainOutbox: Boolean) =
+        withContext(NonCancellable) { endSession(keepServerUrl, retainOutbox) }
+
+    private suspend fun endSession(keepServerUrl: Boolean, retainOutbox: Boolean) {
         transition {
             // Issue #2051: keep the clearing guard up for the whole teardown and
             // wipe, not just the teardown call. A 401 that arrives after the
@@ -384,7 +394,8 @@ class DefaultSessionManager(
                 }
                 sessionState.value = SessionState(
                     serverUrl = profileBaseUrl(activeProfileSync()),
-                    isLoggedIn = !cachedToken.isNullOrBlank()
+                    isLoggedIn = !cachedToken.isNullOrBlank(),
+                    isApiToken = isApiTokenToken(cachedToken)
                 )
                 if (cachedActiveProfileId == null) {
                     // No profile left: don't keep a stale active pointer in the flow.
@@ -455,7 +466,11 @@ class DefaultSessionManager(
         // serverUrl is the sentinel so the root's compatibility/capability check
         // fetches /health over the local socket, exactly as a Remote profile
         // fetches its server's.
-        sessionState.value = SessionState(serverUrl = LOCAL_SERVER_SENTINEL_URL, isLoggedIn = true)
+        sessionState.value = SessionState(
+            serverUrl = LOCAL_SERVER_SENTINEL_URL,
+            isLoggedIn = true,
+            isApiToken = isApiTokenToken(token)
+        )
         return profile
     }
 
@@ -513,7 +528,8 @@ class DefaultSessionManager(
                 cachedToken = cachedActiveProfileId?.let { tokenStorage.load(it) }
                 sessionState.value = SessionState(
                     serverUrl = profileBaseUrl(activeProfileSync()),
-                    isLoggedIn = !cachedToken.isNullOrBlank()
+                    isLoggedIn = !cachedToken.isNullOrBlank(),
+                    isApiToken = isApiTokenToken(cachedToken)
                 )
             }
             persistProfiles()
@@ -560,7 +576,8 @@ class DefaultSessionManager(
             //    because the server URL changed.
             sessionState.value = SessionState(
                 serverUrl = profileBaseUrl(target),
-                isLoggedIn = !newToken.isNullOrBlank()
+                isLoggedIn = !newToken.isNullOrBlank(),
+                isApiToken = isApiTokenToken(newToken)
             )
             SwitchProfileResult.Switched
         }
@@ -625,7 +642,11 @@ class DefaultSessionManager(
     private fun refreshState() {
         sessionState.value = SessionState(
             serverUrl = profileBaseUrl(activeProfileSync()),
-            isLoggedIn = !cachedToken.isNullOrBlank()
+            isLoggedIn = !cachedToken.isNullOrBlank(),
+            isApiToken = isApiTokenToken(cachedToken)
         )
     }
+
+    private fun isApiTokenToken(token: String?): Boolean =
+        token?.startsWith(SessionState.API_TOKEN_PREFIX) == true
 }

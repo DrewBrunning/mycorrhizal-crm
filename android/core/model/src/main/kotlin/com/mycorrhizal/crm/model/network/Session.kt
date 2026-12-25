@@ -27,3 +27,10 @@ data class SessionInfo(
 /** GET /api/v1/sessions — `{ sessions: [...] }`. */
 @JsonClass(generateAdapter = true)
 data class SessionsResponse(val sessions: List<SessionInfo> = emptyList())
+
+/**
+ * DELETE /api/v1/sessions — revokes every session except the caller's current one.
+ * `{ message, revoked }`; [revoked] is the number of sessions actually revoked.
+ */
+@JsonClass(generateAdapter = true)
+data class RevokeOtherSessionsResponse(val revoked: Int = 0)

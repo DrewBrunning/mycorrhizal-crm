@@ -52,6 +52,7 @@ fun AccountSettingsScreen(
     onTwoFactor: () -> Unit = {},
     onPasskeys: () -> Unit = {},
     onApiTokens: () -> Unit = {},
+    onSessions: () -> Unit = {},
     onAssistantActivity: () -> Unit = {},
     viewModel: SettingsViewModel = hiltViewModel(),
     davPasswordViewModel: DavPasswordViewModel? = null
@@ -83,6 +84,7 @@ fun AccountSettingsScreen(
             onTwoFactor = onTwoFactor,
             onPasskeys = onPasskeys,
             onApiTokens = onApiTokens,
+            onSessions = onSessions,
             onAssistantActivity = onAssistantActivity,
             davPasswordState = davState,
             onDavPasswordChange = { allowed -> davViewModel?.setAllowed(allowed) },
@@ -100,6 +102,7 @@ fun AccountSettingsContent(
     onTwoFactor: () -> Unit = {},
     onPasskeys: () -> Unit = {},
     onApiTokens: () -> Unit = {},
+    onSessions: () -> Unit = {},
     onAssistantActivity: () -> Unit = {},
     davPasswordState: DavPasswordUiState = DavPasswordUiState(),
     onDavPasswordChange: (Boolean) -> Unit = {}
@@ -145,6 +148,14 @@ fun AccountSettingsContent(
             SettingsNavigationRow(
                 stringResource(R.string.settings_passkeys_title),
                 onClick = onPasskeys
+            )
+        }
+        // Issue #3896: active server-side sessions. The embedded single-profile server has no
+        // sessions, and the session routes refuse API-token sign-ins (403), so hide the row there.
+        if (gating.sessionsSupported && !state.session.isApiToken) {
+            SettingsNavigationRow(
+                stringResource(R.string.settings_sessions_title),
+                onClick = onSessions
             )
         }
         // Issue #3895 (backend #2010): CardDAV/CalDAV account-password policy. Directly above API

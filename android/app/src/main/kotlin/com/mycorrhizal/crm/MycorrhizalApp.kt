@@ -175,6 +175,7 @@ import com.mycorrhizal.crm.feature.settings.PasskeysScreen
 import com.mycorrhizal.crm.feature.settings.PrivacySettingsScreen
 import com.mycorrhizal.crm.feature.settings.SeafileSettingsScreen
 import com.mycorrhizal.crm.feature.settings.ServersScreen
+import com.mycorrhizal.crm.feature.settings.SessionsScreen
 import com.mycorrhizal.crm.feature.settings.SettingsRoutes
 import com.mycorrhizal.crm.feature.settings.SettingsScreen
 import com.mycorrhizal.crm.feature.settings.ThirdPartyLicensesScreen
@@ -2117,8 +2118,17 @@ private fun AppNavGraph(
                 onPasskeys = { navController.navigate("passkeys") },
                 // Issue #413's Android follow-up (#573): API token management.
                 onApiTokens = { navController.navigate("api-tokens") },
+                // Issue #3896: the account's active server-side sessions.
+                onSessions = { navController.navigate(SettingsRoutes.SESSIONS) },
                 // Issue #3354: read-only MCP assistant activity.
                 onAssistantActivity = { navController.navigate("assistant-activity") }
+            )
+        }
+        // Issue #3896: active sessions; signing out this device follows the Log out path.
+        composable(SettingsRoutes.SESSIONS) {
+            SessionsScreen(
+                onBack = { navController.popBackStack() },
+                onLoggedOut = { navController.popBackStack() }
             )
         }
         composable(SettingsRoutes.CHANGE_PASSWORD) {

@@ -8,11 +8,14 @@ import com.mycorrhizal.crm.domain.repository.PendingInteraction
 import com.mycorrhizal.crm.domain.repository.PendingInteractionRepository
 import com.mycorrhizal.crm.domain.repository.SessionState
 import com.mycorrhizal.crm.network.LOCAL_SERVER_SENTINEL_URL
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.yield
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -29,7 +32,7 @@ class DefaultSessionManagerTest {
 
     private fun manager(
         tokenStorage: FakeTokenStorage = FakeTokenStorage(),
-        prefsStorage: FakeSessionPrefsStorage = FakeSessionPrefsStorage(),
+        prefsStorage: SessionPrefsStorage = FakeSessionPrefsStorage(),
         cleaner: SessionDataCleaner = NoopSessionDataCleaner,
         teardown: SessionTeardown = NoopSessionTeardown,
         pending: PendingInteractionRepository? = null,
@@ -376,6 +379,71 @@ class DefaultSessionManagerTest {
         manager.clearSession()
 
         assertEquals(1, calls)
+    }
+
+    /** Writes like the real DataStore: a cancelled caller cannot complete them. */
+    private class CancellablePrefsStorage(
+        private val delegate: FakeSessionPrefsStorage = FakeSessionPrefsStorage()
+    ) : SessionPrefsStorage by delegate {
+        override suspend fun saveProfiles(snapshot: ProfilesSnapshot) {
+            yield()
+            delegate.saveProfiles(snapshot)
+        }
+    }
+
+    @Test
+    fun `a sign-out whose caller is cancelled mid-teardown still completes`() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        var serverSignedOut = false
+        val teardown = object : SessionTeardown {
+            override suspend fun beforeClear() {
+                gate.await()
+                serverSignedOut = true
+            }
+        }
+        val tokenStorage = FakeTokenStorage()
+        val manager = manager(
+            tokenStorage = tokenStorage,
+            prefsStorage = CancellablePrefsStorage(),
+            teardown = teardown
+        )
+        manager.init()
+        manager.setSession("https://crm.example", "jwt-1", SessionState(userId = 7))
+
+        val caller = launch { manager.clearSession() }
+        advanceUntilIdle()
+        caller.cancel()
+        advanceUntilIdle()
+        gate.complete(Unit)
+        advanceUntilIdle()
+
+        assertTrue("the server-side teardown ran to its end", serverSignedOut)
+        assertNull(manager.bearerToken())
+        assertNull(tokenStorage.tokens[manager.activeProfileId()])
+        assertFalse(manager.observeSession().first().isLoggedIn)
+        assertFalse(manager.isClearingSession())
+    }
+
+    @Test
+    fun `a sign-out cancelled while waiting for another transition still happens`() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        val teardown = object : SessionTeardown {
+            override suspend fun beforeClear() = gate.await()
+        }
+        val manager = manager(prefsStorage = CancellablePrefsStorage(), teardown = teardown)
+        manager.init()
+        manager.setSession("https://crm.example", "jwt-1", SessionState(userId = 7))
+
+        val first = launch { manager.clearSession(retainOutbox = true) }
+        advanceUntilIdle()
+        val waiting = launch { manager.clearSession(keepServerUrl = false) }
+        advanceUntilIdle()
+        waiting.cancel()
+        gate.complete(Unit)
+        advanceUntilIdle()
+
+        assertTrue(first.isCompleted)
+        assertTrue("the waiting call still ran", manager.profiles().isEmpty())
     }
 
     @Test
@@ -757,6 +825,39 @@ class DefaultSessionManagerTest {
         assertEquals("https://crm.example.com", restarted.baseUrl())
         val state = restarted.observeSession().first()
         assertTrue(state.isLoggedIn)
+    }
+
+    @Test
+    fun `a restored API-token session keeps its API-token marker`() = runTest {
+        val tokenStorage = FakeTokenStorage()
+        val prefsStorage = FakeSessionPrefsStorage()
+        val first = manager(tokenStorage = tokenStorage, prefsStorage = prefsStorage)
+        first.setSession(
+            serverUrl = "https://crm.example.com",
+            token = "mycorrhizal_" + "abc123",
+            state = SessionState(userId = 3, username = "bot")
+        )
+        assertTrue(first.observeSession().first().isApiToken)
+
+        val restarted = manager(tokenStorage = tokenStorage, prefsStorage = prefsStorage)
+        restarted.init()
+
+        val state = restarted.observeSession().first()
+        assertTrue(state.isLoggedIn)
+        assertTrue(state.isApiToken)
+    }
+
+    @Test
+    fun `an interactive JWT session is not marked as an API-token session`() = runTest {
+        val tokenStorage = FakeTokenStorage()
+        val manager = manager(tokenStorage = tokenStorage)
+        manager.setSession(
+            serverUrl = "https://crm.example.com",
+            token = "eyJhbGciOiJIUzI1NiJ9.payload.signature",
+            state = SessionState(userId = 7, username = "alice")
+        )
+
+        assertFalse(manager.observeSession().first().isApiToken)
     }
 
     // --- ADR 0028 Decision 1: profiles, switching, isolation ------------------

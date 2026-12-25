@@ -52,6 +52,7 @@ object SettingsRoutes {
     const val ROOT = "settings"
     const val ACCOUNT = "settings/account"
     const val CHANGE_PASSWORD = "settings/account/password"
+    const val SESSIONS = "settings/sessions"
     const val APPEARANCE = "settings/appearance"
     const val PRIVACY = "settings/privacy"
     const val DEVICE_GRANTS = "settings/privacy/device-grants"
@@ -74,6 +75,7 @@ internal data class SettingsGating(
     val deviceGrantSignInSupported: Boolean,
     val twoFactorSupported: Boolean,
     val davPasswordPolicySupported: Boolean,
+    val sessionsSupported: Boolean,
     val webhooksSupported: Boolean,
     val apiTokensSupported: Boolean,
     val assistantActivitySupported: Boolean,
@@ -115,6 +117,8 @@ internal fun rememberSettingsGating(): SettingsGating {
         // server serves no CardDAV/CalDAV, so there is nothing to configure there.
         davPasswordPolicySupported = !capabilities.isEmbedded &&
             ServerCapabilities.isSupported(serverVersion, ServerFeature.DAV_PASSWORD_POLICY),
+        // Issue #3896: a single local profile has no server-side sessions to list or revoke.
+        sessionsSupported = !capabilities.isEmbedded,
         webhooksSupported = capabilities.supports(ServerCapability.WEBHOOKS),
         apiTokensSupported = capabilities.supports(ServerCapability.API_TOKENS),
         // #3354: the on-device (embedded) server does not serve /mcp-calls, and a server below

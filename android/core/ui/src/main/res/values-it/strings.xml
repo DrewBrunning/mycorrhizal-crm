@@ -4352,4 +4352,30 @@
         <item quantity="many">%d di chiamate mostrate</item>
         <item quantity="other">%d chiamate mostrate</item>
     </plurals>
+
+    <!-- Settings: active sessions (issue #3896) -->
+    <string name="settings_sessions_title">Sessioni attive</string>
+    <string name="settings_sessions_last_seen">Ultima attività</string>
+    <string name="settings_sessions_unknown_device">Dispositivo sconosciuto</string>
+    <string name="settings_sessions_this_device">Questo dispositivo</string>
+    <string name="settings_sessions_revoke">Revoca</string>
+    <string name="settings_sessions_revoke_current">Disconnetti</string>
+    <string name="settings_sessions_revoke_named">Revoca %1$s, ultima attività %2$s</string>
+    <string name="settings_sessions_revoke_named_duplicate">Revoca %1$s, ultima attività %2$s (sessione %3$d)</string>
+    <string name="settings_sessions_revoke_others_button">Disconnetti tutti gli altri dispositivi</string>
+    <string name="settings_sessions_empty">Nessuna sessione attiva</string>
+    <string name="settings_sessions_revoke_success">Sessione revocata</string>
+    <string name="settings_sessions_expiry">Scade</string>
+    <string name="settings_sessions_unknown_time">sconosciuta</string>
+    <string name="settings_sessions_revoke_dialog_title">Revocare la sessione?</string>
+    <string name="settings_sessions_revoke_dialog_body">Disconnettere %1$s? Se ha l\'accesso biometrico attivo, può accedere di nuovo finché non lo revochi in Privacy e sicurezza &gt; Dispositivi registrati.</string>
+    <string name="settings_sessions_revoke_current_dialog_title">Disconnettersi su questo dispositivo?</string>
+    <string name="settings_sessions_revoke_current_dialog_body">Verrai disconnesso e dovrai accedere di nuovo. Gli altri dispositivi restano connessi.</string>
+    <string name="settings_sessions_revoke_others_dialog_title">Disconnettere tutti gli altri dispositivi?</string>
+    <string name="settings_sessions_revoke_others_dialog_body">Tutti gli altri dispositivi verranno disconnessi. Quelli con l\'accesso biometrico attivo possono accedere di nuovo finché non li revochi in Privacy e sicurezza &gt; Dispositivi registrati. Tu resti connesso qui.</string>
+    <plurals name="settings_sessions_revoke_others_success">
+        <item quantity="one">%1$d altra sessione revocata</item>
+        <item quantity="many">%1$d altre sessioni revocate</item>
+        <item quantity="other">%1$d altre sessioni revocate</item>
+    </plurals>
 </resources>

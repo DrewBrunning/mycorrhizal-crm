@@ -285,6 +285,7 @@ import com.mycorrhizal.crm.model.network.ReminderCompleteResponse
 import com.mycorrhizal.crm.model.network.ReminderCompletion
 import com.mycorrhizal.crm.model.network.RevokeAllApiTokensResponse
 import com.mycorrhizal.crm.model.network.RevokeAllDeviceGrantsResponse
+import com.mycorrhizal.crm.model.network.RevokeOtherSessionsResponse
 import com.mycorrhizal.crm.model.network.SeafileConfigInput
 import com.mycorrhizal.crm.model.network.SeafileConfigResponse
 import com.mycorrhizal.crm.model.network.SeafileConnectionTestResult
@@ -1078,6 +1079,12 @@ class ApiClient(
     /** DELETE /api/v1/sessions/:id — `{ message }`. */
     suspend fun revokeSession(id: String): Result<Unit> =
         executeDelete("$PLACEHOLDER_ORIGIN$SESSIONS_PATH/$id")
+
+    /** DELETE /api/v1/sessions — revokes all sessions except this one, returning the count. */
+    suspend fun revokeOtherSessions(): Result<Int> =
+        executeDelete("$PLACEHOLDER_ORIGIN$SESSIONS_PATH") { _, body ->
+            moshi.adapter(RevokeOtherSessionsResponse::class.java).fromJson(body)?.revoked
+        }
 
     /** GET /api/v1/webhooks — `{ webhooks: [...] }`, unwrapped here. */
     suspend fun listWebhooks(): Result<List<Webhook>> =
