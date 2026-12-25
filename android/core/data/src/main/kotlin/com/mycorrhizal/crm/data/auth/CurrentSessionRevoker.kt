@@ -20,8 +20,9 @@ import javax.inject.Singleton
 @Singleton
 class CurrentSessionRevoker @Inject constructor(private val api: ApiClient) {
     suspend fun revoke() {
-        val sessions = api.listSessions().getOrNull() ?: return
+        val timeout = ApiClient.TEARDOWN_CALL_TIMEOUT_SECONDS
+        val sessions = api.listSessions(timeout).getOrNull() ?: return
         val current = sessions.firstOrNull { it.current } ?: return
-        api.revokeSession(current.id)
+        api.revokeSession(current.id, timeout)
     }
 }
