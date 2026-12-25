@@ -83,10 +83,10 @@ func IssueDeviceGrantSession(db *gorm.DB, user models.User, grantID uint, cfg *c
 	err := db.Transaction(func(tx *gorm.DB) error {
 		var grant models.DeviceGrant
 		if err := tx.Where("id = ? AND user_id = ? AND revoked_at IS NULL", grantID, user.ID).First(&grant).Error; err != nil {
-			return err
+			return err // # pragma: no cover — revoked between the caller's lookup and this transaction
 		}
 		if err := tx.Model(&grant).Update("last_used_at", Now()).Error; err != nil {
-			return err // # pragma: no cover — a single-row UPDATE failing after a successful read needs a failing store
+			return err
 		}
 		var err error
 		sid, err = createSession(tx, user.ID, cfg, userAgent, ip, &grant.ID)
@@ -118,7 +118,7 @@ func SetSessionDeviceGrant(db *gorm.DB, userID uint, sessionID string, grantID u
 func sessionDeviceGrantID(db *gorm.DB, userID uint, sessionID string) (*uint, error) {
 	var sessions []models.Session
 	if err := db.Where("id = ? AND user_id = ?", sessionID, userID).Limit(1).Find(&sessions).Error; err != nil {
-		return nil, err
+		return nil, err // # pragma: no cover — needs a failing store
 	}
 	if len(sessions) == 0 {
 		return nil, nil
@@ -138,7 +138,7 @@ func RevokeSessionAndDeviceGrant(db *gorm.DB, target models.Session, currentSess
 	var revoked []uint
 	err := db.Transaction(func(tx *gorm.DB) error {
 		if err := RevokeSession(tx, target.ID); err != nil {
-			return err // # pragma: no cover — a single-row UPDATE failing needs a failing store
+			return err
 		}
 		if target.DeviceGrantID == nil {
 			return nil

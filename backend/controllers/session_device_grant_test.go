@@ -438,3 +438,121 @@ func TestLinkDeviceGrant_Refusals(t *testing.T) {
 	}
 	assert.Nil(t, e.linkedGrant(phone))
 }
+
+func (e *grantEnv) failOn(statement string) {
+	e.t.Helper()
+	require.NoError(e.t, e.db.Exec("CREATE TRIGGER injected BEFORE "+statement+" BEGIN SELECT RAISE(ABORT, 'injected'); END").Error)
+}
+
+// A failing write rolls the whole step back and surfaces as a 500.
+func TestDeviceGrantRevocation_WriteFailures(t *testing.T) {
+	for name, tc := range map[string]struct {
+		statement string
+		method    string
+		path      func(g grantRef) string
+	}{
+		"single, session write": {"UPDATE OF revoked_at ON sessions", http.MethodDelete,
+			func(g grantRef) string { return "/auth/device/grants/" + strconv.FormatUint(uint64(g.id), 10) }},
+		"all, grant write": {"UPDATE OF revoked_at ON device_grants", http.MethodPost,
+			func(grantRef) string { return "/auth/device/grants/revoke-all" }},
+		"one session, session write": {"UPDATE OF revoked_at ON sessions", http.MethodDelete,
+			func(grantRef) string { return "/sessions/{phone}" }},
+		"other sessions, session write": {"UPDATE OF revoked_at ON sessions", http.MethodDelete,
+			func(grantRef) string { return "/sessions" }},
+	} {
+		t.Run(name, func(t *testing.T) {
+			e := newGrantEnv(t)
+			u := e.user("alice")
+			g := e.grant(u)
+			phone := e.exchange(g)
+			laptop := e.passwordSession(u)
+			e.failOn(tc.statement)
+
+			w := e.do(u.ID, laptop, tc.method, strings.Replace(tc.path(g), "{phone}", phone, 1), "")
+
+			assert.Equal(t, http.StatusInternalServerError, w.Code, w.Body.String())
+			assert.True(t, e.grantLive(g))
+			assert.True(t, e.sessionLive(phone))
+		})
+	}
+}
+
+func TestDeviceGrant_SessionWriteFailures(t *testing.T) {
+	t.Run("exchange", func(t *testing.T) {
+		e := newGrantEnv(t)
+		g := e.grant(e.user("alice"))
+		e.failOn("INSERT ON sessions")
+
+		w := e.do(0, "", http.MethodPost, "/auth/device/session", `{"device_token":"`+g.token+`"}`)
+
+		assert.Equal(t, http.StatusInternalServerError, w.Code)
+	})
+	t.Run("exchange cannot record the grant's use", func(t *testing.T) {
+		e := newGrantEnv(t)
+		g := e.grant(e.user("alice"))
+		e.failOn("UPDATE OF last_used_at ON device_grants")
+
+		w := e.do(0, "", http.MethodPost, "/auth/device/session", `{"device_token":"`+g.token+`"}`)
+
+		assert.Equal(t, http.StatusInternalServerError, w.Code)
+		var count int64
+		require.NoError(t, e.db.Model(&models.Session{}).Count(&count).Error)
+		assert.Zero(t, count)
+	})
+	t.Run("enrolment on a session that has ended creates no grant", func(t *testing.T) {
+		e := newGrantEnv(t)
+		u := e.user("alice")
+
+		w := e.do(u.ID, "gone", http.MethodPost, "/auth/device/grants", `{"current_password":"pw"}`)
+
+		assert.Equal(t, http.StatusInternalServerError, w.Code)
+		var count int64
+		require.NoError(t, e.db.Model(&models.DeviceGrant{}).Count(&count).Error)
+		assert.Zero(t, count)
+	})
+	t.Run("link", func(t *testing.T) {
+		e := newGrantEnv(t)
+		u := e.user("alice")
+		g := e.grant(u)
+		sid := e.passwordSession(u)
+		e.failOn("UPDATE OF device_grant_id ON sessions")
+
+		w := e.do(u.ID, sid, http.MethodPost, "/auth/device/grants/link", `{"device_token":"`+g.token+`"}`)
+
+		assert.Equal(t, http.StatusInternalServerError, w.Code)
+		assert.Nil(t, e.linkedGrant(sid))
+	})
+}
+
+func TestDeviceGrant_RevokeAllReportsAnUnreadableTable(t *testing.T) {
+	e := newGrantEnv(t)
+	u := e.user("alice")
+	sid := e.passwordSession(u)
+	dbtest.HideTable(t, e.db, "device_grants")
+
+	assert.Equal(t, http.StatusInternalServerError,
+		e.do(u.ID, sid, http.MethodPost, "/auth/device/grants/revoke-all", "").Code)
+	assert.Equal(t, http.StatusInternalServerError,
+		e.do(u.ID, sid, http.MethodDelete, "/sessions", "").Code)
+	assert.True(t, e.sessionLive(sid))
+}
+
+// The handler without its auth and validation middleware fails closed.
+func TestLinkDeviceGrant_RequiresUserAndValidatedBody(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	db := dbtest.New(t)
+	for _, authed := range []bool{false, true} {
+		r := gin.New()
+		r.POST("/link", func(c *gin.Context) {
+			c.Set("db", db)
+			if authed {
+				c.Set("userID", uint(1))
+			}
+			LinkDeviceGrant(c)
+		})
+		req, _ := http.NewRequest(http.MethodPost, "/link", nil)
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, req)
+		assert.GreaterOrEqual(t, w.Code, http.StatusBadRequest, authed)
+	}
+}
