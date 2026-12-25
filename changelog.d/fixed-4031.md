@@ -1,0 +1,1 @@
+- **Switching servers on Android no longer brings back the old account's screens** ([#4031](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4031)): Settings and other screens you had open start again, so they do not show the previous account's data or act on the wrong one.
