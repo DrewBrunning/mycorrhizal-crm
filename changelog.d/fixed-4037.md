@@ -1,0 +1,1 @@
+- **Typed secrets stay out of Android saved app state** ([#4037](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4037)): a password, two-factor code or reset token being typed is no longer written to saved app state when the app goes into the background.

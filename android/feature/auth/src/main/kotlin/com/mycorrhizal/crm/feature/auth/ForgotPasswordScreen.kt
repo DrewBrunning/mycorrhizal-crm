@@ -22,7 +22,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -42,7 +41,9 @@ import com.mycorrhizal.crm.ui.components.showErrorSnackbar
  * M26: the two-step forgot-password flow (request -> confirm), mirroring web's
  * ForgotPasswordDialog. Step 1 posts the email; step 2 exchanges the emailed
  * token + a new password. The two passwords live in local screen state, never
- * the ViewModel (LoginViewModel's convention).
+ * the ViewModel (LoginViewModel's convention). The emailed token is a credential
+ * too, so none of the three is saveable (issue #4037): the ViewModel's in-memory
+ * copy of the token refills its field after a configuration change.
  */
 @Composable
 fun ForgotPasswordScreen(onBack: () -> Unit, viewModel: ForgotPasswordViewModel = viewModel()) {
@@ -77,7 +78,7 @@ fun ForgotPasswordScreenContent(
     val snackbarHostState = remember { SnackbarHostState() }
     val currentOnErrorShown = rememberUpdatedState(onErrorShown)
 
-    var token by rememberSaveable { mutableStateOf("") }
+    var token by remember { mutableStateOf(uiState.token) }
     var newPassword by remember { mutableStateOf("") }
     var confirmPassword by remember { mutableStateOf("") }
 
