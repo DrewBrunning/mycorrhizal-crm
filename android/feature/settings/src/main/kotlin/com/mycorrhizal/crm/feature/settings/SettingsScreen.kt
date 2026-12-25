@@ -61,6 +61,7 @@ object SettingsRoutes {
     const val TRACKING = "settings/tracking"
     const val BIRTHDAY_FILTER = "settings/birthday-filter"
     const val INTEGRATIONS = "settings/integrations"
+    const val CARDDAV_SCOPE = "settings/carddav-scope"
     const val ADMINISTRATION = "settings/administration"
     const val ABOUT = "settings/about"
     const val ABOUT_GLOSSARY = "settings/about/glossary"
@@ -86,11 +87,12 @@ internal data class SettingsGating(
     val calendarSyncSupported: Boolean,
     val notificationChannelsSupported: Boolean,
     val birthdayFilterSupported: Boolean,
+    val cardDavSyncScopeSupported: Boolean,
     val integrationsSupported: Boolean
 ) {
     /** The Integrations group has at least one row on this deployment. */
     val anyIntegration: Boolean get() = webhooksSupported || calendarSyncSupported ||
-        integrationsSupported
+        cardDavSyncScopeSupported || integrationsSupported
 }
 
 @Composable
@@ -144,6 +146,12 @@ internal fun rememberSettingsGating(): SettingsGating {
             serverVersion,
             ServerFeature.BIRTHDAY_FILTER
         ),
+        // Issue #3900 (ADR 0041): the CardDAV sync scope endpoints first shipped in v1.6.0, and
+        // CardDAV is only served when the deployment advertises the capability (unknown
+        // capabilities fail open like the neighbouring rows). The embedded server serves no DAV.
+        cardDavSyncScopeSupported = !capabilities.isEmbedded &&
+            ServerCapabilities.isSupported(serverVersion, ServerFeature.CARDDAV_SYNC_SCOPE) &&
+            capabilities.supports(ServerCapability.CARDDAV),
         // Issue #1367 / ADR 0028 Decision 2 amendment: the embedded (on-device) server is storage
         // only, so the outbound file/photo integrations are absent there. They have no capability
         // token of their own (a token would make an older remote server that predates it look like

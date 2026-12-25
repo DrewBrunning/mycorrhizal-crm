@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <!-- App / Navigation -->
     <string name="app_name">Mycorrhizal</string>
     <string name="nav_contacts">Kontakte</string>
@@ -4263,4 +4263,26 @@
     <string name="settings_birthday_filter_help">Ausgelassene Kontakte behalten Geburtstag und Alter auf ihrer Karte; sie werden nur nicht aufgelistet und es gibt keine Erinnerung.</string>
     <string name="settings_birthday_filter_save">Geburtstagsfilter speichern</string>
     <string name="settings_birthday_filter_save_success">Geburtstagsfilter gespeichert.</string>
+    <string name="settings_carddav_scope_title">CardDAV-Synchronisierungsbereich</string>
+    <string name="settings_carddav_scope_description">Wählen Sie, welche Kontakte das einzelne CardDAV-Adressbuch bereitstellt. „Alle Kontakte“ ist die Voreinstellung und verhält sich genau wie bisher. Das betrifft nur CardDAV-Clients; Weboberfläche, REST-API und Android-App behalten immer alle Kontakte.</string>
+    <string name="settings_carddav_scope_mode_label">Welche Kontakte synchronisieren</string>
+    <string name="settings_carddav_scope_mode_all">Alle Kontakte</string>
+    <string name="settings_carddav_scope_mode_include">Nur ausgewählte Kreise</string>
+    <string name="settings_carddav_scope_mode_exclude">Alle Kontakte außer ausgewählten Kreisen</string>
+    <string name="settings_carddav_scope_included_circles">Eingeschlossene Kreise</string>
+    <string name="settings_carddav_scope_excluded_circles">Ausgeschlossene Kreise</string>
+    <string name="settings_carddav_scope_default_circle">Standardkreis für auf dem Telefon erstellte Kontakte</string>
+    <string name="settings_carddav_scope_no_default_circle">Kein Standardkreis</string>
+    <string name="settings_carddav_scope_counts" tools:ignore="PluralsCandidate">%1$d von %2$d Kontakten werden synchronisiert.</string>
+    <string name="settings_carddav_scope_help">Über ein CardDAV-Abonnement hinzugefügte Kontakte haben keinen Kreis und werden daher nur unter „Alle Kontakte“ oder „Alle Kontakte außer ausgewählten Kreisen“ synchronisiert. Eine Verengung löscht die entfernten Kontakte beim nächsten Gerätesync; Mycorrhizal behält alle Datensätze.</string>
+    <string name="settings_carddav_scope_save">Synchronisierungsbereich speichern</string>
+    <string name="settings_carddav_scope_save_success">CardDAV-Synchronisierungsbereich gespeichert.</string>
+    <string name="settings_carddav_scope_warnings_scope_empty">Es sind keine Kreise ausgewählt, daher werden keine Kontakte an CardDAV-Clients gesendet.</string>
+    <string name="settings_carddav_scope_warnings_default_circle_missing">Es ist kein Standardkreis festgelegt, daher können auf dem Telefon erstellte Kontakte nicht gespeichert werden.</string>
+    <string name="settings_carddav_scope_warnings_exclusion_empty">Es sind keine Kreise ausgeschlossen, daher werden alle Kontakte an CardDAV-Clients gesendet.</string>
+    <plurals name="settings_carddav_scope_confirm_removal">
+        <item quantity="one">Beim Speichern wird %1$d Kontakt beim nächsten Sync von Ihren Geräten entfernt. Mycorrhizal behält den Datensatz. Fortfahren?</item>
+        <item quantity="other">Beim Speichern werden %1$d Kontakte beim nächsten Sync von Ihren Geräten entfernt. Mycorrhizal behält die Datensätze. Fortfahren?</item>
+    </plurals>
+    <string name="settings_carddav_scope_no_circles">Noch keine Kreise</string>
 </resources>

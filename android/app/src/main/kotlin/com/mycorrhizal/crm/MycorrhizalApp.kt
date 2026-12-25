@@ -155,6 +155,7 @@ import com.mycorrhizal.crm.feature.settings.AssistantActivityScreen
 import com.mycorrhizal.crm.feature.settings.AttachToRemoteScreen
 import com.mycorrhizal.crm.feature.settings.BirthdayFilterScreen
 import com.mycorrhizal.crm.feature.settings.CalendarSyncScreen
+import com.mycorrhizal.crm.feature.settings.CardDavSyncScopeScreen
 import com.mycorrhizal.crm.feature.settings.ChangePasswordScreen
 import com.mycorrhizal.crm.feature.settings.ContactFieldSettingsScreen
 import com.mycorrhizal.crm.feature.settings.ContactsFieldsSettingsScreen
@@ -2202,8 +2203,13 @@ private fun AppNavGraph(
                 onSeafileSettings = { navController.navigate("seafile-settings") },
                 onNextcloudSettings = { navController.navigate("nextcloud-settings") },
                 // Issue #160: GeoPulse location-history connection settings.
-                onGeoPulseSettings = { navController.navigate("geopulse-settings") }
+                onGeoPulseSettings = { navController.navigate("geopulse-settings") },
+                // Issue #3900 (ADR 0041): the CardDAV address book's circle scope.
+                onCardDavSyncScope = { navController.navigate(SettingsRoutes.CARDDAV_SCOPE) }
             )
+        }
+        composable(SettingsRoutes.CARDDAV_SCOPE) {
+            CardDavSyncScopeScreen(onBack = { navController.popBackStack() })
         }
         composable(SettingsRoutes.ADMINISTRATION) {
             AdministrationSettingsScreen(

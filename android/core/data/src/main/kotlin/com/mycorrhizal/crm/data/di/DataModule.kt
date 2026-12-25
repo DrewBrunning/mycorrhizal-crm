@@ -41,6 +41,7 @@ import com.mycorrhizal.crm.data.repository.BirthdayFilterRepositoryImpl
 import com.mycorrhizal.crm.data.repository.BulkOperationRepositoryImpl
 import com.mycorrhizal.crm.data.repository.CadencePolicyRepositoryImpl
 import com.mycorrhizal.crm.data.repository.CalendarSubscriptionRepositoryImpl
+import com.mycorrhizal.crm.data.repository.CardDavSyncScopeRepositoryImpl
 import com.mycorrhizal.crm.data.repository.CircleRepositoryImpl
 import com.mycorrhizal.crm.data.repository.ContactFieldVisibilityRepositoryImpl
 import com.mycorrhizal.crm.data.repository.ContactImageRepositoryImpl
@@ -110,6 +111,7 @@ import com.mycorrhizal.crm.domain.repository.BirthdayFilterRepository
 import com.mycorrhizal.crm.domain.repository.BulkOperationRepository
 import com.mycorrhizal.crm.domain.repository.CadencePolicyRepository
 import com.mycorrhizal.crm.domain.repository.CalendarSubscriptionRepository
+import com.mycorrhizal.crm.domain.repository.CardDavSyncScopeRepository
 import com.mycorrhizal.crm.domain.repository.CircleRepository
 import com.mycorrhizal.crm.domain.repository.ContactFieldVisibilityRepository
 import com.mycorrhizal.crm.domain.repository.ContactImageRepository
@@ -554,6 +556,12 @@ abstract class DataBindsModule {
     @Binds
     @Singleton
     abstract fun bindCircleRepository(impl: CircleRepositoryImpl): CircleRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindCardDavSyncScopeRepository(
+        impl: CardDavSyncScopeRepositoryImpl
+    ): CardDavSyncScopeRepository
 
     @Binds
     @Singleton

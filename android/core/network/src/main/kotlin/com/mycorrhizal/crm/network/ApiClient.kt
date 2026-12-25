@@ -42,6 +42,9 @@ import com.mycorrhizal.crm.model.network.CalendarSubscription
 import com.mycorrhizal.crm.model.network.CalendarSubscriptionInput
 import com.mycorrhizal.crm.model.network.CalendarSubscriptionsResponse
 import com.mycorrhizal.crm.model.network.CalendarSyncResult
+import com.mycorrhizal.crm.model.network.CardDavSyncScope
+import com.mycorrhizal.crm.model.network.CardDavSyncScopeInput
+import com.mycorrhizal.crm.model.network.CardDavSyncScopePreview
 import com.mycorrhizal.crm.model.network.ChangePasswordRequest
 import com.mycorrhizal.crm.model.network.CheckPasswordStrengthRequest
 import com.mycorrhizal.crm.model.network.Circle
@@ -1002,6 +1005,52 @@ class ApiClient(
         executePut("$PLACEHOLDER_ORIGIN$BIRTHDAY_FILTER_PATH", filter) { _, body ->
             moshi.adapter(BirthdayFilter::class.java).fromJson(body)
         }
+
+    /**
+     * GET /api/v1/users/me/carddav-sync-scope (issue #3900; #1993, ADR 0041, first shipped in
+     * v1.6.0) — which circles the CardDAV address book serves. An account that never set a
+     * scope answers `all` with no circles; an unknown mode is passed on untouched.
+     */
+    suspend fun getCardDavSyncScope(): Result<CardDavSyncScope> =
+        executeGet("$PLACEHOLDER_ORIGIN$CARDDAV_SYNC_SCOPE_PATH") { _, body ->
+            moshi.adapter(CardDavSyncScope::class.java).fromJson(body)
+        }
+
+    /**
+     * POST /api/v1/users/me/carddav-sync-scope/preview (issue #3900) — the counts and warnings
+     * of an unsaved selection without storing it.
+     */
+    suspend fun previewCardDavSyncScope(
+        input: CardDavSyncScopeInput
+    ): Result<CardDavSyncScopePreview> = executePost(
+        "$CARDDAV_SYNC_SCOPE_PATH/preview",
+        cardDavSyncScopeBody(input)
+    ) { _, body ->
+        moshi.adapter(CardDavSyncScopePreview::class.java).fromJson(body)
+    }
+
+    /**
+     * PUT /api/v1/users/me/carddav-sync-scope (issue #3900) — replaces the scope and returns
+     * what the server stored. The body keeps `default_circle_id: null` explicit.
+     */
+    suspend fun saveCardDavSyncScope(input: CardDavSyncScopeInput): Result<CardDavSyncScope> =
+        executePut(
+            "$PLACEHOLDER_ORIGIN$CARDDAV_SYNC_SCOPE_PATH",
+            cardDavSyncScopeBody(input)
+        ) { _, body ->
+            moshi.adapter(CardDavSyncScope::class.java).fromJson(body)
+        }
+
+    /**
+     * The save/preview body needs explicit nulls: absent and `default_circle_id: null` differ,
+     * and Moshi omits nulls by default, so the adapter opts in for this body only.
+     */
+    private fun cardDavSyncScopeBody(input: CardDavSyncScopeInput): PreSerializedJson =
+        PreSerializedJson(
+            moshi.adapter(CardDavSyncScopeInput::class.java)
+                .serializeNulls()
+                .toJson(input)
+        )
 
     /**
      * DELETE /api/v1/account (ADR 0020, issue #3898) — permanently delete the
@@ -4995,6 +5044,7 @@ class ApiClient(
         private const val PASSWORD_RESET_CONFIRM_PATH = "$API_V1/password-reset/confirm"
         private const val USERS_PATH = "$API_V1/users"
         private const val BIRTHDAY_FILTER_PATH = "$USERS_PATH/me/birthday-filter"
+        private const val CARDDAV_SYNC_SCOPE_PATH = "$USERS_PATH/me/carddav-sync-scope"
         private const val DAV_PASSWORD_POLICY_PATH = "$USERS_PATH/dav-password-policy"
         private const val ADMIN_USERS_PATH = "$API_V1/admin/users"
         private const val WEBHOOKS_PATH = "$API_V1/webhooks"

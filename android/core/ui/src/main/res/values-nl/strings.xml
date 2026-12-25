@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="app_name">Mycorrhizal</string>
     <string name="nav_contacts">Contacten</string>
     <string name="nav_notes">Notities</string>
@@ -4053,4 +4053,26 @@
     <string name="settings_birthday_filter_help">Contacten die zijn weggelaten behouden hun verjaardag en leeftijd op hun contactkaart; ze worden alleen niet getoond en er wordt geen herinnering voor verstuurd.</string>
     <string name="settings_birthday_filter_save">Verjaardagsfilter opslaan</string>
     <string name="settings_birthday_filter_save_success">Verjaardagsfilter opgeslagen.</string>
+    <string name="settings_carddav_scope_title">CardDAV-synchronisatiebereik</string>
+    <string name="settings_carddav_scope_description">Kies welke contacten het ene CardDAV-adresboek aanbiedt. “Alle contacten” is de standaard en werkt precies zoals voorheen. Dit geldt alleen voor CardDAV-clients; de webinterface, REST API en Android-app houden altijd alle contacten.</string>
+    <string name="settings_carddav_scope_mode_label">Welke contacten synchroniseren</string>
+    <string name="settings_carddav_scope_mode_all">Alle contacten</string>
+    <string name="settings_carddav_scope_mode_include">Alleen geselecteerde kringen</string>
+    <string name="settings_carddav_scope_mode_exclude">Alle contacten behalve geselecteerde kringen</string>
+    <string name="settings_carddav_scope_included_circles">Opgenomen kringen</string>
+    <string name="settings_carddav_scope_excluded_circles">Uitgesloten kringen</string>
+    <string name="settings_carddav_scope_default_circle">Standaardkring voor contacten die op een telefoon zijn aangemaakt</string>
+    <string name="settings_carddav_scope_no_default_circle">Geen standaardkring</string>
+    <string name="settings_carddav_scope_counts" tools:ignore="PluralsCandidate">%1$d van %2$d contacten worden gesynchroniseerd.</string>
+    <string name="settings_carddav_scope_help">Contacten die via een CardDAV-abonnement zijn binnengehaald, hebben geen kring en worden daarom alleen gesynchroniseerd bij “Alle contacten” of “Alle contacten behalve geselecteerde kringen”. Als je het bereik verkleint, worden de uitgesloten contacten bij de volgende apparaatsynchronisatie verwijderd; Mycorrhizal bewaart elk item.</string>
+    <string name="settings_carddav_scope_save">Synchronisatiebereik opslaan</string>
+    <string name="settings_carddav_scope_save_success">Synchronisatiebereik van CardDAV opgeslagen.</string>
+    <string name="settings_carddav_scope_warnings_scope_empty">Er zijn geen kringen geselecteerd, dus er worden geen contacten met CardDAV-clients gesynchroniseerd.</string>
+    <string name="settings_carddav_scope_warnings_default_circle_missing">Er is geen standaardkring ingesteld, dus contacten die op een telefoon zijn aangemaakt kunnen niet worden opgeslagen.</string>
+    <string name="settings_carddav_scope_warnings_exclusion_empty">Er zijn geen kringen uitgesloten, dus alle contacten worden met CardDAV-clients gesynchroniseerd.</string>
+    <plurals name="settings_carddav_scope_confirm_removal">
+        <item quantity="one">Door op te slaan wordt %1$d contact bij de volgende synchronisatie van je apparaten verwijderd. Mycorrhizal bewaart het item. Doorgaan?</item>
+        <item quantity="other">Door op te slaan worden %1$d contacten bij de volgende synchronisatie van je apparaten verwijderd. Mycorrhizal bewaart de items. Doorgaan?</item>
+    </plurals>
+    <string name="settings_carddav_scope_no_circles">Nog geen kringen</string>
 </resources>

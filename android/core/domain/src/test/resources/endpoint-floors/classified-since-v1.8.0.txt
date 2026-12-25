@@ -20,6 +20,12 @@ DELETE /account | ALLOW exists since v1.0.0 (ADR 0020, #972), the supported serv
 GET /mcp-calls | FEATURE MCP_CALLS
 GET /mcp-calls/{} | FEATURE MCP_CALLS
 
+# v1.6.0 CardDAV sync scope (#1993, ADR 0041, Android #3900): the Integrations row is hidden
+# below 1.6.0 (and when the server does not advertise the carddav capability).
+GET /users/me/carddav-sync-scope | FEATURE CARDDAV_SYNC_SCOPE
+PUT /users/me/carddav-sync-scope | FEATURE CARDDAV_SYNC_SCOPE
+POST /users/me/carddav-sync-scope/preview | FEATURE CARDDAV_SYNC_SCOPE
+
 # v1.9.0 birthday filter (#3441, Android #3899): the Tracking & notifications row is hidden
 # below 1.9.0.
 GET /users/me/birthday-filter | FEATURE BIRTHDAY_FILTER

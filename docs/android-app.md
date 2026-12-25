@@ -391,6 +391,11 @@ The navigation drawer (and, at Medium/Expanded widths, the rail) is built from o
   only selected circles, or all contacts except selected circles (web parity). Saving an `only` or `except` filter
   needs at least one circle; a saved circle that has since been deleted is dropped when the screen opens. The row
   appears on servers from `v1.9.0` and on the on-device server.
+- **Settings → Integrations → CardDAV sync scope** chooses which contacts the single CardDAV address book serves
+  (web parity, ADR 0041): all contacts, only selected circles, or all contacts except selected circles, with a
+  default circle for phone-created contacts in `only` mode. Saving a narrower scope asks first and says how many
+  contacts devices will delete on their next sync; **Cancel** sends nothing. The row appears on servers from
+  `v1.6.0` that advertise CardDAV, and is hidden on the on-device server.
 
 ## Design system
 

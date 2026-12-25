@@ -150,6 +150,19 @@ class ServerFeatureEndpointFloorTest {
         }
     }
 
+    @Test
+    fun `all three CardDAV sync scope endpoints are classified behind their feature`() {
+        // Issue #3900: a server before v1.6.0 answers 404, so an ALLOW would not do.
+        listOf(
+            "GET /users/me/carddav-sync-scope",
+            "PUT /users/me/carddav-sync-scope",
+            "POST /users/me/carddav-sync-scope/preview"
+        ).forEach { key ->
+            assertTrue("ApiClient does not call $key", key in current)
+            assertEquals(key, "FEATURE CARDDAV_SYNC_SCOPE", classified[key])
+        }
+    }
+
     // --- the scanner itself, on synthetic source ---------------------------------------------
 
     @Test
