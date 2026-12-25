@@ -54,7 +54,7 @@ internal data class TopLevelDestination(
 
 /** Routes reachable only through Settings; the Settings entry stays selected on them. */
 private val settingsOwnedRoutes = listOf(
-    "servers", "custom-links", "webhooks", "api-tokens", "calendar-sync", "two-factor", "passkeys",
+    "servers", "link-types", "custom-links", "webhooks", "api-tokens", "calendar-sync", "two-factor", "passkeys",
     "notification-channels", "immich-settings", "paperless-settings", "seafile-settings",
     "nextcloud-settings", "geopulse-settings", "circle-tag-triage", "custom-field-definitions",
     "contact-field-settings", "admin"

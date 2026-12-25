@@ -6,6 +6,8 @@ import com.mycorrhizal.crm.domain.repository.LinkFieldTypeRepository
 import com.mycorrhizal.crm.model.network.LinkFieldType
 import com.mycorrhizal.crm.model.network.LinkFieldTypeInput
 import com.mycorrhizal.crm.network.ApiClient
+import com.mycorrhizal.crm.network.canServeSavedData
+import com.mycorrhizal.crm.network.toApiErrorOrUnknown
 import javax.inject.Inject
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -13,9 +15,11 @@ import kotlinx.coroutines.flow.map
 /**
  * Online-first link field type registry access (issue #3870), following the
  * cadence/timeline full-resync pattern: a successful list or reorder replaces
- * the cached rows; writes mirror the returned record. A failed fetch answers
- * from non-empty cached rows so the registry stays usable offline, while a
- * successful empty list remains valid (the server seeds defaults on first call).
+ * the cached rows; writes mirror the returned record. A connectivity-class
+ * failed fetch answers from non-empty cached rows, flagged `servedFromCache` so
+ * the screen knows it is read-only offline (issue #3876); auth, forbidden and
+ * not-found failures never fall back. A successful empty list remains valid
+ * (the server seeds defaults on first call).
  */
 class LinkFieldTypeRepositoryImpl @Inject constructor(
     private val apiClient: ApiClient,
@@ -29,11 +33,14 @@ class LinkFieldTypeRepositoryImpl @Inject constructor(
             replaceCache(response.linkFieldTypes)
             return Result.success(response.linkFieldTypes)
         }
-        val cached = dao.getAll()
-        if (cached.isNotEmpty()) {
-            return Result.success(cached.map { it.toModel() })
+        val error = result.exceptionOrNull().toApiErrorOrUnknown()
+        if (error.canServeSavedData()) {
+            val cached = dao.getAll()
+            if (cached.isNotEmpty()) {
+                return Result.success(cached.map { it.toModel().copy(servedFromCache = true) })
+            }
         }
-        return result.map { it.linkFieldTypes }
+        return Result.failure(error)
     }
 
     override fun observe(): Flow<List<LinkFieldType>> =

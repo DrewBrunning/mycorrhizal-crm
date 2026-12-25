@@ -699,7 +699,6 @@
         <string name="settings_tracking">Seguimiento y notificaciones</string>
     <string name="settings_call_tracking">Registrar llamadas como actividades</string>
     <string name="settings_sms_tracking">Registrar mensajes como actividades</string>
-        <string name="custom_links_title">Acciones de enlace personalizadas</string>
     <string name="custom_links_new">Nueva acción</string>
     <string name="custom_links_empty">Aún no hay acciones de enlace personalizadas</string>
     <string name="custom_links_protocol">Protocolo (p. ej. matrix)</string>
@@ -707,6 +706,33 @@
     <string name="custom_links_mime">MIMETYPE</string>
     <string name="custom_links_template">URI de intent ({handle})</string>
     <string name="custom_links_delete_named">Eliminar %1$s</string>
+    <string name="custom_links_title">Acciones de enlace del dispositivo</string>
+    <string name="custom_links_summary">Acciones solo en este teléfono, sin sincronizar</string>
+    <string name="settings_link_types_title">Tipos de enlace</string>
+    <string name="settings_link_types_summary">Servicios para usuarios de mensajería y redes sociales (sincronizados con la aplicación web)</string>
+    <string name="settings_link_types_add">Añadir tipo de enlace</string>
+    <string name="settings_link_types_edit_title">Editar tipo de enlace</string>
+    <string name="settings_link_types_edit">Editar %1$s</string>
+    <string name="settings_link_types_delete">Eliminar %1$s</string>
+    <string name="settings_link_types_move_up">Mover %1$s hacia arriba</string>
+    <string name="settings_link_types_move_down">Mover %1$s hacia abajo</string>
+    <string name="settings_link_types_default">Predeterminado</string>
+    <string name="settings_link_types_no_template">Sin plantilla de enlace</string>
+    <string name="settings_link_types_empty">Aún no hay tipos de enlace</string>
+    <string name="settings_link_types_category_messaging">Mensajería</string>
+    <string name="settings_link_types_category_social">Redes sociales</string>
+    <string name="settings_link_types_category_other">Otro</string>
+    <string name="settings_link_types_name">Nombre</string>
+    <string name="settings_link_types_protocol">Plantilla de enlace</string>
+    <string name="settings_link_types_protocol_help">Usa {value} donde va el nombre de usuario, p. ej. https://example.com/{value}</string>
+    <string name="settings_link_types_error_missing_placeholder">Añade {value} donde va el nombre de usuario o este tipo nunca enlazará.</string>
+    <string name="settings_link_types_error_unsafe">Esta plantilla de enlace no está permitida.</string>
+    <string name="settings_link_types_category">Categoría</string>
+    <string name="settings_link_types_icon">Icono</string>
+    <string name="settings_link_types_icon_default">Icono de enlace predeterminado</string>
+    <string name="settings_link_types_icon_legacy">%1$s — se muestra como el icono predeterminado</string>
+    <string name="settings_link_types_delete_title">Eliminar tipo de enlace</string>
+    <string name="settings_link_types_delete_message">¿Eliminar «%1$s»? Los campos de contacto que coincidan dejarán de ser pulsables.</string>
 
     <!-- Settings: appearance (M25) -->
     <string name="settings_appearance">Apariencia</string>

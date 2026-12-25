@@ -167,6 +167,7 @@ import com.mycorrhizal.crm.feature.settings.GeoPulseSettingsScreen
 import com.mycorrhizal.crm.feature.settings.GlossaryScreen
 import com.mycorrhizal.crm.feature.settings.ImmichSettingsScreen
 import com.mycorrhizal.crm.feature.settings.IntegrationsSettingsScreen
+import com.mycorrhizal.crm.feature.settings.LinkTypesScreen
 import com.mycorrhizal.crm.feature.settings.NextcloudSettingsScreen
 import com.mycorrhizal.crm.feature.settings.NotificationChannelsScreen
 import com.mycorrhizal.crm.feature.settings.PaperlessSettingsScreen
@@ -2149,6 +2150,8 @@ private fun AppNavGraph(
                 onCustomFields = { navController.navigate("custom-field-definitions") },
                 // Issue #832: the enabled-contact-fields toggle screen.
                 onContactFieldSettings = { navController.navigate("contact-field-settings") },
+                // Issue #3876: the server's synced link types.
+                onLinkTypes = { navController.navigate("link-types") },
                 onCustomLinks = { navController.navigate("custom-links") },
                 // M26: the one-time legacy circle/tag cleanup tool.
                 onCircleTagTriage = { navController.navigate("circle-tag-triage") }
@@ -2278,6 +2281,12 @@ private fun AppNavGraph(
         }
         composable("custom-links") {
             CustomLinkActionsScreen(
+                onBack = { navController.popBackStack() }
+            )
+        }
+        // Issue #3876: Settings > Contacts & fields > Link types.
+        composable("link-types") {
+            LinkTypesScreen(
                 onBack = { navController.popBackStack() }
             )
         }

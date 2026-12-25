@@ -754,7 +754,6 @@
     <string name="settings_licenses_collapsed">Collapsed</string>
     <string name="settings_licenses_bundled_go">Go server and standard library</string>
     <string name="settings_licenses_bundled_fonts">Bundled fonts</string>
-    <string name="custom_links_title">Custom link actions</string>
     <string name="custom_links_new">New action</string>
     <string name="custom_links_empty">No custom link actions yet</string>
     <string name="custom_links_protocol">Protocol (e.g. matrix)</string>
@@ -762,6 +761,33 @@
     <string name="custom_links_mime">MIMETYPE</string>
     <string name="custom_links_template">Intent URI ({handle})</string>
     <string name="custom_links_delete_named">Delete %1$s</string>
+    <string name="custom_links_title">Device link actions</string>
+    <string name="custom_links_summary">Actions on this phone only, not synced</string>
+    <string name="settings_link_types_title">Link types</string>
+    <string name="settings_link_types_summary">Services offered for social and messaging handles (synced with the web app)</string>
+    <string name="settings_link_types_add">Add link type</string>
+    <string name="settings_link_types_edit_title">Edit link type</string>
+    <string name="settings_link_types_edit">Edit %1$s</string>
+    <string name="settings_link_types_delete">Delete %1$s</string>
+    <string name="settings_link_types_move_up">Move %1$s up</string>
+    <string name="settings_link_types_move_down">Move %1$s down</string>
+    <string name="settings_link_types_default">Default</string>
+    <string name="settings_link_types_no_template">No link template</string>
+    <string name="settings_link_types_empty">No link types yet</string>
+    <string name="settings_link_types_category_messaging">Messaging</string>
+    <string name="settings_link_types_category_social">Social</string>
+    <string name="settings_link_types_category_other">Other</string>
+    <string name="settings_link_types_name">Name</string>
+    <string name="settings_link_types_protocol">Link template</string>
+    <string name="settings_link_types_protocol_help">Use {value} where the handle goes, e.g. https://example.com/{value}</string>
+    <string name="settings_link_types_error_missing_placeholder">Add {value} where the username goes, or this type will never link.</string>
+    <string name="settings_link_types_error_unsafe">This link template isn\'t allowed.</string>
+    <string name="settings_link_types_category">Category</string>
+    <string name="settings_link_types_icon">Icon</string>
+    <string name="settings_link_types_icon_default">Default link icon</string>
+    <string name="settings_link_types_icon_legacy">%1$s — shown as the default icon</string>
+    <string name="settings_link_types_delete_title">Delete link type</string>
+    <string name="settings_link_types_delete_message">Delete \"%1$s\"? Any contact fields matching it will no longer be tappable.</string>
 
     <!-- Settings: appearance (M25) -->
     <string name="settings_appearance">Appearance</string>

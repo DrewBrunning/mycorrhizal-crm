@@ -297,4 +297,35 @@ class LocalesConsistencyTest {
             }
         }
     }
+
+    /**
+     * Issue #3876: "Link types" (synced) and "Device link actions" (this phone only) sit next to
+     * each other, so no locale may keep the old name of the second or give both the same name.
+     */
+    @Test
+    fun `link types and device link actions have distinct names in every locale`() {
+        val oldNames = mapOf(
+            "values" to "Custom link actions",
+            "values-de" to "Benutzerdefinierte Link-Aktionen",
+            "values-es" to "Acciones de enlace personalizadas",
+            "values-fr" to "Actions de lien personnalisées",
+            "values-it" to "Azioni link personalizzate",
+            "values-nl" to "Eigen linkacties"
+        )
+        for (locale in locales) {
+            val values = valuesFor(locale)
+            val linkTypes = values["settings_link_types_title"].orEmpty()
+            val deviceActions = values["custom_links_title"].orEmpty()
+            assertTrue("$locale has no settings_link_types_title", linkTypes.isNotBlank())
+            assertTrue("$locale has no custom_links_title", deviceActions.isNotBlank())
+            assertTrue("$locale names both rows $linkTypes", linkTypes != deviceActions)
+            assertTrue(
+                "$locale still has the old name $deviceActions",
+                deviceActions != oldNames.getValue(locale)
+            )
+        }
+        val english = valuesFor("values")
+        assertEquals("Link types", english["settings_link_types_title"])
+        assertEquals("Device link actions", english["custom_links_title"])
+    }
 }

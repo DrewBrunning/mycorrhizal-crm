@@ -911,7 +911,7 @@ class SettingsScreenTest {
     // --- Contacts & fields ---------------------------------------------------------------------
 
     @Test
-    fun `contacts and fields rows invoke their callbacks, custom link actions is a chevron row`() {
+    fun `contacts and fields rows invoke their callbacks, device link actions is a chevron row`() {
         // Issue #3894: no entities row (it is a drawer destination, ADR 0050 §5);
         // ServerVersionGatingTest pins its absence on every server version.
         val opened = mutableListOf<String>()
@@ -927,7 +927,7 @@ class SettingsScreenTest {
         listOf(
             "Custom fields",
             "Contact field settings",
-            "Custom link actions",
+            "Device link actions",
             "Circle & tag triage"
         )
             .forEach { composeTestRule.onNodeWithText(it).performClick() }

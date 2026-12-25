@@ -1,5 +1,7 @@
 package com.mycorrhizal.crm.ui.components
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.testTag
@@ -115,6 +117,32 @@ class LabelledDropdownTest {
         composeTestRule.onNode(hasContentDescription("Pick, Alpha"))
             .assert(hasClickAction())
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.DropdownList))
+    }
+
+    @Test
+    fun `an option icon slot renders the selected and offered glyphs`() {
+        val options = listOf(
+            DropdownOption("a", "Alpha", leadingIcon = Icons.Outlined.Add),
+            DropdownOption("b", "Beta")
+        )
+        composeTestRule.setContent {
+            MycorrhizalTheme {
+                LabelledDropdown(
+                    label = "Pick",
+                    valueText = "Alpha",
+                    options = options,
+                    onSelect = {},
+                    modifier = Modifier.testTag("dd")
+                )
+            }
+        }
+        composeTestRule.onNodeWithTag("dropdown-selected-icon", useUnmergedTree = true)
+            .assertExists()
+        composeTestRule.onNodeWithTag("dd").performClick()
+        composeTestRule.onNodeWithTag("dropdown-option-icon-Alpha", useUnmergedTree = true)
+            .assertExists()
+        composeTestRule.onNodeWithTag("dropdown-option-icon-Beta", useUnmergedTree = true)
+            .assertDoesNotExist()
     }
 
     @Test

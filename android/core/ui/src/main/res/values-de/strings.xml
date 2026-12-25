@@ -681,7 +681,6 @@
         <string name="settings_tracking">Tracking und Benachrichtigungen</string>
     <string name="settings_call_tracking">Anrufe als Aktivitäten protokollieren</string>
     <string name="settings_sms_tracking">Nachrichten als Aktivitäten protokollieren</string>
-        <string name="custom_links_title">Benutzerdefinierte Link-Aktionen</string>
     <string name="custom_links_new">Neue Aktion</string>
     <string name="custom_links_empty">Noch keine benutzerdefinierten Link-Aktionen</string>
     <string name="custom_links_protocol">Protokoll (z. B. matrix)</string>
@@ -689,6 +688,33 @@
     <string name="custom_links_mime">MIMETYPE</string>
     <string name="custom_links_template">Intent-URI ({handle})</string>
     <string name="custom_links_delete_named">%1$s löschen</string>
+    <string name="custom_links_title">Geräte-Linkaktionen</string>
+    <string name="custom_links_summary">Aktionen nur auf diesem Telefon, nicht synchronisiert</string>
+    <string name="settings_link_types_title">Link-Typen</string>
+    <string name="settings_link_types_summary">Dienste für Social- und Messaging-Benutzernamen (mit der Web-App synchronisiert)</string>
+    <string name="settings_link_types_add">Link-Typ hinzufügen</string>
+    <string name="settings_link_types_edit_title">Link-Typ bearbeiten</string>
+    <string name="settings_link_types_edit">%1$s bearbeiten</string>
+    <string name="settings_link_types_delete">%1$s löschen</string>
+    <string name="settings_link_types_move_up">%1$s nach oben verschieben</string>
+    <string name="settings_link_types_move_down">%1$s nach unten verschieben</string>
+    <string name="settings_link_types_default">Standard</string>
+    <string name="settings_link_types_no_template">Keine Link-Vorlage</string>
+    <string name="settings_link_types_empty">Noch keine Link-Typen</string>
+    <string name="settings_link_types_category_messaging">Messaging</string>
+    <string name="settings_link_types_category_social">Social Media</string>
+    <string name="settings_link_types_category_other">Sonstiges</string>
+    <string name="settings_link_types_name">Name</string>
+    <string name="settings_link_types_protocol">Link-Vorlage</string>
+    <string name="settings_link_types_protocol_help">Verwenden Sie {value} anstelle des Benutzernamens, z. B. https://example.com/{value}</string>
+    <string name="settings_link_types_error_missing_placeholder">Fügen Sie {value} an der Stelle des Benutzernamens hinzu, sonst verlinkt dieser Typ niemals.</string>
+    <string name="settings_link_types_error_unsafe">Diese Link-Vorlage ist nicht zulässig.</string>
+    <string name="settings_link_types_category">Kategorie</string>
+    <string name="settings_link_types_icon">Symbol</string>
+    <string name="settings_link_types_icon_default">Standard-Link-Symbol</string>
+    <string name="settings_link_types_icon_legacy">%1$s — wird als Standardsymbol angezeigt</string>
+    <string name="settings_link_types_delete_title">Link-Typ löschen</string>
+    <string name="settings_link_types_delete_message">„%1$s“ löschen? Passende Kontaktfelder sind danach nicht mehr anklickbar.</string>
 
     <!-- Settings: appearance (M25) -->
     <string name="settings_appearance">Darstellung</string>

@@ -2,14 +2,18 @@ package com.mycorrhizal.crm.ui.components
 
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
@@ -18,7 +22,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.disabled
@@ -77,6 +83,7 @@ fun <T> LabelledDropdown(
         errorText == null -> helperText
         else -> errorText.takeIf { it.isNotBlank() }
     }
+    val selectedIcon = options.firstOrNull { it.label == valueText }?.leadingIcon
     ExposedDropdownMenuBox(
         expanded = open,
         onExpandedChange = { expanded = it && enabled },
@@ -136,6 +143,15 @@ fun <T> LabelledDropdown(
                 visualTransformation = VisualTransformation.None,
                 interactionSource = interactionSource,
                 label = { Text(label) },
+                leadingIcon = selectedIcon?.let { vector ->
+                    {
+                        Icon(
+                            vector,
+                            contentDescription = null,
+                            modifier = Modifier.size(24.dp).testTag("dropdown-selected-icon")
+                        )
+                    }
+                },
                 trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = open) },
                 isError = errorText != null,
                 supportingText = supportingMessage?.let { { Text(it) } },
@@ -163,7 +179,23 @@ fun <T> LabelledDropdown(
                     )
                 }
                 DropdownMenuItem(
-                    text = { Text(option.label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    text = {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            option.leadingIcon?.let { vector ->
+                                Icon(
+                                    vector,
+                                    contentDescription = null,
+                                    modifier = Modifier
+                                        .size(24.dp)
+                                        .testTag("dropdown-option-icon-${option.label}")
+                                )
+                            }
+                            Text(option.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    },
                     onClick = {
                         expanded = false
                         onSelect(option.value)
