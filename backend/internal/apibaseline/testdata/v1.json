@@ -1330,6 +1330,30 @@
     },
     {
       "method": "POST",
+      "path": "/auth/device/grants/link",
+      "parameters": null,
+      "request_body": "ref:DeviceGrantLinkInput",
+      "responses": [
+        {
+          "status": "200",
+          "schema": "ref:MessageResponse"
+        },
+        {
+          "status": "400",
+          "schema": "ref:Error"
+        },
+        {
+          "status": "401",
+          "schema": "ref:Error"
+        },
+        {
+          "status": "404",
+          "schema": "ref:Error"
+        }
+      ]
+    },
+    {
+      "method": "POST",
       "path": "/auth/device/grants/revoke-all",
       "parameters": null,
       "responses": [
@@ -18092,6 +18116,16 @@
       ]
     },
     {
+      "name": "DeviceGrantLinkInput",
+      "properties": [
+        {
+          "name": "device_token",
+          "type": "string",
+          "required": true
+        }
+      ]
+    },
+    {
       "name": "DeviceGrantResponse",
       "properties": [
         {
@@ -26595,6 +26629,11 @@
         },
         {
           "name": "current",
+          "type": "boolean",
+          "required": false
+        },
+        {
+          "name": "device_grant_linked",
           "type": "boolean",
           "required": false
         },

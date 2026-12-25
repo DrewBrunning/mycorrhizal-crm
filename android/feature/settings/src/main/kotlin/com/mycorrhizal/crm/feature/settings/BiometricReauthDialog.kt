@@ -11,7 +11,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -31,6 +31,10 @@ import com.mycorrhizal.crm.ui.components.focusRing
  * account password, plus a TOTP or recovery code when [BiometricReauthPrompt.needsCode]. The
  * server enforces the same re-authentication on the grant request; the post-login offer is the
  * only enrolment that skips it (it rides the server's single-use post-login window).
+ *
+ * What is typed lives in `remember`, never `rememberSaveable` (issue #4037): saved instance state
+ * is held outside the app process, so neither secret goes there and both are empty after the
+ * activity is recreated.
  */
 @Composable
 fun BiometricReauthDialog(
@@ -39,8 +43,8 @@ fun BiometricReauthDialog(
     onSubmit: (password: String, code: String) -> Unit,
     onCancel: () -> Unit
 ) {
-    var password by rememberSaveable { mutableStateOf("") }
-    var code by rememberSaveable { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var code by remember { mutableStateOf("") }
     val ready = password.isNotEmpty() && (!prompt.needsCode || code.isNotBlank())
 
     AlertDialog(

@@ -1212,9 +1212,15 @@ class ApiClient(
             moshi.adapter(DeviceRegistration::class.java).fromJson(body)
         }
 
-    /** DELETE /api/v1/notifications/devices/:id — `{ message }`. */
-    suspend fun deleteDevice(id: Int): Result<Unit> =
-        executeDelete("$PLACEHOLDER_ORIGIN$NOTIFICATIONS_DEVICES_PATH/$id")
+    /**
+     * DELETE /api/v1/notifications/devices/:id — `{ message }`. [callTimeoutSeconds] bounds the
+     * whole call, retries included (issue #4029: sign-out must not wait on a silent server).
+     */
+    suspend fun deleteDevice(id: Int, callTimeoutSeconds: Long? = null): Result<Unit> =
+        executeDelete(
+            "$PLACEHOLDER_ORIGIN$NOTIFICATIONS_DEVICES_PATH/$id",
+            callTimeoutSeconds = callTimeoutSeconds
+        )
 
     /** GET /api/v1/notifications/devices — `{ devices: [...] }`, unwrapped here. */
     suspend fun listDeviceRegistrations(): Result<List<DeviceRegistration>> =
@@ -1228,14 +1234,20 @@ class ApiClient(
     // still-valid bearer.
 
     /** GET /api/v1/sessions — `{ sessions: [...] }`, unwrapped here. */
-    suspend fun listSessions(): Result<List<SessionInfo>> =
-        executeGet("$PLACEHOLDER_ORIGIN$SESSIONS_PATH") { _, body ->
+    suspend fun listSessions(callTimeoutSeconds: Long? = null): Result<List<SessionInfo>> =
+        executeGet(
+            "$PLACEHOLDER_ORIGIN$SESSIONS_PATH",
+            callTimeoutSeconds = callTimeoutSeconds
+        ) { _, body ->
             moshi.adapter(SessionsResponse::class.java).fromJson(body)?.sessions
         }
 
     /** DELETE /api/v1/sessions/:id — `{ message }`. */
-    suspend fun revokeSession(id: String): Result<Unit> =
-        executeDelete("$PLACEHOLDER_ORIGIN$SESSIONS_PATH/$id")
+    suspend fun revokeSession(id: String, callTimeoutSeconds: Long? = null): Result<Unit> =
+        executeDelete(
+            "$PLACEHOLDER_ORIGIN$SESSIONS_PATH/$id",
+            callTimeoutSeconds = callTimeoutSeconds
+        )
 
     /** DELETE /api/v1/sessions — revokes all sessions except this one, returning the count. */
     suspend fun revokeOtherSessions(): Result<Int> =
@@ -4763,10 +4775,11 @@ class ApiClient(
 
     private suspend fun <T> executeGet(
         url: String,
+        callTimeoutSeconds: Long? = null,
         mapper: (okhttp3.Response, String) -> T?
     ): Result<T> {
         val request = Request.Builder().url(url).get().build()
-        return execute(request, mapper = mapper)
+        return execute(request, callTimeoutSeconds = callTimeoutSeconds, mapper = mapper)
     }
 
     private suspend fun <T> executePost(
@@ -4786,7 +4799,7 @@ class ApiClient(
         if (idempotencyKey != null) {
             requestBuilder.addHeader(IDEMPOTENCY_KEY_HEADER, idempotencyKey)
         }
-        return execute(requestBuilder.build(), readTimeoutSeconds, mapper)
+        return execute(requestBuilder.build(), readTimeoutSeconds, mapper = mapper)
     }
 
     private suspend fun <T> executePostEmpty(
@@ -4800,7 +4813,7 @@ class ApiClient(
             .url("$PLACEHOLDER_ORIGIN$path".toHttpUrl())
             .post(if (oneShot) OneShotBody(empty) else empty)
             .build()
-        return execute(request, readTimeoutSeconds, mapper)
+        return execute(request, readTimeoutSeconds, mapper = mapper)
     }
 
     private suspend fun <T> executePut(
@@ -4898,6 +4911,7 @@ class ApiClient(
     private suspend fun <T> executeDelete(
         url: String,
         ifMatchRevision: Int? = null,
+        callTimeoutSeconds: Long? = null,
         // A Unit result for callers that ignore the body; T is Unit there.
         @Suppress("UNCHECKED_CAST")
         mapper: (okhttp3.Response, String) -> T? = { _, _ -> Unit as T }
@@ -4907,7 +4921,7 @@ class ApiClient(
             .delete()
             .withIfMatch(ifMatchRevision)
             .build()
-        return execute(request, mapper = mapper)
+        return execute(request, callTimeoutSeconds = callTimeoutSeconds, mapper = mapper)
     }
 
     /**
@@ -4983,6 +4997,8 @@ class ApiClient(
         request: Request,
         // A longer read timeout for the one call that legitimately outlasts the default.
         readTimeoutSeconds: Long? = null,
+        // A deadline for the whole call, retries included (none by default).
+        callTimeoutSeconds: Long? = null,
         mapper: (okhttp3.Response, String) -> T?
     ): Result<T> = withContext(Dispatchers.IO) {
         try {
@@ -4991,7 +5007,11 @@ class ApiClient(
             } else {
                 okHttpClient.newBuilder().readTimeout(readTimeoutSeconds, TimeUnit.SECONDS).build()
             }
-            val response = callClient.newCall(request).execute()
+            val call = callClient.newCall(request)
+            if (callTimeoutSeconds != null) {
+                call.timeout().timeout(callTimeoutSeconds, TimeUnit.SECONDS)
+            }
+            val response = call.execute()
             response.use {
                 val body = it.body.string()
                 if (!it.isSuccessful) {
@@ -5131,6 +5151,13 @@ class ApiClient(
     }
 
     companion object {
+        /**
+         * Issue #4029: the deadline for each best-effort sign-out request. Sign-out clears the
+         * local session only after they return, so a silent server must not hold it for the
+         * 30 s read timeout times every retry.
+         */
+        const val TEARDOWN_CALL_TIMEOUT_SECONDS = 3L
+
         /**
          * CON-04/ADR-0010 (issue #459/#479): the client-supplied idempotency header. The outbox
          * sync worker sends each pending row's key on every attempt; the server replays the

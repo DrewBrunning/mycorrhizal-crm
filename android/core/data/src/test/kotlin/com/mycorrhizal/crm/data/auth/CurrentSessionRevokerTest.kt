@@ -17,57 +17,60 @@ class CurrentSessionRevokerTest {
     @Test
     fun `revokes the session flagged current`() = runTest {
         val api = mockk<ApiClient>()
-        coEvery { api.listSessions() } returns Result.success(
+        coEvery { api.listSessions(any()) } returns Result.success(
             listOf(
                 SessionInfo(id = "sid-other", current = false),
                 SessionInfo(id = "sid-this", current = true)
             )
         )
-        coEvery { api.revokeSession("sid-this") } returns Result.success(Unit)
+        coEvery { api.revokeSession("sid-this", any()) } returns Result.success(Unit)
 
         CurrentSessionRevoker(api).revoke()
 
-        coVerify(exactly = 1) { api.revokeSession("sid-this") }
-        coVerify(exactly = 0) { api.revokeSession("sid-other") }
+        coVerify(exactly = 1) { api.revokeSession("sid-this", any()) }
+        coVerify(exactly = 0) { api.revokeSession("sid-other", any()) }
     }
 
     @Test
     fun `does nothing when no session is flagged current`() = runTest {
         val api = mockk<ApiClient>()
-        coEvery { api.listSessions() } returns Result.success(
+        coEvery { api.listSessions(any()) } returns Result.success(
             listOf(SessionInfo(id = "sid-other", current = false))
         )
 
         CurrentSessionRevoker(api).revoke()
 
-        coVerify(exactly = 0) { api.revokeSession(any()) }
+        coVerify(exactly = 0) { api.revokeSession(any(), any()) }
     }
 
     @Test
     fun `does nothing when the list call fails`() = runTest {
         val api = mockk<ApiClient>()
-        coEvery { api.listSessions() } returns Result.failure(RuntimeException("network error"))
+        coEvery { api.listSessions(any()) } returns Result.failure(
+            RuntimeException("network error")
+        )
 
         // Must not throw -- this is a best-effort teardown step.
         CurrentSessionRevoker(api).revoke()
 
-        coVerify(exactly = 0) { api.revokeSession(any()) }
+        coVerify(exactly = 0) { api.revokeSession(any(), any()) }
     }
 
     @Test
     fun `a revoke failure does not throw`() = runTest {
         val api = mockk<ApiClient>()
-        coEvery { api.listSessions() } returns Result.success(
+        coEvery { api.listSessions(any()) } returns Result.success(
             listOf(SessionInfo(id = "sid-this", current = true))
         )
         coEvery {
             api.revokeSession(
-                "sid-this"
+                "sid-this",
+                any()
             )
         } returns Result.failure(RuntimeException("network error"))
 
         CurrentSessionRevoker(api).revoke()
 
-        coVerify(exactly = 1) { api.revokeSession("sid-this") }
+        coVerify(exactly = 1) { api.revokeSession("sid-this", any()) }
     }
 }

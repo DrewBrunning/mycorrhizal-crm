@@ -212,6 +212,9 @@ func buildIdemTable() map[string]idemRow {
 		"POST /api/v1/feeds/:id/rotate",
 		"POST /api/v1/feeds/revoke-all",
 		"POST /api/v1/auth/device/grants/revoke-all",
+		// Issue #4021: linking the same session to the same grant again
+		// writes the same value.
+		"POST /api/v1/auth/device/grants/link",
 		"POST /api/v1/notifications/config/test",
 		"POST /api/v1/notifications/health/reenable",
 		"POST /api/v1/audit/:id/undo",

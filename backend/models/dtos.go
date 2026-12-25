@@ -1039,6 +1039,13 @@ type DeviceGrantSessionInput struct {
 	DeviceToken string `json:"device_token" validate:"required,min=32"`
 }
 
+// DeviceGrantLinkInput links the caller's current session to the device grant
+// its install already holds (issue #4021). Possession of the plaintext grant
+// identifies it; the server also checks it belongs to the caller.
+type DeviceGrantLinkInput struct {
+	DeviceToken string `json:"device_token" validate:"required,min=32"`
+}
+
 // OIDCNativeExchangeInput is the Android OIDC native-return redemption request
 // (issue #965): the short-lived, PKCE-bound code delivered in the
 // mycorrhizal://oidc/callback deep link plus the code verifier, which never

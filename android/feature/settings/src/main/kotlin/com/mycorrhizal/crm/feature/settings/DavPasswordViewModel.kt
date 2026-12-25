@@ -2,6 +2,7 @@ package com.mycorrhizal.crm.feature.settings
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.mycorrhizal.crm.data.session.SessionManager
 import com.mycorrhizal.crm.domain.repository.AuthRepository
 import com.mycorrhizal.crm.domain.repository.PasskeyRepository
 import com.mycorrhizal.crm.model.network.ErrorReasonCode
@@ -13,6 +14,9 @@ import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -41,7 +45,8 @@ data class DavPasswordUiState(
 @HiltViewModel
 class DavPasswordViewModel @Inject constructor(
     private val authRepository: AuthRepository,
-    private val passkeyRepository: PasskeyRepository
+    private val passkeyRepository: PasskeyRepository,
+    private val sessionManager: SessionManager
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(DavPasswordUiState())
@@ -51,7 +56,27 @@ class DavPasswordViewModel @Inject constructor(
     private var saving = false
     private var reloadAfterSave = false
 
+    /** Counts server switches; an answer to a request sent before the latest one is dropped. */
+    private var profileGeneration = 0
+
     init {
+        load()
+        // Issue #4031: the policy belongs to one server profile.
+        viewModelScope.launch {
+            sessionManager.observeActiveProfile()
+                .map { it?.id }
+                .distinctUntilChanged()
+                .drop(1)
+                .collect { onActiveProfileChanged() }
+        }
+    }
+
+    private fun onActiveProfileChanged() {
+        profileGeneration++
+        loading = false
+        saving = false
+        reloadAfterSave = false
+        _uiState.value = DavPasswordUiState()
         load()
     }
 
@@ -73,6 +98,7 @@ class DavPasswordViewModel @Inject constructor(
     private fun read(keepSaveResult: Boolean) {
         if (loading) return
         loading = true
+        val generation = profileGeneration
         _uiState.update {
             if (keepSaveResult) {
                 it.copy(isLoading = true)
@@ -83,17 +109,18 @@ class DavPasswordViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 val profile = authRepository.fetchCurrentUser().getOrElse {
-                    finishLoadFailure(it, keepSaveResult)
+                    finishLoadFailure(generation, it, keepSaveResult)
                     return@launch
                 }
                 val status = authRepository.getTwoFactorStatus().getOrElse {
-                    finishLoadFailure(it, keepSaveResult)
+                    finishLoadFailure(generation, it, keepSaveResult)
                     return@launch
                 }
                 val passkeys = passkeyRepository.listPasskeys().getOrElse {
-                    finishLoadFailure(it, keepSaveResult)
+                    finishLoadFailure(generation, it, keepSaveResult)
                     return@launch
                 }
+                if (generation != profileGeneration) return@launch
                 val hasSecondFactor = status.enabled || passkeys.isNotEmpty()
                 _uiState.update {
                     it.copy(
@@ -106,7 +133,7 @@ class DavPasswordViewModel @Inject constructor(
                     )
                 }
             } finally {
-                loading = false
+                if (generation == profileGeneration) loading = false
             }
         }
     }
@@ -122,9 +149,12 @@ class DavPasswordViewModel @Inject constructor(
         saving = true
         reloadAfterSave = false
         _uiState.update { it.copy(isSaving = true, error = null, messageRes = null) }
+        val generation = profileGeneration
         viewModelScope.launch {
             try {
-                authRepository.updateDavPasswordPolicy(allowed).fold(
+                val result = authRepository.updateDavPasswordPolicy(allowed)
+                if (generation != profileGeneration) return@launch
+                result.fold(
                     onSuccess = { stored ->
                         _uiState.update {
                             it.copy(
@@ -156,13 +186,14 @@ class DavPasswordViewModel @Inject constructor(
                     }
                 )
             } finally {
-                saving = false
+                if (generation == profileGeneration) saving = false
             }
         }
     }
 
     /** A failed read keeps the previous second-factor state; an API-token 403 hides the row. */
-    private fun finishLoadFailure(failure: Throwable, keepSaveResult: Boolean) {
+    private fun finishLoadFailure(generation: Int, failure: Throwable, keepSaveResult: Boolean) {
+        if (generation != profileGeneration) return
         val error = failure.toApiError()
         if (error.isInteractiveSessionRequired()) {
             _uiState.update {

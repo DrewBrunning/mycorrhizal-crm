@@ -49,6 +49,7 @@ func TestMigrationsAddDeviceAuthorizations(t *testing.T) {
 	require.NoError(t, sqlDB.QueryRow("SELECT COUNT(*) FROM device_authorizations").Scan(&n))
 	assert.EqualValues(t, 1, n, "deleting the user removes its flows; the unowned pending flow stays")
 	require.NoError(t, sqlDB.Close())
+	require.NoError(t, MigrateDown(dbPath)) // 000111_session_device_grant
 	require.NoError(t, MigrateDown(dbPath)) // 000110_self_contact_initialized
 	require.NoError(t, MigrateDown(dbPath)) // 000109_saved_contact_views
 

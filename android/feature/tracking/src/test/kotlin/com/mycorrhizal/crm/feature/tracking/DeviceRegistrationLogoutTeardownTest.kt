@@ -56,7 +56,7 @@ class DeviceRegistrationLogoutTeardownTest {
 
         var tokenSeenByDeleteDevice: String? = null
         lateinit var sessionManager: DefaultSessionManager
-        coEvery { apiClient.deleteDevice(42) } answers {
+        coEvery { apiClient.deleteDevice(42, any()) } answers {
             // The same thing AuthInterceptor reads to attach the
             // Authorization header on the real request this call stands in
             // for.

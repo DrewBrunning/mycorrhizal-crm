@@ -278,6 +278,7 @@ func buildCWTable(s seeded) map[string]cwRow {
 		"DELETE /api/v1/notifications/push-subscriptions/:id":     exempt(reasonNonRevision),
 		"DELETE /api/v1/auth/device/grants/:id":                   exempt(reasonNonRevision),
 		"POST /api/v1/auth/device/grants/revoke-all":              exempt(reasonNonRevision),
+		"POST /api/v1/auth/device/grants/link":                    exempt(reasonNonRevision),
 
 		// === Membership / join sub-resources ===
 		"POST /api/v1/circles/:id/members":                 exempt(reasonMembership),

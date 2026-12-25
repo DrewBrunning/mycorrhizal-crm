@@ -2783,7 +2783,7 @@
   },
   "sessions": {
     "title": "Aktive Sitzungen",
-    "description": "Geräte, die derzeit bei Ihrem Konto angemeldet sind. Widerrufen Sie alle, die Sie nicht kennen; eine widerrufene Sitzung wird sofort ungültig.",
+    "description": "Geräte, die derzeit bei Ihrem Konto angemeldet sind. Widerrufen Sie alle, die Sie nicht kennen; eine widerrufene Sitzung funktioniert sofort nicht mehr, und die biometrische Anmeldung auf diesem Gerät wird deaktiviert, sofern der Server davon weiß.",
     "loadError": "Sitzungen konnten nicht geladen werden",
     "revokeSuccess": "Sitzung widerrufen",
     "revokeCurrentSuccess": "Auf diesem Gerät abgemeldet",
@@ -2802,7 +2802,9 @@
     "revokeNamed": "{{device}} widerrufen, zuletzt aktiv {{lastSeen}}",
     "revokeNamedDuplicate": "{{device}} widerrufen, zuletzt aktiv {{lastSeen}} (Sitzung {{number}})",
     "revokeOthersButton": "Von allen anderen Geräten abmelden",
-    "empty": "Keine aktiven Sitzungen"
+    "empty": "Keine aktiven Sitzungen",
+    "unlinkedTitle": "Diese Sitzung widerrufen?",
+    "unlinkedWarning": "Die biometrische Anmeldung funktioniert auf diesem Gerät möglicherweise weiterhin. Handelt es sich um ein Telefon mit biometrischer Anmeldung, kann es sich wieder anmelden, bis Sie es auch unter „Registrierte Geräte“ widerrufen."
   },
   "assistantActivity": {
     "title": "Assistentenaktivität",
@@ -2875,7 +2877,7 @@
   },
   "deviceGrants": {
     "title": "Registrierte Geräte",
-    "description": "Geräte, die für die biometrische Anmeldung registriert sind. Widerrufen Sie alle, die Sie nicht kennen; das Gerät muss sich dann wieder mit einem Passwort anmelden.",
+    "description": "Für die biometrische Anmeldung registrierte Geräte. Widerrufen Sie alle, die Sie nicht kennen; damit verknüpfte Sitzungen werden abgemeldet, und das Gerät muss sich erneut mit einem Passwort anmelden.",
     "loadError": "Registrierte Geräte konnten nicht geladen werden",
     "empty": "Keine registrierten Geräte",
     "device": "Gerät",
@@ -2948,7 +2950,7 @@
     "deviceGrants": {
       "action": "Registrierte Geräte",
       "title": "Registrierte Geräte für {{username}}",
-      "description": "Geräte, die für die biometrische Anmeldung registriert sind. Widerrufen Sie verlorene oder gestohlene Geräte; der nächste Austausch schlägt fehl und das Gerät muss sich mit einem Passwort anmelden.",
+      "description": "Für die biometrische Anmeldung registrierte Geräte. Widerrufen Sie verlorene oder gestohlene Geräte; damit verknüpfte Sitzungen werden abgemeldet, der nächste Austausch schlägt fehl und das Gerät muss sich mit einem Passwort anmelden.",
       "loadError": "Registrierte Geräte konnten nicht geladen werden",
       "empty": "Keine registrierten Geräte",
       "device": "Gerät",

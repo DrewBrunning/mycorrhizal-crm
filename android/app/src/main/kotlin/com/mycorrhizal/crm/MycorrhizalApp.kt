@@ -711,6 +711,12 @@ private fun MainScaffold(
         }
     }
 
+    // Issue #4031: screens saved under the previous server profile must not come back.
+    val activeProfile = hiltViewModel<ActiveProfileViewModel>()
+    LaunchedEffect(activeProfile) {
+        navController.discardSavedStacksOnProfileSwitch(activeProfile.profileIds)
+    }
+
     // The status bar is owned by MycorrhizalApp (issue #202), not this
     // scaffold, so the unauthenticated tree gets it too. Its documented
     // behaviour is unchanged for this tree:
@@ -794,8 +800,10 @@ private fun MainScaffold(
                 listPane = {
                     // The list pane's ViewModel lives outside the NavHost, so it never sees
                     // the `contacts?search=` arg through its SavedStateHandle: apply a
-                    // deep-link search here instead (ADR 0029 §4, issue #1269).
-                    val listViewModel: ContactListViewModel = hiltViewModel()
+                    // deep-link search here instead (ADR 0029 §4, issue #1269). Nor does
+                    // clearing saved stacks reach it, hence its own store (issue #4031).
+                    val listViewModel: ContactListViewModel =
+                        hiltViewModel(rememberProfileScopedOwner(activeProfile.paneStore))
                     val entry by navController.currentBackStackEntryAsState()
                     val deepLinkSearch = entry?.arguments?.getString(
                         ContactListViewModel.SEARCH_ARG

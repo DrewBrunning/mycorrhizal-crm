@@ -2872,7 +2872,7 @@
   },
   "sessions": {
     "title": "Sessioni attive",
-    "description": "Dispositivi attualmente connessi al tuo account. Revoca quelli che non riconosci; una sessione revocata smette di funzionare immediatamente.",
+    "description": "Dispositivi attualmente connessi al tuo account. Revoca quelli che non riconosci; una sessione revocata smette subito di funzionare e l'accesso biometrico su quel dispositivo viene disattivato quando il server ne è a conoscenza.",
     "loadError": "Impossibile caricare le sessioni",
     "revokeSuccess": "Sessione revocata",
     "revokeCurrentSuccess": "Disconnesso su questo dispositivo",
@@ -2892,7 +2892,9 @@
     "revokeNamed": "Revoca {{device}}, ultima attività {{lastSeen}}",
     "revokeNamedDuplicate": "Revoca {{device}}, ultima attività {{lastSeen}} (sessione {{number}})",
     "revokeOthersButton": "Disconnetti tutti gli altri dispositivi",
-    "empty": "Nessuna sessione attiva"
+    "empty": "Nessuna sessione attiva",
+    "unlinkedTitle": "Revocare questa sessione?",
+    "unlinkedWarning": "L'accesso biometrico potrebbe funzionare ancora su questo dispositivo. Se è un telefono che usa l'accesso biometrico, può accedere di nuovo finché non lo revochi anche in Dispositivi registrati."
   },
   "assistantActivity": {
     "title": "Attività dell’assistente",
@@ -2966,7 +2968,7 @@
   },
   "deviceGrants": {
     "title": "Dispositivi registrati",
-    "description": "Dispositivi registrati per l'accesso biometrico. Revoca quelli che non riconosci; il dispositivo dovrà accedere di nuovo con una password.",
+    "description": "Dispositivi registrati per l'accesso biometrico. Revoca quelli che non riconosci; le sessioni collegate vengono disconnesse e il dispositivo dovrà accedere di nuovo con la password.",
     "loadError": "Impossibile caricare i dispositivi registrati",
     "empty": "Nessun dispositivo registrato",
     "device": "Dispositivo",
@@ -3040,7 +3042,7 @@
     "deviceGrants": {
       "action": "Dispositivi registrati",
       "title": "Dispositivi registrati di {{username}}",
-      "description": "Dispositivi registrati per l'accesso biometrico. Revoca qualsiasi dispositivo perso o rubato; il prossimo scambio fallirà e dovrà accedere con una password.",
+      "description": "Dispositivi registrati per l'accesso biometrico. Revoca i dispositivi persi o rubati; le sessioni collegate vengono disconnesse, il prossimo scambio fallisce e il dispositivo dovrà accedere con la password.",
       "loadError": "Impossibile caricare i dispositivi registrati",
       "empty": "Nessun dispositivo registrato",
       "device": "Dispositivo",

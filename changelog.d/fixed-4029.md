@@ -1,0 +1,1 @@
+- **Signing out on Android no longer hangs** ([#4029](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4029)): when the server does not respond, sign-out and removing a server now finish within a few seconds instead of minutes.

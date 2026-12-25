@@ -485,7 +485,7 @@
     "com/mycorrhizal/crm/feature/settings/SettingsComponents.kt": 99.42,
     "com/mycorrhizal/crm/feature/settings/SettingsScreen.kt": 96.73,
     "com/mycorrhizal/crm/feature/settings/SettingsViewModel.kt": 94.1,
-    "com/mycorrhizal/crm/feature/settings/SystemStatusScreen.kt": 98.74,
+    "com/mycorrhizal/crm/feature/settings/SystemStatusScreen.kt": 98.84,
     "com/mycorrhizal/crm/feature/settings/SystemStatusViewModel.kt": 100,
     "com/mycorrhizal/crm/feature/settings/ThemePicker.kt": 96.61,
     "com/mycorrhizal/crm/feature/settings/TrackingSettingsScreen.kt": 83.98,

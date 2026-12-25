@@ -76,7 +76,8 @@ class DeviceRegistrationManager @Inject constructor(
     /** Deletes this install's registration. No-op success when none is stored. */
     suspend fun delete(): Result<Unit> {
         val id = store.loadDeviceId() ?: return Result.success(Unit)
-        return apiClient.deleteDevice(id).map { store.clearDeviceId() }
+        return apiClient.deleteDevice(id, ApiClient.TEARDOWN_CALL_TIMEOUT_SECONDS)
+            .map { store.clearDeviceId() }
     }
 
     private fun deviceLabel(): String = listOfNotNull(Build.MANUFACTURER, Build.MODEL)

@@ -27,6 +27,11 @@ type Session struct {
 	RevokedAt  *time.Time `gorm:"column:revoked_at" json:"-"`
 	UserAgent  string     `gorm:"column:user_agent;not null;default:''" json:"user_agent"`
 	IP         string     `gorm:"column:ip;not null;default:''" json:"ip"`
+	// DeviceGrantID is the device grant (biometric sign-in) this session's
+	// device holds, when the server knows it: set by a grant exchange, a grant
+	// enrolment, or the link call. Revoking the session revokes that grant
+	// (issue #4021).
+	DeviceGrantID *uint `gorm:"column:device_grant_id" json:"-"`
 }
 
 // SessionResponse is the active-session shape returned by GET /sessions. The
@@ -43,4 +48,8 @@ type SessionResponse struct {
 	// Current is true for the session making the request, so the UI can label
 	// "This device" and steer the user away from revoking it by accident.
 	Current bool `json:"current"`
+	// DeviceGrantLinked is true when the server knows which device grant this
+	// session's device holds, so revoking it also ends biometric sign-in.
+	// False means it may still be able to sign back in (issue #4021).
+	DeviceGrantLinked bool `json:"device_grant_linked"`
 }
