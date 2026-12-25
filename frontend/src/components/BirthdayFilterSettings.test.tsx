@@ -52,13 +52,13 @@ beforeEach(() => {
 test('shows the all-contacts default with Save disabled', async () => {
   renderCard();
   expect(await screen.findByRole('heading', { name: 'Birthday reminders' })).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'Save birthday filter' })).toBeDisabled();
+  expect(await screen.findByRole('button', { name: 'Save birthday filter' })).toBeDisabled();
 });
 
 test('excluding a circle saves the mode and circle ids', async () => {
   putMock.mockResolvedValue({ mode: 'exclude', circle_ids: ['c1'] });
   renderCard();
-  await screen.findByRole('heading', { name: 'Birthday reminders' });
+  await screen.findByRole('button', { name: 'Save birthday filter' });
 
   fireEvent.mouseDown(screen.getByLabelText('Which birthdays to list'));
   fireEvent.click(
@@ -78,7 +78,7 @@ test('excluding a circle saves the mode and circle ids', async () => {
 
 test('a circle-based mode cannot be saved without a circle', async () => {
   renderCard();
-  await screen.findByRole('heading', { name: 'Birthday reminders' });
+  await screen.findByRole('button', { name: 'Save birthday filter' });
   fireEvent.mouseDown(screen.getByLabelText('Which birthdays to list'));
   fireEvent.click(await screen.findByRole('option', { name: 'Only selected circles' }));
   expect(screen.getByRole('button', { name: 'Save birthday filter' })).toBeDisabled();
@@ -95,7 +95,7 @@ test('returning to all contacts clears the circle selection', async () => {
   getMock.mockResolvedValue({ mode: 'include', circle_ids: ['c1'] });
   putMock.mockResolvedValue({ mode: 'all', circle_ids: [] });
   renderCard();
-  await screen.findByRole('heading', { name: 'Birthday reminders' });
+  await screen.findByRole('button', { name: 'Save birthday filter' });
 
   fireEvent.mouseDown(screen.getByLabelText('Which birthdays to list'));
   fireEvent.click(await screen.findByRole('option', { name: 'All contacts' }));
@@ -108,8 +108,7 @@ test('returning to all contacts clears the circle selection', async () => {
 test('adding a circle to a saved selection enables Save', async () => {
   getMock.mockResolvedValue({ mode: 'include', circle_ids: ['c1'] });
   renderCard();
-  await screen.findByRole('heading', { name: 'Birthday reminders' });
-  expect(screen.getByRole('button', { name: 'Save birthday filter' })).toBeDisabled();
+  expect(await screen.findByRole('button', { name: 'Save birthday filter' })).toBeDisabled();
 
   fireEvent.change(screen.getByLabelText('Included circles'), { target: { value: 'Family' } });
   fireEvent.click(await screen.findByRole('option', { name: 'Family' }));
