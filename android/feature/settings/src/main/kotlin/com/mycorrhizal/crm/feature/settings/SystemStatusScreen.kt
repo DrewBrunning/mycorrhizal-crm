@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -27,6 +28,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -145,14 +148,26 @@ private fun SystemStatusContent(
 
 @Composable
 private fun OverallStatus(overall: String, isLoading: Boolean, onRefresh: () -> Unit) {
-    Row(
+    val title = stringResource(R.string.settings_system_status_overall)
+    val label = statusLabel(overall)
+    // At a large font size Refresh moves below, so the status keeps the full width.
+    FlowRow(
         modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        itemVerticalAlignment = Alignment.CenterVertically
     ) {
-        Column(modifier = Modifier.weight(1f)) {
+        Column(
+            modifier = Modifier
+                .padding(end = 8.dp)
+                // One stop for a screen reader; a refresh that changes the status is read out.
+                .clearAndSetSemantics {
+                    contentDescription = "$title, $label"
+                    liveRegion = LiveRegionMode.Polite
+                }
+        ) {
             Text(
-                text = stringResource(R.string.settings_system_status_overall),
+                text = title,
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -162,13 +177,10 @@ private fun OverallStatus(overall: String, isLoading: Boolean, onRefresh: () -> 
                 color = container,
                 contentColor = content,
                 shape = RoundedCornerShape(8.dp),
-                modifier = Modifier
-                    .testTag("system-status-overall")
-                    // A refresh that changes the overall status is read out.
-                    .semantics { liveRegion = LiveRegionMode.Polite }
+                modifier = Modifier.testTag("system-status-overall")
             ) {
                 Text(
-                    text = statusLabel(overall),
+                    text = label,
                     style = MaterialTheme.typography.labelLarge,
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
                 )
@@ -207,10 +219,16 @@ private fun StatusSection(title: String, tag: String, content: @Composable Colum
     }
 }
 
+/** A label and its value, read by a screen reader as one stop. */
 @Composable
 private fun DetailRow(label: String, value: String) {
+    LabelValue(label, value, Modifier.semantics(mergeDescendants = true) {})
+}
+
+@Composable
+private fun LabelValue(label: String, value: String, modifier: Modifier = Modifier) {
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Text(
@@ -278,8 +296,9 @@ private fun HealthSection(status: SystemStatusResponse) {
 
 @Composable
 private fun HealthRow(label: String, status: String, reason: String?) {
-    Column(modifier = Modifier.fillMaxWidth()) {
-        DetailRow(label, statusLabel(status))
+    // The reason belongs to the same stop as the check it explains.
+    Column(modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}) {
+        LabelValue(label, statusLabel(status))
         reason?.takeIf { it.isNotBlank() }?.let { ReasonText(it) }
     }
 }
@@ -291,14 +310,10 @@ private fun BackgroundJobRow(job: BackgroundJobStatus) {
         job.locked -> stringResource(R.string.settings_system_status_health_job_running)
         else -> return
     }
-    val lastRun = formatInstant(job.lastRunAt)
-    val line = if (lastRun.isNotBlank()) {
-        "${job.name}: $state · $lastRun"
-    } else {
-        "${job.name}: $state"
-    }
+    // No time: `last_run_at` is the last successful run (the start, on a job's first one), so
+    // next to the state it would read as "running since".
     Text(
-        text = line,
+        text = "${job.name}: $state",
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurface
     )
