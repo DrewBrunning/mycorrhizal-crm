@@ -69,6 +69,7 @@ func TestMigrationsAddSystemEvents(t *testing.T) {
 	// Down drops the table. 000038 is no longer the migration tip — later
 	// migrations sit on top — so roll each of them back first, then 000038's
 	// own down migration.
+	require.NoError(t, MigrateDown(dbPath)) // 000111_session_device_grant
 	require.NoError(t, MigrateDown(dbPath)) // 000110_self_contact_initialized
 	require.NoError(t, MigrateDown(dbPath)) // 000109_saved_contact_views
 	require.NoError(t, MigrateDown(dbPath)) // 000108_link_field_type_gaming_defaults

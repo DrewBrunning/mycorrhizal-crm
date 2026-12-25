@@ -365,6 +365,7 @@ func TestMigrationLinkFieldTypeGamingDefaults_DownPreservesUserEdits(t *testing.
 	require.NoError(t, err)
 	require.NoError(t, sqlDB.Close())
 
+	require.NoError(t, MigrateDown(dbPath)) // 000111_session_device_grant
 	require.NoError(t, MigrateDown(dbPath)) // 000110_self_contact_initialized
 	require.NoError(t, MigrateDown(dbPath)) // 000109_saved_contact_views
 	require.NoError(t, MigrateDown(dbPath)) // 000108_link_field_type_gaming_defaults
@@ -417,6 +418,7 @@ func TestMigrationLinkFieldTypeGamingDefaults_UpDownUpRoundTrip(t *testing.T) {
 	require.Len(t, firstUp, 23)
 	require.NoError(t, sqlDB.Close())
 
+	require.NoError(t, MigrateDown(dbPath)) // 000111_session_device_grant
 	require.NoError(t, MigrateDown(dbPath)) // 000110_self_contact_initialized
 	require.NoError(t, MigrateDown(dbPath)) // 000109_saved_contact_views
 	require.NoError(t, MigrateDown(dbPath)) // 000108_link_field_type_gaming_defaults

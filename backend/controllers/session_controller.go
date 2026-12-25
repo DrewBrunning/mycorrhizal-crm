@@ -53,13 +53,16 @@ func ListSessions(c *gin.Context) {
 			UserAgent:  s.UserAgent,
 			IP:         s.IP,
 			Current:    s.ID == current,
+
+			DeviceGrantLinked: s.DeviceGrantID != nil,
 		}
 	}
 
 	c.JSON(http.StatusOK, gin.H{"sessions": response})
 }
 
-// RevokeSession ends one of the caller's sessions by id. Revoking the current
+// RevokeSession ends one of the caller's sessions by id, and the device grant
+// linked to it (issue #4021). Revoking the current
 // session is allowed and is equivalent to logging out this device (the client
 // clears local state and the next request 401s). Issue #866.
 func RevokeSession(c *gin.Context) {
@@ -79,16 +82,19 @@ func RevokeSession(c *gin.Context) {
 		return
 	}
 
-	if err := services.RevokeSession(db, session.ID); err != nil { // # pragma: no cover — a single-row UPDATE failing after a successful read needs a failing store
-		apperrors.AbortWithError(c, apperrors.ErrDatabase("update")) // # pragma: no cover — see above
-		return                                                       // # pragma: no cover — see above
+	grantIDs, err := services.RevokeSessionAndDeviceGrant(db, session, currentSessionID(c))
+	if err != nil {
+		apperrors.AbortWithError(c, apperrors.ErrDatabase("update"))
+		return
 	}
+	auditDeviceGrantRevocations(db, grantIDs, userID)
 
 	c.JSON(http.StatusOK, gin.H{"message": "Session revoked"})
 }
 
 // RevokeOtherSessions ends every one of the caller's sessions except the one
-// making the request — "log out everywhere else". Issue #866 / ASVS 3.3.4.
+// making the request — "log out everywhere else" — and every device grant but
+// the current session's. Issue #866 / ASVS 3.3.4.
 func RevokeOtherSessions(c *gin.Context) {
 	db := c.MustGet("db").(*gorm.DB)
 	userID, ok := currentUserID(c)
@@ -96,14 +102,12 @@ func RevokeOtherSessions(c *gin.Context) {
 		return
 	}
 
-	current := currentSessionID(c)
-	result := db.Model(&models.Session{}).
-		Where("user_id = ? AND revoked_at IS NULL AND id <> ?", userID, current).
-		Update("revoked_at", clock.FromContext(c).Now())
-	if result.Error != nil {
+	revoked, grantIDs, err := services.RevokeOtherSessionsAndDeviceGrants(db, userID, currentSessionID(c))
+	if err != nil {
 		apperrors.AbortWithError(c, apperrors.ErrDatabase("update"))
 		return
 	}
+	auditDeviceGrantRevocations(db, grantIDs, userID)
 
-	c.JSON(http.StatusOK, gin.H{"message": "Other sessions revoked", "revoked": result.RowsAffected})
+	c.JSON(http.StatusOK, gin.H{"message": "Other sessions revoked", "revoked": revoked})
 }

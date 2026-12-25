@@ -2818,7 +2818,7 @@
   },
   "sessions": {
     "title": "Active sessions",
-    "description": "Devices currently signed in to your account. Revoke any you don't recognise; a revoked session stops working immediately.",
+    "description": "Devices currently signed in to your account. Revoke any you don't recognise; a revoked session stops working immediately, and biometric sign-in on that device is turned off when the server knows about it.",
     "loadError": "Failed to load sessions",
     "revokeSuccess": "Session revoked",
     "revokeCurrentSuccess": "Signed out on this device",
@@ -2837,7 +2837,9 @@
     "revokeNamed": "Revoke {{device}}, last active {{lastSeen}}",
     "revokeNamedDuplicate": "Revoke {{device}}, last active {{lastSeen}} (session {{number}})",
     "revokeOthersButton": "Log out all other devices",
-    "empty": "No active sessions"
+    "empty": "No active sessions",
+    "unlinkedTitle": "Revoke this session?",
+    "unlinkedWarning": "Biometric sign-in may still work on this device. If it is a phone that uses biometric sign-in, it can sign back in until you also revoke it under Enrolled devices."
   },
   "assistantActivity": {
     "title": "Assistant activity",
@@ -2910,7 +2912,7 @@
   },
   "deviceGrants": {
     "title": "Enrolled devices",
-    "description": "Devices enrolled for biometric sign-in. Revoke any you don't recognise; the device must sign in with a password again.",
+    "description": "Devices enrolled for biometric sign-in. Revoke any you don't recognise; sessions linked to it are signed out, and the device must sign in with a password again.",
     "loadError": "Failed to load enrolled devices",
     "empty": "No enrolled devices",
     "device": "Device",
@@ -2983,7 +2985,7 @@
     "deviceGrants": {
       "action": "Enrolled devices",
       "title": "Enrolled devices for {{username}}",
-      "description": "Devices enrolled for biometric sign-in. Revoke any lost or stolen device; its next exchange fails and it must sign in with a password.",
+      "description": "Devices enrolled for biometric sign-in. Revoke any lost or stolen device; sessions linked to it are signed out, its next exchange fails and it must sign in with a password.",
       "loadError": "Failed to load enrolled devices",
       "empty": "No enrolled devices",
       "device": "Device",

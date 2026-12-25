@@ -11,6 +11,9 @@ export interface Session {
   user_agent: string;
   ip: string;
   current: boolean;
+  // Issue #4021: true when revoking this session also ends biometric sign-in
+  // on its device. Absent or false means that device may still sign back in.
+  device_grant_linked?: boolean;
 }
 
 export interface SessionsListResponse {

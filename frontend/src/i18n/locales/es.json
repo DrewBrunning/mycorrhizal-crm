@@ -2867,7 +2867,7 @@
   },
   "sessions": {
     "title": "Sesiones activas",
-    "description": "Dispositivos con sesión iniciada en tu cuenta. Revoca los que no reconozcas; una sesión revocada deja de funcionar de inmediato.",
+    "description": "Dispositivos con sesión iniciada en su cuenta. Revoque los que no reconozca; una sesión revocada deja de funcionar de inmediato, y el inicio de sesión biométrico de ese dispositivo se desactiva cuando el servidor lo conoce.",
     "loadError": "No se pudieron cargar las sesiones",
     "revokeSuccess": "Sesión revocada",
     "revokeCurrentSuccess": "Sesión cerrada en este dispositivo",
@@ -2887,7 +2887,9 @@
     "revokeNamed": "Revocar {{device}}, última actividad {{lastSeen}}",
     "revokeNamedDuplicate": "Revocar {{device}}, última actividad {{lastSeen}} (sesión {{number}})",
     "revokeOthersButton": "Cerrar sesión en los demás dispositivos",
-    "empty": "No hay sesiones activas"
+    "empty": "No hay sesiones activas",
+    "unlinkedTitle": "¿Revocar esta sesión?",
+    "unlinkedWarning": "El inicio de sesión biométrico aún puede funcionar en este dispositivo. Si es un teléfono que usa inicio de sesión biométrico, podrá volver a entrar hasta que también lo revoque en Dispositivos registrados."
   },
   "assistantActivity": {
     "title": "Actividad del asistente",
@@ -2961,7 +2963,7 @@
   },
   "deviceGrants": {
     "title": "Dispositivos registrados",
-    "description": "Dispositivos registrados para el inicio de sesión biométrico. Revoca cualquiera que no reconozcas; el dispositivo tendrá que iniciar sesión con contraseña de nuevo.",
+    "description": "Dispositivos inscritos para el inicio de sesión biométrico. Revoque los que no reconozca; se cierran las sesiones vinculadas y el dispositivo deberá volver a iniciar sesión con contraseña.",
     "loadError": "No se pudieron cargar los dispositivos registrados",
     "empty": "No hay dispositivos registrados",
     "device": "Dispositivo",
@@ -3035,7 +3037,7 @@
     "deviceGrants": {
       "action": "Dispositivos registrados",
       "title": "Dispositivos registrados de {{username}}",
-      "description": "Dispositivos registrados para el inicio de sesión biométrico. Revoca cualquier dispositivo perdido o robado; su próximo intercambio fallará y tendrá que iniciar sesión con contraseña.",
+      "description": "Dispositivos inscritos para el inicio de sesión biométrico. Revoque cualquier dispositivo perdido o robado; se cierran las sesiones vinculadas, su próximo canje fallará y deberá iniciar sesión con contraseña.",
       "loadError": "No se pudieron cargar los dispositivos registrados",
       "empty": "No hay dispositivos registrados",
       "device": "Dispositivo",
