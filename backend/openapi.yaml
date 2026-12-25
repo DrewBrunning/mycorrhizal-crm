@@ -21526,6 +21526,7 @@ components:
             database: { $ref: "#/components/schemas/HealthCheckDetail" }
             migrations: { $ref: "#/components/schemas/HealthCheckDetail" }
             integrity_check: { $ref: "#/components/schemas/HealthCheckDetail" }
+            data_integrity: { $ref: "#/components/schemas/HealthCheckDetail" }
             restore_drill: { $ref: "#/components/schemas/HealthCheckDetail" }
             background_jobs:
               type: object

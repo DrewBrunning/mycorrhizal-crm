@@ -3512,6 +3512,7 @@ export type SystemStatus = {
       reason?: string;
       status?: 'ok' | 'degraded';
     };
+    data_integrity?: HealthCheckDetail;
     database?: HealthCheckDetail;
     integrations?: Record<string, HealthCheckDetail>;
     integrity_check?: HealthCheckDetail;
