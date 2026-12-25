@@ -8,8 +8,10 @@ import {
   putCardDAVSyncScope,
 } from '../api/carddavSyncScope';
 import { type Circle, listCircles } from '../api/circles';
+import { ApiError } from '../api/client';
 import { getHealth } from '../api/health';
 import { SnackbarProvider } from '../context/SnackbarContext';
+import { UserFacingError } from '../utils/userFacingError';
 import CardDAVSyncScopeSettings from './CardDAVSyncScopeSettings';
 
 afterEach(() => {
@@ -85,6 +87,7 @@ beforeEach(() => {
     circle_ids: [],
     in_scope_count: 3,
     total_count: 3,
+    removed_count: 0,
     warnings: [],
   });
 });
@@ -116,6 +119,7 @@ test('switching to included circles saves the normalized scope', async () => {
     circle_ids: ['c1'],
     in_scope_count: 2,
     total_count: 3,
+    removed_count: 1,
     warnings: [],
   });
   putScopeMock.mockResolvedValue({
@@ -161,6 +165,7 @@ test('declining the removal confirmation does not save', async () => {
     circle_ids: ['c1'],
     in_scope_count: 2,
     total_count: 3,
+    removed_count: 1,
     warnings: [],
   });
 
@@ -232,4 +237,116 @@ test('loads settling after unmount do not update state', async () => {
 
   await new Promise((resolve) => setTimeout(resolve, 0));
   expect(getScopeMock).toHaveBeenCalledTimes(1);
+});
+
+// Issue #4035: the scope loaded with the page can be stale by the time Save is
+// pressed, so what gets removed comes from a preview taken at save time.
+const preview = (removed: number) => ({
+  mode: 'include' as const,
+  circle_ids: ['c1'],
+  in_scope_count: 3,
+  total_count: 3,
+  removed_count: removed,
+  warnings: [],
+});
+
+const savedInclude: CardDAVSyncScope = {
+  ...allScope,
+  mode: 'include',
+  circle_ids: ['c1'],
+  default_circle_id: 'c1',
+};
+
+async function selectFamilyOnly() {
+  renderCard();
+  await screen.findByRole('heading', { name: 'CardDAV sync scope' });
+  fireEvent.mouseDown(screen.getByLabelText('Which contacts to sync'));
+  fireEvent.click(await screen.findByRole('option', { name: 'Only selected circles' }));
+  const circlesInput = await screen.findByLabelText('Included circles');
+  fireEvent.change(circlesInput, { target: { value: 'Family' } });
+  fireEvent.click(await screen.findByRole('option', { name: 'Family' }));
+}
+
+async function selectAllContacts() {
+  fireEvent.mouseDown(screen.getByLabelText('Which contacts to sync'));
+  fireEvent.click(await screen.findByRole('option', { name: 'All contacts' }));
+}
+
+const saveButton = () => screen.getByRole('button', { name: 'Save sync scope' });
+
+test('confirms from the removed count even when the in-scope count did not drop', async () => {
+  const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(false);
+  previewMock.mockResolvedValue(preview(2));
+  await selectFamilyOnly();
+  fireEvent.click(saveButton());
+
+  await waitFor(() =>
+    expect(confirmSpy).toHaveBeenCalledWith(
+      'Saving will remove 2 contacts from your devices on the next sync. Mycorrhizal keeps the records. Continue?',
+    ),
+  );
+  expect(putScopeMock).not.toHaveBeenCalled();
+  confirmSpy.mockRestore();
+});
+
+test('asks again when more contacts would be removed after the confirmation', async () => {
+  const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValueOnce(true).mockReturnValue(false);
+  previewMock.mockResolvedValue(preview(1));
+  await selectFamilyOnly();
+  previewMock.mockResolvedValueOnce(preview(1)).mockResolvedValue(preview(3));
+  fireEvent.click(saveButton());
+
+  await waitFor(() => expect(confirmSpy).toHaveBeenCalledTimes(2));
+  expect(confirmSpy).toHaveBeenLastCalledWith(
+    'Saving will remove 3 contacts from your devices on the next sync. Mycorrhizal keeps the records. Continue?',
+  );
+  expect(putScopeMock).not.toHaveBeenCalled();
+  confirmSpy.mockRestore();
+});
+
+test('asks once when the removal count holds after the confirmation', async () => {
+  const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true);
+  previewMock.mockResolvedValue(preview(1));
+  putScopeMock.mockResolvedValue(savedInclude);
+  await selectFamilyOnly();
+  fireEvent.click(saveButton());
+
+  expect(await screen.findByText('CardDAV sync scope saved.')).toBeInTheDocument();
+  expect(confirmSpy).toHaveBeenCalledTimes(1);
+  expect(putScopeMock).toHaveBeenCalledTimes(1);
+  confirmSpy.mockRestore();
+});
+
+test.each([
+  ['a network failure', new TypeError('Failed to fetch')],
+  ['a server error', new ApiError('boom', 'INTERNAL_ERROR', 500)],
+  ['a request timeout', new UserFacingError('Request timed out')],
+])('keeps the previous selection saveable after %s on save', async (_name, failure) => {
+  putScopeMock.mockRejectedValueOnce(failure).mockResolvedValue(allScope);
+  await selectFamilyOnly();
+  fireEvent.click(saveButton());
+  await screen.findByRole('alert');
+
+  await selectAllContacts();
+  expect(saveButton()).toBeEnabled();
+  fireEvent.click(saveButton());
+
+  await waitFor(() =>
+    expect(putScopeMock).toHaveBeenLastCalledWith({
+      mode: 'all',
+      circle_ids: [],
+      default_circle_id: null,
+    }),
+  );
+  await waitFor(() => expect(saveButton()).toBeDisabled());
+});
+
+test('a refused save still compares with the loaded scope', async () => {
+  putScopeMock.mockRejectedValue(new ApiError('bad', 'VALIDATION_ERROR', 400));
+  await selectFamilyOnly();
+  fireEvent.click(saveButton());
+  await screen.findByRole('alert');
+
+  await selectAllContacts();
+  expect(saveButton()).toBeDisabled();
 });
