@@ -57,6 +57,7 @@ import com.mycorrhizal.crm.data.repository.EntityRepositoryImpl
 import com.mycorrhizal.crm.data.repository.ExportRepositoryImpl
 import com.mycorrhizal.crm.data.repository.ExternalActivityRepositoryImpl
 import com.mycorrhizal.crm.data.repository.ExternalIdentityRepositoryImpl
+import com.mycorrhizal.crm.data.repository.FeedRepositoryImpl
 import com.mycorrhizal.crm.data.repository.FieldDefinitionRepositoryImpl
 import com.mycorrhizal.crm.data.repository.GeoPulseRepositoryImpl
 import com.mycorrhizal.crm.data.repository.GiftRepositoryImpl
@@ -127,6 +128,7 @@ import com.mycorrhizal.crm.domain.repository.EntityRepository
 import com.mycorrhizal.crm.domain.repository.ExportRepository
 import com.mycorrhizal.crm.domain.repository.ExternalActivityRepository
 import com.mycorrhizal.crm.domain.repository.ExternalIdentityRepository
+import com.mycorrhizal.crm.domain.repository.FeedRepository
 import com.mycorrhizal.crm.domain.repository.FieldDefinitionRepository
 import com.mycorrhizal.crm.domain.repository.GeoPulseRepository
 import com.mycorrhizal.crm.domain.repository.GiftRepository
@@ -788,6 +790,10 @@ abstract class DataBindsModule {
     abstract fun bindContactSubscriptionRepository(
         impl: ContactSubscriptionRepositoryImpl
     ): ContactSubscriptionRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindFeedRepository(impl: FeedRepositoryImpl): FeedRepository
 
     @Binds
     @Singleton

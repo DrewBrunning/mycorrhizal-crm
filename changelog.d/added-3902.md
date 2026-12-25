@@ -1,0 +1,1 @@
+- **Manage private Atom feeds from Android Settings** ([#3902](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3902)): Settings → Integrations → Feeds creates aggregate feeds and rotates or revokes feeds, showing the one-time URL once (copied as sensitive or shared only as the URL).

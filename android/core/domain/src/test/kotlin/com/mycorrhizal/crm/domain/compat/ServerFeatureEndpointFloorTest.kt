@@ -182,6 +182,21 @@ class ServerFeatureEndpointFloorTest {
         }
     }
 
+    @Test
+    fun `all five feed endpoints are classified behind their feature`() {
+        // Issue #3902: a server before v1.3.0 answers 404, so an ALLOW would not do.
+        listOf(
+            "GET /feeds",
+            "POST /feeds",
+            "POST /feeds/{}/rotate",
+            "DELETE /feeds/{}",
+            "POST /feeds/revoke-all"
+        ).forEach { key ->
+            assertTrue("ApiClient does not call $key", key in current)
+            assertEquals(key, "FEATURE FEEDS", classified[key])
+        }
+    }
+
     // --- the scanner itself, on synthetic source ---------------------------------------------
 
     @Test

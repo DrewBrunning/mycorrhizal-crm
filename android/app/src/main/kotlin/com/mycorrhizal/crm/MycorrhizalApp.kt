@@ -164,6 +164,7 @@ import com.mycorrhizal.crm.feature.settings.CustomLinkActionsScreen
 import com.mycorrhizal.crm.feature.settings.DataScreen
 import com.mycorrhizal.crm.feature.settings.DeleteAccountScreen
 import com.mycorrhizal.crm.feature.settings.DeviceGrantsScreen
+import com.mycorrhizal.crm.feature.settings.FeedsScreen
 import com.mycorrhizal.crm.feature.settings.FieldDefinitionFormScreen
 import com.mycorrhizal.crm.feature.settings.FieldDefinitionsScreen
 import com.mycorrhizal.crm.feature.settings.GeoPulseSettingsScreen
@@ -2205,11 +2206,16 @@ private fun AppNavGraph(
                 // Issue #160: GeoPulse location-history connection settings.
                 onGeoPulseSettings = { navController.navigate("geopulse-settings") },
                 // Issue #3900 (ADR 0041): the CardDAV address book's circle scope.
-                onCardDavSyncScope = { navController.navigate(SettingsRoutes.CARDDAV_SCOPE) }
+                onCardDavSyncScope = { navController.navigate(SettingsRoutes.CARDDAV_SCOPE) },
+                // Issue #3902 (ADR 0030): private Atom feed management.
+                onFeeds = { navController.navigate(SettingsRoutes.FEEDS) }
             )
         }
         composable(SettingsRoutes.CARDDAV_SCOPE) {
             CardDavSyncScopeScreen(onBack = { navController.popBackStack() })
+        }
+        composable(SettingsRoutes.FEEDS) {
+            FeedsScreen(onBack = { navController.popBackStack() })
         }
         composable(SettingsRoutes.ADMINISTRATION) {
             AdministrationSettingsScreen(

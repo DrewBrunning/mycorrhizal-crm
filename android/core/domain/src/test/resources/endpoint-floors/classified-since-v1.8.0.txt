@@ -73,3 +73,11 @@ POST /contact-subscriptions | ALLOW exists since v1.0.0 (contact subscriptions p
 PUT /contact-subscriptions/{} | ALLOW exists since v1.0.0 (contact subscriptions predate the supported server floor)
 DELETE /contact-subscriptions/{} | ALLOW exists since v1.0.0 (contact subscriptions predate the supported server floor)
 POST /contact-subscriptions/{}/sync | ALLOW exists since v1.0.0 (contact subscriptions predate the supported server floor)
+
+# v1.3.0 private Atom feeds (#3902, ADR 0030): the Integrations row and screen are hidden below
+# 1.3.0 and on the embedded server.
+GET /feeds | FEATURE FEEDS
+POST /feeds | FEATURE FEEDS
+POST /feeds/{}/rotate | FEATURE FEEDS
+DELETE /feeds/{} | FEATURE FEEDS
+POST /feeds/revoke-all | FEATURE FEEDS

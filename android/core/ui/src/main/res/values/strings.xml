@@ -4340,4 +4340,53 @@
         <item quantity="other">Saving will remove %1$d contacts from your devices on the next sync. Mycorrhizal keeps the records. Continue?</item>
     </plurals>
     <string name="settings_carddav_scope_no_circles">No circles yet</string>
+
+    <!-- Issue #3902: Settings > Integrations > Feeds (web feeds.* texts). -->
+    <string name="settings_feeds_title">Feeds</string>
+    <string name="settings_feeds_description">Private Atom feeds let a feed reader follow your contacts\' timelines. Anyone with a feed\'s URL can read it until you revoke it.</string>
+    <string name="settings_feeds_create_button">Create Feed</string>
+    <string name="settings_feeds_no_feeds">No feeds yet</string>
+    <string name="settings_feeds_unconfirmed_create">“%1$s” may have been created without you getting its address. If a feed of that name has an address you don\'t have, rotate it to get a new one, or revoke it.</string>
+    <string name="settings_feeds_unconfirmed_rotate">The old address of “%1$s” may have stopped working, and you may not have the new one. If you don\'t have a working address for it, rotate it again.</string>
+    <string name="settings_feeds_never">Never</string>
+    <string name="settings_feeds_kind_contact">One contact</string>
+    <string name="settings_feeds_kind_aggregate">All contacts</string>
+    <string name="settings_feeds_detail_headlines">Headlines</string>
+    <string name="settings_feeds_detail_full">Full</string>
+    <string name="settings_feeds_columns_last_accessed">Last accessed</string>
+    <string name="settings_feeds_revoke_all_button">Revoke All</string>
+    <string name="settings_feeds_rotate_aria">Rotate feed %1$s</string>
+    <string name="settings_feeds_revoke_aria">Revoke feed %1$s</string>
+    <string name="settings_feeds_rotate_dialog_title">Rotate Feed</string>
+    <string name="settings_feeds_rotate_dialog_message">Rotating \"%1$s\" immediately revokes its URL and issues a new one with the same settings. The new URL will only be shown once.</string>
+    <string name="settings_feeds_rotate_dialog_confirm">Rotate</string>
+    <string name="settings_feeds_revoke_dialog_title">Revoke Feed</string>
+    <string name="settings_feeds_revoke_dialog_message">Are you sure you want to revoke \"%1$s\"? Its URL stops working immediately. This cannot be undone.</string>
+    <string name="settings_feeds_revoke_dialog_confirm">Revoke</string>
+    <string name="settings_feeds_revoke_all_dialog_title">Revoke All Feeds</string>
+    <string name="settings_feeds_revoke_all_dialog_confirm">Revoke All</string>
+    <string name="settings_feeds_created_dialog_title">Feed Created</string>
+    <string name="settings_feeds_created_dialog_done">Done, I saved it</string>
+    <string name="settings_feeds_rotated_dialog_title">Feed Rotated</string>
+    <string name="settings_feeds_create_dialog_title">Create Feed</string>
+    <string name="settings_feeds_create_dialog_name_label">Feed name</string>
+    <string name="settings_feeds_create_dialog_detail_label">Detail</string>
+    <string name="settings_feeds_create_dialog_full_warning">Note text, activity details and gift descriptions will be copied into your feed reader.</string>
+    <string name="settings_feeds_create_dialog_reader_copy_notice">A feed reader keeps its own copy of everything the feed contains, and this app cannot delete that copy later. Prefer a self-hosted or local feed reader.</string>
+    <string name="settings_feeds_create_dialog_create_button">Create</string>
+    <string name="settings_feeds_url_copy">Copy</string>
+    <string name="settings_feeds_url_warning">This URL is shown once. Anyone with it can read this feed until you revoke it.</string>
+    <string name="settings_feeds_all_contacts">All contacts</string>
+    <string name="settings_feeds_detail_help_headlines">Entry titles and dates only. No note text or details.</string>
+    <string name="settings_feeds_detail_help_full">Includes note text, activity details and gift descriptions.</string>
+    <string name="settings_feeds_create_dialog_description">Creates a private URL that a feed reader can subscribe to.</string>
+    <string name="settings_feeds_url_label">Feed URL</string>
+    <plurals name="settings_feeds_revoke_all_success">
+        <item quantity="one">%1$d feed revoked</item>
+        <item quantity="other">%1$d feeds revoked</item>
+    </plurals>
+    <plurals name="settings_feeds_revoke_all_dialog_message">
+        <item quantity="one">Are you sure you want to revoke %1$d feed? Its URL stops working immediately. This cannot be undone.</item>
+        <item quantity="other">Are you sure you want to revoke all %1$d feeds? Their URLs stop working immediately. This cannot be undone.</item>
+    </plurals>
 </resources>

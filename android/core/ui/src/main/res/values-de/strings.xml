@@ -4311,4 +4311,53 @@
         <item quantity="other">Beim Speichern werden %1$d Kontakte beim nächsten Sync von Ihren Geräten entfernt. Mycorrhizal behält die Datensätze. Fortfahren?</item>
     </plurals>
     <string name="settings_carddav_scope_no_circles">Noch keine Kreise</string>
+
+    <!-- Issue #3902: Settings > Integrations > Feeds (web feeds.* texts). -->
+    <string name="settings_feeds_title">Feeds</string>
+    <string name="settings_feeds_description">Private Atom-Feeds lassen einen Feed-Reader die Zeitleisten Ihrer Kontakte verfolgen. Jeder mit der URL eines Feeds kann ihn lesen, bis Sie ihn widerrufen.</string>
+    <string name="settings_feeds_create_button">Feed erstellen</string>
+    <string name="settings_feeds_no_feeds">Noch keine Feeds</string>
+    <string name="settings_feeds_unconfirmed_create">„%1$s“ wurde möglicherweise erstellt, ohne dass Sie die Adresse erhalten haben. Falls Sie zu einem Feed mit diesem Namen die Adresse nicht haben, erneuern Sie ihn, um eine neue zu erhalten, oder widerrufen Sie ihn.</string>
+    <string name="settings_feeds_unconfirmed_rotate">Die alte Adresse von „%1$s“ funktioniert möglicherweise nicht mehr, und Sie haben die neue eventuell nicht erhalten. Falls Sie dafür keine funktionierende Adresse haben, erneuern Sie den Feed noch einmal.</string>
+    <string name="settings_feeds_never">Nie</string>
+    <string name="settings_feeds_kind_contact">Ein Kontakt</string>
+    <string name="settings_feeds_kind_aggregate">Alle Kontakte</string>
+    <string name="settings_feeds_detail_headlines">Schlagzeilen</string>
+    <string name="settings_feeds_detail_full">Vollständig</string>
+    <string name="settings_feeds_columns_last_accessed">Letzter Zugriff</string>
+    <string name="settings_feeds_revoke_all_button">Alle widerrufen</string>
+    <string name="settings_feeds_rotate_aria">Feed %1$s erneuern</string>
+    <string name="settings_feeds_revoke_aria">Feed %1$s widerrufen</string>
+    <string name="settings_feeds_rotate_dialog_title">Feed erneuern</string>
+    <string name="settings_feeds_rotate_dialog_message">Beim Erneuern von „%1$s“ wird die URL sofort widerrufen und eine neue mit denselben Einstellungen ausgestellt. Die neue URL wird nur einmal angezeigt.</string>
+    <string name="settings_feeds_rotate_dialog_confirm">Erneuern</string>
+    <string name="settings_feeds_revoke_dialog_title">Feed widerrufen</string>
+    <string name="settings_feeds_revoke_dialog_message">Möchten Sie „%1$s“ wirklich widerrufen? Die URL funktioniert sofort nicht mehr. Dies kann nicht rückgängig gemacht werden.</string>
+    <string name="settings_feeds_revoke_dialog_confirm">Widerrufen</string>
+    <string name="settings_feeds_revoke_all_dialog_title">Alle Feeds widerrufen</string>
+    <string name="settings_feeds_revoke_all_dialog_confirm">Alle widerrufen</string>
+    <string name="settings_feeds_created_dialog_title">Feed erstellt</string>
+    <string name="settings_feeds_created_dialog_done">Fertig, ich habe sie gespeichert</string>
+    <string name="settings_feeds_rotated_dialog_title">Feed erneuert</string>
+    <string name="settings_feeds_create_dialog_title">Feed erstellen</string>
+    <string name="settings_feeds_create_dialog_name_label">Feed-Name</string>
+    <string name="settings_feeds_create_dialog_detail_label">Detailgrad</string>
+    <string name="settings_feeds_create_dialog_full_warning">Notiztext, Aktivitätsdetails und Geschenkbeschreibungen werden in Ihren Feed-Reader kopiert.</string>
+    <string name="settings_feeds_create_dialog_reader_copy_notice">Ein Feed-Reader behält eine eigene Kopie aller Inhalte des Feeds, und diese App kann diese Kopie später nicht löschen. Verwenden Sie am besten einen selbst gehosteten oder lokalen Feed-Reader.</string>
+    <string name="settings_feeds_create_dialog_create_button">Erstellen</string>
+    <string name="settings_feeds_url_copy">Kopieren</string>
+    <string name="settings_feeds_url_warning">Diese URL wird nur einmal angezeigt. Jeder, der sie besitzt, kann diesen Feed lesen, bis Sie ihn widerrufen.</string>
+    <string name="settings_feeds_all_contacts">Alle Kontakte</string>
+    <string name="settings_feeds_detail_help_headlines">Nur Eintragstitel und Datum. Kein Notiztext, keine Details.</string>
+    <string name="settings_feeds_detail_help_full">Enthält Notiztext, Aktivitätsdetails und Geschenkbeschreibungen.</string>
+    <string name="settings_feeds_create_dialog_description">Erstellt eine private URL, die ein Feed-Reader abonnieren kann.</string>
+    <string name="settings_feeds_url_label">Feed-URL</string>
+    <plurals name="settings_feeds_revoke_all_success">
+        <item quantity="one">%1$d Feed widerrufen</item>
+        <item quantity="other">%1$d Feeds widerrufen</item>
+    </plurals>
+    <plurals name="settings_feeds_revoke_all_dialog_message">
+        <item quantity="one">Möchten Sie %1$d Feed wirklich widerrufen? Die URL funktioniert sofort nicht mehr. Dies kann nicht rückgängig gemacht werden.</item>
+        <item quantity="other">Möchten Sie alle %1$d Feeds wirklich widerrufen? Die URLs funktionieren sofort nicht mehr. Dies kann nicht rückgängig gemacht werden.</item>
+    </plurals>
 </resources>

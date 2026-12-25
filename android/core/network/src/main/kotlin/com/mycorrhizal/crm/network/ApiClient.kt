@@ -157,6 +157,10 @@ import com.mycorrhizal.crm.model.network.ExternalActivitiesPage
 import com.mycorrhizal.crm.model.network.ExternalActivity
 import com.mycorrhizal.crm.model.network.ExternalIdentitiesPage
 import com.mycorrhizal.crm.model.network.FavoriteCountriesResponse
+import com.mycorrhizal.crm.model.network.Feed
+import com.mycorrhizal.crm.model.network.FeedCreateResponse
+import com.mycorrhizal.crm.model.network.FeedInput
+import com.mycorrhizal.crm.model.network.FeedsResponse
 import com.mycorrhizal.crm.model.network.FieldDefinition
 import com.mycorrhizal.crm.model.network.FieldDefinitionInput
 import com.mycorrhizal.crm.model.network.FieldDefinitionMigrationInput
@@ -292,6 +296,7 @@ import com.mycorrhizal.crm.model.network.ReminderCompleteResponse
 import com.mycorrhizal.crm.model.network.ReminderCompletion
 import com.mycorrhizal.crm.model.network.RevokeAllApiTokensResponse
 import com.mycorrhizal.crm.model.network.RevokeAllDeviceGrantsResponse
+import com.mycorrhizal.crm.model.network.RevokeAllFeedsResponse
 import com.mycorrhizal.crm.model.network.RevokeOtherSessionsResponse
 import com.mycorrhizal.crm.model.network.SeafileConfigInput
 import com.mycorrhizal.crm.model.network.SeafileConfigResponse
@@ -1408,6 +1413,38 @@ class ApiClient(
     ) { _, body ->
         moshi.adapter(ContactSyncResult::class.java).fromJson(body)
     }
+
+    // --- Issue #3902: private Atom feeds (ADR 0030). The plaintext subscription
+    // address is returned once by create and rotate; it is a credential and is
+    // never logged by this client (the debug HTTP logger stays at BASIC).
+
+    /** GET /api/v1/feeds — `{ feeds: [...] }`, unwrapped here. */
+    suspend fun listFeeds(): Result<List<Feed>> =
+        executeGet("$PLACEHOLDER_ORIGIN$FEEDS_PATH") { _, body ->
+            moshi.adapter(FeedsResponse::class.java).fromJson(body)?.feeds
+        }
+
+    /** POST /api/v1/feeds — 201; the only create response carries the one-time URL. */
+    suspend fun createFeed(input: FeedInput): Result<FeedCreateResponse> =
+        executePost(FEEDS_PATH, input, oneShot = true) { _, body ->
+            moshi.adapter(FeedCreateResponse::class.java).fromJson(body)
+        }
+
+    /** POST /api/v1/feeds/{id}/rotate — 201; revokes the old URL and returns the new one once. */
+    suspend fun rotateFeed(id: String): Result<FeedCreateResponse> =
+        executePostEmpty("$FEEDS_PATH/$id/rotate", oneShot = true) { _, body ->
+            moshi.adapter(FeedCreateResponse::class.java).fromJson(body)
+        }
+
+    /** DELETE /api/v1/feeds/{id} — 204. A missing or already-revoked feed is 404. */
+    suspend fun revokeFeed(id: String): Result<Unit> =
+        executeDelete("$PLACEHOLDER_ORIGIN$FEEDS_PATH/$id")
+
+    /** POST /api/v1/feeds/revoke-all — `{ revoked: N }`, unwrapped here. */
+    suspend fun revokeAllFeeds(): Result<Int> =
+        executePostEmpty("$FEEDS_PATH/revoke-all") { _, body ->
+            moshi.adapter(RevokeAllFeedsResponse::class.java).fromJson(body)?.revoked
+        }
 
     // --- Issue #722: fully biometric login — device grants. The exchange is
     // public and rate-limited like /login; create/revoke are authenticated.
@@ -5093,6 +5130,7 @@ class ApiClient(
         private const val MCP_CALLS_PATH = "$API_V1/mcp-calls"
         private const val CALENDARS_PATH = "$API_V1/calendars"
         private const val CONTACT_SUBSCRIPTIONS_PATH = "$API_V1/contact-subscriptions"
+        private const val FEEDS_PATH = "$API_V1/feeds"
 
         /** A contact sync pulls the whole address book, so it gets a longer read timeout. */
         private const val CONTACT_SYNC_TIMEOUT_SECONDS = 120L
