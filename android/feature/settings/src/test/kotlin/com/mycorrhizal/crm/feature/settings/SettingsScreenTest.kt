@@ -1462,7 +1462,14 @@ class SettingsScreenTest {
     @Test
     fun `account screen has no accessibility violations and Back works`() {
         var back = 0
-        setScreen(darkTheme = false) { AccountSettingsScreen(onBack = { back++ }, viewModel = it) }
+        val davPassword = FakeDavPasswordServer().viewModel()
+        setScreen(darkTheme = false) {
+            AccountSettingsScreen(
+                onBack = { back++ },
+                viewModel = it,
+                davPasswordViewModel = davPassword
+            )
+        }
         composeTestRule.waitForIdle()
         composeTestRule.assertAccessibleSemantics()
         composeTestRule.onNodeWithContentDescription("Back").performClick()

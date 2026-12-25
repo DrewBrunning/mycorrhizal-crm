@@ -867,6 +867,12 @@
     <string name="settings_webhooks_event_activity_deleted">Activiteit verwijderd</string>
     <string name="settings_webhooks_event_reminder_triggered">Herinnering geactiveerd</string>
     <string name="settings_webhooks_event_birthday_occurred">Verjaardag</string>
+    <!-- Settings: CardDAV/CalDAV account-password policy (issue #3895) -->
+    <string name="settings_dav_password_description">Sta toe dat je accountwachtwoord wordt gebruikt om in te loggen bij CardDAV- en CalDAV-clients als er geen tweede factor is ingesteld. App-wachtwoorden zijn veiliger en worden aanbevolen.</string>
+    <string name="settings_dav_password_toggle">Accountwachtwoord toestaan voor CardDAV/CalDAV</string>
+    <string name="settings_dav_password_two_factor_notice">Tweestapsverificatie is ingeschakeld, dus het accountwachtwoord wordt bij CardDAV/CalDAV altijd geweigerd. Maak hieronder een app-wachtwoord aan.</string>
+    <string name="settings_dav_password_success">Wachtwoordbeleid voor CardDAV/CalDAV bijgewerkt.</string>
+
     <string name="settings_save_requires_fields">Vul de verplichte velden in om op te slaan.</string>
     <string name="settings_api_tokens_title">API-tokens</string>
     <string name="settings_api_tokens_create">Token aanmaken</string>

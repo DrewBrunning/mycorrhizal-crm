@@ -23,6 +23,7 @@ import com.mycorrhizal.crm.network.ReissuedTokenResult
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
+import java.net.UnknownHostException
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -566,6 +567,33 @@ class AuthRepositoryImplTest {
         )
 
         assertTrue(h.repository.updateHideEmptyFields(false).isFailure)
+    }
+
+    // Issue #3895: the CardDAV/CalDAV account-password policy.
+    @Test
+    fun `updateDavPasswordPolicy sends the choice and returns the server's value`() = runTest {
+        val h = Harness()
+        coEvery { h.apiClient.updateDavPasswordPolicy(true) } returns Result.success(true)
+        coEvery { h.apiClient.updateDavPasswordPolicy(false) } returns Result.success(false)
+
+        assertEquals(true, h.repository.updateDavPasswordPolicy(true).getOrThrow())
+        assertEquals(false, h.repository.updateDavPasswordPolicy(false).getOrThrow())
+
+        // The server has the last word, whatever was asked for.
+        coEvery { h.apiClient.updateDavPasswordPolicy(true) } returns Result.success(false)
+        assertEquals(false, h.repository.updateDavPasswordPolicy(true).getOrThrow())
+    }
+
+    @Test
+    fun `updateDavPasswordPolicy failure arrives as an ApiError`() = runTest {
+        val h = Harness()
+        coEvery { h.apiClient.updateDavPasswordPolicy(true) } returns Result.failure(
+            UnknownHostException("crm.example.com")
+        )
+
+        val error = h.repository.updateDavPasswordPolicy(true).exceptionOrNull()
+
+        assertTrue("$error", error is ApiError.Network)
     }
 
     @Test

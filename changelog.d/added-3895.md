@@ -1,0 +1,1 @@
+- **Android can manage CardDAV/CalDAV account-password sign-in** ([#3895](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3895)): Settings → Account now has the web app's switch, locked off with a notice while two-factor authentication or a passkey is enrolled.

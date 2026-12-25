@@ -73,6 +73,7 @@ internal data class SettingsGating(
     val systemEventsSupported: Boolean,
     val deviceGrantSignInSupported: Boolean,
     val twoFactorSupported: Boolean,
+    val davPasswordPolicySupported: Boolean,
     val webhooksSupported: Boolean,
     val apiTokensSupported: Boolean,
     val assistantActivitySupported: Boolean,
@@ -110,6 +111,10 @@ internal fun rememberSettingsGating(): SettingsGating {
             capabilities.supports(ServerCapability.DEVICE_GRANTS) &&
                 ServerCapabilities.isSupported(serverVersion, ServerFeature.DEVICE_GRANT_SIGNIN),
         twoFactorSupported = capabilities.supports(ServerCapability.TWO_FACTOR),
+        // Issue #3895 (backend #2010): the account-password policy needs v1.5.1, and the embedded
+        // server serves no CardDAV/CalDAV, so there is nothing to configure there.
+        davPasswordPolicySupported = !capabilities.isEmbedded &&
+            ServerCapabilities.isSupported(serverVersion, ServerFeature.DAV_PASSWORD_POLICY),
         webhooksSupported = capabilities.supports(ServerCapability.WEBHOOKS),
         apiTokensSupported = capabilities.supports(ServerCapability.API_TOKENS),
         // #3354: the on-device (embedded) server does not serve /mcp-calls, and a server below

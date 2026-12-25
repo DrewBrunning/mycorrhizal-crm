@@ -111,6 +111,14 @@ class ServerFeatureEndpointFloorTest {
         )
     }
 
+    @Test
+    fun `the DAV password policy endpoint is classified behind its feature`() {
+        // Issue #3895: a server before v1.5.1 answers 404, so an ALLOW would not do.
+        val key = "PATCH /users/dav-password-policy"
+        assertTrue("ApiClient does not call $key", key in current)
+        assertEquals("FEATURE DAV_PASSWORD_POLICY", classified[key])
+    }
+
     // --- the scanner itself, on synthetic source ---------------------------------------------
 
     @Test

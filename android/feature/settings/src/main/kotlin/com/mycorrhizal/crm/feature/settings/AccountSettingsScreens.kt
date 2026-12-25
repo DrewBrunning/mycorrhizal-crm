@@ -1,9 +1,15 @@
 package com.mycorrhizal.crm.feature.settings
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -13,6 +19,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -24,6 +31,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
@@ -44,9 +53,25 @@ fun AccountSettingsScreen(
     onPasskeys: () -> Unit = {},
     onApiTokens: () -> Unit = {},
     onAssistantActivity: () -> Unit = {},
-    viewModel: SettingsViewModel = hiltViewModel()
+    viewModel: SettingsViewModel = hiltViewModel(),
+    davPasswordViewModel: DavPasswordViewModel? = null
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val gating = rememberSettingsGating()
+    val davViewModel: DavPasswordViewModel?
+    val davState: DavPasswordUiState
+    if (gating.davPasswordPolicySupported) {
+        // Created only when the row can exist, so a hidden row makes no credential-route calls.
+        val vm = davPasswordViewModel ?: hiltViewModel<DavPasswordViewModel>()
+        davViewModel = vm
+        val collected by vm.uiState.collectAsStateWithLifecycle()
+        // Returning from Two-factor or Passkeys changes the account's factors; re-read on resume.
+        LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { vm.load() }
+        davState = collected
+    } else {
+        davViewModel = null
+        davState = DavPasswordUiState(isAvailable = false)
+    }
     SettingsScaffold(
         title = stringResource(R.string.settings_group_account),
         onBack = onBack
@@ -59,6 +84,8 @@ fun AccountSettingsScreen(
             onPasskeys = onPasskeys,
             onApiTokens = onApiTokens,
             onAssistantActivity = onAssistantActivity,
+            davPasswordState = davState,
+            onDavPasswordChange = { allowed -> davViewModel?.setAllowed(allowed) },
             modifier = padding
         )
     }
@@ -73,7 +100,9 @@ fun AccountSettingsContent(
     onTwoFactor: () -> Unit = {},
     onPasskeys: () -> Unit = {},
     onApiTokens: () -> Unit = {},
-    onAssistantActivity: () -> Unit = {}
+    onAssistantActivity: () -> Unit = {},
+    davPasswordState: DavPasswordUiState = DavPasswordUiState(),
+    onDavPasswordChange: (Boolean) -> Unit = {}
 ) {
     val gating = rememberSettingsGating()
     SettingsColumn(modifier = modifier) {
@@ -118,6 +147,14 @@ fun AccountSettingsContent(
                 onClick = onPasskeys
             )
         }
+        // Issue #3895 (backend #2010): CardDAV/CalDAV account-password policy. Directly above API
+        // tokens so the two-factor notice's "Create an app password below" points at that row.
+        if (gating.davPasswordPolicySupported && davPasswordState.isAvailable) {
+            DavPasswordSection(
+                state = davPasswordState,
+                onCheckedChange = onDavPasswordChange
+            )
+        }
         // Issue #413's Android follow-up (#573): API token management.
         if (gating.apiTokensSupported) {
             SettingsNavigationRow(
@@ -132,6 +169,65 @@ fun AccountSettingsContent(
                 onClick = onAssistantActivity
             )
         }
+    }
+}
+
+@Composable
+private fun DavPasswordSection(state: DavPasswordUiState, onCheckedChange: (Boolean) -> Unit) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        val label = stringResource(R.string.settings_dav_password_toggle)
+        if (state.isLoading && !state.hasLoaded) {
+            // Nothing has been read yet, and an "off" switch would claim otherwise.
+            DavPasswordLoadingRow(label)
+        } else {
+            SettingsToggleRow(
+                label = label,
+                checked = state.checked,
+                onCheckedChange = onCheckedChange,
+                enabled = state.canToggle
+            )
+        }
+        SettingsHelperText(
+            if (state.hasSecondFactor) {
+                stringResource(R.string.settings_dav_password_two_factor_notice)
+            } else {
+                stringResource(R.string.settings_dav_password_description)
+            }
+        )
+        state.messageRes?.let { res ->
+            SettingsHelperText(
+                text = stringResource(res),
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+            )
+        }
+        state.error?.let { error ->
+            SettingsHelperText(
+                text = error.localizedMessage(),
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive }
+            )
+        }
+    }
+}
+
+@Composable
+private fun DavPasswordLoadingRow(label: String) {
+    val loading = stringResource(R.string.a11y_state_loading)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .defaultMinSize(minHeight = 48.dp)
+            .semantics(mergeDescendants = true) { stateDescription = loading }
+            .padding(vertical = 4.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            label,
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.weight(1f).padding(end = 16.dp)
+        )
+        CircularProgressIndicator(modifier = Modifier.size(24.dp))
     }
 }
 

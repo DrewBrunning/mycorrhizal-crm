@@ -100,6 +100,17 @@ data class HideEmptyFieldsResponse(
     @Json(name = "hide_empty_fields") val hideEmptyFields: Boolean = false
 )
 
+/** PATCH /users/dav-password-policy request body (issue #3895, backend #2010). */
+@JsonClass(generateAdapter = true)
+data class DavPasswordPolicyInput(@Json(name = "allow") val allow: Boolean)
+
+/** PATCH /users/dav-password-policy response — the stored policy value. */
+@JsonClass(generateAdapter = true)
+data class DavPasswordPolicyResponse(
+    val message: String? = null,
+    @Json(name = "allow_dav_password") val allowDavPassword: Boolean = false
+)
+
 /** Notification-channel test endpoints accept `ntfy | gotify | push` — never `email`. */
 val ALL_TEST_CHANNELS: List<String> = listOf("ntfy", "gotify", "push")
 

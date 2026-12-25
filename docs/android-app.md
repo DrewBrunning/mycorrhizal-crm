@@ -358,7 +358,7 @@ The navigation drawer (and, at Medium/Expanded widths, the rail) is built from o
   route lives in one of the groups behind it.
 - **Unassigned notes** lists only notes that have no contact, so it is named for that set; **New note** creates one.
 - **Settings** is a short index of groups, each a sub-screen: **Account** (session, Servers, Change password,
-  Two-factor authentication, Passkeys, API tokens), **Appearance** (language, date format, theme), **Privacy &
+  Two-factor authentication, Passkeys, CardDAV/CalDAV password, API tokens), **Appearance** (language, date format, theme), **Privacy &
   security** (App lock, Block screenshots), **Contacts & fields**, **Tracking & notifications**, **Integrations**,
   **Administration** (admin accounts only), **About**, and **Log out**. **App lock** is one switch: turning it on
   also enrols biometric sign-in on servers that support it, and turning it off revokes that enrolment on the
@@ -366,6 +366,9 @@ The navigation drawer (and, at Medium/Expanded widths, the rail) is built from o
   post-login prompt while the lock is off has its own **Turn off biometric sign-in** button there.
 - **Settings → Contacts & fields** lists **Link types** (the server's synced link types: add, edit, reorder and
   delete them, as on the web) above **Device link actions** (phone-only actions that do not sync).
+- **Settings → Account** has an **Allow account password for CardDAV/CalDAV** switch on servers from `v1.5.1`
+  (web parity). With an authenticator app or a passkey enrolled it stays off and disabled with a notice to create
+  an app password; API-token sign-ins and the on-device server do not show it.
 
 ## Design system
 

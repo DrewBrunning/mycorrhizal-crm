@@ -901,6 +901,12 @@
     <string name="settings_webhooks_event_reminder_triggered">Recordatorio activado</string>
     <string name="settings_webhooks_event_birthday_occurred">Cumpleaños</string>
 
+    <!-- Settings: CardDAV/CalDAV account-password policy (issue #3895) -->
+    <string name="settings_dav_password_description">Permite que tu contraseña de cuenta inicie sesión en clientes CardDAV y CalDAV cuando no haya un segundo factor inscrito. Las contraseñas de aplicación son más seguras y recomendables.</string>
+    <string name="settings_dav_password_toggle">Permitir la contraseña de cuenta para CardDAV/CalDAV</string>
+    <string name="settings_dav_password_two_factor_notice">La autenticación de dos factores está activada, por lo que la contraseña de cuenta siempre se rechaza en CardDAV/CalDAV. Crea una contraseña de aplicación abajo.</string>
+    <string name="settings_dav_password_success">Política de contraseña de CardDAV/CalDAV actualizada.</string>
+
     <!-- Settings: API tokens (issue #413's Android follow-up, #573) -->
     <string name="settings_save_requires_fields">Completa los campos obligatorios para activar Guardar.</string>
     <string name="settings_api_tokens_title">Tokens API</string>
