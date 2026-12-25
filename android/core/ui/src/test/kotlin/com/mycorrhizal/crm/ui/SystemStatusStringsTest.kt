@@ -32,6 +32,7 @@ class SystemStatusStringsTest {
         "health.facets.database",
         "health.facets.migrations",
         "health.facets.integrity_check",
+        "health.facets.data_integrity",
         "health.facets.restore_drill",
         "health.facets.background_jobs",
         "migration.applied",
@@ -41,6 +42,7 @@ class SystemStatusStringsTest {
         "migration.dirtyYes",
         "migration.dirtyNo",
         "config.title",
+        "config.validationTitle",
         "config.validationPass",
         "database.sqliteVersion",
         "database.journalMode",
@@ -64,7 +66,15 @@ class SystemStatusStringsTest {
         "update.available"
     )
 
-    /** Only compared when the app has them: the ticket does not decide on these. */
+    /**
+     * Web texts that are only compared when the app has them. The app does without:
+     * the page and health-table introductions and their column headings (`description`,
+     * `health.description`/`facet`/`status`/`reason`, `config.field`/`message`,
+     * `storage.path`/`size`: the app shows lines, not tables); the two section titles it merges
+     * into "Database & migrations"; the integrations group label (web does not show it either);
+     * `storage.files`, a column heading that the app words as a plural count; and `storage.grew`,
+     * because the app has a labelled row per growth window.
+     */
     private val optional = listOf(
         "description",
         "health.description",
@@ -73,7 +83,6 @@ class SystemStatusStringsTest {
         "health.reason",
         "health.facets.integrations",
         "migration.title",
-        "config.validationTitle",
         "config.field",
         "config.message",
         "config.features",
@@ -151,7 +160,6 @@ class SystemStatusStringsTest {
         val english = androidTexts("values")
         val extra = mapOf(
             "database_migrations_title" to "Database & migrations",
-            "health_facets_data_integrity" to "Data integrity check",
             "health_job_stuck" to "Stuck",
             "health_job_running" to "Running"
         )
@@ -165,6 +173,23 @@ class SystemStatusStringsTest {
                 val translated = texts[name]
                 assertTrue("$dir is missing $name", translated != null)
                 assertTrue("$dir still has English for $name", translated != english[name])
+            }
+        }
+    }
+
+    @Test
+    fun `the file count is a plural in all six locales`() {
+        listOf("", "-de", "-es", "-fr", "-it", "-nl").forEach { suffix ->
+            val xml = File("src/main/res/values$suffix/strings.xml").readText()
+            val plural = Regex(
+                """<plurals name="settings_system_status_storage_file_count">([\s\S]*?)</plurals>"""
+            ).find(xml)?.groupValues?.get(1)
+            assertTrue("values$suffix has no file count plural", plural != null)
+            listOf("one", "other").forEach { quantity ->
+                assertTrue(
+                    "values$suffix lacks %1\$d for $quantity",
+                    Regex("""quantity="$quantity">%1\${'$'}d [^<]+<""").containsMatchIn(plural!!)
+                )
             }
         }
     }

@@ -4179,6 +4179,7 @@
     <string name="settings_system_status_migration_dirty_yes">Ja</string>
     <string name="settings_system_status_migration_dirty_no">Nee</string>
     <string name="settings_system_status_config_title">Configuratie</string>
+    <string name="settings_system_status_config_validation_title">Validatie</string>
     <string name="settings_system_status_config_validation_pass">Alle configuratiecontroles slagen.</string>
     <string name="settings_system_status_database_sqlite_version">SQLite-versie</string>
     <string name="settings_system_status_database_journal_mode">Journaalmodus</string>
@@ -4207,7 +4208,10 @@
     <string name="settings_system_status_storage_used_of">%1$s van %2$s gebruikt</string>
     <string name="settings_system_status_storage_free">Vrij</string>
     <string name="settings_system_status_storage_directories">Opslagmappen</string>
-    <string name="settings_system_status_storage_files">Bestanden</string>
+    <plurals name="settings_system_status_storage_file_count">
+        <item quantity="one">%1$d bestand</item>
+        <item quantity="other">%1$d bestanden</item>
+    </plurals>
     <string name="settings_system_status_storage_approx">ca.</string>
     <string name="settings_system_status_update_up_to_date">Je gebruikt de nieuwste release.</string>
     <string name="settings_system_status_update_current">Huidige versie</string>

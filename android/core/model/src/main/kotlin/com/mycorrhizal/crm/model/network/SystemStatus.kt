@@ -37,7 +37,7 @@ data class BackgroundJobStatus(
     val stuck: Boolean = false
 )
 
-/** The background-jobs facet plus the jobs that are currently locked or stuck. */
+/** The background-jobs facet plus every known job; the screen lists only locked or stuck ones. */
 @JsonClass(generateAdapter = true)
 data class BackgroundJobsCheck(
     val status: String = "",

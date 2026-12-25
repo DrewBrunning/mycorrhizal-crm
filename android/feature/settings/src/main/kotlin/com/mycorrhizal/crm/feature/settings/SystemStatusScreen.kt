@@ -22,7 +22,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -45,7 +47,9 @@ import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 import com.mycorrhizal.crm.ui.formatInstant
 import com.mycorrhizal.crm.ui.util.formatFileSize
+import java.text.NumberFormat
 
+private const val PERCENT = 100.0
 private const val STATUS_HEALTHY = "healthy"
 private const val STATUS_DEGRADED = "degraded"
 private const val STATUS_UNHEALTHY = "unhealthy"
@@ -158,7 +162,10 @@ private fun OverallStatus(overall: String, isLoading: Boolean, onRefresh: () -> 
                 color = container,
                 contentColor = content,
                 shape = RoundedCornerShape(8.dp),
-                modifier = Modifier.testTag("system-status-overall")
+                modifier = Modifier
+                    .testTag("system-status-overall")
+                    // A refresh that changes the overall status is read out.
+                    .semantics { liveRegion = LiveRegionMode.Polite }
             ) {
                 Text(
                     text = statusLabel(overall),
@@ -213,7 +220,7 @@ private fun DetailRow(label: String, value: String) {
             modifier = Modifier.weight(0.42f)
         )
         Text(
-            text = value,
+            text = value.orDash(),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.weight(0.58f),
@@ -399,13 +406,15 @@ private fun StorageSection(status: SystemStatusResponse) {
         val filesystem = storage.filesystem
         if (filesystem.totalBytes > 0) {
             val used = filesystem.totalBytes - filesystem.freeBytes
+            val usedOf = stringResource(
+                R.string.settings_system_status_storage_used_of,
+                formatFileSize(used),
+                formatFileSize(filesystem.totalBytes)
+            )
+            val percent = storage.usagePercent?.let { formatPercent(it) }
             DetailRow(
                 stringResource(R.string.settings_system_status_storage_filesystem),
-                stringResource(
-                    R.string.settings_system_status_storage_used_of,
-                    formatFileSize(used),
-                    formatFileSize(filesystem.totalBytes)
-                )
+                if (percent == null) usedOf else "$usedOf ($percent)"
             )
             DetailRow(
                 stringResource(R.string.settings_system_status_storage_free),
@@ -437,11 +446,6 @@ private fun StorageSection(status: SystemStatusResponse) {
             )
         }
         storage.usagePercent?.let { percent ->
-            Text(
-                text = "$percent%",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurface
-            )
             when (storage.threshold) {
                 THRESHOLD_WARNING -> StorageThresholdChip(
                     stringResource(
@@ -486,7 +490,6 @@ private fun StorageThresholdChip(text: String, container: Color, content: Color)
 @Composable
 private fun StorageDirectories(storage: SystemStatusStorage) {
     val approx = stringResource(R.string.settings_system_status_storage_approx)
-    val files = stringResource(R.string.settings_system_status_storage_files)
     Text(
         text = stringResource(R.string.settings_system_status_storage_directories),
         style = MaterialTheme.typography.labelLarge,
@@ -500,8 +503,13 @@ private fun StorageDirectories(storage: SystemStatusStorage) {
                 append(approx)
             }
         }
+        val files = pluralStringResource(
+            R.plurals.settings_system_status_storage_file_count,
+            directory.fileCount,
+            directory.fileCount
+        )
         Text(
-            text = "${directory.path} · $size · ${directory.fileCount} $files",
+            text = "${directory.path} · $size · $files",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.fillMaxWidth()
@@ -517,6 +525,11 @@ private fun ConfigurationSection(status: SystemStatusResponse) {
         title = stringResource(R.string.settings_system_status_config_title),
         tag = "config"
     ) {
+        Text(
+            text = stringResource(R.string.settings_system_status_config_validation_title),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
         if (validation.isEmpty()) {
             Text(
                 text = stringResource(R.string.settings_system_status_config_validation_pass),
@@ -603,7 +616,7 @@ private fun statusLabel(status: String): String = when (status) {
     STATUS_UNHEALTHY -> stringResource(R.string.settings_system_status_status_unhealthy)
     STATUS_OK -> stringResource(R.string.settings_system_status_status_ok)
     STATUS_NOT_CONFIGURED -> stringResource(R.string.settings_system_status_status_not_configured)
-    else -> status
+    else -> status.orDash()
 }
 
 @Composable
@@ -628,6 +641,15 @@ private fun featureLabel(key: String): String = when (key) {
 
     else -> key
 }
+
+/** Web's `dash`: a value the server sent empty (a failed read) is shown as such. */
+private fun String.orDash() = ifBlank { "—" }
+
+/** A whole percentage, written as the app's language writes it. */
+@Composable
+private fun formatPercent(percent: Int): String = NumberFormat
+    .getPercentInstance(LocalConfiguration.current.locales[0])
+    .format(percent / PERCENT)
 
 /** A negative growth delta reads as a negative size, not as zero. */
 private fun signedFileSize(bytes: Long): String =

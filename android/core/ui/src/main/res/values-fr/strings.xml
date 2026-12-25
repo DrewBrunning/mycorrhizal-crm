@@ -4541,6 +4541,7 @@
     <string name="settings_system_status_migration_dirty_yes">Oui</string>
     <string name="settings_system_status_migration_dirty_no">Non</string>
     <string name="settings_system_status_config_title">Configuration</string>
+    <string name="settings_system_status_config_validation_title">Validation</string>
     <string name="settings_system_status_config_validation_pass">Tous les contrôles de configuration sont réussis.</string>
     <string name="settings_system_status_database_sqlite_version">Version de SQLite</string>
     <string name="settings_system_status_database_journal_mode">Mode journal</string>
@@ -4569,7 +4570,11 @@
     <string name="settings_system_status_storage_used_of">%1$s sur %2$s utilisés</string>
     <string name="settings_system_status_storage_free">Libre</string>
     <string name="settings_system_status_storage_directories">Répertoires de stockage</string>
-    <string name="settings_system_status_storage_files">Fichiers</string>
+    <plurals name="settings_system_status_storage_file_count">
+        <item quantity="one">%1$d fichier</item>
+        <item quantity="many">%1$d fichiers</item>
+        <item quantity="other">%1$d fichiers</item>
+    </plurals>
     <string name="settings_system_status_storage_approx">env.</string>
     <string name="settings_system_status_update_up_to_date">Vous utilisez la dernière version publiée.</string>
     <string name="settings_system_status_update_current">Version actuelle</string>

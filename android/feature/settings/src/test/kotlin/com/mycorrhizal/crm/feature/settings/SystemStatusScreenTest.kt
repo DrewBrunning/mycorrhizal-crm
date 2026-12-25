@@ -1,6 +1,7 @@
 package com.mycorrhizal.crm.feature.settings
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertCountEquals
@@ -356,6 +357,37 @@ class SystemStatusScreenTest {
         assertNotIn("storage", "Critical")
     }
 
+    @Test
+    fun `a value the server left empty reads as a dash, not as healthy or as nothing`() {
+        show(
+            healthy.copy(
+                overall = "",
+                version = BuildInfo(version = ""),
+                database = healthy.database.copy(sqliteVersion = "", journalMode = "")
+            ).withHealth {
+                copy(database = HealthCheckDetail(), restoreDrill = HealthCheckDetail())
+            }
+        )
+
+        assertOverall("—")
+        assertRow("health", "Database", "—")
+        assertRow("health", "Restore drill", "—")
+        assertRow("version", "Version", "—")
+        assertRow("database", "SQLite version", "—")
+        assertRow("database", "Journal mode", "—")
+    }
+
+    @Test
+    fun `a screen reader is told when the overall status changes`() {
+        show(healthy)
+
+        val region = composeTestRule
+            .onNodeWithTag("system-status-overall", useUnmergedTree = true)
+            .fetchSemanticsNode()
+            .config.getOrNull(SemanticsProperties.LiveRegion)
+        assertEquals(LiveRegionMode.Polite, region)
+    }
+
     // --- Version and uptime ----------------------------------------------------------------------
 
     @Test
@@ -507,7 +539,35 @@ class SystemStatusScreenTest {
             }
         )
 
-        assertIn("storage", "/data/photos", "1.5 KB", "12", "approx.")
+        assertIn("storage", "/data/photos", "1.5 KB", "12 files", "approx.")
+    }
+
+    @Test
+    fun `a directory with one file is counted in the singular`() {
+        show(
+            healthy.withStorage {
+                copy(directories = listOf(DirectoryUsage("/data/photos", 1536, 1, false)))
+            }
+        )
+
+        assertIn("storage", "1 file")
+        assertNotIn("storage", "1 files", "approx.")
+    }
+
+    @Test
+    fun `the usage percentage is part of the filesystem row, not a bare number`() {
+        show(healthy)
+
+        assertRow("storage", "Filesystem", "36.0 GB of 100.0 GB used (36%)")
+    }
+
+    @Test
+    @Config(qualifiers = "+fr-rFR")
+    fun `the usage percentage is written as the locale writes it`() {
+        show(FakeSystemStatusServer())
+
+        // French puts a (non-breaking) space before the percent sign.
+        assertTrue(textIn("storage"), Regex("""36\h%""").containsMatchIn(textIn("storage")))
     }
 
     @Test
@@ -546,7 +606,7 @@ class SystemStatusScreenTest {
     @Test
     fun `validation messages are shown with their field, a clean configuration says so`() {
         show(healthy)
-        assertIn("config", PASS)
+        assertIn("config", "Validation", PASS)
 
         show(
             healthy.copy(
@@ -567,6 +627,8 @@ class SystemStatusScreenTest {
             "JWT_SECRET_KEY",
             "the key is too short"
         )
+        // Red is not the only sign that these are problems.
+        assertIn("config", "Validation")
         assertNotIn("config", PASS)
     }
 
