@@ -2,6 +2,7 @@ package com.mycorrhizal.crm.feature.settings
 
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertCountEquals
@@ -19,7 +20,10 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.text.TextLayoutResult
 import com.mycorrhizal.crm.domain.compat.ServerCapabilitiesInfo
 import com.mycorrhizal.crm.domain.compat.ServerCapability
 import com.mycorrhizal.crm.feature.settings.FakeSystemStatusServer.Companion.RAW_SERVER_TEXT
@@ -183,7 +187,7 @@ class SystemStatusScreenTest {
         show(outdated)
 
         composeTestRule.onNodeWithText("System status").assertIsDisplayed()
-        assertShown("Overall status")
+        composeTestRule.onNodeWithText("Overall status", useUnmergedTree = true).assertIsDisplayed()
         assertOverall("Healthy")
         val tops = listOf("overall", "health", "version", "database", "storage", "config", "update")
             .map { composeTestRule.onNodeWithTag("system-status-$it", useUnmergedTree = true) }
@@ -377,15 +381,90 @@ class SystemStatusScreenTest {
         assertRow("database", "Journal mode", "—")
     }
 
+    /** `last_run_at` is the last successful run, or the start of a first one: neither is "since". */
     @Test
-    fun `a screen reader is told when the overall status changes`() {
+    fun `a running or stuck job is shown without a time`() {
+        listOf(false, true).forEach { stuck ->
+            val started = "2026-12-20T19:00:00Z"
+            show(healthy.withJobs(job("contact_sync", started, locked = true, stuck = stuck)))
+
+            assertIn("health", "contact_sync")
+            assertNotIn("health", "20.12.2026", "13:00")
+        }
+    }
+
+    // --- Screen reader and large text ------------------------------------------------------------
+
+    /** One node of the merged tree is one stop for a screen reader. */
+    private fun assertOneStop(vararg texts: String) {
+        val matcher = texts.map { hasText(it) }.reduce { all, next -> all and next }
+        composeTestRule.onAllNodes(matcher).assertCountEquals(1)
+    }
+
+    @Test
+    fun `a label and its value are one stop, a check's reason included`() {
+        show(
+            healthy.withHealth {
+                copy(integrityCheck = HealthCheckDetail("unhealthy", "the last run reported error"))
+            }
+        )
+
+        assertOneStop("DB integrity check", "Unhealthy", "the last run reported error")
+        assertOneStop("Database", "OK")
+        assertOneStop("Database size", "1.5 GB")
+        assertOneStop("SQLite version", "3.45.1")
+    }
+
+    @Test
+    fun `the overall status is one stop that is read out once when it changes`() {
         show(healthy)
 
-        val region = composeTestRule
-            .onNodeWithTag("system-status-overall", useUnmergedTree = true)
-            .fetchSemanticsNode()
-            .config.getOrNull(SemanticsProperties.LiveRegion)
-        assertEquals(LiveRegionMode.Polite, region)
+        listOf("healthy" to "Healthy", "degraded" to "Degraded").forEach { (token, label) ->
+            show(healthy.copy(overall = token))
+            val node = composeTestRule
+                .onNodeWithContentDescription("Overall status, $label")
+                .fetchSemanticsNode()
+            assertEquals(
+                LiveRegionMode.Polite,
+                node.config.getOrNull(SemanticsProperties.LiveRegion)
+            )
+            // Its texts are not stops or announcements of their own.
+            composeTestRule.onAllNodes(hasText("Overall status")).assertCountEquals(0)
+            composeTestRule.onAllNodes(hasText(label)).assertCountEquals(0)
+        }
+    }
+
+    private fun statusBounds() = composeTestRule
+        .onNodeWithTag("system-status-overall", useUnmergedTree = true)
+        .fetchSemanticsNode()
+        .boundsInRoot
+
+    private fun buttonBounds(name: String) =
+        composeTestRule.onNode(button(name)).fetchSemanticsNode().boundsInRoot
+
+    @Test
+    fun `Refresh stands beside the status when both fit`() {
+        show(healthy)
+
+        val status = statusBounds()
+        val refresh = buttonBounds(REFRESH)
+        val screen = composeTestRule.onRoot().fetchSemanticsNode().boundsInRoot
+        assertTrue("$refresh is below $status", refresh.top < status.bottom)
+        assertTrue("$refresh is not at the end of $screen", screen.right - refresh.right < 40f)
+    }
+
+    @Test
+    @Config(qualifiers = "+de-rDE", fontScale = 2f)
+    fun `large German text moves Refresh down instead of breaking the status word`() {
+        show(FakeSystemStatusServer(healthy.copy(overall = "degraded")))
+
+        val layouts = mutableListOf<TextLayoutResult>()
+        composeTestRule.onNodeWithText("Beeinträchtigt", useUnmergedTree = true)
+            .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        assertEquals(1, layouts.single().lineCount)
+        val status = statusBounds()
+        val refresh = buttonBounds("Aktualisieren")
+        assertTrue("$refresh is not below $status", refresh.top >= status.bottom)
     }
 
     // --- Version and uptime ----------------------------------------------------------------------
