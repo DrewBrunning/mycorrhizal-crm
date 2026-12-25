@@ -1,0 +1,1 @@
+- **The web CardDAV/CalDAV password switch no longer shows an unconfirmed value** ([#4024](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4024)): after a failed save it reads the setting again, and it stays locked while the value cannot be read.

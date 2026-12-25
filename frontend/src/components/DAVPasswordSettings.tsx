@@ -7,7 +7,7 @@ import {
   Switch,
   Typography,
 } from '@mui/material';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { getCurrentUser } from '../api/admin';
 import { getTwoFactorStatus, updateDAVPasswordPolicy } from '../api/users';
@@ -25,45 +25,80 @@ export default function DAVPasswordSettings() {
   const [hasSecondFactor, setHasSecondFactor] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  // False until a read succeeds, and again after a failed save or read: the
+  // switch stays locked while the server's value is unknown (#4024).
+  const [known, setKnown] = useState(false);
   const [error, setError] = useState('');
+  const latestRead = useRef(0);
+  const reading = useRef(false);
+  const savingRef = useRef(false);
+  // A read wanted during a save, or overtaken by one, runs once the save answers.
+  const reloadAfterSave = useRef(false);
 
-  const load = useCallback(async () => {
-    setError('');
-    try {
-      const [user, status, passkeys] = await Promise.all([
-        getCurrentUser(),
-        getTwoFactorStatus(),
-        listPasskeys(),
-      ]);
-      setAllow(!!user.allow_dav_password);
-      setHasSecondFactor(!!status.enabled || passkeys.length > 0);
-    } catch {
-      setError(t('davPassword.loadError'));
-    } finally {
+  // keepError leaves the failed save's error on screen.
+  const load = useCallback(
+    async (keepError = false) => {
+      const id = ++latestRead.current;
+      reading.current = true;
+      if (!keepError) setError('');
+      try {
+        const [user, status, passkeys] = await Promise.all([
+          getCurrentUser(),
+          getTwoFactorStatus(),
+          listPasskeys(),
+        ]);
+        if (id !== latestRead.current) return;
+        setAllow(!!user.allow_dav_password);
+        setHasSecondFactor(!!status.enabled || passkeys.length > 0);
+        setKnown(true);
+      } catch {
+        if (id !== latestRead.current) return;
+        setKnown(false);
+        if (!keepError) setError(t('davPassword.loadError'));
+      }
+      reading.current = false;
       setLoading(false);
-    }
-  }, [t]);
+    },
+    [t],
+  );
 
   useEffect(() => {
     void load();
-    const onSecondFactorChanged = () => void load();
+    const onSecondFactorChanged = () => {
+      if (savingRef.current) reloadAfterSave.current = true;
+      else void load();
+    };
     window.addEventListener('mycorrhizal:second-factor-changed', onSecondFactorChanged);
     return () =>
       window.removeEventListener('mycorrhizal:second-factor-changed', onSecondFactorChanged);
   }, [load]);
 
   const handleToggle = async (checked: boolean) => {
+    savingRef.current = true;
+    reloadAfterSave.current = reading.current;
+    latestRead.current += 1;
+    reading.current = false;
     setSaving(true);
     setError('');
+    let failed = false;
     try {
       const next = await updateDAVPasswordPolicy(checked);
       setAllow(next);
       showSuccess(t('davPassword.success'));
     } catch (err) {
+      // A failure does not say whether the server stored the value (a lost
+      // response, a second factor added elsewhere), so read everything again.
+      failed = true;
+      reloadAfterSave.current = true;
+      setKnown(false);
       setError(getErrorMessageOr(err, t('davPassword.error')));
-    } finally {
-      setSaving(false);
     }
+    while (reloadAfterSave.current) {
+      reloadAfterSave.current = false;
+      await load(failed);
+    }
+    savingRef.current = false;
+    setSaving(false);
   };
 
   return (
@@ -93,7 +128,7 @@ export default function DAVPasswordSettings() {
               control={
                 <Switch
                   checked={allow && !hasSecondFactor}
-                  disabled={saving || hasSecondFactor}
+                  disabled={!known || saving || hasSecondFactor}
                   onChange={(event) => void handleToggle(event.target.checked)}
                 />
               }
