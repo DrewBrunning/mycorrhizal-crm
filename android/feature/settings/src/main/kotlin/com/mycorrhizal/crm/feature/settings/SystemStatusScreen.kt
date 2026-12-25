@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -23,6 +24,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
@@ -32,7 +34,10 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -51,8 +56,10 @@ import com.mycorrhizal.crm.ui.components.localizedMessage
 import com.mycorrhizal.crm.ui.formatInstant
 import com.mycorrhizal.crm.ui.util.formatFileSize
 import java.text.NumberFormat
+import kotlin.math.roundToInt
 
 private const val PERCENT = 100.0
+private const val LABEL_SHARE = 0.42f
 private const val STATUS_HEALTHY = "healthy"
 private const val STATUS_DEGRADED = "degraded"
 private const val STATUS_UNHEALTHY = "unhealthy"
@@ -225,26 +232,63 @@ private fun DetailRow(label: String, value: String) {
     LabelValue(label, value, Modifier.semantics(mergeDescendants = true) {})
 }
 
+/**
+ * The label beside its value, or above it when a word of the label is too long for its column, so
+ * that no word is broken in two.
+ */
 @Composable
 private fun LabelValue(label: String, value: String, modifier: Modifier = Modifier) {
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.weight(0.42f)
+    val measurer = rememberTextMeasurer()
+    val labelStyle = LocalTextStyle.current.merge(MaterialTheme.typography.bodyMedium)
+    Layout(
+        content = {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                text = value.orDash(),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                overflow = TextOverflow.Visible
+            )
+        },
+        modifier = modifier.fillMaxWidth()
+    ) { (labelText, valueText), constraints ->
+        val width = constraints.maxWidth
+        val gap = 8.dp.roundToPx()
+        val column = ((width - gap) * LABEL_SHARE).roundToInt()
+        // The line breaker itself is asked: it does not break at every hyphen, so the label's
+        // minimum intrinsic width understates what a word such as "SQLite-Version" needs.
+        val stacked = measurer
+            .measure(label, labelStyle, constraints = Constraints(maxWidth = column))
+            .breaksInsideWord()
+        val labelPlaced = labelText.measure(Constraints.fixedWidth(if (stacked) width else column))
+        val valuePlaced = valueText.measure(
+            Constraints.fixedWidth(if (stacked) width else width - gap - column)
         )
-        Text(
-            text = value.orDash(),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.weight(0.58f),
-            overflow = TextOverflow.Visible
-        )
+        val height = if (stacked) {
+            labelPlaced.height + valuePlaced.height
+        } else {
+            maxOf(labelPlaced.height, valuePlaced.height)
+        }
+        layout(width, height) {
+            labelPlaced.placeRelative(0, 0)
+            if (stacked) {
+                valuePlaced.placeRelative(0, labelPlaced.height)
+            } else {
+                valuePlaced.placeRelative(column + gap, 0)
+            }
+        }
     }
+}
+
+private fun TextLayoutResult.breaksInsideWord(): Boolean {
+    val text = layoutInput.text.text
+    return (0 until lineCount - 1)
+        .map { getLineEnd(it) }
+        .any { end -> !text[end - 1].isWhitespace() && text[end - 1] != '-' }
 }
 
 @Composable

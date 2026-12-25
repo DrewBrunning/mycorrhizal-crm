@@ -29,8 +29,8 @@ data class SystemStatusResponse(
 data class HealthCheckDetail(val status: String = "", val reason: String? = null)
 
 /**
- * One background job's lock/stuck state. [lastRunAt] is when its last successful run ended, or,
- * during its very first run, when that run started. The server always sends it.
+ * One background job's lock/stuck state. [lastRunAt] is when its last successful run ended. Until
+ * its first successful run it is when its first run started. The server always sends it.
  */
 @JsonClass(generateAdapter = true)
 data class BackgroundJobStatus(

@@ -434,6 +434,46 @@ class SystemStatusScreenTest {
         }
     }
 
+    private fun textBounds(text: String) = composeTestRule
+        .onNodeWithText(text, useUnmergedTree = true)
+        .fetchSemanticsNode()
+        .boundsInRoot
+
+    @Test
+    fun `a label that fits keeps its value beside it, in the same column`() {
+        show(healthy)
+
+        listOf("SQLite version" to "3.45.1", "Journal mode" to "wal").forEach { (label, value) ->
+            assertEquals(textBounds(label).top, textBounds(value).top, 0f)
+            // 16dp of padding, 42% of what is left beside the 8dp gap, then the gap.
+            assertEquals(180f, textBounds(value).left, 1f)
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "+de-rDE-w320dp")
+    fun `a label with a word too long for its column has its value below it`() {
+        show(FakeSystemStatusServer(healthy))
+
+        val label = textBounds("Hintergrundaufträge")
+        val value = composeTestRule
+            .onAllNodes(
+                hasText("OK") and hasAnyAncestor(hasTestTag("system-status-health")),
+                useUnmergedTree = true
+            )
+            .fetchSemanticsNodes()
+            .last()
+            .boundsInRoot
+        assertTrue("$value is not below $label", value.top >= label.bottom)
+        assertEquals(label.left, value.left, 0f)
+        // Still one stop, read as the label and then the value.
+        val row = composeTestRule.onNode(hasText("Hintergrundaufträge")).fetchSemanticsNode()
+        assertEquals(
+            listOf("Hintergrundaufträge", "OK"),
+            row.config[SemanticsProperties.Text].map { it.text }
+        )
+    }
+
     private fun statusBounds() = composeTestRule
         .onNodeWithTag("system-status-overall", useUnmergedTree = true)
         .fetchSemanticsNode()
