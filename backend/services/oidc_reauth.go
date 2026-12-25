@@ -1,6 +1,7 @@
 package services
 
 import (
+	"crypto/rand"
 	"crypto/sha256"
 	"sync"
 	"time"
@@ -95,52 +96,43 @@ func (s *OIDCReauthStore) prune(now time.Time, sessionID string) {
 	}
 }
 
-// Begin records p, stamps its start time and returns the OAuth2 state naming it.
-func (s *OIDCReauthStore) Begin(p OIDCReauthPending) (string, error) {
-	state, err := GenerateStateToken()
-	if err != nil {
-		return "", err // # pragma: no cover — crypto/rand only fails on catastrophic OS entropy exhaustion
-	}
-	now := Now()
-	p.StartedAt = now
+// Begin records p with a fresh nonce and start time, and returns it with the
+// OAuth2 state naming it.
+func (s *OIDCReauthStore) Begin(p OIDCReauthPending) (string, OIDCReauthPending) {
+	state := rand.Text()
+	p.Nonce = rand.Text()
+	p.StartedAt = Now()
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.prune(now, p.SessionID)
+	s.prune(p.StartedAt, p.SessionID)
 	s.pending[state] = p
-	return state, nil
+	return state, p
 }
 
-// Pending returns the live request for state without spending it.
-func (s *OIDCReauthStore) Pending(state string) (OIDCReauthPending, bool) {
+// Claim looks up the live request for state and, for a native request or the
+// browser that started a web one, spends it. Anyone else sees it (found, not
+// claimed) and leaves it for that browser.
+func (s *OIDCReauthStore) Claim(state string, ownBrowser bool) (p OIDCReauthPending, claimed, found bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	p, ok := s.pending[state]
-	if !ok || !Now().Before(p.StartedAt.Add(OIDCReauthPendingTTL)) {
-		return OIDCReauthPending{}, false
+	p, found = s.pending[state]
+	if !found || !Now().Before(p.StartedAt.Add(OIDCReauthPendingTTL)) {
+		return OIDCReauthPending{}, false, false
 	}
-	return p, true
-}
-
-// TakePending returns the live request for state and spends it.
-func (s *OIDCReauthStore) TakePending(state string) (OIDCReauthPending, bool) {
-	p, ok := s.Pending(state)
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	_, still := s.pending[state]
+	if !p.Native() && !ownBrowser {
+		return p, false, true
+	}
 	delete(s.pending, state)
-	return p, ok && still
+	return p, true, true
 }
 
 // Grant mints the proof for a completed re-authentication.
-func (s *OIDCReauthStore) Grant(p OIDCReauthPending) (string, error) {
-	proof, err := GenerateStateToken()
-	if err != nil {
-		return "", err // # pragma: no cover — crypto/rand only fails on catastrophic OS entropy exhaustion
-	}
+func (s *OIDCReauthStore) Grant(p OIDCReauthPending) string {
+	proof := rand.Text()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.proofs[sha256.Sum256([]byte(proof))] = oidcReauthProof{OIDCReauthPending: p, expires: Now().Add(OIDCReauthProofTTL)}
-	return proof, nil
+	return proof
 }
 
 // lookup returns the proof if it is live and belongs to this user and session

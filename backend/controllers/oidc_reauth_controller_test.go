@@ -1,6 +1,7 @@
 package controllers
 
 import (
+	"context"
 	"crypto/rand"
 	"crypto/rsa"
 	"encoding/json"
@@ -443,4 +444,35 @@ func TestOIDCReauth_CurrentUserSaysWhetherThereIsAPassword(t *testing.T) {
 	assert.Contains(t, get(), `"has_password":false`)
 	require.NoError(t, e.db.Model(&models.User{}).Where("id = ?", u.ID).Update("password", "hash").Error)
 	assert.Contains(t, get(), `"has_password":true`)
+}
+
+// The handler's own guards, mounted without the middleware that normally
+// satisfies them.
+func TestOIDCReauthStartHandler_Guards(t *testing.T) {
+	logtest.Capture(t)
+	e := newReauthEnv(t)
+	provider, err := services.InitOIDCProvider(context.Background(), e.cfg)
+	require.NoError(t, err)
+
+	for name, tc := range map[string]struct {
+		set  map[string]any
+		code int
+	}{
+		"no validated input": {set: map[string]any{}, code: http.StatusBadRequest},
+		"no caller":          {set: map[string]any{"validated": &models.OIDCReauthStartInput{}}, code: http.StatusUnauthorized},
+		"unknown caller":     {set: map[string]any{"validated": &models.OIDCReauthStartInput{}, "userID": uint(9999)}, code: http.StatusInternalServerError},
+	} {
+		t.Run(name, func(t *testing.T) {
+			r := gin.New()
+			r.POST("/start", func(c *gin.Context) {
+				c.Set("db", e.db)
+				for k, v := range tc.set {
+					c.Set(k, v)
+				}
+				c.Next()
+			}, OIDCReauthStartHandler(provider, e.cfg))
+			w, _ := doRequest(r, sessionRequest("POST", "/start", map[string]string{}, ""))
+			assert.Equal(t, tc.code, w.Code, w.Body.String())
+		})
+	}
 }

@@ -51,7 +51,7 @@ func OIDCReauthStartHandler(provider *services.OIDCProvider, cfg *config.Config)
 		db := c.MustGet("db").(*gorm.DB)
 		var user models.User
 		if err := db.First(&user, userID).Error; err != nil {
-			apperrors.AbortWithError(c, apperrors.ErrDatabase("query user").WithError(err)) // # pragma: no cover — AuthMiddleware just read this row
+			apperrors.AbortWithError(c, apperrors.ErrDatabase("query user").WithError(err))
 			return
 		}
 		sessionID := c.GetString("sessionID")
@@ -79,17 +79,7 @@ func OIDCReauthStartHandler(provider *services.OIDCProvider, cfg *config.Config)
 			}
 			pending.AppState, pending.AppChallenge = input.State, input.CodeChallenge
 		}
-		nonce, err := services.GenerateStateToken()
-		if err != nil {
-			apperrors.AbortWithError(c, apperrors.ErrInternal("Could not start re-authentication").WithError(err)) // # pragma: no cover — crypto/rand failure
-			return
-		}
-		pending.Nonce = nonce
-		state, err := services.DefaultOIDCReauths.Begin(pending)
-		if err != nil {
-			apperrors.AbortWithError(c, apperrors.ErrInternal("Could not start re-authentication").WithError(err)) // # pragma: no cover — crypto/rand failure
-			return
-		}
+		state, pending := services.DefaultOIDCReauths.Begin(pending)
 
 		if !pending.Native() {
 			// Lax for the same reason as oidc_state (issue #392): the callback
@@ -133,7 +123,7 @@ func handleOIDCReauthCallback(c *gin.Context, provider *services.OIDCProvider, c
 	cookie, cookieErr := c.Cookie(oidcReauthStateCookie)
 	ownBrowser := cookieErr == nil && state != "" && subtle.ConstantTimeCompare([]byte(cookie), []byte(state)) == 1
 
-	pending, found := services.DefaultOIDCReauths.Pending(state)
+	pending, claimed, found := services.DefaultOIDCReauths.Claim(state, ownBrowser)
 	if !found {
 		if !ownBrowser {
 			return false
@@ -142,16 +132,10 @@ func handleOIDCReauthCallback(c *gin.Context, provider *services.OIDCProvider, c
 		oidcReauthRedirect(c, services.OIDCReauthPending{}, "")
 		return true
 	}
-	// Leave the request pending for the browser that started it.
-	if !pending.Native() && !ownBrowser {
+	if !claimed {
 		log.Warn().Msg("OIDC re-authentication: callback from a browser that did not start it")
 		oidcReauthRedirect(c, pending, "")
 		return true
-	}
-	pending, found = services.DefaultOIDCReauths.TakePending(state)
-	if !found {
-		oidcReauthRedirect(c, pending, "") // # pragma: no cover — lost a race with a concurrent callback or expiry
-		return true                        // # pragma: no cover
 	}
 	if !pending.Native() {
 		c.SetSameSite(http.SameSiteLaxMode)
@@ -190,11 +174,7 @@ func handleOIDCReauthCallback(c *gin.Context, provider *services.OIDCProvider, c
 		fail("auth_time is missing or does not show a fresh sign-in", nil)
 		return true
 	}
-	proof, err := services.DefaultOIDCReauths.Grant(pending)
-	if err != nil {
-		fail("minting the proof", err) // # pragma: no cover — crypto/rand failure
-		return true                    // # pragma: no cover
-	}
+	proof := services.DefaultOIDCReauths.Grant(pending)
 	if !pending.Native() {
 		c.SetSameSite(http.SameSiteStrictMode)
 		setOIDCCookie(c, cfg, oidcReauthProofCookie, proof, oidcReauthProofPath, int(services.OIDCReauthProofTTL.Seconds()))

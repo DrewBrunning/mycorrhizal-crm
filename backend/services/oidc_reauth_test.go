@@ -35,41 +35,42 @@ func TestOIDCReauthStore_PendingIsSingleUseAndExpires(t *testing.T) {
 	clk := useFakeClock(t, svcT0)
 	s := NewOIDCReauthStore()
 
-	state, err := s.Begin(OIDCReauthPending{UserID: 1, SessionID: "s1"})
-	require.NoError(t, err)
-	peek, ok := s.Pending(state)
-	require.True(t, ok)
-	assert.Equal(t, svcT0, peek.StartedAt)
-	_, ok = s.TakePending(state)
-	assert.True(t, ok)
-	_, ok = s.TakePending(state)
-	assert.False(t, ok, "a pending request is spent by its callback")
+	state, begun := s.Begin(OIDCReauthPending{UserID: 1, SessionID: "s1"})
+	assert.NotEmpty(t, begun.Nonce)
+	assert.NotEqual(t, state, begun.Nonce)
+	assert.Equal(t, svcT0, begun.StartedAt)
 
-	state, err = s.Begin(OIDCReauthPending{UserID: 1, SessionID: "s1"})
-	require.NoError(t, err)
+	_, claimed, found := s.Claim(state, false)
+	assert.True(t, found)
+	assert.False(t, claimed, "another browser leaves a web request pending")
+	_, claimed, _ = s.Claim(state, true)
+	assert.True(t, claimed)
+	_, claimed, found = s.Claim(state, true)
+	assert.False(t, claimed || found, "a pending request is spent by its callback")
+
+	state, _ = s.Begin(OIDCReauthPending{UserID: 1, SessionID: "s1", AppChallenge: "c"})
+	_, claimed, _ = s.Claim(state, false)
+	assert.True(t, claimed, "a native request needs no browser cookie")
+
+	state, _ = s.Begin(OIDCReauthPending{UserID: 1, SessionID: "s1"})
 	clk.Set(svcT0.Add(OIDCReauthPendingTTL))
-	_, ok = s.Pending(state)
-	assert.False(t, ok)
-	_, ok = s.TakePending(state)
-	assert.False(t, ok)
+	_, claimed, found = s.Claim(state, true)
+	assert.False(t, claimed || found)
 }
 
 func TestOIDCReauthStore_OneOutstandingRequestPerSession(t *testing.T) {
 	useFakeClock(t, svcT0)
 	s := NewOIDCReauthStore()
-	first, err := s.Begin(OIDCReauthPending{UserID: 1, SessionID: "s1"})
-	require.NoError(t, err)
-	other, err := s.Begin(OIDCReauthPending{UserID: 1, SessionID: "s2"})
-	require.NoError(t, err)
-	second, err := s.Begin(OIDCReauthPending{UserID: 1, SessionID: "s1"})
-	require.NoError(t, err)
+	first, _ := s.Begin(OIDCReauthPending{UserID: 1, SessionID: "s1"})
+	other, _ := s.Begin(OIDCReauthPending{UserID: 1, SessionID: "s2"})
+	second, _ := s.Begin(OIDCReauthPending{UserID: 1, SessionID: "s1"})
 
-	_, ok := s.Pending(first)
-	assert.False(t, ok, "starting again replaces the session's earlier request")
-	_, ok = s.Pending(second)
-	assert.True(t, ok)
-	_, ok = s.Pending(other)
-	assert.True(t, ok)
+	_, _, found := s.Claim(first, true)
+	assert.False(t, found, "starting again replaces the session's earlier request")
+	_, _, found = s.Claim(second, true)
+	assert.True(t, found)
+	_, _, found = s.Claim(other, true)
+	assert.True(t, found)
 }
 
 func TestOIDCReauthStore_Proof(t *testing.T) {
@@ -77,8 +78,7 @@ func TestOIDCReauthStore_Proof(t *testing.T) {
 	s := NewOIDCReauthStore()
 	pending := OIDCReauthPending{UserID: 1, SessionID: "s1", Subject: "sub", Provider: "https://idp"}
 
-	proof, err := s.Grant(pending)
-	require.NoError(t, err)
+	proof := s.Grant(pending)
 
 	_, ok := s.CheckProof(proof, 2, "s1", "")
 	assert.False(t, ok, "other user")
@@ -98,8 +98,7 @@ func TestOIDCReauthStore_Proof(t *testing.T) {
 	_, ok = s.CheckProof(proof, 1, "s1", "")
 	assert.False(t, ok)
 
-	proof, err = s.Grant(pending)
-	require.NoError(t, err)
+	proof = s.Grant(pending)
 	clk.Set(svcT0.Add(OIDCReauthProofTTL))
 	_, ok = s.CheckProof(proof, 1, "s1", "")
 	assert.False(t, ok, "expired exactly at the TTL")
@@ -109,8 +108,7 @@ func TestOIDCReauthStore_NativeProofNeedsTheCodeVerifier(t *testing.T) {
 	useFakeClock(t, svcT0)
 	s := NewOIDCReauthStore()
 	verifier := oauth2.GenerateVerifier()
-	proof, err := s.Grant(OIDCReauthPending{UserID: 1, SessionID: "s1", AppChallenge: oauth2.S256ChallengeFromVerifier(verifier)})
-	require.NoError(t, err)
+	proof := s.Grant(OIDCReauthPending{UserID: 1, SessionID: "s1", AppChallenge: oauth2.S256ChallengeFromVerifier(verifier)})
 
 	_, ok := s.CheckProof(proof, 1, "s1", "")
 	assert.False(t, ok)
@@ -122,14 +120,11 @@ func TestOIDCReauthStore_NativeProofNeedsTheCodeVerifier(t *testing.T) {
 func TestOIDCReauthStore_PrunesExpiredEntries(t *testing.T) {
 	clk := useFakeClock(t, svcT0)
 	s := NewOIDCReauthStore()
-	_, err := s.Begin(OIDCReauthPending{UserID: 1, SessionID: "s1"})
-	require.NoError(t, err)
-	_, err = s.Grant(OIDCReauthPending{UserID: 1, SessionID: "s1"})
-	require.NoError(t, err)
+	s.Begin(OIDCReauthPending{UserID: 1, SessionID: "s1"})
+	s.Grant(OIDCReauthPending{UserID: 1, SessionID: "s1"})
 
 	clk.Set(svcT0.Add(time.Hour))
-	_, err = s.Begin(OIDCReauthPending{UserID: 2, SessionID: "s2"})
-	require.NoError(t, err)
+	s.Begin(OIDCReauthPending{UserID: 2, SessionID: "s2"})
 	assert.Len(t, s.pending, 1)
 	assert.Empty(t, s.proofs)
 }
