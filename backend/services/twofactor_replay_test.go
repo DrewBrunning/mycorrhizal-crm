@@ -20,7 +20,8 @@ func TestValidateTOTPStep_WindowAndStep(t *testing.T) {
 	secret, _, err := GenerateTOTPSecret("alice@example.com")
 	require.NoError(t, err)
 
-	now := time.Now().UTC()
+	useFakeClock(t, svcT0)
+	now := svcT0
 	currentStep := now.Unix() / totpStepSeconds
 
 	cases := []struct {
