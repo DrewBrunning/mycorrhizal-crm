@@ -13,6 +13,8 @@ import com.mycorrhizal.crm.model.network.CalendarSubscription
 import com.mycorrhizal.crm.model.network.CalendarSubscriptionInput
 import com.mycorrhizal.crm.model.network.CalendarSyncResult
 import com.mycorrhizal.crm.model.network.ContactSubscription
+import com.mycorrhizal.crm.model.network.ContactSubscriptionInput
+import com.mycorrhizal.crm.model.network.ContactSyncResult
 import com.mycorrhizal.crm.model.network.McpCallDetail
 import com.mycorrhizal.crm.model.network.McpCallFilters
 import com.mycorrhizal.crm.model.network.McpCallList
@@ -105,16 +107,27 @@ class CalendarSubscriptionRepositoryImpl @Inject constructor(private val apiClie
         fold(onSuccess = { Result.success(it) }, onFailure = { Result.failure(it.toApiError()) })
 }
 
-/**
- * Issue #628 scope note 4: contact (CardDAV) subscriptions are read-only on
- * Android — web has no create/edit/delete UI for these either.
- */
+/** Issue #3901: contact (CardDAV) subscription CRUD + sync-now, thin over [ApiClient]. */
 @Singleton
 class ContactSubscriptionRepositoryImpl @Inject constructor(private val apiClient: ApiClient) :
     ContactSubscriptionRepository {
 
     override suspend fun list(): Result<List<ContactSubscription>> =
         apiClient.listContactSubscriptions().mapError()
+
+    override suspend fun create(input: ContactSubscriptionInput): Result<ContactSubscription> =
+        apiClient.createContactSubscription(input).mapError()
+
+    override suspend fun update(
+        id: Int,
+        input: ContactSubscriptionInput
+    ): Result<ContactSubscription> = apiClient.updateContactSubscription(id, input).mapError()
+
+    override suspend fun delete(id: Int): Result<Unit> =
+        apiClient.deleteContactSubscription(id).mapError()
+
+    override suspend fun sync(id: Int): Result<ContactSyncResult> =
+        apiClient.syncContactSubscription(id).mapError()
 
     private fun <T> Result<T>.mapError(): Result<T> =
         fold(onSuccess = { Result.success(it) }, onFailure = { Result.failure(it.toApiError()) })

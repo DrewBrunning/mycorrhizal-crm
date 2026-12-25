@@ -50,6 +50,7 @@ fun RowOverflowMenu(rowName: String, actions: List<RowAction>, modifier: Modifie
                             }
                         )
                     },
+                    enabled = action.enabled,
                     onClick = {
                         expanded = false
                         action.onClick()

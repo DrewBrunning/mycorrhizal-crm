@@ -163,6 +163,25 @@ class ServerFeatureEndpointFloorTest {
         }
     }
 
+    @Test
+    fun `the four contact subscription endpoints are allowed on every supported server`() {
+        // Issue #3901: only the Android calls are new, so there is no floor to gate them on.
+        listOf(
+            "POST /contact-subscriptions",
+            "PUT /contact-subscriptions/{}",
+            "DELETE /contact-subscriptions/{}",
+            "POST /contact-subscriptions/{}/sync"
+        ).forEach { key ->
+            assertTrue("ApiClient does not call $key", key in current)
+            assertEquals(
+                key,
+                "ALLOW exists since v1.0.0 " +
+                    "(contact subscriptions predate the supported server floor)",
+                classified[key]
+            )
+        }
+    }
+
     // --- the scanner itself, on synthetic source ---------------------------------------------
 
     @Test

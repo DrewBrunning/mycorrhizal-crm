@@ -1005,9 +1005,36 @@
         <item quantity="other">Synchronisation échouée (%1$d fois)</item>
     </plurals>
 
-    <!-- Settings: contact (CardDAV) subscriptions — read-only health list (#628 scope note 4) -->
+    <!-- Settings: contact (CardDAV) subscriptions — issue #3901 (web parity: ContactSyncSettings) -->
     <string name="settings_contact_sync_title">Synchronisation des contacts</string>
-    <string name="settings_contact_sync_description">Carnets d\'adresses CardDAV qui synchronisent des contacts avec ce compte. Ajoutez-les ou modifiez-les depuis l\'application web.</string>
+    <string name="settings_contact_sync_description">Importez des contacts depuis un carnet d\'adresses CardDAV. Les contacts synchronisés deviennent des contacts normaux et modifiables ; une synchronisation ultérieure les met à jour ou les archive.</string>
+    <string name="settings_contact_sync_dialog_info">Saisissez l\'URL directe d\'une collection de carnet d\'adresses CardDAV. Les contacts sont importés ; les modifications sur le serveur écrasent les modifications locales sur les champs que le serveur envoie. La synchronisation s\'exécute lorsque vous la déclenchez ici.</string>
+    <string name="settings_contact_sync_add">Ajouter un carnet d\'adresses</string>
+    <string name="settings_contact_sync_empty">Aucun carnet d\'adresses connecté pour le moment.</string>
+    <plurals name="settings_contact_sync_sync_success">
+        <item quantity="one">Synchronisation terminée : %1$d créés, %2$d mis à jour, %3$d archivés, %4$d inchangés.</item>
+        <item quantity="many">Synchronisation terminée : %1$d créés, %2$d mis à jour, %3$d archivés, %4$d inchangés.</item>
+        <item quantity="other">Synchronisation terminée : %1$d créés, %2$d mis à jour, %3$d archivés, %4$d inchangés.</item>
+    </plurals>
+    <string name="settings_contact_sync_sync_now">Synchroniser maintenant</string>
+    <string name="settings_contact_sync_unconfirmed">%1$s : le serveur n’a pas confirmé cette synchronisation. Elle est peut-être encore en cours. Faites glisser vers le bas pour actualiser et vérifiez avant de synchroniser à nouveau.</string>
+    <string name="settings_contact_sync_password_lost">Le mot de passe saisi n’a pas été conservé. Saisissez-le à nouveau.</string>
+    <string name="settings_contact_sync_result_for">%1$s : %2$s</string>
+    <string name="settings_contact_sync_add_title">Ajouter un carnet d\'adresses</string>
+    <string name="settings_contact_sync_edit_title">Modifier le carnet d\'adresses</string>
+    <string name="settings_contact_sync_name">Nom</string>
+    <string name="settings_contact_sync_url">URL du carnet d\'adresses</string>
+    <string name="settings_contact_sync_url_help">L\'URL directe de la collection CardDAV, par ex. https://cloud.example.com/remote.php/dav/addressbooks/users/vous/contacts/</string>
+    <string name="settings_contact_sync_insecure_url_warning">Ce carnet d\'adresses utilise une URL http:// non chiffrée : le nom d\'utilisateur et le mot de passe sont envoyés en clair. À n\'utiliser que sur un réseau de confiance.</string>
+    <string name="settings_contact_sync_username">Nom d\'utilisateur</string>
+    <string name="settings_contact_sync_password">Mot de passe</string>
+    <string name="settings_contact_sync_credentials_optional">Facultatif, uniquement pour les carnets d\'adresses protégés</string>
+    <string name="settings_contact_sync_password_keep">Laisser vide pour conserver le mot de passe enregistré</string>
+    <string name="settings_contact_sync_auto_sync">Inclure dans les futures synchronisations automatiques</string>
+    <string name="settings_contact_sync_delete_title">Supprimer le carnet d\'adresses ?</string>
+    <string name="settings_contact_sync_delete_confirm">Supprimer « %1$s » ? Les contacts déjà importés seront conservés.</string>
+    <string name="settings_contact_sync_password_set">Mot de passe défini</string>
+    <string name="settings_contact_sync_clear_password">Effacer le mot de passe</string>
     <plurals name="settings_contact_sync_pending_conflicts">
         <item quantity="one">%1$d conflit non examiné</item>
         <item quantity="many">%1$d conflits non examinés</item>

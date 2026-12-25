@@ -1005,9 +1005,36 @@
         <item quantity="other">Sincronización fallida (%1$d veces)</item>
     </plurals>
 
-    <!-- Settings: contact (CardDAV) subscriptions — read-only health list (#628 scope note 4) -->
+    <!-- Settings: contact (CardDAV) subscriptions — issue #3901 (web parity: ContactSyncSettings) -->
     <string name="settings_contact_sync_title">Sincronización de contactos</string>
-    <string name="settings_contact_sync_description">Libretas de direcciones CardDAV que sincronizan contactos con esta cuenta. Añádelas o edítalas desde la aplicación web.</string>
+    <string name="settings_contact_sync_description">Importa contactos desde una libreta de direcciones CardDAV. Los contactos sincronizados se convierten en contactos normales y editables; una sincronización posterior los actualiza o archiva.</string>
+    <string name="settings_contact_sync_dialog_info">Introduce la URL directa de una colección de libreta de direcciones CardDAV. Los contactos se importan; los cambios en el servidor sobrescriben las ediciones locales en los campos que envía el servidor. La sincronización se ejecuta cuando la activas aquí.</string>
+    <string name="settings_contact_sync_add">Añadir libreta de direcciones</string>
+    <string name="settings_contact_sync_empty">Aún no hay libretas de direcciones conectadas.</string>
+    <plurals name="settings_contact_sync_sync_success">
+        <item quantity="one">Sincronización completada: %1$d creados, %2$d actualizados, %3$d archivados, %4$d sin cambios.</item>
+        <item quantity="many">Sincronización completada: %1$d creados, %2$d actualizados, %3$d archivados, %4$d sin cambios.</item>
+        <item quantity="other">Sincronización completada: %1$d creados, %2$d actualizados, %3$d archivados, %4$d sin cambios.</item>
+    </plurals>
+    <string name="settings_contact_sync_sync_now">Sincronizar ahora</string>
+    <string name="settings_contact_sync_unconfirmed">%1$s: el servidor no confirmó esta sincronización. Puede que siga en curso. Desliza hacia abajo para actualizar y compruébalo antes de volver a sincronizar.</string>
+    <string name="settings_contact_sync_password_lost">La contraseña que escribiste no se ha conservado. Vuelve a escribirla.</string>
+    <string name="settings_contact_sync_result_for">%1$s: %2$s</string>
+    <string name="settings_contact_sync_add_title">Añadir libreta de direcciones</string>
+    <string name="settings_contact_sync_edit_title">Editar libreta de direcciones</string>
+    <string name="settings_contact_sync_name">Nombre</string>
+    <string name="settings_contact_sync_url">URL de la libreta de direcciones</string>
+    <string name="settings_contact_sync_url_help">La URL directa de la colección CardDAV, p. ej. https://cloud.example.com/remote.php/dav/addressbooks/users/tu/contacts/</string>
+    <string name="settings_contact_sync_insecure_url_warning">Esta libreta de direcciones usa una URL http:// sin cifrar, por lo que el usuario y la contraseña se envían en texto plano. Úsala solo en una red de confianza.</string>
+    <string name="settings_contact_sync_username">Usuario</string>
+    <string name="settings_contact_sync_password">Contraseña</string>
+    <string name="settings_contact_sync_credentials_optional">Opcional, solo para libretas de direcciones protegidas</string>
+    <string name="settings_contact_sync_password_keep">Déjalo vacío para conservar la contraseña guardada</string>
+    <string name="settings_contact_sync_auto_sync">Incluir en futuras sincronizaciones automáticas</string>
+    <string name="settings_contact_sync_delete_title">¿Eliminar libreta de direcciones?</string>
+    <string name="settings_contact_sync_delete_confirm">¿Eliminar «%1$s»? Los contactos ya importados se conservarán.</string>
+    <string name="settings_contact_sync_password_set">Contraseña guardada</string>
+    <string name="settings_contact_sync_clear_password">Borrar contraseña</string>
     <plurals name="settings_contact_sync_pending_conflicts">
         <item quantity="one">%1$d conflicto sin revisar</item>
         <item quantity="many">%1$d conflictos sin revisar</item>

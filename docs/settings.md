@@ -108,6 +108,12 @@ Choose **Save birthday filter**. The filter applies to the dashboard's **Upcomin
 
 The screen previews how many contacts will sync. Saving a narrower scope asks first with the number of contacts that will be removed from devices on their next sync; **Continue** saves and **Cancel** sends nothing. The address book keeps one URL, and contacts removed from it are deleted on each device by its own sync; Mycorrhizal keeps every record. Narrowing does not affect the web app, REST API or Android app's own contact list. The row appears on servers from `v1.6.0` that advertise CardDAV, and is hidden on the on-device server.
 
+## Contact subscriptions
+
+**Settings → Integrations → Contact Sync** (on Android, the **Contact sync** section of **Settings → Integrations → Calendar sync**) adds and manages remote CardDAV address books: name, direct collection URL, optional username and password, and whether future automatic syncs include the address book. A new subscription starts its first sync immediately, and **Sync now** reports how many contacts were created, updated, archived and unchanged.
+
+The stored password is write-only. The row says **Password set** when one is stored; leaving the password field empty keeps it, **Clear password** removes it, and clearing the username on a protected address book also clears it. A new password is never sent together with **Clear password**, and moving the address book to a different server asks for the password again. Deleting a subscription keeps contacts already imported. On the on-device server the row is hidden because outbound integrations are unavailable.
+
 ## API tokens
 
 **Settings → Account → App passwords & API tokens** creates tokens for apps, scripts and AI assistants. When you create one, pick its **Access**:

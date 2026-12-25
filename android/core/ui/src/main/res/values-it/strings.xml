@@ -1005,9 +1005,36 @@
         <item quantity="other">Sincronizzazione non riuscita (%1$d volte)</item>
     </plurals>
 
-    <!-- Settings: contact (CardDAV) subscriptions — read-only health list (#628 scope note 4) -->
+    <!-- Settings: contact (CardDAV) subscriptions — issue #3901 (web parity: ContactSyncSettings) -->
     <string name="settings_contact_sync_title">Sincronizzazione contatti</string>
-    <string name="settings_contact_sync_description">Rubriche CardDAV che sincronizzano i contatti con questo account. Aggiungile o modificale dall\'app web.</string>
+    <string name="settings_contact_sync_description">Importa i contatti da una rubrica CardDAV. I contatti sincronizzati diventano contatti normali e modificabili; una sincronizzazione successiva li aggiorna o li archivia.</string>
+    <string name="settings_contact_sync_dialog_info">Inserisci l\'URL diretto di una raccolta rubrica CardDAV. I contatti vengono importati; le modifiche sul server sovrascrivono le modifiche locali nei campi inviati dal server. La sincronizzazione viene eseguita quando la avvii qui.</string>
+    <string name="settings_contact_sync_add">Aggiungi rubrica</string>
+    <string name="settings_contact_sync_empty">Ancora nessuna rubrica collegata.</string>
+    <plurals name="settings_contact_sync_sync_success">
+        <item quantity="one">Sincronizzazione completata: %1$d creati, %2$d aggiornati, %3$d archiviati, %4$d invariati.</item>
+        <item quantity="many">Sincronizzazione completata: %1$d creati, %2$d aggiornati, %3$d archiviati, %4$d invariati.</item>
+        <item quantity="other">Sincronizzazione completata: %1$d creati, %2$d aggiornati, %3$d archiviati, %4$d invariati.</item>
+    </plurals>
+    <string name="settings_contact_sync_sync_now">Sincronizza ora</string>
+    <string name="settings_contact_sync_unconfirmed">%1$s: il server non ha confermato questa sincronizzazione. Potrebbe essere ancora in corso. Scorri verso il basso per aggiornare e controlla prima di sincronizzare di nuovo.</string>
+    <string name="settings_contact_sync_password_lost">La password digitata non è stata conservata. Digitala di nuovo.</string>
+    <string name="settings_contact_sync_result_for">%1$s: %2$s</string>
+    <string name="settings_contact_sync_add_title">Aggiungi rubrica</string>
+    <string name="settings_contact_sync_edit_title">Modifica rubrica</string>
+    <string name="settings_contact_sync_name">Nome</string>
+    <string name="settings_contact_sync_url">URL della rubrica</string>
+    <string name="settings_contact_sync_url_help">L\'URL diretto della raccolta CardDAV, ad es. https://cloud.example.com/remote.php/dav/addressbooks/users/tu/contacts/</string>
+    <string name="settings_contact_sync_insecure_url_warning">Questa rubrica usa un URL http:// non cifrato, quindi nome utente e password vengono inviati in chiaro. Usala solo su una rete attendibile.</string>
+    <string name="settings_contact_sync_username">Nome utente</string>
+    <string name="settings_contact_sync_password">Password</string>
+    <string name="settings_contact_sync_credentials_optional">Facoltativo, solo per rubriche protette</string>
+    <string name="settings_contact_sync_password_keep">Lascia vuoto per mantenere la password memorizzata</string>
+    <string name="settings_contact_sync_auto_sync">Includi nelle sincronizzazioni automatiche future</string>
+    <string name="settings_contact_sync_delete_title">Eliminare la rubrica?</string>
+    <string name="settings_contact_sync_delete_confirm">Rimuovere “%1$s”? I contatti già importati verranno mantenuti.</string>
+    <string name="settings_contact_sync_password_set">Password impostata</string>
+    <string name="settings_contact_sync_clear_password">Cancella password</string>
     <plurals name="settings_contact_sync_pending_conflicts">
         <item quantity="one">%1$d conflitto non revisionato</item>
         <item quantity="many">%1$d conflitti non revisionati</item>

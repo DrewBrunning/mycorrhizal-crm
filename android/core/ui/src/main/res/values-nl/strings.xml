@@ -963,7 +963,33 @@
         <item quantity="other">Synchronisatie mislukt (%1$d keer)</item>
     </plurals>
     <string name="settings_contact_sync_title">Contactsynchronisatie</string>
-    <string name="settings_contact_sync_description">CardDAV-adresboeken die contacten met dit account synchroniseren. Voeg ze toe of bewerk ze in de webapp.</string>
+    <string name="settings_contact_sync_description">Importeer contacten uit een CardDAV-adresboek. Gesynchroniseerde contacten worden gewone, bewerkbare contacten; een latere synchronisatie werkt ze bij of archiveert ze.</string>
+    <string name="settings_contact_sync_dialog_info">Voer de directe URL van een CardDAV-adresboekcollectie in. Contacten worden binnengehaald; wijzigingen op afstand overschrijven lokale bewerkingen in de velden die de server meestuurt. Synchronisatie draait wanneer je die hier start.</string>
+    <string name="settings_contact_sync_add">Adresboek toevoegen</string>
+    <string name="settings_contact_sync_empty">Nog geen adresboeken gekoppeld.</string>
+    <plurals name="settings_contact_sync_sync_success">
+        <item quantity="one">Synchronisatie voltooid: %1$d aangemaakt, %2$d bijgewerkt, %3$d gearchiveerd, %4$d ongewijzigd.</item>
+        <item quantity="other">Synchronisatie voltooid: %1$d aangemaakt, %2$d bijgewerkt, %3$d gearchiveerd, %4$d ongewijzigd.</item>
+    </plurals>
+    <string name="settings_contact_sync_sync_now">Nu synchroniseren</string>
+    <string name="settings_contact_sync_unconfirmed">%1$s: de server heeft deze synchronisatie niet bevestigd. Mogelijk loopt ze nog. Trek omlaag om te vernieuwen en controleer dit voordat je opnieuw synchroniseert.</string>
+    <string name="settings_contact_sync_password_lost">Het ingevoerde wachtwoord is niet bewaard. Voer het opnieuw in.</string>
+    <string name="settings_contact_sync_result_for">%1$s: %2$s</string>
+    <string name="settings_contact_sync_add_title">Adresboek toevoegen</string>
+    <string name="settings_contact_sync_edit_title">Adresboek bewerken</string>
+    <string name="settings_contact_sync_name">Naam</string>
+    <string name="settings_contact_sync_url">Adresboek-URL</string>
+    <string name="settings_contact_sync_url_help">De directe URL van de CardDAV-collectie, bijv. https://cloud.example.com/remote.php/dav/addressbooks/users/you/contacts/</string>
+    <string name="settings_contact_sync_insecure_url_warning">Dit adresboek gebruikt een onversleutelde http://-URL, dus gebruikersnaam en wachtwoord worden als leesbare tekst verstuurd. Gebruik dit alleen op een vertrouwd netwerk.</string>
+    <string name="settings_contact_sync_username">Gebruikersnaam</string>
+    <string name="settings_contact_sync_password">Wachtwoord</string>
+    <string name="settings_contact_sync_credentials_optional">Optioneel, alleen voor beveiligde adresboeken</string>
+    <string name="settings_contact_sync_password_keep">Laat leeg om het opgeslagen wachtwoord te behouden</string>
+    <string name="settings_contact_sync_auto_sync">Meenemen in toekomstige automatische synchronisaties</string>
+    <string name="settings_contact_sync_delete_title">Adresboek verwijderen?</string>
+    <string name="settings_contact_sync_delete_confirm">“%1$s” verwijderen? Contacten die al zijn geïmporteerd blijven behouden.</string>
+    <string name="settings_contact_sync_password_set">Wachtwoord ingesteld</string>
+    <string name="settings_contact_sync_clear_password">Wachtwoord wissen</string>
     <plurals name="settings_contact_sync_pending_conflicts">
         <item quantity="one">%1$d onbeoordeeld conflict</item>
         <item quantity="other">%1$d onbeoordeelde conflicten</item>

@@ -396,6 +396,14 @@ The navigation drawer (and, at Medium/Expanded widths, the rail) is built from o
   default circle for phone-created contacts in `only` mode. Saving a narrower scope asks first and says how many
   contacts devices will delete on their next sync; **Cancel** sends nothing. The row appears on servers from
   `v1.6.0` that advertise CardDAV, and is hidden on the on-device server.
+- **Settings → Integrations → Calendar sync** manages CalDAV calendars and its **Contact sync** section manages
+  CardDAV address books (web parity): add, edit, **Sync now** (showing created, updated, archived and unchanged
+  counts), and delete after confirmation. A new subscription starts its first sync immediately. Passwords are
+  write-only — the row says **Password set**, leaving the field empty keeps the stored password, **Clear password**
+  removes it (clearing the username also clears it), and a new password and **Clear password** are never sent
+  together. If the server does not answer a sync, the section says it may still be running; if it does not answer an
+  add, edit or delete, the list is re-read before anything is sent again. The screen is hidden on the on-device
+  server.
 
 ## Design system
 
