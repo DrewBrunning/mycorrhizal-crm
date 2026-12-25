@@ -152,20 +152,33 @@ func TestParseVCF_ReadError(t *testing.T) {
 	assert.Contains(t, err.Error(), "failed to read VCF file")
 }
 
+// lowerVCFContactLimit shrinks the import ceiling for one test: reaching the
+// real one parses 20000 cards, which every services-package mutation retest pays
+// for (#4041). Callers must not use t.Parallel.
+func lowerVCFContactLimit(t *testing.T, limit int) {
+	t.Helper()
+	require.Equal(t, MaxVCFContacts, vcfContactLimit, "imports must default to the documented ceiling")
+	previous := vcfContactLimit
+	vcfContactLimit = limit
+	t.Cleanup(func() { vcfContactLimit = previous })
+}
+
 // TestParseVCF_TooManyContacts asserts the MaxVCFContacts guard applies to
 // VCF imports.
 func TestParseVCF_TooManyContacts(t *testing.T) {
 	db, _ := setupRouter(t)
 	user := seedTestUser(t, db)
+	lowerVCFContactLimit(t, 3)
 
-	var buf strings.Builder
-	for i := 0; i <= MaxVCFContacts; i++ {
-		buf.WriteString("BEGIN:VCARD\r\nVERSION:4.0\r\nFN:X\r\nEND:VCARD\r\n")
-	}
+	const card = "BEGIN:VCARD\r\nVERSION:4.0\r\nFN:X\r\nEND:VCARD\r\n"
 
-	_, _, _, err := ParseVCF(strings.NewReader(buf.String()), db, user.ID)
+	contacts, _, _, err := ParseVCF(strings.NewReader(strings.Repeat(card, 3)), db, user.ID)
+	require.NoError(t, err, "a file exactly at the limit is accepted")
+	assert.Len(t, contacts, 3)
+
+	_, _, _, err = ParseVCF(strings.NewReader(strings.Repeat(card, 4)), db, user.ID)
 	require.Error(t, err)
-	assert.Contains(t, err.Error(), "too many contacts")
+	assert.Contains(t, err.Error(), "too many contacts: maximum is 3")
 }
 
 // TestParseVCF_OverLegacyLimitSucceeds pins T56's raised ceiling: 1001 contacts — just
@@ -349,18 +362,28 @@ func TestParseJSContact_DuplicateDetected(t *testing.T) {
 func TestParseJSContact_TooManyContacts(t *testing.T) {
 	db, _ := setupRouter(t)
 	user := seedTestUser(t, db)
+	lowerVCFContactLimit(t, 3)
 
-	raws := make([]json.RawMessage, 0, MaxVCFContacts+1)
-	for i := 0; i <= MaxVCFContacts; i++ {
-		rec := &contactmodel.Record{Card: contactmodel.Card{Name: &contactmodel.Name{Components: []contactmodel.NameComponent{{Kind: "given", Value: "X"}}}}}
-		raw, _, err := jscontact.Adapter{}.Export(rec)
-		require.NoError(t, err)
-		raws = append(raws, raw)
-	}
-	arr, err := json.Marshal(raws)
+	rec := &contactmodel.Record{Card: contactmodel.Card{Name: &contactmodel.Name{Components: []contactmodel.NameComponent{{Kind: "given", Value: "X"}}}}}
+	raw, _, err := jscontact.Adapter{}.Export(rec)
 	require.NoError(t, err)
 
-	_, _, _, err = ParseJSContact(strings.NewReader(string(arr)), db, user.ID)
+	parse := func(count int) ([]VCFContactData, error) {
+		raws := make([]json.RawMessage, count)
+		for i := range raws {
+			raws[i] = raw
+		}
+		arr, err := json.Marshal(raws)
+		require.NoError(t, err)
+		contacts, _, _, err := ParseJSContact(strings.NewReader(string(arr)), db, user.ID)
+		return contacts, err
+	}
+
+	contacts, err := parse(3)
+	require.NoError(t, err, "a file exactly at the limit is accepted")
+	assert.Len(t, contacts, 3)
+
+	_, err = parse(4)
 	require.Error(t, err)
-	assert.Contains(t, err.Error(), "too many contacts")
+	assert.Contains(t, err.Error(), "too many contacts: maximum is 3")
 }
