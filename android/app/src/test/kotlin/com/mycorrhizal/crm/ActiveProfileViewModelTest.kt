@@ -5,6 +5,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.mycorrhizal.crm.data.session.SessionManager
 import com.mycorrhizal.crm.domain.profile.ServerProfile
@@ -82,5 +83,15 @@ class ActiveProfileViewModelTest {
         emit(profile("a", label = "Home"))
 
         assertSame(before, pane)
+    }
+
+    @Test
+    fun `clearing the holder clears the pane's view model too`() {
+        val activity = ViewModelStore().apply { put("activeProfile", activeProfile) }
+        showPane()
+
+        composeTestRule.runOnIdle { activity.clear() }
+
+        assertTrue(pane.cleared)
     }
 }
