@@ -60,6 +60,34 @@
       ]
     },
     {
+      "method": "POST",
+      "path": "/account/reauth/oidc",
+      "parameters": null,
+      "request_body": "ref:OIDCReauthStartInput",
+      "responses": [
+        {
+          "status": "200",
+          "schema": "ref:OIDCReauthStartResponse"
+        },
+        {
+          "status": "400",
+          "schema": "ref:Error"
+        },
+        {
+          "status": "401",
+          "schema": "ref:Error"
+        },
+        {
+          "status": "403",
+          "schema": "ref:Error"
+        },
+        {
+          "status": "429",
+          "schema": "ref:Error"
+        }
+      ]
+    },
+    {
       "method": "GET",
       "path": "/activities",
       "parameters": [
@@ -17129,6 +17157,11 @@
           "required": false
         },
         {
+          "name": "has_password",
+          "type": "boolean",
+          "required": false
+        },
+        {
           "name": "id",
           "type": "integer",
           "required": false
@@ -17729,7 +17762,17 @@
         {
           "name": "current_password",
           "type": "string",
-          "required": true
+          "required": false
+        },
+        {
+          "name": "oidc_reauth_code_verifier",
+          "type": "string",
+          "required": false
+        },
+        {
+          "name": "oidc_reauth_proof",
+          "type": "string",
+          "required": false
         },
         {
           "name": "promote_user_id",
@@ -24209,6 +24252,49 @@
         },
         {
           "name": "token",
+          "type": "string",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "OIDCReauthStartInput",
+      "properties": [
+        {
+          "name": "client",
+          "type": "string",
+          "required": false,
+          "enum": [
+            "web",
+            "native",
+            "android"
+          ]
+        },
+        {
+          "name": "code_challenge",
+          "type": "string",
+          "required": false
+        },
+        {
+          "name": "code_challenge_method",
+          "type": "string",
+          "required": false,
+          "enum": [
+            "S256"
+          ]
+        },
+        {
+          "name": "state",
+          "type": "string",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "OIDCReauthStartResponse",
+      "properties": [
+        {
+          "name": "authorization_url",
           "type": "string",
           "required": true
         }

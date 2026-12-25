@@ -1913,7 +1913,12 @@
       "promoteUserLabel": "Promouvoir en administrateur",
       "confirmButton": "Supprimer définitivement mon compte",
       "deleting": "Suppression...",
-      "error": "Nous n'avons pas pu supprimer votre compte. Veuillez réessayer."
+      "error": "Nous n'avons pas pu supprimer votre compte. Veuillez réessayer.",
+      "reauthNotice": "Ce compte se connecte avec {{provider}} et n'a pas de mot de passe. Pour le supprimer, reconnectez-vous afin de confirmer votre identité.",
+      "reauthButton": "Se reconnecter avec {{provider}}",
+      "reauthDone": "Votre identité est confirmée. Vous pouvez maintenant supprimer votre compte. Cette confirmation expire au bout de 5 minutes.",
+      "reauthFailed": "Votre connexion n'a pas pu être confirmée. Veuillez réessayer.",
+      "reauthExpired": "Votre confirmation a expiré. Reconnectez-vous pour continuer."
     },
     "export": {
       "title": "Exporter les données",

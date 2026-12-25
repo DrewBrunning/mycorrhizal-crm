@@ -15,6 +15,9 @@ export interface User {
   // Issue #2010: whether the account password may authenticate CardDAV/CalDAV
   // when no second factor is enrolled.
   allow_dav_password?: boolean;
+  // Present only on /users/me. False for an account created by OIDC sign-in,
+  // which re-authenticates at the provider instead (issue #4028).
+  has_password?: boolean;
 }
 
 export interface UsersListResponse {

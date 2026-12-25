@@ -155,6 +155,38 @@ func (p *OIDCProvider) BuildAuthURL(state, nonce, pkceVerifier string) string {
 	)
 }
 
+// BuildReauthURL is BuildAuthURL for a step-up sign-in (issue #4028):
+// prompt=login and max_age=0 require the provider to authenticate the user
+// again, and max_age makes it report auth_time (OIDC Core 3.1.2.1).
+func (p *OIDCProvider) BuildReauthURL(state, nonce, pkceVerifier string) string {
+	return p.oauth2Cfg.AuthCodeURL(
+		state,
+		oauth2.SetAuthURLParam("nonce", nonce),
+		oauth2.SetAuthURLParam("prompt", "login"),
+		oauth2.SetAuthURLParam("max_age", "0"),
+		oauth2.S256ChallengeOption(pkceVerifier),
+	)
+}
+
+// AuthTime returns a verified ID token's auth_time (zero when absent), after
+// the same authorized-party check ClaimsFor applies.
+func (p *OIDCProvider) AuthTime(idToken *oidc.IDToken) (time.Time, error) {
+	var raw struct {
+		AuthorizedParty string  `json:"azp"`
+		AuthTime        float64 `json:"auth_time"`
+	}
+	if err := idToken.Claims(&raw); err != nil {
+		return time.Time{}, fmt.Errorf("failed to extract claims: %w", err)
+	}
+	if err := p.verifyAuthorizedParty(idToken, raw.AuthorizedParty); err != nil {
+		return time.Time{}, err
+	}
+	if raw.AuthTime <= 0 {
+		return time.Time{}, nil
+	}
+	return time.Unix(int64(raw.AuthTime), 0), nil
+}
+
 // ExchangeAndVerify exchanges an authorization code for tokens and verifies the
 // ID token. The OAuth2 token is returned alongside it because the UserInfo
 // request needs its access token — see ClaimsFor. The raw ID token JWT is also

@@ -184,6 +184,11 @@ func OIDCCallbackHandler(provider *services.OIDCProvider, cfg *config.Config) gi
 	return func(c *gin.Context) {
 		log := logger.FromContext(c)
 
+		// Issue #4028: a re-authentication shares this redirect URI.
+		if handleOIDCReauthCallback(c, provider, cfg) {
+			return
+		}
+
 		// M6: was this flow started by the native client? The oidc_client
 		// cookie is set by /auth/oidc/login?client=android and cleared here
 		// like the other one-time cookies. The token is delivered via the app

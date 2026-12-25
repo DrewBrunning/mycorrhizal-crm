@@ -1170,6 +1170,7 @@ export type CurrentUserResponse = AdminUserResponse & {
   allow_dav_password?: boolean;
   enabled_contact_fields?: string[] | null;
   favorite_countries?: string[];
+  has_password?: boolean;
   self_contact_vcard_uid?: string | null;
 };
 
@@ -1243,7 +1244,9 @@ export type DataIntegrityReport = {
 };
 
 export type DeleteAccountInput = {
-  current_password: string;
+  current_password?: string;
+  oidc_reauth_code_verifier?: string;
+  oidc_reauth_proof?: string;
   promote_user_id?: number;
   totp_code?: string;
 };
@@ -2786,6 +2789,17 @@ export type OIDCNativeExchangeResponse = {
   language?: string;
   time_format?: 'auto' | '12h' | '24h';
   token: string;
+};
+
+export type OIDCReauthStartInput = {
+  client?: 'web' | 'native' | 'android';
+  code_challenge?: string;
+  code_challenge_method?: 'S256';
+  state?: string;
+};
+
+export type OIDCReauthStartResponse = {
+  authorization_url: string;
 };
 
 export type OccasionCardListSummary = {

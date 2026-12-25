@@ -130,8 +130,9 @@ func TestOpenAPISpecValidates(t *testing.T) {
 	// the drift test (OIDC is off in its config), so assert their presence
 	// explicitly here rather than relying on route coverage.
 	oidcPaths := map[string]bool{
-		"/auth/oidc/login":    true,
-		"/auth/oidc/callback": true,
+		"/auth/oidc/login":     true,
+		"/auth/oidc/callback":  true,
+		"/account/reauth/oidc": true,
 	}
 	for p := range oidcPaths {
 		if doc.Paths.Find(p) == nil {
@@ -245,7 +246,7 @@ func operationForMethod(pi *openapi3.PathItem, method string) *openapi3.Operatio
 // the drift test must not flag them as dead documentation.
 func isConditionallyRegisteredPath(path string) bool {
 	switch path {
-	case "/auth/oidc/login", "/auth/oidc/callback", "/auth/oidc/native/exchange":
+	case "/auth/oidc/login", "/auth/oidc/callback", "/auth/oidc/native/exchange", "/account/reauth/oidc":
 		return true
 	}
 	return false

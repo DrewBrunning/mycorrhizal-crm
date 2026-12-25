@@ -1913,7 +1913,12 @@
       "promoteUserLabel": "Ascender a administrador",
       "confirmButton": "Eliminar mi cuenta de forma permanente",
       "deleting": "Eliminando...",
-      "error": "No pudimos eliminar tu cuenta. Inténtalo de nuevo."
+      "error": "No pudimos eliminar tu cuenta. Inténtalo de nuevo.",
+      "reauthNotice": "Esta cuenta inicia sesión con {{provider}} y no tiene contraseña. Para eliminarla, vuelve a iniciar sesión para confirmar que eres tú.",
+      "reauthButton": "Volver a iniciar sesión con {{provider}}",
+      "reauthDone": "Tu identidad está confirmada. Ya puedes eliminar tu cuenta. Esta confirmación caduca a los 5 minutos.",
+      "reauthFailed": "No se pudo confirmar tu inicio de sesión. Inténtalo de nuevo.",
+      "reauthExpired": "Tu confirmación ha caducado. Vuelve a iniciar sesión para continuar."
     },
     "export": {
       "title": "Exportar Datos",

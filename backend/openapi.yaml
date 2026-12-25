@@ -516,7 +516,9 @@ paths:
         PKCE-bound exchange token (never the session JWT), redeemed by
         POST /auth/oidc/native/exchange (issue #965). Failures redirect to the
         same deep link with error=… (M6 §4). state/nonce/PKCE are enforced
-        identically for both flows.
+        identically for both flows. A callback whose state belongs to a
+        re-authentication (POST /account/reauth/oidc) is handled there instead
+        and mints no session.
       parameters:
         - name: code
           in: query
@@ -2423,7 +2425,9 @@ paths:
         The self-service counterpart to admin-only DELETE
         /admin/users/{id}, which refuses self-deletion. Runs the same
         cascade-delete transaction, scoped to the caller. Requires
-        current_password, plus a valid totp_code if the caller has 2FA
+        current_password (an account with no password, created by OIDC
+        sign-in, instead requires a fresh re-authentication proof: see POST
+        /account/reauth/oidc), plus a valid totp_code if the caller has 2FA
         enabled. If the caller is the only admin and other user rows exist,
         deleting alone would strand them with no admin forever, so
         promote_user_id (naming another existing user to promote to admin
@@ -2448,7 +2452,11 @@ paths:
               schema:
                 $ref: "#/components/schemas/MessageResponse"
         "400":
-          description: Missing or incorrect current_password, or missing/invalid totp_code when 2FA is enabled.
+          description: >
+            Missing or incorrect current_password; for a password-less account,
+            a missing, expired, already-used or foreign re-authentication proof
+            (error.details.field is oidc_reauth_proof); or a missing/invalid
+            totp_code when 2FA is enabled.
           content:
             application/json:
               schema:
@@ -2469,6 +2477,73 @@ paths:
           description: >
             Caller is the only admin and other users exist; error.details.candidates
             lists the other users (id + username) eligible for promote_user_id.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /account/reauth/oidc:
+    post:
+      summary: Start a fresh OIDC re-authentication (only present when OIDC is enabled)
+      operationId: startOIDCReauth
+      tags:
+        - Users
+      description: >
+        For an account with no password (GET /users/me has_password false),
+        before DELETE /account (issue #4028, ADR 0020). Requires an interactive
+        session, not an API token. Returns the provider's authorization URL with
+        prompt=login and max_age=0; the provider must report an auth_time no
+        older than this request, for the same subject the account is linked to.
+        The proof that results is bound to this user and session, expires after
+        5 minutes and authorises one deletion. The provider returns to
+        /auth/oidc/callback, which signs nobody in.
+
+        Web (empty body or client=web): sets an oidc_reauth_state cookie; the
+        callback sets the httpOnly oidc_reauth_proof cookie, which DELETE
+        /account reads, and redirects to /settings/account?oidc_reauth=ok or =failed.
+
+        Native (client=native or android): state and an S256 code_challenge are
+        required. Open authorization_url in a Custom Tab or
+        ASWebAuthenticationSession. The callback redirects to
+        mycorrhizal://oidc/callback with state and reauth_code (or
+        reauth_error=oidc_reauth_failed). Send reauth_code as oidc_reauth_proof
+        and the PKCE verifier as oidc_reauth_code_verifier to DELETE /account,
+        from the same session.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OIDCReauthStartInput"
+      responses:
+        "200":
+          description: Where to send the user.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OIDCReauthStartResponse"
+        "400":
+          description: >
+            The account confirms with current_password (it has one, or has no
+            linked identity, or the caller has no session), or a native client
+            sent no state or code_challenge.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: Not authenticated.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: Account deletion is disabled in demo mode.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: Rate limited.
           content:
             application/json:
               schema:
@@ -19222,11 +19297,32 @@ components:
       properties:
         current_password: { type: string }
         new_password: { type: string, minLength: 8, example: "correct-horse-battery-staple-9" }
+    OIDCReauthStartInput:
+      type: object
+      properties:
+        client: { type: string, enum: [web, native, android] }
+        state: { type: string, maxLength: 256, description: "Native only: the app's own state nonce, echoed in the deep link." }
+        code_challenge: { type: string, maxLength: 128, description: "Native only: S256 PKCE challenge." }
+        code_challenge_method: { type: string, enum: [S256] }
+    OIDCReauthStartResponse:
+      type: object
+      required: [authorization_url]
+      properties:
+        authorization_url: { type: string }
     DeleteAccountInput:
       type: object
-      required: [current_password]
       properties:
-        current_password: { type: string }
+        current_password:
+          type: string
+          description: Required when the account has a password.
+        oidc_reauth_proof:
+          type: string
+          description: >
+            Password-less accounts, native clients: the reauth_code from the
+            deep link. The web app omits it; its proof is a cookie.
+        oidc_reauth_code_verifier:
+          type: string
+          description: "Native only: the PKCE verifier matching the challenge sent at start."
         totp_code:
           type: string
           description: Required only if the caller has 2FA enabled.
@@ -19446,6 +19542,9 @@ components:
               type: array
               items: { type: string }
               description: Ordered favourite ISO 3166-1 alpha-2 country codes for the pickers (issue #3206); empty, never null.
+            has_password:
+              type: boolean
+              description: False for an account created by OIDC sign-in, which re-authenticates at the provider instead of entering a password (issue #4028).
     BirthdayFilter:
       type: object
       required: [mode, circle_ids]

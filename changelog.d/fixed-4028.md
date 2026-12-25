@@ -1,0 +1,1 @@
+- **Accounts created by single sign-on can delete themselves on the web** ([#4028](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4028)): with no password to enter, you confirm by signing in at your provider again.
