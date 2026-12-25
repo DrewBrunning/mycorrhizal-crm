@@ -68,6 +68,7 @@ class DavPasswordScreenTest {
         capabilities: ServerCapabilitiesInfo = ServerCapabilitiesInfo.Unknown
     ) {
         val viewModel = server.viewModel()
+        val selfContact = FakeSelfContactServer(null).viewModel()
         composeTestRule.setContent {
             CompositionLocalProvider(
                 LocalServerVersion provides version,
@@ -77,7 +78,8 @@ class DavPasswordScreenTest {
                     AccountSettingsScreen(
                         onBack = {},
                         viewModel = settings,
-                        davPasswordViewModel = viewModel
+                        davPasswordViewModel = viewModel,
+                        selfContactViewModel = selfContact
                     )
                 }
             }
@@ -194,6 +196,7 @@ class DavPasswordScreenTest {
         // view model outlives the change. Web listens for the same event on its settings page.
         val server = FakeDavPasswordServer(allowed = true)
         val viewModel = server.viewModel()
+        val selfContact = FakeSelfContactServer(null).viewModel()
         val account = object : LifecycleOwner {
             override val lifecycle = LifecycleRegistry(this)
         }
@@ -206,7 +209,8 @@ class DavPasswordScreenTest {
                         AccountSettingsScreen(
                             onBack = {},
                             viewModel = settings,
-                            davPasswordViewModel = viewModel
+                            davPasswordViewModel = viewModel,
+                            selfContactViewModel = selfContact
                         )
                     }
                 }

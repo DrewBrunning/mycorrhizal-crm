@@ -76,6 +76,7 @@ internal data class SettingsGating(
     val twoFactorSupported: Boolean,
     val davPasswordPolicySupported: Boolean,
     val sessionsSupported: Boolean,
+    val selfContactClearSupported: Boolean,
     val webhooksSupported: Boolean,
     val apiTokensSupported: Boolean,
     val assistantActivitySupported: Boolean,
@@ -119,6 +120,10 @@ internal fun rememberSettingsGating(): SettingsGating {
             ServerCapabilities.isSupported(serverVersion, ServerFeature.DAV_PASSWORD_POLICY),
         // Issue #3896: a single local profile has no server-side sessions to list or revoke.
         sessionsSupported = !capabilities.isEmbedded,
+        // #3987: up to v1.9.2 the next profile read marks a new contact after a clear. The
+        // embedded server ships with the app, so it has the fix.
+        selfContactClearSupported = capabilities.isEmbedded ||
+            ServerCapabilities.isSupported(serverVersion, ServerFeature.SELF_CONTACT_CLEAR),
         webhooksSupported = capabilities.supports(ServerCapability.WEBHOOKS),
         apiTokensSupported = capabilities.supports(ServerCapability.API_TOKENS),
         // #3354: the on-device (embedded) server does not serve /mcp-calls, and a server below

@@ -20,6 +20,7 @@ import com.mycorrhizal.crm.network.ApiError
 import com.mycorrhizal.crm.network.LoginResult
 import com.mycorrhizal.crm.network.NO_PENDING_TWO_FACTOR_BODY
 import com.mycorrhizal.crm.network.toApiError
+import java.util.concurrent.atomic.AtomicInteger
 import javax.inject.Inject
 import kotlinx.coroutines.flow.Flow
 
@@ -44,6 +45,10 @@ class AuthRepositoryImpl @Inject constructor(
      * proves a correct password was just typed).
      */
     private var pending2faCookie: String? = null
+
+    /** Writes of the "me" pointer, so [refreshProfile] can tell that one overlapped its read. */
+    private val selfContactWritesStarted = AtomicInteger()
+    private val selfContactWritesInFlight = AtomicInteger()
 
     override suspend fun login(identifier: String, password: String): Result<LoginOutcome> {
         val result = apiClient.login(identifier, password)
@@ -308,7 +313,42 @@ class AuthRepositoryImpl @Inject constructor(
         return Result.success(Unit)
     }
 
+    override suspend fun refreshProfile(): Result<Unit> {
+        val writes = selfContactWritesStarted.get()
+        val writing = selfContactWritesInFlight.get() > 0
+        val profileId = sessionManager.activeProfile()?.id
+        val token = sessionManager.bearerToken()
+        val user = apiClient.currentUser().getOrElse { return Result.failure(it.toApiError()) }
+        val outdated = writing || writes != selfContactWritesStarted.get()
+        val otherSession = profileId != sessionManager.activeProfile()?.id ||
+            token != sessionManager.bearerToken()
+        if (outdated || otherSession) return Result.success(Unit)
+        // The pointer first, so an observer that sees the profile arrive also sees its contact.
+        sessionManager.setSelfContactVCardUid(user.selfContactVCardUid)
+        sessionManager.setProfile(
+            ProfileUpdate(
+                userId = user.id.takeIf { it != 0 },
+                username = user.username,
+                isAdmin = user.isAdmin,
+                language = user.language,
+                dateFormat = user.dateFormat,
+                enabledContactFields = user.enabledContactFields
+            )
+        )
+        return Result.success(Unit)
+    }
+
     override suspend fun updateSelfContact(vcardUid: String?): Result<Unit> {
+        selfContactWritesStarted.incrementAndGet()
+        selfContactWritesInFlight.incrementAndGet()
+        try {
+            return writeSelfContact(vcardUid)
+        } finally {
+            selfContactWritesInFlight.decrementAndGet()
+        }
+    }
+
+    private suspend fun writeSelfContact(vcardUid: String?): Result<Unit> {
         val result = apiClient.updateSelfContact(vcardUid)
         result.getOrElse { return Result.failure(it.toApiError()) }
         // setProfile's merge treats a null field as "unchanged" — wrong here,

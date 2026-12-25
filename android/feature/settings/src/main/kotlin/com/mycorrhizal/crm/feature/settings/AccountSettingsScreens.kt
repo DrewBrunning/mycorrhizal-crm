@@ -1,5 +1,6 @@
 package com.mycorrhizal.crm.feature.settings
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -12,6 +13,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -24,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -35,6 +38,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mycorrhizal.crm.ui.R
+import com.mycorrhizal.crm.ui.components.FocusRingPlacement
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
@@ -47,6 +51,7 @@ import com.mycorrhizal.crm.ui.components.localizedMessage
 @Composable
 fun AccountSettingsScreen(
     onBack: () -> Unit,
+    onOpenContact: (Int) -> Unit = {},
     onServers: () -> Unit = {},
     onChangePassword: () -> Unit = {},
     onTwoFactor: () -> Unit = {},
@@ -55,10 +60,17 @@ fun AccountSettingsScreen(
     onSessions: () -> Unit = {},
     onAssistantActivity: () -> Unit = {},
     viewModel: SettingsViewModel = hiltViewModel(),
-    davPasswordViewModel: DavPasswordViewModel? = null
+    davPasswordViewModel: DavPasswordViewModel? = null,
+    selfContactViewModel: SelfContactViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val selfContactState by selfContactViewModel.uiState.collectAsStateWithLifecycle()
     val gating = rememberSettingsGating()
+    // A contact may be marked, cleared or renamed on its own page; re-read when coming back.
+    // Where a read can undo a clear (servers before #3987), only what is on screen is refreshed.
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        selfContactViewModel.refresh(readProfile = gating.selfContactClearSupported)
+    }
     val davViewModel: DavPasswordViewModel?
     val davState: DavPasswordUiState
     if (gating.davPasswordPolicySupported) {
@@ -79,6 +91,7 @@ fun AccountSettingsScreen(
     ) { padding ->
         AccountSettingsContent(
             state = state,
+            onOpenContact = onOpenContact,
             onServers = onServers,
             onChangePassword = onChangePassword,
             onTwoFactor = onTwoFactor,
@@ -86,6 +99,8 @@ fun AccountSettingsScreen(
             onApiTokens = onApiTokens,
             onSessions = onSessions,
             onAssistantActivity = onAssistantActivity,
+            selfContactState = selfContactState,
+            onSelfContactClear = selfContactViewModel::clear,
             davPasswordState = davState,
             onDavPasswordChange = { allowed -> davViewModel?.setAllowed(allowed) },
             modifier = padding
@@ -97,6 +112,7 @@ fun AccountSettingsScreen(
 fun AccountSettingsContent(
     state: SettingsUiState,
     modifier: Modifier = Modifier,
+    onOpenContact: (Int) -> Unit = {},
     onServers: () -> Unit = {},
     onChangePassword: () -> Unit = {},
     onTwoFactor: () -> Unit = {},
@@ -104,6 +120,8 @@ fun AccountSettingsContent(
     onApiTokens: () -> Unit = {},
     onSessions: () -> Unit = {},
     onAssistantActivity: () -> Unit = {},
+    selfContactState: SelfContactUiState = SelfContactUiState(),
+    onSelfContactClear: () -> Unit = {},
     davPasswordState: DavPasswordUiState = DavPasswordUiState(),
     onDavPasswordChange: (Boolean) -> Unit = {}
 ) {
@@ -111,6 +129,13 @@ fun AccountSettingsContent(
     SettingsColumn(modifier = modifier) {
         // #208: section titles carry heading semantics so TalkBack's heading navigation finds them.
         SettingsSectionHeader(stringResource(R.string.settings_session))
+        // Issue #3897: which contact is you; the first row of the Session section.
+        SelfContactSection(
+            state = selfContactState,
+            onOpenContact = onOpenContact,
+            onClear = onSelfContactClear,
+            clearSupported = gating.selfContactClearSupported
+        )
         val dash = stringResource(R.string.settings_value_placeholder)
         SettingsInfoRow(stringResource(R.string.settings_server), state.session.serverUrl ?: dash)
         SettingsInfoRow(stringResource(R.string.settings_username), state.session.username ?: dash)
@@ -178,6 +203,89 @@ fun AccountSettingsContent(
             SettingsNavigationRow(
                 stringResource(R.string.assistant_activity_title),
                 onClick = onAssistantActivity
+            )
+        }
+    }
+}
+
+@Composable
+private fun SelfContactSection(
+    state: SelfContactUiState,
+    onOpenContact: (Int) -> Unit,
+    onClear: () -> Unit,
+    clearSupported: Boolean
+) {
+    val contact = state.contact
+    val value = when {
+        contact != null -> contact.displayName
+        state.isLoading -> null
+        else -> stringResource(R.string.settings_self_contact_none)
+    }
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .defaultMinSize(minHeight = 56.dp)
+                .padding(vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .then(
+                        if (contact != null) {
+                            Modifier
+                                .focusRing(placement = FocusRingPlacement.Row)
+                                .clickable(role = Role.Button) { onOpenContact(contact.id) }
+                        } else {
+                            Modifier
+                        }
+                    )
+                    .padding(vertical = 4.dp)
+            ) {
+                Text(
+                    text = stringResource(R.string.settings_self_contact_title),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                if (value != null) {
+                    Text(
+                        text = value,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                // The hint tells people to mark a contact, so it is only for an unset pointer.
+                if (!state.isSet && !state.isLoading) {
+                    Text(
+                        text = stringResource(R.string.settings_self_contact_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            if (state.isSet && clearSupported) {
+                TextButton(
+                    onClick = onClear,
+                    enabled = !state.isClearing,
+                    modifier = Modifier.focusRing()
+                ) {
+                    Text(stringResource(R.string.note_clear_contact))
+                }
+            }
+        }
+        state.messageRes?.let { res ->
+            SettingsHelperText(
+                text = stringResource(res),
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+            )
+        }
+        state.error?.let { error ->
+            SettingsHelperText(
+                text = error.localizedMessage(),
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive }
             )
         }
     }

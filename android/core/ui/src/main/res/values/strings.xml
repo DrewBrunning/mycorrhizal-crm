@@ -4261,4 +4261,10 @@
         <item quantity="one">%1$d other session revoked</item>
         <item quantity="other">%1$d other sessions revoked</item>
     </plurals>
+
+    <!-- Settings: Your contact (issue #3897) -->
+    <string name="settings_self_contact_title">Your contact</string>
+    <string name="settings_self_contact_clear_success">Self contact cleared.</string>
+    <string name="settings_self_contact_none">Not set</string>
+    <string name="settings_self_contact_hint">Open a contact and choose This is me.</string>
 </resources>

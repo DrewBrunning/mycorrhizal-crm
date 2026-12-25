@@ -173,6 +173,16 @@ class ServerCapabilitiesTest {
     }
 
     @Test
+    fun `clearing the self contact is floored at 1_10_0`() {
+        // Before #3987 (first in v1.10.0) GET /users/me marked a new contact after a Clear.
+        val feature = ServerFeature.SELF_CONTACT_CLEAR
+        assertEquals(v(1, 10, 0), feature.minServerVersion)
+        assertFalse(ServerCapabilities.isSupported(v(1, 9, 2), feature))
+        assertTrue(ServerCapabilities.isSupported(v(1, 10, 0), feature))
+        assertTrue(ServerCapabilities.isSupported(null, feature))
+    }
+
+    @Test
     fun `occasion event attendee list expansion is floored at 1_10_0`() {
         val feature = ServerFeature.OCCASION_EVENT_LIST_ATTENDEES
         assertEquals(v(1, 10, 0), feature.minServerVersion)

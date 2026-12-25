@@ -24,7 +24,10 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
 import java.net.UnknownHostException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -399,6 +402,118 @@ class AuthRepositoryImplTest {
             assertEquals("Not found", (result.exceptionOrNull() as ApiError).displayMessage)
             assertEquals("uid-1", h.sessionManager.observeSession().first().selfContactVCardUid)
         }
+
+    // --- Issue #3897: re-reading the profile ---
+
+    private suspend fun signedIn(uid: String?) = Harness().also {
+        it.sessionManager.setSession(
+            "https://crm.example.com",
+            "jwt",
+            SessionState(selfContactVCardUid = uid)
+        )
+    }
+
+    private suspend fun Harness.selfUid() =
+        sessionManager.observeSession().first().selfContactVCardUid
+
+    private fun profile(uid: String?) = Result.success(
+        UserProfile(id = 7, username = "alice", isAdmin = true, selfContactVCardUid = uid)
+    )
+
+    /** A GET /users/me that answers [answer] once [gate] completes. */
+    private fun Harness.gatedRead(gate: CompletableDeferred<Unit>, answer: Result<UserProfile>) {
+        coEvery { apiClient.currentUser() } coAnswers {
+            gate.await()
+            answer
+        }
+    }
+
+    @Test
+    fun `refreshProfile brings the server's profile into the session`() = runTest {
+        val h = signedIn("uid-1")
+        coEvery { h.apiClient.currentUser() } returns profile("uid-2")
+
+        assertTrue(h.repository.refreshProfile().isSuccess)
+
+        val state = h.sessionManager.observeSession().first()
+        assertEquals("uid-2", state.selfContactVCardUid)
+        assertEquals("alice", state.username)
+        assertEquals(7, state.userId)
+        assertTrue(state.isAdmin)
+    }
+
+    @Test
+    fun `refreshProfile clears a pointer the server no longer has`() = runTest {
+        val h = signedIn("uid-1")
+        coEvery { h.apiClient.currentUser() } returns profile(null)
+
+        h.repository.refreshProfile()
+
+        assertNull(h.selfUid())
+    }
+
+    @Test
+    fun `a failed refreshProfile leaves the session alone`() = runTest {
+        val h = signedIn("uid-1")
+        coEvery { h.apiClient.currentUser() } returns
+            Result.failure(ApiError.Server(500, "boom"))
+
+        assertTrue(h.repository.refreshProfile().isFailure)
+
+        assertEquals("uid-1", h.selfUid())
+    }
+
+    @Test
+    fun `a read that overlaps a clear cannot bring the old contact back`() = runTest {
+        val h = signedIn("uid-1")
+        val gate = CompletableDeferred<Unit>()
+        h.gatedRead(gate, profile("uid-1"))
+        coEvery { h.apiClient.updateSelfContact(null) } returns
+            Result.success(MessageResponse(message = "cleared"))
+        val read = launch { h.repository.refreshProfile() }
+        runCurrent()
+
+        h.repository.updateSelfContact(null)
+        gate.complete(Unit)
+        read.join()
+
+        assertNull(h.selfUid())
+    }
+
+    @Test
+    fun `a read started while a new mark is in flight is discarded`() = runTest {
+        val h = signedIn("uid-1")
+        val gate = CompletableDeferred<Unit>()
+        coEvery { h.apiClient.updateSelfContact("uid-2") } coAnswers {
+            gate.await()
+            Result.success(MessageResponse(message = "updated"))
+        }
+        coEvery { h.apiClient.currentUser() } returns profile(null)
+        val mark = launch { h.repository.updateSelfContact("uid-2") }
+        runCurrent()
+
+        h.repository.refreshProfile()
+
+        assertEquals("uid-1", h.selfUid())
+        gate.complete(Unit)
+        mark.join()
+        assertEquals("uid-2", h.selfUid())
+    }
+
+    @Test
+    fun `a read that lands after sign-out writes nothing`() = runTest {
+        val h = signedIn("uid-1")
+        val gate = CompletableDeferred<Unit>()
+        h.gatedRead(gate, profile("uid-2"))
+        val read = launch { h.repository.refreshProfile() }
+        runCurrent()
+
+        h.repository.logout()
+        gate.complete(Unit)
+        read.join()
+
+        assertNull(h.selfUid())
+    }
 
     // --- Issue #832: Contact field settings (Android parity) ---
 

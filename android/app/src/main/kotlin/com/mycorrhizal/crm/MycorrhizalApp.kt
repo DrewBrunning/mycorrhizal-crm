@@ -2109,6 +2109,8 @@ private fun AppNavGraph(
         composable(SettingsRoutes.ACCOUNT) {
             AccountSettingsScreen(
                 onBack = { navController.popBackStack() },
+                // Issue #3897: open the contact marked as "me" from the Your contact row.
+                onOpenContact = { id -> navController.navigate("contacts/$id") },
                 // ADR 0028 Decision 1: server-profile management.
                 onServers = { navController.navigate("servers") },
                 onChangePassword = { navController.navigate(SettingsRoutes.CHANGE_PASSWORD) },
