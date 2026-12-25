@@ -411,6 +411,30 @@ class AuthRepositoryImpl @Inject constructor(
         )
     }
 
+    override suspend fun deleteAccount(
+        currentPassword: String,
+        totpCode: String?,
+        promoteUserId: Long?
+    ): Result<Unit> {
+        // Read before the request: the app can switch servers while it is in flight.
+        val profileId = sessionManager.activeProfileId()
+        val result = apiClient.deleteAccount(
+            currentPassword,
+            totpCode?.trim()?.takeIf { it.isNotEmpty() },
+            promoteUserId
+        ).fold(
+            onSuccess = { Result.success(Unit) },
+            onFailure = { Result.failure(it.toApiError()) }
+        )
+        if (result.isSuccess) {
+            // Issue #3898: logout keeps a biometric grant, but this account no longer exists.
+            runCatching {
+                profileId?.let { deviceGrantRepository.clearStoredGrantAfterAccountDeletion(it) }
+            }
+        }
+        return result
+    }
+
     override suspend fun logout() {
         sessionManager.clearSession()
     }

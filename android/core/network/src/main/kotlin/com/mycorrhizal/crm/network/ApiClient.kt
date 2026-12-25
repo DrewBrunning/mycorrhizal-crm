@@ -114,6 +114,7 @@ import com.mycorrhizal.crm.model.network.DashboardResponse
 import com.mycorrhizal.crm.model.network.DataDecayPolicy
 import com.mycorrhizal.crm.model.network.DavPasswordPolicyInput
 import com.mycorrhizal.crm.model.network.DavPasswordPolicyResponse
+import com.mycorrhizal.crm.model.network.DeleteAccountRequest
 import com.mycorrhizal.crm.model.network.DeviceGrant
 import com.mycorrhizal.crm.model.network.DeviceGrantCreateRequest
 import com.mycorrhizal.crm.model.network.DeviceGrantCreateResponse
@@ -369,8 +370,10 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MultipartBody
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import okio.Buffer
+import okio.BufferedSink
 
 /**
  * Hand-written typed client for the Phase-1 backend surface (login, current
@@ -978,6 +981,69 @@ class ApiClient(
         DavPasswordPolicyInput(allow)
     ) { _, body ->
         moshi.adapter(DavPasswordPolicyResponse::class.java).fromJson(body)?.allowDavPassword
+    }
+
+    /**
+     * DELETE /api/v1/account (ADR 0020, issue #3898) — permanently delete the
+     * signed-in account and all its data. A 409 with usable promotion candidates
+     * becomes [ApiError.AccountDeletionRequiresPromotion], so the caller can choose
+     * who becomes the new admin and retry with promoteUserId.
+     *
+     * It is never resent automatically: [AccountDeletionRequestTag] stops
+     * [RetryInterceptor], and a one-shot body stops OkHttp's own recovery.
+     */
+    suspend fun deleteAccount(
+        currentPassword: String,
+        totpCode: String?,
+        promoteUserId: Long?
+    ): Result<Unit> {
+        val request = Request.Builder()
+            .url("$PLACEHOLDER_ORIGIN$ACCOUNT_PATH".toHttpUrl())
+            .delete(
+                OneShotBody(
+                    DeleteAccountRequest(currentPassword, totpCode, promoteUserId).toJsonBody()
+                )
+            )
+            .tag(AccountDeletionRequestTag::class.java, AccountDeletionRequestTag)
+            .build()
+        val result = execute(request) { _, _ -> Unit }
+        val failure = result.exceptionOrNull()
+        if (failure is ApiError.Client && failure.code == HTTP_CONFLICT) {
+            val candidates = parseAccountDeletionCandidates(failure.details)
+            if (candidates.isNotEmpty()) {
+                return Result.failure(ApiError.AccountDeletionRequiresPromotion(candidates))
+            }
+        }
+        return result
+    }
+
+    /**
+     * A body OkHttp may send once. `retryOnConnectionFailure` otherwise resends a request on a new
+     * connection when a reused one drops before the answer.
+     */
+    private class OneShotBody(private val body: RequestBody) : RequestBody() {
+        override fun contentType() = body.contentType()
+        override fun contentLength() = body.contentLength()
+        override fun writeTo(sink: BufferedSink) = body.writeTo(sink)
+        override fun isOneShot() = true
+    }
+
+    /**
+     * The 409 `error.details.candidates` list, filtered like web's
+     * `parseDeletionCandidates`: every entry must be an object with a numeric
+     * `id` and a string `username`. Empty means it was not a usable promotion
+     * response, so the ordinary 409 error stays.
+     */
+    private fun parseAccountDeletionCandidates(
+        details: Map<String, Any?>?
+    ): List<UserDirectoryEntry> {
+        val raw = details?.let { it["candidates"] } as? List<*> ?: return emptyList()
+        return raw.mapNotNull { entry ->
+            val map = entry as? Map<*, *> ?: return@mapNotNull null
+            val id = map["id"] as? Number ?: return@mapNotNull null
+            val username = map["username"] as? String ?: return@mapNotNull null
+            UserDirectoryEntry(id.toLong(), username)
+        }
     }
 
     /**
@@ -4880,6 +4946,7 @@ class ApiClient(
         /** ADR 0008 (issue #1665): the optimistic-concurrency precondition header. */
         const val IF_MATCH_HEADER = "If-Match"
         private const val HTTP_PRECONDITION_FAILED = 412
+        private const val HTTP_CONFLICT = 409
         private const val MAX_BOUNDARY_KEY_CHARS = 48
         private const val RETRY_AFTER_KEY = "retry_after"
 
@@ -4892,6 +4959,7 @@ class ApiClient(
          */
         const val PLACEHOLDER_ORIGIN = "http://mycorrhizal.invalid"
         private const val API_V1 = "/api/v1"
+        private const val ACCOUNT_PATH = "$API_V1/account"
         private const val LOGIN_PATH = "$API_V1/login"
         private const val LOGIN_2FA_PATH = "$API_V1/login/2fa"
         private const val TWO_FACTOR_PATH = "$API_V1/users/2fa"

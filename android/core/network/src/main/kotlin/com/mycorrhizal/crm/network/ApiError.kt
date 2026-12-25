@@ -1,6 +1,7 @@
 package com.mycorrhizal.crm.network
 
 import com.mycorrhizal.crm.model.network.ErrorReason
+import com.mycorrhizal.crm.model.network.UserDirectoryEntry
 import java.io.IOException
 import java.net.ConnectException
 import java.net.SocketTimeoutException
@@ -55,6 +56,9 @@ sealed class ApiError(message: String, cause: Throwable? = null) : Exception(mes
 
             is ArchivedProfile -> "This profile is a read-only archive — switch to your server to make changes"
 
+            is AccountDeletionRequiresPromotion ->
+                "You are the only admin; choose another user to promote to admin before deleting your account"
+
             is Unknown -> "Something went wrong"
         }
 
@@ -103,6 +107,14 @@ sealed class ApiError(message: String, cause: Throwable? = null) : Exception(mes
             "Archived profile is read-only",
             cause
         )
+
+    /**
+     * DELETE /account's 409 (ADR 0020, issue #3898): the caller is the only admin and other users
+     * exist, so one of [candidates] must be promoted before the retry.
+     */
+    class AccountDeletionRequiresPromotion(val candidates: List<UserDirectoryEntry>) :
+        ApiError("Choose another user to promote to admin before deleting your account")
+
     class Unknown(cause: Throwable) : ApiError("Unknown error", cause)
 }
 

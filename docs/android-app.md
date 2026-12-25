@@ -358,7 +358,7 @@ The navigation drawer (and, at Medium/Expanded widths, the rail) is built from o
   route lives in one of the groups behind it.
 - **Unassigned notes** lists only notes that have no contact, so it is named for that set; **New note** creates one.
 - **Settings** is a short index of groups, each a sub-screen: **Account** (Your contact, session, Servers, Change password,
-  Two-factor authentication, Passkeys, Active sessions, CardDAV/CalDAV password, API tokens), **Appearance** (language, date format, theme), **Privacy &
+  Two-factor authentication, Passkeys, Active sessions, CardDAV/CalDAV password, API tokens, Delete account), **Appearance** (language, date format, theme), **Privacy &
   security** (App lock, Block screenshots), **Contacts & fields**, **Tracking & notifications**, **Integrations**,
   **Administration** (admin accounts only), **About**, and **Log out**. **App lock** is one switch: turning it on
   also enrols biometric sign-in on servers that support it, and turning it off revokes that enrolment on the
@@ -376,6 +376,12 @@ The navigation drawer (and, at Medium/Expanded widths, the rail) is built from o
   revoked under **Settings → Privacy & security → Enrolled devices**
   ([#4021](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4021)). API-token sign-ins and the on-device server
   do not show the row.
+- **Settings → Account → Delete account** permanently deletes the signed-in account and all its data on a remote
+  server (ADR 0020). It re-proves the current password and, when two-factor authentication is enabled, a live code;
+  an account with two-factor asks for a fresh code after the sole-admin promotion step because the server consumed
+  the first one. The only admin on a server with other accounts must choose someone to promote first. Success
+  clears the local session and stored biometric sign-in grant like Settings → Log out. API-token sign-ins (which
+  the server refuses) and the on-device server do not show the row (local profiles are removed under Servers). Switching to another server profile closes an open confirmation.
 - **Settings → Account → Your contact** shows the contact marked as you (the one with the **You** badge on its
   contact page) and opens that contact when tapped; **Clear** removes the mark. With nothing marked it shows
   **Not set** and points to the contact page's **This is me** action, which stays the place to choose a contact.

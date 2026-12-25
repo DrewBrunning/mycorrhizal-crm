@@ -805,6 +805,14 @@ class ErrorTextTest {
             render(ApiError.PreconditionFailed("x"))
         )
     }
+
+    @Test
+    fun `an account deletion needing a promotion renders the translated reason`() {
+        assertEquals(
+            "You are the only admin; choose another user to promote to admin before deleting your account",
+            render(ApiError.AccountDeletionRequiresPromotion(emptyList()))
+        )
+    }
 }
 
 /** The same translation under the German qualifier (the app's de locale). */

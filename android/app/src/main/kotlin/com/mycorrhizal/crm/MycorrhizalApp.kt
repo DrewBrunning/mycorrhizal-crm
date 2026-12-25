@@ -160,6 +160,7 @@ import com.mycorrhizal.crm.feature.settings.ContactsFieldsSettingsScreen
 import com.mycorrhizal.crm.feature.settings.CustomExportScreen
 import com.mycorrhizal.crm.feature.settings.CustomLinkActionsScreen
 import com.mycorrhizal.crm.feature.settings.DataScreen
+import com.mycorrhizal.crm.feature.settings.DeleteAccountScreen
 import com.mycorrhizal.crm.feature.settings.DeviceGrantsScreen
 import com.mycorrhizal.crm.feature.settings.FieldDefinitionFormScreen
 import com.mycorrhizal.crm.feature.settings.FieldDefinitionsScreen
@@ -2123,7 +2124,16 @@ private fun AppNavGraph(
                 // Issue #3896: the account's active server-side sessions.
                 onSessions = { navController.navigate(SettingsRoutes.SESSIONS) },
                 // Issue #3354: read-only MCP assistant activity.
-                onAssistantActivity = { navController.navigate("assistant-activity") }
+                onAssistantActivity = { navController.navigate("assistant-activity") },
+                // Issue #3898: self-service account deletion (remote servers only).
+                onDeleteAccount = { navController.navigate(SettingsRoutes.DELETE_ACCOUNT) }
+            )
+        }
+        // Issue #3898: delete the signed-in account; success clears the session like Log out.
+        composable(SettingsRoutes.DELETE_ACCOUNT) {
+            DeleteAccountScreen(
+                onBack = { navController.popBackStack() },
+                onLoggedOut = { navController.popBackStack() }
             )
         }
         // Issue #3896: active sessions; signing out this device follows the Log out path.

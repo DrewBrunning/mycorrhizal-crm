@@ -1,0 +1,1 @@
+- **Delete your account from Android Settings** ([#3898](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3898)): Settings → Account can permanently delete a remote account and all its data after password and two-factor confirmation, asking the sole admin to choose a new admin first; the on-device server keeps local-profile removal under Servers.

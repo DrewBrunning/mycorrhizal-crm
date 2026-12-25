@@ -207,6 +207,15 @@ interface SessionManager :
     suspend fun clearSession(keepServerUrl: Boolean = true, retainOutbox: Boolean = false)
 
     /**
+     * The explicit sign-out after the server deleted the account of [profileId] (issue #3898).
+     * Clears only if that profile is still active once the session lock is held, so a switch or a
+     * profile removal in progress cannot make it end another server's session. Returns whether it
+     * cleared. No [SessionTeardown] runs: the server removed the account's sessions and devices
+     * with it. Like [clearSession], it cannot be cancelled part-way.
+     */
+    suspend fun clearDeletedAccountSession(profileId: String?): Boolean
+
+    /**
      * True while [clearSession] is actively running its authenticated
      * [SessionTeardown] step (issue #957). [SessionExpiryWiring] checks this
      * before attempting a device-grant refresh: a 401 that the teardown

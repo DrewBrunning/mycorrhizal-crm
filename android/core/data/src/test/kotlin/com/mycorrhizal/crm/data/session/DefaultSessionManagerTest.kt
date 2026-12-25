@@ -60,6 +60,36 @@ class DefaultSessionManagerTest {
     }
 
     @Test
+    fun `clearing a deleted account's session does nothing once another profile is active`() =
+        runTest {
+            val (manager, tokens) = managerPair()
+            manager.setSession("https://a.example", "jwt-a", SessionState())
+            val deleted = manager.activeProfileId()
+            val other = manager.addRemoteProfile("b", "https://b.example")
+            manager.saveProfileToken(other.id, "jwt-b")
+            manager.switchProfile(other.id)
+
+            assertFalse(manager.clearDeletedAccountSession(deleted))
+
+            assertEquals("jwt-b", manager.bearerToken())
+            assertEquals("jwt-b", tokens.tokens[other.id])
+        }
+
+    @Test
+    fun `clearing a deleted account's session signs it out without a teardown`() = runTest {
+        var teardowns = 0
+        val tokens = FakeTokenStorage()
+        val manager = manager(tokenStorage = tokens, teardown = { teardowns++ })
+        manager.setSession("https://a.example", "jwt-a", SessionState())
+
+        assertTrue(manager.clearDeletedAccountSession(manager.activeProfileId()))
+
+        assertNull(manager.bearerToken())
+        assertTrue(tokens.tokens.isEmpty())
+        assertEquals(0, teardowns)
+    }
+
+    @Test
     fun `bearerToken is empty before init`() {
         val (manager, _) = managerPair()
         assertNull(manager.bearerToken())

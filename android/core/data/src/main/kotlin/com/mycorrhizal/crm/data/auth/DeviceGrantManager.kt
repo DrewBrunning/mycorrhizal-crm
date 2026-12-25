@@ -67,6 +67,20 @@ class DeviceGrantManager @Inject constructor(
         settings.setBiometricEnrollmentStatus(BiometricEnrollmentStatus.UNASKED)
     }
 
+    /**
+     * Issue #3898: after a successful self-service account deletion the local
+     * grant now belongs to no account and must not be offered at login. Local
+     * clear only — the deleted account's server row went with the cascade.
+     */
+    override suspend fun clearStoredGrantAfterAccountDeletion(profileId: String) {
+        if (storage.loadToken(profileId) == null) return
+        storage.clear(profileId)
+        // The status is for the profile in use; leave it if that is another one by now.
+        if (profileId == activeProfileId()) {
+            settings.setBiometricEnrollmentStatus(BiometricEnrollmentStatus.UNASKED)
+        }
+    }
+
     fun enrollmentStatus(): Flow<BiometricEnrollmentStatus> = settings.biometricEnrollmentStatus()
 
     /**

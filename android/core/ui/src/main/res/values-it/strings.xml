@@ -4384,4 +4384,15 @@
     <string name="settings_self_contact_clear_success">Contatto rimosso.</string>
     <string name="settings_self_contact_none">Non impostato</string>
     <string name="settings_self_contact_hint">Apri un contatto e scegli «Questo sono io».</string>
+
+    <!-- Settings: delete account (issue #3898) -->
+    <string name="settings_delete_account_title">Elimina account</string>
+    <string name="settings_delete_account_description">Elimina definitivamente il tuo account e tutti i tuoi dati: contatti, attività, note, promemoria, tutto. Questa azione non può essere annullata.</string>
+    <string name="settings_delete_account_current_password_label">Password attuale</string>
+    <string name="settings_delete_account_totp_code_label">Codice di verifica</string>
+    <string name="settings_delete_account_totp_code_help">Codice a 6 cifre dalla tua app di autenticazione.</string>
+    <string name="settings_delete_account_totp_code_again">Il tuo ultimo codice è già stato utilizzato. Inserisci un nuovo codice dalla tua app di autenticazione.</string>
+    <string name="settings_delete_account_promotion_notice">Sei l\'unico amministratore di questa istanza e esistono ancora altri account. Scegli chi diventerà il nuovo amministratore prima che il tuo account possa essere eliminato.</string>
+    <string name="settings_delete_account_promote_user_label">Promuovi ad amministratore</string>
+    <string name="settings_delete_account_confirm_button">Elimina definitivamente il mio account</string>
 </resources>

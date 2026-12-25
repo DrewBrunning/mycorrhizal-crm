@@ -6,6 +6,9 @@ import java.util.concurrent.TimeUnit
 import okhttp3.Interceptor
 import okhttp3.Response
 
+/** Marks a request OkHttp must never replay automatically, even though its method is idempotent. */
+internal object AccountDeletionRequestTag
+
 /**
  * Retries idempotent requests (GET/HEAD/PUT/DELETE) on network errors and
  * 5xx responses with exponential backoff. Non-idempotent requests (POST) are
@@ -14,9 +17,11 @@ import okhttp3.Response
  *
  * A request carrying `If-Match` is never retried: a write that committed and then
  * lost its response would be replayed with a stale precondition and surface as a
- * 412 conflict on the user's own write. A cancelled call and an interrupted
- * thread stop immediately, and 429 is never retried (it is not a 5xx; the caller
- * decides how to back off).
+ * 412 conflict on the user's own write. The account deletion (issue #3898) is
+ * tagged [AccountDeletionRequestTag] and never retried either: a replay after a
+ * committed delete would answer 401, and with 2FA the first code is already used
+ * up. A cancelled call and an interrupted thread stop immediately, and 429 is
+ * never retried (it is not a 5xx; the caller decides how to back off).
  */
 class RetryInterceptor(private val maxRetries: Int = 3, private val baseDelayMs: Long = 500) :
     Interceptor {
@@ -26,7 +31,8 @@ class RetryInterceptor(private val maxRetries: Int = 3, private val baseDelayMs:
         while (true) {
             val request = chain.request()
             val idempotent = request.method in IDEMPOTENT_METHODS &&
-                request.header("If-Match") == null
+                request.header("If-Match") == null &&
+                request.tag(AccountDeletionRequestTag::class.java) == null
 
             try {
                 val response = chain.proceed(request)

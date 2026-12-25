@@ -165,6 +165,13 @@ interface DeviceGrantRepository {
      */
     suspend fun clearIfOwnedByOtherUser(currentUserId: Int)
 
+    /**
+     * Issue #3898: the signed-in account was deleted. Logging out keeps the
+     * biometric grant, so remove the local copy here; the server row died with
+     * the account. The next account may be offered enrollment again.
+     */
+    suspend fun clearStoredGrantAfterAccountDeletion(profileId: String)
+
     /** POST /api/v1/auth/device/grants/revoke-all — the lost-phone path. */
     suspend fun revokeAllDeviceGrants(): Result<Unit>
 

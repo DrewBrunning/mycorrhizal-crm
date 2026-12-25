@@ -130,6 +130,17 @@ class ServerFeatureEndpointFloorTest {
         )
     }
 
+    @Test
+    fun `the delete-account endpoint is allowed on every supported server`() {
+        // Issue #3898: only the Android call is new, so there is no floor to gate it on.
+        val key = "DELETE /account"
+        assertTrue("ApiClient does not call $key", key in current)
+        assertEquals(
+            "ALLOW exists since v1.0.0 (ADR 0020, #972), the supported server floor",
+            classified[key]
+        )
+    }
+
     // --- the scanner itself, on synthetic source ---------------------------------------------
 
     @Test
