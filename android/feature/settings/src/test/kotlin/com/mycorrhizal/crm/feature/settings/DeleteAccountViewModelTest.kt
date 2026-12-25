@@ -655,4 +655,303 @@ class DeleteAccountViewModelTest {
         delete(vm)
         assertDeletedAndSignedOut(vm, server)
     }
+
+    // --- Password-less accounts (issues #4028/#4051) --------------------------------------------
+
+    private fun TestScope.passwordlessOpened(server: FakeAccountServer): DeleteAccountViewModel =
+        opened(server)
+
+    @Test
+    fun `a password-less account is detected and offers no password deletion`() = test {
+        val server = FakeAccountServer(passwordless = true, providerName = "Pocket ID")
+        val vm = passwordlessOpened(server)
+
+        assertTrue(vm.state.passwordless)
+        assertEquals("Pocket ID", vm.state.providerName)
+        assertFalse(vm.state.reauthConfirmed)
+        assertEquals(listOf("status"), server.calls)
+
+        delete(vm, password = "")
+
+        assertEquals(emptyList<Request>(), server.requests)
+        assertStillSignedIn(vm, server)
+    }
+
+    @Test
+    fun `provider sign-in starts a fresh reauth and exposes only the URL once`() = test {
+        val server = FakeAccountServer(passwordless = true)
+        val vm = passwordlessOpened(server)
+
+        vm.startReauth()
+        advanceUntilIdle()
+
+        assertEquals(1, server.reauth.startCount)
+        assertTrue(vm.state.reauthAwaiting)
+        assertEquals(FakeOidcReauthRepository.AUTHORIZATION_URL, vm.state.reauthUrl)
+
+        // A second tap while the browser round trip is pending starts nothing.
+        vm.startReauth()
+        advanceUntilIdle()
+        assertEquals(1, server.reauth.startCount)
+
+        vm.onReauthUrlShown()
+        assertNull(vm.state.reauthUrl)
+    }
+
+    @Test
+    fun `a failed reauth start shows the error and can be tried again`() = test {
+        val server = FakeAccountServer(passwordless = true)
+        val vm = passwordlessOpened(server)
+        server.reauth.startResult = Result.failure(FakeAccountServer.noConnection())
+
+        vm.startReauth()
+        advanceUntilIdle()
+
+        assertTrue(vm.state.error is ApiError.Network)
+        assertNull(vm.state.reauthUrl)
+        assertFalse(vm.state.reauthAwaiting)
+
+        server.reauth.startResult = Result.success(FakeOidcReauthRepository.AUTHORIZATION_URL)
+        vm.startReauth()
+        advanceUntilIdle()
+        assertNull(vm.state.error)
+        assertEquals(FakeOidcReauthRepository.AUTHORIZATION_URL, vm.state.reauthUrl)
+    }
+
+    @Test
+    fun `a confirmed reauth sends the proof and verifier with no password`() = test {
+        val server = FakeAccountServer(passwordless = true)
+        val vm = passwordlessOpened(server)
+        delete(vm, password = "")
+        assertEquals("without a proof nothing is sent", emptyList<Request>(), server.requests)
+
+        server.reauth.confirm()
+        advanceUntilIdle()
+        assertTrue(vm.state.reauthConfirmed)
+        assertFalse(vm.state.reauthAwaiting)
+
+        delete(vm, password = "typed-but-ignored")
+
+        assertEquals(
+            listOf(
+                Request(
+                    password = null,
+                    code = null,
+                    promoteUserId = null,
+                    proof = FakeOidcReauthRepository.PROOF,
+                    verifier = FakeOidcReauthRepository.VERIFIER
+                )
+            ),
+            server.requests
+        )
+        assertDeletedAndSignedOut(vm, server)
+        assertTrue("proof cleared locally", server.reauth.clearedProfiles.contains("profile-a"))
+    }
+
+    @Test
+    fun `a stored proof from before a process death is restored on open`() = test {
+        val server = FakeAccountServer(passwordless = true)
+        server.reauth.confirm()
+
+        val vm = passwordlessOpened(server)
+
+        assertTrue(vm.state.reauthConfirmed)
+        delete(vm, password = "")
+        assertDeletedAndSignedOut(vm, server)
+    }
+
+    @Test
+    fun `a failed provider return asks to sign in again and sends nothing`() = test {
+        val server = FakeAccountServer(passwordless = true)
+        val vm = passwordlessOpened(server)
+
+        server.reauth.fail()
+        advanceUntilIdle()
+
+        assertFalse(vm.state.reauthConfirmed)
+        assertEquals(ReauthNotice.Failed, vm.state.reauthNotice)
+        delete(vm, password = "")
+        assertEquals(emptyList<Request>(), server.requests)
+
+        vm.startReauth()
+        advanceUntilIdle()
+        assertNull("the new attempt clears the old message", vm.state.reauthNotice)
+    }
+
+    @Test
+    fun `a 400 oidc_reauth_proof drops the proof and asks to sign in again`() = test {
+        val server = FakeAccountServer(passwordless = true).apply {
+            reauthCode = "changed-on-server"
+        }
+        val vm = passwordlessOpened(server)
+        server.reauth.confirm()
+        advanceUntilIdle()
+
+        delete(vm, password = "")
+
+        assertEquals(1, server.reauth.invalidateCount)
+        assertFalse(vm.state.reauthConfirmed)
+        assertEquals(ReauthNotice.Expired, vm.state.reauthNotice)
+        assertNull(vm.state.error)
+        assertStillSignedIn(vm, server)
+
+        // Without a fresh proof the next tap sends nothing.
+        delete(vm, password = "")
+        assertEquals(1, server.requests.size)
+
+        server.reauth.confirm(proof = "changed-on-server")
+        advanceUntilIdle()
+        delete(vm, password = "")
+        assertDeletedAndSignedOut(vm, server)
+    }
+
+    @Test
+    fun `a password-less account still needs TOTP and a promoted admin, keeping the proof`() =
+        test {
+            val server = FakeAccountServer(
+                authenticatorApp = true,
+                soleAdminOver = listOf(robin, alex),
+                passwordless = true
+            )
+            val vm = passwordlessOpened(server)
+            server.reauth.confirm()
+            advanceUntilIdle()
+
+            vm.delete("", CODE)
+            advanceUntilIdle()
+            assertEquals(listOf(robin, alex), vm.state.candidates)
+            assertEquals("the 409 keeps the proof for the retry", 1, server.requests.size)
+            assertTrue(vm.state.reauthConfirmed)
+
+            vm.chooseNewAdmin(alex.id)
+            advanceUntilIdle()
+            vm.delete("", "000000")
+            advanceUntilIdle()
+            assertReason(ErrorReasonCode.AUTH_TWO_FACTOR_CODE_INVALID, vm)
+            assertTrue("a wrong code must not spend the proof", vm.state.reauthConfirmed)
+
+            vm.delete("", NEXT_CODE)
+            advanceUntilIdle()
+
+            assertEquals(
+                Request(
+                    password = null,
+                    code = NEXT_CODE,
+                    promoteUserId = alex.id,
+                    proof = FakeOidcReauthRepository.PROOF,
+                    verifier = FakeOidcReauthRepository.VERIFIER
+                ),
+                server.requests.last()
+            )
+            assertDeletedAndSignedOut(vm, server)
+        }
+
+    @Test
+    fun `an older server without has_password keeps the password flow`() = test {
+        val server = FakeAccountServer().apply {
+            currentUser = com.mycorrhizal.crm.model.network.UserProfile(
+                id = 7,
+                hasPassword = null
+            )
+        }
+        val vm = opened(server)
+
+        assertFalse(vm.state.passwordless)
+        delete(vm)
+        assertDeletedAndSignedOut(vm, server)
+    }
+
+    @Test
+    fun `a failed profile read keeps the password flow`() = test {
+        val server = FakeAccountServer().apply {
+            currentUserError = FakeAccountServer.noConnection()
+        }
+        val vm = opened(server)
+
+        assertFalse("still loading", vm.state.isLoading)
+        assertFalse(vm.state.passwordless)
+        assertFalse(vm.state.statusFailed)
+        delete(vm)
+        assertDeletedAndSignedOut(vm, server)
+    }
+
+    @Test
+    fun `a missing or failed provider name falls back to SSO`() = test {
+        listOf(
+            FakeAccountServer(passwordless = true, providerName = "  "),
+            FakeAccountServer(passwordless = true).apply {
+                authConfigError = FakeAccountServer.noConnection()
+            }
+        ).forEach { server ->
+            val vm = passwordlessOpened(server)
+            assertEquals("SSO", vm.state.providerName)
+        }
+    }
+
+    @Test
+    fun `the proof, verifier and password never enter the state`() = test {
+        val server = FakeAccountServer(passwordless = true)
+        val vm = passwordlessOpened(server)
+        val states = mutableListOf<String>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            vm.uiState.collect { states += it.toString() }
+        }
+
+        vm.startReauth()
+        advanceUntilIdle()
+        vm.onReauthUrlShown()
+        server.reauth.confirm()
+        advanceUntilIdle()
+        delete(vm, password = PASSWORD)
+
+        assertDeletedAndSignedOut(vm, server)
+        assertTrue("states print their content", states.any { "Pocket" in it || "reauth" in it })
+        listOf(
+            PASSWORD,
+            FakeOidcReauthRepository.PROOF,
+            FakeOidcReauthRepository.VERIFIER
+        ).forEach { secret ->
+            assertTrue("$secret is in $states", states.none { secret in it })
+        }
+    }
+
+    @Test
+    fun `a switch while starting the reauth drops the returned URL and clears the old profile`() =
+        test {
+            val server = FakeAccountServer(passwordless = true)
+            val vm = passwordlessOpened(server)
+            val gate = CompletableDeferred<Unit>().also { server.reauth.startGate = it }
+
+            vm.startReauth()
+            advanceUntilIdle()
+            server.switchServer()
+            advanceUntilIdle()
+            gate.complete(Unit)
+            advanceUntilIdle()
+
+            assertTrue(vm.state.accountChanged)
+            assertNull(vm.state.reauthUrl)
+            assertEquals(
+                "cleared on the switch and again when the start returned",
+                2,
+                server.reauth.clearedProfiles.count { it == "profile-a" }
+            )
+        }
+
+    @Test
+    fun `a server switch clears the old profile's reauth and sends nothing`() = test {
+        val server = FakeAccountServer(passwordless = true)
+        val vm = passwordlessOpened(server)
+        server.reauth.confirm()
+        advanceUntilIdle()
+
+        server.switchServer()
+        advanceUntilIdle()
+
+        assertTrue(vm.state.accountChanged)
+        assertFalse(vm.state.reauthConfirmed)
+        assertTrue(server.reauth.clearedProfiles.contains("profile-a"))
+        delete(vm, password = "")
+        assertEquals(emptyList<Request>(), server.requests)
+    }
 }

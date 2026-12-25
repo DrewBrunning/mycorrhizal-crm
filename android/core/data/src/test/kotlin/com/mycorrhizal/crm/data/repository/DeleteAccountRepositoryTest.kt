@@ -67,7 +67,7 @@ class DeleteAccountRepositoryTest {
         var whileWaiting: suspend () -> Unit = {}
 
         fun answer(result: Result<Unit>) {
-            coEvery { apiClient.deleteAccount(any(), any(), any()) } coAnswers {
+            coEvery { apiClient.deleteAccount(any(), any(), any(), any(), any()) } coAnswers {
                 requests += args.take(ARGUMENTS)
                 whileWaiting()
                 result
@@ -82,18 +82,40 @@ class DeleteAccountRepositoryTest {
         runTest {
             val h = Harness().apply { answer(Result.success(Unit)) }
 
-            assertTrue(h.repository.deleteAccount(" fake pass ", null, null).isSuccess)
+            assertTrue(h.repository.deleteAccount(" fake pass ", null, null, null, null).isSuccess)
 
-            assertEquals(listOf(listOf(" fake pass ", null, null)), h.requests)
+            assertEquals(listOf(listOf(" fake pass ", null, null, null, null)), h.requests)
         }
 
     @Test
     fun `the code is trimmed, as for every other code, and the choice is passed on`() = runTest {
         val h = Harness().apply { answer(Result.success(Unit)) }
 
-        assertTrue(h.repository.deleteAccount("fake-password", " 123456 ", 7L).isSuccess)
+        assertTrue(
+            h.repository.deleteAccount("fake-password", " 123456 ", 7L, null, null).isSuccess
+        )
 
-        assertEquals(listOf(listOf("fake-password", "123456", 7L)), h.requests)
+        assertEquals(listOf(listOf("fake-password", "123456", 7L, null, null)), h.requests)
+    }
+
+    @Test
+    fun `a password-less deletion forwards the proof and verifier with no password`() = runTest {
+        val h = Harness().apply { answer(Result.success(Unit)) }
+
+        assertTrue(
+            h.repository.deleteAccount(
+                currentPassword = null,
+                totpCode = null,
+                promoteUserId = null,
+                oidcReauthProof = " reauth-proof ",
+                oidcReauthCodeVerifier = "verifier-1"
+            ).isSuccess
+        )
+
+        assertEquals(
+            listOf(listOf(null, null, null, " reauth-proof ", "verifier-1")),
+            h.requests
+        )
     }
 
     @Test
@@ -101,7 +123,7 @@ class DeleteAccountRepositoryTest {
         val h = Harness().apply { answer(Result.success(Unit)) }
         h.signIn()
 
-        h.repository.deleteAccount("fake-password", null, null).getOrThrow()
+        h.repository.deleteAccount("fake-password", null, null, null, null).getOrThrow()
         h.repository.logout()
 
         assertNull(h.session.bearerToken())
@@ -134,7 +156,7 @@ class DeleteAccountRepositoryTest {
             h.signIn()
             val savedBefore = h.savedProfiles
 
-            val result = h.repository.deleteAccount("fake-password", null, null)
+            val result = h.repository.deleteAccount("fake-password", null, null, null, null)
 
             assertEquals("not sent for $failure", 1, h.requests.size)
             assertSame("the error, unchanged", failure, result.exceptionOrNull())
@@ -150,7 +172,8 @@ class DeleteAccountRepositoryTest {
     fun `any other exception arrives as an ApiError`() = runTest {
         val h = Harness().apply { answer(Result.failure(UnknownHostException("crm.example.com"))) }
 
-        val error = h.repository.deleteAccount("fake-password", null, null).exceptionOrNull()
+        val error =
+            h.repository.deleteAccount("fake-password", null, null, null, null).exceptionOrNull()
 
         assertTrue("was $error", error is ApiError.Network)
         assertFalse("fake-password" in error!!.stackTraceToString())
@@ -161,7 +184,7 @@ class DeleteAccountRepositoryTest {
         runTest {
             val success = Harness().apply { answer(Result.success(Unit)) }
             success.signIn()
-            success.repository.deleteAccount("fake-password", null, null).getOrThrow()
+            success.repository.deleteAccount("fake-password", null, null, null, null).getOrThrow()
             coVerify(exactly = 1) {
                 success.deviceGrants.clearStoredGrantAfterAccountDeletion(any())
             }
@@ -170,7 +193,9 @@ class DeleteAccountRepositoryTest {
                 answer(Result.failure(ApiError.Client(400, "wrong password")))
             }
             failed.signIn()
-            assertTrue(failed.repository.deleteAccount("fake-password", null, null).isFailure)
+            assertTrue(
+                failed.repository.deleteAccount("fake-password", null, null, null, null).isFailure
+            )
             coVerify(exactly = 0) {
                 failed.deviceGrants.clearStoredGrantAfterAccountDeletion(any())
             }
@@ -185,7 +210,7 @@ class DeleteAccountRepositoryTest {
             val other = h.session.addRemoteProfile("other", "https://other.example.com")
             h.whileWaiting = { h.session.switchProfile(other.id) }
 
-            h.repository.deleteAccount("fake-password", null, null).getOrThrow()
+            h.repository.deleteAccount("fake-password", null, null, null, null).getOrThrow()
 
             assertEquals(other.id, h.session.activeProfileId())
             coVerify(exactly = 1) {
@@ -196,8 +221,8 @@ class DeleteAccountRepositoryTest {
     private companion object {
         const val SERVER = "https://crm.example.com"
 
-        /** password, code, promoted user; a suspend call also carries its continuation. */
-        const val ARGUMENTS = 3
+        /** password, code, promoted user, proof, verifier; a suspend call also carries its continuation. */
+        const val ARGUMENTS = 5
 
         val signedIn = SessionState(
             serverUrl = SERVER,

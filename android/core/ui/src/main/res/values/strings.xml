@@ -4304,6 +4304,11 @@
     <string name="settings_delete_account_promotion_notice">You are the only admin on this instance, and other accounts still exist. Choose who becomes the new admin before your account can be deleted.</string>
     <string name="settings_delete_account_promote_user_label">Promote to admin</string>
     <string name="settings_delete_account_confirm_button">Permanently delete my account</string>
+    <string name="settings_delete_account_reauth_notice">This account signs in with %1$s and has no password. To delete it, sign in again to confirm it is you.</string>
+    <string name="settings_delete_account_reauth_button">Sign in again with %1$s</string>
+    <string name="settings_delete_account_reauth_done">Your identity is confirmed. You can delete your account now. This confirmation expires after 5 minutes.</string>
+    <string name="settings_delete_account_reauth_failed">Your sign-in could not be confirmed. Please try again.</string>
+    <string name="settings_delete_account_reauth_expired">Your confirmation has expired. Sign in again to continue.</string>
 
     <!-- Settings: birthday filter (issue #3899) -->
     <string name="settings_birthday_filter_title">Birthday reminders</string>

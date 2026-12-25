@@ -79,6 +79,21 @@ class OidcLoginCoordinatorTest {
             request = null
             clearCount++
         }
+        override suspend fun saveReauthPending(
+            profileId: String,
+            state: String,
+            codeVerifier: String,
+            sessionBinding: String
+        ) = Unit
+        override suspend fun loadReauthPending(profileId: String) = null
+        override suspend fun saveReauthProof(
+            profileId: String,
+            proof: String,
+            codeVerifier: String,
+            sessionBinding: String
+        ) = Unit
+        override suspend fun loadReauthProof(profileId: String) = null
+        override suspend fun clearReauth(profileId: String) = Unit
         override suspend fun loadLegacy(): OidcPendingRequest? = null
         override suspend fun clearLegacy() = Unit
     }
@@ -220,6 +235,26 @@ class OidcLoginCoordinatorTest {
         val outcome = h.coordinator().onCallback(success(state = "state-a"))
 
         assertEquals(OidcCallbackOutcome.Failed, outcome)
+        coVerify(exactly = 0) { h.auth.completeOidcNativeLogin(any(), any()) }
+    }
+
+    @Test
+    fun `reauth returns are ignored and leave the sign-in pending request alone`() = runTest {
+        val h = Harness()
+        h.withServer()
+        seedPending(h, state = "state-a", verifier = "verifier-a")
+
+        assertEquals(
+            OidcCallbackOutcome.Ignored,
+            h.coordinator().onCallback(OidcReturn.ReauthSuccess("state-a", "proof-1"))
+        )
+        assertEquals(
+            OidcCallbackOutcome.Ignored,
+            h.coordinator().onCallback(OidcReturn.ReauthFailure("state-a", "failed"))
+        )
+
+        requireNotNull(h.pending.request)
+        assertEquals(0, h.pending.clearCount)
         coVerify(exactly = 0) { h.auth.completeOidcNativeLogin(any(), any()) }
     }
 

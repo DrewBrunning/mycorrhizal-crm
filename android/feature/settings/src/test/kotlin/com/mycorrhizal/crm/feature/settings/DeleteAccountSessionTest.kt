@@ -10,6 +10,7 @@ import com.mycorrhizal.crm.domain.repository.AuthRepository
 import com.mycorrhizal.crm.domain.repository.PendingInteractionRepository
 import com.mycorrhizal.crm.domain.repository.SessionState
 import com.mycorrhizal.crm.model.network.TwoFactorStatusResponse
+import com.mycorrhizal.crm.model.network.UserProfile
 import com.mycorrhizal.crm.testing.MainDispatcherRule
 import io.mockk.coEvery
 import io.mockk.mockk
@@ -91,7 +92,9 @@ class DeleteAccountSessionTest {
         private val authRepository = mockk<AuthRepository> {
             coEvery { getTwoFactorStatus() } returns
                 Result.success(TwoFactorStatusResponse(enabled = false))
-            coEvery { deleteAccount(any(), any(), any()) } coAnswers {
+            coEvery { fetchCurrentUser() } returns
+                Result.success(UserProfile(id = 7, hasPassword = true))
+            coEvery { deleteAccount(any(), any(), any(), any(), any()) } coAnswers {
                 deleteGate.await()
                 Result.success(Unit)
             }
@@ -107,7 +110,9 @@ class DeleteAccountSessionTest {
             session.saveProfileToken(other, "jwt-b")
         }
 
-        fun viewModel() = DeleteAccountViewModel(authRepository, session)
+        val reauth = FakeOidcReauthRepository()
+
+        fun viewModel() = DeleteAccountViewModel(authRepository, session, reauth)
     }
 
     private fun test(body: suspend TestScope.(Phone) -> Unit) =

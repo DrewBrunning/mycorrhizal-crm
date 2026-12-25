@@ -4422,6 +4422,11 @@
     <string name="settings_delete_account_promotion_notice">Eres el único administrador de esta instancia y todavía existen otras cuentas. Elige quién será el nuevo administrador antes de poder eliminar tu cuenta.</string>
     <string name="settings_delete_account_promote_user_label">Ascender a administrador</string>
     <string name="settings_delete_account_confirm_button">Eliminar mi cuenta de forma permanente</string>
+    <string name="settings_delete_account_reauth_notice">Esta cuenta inicia sesión con %1$s y no tiene contraseña. Para eliminarla, vuelve a iniciar sesión para confirmar que eres tú.</string>
+    <string name="settings_delete_account_reauth_button">Volver a iniciar sesión con %1$s</string>
+    <string name="settings_delete_account_reauth_done">Tu identidad está confirmada. Ya puedes eliminar tu cuenta. Esta confirmación caduca a los 5 minutos.</string>
+    <string name="settings_delete_account_reauth_failed">No se pudo confirmar tu inicio de sesión. Inténtalo de nuevo.</string>
+    <string name="settings_delete_account_reauth_expired">Tu confirmación ha caducado. Vuelve a iniciar sesión para continuar.</string>
 
     <!-- Settings: birthday filter (issue #3899) -->
     <string name="settings_birthday_filter_title">Recordatorios de cumpleaños</string>

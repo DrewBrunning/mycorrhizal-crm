@@ -18,6 +18,13 @@ class OidcPendingRequestTest {
     }
 
     @Test
+    fun `a reauth pending request uses its own TTL`() {
+        val request = OidcReauthPendingRequest("state", "verifier", "binding", created)
+        assertFalse(request.isExpired(created + OIDC_REAUTH_PENDING_TTL_MILLIS))
+        assertTrue(request.isExpired(created + OIDC_REAUTH_PENDING_TTL_MILLIS + 1))
+    }
+
+    @Test
     fun `a request past the TTL is expired`() {
         val request = OidcPendingRequest("state", "verifier", created)
         assertTrue(request.isExpired(created + OIDC_PENDING_REQUEST_TTL_MILLIS + 1))
