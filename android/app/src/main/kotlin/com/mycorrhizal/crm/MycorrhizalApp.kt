@@ -711,6 +711,12 @@ private fun MainScaffold(
         }
     }
 
+    // Issue #4031: screens saved under the previous server profile must not come back.
+    val activeProfile = hiltViewModel<ActiveProfileViewModel>()
+    LaunchedEffect(activeProfile) {
+        navController.discardSavedStacksOnProfileSwitch(activeProfile.profileIds)
+    }
+
     // The status bar is owned by MycorrhizalApp (issue #202), not this
     // scaffold, so the unauthenticated tree gets it too. Its documented
     // behaviour is unchanged for this tree:
