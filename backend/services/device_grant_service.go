@@ -64,3 +64,57 @@ func RevokeAllDeviceGrants(db *gorm.DB, userID uint) (int64, error) {
 		Update("revoked_at", Now())
 	return result.RowsAffected, result.Error
 }
+
+// RevokeDeviceGrants revokes the named grants of userID together with every
+// live session linked to one of them, except keepSessionID (issue #4021): a
+// revoked device must not keep working on a session the grant minted. The
+// caller's own session is kept so that turning biometric sign-in off does not
+// also sign that device out. Call it inside a transaction. It returns how many
+// grants were newly revoked.
+func RevokeDeviceGrants(tx *gorm.DB, userID uint, grantIDs []uint, keepSessionID string) (int64, error) {
+	if len(grantIDs) == 0 {
+		return 0, nil
+	}
+	now := Now()
+	grants := tx.Model(&models.DeviceGrant{}).
+		Where("user_id = ? AND id IN ? AND revoked_at IS NULL", userID, grantIDs).
+		Update("revoked_at", now)
+	if grants.Error != nil {
+		return 0, grants.Error
+	}
+	if err := tx.Model(&models.Session{}).
+		Where("user_id = ? AND device_grant_id IN ? AND id <> ? AND revoked_at IS NULL", userID, grantIDs, keepSessionID).
+		Update("revoked_at", now).Error; err != nil {
+		return 0, err
+	}
+	return grants.RowsAffected, nil
+}
+
+// ActiveDeviceGrantIDs lists userID's unrevoked grants, leaving out exceptID
+// when it is set.
+func ActiveDeviceGrantIDs(db *gorm.DB, userID uint, exceptID *uint) ([]uint, error) {
+	query := db.Model(&models.DeviceGrant{}).Where("user_id = ? AND revoked_at IS NULL", userID)
+	if exceptID != nil {
+		query = query.Where("id <> ?", *exceptID)
+	}
+	var ids []uint
+	if err := query.Pluck("id", &ids).Error; err != nil {
+		return nil, err
+	}
+	return ids, nil
+}
+
+// LinkSessionDeviceGrant records that sessionID's device holds the grant whose
+// plaintext is token (issue #4021). The grant must belong to userID and be
+// unrevoked, and the session must be userID's live session; otherwise it
+// returns gorm.ErrRecordNotFound and changes nothing.
+func LinkSessionDeviceGrant(db *gorm.DB, userID uint, sessionID, token string) error {
+	return db.Transaction(func(tx *gorm.DB) error {
+		var grant models.DeviceGrant
+		if err := tx.Where("token_hash = ? AND user_id = ? AND revoked_at IS NULL", HashDeviceGrantToken(token), userID).
+			First(&grant).Error; err != nil {
+			return err
+		}
+		return SetSessionDeviceGrant(tx, userID, sessionID, grant.ID)
+	})
+}

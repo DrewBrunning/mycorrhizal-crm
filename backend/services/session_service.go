@@ -33,6 +33,10 @@ var sessionPurgeMinInterval = JobCatchupWindow(6 * time.Hour)
 // ceiling (created_at + JWT_EXPIRY_HOURS) — the same window the token's own
 // `exp` carries — so a row can never outlive the token that points at it.
 func CreateSession(db *gorm.DB, userID uint, cfg *config.Config, userAgent, ip string) (string, error) {
+	return createSession(db, userID, cfg, userAgent, ip, nil)
+}
+
+func createSession(db *gorm.DB, userID uint, cfg *config.Config, userAgent, ip string, deviceGrantID *uint) (string, error) {
 	raw := make([]byte, sessionIDBytes)
 	if _, err := rand.Read(raw); err != nil {
 		return "", err // # pragma: no cover — crypto/rand only fails on catastrophic OS entropy exhaustion
@@ -48,6 +52,8 @@ func CreateSession(db *gorm.DB, userID uint, cfg *config.Config, userAgent, ip s
 		ExpiresAt:  now.Add(time.Duration(cfg.JWTExpiryHours) * time.Hour),
 		UserAgent:  truncate(userAgent, 512),
 		IP:         truncate(ip, 64),
+
+		DeviceGrantID: deviceGrantID,
 	}
 	if err := db.Create(&session).Error; err != nil {
 		return "", err
@@ -66,6 +72,127 @@ func IssueSession(db *gorm.DB, user models.User, cfg *config.Config, userAgent, 
 		return "", err
 	}
 	return GenerateToken(user, cfg, sid)
+}
+
+// IssueDeviceGrantSession is IssueSession for a device-grant exchange: the
+// session is linked to the grant (issue #4021). The grant is re-checked in the
+// same transaction that writes the session, so a concurrent revocation cannot
+// leave a live session behind; a revoked grant returns gorm.ErrRecordNotFound.
+func IssueDeviceGrantSession(db *gorm.DB, user models.User, grantID uint, cfg *config.Config, userAgent, ip string) (string, error) {
+	var sid string
+	err := db.Transaction(func(tx *gorm.DB) error {
+		var grant models.DeviceGrant
+		if err := tx.Where("id = ? AND user_id = ? AND revoked_at IS NULL", grantID, user.ID).First(&grant).Error; err != nil {
+			return err // # pragma: no cover — revoked between the caller's lookup and this transaction
+		}
+		if err := tx.Model(&grant).Update("last_used_at", Now()).Error; err != nil {
+			return err
+		}
+		var err error
+		sid, err = createSession(tx, user.ID, cfg, userAgent, ip, &grant.ID)
+		return err
+	})
+	if err != nil {
+		return "", err
+	}
+	return GenerateToken(user, cfg, sid)
+}
+
+// SetSessionDeviceGrant links userID's live session to a grant. It returns
+// gorm.ErrRecordNotFound when there is no such session.
+func SetSessionDeviceGrant(db *gorm.DB, userID uint, sessionID string, grantID uint) error {
+	result := db.Model(&models.Session{}).
+		Where("id = ? AND user_id = ? AND revoked_at IS NULL", sessionID, userID).
+		Update("device_grant_id", grantID)
+	if result.Error != nil {
+		return result.Error // # pragma: no cover — needs a failing store
+	}
+	if result.RowsAffected == 0 {
+		return gorm.ErrRecordNotFound
+	}
+	return nil
+}
+
+// sessionDeviceGrantID is the grant linked to userID's session, or nil when the
+// session is unlinked or unknown (an API-token caller has no session).
+func sessionDeviceGrantID(db *gorm.DB, userID uint, sessionID string) (*uint, error) {
+	var sessions []models.Session
+	if err := db.Where("id = ? AND user_id = ?", sessionID, userID).Limit(1).Find(&sessions).Error; err != nil {
+		return nil, err // # pragma: no cover — needs a failing store
+	}
+	if len(sessions) == 0 {
+		return nil, nil
+	}
+	return sessions[0].DeviceGrantID, nil
+}
+
+// RevokeSessionAndDeviceGrant ends one of the user's sessions from the session
+// management surface and, in the same transaction, the device grant linked to
+// it, so that device cannot sign back in with biometrics (issue #4021). When
+// the target is a different session of the same device as the caller, the grant
+// is kept: it belongs to the device in the user's hand. Logout does not use
+// this — ADR 0014 keeps the grant after an explicit logout.
+//
+// It returns the ids of the grants it revoked, for the audit trail.
+func RevokeSessionAndDeviceGrant(db *gorm.DB, target models.Session, currentSessionID string) ([]uint, error) {
+	var revoked []uint
+	err := db.Transaction(func(tx *gorm.DB) error {
+		if err := RevokeSession(tx, target.ID); err != nil {
+			return err
+		}
+		if target.DeviceGrantID == nil {
+			return nil
+		}
+		current, err := sessionDeviceGrantID(tx, target.UserID, currentSessionID)
+		if err != nil {
+			return err // # pragma: no cover — needs a failing store
+		}
+		if target.ID != currentSessionID && current != nil && *current == *target.DeviceGrantID {
+			return nil
+		}
+		ids := []uint{*target.DeviceGrantID}
+		count, err := RevokeDeviceGrants(tx, target.UserID, ids, currentSessionID)
+		if count > 0 {
+			revoked = ids
+		}
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	return revoked, nil
+}
+
+// RevokeOtherSessionsAndDeviceGrants ends every session of the user except
+// currentSessionID, and every device grant except the one linked to it, in one
+// transaction (issue #4021). It returns how many sessions were revoked and the
+// ids of the revoked grants.
+func RevokeOtherSessionsAndDeviceGrants(db *gorm.DB, userID uint, currentSessionID string) (int64, []uint, error) {
+	var sessions int64
+	var grantIDs []uint
+	err := db.Transaction(func(tx *gorm.DB) error {
+		result := tx.Model(&models.Session{}).
+			Where("user_id = ? AND revoked_at IS NULL AND id <> ?", userID, currentSessionID).
+			Update("revoked_at", Now())
+		if result.Error != nil {
+			return result.Error
+		}
+		sessions = result.RowsAffected
+		current, err := sessionDeviceGrantID(tx, userID, currentSessionID)
+		if err != nil {
+			return err // # pragma: no cover — needs a failing store
+		}
+		grantIDs, err = ActiveDeviceGrantIDs(tx, userID, current)
+		if err != nil {
+			return err // # pragma: no cover — needs a failing store
+		}
+		_, err = RevokeDeviceGrants(tx, userID, grantIDs, currentSessionID)
+		return err
+	})
+	if err != nil {
+		return 0, nil, err
+	}
+	return sessions, grantIDs, nil
 }
 
 // RevokeSession marks a single session revoked (the per-device logout path).

@@ -14443,6 +14443,51 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /auth/device/grants/link:
+    post:
+      summary: Link the current session to this device's grant
+      operationId: linkDeviceGrant
+      tags:
+        - Device Grants
+      description: >
+        Issue #4021: records that the session making the request belongs to the
+        device holding this grant, so revoking the session also revokes the
+        grant. The app calls it after any interactive login when it already
+        holds a grant; a grant exchange and an enrolment link the session on
+        their own. Requires a session (not an API token). Safe to repeat.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeviceGrantLinkInput"
+      responses:
+        "200":
+          description: Session linked.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+        "400":
+          description: Validation failed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: Not authenticated.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: >
+            The grant is unknown, revoked or belongs to another account, or the
+            caller has no session.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /auth/device/grants/revoke-all:
     post:
       summary: Revoke every standing device grant for the current user
@@ -14451,7 +14496,8 @@ paths:
         - Device Grants
       description: >
         Issue #722: the lost-phone path — end every remembered device at once
-        without knowing which one leaked.
+        without knowing which one leaked. Issue #4021: their linked sessions
+        end with them, except the one making the request.
       responses:
         "200":
           description: Grants revoked.
@@ -14467,7 +14513,10 @@ paths:
       operationId: revokeDeviceGrant
       tags:
         - Device Grants
-      description: Soft-revoke (sets revoked_at). Ownership is scoped to the caller.
+      description: >
+        Soft-revoke (sets revoked_at). Ownership is scoped to the caller. Issue
+        #4021: sessions linked to the grant end with it, except the one making
+        the request.
       parameters:
         - name: id
           in: path
@@ -14857,7 +14906,9 @@ paths:
       description: |
         Issue #866: revokes all of the caller's sessions except the one making
         the request. Server-side revocation is immediate — a revoked session's
-        next request 401s (ASVS 3.3.4).
+        next request 401s (ASVS 3.3.4). Issue #4021: in the same transaction,
+        every device grant is revoked except the one linked to the current
+        session, so the other devices cannot sign back in with biometrics.
       responses:
         "200":
           description: Other sessions revoked.
@@ -14884,9 +14935,13 @@ paths:
       tags:
         - Sessions
       description: |
-        Issue #866: ends a single session by id. Revoking the current session
-        is equivalent to logging out this device. Scoped to the caller — a
-        session id belonging to another account is a 404.
+        Issue #866: ends a single session by id. Scoped to the caller — a
+        session id belonging to another account is a 404. Issue #4021: if the
+        session is linked to a device grant, the grant is revoked in the same
+        transaction, along with any other session linked to it, so that device
+        cannot sign back in with biometrics. The grant is kept when the target
+        is a different session of the caller's own device. Logging out
+        (POST /logout) does not revoke a grant.
       parameters:
         - name: id
           in: path
@@ -18443,6 +18498,7 @@ paths:
         Issue #3301: the operator-side lost/stolen-device response. Ends every
         standing biometric-login grant for the target account. Revoking
         removes the server grant; the device's next exchange fails closed.
+        Issue #4021: sessions linked to the revoked grants end with them.
       responses:
         "200":
           description: Grants revoked.
@@ -18495,7 +18551,8 @@ paths:
         Issue #3301: end one target user's standing device grant. The grant is
         scoped by both id and user_id, so a grant belonging to another account
         is a 404. Revoking removes the server grant; the device's next
-        exchange fails closed.
+        exchange fails closed. Issue #4021: sessions linked to the grant end
+        with it.
       responses:
         "200":
           description: Device grant revoked.
@@ -23643,6 +23700,18 @@ components:
         user_agent: { type: string, description: "User-Agent captured at login; display only." }
         ip: { type: string, description: "Client IP captured at login; display only." }
         current: { type: boolean, description: "True for the session making this request." }
+        device_grant_linked:
+          type: boolean
+          description: >
+            True when the server knows which device grant this session's device
+            holds, so revoking the session also ends biometric sign-in there.
+            False means that device may still be able to sign back in if it has
+            a grant (issue #4021).
+    DeviceGrantLinkInput:
+      type: object
+      required: [device_token]
+      properties:
+        device_token: { type: string, minLength: 32, description: "The plaintext grant the device holds." }
     DeviceGrantInput:
       type: object
       properties:

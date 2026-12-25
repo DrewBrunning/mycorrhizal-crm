@@ -107,7 +107,11 @@ Three candidate designs were evaluated:
    expired-but-valid session resumes after the local biometric gate. The server **revokes every grant**
    on password change/reset and 2FA enable/disable/reset (the same `token_version` bump sites) and on
    account deletion, so a stolen password or a changed 2FA posture cannot keep a passwordless door
-   open, and a revoked device still ends exactly as a 401 always has.
+   open, and a revoked device still ends exactly as a 401 always has. Since issue
+   [#4021](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4021) a session records the grant its
+   device holds (`sessions.device_grant_id`, migration 000111): revoking a session also revokes that
+   grant, so the revoked device cannot resume with biometrics, and revoking a grant ends its linked
+   sessions. Logout is unchanged and keeps the grant.
 
 ## Scope → implementation map
 
@@ -141,6 +145,14 @@ biometrics**, not only as the invisible 401 resume and the app-lock gate:
   remove the device credential. **Turn off biometric sign-in** in Settings, or switching App lock
   off, revokes the grant on the server first (fail-closed) and removes it locally; password
   change/reset, 2FA posture changes and account deletion also revoke it server-side.
+- **Revoking a session from the session list is not a logout** (issue
+  [#4021](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4021)). It revokes the linked grant in
+  the same transaction; "revoke all others" keeps only the current session's grant. A grant exchange
+  and an enrolment link the session themselves. A password, 2FA, passkey or OIDC login on a phone
+  that already holds a grant is linked by `POST /auth/device/grants/link`; until the app calls it
+  ([#4049](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4049)) such a session is unlinked,
+  and `GET /sessions` reports `device_grant_linked: false` so clients can say biometric sign-in may
+  still work.
 - A completed interactive login as a **different account** clears the previous account's local grant
   (the owner is recorded at enrollment) and sets the enrollment preference back to unasked, so the
   next login can offer enrollment for the account actually signed in.

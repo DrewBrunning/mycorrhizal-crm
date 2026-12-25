@@ -822,6 +822,7 @@ func RegisterRoutes(router *gin.Engine, cfg *config.Config, db *gorm.DB, oidcPro
 			if !cfg.IsEmbedded() {
 				protected.GET("/auth/device/grants", controllers.ListDeviceGrants)
 				protected.POST("/auth/device/grants", middleware.ValidateJSONMiddleware(&models.DeviceGrantInput{}), controllers.CreateDeviceGrant)
+				protected.POST("/auth/device/grants/link", middleware.ValidateJSONMiddleware(&models.DeviceGrantLinkInput{}), controllers.LinkDeviceGrant)
 				protected.POST("/auth/device/grants/revoke-all", controllers.RevokeAllDeviceGrants)
 				protected.DELETE("/auth/device/grants/:id", controllers.RevokeDeviceGrant)
 			}

@@ -232,7 +232,9 @@ revocable per-device credential minted after an interactive login (`backend/data
 `clearSession` (`SessionExpiryWiring`), so an expired-but-valid session resumes seamlessly after the
 device's own biometric gate; a *revoked* grant still ends exactly as a 401 always has. The server
 revokes every grant on password change/reset and 2FA enable/disable/reset, so a stolen password or a
-changed 2FA posture cannot keep a passwordless door open. Since issue #1759 enrolment is part of
+changed 2FA posture cannot keep a passwordless door open. Since issue #4021 revoking a session
+also revokes the grant linked to it, and revoking a grant ends its linked sessions; the app links its
+stored grant after other sign-ins in issue #4049. Since issue #1759 enrolment is part of
 the single app-lock switch: switching the lock on enrols where the server offers device grants, and
 switching it off revokes the grant on the server **first** and clears the lock only once that
 succeeded, so an offline or failed revoke leaves the lock on in front of the still-live grant

@@ -1,0 +1,1 @@
+- **Revoking a session now turns off biometric sign-in on that device** ([#4021](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4021)): revoking an enrolled device also signs out its sessions, and the web warns when a session could still sign back in.

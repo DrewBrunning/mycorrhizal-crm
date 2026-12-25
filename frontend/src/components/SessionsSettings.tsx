@@ -17,11 +17,13 @@ import {
 } from '@mui/material';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { getDeviceGrants } from '../api/deviceGrants';
 import { getSessions, revokeOtherSessions, revokeSession, type Session } from '../api/sessions';
 import { useSnackbar } from '../context/SnackbarContext';
 import { formatDateTime as formatLocalDateTime } from '../timeFormat';
 import { getErrorMessageOr } from '../utils/errorHandler';
 import { describeUserAgent } from '../utils/userAgent';
+import ShareConfirmDialog from './ShareConfirmDialog';
 
 // SessionsSettings is the settings-page card for issue #866 (ASVS 3.3.4): the
 // list of this account's active server-side sessions, each revocable, plus a
@@ -53,6 +55,33 @@ export default function SessionsSettings() {
     void refresh();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Issue #4021: the session waiting on the "biometric sign-in may still work"
+  // confirmation.
+  const [unlinked, setUnlinked] = useState<Session | null>(null);
+
+  // Revoking a linked session also ends that device's biometric sign-in. An
+  // unlinked one cannot, so warn first whenever the account has an enrolled
+  // device (or that cannot be checked).
+  const requestRevoke = async (session: Session) => {
+    if (session.current || session.device_grant_linked) {
+      await handleRevoke(session);
+      return;
+    }
+    setBusyId(session.id);
+    let mayHaveGrant = true;
+    try {
+      mayHaveGrant = (await getDeviceGrants()).device_grants.length > 0;
+    } catch {
+      // Unknown: keep the warning.
+    }
+    if (mayHaveGrant) {
+      setUnlinked(session);
+      setBusyId(null);
+      return;
+    }
+    await handleRevoke(session);
+  };
 
   const handleRevoke = async (session: Session) => {
     setBusyId(session.id);
@@ -190,7 +219,7 @@ export default function SessionsSettings() {
                             color="error"
                             disabled={busyId === session.id}
                             aria-label={revokeLabel}
-                            onClick={() => void handleRevoke(session)}
+                            onClick={() => void requestRevoke(session)}
                           >
                             {session.current ? t('sessions.revokeCurrent') : t('sessions.revoke')}
                           </Button>
@@ -220,6 +249,18 @@ export default function SessionsSettings() {
           </Typography>
         )}
       </CardContent>
+      <ShareConfirmDialog
+        open={unlinked !== null}
+        title={t('sessions.unlinkedTitle')}
+        body={t('sessions.unlinkedWarning')}
+        confirmLabel={t('sessions.revoke')}
+        onCancel={() => setUnlinked(null)}
+        onConfirm={() => {
+          const session = unlinked;
+          setUnlinked(null);
+          if (session) void handleRevoke(session);
+        }}
+      />
     </Card>
   );
 }

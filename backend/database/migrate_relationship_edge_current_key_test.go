@@ -86,6 +86,7 @@ func TestMigrationRelationshipEdgeCurrentKey(t *testing.T) {
 	// clean schema inverse.
 	cleanPath := filepath.Join(t.TempDir(), "relationship-edge-current-key-clean.db")
 	require.NoError(t, MigrateUp(cleanPath))
+	require.NoError(t, MigrateDown(cleanPath)) // 000111_session_device_grant
 	require.NoError(t, MigrateDown(cleanPath)) // 000110_self_contact_initialized
 	require.NoError(t, MigrateDown(cleanPath)) // 000109_saved_contact_views
 	require.NoError(t, MigrateDown(cleanPath)) // 000108_link_field_type_gaming_defaults

@@ -17,6 +17,7 @@ func TestMigrationsAddSyncTerminalReasonParams(t *testing.T) {
 	dbPath := filepath.Join(t.TempDir(), "terminal-params.db")
 	require.NoError(t, MigrateUp(dbPath))
 	// Step back to 000103, seed rows as they existed before, then migrate up.
+	require.NoError(t, MigrateDown(dbPath)) // 000111_session_device_grant
 	require.NoError(t, MigrateDown(dbPath)) // 000110_self_contact_initialized
 	require.NoError(t, MigrateDown(dbPath)) // 000109_saved_contact_views
 	require.NoError(t, MigrateDown(dbPath)) // 000108_link_field_type_gaming_defaults
@@ -46,6 +47,7 @@ func TestMigrationsAddSyncTerminalReasonParams(t *testing.T) {
 	assert.Equal(t, "remote-resource-deleted", reason)
 	assert.Empty(t, params)
 	require.NoError(t, db2.Close())
+	require.NoError(t, MigrateDown(dbPath)) // 000111_session_device_grant
 	require.NoError(t, MigrateDown(dbPath)) // 000110_self_contact_initialized
 	require.NoError(t, MigrateDown(dbPath)) // 000109_saved_contact_views
 

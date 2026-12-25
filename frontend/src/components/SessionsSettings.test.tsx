@@ -142,6 +142,7 @@ test('revoking a session calls the API and refetches', async () => {
   const delHandler = vi.fn(() => ({ message: 'Session revoked' }));
   mockFetchByUrl({
     'GET /sessions': getHandler,
+    'GET /auth/device/grants': () => ({ device_grants: [] }),
     'DELETE /sessions/sid-phone': delHandler,
   });
 
@@ -318,6 +319,7 @@ test('renders the empty state when there are no sessions', async () => {
 test('surfaces a snackbar error when revoking fails', async () => {
   mockFetchByUrl({
     'GET /sessions': () => twoSessions,
+    'GET /auth/device/grants': () => ({ device_grants: [] }),
     'DELETE /sessions/sid-phone': () => ({ ok: false, body: { error: 'nope' } }),
   });
 
@@ -352,4 +354,88 @@ test('surfaces a snackbar error when "log out others" fails', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Log out all other devices' }));
 
   expect(await screen.findByRole('alert')).toBeInTheDocument();
+});
+
+// Issue #4021: a session the server has not linked to a device grant may still
+// be able to sign back in with biometrics, so revoking it warns first -- but
+// only when the account has an enrolled device at all.
+const oneGrant = { device_grants: [{ id: 3, label: 'Pixel' }] };
+
+function renderCard() {
+  render(
+    <SnackbarProvider>
+      <SessionsSettings />
+    </SnackbarProvider>,
+  );
+}
+
+async function clickRevokePhone() {
+  await waitFor(() => expect(screen.getByText('Safari 17 on iPhone')).toBeInTheDocument());
+  const phoneRow = screen.getByText('Safari 17 on iPhone').closest('tr') as HTMLElement;
+  fireEvent.click(within(phoneRow).getByRole('button', { name: /^Revoke / }));
+}
+
+test('revoking an unlinked session with enrolled devices warns, then revokes on confirm', async () => {
+  const del = vi.fn(() => ({ message: 'Session revoked' }));
+  mockFetchByUrl({
+    'GET /auth/device/grants': () => oneGrant,
+    'GET /sessions': () => twoSessions,
+    'DELETE /sessions/sid-phone': del,
+  });
+  renderCard();
+  await clickRevokePhone();
+
+  const dialog = await screen.findByRole('dialog');
+  expect(dialog).toHaveTextContent('Biometric sign-in may still work');
+  expect(dialog).toHaveTextContent('Enrolled devices');
+  expect(del).not.toHaveBeenCalled();
+
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Revoke' }));
+  await waitFor(() => expect(del).toHaveBeenCalledTimes(1));
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+});
+
+test('cancelling the warning revokes nothing', async () => {
+  const del = vi.fn(() => ({ message: 'Session revoked' }));
+  mockFetchByUrl({
+    'GET /auth/device/grants': () => oneGrant,
+    'GET /sessions': () => twoSessions,
+    'DELETE /sessions/sid-phone': del,
+  });
+  renderCard();
+  await clickRevokePhone();
+
+  const dialog = await screen.findByRole('dialog');
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  expect(del).not.toHaveBeenCalled();
+});
+
+test('revoking a linked session needs no warning', async () => {
+  const del = vi.fn(() => ({ message: 'Session revoked' }));
+  const grants = vi.fn(() => oneGrant);
+  mockFetchByUrl({
+    'GET /auth/device/grants': grants,
+    'GET /sessions': () => ({
+      sessions: twoSessions.sessions.map((s) => ({ ...s, device_grant_linked: true })),
+    }),
+    'DELETE /sessions/sid-phone': del,
+  });
+  renderCard();
+  await clickRevokePhone();
+
+  await waitFor(() => expect(del).toHaveBeenCalledTimes(1));
+  expect(grants).not.toHaveBeenCalled();
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+});
+
+test('warns when the enrolled devices cannot be checked', async () => {
+  mockFetchByUrl({
+    'GET /auth/device/grants': () => ({ ok: false, body: { error: 'nope' } }),
+    'GET /sessions': () => twoSessions,
+  });
+  renderCard();
+  await clickRevokePhone();
+
+  expect(await screen.findByRole('dialog')).toHaveTextContent('Biometric sign-in may still work');
 });

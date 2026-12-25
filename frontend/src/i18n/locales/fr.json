@@ -2867,7 +2867,7 @@
   },
   "sessions": {
     "title": "Sessions actives",
-    "description": "Appareils actuellement connectés à votre compte. Révoquez ceux que vous ne reconnaissez pas ; une session révoquée cesse de fonctionner immédiatement.",
+    "description": "Appareils actuellement connectés à votre compte. Révoquez ceux que vous ne reconnaissez pas ; une session révoquée cesse de fonctionner immédiatement, et la connexion biométrique de cet appareil est désactivée lorsque le serveur la connaît.",
     "loadError": "Échec du chargement des sessions",
     "revokeSuccess": "Session révoquée",
     "revokeCurrentSuccess": "Déconnecté sur cet appareil",
@@ -2887,7 +2887,9 @@
     "revokeNamed": "Révoquer {{device}}, dernière activité {{lastSeen}}",
     "revokeNamedDuplicate": "Révoquer {{device}}, dernière activité {{lastSeen}} (session {{number}})",
     "revokeOthersButton": "Déconnecter tous les autres appareils",
-    "empty": "Aucune session active"
+    "empty": "Aucune session active",
+    "unlinkedTitle": "Révoquer cette session ?",
+    "unlinkedWarning": "La connexion biométrique peut encore fonctionner sur cet appareil. S'il s'agit d'un téléphone utilisant la connexion biométrique, il peut se reconnecter tant que vous ne l'avez pas aussi révoqué dans Appareils enregistrés."
   },
   "assistantActivity": {
     "title": "Activité de l’assistant",
@@ -2961,7 +2963,7 @@
   },
   "deviceGrants": {
     "title": "Appareils enregistrés",
-    "description": "Appareils enregistrés pour la connexion biométrique. Révoquez ceux que vous ne reconnaissez pas ; l'appareil devra se reconnecter avec un mot de passe.",
+    "description": "Appareils enregistrés pour la connexion biométrique. Révoquez ceux que vous ne reconnaissez pas ; les sessions liées sont déconnectées et l'appareil devra se reconnecter avec un mot de passe.",
     "loadError": "Impossible de charger les appareils enregistrés",
     "empty": "Aucun appareil enregistré",
     "device": "Appareil",
@@ -3035,7 +3037,7 @@
     "deviceGrants": {
       "action": "Appareils enregistrés",
       "title": "Appareils enregistrés de {{username}}",
-      "description": "Appareils enregistrés pour la connexion biométrique. Révoquez tout appareil perdu ou volé ; son prochain échange échouera et il devra se reconnecter avec un mot de passe.",
+      "description": "Appareils enregistrés pour la connexion biométrique. Révoquez tout appareil perdu ou volé ; les sessions liées sont déconnectées, son prochain échange échoue et il devra se connecter avec un mot de passe.",
       "loadError": "Impossible de charger les appareils enregistrés",
       "empty": "Aucun appareil enregistré",
       "device": "Appareil",

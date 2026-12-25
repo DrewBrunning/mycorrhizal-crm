@@ -7,7 +7,6 @@ import (
 	"strconv"
 
 	"mycorrhizal/config"
-	"mycorrhizal/internal/clock"
 	"mycorrhizal/middleware"
 	"mycorrhizal/models"
 	"mycorrhizal/services"
@@ -55,13 +54,12 @@ func ExchangeDeviceGrant(c *gin.Context, cfg *config.Config) {
 		return
 	}
 
-	if err := db.Model(&grant).Update("last_used_at", clock.FromContext(c).Now()).Error; err != nil {
-		apperrors.AbortWithError(c, apperrors.ErrDatabase("update").WithError(err)) // # pragma: no cover — a single-row UPDATE failing after two successful reads needs a failing store
-		return
-	}
-
-	tokenString, err := services.IssueSession(db, user, cfg, c.Request.UserAgent(), c.ClientIP())
+	tokenString, err := services.IssueDeviceGrantSession(db, user, grant.ID, cfg, c.Request.UserAgent(), c.ClientIP())
 	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			apperrors.AbortWithError(c, apperrors.ErrInvalidCredentials()) // # pragma: no cover — revoked between the lookup above and the session write
+			return                                                         // # pragma: no cover — see above
+		}
 		apperrors.AbortWithError(c, apperrors.ErrInternal("Could not generate token").WithError(err))
 		return
 	}
@@ -155,7 +153,22 @@ func CreateDeviceGrant(c *gin.Context) {
 		}
 	}
 
-	grant, plaintext, err := services.CreateDeviceGrant(db, userID, input.Label)
+	// Issue #4021: the enrolling session's device now holds this grant, so link
+	// the two. An API-token caller has no session to link.
+	var grant *models.DeviceGrant
+	var plaintext string
+	err := db.Transaction(func(tx *gorm.DB) error {
+		var err error
+		grant, plaintext, err = services.CreateDeviceGrant(tx, userID, input.Label)
+		if err != nil {
+			return err
+		}
+		sid := currentSessionID(c)
+		if sid == "" {
+			return nil
+		}
+		return services.SetSessionDeviceGrant(tx, userID, sid, grant.ID)
+	})
 	if err != nil {
 		apperrors.AbortWithError(c, apperrors.ErrDatabase("create").WithError(err))
 		return
@@ -189,13 +202,13 @@ func RevokeDeviceGrant(c *gin.Context) {
 		return
 	}
 
-	if err := db.Model(&grant).Update("revoked_at", clock.FromContext(c).Now()).Error; err != nil {
-		apperrors.AbortWithError(c, apperrors.ErrDatabase("update")) // # pragma: no cover — a single-row UPDATE failing after a successful read needs a failing store
+	if _, err := revokeDeviceGrants(c, db, userID, []uint{grant.ID}); err != nil {
+		apperrors.AbortWithError(c, apperrors.ErrDatabase("update"))
 		return
 	}
 
 	// T18 audit: device-grant revocation, under the auth lifecycle entity.
-	models.RecordAuditEvent(db, models.AuditEntityAuth, fmt.Sprintf("device_grant:%d", grant.ID), models.AuditOpRevoke, userID)
+	auditDeviceGrantRevocations(db, []uint{grant.ID}, userID)
 
 	c.JSON(http.StatusOK, gin.H{"message": "Device grant revoked successfully"})
 }
@@ -209,25 +222,69 @@ func RevokeAllDeviceGrants(c *gin.Context) {
 		return
 	}
 
-	var ids []uint
-	if err := db.Model(&models.DeviceGrant{}).
-		Where("user_id = ? AND revoked_at IS NULL", userID).
-		Pluck("id", &ids).Error; err != nil {
+	ids, err := services.ActiveDeviceGrantIDs(db, userID, nil)
+	if err != nil {
 		apperrors.AbortWithError(c, apperrors.ErrDatabase("query"))
 		return
 	}
 
-	revoked, err := services.RevokeAllDeviceGrants(db, userID)
+	revoked, err := revokeDeviceGrants(c, db, userID, ids)
 	if err != nil {
-		apperrors.AbortWithError(c, apperrors.ErrDatabase("update")) // # pragma: no cover — bulk UPDATE failing after Pluck succeeded needs a failing store
+		apperrors.AbortWithError(c, apperrors.ErrDatabase("update"))
 		return
 	}
 
-	for _, id := range ids {
-		models.RecordAuditEvent(db, models.AuditEntityAuth, fmt.Sprintf("device_grant:%d", id), models.AuditOpRevoke, userID)
-	}
+	auditDeviceGrantRevocations(db, ids, userID)
 
 	c.JSON(http.StatusOK, gin.H{"revoked": revoked})
+}
+
+// LinkDeviceGrant (POST /auth/device/grants/link, protected) records that the
+// caller's current session belongs to the device holding this grant (issue
+// #4021). The app calls it after any interactive login, so that revoking that
+// session also revokes its biometric sign-in. A grant that is unknown, revoked
+// or someone else's is a 404, never a 401, which the app would read as an
+// expired session.
+func LinkDeviceGrant(c *gin.Context) {
+	db := c.MustGet("db").(*gorm.DB)
+	userID, ok := currentUserID(c)
+	if !ok {
+		return
+	}
+	input, appErr := middleware.GetValidated[models.DeviceGrantLinkInput](c)
+	if appErr != nil {
+		apperrors.AbortWithError(c, appErr)
+		return
+	}
+
+	if err := services.LinkSessionDeviceGrant(db, userID, currentSessionID(c), input.DeviceToken); err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			apperrors.AbortWithError(c, apperrors.ErrNotFound("Device grant"))
+		} else {
+			apperrors.AbortWithError(c, apperrors.ErrDatabase("update").WithError(err))
+		}
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"message": "Device grant linked"})
+}
+
+// revokeDeviceGrants revokes grants and their linked sessions in one
+// transaction, keeping the caller's own session (issue #4021).
+func revokeDeviceGrants(c *gin.Context, db *gorm.DB, userID uint, ids []uint) (int64, error) {
+	var revoked int64
+	err := db.Transaction(func(tx *gorm.DB) error {
+		var err error
+		revoked, err = services.RevokeDeviceGrants(tx, userID, ids, currentSessionID(c))
+		return err
+	})
+	return revoked, err
+}
+
+func auditDeviceGrantRevocations(db *gorm.DB, ids []uint, actorID uint) {
+	for _, id := range ids {
+		models.RecordAuditEvent(db, models.AuditEntityAuth, fmt.Sprintf("device_grant:%d", id), models.AuditOpRevoke, actorID)
+	}
 }
 
 func deviceGrantToResponse(g models.DeviceGrant) models.DeviceGrantResponse {

@@ -46,6 +46,7 @@ func TestMigrationSecretFieldValuesAtRest_DowngradeRefusesEncryptedValues(t *tes
 
 	// First step back over the later migrations so the 000106 boundary is the
 	// one being rolled back.
+	require.NoError(t, MigrateDown(dbPath)) // 000111_session_device_grant
 	require.NoError(t, MigrateDown(dbPath)) // 000110_self_contact_initialized
 	require.NoError(t, MigrateDown(dbPath)) // 000109_saved_contact_views
 	require.NoError(t, MigrateDown(dbPath)) // 000108_link_field_type_gaming_defaults
@@ -61,7 +62,7 @@ func TestMigrationSecretFieldValuesAtRest_DowngradeRefusesEncryptedValues(t *tes
 	require.NoError(t, err)
 	require.NoError(t, sqlDB2.QueryRow("SELECT version, dirty FROM schema_migrations").Scan(&version, &dirty))
 	assert.Equal(t, uint(106), version, "a refused downgrade leaves the applied version untouched")
-	assert.Equal(t, latest-4, version)
+	assert.Equal(t, latest-5, version)
 	assert.False(t, dirty, "a refused downgrade must not leave schema_migrations dirty")
 
 	// The .down.sql itself is the backstop for callers that drive the migrator
@@ -102,6 +103,7 @@ func TestMigrationSecretFieldValuesAtRest_NoSchemaChangeAndCleanDown(t *testing.
 
 	// With no encrypted custom-field values, the no-op down rollbacks succeed,
 	// including the 000106 boundary itself, and re-applying them is clean.
+	require.NoError(t, MigrateDown(dbPath)) // 000111_session_device_grant
 	require.NoError(t, MigrateDown(dbPath)) // 000110_self_contact_initialized
 	require.NoError(t, MigrateDown(dbPath)) // 000109_saved_contact_views
 	require.NoError(t, MigrateDown(dbPath)) // 000108_link_field_type_gaming_defaults
@@ -110,7 +112,7 @@ func TestMigrationSecretFieldValuesAtRest_NoSchemaChangeAndCleanDown(t *testing.
 	sqlDB2, err := sql.Open("sqlite", openDSN(dbPath))
 	require.NoError(t, err)
 	require.NoError(t, sqlDB2.QueryRow("SELECT version, dirty FROM schema_migrations").Scan(&version, &dirty))
-	assert.Equal(t, latest-5, version)
+	assert.Equal(t, latest-6, version)
 	assert.False(t, dirty)
 	require.NoError(t, sqlDB2.Close())
 
