@@ -454,4 +454,110 @@ class DavPasswordViewModelTest {
         assertNull(vm.state.error)
         assertNull(vm.state.messageRes)
     }
+
+    // --- Server switch (issue #4031) -------------------------------------------------------------
+
+    @Test
+    fun `a switch reads the new server's policy`() = test {
+        val server = FakeDavPasswordServer(allowed = true)
+        val vm = loaded(server)
+
+        server.allowed = false
+        server.switchTo("b")
+        advanceUntilIdle()
+
+        assertFalse(vm.state.checked)
+        assertTrue(vm.state.hasLoaded)
+    }
+
+    @Test
+    fun `a read answered after a switch is not shown`() = test {
+        val gate = CompletableDeferred<Unit>()
+        val server = FakeDavPasswordServer(allowed = true).apply { loadGate = gate }
+        val vm = loaded(server)
+
+        server.loadGate = null
+        server.allowed = false
+        server.switchTo("b")
+        advanceUntilIdle()
+        gate.complete(Unit)
+        advanceUntilIdle()
+
+        assertFalse("shows the previous server's value", vm.state.checked)
+        assertFalse(vm.state.isLoading)
+        assertTrue(vm.state.hasLoaded)
+    }
+
+    @Test
+    fun `a read that fails after a switch shows no error`() = test {
+        val gate = CompletableDeferred<Unit>()
+        val server = FakeDavPasswordServer().apply {
+            loadGate = gate
+            profileError = FakeDavPasswordServer.serverError()
+        }
+        val vm = loaded(server)
+
+        server.loadGate = null
+        server.profileError = null
+        server.switchTo("b")
+        advanceUntilIdle()
+        gate.complete(Unit)
+        advanceUntilIdle()
+
+        assertNull(vm.state.error)
+        assertTrue(vm.state.hasLoaded)
+    }
+
+    @Test
+    fun `a save answered after a switch is not shown`() = test {
+        val gate = CompletableDeferred<Unit>()
+        val server = FakeDavPasswordServer(allowed = false).apply { updateGate = gate }
+        val vm = loaded(server)
+        switch(vm, on = true)
+
+        server.switchTo("b")
+        advanceUntilIdle()
+        // The switch leaves the held save behind; the fake's stored value is read by the new server.
+        assertFalse(vm.state.isSaving)
+        assertTrue(vm.canToggleNow())
+        gate.complete(Unit)
+        advanceUntilIdle()
+
+        assertFalse(vm.state.checked)
+        assertNull(vm.state.messageRes)
+        assertNull(vm.state.error)
+    }
+
+    @Test
+    fun `a failed save answered after a switch is not shown and reads nothing again`() = test {
+        val gate = CompletableDeferred<Unit>()
+        val server = FakeDavPasswordServer(allowed = false).apply {
+            updateGate = gate
+            updateError = FakeDavPasswordServer.serverError()
+        }
+        val vm = loaded(server)
+        switch(vm, on = true)
+        server.switchTo("b")
+        advanceUntilIdle()
+
+        gate.complete(Unit)
+        advanceUntilIdle()
+
+        assertNull(vm.state.error)
+        assertTrue(vm.state.hasLoaded)
+    }
+
+    @Test
+    fun `renaming the active profile does not read again`() = test {
+        val server = FakeDavPasswordServer(allowed = true)
+        val vm = loaded(server)
+
+        server.allowed = false
+        server.renameActiveProfile("Home")
+        advanceUntilIdle()
+
+        assertTrue(vm.state.checked)
+    }
+
+    private fun DavPasswordViewModel.canToggleNow() = uiState.value.canToggle
 }
