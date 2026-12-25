@@ -6,7 +6,6 @@ import (
 	"net/http"
 	"strconv"
 
-	"mycorrhizal/internal/clock"
 	"mycorrhizal/models"
 	"mycorrhizal/services"
 
@@ -94,7 +93,7 @@ func AdminRevokeUserDeviceGrant(c *gin.Context) {
 		return
 	}
 
-	if err := db.Model(&grant).Update("revoked_at", clock.FromContext(c).Now()).Error; err != nil {
+	if _, err := revokeDeviceGrants(c, db, targetID, []uint{grant.ID}); err != nil {
 		apperrors.AbortWithError(c, apperrors.ErrDatabase("update"))
 		return
 	}
@@ -116,15 +115,13 @@ func AdminRevokeAllUserDeviceGrants(c *gin.Context) {
 	}
 
 	db := c.MustGet("db").(*gorm.DB)
-	var ids []uint
-	if err := db.Model(&models.DeviceGrant{}).
-		Where("user_id = ? AND revoked_at IS NULL", targetID).
-		Pluck("id", &ids).Error; err != nil {
+	ids, err := services.ActiveDeviceGrantIDs(db, targetID, nil)
+	if err != nil {
 		apperrors.AbortWithError(c, apperrors.ErrDatabase("query"))
 		return
 	}
 
-	revoked, err := services.RevokeAllDeviceGrants(db, targetID)
+	revoked, err := revokeDeviceGrants(c, db, targetID, ids)
 	if err != nil {
 		apperrors.AbortWithError(c, apperrors.ErrDatabase("update"))
 		return

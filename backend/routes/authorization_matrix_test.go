@@ -733,6 +733,7 @@ func buildTable(s seeded) map[string]authzRow {
 		"GET /api/v1/auth/device/grants":             {class: classProtected},
 		"POST /api/v1/auth/device/grants":            {class: classProtected},
 		"POST /api/v1/auth/device/grants/revoke-all": {class: classProtected},
+		"POST /api/v1/auth/device/grants/link":       {class: classProtected},
 		"DELETE /api/v1/auth/device/grants/:id":      {class: classItem, probe: "/api/v1/auth/device/grants/" + fabricatedNum},
 
 		// --- device authorization (issue #3440): the signed-in side. A flow

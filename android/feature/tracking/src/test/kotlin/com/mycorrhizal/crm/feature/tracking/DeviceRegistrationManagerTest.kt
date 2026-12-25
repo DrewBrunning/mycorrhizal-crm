@@ -194,7 +194,7 @@ class DeviceRegistrationManagerTest {
         val apiClient = mockk<ApiClient>()
         coEvery { apiClient.registerDevice(any()) } returns
             Result.success(DeviceRegistration(id = 7, token = "rotated-token", client = "fcm"))
-        coEvery { apiClient.deleteDevice(any()) } returns Result.success(Unit)
+        coEvery { apiClient.deleteDevice(any(), any()) } returns Result.success(Unit)
         val availability = mockk<FcmAvailability>()
         every { availability.isAvailable(context) } returns true
         val store = mockk<DeviceRegistrationStore>(relaxed = true)
@@ -207,7 +207,7 @@ class DeviceRegistrationManagerTest {
         ).register(tokenOverride = "rotated-token")
 
         assertTrue(result.isSuccess)
-        coVerify { apiClient.deleteDevice(3) }
+        coVerify { apiClient.deleteDevice(3, any()) }
         coVerify { store.saveDeviceId(7) }
     }
 
@@ -224,7 +224,7 @@ class DeviceRegistrationManagerTest {
         val result = manager(apiClient, availability, store).register()
 
         assertTrue(result.isSuccess)
-        coVerify(exactly = 0) { apiClient.deleteDevice(any()) }
+        coVerify(exactly = 0) { apiClient.deleteDevice(any(), any()) }
     }
 
     @Test
@@ -240,7 +240,7 @@ class DeviceRegistrationManagerTest {
         val result = manager(apiClient, availability, store).register()
 
         assertTrue(result.isSuccess)
-        coVerify(exactly = 0) { apiClient.deleteDevice(any()) }
+        coVerify(exactly = 0) { apiClient.deleteDevice(any(), any()) }
     }
 
     @Test
@@ -271,7 +271,7 @@ class DeviceRegistrationManagerTest {
     @Test
     fun `delete removes the stored registration`() = runTest {
         val apiClient = mockk<ApiClient>()
-        coEvery { apiClient.deleteDevice(9) } returns Result.success(Unit)
+        coEvery { apiClient.deleteDevice(9, any()) } returns Result.success(Unit)
         val availability = mockk<FcmAvailability>()
         val store = mockk<DeviceRegistrationStore>(relaxed = true)
         every { store.loadDeviceId() } returns 9
@@ -279,7 +279,7 @@ class DeviceRegistrationManagerTest {
         val result = manager(apiClient, availability, store).delete()
 
         assertTrue(result.isSuccess)
-        coVerify { apiClient.deleteDevice(9) }
+        coVerify { apiClient.deleteDevice(9, any()) }
         coVerify { store.clearDeviceId() }
     }
 
@@ -293,6 +293,6 @@ class DeviceRegistrationManagerTest {
         val result = manager(apiClient, availability, store).delete()
 
         assertTrue(result.isSuccess)
-        coVerify(exactly = 0) { apiClient.deleteDevice(any()) }
+        coVerify(exactly = 0) { apiClient.deleteDevice(any(), any()) }
     }
 }

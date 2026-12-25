@@ -2818,7 +2818,7 @@
   },
   "sessions": {
     "title": "Actieve sessies",
-    "description": "Apparaten die momenteel zijn ingelogd op je account. Trek sessies in die je niet herkent; een ingetrokken sessie werkt direct niet meer.",
+    "description": "Apparaten die nu bij je account zijn aangemeld. Trek onbekende in; een ingetrokken sessie werkt meteen niet meer, en biometrisch aanmelden op dat apparaat wordt uitgeschakeld als de server ervan weet.",
     "loadError": "Sessies laden mislukt",
     "revokeSuccess": "Sessie ingetrokken",
     "revokeCurrentSuccess": "Uitgelogd op dit apparaat",
@@ -2837,7 +2837,9 @@
     "revokeNamed": "{{device}} intrekken, laatst actief {{lastSeen}}",
     "revokeNamedDuplicate": "{{device}} intrekken, laatst actief {{lastSeen}} (sessie {{number}})",
     "revokeOthersButton": "Alle andere apparaten uitloggen",
-    "empty": "Geen actieve sessies"
+    "empty": "Geen actieve sessies",
+    "unlinkedTitle": "Deze sessie intrekken?",
+    "unlinkedWarning": "Biometrisch aanmelden werkt op dit apparaat mogelijk nog. Is het een telefoon die biometrisch aanmelden gebruikt, dan kan die zich weer aanmelden totdat je hem ook intrekt onder Geregistreerde apparaten."
   },
   "assistantActivity": {
     "title": "Assistent-activiteit",
@@ -2910,7 +2912,7 @@
   },
   "deviceGrants": {
     "title": "Geregistreerde apparaten",
-    "description": "Apparaten die zijn geregistreerd voor biometrisch inloggen. Trek apparaten in die je niet herkent; het apparaat moet dan opnieuw inloggen met een wachtwoord.",
+    "description": "Apparaten die voor biometrisch aanmelden zijn geregistreerd. Trek onbekende in; gekoppelde sessies worden afgemeld en het apparaat moet zich opnieuw met een wachtwoord aanmelden.",
     "loadError": "Geregistreerde apparaten laden mislukt",
     "empty": "Geen geregistreerde apparaten",
     "device": "Apparaat",
@@ -2983,7 +2985,7 @@
     "deviceGrants": {
       "action": "Geregistreerde apparaten",
       "title": "Geregistreerde apparaten van {{username}}",
-      "description": "Apparaten die zijn geregistreerd voor biometrisch inloggen. Trek verloren of gestolen apparaten in; de volgende uitwisseling mislukt dan en het apparaat moet inloggen met een wachtwoord.",
+      "description": "Apparaten die voor biometrisch aanmelden zijn geregistreerd. Trek verloren of gestolen apparaten in; gekoppelde sessies worden afgemeld, de volgende uitwisseling mislukt en het apparaat moet zich met een wachtwoord aanmelden.",
       "loadError": "Geregistreerde apparaten laden mislukt",
       "empty": "Geen geregistreerde apparaten",
       "device": "Apparaat",

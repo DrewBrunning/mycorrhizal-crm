@@ -75,6 +75,7 @@ func TestMigrationsAddSavedContactViews(t *testing.T) {
 	afterInserts := dumpExistingRows(t, db2)
 	require.NoError(t, db2.Close())
 
+	require.NoError(t, MigrateDown(dbPath)) // 000111_session_device_grant
 	require.NoError(t, MigrateDown(dbPath)) // 000110_self_contact_initialized
 	require.NoError(t, MigrateDown(dbPath)) // 000109
 	db3, err := sql.Open("sqlite", openDSN(dbPath))

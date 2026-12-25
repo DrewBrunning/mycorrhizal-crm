@@ -1321,6 +1321,10 @@ export type DeviceGrantInput = {
   label?: string;
 };
 
+export type DeviceGrantLinkInput = {
+  device_token: string;
+};
+
 export type DeviceGrantResponse = {
   created_at?: string;
   id?: number;
@@ -3332,6 +3336,7 @@ export type SelfContactInput = {
 export type SessionResponse = {
   created_at?: string;
   current?: boolean;
+  device_grant_linked?: boolean;
   expires_at?: string;
   id?: string;
   ip?: string;
@@ -3512,6 +3517,7 @@ export type SystemStatus = {
       reason?: string;
       status?: 'ok' | 'degraded';
     };
+    data_integrity?: HealthCheckDetail;
     database?: HealthCheckDetail;
     integrations?: Record<string, HealthCheckDetail>;
     integrity_check?: HealthCheckDetail;

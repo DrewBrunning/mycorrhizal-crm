@@ -41,6 +41,10 @@ const (
 	SampleRows     = 3 // Number of sample rows to return
 )
 
+// vcfContactLimit is MaxVCFContacts as the VCF and JSContact parsers enforce
+// it. It is a variable only so tests can reach the guard with a few cards.
+var vcfContactLimit = MaxVCFContacts
+
 // VCFContactData holds parsed VCF contact data with photo for import
 type VCFContactData struct {
 	Contact        *models.Contact
@@ -303,8 +307,8 @@ func ParseVCFWithDiagnostics(reader io.Reader, db *gorm.DB, userID uint) (contac
 	var batchContacts []*models.Contact
 
 	for rowIdx, block := range blocks {
-		if rowIdx >= MaxVCFContacts {
-			return nil, nil, stats, nil, fmt.Errorf("too many contacts: maximum is %d contacts", MaxVCFContacts)
+		if rowIdx >= vcfContactLimit {
+			return nil, nil, stats, nil, fmt.Errorf("too many contacts: maximum is %d contacts", vcfContactLimit)
 		}
 
 		record, diags, importErr := ImportVCardBlock(block)
@@ -389,8 +393,8 @@ func ParseJSContact(reader io.Reader, db *gorm.DB, userID uint) (contacts []VCFC
 	// T96: prior rows' flat contacts, for within-batch duplicate detection.
 	var batchContacts []*models.Contact
 	for rowIdx, raw := range rawCards {
-		if rowIdx >= MaxVCFContacts {
-			return nil, nil, stats, fmt.Errorf("too many contacts: maximum is %d contacts", MaxVCFContacts)
+		if rowIdx >= vcfContactLimit {
+			return nil, nil, stats, fmt.Errorf("too many contacts: maximum is %d contacts", vcfContactLimit)
 		}
 
 		record, diags, importErr := adapter.Import(raw)

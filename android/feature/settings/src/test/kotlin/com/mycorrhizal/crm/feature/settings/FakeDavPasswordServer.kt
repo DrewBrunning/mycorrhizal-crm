@@ -1,5 +1,8 @@
 package com.mycorrhizal.crm.feature.settings
 
+import com.mycorrhizal.crm.data.session.SessionManager
+import com.mycorrhizal.crm.domain.profile.ServerProfile
+import com.mycorrhizal.crm.domain.profile.ServerProfileKind
 import com.mycorrhizal.crm.domain.repository.AuthRepository
 import com.mycorrhizal.crm.domain.repository.PasskeyRepository
 import com.mycorrhizal.crm.model.network.ErrorReason
@@ -9,9 +12,11 @@ import com.mycorrhizal.crm.model.network.UserProfile
 import com.mycorrhizal.crm.model.network.WebAuthnCredential
 import com.mycorrhizal.crm.network.ApiError
 import io.mockk.coEvery
+import io.mockk.every
 import io.mockk.mockk
 import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.MutableStateFlow
 
 /**
  * Issue #3895: one account's CardDAV/CalDAV password policy, answering like the server
@@ -46,10 +51,20 @@ internal class FakeDavPasswordServer(
     /** While set, updates wait for it after they are recorded. */
     var updateGate: CompletableDeferred<Unit>? = null
 
+    /** Which server profile the app is on; the values above are that server's. */
+    val activeProfile = MutableStateFlow<ServerProfile?>(profile("a"))
+
+    private val sessionManager = mockk<SessionManager> {
+        every { observeActiveProfile() } returns activeProfile
+    }
+
     private val authRepository = mockk<AuthRepository> {
         coEvery { fetchCurrentUser() } coAnswers {
+            // Decided when the request arrives, so a held answer stays that server's.
+            val error = profileError
+            val stored = allowed
             loadGate?.await()
-            answer(profileError) { UserProfile(id = 7, allowDavPassword = allowed) }
+            answer(error) { UserProfile(id = 7, allowDavPassword = stored) }
         }
         coEvery { getTwoFactorStatus() } coAnswers {
             twoFactorGate?.await()
@@ -68,7 +83,18 @@ internal class FakeDavPasswordServer(
         }
     }
 
-    fun viewModel() = DavPasswordViewModel(authRepository, passkeyRepository)
+    fun viewModel() = DavPasswordViewModel(authRepository, passkeyRepository, sessionManager)
+
+    fun switchTo(id: String) {
+        activeProfile.value = profile(id)
+    }
+
+    private fun profile(id: String, label: String = id) =
+        ServerProfile(id, ServerProfileKind.Remote("https://$id.example"), label)
+
+    fun renameActiveProfile(label: String) {
+        activeProfile.value = profile(activeProfile.value!!.id, label)
+    }
 
     /** Everything about the policy fails to load. */
     fun failLoads(error: ApiError) {

@@ -24,6 +24,7 @@ import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.SocketPolicy
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -4907,6 +4908,18 @@ class ApiClientTest {
         val request = server.takeRequest()
         assertEquals("DELETE", request.method)
         assertEquals("/api/v1/sessions/sid-1", request.path)
+    }
+
+    // Issue #4029: a call deadline bounds a request the server never answers.
+    @Test(timeout = 20_000)
+    fun `sign-out requests give up at their call timeout against a silent server`() = runBlocking {
+        repeat(3) {
+            server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.NO_RESPONSE))
+        }
+
+        assertTrue(client.deleteDevice(7, callTimeoutSeconds = 1).isFailure)
+        assertTrue(client.listSessions(callTimeoutSeconds = 1).isFailure)
+        assertTrue(client.revokeSession("sid-1", callTimeoutSeconds = 1).isFailure)
     }
 
     @Test

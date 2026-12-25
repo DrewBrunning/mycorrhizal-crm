@@ -28,7 +28,10 @@ data class SystemStatusResponse(
 @JsonClass(generateAdapter = true)
 data class HealthCheckDetail(val status: String = "", val reason: String? = null)
 
-/** One background job's lock/stuck state; [lastRunAt] is null until it has completed a run. */
+/**
+ * One background job's lock/stuck state. [lastRunAt] is when its last successful run ended. Until
+ * its first successful run it is when its first run started. The server always sends it.
+ */
 @JsonClass(generateAdapter = true)
 data class BackgroundJobStatus(
     val name: String = "",

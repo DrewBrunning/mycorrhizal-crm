@@ -371,11 +371,13 @@ The navigation drawer (and, at Medium/Expanded widths, the rail) is built from o
   an app password; API-token sign-ins and the on-device server do not show it.
 - **Settings → Account → Active sessions** lists the account's signed-in sessions with a short device description,
   IP address, last-active and expiry times. Each session can be revoked after confirmation, or all other devices
-  logged out at once; signing out this device follows the same path as Settings → Log out. Revoking another session
-  does not revoke that device's biometric sign-in: a device with it turned on may sign back in until it is also
-  revoked under **Settings → Privacy & security → Enrolled devices**
-  ([#4021](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4021)). API-token sign-ins and the on-device server
-  do not show the row.
+  logged out at once; signing out this device follows the same path as Settings → Log out. A server from `v1.10.0`
+  also revokes a revoked session's biometric sign-in when it knows which one the device holds: after a biometric
+  sign-in, or after turning biometric sign-in on. It does not yet know after a password, two-factor, passkey or SSO
+  sign-in on a phone that already had it on ([#4049](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4049)): that device may sign back in until it is also
+  revoked under **Settings → Privacy & security → Enrolled devices**, and **log out all other devices** from such a
+  session turns this phone's biometric sign-in off too. API-token sign-ins and the on-device server do not show the
+  row.
 - **Settings → Account → Delete account** permanently deletes the signed-in account and all its data on a remote
   server (ADR 0020). It re-proves the current password and, when two-factor authentication is enabled, a live code;
   an account with two-factor asks for a fresh code after the sole-admin promotion step because the server consumed
