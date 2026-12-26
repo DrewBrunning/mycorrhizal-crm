@@ -3907,6 +3907,8 @@
     <string name="activity_images_alt">Activity photo</string>
     <string name="activity_images_delete">Delete photo</string>
     <string name="activity_images_pending">Photos to upload: %1$d</string>
+    <string name="activity_discard_photos_body">The activity is saved. Leaving now discards the photos that were not uploaded.</string>
+    <string name="activity_photos_not_uploaded">The activity was saved, but some photos were not uploaded. Save again to upload them.</string>
     <string name="contact_field_visibility_customize">Customise fields</string>
     <string name="contact_field_visibility_add_field">Add a field</string>
     <string name="contact_field_visibility_title">Customise fields for this contact</string>
@@ -3932,6 +3934,8 @@
     <string name="note_images_alt">Note photo</string>
     <string name="note_images_delete">Delete photo</string>
     <string name="note_images_pending">Photos to upload: %1$d</string>
+    <string name="note_discard_photos_body">The note is saved. Leaving now discards the photos that were not uploaded.</string>
+    <string name="note_photos_not_uploaded">The note was saved, but some photos were not uploaded. Save again to upload them.</string>
     <string name="contact_images_title">Photos</string>
     <string name="contact_images_add">Add photos</string>
     <string name="contact_images_empty">No photos yet</string>

@@ -21,6 +21,7 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -461,6 +462,76 @@ class NotesViewModelTest {
 
         assertFalse(vm.uiState.value.showingSavedData)
         assertNull(vm.uiState.value.lastSyncedAt)
+    }
+
+    @Test
+    fun `a filter change during load more clears the loading-more flag`() = runTest(
+        mainDispatcherRule.testDispatcher
+    ) {
+        val gate = CompletableDeferred<Unit>()
+        coEvery { noteRepository.listForContact(5, null, null, null, null, null) } returns
+            Result.success(ContactNotesPage(notes = listOf(Note(id = 1)), nextCursor = "cursor-1"))
+        coEvery { noteRepository.listForContact(5, "cursor-1", null, null, null, null) } coAnswers {
+            gate.await()
+            Result.success(ContactNotesPage(notes = emptyList(), nextCursor = null))
+        }
+        coEvery { noteRepository.listForContact(5, null, null, "a", null, null) } returns
+            Result.success(
+                ContactNotesPage(notes = listOf(Note(id = 2)), nextCursor = "cursor-2")
+            )
+        coEvery { noteRepository.listForContact(5, "cursor-2", null, "a", null, null) } returns
+            Result.success(ContactNotesPage(notes = listOf(Note(id = 3)), nextCursor = null))
+
+        val vm = viewModel()
+        advanceUntilIdle()
+        vm.loadMore()
+        advanceUntilIdle() // the page request suspends on the gate
+        assertTrue(vm.uiState.value.isLoadingMore)
+
+        vm.onSearchChange("a")
+        advanceUntilIdle()
+
+        assertFalse(vm.uiState.value.isLoadingMore)
+        vm.loadMore()
+        advanceUntilIdle()
+        coVerify { noteRepository.listForContact(5, "cursor-2", null, "a", null, null) }
+        assertFalse(vm.uiState.value.isLoadingMore)
+        assertTrue(vm.uiState.value.notes.any { it.id == 3 })
+    }
+
+    @Test
+    fun `a failed filter reload after a cancelled page still allows load more`() = runTest(
+        mainDispatcherRule.testDispatcher
+    ) {
+        val gate = CompletableDeferred<Unit>()
+        coEvery { noteRepository.listForContact(5, null, null, null, null, null) } returns
+            Result.success(ContactNotesPage(notes = listOf(Note(id = 1)), nextCursor = "cursor-1"))
+        coEvery { noteRepository.listForContact(5, "cursor-1", null, null, null, null) } coAnswers {
+            gate.await()
+            Result.success(ContactNotesPage(notes = emptyList(), nextCursor = null))
+        }
+        coEvery { noteRepository.listForContact(5, null, null, "a", null, null) } returns
+            Result.failure(
+                ApiError.Client(500, "boom")
+            )
+        coEvery { noteRepository.listForContact(5, "cursor-1", null, "a", null, null) } returns
+            Result.success(ContactNotesPage(notes = listOf(Note(id = 3)), nextCursor = null))
+
+        val vm = viewModel()
+        advanceUntilIdle()
+        vm.loadMore()
+        advanceUntilIdle() // the page request suspends on the gate
+        assertTrue(vm.uiState.value.isLoadingMore)
+
+        vm.onSearchChange("a")
+        advanceUntilIdle()
+
+        assertFalse(vm.uiState.value.isLoadingMore)
+        vm.loadMore()
+        advanceUntilIdle()
+        coVerify { noteRepository.listForContact(5, "cursor-1", null, "a", null, null) }
+        assertFalse(vm.uiState.value.isLoadingMore)
+        assertTrue(vm.uiState.value.notes.any { it.id == 3 })
     }
 }
 
@@ -1121,5 +1192,151 @@ class NoteFormViewModelTest {
 
         assertEquals("boom", vm.uiState.value.error?.message)
         assertEquals(1, vm.uiState.value.images.size)
+    }
+
+    private fun TestScope.filledCreateForm(vararg names: String): NoteFormViewModel {
+        val vm = createViewModel(contactId = 0)
+        vm.onContentChange("Text")
+        vm.onDateChange("2026-01-01T00:00:00Z")
+        vm.addImages(names.map { PendingNoteImage(it, "image/jpeg", byteArrayOf(1)) })
+        advanceUntilIdle()
+        return vm
+    }
+
+    @Test
+    fun `create with pending images does not report saved before uploads finish`() = runTest(
+        mainDispatcherRule.testDispatcher
+    ) {
+        val gate = CompletableDeferred<Unit>()
+        coEvery { noteRepository.createUnassigned(any()) } returns Result.success(
+            Note(id = 12, content = "Text")
+        )
+        coEvery { noteRepository.uploadImage(12, any(), any(), any()) } coAnswers {
+            gate.await()
+            Result.success(NoteImage(id = 1, noteId = 12))
+        }
+
+        val vm = filledCreateForm("a.jpg")
+        vm.save()
+        advanceUntilIdle()
+
+        assertNull(vm.events.value)
+        assertTrue(vm.uiState.value.isSaving)
+        gate.complete(Unit)
+        advanceUntilIdle()
+        assertEquals(NoteFormEvent.Saved, vm.events.value)
+        assertTrue(vm.uiState.value.pendingImages.isEmpty())
+    }
+
+    @Test
+    fun `a failed pending image upload is surfaced and does not report saved`() = runTest(
+        mainDispatcherRule.testDispatcher
+    ) {
+        coEvery { noteRepository.createUnassigned(any()) } returns Result.success(
+            Note(id = 12, content = "Text")
+        )
+        coEvery { noteRepository.uploadImage(12, any(), any(), any()) } returns
+            Result.failure(ApiError.Client(400, "bad image"))
+
+        val vm = filledCreateForm("a.jpg")
+        vm.save()
+        advanceUntilIdle()
+
+        assertEquals("bad image", vm.uiState.value.error?.message)
+        assertNull(vm.events.value)
+        assertFalse(vm.uiState.value.isSaving)
+    }
+
+    @Test
+    fun `an upload failing with a non-ApiError exception also blocks saved`() = runTest(
+        mainDispatcherRule.testDispatcher
+    ) {
+        coEvery { noteRepository.createUnassigned(any()) } returns Result.success(
+            Note(id = 12, content = "Text")
+        )
+        coEvery { noteRepository.uploadImage(12, any(), any(), any()) } returns
+            Result.failure(IllegalStateException("boom"))
+
+        val vm = filledCreateForm("a.jpg")
+        vm.save()
+        advanceUntilIdle()
+
+        assertTrue(vm.uiState.value.error != null)
+        assertNull(vm.events.value)
+    }
+
+    @Test
+    fun `retrying after a failed upload does not create again`() = runTest(
+        mainDispatcherRule.testDispatcher
+    ) {
+        coEvery { noteRepository.createUnassigned(any()) } returns Result.success(
+            Note(id = 12, content = "Text")
+        )
+        coEvery { noteRepository.uploadImage(12, "a.jpg", any(), any()) } returns
+            Result.success(NoteImage(id = 1, noteId = 12))
+        coEvery { noteRepository.uploadImage(12, "b.jpg", any(), any()) } returnsMany listOf(
+            Result.failure(ApiError.Client(400, "bad image")),
+            Result.success(NoteImage(id = 1, noteId = 12))
+        )
+
+        val vm = filledCreateForm("a.jpg", "b.jpg")
+        vm.save()
+        advanceUntilIdle()
+        assertEquals(listOf("b.jpg"), vm.uiState.value.pendingImages.map { it.fileName })
+        assertNull(vm.events.value)
+
+        vm.save()
+        advanceUntilIdle()
+
+        coVerify(exactly = 1) { noteRepository.createUnassigned(any()) }
+        coVerify(exactly = 3) { noteRepository.uploadImage(12, any(), any(), any()) }
+        assertEquals(NoteFormEvent.Saved, vm.events.value)
+        assertTrue(vm.uiState.value.pendingImages.isEmpty())
+    }
+
+    @Test
+    fun `one failing photo does not block the others and photos added mid-upload upload too`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val gate = CompletableDeferred<Unit>()
+            coEvery { noteRepository.createUnassigned(any()) } returns Result.success(
+                Note(id = 12, content = "Text")
+            )
+            coEvery { noteRepository.uploadImage(12, "a.jpg", any(), any()) } coAnswers {
+                gate.await()
+                Result.failure(ApiError.Client(400, "bad image"))
+            }
+            coEvery { noteRepository.uploadImage(12, "b.jpg", any(), any()) } returns
+                Result.success(NoteImage(id = 1, noteId = 12))
+            coEvery { noteRepository.uploadImage(12, "c.jpg", any(), any()) } returns
+                Result.success(NoteImage(id = 1, noteId = 12))
+
+            val vm = filledCreateForm("a.jpg", "b.jpg")
+            vm.save()
+            advanceUntilIdle()
+            vm.addImages(listOf(PendingNoteImage("c.jpg", "image/jpeg", byteArrayOf(1))))
+            gate.complete(Unit)
+            advanceUntilIdle()
+
+            coVerify(exactly = 1) { noteRepository.uploadImage(12, "a.jpg", any(), any()) }
+            coVerify(exactly = 1) { noteRepository.uploadImage(12, "c.jpg", any(), any()) }
+            assertEquals(listOf("a.jpg"), vm.uiState.value.pendingImages.map { it.fileName })
+            assertNull(vm.events.value)
+        }
+
+    @Test
+    fun `an edit upload failing with a non-ApiError exception surfaces an error`() = runTest(
+        mainDispatcherRule.testDispatcher
+    ) {
+        coEvery { noteRepository.get(3) } returns Result.success(Note(id = 3, content = "Text"))
+        coEvery { noteRepository.listImages(3) } returns Result.success(emptyList())
+        coEvery { noteRepository.uploadImage(3, any(), any(), any()) } returns
+            Result.failure(IllegalStateException("boom"))
+
+        val vm = createViewModel(noteId = 3)
+        advanceUntilIdle()
+        vm.addImages(listOf(PendingNoteImage("a.jpg", "image/jpeg", byteArrayOf(1))))
+        advanceUntilIdle()
+
+        assertTrue(vm.uiState.value.error != null)
     }
 }
