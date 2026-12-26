@@ -37,7 +37,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
-import com.mycorrhizal.crm.ui.components.focusRing
+import com.mycorrhizal.crm.ui.components.buttonFocusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 import com.mycorrhizal.crm.ui.components.showErrorSnackbar
 
@@ -117,7 +117,7 @@ fun RegisterScreenContent(
                     text = stringResource(R.string.register_disabled_notice),
                     style = MaterialTheme.typography.bodyLarge
                 )
-                TextButton(onClick = onBack, modifier = Modifier.fillMaxWidth().focusRing()) {
+                TextButton(onClick = onBack, modifier = Modifier.fillMaxWidth().buttonFocusRing()) {
                     Text(stringResource(R.string.register_back_to_login))
                 }
             } else {
@@ -187,12 +187,12 @@ fun RegisterScreenContent(
                 } else {
                     Button(
                         onClick = { onSubmit(username, email, password) },
-                        modifier = Modifier.fillMaxWidth().focusRing()
+                        modifier = Modifier.fillMaxWidth().buttonFocusRing()
                     ) {
                         Text(stringResource(R.string.register_create))
                     }
                 }
-                TextButton(onClick = onBack, modifier = Modifier.fillMaxWidth().focusRing()) {
+                TextButton(onClick = onBack, modifier = Modifier.fillMaxWidth().buttonFocusRing()) {
                     Text(stringResource(R.string.register_back_to_login))
                 }
             }

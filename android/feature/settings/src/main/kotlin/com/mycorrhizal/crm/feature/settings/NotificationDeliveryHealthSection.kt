@@ -26,7 +26,7 @@ import com.mycorrhizal.crm.model.network.NotificationDeviceHealth
 import com.mycorrhizal.crm.model.network.NotificationHealth
 import com.mycorrhizal.crm.model.network.NotificationReasonParams
 import com.mycorrhizal.crm.ui.R
-import com.mycorrhizal.crm.ui.components.focusRing
+import com.mycorrhizal.crm.ui.components.buttonFocusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 import com.mycorrhizal.crm.ui.formatInstant
 
@@ -219,7 +219,7 @@ private fun HealthRow(
                 enabled = !reenabling,
                 modifier = Modifier
                     .heightIn(min = 48.dp)
-                    .focusRing()
+                    .buttonFocusRing()
                     .semantics { contentDescription = label }
             ) {
                 if (reenabling) {

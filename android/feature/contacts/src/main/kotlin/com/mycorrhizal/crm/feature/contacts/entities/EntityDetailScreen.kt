@@ -52,6 +52,7 @@ import com.mycorrhizal.crm.ui.components.AccessibleIconButton
 import com.mycorrhizal.crm.ui.components.FocusRingPlacement
 import com.mycorrhizal.crm.ui.components.LoadingSkeleton
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
+import com.mycorrhizal.crm.ui.components.buttonFocusRing
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 
@@ -148,7 +149,7 @@ internal fun EntityDetailContent(
                     }
                     TextButton(
                         onClick = onRetry,
-                        modifier = Modifier.focusRing()
+                        modifier = Modifier.buttonFocusRing()
                     ) { Text(stringResource(R.string.action_retry)) }
                 }
 
@@ -194,7 +195,7 @@ internal fun EntityDetailContent(
                         onClick = { onOpenEntity(outcome.survivor.id) },
                         modifier = Modifier.padding(
                             horizontal = 8.dp
-                        ).testTag("entity-open-survivor").focusRing()
+                        ).testTag("entity-open-survivor").buttonFocusRing()
                     ) {
                         Text(
                             stringResource(
@@ -291,7 +292,7 @@ private fun BannerCard(
         OutlinedButton(
             onClick = onAction,
             enabled = enabled,
-            modifier = Modifier.testTag(actionTag).focusRing()
+            modifier = Modifier.testTag(actionTag).buttonFocusRing()
         ) {
             Text(actionLabel)
         }
@@ -367,19 +368,19 @@ private fun EntityBody(
             ) {
                 TextButton(
                     onClick = onEdit,
-                    modifier = Modifier.testTag("entity-edit").focusRing()
+                    modifier = Modifier.testTag("entity-edit").buttonFocusRing()
                 ) {
                     Text(stringResource(R.string.shared_entities_detail_edit))
                 }
                 TextButton(
                     onClick = onMerge,
-                    modifier = Modifier.testTag("entity-merge").focusRing()
+                    modifier = Modifier.testTag("entity-merge").buttonFocusRing()
                 ) {
                     Text(stringResource(R.string.shared_entities_detail_merge))
                 }
                 TextButton(
                     onClick = onDelete,
-                    modifier = Modifier.testTag("entity-delete").focusRing()
+                    modifier = Modifier.testTag("entity-delete").buttonFocusRing()
                 ) {
                     Text(
                         stringResource(R.string.shared_entities_detail_delete),
@@ -630,7 +631,7 @@ internal fun EntityDeleteDialog(
         confirmButton = {
             TextButton(
                 enabled = !deleting,
-                modifier = Modifier.testTag("entity-delete-confirm").focusRing(),
+                modifier = Modifier.testTag("entity-delete-confirm").buttonFocusRing(),
                 onClick = { onConfirm(adoptAll) }
             ) {
                 Text(
@@ -642,7 +643,7 @@ internal fun EntityDeleteDialog(
         dismissButton = {
             TextButton(
                 onClick = onDismiss,
-                modifier = Modifier.focusRing()
+                modifier = Modifier.buttonFocusRing()
             ) { Text(stringResource(R.string.action_cancel)) }
         }
     )

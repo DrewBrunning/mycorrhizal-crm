@@ -123,6 +123,7 @@ import com.mycorrhizal.crm.ui.components.EmptyState
 import com.mycorrhizal.crm.ui.components.LoadingSkeleton
 import com.mycorrhizal.crm.ui.components.RefreshableContent
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
+import com.mycorrhizal.crm.ui.components.buttonFocusRing
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 import com.mycorrhizal.crm.ui.components.showErrorSnackbar
@@ -726,13 +727,13 @@ internal fun DashboardContent(
                         onCompleteReminder(reminder.id, true)
                         pendingSkip = null
                     },
-                    modifier = Modifier.focusRing()
+                    modifier = Modifier.buttonFocusRing()
                 ) {
                     Text(stringResource(R.string.reminder_skip))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { pendingSkip = null }, modifier = Modifier.focusRing()) {
+                TextButton(onClick = { pendingSkip = null }, modifier = Modifier.buttonFocusRing()) {
                     Text(stringResource(R.string.action_cancel))
                 }
             }
@@ -810,11 +811,11 @@ private fun BackupReminderBanner(onBackUpNow: () -> Unit, onDismiss: () -> Unit)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TextButton(
                     onClick = onBackUpNow,
-                    modifier = Modifier.focusRing()
+                    modifier = Modifier.buttonFocusRing()
                 ) { Text(stringResource(R.string.dashboard_backup_reminder_action)) }
                 TextButton(
                     onClick = onDismiss,
-                    modifier = Modifier.focusRing()
+                    modifier = Modifier.buttonFocusRing()
                 ) { Text(stringResource(R.string.dashboard_backup_reminder_dismiss)) }
             }
         }
@@ -834,7 +835,7 @@ private fun DashboardErrorState(message: String, onRetry: () -> Unit) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center
         )
-        Button(onClick = onRetry, modifier = Modifier.padding(top = 16.dp).focusRing()) {
+        Button(onClick = onRetry, modifier = Modifier.padding(top = 16.dp).buttonFocusRing()) {
             Text(stringResource(R.string.action_retry))
         }
     }
@@ -1374,7 +1375,7 @@ private fun SwipeToAddActivityCard(
                     modifier = Modifier
                         .width(revealWidth)
                         .fillMaxHeight()
-                        .focusRing()
+                        .focusRing(RoundedCornerShape(12.dp))
                         .semantics { contentDescription = addLabel },
                     shape = RoundedCornerShape(12.dp),
                     contentPadding = PaddingValues(horizontal = 8.dp)

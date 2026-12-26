@@ -57,6 +57,7 @@ import com.mycorrhizal.crm.ui.components.LoadingSkeleton
 import com.mycorrhizal.crm.ui.components.RefreshableContent
 import com.mycorrhizal.crm.ui.components.SavedDataBanner
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
+import com.mycorrhizal.crm.ui.components.buttonFocusRing
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 import com.mycorrhizal.crm.ui.components.showErrorSnackbar
@@ -226,7 +227,7 @@ fun NotesInboxScreenContent(
                                         Button(
                                             onClick = onLoadMore,
                                             enabled = !state.isLoadingMore,
-                                            modifier = Modifier.focusRing()
+                                            modifier = Modifier.buttonFocusRing()
                                         ) {
                                             Text(stringResource(R.string.action_load_more))
                                         }

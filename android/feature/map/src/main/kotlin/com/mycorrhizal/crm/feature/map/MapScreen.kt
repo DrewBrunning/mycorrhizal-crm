@@ -39,6 +39,7 @@ import com.mycorrhizal.crm.ui.components.EmptyState
 import com.mycorrhizal.crm.ui.components.FocusRingPlacement
 import com.mycorrhizal.crm.ui.components.LoadingSkeleton
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
+import com.mycorrhizal.crm.ui.components.buttonFocusRing
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 
@@ -147,7 +148,7 @@ fun MapScreenContent(
                     )
                     TextButton(
                         onClick = onRetry,
-                        modifier = Modifier.focusRing()
+                        modifier = Modifier.buttonFocusRing()
                     ) { Text(stringResource(R.string.action_retry)) }
                 }
 
@@ -218,7 +219,10 @@ private fun SelectedCard(
             if (point.label.isNotBlank()) {
                 Text(point.label, style = MaterialTheme.typography.bodyMedium)
             }
-            Button(onClick = { onOpenContact(point.contactId) }, modifier = Modifier.focusRing()) {
+            Button(
+                onClick = { onOpenContact(point.contactId) },
+                modifier = Modifier.buttonFocusRing()
+            ) {
                 Text(stringResource(R.string.map_open_contact))
             }
         }

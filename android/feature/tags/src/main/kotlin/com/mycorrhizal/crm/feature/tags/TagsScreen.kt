@@ -55,6 +55,7 @@ import com.mycorrhizal.crm.ui.components.RowAction
 import com.mycorrhizal.crm.ui.components.RowOverflowMenu
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
+import com.mycorrhizal.crm.ui.components.buttonFocusRing
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 import com.mycorrhizal.crm.ui.components.showErrorSnackbar
@@ -216,13 +217,13 @@ private fun TagListItem(
                         onDelete()
                         deleting = false
                     },
-                    modifier = Modifier.focusRing()
+                    modifier = Modifier.buttonFocusRing()
                 ) {
                     Text(stringResource(R.string.action_delete))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { deleting = false }, modifier = Modifier.focusRing()) {
+                TextButton(onClick = { deleting = false }, modifier = Modifier.buttonFocusRing()) {
                     Text(stringResource(R.string.action_cancel))
                 }
             }
@@ -294,13 +295,13 @@ fun TagNameDialog(
             TextButton(
                 onClick = { onConfirm(name) },
                 enabled = name.isNotBlank(),
-                modifier = Modifier.focusRing()
+                modifier = Modifier.buttonFocusRing()
             ) {
                 Text(confirmLabel)
             }
         },
         dismissButton = {
-            TextButton(onClick = requestDismiss, modifier = Modifier.focusRing()) {
+            TextButton(onClick = requestDismiss, modifier = Modifier.buttonFocusRing()) {
                 Text(stringResource(R.string.action_cancel))
             }
         }

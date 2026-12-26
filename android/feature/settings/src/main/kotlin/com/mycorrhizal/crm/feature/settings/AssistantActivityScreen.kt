@@ -47,6 +47,7 @@ import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.EmptyState
 import com.mycorrhizal.crm.ui.components.ErrorState
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
+import com.mycorrhizal.crm.ui.components.buttonFocusRing
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 import com.mycorrhizal.crm.ui.formatInstant
@@ -244,11 +245,11 @@ private fun FilterBar(
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(
                 onClick = onApply,
-                modifier = Modifier.heightIn(min = TouchTarget).focusRing()
+                modifier = Modifier.heightIn(min = TouchTarget).buttonFocusRing()
             ) { Text(stringResource(R.string.assistant_activity_apply)) }
             TextButton(
                 onClick = onClear,
-                modifier = Modifier.heightIn(min = TouchTarget).focusRing()
+                modifier = Modifier.heightIn(min = TouchTarget).buttonFocusRing()
             ) { Text(stringResource(R.string.assistant_activity_clear)) }
         }
     }
@@ -352,7 +353,7 @@ private fun LoadMoreFooter(state: AssistantActivityUiState, onLoadMore: () -> Un
         } else if (state.canLoadMore) {
             OutlinedButton(
                 onClick = onLoadMore,
-                modifier = Modifier.heightIn(min = TouchTarget).focusRing()
+                modifier = Modifier.heightIn(min = TouchTarget).buttonFocusRing()
             ) { Text(stringResource(R.string.assistant_activity_load_more)) }
         }
     }
@@ -387,7 +388,7 @@ private fun DetailDialog(detail: AssistantCallDetailState, onClose: () -> Unit) 
         confirmButton = {
             TextButton(
                 onClick = onClose,
-                modifier = Modifier.heightIn(min = TouchTarget).focusRing()
+                modifier = Modifier.heightIn(min = TouchTarget).buttonFocusRing()
             ) {
                 Text(stringResource(R.string.assistant_activity_close))
             }

@@ -69,6 +69,7 @@ import com.mycorrhizal.crm.ui.components.FocusRingPlacement
 import com.mycorrhizal.crm.ui.components.LoadingSkeleton
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
+import com.mycorrhizal.crm.ui.components.buttonFocusRing
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 
@@ -272,7 +273,7 @@ internal fun EntitiesContent(
                     )
                     TextButton(
                         onClick = onRetry,
-                        modifier = Modifier.focusRing()
+                        modifier = Modifier.buttonFocusRing()
                     ) { Text(stringResource(R.string.action_retry)) }
                 }
 
@@ -359,7 +360,7 @@ private fun ListErrorRow(error: ApiError, onRetry: () -> Unit) {
         )
         TextButton(
             onClick = onRetry,
-            modifier = Modifier.testTag("entities-list-retry").focusRing()
+            modifier = Modifier.testTag("entities-list-retry").buttonFocusRing()
         ) {
             Text(stringResource(R.string.action_retry))
         }
@@ -401,7 +402,7 @@ private fun SuggestionsCard(
                 OutlinedButton(
                     onClick = onFind,
                     enabled = !state.suggestionsLoading,
-                    modifier = Modifier.focusRing()
+                    modifier = Modifier.buttonFocusRing()
                 ) {
                     Text(stringResource(R.string.shared_entities_suggestions_load))
                 }
@@ -476,7 +477,7 @@ private fun SuggestionRow(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 48.dp)
-                    .testTag("suggestion-open-a-${pair.a.id}").focusRing()
+                    .testTag("suggestion-open-a-${pair.a.id}").buttonFocusRing()
             ) {
                 SuggestionSideLabel(pair.a, Modifier.weight(1f))
             }
@@ -485,7 +486,7 @@ private fun SuggestionRow(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 48.dp)
-                    .testTag("suggestion-open-b-${pair.b.id}").focusRing()
+                    .testTag("suggestion-open-b-${pair.b.id}").buttonFocusRing()
             ) {
                 SuggestionSideLabel(pair.b, Modifier.weight(1f))
             }
@@ -493,11 +494,11 @@ private fun SuggestionRow(
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             Button(
                 onClick = onMerge,
-                modifier = Modifier.testTag("suggestion-merge-${pair.a.id}").focusRing()
+                modifier = Modifier.testTag("suggestion-merge-${pair.a.id}").buttonFocusRing()
             ) {
                 Text(stringResource(R.string.shared_entities_merge_confirm))
             }
-            TextButton(onClick = onDismiss, modifier = Modifier.focusRing()) {
+            TextButton(onClick = onDismiss, modifier = Modifier.buttonFocusRing()) {
                 Text(stringResource(R.string.shared_entities_suggestions_dismiss))
             }
         }

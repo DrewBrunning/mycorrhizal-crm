@@ -63,6 +63,7 @@ import com.mycorrhizal.crm.ui.components.FabListContentPadding
 import com.mycorrhizal.crm.ui.components.RefreshableContent
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
+import com.mycorrhizal.crm.ui.components.buttonFocusRing
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessageOrServerText
 import com.mycorrhizal.crm.ui.components.showErrorSnackbar
@@ -250,7 +251,7 @@ fun UsersScreen(onBack: () -> Unit, viewModel: UsersViewModel = hiltViewModel())
                         ) {
                             stateDescription = deletingLabel
                         }
-                    }.focusRing()
+                    }.buttonFocusRing()
                 ) {
                     if (state.deletingId == user.id) {
                         CircularProgressIndicator(
@@ -267,7 +268,7 @@ fun UsersScreen(onBack: () -> Unit, viewModel: UsersViewModel = hiltViewModel())
                         deletingUser = null
                         if (state.error != null) viewModel.onErrorShown()
                     },
-                    modifier = Modifier.focusRing()
+                    modifier = Modifier.buttonFocusRing()
                 ) {
                     Text(stringResource(R.string.action_cancel))
                 }
@@ -313,7 +314,7 @@ fun UsersScreen(onBack: () -> Unit, viewModel: UsersViewModel = hiltViewModel())
                         }
                     },
                     enabled = !resetting,
-                    modifier = Modifier.semantics { if (resetting) stateDescription = savingLabel }.focusRing()
+                    modifier = Modifier.semantics { if (resetting) stateDescription = savingLabel }.buttonFocusRing()
                 ) {
                     if (resetting) {
                         CircularProgressIndicator(
@@ -331,7 +332,7 @@ fun UsersScreen(onBack: () -> Unit, viewModel: UsersViewModel = hiltViewModel())
                         if (state.error != null) viewModel.onErrorShown()
                     },
                     enabled = !resetting,
-                    modifier = Modifier.focusRing()
+                    modifier = Modifier.buttonFocusRing()
                 ) {
                     Text(stringResource(R.string.action_cancel))
                 }
@@ -509,7 +510,7 @@ internal fun UserEditorDialog(
                 onClick = { onConfirm(username.trim(), email.trim(), password, isAdmin) },
                 enabled = !isSaving && username.isNotBlank() && email.isNotBlank() &&
                     (initial != null || password.isNotBlank()),
-                modifier = Modifier.semantics { if (isSaving) stateDescription = savingLabel }.focusRing()
+                modifier = Modifier.semantics { if (isSaving) stateDescription = savingLabel }.buttonFocusRing()
             ) {
                 if (isSaving) {
                     CircularProgressIndicator(
@@ -521,7 +522,11 @@ internal fun UserEditorDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, enabled = !isSaving, modifier = Modifier.focusRing()) {
+            TextButton(
+                onClick = onDismiss,
+                enabled = !isSaving,
+                modifier = Modifier.buttonFocusRing()
+            ) {
                 Text(stringResource(R.string.action_cancel))
             }
         }

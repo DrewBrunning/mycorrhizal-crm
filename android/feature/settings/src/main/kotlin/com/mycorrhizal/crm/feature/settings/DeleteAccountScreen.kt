@@ -42,6 +42,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.FocusRingPlacement
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
+import com.mycorrhizal.crm.ui.components.buttonFocusRing
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 
@@ -148,7 +149,7 @@ fun DeleteAccountScreen(
                 OutlinedButton(
                     onClick = viewModel::startReauth,
                     enabled = editable && !state.isLoading && !state.reauthAwaiting,
-                    modifier = Modifier.fillMaxWidth().focusRing()
+                    modifier = Modifier.fillMaxWidth().buttonFocusRing()
                 ) {
                     if (state.reauthAwaiting) {
                         CircularProgressIndicator(
@@ -263,7 +264,7 @@ fun DeleteAccountScreen(
                 )
             }
             if (state.statusFailed) {
-                TextButton(onClick = viewModel::loadStatus, modifier = Modifier.focusRing()) {
+                TextButton(onClick = viewModel::loadStatus, modifier = Modifier.buttonFocusRing()) {
                     Text(stringResource(R.string.action_retry))
                 }
             }
@@ -273,7 +274,7 @@ fun DeleteAccountScreen(
                 colors = ButtonDefaults.outlinedButtonColors(
                     contentColor = MaterialTheme.colorScheme.error
                 ),
-                modifier = Modifier.fillMaxWidth().focusRing()
+                modifier = Modifier.fillMaxWidth().buttonFocusRing()
             ) {
                 if (state.isDeleting) {
                     CircularProgressIndicator(

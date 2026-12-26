@@ -23,7 +23,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.BiometricActionIcons
-import com.mycorrhizal.crm.ui.components.focusRing
+import com.mycorrhizal.crm.ui.components.buttonFocusRing
 
 /**
  * Stateful host for the one-shot post-login biometric-enrollment prompt (issue
@@ -99,21 +99,21 @@ fun BiometricEnrollmentDialog(
                 TextButton(
                     onClick = onNeverAskAgain,
                     enabled = !isBusy,
-                    modifier = Modifier.fillMaxWidth().focusRing()
+                    modifier = Modifier.fillMaxWidth().buttonFocusRing()
                 ) {
                     Text(stringResource(R.string.biometric_enroll_never))
                 }
             }
         },
         confirmButton = {
-            TextButton(onClick = onEnroll, enabled = !isBusy, modifier = Modifier.focusRing()) {
+            TextButton(onClick = onEnroll, enabled = !isBusy, modifier = Modifier.buttonFocusRing()) {
                 BiometricActionIcons()
                 Spacer(Modifier.width(8.dp))
                 Text(stringResource(R.string.biometric_enroll_action))
             }
         },
         dismissButton = {
-            TextButton(onClick = onNotNow, enabled = !isBusy, modifier = Modifier.focusRing()) {
+            TextButton(onClick = onNotNow, enabled = !isBusy, modifier = Modifier.buttonFocusRing()) {
                 Text(stringResource(R.string.biometric_enroll_not_now))
             }
         }

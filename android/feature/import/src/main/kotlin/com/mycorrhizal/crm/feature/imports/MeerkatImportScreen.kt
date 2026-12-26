@@ -52,6 +52,7 @@ import com.mycorrhizal.crm.ui.components.FocusRingControl
 import com.mycorrhizal.crm.ui.components.LoadingSkeleton
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
+import com.mycorrhizal.crm.ui.components.buttonFocusRing
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 import com.mycorrhizal.crm.ui.components.showErrorSnackbar
@@ -365,7 +366,7 @@ private fun ConnectStep(
             Button(
                 onClick = onConnect,
                 enabled = uiState.canConnect,
-                modifier = Modifier.fillMaxWidth().testTag("meerkat-import-connect").focusRing()
+                modifier = Modifier.fillMaxWidth().testTag("meerkat-import-connect").buttonFocusRing()
             ) {
                 Text(
                     stringResource(
@@ -427,7 +428,7 @@ private fun ConnectedSummary(
         Button(
             onClick = onStart,
             enabled = uiState.canStart,
-            modifier = Modifier.testTag("meerkat-import-start").focusRing()
+            modifier = Modifier.testTag("meerkat-import-start").buttonFocusRing()
         ) {
             Text(stringResource(R.string.meerkat_import_start))
         }

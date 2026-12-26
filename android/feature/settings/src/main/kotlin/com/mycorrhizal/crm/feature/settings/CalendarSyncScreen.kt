@@ -60,6 +60,7 @@ import com.mycorrhizal.crm.ui.components.FocusRingControl
 import com.mycorrhizal.crm.ui.components.RefreshableContent
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
+import com.mycorrhizal.crm.ui.components.buttonFocusRing
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 import java.time.Duration
@@ -245,7 +246,7 @@ internal fun CalendarSyncContent(
                                 )
                                 TextButton(
                                     onClick = { onOpenContactEditor(null) },
-                                    modifier = Modifier.focusRing()
+                                    modifier = Modifier.buttonFocusRing()
                                 ) {
                                     Text(stringResource(R.string.settings_contact_sync_add))
                                 }
@@ -350,11 +351,14 @@ internal fun CalendarSyncContent(
                         onDelete(calendar)
                         deletingCalendar = null
                     },
-                    modifier = Modifier.focusRing()
+                    modifier = Modifier.buttonFocusRing()
                 ) { Text(stringResource(R.string.action_delete)) }
             },
             dismissButton = {
-                TextButton(onClick = { deletingCalendar = null }, modifier = Modifier.focusRing()) {
+                TextButton(
+                    onClick = { deletingCalendar = null },
+                    modifier = Modifier.buttonFocusRing()
+                ) {
                     Text(stringResource(R.string.settings_cancel))
                 }
             }
@@ -788,7 +792,7 @@ internal fun CalendarEditorDialog(
                     )
                 },
                 enabled = !isSaving && name.isNotBlank() && url.isNotBlank(),
-                modifier = Modifier.focusRing()
+                modifier = Modifier.buttonFocusRing()
             ) {
                 if (isSaving) {
                     CircularProgressIndicator(
@@ -802,7 +806,7 @@ internal fun CalendarEditorDialog(
         dismissButton = {
             TextButton(
                 onClick = onDismiss,
-                modifier = Modifier.focusRing()
+                modifier = Modifier.buttonFocusRing()
             ) { Text(stringResource(R.string.settings_cancel)) }
         }
     )

@@ -114,6 +114,7 @@ import com.mycorrhizal.crm.ui.components.SavedDataBanner
 import com.mycorrhizal.crm.ui.components.SurfaceVariant
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
+import com.mycorrhizal.crm.ui.components.buttonFocusRing
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.keepClearOfFabOnFocus
 import com.mycorrhizal.crm.ui.components.localizedMessage
@@ -403,7 +404,7 @@ fun ContactListScreenContent(
                     } else if (selectMode) {
                         TextButton(
                             onClick = onToggleSelectAll,
-                            modifier = Modifier.testTag("select-all").focusRing()
+                            modifier = Modifier.testTag("select-all").buttonFocusRing()
                         ) {
                             Text(
                                 stringResource(R.string.contacts_select_all),
@@ -602,7 +603,7 @@ fun ContactListScreenContent(
                                 if (!isPicker) {
                                     OutlinedButton(
                                         onClick = onImportContacts,
-                                        modifier = Modifier.focusRing()
+                                        modifier = Modifier.buttonFocusRing()
                                     ) {
                                         Text(stringResource(R.string.import_title))
                                     }
@@ -729,7 +730,7 @@ fun ContactListScreenContent(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { picker = null }, modifier = Modifier.focusRing()) {
+                TextButton(onClick = { picker = null }, modifier = Modifier.buttonFocusRing()) {
                     Text(stringResource(R.string.action_cancel))
                 }
             }
@@ -788,7 +789,7 @@ fun ContactListScreenContent(
                         pendingCircleId = null
                         pendingTagId = null
                     },
-                    modifier = Modifier.focusRing()
+                    modifier = Modifier.buttonFocusRing()
                 ) {
                     Text(stringResource(R.string.action_confirm))
                 }
@@ -800,7 +801,7 @@ fun ContactListScreenContent(
                         pendingCircleId = null
                         pendingTagId = null
                     },
-                    modifier = Modifier.focusRing()
+                    modifier = Modifier.buttonFocusRing()
                 ) {
                     Text(stringResource(R.string.action_cancel))
                 }
@@ -1095,56 +1096,56 @@ private fun BulkActionBar(
             TextButton(
                 onClick = onArchive,
                 enabled = !isRunning,
-                modifier = Modifier.testTag("bulk-archive").focusRing()
+                modifier = Modifier.testTag("bulk-archive").buttonFocusRing()
             ) {
                 Text(stringResource(R.string.bulk_archive))
             }
             TextButton(
                 onClick = onUnarchive,
                 enabled = !isRunning,
-                modifier = Modifier.testTag("bulk-unarchive").focusRing()
+                modifier = Modifier.testTag("bulk-unarchive").buttonFocusRing()
             ) {
                 Text(stringResource(R.string.bulk_unarchive))
             }
             TextButton(
                 onClick = onDelete,
                 enabled = !isRunning,
-                modifier = Modifier.testTag("bulk-delete").focusRing()
+                modifier = Modifier.testTag("bulk-delete").buttonFocusRing()
             ) {
                 Text(stringResource(R.string.action_delete))
             }
             TextButton(
                 onClick = onAddCircle,
                 enabled = !isRunning,
-                modifier = Modifier.testTag("bulk-add-circle").focusRing()
+                modifier = Modifier.testTag("bulk-add-circle").buttonFocusRing()
             ) {
                 Text(stringResource(R.string.bulk_add_circle))
             }
             TextButton(
                 onClick = onRemoveCircle,
                 enabled = !isRunning,
-                modifier = Modifier.testTag("bulk-remove-circle").focusRing()
+                modifier = Modifier.testTag("bulk-remove-circle").buttonFocusRing()
             ) {
                 Text(stringResource(R.string.bulk_remove_circle))
             }
             TextButton(
                 onClick = onAddTag,
                 enabled = !isRunning,
-                modifier = Modifier.testTag("bulk-add-tag").focusRing()
+                modifier = Modifier.testTag("bulk-add-tag").buttonFocusRing()
             ) {
                 Text(stringResource(R.string.bulk_add_tag))
             }
             TextButton(
                 onClick = onRemoveTag,
                 enabled = !isRunning,
-                modifier = Modifier.testTag("bulk-remove-tag").focusRing()
+                modifier = Modifier.testTag("bulk-remove-tag").buttonFocusRing()
             ) {
                 Text(stringResource(R.string.bulk_remove_tag))
             }
             TextButton(
                 onClick = onEditFields,
                 enabled = !isRunning,
-                modifier = Modifier.testTag("bulk-edit-fields").focusRing()
+                modifier = Modifier.testTag("bulk-edit-fields").buttonFocusRing()
             ) {
                 Text(stringResource(R.string.bulk_edit_fields))
             }
@@ -1152,7 +1153,7 @@ private fun BulkActionBar(
             TextButton(
                 onClick = onMerge,
                 enabled = !isRunning && mergeEnabled,
-                modifier = Modifier.testTag("bulk-merge").focusRing()
+                modifier = Modifier.testTag("bulk-merge").buttonFocusRing()
             ) {
                 Text(stringResource(R.string.merge_commit))
             }
@@ -1203,7 +1204,7 @@ private fun BulkMergePrimaryDialog(
         confirmButton = {
             TextButton(
                 onClick = { onContinue(primary) },
-                modifier = Modifier.testTag("bulk-merge-continue").focusRing()
+                modifier = Modifier.testTag("bulk-merge-continue").buttonFocusRing()
             ) {
                 Text(stringResource(R.string.merge_commit))
             }
@@ -1211,7 +1212,7 @@ private fun BulkMergePrimaryDialog(
         dismissButton = {
             TextButton(
                 onClick = onDismiss,
-                modifier = Modifier.testTag("bulk-merge-cancel").focusRing()
+                modifier = Modifier.testTag("bulk-merge-cancel").buttonFocusRing()
             ) {
                 Text(stringResource(R.string.action_cancel))
             }

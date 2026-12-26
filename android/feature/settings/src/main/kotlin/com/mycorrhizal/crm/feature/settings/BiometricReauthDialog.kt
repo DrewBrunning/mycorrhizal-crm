@@ -24,7 +24,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
-import com.mycorrhizal.crm.ui.components.focusRing
+import com.mycorrhizal.crm.ui.components.buttonFocusRing
 
 /**
  * "Confirm it's you" before enabling biometric sign-in from Settings (maintainer spec): the
@@ -95,13 +95,13 @@ fun BiometricReauthDialog(
             TextButton(
                 onClick = { onSubmit(password, code) },
                 enabled = ready && !isBusy,
-                modifier = Modifier.testTag("biometric-reauth-confirm").focusRing()
+                modifier = Modifier.testTag("biometric-reauth-confirm").buttonFocusRing()
             ) {
                 Text(stringResource(R.string.biometric_reauth_confirm))
             }
         },
         dismissButton = {
-            TextButton(onClick = onCancel, enabled = !isBusy, modifier = Modifier.focusRing()) {
+            TextButton(onClick = onCancel, enabled = !isBusy, modifier = Modifier.buttonFocusRing()) {
                 Text(stringResource(R.string.settings_cancel))
             }
         }

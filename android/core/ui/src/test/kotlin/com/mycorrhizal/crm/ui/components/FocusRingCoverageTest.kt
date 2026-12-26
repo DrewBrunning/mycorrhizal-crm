@@ -12,6 +12,9 @@ import org.junit.Test
  * not a trailing content lambda) has no `.focusRing(`. `Card(` counts only when its arguments
  * include `onClick` (a clickable card); a display-only card is not focusable.
  *
+ * A button's ring must also have the button's shape (#4017): `buttonFocusRing()` for the default
+ * pill, or `focusRing(` of the button's own `shape =` expression.
+ *
  * The shared components (`AccessibleIconButton`, `LabelledDropdown`, `RowAction`,
  * `RowOverflowMenu`, `BrandFab`, `DateField`, `ChipListEditor`, the theme picker) are covered
  * because they are built from these same calls.
@@ -117,6 +120,41 @@ class FocusRingCoverageTest {
     }
 
     @Test
+    fun `every button's ring has the button's shape`() {
+        val offenders = sources()
+            .flatMap { file ->
+                val relative = file.relativeTo(androidRoot).invariantPath()
+                FocusRingScan.misshapen(file.readText()).map { "$relative:${it.line} ${it.name}(" }
+            }
+            .toList()
+        assertEquals(
+            "Buttons whose ring is not their shape (${offenders.size}): use " +
+                "buttonFocusRing(), or focusRing(<the button's shape>): $offenders",
+            emptyList<String>(),
+            offenders
+        )
+    }
+
+    @Test
+    fun `the shape scan wants a pill ring, or the button's own shape`() {
+        val src = """
+            Button(onClick = go, modifier = Modifier.buttonFocusRing()) { }
+            Button(onClick = go, modifier = Modifier.focusRing()) { }
+            TextButton(onClick = go, modifier = Modifier.padding(4.dp).focusRing(CircleShape)) { }
+            Button(onClick = go, shape = RoundedCornerShape(12.dp), modifier = Modifier.focusRing(RoundedCornerShape(12.dp))) { }
+            Button(onClick = go, shape = RoundedCornerShape(12.dp), modifier = Modifier.buttonFocusRing()) { }
+            OutlinedButton(onClick = go, shape = square, modifier = Modifier.focusRing()) { }
+            IconButton(onClick = go, modifier = Modifier.focusRing(CircleShape)) { }
+            ElevatedButton(onClick = go, modifier = Modifier.buttonFocusRing()) { }
+        """.trimIndent()
+        assertEquals(
+            listOf("Button" to 2, "TextButton" to 3, "Button" to 5, "OutlinedButton" to 6),
+            FocusRingScan.misshapen(src).map { it.name to it.line }
+        )
+        assertEquals(emptyList<FocusRingScan.Call>(), FocusRingScan.missing(src))
+    }
+
+    @Test
     fun `the scan sees the app's controls`() {
         // Guards the guard: a broken walk or pattern would pass vacuously.
         val calls = sources()
@@ -147,7 +185,13 @@ class FocusRingCoverageTest {
             Checkbox(checked = c, onCheckedChange = null)
         """.trimIndent()
         assertEquals(
-            listOf("Button" to 1, "Card" to 12, "Switch" to 13, "Checkbox" to 18),
+            listOf(
+                "Button" to 1,
+                "ElevatedButton" to 10,
+                "Card" to 12,
+                "Switch" to 13,
+                "Checkbox" to 18
+            ),
             FocusRingScan.missing(src).map { it.name to it.line }
         )
     }
@@ -211,11 +255,12 @@ internal object FocusRingScan {
     data class Call(val name: String, val line: Int, val args: String)
 
     private val names = listOf(
-        "Button", "OutlinedButton", "TextButton", "FilledTonalButton", "IconButton", "Card",
+        "Button", "OutlinedButton", "TextButton", "FilledTonalButton", "ElevatedButton",
+        "IconButton", "Card",
         "NavigationDrawerItem", "FilterChip", "AssistChip", "Switch", "Checkbox", "RadioButton"
     )
     private val call = Regex("""(?<![\w.])(${names.joinToString("|")})\(""")
-    private val ring = Regex("""\.focusRing\(""")
+    private val ring = Regex("""\.(focusRing|buttonFocusRing)\(""")
     private val focusTarget = Regex(
         """\.(clickable|combinedClickable|selectable|toggleable|triStateToggleable|""" +
             """focusable|focusTarget)\b(?=\s*[({])"""
@@ -388,6 +433,21 @@ internal object FocusRingScan {
         control != null &&
             !noHandler.containsMatchIn(call.args) &&
             !Regex("""\.focusRing\(\s*FocusRingControl\.$control\s*\)""").containsMatchIn(call.args)
+    }
+
+    private val buttons =
+        setOf("Button", "OutlinedButton", "TextButton", "FilledTonalButton", "ElevatedButton")
+    private val shapeArgument = Regex("""\bshape\s*=\s*([\w.]+(\([\w.]*\))?)""")
+
+    /**
+     * Buttons whose ring is not their shape (#4017): a button with no `shape =` is a pill and
+     * takes `buttonFocusRing()`; one with its own takes `focusRing(` of that same expression.
+     */
+    fun misshapen(source: String): List<Call> = calls(source).filter { call ->
+        if (call.name !in buttons || !ring.containsMatchIn(call.args)) return@filter false
+        val shape = shapeArgument.find(call.args)?.groupValues?.get(1)
+        val expected = if (shape == null) ".buttonFocusRing(" else ".focusRing($shape)"
+        expected !in call.args
     }
 
     fun missing(source: String): List<Call> =

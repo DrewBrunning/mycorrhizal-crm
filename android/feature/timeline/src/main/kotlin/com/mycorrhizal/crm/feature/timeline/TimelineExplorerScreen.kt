@@ -51,6 +51,7 @@ import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.EmptyState
 import com.mycorrhizal.crm.ui.components.LoadingSkeleton
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
+import com.mycorrhizal.crm.ui.components.buttonFocusRing
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 import com.mycorrhizal.crm.ui.components.showErrorSnackbar
@@ -158,7 +159,7 @@ fun TimelineExplorerContent(
                         EmptyState(state.error.localizedMessage())
                         Button(
                             onClick = onRetry,
-                            modifier = Modifier.focusRing()
+                            modifier = Modifier.buttonFocusRing()
                         ) { Text(stringResource(R.string.action_retry)) }
                     }
 
@@ -188,7 +189,7 @@ fun TimelineExplorerContent(
                                     Button(
                                         onClick = onLoadMore,
                                         enabled = !state.isLoadingMore && !state.isLoading,
-                                        modifier = Modifier.focusRing()
+                                        modifier = Modifier.buttonFocusRing()
                                     ) {
                                         Text(stringResource(R.string.action_load_more))
                                     }
@@ -212,7 +213,7 @@ fun TimelineExplorerContent(
                         pendingUndoCompletionId = null
                         onUndoCompletion(completionId)
                     },
-                    modifier = Modifier.focusRing()
+                    modifier = Modifier.buttonFocusRing()
                 ) {
                     Text(
                         stringResource(R.string.reminder_completion_undo),
@@ -223,7 +224,7 @@ fun TimelineExplorerContent(
             dismissButton = {
                 TextButton(
                     onClick = { pendingUndoCompletionId = null },
-                    modifier = Modifier.focusRing()
+                    modifier = Modifier.buttonFocusRing()
                 ) {
                     Text(stringResource(R.string.action_cancel))
                 }

@@ -71,6 +71,7 @@ import com.mycorrhizal.crm.ui.components.FabListContentPadding
 import com.mycorrhizal.crm.ui.components.RefreshableContent
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
+import com.mycorrhizal.crm.ui.components.buttonFocusRing
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 import java.time.Instant
@@ -276,11 +277,14 @@ fun ApiTokensScreen(onBack: () -> Unit, viewModel: ApiTokensViewModel = hiltView
                         viewModel.revoke(token)
                         revokingToken = null
                     },
-                    modifier = Modifier.focusRing()
+                    modifier = Modifier.buttonFocusRing()
                 ) { Text(stringResource(R.string.settings_api_tokens_revoke_confirm)) }
             },
             dismissButton = {
-                TextButton(onClick = { revokingToken = null }, modifier = Modifier.focusRing()) {
+                TextButton(
+                    onClick = { revokingToken = null },
+                    modifier = Modifier.buttonFocusRing()
+                ) {
                     Text(stringResource(R.string.settings_cancel))
                 }
             }
@@ -298,11 +302,14 @@ fun ApiTokensScreen(onBack: () -> Unit, viewModel: ApiTokensViewModel = hiltView
                         viewModel.rotate(token)
                         rotatingToken = null
                     },
-                    modifier = Modifier.focusRing()
+                    modifier = Modifier.buttonFocusRing()
                 ) { Text(stringResource(R.string.settings_api_tokens_rotate_confirm)) }
             },
             dismissButton = {
-                TextButton(onClick = { rotatingToken = null }, modifier = Modifier.focusRing()) {
+                TextButton(
+                    onClick = { rotatingToken = null },
+                    modifier = Modifier.buttonFocusRing()
+                ) {
                     Text(stringResource(R.string.settings_cancel))
                 }
             }
@@ -328,11 +335,14 @@ fun ApiTokensScreen(onBack: () -> Unit, viewModel: ApiTokensViewModel = hiltView
                         viewModel.revokeAll()
                         revokeAllOpen = false
                     },
-                    modifier = Modifier.focusRing()
+                    modifier = Modifier.buttonFocusRing()
                 ) { Text(stringResource(R.string.settings_api_tokens_revoke_all)) }
             },
             dismissButton = {
-                TextButton(onClick = { revokeAllOpen = false }, modifier = Modifier.focusRing()) {
+                TextButton(
+                    onClick = { revokeAllOpen = false },
+                    modifier = Modifier.buttonFocusRing()
+                ) {
                     Text(stringResource(R.string.settings_cancel))
                 }
             }
@@ -608,7 +618,7 @@ internal fun CreateApiTokenDialog(
                     )
                 },
                 enabled = !isSaving && name.isNotBlank(),
-                modifier = Modifier.focusRing()
+                modifier = Modifier.buttonFocusRing()
             ) {
                 if (isSaving) {
                     CircularProgressIndicator(
@@ -622,7 +632,7 @@ internal fun CreateApiTokenDialog(
         dismissButton = {
             TextButton(
                 onClick = onDismiss,
-                modifier = Modifier.focusRing()
+                modifier = Modifier.buttonFocusRing()
             ) { Text(stringResource(R.string.settings_cancel)) }
         }
     )
@@ -693,7 +703,7 @@ internal fun RevealedTokenDialog(
         confirmButton = {
             TextButton(
                 onClick = onDismiss,
-                modifier = Modifier.focusRing()
+                modifier = Modifier.buttonFocusRing()
             ) { Text(stringResource(R.string.settings_api_tokens_done)) }
         }
     )

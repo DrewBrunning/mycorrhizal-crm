@@ -53,6 +53,7 @@ import com.mycorrhizal.crm.ui.components.AccessibleIconButton
 import com.mycorrhizal.crm.ui.components.FocusRingPlacement
 import com.mycorrhizal.crm.ui.components.ScreenTitle
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
+import com.mycorrhizal.crm.ui.components.buttonFocusRing
 import com.mycorrhizal.crm.ui.components.focusRing
 
 /* Issue #1759: the building blocks shared by the Settings root and its grouped sub-screens, so a
@@ -301,7 +302,7 @@ internal fun SettingsSaveButton(
                     } else if (!canSave) {
                         stateDescription = disabledHint
                     }
-                }.focusRing()
+                }.buttonFocusRing()
         ) {
             if (isSaving) {
                 CircularProgressIndicator(
@@ -338,7 +339,7 @@ internal fun SettingsDropdown(
         Box {
             OutlinedButton(
                 onClick = { expanded = true },
-                modifier = Modifier.fillMaxWidth().focusRing()
+                modifier = Modifier.fillMaxWidth().buttonFocusRing()
             ) {
                 Text(
                     text = if (value.isEmpty()) {

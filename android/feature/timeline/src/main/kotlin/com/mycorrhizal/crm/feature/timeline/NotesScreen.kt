@@ -58,6 +58,7 @@ import com.mycorrhizal.crm.ui.components.SavedDataBanner
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
 import com.mycorrhizal.crm.ui.components.WriteConflictDialog
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
+import com.mycorrhizal.crm.ui.components.buttonFocusRing
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 import com.mycorrhizal.crm.ui.components.showErrorSnackbar
@@ -234,7 +235,7 @@ fun NotesScreenContent(
                                             Button(
                                                 onClick = onLoadMore,
                                                 enabled = !state.isLoadingMore,
-                                                modifier = Modifier.focusRing()
+                                                modifier = Modifier.buttonFocusRing()
                                             ) {
                                                 Text(stringResource(R.string.action_load_more))
                                             }
@@ -264,13 +265,16 @@ fun NotesScreenContent(
                         onDelete(note.id)
                         pendingDelete = null
                     },
-                    modifier = Modifier.focusRing()
+                    modifier = Modifier.buttonFocusRing()
                 ) {
                     Text(stringResource(R.string.action_delete))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { pendingDelete = null }, modifier = Modifier.focusRing()) {
+                TextButton(
+                    onClick = { pendingDelete = null },
+                    modifier = Modifier.buttonFocusRing()
+                ) {
                     Text(stringResource(R.string.action_cancel))
                 }
             }

@@ -56,7 +56,7 @@ import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.AccessibleIconButton
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
-import com.mycorrhizal.crm.ui.components.focusRing
+import com.mycorrhizal.crm.ui.components.buttonFocusRing
 import com.mycorrhizal.crm.ui.components.localizedMessageOrServerText
 import kotlinx.coroutines.launch
 
@@ -173,14 +173,14 @@ fun TwoFactorContent(
                     OutlinedButton(
                         onClick = onRegenerate,
                         enabled = !state.busy,
-                        modifier = Modifier.focusRing()
+                        modifier = Modifier.buttonFocusRing()
                     ) {
                         Text(stringResource(R.string.settings_two_factor_regenerate_button))
                     }
                     OutlinedButton(
                         onClick = onDisable,
                         enabled = !state.busy,
-                        modifier = Modifier.focusRing()
+                        modifier = Modifier.buttonFocusRing()
                     ) {
                         Text(stringResource(R.string.settings_two_factor_disable_button))
                     }
@@ -199,7 +199,7 @@ fun TwoFactorContent(
                     OutlinedButton(
                         onClick = onRegenerate,
                         enabled = !state.busy,
-                        modifier = Modifier.fillMaxWidth().focusRing()
+                        modifier = Modifier.fillMaxWidth().buttonFocusRing()
                     ) {
                         Text(stringResource(R.string.settings_two_factor_regenerate_button))
                     }
@@ -210,7 +210,7 @@ fun TwoFactorContent(
                     enabled = !state.busy,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .semantics { if (state.busy) stateDescription = enablingLabel }.focusRing()
+                        .semantics { if (state.busy) stateDescription = enablingLabel }.buttonFocusRing()
                 ) {
                     if (state.busy) {
                         CircularProgressIndicator(modifier = Modifier.size(18.dp))
@@ -343,7 +343,7 @@ internal fun SetupProofDialog(
                     OutlinedButton(
                         onClick = onUsePasskey,
                         enabled = !busy,
-                        modifier = Modifier.fillMaxWidth().focusRing()
+                        modifier = Modifier.fillMaxWidth().buttonFocusRing()
                     ) {
                         Text(stringResource(R.string.settings_two_factor_proof_use_passkey))
                     }
@@ -354,7 +354,7 @@ internal fun SetupProofDialog(
             TextButton(
                 onClick = { onConfirmCode(code) },
                 enabled = !busy && code.isNotBlank(),
-                modifier = Modifier.focusRing()
+                modifier = Modifier.buttonFocusRing()
             ) {
                 Text(
                     stringResource(
@@ -364,7 +364,7 @@ internal fun SetupProofDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, enabled = !busy, modifier = Modifier.focusRing()) {
+            TextButton(onClick = onDismiss, enabled = !busy, modifier = Modifier.buttonFocusRing()) {
                 Text(stringResource(R.string.settings_cancel))
             }
         }
@@ -450,7 +450,7 @@ internal fun EnrollmentSetupDialog(
             TextButton(
                 onClick = { onConfirm(code) },
                 enabled = !busy && code.isNotBlank(),
-                modifier = Modifier.focusRing()
+                modifier = Modifier.buttonFocusRing()
             ) {
                 Text(
                     stringResource(
@@ -460,7 +460,7 @@ internal fun EnrollmentSetupDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, enabled = !busy, modifier = Modifier.focusRing()) {
+            TextButton(onClick = onDismiss, enabled = !busy, modifier = Modifier.buttonFocusRing()) {
                 Text(stringResource(R.string.settings_cancel))
             }
         }
@@ -536,7 +536,7 @@ internal fun CodePromptDialog(
                     OutlinedButton(
                         onClick = onUsePasskey,
                         enabled = !busy,
-                        modifier = Modifier.fillMaxWidth().focusRing()
+                        modifier = Modifier.fillMaxWidth().buttonFocusRing()
                     ) {
                         Text(stringResource(R.string.settings_two_factor_proof_use_passkey))
                     }
@@ -547,7 +547,7 @@ internal fun CodePromptDialog(
             TextButton(
                 onClick = { onConfirm(code) },
                 enabled = !busy && code.isNotBlank(),
-                modifier = Modifier.focusRing()
+                modifier = Modifier.buttonFocusRing()
             ) {
                 Text(
                     stringResource(
@@ -557,7 +557,7 @@ internal fun CodePromptDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, enabled = !busy, modifier = Modifier.focusRing()) {
+            TextButton(onClick = onDismiss, enabled = !busy, modifier = Modifier.buttonFocusRing()) {
                 Text(stringResource(R.string.settings_cancel))
             }
         }
@@ -609,7 +609,7 @@ internal fun RecoveryCodesDialog(codes: List<String>, onDone: () -> Unit) {
                             copied = true
                         }
                     },
-                    modifier = Modifier.focusRing()
+                    modifier = Modifier.buttonFocusRing()
                 ) {
                     Icon(Icons.Outlined.ContentCopy, contentDescription = null)
                     Text(
@@ -626,7 +626,7 @@ internal fun RecoveryCodesDialog(codes: List<String>, onDone: () -> Unit) {
             }
         },
         confirmButton = {
-            TextButton(onClick = onDone, modifier = Modifier.focusRing()) {
+            TextButton(onClick = onDone, modifier = Modifier.buttonFocusRing()) {
                 Text(stringResource(R.string.settings_two_factor_recovery_done))
             }
         }

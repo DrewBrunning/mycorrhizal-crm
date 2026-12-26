@@ -37,7 +37,7 @@ import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.RowAction
 import com.mycorrhizal.crm.ui.components.RowOverflowMenu
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
-import com.mycorrhizal.crm.ui.components.focusRing
+import com.mycorrhizal.crm.ui.components.buttonFocusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 
 private const val MAX_NAME_CHARS = 100
@@ -338,7 +338,7 @@ internal fun ContactSubscriptionEditorDialog(
                     )
                 },
                 enabled = canSave,
-                modifier = Modifier.focusRing()
+                modifier = Modifier.buttonFocusRing()
             ) {
                 if (editor.isSaving) {
                     CircularProgressIndicator(
@@ -353,7 +353,7 @@ internal fun ContactSubscriptionEditorDialog(
             TextButton(
                 onClick = onDismiss,
                 enabled = !editor.isSaving,
-                modifier = Modifier.focusRing()
+                modifier = Modifier.buttonFocusRing()
             ) { Text(stringResource(R.string.settings_cancel)) }
         }
     )
@@ -385,12 +385,12 @@ internal fun ContactSubscriptionDeleteDialog(
             )
         },
         confirmButton = {
-            TextButton(onClick = onConfirm, modifier = Modifier.focusRing()) {
+            TextButton(onClick = onConfirm, modifier = Modifier.buttonFocusRing()) {
                 Text(stringResource(R.string.action_delete))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, modifier = Modifier.focusRing()) {
+            TextButton(onClick = onDismiss, modifier = Modifier.buttonFocusRing()) {
                 Text(stringResource(R.string.settings_cancel))
             }
         }

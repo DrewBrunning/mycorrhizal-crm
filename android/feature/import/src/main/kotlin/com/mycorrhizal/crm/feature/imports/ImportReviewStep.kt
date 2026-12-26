@@ -43,6 +43,7 @@ import com.mycorrhizal.crm.ui.LocalDateFormat
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.DateField
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
+import com.mycorrhizal.crm.ui.components.buttonFocusRing
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.isServerFeatureSupported
 
@@ -103,7 +104,7 @@ fun ImportReviewStep(
         if (rows.any { it.duplicateMatch != null || it.batchDuplicateOf != null }) {
             TextButton(
                 onClick = onResolveAll,
-                modifier = Modifier.padding(horizontal = 8.dp).focusRing()
+                modifier = Modifier.padding(horizontal = 8.dp).buttonFocusRing()
             ) {
                 Text(stringResource(R.string.import_resolve_all))
             }
@@ -128,7 +129,7 @@ fun ImportReviewStep(
         }
         Button(
             onClick = onConfirm,
-            modifier = Modifier.fillMaxWidth().padding(16.dp).focusRing()
+            modifier = Modifier.fillMaxWidth().padding(16.dp).buttonFocusRing()
         ) {
             Text(stringResource(R.string.import_apply_decisions, decisions))
         }
@@ -346,7 +347,7 @@ private fun RowFixSection(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            TextButton(onClick = { fixing = true }, modifier = Modifier.focusRing()) {
+            TextButton(onClick = { fixing = true }, modifier = Modifier.buttonFocusRing()) {
                 Text(
                     stringResource(
                         when {
@@ -463,11 +464,11 @@ private fun RowFixSection(
                     )
                     fixing = false
                 },
-                modifier = Modifier.focusRing()
+                modifier = Modifier.buttonFocusRing()
             ) { Text(stringResource(R.string.import_row_fix_save)) }
             TextButton(
                 onClick = { fixing = false },
-                modifier = Modifier.focusRing()
+                modifier = Modifier.buttonFocusRing()
             ) { Text(stringResource(R.string.action_cancel)) }
         }
     }
