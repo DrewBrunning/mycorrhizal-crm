@@ -82,6 +82,34 @@ describe('ApiError.getDisplayMessage', () => {
     expect(err.getDisplayMessage()).toBe('Name is required. Email must be a valid email address');
   });
 
+  test('field_reasons win over the generic validation_request_failed reason', () => {
+    const err = new ApiError(
+      'Request validation failed',
+      'VALIDATION_ERROR',
+      400,
+      { Name: 'Name is required' },
+      undefined,
+      'validation_request_failed',
+      undefined,
+      {
+        Name: { reason_code: 'validation_required', reason_params: { field: 'Name' } },
+      },
+    );
+    expect(err.getDisplayMessage()).toBe('Name is required');
+  });
+
+  test('falls back to the localized reason when a validation error has no fields', () => {
+    const err = new ApiError(
+      'raw server message',
+      'VALIDATION_ERROR',
+      400,
+      undefined,
+      undefined,
+      'validation_request_failed',
+    );
+    expect(err.getDisplayMessage()).toBe('Request validation failed');
+  });
+
   test('falls back to details when field_reasons is empty', () => {
     const err = new ApiError(
       'Request validation failed',

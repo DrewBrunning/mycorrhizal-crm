@@ -14,6 +14,7 @@ import (
 
 	"mycorrhizal/config"
 	"mycorrhizal/contactmodel"
+	apperrors "mycorrhizal/errors"
 	"mycorrhizal/internal/dbtest"
 	"mycorrhizal/models"
 
@@ -596,6 +597,8 @@ func TestAccountBundle_UploadRejectsWrongVersion(t *testing.T) {
 	_, appErr := mgr.Upload(user.ID, header)
 	require.NotNil(t, appErr, "an unsupported bundle version must be rejected")
 	assert.Equal(t, 422, appErr.HTTPStatus)
+	requireImportReason(t, appErr, apperrors.ReasonBundleVersionUnsupported, nil)
+	assert.Empty(t, appErr.ReasonParams, "the unsupported-version reason takes no params")
 
 	// Format mismatch likewise.
 	body, err = json.Marshal(models.AccountBundle{Format: "not-a-bundle", Version: 1})
@@ -603,6 +606,7 @@ func TestAccountBundle_UploadRejectsWrongVersion(t *testing.T) {
 	_, appErr = mgr.Upload(user.ID, bundleMultipartHeader(t, body))
 	require.NotNil(t, appErr)
 	assert.Equal(t, 422, appErr.HTTPStatus)
+	requireImportReason(t, appErr, apperrors.ReasonBundleNotBundle, nil)
 }
 
 // TestMycorrhizalImportManager_Lifecycle drives the session manager's own

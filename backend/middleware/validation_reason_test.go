@@ -31,6 +31,7 @@ func TestValidationReasonCoversEveryTag(t *testing.T) {
 		{"url", "", apperrors.ReasonValidationURL, map[string]any{"field": field}},
 		{"safeurl", "", apperrors.ReasonValidationSafeURL, map[string]any{"field": field}},
 		{"httpurl", "", apperrors.ReasonValidationHTTPURL, map[string]any{"field": field}},
+		{"http_url", "", apperrors.ReasonValidationHTTPURL, map[string]any{"field": field}},
 		{"relation_type", "", apperrors.ReasonValidationRelationType, map[string]any{"field": field}},
 		{"geouri", "", apperrors.ReasonValidationGeoURI, map[string]any{"field": field}},
 		{"oneof", "a b", apperrors.ReasonValidationInvalid, map[string]any{"field": field}},

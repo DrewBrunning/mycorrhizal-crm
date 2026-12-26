@@ -247,7 +247,8 @@ func (m *MycorrhizalImportManager) Upload(userID uint, header *multipart.FileHea
 	}
 	if bundle.Version != models.AccountBundleVersion {
 		return nil, apperrors.NewError(apperrors.ErrCodeInvalidInput,
-			"Unsupported account bundle version", http.StatusUnprocessableEntity)
+			"Unsupported account bundle version", http.StatusUnprocessableEntity).
+			WithReason(apperrors.ReasonBundleVersionUnsupported, nil)
 	}
 	if len(bundle.Plan.Contacts) > MaxMycorrhizalContacts { // # pragma: no cover — requires a >20k-contact document; the cap is enforced by the constant and the route's body limit bounds memory first
 		return nil, apperrors.ErrInvalidInput("file", "This bundle has more contacts than the import supports").WithReason(apperrors.ReasonBundleTooManyContacts, nil) // # pragma: no cover — requires a >20k-contact document
