@@ -1,0 +1,1 @@
+- **Android calendar subscriptions cope with a server that does not answer** ([#4036](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4036)): a calendar is not added twice, the form stays open until the save is answered, and an unconfirmed sync says it may still be running.
