@@ -33,6 +33,7 @@ import com.mycorrhizal.crm.model.network.ImageCrop
 import com.mycorrhizal.crm.ui.LocalServerUrl
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.buttonFocusRing
+import com.mycorrhizal.crm.ui.components.focusRing
 
 /**
  * Square avatar-crop editor for one of the contact's own images (ADR 0040 decision 10).
@@ -124,7 +125,7 @@ private fun CropSlider(
             value = value,
             onValueChange = onChange,
             valueRange = min..1f,
-            modifier = Modifier.fillMaxWidth().testTag("crop-slider-$labelRes")
+            modifier = Modifier.fillMaxWidth().testTag("crop-slider-$labelRes").focusRing()
         )
     }
 }

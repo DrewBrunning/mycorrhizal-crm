@@ -77,6 +77,7 @@ import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
 import com.mycorrhizal.crm.ui.components.buttonFocusRing
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
+import com.mycorrhizal.crm.ui.components.menuItemFocusRing
 import com.mycorrhizal.crm.ui.components.showErrorSnackbar
 import com.mycorrhizal.crm.ui.theme.LocalBrandBarColors
 
@@ -512,7 +513,11 @@ private fun SensitivityDialog(
 
 @Composable
 private fun PhotoMenuItem(@androidx.annotation.StringRes label: Int, onClick: () -> Unit) {
-    DropdownMenuItem(text = { Text(stringResource(label)) }, onClick = onClick)
+    DropdownMenuItem(
+        text = { Text(stringResource(label)) },
+        onClick = onClick,
+        modifier = Modifier.menuItemFocusRing()
+    )
 }
 
 /** Source label (for note/activity images) and a badge for non-normal sensitivity. */

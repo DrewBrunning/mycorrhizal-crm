@@ -74,6 +74,7 @@ import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
 import com.mycorrhizal.crm.ui.components.buttonFocusRing
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
+import com.mycorrhizal.crm.ui.components.menuItemFocusRing
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -157,7 +158,8 @@ fun ApiTokensScreen(onBack: () -> Unit, viewModel: ApiTokensViewModel = hiltView
                                     onClick = {
                                         overflowOpen = false
                                         revokeAllOpen = true
-                                    }
+                                    },
+                                    modifier = Modifier.menuItemFocusRing()
                                 )
                             }
                         }

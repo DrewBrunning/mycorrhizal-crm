@@ -67,6 +67,7 @@ import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
 import com.mycorrhizal.crm.ui.components.buttonFocusRing
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
+import com.mycorrhizal.crm.ui.components.menuItemFocusRing
 import com.mycorrhizal.crm.ui.components.showErrorSnackbar
 import java.time.Instant
 import java.time.ZoneId
@@ -308,7 +309,8 @@ internal fun AuditFilterToolbar(
                         onClick = {
                             onEntityTypeChange(null)
                             menuExpanded = false
-                        }
+                        },
+                        modifier = Modifier.menuItemFocusRing()
                     )
                     AuditEntityTypes.ALL.forEach { token ->
                         DropdownMenuItem(
@@ -316,7 +318,8 @@ internal fun AuditFilterToolbar(
                             onClick = {
                                 onEntityTypeChange(token)
                                 menuExpanded = false
-                            }
+                            },
+                            modifier = Modifier.menuItemFocusRing()
                         )
                     }
                 }

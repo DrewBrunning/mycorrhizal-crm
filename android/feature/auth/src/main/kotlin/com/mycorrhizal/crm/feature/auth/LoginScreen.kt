@@ -85,6 +85,7 @@ import com.mycorrhizal.crm.ui.components.AccessibleIconButton
 import com.mycorrhizal.crm.ui.components.AutofillOutlinedTextField
 import com.mycorrhizal.crm.ui.components.BiometricActionIcons
 import com.mycorrhizal.crm.ui.components.BrandLogo
+import com.mycorrhizal.crm.ui.components.FocusRingPlacement
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
 import com.mycorrhizal.crm.ui.components.buttonFocusRing
@@ -392,16 +393,23 @@ fun LoginScreenContent(
                             }
                         )
 
+                        val passwordShape = SegmentedButtonDefaults.itemShape(index = 0, count = 2)
+                        val tokenShape = SegmentedButtonDefaults.itemShape(index = 1, count = 2)
                         SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
                             SegmentedButton(
                                 selected = uiState.mode == LoginMode.PASSWORD,
                                 onClick = { onModeChange(LoginMode.PASSWORD) },
-                                shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2)
+                                shape = passwordShape,
+                                modifier = Modifier.focusRing(
+                                    passwordShape,
+                                    FocusRingPlacement.Inside
+                                )
                             ) { Text(stringResource(R.string.login_mode_password)) }
                             SegmentedButton(
                                 selected = uiState.mode == LoginMode.API_TOKEN,
                                 onClick = { onModeChange(LoginMode.API_TOKEN) },
-                                shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2)
+                                shape = tokenShape,
+                                modifier = Modifier.focusRing(tokenShape, FocusRingPlacement.Inside)
                             ) { Text(stringResource(R.string.login_api_token)) }
                         }
 

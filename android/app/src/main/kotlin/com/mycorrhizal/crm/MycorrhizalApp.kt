@@ -1052,7 +1052,9 @@ private fun MycorrhizalNavigationRail(
                         )
                     },
                     alwaysShowLabel = true,
-                    modifier = Modifier.testTag("rail-more")
+                    modifier = Modifier.testTag("rail-more").focusRing(
+                        placement = FocusRingPlacement.Inside
+                    )
                 )
             }
         }
@@ -1077,7 +1079,9 @@ private fun RailDestinationItem(
             )
         },
         alwaysShowLabel = true,
-        modifier = Modifier.testTag("rail-${item.route}")
+        modifier = Modifier.testTag("rail-${item.route}").focusRing(
+            placement = FocusRingPlacement.Inside
+        )
     )
 }
 

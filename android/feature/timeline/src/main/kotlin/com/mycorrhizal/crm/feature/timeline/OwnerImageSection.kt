@@ -48,6 +48,7 @@ import androidx.compose.ui.window.Dialog
 import coil3.compose.AsyncImage
 import com.mycorrhizal.crm.ui.LocalServerUrl
 import com.mycorrhizal.crm.ui.R
+import com.mycorrhizal.crm.ui.components.FocusRingPlacement
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.resolveServerUri
 
@@ -168,15 +169,18 @@ private fun SensitivityControl(
             )
             SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
                 SENSITIVITY_LEVELS.forEachIndexed { index, (value, label) ->
+                    val itemShape = SegmentedButtonDefaults.itemShape(
+                        index = index,
+                        count = SENSITIVITY_LEVELS.size
+                    )
                     SegmentedButton(
                         selected = current == value,
                         onClick = { if (value != current) onSelect(value) },
                         enabled = enabled,
-                        shape = SegmentedButtonDefaults.itemShape(
-                            index = index,
-                            count = SENSITIVITY_LEVELS.size
-                        ),
-                        modifier = Modifier.testTag("image-sensitivity-$value")
+                        shape = itemShape,
+                        modifier = Modifier
+                            .testTag("image-sensitivity-$value")
+                            .focusRing(itemShape, FocusRingPlacement.Inside)
                     ) { Text(stringResource(label)) }
                 }
             }

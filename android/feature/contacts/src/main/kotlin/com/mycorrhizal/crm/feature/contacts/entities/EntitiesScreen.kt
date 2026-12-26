@@ -228,7 +228,9 @@ internal fun EntitiesContent(
                     selected = kind == state.kind,
                     onClick = { onSelectKind(kind) },
                     text = { Text(stringResource(entityKindTabRes(kind))) },
-                    modifier = Modifier.testTag("entities-tab-$kind")
+                    modifier = Modifier.testTag("entities-tab-$kind").focusRing(
+                        placement = FocusRingPlacement.Inside
+                    )
                 )
             }
         }
