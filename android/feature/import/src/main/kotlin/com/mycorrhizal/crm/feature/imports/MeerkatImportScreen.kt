@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mycorrhizal.crm.ui.R
+import com.mycorrhizal.crm.ui.components.FocusRingControl
 import com.mycorrhizal.crm.ui.components.LoadingSkeleton
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
@@ -411,7 +412,9 @@ private fun ConnectedSummary(
                 Checkbox(
                     checked = uiState.acceptUntested,
                     onCheckedChange = onAcceptUntestedChange,
-                    modifier = Modifier.testTag("meerkat-import-try-anyway").focusRing()
+                    modifier = Modifier.testTag("meerkat-import-try-anyway").focusRing(
+                        FocusRingControl.CHECKBOX
+                    )
                 )
                 Text(stringResource(R.string.meerkat_import_try_anyway))
             }

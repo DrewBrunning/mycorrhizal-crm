@@ -85,6 +85,38 @@ class FocusRingCoverageTest {
     }
 
     @Test
+    fun `every focusable toggle rings its visible control, not its touch target`() {
+        val offenders = sources()
+            .flatMap { file ->
+                val relative = file.relativeTo(androidRoot).invariantPath()
+                FocusRingScan.oversized(file.readText()).map { "$relative:${it.line} ${it.name}(" }
+            }
+            .toList()
+        assertEquals(
+            "Toggles without focusRing(FocusRingControl.<name>) (${offenders.size}): $offenders",
+            emptyList<String>(),
+            offenders
+        )
+    }
+
+    @Test
+    fun `the toggle scan accepts the matching control and ignores untargetable toggles`() {
+        val src = """
+            Switch(checked = on, onCheckedChange = set, modifier = Modifier.focusRing(CircleShape))
+            Switch(checked = on, onCheckedChange = set, modifier = Modifier.focusRing(FocusRingControl.SWITCH))
+            Checkbox(checked = c, onCheckedChange = set, modifier = Modifier.focusRing(FocusRingControl.SWITCH))
+            Checkbox(checked = c, onCheckedChange = null, modifier = Modifier.focusRing())
+            RadioButton(selected = s, onClick = null, modifier = Modifier.focusRing())
+            RadioButton(selected = s, onClick = pick, modifier = Modifier.focusRing())
+            Button(onClick = go, modifier = Modifier.focusRing())
+        """.trimIndent()
+        assertEquals(
+            listOf("Switch" to 1, "Checkbox" to 3, "RadioButton" to 6),
+            FocusRingScan.oversized(src).map { it.name to it.line }
+        )
+    }
+
+    @Test
     fun `the scan sees the app's controls`() {
         // Guards the guard: a broken walk or pattern would pass vacuously.
         val calls = sources()
@@ -339,6 +371,23 @@ internal object FocusRingScan {
             .filter { m -> "focusRing" !in chainBefore(text, m.range.first) }
             .map { m -> text.substring(0, m.range.first).count { it == '\n' } + 1 }
             .toList()
+    }
+
+    private val toggles = mapOf(
+        "Switch" to "SWITCH",
+        "Checkbox" to "CHECKBOX",
+        "RadioButton" to "RADIO_BUTTON"
+    )
+
+    /** A toggle with a null handler is not focusable: its row takes focus and rings. */
+    private val noHandler = Regex("""\b(onCheckedChange|onClick)\s*=\s*null\b""")
+
+    /** Focusable toggles whose ring would wrap the 48dp touch target (#4016). */
+    fun oversized(source: String): List<Call> = calls(source).filter { call ->
+        val control = toggles[call.name]
+        control != null &&
+            !noHandler.containsMatchIn(call.args) &&
+            !Regex("""\.focusRing\(\s*FocusRingControl\.$control\s*\)""").containsMatchIn(call.args)
     }
 
     fun missing(source: String): List<Call> =

@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
@@ -61,6 +60,7 @@ import androidx.compose.ui.unit.dp
 import com.mycorrhizal.crm.ui.avatar.InitialsAvatar
 import com.mycorrhizal.crm.ui.avatar.avatarPaletteIndex
 import com.mycorrhizal.crm.ui.components.AppCard
+import com.mycorrhizal.crm.ui.components.FocusRingControl
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.theme.LocalWarningColors
@@ -184,39 +184,43 @@ private fun FormsSection() {
             Checkbox(
                 checked = true,
                 onCheckedChange = {},
-                modifier = Modifier.semantics { contentDescription = "Checked sample" }.focusRing()
+                modifier = Modifier.semantics { contentDescription = "Checked sample" }.focusRing(
+                    FocusRingControl.CHECKBOX
+                )
             )
             Checkbox(
                 checked = false,
                 onCheckedChange = {},
-                modifier = Modifier.semantics { contentDescription = "Unchecked sample" }.focusRing()
+                modifier = Modifier.semantics { contentDescription = "Unchecked sample" }.focusRing(
+                    FocusRingControl.CHECKBOX
+                )
             )
             RadioButton(
                 selected = true,
                 onClick = {},
                 modifier = Modifier.semantics { contentDescription = "Selected radio sample" }.focusRing(
-                    shape = CircleShape
+                    FocusRingControl.RADIO_BUTTON
                 )
             )
             RadioButton(
                 selected = false,
                 onClick = {},
                 modifier = Modifier.semantics { contentDescription = "Unselected radio sample" }.focusRing(
-                    shape = CircleShape
+                    FocusRingControl.RADIO_BUTTON
                 )
             )
             Switch(
                 checked = true,
                 onCheckedChange = {},
                 modifier = Modifier.semantics { contentDescription = "Switch on sample" }.focusRing(
-                    shape = CircleShape
+                    FocusRingControl.SWITCH
                 )
             )
             Switch(
                 checked = false,
                 onCheckedChange = {},
                 modifier = Modifier.semantics { contentDescription = "Switch off sample" }.focusRing(
-                    shape = CircleShape
+                    FocusRingControl.SWITCH
                 )
             )
         }
