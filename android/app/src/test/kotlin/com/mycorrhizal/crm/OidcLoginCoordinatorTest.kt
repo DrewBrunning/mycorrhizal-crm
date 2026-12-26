@@ -9,6 +9,7 @@ import com.mycorrhizal.crm.data.session.SessionPrefsStorage
 import com.mycorrhizal.crm.data.session.TokenStorage
 import com.mycorrhizal.crm.domain.repository.AuthRepository
 import com.mycorrhizal.crm.domain.repository.DeviceGrantRepository
+import com.mycorrhizal.crm.domain.repository.SessionState
 import com.mycorrhizal.crm.model.network.UserProfile
 import com.mycorrhizal.crm.network.ApiError
 import io.mockk.coEvery
@@ -350,4 +351,27 @@ class OidcLoginCoordinatorTest {
 
     private fun success(state: String): OidcReturn.Success =
         OidcReturn.Success(state = state, code = "code-1", language = null, dateFormat = null)
+
+    // Issue #4172: the profile is applied only to the session this return established.
+    @Test
+    fun `a profile answer for a session replaced meanwhile is not applied`() = runTest {
+        val h = Harness()
+        h.withServer()
+        seedPending(h)
+        coEvery { h.auth.completeOidcNativeLogin(any(), any()) } returns Result.success("jwt-one")
+        coEvery { h.auth.fetchCurrentUser() } coAnswers {
+            h.session.setSession(
+                "https://crm.example.com",
+                "jwt-two",
+                SessionState(userId = 2, username = "bob")
+            )
+            Result.success(UserProfile(id = 1, username = "alice"))
+        }
+
+        h.coordinator().onCallback(success(state = "state-a"))
+
+        val state = h.session.observeSession().first()
+        assertEquals(2, state.userId)
+        assertEquals("bob", state.username)
+    }
 }

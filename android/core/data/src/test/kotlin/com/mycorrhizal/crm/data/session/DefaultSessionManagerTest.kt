@@ -520,10 +520,13 @@ class DefaultSessionManagerTest {
     }
 
     @Test
-    fun `setProfile merges profile without clearing login`() = runTest {
+    fun `setProfileIfCurrent merges profile without clearing login`() = runTest {
         val (manager, _) = managerPair()
         manager.setSession("https://crm.example.com", "jwt", SessionState(username = "alice"))
-        manager.setProfile(ProfileUpdate(isAdmin = true, language = "de"))
+        manager.setProfileIfCurrent(
+            ProfileUpdate(isAdmin = true, language = "de"),
+            manager.sessionGeneration()
+        )
 
         val state = manager.observeSession().first()
         assertTrue(state.isLoggedIn)
@@ -538,7 +541,7 @@ class DefaultSessionManagerTest {
     private suspend fun adminManager(): DefaultSessionManager {
         val (manager, _) = managerPair()
         manager.setSession("https://crm.example.com", "jwt", SessionState(language = "en"))
-        manager.setProfile(
+        manager.setProfileIfCurrent(
             ProfileUpdate(
                 userId = 7,
                 username = "alice",
@@ -546,16 +549,17 @@ class DefaultSessionManagerTest {
                 language = "en",
                 dateFormat = "DMY",
                 enabledContactFields = listOf("email")
-            )
+            ),
+            manager.sessionGeneration()
         )
-        manager.setSelfContactVCardUid("uid-me")
+        manager.setSelfContactIfCurrent("uid-me", manager.sessionGeneration())
         return manager
     }
 
     @Test
-    fun `a language-only setProfile keeps isAdmin and every other field`() = runTest {
+    fun `a language-only setProfileIfCurrent keeps isAdmin and every other field`() = runTest {
         val manager = adminManager()
-        manager.setProfile(ProfileUpdate(language = "de"))
+        manager.setProfileIfCurrent(ProfileUpdate(language = "de"), manager.sessionGeneration())
 
         val state = manager.observeSession().first()
         assertTrue(state.isAdmin)
@@ -570,9 +574,9 @@ class DefaultSessionManagerTest {
     }
 
     @Test
-    fun `a date-format-only setProfile keeps isAdmin`() = runTest {
+    fun `a date-format-only setProfileIfCurrent keeps isAdmin`() = runTest {
         val manager = adminManager()
-        manager.setProfile(ProfileUpdate(dateFormat = "MDY"))
+        manager.setProfileIfCurrent(ProfileUpdate(dateFormat = "MDY"), manager.sessionGeneration())
 
         val state = manager.observeSession().first()
         assertTrue(state.isAdmin)
@@ -581,9 +585,12 @@ class DefaultSessionManagerTest {
     }
 
     @Test
-    fun `an enabled-fields-only setProfile keeps isAdmin`() = runTest {
+    fun `an enabled-fields-only setProfileIfCurrent keeps isAdmin`() = runTest {
         val manager = adminManager()
-        manager.setProfile(ProfileUpdate(enabledContactFields = listOf("phone")))
+        manager.setProfileIfCurrent(
+            ProfileUpdate(enabledContactFields = listOf("phone")),
+            manager.sessionGeneration()
+        )
 
         val state = manager.observeSession().first()
         assertTrue(state.isAdmin)
@@ -593,7 +600,7 @@ class DefaultSessionManagerTest {
     @Test
     fun `an explicit isAdmin false still demotes`() = runTest {
         val manager = adminManager()
-        manager.setProfile(ProfileUpdate(isAdmin = false))
+        manager.setProfileIfCurrent(ProfileUpdate(isAdmin = false), manager.sessionGeneration())
 
         assertFalse(manager.observeSession().first().isAdmin)
     }
@@ -602,8 +609,11 @@ class DefaultSessionManagerTest {
     fun `a non-admin stays non-admin across a partial update`() = runTest {
         val (manager, _) = managerPair()
         manager.setSession("https://crm.example.com", "jwt", SessionState())
-        manager.setProfile(ProfileUpdate(username = "bob", isAdmin = false))
-        manager.setProfile(ProfileUpdate(language = "fr"))
+        manager.setProfileIfCurrent(
+            ProfileUpdate(username = "bob", isAdmin = false),
+            manager.sessionGeneration()
+        )
+        manager.setProfileIfCurrent(ProfileUpdate(language = "fr"), manager.sessionGeneration())
 
         assertFalse(manager.observeSession().first().isAdmin)
     }
@@ -635,30 +645,31 @@ class DefaultSessionManagerTest {
         assertEquals("Work", profile.label)
     }
 
-    // T90 / issue #831: setSelfContactVCardUid always overwrites (unlike
-    // setProfile's null-keeps-current merge), because clearing the pointer
+    // T90 / issue #831: setSelfContactIfCurrent always overwrites (unlike
+    // setProfileIfCurrent's null-keeps-current merge), because clearing the pointer
     // to null IS a legitimate target state here.
     @Test
-    fun `setSelfContactVCardUid overwrites the pointer, including clearing it to null`() = runTest {
-        val (manager, _) = managerPair()
-        manager.setSession(
-            "https://crm.example.com",
-            "jwt",
-            SessionState(selfContactVCardUid = "uid-1")
-        )
+    fun `setSelfContactIfCurrent overwrites the pointer, including clearing it to null`() =
+        runTest {
+            val (manager, _) = managerPair()
+            manager.setSession(
+                "https://crm.example.com",
+                "jwt",
+                SessionState(selfContactVCardUid = "uid-1")
+            )
 
-        manager.setSelfContactVCardUid("uid-2")
-        assertEquals("uid-2", manager.observeSession().first().selfContactVCardUid)
+            manager.setSelfContactIfCurrent("uid-2", manager.sessionGeneration())
+            assertEquals("uid-2", manager.observeSession().first().selfContactVCardUid)
 
-        manager.setSelfContactVCardUid(null)
-        assertNull(manager.observeSession().first().selfContactVCardUid)
-    }
+            manager.setSelfContactIfCurrent(null, manager.sessionGeneration())
+            assertNull(manager.observeSession().first().selfContactVCardUid)
+        }
 
     // Issue #814: a token_version bump (2FA confirm/disable) re-issues the
-    // session as a fresh bearer token. setToken swaps it in place — the
+    // session as a fresh bearer token. setTokenIfCurrent swaps it in place — the
     // session stays logged in and the server URL/profile are untouched.
     @Test
-    fun `setToken replaces the token in place without disturbing the session`() = runTest {
+    fun `setTokenIfCurrent replaces the token in place without disturbing the session`() = runTest {
         val (manager, tokenStorage) = managerPair()
         manager.setSession(
             serverUrl = "https://crm.example.com",
@@ -666,7 +677,7 @@ class DefaultSessionManagerTest {
             state = SessionState(userId = 7, username = "alice")
         )
 
-        manager.setToken("reissued-jwt")
+        assertTrue(manager.setTokenIfCurrent("reissued-jwt", manager.sessionGeneration()))
 
         assertEquals("reissued-jwt", manager.bearerToken())
         assertEquals("reissued-jwt", tokenStorage.tokens.values.single())
@@ -736,15 +747,68 @@ class DefaultSessionManagerTest {
     // durable not-logged-in guard: a response that lands after logout must not
     // resurrect the session.
     @Test
-    fun `setToken after logout is ignored`() = runTest {
+    fun `setTokenIfCurrent after logout is ignored`() = runTest {
         val (manager, tokenStorage) = managerPair()
         manager.setSession("https://crm.example.com", "jwt-1", SessionState(userId = 7))
         manager.clearSession()
 
-        manager.setToken("resurrected-jwt")
+        assertFalse(
+            manager.setTokenIfCurrent("resurrected-jwt", manager.sessionGeneration())
+        )
 
         assertNull(manager.bearerToken())
         assertTrue("nothing may be persisted after logout", tokenStorage.tokens.isEmpty())
+        assertFalse(manager.observeSession().first().isLoggedIn)
+    }
+
+    // Issue #4172: profile writes are bound to the session that started the request.
+    @Test
+    fun `profile and self-contact writes from an ended generation are refused`() = runTest {
+        val (manager, _) = managerPair()
+        manager.setSession("https://crm.example.com", "jwt-1", SessionState(userId = 7))
+        val generation = manager.sessionGeneration()
+        manager.setSession(
+            "https://crm.example.com",
+            "jwt-2",
+            SessionState(userId = 8, language = "fr", selfContactVCardUid = "uid-b")
+        )
+        val before = manager.observeSession().first()
+
+        assertFalse(manager.setProfileIfCurrent(ProfileUpdate(userId = 7), generation))
+        assertFalse(manager.setSelfContactIfCurrent("uid-a", generation))
+
+        assertEquals(before, manager.observeSession().first())
+        assertEquals(8, manager.activeProfile()?.lastUserId)
+    }
+
+    @Test
+    fun `profile and self-contact writes after logout are refused`() = runTest {
+        val (manager, _) = managerPair()
+        manager.setSession("https://crm.example.com", "jwt-1", SessionState(userId = 7))
+        manager.clearSession()
+
+        val generation = manager.sessionGeneration()
+        assertFalse(manager.setProfileIfCurrent(ProfileUpdate(userId = 7), generation))
+        assertFalse(manager.setSelfContactIfCurrent("uid-a", generation))
+
+        assertNull(manager.observeSession().first().userId)
+        assertNull(manager.observeSession().first().selfContactVCardUid)
+        assertNull(manager.activeProfile()?.lastUserId)
+    }
+
+    // Issue #4171: an expiry clears only the session and bearer it was raised for.
+    @Test
+    fun `clearSessionIfCurrent requires both the generation and the bearer`() = runTest {
+        val (manager, _) = managerPair()
+        manager.setSession("https://crm.example.com", "jwt-1", SessionState(userId = 7))
+        val generation = manager.sessionGeneration()
+
+        assertFalse(manager.clearSessionIfCurrent(generation - 1, "jwt-1", retainOutbox = true))
+        assertFalse(manager.clearSessionIfCurrent(generation, "jwt-0", retainOutbox = true))
+        assertEquals("jwt-1", manager.bearerToken())
+
+        assertTrue(manager.clearSessionIfCurrent(generation, "jwt-1", retainOutbox = true))
+        assertNull(manager.bearerToken())
         assertFalse(manager.observeSession().first().isLoggedIn)
     }
 

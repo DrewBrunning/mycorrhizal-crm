@@ -118,6 +118,7 @@ internal class OidcLoginCoordinator(
             token = token,
             state = SessionState(language = result.language, dateFormat = result.dateFormat)
         )
+        val generation = sessionManager.sessionGeneration()
 
         // Validate the JWT against the server and enrich the profile the way a
         // normal login does; a stale/expired token never flips to logged-in.
@@ -127,12 +128,13 @@ internal class OidcLoginCoordinator(
                 if (user.id != 0) {
                     deviceGrantRepository.clearIfOwnedByOtherUser(user.id)
                 }
-                sessionManager.setProfile(
+                sessionManager.setProfileIfCurrent(
                     ProfileUpdate(
                         userId = user.id.takeIf { it != 0 },
                         username = user.username,
                         isAdmin = user.isAdmin
-                    )
+                    ),
+                    generation
                 )
                 // Issue #4049: only after the owner check, as for a password sign-in.
                 if (user.id != 0) {

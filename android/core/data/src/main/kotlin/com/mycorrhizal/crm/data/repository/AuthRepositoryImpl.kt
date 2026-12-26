@@ -229,30 +229,33 @@ class AuthRepositoryImpl @Inject constructor(
         )
 
     override suspend fun confirmTwoFactor(code: String): Result<TwoFactorConfirmResponse> {
+        val generation = sessionManager.sessionGeneration()
         val result = apiClient.confirmTwoFactor(code.trim())
         val body = result.getOrElse { return Result.failure(it.toApiError()) }
         // token_version was bumped: swap in the re-issued session token so this
         // session isn't invalidated by the very mutation that just succeeded.
-        body.reissuedToken?.let { sessionManager.setToken(it) }
+        body.reissuedToken?.let { sessionManager.setTokenIfCurrent(it, generation) }
         return Result.success(body.value)
     }
 
     override suspend fun disableTwoFactor(code: String): Result<MessageResponse> {
+        val generation = sessionManager.sessionGeneration()
         val result = apiClient.disableTwoFactor(code.trim())
         val body = result.getOrElse { return Result.failure(it.toApiError()) }
-        body.reissuedToken?.let { sessionManager.setToken(it) }
+        body.reissuedToken?.let { sessionManager.setTokenIfCurrent(it, generation) }
         return Result.success(body.value)
     }
 
     override suspend fun regenerateRecoveryCodes(
         proof: SecondFactorProof
     ): Result<TwoFactorConfirmResponse> {
+        val generation = sessionManager.sessionGeneration()
         val result = apiClient.regenerateRecoveryCodes(
             code = (proof as? SecondFactorProof.Code)?.code?.trim(),
             assertionJson = (proof as? SecondFactorProof.Assertion)?.json
         )
         val body = result.getOrElse { return Result.failure(it.toApiError()) }
-        body.reissuedToken?.let { sessionManager.setToken(it) }
+        body.reissuedToken?.let { sessionManager.setTokenIfCurrent(it, generation) }
         return Result.success(body.value)
     }
 
@@ -299,34 +302,33 @@ class AuthRepositoryImpl @Inject constructor(
     override suspend fun fetchCurrentUser(): Result<UserProfile> = apiClient.currentUser()
 
     override suspend fun updateLanguage(language: String): Result<Unit> {
+        val generation = sessionManager.sessionGeneration()
         val result = apiClient.updateLanguage(language)
         result.getOrElse { return Result.failure(it.toApiError()) }
         // Merge into the session so observeSession() re-emits and every screen
         // that reads SessionState.language picks up the change immediately.
-        sessionManager.setProfile(ProfileUpdate(language = language))
+        sessionManager.setProfileIfCurrent(ProfileUpdate(language = language), generation)
         return Result.success(Unit)
     }
 
     override suspend fun updateDateFormat(dateFormat: String): Result<Unit> {
+        val generation = sessionManager.sessionGeneration()
         val result = apiClient.updateDateFormat(dateFormat)
         result.getOrElse { return Result.failure(it.toApiError()) }
-        sessionManager.setProfile(ProfileUpdate(dateFormat = dateFormat))
+        sessionManager.setProfileIfCurrent(ProfileUpdate(dateFormat = dateFormat), generation)
         return Result.success(Unit)
     }
 
     override suspend fun refreshProfile(): Result<Boolean> {
         val writes = selfContactWritesStarted.get()
         val writing = selfContactWritesInFlight.get() > 0
-        val profileId = sessionManager.activeProfile()?.id
-        val token = sessionManager.bearerToken()
+        val generation = sessionManager.sessionGeneration()
         val user = apiClient.currentUser().getOrElse { return Result.failure(it.toApiError()) }
         val outdated = writing || writes != selfContactWritesStarted.get()
-        val otherSession = profileId != sessionManager.activeProfile()?.id ||
-            token != sessionManager.bearerToken()
-        if (outdated || otherSession) return Result.success(false)
+        if (outdated) return Result.success(false)
         // The pointer first, so an observer that sees the profile arrive also sees its contact.
-        sessionManager.setSelfContactVCardUid(user.selfContactVCardUid)
-        sessionManager.setProfile(
+        sessionManager.setSelfContactIfCurrent(user.selfContactVCardUid, generation)
+        val applied = sessionManager.setProfileIfCurrent(
             ProfileUpdate(
                 userId = user.id.takeIf { it != 0 },
                 username = user.username,
@@ -334,9 +336,10 @@ class AuthRepositoryImpl @Inject constructor(
                 language = user.language,
                 dateFormat = user.dateFormat,
                 enabledContactFields = user.enabledContactFields
-            )
+            ),
+            generation
         )
-        return Result.success(true)
+        return Result.success(applied)
     }
 
     override suspend fun updateSelfContact(vcardUid: String?): Result<Unit> {
@@ -350,12 +353,13 @@ class AuthRepositoryImpl @Inject constructor(
     }
 
     private suspend fun writeSelfContact(vcardUid: String?): Result<Unit> {
+        val generation = sessionManager.sessionGeneration()
         val result = apiClient.updateSelfContact(vcardUid)
         result.getOrElse { return Result.failure(it.toApiError()) }
-        // setProfile's merge treats a null field as "unchanged" — wrong here,
+        // setProfileIfCurrent's merge treats a null field as "unchanged" — wrong here,
         // since clearing the pointer (null) is a real target state, not an
-        // absent one. setSelfContactVCardUid always overwrites.
-        sessionManager.setSelfContactVCardUid(vcardUid)
+        // absent one. setSelfContactIfCurrent always overwrites.
+        sessionManager.setSelfContactIfCurrent(vcardUid, generation)
         return Result.success(Unit)
     }
 
@@ -372,14 +376,18 @@ class AuthRepositoryImpl @Inject constructor(
     }
 
     override suspend fun updateEnabledContactFields(fields: List<String>): Result<List<String>> {
+        val generation = sessionManager.sessionGeneration()
         val result = apiClient.updateEnabledContactFields(fields)
         val response = result.getOrElse { return Result.failure(it.toApiError()) }
         // The PATCH response's list is always concrete (possibly empty), never
-        // null, so setProfile's `profile.X ?: current.X` merge is safe here —
+        // null, so setProfileIfCurrent's `profile.X ?: current.X` merge is safe here —
         // unlike selfContactVCardUid, there is no "clear to null" case to
         // worry about; see AuthRepository.updateEnabledContactFields's doc.
         val stored = response.enabledContactFields.orEmpty()
-        sessionManager.setProfile(ProfileUpdate(enabledContactFields = stored))
+        sessionManager.setProfileIfCurrent(
+            ProfileUpdate(enabledContactFields = stored),
+            generation
+        )
         return Result.success(stored)
     }
 
