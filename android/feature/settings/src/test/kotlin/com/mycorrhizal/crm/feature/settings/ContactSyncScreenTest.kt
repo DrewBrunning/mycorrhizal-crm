@@ -40,6 +40,7 @@ import com.mycorrhizal.crm.feature.settings.FakeContactSyncServer.Companion.fami
 import com.mycorrhizal.crm.feature.settings.FakeContactSyncServer.Companion.loginRefused
 import com.mycorrhizal.crm.feature.settings.FakeContactSyncServer.Companion.noConnection
 import com.mycorrhizal.crm.feature.settings.FakeContactSyncServer.Companion.serverError
+import com.mycorrhizal.crm.feature.settings.FakeContactSyncServer.Companion.timeout
 import com.mycorrhizal.crm.feature.settings.FakeContactSyncServer.Companion.work
 import com.mycorrhizal.crm.model.network.ContactSubscriptionInput
 import com.mycorrhizal.crm.model.network.ContactSyncResult
@@ -679,6 +680,21 @@ class ContactSyncScreenTest {
         assertShown("Server error (500)")
         assertNotShown(RAW_SERVER_TEXT)
         assertEquals("Relatives", nameField.typed())
+    }
+
+    @Test
+    fun `an unanswered save can be closed while the list is still being read`() {
+        val server = FakeContactSyncServer()
+        show(server)
+        choose("Family", "Edit")
+        type(nameField, "Relatives")
+        server.lostAnswer = timeout()
+        server.listGate = CompletableDeferred()
+        tap(save)
+
+        assertShown("Request timed out")
+        cancel()
+        assertFormClosed()
     }
 
     // --- Syncing ---------------------------------------------------------------------------------

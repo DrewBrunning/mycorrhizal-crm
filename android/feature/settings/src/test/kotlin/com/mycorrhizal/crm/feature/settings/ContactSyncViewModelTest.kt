@@ -23,6 +23,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.currentTime
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -966,5 +968,197 @@ class ContactSyncViewModelTest {
         assertEquals("Theirs", server.book(2).name)
         assertEquals(emptyList<FakeContactSyncServer.Update>(), server.updates)
         assertEquals(listOf("Family", "Theirs", "Friends"), server.books.map { it.name })
+    }
+
+    // --- A server that does not answer (issue #4038) --------------------------------------------
+
+    /**
+     * The next write is carried out but unanswered, and the list read after it is held until the
+     * returned gate is completed.
+     */
+    private fun TestScope.holdRereadOf(
+        server: FakeContactSyncServer,
+        vm: CalendarSyncViewModel,
+        form: ContactSubscriptionForm
+    ): CompletableDeferred<Unit> {
+        val gate = CompletableDeferred<Unit>()
+        server.lostAnswer = timeout()
+        server.listGate = gate
+        vm.saveContact(form)
+        runCurrent()
+        server.lostAnswer = null
+        server.listGate = null
+        return gate
+    }
+
+    @Test
+    fun `an unanswered add shows the error and can be closed while the list is read`() = test {
+        val server = FakeContactSyncServer()
+        val vm = opened(server)
+        vm.openContactEditor(null)
+        val gate = holdRereadOf(server, vm, newBook)
+
+        assertTrue(vm.state.contactEditor?.error is ApiError.Timeout)
+        assertEquals(true, vm.state.contactEditor?.canClose)
+        // Saving again waits for the read, or the same address book could be added twice.
+        vm.saveContact(newBook)
+        runCurrent()
+        assertEquals(1, server.creates.size)
+
+        vm.closeContactEditor()
+        assertNull(vm.state.contactEditor)
+        gate.complete(Unit)
+        advanceUntilIdle()
+        assertNull(vm.state.contactEditor)
+        assertEquals(listOf("Family", "Friends"), vm.books.map { it.name })
+    }
+
+    @Test
+    fun `a late read of an earlier add leaves the next form alone`() = test {
+        val server = FakeContactSyncServer()
+        val vm = opened(server)
+        vm.openContactEditor(null)
+        val gate = holdRereadOf(server, vm, newBook)
+        vm.closeContactEditor()
+        vm.openContactEditor(family())
+        val second = vm.state.contactEditor
+
+        gate.complete(Unit)
+        advanceUntilIdle()
+
+        assertEquals(second, vm.state.contactEditor)
+        assertEquals(listOf("Family", "Friends"), vm.books.map { it.name })
+    }
+
+    @Test
+    fun `an add closed before it was found is not added twice`() = test {
+        val server = FakeContactSyncServer()
+        val vm = opened(server)
+        vm.openContactEditor(null)
+        val gate = holdRereadOf(server, vm, newBook)
+        vm.closeContactEditor()
+        gate.complete(Unit)
+        advanceUntilIdle()
+
+        add(vm, newBook)
+
+        assertEquals(1, server.creates.size)
+        assertEquals(listOf("Family", "Friends"), server.books.map { it.name })
+    }
+
+    @Test
+    fun `a late read of an earlier edit leaves the next form alone`() = test {
+        val server = FakeContactSyncServer(listOf(family(), work()))
+        val vm = opened(server)
+        vm.openContactEditor(family())
+        // Clearing the password makes the late read want to turn the switch off.
+        val gate = holdRereadOf(server, vm, formOf(family()).copy(clearPassword = true))
+        assertEquals(true, vm.state.contactEditor?.canClose)
+        vm.closeContactEditor()
+        vm.openContactEditor(work())
+        val second = checkNotNull(vm.state.contactEditor)
+        second.draft.clearPassword = true
+
+        gate.complete(Unit)
+        advanceUntilIdle()
+
+        assertSame(second, vm.state.contactEditor)
+        assertTrue(second.draft.clearPassword)
+    }
+
+    @Test
+    fun `a save that finishes late does not close a newer form`() = test {
+        listOf(null, family()).forEach { first ->
+            val gate = CompletableDeferred<Unit>()
+            val server = FakeContactSyncServer(listOf(family(), work()))
+            val vm = opened(server)
+            server.saveGate = gate
+            vm.openContactEditor(first)
+            vm.saveContact(first?.let(::formOf) ?: newBook)
+            runCurrent()
+            vm.openContactEditor(work())
+            val second = vm.state.contactEditor
+
+            gate.complete(Unit)
+            advanceUntilIdle()
+
+            assertSame(second, vm.state.contactEditor)
+        }
+    }
+
+    @Test
+    fun `a refusal that arrives late does not show in a newer form`() = test {
+        val gate = CompletableDeferred<Unit>()
+        val server = FakeContactSyncServer(listOf(family(), work()))
+        val vm = opened(server)
+        server.saveGate = gate
+        server.updateError = serverError()
+        vm.openContactEditor(family())
+        vm.saveContact(formOf(family()))
+        runCurrent()
+        vm.openContactEditor(work())
+        val second = vm.state.contactEditor
+
+        gate.complete(Unit)
+        advanceUntilIdle()
+
+        assertSame(second, vm.state.contactEditor)
+    }
+
+    /** The read after an unanswered write is given up, not waited for without end. */
+    private fun TestScope.assertReadGivenUp(vm: CalendarSyncViewModel, start: Long) {
+        advanceUntilIdle()
+        assertEquals(false, vm.state.contactEditor?.isSaving)
+        assertNotNull(vm.state.contactEditor?.error)
+        assertTrue(vm.state.contactListFailed)
+        assertTrue(currentTime - start <= MAX_REREAD_MILLIS)
+    }
+
+    @Test
+    fun `the list read after an unanswered add is bounded`() = test {
+        val server = FakeContactSyncServer()
+        val vm = opened(server)
+        vm.openContactEditor(null)
+        holdRereadOf(server, vm, newBook)
+
+        assertReadGivenUp(vm, currentTime)
+    }
+
+    @Test
+    fun `the list read after an unanswered edit is bounded`() = test {
+        val server = FakeContactSyncServer()
+        val vm = opened(server)
+        vm.openContactEditor(family())
+        holdRereadOf(server, vm, formOf(family()))
+
+        assertReadGivenUp(vm, currentTime)
+    }
+
+    @Test
+    fun `the reads around a repeated add are bounded`() = test {
+        val server = FakeContactSyncServer()
+        val vm = lostAdd(server)
+        server.listGate = CompletableDeferred()
+
+        // The look before adding again, then the look after a lost correction.
+        vm.saveContact(typedOnce)
+        assertReadGivenUp(vm, currentTime)
+
+        server.listGate = null
+        server.lostAnswer = timeout()
+        val gate = CompletableDeferred<Unit>()
+        server.saveGate = gate
+        vm.saveContact(typedOnce.copy(name = "Pals"))
+        runCurrent()
+        server.listGate = CompletableDeferred()
+        val start = currentTime
+        gate.complete(Unit)
+        runCurrent()
+        assertEquals(true, vm.state.contactEditor?.canClose)
+        assertReadGivenUp(vm, start)
+    }
+
+    private companion object {
+        const val MAX_REREAD_MILLIS = 30_000L
     }
 }

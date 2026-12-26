@@ -189,7 +189,7 @@ internal fun ContactSubscriptionEditorDialog(
         (trimmedUsername.isNotEmpty() || password.isNotEmpty() || hasPassword)
 
     AlertDialog(
-        onDismissRequest = { if (!editor.isSaving) onDismiss() },
+        onDismissRequest = { if (editor.canClose) onDismiss() },
         title = {
             Text(
                 stringResource(
@@ -352,7 +352,7 @@ internal fun ContactSubscriptionEditorDialog(
         dismissButton = {
             TextButton(
                 onClick = onDismiss,
-                enabled = !editor.isSaving,
+                enabled = editor.canClose,
                 modifier = Modifier.focusRing()
             ) { Text(stringResource(R.string.settings_cancel)) }
         }
