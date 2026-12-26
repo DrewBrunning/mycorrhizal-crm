@@ -25,10 +25,13 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
 import io.mockk.slot
+import java.net.SocketTimeoutException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -667,5 +670,132 @@ class MeerkatImportViewModelTest {
             advanceUntilIdle()
 
             assertEquals(issues, vm.uiState.value.result?.issues)
+        }
+
+    @Test
+    fun `a confirm refused after the screen was left cancels the session once`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val vm = reviewVm()
+            val gate = CompletableDeferred<Unit>()
+            coEvery { apiClient.confirmMeerkatImport(any()) } coAnswers {
+                gate.await()
+                Result.failure(ApiError.Client(409, "Already running"))
+            }
+            coEvery { apiClient.cancelMeerkatImport("s1") } returns Result.success(Unit)
+
+            vm.confirm()
+            runCurrent()
+            vm.leaveScreen()
+            advanceUntilIdle()
+            coVerify(exactly = 0) { apiClient.cancelMeerkatImport(any()) }
+            gate.complete(Unit)
+            advanceUntilIdle()
+
+            coVerify(exactly = 1) { apiClient.cancelMeerkatImport("s1") }
+        }
+
+    @Test
+    fun `leaving while the confirm request is in flight lets the request finish`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val vm = reviewVm()
+            val gate = CompletableDeferred<Unit>()
+            var answered = false
+            coEvery { apiClient.confirmMeerkatImport(any()) } coAnswers {
+                gate.await()
+                answered = true
+                Result.success(Unit)
+            }
+            coEvery { apiClient.cancelMeerkatImport(any()) } returns Result.success(Unit)
+
+            vm.confirm()
+            runCurrent()
+            vm.leaveScreen()
+            gate.complete(Unit)
+            advanceUntilIdle()
+
+            assertTrue(answered)
+            coVerify(exactly = 0) { apiClient.cancelMeerkatImport(any()) }
+        }
+
+    @Test
+    fun `a confirm whose answer was lost is not cancelled on leaving, even after a refused retry`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val vm = reviewVm()
+            coEvery { apiClient.confirmMeerkatImport(any()) } returnsMany listOf(
+                Result.failure(ApiError.Timeout(SocketTimeoutException())),
+                Result.failure(ApiError.Client(409, "Already running"))
+            )
+            coEvery { apiClient.cancelMeerkatImport(any()) } returns Result.success(Unit)
+
+            vm.confirm()
+            advanceUntilIdle()
+            vm.confirm()
+            advanceUntilIdle()
+            vm.leaveScreen()
+            advanceUntilIdle()
+
+            coVerify(exactly = 0) { apiClient.cancelMeerkatImport(any()) }
+        }
+
+    @Test
+    fun `leaving while the confirm request is in flight does not cancel the import being confirmed`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val vm = reviewVm()
+            val gate = CompletableDeferred<Unit>()
+            coEvery { apiClient.confirmMeerkatImport(any()) } coAnswers {
+                gate.await()
+                Result.success(Unit)
+            }
+            coEvery { apiClient.cancelMeerkatImport(any()) } returns Result.success(Unit)
+
+            vm.confirm()
+            runCurrent()
+            vm.leaveScreen()
+            gate.complete(Unit)
+            advanceUntilIdle()
+
+            coVerify(exactly = 0) { apiClient.cancelMeerkatImport(any()) }
+        }
+
+    @Test
+    fun `a session that connects after the screen was left is cancelled`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val gate = CompletableDeferred<Unit>()
+            coEvery { apiClient.connectMeerkat(any()) } coAnswers {
+                gate.await()
+                Result.success(connected())
+            }
+            coEvery { apiClient.cancelMeerkatImport(any()) } returns Result.success(Unit)
+            val vm = newVm()
+            vm.fillToken()
+
+            vm.connect()
+            runCurrent()
+            vm.leaveScreen()
+            gate.complete(Unit)
+            advanceUntilIdle()
+
+            coVerify(exactly = 1) { apiClient.cancelMeerkatImport("s1") }
+        }
+
+    @Test
+    fun `a connect that fails after the screen was left sends no cancel`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val gate = CompletableDeferred<Unit>()
+            coEvery { apiClient.connectMeerkat(any()) } coAnswers {
+                gate.await()
+                Result.failure(ApiError.Client(401, "bad token"))
+            }
+            coEvery { apiClient.cancelMeerkatImport(any()) } returns Result.success(Unit)
+            val vm = newVm()
+            vm.fillToken()
+
+            vm.connect()
+            runCurrent()
+            vm.leaveScreen()
+            gate.complete(Unit)
+            advanceUntilIdle()
+
+            coVerify(exactly = 0) { apiClient.cancelMeerkatImport(any()) }
         }
 }
