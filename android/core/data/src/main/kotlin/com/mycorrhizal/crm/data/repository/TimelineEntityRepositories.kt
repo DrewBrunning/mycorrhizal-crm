@@ -63,8 +63,8 @@ class LifeEventRepositoryImpl @Inject constructor(
         result.getOrNull()?.let {
             guard.writeIfCurrent(epoch) {
                 dao.upsert(
-            it.toCached(input.entityId)
-        )
+                    it.toCached(input.entityId)
+                )
             }
         }
         return result
@@ -80,8 +80,8 @@ class LifeEventRepositoryImpl @Inject constructor(
         result.getOrNull()?.let {
             guard.writeIfCurrent(epoch) {
                 dao.upsert(
-            it.toCached(input.entityId)
-        )
+                    it.toCached(input.entityId)
+                )
             }
         }
         return result
@@ -198,8 +198,8 @@ class GiftRepositoryImpl @Inject constructor(
         result.getOrNull()?.let {
             guard.writeIfCurrent(epoch) {
                 dao.upsert(
-            it.toCached(input.entityId)
-        )
+                    it.toCached(input.entityId)
+                )
             }
         }
         return result
@@ -211,8 +211,8 @@ class GiftRepositoryImpl @Inject constructor(
         result.getOrNull()?.let {
             guard.writeIfCurrent(epoch) {
                 dao.upsert(
-            it.toCached(input.entityId)
-        )
+                    it.toCached(input.entityId)
+                )
             }
         }
         return result
@@ -303,8 +303,8 @@ class PreferenceRepositoryImpl @Inject constructor(
         result.getOrNull()?.let {
             guard.writeIfCurrent(epoch) {
                 dao.upsert(
-            it.toCached(input.entityId)
-        )
+                    it.toCached(input.entityId)
+                )
             }
         }
         return result
@@ -316,8 +316,8 @@ class PreferenceRepositoryImpl @Inject constructor(
         result.getOrNull()?.let {
             guard.writeIfCurrent(epoch) {
                 dao.upsert(
-            it.toCached(input.entityId)
-        )
+                    it.toCached(input.entityId)
+                )
             }
         }
         return result
@@ -369,8 +369,8 @@ class ConversationAgendaRepositoryImpl @Inject constructor(
         result.getOrNull()?.let {
             guard.writeIfCurrent(epoch) {
                 dao.upsert(
-            it.toCached(input.entityId)
-        )
+                    it.toCached(input.entityId)
+                )
             }
         }
         return result
@@ -385,8 +385,8 @@ class ConversationAgendaRepositoryImpl @Inject constructor(
         result.getOrNull()?.let {
             guard.writeIfCurrent(epoch) {
                 dao.upsert(
-            it.toCached(input.entityId)
-        )
+                    it.toCached(input.entityId)
+                )
             }
         }
         return result

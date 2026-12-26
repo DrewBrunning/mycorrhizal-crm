@@ -43,8 +43,8 @@ class CadencePolicyRepositoryImpl @Inject constructor(
         result.getOrNull()?.let {
             guard.writeIfCurrent(epoch) {
                 dao.upsert(
-            it.toCached(input.entityId)
-        )
+                    it.toCached(input.entityId)
+                )
             }
         }
         return result
@@ -56,8 +56,8 @@ class CadencePolicyRepositoryImpl @Inject constructor(
         result.getOrNull()?.let {
             guard.writeIfCurrent(epoch) {
                 dao.upsert(
-            it.toCached(input.entityId)
-        )
+                    it.toCached(input.entityId)
+                )
             }
         }
         return result
