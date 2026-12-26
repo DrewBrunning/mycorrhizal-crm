@@ -788,6 +788,9 @@ type CurrentUserResponse struct {
 	AllowDAVPassword     bool     `json:"allow_dav_password"`
 	// FavoriteCountries is never null: an account that never chose gets [].
 	FavoriteCountries []string `json:"favorite_countries"`
+	// HasPassword is false for an account created by OIDC sign-in, which
+	// confirms destructive actions by re-authenticating instead (issue #4028).
+	HasPassword bool `json:"has_password"`
 }
 
 // AdminUserCreateInput - DTO for admin creating a new user. Unlike
@@ -1060,6 +1063,21 @@ type OIDCNativeExchangeResponse struct {
 	Language   string `json:"language"`
 	DateFormat string `json:"date_format"`
 	TimeFormat string `json:"time_format"`
+}
+
+// OIDCReauthStartInput starts a fresh OIDC re-authentication (issue #4028).
+// The web app sends {}; a native app sends client, its own state nonce and an
+// S256 PKCE challenge, and redeems the returned deep link with the verifier.
+type OIDCReauthStartInput struct {
+	Client              string `json:"client" validate:"omitempty,oneof=web native android"`
+	State               string `json:"state" validate:"max=256"`
+	CodeChallenge       string `json:"code_challenge" validate:"max=128"`
+	CodeChallengeMethod string `json:"code_challenge_method" validate:"omitempty,oneof=S256"`
+}
+
+// OIDCReauthStartResponse carries the provider URL to send the user to.
+type OIDCReauthStartResponse struct {
+	AuthorizationURL string `json:"authorization_url"`
 }
 
 // OccasionObligationInput is the DTO for creating/updating an

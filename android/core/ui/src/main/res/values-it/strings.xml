@@ -4396,7 +4396,7 @@
     <string name="settings_sessions_expiry">Scade</string>
     <string name="settings_sessions_unknown_time">sconosciuta</string>
     <string name="settings_sessions_revoke_dialog_title">Revocare la sessione?</string>
-    <string name="settings_sessions_revoke_dialog_body_linked">Disconnettere %1$s? Dovrà accedere di nuovo e l’accesso biometrico su quel dispositivo verrà disattivato.</string>
+    <string name="settings_sessions_revoke_dialog_body_linked">Disconnettere %1$s? Dovrà accedere di nuovo e l’accesso biometrico su quel dispositivo verrà disattivato. Se è una sessione precedente di questo dispositivo, l’accesso biometrico resta attivo.</string>
     <string name="settings_sessions_revoke_dialog_body_unlinked">Disconnettere %1$s? L’accesso biometrico potrebbe funzionare ancora su quel dispositivo. Se lo usa, revocalo anche in Privacy e sicurezza &gt; Dispositivi registrati.</string>
     <string name="settings_sessions_revoke_current_dialog_title">Disconnettersi su questo dispositivo?</string>
     <string name="settings_sessions_revoke_current_dialog_body">Verrai disconnesso e dovrai accedere di nuovo. Gli altri dispositivi restano connessi.</string>
@@ -4425,6 +4425,11 @@
     <string name="settings_delete_account_promotion_notice">Sei l\'unico amministratore di questa istanza e esistono ancora altri account. Scegli chi diventerà il nuovo amministratore prima che il tuo account possa essere eliminato.</string>
     <string name="settings_delete_account_promote_user_label">Promuovi ad amministratore</string>
     <string name="settings_delete_account_confirm_button">Elimina definitivamente il mio account</string>
+    <string name="settings_delete_account_reauth_notice">Questo account accede con %1$s e non ha una password. Per eliminarlo, accedi di nuovo per confermare che sei tu.</string>
+    <string name="settings_delete_account_reauth_button">Accedi di nuovo con %1$s</string>
+    <string name="settings_delete_account_reauth_done">La tua identità è confermata. Ora puoi eliminare l\'account. La conferma scade dopo 5 minuti.</string>
+    <string name="settings_delete_account_reauth_failed">Non è stato possibile confermare l\'accesso. Riprova.</string>
+    <string name="settings_delete_account_reauth_expired">La conferma è scaduta. Accedi di nuovo per continuare.</string>
 
     <!-- Settings: birthday filter (issue #3899) -->
     <string name="settings_birthday_filter_title">Promemoria dei compleanni</string>

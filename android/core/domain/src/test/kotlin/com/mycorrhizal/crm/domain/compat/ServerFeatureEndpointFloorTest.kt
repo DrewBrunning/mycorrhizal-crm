@@ -142,6 +142,18 @@ class ServerFeatureEndpointFloorTest {
     }
 
     @Test
+    fun `the OIDC reauth endpoint is allowed because older servers never trigger it`() {
+        // Issues #4028/#4051: GET /users/me's has_password (absent -> treated as true) is the
+        // only way a password-less account is detected; a server without that field never calls it.
+        val key = "POST /account/reauth/oidc"
+        assertTrue("ApiClient does not call $key", key in current)
+        assertEquals(
+            "ALLOW only reachable when has_password is false, a field added with this route",
+            classified[key]
+        )
+    }
+
+    @Test
     fun `both birthday filter endpoints are classified behind their feature`() {
         // Issue #3899: a server before v1.9.0 answers 404, so an ALLOW would not do.
         listOf("GET /users/me/birthday-filter", "PUT /users/me/birthday-filter").forEach { key ->

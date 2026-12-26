@@ -297,6 +297,9 @@ func RandomCredentialLabel() string {
 func DefaultCredentialLabel(userAgent string) string {
 	browser, token := "", ""
 	switch {
+	// The Android app's own agent (issue #4025).
+	case strings.HasPrefix(userAgent, "Mycorrhizal/"):
+		browser, token = "Mycorrhizal", "Mycorrhizal/" //nolint:gosec // G101 false positive: a User-Agent marker, not a credential
 	// iOS browsers are WebKit shells whose UA also carries "Safari/"; their
 	// own token comes first so Chrome/Firefox/Edge on iOS are not "Safari".
 	case strings.Contains(userAgent, "CriOS/"):
@@ -341,7 +344,17 @@ func DefaultCredentialLabel(userAgent string) string {
 
 	label := browser
 	if browser != "" && token != "" {
-		if version := majorVersionAfter(userAgent, token); version != "" {
+		version := majorVersionAfter(userAgent, token)
+		// The app is released by major.minor; browsers are known by major alone.
+		if version != "" && browser == "Mycorrhizal" {
+			rest := userAgent[len(token)+len(version):]
+			if strings.HasPrefix(rest, ".") {
+				if minor := majorVersionAfter(rest, "."); minor != "" {
+					version += "." + minor
+				}
+			}
+		}
+		if version != "" {
 			label += " " + version
 		}
 	}

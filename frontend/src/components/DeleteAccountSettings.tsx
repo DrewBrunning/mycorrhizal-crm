@@ -16,13 +16,19 @@ import {
 } from '@mui/material';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useSearchParams } from 'react-router';
+import { getCurrentUser } from '../api/admin';
 import {
   type AccountDeletionCandidate,
+  AccountDeletionRejectedError,
   AccountDeletionRequiresPromotionError,
+  AccountDeletionRequiresReauthError,
   deleteOwnAccount,
+  startOIDCReauth,
 } from '../api/auth';
 import { getTwoFactorStatus } from '../api/users';
 import { logoutAndRedirect } from '../auth';
+import { useOIDCConfig } from '../hooks/useOIDCConfig';
 import { getErrorMessageOr } from '../utils/errorHandler';
 import AppDialog from './AppDialog';
 
@@ -35,27 +41,44 @@ import AppDialog from './AppDialog';
 // enabled. If the account is the only admin and other users exist, the
 // backend responds 409 with a candidate list — the dialog stays open and
 // grows a required "promote to admin" picker instead of closing.
+//
+// An account created by OIDC sign-in has no password (issue #4028): it signs
+// in at the provider again, which returns here with ?oidc_reauth=ok|failed and
+// an httpOnly proof cookie that DELETE /account reads.
 export default function DeleteAccountSettings() {
   const { t } = useTranslation();
 
   const [totpEnabled, setTotpEnabled] = useState(false);
-  const [open, setOpen] = useState(false);
+  const { provider_name: providerName } = useOIDCConfig();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [returned] = useState(() => searchParams.get('oidc_reauth'));
+  const [passwordless, setPasswordless] = useState(returned === 'ok');
+  const [confirmed, setConfirmed] = useState(returned === 'ok');
+  const [open, setOpen] = useState(returned !== null);
   const [password, setPassword] = useState('');
   const [totpCode, setTotpCode] = useState('');
   const [totpCodeUsed, setTotpCodeUsed] = useState(false);
   const [candidates, setCandidates] = useState<AccountDeletionCandidate[] | null>(null);
   const [promoteUserId, setPromoteUserId] = useState<number | ''>('');
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState(() =>
+    returned === 'failed' ? t('settings.deleteAccount.reauthFailed') : '',
+  );
+  const passwordRef = useRef<HTMLInputElement>(null);
   const totpInputRef = useRef<HTMLInputElement>(null);
-  const focusTotpRef = useRef(false);
+  // MUI Select's inputRef is a handle whose focus() focuses the combobox.
+  const promoteRef = useRef<HTMLInputElement>(null);
+  const reauthRef = useRef<HTMLButtonElement>(null);
+  const submitRef = useRef<HTMLButtonElement>(null);
+  const focusNextRef = useRef<React.RefObject<HTMLElement | null> | null>(null);
 
-  // The submit button is disabled while busy and stays disabled after the 409,
-  // which drops focus. Moving it to the cleared code field reads out why.
+  // The buttons are disabled while busy, and the submit button can stay
+  // disabled after a refusal, which drops focus. Once the request has settled,
+  // put it on the control to act on next (issues #3989, #4023).
   useEffect(() => {
-    if (busy || !focusTotpRef.current) return;
-    focusTotpRef.current = false;
-    totpInputRef.current?.focus();
+    if (busy || !focusNextRef.current) return;
+    focusNextRef.current.current?.focus();
+    focusNextRef.current = null;
   }, [busy]);
 
   useEffect(() => {
@@ -66,6 +89,34 @@ export default function DeleteAccountSettings() {
         // backend's own 400 (missing totp_code) surfaces the same info.
       });
   }, []);
+
+  useEffect(() => {
+    getCurrentUser()
+      .then((user) => setPasswordless(user.has_password === false))
+      .catch(() => {
+        // The password field stays; the server refuses with its own message.
+      });
+  }, []);
+
+  // Drop the one-shot result so a reload does not reopen the dialog.
+  useEffect(() => {
+    if (!searchParams.has('oidc_reauth')) return;
+    const next = new URLSearchParams(searchParams);
+    next.delete('oidc_reauth');
+    setSearchParams(next, { replace: true });
+  }, [searchParams, setSearchParams]);
+
+  const handleReauth = async () => {
+    setBusy(true);
+    setError('');
+    try {
+      window.location.assign(await startOIDCReauth());
+    } catch (err) {
+      setError(getErrorMessageOr(err, t('settings.deleteAccount.error')));
+      focusNextRef.current = reauthRef;
+      setBusy(false);
+    }
+  };
 
   const resetAndClose = () => {
     setOpen(false);
@@ -83,7 +134,7 @@ export default function DeleteAccountSettings() {
     setError('');
     try {
       await deleteOwnAccount(
-        password,
+        passwordless ? undefined : password,
         totpEnabled ? totpCode.trim() : undefined,
         promoteUserId === '' ? undefined : promoteUserId,
       );
@@ -99,11 +150,23 @@ export default function DeleteAccountSettings() {
         if (totpEnabled) {
           setTotpCode('');
           setTotpCodeUsed(true);
-          focusTotpRef.current = true;
         }
+        // With two-factor on, the cleared code field reads out why.
+        focusNextRef.current = totpEnabled ? totpInputRef : promoteRef;
         setError('');
+      } else if (err instanceof AccountDeletionRequiresReauthError) {
+        setConfirmed(false);
+        focusNextRef.current = reauthRef;
+        setError(t('settings.deleteAccount.reauthExpired'));
       } else {
         setError(getErrorMessageOr(err, t('settings.deleteAccount.error')));
+        const field = err instanceof AccountDeletionRejectedError ? err.field : undefined;
+        focusNextRef.current =
+          field === 'current_password'
+            ? passwordRef
+            : field === 'totp_code'
+              ? totpInputRef
+              : submitRef;
       }
     } finally {
       setBusy(false);
@@ -112,7 +175,7 @@ export default function DeleteAccountSettings() {
 
   const needsPromotion = candidates !== null;
   const canSubmit =
-    password.length > 0 &&
+    (passwordless ? confirmed : password.length > 0) &&
     (!totpEnabled || totpCode.trim().length > 0) &&
     (!needsPromotion || promoteUserId !== '');
 
@@ -148,17 +211,44 @@ export default function DeleteAccountSettings() {
               <Alert severity="warning" sx={{ py: 0 }}>
                 {t('settings.deleteAccount.dialogWarning')}
               </Alert>
-              <TextField
-                label={t('settings.deleteAccount.currentPasswordLabel')}
-                autoComplete="current-password"
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-                fullWidth
-                size="small"
-                autoFocus
-              />
+              {!passwordless && (
+                <TextField
+                  label={t('settings.deleteAccount.currentPasswordLabel')}
+                  autoComplete="current-password"
+                  type="password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  required
+                  fullWidth
+                  size="small"
+                  autoFocus
+                  inputRef={passwordRef}
+                />
+              )}
+              {passwordless && confirmed && (
+                <Alert severity="success" role="status" sx={{ py: 0 }}>
+                  {t('settings.deleteAccount.reauthDone')}
+                </Alert>
+              )}
+              {passwordless && !confirmed && (
+                <>
+                  <Typography variant="body2">
+                    {t('settings.deleteAccount.reauthNotice', {
+                      provider: providerName,
+                    })}
+                  </Typography>
+                  <Button
+                    ref={reauthRef}
+                    variant="outlined"
+                    onClick={() => void handleReauth()}
+                    disabled={busy}
+                  >
+                    {t('settings.deleteAccount.reauthButton', {
+                      provider: providerName,
+                    })}
+                  </Button>
+                </>
+              )}
               {totpEnabled && (
                 <TextField
                   label={t('settings.deleteAccount.totpCodeLabel')}
@@ -187,6 +277,7 @@ export default function DeleteAccountSettings() {
                       {t('settings.deleteAccount.promoteUserLabel')}
                     </InputLabel>
                     <Select
+                      inputRef={promoteRef}
                       labelId="promote-user-label"
                       label={t('settings.deleteAccount.promoteUserLabel')}
                       value={promoteUserId}
@@ -211,6 +302,7 @@ export default function DeleteAccountSettings() {
                   {t('common.cancel')}
                 </Button>
                 <Button
+                  ref={submitRef}
                   type="submit"
                   variant="contained"
                   color="error"

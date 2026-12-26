@@ -52,6 +52,27 @@ Two things complicate a naive "let anyone delete themselves":
   enabled (`DisableTwoFactor`'s convention) — both, since this is the single most destructive endpoint
   in the app.
 
+- **An account with no password re-authenticates at the provider instead (amendment, 2026-12-25,
+  issue #4028).** An account created by OIDC sign-in has an empty password hash, so it could never
+  pass the rule above. It now confirms with a **fresh OIDC re-authentication**; "set a password
+  first" was rejected, since it would give an SSO-only account a second way in just to leave.
+  - `POST /account/reauth/oidc` (interactive session only) sends the user to the provider with
+    `prompt=login` and `max_age=0`. Those are requests, so the server checks the answer: `auth_time`
+    must be present and no older than the start of this request (60 s clock skew), the nonce and PKCE
+    exchange must match, and `sub` and provider must equal the account's linked identity. A provider
+    that does not report `auth_time` fails closed.
+  - The result is a proof bound to the user and session, valid for 5 minutes and spent by the one
+    deletion it authorises. A request refused for another reason (TOTP code, promotion) does not
+    spend it.
+  - The callback is the registered sign-in redirect URI, so operators change nothing. It never signs
+    in, links or provisions. A web request is bound to the browser by a state cookie and the proof
+    travels in an httpOnly Strict cookie. A native request is bound by the app's PKCE challenge: the
+    proof arrives by deep link and is useless without the verifier.
+  - Pending requests and proofs are held in memory (like the fresh-login window): a restart only
+    means signing in again, so there is no schema change and no new stored personal data.
+  - TOTP, the sole-admin guard and demo mode apply unchanged, and an account with a password behaves
+    exactly as before.
+
 - **The cascade itself is shared, not duplicated.** `DeleteUser`'s delete-everything-owned-by-this-
   user-id transaction body was extracted into `deleteUserCascade` (`user_delete_cascade.go`) so the
   admin path and the self-service path can never drift into two different definitions of "every table

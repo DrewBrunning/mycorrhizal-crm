@@ -13,6 +13,9 @@ import androidx.security.crypto.MasterKey
  */
 const val OIDC_PENDING_REQUEST_TTL_MILLIS = 10 * 60 * 1000L
 
+/** How long a pending OIDC re-authentication (issue #4028/#4051) stays valid; mirrors the server's 600 s window. */
+const val OIDC_REAUTH_PENDING_TTL_MILLIS = 10 * 60 * 1000L
+
 /**
  * Issue #965: the app's half of an in-flight Android OIDC login. [state] is the
  * CSRF nonce echoed by the backend and checked before redemption; [codeVerifier]
@@ -33,14 +36,66 @@ data class OidcPendingRequest(
 }
 
 /**
+ * Issue #4028/#4051: the app's half of an in-flight fresh OIDC
+ * re-authentication for account deletion. Held in a slot SEPARATE from the
+ * sign-in pending request so the two flows can never consume each other's
+ * state. [sessionBinding] ties the request (and the resulting proof) to the
+ * session that started it: a new session (e.g. a device-grant exchange) must
+ * start again.
+ */
+data class OidcReauthPendingRequest(
+    val state: String,
+    val codeVerifier: String,
+    val sessionBinding: String,
+    val createdAtMillis: Long
+) {
+    fun isExpired(nowMillis: Long = System.currentTimeMillis()): Boolean =
+        nowMillis - createdAtMillis > OIDC_REAUTH_PENDING_TTL_MILLIS
+}
+
+/**
+ * The fresh re-authentication proof returned by the deep link, together with
+ * the PKCE verifier that started it. Persisted so a process death during the
+ * browser round trip does not lose it, and cleared after the deletion or a
+ * refusal that spends/invalidates it.
+ */
+data class OidcReauthProofRecord(
+    val proof: String,
+    val codeVerifier: String,
+    val sessionBinding: String,
+    val createdAtMillis: Long
+)
+
+/**
  * Storage for the pending OIDC request, keyed by server-profile ID (ADR 0028
  * Decision 1: keyed the same way as `jwt:<id>`). The verifier is a short-lived
- * secret, so the production implementation encrypts it at rest.
+ * secret, so the production implementation encrypts it at rest. The re-auth
+ * slots (#4028/#4051) are kept separately from the sign-in slots.
  */
 interface OidcPendingRequestStore {
     suspend fun save(profileId: String, state: String, codeVerifier: String)
     suspend fun load(profileId: String): OidcPendingRequest?
     suspend fun clear(profileId: String)
+
+    suspend fun saveReauthPending(
+        profileId: String,
+        state: String,
+        codeVerifier: String,
+        sessionBinding: String
+    )
+
+    suspend fun loadReauthPending(profileId: String): OidcReauthPendingRequest?
+    suspend fun saveReauthProof(
+        profileId: String,
+        proof: String,
+        codeVerifier: String,
+        sessionBinding: String
+    )
+
+    suspend fun loadReauthProof(profileId: String): OidcReauthProofRecord?
+
+    /** Drops both the pending re-auth request and any stored proof for [profileId]. */
+    suspend fun clearReauth(profileId: String)
 
     /** The pre-profiles pending request, or null. */
     suspend fun loadLegacy(): OidcPendingRequest?
@@ -95,6 +150,76 @@ class EncryptedOidcPendingRequestStore(context: Context) : OidcPendingRequestSto
             remove(verifierKey(profileId)) // # pragma: no cover
             remove(createdAtKey(profileId)) // # pragma: no cover
         } // # pragma: no cover
+        clearReauth(profileId) // # pragma: no cover
+    }
+
+    override suspend fun saveReauthPending( // # pragma: no cover — needs a real Android Keystore
+        profileId: String,
+        state: String,
+        codeVerifier: String,
+        sessionBinding: String
+    ) {
+        prefs.edit { // # pragma: no cover
+            putString(reauthStateKey(profileId), state) // # pragma: no cover
+            putString(reauthVerifierKey(profileId), codeVerifier) // # pragma: no cover
+            putString(reauthSessionKey(profileId), sessionBinding) // # pragma: no cover
+            putLong(reauthCreatedAtKey(profileId), System.currentTimeMillis()) // # pragma: no cover
+        } // # pragma: no cover
+    }
+
+    override suspend fun loadReauthPending( // # pragma: no cover — needs a real Android Keystore
+        profileId: String
+    ): OidcReauthPendingRequest? {
+        val state = prefs.getString(reauthStateKey(profileId), null) ?: return null // # pragma: no cover
+        val verifier = prefs.getString(reauthVerifierKey(profileId), null) ?: return null // # pragma: no cover
+        val session = prefs.getString(reauthSessionKey(profileId), null) ?: return null // # pragma: no cover
+        return OidcReauthPendingRequest( // # pragma: no cover
+            state = state, // # pragma: no cover
+            codeVerifier = verifier, // # pragma: no cover
+            sessionBinding = session, // # pragma: no cover
+            createdAtMillis = prefs.getLong(reauthCreatedAtKey(profileId), 0L) // # pragma: no cover
+        ) // # pragma: no cover
+    }
+
+    override suspend fun saveReauthProof( // # pragma: no cover — needs a real Android Keystore
+        profileId: String,
+        proof: String,
+        codeVerifier: String,
+        sessionBinding: String
+    ) {
+        prefs.edit { // # pragma: no cover
+            putString(reauthProofKey(profileId), proof) // # pragma: no cover
+            putString(reauthProofVerifierKey(profileId), codeVerifier) // # pragma: no cover
+            putString(reauthProofSessionKey(profileId), sessionBinding) // # pragma: no cover
+            putLong(reauthProofCreatedAtKey(profileId), System.currentTimeMillis()) // # pragma: no cover
+        } // # pragma: no cover
+    }
+
+    override suspend fun loadReauthProof( // # pragma: no cover — needs a real Android Keystore
+        profileId: String
+    ): OidcReauthProofRecord? {
+        val proof = prefs.getString(reauthProofKey(profileId), null) ?: return null // # pragma: no cover
+        val verifier = prefs.getString(reauthProofVerifierKey(profileId), null) ?: return null // # pragma: no cover
+        val session = prefs.getString(reauthProofSessionKey(profileId), null) ?: return null // # pragma: no cover
+        return OidcReauthProofRecord( // # pragma: no cover
+            proof = proof, // # pragma: no cover
+            codeVerifier = verifier, // # pragma: no cover
+            sessionBinding = session, // # pragma: no cover
+            createdAtMillis = prefs.getLong(reauthProofCreatedAtKey(profileId), 0L) // # pragma: no cover
+        ) // # pragma: no cover
+    }
+
+    override suspend fun clearReauth(profileId: String) { // # pragma: no cover — needs a real Android Keystore
+        prefs.edit { // # pragma: no cover
+            remove(reauthStateKey(profileId)) // # pragma: no cover
+            remove(reauthVerifierKey(profileId)) // # pragma: no cover
+            remove(reauthSessionKey(profileId)) // # pragma: no cover
+            remove(reauthCreatedAtKey(profileId)) // # pragma: no cover
+            remove(reauthProofKey(profileId)) // # pragma: no cover
+            remove(reauthProofVerifierKey(profileId)) // # pragma: no cover
+            remove(reauthProofSessionKey(profileId)) // # pragma: no cover
+            remove(reauthProofCreatedAtKey(profileId)) // # pragma: no cover
+        } // # pragma: no cover
     }
 
     override suspend fun loadLegacy(): OidcPendingRequest? { // # pragma: no cover — needs a real Android Keystore
@@ -119,6 +244,24 @@ class EncryptedOidcPendingRequestStore(context: Context) : OidcPendingRequestSto
     private fun verifierKey(profileId: String): String = "$KEY_VERIFIER_PREFIX$profileId"
     private fun createdAtKey(profileId: String): String = "$KEY_CREATED_AT_PREFIX$profileId"
 
+    private fun reauthStateKey(profileId: String): String = "$KEY_REAUTH_STATE_PREFIX$profileId"
+    private fun reauthVerifierKey(profileId: String): String =
+        "$KEY_REAUTH_VERIFIER_PREFIX$profileId"
+
+    private fun reauthSessionKey(profileId: String): String = "$KEY_REAUTH_SESSION_PREFIX$profileId"
+    private fun reauthCreatedAtKey(profileId: String): String =
+        "$KEY_REAUTH_CREATED_AT_PREFIX$profileId"
+
+    private fun reauthProofKey(profileId: String): String = "$KEY_REAUTH_PROOF_PREFIX$profileId"
+    private fun reauthProofVerifierKey(profileId: String): String =
+        "$KEY_REAUTH_PROOF_VERIFIER_PREFIX$profileId"
+
+    private fun reauthProofSessionKey(profileId: String): String =
+        "$KEY_REAUTH_PROOF_SESSION_PREFIX$profileId"
+
+    private fun reauthProofCreatedAtKey(profileId: String): String =
+        "$KEY_REAUTH_PROOF_CREATED_AT_PREFIX$profileId"
+
     companion object {
         private const val FILE_NAME = "secure_oidc_pending"
         private const val KEY_LEGACY_STATE = "state"
@@ -127,5 +270,13 @@ class EncryptedOidcPendingRequestStore(context: Context) : OidcPendingRequestSto
         private const val KEY_STATE_PREFIX = "state:"
         private const val KEY_VERIFIER_PREFIX = "code_verifier:"
         private const val KEY_CREATED_AT_PREFIX = "created_at:"
+        private const val KEY_REAUTH_STATE_PREFIX = "reauth_state:"
+        private const val KEY_REAUTH_VERIFIER_PREFIX = "reauth_verifier:"
+        private const val KEY_REAUTH_SESSION_PREFIX = "reauth_session:"
+        private const val KEY_REAUTH_CREATED_AT_PREFIX = "reauth_created_at:"
+        private const val KEY_REAUTH_PROOF_PREFIX = "reauth_proof:"
+        private const val KEY_REAUTH_PROOF_VERIFIER_PREFIX = "reauth_proof_verifier:"
+        private const val KEY_REAUTH_PROOF_SESSION_PREFIX = "reauth_proof_session:"
+        private const val KEY_REAUTH_PROOF_CREATED_AT_PREFIX = "reauth_proof_created_at:"
     }
 }

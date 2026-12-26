@@ -12,7 +12,17 @@ import org.junit.Test
  */
 class DeleteAccountStringsTest {
 
-    private val required = listOf("title", "promotionNotice", "promoteUserLabel", "confirmButton")
+    private val required = listOf(
+        "title",
+        "promotionNotice",
+        "promoteUserLabel",
+        "confirmButton",
+        "reauthNotice",
+        "reauthButton",
+        "reauthDone",
+        "reauthFailed",
+        "reauthExpired"
+    )
 
     /** Either says that everything is deleted and that there is no undo; the screen needs one. */
     private val explanations = listOf("description", "dialogWarning")
@@ -36,7 +46,9 @@ class DeleteAccountStringsTest {
         val json = File("../../../frontend/src/i18n/locales/$locale.json").readText()
         val block = Regex(""""deleteAccount":\s*\{([\s\S]*?)\n\s*\}""").findAll(json).single()
         return Regex(""""(\w+)":\s*"((?:[^"\\]|\\.)*)"""").findAll(block.groupValues[1])
-            .associate { it.groupValues[1] to it.groupValues[2] }
+            .associate {
+                it.groupValues[1] to it.groupValues[2].replace("{{provider}}", "%1\$s")
+            }
     }
 
     private fun androidTexts(valuesDir: String): Map<String, String> =

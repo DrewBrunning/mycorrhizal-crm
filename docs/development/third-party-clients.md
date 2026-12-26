@@ -55,6 +55,21 @@ cookie flow.
 The redirect scheme is `mycorrhizal` and is not configurable per client. Accounts with TOTP
 enabled finish with `error=oidc_second_factor_required` and must sign in another way.
 
+### Confirming account deletion without a password
+
+`GET /users/me` returns `has_password: false` for an account created by OIDC sign-in. Such an account
+deletes itself with a fresh re-authentication instead of `current_password` (issue #4028):
+
+1. `POST /api/v1/account/reauth/oidc` with your session and
+   `{"client": "native", "state": "<state>", "code_challenge": "<S256>", "code_challenge_method": "S256"}`.
+2. Open the returned `authorization_url` in the system browser (`ASWebAuthenticationSession`, Custom Tab).
+3. The redirect is `mycorrhizal://oidc/callback?state=…&reauth_code=…`, or `…&reauth_error=oidc_reauth_failed`.
+   These names differ from the sign-in ones; handle them separately and verify `state`.
+4. `DELETE /api/v1/account` from the **same session** with
+   `{"oidc_reauth_proof": "<reauth_code>", "oidc_reauth_code_verifier": "<verifier>"}`, plus `totp_code` and
+   `promote_user_id` as for any account. The proof lasts 5 minutes and authorises one deletion; a `400`
+   with `details.field` `oidc_reauth_proof` means start again.
+
 ## 3. Errors, conflicts and offline writes
 
 - **Errors** use the envelope in [api-reference.md](../api-reference.md#error-responses); branch on

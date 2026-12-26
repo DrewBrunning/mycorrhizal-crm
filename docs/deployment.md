@@ -256,6 +256,8 @@ If auto-provisioning is disabled and no match is found, the user sees an error a
 
 Accounts created through SSO have no password and can only log in via SSO. Existing password-based accounts that get linked retain their password.
 
+To delete its own account, an SSO-created account signs in at the provider again. Your provider must honour `prompt=login` / `max_age=0` and put `auth_time` in the ID token; without `auth_time` the confirmation fails. The redirect URI is the same one used for sign-in.
+
 ## Upgrades
 
 ```sh

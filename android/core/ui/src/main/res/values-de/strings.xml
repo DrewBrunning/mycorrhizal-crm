@@ -4250,7 +4250,7 @@
     <string name="settings_sessions_expiry">Läuft ab</string>
     <string name="settings_sessions_unknown_time">unbekannt</string>
     <string name="settings_sessions_revoke_dialog_title">Sitzung widerrufen?</string>
-    <string name="settings_sessions_revoke_dialog_body_linked">%1$s abmelden? Es muss sich erneut anmelden, und die biometrische Anmeldung auf diesem Gerät wird deaktiviert.</string>
+    <string name="settings_sessions_revoke_dialog_body_linked">%1$s abmelden? Es muss sich erneut anmelden, und die biometrische Anmeldung auf diesem Gerät wird deaktiviert. Ist es eine ältere Sitzung dieses Geräts, bleibt die biometrische Anmeldung aktiviert.</string>
     <string name="settings_sessions_revoke_dialog_body_unlinked">%1$s abmelden? Die biometrische Anmeldung funktioniert auf diesem Gerät möglicherweise weiterhin. Falls es sie verwendet, widerrufen Sie sie auch unter Datenschutz &amp; Sicherheit &gt; Registrierte Geräte.</string>
     <string name="settings_sessions_revoke_current_dialog_title">Dieses Gerät abmelden?</string>
     <string name="settings_sessions_revoke_current_dialog_body">Sie werden abgemeldet und müssen sich erneut anmelden. Andere Geräte bleiben angemeldet.</string>
@@ -4278,6 +4278,11 @@
     <string name="settings_delete_account_promotion_notice">Sie sind der einzige Administrator dieser Instanz, und es existieren noch weitere Konten. Wählen Sie, wer neuer Administrator wird, bevor Ihr Konto gelöscht werden kann.</string>
     <string name="settings_delete_account_promote_user_label">Zum Administrator befördern</string>
     <string name="settings_delete_account_confirm_button">Mein Konto dauerhaft löschen</string>
+    <string name="settings_delete_account_reauth_notice">Dieses Konto meldet sich über %1$s an und hat kein Passwort. Um es zu löschen, melden Sie sich erneut an, um Ihre Identität zu bestätigen.</string>
+    <string name="settings_delete_account_reauth_button">Erneut mit %1$s anmelden</string>
+    <string name="settings_delete_account_reauth_done">Ihre Identität ist bestätigt. Sie können Ihr Konto jetzt löschen. Die Bestätigung läuft nach 5 Minuten ab.</string>
+    <string name="settings_delete_account_reauth_failed">Ihre Anmeldung konnte nicht bestätigt werden. Bitte versuchen Sie es erneut.</string>
+    <string name="settings_delete_account_reauth_expired">Ihre Bestätigung ist abgelaufen. Melden Sie sich erneut an, um fortzufahren.</string>
 
     <!-- Settings: birthday filter (issue #3899) -->
     <string name="settings_birthday_filter_title">Geburtstagserinnerungen</string>

@@ -86,8 +86,23 @@ class UserAgentDescriptionTest {
     }
 
     @Test
+    fun `the app's own agent reads as the app name and major-minor version`() {
+        assertEquals(
+            "Mycorrhizal 1.10 on Android",
+            formatUserAgent("Mycorrhizal/1.10.0 (Android 16)")
+        )
+        assertEquals(
+            "Mycorrhizal 2.0 on Android",
+            formatUserAgent("Mycorrhizal/2.0.0-rc.1 (Android)")
+        )
+        assertEquals("Mycorrhizal 2 on Android", formatUserAgent("Mycorrhizal/2 (Android 14)"))
+        assertEquals("Mycorrhizal on Android", formatUserAgent("Mycorrhizal/dev (Android 14)"))
+    }
+
+    @Test
     fun `a platform-only or unrecognised agent falls back like web`() {
         assertEquals("Linux", formatUserAgent("Mozilla/5.0 (X11; Linux x86_64) SomeEngine/1.0"))
+        assertEquals("Safari", formatUserAgent("Safari/604.1"))
         assertEquals("", formatUserAgent("Some Completely Unknown Agent/1.0"))
         assertEquals("", formatUserAgent(""))
     }

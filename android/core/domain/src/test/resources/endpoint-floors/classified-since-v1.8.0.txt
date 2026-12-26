@@ -86,5 +86,9 @@ POST /feeds/revoke-all | FEATURE FEEDS
 # supported server floor, and is admin-only behind the multi-user admin gate.
 GET /admin/system-status | ALLOW exists since v0.6.2, below the supported server floor v1.0.0; admin-only and the screen is hidden unless the multi-user admin gate holds
 
+# Issue #4028/#4051: the route first shipped with GET /users/me has_password (#4028); older
+# servers omit has_password (treated as true), so the Android flow never calls it there.
+POST /account/reauth/oidc | ALLOW only reachable when has_password is false, a field added with this route
+
 # v1.10.0 device-grant link (#4049): sent after an interactive sign-in, in the background.
 POST /auth/device/grants/link | ALLOW best-effort after sign-in; a 404 from an older server is ignored and changes nothing

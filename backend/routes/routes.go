@@ -216,6 +216,11 @@ func RegisterRoutes(router *gin.Engine, cfg *config.Config, db *gorm.DB, oidcPro
 			protected.DELETE("/account", func(c *gin.Context) {
 				controllers.DeleteOwnAccount(c, cfg)
 			})
+			// Issue #4028: an account with no password re-authenticates at the
+			// provider before DELETE /account. The callback is the sign-in one.
+			if cfg.OIDC.Enabled && oidcProvider != nil {
+				protected.POST("/account/reauth/oidc", middleware.AuthRateLimitMiddleware(), middleware.ValidateJSONMiddleware(&models.OIDCReauthStartInput{}), controllers.OIDCReauthStartHandler(oidcProvider, cfg))
+			}
 			// T90: mark a contact as "Me". Single-purpose, follows the shape of
 			// the other /users mutation routes above.
 			protected.PATCH("/users/me/self-contact", middleware.ValidateJSONMiddleware(&models.SelfContactInput{}), controllers.UpdateSelfContact)

@@ -12,6 +12,7 @@ import com.mycorrhizal.crm.model.util.Validators
 import com.mycorrhizal.crm.ui.R
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -20,6 +21,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** A switch blocked on the user agreeing to discard unsynced interactions. */
 data class PendingSwitch(val profileId: String, val count: Int)
@@ -124,8 +126,7 @@ class ServersViewModel @Inject constructor(
     fun remove(profileId: String) {
         viewModelScope.launch {
             _uiState.update { it.copy(isBusy = true) }
-            sessionManager.removeProfile(profileId)
-            bundleBackupRepository.forget(profileId)
+            withContext(NonCancellable) { dropProfile(profileId) }
             _uiState.update { it.copy(isBusy = false) }
             _events.send(ServersEvent.Removed)
         }
@@ -141,12 +142,20 @@ class ServersViewModel @Inject constructor(
     fun deleteLocalData(profileId: String) {
         viewModelScope.launch {
             _uiState.update { it.copy(isBusy = true) }
-            localServerHost.deleteLocalData()
-            sessionManager.removeProfile(profileId)
-            bundleBackupRepository.forget(profileId)
+            withContext(NonCancellable) {
+                localServerHost.deleteLocalData()
+                dropProfile(profileId)
+            }
             _uiState.update { it.copy(isBusy = false) }
             _events.send(ServersEvent.Removed)
         }
+    }
+
+    // Issue #4026: callers run this under NonCancellable. Leaving the screen clears this
+    // view model, and a confirmed removal must not stop half way.
+    private suspend fun dropProfile(profileId: String) {
+        sessionManager.removeProfile(profileId)
+        bundleBackupRepository.forget(profileId)
     }
 
     fun onErrorShown() {

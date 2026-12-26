@@ -166,6 +166,7 @@ class SessionsScreenTest {
         dialogFor(laptop.copy(deviceGrantLinked = true))
 
         assertInDialog("It will need to sign in again, and biometric sign-in on that device is")
+        assertInDialog("an older session of this device, biometric sign-in stays on")
         assertNotShown("may still work")
     }
 

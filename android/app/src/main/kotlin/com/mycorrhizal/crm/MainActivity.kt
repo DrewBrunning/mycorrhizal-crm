@@ -25,6 +25,7 @@ import com.mycorrhizal.crm.data.session.SessionManager
 import com.mycorrhizal.crm.data.share.composeSharedDraft
 import com.mycorrhizal.crm.domain.repository.AppSettingsRepository
 import com.mycorrhizal.crm.domain.repository.AuthRepository
+import com.mycorrhizal.crm.domain.repository.OidcReauthRepository
 import com.mycorrhizal.crm.domain.repository.PendingInteractionRepository
 import com.mycorrhizal.crm.domain.repository.SessionState
 import com.mycorrhizal.crm.domain.repository.TrackingSettingsRepository
@@ -125,6 +126,12 @@ class MainActivity : FragmentActivity() {
 
     @Inject
     lateinit var authRepository: AuthRepository
+
+    // Issues #4028/#4051: fresh OIDC re-authentication for deleting a
+    // password-less account; its deep-link returns are routed here and never
+    // through the sign-in coordinator.
+    @Inject
+    lateinit var oidcReauth: OidcReauthRepository
 
     @Inject
     lateinit var deviceGrantRepository:
@@ -451,8 +458,7 @@ class MainActivity : FragmentActivity() {
      */
     private fun handleOidcReturn(uri: Uri?) {
         lifecycleScope.launch {
-            val parsed = parseOidcReturn(uri)
-            if (oidcLogin.onCallback(parsed) == OidcCallbackOutcome.Failed) {
+            routeOidcReturn(parseOidcReturn(uri), oidcLogin, oidcReauth) { parsed ->
                 oidcError.value = getString(oidcFailureMessage(parsed))
             }
         }
@@ -696,6 +702,10 @@ internal suspend fun <T : Any> MutableStateFlow<T?>.clearWhenLoggedOut(
  * is ignored so the custom-scheme token theft it fixed cannot be reintroduced.
  * [OidcReturn.Failure] carries the backend's error; null means the URI is not
  * this deep link.
+ *
+ * Issues #4028/#4051: the password-less account-deletion re-authentication
+ * returns `reauth_code` / `reauth_error` instead of `code` / `error`, so these
+ * two separate cases can never be mistaken for a sign-in.
  */
 internal sealed interface OidcReturn {
     data class Success(
@@ -707,6 +717,12 @@ internal sealed interface OidcReturn {
 
     /** [error] is the backend's `error` code, e.g. `oidc_second_factor_required`. */
     data class Failure(val error: String) : OidcReturn
+
+    /** A fresh OIDC re-authentication proof for account deletion. */
+    data class ReauthSuccess(val state: String, val code: String) : OidcReturn
+
+    /** The provider re-authentication failed (`reauth_error=oidc_reauth_failed`). */
+    data class ReauthFailure(val state: String, val error: String) : OidcReturn
 }
 
 /**
@@ -727,6 +743,17 @@ internal fun parseOidcReturn(uri: Uri?): OidcReturn? {
     // the device could otherwise hit us with an explicit-component VIEW intent
     // (review-pass fix).
     if (uri.path != "/callback") return null
+    // Issues #4028/#4051: re-authentication returns use distinct parameter
+    // names, and are checked first so they are never parsed as a sign-in.
+    val reauthError = uri.getQueryParameter("reauth_error")
+    val reauthCode = uri.getQueryParameter("reauth_code")
+    if (reauthError != null || reauthCode != null) {
+        val reauthState = uri.getQueryParameter("state")
+        if (reauthState.isNullOrBlank()) return null
+        if (reauthError != null) return OidcReturn.ReauthFailure(reauthState, reauthError)
+        if (reauthCode.isNullOrBlank()) return null
+        return OidcReturn.ReauthSuccess(reauthState, reauthCode)
+    }
     uri.getQueryParameter("error")?.let { return OidcReturn.Failure(it) }
     // #965: the code + state are the exchange contract. A raw token (the old
     // shape) is not accepted — only a code redeemable with the on-device PKCE

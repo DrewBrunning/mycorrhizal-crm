@@ -28,6 +28,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -75,6 +76,12 @@ fun DeleteAccountScreen(
             else -> Unit
         }
     }
+    val uriHandler = LocalUriHandler.current
+    LaunchedEffect(state.reauthUrl) {
+        val url = state.reauthUrl ?: return@LaunchedEffect
+        viewModel.onReauthUrlShown()
+        runCatching { uriHandler.openUri(url) }
+    }
     val currentOnBack = rememberUpdatedState(onBack)
     LaunchedEffect(state.accountChanged) {
         if (state.accountChanged) {
@@ -90,7 +97,7 @@ fun DeleteAccountScreen(
 
     val editable = !state.isDeleting && !state.statusFailed && !state.accountChanged
     val canDelete = editable && !state.isLoading &&
-        password.isNotEmpty() &&
+        (if (state.passwordless) state.reauthConfirmed else password.isNotEmpty()) &&
         (!state.needsCode || code.trim().isNotEmpty()) &&
         (state.candidates.isEmpty() || state.newAdmin != null)
 
@@ -105,18 +112,76 @@ fun DeleteAccountScreen(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurface
             )
-            ThemedOutlinedTextField(
-                value = password,
-                onValueChange = { password = it },
-                label = {
-                    Text(stringResource(R.string.settings_delete_account_current_password_label))
-                },
-                singleLine = true,
-                enabled = editable,
-                visualTransformation = PasswordVisualTransformation(),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                modifier = Modifier.fillMaxWidth()
-            )
+            if (!state.passwordless) {
+                ThemedOutlinedTextField(
+                    value = password,
+                    onValueChange = { password = it },
+                    label = {
+                        Text(
+                            stringResource(R.string.settings_delete_account_current_password_label)
+                        )
+                    },
+                    singleLine = true,
+                    enabled = editable,
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            } else if (state.reauthConfirmed) {
+                Text(
+                    text = stringResource(R.string.settings_delete_account_reauth_done),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .semantics { liveRegion = LiveRegionMode.Polite }
+                )
+            } else {
+                Text(
+                    text = stringResource(
+                        R.string.settings_delete_account_reauth_notice,
+                        state.providerName
+                    ),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                OutlinedButton(
+                    onClick = viewModel::startReauth,
+                    enabled = editable && !state.isLoading && !state.reauthAwaiting,
+                    modifier = Modifier.fillMaxWidth().focusRing()
+                ) {
+                    if (state.reauthAwaiting) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.padding(end = 8.dp).size(18.dp),
+                            strokeWidth = 2.dp
+                        )
+                    }
+                    Text(
+                        stringResource(
+                            R.string.settings_delete_account_reauth_button,
+                            state.providerName
+                        )
+                    )
+                }
+                state.reauthNotice?.let { notice ->
+                    Text(
+                        text = stringResource(
+                            when (notice) {
+                                ReauthNotice.Failed ->
+                                    R.string.settings_delete_account_reauth_failed
+
+                                ReauthNotice.Expired ->
+                                    R.string.settings_delete_account_reauth_expired
+                            }
+                        ),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .semantics { liveRegion = LiveRegionMode.Assertive }
+                    )
+                }
+            }
             if (state.needsCode) {
                 ThemedOutlinedTextField(
                     value = code,

@@ -14,19 +14,36 @@ internal data class UserAgentDescription(
 
 internal fun describeUserAgent(userAgent: String): UserAgentDescription {
     val browserToken = when {
+        // The Android app's own agent, set by ClientVersionInterceptor (issue #4025).
+        userAgent.startsWith("Mycorrhizal/") -> "Mycorrhizal" to "Mycorrhizal/"
+
         userAgent.contains("CriOS/") -> "Chrome" to "CriOS/"
+
         userAgent.contains("FxiOS/") -> "Firefox" to "FxiOS/"
+
         userAgent.contains("EdgiOS/") -> "Edge" to "EdgiOS/"
+
         userAgent.contains("Edg/") -> "Edge" to "Edg/"
+
         userAgent.contains("OPR/") -> "Opera" to "OPR/"
+
         userAgent.contains("SamsungBrowser/") -> "Samsung Internet" to "SamsungBrowser/"
+
         userAgent.contains("Firefox/") -> "Firefox" to "Firefox/"
+
         userAgent.contains("Chrome/") -> "Chrome" to "Chrome/"
+
         userAgent.contains("Safari/") -> "Safari" to "Version/"
+
         else -> null
     }
     val browser = browserToken?.let { (name, token) ->
-        val version = majorVersionAfter(userAgent, token)
+        // The app is released by major.minor; browsers are known by major alone.
+        val version = if (name == "Mycorrhizal") {
+            versionAfter(userAgent, token, APP_VERSION)
+        } else {
+            versionAfter(userAgent, token, MAJOR_VERSION)
+        }
         if (version.isEmpty()) name else "$name $version"
     }.orEmpty()
 
@@ -51,9 +68,11 @@ internal fun describeUserAgent(userAgent: String): UserAgentDescription {
 
 internal fun formatUserAgent(userAgent: String): String = describeUserAgent(userAgent).label
 
-private fun majorVersionAfter(userAgent: String, token: String): String {
+private val MAJOR_VERSION = Regex("""^\d+""")
+private val APP_VERSION = Regex("""^\d+(\.\d+)?""")
+
+private fun versionAfter(userAgent: String, token: String, pattern: Regex): String {
     val index = userAgent.indexOf(token)
     if (index < 0) return ""
-    val match = Regex("""^\d+""").find(userAgent.substring(index + token.length))
-    return match?.value.orEmpty()
+    return pattern.find(userAgent.substring(index + token.length))?.value.orEmpty()
 }

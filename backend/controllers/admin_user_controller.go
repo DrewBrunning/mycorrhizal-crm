@@ -136,6 +136,7 @@ func GetCurrentUser(c *gin.Context) {
 		SelfContactVCardUID:  user.SelfContactVCardUID,
 		AllowDAVPassword:     user.AllowDAVPassword,
 		FavoriteCountries:    nonNilStrings(user.FavoriteCountries),
+		HasPassword:          user.Password != "",
 	})
 }
 

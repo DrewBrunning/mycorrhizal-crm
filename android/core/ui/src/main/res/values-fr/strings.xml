@@ -4398,7 +4398,7 @@
     <string name="settings_sessions_expiry">Expire</string>
     <string name="settings_sessions_unknown_time">inconnue</string>
     <string name="settings_sessions_revoke_dialog_title">Révoquer la session ?</string>
-    <string name="settings_sessions_revoke_dialog_body_linked">Déconnecter %1$s ? Il devra se reconnecter, et la connexion biométrique sur cet appareil sera désactivée.</string>
+    <string name="settings_sessions_revoke_dialog_body_linked">Déconnecter %1$s ? Il devra se reconnecter, et la connexion biométrique sur cet appareil sera désactivée. S’il s’agit d’une ancienne session de cet appareil, la connexion biométrique reste activée.</string>
     <string name="settings_sessions_revoke_dialog_body_unlinked">Déconnecter %1$s ? La connexion biométrique peut encore fonctionner sur cet appareil. S’il l’utilise, révoquez-le aussi dans Confidentialité et sécurité &gt; Appareils enregistrés.</string>
     <string name="settings_sessions_revoke_current_dialog_title">Se déconnecter sur cet appareil ?</string>
     <string name="settings_sessions_revoke_current_dialog_body">Vous serez déconnecté et devrez vous reconnecter. Les autres appareils restent connectés.</string>
@@ -4427,6 +4427,11 @@
     <string name="settings_delete_account_promotion_notice">Vous êtes le seul administrateur de cette instance et d\'autres comptes existent encore. Choisissez qui deviendra le nouvel administrateur avant que votre compte puisse être supprimé.</string>
     <string name="settings_delete_account_promote_user_label">Promouvoir en administrateur</string>
     <string name="settings_delete_account_confirm_button">Supprimer définitivement mon compte</string>
+    <string name="settings_delete_account_reauth_notice">Ce compte se connecte avec %1$s et n\'a pas de mot de passe. Pour le supprimer, reconnectez-vous afin de confirmer votre identité.</string>
+    <string name="settings_delete_account_reauth_button">Se reconnecter avec %1$s</string>
+    <string name="settings_delete_account_reauth_done">Votre identité est confirmée. Vous pouvez maintenant supprimer votre compte. Cette confirmation expire au bout de 5 minutes.</string>
+    <string name="settings_delete_account_reauth_failed">Votre connexion n\'a pas pu être confirmée. Veuillez réessayer.</string>
+    <string name="settings_delete_account_reauth_expired">Votre confirmation a expiré. Reconnectez-vous pour continuer.</string>
 
     <!-- Settings: birthday filter (issue #3899) -->
     <string name="settings_birthday_filter_title">Rappels d’anniversaire</string>

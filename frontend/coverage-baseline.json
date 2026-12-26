@@ -897,10 +897,10 @@
       "branchesTotal": 79
     },
     "src/components/CardDAVSyncScopeSettings.tsx": {
-      "lines": 89.28,
-      "linesTotal": 112,
-      "branches": 70.09,
-      "branchesTotal": 107
+      "lines": 93.27,
+      "linesTotal": 119,
+      "branches": 73.45,
+      "branchesTotal": 113
     },
     "src/components/CardNotesEditor.tsx": {
       "lines": 100,
@@ -3094,9 +3094,9 @@
     },
     "src/utils/userAgent.ts": {
       "lines": 100,
-      "linesTotal": 32,
-      "branches": 89.79,
-      "branchesTotal": 49
+      "linesTotal": 35,
+      "branches": 94.33,
+      "branchesTotal": 53
     },
     "src/utils/userFacingError.ts": {
       "lines": 100,

@@ -43,6 +43,8 @@ class EncryptedProfileSecretStorageTest {
 
     private class FakeOidcStore : OidcPendingRequestStore {
         val pending = mutableMapOf<String, OidcPendingRequest>()
+        val reauthPending = mutableMapOf<String, OidcReauthPendingRequest>()
+        val reauthProof = mutableMapOf<String, OidcReauthProofRecord>()
         var legacy: OidcPendingRequest? = null
 
         override suspend fun save(profileId: String, state: String, codeVerifier: String) {
@@ -51,6 +53,31 @@ class EncryptedProfileSecretStorageTest {
         override suspend fun load(profileId: String): OidcPendingRequest? = pending[profileId]
         override suspend fun clear(profileId: String) {
             pending.remove(profileId)
+            reauthPending.remove(profileId)
+            reauthProof.remove(profileId)
+        }
+        override suspend fun saveReauthPending(
+            profileId: String,
+            state: String,
+            codeVerifier: String,
+            sessionBinding: String
+        ) {
+            reauthPending[profileId] =
+                OidcReauthPendingRequest(state, codeVerifier, sessionBinding, 1L)
+        }
+        override suspend fun loadReauthPending(profileId: String) = reauthPending[profileId]
+        override suspend fun saveReauthProof(
+            profileId: String,
+            proof: String,
+            codeVerifier: String,
+            sessionBinding: String
+        ) {
+            reauthProof[profileId] = OidcReauthProofRecord(proof, codeVerifier, sessionBinding, 1L)
+        }
+        override suspend fun loadReauthProof(profileId: String) = reauthProof[profileId]
+        override suspend fun clearReauth(profileId: String) {
+            reauthPending.remove(profileId)
+            reauthProof.remove(profileId)
         }
         override suspend fun loadLegacy(): OidcPendingRequest? = legacy
         override suspend fun clearLegacy() {
@@ -92,13 +119,21 @@ class EncryptedProfileSecretStorageTest {
         deviceGrant.grants["p2"] = "two" to 2L
         oidc.pending["p1"] = OidcPendingRequest("s1", "v1", 1L)
         oidc.pending["p2"] = OidcPendingRequest("s2", "v2", 2L)
+        oidc.reauthPending["p1"] = OidcReauthPendingRequest("rs1", "rv1", "b1", 1L)
+        oidc.reauthPending["p2"] = OidcReauthPendingRequest("rs2", "rv2", "b2", 2L)
+        oidc.reauthProof["p1"] = OidcReauthProofRecord("proof1", "rv1", "b1", 1L)
+        oidc.reauthProof["p2"] = OidcReauthProofRecord("proof2", "rv2", "b2", 2L)
 
         storage.clear("p1")
 
         assertNull(deviceGrant.grants["p1"])
         assertNull(oidc.pending["p1"])
+        assertNull(oidc.reauthPending["p1"])
+        assertNull(oidc.reauthProof["p1"])
         assertEquals("two" to 2L, deviceGrant.grants["p2"])
         assertEquals("s2", oidc.pending["p2"]?.state)
+        assertEquals("rs2", oidc.reauthPending["p2"]?.state)
+        assertEquals("proof2", oidc.reauthProof["p2"]?.proof)
     }
 
     private fun runTest(block: suspend () -> Unit) = kotlinx.coroutines.test.runTest { block() }

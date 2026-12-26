@@ -33,6 +33,8 @@ export interface CardDAVSyncScopePreview {
   circle_ids: string[];
   in_scope_count: number;
   total_count: number;
+  // Contacts in the scope stored right now that the previewed one would drop.
+  removed_count: number;
   warnings: CardDAVSyncScopeWarning[];
 }
 

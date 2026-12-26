@@ -4279,7 +4279,7 @@
     <string name="settings_sessions_expiry">Expires</string>
     <string name="settings_sessions_unknown_time">unknown</string>
     <string name="settings_sessions_revoke_dialog_title">Revoke session?</string>
-    <string name="settings_sessions_revoke_dialog_body_linked">Sign out %1$s? It will need to sign in again, and biometric sign-in on that device is turned off.</string>
+    <string name="settings_sessions_revoke_dialog_body_linked">Sign out %1$s? It will need to sign in again, and biometric sign-in on that device is turned off. If it is an older session of this device, biometric sign-in stays on.</string>
     <string name="settings_sessions_revoke_dialog_body_unlinked">Sign out %1$s? Biometric sign-in may still work on that device. If it uses biometric sign-in, also revoke it under Privacy &amp; security &gt; Enrolled devices.</string>
     <string name="settings_sessions_revoke_current_dialog_title">Sign out this device?</string>
     <string name="settings_sessions_revoke_current_dialog_body">You will be signed out and will need to sign in again. Other devices stay signed in.</string>
@@ -4307,6 +4307,11 @@
     <string name="settings_delete_account_promotion_notice">You are the only admin on this instance, and other accounts still exist. Choose who becomes the new admin before your account can be deleted.</string>
     <string name="settings_delete_account_promote_user_label">Promote to admin</string>
     <string name="settings_delete_account_confirm_button">Permanently delete my account</string>
+    <string name="settings_delete_account_reauth_notice">This account signs in with %1$s and has no password. To delete it, sign in again to confirm it is you.</string>
+    <string name="settings_delete_account_reauth_button">Sign in again with %1$s</string>
+    <string name="settings_delete_account_reauth_done">Your identity is confirmed. You can delete your account now. This confirmation expires after 5 minutes.</string>
+    <string name="settings_delete_account_reauth_failed">Your sign-in could not be confirmed. Please try again.</string>
+    <string name="settings_delete_account_reauth_expired">Your confirmation has expired. Sign in again to continue.</string>
 
     <!-- Settings: birthday filter (issue #3899) -->
     <string name="settings_birthday_filter_title">Birthday reminders</string>

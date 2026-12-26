@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter, useLocation } from 'react-router';
 import { afterEach, expect, test, vi } from 'vitest';
 import '../i18n/config';
 import { logoutAndRedirect } from '../auth';
@@ -32,6 +33,7 @@ function jsonResponse(body: unknown, status = 200) {
     ok: status >= 200 && status < 300,
     status,
     text: async () => JSON.stringify(body),
+    json: async () => body,
   };
 }
 
@@ -51,16 +53,25 @@ function mockFetchByUrl(
   );
 }
 
-function renderComponent() {
+function LocationProbe() {
+  return <output data-testid="location">{useLocation().search}</output>;
+}
+
+function renderComponent(path = '/settings/account') {
   return render(
-    <SnackbarProvider>
-      <DeleteAccountSettings />
-    </SnackbarProvider>,
+    <MemoryRouter initialEntries={[path]}>
+      <SnackbarProvider>
+        <DeleteAccountSettings />
+        <LocationProbe />
+      </SnackbarProvider>
+    </MemoryRouter>,
   );
 }
 
 test('the confirm button stays disabled until a password is entered', async () => {
-  mockFetchByUrl({ '/users/2fa/status': () => jsonResponse({ enabled: false }) });
+  mockFetchByUrl({
+    '/users/2fa/status': () => jsonResponse({ enabled: false }),
+  });
   renderComponent();
 
   fireEvent.click(screen.getByText('Delete my account'));
@@ -74,7 +85,9 @@ test('the confirm button stays disabled until a password is entered', async () =
 });
 
 test('shows a TOTP field only when the account has 2FA enabled, and it accepts input', async () => {
-  mockFetchByUrl({ '/users/2fa/status': () => jsonResponse({ enabled: true }) });
+  mockFetchByUrl({
+    '/users/2fa/status': () => jsonResponse({ enabled: true }),
+  });
   renderComponent();
 
   fireEvent.click(screen.getByText('Delete my account'));
@@ -84,7 +97,9 @@ test('shows a TOTP field only when the account has 2FA enabled, and it accepts i
 });
 
 test('cancel closes the dialog and clears the entered password', async () => {
-  mockFetchByUrl({ '/users/2fa/status': () => jsonResponse({ enabled: false }) });
+  mockFetchByUrl({
+    '/users/2fa/status': () => jsonResponse({ enabled: false }),
+  });
   renderComponent();
 
   fireEvent.click(screen.getByText('Delete my account'));
@@ -102,7 +117,9 @@ test('cancel closes the dialog and clears the entered password', async () => {
 });
 
 test('escape closes the dialog without submitting', async () => {
-  mockFetchByUrl({ '/users/2fa/status': () => jsonResponse({ enabled: false }) });
+  mockFetchByUrl({
+    '/users/2fa/status': () => jsonResponse({ enabled: false }),
+  });
   renderComponent();
 
   fireEvent.click(screen.getByText('Delete my account'));
@@ -141,7 +158,9 @@ test('a plain rejection (e.g. wrong password) shows the error message inline', a
 });
 
 test('does not show a TOTP field when 2FA is disabled', async () => {
-  mockFetchByUrl({ '/users/2fa/status': () => jsonResponse({ enabled: false }) });
+  mockFetchByUrl({
+    '/users/2fa/status': () => jsonResponse({ enabled: false }),
+  });
   renderComponent();
 
   fireEvent.click(screen.getByText('Delete my account'));
@@ -166,7 +185,9 @@ test('a 409 with candidates renders a promotion picker; picking one and resubmit
           409,
         );
       }
-      return jsonResponse({ message: 'Your account and all its data have been deleted.' });
+      return jsonResponse({
+        message: 'Your account and all its data have been deleted.',
+      });
     },
   });
   renderComponent();
@@ -273,7 +294,9 @@ test('TC3: the new code, password, and chosen admin are sent after the 409', asy
       if (body.promote_user_id === undefined) {
         return twoFactorPromotionResponse();
       }
-      return jsonResponse({ message: 'Your account and all its data have been deleted.' });
+      return jsonResponse({
+        message: 'Your account and all its data have been deleted.',
+      });
     },
   });
   renderComponent();
@@ -288,7 +311,11 @@ test('TC3: the new code, password, and chosen admin are sent after the 409', asy
   await waitFor(() => expect(logoutAndRedirectMock).toHaveBeenCalledTimes(1));
   expect(bodies).toEqual([
     { current_password: 'my-password', totp_code: '123456' },
-    { current_password: 'my-password', totp_code: '654321', promote_user_id: 2 },
+    {
+      current_password: 'my-password',
+      totp_code: '654321',
+      promote_user_id: 2,
+    },
   ]);
 });
 
@@ -316,7 +343,9 @@ test('TC4: without two-factor there is no code field or new-code text, and choos
           409,
         );
       }
-      return jsonResponse({ message: 'Your account and all its data have been deleted.' });
+      return jsonResponse({
+        message: 'Your account and all its data have been deleted.',
+      });
     },
   });
   renderComponent();
@@ -401,7 +430,9 @@ async function submitTwiceWithSecondCandidates(
           409,
         );
       }
-      return jsonResponse({ message: 'Your account and all its data have been deleted.' });
+      return jsonResponse({
+        message: 'Your account and all its data have been deleted.',
+      });
     },
   });
   renderComponent();
@@ -410,7 +441,9 @@ async function submitTwiceWithSecondCandidates(
   await chooseAdmin('alice');
   const codeField = screen.getByLabelText('Verification code *');
   fireEvent.change(codeField, { target: { value: '654321' } });
-  const submit = screen.getByRole('button', { name: 'Permanently delete my account' });
+  const submit = screen.getByRole('button', {
+    name: 'Permanently delete my account',
+  });
   submit.focus();
   fireEvent.click(submit);
   await waitFor(() => expect(codeField).toHaveValue(''));
@@ -422,7 +455,9 @@ test('a second 409 drops a chosen admin who is no longer a candidate', async () 
   const bodies: Array<Record<string, unknown>> = [];
   await submitTwiceWithSecondCandidates([{ id: 3, username: 'bob' }], bodies);
 
-  const submit = screen.getByRole('button', { name: 'Permanently delete my account' });
+  const submit = screen.getByRole('button', {
+    name: 'Permanently delete my account',
+  });
   expect(submit).toBeDisabled();
 
   await chooseAdmin('bob');
@@ -479,4 +514,210 @@ test.each([
   expect(typeof text).toBe('string');
   expect(text).not.toBe('');
   expect(text).not.toBe(en.settings.deleteAccount.totpCodeAgain);
+});
+
+// Issue #4028: an account created by OIDC sign-in has no password and confirms
+// by signing in at the provider again.
+function mockPasswordless(extra: Parameters<typeof mockFetchByUrl>[0] = {}) {
+  mockFetchByUrl({
+    ...extra,
+    '/users/2fa/status': () => jsonResponse({ enabled: false }),
+    '/users/me': () => jsonResponse({ id: 1, has_password: false }),
+    '/auth/oidc/config': () => jsonResponse({ enabled: true, provider_name: 'Authelia' }),
+  });
+}
+
+test('a password-less account is sent to the provider instead of asked for a password', async () => {
+  const assign = vi.fn();
+  vi.stubGlobal('location', { ...window.location, assign });
+  const start = vi.fn(() => jsonResponse({ authorization_url: 'https://idp.example/auth?x=1' }));
+  mockPasswordless({ '/account/reauth/oidc': start });
+  renderComponent();
+
+  fireEvent.click(screen.getByText('Delete my account'));
+  const signIn = await screen.findByRole('button', {
+    name: 'Sign in again with Authelia',
+  });
+  expect(screen.queryByLabelText('Current password *')).not.toBeInTheDocument();
+  expect(screen.getByText('Permanently delete my account').closest('button')).toBeDisabled();
+
+  fireEvent.click(signIn);
+  await waitFor(() => expect(assign).toHaveBeenCalledWith('https://idp.example/auth?x=1'));
+  expect(start).toHaveBeenCalledWith(expect.objectContaining({ method: 'POST', body: '{}' }));
+});
+
+test('a failure to start the sign-in is shown', async () => {
+  mockPasswordless({
+    '/account/reauth/oidc': () => jsonResponse({ error: { message: 'Too many requests' } }, 429),
+  });
+  renderComponent();
+
+  fireEvent.click(screen.getByText('Delete my account'));
+  fireEvent.click(await screen.findByRole('button', { name: 'Sign in again with Authelia' }));
+  expect(await screen.findByText('Too many requests')).toBeInTheDocument();
+});
+
+test('returning from a successful sign-in reopens the dialog and deletes without a password', async () => {
+  const del = vi.fn((_init?: RequestInit) => jsonResponse({ message: 'ok' }));
+  mockPasswordless({ '/account': del });
+  renderComponent('/settings/account?oidc_reauth=ok');
+
+  expect(await screen.findByText(/Your identity is confirmed/)).toBeInTheDocument();
+  expect(screen.getByTestId('location')).toHaveTextContent('');
+  const confirm = screen
+    .getByText('Permanently delete my account')
+    .closest('button') as HTMLButtonElement;
+  await waitFor(() => expect(confirm).not.toBeDisabled());
+  fireEvent.click(confirm);
+
+  await waitFor(() => expect(logoutAndRedirectMock).toHaveBeenCalled());
+  expect(del.mock.calls[0]?.[0]).toMatchObject({
+    method: 'DELETE',
+    body: '{}',
+  });
+});
+
+test('returning from a failed sign-in says so and offers to try again', async () => {
+  mockPasswordless();
+  renderComponent('/settings/account?oidc_reauth=failed');
+
+  expect(await screen.findByText(/sign-in could not be confirmed/i)).toBeInTheDocument();
+  expect(
+    await screen.findByRole('button', { name: 'Sign in again with Authelia' }),
+  ).toBeInTheDocument();
+});
+
+test('an expired confirmation asks for a new sign-in', async () => {
+  mockPasswordless({
+    '/account': () =>
+      jsonResponse(
+        {
+          error: {
+            message: 'missing',
+            details: { field: 'oidc_reauth_proof' },
+          },
+        },
+        400,
+      ),
+  });
+  renderComponent('/settings/account?oidc_reauth=ok');
+
+  const confirm = (await screen.findByText('Permanently delete my account')).closest(
+    'button',
+  ) as HTMLButtonElement;
+  await waitFor(() => expect(confirm).not.toBeDisabled());
+  fireEvent.click(confirm);
+
+  expect(await screen.findByText(/confirmation has expired/i)).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Sign in again with Authelia' })).toBeInTheDocument();
+  expect(confirm).toBeDisabled();
+});
+
+// Issue #4023: the submit button is disabled while the request runs, which
+// drops focus in a browser (jsdom does not blur it). Each outcome must place
+// focus on a control to act on next.
+function errorResponse(status: number, details?: Record<string, unknown>) {
+  return jsonResponse({ error: { message: 'Rejected', details } }, status);
+}
+
+async function submitWithPassword(totp: boolean) {
+  fireEvent.click(screen.getByText('Delete my account'));
+  fireEvent.change(await screen.findByLabelText('Current password *'), {
+    target: { value: 'my-password' },
+  });
+  if (totp) {
+    fireEvent.change(await screen.findByLabelText('Verification code *'), {
+      target: { value: '123456' },
+    });
+  }
+  fireEvent.click(screen.getByRole('button', { name: 'Permanently delete my account' }));
+}
+
+test('a promotion 409 without two-factor focuses the admin picker', async () => {
+  mockFetchByUrl({
+    '/users/2fa/status': () => jsonResponse({ enabled: false }),
+    '/account': () => twoFactorPromotionResponse(),
+  });
+  renderComponent();
+
+  await submitWithPassword(false);
+
+  await waitFor(() =>
+    expect(screen.getByRole('combobox', { name: 'Promote to admin' })).toHaveFocus(),
+  );
+});
+
+test.each([
+  ['current_password', 'Current password *'],
+  ['totp_code', 'Verification code *'],
+])('a rejected %s focuses its field', async (field, label) => {
+  mockFetchByUrl({
+    '/users/2fa/status': () => jsonResponse({ enabled: true }),
+    '/account': () => errorResponse(400, { field, reason: 'Rejected' }),
+  });
+  renderComponent();
+
+  await submitWithPassword(true);
+
+  await screen.findByText('Rejected');
+  await waitFor(() => expect(screen.getByLabelText(label)).toHaveFocus());
+});
+
+test('an error that names no field focuses the delete button to retry', async () => {
+  mockFetchByUrl({
+    '/users/2fa/status': () => jsonResponse({ enabled: false }),
+    '/account': () => errorResponse(500),
+  });
+  renderComponent();
+
+  await submitWithPassword(false);
+
+  await screen.findByText('Rejected');
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: 'Permanently delete my account' })).toHaveFocus(),
+  );
+});
+
+test('an expired confirmation focuses the sign-in button', async () => {
+  mockPasswordless({
+    '/account': () => errorResponse(400, { field: 'oidc_reauth_proof' }),
+  });
+  renderComponent('/settings/account?oidc_reauth=ok');
+
+  const confirm = await screen.findByRole('button', { name: 'Permanently delete my account' });
+  await waitFor(() => expect(confirm).not.toBeDisabled());
+  fireEvent.click(confirm);
+
+  await screen.findByText(/confirmation has expired/i);
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: 'Sign in again with Authelia' })).toHaveFocus(),
+  );
+});
+
+test('a failure to start the sign-in returns focus to the sign-in button', async () => {
+  mockPasswordless({ '/account/reauth/oidc': () => errorResponse(429) });
+  renderComponent();
+
+  fireEvent.click(screen.getByText('Delete my account'));
+  const signIn = await screen.findByRole('button', { name: 'Sign in again with Authelia' });
+  fireEvent.click(signIn);
+
+  await screen.findByText('Rejected');
+  await waitFor(() => expect(signIn).toHaveFocus());
+});
+
+test('a request that never gets a response focuses the delete button to retry', async () => {
+  mockFetchByUrl({
+    '/users/2fa/status': () => jsonResponse({ enabled: false }),
+    '/account': () => {
+      throw new TypeError('Failed to fetch');
+    },
+  });
+  renderComponent();
+
+  await submitWithPassword(false);
+
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: 'Permanently delete my account' })).toHaveFocus(),
+  );
 });

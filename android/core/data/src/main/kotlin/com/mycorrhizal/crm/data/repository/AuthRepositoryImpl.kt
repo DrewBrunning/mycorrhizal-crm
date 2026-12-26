@@ -413,16 +413,20 @@ class AuthRepositoryImpl @Inject constructor(
     }
 
     override suspend fun deleteAccount(
-        currentPassword: String,
+        currentPassword: String?,
         totpCode: String?,
-        promoteUserId: Long?
+        promoteUserId: Long?,
+        oidcReauthProof: String?,
+        oidcReauthCodeVerifier: String?
     ): Result<Unit> {
         // Read before the request: the app can switch servers while it is in flight.
         val profileId = sessionManager.activeProfileId()
         val result = apiClient.deleteAccount(
             currentPassword,
             totpCode?.trim()?.takeIf { it.isNotEmpty() },
-            promoteUserId
+            promoteUserId,
+            oidcReauthProof?.takeIf { it.isNotBlank() },
+            oidcReauthCodeVerifier?.takeIf { it.isNotBlank() }
         ).fold(
             onSuccess = { Result.success(Unit) },
             onFailure = { Result.failure(it.toApiError()) }

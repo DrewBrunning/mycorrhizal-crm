@@ -254,16 +254,21 @@ interface AuthRepository {
     suspend fun changePassword(currentPassword: String, newPassword: String): Result<Unit>
 
     /**
-     * DELETE /account (ADR 0020, issue #3898) — permanently delete the signed-in
-     * account and all its data. The server re-proves the current password and, when
-     * 2FA is enabled, a live authenticator code. A sole admin with other accounts
+     * DELETE /account (ADR 0020, issues #3898/#4028/#4051) — permanently delete
+     * the signed-in account and all its data. A password account re-proves
+     * [currentPassword]; a password-less (OIDC) account sends the fresh
+     * re-authentication [oidcReauthProof] and PKCE [oidcReauthCodeVerifier]
+     * instead (with [currentPassword] null). When 2FA is enabled a live
+     * authenticator code is also required. A sole admin with other accounts
      * gets [com.mycorrhizal.crm.network.ApiError.AccountDeletionRequiresPromotion]
      * and retries with [promoteUserId]. Nothing local is cleared unless this succeeds.
      */
     suspend fun deleteAccount(
-        currentPassword: String,
+        currentPassword: String?,
         totpCode: String?,
-        promoteUserId: Long?
+        promoteUserId: Long?,
+        oidcReauthProof: String?,
+        oidcReauthCodeVerifier: String?
     ): Result<Unit>
 
     // --- N8 two-factor management (issue #158, web parity #814). ---

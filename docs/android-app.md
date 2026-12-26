@@ -376,8 +376,9 @@ The navigation drawer (and, at Medium/Expanded widths, the rail) is built from o
   two-factor, passkey or SSO sign-in the app tells the server this in the background; if that does not get through
   (offline, or a server older than `v1.10.0`), the revoke dialog says biometric sign-in may still work, and you can
   also revoke the device under **Settings → Privacy & security → Enrolled devices**. The app does not send a stored
-  sign-in to a server other than the one it was set up on. **Log out all other devices** turns off biometric sign-in
-  on them, and revoking an enrolled device signs it out (both from `v1.10.0`; the dialogs say so only then).
+  sign-in to a server other than the one it was set up on. Revoking an older session of this same device keeps its
+  biometric sign-in. **Log out all other devices** turns off biometric sign-in
+  on them (and on this one too, if the server never learned which sign-in this session belongs to), and revoking an enrolled device signs it out (both from `v1.10.0`; the dialogs say so only then).
   API-token sign-ins and the on-device server do not show the Active sessions row.
 - **Settings → Account → Delete account** permanently deletes the signed-in account and all its data on a remote
   server (ADR 0020). It re-proves the current password and, when two-factor authentication is enabled, a live code;
