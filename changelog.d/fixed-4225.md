@@ -1,0 +1,1 @@
+- **Android store listing mentions map tiles** ([#4225](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4225)): it now says the Map screen loads tiles from a third-party provider, tiles.openfreemap.org unless your server sets another.

@@ -1,6 +1,10 @@
 Mycorrhizal is the Android client for a self-hosted personal relationship
-manager. You run the backend on your own server; the app talks only to it.
-Nothing is sent to a third party, and there is no account to create with us.
+manager. You run the backend on your own server, and there is no account to
+create with us. Your data goes to that server. Apart from optional push in the
+GitHub Releases build (below), the one other connection is the Map screen: it
+loads map tiles from the tile provider your server is set to
+use (tiles.openfreemap.org by default), which sees your IP address and the area
+you view.
 
 Your contacts are kept in a neutral contact model, so the same data can be
 imported from and exported to the formats you already use.
