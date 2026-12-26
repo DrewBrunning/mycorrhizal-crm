@@ -4,7 +4,10 @@ import {
   consumeOidcReturnPath,
   fetchAndCacheUserInfo,
   getCachedSelfContactVCardUID,
+  getCachedUserId,
+  getToken,
   isAdmin,
+  isAuthenticated,
   login2FA,
   loginUser,
   loginWithPasskey,
@@ -13,14 +16,19 @@ import {
   shouldProbeSession,
   startOidcLogin,
 } from './auth';
+import { getDateFormat, setDateFormatPreference } from './DateFormatProvider';
 import { getTimeFormat, setTimeFormat } from './timeFormat';
 import { requestOptionsWire, stubWebAuthn, unstubWebAuthn } from './webauthnTestUtils';
 
 afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
   unstubWebAuthn();
   sessionStorage.clear();
   localStorage.removeItem(USER_INFO_KEY);
+  setDateFormatPreference('eu');
+  setTimeFormat('auto');
 });
 
 const USER_INFO_KEY = 'user_info';
@@ -183,6 +191,141 @@ describe('fetchAndCacheUserInfo', () => {
 
     expect((await fetchAndCacheUserInfo())?.language).toBeUndefined();
     expect(JSON.parse(localStorage.getItem(USER_INFO_KEY) || '{}').language).toBeUndefined();
+  });
+
+  test('/users/me syncs date_format into the local preference', async () => {
+    setDateFormatPreference('eu');
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ id: 1, username: 'u', is_admin: false, date_format: 'us' }),
+      }),
+    );
+    await fetchAndCacheUserInfo();
+    expect(getDateFormat()).toBe('us');
+
+    // An unsupported or absent value leaves the existing preference alone.
+    setDateFormatPreference('eu');
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ id: 1, username: 'u', is_admin: false, date_format: 'bogus' }),
+      }),
+    );
+    await fetchAndCacheUserInfo();
+    expect(getDateFormat()).toBe('eu');
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ id: 1, username: 'u', is_admin: false }),
+      }),
+    );
+    await fetchAndCacheUserInfo();
+    expect(getDateFormat()).toBe('eu');
+  });
+
+  test('dispatches user-info-changed only when cached user info changes', async () => {
+    const listener = vi.fn();
+    window.addEventListener('mycorrhizal:user-info-changed', listener);
+    try {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn().mockResolvedValue({
+          ok: true,
+          json: async () => ({ id: 1, username: 'u', is_admin: false }),
+        }),
+      );
+      await fetchAndCacheUserInfo();
+      listener.mockClear();
+
+      await fetchAndCacheUserInfo();
+      expect(listener).not.toHaveBeenCalled();
+
+      vi.stubGlobal(
+        'fetch',
+        vi.fn().mockResolvedValueOnce({
+          ok: true,
+          json: async () => ({ id: 1, username: 'u', is_admin: true }),
+        }),
+      );
+      await fetchAndCacheUserInfo();
+      expect(listener).toHaveBeenCalledTimes(1);
+    } finally {
+      window.removeEventListener('mycorrhizal:user-info-changed', listener);
+    }
+  });
+
+  test('clears session drafts when /users/me returns a different user id', async () => {
+    localStorage.setItem(
+      USER_INFO_KEY,
+      JSON.stringify({ user_id: 1, username: 'old', is_admin: false }),
+    );
+    sessionStorage.setItem('mycorrhizal:draft:note-dialog:unassigned', '{"content":"old draft"}');
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ id: 2, username: 'new', is_admin: false }),
+      }),
+    );
+
+    await fetchAndCacheUserInfo();
+
+    expect(sessionStorage.getItem('mycorrhizal:draft:note-dialog:unassigned')).toBeNull();
+    expect(JSON.parse(localStorage.getItem(USER_INFO_KEY) || '{}').user_id).toBe(2);
+  });
+
+  test('tolerates a corrupt or non-numeric cached id and clears old drafts', async () => {
+    sessionStorage.setItem('mycorrhizal:draft:note-dialog:unassigned', '{"content":"old draft"}');
+    localStorage.setItem(USER_INFO_KEY, '{not json');
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ id: 4, username: 'new', is_admin: false }),
+      }),
+    );
+    await fetchAndCacheUserInfo();
+    expect(sessionStorage.getItem('mycorrhizal:draft:note-dialog:unassigned')).toBeNull();
+    expect(JSON.parse(localStorage.getItem(USER_INFO_KEY) || '{}').user_id).toBe(4);
+
+    sessionStorage.setItem('mycorrhizal:draft:note-dialog:unassigned', '{"content":"old draft"}');
+    localStorage.setItem(USER_INFO_KEY, JSON.stringify({ user_id: '4', username: 'old' }));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ id: 5, username: 'new', is_admin: false }),
+      }),
+    );
+    await fetchAndCacheUserInfo();
+    expect(sessionStorage.getItem('mycorrhizal:draft:note-dialog:unassigned')).toBeNull();
+    expect(JSON.parse(localStorage.getItem(USER_INFO_KEY) || '{}').user_id).toBe(5);
+  });
+
+  test('loginUser clears a previous cached user when /users/me fails', async () => {
+    localStorage.setItem(
+      USER_INFO_KEY,
+      JSON.stringify({ user_id: 1, username: 'old', is_admin: true }),
+    );
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValueOnce({
+          ok: true,
+          json: async () => ({ language: 'en', date_format: 'eu' }),
+        })
+        .mockResolvedValueOnce({ ok: false, status: 500 }),
+    );
+
+    await loginUser('new', 'password');
+
+    expect(localStorage.getItem(USER_INFO_KEY)).toBeNull();
   });
 });
 
@@ -591,6 +734,22 @@ describe('passwordless passkey login', () => {
   });
 });
 
+describe('getCachedUserId', () => {
+  test('returns the cached numeric id, or null when absent/corrupt/missing', () => {
+    localStorage.removeItem(USER_INFO_KEY);
+    expect(getCachedUserId()).toBeNull();
+    localStorage.setItem(
+      USER_INFO_KEY,
+      JSON.stringify({ user_id: 9, username: 'u', is_admin: false }),
+    );
+    expect(getCachedUserId()).toBe(9);
+    localStorage.setItem(USER_INFO_KEY, '{not json');
+    expect(getCachedUserId()).toBeNull();
+    localStorage.setItem(USER_INFO_KEY, JSON.stringify({ user_id: '9' }));
+    expect(getCachedUserId()).toBeNull();
+  });
+});
+
 describe('isAdmin', () => {
   test('is false without cached user info', () => {
     localStorage.removeItem(USER_INFO_KEY);
@@ -638,11 +797,59 @@ describe('logoutAndRedirect', () => {
     expect(fetchMock).toHaveBeenCalledWith(`${API_BASE_URL}/logout`, {
       method: 'POST',
       credentials: 'include',
+      signal: expect.any(AbortSignal),
     });
     expect(localStorage.getItem(USER_INFO_KEY)).toBeNull();
     expect(sessionStorage.getItem('mycorrhizal:draft:note-dialog:unassigned')).toBeNull();
     expect(sessionStorage.getItem('unrelated')).toBe('keep');
     expect(fakeLocation.href).toBe('/idp/logout');
+  });
+
+  test('clears local state even when /logout never resolves', async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => new Promise(() => {})),
+    );
+    localStorage.setItem(USER_INFO_KEY, JSON.stringify({ user_id: 1, username: 'u' }));
+    sessionStorage.setItem('mycorrhizal:draft:note-dialog:unassigned', '{"content":"draft"}');
+    const originalLocation = window.location;
+    const fakeLocation = { href: '' } as Location;
+    Object.defineProperty(window, 'location', { configurable: true, value: fakeLocation });
+    const navigation = logoutAndRedirect();
+    try {
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(localStorage.getItem(USER_INFO_KEY)).toBeNull();
+      expect(sessionStorage.getItem('mycorrhizal:draft:note-dialog:unassigned')).toBeNull();
+      await navigation;
+      expect(fakeLocation.href).toBe('/login');
+    } finally {
+      vi.useRealTimers();
+      Object.defineProperty(window, 'location', { configurable: true, value: originalLocation });
+    }
+  });
+
+  test('times out when /logout sends headers but its body never completes', async () => {
+    vi.useFakeTimers();
+    const json = vi.fn(() => new Promise(() => {}));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => ({ ok: true, json })),
+    );
+    localStorage.setItem(USER_INFO_KEY, JSON.stringify({ user_id: 1, username: 'u' }));
+    const originalLocation = window.location;
+    const fakeLocation = { href: '' } as Location;
+    Object.defineProperty(window, 'location', { configurable: true, value: fakeLocation });
+    const navigation = logoutAndRedirect();
+    try {
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(localStorage.getItem(USER_INFO_KEY)).toBeNull();
+      await navigation;
+      expect(fakeLocation.href).toBe('/login');
+    } finally {
+      vi.useRealTimers();
+      Object.defineProperty(window, 'location', { configurable: true, value: originalLocation });
+    }
   });
 
   test('falls back to /login when the server returns no redirect URL', async () => {
@@ -730,6 +937,30 @@ describe('startOidcLogin', () => {
     startOidcLogin();
     expect(sessionStorage.getItem('oidc_return_path')).toBe('/device?user_code=ABCD-EFGH#approve');
   });
+
+  test('stores the cached user id with the return path for the same account', () => {
+    localStorage.setItem(
+      USER_INFO_KEY,
+      JSON.stringify({ user_id: 7, username: 'a', is_admin: false }),
+    );
+    vi.stubGlobal('location', { href: '' });
+    startOidcLogin('/contacts/5');
+    expect(consumeOidcReturnPath()).toBe('/contacts/5');
+  });
+
+  test('drops a stored return path when the returned account differs', () => {
+    localStorage.setItem(
+      USER_INFO_KEY,
+      JSON.stringify({ user_id: 7, username: 'a', is_admin: false }),
+    );
+    vi.stubGlobal('location', { href: '' });
+    startOidcLogin('/contacts/5');
+    localStorage.setItem(
+      USER_INFO_KEY,
+      JSON.stringify({ user_id: 8, username: 'b', is_admin: false }),
+    );
+    expect(consumeOidcReturnPath()).toBe('/');
+  });
 });
 
 describe('consumeOidcReturnPath', () => {
@@ -756,5 +987,108 @@ describe('consumeOidcReturnPath', () => {
       removeItem: vi.fn(),
     });
     expect(consumeOidcReturnPath()).toBeNull();
+  });
+});
+
+describe('interactive sign-in clears the cache when /users/me fails', () => {
+  test('login2FA clears a previous cached user', async () => {
+    localStorage.setItem(
+      USER_INFO_KEY,
+      JSON.stringify({ user_id: 1, username: 'old', is_admin: true }),
+    );
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValueOnce({
+          ok: true,
+          json: async () => ({ language: 'en' }),
+        })
+        .mockResolvedValueOnce({ ok: false, status: 500 }),
+    );
+    await login2FA('123456');
+    expect(localStorage.getItem(USER_INFO_KEY)).toBeNull();
+  });
+
+  test('loginWithPasskey clears a previous cached user', async () => {
+    stubWebAuthn();
+    localStorage.setItem(
+      USER_INFO_KEY,
+      JSON.stringify({ user_id: 1, username: 'old', is_admin: true }),
+    );
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValueOnce({ ok: true, json: async () => requestOptionsWire })
+        .mockResolvedValueOnce({
+          ok: true,
+          json: async () => ({ language: 'en' }),
+        })
+        .mockResolvedValueOnce({ ok: false, status: 500 }),
+    );
+    await loginWithPasskey();
+    expect(localStorage.getItem(USER_INFO_KEY)).toBeNull();
+  });
+
+  test('loginWithPasskeyPasswordless clears a previous cached user', async () => {
+    stubWebAuthn();
+    localStorage.setItem(
+      USER_INFO_KEY,
+      JSON.stringify({ user_id: 1, username: 'old', is_admin: true }),
+    );
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValueOnce({
+          ok: true,
+          json: async () => ({ ...requestOptionsWire, ceremony_token: 'ceremony-token-1' }),
+        })
+        .mockResolvedValueOnce({
+          ok: true,
+          json: async () => ({ language: 'en' }),
+        })
+        .mockResolvedValueOnce({ ok: false, status: 500 }),
+    );
+    await loginWithPasskeyPasswordless();
+    expect(localStorage.getItem(USER_INFO_KEY)).toBeNull();
+  });
+});
+
+describe('storage blocked', () => {
+  test('getToken, isAuthenticated, isAdmin and fetchAndCacheUserInfo use in-memory storage', async () => {
+    const getItem = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new DOMException('blocked', 'SecurityError');
+    });
+    const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('blocked', 'SecurityError');
+    });
+    const removeItem = vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(() => {
+      throw new DOMException('blocked', 'SecurityError');
+    });
+    try {
+      expect(getToken()).toBeNull();
+      expect(isAuthenticated()).toBe(false);
+      expect(isAdmin()).toBe(false);
+
+      vi.stubGlobal(
+        'fetch',
+        vi.fn().mockResolvedValueOnce({
+          ok: true,
+          json: async () => ({ id: 3, username: 'bob', is_admin: true }),
+        }),
+      );
+      const info = await fetchAndCacheUserInfo();
+
+      expect(info?.user_id).toBe(3);
+      expect(getToken()).toBe('cookie-auth');
+      expect(isAuthenticated()).toBe(true);
+      expect(isAdmin()).toBe(true);
+    } finally {
+      getItem.mockRestore();
+      setItem.mockRestore();
+      removeItem.mockRestore();
+    }
   });
 });

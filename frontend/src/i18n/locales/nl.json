@@ -2826,7 +2826,6 @@
     "description": "Apparaten die nu bij je account zijn aangemeld. Trek onbekende in; een ingetrokken sessie werkt meteen niet meer, en biometrisch aanmelden op dat apparaat wordt uitgeschakeld als de server ervan weet.",
     "loadError": "Sessies laden mislukt",
     "revokeSuccess": "Sessie ingetrokken",
-    "revokeCurrentSuccess": "Uitgelogd op dit apparaat",
     "revokeError": "Sessie intrekken mislukt",
     "revokeOthersSuccess_one": "{{count}} andere sessie ingetrokken",
     "revokeOthersSuccess_other": "{{count}} andere sessies ingetrokken",

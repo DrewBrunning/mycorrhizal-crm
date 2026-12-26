@@ -2786,7 +2786,6 @@
     "description": "Geräte, die derzeit bei Ihrem Konto angemeldet sind. Widerrufen Sie alle, die Sie nicht kennen; eine widerrufene Sitzung funktioniert sofort nicht mehr, und die biometrische Anmeldung auf diesem Gerät wird deaktiviert, sofern der Server davon weiß.",
     "loadError": "Sitzungen konnten nicht geladen werden",
     "revokeSuccess": "Sitzung widerrufen",
-    "revokeCurrentSuccess": "Auf diesem Gerät abgemeldet",
     "revokeError": "Sitzung konnte nicht widerrufen werden",
     "revokeOthersSuccess_one": "{{count}} andere Sitzung widerrufen",
     "revokeOthersSuccess_other": "{{count}} andere Sitzungen widerrufen",
