@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -57,6 +56,7 @@ import com.mycorrhizal.crm.ui.components.AccessibleIconButton
 import com.mycorrhizal.crm.ui.components.BrandFab
 import com.mycorrhizal.crm.ui.components.EmptyState
 import com.mycorrhizal.crm.ui.components.FabListContentPadding
+import com.mycorrhizal.crm.ui.components.FocusRingControl
 import com.mycorrhizal.crm.ui.components.RefreshableContent
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
@@ -759,7 +759,7 @@ internal fun CalendarEditorDialog(
                     Switch(
                         checked = syncEnabled,
                         onCheckedChange = { syncEnabled = it },
-                        modifier = Modifier.focusRing(shape = CircleShape)
+                        modifier = Modifier.focusRing(FocusRingControl.SWITCH)
                     )
                     Text(stringResource(R.string.settings_calendar_sync_auto_sync))
                 }

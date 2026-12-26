@@ -188,6 +188,7 @@ import com.mycorrhizal.crm.ui.components.AmbientExplanation
 import com.mycorrhizal.crm.ui.components.AppCard
 import com.mycorrhizal.crm.ui.components.DateField
 import com.mycorrhizal.crm.ui.components.EmptyState
+import com.mycorrhizal.crm.ui.components.FocusRingControl
 import com.mycorrhizal.crm.ui.components.FocusRingPlacement
 import com.mycorrhizal.crm.ui.components.HealthScoreBadge
 import com.mycorrhizal.crm.ui.components.LoadingSkeleton
@@ -2818,7 +2819,7 @@ private fun CustomFieldScalarEditor(
                 Switch(
                     checked = checked,
                     onCheckedChange = { onChange(it) },
-                    modifier = Modifier.focusRing(shape = CircleShape)
+                    modifier = Modifier.focusRing(FocusRingControl.SWITCH)
                 )
                 Text(stringResource(R.string.contact_custom_field_value_label))
             }
