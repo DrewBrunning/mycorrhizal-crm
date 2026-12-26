@@ -77,6 +77,7 @@ import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
 import com.mycorrhizal.crm.ui.components.buttonFocusRing
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
+import com.mycorrhizal.crm.ui.components.menuItemFocusRing
 import com.mycorrhizal.crm.ui.components.showErrorSnackbar
 import com.mycorrhizal.crm.ui.theme.LocalBrandBarColors
 
@@ -518,7 +519,8 @@ fun HouseholdFormDialog(
                                 onClick = {
                                     type = t
                                     expanded = false
-                                }
+                                },
+                                modifier = Modifier.menuItemFocusRing()
                             )
                         }
                     }

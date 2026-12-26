@@ -3,6 +3,7 @@ package com.mycorrhizal.crm.ui.components
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.MaterialTheme
@@ -76,7 +77,9 @@ fun BrandFab(
 ) {
     FloatingActionButton(
         onClick = { if (enabled) onClick() },
-        modifier = modifier.semantics { if (!enabled) disabled() },
+        modifier = modifier
+            .semantics { if (!enabled) disabled() }
+            .focusRing(CircleShape),
         containerColor = if (enabled) {
             MaterialTheme.colorScheme.primary
         } else {
@@ -87,7 +90,7 @@ fun BrandFab(
         } else {
             MaterialTheme.colorScheme.onSurfaceVariant
         },
-        shape = androidx.compose.foundation.shape.CircleShape,
+        shape = CircleShape,
         elevation = if (enabled) {
             FloatingActionButtonDefaults.elevation(
                 defaultElevation = 4.dp,

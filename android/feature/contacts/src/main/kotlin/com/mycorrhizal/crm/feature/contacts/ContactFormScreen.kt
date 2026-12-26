@@ -66,6 +66,7 @@ import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
 import com.mycorrhizal.crm.ui.components.WriteConflictDialog
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
+import com.mycorrhizal.crm.ui.components.menuItemFocusRing
 import com.mycorrhizal.crm.ui.components.showErrorSnackbar
 import com.mycorrhizal.crm.ui.theme.MycorrhizalFonts
 
@@ -322,14 +323,16 @@ fun ContactFormContent(
                         onClick = {
                             kindMenuExpanded = false
                             onKindChange(ContactFormState.KIND_HUMAN)
-                        }
+                        },
+                        modifier = Modifier.menuItemFocusRing()
                     )
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.contact_kind_animal)) },
                         onClick = {
                             kindMenuExpanded = false
                             onKindChange(ContactFormState.KIND_ANIMAL)
-                        }
+                        },
+                        modifier = Modifier.menuItemFocusRing()
                     )
                 }
             }
@@ -635,7 +638,8 @@ private fun SelectorChipEditor(
                             contentDescription = stringResource(R.string.contact_remove),
                             modifier = Modifier.size(16.dp)
                         )
-                    }
+                    },
+                    modifier = Modifier.focusRing()
                 )
             }
         }
@@ -653,7 +657,7 @@ private fun SelectorChipEditor(
                             modifier = Modifier.size(18.dp)
                         )
                     },
-                    modifier = Modifier.height(32.dp)
+                    modifier = Modifier.height(32.dp).focusRing()
                 )
                 DropdownMenu(
                     expanded = menuExpanded,
@@ -665,7 +669,8 @@ private fun SelectorChipEditor(
                             onClick = {
                                 menuExpanded = false
                                 onToggle(name)
-                            }
+                            },
+                            modifier = Modifier.menuItemFocusRing()
                         )
                     }
                 }

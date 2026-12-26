@@ -76,6 +76,7 @@ import com.mycorrhizal.crm.ui.components.entityRoleLabelRes
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.healthBandLabel
 import com.mycorrhizal.crm.ui.components.localizedMessage
+import com.mycorrhizal.crm.ui.components.menuItemFocusRing
 import com.mycorrhizal.crm.ui.components.relationshipRoleLabel
 import com.mycorrhizal.crm.ui.components.showErrorSnackbar
 import com.mycorrhizal.crm.ui.isServerFeatureSupported
@@ -439,7 +440,8 @@ private fun CircleFilter(uiState: NetworkUiState, onCircleSelect: (String?) -> U
                 onClick = {
                     expanded = false
                     onCircleSelect(null)
-                }
+                },
+                modifier = Modifier.menuItemFocusRing()
             )
             uiState.circles.forEach { circle ->
                 DropdownMenuItem(
@@ -447,7 +449,8 @@ private fun CircleFilter(uiState: NetworkUiState, onCircleSelect: (String?) -> U
                     onClick = {
                         expanded = false
                         onCircleSelect(circle.id)
-                    }
+                    },
+                    modifier = Modifier.menuItemFocusRing()
                 )
             }
         }

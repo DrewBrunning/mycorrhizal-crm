@@ -54,7 +54,8 @@ fun RowOverflowMenu(rowName: String, actions: List<RowAction>, modifier: Modifie
                     onClick = {
                         expanded = false
                         action.onClick()
-                    }
+                    },
+                    modifier = Modifier.menuItemFocusRing()
                 )
             }
         }

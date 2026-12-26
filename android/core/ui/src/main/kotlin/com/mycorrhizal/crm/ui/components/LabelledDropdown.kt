@@ -204,7 +204,8 @@ fun <T> LabelledDropdown(
                     onClick = {
                         expanded = false
                         onSelect(option.value)
-                    }
+                    },
+                    modifier = Modifier.menuItemFocusRing()
                 )
             }
         }

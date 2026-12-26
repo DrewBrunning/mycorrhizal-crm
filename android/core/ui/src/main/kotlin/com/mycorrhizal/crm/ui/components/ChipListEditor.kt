@@ -78,7 +78,8 @@ fun ChipListEditor(
                                 Icons.Outlined.Close,
                                 contentDescription = stringResource(R.string.contact_remove)
                             )
-                        }
+                        },
+                        modifier = Modifier.focusRing()
                     )
                 }
             }

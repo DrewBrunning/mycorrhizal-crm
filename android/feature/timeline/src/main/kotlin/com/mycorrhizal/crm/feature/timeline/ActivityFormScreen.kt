@@ -44,6 +44,7 @@ import com.mycorrhizal.crm.ui.components.FormScaffold
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
 import com.mycorrhizal.crm.ui.components.WriteConflictDialog
 import com.mycorrhizal.crm.ui.components.buttonFocusRing
+import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 import com.mycorrhizal.crm.ui.components.showErrorSnackbar
 import com.mycorrhizal.crm.ui.isServerFeatureSupported
@@ -256,7 +257,8 @@ fun ActivityFormContent(
                             ),
                             modifier = Modifier.size(InputChipDefaults.IconSize)
                         )
-                    }
+                    },
+                    modifier = Modifier.focusRing()
                 )
             }
         }

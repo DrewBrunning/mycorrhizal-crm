@@ -134,7 +134,9 @@ internal fun EntitiesFromContactsContent(
                     selected = kind == state.kind,
                     onClick = { actions.onSelectKind(kind) },
                     text = { Text(stringResource(entityKindTabRes(kind))) },
-                    modifier = Modifier.testTag("from-contacts-tab-$kind")
+                    modifier = Modifier.testTag("from-contacts-tab-$kind").focusRing(
+                        placement = FocusRingPlacement.Inside
+                    )
                 )
             }
         }

@@ -202,6 +202,7 @@ import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.healthBandColor
 import com.mycorrhizal.crm.ui.components.localizedMessage
 import com.mycorrhizal.crm.ui.components.looksLikeEmail
+import com.mycorrhizal.crm.ui.components.menuItemFocusRing
 import com.mycorrhizal.crm.ui.components.scoreReasonText
 import com.mycorrhizal.crm.ui.components.showErrorSnackbar
 import com.mycorrhizal.crm.ui.components.targetStatusBand
@@ -702,7 +703,8 @@ fun ContactDetailScreen(
                                     onClick = {
                                         menuExpanded = false
                                         onViewPrep(contact.id)
-                                    }
+                                    },
+                                    modifier = Modifier.menuItemFocusRing()
                                 )
                                 DropdownMenuItem(
                                     text = { Text(stringResource(R.string.contact_network)) },
@@ -715,7 +717,8 @@ fun ContactDetailScreen(
                                     onClick = {
                                         menuExpanded = false
                                         onExploreConnections(contact.id)
-                                    }
+                                    },
+                                    modifier = Modifier.menuItemFocusRing()
                                 )
                                 // Issue #1763: merge is an action, not a data section — it was
                                 // previously listed among the drill-downs below.
@@ -730,7 +733,8 @@ fun ContactDetailScreen(
                                     onClick = {
                                         menuExpanded = false
                                         onMerge(contact.id)
-                                    }
+                                    },
+                                    modifier = Modifier.menuItemFocusRing()
                                 )
                                 HorizontalDivider()
                                 DropdownMenuItem(
@@ -744,7 +748,8 @@ fun ContactDetailScreen(
                                     onClick = {
                                         menuExpanded = false
                                         onShareContact(contact.uid.orEmpty())
-                                    }
+                                    },
+                                    modifier = Modifier.menuItemFocusRing()
                                 )
                                 Box {
                                     DropdownMenuItem(
@@ -765,7 +770,8 @@ fun ContactDetailScreen(
                                                 contentDescription = null
                                             )
                                         },
-                                        onClick = { exportExpanded = true }
+                                        onClick = { exportExpanded = true },
+                                        modifier = Modifier.menuItemFocusRing()
                                     )
                                     DropdownMenu(
                                         expanded = exportExpanded,
@@ -781,7 +787,8 @@ fun ContactDetailScreen(
                                                 exportExpanded = false
                                                 menuExpanded = false
                                                 viewModel.exportVcf()
-                                            }
+                                            },
+                                            modifier = Modifier.menuItemFocusRing()
                                         )
                                         DropdownMenuItem(
                                             text = {
@@ -793,7 +800,8 @@ fun ContactDetailScreen(
                                                 exportExpanded = false
                                                 menuExpanded = false
                                                 viewModel.exportVcf(version = 3)
-                                            }
+                                            },
+                                            modifier = Modifier.menuItemFocusRing()
                                         )
                                         // Issue #3358: the Markdown export, as a share sheet
                                         // hand-off or a Storage Access Framework save.
@@ -813,7 +821,8 @@ fun ContactDetailScreen(
                                                     viewModel.exportMarkdown(
                                                         MarkdownExportMode.Share
                                                     )
-                                                }
+                                                },
+                                                modifier = Modifier.menuItemFocusRing()
                                             )
                                             DropdownMenuItem(
                                                 text = {
@@ -829,7 +838,8 @@ fun ContactDetailScreen(
                                                     viewModel.exportMarkdown(
                                                         MarkdownExportMode.Save
                                                     )
-                                                }
+                                                },
+                                                modifier = Modifier.menuItemFocusRing()
                                             )
                                         }
                                     }
@@ -851,7 +861,8 @@ fun ContactDetailScreen(
                                         onClick = {
                                             menuExpanded = false
                                             onStayInTouch(contact)
-                                        }
+                                        },
+                                        modifier = Modifier.menuItemFocusRing()
                                     )
                                 }
                                 DropdownMenuItem(
@@ -880,7 +891,8 @@ fun ContactDetailScreen(
                                             showArchiveConfirm =
                                                 true
                                         }
-                                    }
+                                    },
+                                    modifier = Modifier.menuItemFocusRing()
                                 )
                                 HorizontalDivider()
                                 DropdownMenuItem(
@@ -900,7 +912,8 @@ fun ContactDetailScreen(
                                     onClick = {
                                         menuExpanded = false
                                         showDeleteConfirm = true
-                                    }
+                                    },
+                                    modifier = Modifier.menuItemFocusRing()
                                 )
                                 if (!contact.archived && (!isMe || unmarkMeSupported)) {
                                     // T90 / issue #831 + #2206: web parity for Mark as Me /
@@ -926,7 +939,8 @@ fun ContactDetailScreen(
                                         onClick = {
                                             menuExpanded = false
                                             showMeConfirm = true
-                                        }
+                                        },
+                                        modifier = Modifier.menuItemFocusRing()
                                     )
                                 }
                             }
@@ -2485,7 +2499,8 @@ private fun TargetClosenessPicker(selected: String?, onSelect: (String?) -> Unit
                 onClick = {
                     onSelect(null)
                     expanded = false
-                }
+                },
+                modifier = Modifier.menuItemFocusRing()
             )
             TargetClosenessTier.ALL.forEach { tier ->
                 DropdownMenuItem(
@@ -2493,7 +2508,8 @@ private fun TargetClosenessPicker(selected: String?, onSelect: (String?) -> Unit
                     onClick = {
                         onSelect(tier)
                         expanded = false
-                    }
+                    },
+                    modifier = Modifier.menuItemFocusRing()
                 )
             }
         }
@@ -2854,7 +2870,8 @@ private fun CustomFieldScalarEditor(
                             onClick = {
                                 onChange(option)
                                 expanded = false
-                            }
+                            },
+                            modifier = Modifier.menuItemFocusRing()
                         )
                     }
                 }
@@ -3413,7 +3430,8 @@ internal fun <T> ChipEditorRow(
                             onClick = {
                                 menuExpanded = false
                                 onAdd(item)
-                            }
+                            },
+                            modifier = Modifier.menuItemFocusRing()
                         )
                     }
                 }
@@ -3718,7 +3736,8 @@ private fun ContactFieldToolbar(
                             onClick = {
                                 expanded = false
                                 onReveal(key)
-                            }
+                            },
+                            modifier = Modifier.menuItemFocusRing()
                         )
                     }
                 }

@@ -63,6 +63,7 @@ import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
 import com.mycorrhizal.crm.ui.components.buttonFocusRing
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
+import com.mycorrhizal.crm.ui.components.menuItemFocusRing
 import com.mycorrhizal.crm.ui.components.showErrorSnackbar
 import com.mycorrhizal.crm.ui.isServerFeatureSupported
 
@@ -284,7 +285,8 @@ fun FieldDefinitionFormContent(
                             onClick = {
                                 onTargetChange(option)
                                 targetExpanded = false
-                            }
+                            },
+                            modifier = Modifier.menuItemFocusRing()
                         )
                     }
                 }
@@ -347,7 +349,8 @@ fun FieldDefinitionFormContent(
                         onClick = {
                             onTypeChange(option)
                             typeExpanded = false
-                        }
+                        },
+                        modifier = Modifier.menuItemFocusRing()
                     )
                 }
             }
@@ -492,7 +495,8 @@ fun FieldDefinitionFormContent(
                                     "internal"
                                 )
                                 projectionExpanded = false
-                            }
+                            },
+                            modifier = Modifier.menuItemFocusRing()
                         )
                         DropdownMenuItem(
                             text = {
@@ -503,7 +507,8 @@ fun FieldDefinitionFormContent(
                             onClick = {
                                 onProjectionModeChange("vcard")
                                 projectionExpanded = false
-                            }
+                            },
+                            modifier = Modifier.menuItemFocusRing()
                         )
                     }
                 }
@@ -551,7 +556,8 @@ fun FieldDefinitionFormContent(
                         onClick = {
                             onSensitivityChange(option)
                             sensitivityExpanded = false
-                        }
+                        },
+                        modifier = Modifier.menuItemFocusRing()
                     )
                 }
             }
@@ -761,7 +767,8 @@ private fun GroupField(
                     onClick = {
                         onValueChange(option)
                         onExpandedChange(false)
-                    }
+                    },
+                    modifier = Modifier.menuItemFocusRing()
                 )
             }
         }
