@@ -244,6 +244,15 @@ fun ApiTokensScreen(onBack: () -> Unit, viewModel: ApiTokensViewModel = hiltView
         }
     }
 
+    state.lostAnswer?.let { lost ->
+        LostAnswerDialog(
+            message = lost.rotatedName
+                ?.let { stringResource(R.string.settings_api_tokens_lost_rotate, it) }
+                ?: stringResource(R.string.settings_api_tokens_lost_create),
+            onDismiss = viewModel::dismissLostAnswer
+        )
+    }
+
     if (createOpen) {
         CreateApiTokenDialog(
             isSaving = state.isSaving,

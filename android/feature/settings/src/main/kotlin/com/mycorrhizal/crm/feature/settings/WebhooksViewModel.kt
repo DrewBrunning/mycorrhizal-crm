@@ -11,6 +11,7 @@ import com.mycorrhizal.crm.network.ApiError
 import com.mycorrhizal.crm.network.toApiError
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -43,7 +44,9 @@ data class WebhooksUiState(
     /** A test delivery the server reports as failed (not a request error). */
     val deliveryFailure: DeliveryFailure? = null,
     /** A transient action success message (test). */
-    val message: String? = null
+    val message: String? = null,
+    /** A create got no definite answer, so its secret may be lost (issue #4039). */
+    val createUnconfirmed: Boolean = false
 )
 
 @HiltViewModel
@@ -53,22 +56,21 @@ class WebhooksViewModel @Inject constructor(private val repository: WebhookRepos
     private val _uiState = MutableStateFlow(WebhooksUiState())
     val uiState: StateFlow<WebhooksUiState> = _uiState.asStateFlow()
 
+    private var loadJob: Job? = null
+
     init {
         load()
     }
 
     fun load() {
         if (_uiState.value.isLoading) return
-        viewModelScope.launch {
-            _uiState.update {
-                it.copy(
-                    isLoading = true,
-                    error = null,
-                    loadError = null,
-                    deliveryFailure = null,
-                    message = null
-                )
-            }
+        _uiState.update { it.copy(error = null, deliveryFailure = null, message = null) }
+        fetch()
+    }
+
+    private fun fetch() {
+        loadJob = viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true, loadError = null) }
             repository.list()
                 .onSuccess { list ->
                     _uiState.update { it.copy(isLoading = false, webhooks = list) }
@@ -103,7 +105,9 @@ class WebhooksViewModel @Inject constructor(private val repository: WebhookRepos
                         }
                     }
                     .onFailure { e ->
-                        _uiState.update { it.copy(isSaving = false, error = e.toApiError()) }
+                        val error = e.toApiError()
+                        _uiState.update { it.copy(isSaving = false, error = error) }
+                        if (error.mayHaveBeenApplied()) warnAndReload()
                     }
             } else {
                 repository.update(editingId, input)
@@ -128,6 +132,19 @@ class WebhooksViewModel @Inject constructor(private val repository: WebhookRepos
                     }
             }
         }
+    }
+
+    /** Re-reads the list so a webhook nobody has the secret of can be deleted. */
+    private fun warnAndReload() {
+        // A load already running may predate the create.
+        loadJob?.cancel()
+        _uiState.update { it.copy(createUnconfirmed = true) }
+        // Not load(), which would drop the error just reported.
+        fetch()
+    }
+
+    fun dismissCreateUnconfirmed() {
+        _uiState.update { it.copy(createUnconfirmed = false) }
     }
 
     fun delete(webhook: Webhook) {

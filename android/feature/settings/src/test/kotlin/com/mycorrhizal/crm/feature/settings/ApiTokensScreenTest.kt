@@ -20,6 +20,7 @@ import com.mycorrhizal.crm.ui.theme.MycorrhizalTheme
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
+import java.io.IOException
 import kotlinx.coroutines.awaitCancellation
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -547,5 +548,41 @@ class ApiTokensScreenTest {
         composeTestRule.onNodeWithText("CI token").assertIsDisplayed()
         composeTestRule.onNodeWithText("Retry").assertDoesNotExist()
         coVerify(exactly = 2) { repository.list() }
+    }
+
+    // Issue #4039: the empty state has no error line, so the warning is a dialog.
+    @Test
+    fun `a lost answer on an empty list says the token may exist`() {
+        val repository = mockk<ApiTokenRepository>()
+        coEvery { repository.list() } returns Result.success(emptyList())
+        coEvery { repository.create(any()) } returns
+            Result.failure(ApiError.Network(IOException("reset")))
+        val viewModel = ApiTokensViewModel(repository)
+        setScreen(viewModel)
+
+        composeTestRule.runOnIdle { viewModel.create("New", scope = "full") }
+
+        composeTestRule.onNodeWithText("may have been created", substring = true)
+            .assertIsDisplayed()
+        composeTestRule.onNodeWithText("OK").performClick()
+        composeTestRule.onNodeWithText("may have been created", substring = true)
+            .assertDoesNotExist()
+    }
+
+    @Test
+    fun `a lost rotation names the token`() {
+        val repository = mockk<ApiTokenRepository>()
+        coEvery { repository.list() } returns Result.success(
+            listOf(token(1, name = "Deploy token"))
+        )
+        coEvery { repository.rotate(1) } returns
+            Result.failure(ApiError.Network(IOException("reset")))
+        val viewModel = ApiTokensViewModel(repository)
+        setScreen(viewModel)
+
+        composeTestRule.runOnIdle { viewModel.rotate(token(1, name = "Deploy token")) }
+
+        composeTestRule.onNodeWithText("\u201cDeploy token\u201d may have been", substring = true)
+            .assertIsDisplayed()
     }
 }

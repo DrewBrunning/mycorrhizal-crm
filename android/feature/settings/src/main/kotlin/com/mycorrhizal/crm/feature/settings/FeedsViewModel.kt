@@ -10,8 +10,6 @@ import com.mycorrhizal.crm.model.network.FeedInput
 import com.mycorrhizal.crm.network.ApiError
 import com.mycorrhizal.crm.network.toApiError
 import dagger.hilt.android.lifecycle.HiltViewModel
-import java.net.ConnectException
-import java.net.UnknownHostException
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -236,13 +234,10 @@ class FeedsViewModel @Inject constructor(
                 }
                 .onFailure { e ->
                     val error = e.toApiError()
-                    // A refusal, or no connection at all, proves that this call changed
-                    // nothing. Otherwise the feed may exist, or the old address may be
-                    // dead, and nobody has the new one. A lost rotation replaces the
-                    // warnings about the same feed.
-                    val unchanged = error is ApiError.Client ||
-                        error is ApiError.ArchivedProfile ||
-                        error.neverSent()
+                    // Otherwise the feed may exist, or the old address may be dead, and
+                    // nobody has the new one. A lost rotation replaces the warnings about
+                    // the same feed.
+                    val unchanged = !error.mayHaveBeenApplied()
                     pending = null
                     _uiState.update {
                         it.copy(
@@ -346,10 +341,6 @@ class FeedsViewModel @Inject constructor(
                 knownIds = entry.drop(ENTRY_FIELDS).toSet()
             )
         }
-
-    /** The host was not found or refused the connection, so nothing was sent. */
-    private fun ApiError.neverSent(): Boolean =
-        this is ApiError.Network && (cause is UnknownHostException || cause is ConnectException)
 
     private fun removeRevoked(feed: Feed, settled: List<UnconfirmedFeed>) {
         _uiState.update {

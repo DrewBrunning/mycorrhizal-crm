@@ -280,6 +280,13 @@ fun WebhooksScreen(onBack: () -> Unit, viewModel: WebhooksViewModel = hiltViewMo
         )
     }
 
+    if (state.createUnconfirmed) {
+        LostAnswerDialog(
+            message = stringResource(R.string.settings_webhooks_lost_create),
+            onDismiss = viewModel::dismissCreateUnconfirmed
+        )
+    }
+
     state.createdWebhook?.let { created ->
         SecretRevealDialog(
             secret = created.secret.orEmpty(),

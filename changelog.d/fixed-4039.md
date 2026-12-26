@@ -1,0 +1,1 @@
+- **A dropped connection on Android no longer repeats a new API token or webhook** ([#4039](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4039)): these requests are sent once, and the app warns you when the answer was lost.

@@ -11,11 +11,15 @@ import com.mycorrhizal.crm.network.ApiError
 import com.mycorrhizal.crm.network.toApiError
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+
+/** A create (null [rotatedName]) or rotation that got no definite answer (issue #4039). */
+data class LostAnswer(val rotatedName: String? = null)
 
 data class ApiTokensUiState(
     val tokens: List<ApiToken> = emptyList(),
@@ -35,7 +39,9 @@ data class ApiTokensUiState(
     /** Issue #2629: the last list load failed (cleared when a load starts); shown with Retry. */
     val loadError: ApiError? = null,
     /** How many tokens the last revoke-all call actually revoked, shown and then cleared. */
-    val revokedAllCount: Int? = null
+    val revokedAllCount: Int? = null,
+    /** A secret may have been issued without being shown; kept until dismissed. */
+    val lostAnswer: LostAnswer? = null
 ) {
     val activeCount: Int get() = tokens.count { it.isActive() }
 }
@@ -71,14 +77,21 @@ class ApiTokensViewModel @Inject constructor(private val repository: ApiTokenRep
     private val _uiState = MutableStateFlow(ApiTokensUiState())
     val uiState: StateFlow<ApiTokensUiState> = _uiState.asStateFlow()
 
+    private var loadJob: Job? = null
+
     init {
         load()
     }
 
     fun load() {
         if (_uiState.value.isLoading) return
-        viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, error = null, loadError = null) }
+        _uiState.update { it.copy(error = null) }
+        fetch()
+    }
+
+    private fun fetch() {
+        loadJob = viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true, loadError = null) }
             repository.list()
                 .onSuccess { list -> _uiState.update { it.copy(isLoading = false, tokens = list) } }
                 .onFailure { e ->
@@ -117,12 +130,9 @@ class ApiTokensViewModel @Inject constructor(private val repository: ApiTokenRep
                     load()
                 }
                 .onFailure { e ->
-                    _uiState.update {
-                        it.copy(
-                            isSaving = false,
-                            error = e.toApiError()
-                        )
-                    }
+                    val error = e.toApiError()
+                    _uiState.update { it.copy(isSaving = false, error = error) }
+                    onIssueFailure(error, LostAnswer())
                 }
         }
     }
@@ -186,14 +196,27 @@ class ApiTokensViewModel @Inject constructor(private val repository: ApiTokenRep
                     load()
                 }
                 .onFailure { e ->
-                    _uiState.update {
-                        it.copy(
-                            rotatingId = null,
-                            error = e.toApiError()
-                        )
-                    }
+                    val error = e.toApiError()
+                    _uiState.update { it.copy(rotatingId = null, error = error) }
+                    onIssueFailure(error, LostAnswer(rotatedName = token.name))
                 }
         }
+    }
+
+    /**
+     * A create or rotation may have gone through although it failed here: warn, and re-read
+     * the list so the token can be revoked. A load already running may predate the change.
+     */
+    private fun onIssueFailure(error: ApiError, lost: LostAnswer) {
+        if (!error.mayHaveBeenApplied()) return
+        loadJob?.cancel()
+        _uiState.update { it.copy(lostAnswer = lost) }
+        // Not load(), which would drop the error just reported.
+        fetch()
+    }
+
+    fun dismissLostAnswer() {
+        _uiState.update { it.copy(lostAnswer = null) }
     }
 
     fun dismissRevealedToken() {

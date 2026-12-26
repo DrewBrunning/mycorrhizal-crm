@@ -10,6 +10,10 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
 import io.mockk.slot
+import java.io.IOException
+import java.net.ConnectException
+import java.net.UnknownHostException
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -361,5 +365,90 @@ class ApiTokensViewModelTest {
 
             assertNull(vm.uiState.value.loadError)
             assertEquals(1, vm.uiState.value.tokens.size)
+        }
+
+    // --- Issue #4039: a create or rotation without a definite answer.
+
+    @Test
+    fun `a lost answer to a create warns and reloads the list`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            coEvery { repository.list() } returnsMany listOf(
+                Result.success(emptyList()),
+                Result.success(listOf(token(9, name = "New")))
+            )
+            coEvery { repository.create(any()) } returns
+                Result.failure(ApiError.Network(IOException("reset")))
+            val vm = ApiTokensViewModel(repository)
+            advanceUntilIdle()
+
+            vm.create("New", scope = "full")
+            advanceUntilIdle()
+
+            val state = vm.uiState.value
+            assertEquals(LostAnswer(), state.lostAnswer)
+            assertEquals(1, state.tokens.size)
+            assertFalse(state.isSaving)
+
+            vm.dismissLostAnswer()
+            assertNull(vm.uiState.value.lostAnswer)
+        }
+
+    @Test
+    fun `a server error on a rotation warns about the token by name and reloads`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            coEvery { repository.list() } returns Result.success(listOf(token(1, name = "Deploy")))
+            coEvery { repository.rotate(1) } returns Result.failure(ApiError.Server(502, "bad"))
+            val vm = ApiTokensViewModel(repository)
+            advanceUntilIdle()
+
+            vm.rotate(token(1, name = "Deploy"))
+            advanceUntilIdle()
+
+            assertEquals(LostAnswer(rotatedName = "Deploy"), vm.uiState.value.lostAnswer)
+            coVerify(exactly = 2) { repository.list() }
+        }
+
+    @Test
+    fun `a refusal or an unreachable server does not warn`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            coEvery { repository.list() } returns Result.success(emptyList())
+            coEvery { repository.create(any()) } returnsMany listOf(
+                Result.failure(ApiError.Client(400, "no")),
+                Result.failure(ApiError.Network(ConnectException("refused")))
+            )
+            coEvery { repository.rotate(1) } returns
+                Result.failure(ApiError.Network(UnknownHostException("nope")))
+            val vm = ApiTokensViewModel(repository)
+            advanceUntilIdle()
+
+            vm.create("New", scope = "full")
+            advanceUntilIdle()
+            assertNull(vm.uiState.value.lostAnswer)
+            vm.create("New", scope = "full")
+            advanceUntilIdle()
+            assertNull(vm.uiState.value.lostAnswer)
+            vm.rotate(token(1))
+            advanceUntilIdle()
+
+            assertNull(vm.uiState.value.lostAnswer)
+            coVerify(exactly = 1) { repository.list() }
+        }
+
+    @Test
+    fun `the reload after a lost answer replaces a load already running`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            coEvery { repository.list() } coAnswers {
+                awaitCancellation()
+            } andThen Result.success(listOf(token(9)))
+            coEvery { repository.create(any()) } returns
+                Result.failure(ApiError.Network(IOException("reset")))
+            val vm = ApiTokensViewModel(repository)
+            advanceUntilIdle()
+
+            vm.create("New", scope = "full")
+            advanceUntilIdle()
+
+            assertEquals(1, vm.uiState.value.tokens.size)
+            assertFalse(vm.uiState.value.isLoading)
         }
 }

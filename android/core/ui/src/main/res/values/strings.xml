@@ -4461,4 +4461,9 @@
     <string name="settings_system_status_health_facets_data_integrity">Data integrity check</string>
     <string name="settings_system_status_health_job_stuck">Stuck</string>
     <string name="settings_system_status_health_job_running">Running</string>
+    <string name="settings_lost_answer_title">No answer from the server</string>
+    <string name="settings_lost_answer_ok">OK</string>
+    <string name="settings_api_tokens_lost_create">The token may have been created without you getting it. Refresh the list: if it shows a token you didn\'t copy, revoke it and create another.</string>
+    <string name="settings_api_tokens_lost_rotate">“%1$s” may have been rotated without you getting the new token. Refresh the list: if the old one is revoked, revoke its replacement and create another.</string>
+    <string name="settings_webhooks_lost_create">The webhook may have been created without you getting its secret. Refresh the list: if it is there, delete it and add it again.</string>
 </resources>

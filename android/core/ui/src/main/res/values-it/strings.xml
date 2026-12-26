@@ -4583,4 +4583,9 @@
     <string name="settings_system_status_health_facets_data_integrity">Controllo integrità dei dati</string>
     <string name="settings_system_status_health_job_stuck">Bloccato</string>
     <string name="settings_system_status_health_job_running">In esecuzione</string>
+    <string name="settings_lost_answer_title">Nessuna risposta dal server</string>
+    <string name="settings_lost_answer_ok">OK</string>
+    <string name="settings_api_tokens_lost_create">Il token potrebbe essere stato creato senza che tu lo abbia ricevuto. Aggiorna l’elenco: se mostra un token che non hai copiato, revocalo e creane un altro.</string>
+    <string name="settings_api_tokens_lost_rotate">«%1$s» potrebbe essere stato ruotato senza che tu abbia ricevuto il nuovo token. Aggiorna l’elenco: se quello vecchio è revocato, revoca il sostituto e creane un altro.</string>
+    <string name="settings_webhooks_lost_create">Il webhook potrebbe essere stato creato senza che tu abbia ricevuto il suo segreto. Aggiorna l’elenco: se è presente, eliminalo e aggiungilo di nuovo.</string>
 </resources>
