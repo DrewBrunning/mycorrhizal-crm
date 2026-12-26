@@ -819,6 +819,7 @@
     <string name="settings_device_grants_revoke_all">Alle apparaten intrekken</string>
     <string name="settings_device_grants_revoke_all_title">Alle apparaten intrekken?</string>
     <string name="settings_device_grants_revoke_all_body">Elk apparaat dat voor biometrisch inloggen is geregistreerd, moet weer met een wachtwoord inloggen.</string>
+    <string name="settings_device_grants_revoke_all_body_revokes">Apparaten die voor biometrisch inloggen zijn geregistreerd, worden afgemeld en moeten opnieuw met een wachtwoord inloggen. Dit apparaat blijft ingelogd.</string>
     <string name="settings_device_grants_revoke_all_confirm">Alles intrekken</string>
     <plurals name="settings_device_grants_revoke_all_success">
         <item quantity="one">%1$d apparaat ingetrokken</item>
@@ -4039,11 +4040,13 @@
     <string name="settings_sessions_expiry">Verloopt</string>
     <string name="settings_sessions_unknown_time">onbekend</string>
     <string name="settings_sessions_revoke_dialog_title">Sessie intrekken?</string>
-    <string name="settings_sessions_revoke_dialog_body">%1$s uitloggen? Als biometrisch inloggen op dat apparaat aanstaat, kan het weer inloggen totdat je het intrekt onder Privacy &amp; beveiliging &gt; Geregistreerde apparaten.</string>
+    <string name="settings_sessions_revoke_dialog_body_linked">%1$s afmelden? Het moet opnieuw inloggen en biometrisch inloggen op dat apparaat wordt uitgeschakeld. Is het een oudere sessie van dit apparaat, dan blijft biometrisch inloggen ingeschakeld.</string>
+    <string name="settings_sessions_revoke_dialog_body_unlinked">%1$s afmelden? Biometrisch inloggen werkt op dat apparaat mogelijk nog. Gebruikt het dat, trek het dan ook in onder Privacy &amp; beveiliging &gt; Geregistreerde apparaten.</string>
     <string name="settings_sessions_revoke_current_dialog_title">Dit apparaat uitloggen?</string>
     <string name="settings_sessions_revoke_current_dialog_body">Je wordt uitgelogd en moet opnieuw inloggen. Andere apparaten blijven ingelogd.</string>
     <string name="settings_sessions_revoke_others_dialog_title">Alle andere apparaten uitloggen?</string>
     <string name="settings_sessions_revoke_others_dialog_body">Alle andere apparaten worden uitgelogd. Apparaten met biometrisch inloggen kunnen weer inloggen totdat je ze intrekt onder Privacy &amp; beveiliging &gt; Geregistreerde apparaten. Je blijft hier ingelogd.</string>
+    <string name="settings_sessions_revoke_others_dialog_body_revokes">Alle andere apparaten worden afgemeld en biometrisch inloggen wordt daarop uitgeschakeld. Hier blijf je ingelogd.</string>
     <plurals name="settings_sessions_revoke_others_success">
         <item quantity="one">%1$d andere sessie ingetrokken</item>
         <item quantity="other">%1$d andere sessies ingetrokken</item>

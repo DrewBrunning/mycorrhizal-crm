@@ -190,11 +190,12 @@ class AuthRepositoryImpl @Inject constructor(
         if (token.isBlank()) {
             return Result.failure(ApiError.Parse("Device grant exchange returned no token"))
         }
-        return persistSessionWithProfileFetch(token)
+        // The server links the session of a grant exchange itself.
+        return persistSessionWithProfileFetch(token, linkGrant = false)
     }
 
     override suspend fun loginWithApiToken(token: String): Result<Unit> =
-        persistSessionWithProfileFetch(token)
+        persistSessionWithProfileFetch(token, linkGrant = false)
 
     /**
      * Issue #965: exchange the Android OIDC deep-link code + on-device PKCE
@@ -461,7 +462,10 @@ class AuthRepositoryImpl @Inject constructor(
      * logged in. On this failure we now roll the session back to logged-out
      * before returning, so a failed login stays failed everywhere.
      */
-    private suspend fun persistSessionWithProfileFetch(token: String): Result<Unit> {
+    private suspend fun persistSessionWithProfileFetch(
+        token: String,
+        linkGrant: Boolean = true
+    ): Result<Unit> {
         // Persist the token BEFORE the profile fetch: the OkHttp stack's
         // AuthInterceptor reads bearerToken() synchronously, so currentUser()
         // below would otherwise go out with no Authorization header (and come
@@ -484,11 +488,11 @@ class AuthRepositoryImpl @Inject constructor(
             sessionManager.clearSession(retainOutbox = true)
             return Result.failure(error.toApiError())
         }
-        persistSession(token, profile)
+        persistSession(token, profile, linkGrant)
         return Result.success(Unit)
     }
 
-    private suspend fun persistSession(token: String, profile: UserProfile) {
+    private suspend fun persistSession(token: String, profile: UserProfile, linkGrant: Boolean) {
         if (profile.id != 0) {
             deviceGrantRepository.clearIfOwnedByOtherUser(profile.id)
         }
@@ -505,5 +509,9 @@ class AuthRepositoryImpl @Inject constructor(
                 enabledContactFields = profile.enabledContactFields
             )
         )
+        // Issue #4049: only after the owner check, so another account's grant is never sent.
+        if (linkGrant && profile.id != 0) {
+            deviceGrantRepository.linkStoredGrantToCurrentSession()
+        }
     }
 }

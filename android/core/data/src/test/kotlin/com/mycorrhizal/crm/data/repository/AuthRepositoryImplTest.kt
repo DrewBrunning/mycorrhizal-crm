@@ -22,6 +22,7 @@ import com.mycorrhizal.crm.network.PasswordlessLoginBegin
 import com.mycorrhizal.crm.network.ReissuedTokenResult
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.coVerifyOrder
 import io.mockk.mockk
 import java.net.UnknownHostException
 import kotlinx.coroutines.CompletableDeferred
@@ -1481,5 +1482,105 @@ class AuthRepositoryImplTest {
 
         assertTrue(result.isFailure)
         assertFalse(h.sessionManager.observeSession().first().isLoggedIn)
+    }
+
+    // --- Issue #4049: naming the stored device grant to the server after a sign-in ---------------
+
+    private suspend fun signInHarness(userId: Int = 7) = Harness().also { h ->
+        h.sessionManager.setServerUrl("https://crm.example.com")
+        val login = LoginResult(token = "jwt-123", language = "en", dateFormat = "eu")
+        coEvery { h.apiClient.login(any(), any()) } returns Result.success(login)
+        coEvery { h.apiClient.webauthnPasswordlessLoginFinish(any(), any()) } returns
+            Result.success(login)
+        coEvery { h.apiClient.exchangeDeviceSession(any()) } returns Result.success("jwt-123")
+        coEvery { h.apiClient.currentUser() } returns
+            Result.success(UserProfile(id = userId, username = "alice"))
+    }
+
+    private fun Harness.verifyLinkedAfterOwnerCheck() = coVerifyOrder {
+        deviceGrants.clearIfOwnedByOtherUser(7)
+        deviceGrants.linkStoredGrantToCurrentSession()
+    }
+
+    @Test
+    fun `a password sign-in links the grant after the owner check`() = runTest {
+        val h = signInHarness()
+
+        h.repository.login("alice", "secret")
+
+        h.verifyLinkedAfterOwnerCheck()
+    }
+
+    @Test
+    fun `a second-factor sign-in links the grant`() = runTest {
+        val h = signInHarness()
+        coEvery { h.apiClient.login(any(), any()) } returns Result.success(
+            LoginResult(
+                token = null,
+                language = "en",
+                dateFormat = "eu",
+                twoFactorRequired = true,
+                pending2faCookie = "pending"
+            )
+        )
+        val done = LoginResult(token = "jwt-123", language = "en", dateFormat = "eu")
+        coEvery { h.apiClient.complete2faLogin(any(), any()) } returns Result.success(done)
+        h.repository.login("alice", "secret")
+
+        h.repository.complete2faLogin("123456")
+
+        h.verifyLinkedAfterOwnerCheck()
+    }
+
+    @Test
+    fun `a second-factor passkey sign-in links the grant`() = runTest {
+        val h = signInHarness()
+        coEvery { h.apiClient.login(any(), any()) } returns Result.success(
+            LoginResult(
+                token = null,
+                language = "en",
+                dateFormat = "eu",
+                twoFactorRequired = true,
+                pending2faCookie = "pending"
+            )
+        )
+        val done = LoginResult(token = "jwt-123", language = "en", dateFormat = "eu")
+        coEvery { h.apiClient.webauthnLoginFinish(any(), any()) } returns Result.success(done)
+        h.repository.login("alice", "secret")
+
+        h.repository.completePasskeyLogin("{}")
+
+        h.verifyLinkedAfterOwnerCheck()
+    }
+
+    @Test
+    fun `a passwordless passkey sign-in links the grant`() = runTest {
+        val h = signInHarness()
+
+        h.repository.completePasswordlessPasskeyLogin(
+            PasswordlessPasskeyChallenge("ceremony", "{}"),
+            "{}"
+        )
+
+        h.verifyLinkedAfterOwnerCheck()
+    }
+
+    @Test
+    fun `API-token and device-grant sign-ins link nothing`() = runTest {
+        val h = signInHarness()
+
+        h.repository.loginWithApiToken("token")
+        h.repository.loginWithDeviceGrant("grant")
+
+        coVerify(exactly = 0) { h.deviceGrants.linkStoredGrantToCurrentSession() }
+    }
+
+    @Test
+    fun `a sign-in without a user id links nothing`() = runTest {
+        val h = signInHarness(userId = 0)
+
+        h.repository.login("alice", "secret")
+
+        coVerify(exactly = 0) { h.deviceGrants.linkStoredGrantToCurrentSession() }
     }
 }

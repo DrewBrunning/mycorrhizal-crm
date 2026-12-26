@@ -848,6 +848,7 @@
     <string name="settings_device_grants_revoke_all">Révoquer tous les appareils</string>
     <string name="settings_device_grants_revoke_all_title">Révoquer tous les appareils ?</string>
     <string name="settings_device_grants_revoke_all_body">Tous les appareils enregistrés pour la connexion biométrique devront se reconnecter avec un mot de passe.</string>
+    <string name="settings_device_grants_revoke_all_body_revokes">Les appareils enregistrés pour la connexion biométrique seront déconnectés et devront se reconnecter avec un mot de passe. Cet appareil reste connecté.</string>
     <string name="settings_device_grants_revoke_all_confirm">Tout révoquer</string>
     <plurals name="settings_device_grants_revoke_all_success">
         <item quantity="one">%1$d appareil révoqué</item>
@@ -4397,11 +4398,13 @@
     <string name="settings_sessions_expiry">Expire</string>
     <string name="settings_sessions_unknown_time">inconnue</string>
     <string name="settings_sessions_revoke_dialog_title">Révoquer la session ?</string>
-    <string name="settings_sessions_revoke_dialog_body">Déconnecter %1$s ? Si la connexion biométrique y est activée, il peut se reconnecter tant que vous ne l\'avez pas révoqué dans Confidentialité et sécurité &gt; Appareils enregistrés.</string>
+    <string name="settings_sessions_revoke_dialog_body_linked">Déconnecter %1$s ? Il devra se reconnecter, et la connexion biométrique sur cet appareil sera désactivée. S’il s’agit d’une ancienne session de cet appareil, la connexion biométrique reste activée.</string>
+    <string name="settings_sessions_revoke_dialog_body_unlinked">Déconnecter %1$s ? La connexion biométrique peut encore fonctionner sur cet appareil. S’il l’utilise, révoquez-le aussi dans Confidentialité et sécurité &gt; Appareils enregistrés.</string>
     <string name="settings_sessions_revoke_current_dialog_title">Se déconnecter sur cet appareil ?</string>
     <string name="settings_sessions_revoke_current_dialog_body">Vous serez déconnecté et devrez vous reconnecter. Les autres appareils restent connectés.</string>
     <string name="settings_sessions_revoke_others_dialog_title">Déconnecter tous les autres appareils ?</string>
     <string name="settings_sessions_revoke_others_dialog_body">Tous les autres appareils seront déconnectés. Ceux où la connexion biométrique est activée peuvent se reconnecter tant que vous ne les avez pas révoqués dans Confidentialité et sécurité &gt; Appareils enregistrés. Vous restez connecté ici.</string>
+    <string name="settings_sessions_revoke_others_dialog_body_revokes">Tous les autres appareils seront déconnectés et la connexion biométrique y sera désactivée. Vous restez connecté ici.</string>
     <plurals name="settings_sessions_revoke_others_success">
         <item quantity="one">%1$d autre session révoquée</item>
         <item quantity="many">%1$d autres sessions révoquées</item>

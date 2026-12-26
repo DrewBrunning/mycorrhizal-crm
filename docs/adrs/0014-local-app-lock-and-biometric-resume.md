@@ -149,10 +149,13 @@ biometrics**, not only as the invisible 401 resume and the app-lock gate:
   [#4021](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4021)). It revokes the linked grant in
   the same transaction; "revoke all others" keeps only the current session's grant. A grant exchange
   and an enrolment link the session themselves. A password, 2FA, passkey or OIDC login on a phone
-  that already holds a grant is linked by `POST /auth/device/grants/link`; until the app calls it
-  ([#4049](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4049)) such a session is unlinked,
-  and `GET /sessions` reports `device_grant_linked: false` so clients can say biometric sign-in may
-  still work.
+  that already holds a grant is linked by `POST /auth/device/grants/link`, which the Android app
+  calls in the background after the sign-in
+  ([#4049](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4049)). It never delays or fails
+  the login, and the app records the server a grant was enrolled on so an edited profile URL does not
+  receive it (grants enrolled earlier are bound on their first successful link). A session that stays
+  unlinked is reported as `device_grant_linked: false`, so clients say biometric sign-in may still
+  work.
 - A completed interactive login as a **different account** clears the previous account's local grant
   (the owner is recorded at enrollment) and sets the enrollment preference back to unasked, so the
   next login can offer enrollment for the account actually signed in.

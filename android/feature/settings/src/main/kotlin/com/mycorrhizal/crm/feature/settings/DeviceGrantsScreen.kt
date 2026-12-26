@@ -154,7 +154,17 @@ fun DeviceGrantsScreen(onBack: () -> Unit, viewModel: DeviceGrantsViewModel = hi
         AlertDialog(
             onDismissRequest = { revokeAllOpen = false },
             title = { Text(stringResource(R.string.settings_device_grants_revoke_all_title)) },
-            text = { Text(stringResource(R.string.settings_device_grants_revoke_all_body)) },
+            text = {
+                Text(
+                    stringResource(
+                        if (serverRevokesDeviceGrants()) {
+                            R.string.settings_device_grants_revoke_all_body_revokes
+                        } else {
+                            R.string.settings_device_grants_revoke_all_body
+                        }
+                    )
+                )
+            },
             confirmButton = {
                 TextButton(
                     onClick = {

@@ -1511,6 +1511,24 @@ class ApiClient(
         extractCookie(response.headers("Set-Cookie"), AUTH_COOKIE)
     }
 
+    /**
+     * POST /api/v1/auth/device/grants/link — records that the session of [bearer] belongs to the
+     * device holding [deviceToken] (issue #4049). Both the server ([origin]) and the session are
+     * passed in, so a profile switch before the request leaves cannot send the grant elsewhere.
+     * 404: unknown grant, or a server older than v1.10.0.
+     */
+    suspend fun linkDeviceGrant(deviceToken: String, origin: String, bearer: String): Result<Unit> {
+        val body = moshi.adapter(DeviceGrantExchangeRequest::class.java)
+            .toJson(DeviceGrantExchangeRequest(deviceToken = deviceToken))
+        val request = Request.Builder()
+            .url("$PLACEHOLDER_ORIGIN$DEVICE_GRANTS_PATH/link".toHttpUrl())
+            .post(body.toRequestBody(jsonMediaType))
+            .header("Authorization", "Bearer $bearer")
+            .tag(PinnedOrigin::class.java, PinnedOrigin(origin))
+            .build()
+        return execute(request) { _, _ -> }
+    }
+
     /** POST /api/v1/auth/device/grants/revoke-all — the lost-phone path; `{ revoked: N }`. */
     suspend fun revokeAllDeviceGrants(): Result<RevokeAllDeviceGrantsResponse> =
         executePostEmpty("$DEVICE_GRANTS_PATH/revoke-all") { _, body ->

@@ -38,6 +38,13 @@ class DeviceGrantManagerTest {
         val manager = DeviceGrantManager(api, storage, settings, sessionManager)
 
         init {
+            coEvery { sessionManager.activeProfile() } returns profileId?.let {
+                ServerProfile(
+                    id = it,
+                    kind = ServerProfileKind.Remote("https://crm.example.com"),
+                    label = "server"
+                )
+            }
             // ADR 0028 Decision 1: per-profile grants target the active profile.
             coEvery { sessionManager.activeProfileId() } returns profileId
             every { sessionManager.sessionGeneration() } returns 0L
@@ -54,6 +61,7 @@ class DeviceGrantManagerTest {
                 DeviceGrantCreateResponse(id = 7, label = "Pixel", token = "grant-token")
             )
         coEvery { h.storage.save("profile-1", "grant-token", 7L) } returns Unit
+        coEvery { h.storage.saveServerUrl(any(), any()) } returns Unit
         coEvery { h.storage.saveOwnerUserId("profile-1", 7) } returns Unit
         coEvery {
             h.settings.setBiometricEnrollmentStatus(
@@ -66,6 +74,7 @@ class DeviceGrantManagerTest {
         assertTrue(result.isSuccess)
         coVerify { h.storage.save("profile-1", "grant-token", 7L) }
         coVerify { h.storage.saveOwnerUserId("profile-1", 7) }
+        coVerify { h.storage.saveServerUrl("profile-1", "https://crm.example.com") }
         coVerify { h.settings.setBiometricEnrollmentStatus(BiometricEnrollmentStatus.ENROLLED) }
     }
 
@@ -77,6 +86,7 @@ class DeviceGrantManagerTest {
                 DeviceGrantCreateResponse(id = 7, label = "Pixel", token = "grant-token")
             )
         coEvery { h.storage.save("profile-1", "grant-token", 7L) } returns Unit
+        coEvery { h.storage.saveServerUrl(any(), any()) } returns Unit
         coEvery { h.settings.setBiometricEnrollmentStatus(any()) } returns Unit
 
         val result = h.manager.enroll("Pixel")
@@ -506,6 +516,8 @@ class DeviceGrantManagerTest {
         coEvery { h.storage.save(any(), any(), any()) } returns Unit
         coEvery { h.storage.saveOwnerUserId(any(), any()) } returns Unit
         coEvery { h.settings.setBiometricEnrollmentStatus(any()) } returns Unit
+
+        coEvery { h.storage.saveServerUrl(any(), any()) } returns Unit
 
         val result = h.manager.enroll("Pixel", DeviceGrantReauth("hunter22", "123456"))
 

@@ -32,6 +32,13 @@ interface DeviceGrantTokenStorage {
      */
     suspend fun loadOwnerUserId(profileId: String): Int?
     suspend fun saveOwnerUserId(profileId: String, userId: Int)
+
+    /**
+     * The server the grant was enrolled on. A profile's URL can be edited in place, and the grant
+     * must not follow it to another server. Null for grants stored before this field existed.
+     */
+    suspend fun loadServerUrl(profileId: String): String?
+    suspend fun saveServerUrl(profileId: String, serverUrl: String)
     suspend fun clear(profileId: String)
 
     /** The pre-profiles `device_grant` / `device_grant_id` pair, or null. */
@@ -56,6 +63,7 @@ class EncryptedDeviceGrantTokenStorage internal constructor(private val prefs: S
         prefs.edit { // # pragma: no cover
             putString(tokenKey(profileId), token) // # pragma: no cover
             putLong(idKey(profileId), id) // # pragma: no cover
+            remove(serverKey(profileId)) // # pragma: no cover
         } // # pragma: no cover
     }
 
@@ -76,11 +84,19 @@ class EncryptedDeviceGrantTokenStorage internal constructor(private val prefs: S
         prefs.edit { putInt(ownerKey(profileId), userId) } // # pragma: no cover
     }
 
+    override suspend fun loadServerUrl(profileId: String): String? =
+        prefs.getString(serverKey(profileId), null) // # pragma: no cover — needs a real Android Keystore
+
+    override suspend fun saveServerUrl(profileId: String, serverUrl: String) { // # pragma: no cover — needs a real Android Keystore
+        prefs.edit { putString(serverKey(profileId), serverUrl) } // # pragma: no cover
+    }
+
     override suspend fun clear(profileId: String) { // # pragma: no cover — needs a real Android Keystore (see EncryptedDeviceGrantStorageGuardTest)
         prefs.edit { // # pragma: no cover
             remove(tokenKey(profileId)) // # pragma: no cover
             remove(idKey(profileId)) // # pragma: no cover
             remove(ownerKey(profileId)) // # pragma: no cover
+            remove(serverKey(profileId)) // # pragma: no cover
         } // # pragma: no cover
     }
 
@@ -100,6 +116,7 @@ class EncryptedDeviceGrantTokenStorage internal constructor(private val prefs: S
     private fun tokenKey(profileId: String): String = "$KEY_GRANT_PREFIX$profileId"
     private fun idKey(profileId: String): String = "$KEY_GRANT_ID_PREFIX$profileId"
     private fun ownerKey(profileId: String): String = "$KEY_GRANT_OWNER_PREFIX$profileId"
+    private fun serverKey(profileId: String): String = "$KEY_GRANT_OWNER_PREFIX$profileId"
 
     companion object {
         private const val FILE_NAME = "secure_device_grant"

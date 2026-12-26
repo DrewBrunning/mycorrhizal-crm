@@ -25,6 +25,8 @@ class EncryptedProfileSecretStorageTest {
                 it !=
                     0L
             }
+        override suspend fun loadServerUrl(profileId: String): String? = null
+        override suspend fun saveServerUrl(profileId: String, serverUrl: String) = Unit
         override suspend fun loadOwnerUserId(profileId: String): Int? = owners[profileId]
         override suspend fun saveOwnerUserId(profileId: String, userId: Int) {
             owners[profileId] = userId

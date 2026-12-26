@@ -7888,4 +7888,48 @@ class ApiClientTest {
 
         assertEquals("monica_unreachable", (error as ApiError.Server).reason?.code)
     }
+
+    @Test
+    fun `linkDeviceGrant posts the grant with the captured bearer to the captured server`() =
+        runBlocking<Unit> {
+            val other = MockWebServer()
+            other.start()
+            other.enqueue(MockResponse().setResponseCode(200).setBody("{}"))
+
+            val origin = other.url("/").toString().trimEnd('/')
+            val result = client.linkDeviceGrant("grant-token", origin, "jwt-1")
+
+            assertTrue(result.isSuccess)
+            val request = other.takeRequest()
+            assertEquals("POST", request.method)
+            assertEquals("/api/v1/auth/device/grants/link", request.path)
+            assertEquals("Bearer jwt-1", request.getHeader("Authorization"))
+            assertEquals("""{"device_token":"grant-token"}""", request.body.readUtf8())
+            assertEquals(0, server.requestCount)
+            other.shutdown()
+        }
+
+    @Test
+    fun `linkDeviceGrant reports a 404 from an older server`() = runBlocking<Unit> {
+        server.enqueue(MockResponse().setResponseCode(404).setBody("404 page not found"))
+
+        val origin = server.url("/").toString().trimEnd('/')
+
+        assertTrue(client.linkDeviceGrant("grant-token", origin, "jwt-1").isFailure)
+    }
+
+    @Test
+    fun `sessions say whether a device grant is linked, false when the server does not say`() =
+        runBlocking<Unit> {
+            server.enqueue(
+                MockResponse().setBody(
+                    """{"sessions":[{"id":"a","device_grant_linked":true},""" +
+                        """{"id":"b","device_grant_linked":false},{"id":"c"}]}"""
+                )
+            )
+
+            val sessions = client.listSessions().getOrThrow()
+
+            assertEquals(listOf(true, false, false), sessions.map { it.deviceGrantLinked })
+        }
 }
