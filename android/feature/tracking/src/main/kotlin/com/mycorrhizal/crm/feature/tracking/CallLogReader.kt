@@ -45,11 +45,14 @@ class CallLogReader(private val contentResolver: ContentResolver) {
         )
         val cursor = try {
             contentResolver.query(
-                CallLog.Calls.CONTENT_URI,
+                // Issue #4223: this provider rejects LIMIT inside the sort order.
+                CallLog.Calls.CONTENT_URI.buildUpon()
+                    .appendQueryParameter(CallLog.Calls.LIMIT_PARAM_KEY, limit.toString())
+                    .build(),
                 projection,
                 "${CallLog.Calls.DATE} > ?",
                 arrayOf(sinceMillis.toString()),
-                "${CallLog.Calls.DATE} DESC LIMIT $limit"
+                "${CallLog.Calls.DATE} DESC"
             )
         } catch (e: SecurityException) {
             Log.w(TAG, "Call-log read denied (READ_CALL_LOG missing?); treating as empty", e)
