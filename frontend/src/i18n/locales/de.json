@@ -3038,7 +3038,19 @@
     "noLegacyCircles": "Keine bisherigen Kreise gefunden. Sie benötigen diese Migration möglicherweise nicht.",
     "refresh": "Aktualisieren",
     "countsPartial_one": "Die Kontaktanzahl für {{count}} Kreis konnte nicht geladen werden; bis zum erneuten Versuch wird 0 angezeigt.",
-    "countsPartial_other": "Die Kontaktanzahl für {{count}} Kreise konnte nicht geladen werden; bis zum erneuten Versuch wird 0 angezeigt."
+    "countsPartial_other": "Die Kontaktanzahl für {{count}} Kreise konnte nicht geladen werden; bis zum erneuten Versuch wird 0 angezeigt.",
+    "done": "Fertig",
+    "circleSummary_one": "{{count}} Mitglied zu Kreis \"{{name}}\" hinzugefügt",
+    "circleSummary_other": "{{count}} Mitglieder zu Kreis \"{{name}}\" hinzugefügt",
+    "tagSummary_one": "{{count}} Kontakt mit \"{{name}}\" getaggt",
+    "tagSummary_other": "{{count}} Kontakte mit \"{{name}}\" getaggt",
+    "alreadyInCircle_one": "{{count}} bereits im Kreis",
+    "alreadyInCircle_other": "{{count}} bereits im Kreis",
+    "alreadyTagged_one": "{{count}} bereits getaggt",
+    "alreadyTagged_other": "{{count}} bereits getaggt",
+    "failedContacts_one": "{{count}} fehlgeschlagen",
+    "failedContacts_other": "{{count}} fehlgeschlagen",
+    "memberSummaryWithDetails": "{{summary}} ({{details}})"
   },
   "customFields": {
     "addTitle": "Benutzerdefiniertes Feld hinzufügen",

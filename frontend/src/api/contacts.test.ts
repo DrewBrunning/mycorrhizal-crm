@@ -1674,17 +1674,74 @@ describe('circles endpoints', () => {
     await expect(getLegacyCircles()).rejects.toMatchObject({ code: 'INTERNAL' });
   });
 
-  test('getContactsByLegacyCircle sends limit=500 and circle_legacy=<circle>', async () => {
-    const payload = { contacts: [], total: 0 };
+  test('getContactsByLegacyCircle requests 100 per page and returns contacts', async () => {
     (fetch as unknown as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
       ok: true,
-      json: async () => payload,
+      json: async () => ({ contacts: [], next_cursor: '', total: 0 }),
     });
     const result = await getContactsByLegacyCircle('old-friends');
     const [url] = (fetch as unknown as ReturnType<typeof vi.fn>).mock.calls[0];
-    expect(url).toContain('limit=500');
+    expect(url).toContain('limit=100');
     expect(url).toContain('circle_legacy=old-friends');
-    expect(result).toEqual(payload);
+    expect(result).toEqual({ contacts: [], total: 0 });
+  });
+
+  // Issue #4118: the server caps a page at 100, so the page walker must follow
+  // next_cursor instead of silently stopping after the first page.
+  test('getContactsByLegacyCircle follows next_cursor across pages', async () => {
+    const fetchMock = fetch as unknown as ReturnType<typeof vi.fn>;
+    const pageOne = {
+      contacts: [{ ID: 1, uid: 'c1', firstname: 'Ada', lastname: 'Lovelace' }],
+      next_cursor: 'page-2',
+    };
+    const pageTwo = {
+      contacts: [{ ID: 2, uid: 'c2', firstname: 'Grace', lastname: 'Hopper' }],
+      next_cursor: '',
+    };
+    fetchMock
+      .mockResolvedValueOnce({ ok: true, json: async () => pageOne })
+      .mockResolvedValueOnce({ ok: true, json: async () => pageTwo });
+
+    const result = await getContactsByLegacyCircle('old-friends');
+
+    expect(result.contacts).toEqual([...pageOne.contacts, ...pageTwo.contacts]);
+    expect(result.total).toBe(2);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    const [firstUrl] = fetchMock.mock.calls[0];
+    const [secondUrl] = fetchMock.mock.calls[1];
+    expect(firstUrl).toContain('limit=100');
+    expect(firstUrl).toContain('circle_legacy=old-friends');
+    expect(firstUrl).not.toContain('cursor=');
+    expect(secondUrl).toContain('limit=100');
+    expect(secondUrl).toContain('cursor=page-2');
+  });
+
+  test('getContactsByLegacyCircle tolerates a missing contacts array', async () => {
+    (fetch as unknown as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({ next_cursor: '' }),
+    });
+    expect(await getContactsByLegacyCircle('old-friends')).toEqual({ contacts: [], total: 0 });
+  });
+
+  test('getContactsByLegacyCircle rejects when a later page fails', async () => {
+    const fetchMock = fetch as unknown as ReturnType<typeof vi.fn>;
+    fetchMock
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ contacts: [{ ID: 1, uid: 'c1' }], next_cursor: 'page-2' }),
+      })
+      .mockResolvedValueOnce({
+        ok: false,
+        status: 500,
+        statusText: 'Internal Server Error',
+        json: async () => ({ error: { code: 'INTERNAL', message: 'page two boom' } }),
+      });
+
+    await expect(getContactsByLegacyCircle('old-friends')).rejects.toMatchObject({
+      code: 'INTERNAL',
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
   test('getContactsByLegacyCircle throws an ApiError on failure', async () => {

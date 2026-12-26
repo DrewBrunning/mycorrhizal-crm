@@ -27,10 +27,10 @@
       "branchesTotal": 50
     },
     "src/CircleTagTriagePage.tsx": {
-      "lines": 78.91,
-      "linesTotal": 147,
-      "branches": 75.67,
-      "branchesTotal": 74
+      "lines": 93.1,
+      "linesTotal": 174,
+      "branches": 83.9,
+      "branchesTotal": 87
     },
     "src/CirclesTagsPage.tsx": {
       "lines": 100,
@@ -357,10 +357,10 @@
       "branchesTotal": 6
     },
     "src/api/contacts.ts": {
-      "lines": 98.44,
-      "linesTotal": 258,
-      "branches": 93.83,
-      "branchesTotal": 438
+      "lines": 98.49,
+      "linesTotal": 266,
+      "branches": 93.95,
+      "branchesTotal": 447
     },
     "src/api/contractConformance.ts": {
       "lines": 0,
