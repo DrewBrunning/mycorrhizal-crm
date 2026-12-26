@@ -1,0 +1,1 @@
+- **Circles deleted elsewhere no longer linger in Android's saved copy** ([#4034](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4034)): a circle removed on another device is now dropped from the offline copy, so it no longer reappears when the server cannot be reached.

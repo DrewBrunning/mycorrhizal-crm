@@ -224,6 +224,20 @@ class CircleRepositoryImplTest {
     }
 
     @Test
+    fun `a first page with an empty next_cursor is complete and prunes the mirror`() = runTest {
+        // Issue #4034: the backend's ListCircles marks the last page with "", not null.
+        db.cachedCircleDao().upsert(CachedCircle(id = "gone", name = "Deleted elsewhere"))
+        coEvery { apiClient.listCircles(any(), any(), any()) } returns Result.success(
+            CirclesPage(circles = listOf(Circle(id = "c1", name = "Friends")), nextCursor = "")
+        )
+
+        repository.list()
+
+        assertNull(db.cachedCircleDao().getById("gone"))
+        assertEquals("Friends", db.cachedCircleDao().getById("c1")?.name)
+    }
+
+    @Test
     fun `a partial first page keeps the rest of the mirror`() = runTest {
         db.cachedCircleDao().upsert(CachedCircle(id = "c9", name = "On page two"))
         coEvery { apiClient.listCircles(any(), any(), any()) } returns Result.success(
