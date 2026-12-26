@@ -13,6 +13,15 @@
   ADR 0029 (deep links), `backend/AGENTS.md` traps 5–7 and the sensitivity rule,
   `docs/breaking-change-policy.md` (MAINT-02).
 
+## Amendment, 2026-12-26 (contact-level sensitivity removed from the wording)
+
+This ADR originally referred to a contact-level `Sensitivity` field. `models.Contact` has no such
+field (ADR 0042 states that `Contact` has no contact-level sensitivity); sensitivity lives on the
+address (`models.ContactAddress.Sensitivity`). The contact-level wording has been removed from the
+Context, §2.3, §2.5 and §2.6 below because the field does not exist. The decision and the
+implementation are unchanged: the derivation gate and the apply gate use only the address's own
+sensitivity.
+
 ## Context
 
 What exists, read from code on `main` (39709b4b2):
@@ -30,8 +39,8 @@ What exists, read from code on `main` (39709b4b2):
 The household address is copied onto the household once, by `AcceptAddressHouseholdSuggestion`, from
 whichever member address normalizes to a key every member shares (`sharedAddressKey`). That function
 and `GenerateAddressHouseholdSuggestions` consider **every** contact of the user and **every** address
-on it, including contacts with `sensitivity` private/secret and addresses whose own `sensitivity` is
-above normal (`models.ContactAddress.Sensitivity`). Today that is harmless because a household never
+on it, including addresses whose own `sensitivity` is above normal
+(`models.ContactAddress.Sensitivity`). Today that is harmless because a household never
 leaves the instance. It stops being harmless the moment the household address is written onto member
 contacts, which do leave it (CardDAV, shares, exports).
 
@@ -90,9 +99,7 @@ content (`AddressNormalizedKey` returns `""`), the action fails `409` with `reas
 trash) **and** whose membership is current (`ambientTenureCurrent` in `services/ambient_contacts.go`:
 `until` empty or not in the past, `since` empty or not in the future; an unparseable bound is **not** current, so the member is `skipped_not_current`; the function is unexported today, so export it or move it to a shared helper rather than re-implementing it) **and** whose `Role` is not
 `pet`. The request may narrow the set with `member_vcard_uids` (a subset of those); it can never widen
-it. Contacts with sensitivity `private` or `secret` **are** valid targets (the contact itself is
-already filtered from every outgoing surface by its own sensitivity, backend/AGENTS.md sensitivity
-rule). Archived contacts are targets.
+it. Archived contacts are targets.
 
 **2.4 What happens to a member's own addresses.** A contact's "home address" means an entry in
 `Contact.Addresses` whose `Type` equals `home` case-insensitively. The match key is
@@ -117,14 +124,12 @@ be derived from something above normal:
 
 - **Derivation gate (applies at `AcceptAddressHouseholdSuggestion`).** `Household.Address` is stored
   only if the matched address on **every** member that contributed a match has `Sensitivity` empty or
-  `normal` **and** every such member contact has `Sensitivity` empty or `normal`. Otherwise the
-  household is created with `Address` nil (members and roles are still created, the suggestion is
-  still accepted). Detection and the owner-facing suggestion list are unchanged; the gate only decides
-  whether the address is persisted.
+  `normal`. Otherwise the household is created with `Address` nil (members and roles are still
+  created, the suggestion is still accepted). Detection and the owner-facing suggestion list are
+  unchanged; the gate only decides whether the address is persisted.
 - **Apply gate (legacy households and manually typed addresses).** Before writing, compute, for every
-  member (targets or not): does any address on them have the household's key **and** (that address has
-  `Sensitivity` other than empty/`normal`, **or** the member contact has `Sensitivity` other than
-  empty/`normal`)? If so, refuse the whole action `409` with `reason_code`
+  member (targets or not): does any address on them have the household's key **and** that address has
+  `Sensitivity` other than empty/`normal`? If so, refuse the whole action `409` with `reason_code`
   `household_address_sensitive_source` and `details.member_vcard_uids` listing the triggering members,
   unless the request carries `acknowledge_sensitive: true`. The preview (§3) always reports the
   trigger so the client can show it; acknowledging is a user decision in the UI, never defaulted.
@@ -134,8 +139,8 @@ CardDAV projection; it is in the account bundle, a documented full-fidelity expo
 address is an ordinary normal-sensitivity entry on the member's contact, so it appears wherever that
 contact's addresses appear: that contact's CardDAV card (its ETag changes, so syncing clients receive
 a changed card), contact shares and standing shares whose field selection includes addresses, and the
-CSV/vCard exports. A member whose contact is `private`/`secret` is withheld from those surfaces by the
-existing sensitivity filters, unchanged. This is the intended meaning of "apply".
+CSV/vCard exports. The copied address is written as normal sensitivity and therefore appears on those
+surfaces. This is the intended meaning of "apply".
 
 **2.7 How it is written.** One contact at a time through the normal path (`services.UpdateContactFromRecord`,
 `backend/services/contact_record_write.go`), not raw SQL: the handler loads each target's record, edits
