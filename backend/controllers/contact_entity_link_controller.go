@@ -299,8 +299,8 @@ func DeleteContactEntityLink(c *gin.Context) {
 	if !checkIfMatch(c, link.Revision) {
 		return
 	}
-	if err := services.DeleteContactEntityLink(db, link); err != nil {
-		apperrors.AbortWithError(c, apperrors.ErrDatabase("Failed to delete entity link").WithError(err))
+	if err := services.DeleteContactEntityLink(db, link, c.GetHeader("If-Match")); err != nil {
+		abortDeleteTransactionError(c, err, "Failed to delete entity link")
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"message": "Entity link deleted"})

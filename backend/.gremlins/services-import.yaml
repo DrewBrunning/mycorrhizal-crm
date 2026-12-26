@@ -46,6 +46,7 @@ unleash:
         - ^dav_redirect\.go$
         - ^db_integrity_service\.go$
         - ^deep_health\.go$
+        - ^delete_precondition\.go$
         - ^derived_contact_columns_service\.go$
         - ^device_auth_purge_service\.go$
         - ^device_auth_service\.go$

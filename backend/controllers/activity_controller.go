@@ -3,6 +3,7 @@ package controllers
 import (
 	"errors"
 	apperrors "mycorrhizal/errors"
+	"mycorrhizal/internal/clock"
 	"mycorrhizal/logger"
 	"mycorrhizal/middleware"
 	"mycorrhizal/models"
@@ -304,15 +305,19 @@ func DeleteActivity(c *gin.Context) {
 	}
 
 	// ADR 0042 decision 10: deleting the activity ends its standing-share
-	// grants, in the same transaction so the two cannot diverge.
+	// grants, in the same transaction so the two cannot diverge. Issue #4073:
+	// re-check the revision as the transaction's first statement.
 	if err := db.Transaction(func(tx *gorm.DB) error {
+		if err := services.CheckDeletePrecondition(tx, c.GetHeader("If-Match"), "Activity", "activities", activity.ID, userID); err != nil {
+			return err
+		}
 		if err := tx.Delete(&activity).Error; err != nil {
 			return err
 		}
-		_, err := services.RevokeShareGrantsForEntity(tx, userID, models.ShareGrantEntityActivity, activity.UUID, services.Now())
+		_, err := services.RevokeShareGrantsForEntity(tx, userID, models.ShareGrantEntityActivity, activity.UUID, clock.FromContext(c).Now())
 		return err
 	}); err != nil {
-		apperrors.AbortWithError(c, apperrors.ErrDatabase("Failed to delete activity").WithError(err))
+		abortDeleteTransactionError(c, err, "Failed to delete activity")
 		return
 	}
 
