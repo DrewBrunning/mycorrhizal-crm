@@ -3094,9 +3094,9 @@
     },
     "src/utils/userAgent.ts": {
       "lines": 100,
-      "linesTotal": 32,
-      "branches": 89.79,
-      "branchesTotal": 49
+      "linesTotal": 35,
+      "branches": 94.33,
+      "branchesTotal": 53
     },
     "src/utils/userFacingError.ts": {
       "lines": 100,

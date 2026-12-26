@@ -290,6 +290,26 @@ func TestDefaultCredentialLabel(t *testing.T) {
 			want: "Linux",
 		},
 		{
+			name: "the Android app reads as app name and major.minor (#4025)",
+			ua:   "Mycorrhizal/1.10.0 (Android 16)",
+			want: "Mycorrhizal 1.10 on Android",
+		},
+		{
+			name: "the Android app with a major-only version",
+			ua:   "Mycorrhizal/2 (Android 14)",
+			want: "Mycorrhizal 2 on Android",
+		},
+		{
+			name: "the Android app with a pre-release version and no Android release",
+			ua:   "Mycorrhizal/2.0.0-rc.1 (Android)",
+			want: "Mycorrhizal 2.0 on Android",
+		},
+		{
+			name: "the Android app with no numeric version",
+			ua:   "Mycorrhizal/dev (Android 14)",
+			want: "Mycorrhizal on Android",
+		},
+		{
 			name: "unknown falls back to a random label",
 			ua:   "Some Completely Unknown Agent/1.0",
 			want: "^Passkey [0-9a-f]{4}$",

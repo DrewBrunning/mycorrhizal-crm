@@ -12,16 +12,21 @@ export interface UserAgentDescription {
   label: string;
 }
 
-function majorVersionAfter(userAgent: string, token: string): string {
+// The first `parts` dot-separated numbers after the token ("153", "1.10").
+function versionAfter(userAgent: string, token: string, parts: number): string {
   const index = userAgent.indexOf(token);
   if (index < 0) return '';
   const rest = userAgent.slice(index + token.length);
-  const match = /^\d+/.exec(rest);
-  return match ? match[0] : '';
+  const match = /^[\d.]*/.exec(rest)?.[0] ?? '';
+  return match.split('.').slice(0, parts).filter(Boolean).join('.');
 }
 
 export function describeUserAgent(userAgent: string): UserAgentDescription {
   const browserToken = (() => {
+    // The Android app's own agent (issue #4025).
+    if (userAgent.startsWith('Mycorrhizal/')) {
+      return { name: 'Mycorrhizal', token: 'Mycorrhizal/' };
+    }
     // iOS browsers are WebKit shells whose UA also carries "Safari/"; their own
     // token comes first so Chrome/Firefox/Edge on iOS are not "Safari". Kept
     // in step with backend services.DefaultCredentialLabel.
@@ -41,7 +46,9 @@ export function describeUserAgent(userAgent: string): UserAgentDescription {
 
   let browser = '';
   if (browserToken) {
-    const version = majorVersionAfter(userAgent, browserToken.token);
+    // The app is released by major.minor; browsers are known by major alone.
+    const parts = browserToken.name === 'Mycorrhizal' ? 2 : 1;
+    const version = versionAfter(userAgent, browserToken.token, parts);
     browser = version ? `${browserToken.name} ${version}` : browserToken.name;
   }
 
