@@ -207,7 +207,7 @@ own gate: on **cold start** with a persisted JWT, and again after the app has be
 than a configurable grace period (immediately / 1 / 5 / 15 / 60 minutes) — never on a quick app-switch
 within the grace period (`core/data/.../DefaultAppLockController.kt#DefaultAppLockController`). The controller awaits `SessionManager.awaitHydrated()` before treating the first observed `SessionState` as authoritative, so the placeholder logged-out emission before hydration cannot resolve the gate (issue #2049; pinned by the cold-start hydration tests in `DefaultAppLockControllerTest`). The gate lives in the app
 root's branch decision, so the authenticated tree is never composed before it clears
-(`MycorrhizalApp.kt#MycorrhizalApp`, `MycorrhizalApp.kt#rootSurface`; pinned by `RootSurfaceTest`). Cancelling the OS prompt leaves the app
+(`MycorrhizalApp.kt#MycorrhizalApp`, `MycorrhizalApp.kt#rootSurface`; pinned by `RootSurfaceTest`). Since issue #4040 the open screen survives the lock: the main tree's saved navigation state and ViewModels are held, not composed, while another surface shows, and are discarded on logout or on a server switch behind the lock (`app/.../MainTreeRetention.kt#RetainedMainTree`; pinned by `MainTreeRetentionTest`). Shared text is still discarded on lock. Cancelling the OS prompt leaves the app
 locked; the only ways off are authenticating or "Log out" (which ends the session normally and keeps
 the opt-in — an explicit logout does **not** clear the preference). A fresh interactive login (password
 / API token / 2FA / OIDC) is never gated — the user just authenticated. Session expiry (401 →

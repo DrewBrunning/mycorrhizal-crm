@@ -384,6 +384,9 @@ fun MycorrhizalApp(
     // it can be mounted after the surface branch below without a layout box.
     var showEnrollmentPrompt by rememberSaveable { mutableStateOf(false) }
 
+    // Issue #4040: what the main tree keeps while the lock screen replaces it.
+    val retention: ActiveProfileViewModel = hiltViewModel()
+
     // Issue #202: the status-bar style is owned here, above the isLoggedIn
     // branch, so the auth screens get it too. They have no green app bar — the
     // bone surface runs straight up behind the status bar — but MainActivity's
@@ -439,7 +442,8 @@ fun MycorrhizalApp(
         navigationBarColor = navigationBarArgb,
         modifier = modifier.fillMaxSize()
     ) {
-        when (rootSurface(session.isLoggedIn, compatibilityGate, appLockState)) {
+        val surface = rootSurface(session.isLoggedIn, compatibilityGate, appLockState)
+        when (surface) {
             RootSurface.Auth -> {
                 // M26: the unauthenticated tree is a tiny router over the auth
                 // screens — login, register, forgot-password — since they are not
@@ -531,40 +535,47 @@ fun MycorrhizalApp(
                 )
             }
 
-            RootSurface.Main -> {
-                Box(Modifier.fillMaxSize()) {
-                    MainScaffold(
-                        drawerState = drawerState,
-                        serverUrl = session.serverUrl.orEmpty(),
-                        dateFormat = session.dateFormat ?: DateFormat.EU,
-                        username = session.username,
-                        serverVersion = serverVersion,
-                        serverCapabilities = serverCapabilities,
-                        deepLinks = deepLinks,
-                        onDeepLinkHandled = onDeepLinkHandled,
-                        shares = shares,
-                        onShareHandled = onShareHandled
+            // Composed below, where its state outlives the other surfaces.
+            RootSurface.Main -> Unit
+        }
+        RetainedMainTree(
+            shown = surface == RootSurface.Main,
+            // Until the lock state resolves, "logged out" may only mean "not yet hydrated".
+            sessionEnded = !session.isLoggedIn && appLockState != AppLockState.Resolving,
+            retention = retention
+        ) {
+            Box(Modifier.fillMaxSize()) {
+                MainScaffold(
+                    drawerState = drawerState,
+                    serverUrl = session.serverUrl.orEmpty(),
+                    dateFormat = session.dateFormat ?: DateFormat.EU,
+                    username = session.username,
+                    serverVersion = serverVersion,
+                    serverCapabilities = serverCapabilities,
+                    deepLinks = deepLinks,
+                    onDeepLinkHandled = onDeepLinkHandled,
+                    shares = shares,
+                    onShareHandled = onShareHandled
+                )
+                val outdatedVersion = serverOutdatedNoticeVersion
+                if (outdatedVersion != null) {
+                    // Floats above the bottom of the screen rather than
+                    // docking at the top: docked there, it rendered behind
+                    // the status bar icons and its dismiss button was
+                    // unreachable, since the system status/nav bars are
+                    // always the topmost z-layer. windowInsetsPadding keeps
+                    // the extra 48dp clear of any system navigation bar
+                    // (gesture pill or 3-button); overlapping app content
+                    // below that is fine since the notice is dismissible.
+                    ServerOutdatedNotice(
+                        serverVersion = outdatedVersion,
+                        currentVersion = BuildConfig.VERSION_NAME,
+                        onDismiss = mainViewModel::onServerOutdatedNoticeDismissed,
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .windowInsetsPadding(WindowInsets.navigationBars)
+                            .padding(start = 16.dp, end = 16.dp, bottom = 48.dp)
                     )
-                    val outdatedVersion = serverOutdatedNoticeVersion
-                    if (outdatedVersion != null) {
-                        // Floats above the bottom of the screen rather than
-                        // docking at the top: docked there, it rendered behind
-                        // the status bar icons and its dismiss button was
-                        // unreachable, since the system status/nav bars are
-                        // always the topmost z-layer. windowInsetsPadding keeps
-                        // the extra 48dp clear of any system navigation bar
-                        // (gesture pill or 3-button); overlapping app content
-                        // below that is fine since the notice is dismissible.
-                        ServerOutdatedNotice(
-                            serverVersion = outdatedVersion,
-                            currentVersion = BuildConfig.VERSION_NAME,
-                            onDismiss = mainViewModel::onServerOutdatedNoticeDismissed,
-                            modifier = Modifier
-                                .align(Alignment.BottomCenter)
-                                .windowInsetsPadding(WindowInsets.navigationBars)
-                                .padding(start = 16.dp, end = 16.dp, bottom = 48.dp)
-                        )
-                    }
                 }
             }
         }
@@ -777,12 +788,14 @@ private fun MainScaffold(
                 // only the frame around it changes.
                 content = {
                     Box(modifier = Modifier.fillMaxSize()) {
-                        AppNavGraph(
-                            navController = navController,
-                            isTwoPane = isTwoPane,
-                            onMenuClick = onMenuClick,
-                            onLocaleChanged = recreateActivity
-                        )
+                        WithViewModelStore(activeProfile.navStore) {
+                            AppNavGraph(
+                                navController = navController,
+                                isTwoPane = isTwoPane,
+                                onMenuClick = onMenuClick,
+                                onLocaleChanged = recreateActivity
+                            )
+                        }
                         // Issue #1826: explains why an admin-only screen closed.
                         SnackbarHost(
                             hostState = permissionsSnackbar,
@@ -1729,6 +1742,13 @@ private fun AppNavGraph(
                 Unit
             }
             BackHandler(onBack = discardAndBack)
+            // Issue #4040: the picker comes back after a lock, but the lock discarded its
+            // text (ADR 0029 §6), so it has nothing left to share.
+            LaunchedEffect(Unit) {
+                if (key != null && !shareIntake.holds(key)) {
+                    navController.popBackStack(entry.destination.id, inclusive = true)
+                }
+            }
             ContactListScreen(
                 onContactClick = { id ->
                     if (key == null) {

@@ -1,8 +1,10 @@
 package com.mycorrhizal.crm.data.share
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ShareDraftTest {
@@ -73,5 +75,14 @@ class ShareDraftTest {
         val key = holder.put("secret")
         holder.clear()
         assertNull(holder.take(key))
+    }
+
+    @Test
+    fun `holds reports a draft without taking it`() {
+        val holder = ShareDraftHolder()
+        val key = holder.put("hello")
+        assertTrue(holder.holds(key))
+        assertEquals("hello", holder.take(key))
+        assertFalse(holder.holds(key))
     }
 }

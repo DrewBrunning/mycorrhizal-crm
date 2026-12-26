@@ -17,6 +17,9 @@ class ShareIntakeViewModel @Inject constructor(private val drafts: ShareDraftHol
     /** Stashes [text] and returns the key to route with. */
     fun stash(text: String): String = drafts.put(text)
 
+    /** Whether the draft behind [key] is still held. */
+    fun holds(key: String): Boolean = drafts.holds(key)
+
     /** Drops the draft behind [key] (the picker was backed out of). */
     fun discard(key: String) {
         drafts.take(key)

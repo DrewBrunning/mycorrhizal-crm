@@ -62,6 +62,9 @@ class ShareDraftHolder @Inject constructor() {
         return key
     }
 
+    /** Whether a draft is still held for [key]; does not take it. */
+    fun holds(key: String): Boolean = drafts.containsKey(key)
+
     /** Returns and removes the draft for [key]; a second call (or an unknown key) is null. */
     fun take(key: String): String? = drafts.remove(key)
 
