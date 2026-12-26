@@ -787,15 +787,14 @@ class LoginViewModel @Inject constructor(
 
     private fun handleTwoFactorFailure(error: Throwable) {
         val apiError = error.toApiError()
-        val base = LoginUiState(
-            serverUrl = _uiState.value.serverUrl,
+        // Issue #4190: start from the current state so the remembered servers,
+        // capability flags and any field added later survive a failed code.
+        val base = _uiState.value.copy(
             mode = LoginMode.PASSWORD,
             isLoading = false,
             twoFactorStep = true,
-            twoFactorMethods = _uiState.value.twoFactorMethods,
-            twoFactorPrompt = _uiState.value.twoFactorPrompt,
-            passkeyIssue = _uiState.value.passkeyIssue,
-            ssoEnabled = _uiState.value.ssoEnabled
+            error = null,
+            errorRes = null
         )
         _uiState.value = when {
             apiError is ApiError.Client && apiError.code == 401 ->

@@ -1,5 +1,8 @@
 package com.mycorrhizal.crm.applock
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -15,6 +18,7 @@ import com.mycorrhizal.crm.domain.repository.LocalAuthCapabilities
 import com.mycorrhizal.crm.domain.repository.SessionState
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.theme.MycorrhizalTheme
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
@@ -146,7 +150,7 @@ class AppLockScreenTest {
 
     // --- The stateful host (prompter injected, so no BiometricPrompt/Activity is needed) ----------
 
-    private class FakePrompter(private val outcome: AppLockAuthOutcome) : AppUnlockPrompter {
+    private class FakePrompter(var outcome: AppLockAuthOutcome) : AppUnlockPrompter {
         var requests = 0
         var lastTitle: String? = null
         override suspend fun requestUnlock(
@@ -162,9 +166,9 @@ class AppLockScreenTest {
 
     private fun hostViewModel(
         canAuthenticate: Boolean = true,
-        controller: AppLockController = mockk(relaxed = true)
+        controller: AppLockController = mockk(relaxed = true),
+        authRepository: AuthRepository = mockk(relaxed = true)
     ): AppLockViewModel {
-        val authRepository = mockk<AuthRepository>(relaxed = true)
         val capabilities = mockk<LocalAuthCapabilities> {
             every { canEnableLocalAuth() } returns canAuthenticate
         }
@@ -221,6 +225,38 @@ class AppLockScreenTest {
         assertEquals(2, prompter.requests)
         verify(exactly = 0) { controller.onUserAuthenticated() }
         composeTestRule.onNodeWithText("Your data is locked").assertIsDisplayed()
+    }
+
+    // Issue #4202: the view model lives as long as the Activity, so the second
+    // lock episode must start from a clean state.
+    @Test
+    fun `the app can be unlocked a second time with the same view model`() {
+        val controller = mockk<AppLockController>(relaxed = true)
+        val authRepository = mockk<AuthRepository>(relaxed = true)
+        val viewModel = hostViewModel(controller = controller, authRepository = authRepository)
+        val prompter = FakePrompter(AppLockAuthOutcome.Success)
+        var locked by mutableStateOf(true)
+        composeTestRule.setContent {
+            MycorrhizalTheme {
+                if (locked) AppLockScreen(viewModel = viewModel, prompter = prompter)
+            }
+        }
+        composeTestRule.waitForIdle()
+        assertEquals(1, prompter.requests)
+
+        locked = false
+        composeTestRule.waitForIdle()
+        prompter.outcome = AppLockAuthOutcome.Cancelled
+        locked = true
+        composeTestRule.waitForIdle()
+
+        assertEquals(2, prompter.requests)
+        composeTestRule.onNodeWithText("Unlock").performClick()
+        composeTestRule.waitForIdle()
+        assertEquals(3, prompter.requests)
+        composeTestRule.onNodeWithText("Log out").performClick()
+        composeTestRule.waitForIdle()
+        coVerify(exactly = 1) { authRepository.logout() }
     }
 
     @Test

@@ -992,6 +992,90 @@ class LoginViewModelTest {
         assertFalse(state.isLoading)
     }
 
+    // Issue #4190: a failed second factor must not rebuild the screen state.
+    private fun TestScope.failTwoFactor(failure: Throwable): Pair<LoginUiState, LoginUiState> {
+        val h = harness(
+            storedServerUrl = "https://a.example.com",
+            passkeyAvailable = true,
+            biometricAvailable = true,
+            profiles = MutableStateFlow(listOf(alpha, beta)),
+            activeProfile = MutableStateFlow(alpha)
+        )
+        coEvery { h.authRepository.login("alice", "secret") } returns
+            Result.success(LoginOutcome.TwoFactorRequired())
+        coEvery { h.authRepository.complete2faLogin("000000") } returns Result.failure(failure)
+        advanceUntilIdle()
+        submit(h, serverUrl = "https://a.example.com")
+        advanceUntilIdle()
+        val before = h.viewModel.uiState.value
+        assertEquals(listOf("a", "b"), before.servers.map { it.id })
+        assertTrue(before.passkeyAvailable)
+        assertTrue(before.biometricAvailable)
+
+        h.viewModel.onSubmitTwoFactorCode("000000")
+        advanceUntilIdle()
+        return before to h.viewModel.uiState.value
+    }
+
+    private fun assertScreenStateKept(before: LoginUiState, after: LoginUiState) {
+        assertEquals(before.servers, after.servers)
+        assertEquals(before.passkeyAvailable, after.passkeyAvailable)
+        assertEquals(before.biometricAvailable, after.biometricAvailable)
+        assertEquals(before.localProfileActive, after.localProfileActive)
+        assertEquals(before.serverUrlRevision, after.serverUrlRevision)
+        assertEquals(before.addingServer, after.addingServer)
+        assertEquals(before.serverUrl, after.serverUrl)
+    }
+
+    @Test
+    fun `a wrong 2fa code preserves remembered servers and capability flags`() = runTest(
+        mainDispatcherRule.testDispatcher
+    ) {
+        val (before, after) = failTwoFactor(ApiError.Client(400, "Invalid value for field 'code'"))
+
+        assertScreenStateKept(before, after)
+        assertTrue(after.twoFactorStep)
+        assertEquals(R.string.login_error_two_factor_invalid, after.errorRes)
+        assertFalse(after.isLoading)
+    }
+
+    @Test
+    fun `an expired 2fa challenge preserves remembered servers and capability flags`() = runTest(
+        mainDispatcherRule.testDispatcher
+    ) {
+        val (before, after) = failTwoFactor(ApiError.Client(401, "expired"))
+
+        assertScreenStateKept(before, after)
+        assertFalse(after.twoFactorStep)
+        assertEquals(R.string.login_error_two_factor_expired, after.errorRes)
+    }
+
+    @Test
+    fun `a 2fa lockout preserves remembered servers and capability flags`() = runTest(
+        mainDispatcherRule.testDispatcher
+    ) {
+        val lockout = ApiError.Client(429, "Too many attempts")
+
+        val (before, after) = failTwoFactor(lockout)
+
+        assertScreenStateKept(before, after)
+        assertTrue(after.twoFactorStep)
+        assertEquals(lockout, after.error)
+        assertNull(after.errorRes)
+    }
+
+    @Test
+    fun `a transient 2fa failure keeps the code step and screen state`() = runTest(
+        mainDispatcherRule.testDispatcher
+    ) {
+        val (before, after) = failTwoFactor(java.io.IOException("offline"))
+
+        assertScreenStateKept(before, after)
+        assertTrue(after.twoFactorStep)
+        assertEquals(R.string.login_error_two_factor_invalid, after.errorRes)
+        assertNull(after.error)
+    }
+
     // N8 (#814): an expired/consumed challenge must restart at step 1, not
     // wedge the UI on the code step (a retry there can never succeed).
     @Test
