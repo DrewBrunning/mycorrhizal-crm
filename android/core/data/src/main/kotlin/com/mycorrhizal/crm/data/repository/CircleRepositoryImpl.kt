@@ -39,7 +39,7 @@ class CircleRepositoryImpl @Inject constructor(
             // circle deleted elsewhere is not served from the mirror later. A partial page only
             // adds to it. Upsert first, prune second: a failure part-way never leaves the
             // mirror emptier than it was.
-            if (cursor == null && page.nextCursor == null) {
+            if (cursor == null && page.nextCursor.isNullOrEmpty()) {
                 circleDao.deleteAllExcept(page.circles.map { it.id })
             }
             return Result.success(page.circles)
