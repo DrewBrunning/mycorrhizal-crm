@@ -63,25 +63,38 @@ func RegisterUser(cfg *config.Config) gin.HandlerFunc {
 
 		db := context.MustGet("db").(*gorm.DB)
 
-		// Grant admin to the first registered user
+		// Grant admin to the first registered user. The count and insert share
+		// one transaction: the production DSN's _txlock=immediate takes
+		// SQLite's write lock at BEGIN (backend trap 9), so concurrent first
+		// registrations serialize and only the first observes zero users.
 		// A failed Count must abort: left unchecked, userCount stays 0 and a
 		// transient DB error would grant admin to a non-first registrant.
-		var userCount int64
-		if err := db.Model(&models.User{}).Count(&userCount).Error; err != nil {
-			apperrors.AbortWithError(context, apperrors.ErrDatabase("count users").WithError(err))
-			return
-		}
+		var user models.User
+		txErr := db.Transaction(func(tx *gorm.DB) error {
+			var userCount int64
+			if err := tx.Model(&models.User{}).Count(&userCount).Error; err != nil {
+				return apperrors.ErrDatabase("count users").WithError(err)
+			}
 
-		user := models.User{
-			Username: strings.ToLower(input.Username),
-			Email:    strings.ToLower(input.Email),
-			Password: hashedPassword,
-			Language: input.Language,
-			IsAdmin:  userCount == 0,
-		}
-
-		if err := db.Create(&user).Error; err != nil {
-			apperrors.AbortWithError(context, apperrors.ErrAlreadyExists("User").WithDetails("email", user.Email))
+			user = models.User{
+				Username: strings.ToLower(input.Username),
+				Email:    strings.ToLower(input.Email),
+				Password: hashedPassword,
+				Language: input.Language,
+				IsAdmin:  userCount == 0,
+			}
+			if err := tx.Create(&user).Error; err != nil {
+				return apperrors.ErrAlreadyExists("User").WithDetails("email", user.Email)
+			}
+			return nil
+		})
+		if txErr != nil {
+			var appErr *apperrors.AppError
+			if errors.As(txErr, &appErr) {
+				apperrors.AbortWithError(context, appErr)
+			} else {
+				apperrors.AbortWithError(context, apperrors.ErrDatabase("register user").WithError(txErr)) // # pragma: no cover — the closure only returns *AppError; Transaction's own begin/commit failure is not injectable
+			}
 			return
 		}
 
@@ -683,40 +696,19 @@ func UpdateLanguage(context *gin.Context) {
 		return
 	}
 
-	usernameValue, exists := context.Get("username")
-	if !exists {
-		apperrors.AbortWithError(context, apperrors.ErrUnauthorized("Authentication required").WithReason(apperrors.ReasonAuthRequired, nil))
-		return
-	}
-
-	username, ok := usernameValue.(string)
-	if !ok || username == "" {
-		apperrors.AbortWithError(context, apperrors.ErrUnauthorized("Authentication required").WithReason(apperrors.ReasonAuthRequired, nil))
+	userID, ok := currentUserID(context)
+	if !ok {
 		return
 	}
 
 	db := context.MustGet("db").(*gorm.DB)
-
-	var user models.User
-	if err := db.Where("username = ?", username).First(&user).Error; err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			apperrors.AbortWithError(context, apperrors.ErrUnauthorized("Authentication required").WithReason(apperrors.ReasonAuthRequired, nil))
-			return
-		}
-
-		log.Error().Err(err).Msg("Failed to lookup user for language update")
-		apperrors.AbortWithError(context, apperrors.ErrDatabase("query user").WithError(err))
-		return
-	}
-
-	user.Language = normalizedLang
-	if err := db.Save(&user).Error; err != nil {
-		log.Error().Err(err).Uint("user_id", user.ID).Msg("Failed to update user language")
+	if err := db.Model(&models.User{}).Where("id = ?", userID).Update("language", normalizedLang).Error; err != nil {
+		log.Error().Err(err).Uint("user_id", userID).Msg("Failed to update user language")
 		apperrors.AbortWithError(context, apperrors.ErrDatabase("update user").WithError(err))
 		return
 	}
 
-	context.JSON(http.StatusOK, gin.H{"message": "Language updated successfully", "language": user.Language})
+	context.JSON(http.StatusOK, gin.H{"message": "Language updated successfully", "language": normalizedLang})
 }
 
 // UpdateDateFormat updates the authenticated user's date format preference
@@ -743,40 +735,19 @@ func UpdateDateFormat(context *gin.Context) {
 		return
 	}
 
-	usernameValue, exists := context.Get("username")
-	if !exists {
-		apperrors.AbortWithError(context, apperrors.ErrUnauthorized("Authentication required").WithReason(apperrors.ReasonAuthRequired, nil))
-		return
-	}
-
-	username, ok := usernameValue.(string)
-	if !ok || username == "" {
-		apperrors.AbortWithError(context, apperrors.ErrUnauthorized("Authentication required").WithReason(apperrors.ReasonAuthRequired, nil))
+	userID, ok := currentUserID(context)
+	if !ok {
 		return
 	}
 
 	db := context.MustGet("db").(*gorm.DB)
-
-	var user models.User
-	if err := db.Where("username = ?", username).First(&user).Error; err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			apperrors.AbortWithError(context, apperrors.ErrUnauthorized("Authentication required").WithReason(apperrors.ReasonAuthRequired, nil))
-			return
-		}
-
-		log.Error().Err(err).Msg("Failed to lookup user for date format update")
-		apperrors.AbortWithError(context, apperrors.ErrDatabase("query user").WithError(err))
-		return
-	}
-
-	user.DateFormat = input.DateFormat
-	if err := db.Save(&user).Error; err != nil {
-		log.Error().Err(err).Uint("user_id", user.ID).Msg("Failed to update user date format")
+	if err := db.Model(&models.User{}).Where("id = ?", userID).Update("date_format", input.DateFormat).Error; err != nil {
+		log.Error().Err(err).Uint("user_id", userID).Msg("Failed to update user date format")
 		apperrors.AbortWithError(context, apperrors.ErrDatabase("update user").WithError(err))
 		return
 	}
 
-	context.JSON(http.StatusOK, gin.H{"message": "Date format updated successfully", "date_format": user.DateFormat})
+	context.JSON(http.StatusOK, gin.H{"message": "Date format updated successfully", "date_format": input.DateFormat})
 }
 
 // UpdateTimeFormatInput represents the request body for updating the user's
@@ -948,6 +919,15 @@ func ChangePassword(context *gin.Context, cfg *config.Config) {
 		return
 	}
 
+	// Password changes are session-only credential management: an API token
+	// must be refused before any password work (issue #4070).
+	if isAPIToken, _ := context.Get("isAPIToken"); isAPIToken == true {
+		apperrors.AbortWithError(context, apperrors.ErrForbidden(
+			"This endpoint requires an interactive session; API tokens cannot manage credentials").
+			WithReason(apperrors.ReasonAuthInteractiveSessionRequired, nil))
+		return
+	}
+
 	log := logger.FromContext(context)
 
 	validated, exists := context.Get("validated")
@@ -963,22 +943,15 @@ func ChangePassword(context *gin.Context, cfg *config.Config) {
 	}
 	input := *inputPtr
 
-	usernameValue, exists := context.Get("username")
-	if !exists {
-		apperrors.AbortWithError(context, apperrors.ErrUnauthorized("Authentication required").WithReason(apperrors.ReasonAuthRequired, nil))
-		return
-	}
-
-	username, ok := usernameValue.(string)
-	if !ok || username == "" {
-		apperrors.AbortWithError(context, apperrors.ErrUnauthorized("Authentication required").WithReason(apperrors.ReasonAuthRequired, nil))
+	userID, ok := currentUserID(context)
+	if !ok {
 		return
 	}
 
 	db := context.MustGet("db").(*gorm.DB)
 
 	var user models.User
-	if err := db.Where("username = ?", username).First(&user).Error; err != nil {
+	if err := db.Where("id = ?", userID).First(&user).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			apperrors.AbortWithError(context, apperrors.ErrUnauthorized("Authentication required").WithReason(apperrors.ReasonAuthRequired, nil))
 			return
