@@ -149,6 +149,34 @@ func TestJSONBodySizeLimitMiddleware(t *testing.T) {
 	})
 }
 
+// TestIsLargeBodyRoute pins the dynamic exemption shape: the contact
+// attachment upload path (issue #4099) and the image upload paths match; a
+// path that merely contains "attachments", or an unrelated /attachments/:id
+// route, does not.
+func TestIsLargeBodyRoute(t *testing.T) {
+	cases := []struct {
+		path string
+		want bool
+	}{
+		{path: "/api/v1/contacts/42/attachments", want: true},
+		{path: "/api/v1/contacts/42/images", want: true},
+		{path: "/api/v1/activities/7/images", want: true},
+		{path: "/api/v1/notes/7/images", want: true},
+		{path: "/api/v1/attachments/42", want: false},
+		{path: "/api/v1/attachments/42/download", want: false},
+		{path: "/api/v1/contacts/42/attachments/1", want: false},
+		{path: "/api/v1/contacts/42/attachments-copy", want: false},
+		{path: "/api/v1/contacts/42/my-attachments", want: false},
+		{path: "/api/v1/contacts/42/notattachments", want: false},
+		{path: "/api/v1/contacts/42/attachment", want: false},
+		{path: "/api/v1/contacts/42/notes", want: false},
+	}
+
+	for _, tc := range cases {
+		assert.Equal(t, tc.want, isLargeBodyRoute(tc.path), "path=%s", tc.path)
+	}
+}
+
 func TestDefaultBodySizeLimitMiddleware(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 
