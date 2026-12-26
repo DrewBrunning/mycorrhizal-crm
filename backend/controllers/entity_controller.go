@@ -368,7 +368,12 @@ func DeleteEntity(c *gin.Context) {
 		apperrors.AbortWithError(c, apperrors.ErrDatabase("Failed to count entity links").WithError(err))
 		return
 	}
-	if err := services.DeleteEntity(db, userID, e.ID, clk.Now()); err != nil {
+	if err := services.DeleteEntity(db, userID, e.ID, clk.Now(), c.GetHeader("If-Match")); err != nil {
+		var appErr *apperrors.AppError
+		if errors.As(err, &appErr) {
+			apperrors.AbortWithError(c, appErr)
+			return
+		}
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			abortEntityNotFound(c, e.ID)
 			return

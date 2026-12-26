@@ -398,7 +398,7 @@ func TestChangePassword_DoesNotRevokeFeeds(t *testing.T) {
 	require.NoError(t, db.Create(&feed).Error)
 
 	router.POST("/change-password", func(c *gin.Context) {
-		c.Set("username", owner.Username)
+		c.Set("userID", owner.ID)
 		c.Set("validated", &models.ChangePasswordInput{CurrentPassword: "password123", NewPassword: "NewPassw0rd!xY"})
 		ChangePassword(c, &config.Config{})
 	})

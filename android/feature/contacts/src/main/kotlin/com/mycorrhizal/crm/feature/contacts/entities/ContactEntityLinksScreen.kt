@@ -53,6 +53,7 @@ import com.mycorrhizal.crm.ui.components.FocusRingPlacement
 import com.mycorrhizal.crm.ui.components.LoadingSkeleton
 import com.mycorrhizal.crm.ui.components.WriteConflictDialog
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
+import com.mycorrhizal.crm.ui.components.buttonFocusRing
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 import com.mycorrhizal.crm.ui.components.showErrorSnackbar
@@ -182,11 +183,11 @@ internal fun ContactEntityLinksContent(
                             editing = null
                             linkDialog = true
                         },
-                        modifier = Modifier.testTag("contact-entity-link-add").focusRing()
+                        modifier = Modifier.testTag("contact-entity-link-add").buttonFocusRing()
                     ) { Text(stringResource(R.string.contact_entity_links_add)) }
                     TextButton(
                         onClick = { showOwn = true },
-                        modifier = Modifier.testTag("contact-entity-link-from-own").focusRing()
+                        modifier = Modifier.testTag("contact-entity-link-from-own").buttonFocusRing()
                     ) { Text(stringResource(R.string.contact_entity_links_link_from_own)) }
                 }
             }
@@ -201,7 +202,7 @@ internal fun ContactEntityLinksContent(
                         )
                         TextButton(
                             onClick = onRetry,
-                            modifier = Modifier.focusRing()
+                            modifier = Modifier.buttonFocusRing()
                         ) { Text(stringResource(R.string.action_retry)) }
                     }
                 }
@@ -282,7 +283,7 @@ internal fun ContactEntityLinksContent(
             },
             confirmButton = {
                 TextButton(
-                    modifier = Modifier.testTag("contact-entity-link-remove-confirm").focusRing(),
+                    modifier = Modifier.testTag("contact-entity-link-remove-confirm").buttonFocusRing(),
                     onClick = {
                         onRemove(link)
                         removing = null
@@ -297,7 +298,7 @@ internal fun ContactEntityLinksContent(
             dismissButton = {
                 TextButton(
                     onClick = { removing = null },
-                    modifier = Modifier.focusRing()
+                    modifier = Modifier.buttonFocusRing()
                 ) { Text(stringResource(R.string.action_cancel)) }
             }
         )
@@ -389,10 +390,14 @@ private fun LinkCard(
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                TextButton(onClick = onEdit, enabled = !busy, modifier = Modifier.focusRing()) {
+                TextButton(onClick = onEdit, enabled = !busy, modifier = Modifier.buttonFocusRing()) {
                     Text(stringResource(R.string.action_edit))
                 }
-                TextButton(onClick = onRemove, enabled = !busy, modifier = Modifier.focusRing()) {
+                TextButton(
+                    onClick = onRemove,
+                    enabled = !busy,
+                    modifier = Modifier.buttonFocusRing()
+                ) {
                     Text(
                         stringResource(R.string.contact_remove),
                         color = MaterialTheme.colorScheme.error
@@ -404,7 +409,7 @@ private fun LinkCard(
                         enabled = !busy,
                         modifier = Modifier.testTag(
                             "contact-entity-link-adopt-${link.id}"
-                        ).focusRing()
+                        ).buttonFocusRing()
                     ) {
                         Text(
                             stringResource(

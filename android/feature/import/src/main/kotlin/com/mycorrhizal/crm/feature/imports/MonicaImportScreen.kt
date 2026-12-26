@@ -44,9 +44,11 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mycorrhizal.crm.model.network.MonicaConnectResponse
 import com.mycorrhizal.crm.ui.R
+import com.mycorrhizal.crm.ui.components.FocusRingControl
 import com.mycorrhizal.crm.ui.components.LoadingSkeleton
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
+import com.mycorrhizal.crm.ui.components.buttonFocusRing
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 import com.mycorrhizal.crm.ui.components.showErrorSnackbar
@@ -293,7 +295,7 @@ private fun ConnectStep(
             Button(
                 onClick = onConnect,
                 enabled = uiState.canConnect,
-                modifier = Modifier.fillMaxWidth().testTag("monica-import-connect").focusRing()
+                modifier = Modifier.fillMaxWidth().testTag("monica-import-connect").buttonFocusRing()
             ) {
                 Text(
                     stringResource(
@@ -349,7 +351,7 @@ private fun OptionSwitch(
             checked = checked,
             onCheckedChange = onCheckedChange,
             enabled = enabled,
-            modifier = Modifier.testTag(tag).focusRing(shape = CircleShape)
+            modifier = Modifier.testTag(tag).focusRing(FocusRingControl.SWITCH)
         )
     }
 }
@@ -396,7 +398,7 @@ private fun ConnectedSummary(
         Button(
             onClick = onStart,
             enabled = enabled,
-            modifier = Modifier.testTag("monica-import-start").focusRing()
+            modifier = Modifier.testTag("monica-import-start").buttonFocusRing()
         ) {
             Text(stringResource(R.string.monica_import_start))
         }

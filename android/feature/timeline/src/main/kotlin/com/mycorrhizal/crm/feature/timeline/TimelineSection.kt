@@ -266,7 +266,10 @@ private fun TimelineReminderRow(
         trailing = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (!completed) {
-                    androidx.compose.material3.IconButton(onClick = onComplete) {
+                    androidx.compose.material3.IconButton(
+                        onClick = onComplete,
+                        modifier = Modifier.focusRing(CircleShape)
+                    ) {
                         Icon(
                             Icons.Outlined.CalendarToday,
                             contentDescription = stringResource(R.string.cd_complete_reminder)

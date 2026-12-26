@@ -407,7 +407,8 @@ type OverdueCadence struct {
 // currently overdue, in order of most-overdue first, joined with the
 // contact's numeric ID and display name (the frontend links to
 // /contacts/<numeric id>). Overdue means derived OverdueBy > 0 — a policy
-// with no qualifying interaction ever can never be overdue.
+// with no qualifying interaction ever can never be overdue. Archived
+// contacts are out of rotation and excluded at read time (issue #4081).
 //
 // Activities are pre-fetched in a single query (fetchLastInteractionDates)
 // rather than N per-policy queries, since a personal-CRM user may have a
@@ -460,9 +461,10 @@ func ListOverdueCadences(db *gorm.DB, userID uint, now time.Time) ([]OverdueCade
 	}
 	var contacts []models.Contact
 	// Exclude the caller's own self contact (issue #1793): a cadence policy on
-	// "me" is not a relationship to maintain. The row is dropped from the map
-	// below, so the candidate loop must tolerate a missing contact.
-	if err := ExcludeSelfContact(db.Where("user_id = ? AND vcard_uid IN ?", userID, uids), userID).
+	// "me" is not a relationship to maintain, and archived contacts are out of
+	// rotation (issue #4081). The rows are dropped from the map below, so the
+	// candidate loop tolerates a missing contact.
+	if err := ExcludeSelfContact(db.Where("user_id = ? AND archived = ? AND vcard_uid IN ?", userID, false, uids), userID).
 		Find(&contacts).Error; err != nil {
 		return nil, err
 	}
@@ -652,13 +654,15 @@ func ProcessOverdueCadences(db *gorm.DB, cfg config.Config) (int, error) {
 			continue
 		}
 
-		// Resolve contacts for this user.
+		// Resolve contacts for this user: the self contact (issue #1793) and
+		// archived contacts (issue #4081) are out of rotation, so they never
+		// reach the webhook loop below.
 		uids := make([]string, len(userPolicies))
 		for i, p := range userPolicies {
 			uids[i] = p.EntityID
 		}
 		var contacts []models.Contact
-		if err := ExcludeSelfContact(db.Where("user_id = ? AND vcard_uid IN ?", userID, uids), userID).
+		if err := ExcludeSelfContact(db.Where("user_id = ? AND archived = ? AND vcard_uid IN ?", userID, false, uids), userID).
 			Find(&contacts).Error; err != nil {
 			logger.Error().Err(err).Uint("user_id", userID).Msg("cadence: failed to resolve contacts for webhook payload")
 			continue

@@ -74,10 +74,10 @@ func validateOccasionAnchor(input *models.OccasionObligationInput, existing *mod
 // created close to its own anchor date — the same "overdue is a real state"
 // convention every other reminder in this codebase already follows.
 func syncOccasionObligationReminder(tx *gorm.DB, userID uint, obligation *models.OccasionObligation, now time.Time, loc *time.Location) error {
-	if err := tx.Where("reminder_id IN (SELECT id FROM reminders WHERE occasion_obligation_id = ?)", obligation.ID).Delete(&models.NotificationDelivery{}).Error; err != nil {
+	if err := tx.Where("reminder_id IN (SELECT id FROM reminders WHERE occasion_obligation_id = ? AND user_id = ?)", obligation.ID, userID).Delete(&models.NotificationDelivery{}).Error; err != nil {
 		return err
 	}
-	if err := tx.Unscoped().Where("occasion_obligation_id = ?", obligation.ID).Delete(&models.Reminder{}).Error; err != nil {
+	if err := tx.Unscoped().Where("occasion_obligation_id = ? AND user_id = ?", obligation.ID, userID).Delete(&models.Reminder{}).Error; err != nil {
 		return err
 	}
 
@@ -399,10 +399,10 @@ func DeleteOccasionObligation(c *gin.Context) {
 	}
 
 	err := db.Transaction(func(tx *gorm.DB) error {
-		if err := tx.Where("reminder_id IN (SELECT id FROM reminders WHERE occasion_obligation_id = ?)", obligation.ID).Delete(&models.NotificationDelivery{}).Error; err != nil {
+		if err := tx.Where("reminder_id IN (SELECT id FROM reminders WHERE occasion_obligation_id = ? AND user_id = ?)", obligation.ID, userID).Delete(&models.NotificationDelivery{}).Error; err != nil {
 			return err
 		}
-		if err := tx.Unscoped().Where("occasion_obligation_id = ?", obligation.ID).Delete(&models.Reminder{}).Error; err != nil {
+		if err := tx.Unscoped().Where("occasion_obligation_id = ? AND user_id = ?", obligation.ID, userID).Delete(&models.Reminder{}).Error; err != nil {
 			return err
 		}
 		return tx.Delete(&obligation).Error

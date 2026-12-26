@@ -424,7 +424,7 @@ func ntfyIntegration() Integration {
 		RetryBudget: "No in-call retry. A failed send records a NotificationDelivery row with status 'failed'; the reminder stays due for that channel and the next scheduled run retries. (reminder, channel) keying de-duplicates so a retry cannot double-send a reminder that actually landed.",
 
 		SSRF:     SSRFGuardedWhenEnabled,
-		SSRFNote: "postNotificationJSON uses clientFor(cfg); the SafeDialContext guard applies when WEBHOOK_BLOCK_PRIVATE_URLS is set. URLs are validated as http(s) at save time (normalizeNotificationURL); ErrNotificationPrivateAddress is stored in the delivery row on a blocked address.",
+		SSRFNote: "postNotificationJSON uses clientFor(cfg); the SafeDialContext guard applies when WEBHOOK_BLOCK_PRIVATE_URLS is set. Redirects are never followed (http.ErrUseLastResponse), so the ntfy bearer token is never replayed to another host or port; a 3xx is a failed delivery telling the user to check the server URL. URLs are validated as http(s) at save time (normalizeNotificationURL); ErrNotificationPrivateAddress is stored in the delivery row on a blocked address.",
 
 		Behavior: map[FailureMode]string{
 			FailureUnreachableHost:       "Send fails; 'failed' NotificationDelivery row with the error; reminder stays due; retried next run.",
@@ -446,7 +446,7 @@ func gotifyIntegration() Integration {
 	in.ID = "gotify"
 	in.Name = "Gotify push notifications"
 	in.What = "Posts reminder notifications to a user-configured Gotify server (X-Gotify-Key app token)."
-	in.SSRFNote = "sendGotifyMessage → postNotificationJSON → clientFor(cfg); SafeDialContext guard applies when WEBHOOK_BLOCK_PRIVATE_URLS is set. The app token is decrypted from NotificationConfig at send time."
+	in.SSRFNote = "sendGotifyMessage → postNotificationJSON → clientFor(cfg); SafeDialContext guard applies when WEBHOOK_BLOCK_PRIVATE_URLS is set. Redirects are never followed (http.ErrUseLastResponse), so the X-Gotify-Key token is never replayed to another host or port; a 3xx is a failed delivery telling the user to check the server URL. The app token is decrypted from NotificationConfig at send time."
 	in.Behavior = map[FailureMode]string{
 		FailureUnreachableHost:       "Send fails; 'failed' NotificationDelivery row; reminder stays due; retried next run.",
 		FailureTimeout:               "15s deadline → 'failed' row; reminder stays due; no re-sendable partial.",
@@ -486,7 +486,7 @@ func webPushIntegration() Integration {
 		RetryBudget: "No in-call retry. Failed send → 'failed' delivery row, reminder stays due, next run retries. A 404/410 from the push service permanently removes the PushSubscription row (it will never work again) — the one place a notification channel self-heals by dropping state.",
 
 		SSRF:     SSRFGuardedWhenEnabled,
-		SSRFNote: "clientFor(cfg); SafeDialContext guard applies when WEBHOOK_BLOCK_PRIVATE_URLS is set. The endpoint URL comes from the browser's PushManager, not user text input, but is still an arbitrary URL so the guard matters.",
+		SSRFNote: "clientFor(cfg); SafeDialContext guard applies when WEBHOOK_BLOCK_PRIVATE_URLS is set. Redirects are never followed (http.ErrUseLastResponse). The endpoint URL comes from the browser's PushManager, not user text input, but is still an arbitrary URL so the guard matters.",
 
 		Behavior: map[FailureMode]string{
 			FailureUnreachableHost:       "Send fails; 'failed' delivery row; reminder stays due; retried next run; the subscription is kept (could be transient).",

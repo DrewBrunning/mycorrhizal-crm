@@ -44,6 +44,7 @@ import com.mycorrhizal.crm.ui.LocalDateFormat
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.FocusRingPlacement
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
+import com.mycorrhizal.crm.ui.components.buttonFocusRing
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 import com.mycorrhizal.crm.ui.components.selectionIndicator
@@ -256,12 +257,16 @@ fun EntityMergeDialog(
         confirmButton = {
             TextButton(
                 enabled = other != null && !merging,
-                modifier = Modifier.testTag("entity-merge-confirm").focusRing(),
+                modifier = Modifier.testTag("entity-merge-confirm").buttonFocusRing(),
                 onClick = { other?.let { onConfirm(it, keepThis, fill) } }
             ) { Text(stringResource(R.string.shared_entities_merge_confirm)) }
         },
         dismissButton = {
-            TextButton(enabled = !merging, onClick = onDismiss, modifier = Modifier.focusRing()) {
+            TextButton(
+                enabled = !merging,
+                onClick = onDismiss,
+                modifier = Modifier.buttonFocusRing()
+            ) {
                 Text(stringResource(R.string.action_cancel))
             }
         }

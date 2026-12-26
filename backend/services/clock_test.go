@@ -308,10 +308,10 @@ func TestCalculateNextReminderTime_NowBoundaryOnClock(t *testing.T) {
 	useFakeClock(t, now)
 
 	atNow := models.Reminder{RemindAt: now, Recurrence: "weekly"}
-	assert.True(t, CalculateNextReminderTime(atNow).Equal(time.Date(2030, 3, 22, 0, 0, 0, 0, time.UTC)))
+	assert.True(t, CalculateNextReminderTime(atNow, time.UTC).Equal(time.Date(2030, 3, 22, 0, 0, 0, 0, time.UTC)))
 
 	future := models.Reminder{RemindAt: now.Add(time.Nanosecond), Recurrence: "weekly"}
-	assert.True(t, CalculateNextReminderTime(future).Equal(now.Add(time.Nanosecond).AddDate(0, 0, 7)))
+	assert.True(t, CalculateNextReminderTime(future, time.UTC).Equal(now.Add(time.Nanosecond).AddDate(0, 0, 7)))
 }
 
 // Month-end and leap-day recurrence resolved against the clock's "today".
@@ -332,7 +332,7 @@ func TestCalculateNextReminderTime_MonthEndAndLeapDayOnClock(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			useFakeClock(t, tt.now)
-			got := CalculateNextReminderTime(models.Reminder{RemindAt: tt.remindAt, Recurrence: tt.recurrence})
+			got := CalculateNextReminderTime(models.Reminder{RemindAt: tt.remindAt, Recurrence: tt.recurrence}, time.UTC)
 			assert.True(t, got.Equal(tt.want), "got %v want %v", got, tt.want)
 		})
 	}

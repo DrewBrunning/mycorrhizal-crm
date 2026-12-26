@@ -43,6 +43,7 @@ import com.mycorrhizal.crm.ui.LocalServerUrl
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.FocusRingPlacement
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
+import com.mycorrhizal.crm.ui.components.buttonFocusRing
 import com.mycorrhizal.crm.ui.components.focusRing
 
 /**
@@ -167,7 +168,7 @@ private fun ImmichPersonSearchStep(
         dismissButton = {
             TextButton(
                 onClick = onDismiss,
-                modifier = Modifier.focusRing()
+                modifier = Modifier.buttonFocusRing()
             ) { Text(stringResource(R.string.action_cancel)) }
         }
     )
@@ -191,7 +192,7 @@ private fun ImmichAssetGridStep(
         dismissButton = {
             TextButton(
                 onClick = onDismiss,
-                modifier = Modifier.focusRing()
+                modifier = Modifier.buttonFocusRing()
             ) { Text(stringResource(R.string.action_cancel)) }
         }
     )

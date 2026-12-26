@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.AppCard
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
+import com.mycorrhizal.crm.ui.components.buttonFocusRing
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 
@@ -168,7 +169,7 @@ fun QuickCaptureSheet(
                 Button(
                     onClick = onDismiss,
                     enabled = !state.isSaving,
-                    modifier = Modifier.weight(1f).focusRing()
+                    modifier = Modifier.weight(1f).buttonFocusRing()
                 ) {
                     Text(stringResource(R.string.action_cancel))
                 }
@@ -177,7 +178,7 @@ fun QuickCaptureSheet(
                     enabled = !state.isSaving,
                     modifier = Modifier
                         .weight(1f)
-                        .semantics { if (state.isSaving) stateDescription = savingLabel }.focusRing()
+                        .semantics { if (state.isSaving) stateDescription = savingLabel }.buttonFocusRing()
                 ) {
                     if (state.isSaving) {
                         CircularProgressIndicator(

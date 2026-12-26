@@ -54,8 +54,10 @@ import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.LoadingSkeleton
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
+import com.mycorrhizal.crm.ui.components.buttonFocusRing
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
+import com.mycorrhizal.crm.ui.components.menuItemFocusRing
 import com.mycorrhizal.crm.ui.components.showErrorSnackbar
 import com.mycorrhizal.crm.ui.importStepSemantics
 import kotlinx.coroutines.Dispatchers
@@ -265,7 +267,7 @@ private fun CsvPickStep(onPick: () -> Unit, error: String?) {
             style = MaterialTheme.typography.bodyMedium,
             modifier = Modifier.padding(vertical = 16.dp)
         )
-        Button(onClick = onPick, modifier = Modifier.focusRing()) {
+        Button(onClick = onPick, modifier = Modifier.buttonFocusRing()) {
             Text(stringResource(R.string.import_csv_pick))
         }
         PickError(error)
@@ -308,7 +310,7 @@ private fun MappingStep(
             onClick = onContinue,
             modifier = Modifier.fillMaxWidth().padding(
                 16.dp
-            ).testTag("csv-mapping-continue").focusRing()
+            ).testTag("csv-mapping-continue").buttonFocusRing()
         ) {
             Text(stringResource(R.string.import_csv_mapping_continue))
         }
@@ -352,7 +354,8 @@ private fun ColumnMappingRow(
                     onClick = {
                         onFieldChange("")
                         expanded = false
-                    }
+                    },
+                    modifier = Modifier.menuItemFocusRing()
                 )
                 ImportableContactFields.ALL.forEach { field ->
                     DropdownMenuItem(
@@ -360,7 +363,8 @@ private fun ColumnMappingRow(
                         onClick = {
                             onFieldChange(field)
                             expanded = false
-                        }
+                        },
+                        modifier = Modifier.menuItemFocusRing()
                     )
                 }
             }

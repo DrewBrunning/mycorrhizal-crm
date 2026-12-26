@@ -28,6 +28,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.FocusRingPlacement
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
+import com.mycorrhizal.crm.ui.components.buttonFocusRing
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 import com.mycorrhizal.crm.ui.components.selectionIndicator
@@ -150,7 +151,7 @@ internal fun AddToActivitiesDialogContent(
             TextButton(
                 onClick = onSubmit,
                 enabled = state.canSubmit,
-                modifier = Modifier.testTag("add-to-activities-submit").focusRing()
+                modifier = Modifier.testTag("add-to-activities-submit").buttonFocusRing()
             ) {
                 Text(stringResource(R.string.add_to_activities_submit))
             }
@@ -158,7 +159,7 @@ internal fun AddToActivitiesDialogContent(
         dismissButton = {
             TextButton(
                 onClick = onDismiss,
-                modifier = Modifier.focusRing()
+                modifier = Modifier.buttonFocusRing()
             ) { Text(stringResource(R.string.action_cancel)) }
         }
     )

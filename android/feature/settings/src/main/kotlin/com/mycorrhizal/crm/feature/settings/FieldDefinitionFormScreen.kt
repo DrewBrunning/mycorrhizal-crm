@@ -60,8 +60,10 @@ import com.mycorrhizal.crm.ui.components.FocusRingPlacement
 import com.mycorrhizal.crm.ui.components.FormScaffold
 import com.mycorrhizal.crm.ui.components.LoadingSkeleton
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
+import com.mycorrhizal.crm.ui.components.buttonFocusRing
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
+import com.mycorrhizal.crm.ui.components.menuItemFocusRing
 import com.mycorrhizal.crm.ui.components.showErrorSnackbar
 import com.mycorrhizal.crm.ui.isServerFeatureSupported
 
@@ -283,7 +285,8 @@ fun FieldDefinitionFormContent(
                             onClick = {
                                 onTargetChange(option)
                                 targetExpanded = false
-                            }
+                            },
+                            modifier = Modifier.menuItemFocusRing()
                         )
                     }
                 }
@@ -346,7 +349,8 @@ fun FieldDefinitionFormContent(
                         onClick = {
                             onTypeChange(option)
                             typeExpanded = false
-                        }
+                        },
+                        modifier = Modifier.menuItemFocusRing()
                     )
                 }
             }
@@ -429,7 +433,7 @@ fun FieldDefinitionFormContent(
                         }
                     }
                 }
-                TextButton(onClick = onAddEnumValue, modifier = Modifier.focusRing()) {
+                TextButton(onClick = onAddEnumValue, modifier = Modifier.buttonFocusRing()) {
                     Icon(
                         Icons.Outlined.Add,
                         contentDescription = null,
@@ -491,7 +495,8 @@ fun FieldDefinitionFormContent(
                                     "internal"
                                 )
                                 projectionExpanded = false
-                            }
+                            },
+                            modifier = Modifier.menuItemFocusRing()
                         )
                         DropdownMenuItem(
                             text = {
@@ -502,7 +507,8 @@ fun FieldDefinitionFormContent(
                             onClick = {
                                 onProjectionModeChange("vcard")
                                 projectionExpanded = false
-                            }
+                            },
+                            modifier = Modifier.menuItemFocusRing()
                         )
                     }
                 }
@@ -550,7 +556,8 @@ fun FieldDefinitionFormContent(
                         onClick = {
                             onSensitivityChange(option)
                             sensitivityExpanded = false
-                        }
+                        },
+                        modifier = Modifier.menuItemFocusRing()
                     )
                 }
             }
@@ -561,7 +568,7 @@ fun FieldDefinitionFormContent(
                 enabled = !state.isDeleting,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .testTag("delete-field-definition").focusRing()
+                    .testTag("delete-field-definition").buttonFocusRing()
             ) {
                 if (state.isDeleting) {
                     CircularProgressIndicator(
@@ -622,7 +629,7 @@ fun FieldDefinitionFormContent(
                         confirmingDelete = false
                         onDelete()
                     },
-                    modifier = Modifier.focusRing()
+                    modifier = Modifier.buttonFocusRing()
                 ) {
                     Text(
                         stringResource(
@@ -639,7 +646,7 @@ fun FieldDefinitionFormContent(
             dismissButton = {
                 TextButton(
                     onClick = { confirmingDelete = false },
-                    modifier = Modifier.focusRing()
+                    modifier = Modifier.buttonFocusRing()
                 ) {
                     Text(stringResource(R.string.action_cancel))
                 }
@@ -699,7 +706,7 @@ private fun GuardedEditRefusalCard(refusal: ApiError, onMigrate: () -> Unit) {
                     .fillMaxWidth()
                     .defaultMinSize(minHeight = 48.dp)
                     .testTag("migrate-to-new-field")
-                    .focusRing()
+                    .buttonFocusRing()
             ) {
                 Text(stringResource(R.string.settings_custom_fields_migrate_action))
             }
@@ -760,7 +767,8 @@ private fun GroupField(
                     onClick = {
                         onValueChange(option)
                         onExpandedChange(false)
-                    }
+                    },
+                    modifier = Modifier.menuItemFocusRing()
                 )
             }
         }

@@ -476,6 +476,14 @@ func ExportData(c *gin.Context) {
 		"Addresses", "Address Sensitivities", "Address Coordinates",
 		// Issue #1796: the user's target closeness tier, empty for no target.
 		"Target Closeness",
+		// Issue #4090: the remaining canonical contact fields, appended after
+		// Target Closeness and before custom fields so existing column
+		// positions do not move. The multi-value arrays are compact JSON
+		// (empty cell when none) because entries carry a type/label and may
+		// contain the "; " separator.
+		"Prefix", "Middle Name", "Suffix", "Organization", "Department", "Job Title",
+		"Role", "Anniversary", "Archived", "Favorite",
+		"Emails JSON", "Phones JSON", "URLs JSON", "IMPPs JSON",
 	}
 	// Custom-field headers come from the v2 definitions' Labels (user-
 	// authored, so the header row gets the same csvSafe treatment as the data
@@ -516,6 +524,26 @@ func ExportData(c *gin.Context) {
 			targetCloseness = *contact.TargetCloseness
 		}
 		record = append(record, targetCloseness)
+		// Issue #4090: remaining canonical contact fields (after Target
+		// Closeness, before custom fields).
+		record = append(record,
+			contact.Prefix,
+			contact.MiddleName,
+			contact.Suffix,
+			contact.Organization,
+			contact.Department,
+			contact.JobTitle,
+			contact.Role,
+			contact.Anniversary,
+			strconv.FormatBool(contact.Archived),
+			strconv.FormatBool(contact.IsFavorite),
+		)
+		jsonCells, err := formatExportContactJSONColumns(contact)
+		if err != nil {
+			abortExportError(c, log, "export:csv", "serialization", "Failed to serialize contact multi-value columns", err)
+			return
+		}
+		record = append(record, jsonCells...)
 		// Custom-field values: one column per definition, empty when the
 		// contact has no value for it.
 		values := valueByContactAndDef[contact.VCardUID]

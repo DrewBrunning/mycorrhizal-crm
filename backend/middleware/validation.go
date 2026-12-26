@@ -102,7 +102,7 @@ func formatValidationError(err validator.FieldError) string {
 		return field + " must be a valid URL"
 	case "safeurl":
 		return field + " uses an unsafe URL scheme"
-	case "httpurl":
+	case "httpurl", "http_url":
 		return field + " must be an http:// or https:// URL"
 	case "relation_type":
 		return field + " must be a known relationship type"
@@ -142,7 +142,7 @@ func validationReason(tag, param, field string) (apperrors.ReasonCode, map[strin
 		return apperrors.ReasonValidationURL, map[string]any{"field": field}
 	case "safeurl":
 		return apperrors.ReasonValidationSafeURL, map[string]any{"field": field}
-	case "httpurl":
+	case "httpurl", "http_url":
 		return apperrors.ReasonValidationHTTPURL, map[string]any{"field": field}
 	case "relation_type":
 		return apperrors.ReasonValidationRelationType, map[string]any{"field": field}
@@ -453,11 +453,11 @@ func ValidateJSONMiddleware(template interface{}) gin.HandlerFunc {
 			// Issue #1474: a 400 on bad client input is not server misbehaviour.
 			logger.FromContext(c).Info().Interface("validation_errors", validationErrors).Msg("Validation failed")
 
-			// Build detailed validation error
-			appErr := apperrors.ErrValidation("Request validation failed").WithReason(apperrors.ReasonValidationRequestFailed, nil)
-			for _, ve := range validationErrors {
-				appErr.WithDetails(ve.Field, ve.Message)
-			}
+			// Keep the historical Go-field-name `details` keys and add the
+			// translatable per-field `field_reasons` companion under the same
+			// keys (issue #4101).
+			appErr := apperrors.ErrValidationFields(validationErrors).
+				WithReason(apperrors.ReasonValidationRequestFailed, nil)
 			apperrors.AbortWithError(c, appErr)
 			return
 		}

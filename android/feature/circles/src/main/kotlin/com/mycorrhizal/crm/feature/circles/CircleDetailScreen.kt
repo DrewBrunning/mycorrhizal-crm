@@ -51,6 +51,7 @@ import com.mycorrhizal.crm.ui.components.LoadingSkeleton
 import com.mycorrhizal.crm.ui.components.RefreshableContent
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
+import com.mycorrhizal.crm.ui.components.buttonFocusRing
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 import com.mycorrhizal.crm.ui.components.showErrorSnackbar
@@ -347,13 +348,17 @@ fun AddMemberDialog(onConfirm: (String) -> Unit, onDismiss: () -> Unit) {
         confirmButton = {
             androidx.compose.material3.TextButton(
                 onClick = { onConfirm(uid) },
-                enabled = uid.isNotBlank()
+                enabled = uid.isNotBlank(),
+                modifier = Modifier.buttonFocusRing()
             ) {
                 Text(stringResource(R.string.action_add))
             }
         },
         dismissButton = {
-            androidx.compose.material3.TextButton(onClick = onDismiss) {
+            androidx.compose.material3.TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.buttonFocusRing()
+            ) {
                 Text(stringResource(R.string.action_cancel))
             }
         }

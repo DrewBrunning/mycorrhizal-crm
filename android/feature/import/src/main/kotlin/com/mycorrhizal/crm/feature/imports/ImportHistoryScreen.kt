@@ -44,6 +44,7 @@ import com.mycorrhizal.crm.ui.components.AppCard
 import com.mycorrhizal.crm.ui.components.EmptyState
 import com.mycorrhizal.crm.ui.components.LoadingSkeleton
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
+import com.mycorrhizal.crm.ui.components.buttonFocusRing
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 import com.mycorrhizal.crm.ui.components.showErrorSnackbar
@@ -209,7 +210,7 @@ private fun ImportRunCard(run: ImportRun, onViewReport: () -> Unit) {
             if (run.issueCount > 0 && isServerFeatureSupported(ServerFeature.IMPORT_RUN_REPORT)) {
                 TextButton(
                     onClick = onViewReport,
-                    modifier = Modifier.testTag("import-history-report-${run.id}").focusRing()
+                    modifier = Modifier.testTag("import-history-report-${run.id}").buttonFocusRing()
                 ) {
                     Text(stringResource(R.string.import_history_view_report))
                 }

@@ -18,10 +18,10 @@ import com.mycorrhizal.crm.ui.R
  */
 @Composable
 fun ApiError.localizedMessage(): String {
-    val base = localizedReason(
+    val base = localizedValidationFields() ?: localizedReason(
         reasonOrNull(),
         fieldOrNull()
-    ) ?: localizedValidationFields() ?: clientMessage()
+    ) ?: clientMessage()
     val requestId = (this as? ApiError.Server)?.requestId
     return if (requestId != null) {
         "$base ${stringResource(R.string.error_request_ref, requestId)}"
@@ -1098,6 +1098,9 @@ private fun localizedReason(reason: ErrorReason?, errorField: String? = null): S
 
         ErrorReasonCode.BUNDLE_NOT_BUNDLE ->
             stringResource(R.string.error_reason_bundle_not_bundle)
+
+        ErrorReasonCode.BUNDLE_VERSION_UNSUPPORTED ->
+            stringResource(R.string.error_reason_bundle_version_unsupported)
 
         ErrorReasonCode.BUNDLE_TOO_MANY_CONTACTS ->
             stringResource(R.string.error_reason_bundle_too_many_contacts)

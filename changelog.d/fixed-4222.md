@@ -1,0 +1,1 @@
+- **Android app lock accepts your PIN again** ([#4222](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4222)): app lock and biometric sign-in no longer fail every time after the app is restarted.

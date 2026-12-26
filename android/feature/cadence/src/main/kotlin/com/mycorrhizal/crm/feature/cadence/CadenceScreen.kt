@@ -70,6 +70,7 @@ import com.mycorrhizal.crm.ui.components.FabListBottomPadding
 import com.mycorrhizal.crm.ui.components.LoadingSkeleton
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
+import com.mycorrhizal.crm.ui.components.buttonFocusRing
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 import com.mycorrhizal.crm.ui.components.showErrorSnackbar
@@ -198,13 +199,16 @@ fun CadenceScreen(
                         state.policy?.let { viewModel.delete(it.id) }
                         pendingDelete = false
                     },
-                    modifier = Modifier.focusRing()
+                    modifier = Modifier.buttonFocusRing()
                 ) {
                     Text(stringResource(R.string.action_delete))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { pendingDelete = false }, modifier = Modifier.focusRing()) {
+                TextButton(
+                    onClick = { pendingDelete = false },
+                    modifier = Modifier.buttonFocusRing()
+                ) {
                     Text(stringResource(R.string.action_cancel))
                 }
             }
@@ -372,7 +376,7 @@ fun CadencePanelContent(
                 OutlinedButton(
                     onClick = onEdit,
                     enabled = !isMutating,
-                    modifier = Modifier.weight(1f).focusRing()
+                    modifier = Modifier.weight(1f).buttonFocusRing()
                 ) {
                     Icon(Icons.Outlined.Edit, contentDescription = null)
                     Text(
@@ -383,7 +387,7 @@ fun CadencePanelContent(
                 OutlinedButton(
                     onClick = onDelete,
                     enabled = !isMutating,
-                    modifier = Modifier.weight(1f).focusRing()
+                    modifier = Modifier.weight(1f).buttonFocusRing()
                 ) {
                     Icon(Icons.Outlined.Delete, contentDescription = null)
                     Text(
@@ -519,7 +523,7 @@ fun CadenceDialog(
                         onConfirm(days, CadenceQualifyingType.ALL.filter { it in selected })
                     }
                 },
-                modifier = Modifier.focusRing()
+                modifier = Modifier.buttonFocusRing()
             ) {
                 Text(
                     stringResource(if (isEditing) R.string.action_save else R.string.action_create)
@@ -530,7 +534,7 @@ fun CadenceDialog(
             TextButton(
                 onClick = onDismiss,
                 enabled = !isMutating,
-                modifier = Modifier.focusRing()
+                modifier = Modifier.buttonFocusRing()
             ) {
                 Text(stringResource(R.string.action_cancel))
             }

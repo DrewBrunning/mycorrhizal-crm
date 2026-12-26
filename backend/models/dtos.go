@@ -908,7 +908,7 @@ type WebhookInput struct {
 	// SUPPORTED_EVENTS (frontend trap 4). Operator events: reach_out_suggested
 	// (#177), db.integrity_check_failed / db.restore_drill_failed (#273/#275),
 	// alert.raised / alert.cleared (#428, condition in the payload).
-	Events   []string `json:"events" validate:"required,min=1,max=16,dive,oneof=contact.created contact.updated contact.deleted contact.restored note.created note.updated note.deleted activity.created activity.updated activity.deleted reminder.triggered birthday.occurred reach_out_suggested db.integrity_check_failed db.restore_drill_failed alert.raised alert.cleared"`
+	Events   []string `json:"events" validate:"required,min=1,max=17,dive,oneof=contact.created contact.updated contact.deleted contact.restored note.created note.updated note.deleted activity.created activity.updated activity.deleted reminder.triggered birthday.occurred reach_out_suggested db.integrity_check_failed db.restore_drill_failed alert.raised alert.cleared"`
 	IsActive bool     `json:"is_active"`
 	// IncludeSensitive optionally pins whether contact payloads include
 	// private/secret addresses and their coordinates. Omit it to follow the
@@ -1396,4 +1396,20 @@ type SavedContactViewInput struct {
 // name can change, so a view whose circle is gone can still be renamed.
 type SavedContactViewRenameInput struct {
 	Name string `json:"name" validate:"required,min=1,max=100"`
+}
+
+// ReminderInput is the create/update request body for reminders (issue #4064).
+// It is an explicit allowlist of the six client-writable fields on
+// models.Reminder: lifecycle links (life_event_id, occasion_obligation_id),
+// delivery/completion state, revision, ID, timestamps and the nested contact
+// association are server-managed and ignored on write. Unknown fields are
+// ignored rather than rejected so clients that echo a whole reminder keep
+// working.
+type ReminderInput struct {
+	Message               string    `json:"message" validate:"required,min=1,max=500"`
+	ByMail                *bool     `json:"by_mail"`
+	RemindAt              time.Time `json:"remind_at" validate:"required"`
+	Recurrence            string    `json:"recurrence" validate:"required,oneof=once weekly monthly quarterly six-months yearly"`
+	ReoccurFromCompletion *bool     `json:"reoccur_from_completion"`
+	ContactID             *uint     `json:"contact_id" validate:"required"`
 }

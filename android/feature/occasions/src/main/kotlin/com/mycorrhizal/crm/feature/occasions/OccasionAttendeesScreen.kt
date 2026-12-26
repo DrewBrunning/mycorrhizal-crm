@@ -54,8 +54,10 @@ import com.mycorrhizal.crm.ui.components.ErrorState
 import com.mycorrhizal.crm.ui.components.SavedDataBanner
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
+import com.mycorrhizal.crm.ui.components.buttonFocusRing
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
+import com.mycorrhizal.crm.ui.components.menuItemFocusRing
 import com.mycorrhizal.crm.ui.components.showErrorSnackbar
 
 /**
@@ -203,7 +205,7 @@ fun OccasionAttendeesScreen(
                             enabled =
                                 state.selectedCircleIds.isNotEmpty() && !state.suggestionsLoading,
                             onClick = { viewModel.suggest() },
-                            modifier = Modifier.focusRing()
+                            modifier = Modifier.buttonFocusRing()
                         ) { Text(stringResource(R.string.occasions_suggest)) }
                     }
 
@@ -211,7 +213,7 @@ fun OccasionAttendeesScreen(
                         OutlinedButton(
                             enabled = !state.isMutating,
                             onClick = { viewModel.addAllSuggested() },
-                            modifier = Modifier.testTag("occasion-add-everyone").focusRing()
+                            modifier = Modifier.testTag("occasion-add-everyone").buttonFocusRing()
                         ) {
                             Text(
                                 stringResource(
@@ -230,7 +232,7 @@ fun OccasionAttendeesScreen(
                             Text(suggestion.contactName, modifier = Modifier.weight(1f))
                             TextButton(
                                 onClick = { viewModel.addAttendee(suggestion.entityId) },
-                                modifier = Modifier.focusRing()
+                                modifier = Modifier.buttonFocusRing()
                             ) {
                                 Text(stringResource(R.string.action_add))
                             }
@@ -304,13 +306,13 @@ fun OccasionAttendeesScreen(
                         viewModel.removeAttendee(attendee.entityId)
                         pendingRemove = null
                     },
-                    modifier = Modifier.focusRing()
+                    modifier = Modifier.buttonFocusRing()
                 ) { Text(stringResource(R.string.action_remove)) }
             },
             dismissButton = {
                 TextButton(
                     onClick = { pendingRemove = null },
-                    modifier = Modifier.focusRing()
+                    modifier = Modifier.buttonFocusRing()
                 ) { Text(stringResource(R.string.action_cancel)) }
             }
         )
@@ -340,7 +342,7 @@ private fun AttendeeRow(
             OutlinedButton(
                 enabled = enabled,
                 onClick = { expanded = true },
-                modifier = Modifier.focusRing()
+                modifier = Modifier.buttonFocusRing()
             ) {
                 Text(rsvpLabel(attendee.rsvp), maxLines = 1)
             }
@@ -351,7 +353,8 @@ private fun AttendeeRow(
                         onClick = {
                             expanded = false
                             onRsvp(option)
-                        }
+                        },
+                        modifier = Modifier.menuItemFocusRing()
                     )
                 }
             }

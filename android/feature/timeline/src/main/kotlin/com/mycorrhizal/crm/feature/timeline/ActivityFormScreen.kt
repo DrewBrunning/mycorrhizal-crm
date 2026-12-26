@@ -43,6 +43,7 @@ import com.mycorrhizal.crm.ui.components.DateField
 import com.mycorrhizal.crm.ui.components.FormScaffold
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
 import com.mycorrhizal.crm.ui.components.WriteConflictDialog
+import com.mycorrhizal.crm.ui.components.buttonFocusRing
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 import com.mycorrhizal.crm.ui.components.showErrorSnackbar
@@ -256,7 +257,8 @@ fun ActivityFormContent(
                             ),
                             modifier = Modifier.size(InputChipDefaults.IconSize)
                         )
-                    }
+                    },
+                    modifier = Modifier.focusRing()
                 )
             }
         }
@@ -296,7 +298,7 @@ fun ActivityFormContent(
             HorizontalDivider()
             OutlinedButton(
                 onClick = { onShare(uuid) },
-                modifier = Modifier.fillMaxWidth().focusRing()
+                modifier = Modifier.fillMaxWidth().buttonFocusRing()
             ) {
                 Text(stringResource(R.string.shares_standing_title_activity))
             }

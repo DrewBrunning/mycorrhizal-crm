@@ -43,6 +43,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
+import com.mycorrhizal.crm.ui.components.buttonFocusRing
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 
@@ -111,7 +112,7 @@ fun NextcloudSettingsScreen(
                         showRemoveConfirm = false
                         viewModel.remove()
                     },
-                    modifier = Modifier.focusRing()
+                    modifier = Modifier.buttonFocusRing()
                 ) {
                     Text(
                         stringResource(R.string.action_delete),
@@ -122,7 +123,7 @@ fun NextcloudSettingsScreen(
             dismissButton = {
                 TextButton(
                     onClick = { showRemoveConfirm = false },
-                    modifier = Modifier.focusRing()
+                    modifier = Modifier.buttonFocusRing()
                 ) {
                     Text(stringResource(R.string.action_cancel))
                 }
@@ -233,7 +234,7 @@ fun NextcloudSettingsContent(
                     enabled =
                         !state.isTesting && state.baseUrl.isNotBlank() &&
                             state.username.isNotBlank(),
-                    modifier = Modifier.fillMaxWidth().focusRing()
+                    modifier = Modifier.fillMaxWidth().buttonFocusRing()
                 ) {
                     if (state.isTesting) {
                         CircularProgressIndicator(
@@ -280,7 +281,7 @@ fun NextcloudSettingsContent(
                 OutlinedButton(
                     onClick = onRemove,
                     enabled = !state.isRemoving,
-                    modifier = Modifier.fillMaxWidth().focusRing()
+                    modifier = Modifier.fillMaxWidth().buttonFocusRing()
                 ) {
                     if (state.isRemoving) {
                         CircularProgressIndicator(

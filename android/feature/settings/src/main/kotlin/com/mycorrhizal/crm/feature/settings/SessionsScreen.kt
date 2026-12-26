@@ -40,7 +40,7 @@ import com.mycorrhizal.crm.model.network.SessionInfo
 import com.mycorrhizal.crm.ui.LocalServerVersion
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.ErrorState
-import com.mycorrhizal.crm.ui.components.focusRing
+import com.mycorrhizal.crm.ui.components.buttonFocusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 import com.mycorrhizal.crm.ui.formatInstant
 
@@ -155,7 +155,7 @@ fun SessionsScreen(
                             colors = ButtonDefaults.textButtonColors(
                                 contentColor = MaterialTheme.colorScheme.error
                             ),
-                            modifier = Modifier.focusRing()
+                            modifier = Modifier.buttonFocusRing()
                         ) {
                             Text(stringResource(R.string.settings_sessions_revoke_others_button))
                         }
@@ -202,7 +202,7 @@ fun SessionsScreen(
                         pendingRevoke = null
                         viewModel.revoke(session)
                     },
-                    modifier = Modifier.focusRing()
+                    modifier = Modifier.buttonFocusRing()
                 ) {
                     Text(
                         stringResource(
@@ -218,7 +218,7 @@ fun SessionsScreen(
             dismissButton = {
                 TextButton(
                     onClick = { pendingRevoke = null },
-                    modifier = Modifier.focusRing()
+                    modifier = Modifier.buttonFocusRing()
                 ) {
                     Text(stringResource(R.string.settings_cancel))
                 }
@@ -247,7 +247,7 @@ fun SessionsScreen(
                         confirmRevokeOthers = false
                         viewModel.revokeOthers()
                     },
-                    modifier = Modifier.focusRing()
+                    modifier = Modifier.buttonFocusRing()
                 ) {
                     Text(stringResource(R.string.settings_sessions_revoke_others_button))
                 }
@@ -255,7 +255,7 @@ fun SessionsScreen(
             dismissButton = {
                 TextButton(
                     onClick = { confirmRevokeOthers = false },
-                    modifier = Modifier.focusRing()
+                    modifier = Modifier.buttonFocusRing()
                 ) {
                     Text(stringResource(R.string.settings_cancel))
                 }
@@ -405,7 +405,7 @@ private fun SessionRow(
                 ),
                 modifier = Modifier
                     .semantics { actionLabel?.let { contentDescription = it } }
-                    .focusRing()
+                    .buttonFocusRing()
             ) {
                 Text(
                     stringResource(

@@ -411,7 +411,7 @@ Posts reminder notifications to a user-configured ntfy topic.
 - **Failure impact** — degraded-feature. A reminder push is missed; the reminder is not marked sent for that channel, so the next run retries it. notification_health (#422) surfaces the failure rate.
 - **Timeout** — 15s. clientFor(cfg) — the shared webhook delivery client (15s). No dedicated ntfy timeout.
 - **Retry budget** — No in-call retry. A failed send records a NotificationDelivery row with status 'failed'; the reminder stays due for that channel and the next scheduled run retries. (reminder, channel) keying de-duplicates so a retry cannot double-send a reminder that actually landed.
-- **SSRF** — guarded-when-enabled. postNotificationJSON uses clientFor(cfg); the SafeDialContext guard applies when WEBHOOK_BLOCK_PRIVATE_URLS is set. URLs are validated as http(s) at save time (normalizeNotificationURL); ErrNotificationPrivateAddress is stored in the delivery row on a blocked address.
+- **SSRF** — guarded-when-enabled. postNotificationJSON uses clientFor(cfg); the SafeDialContext guard applies when WEBHOOK_BLOCK_PRIVATE_URLS is set. Redirects are never followed (http.ErrUseLastResponse), so the ntfy bearer token is never replayed to another host or port; a 3xx is a failed delivery telling the user to check the server URL. URLs are validated as http(s) at save time (normalizeNotificationURL); ErrNotificationPrivateAddress is stored in the delivery row on a blocked address.
 - **Source** — `backend/services/notification_service.go`
 - **Failure behavior verified by** — #465 (INT-02); notification_service_test.go; notification_health_test.go.
 
@@ -438,7 +438,7 @@ Posts reminder notifications to a user-configured Gotify server (X-Gotify-Key ap
 - **Failure impact** — degraded-feature. A reminder push is missed; the reminder is not marked sent for that channel, so the next run retries it. notification_health (#422) surfaces the failure rate.
 - **Timeout** — 15s. clientFor(cfg) — the shared webhook delivery client (15s). No dedicated ntfy timeout.
 - **Retry budget** — No in-call retry. A failed send records a NotificationDelivery row with status 'failed'; the reminder stays due for that channel and the next scheduled run retries. (reminder, channel) keying de-duplicates so a retry cannot double-send a reminder that actually landed.
-- **SSRF** — guarded-when-enabled. sendGotifyMessage → postNotificationJSON → clientFor(cfg); SafeDialContext guard applies when WEBHOOK_BLOCK_PRIVATE_URLS is set. The app token is decrypted from NotificationConfig at send time.
+- **SSRF** — guarded-when-enabled. sendGotifyMessage → postNotificationJSON → clientFor(cfg); SafeDialContext guard applies when WEBHOOK_BLOCK_PRIVATE_URLS is set. Redirects are never followed (http.ErrUseLastResponse), so the X-Gotify-Key token is never replayed to another host or port; a 3xx is a failed delivery telling the user to check the server URL. The app token is decrypted from NotificationConfig at send time.
 - **Source** — `backend/services/notification_service.go`
 - **Failure behavior verified by** — #465 (INT-02); notification_service_test.go.
 
@@ -465,7 +465,7 @@ Delivers reminder notifications to browser push endpoints (RFC 8291/8292) for re
 - **Failure impact** — degraded-feature. A push is missed; the reminder stays due for the channel and retries next run. A dead subscription is pruned so it stops failing.
 - **Timeout** — 15s. webpush.Options.HTTPClient = clientFor(cfg) (15s). RecordSize is clamped to webpush.MaxRecordSize.
 - **Retry budget** — No in-call retry. Failed send → 'failed' delivery row, reminder stays due, next run retries. A 404/410 from the push service permanently removes the PushSubscription row (it will never work again) — the one place a notification channel self-heals by dropping state.
-- **SSRF** — guarded-when-enabled. clientFor(cfg); SafeDialContext guard applies when WEBHOOK_BLOCK_PRIVATE_URLS is set. The endpoint URL comes from the browser's PushManager, not user text input, but is still an arbitrary URL so the guard matters.
+- **SSRF** — guarded-when-enabled. clientFor(cfg); SafeDialContext guard applies when WEBHOOK_BLOCK_PRIVATE_URLS is set. Redirects are never followed (http.ErrUseLastResponse). The endpoint URL comes from the browser's PushManager, not user text input, but is still an arbitrary URL so the guard matters.
 - **Source** — `backend/services/notification_service.go`
 - **Failure behavior verified by** — #465 (INT-02); notification_service_test.go; push_subscription_test.go.
 

@@ -13,6 +13,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 func CreateReminder(c *gin.Context) {
@@ -41,16 +42,28 @@ func CreateReminder(c *gin.Context) {
 		return
 	}
 
-	// Get the validated reminder from context (already bound by ValidateJSONMiddleware)
-	reminder, err := middleware.GetValidated[models.Reminder](c)
+	// Get the validated reminder input from context (already bound by
+	// ValidateJSONMiddleware). Only the six client-writable fields are bound;
+	// lifecycle links, delivery/completion state, revision, ID, timestamps and
+	// the nested contact association are server-managed (issue #4064).
+	input, err := middleware.GetValidated[models.ReminderInput](c)
 	if err != nil {
 		apperrors.AbortWithError(c, err)
 		return
 	}
 
-	// Assign the ContactID to the reminder to link it to the contact
-	reminder.ContactID = &contact.ID
-	reminder.UserID = userID
+	// Build a fresh row from the allowlisted input. The path contact and
+	// session user always win, and contact_id on create is ignored in favour
+	// of the path (still required by validation).
+	reminder := models.Reminder{
+		UserID:                userID,
+		Message:               input.Message,
+		ByMail:                input.ByMail,
+		RemindAt:              input.RemindAt,
+		Recurrence:            input.Recurrence,
+		ReoccurFromCompletion: input.ReoccurFromCompletion,
+		ContactID:             &contact.ID,
+	}
 
 	// Set hours, minutes, seconds to 0 to ensure reminders are found when comparing for "until date".
 	// RemindAt is day-granular in intent: a reminder "for 14 March" has no
@@ -62,8 +75,9 @@ func CreateReminder(c *gin.Context) {
 		reminder.RemindAt.Month(),
 		reminder.RemindAt.Day(), 0, 0, 0, 0, reminder.RemindAt.Location())
 
-	// Save the new reminder to the database
-	if err := db.Create(&reminder).Error; err != nil {
+	// Save the new reminder to the database. Omit associations as defence in
+	// depth: a reminder write must never create or update a contact row.
+	if err := db.Omit(clause.Associations).Create(&reminder).Error; err != nil {
 		logger.FromContext(c).Error().Err(err).Msg("Error saving reminder to database")
 		apperrors.AbortWithError(c, apperrors.ErrDatabase("Failed to save reminder").WithError(err))
 		return
@@ -128,23 +142,25 @@ func UpdateReminder(c *gin.Context) {
 		return
 	}
 
-	// Get the validated reminder from context (already bound by ValidateJSONMiddleware)
-	updatedReminder, err := middleware.GetValidated[models.Reminder](c)
+	// Get the validated reminder input from context (already bound by
+	// ValidateJSONMiddleware). Only the six client-writable fields are bound
+	// (issue #4064).
+	input, err := middleware.GetValidated[models.ReminderInput](c)
 	if err != nil {
 		apperrors.AbortWithError(c, err)
 		return
 	}
 
 	// Updateable fields
-	reminder.Message = updatedReminder.Message
-	reminder.ByMail = updatedReminder.ByMail
-	reminder.RemindAt = time.Date(updatedReminder.RemindAt.Year(),
-		updatedReminder.RemindAt.Month(),
-		updatedReminder.RemindAt.Day(), 0, 0, 0, 0,
-		updatedReminder.RemindAt.Location())
-	reminder.Recurrence = updatedReminder.Recurrence
-	reminder.ReoccurFromCompletion = updatedReminder.ReoccurFromCompletion
-	reminder.ContactID = updatedReminder.ContactID
+	reminder.Message = input.Message
+	reminder.ByMail = input.ByMail
+	reminder.RemindAt = time.Date(input.RemindAt.Year(),
+		input.RemindAt.Month(),
+		input.RemindAt.Day(), 0, 0, 0, 0,
+		input.RemindAt.Location())
+	reminder.Recurrence = input.Recurrence
+	reminder.ReoccurFromCompletion = input.ReoccurFromCompletion
+	reminder.ContactID = input.ContactID
 
 	if reminder.ContactID != nil {
 		var contact models.Contact
@@ -158,7 +174,7 @@ func UpdateReminder(c *gin.Context) {
 		}
 	}
 
-	if err := db.Updates(&reminder).Error; err != nil {
+	if err := db.Omit(clause.Associations).Updates(&reminder).Error; err != nil {
 		if handleRevisionConflict(c, "Reminder", err) {
 			return
 		}
@@ -201,21 +217,30 @@ func DeleteReminder(c *gin.Context) {
 		return
 	}
 
-	if err := services.DeleteNotificationDeliveries(db, []uint{reminder.ID}); err != nil {
-		logger.FromContext(c).Error().Err(err).Uint("reminder_id", reminder.ID).Msg("Failed to clear notification deliveries for reminder")
-	}
-
-	if err := db.Delete(&reminder).Error; err != nil {
-		apperrors.AbortWithError(c, apperrors.ErrDatabase("Failed to delete reminder").WithError(err))
+	// Issue #4073: re-check the revision as the delete transaction's first
+	// statement, closing the window between the fast-path load/checkIfMatch
+	// above and the write.
+	if err := db.Transaction(func(tx *gorm.DB) error {
+		if err := services.CheckDeletePrecondition(tx, c.GetHeader("If-Match"), "Reminder", "reminders", reminder.ID, userID); err != nil {
+			return err
+		}
+		if err := services.DeleteNotificationDeliveries(tx, []uint{reminder.ID}); err != nil {
+			logger.FromContext(c).Error().Err(err).Uint("reminder_id", reminder.ID).Msg("Failed to clear notification deliveries for reminder")
+		}
+		if err := tx.Delete(&reminder).Error; err != nil {
+			return err
+		}
+		// Issue #177: a reminder deleted directly (rather than completed/skipped
+		// via CompleteReminder) still needs its linked ReachOutSuggestion
+		// dismissed — otherwise the suggestion stays pending forever with a
+		// reminder_id pointing at a now-nonexistent row.
+		if err := services.DismissReachOutSuggestionByReminderID(tx, userID, reminder.ID); err != nil {
+			logger.FromContext(c).Error().Err(err).Uint("reminder_id", reminder.ID).Msg("Failed to dismiss reach-out suggestion for reminder")
+		}
+		return nil
+	}); err != nil {
+		abortDeleteTransactionError(c, err, "Failed to delete reminder")
 		return
-	}
-
-	// Issue #177: a reminder deleted directly (rather than completed/skipped
-	// via CompleteReminder) still needs its linked ReachOutSuggestion
-	// dismissed — otherwise the suggestion stays pending forever with a
-	// reminder_id pointing at a now-nonexistent row.
-	if err := services.DismissReachOutSuggestionByReminderID(db, userID, reminder.ID); err != nil {
-		logger.FromContext(c).Error().Err(err).Uint("reminder_id", reminder.ID).Msg("Failed to dismiss reach-out suggestion for reminder")
 	}
 
 	c.JSON(http.StatusOK, gin.H{"message": "Reminder deleted"})
@@ -337,7 +362,8 @@ func CompleteReminder(c *gin.Context) {
 	reoccurFromCompletion := reminder.ReoccurFromCompletion == nil || *reminder.ReoccurFromCompletion
 	rescheduled := false
 	if reoccurFromCompletion && reminder.Recurrence != "once" {
-		reminder.RemindAt = services.CalculateNextReminderTime(reminder)
+		cfg := currentConfig(c)
+		reminder.RemindAt = services.CalculateNextReminderTime(reminder, cfg.GetReminderLocation())
 		// Reset completed and email_sent flags for recurring reminders
 		reminder.Completed = false
 		reminder.EmailSent = false

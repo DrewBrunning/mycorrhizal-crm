@@ -75,6 +75,7 @@ import com.mycorrhizal.crm.ui.components.ScreenTitle
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
 import com.mycorrhizal.crm.ui.components.WriteConflictDialog
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
+import com.mycorrhizal.crm.ui.components.buttonFocusRing
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 import com.mycorrhizal.crm.ui.components.showErrorSnackbar
@@ -172,7 +173,7 @@ private fun SectionHeading(text: String, action: (@Composable () -> Unit)? = nul
 
 @Composable
 private fun AddTextButton(label: String, tag: String, onClick: () -> Unit) {
-    TextButton(onClick = onClick, modifier = Modifier.testTag(tag).focusRing()) {
+    TextButton(onClick = onClick, modifier = Modifier.testTag(tag).buttonFocusRing()) {
         Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(18.dp))
         Text(label, modifier = Modifier.padding(start = 4.dp))
     }
@@ -269,7 +270,7 @@ private fun DeleteConfirmDialog(label: String, onConfirm: () -> Unit, onDismiss:
         title = { Text(stringResource(R.string.contact_section_delete_title)) },
         text = { Text(stringResource(R.string.contact_section_delete_confirm, label)) },
         confirmButton = {
-            TextButton(onClick = onConfirm, modifier = Modifier.focusRing()) {
+            TextButton(onClick = onConfirm, modifier = Modifier.buttonFocusRing()) {
                 Text(
                     stringResource(R.string.action_delete),
                     color = MaterialTheme.colorScheme.error
@@ -279,7 +280,7 @@ private fun DeleteConfirmDialog(label: String, onConfirm: () -> Unit, onDismiss:
         dismissButton = {
             TextButton(
                 onClick = onDismiss,
-                modifier = Modifier.focusRing()
+                modifier = Modifier.buttonFocusRing()
             ) { Text(stringResource(R.string.action_cancel)) }
         }
     )

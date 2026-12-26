@@ -49,9 +49,11 @@ import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.AccessibleIconButton
 import com.mycorrhizal.crm.ui.components.EmptyState
 import com.mycorrhizal.crm.ui.components.ErrorState
+import com.mycorrhizal.crm.ui.components.FocusRingPlacement
 import com.mycorrhizal.crm.ui.components.LoadingSkeleton
 import com.mycorrhizal.crm.ui.components.RefreshableContent
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
+import com.mycorrhizal.crm.ui.components.buttonFocusRing
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 import com.mycorrhizal.crm.ui.components.showErrorSnackbar
@@ -108,12 +110,14 @@ fun ContactSharesScreen(
                 Tab(
                     selected = state.selectedTab == SharesTab.INCOMING,
                     onClick = { viewModel.selectTab(SharesTab.INCOMING) },
-                    text = { Text(stringResource(R.string.shares_tab_incoming)) }
+                    text = { Text(stringResource(R.string.shares_tab_incoming)) },
+                    modifier = Modifier.focusRing(placement = FocusRingPlacement.Inside)
                 )
                 Tab(
                     selected = state.selectedTab == SharesTab.OUTGOING,
                     onClick = { viewModel.selectTab(SharesTab.OUTGOING) },
-                    text = { Text(stringResource(R.string.shares_tab_outgoing)) }
+                    text = { Text(stringResource(R.string.shares_tab_outgoing)) },
+                    modifier = Modifier.focusRing(placement = FocusRingPlacement.Inside)
                 )
             }
             Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
@@ -185,7 +189,7 @@ fun ContactSharesScreen(
                                             TextButton(
                                                 onClick = viewModel::loadMore,
                                                 enabled = !state.loadingMore,
-                                                modifier = Modifier.focusRing()
+                                                modifier = Modifier.buttonFocusRing()
                                             ) {
                                                 Text(stringResource(R.string.action_load_more))
                                             }
@@ -226,7 +230,7 @@ fun ContactSharesScreen(
                 TextButton(
                     onClick = { viewModel.confirmDecline() },
                     enabled = !state.declining,
-                    modifier = Modifier.testTag("decline-confirm").focusRing()
+                    modifier = Modifier.testTag("decline-confirm").buttonFocusRing()
                 ) {
                     Text(stringResource(R.string.shares_decline))
                 }
@@ -235,7 +239,7 @@ fun ContactSharesScreen(
                 TextButton(
                     onClick = { viewModel.cancelDecline() },
                     enabled = !state.declining,
-                    modifier = Modifier.focusRing()
+                    modifier = Modifier.buttonFocusRing()
                 ) {
                     Text(stringResource(R.string.action_cancel))
                 }
@@ -284,7 +288,7 @@ private fun StandingSharesBanner(onOpenSharedWithMe: (() -> Unit)?) {
             )
             TextButton(
                 onClick = onOpenSharedWithMe,
-                modifier = Modifier.testTag("review-pending-shares").focusRing()
+                modifier = Modifier.testTag("review-pending-shares").buttonFocusRing()
             ) {
                 Text(stringResource(R.string.shares_review))
             }
@@ -310,7 +314,7 @@ private fun StandingSharesLinks(
         onOpenSharedWithMe?.let { open ->
             TextButton(
                 onClick = open,
-                modifier = Modifier.testTag("open-shared-with-me").focusRing()
+                modifier = Modifier.testTag("open-shared-with-me").buttonFocusRing()
             ) {
                 Text(stringResource(R.string.shares_open_shared_with_me))
                 if (pending > 0) {
@@ -330,7 +334,7 @@ private fun StandingSharesLinks(
         onOpenSharedByMe?.let { open ->
             TextButton(
                 onClick = open,
-                modifier = Modifier.testTag("open-shared-by-me").focusRing()
+                modifier = Modifier.testTag("open-shared-by-me").buttonFocusRing()
             ) {
                 Text(stringResource(R.string.shares_open_shared_by_me))
             }
@@ -379,11 +383,11 @@ private fun ShareRow(
                 TextButton(
                     onClick = onAccept,
                     enabled = !accepting,
-                    modifier = Modifier.focusRing()
+                    modifier = Modifier.buttonFocusRing()
                 ) {
                     Text(stringResource(R.string.shares_accept))
                 }
-                TextButton(onClick = onDecline, modifier = Modifier.focusRing()) {
+                TextButton(onClick = onDecline, modifier = Modifier.buttonFocusRing()) {
                     Text(
                         stringResource(R.string.shares_decline),
                         color = MaterialTheme.colorScheme.error

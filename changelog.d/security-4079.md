@@ -1,0 +1,1 @@
+- **Notification redirects no longer forward stored credentials** ([#4079](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4079)): ntfy and Gotify redirects are treated as a failed delivery with a check-your-URL message, keeping tokens on the configured server.

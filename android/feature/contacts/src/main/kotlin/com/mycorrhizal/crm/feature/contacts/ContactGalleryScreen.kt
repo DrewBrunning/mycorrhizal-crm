@@ -74,8 +74,10 @@ import com.mycorrhizal.crm.ui.components.FabListBottomPadding
 import com.mycorrhizal.crm.ui.components.LoadingSkeleton
 import com.mycorrhizal.crm.ui.components.RefreshableContent
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
+import com.mycorrhizal.crm.ui.components.buttonFocusRing
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
+import com.mycorrhizal.crm.ui.components.menuItemFocusRing
 import com.mycorrhizal.crm.ui.components.showErrorSnackbar
 import com.mycorrhizal.crm.ui.theme.LocalBrandBarColors
 
@@ -267,13 +269,16 @@ fun ContactGalleryScreenContent(
                         onDelete(photo)
                         pendingDelete = null
                     },
-                    modifier = Modifier.focusRing()
+                    modifier = Modifier.buttonFocusRing()
                 ) {
                     Text(stringResource(R.string.action_delete))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { pendingDelete = null }, modifier = Modifier.focusRing()) {
+                TextButton(
+                    onClick = { pendingDelete = null },
+                    modifier = Modifier.buttonFocusRing()
+                ) {
                     Text(stringResource(R.string.action_cancel))
                 }
             }
@@ -500,7 +505,7 @@ private fun SensitivityDialog(
         dismissButton = {
             TextButton(
                 onClick = onDismiss,
-                modifier = Modifier.focusRing()
+                modifier = Modifier.buttonFocusRing()
             ) { Text(stringResource(R.string.action_cancel)) }
         }
     )
@@ -508,7 +513,11 @@ private fun SensitivityDialog(
 
 @Composable
 private fun PhotoMenuItem(@androidx.annotation.StringRes label: Int, onClick: () -> Unit) {
-    DropdownMenuItem(text = { Text(stringResource(label)) }, onClick = onClick)
+    DropdownMenuItem(
+        text = { Text(stringResource(label)) },
+        onClick = onClick,
+        modifier = Modifier.menuItemFocusRing()
+    )
 }
 
 /** Source label (for note/activity images) and a badge for non-normal sensitivity. */

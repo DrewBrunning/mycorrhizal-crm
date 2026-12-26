@@ -38,7 +38,7 @@ import com.mycorrhizal.crm.ui.components.AccessibleIconButton
 import com.mycorrhizal.crm.ui.components.ErrorState
 import com.mycorrhizal.crm.ui.components.LoadingSkeleton
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
-import com.mycorrhizal.crm.ui.components.focusRing
+import com.mycorrhizal.crm.ui.components.buttonFocusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 import com.mycorrhizal.crm.ui.components.showErrorSnackbar
 
@@ -134,7 +134,7 @@ fun StandingShareScreen(
                     OutlinedButton(
                         onClick = viewModel::share,
                         enabled = state.canShare,
-                        modifier = Modifier.fillMaxWidth().focusRing()
+                        modifier = Modifier.fillMaxWidth().buttonFocusRing()
                     ) {
                         Text(
                             stringResource(

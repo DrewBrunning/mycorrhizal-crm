@@ -17,7 +17,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mycorrhizal.crm.domain.repository.OfflineCacheArea
 import com.mycorrhizal.crm.domain.repository.OfflineCacheAreaStats
 import com.mycorrhizal.crm.ui.R
-import com.mycorrhizal.crm.ui.components.focusRing
+import com.mycorrhizal.crm.ui.components.buttonFocusRing
 import com.mycorrhizal.crm.ui.components.savedDataLastUpdated
 
 /**
@@ -365,7 +365,7 @@ fun AboutSettingsContent(
                         )
                     )
                 },
-                modifier = Modifier.fillMaxWidth().focusRing()
+                modifier = Modifier.fillMaxWidth().buttonFocusRing()
             ) {
                 Text(label)
             }

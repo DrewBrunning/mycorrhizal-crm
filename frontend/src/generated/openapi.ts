@@ -890,10 +890,16 @@ export type ContactMergeFieldConflict = {
   loser_value: string;
 };
 
+export type ContactMergeNotCarried = {
+  field: string;
+  value: string;
+};
+
 export type ContactMergePreviewResponse = {
   association_counts: ContactMergeAssociationCounts;
   keep_id: number;
   merge_id: number;
+  not_carried: ContactMergeNotCarried[];
   resolution: ContactMergeResolution;
 };
 
@@ -3176,23 +3182,12 @@ export type ReminderCompletion = {
 };
 
 export type ReminderInput = {
-  CreatedAt?: string;
-  DeletedAt?: string | null;
-  ID?: number;
-  UpdatedAt?: string;
   by_mail?: boolean | null;
-  completed?: boolean;
-  contact?: ContactFlat;
   contact_id: number | null;
-  email_sent?: boolean;
-  last_sent?: string | null;
-  life_event_id?: string;
   message: string;
-  occasion_obligation_id?: string;
   recurrence: 'once' | 'weekly' | 'monthly' | 'quarterly' | 'six-months' | 'yearly';
   remind_at: string;
   reoccur_from_completion?: boolean | null;
-  revision?: number;
 };
 
 export type ResolvedFieldVisibility = {
@@ -3842,7 +3837,7 @@ export type WebhookDeliveryResponse = {
 };
 
 export type WebhookInput = {
-  events: ('contact.created' | 'contact.updated' | 'contact.deleted' | 'contact.restored' | 'note.created' | 'note.updated' | 'note.deleted' | 'activity.created' | 'activity.updated' | 'activity.deleted' | 'reminder.triggered' | 'birthday.occurred')[];
+  events: ('contact.created' | 'contact.updated' | 'contact.deleted' | 'contact.restored' | 'note.created' | 'note.updated' | 'note.deleted' | 'activity.created' | 'activity.updated' | 'activity.deleted' | 'reminder.triggered' | 'birthday.occurred' | 'reach_out_suggested' | 'db.integrity_check_failed' | 'db.restore_drill_failed' | 'alert.raised' | 'alert.cleared')[];
   include_sensitive?: boolean | null;
   is_active?: boolean;
   name: string;

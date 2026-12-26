@@ -102,6 +102,7 @@ import com.mycorrhizal.crm.ui.components.ScreenTitle
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
 import com.mycorrhizal.crm.ui.components.WriteConflictDialog
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
+import com.mycorrhizal.crm.ui.components.buttonFocusRing
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.humanizeToken
 import com.mycorrhizal.crm.ui.components.lifeEventTypeLabel
@@ -372,13 +373,16 @@ internal fun EntityListScaffold(
                         onDelete(id)
                         pendingDeleteId = null
                     },
-                    modifier = Modifier.focusRing()
+                    modifier = Modifier.buttonFocusRing()
                 ) {
                     Text(stringResource(R.string.action_delete))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { pendingDeleteId = null }, modifier = Modifier.focusRing()) {
+                TextButton(
+                    onClick = { pendingDeleteId = null },
+                    modifier = Modifier.buttonFocusRing()
+                ) {
                     Text(stringResource(R.string.action_cancel))
                 }
             }
@@ -734,7 +738,7 @@ internal fun LifeEventForm(
             contactSearchResults.forEach { contact ->
                 TextButton(
                     onClick = { onAddRelated(contact) },
-                    modifier = Modifier.fillMaxWidth().focusRing()
+                    modifier = Modifier.fillMaxWidth().buttonFocusRing()
                 ) {
                     Text(contact.displayName, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
@@ -1499,7 +1503,8 @@ internal fun KeySuggestions(suggestions: List<String>, onPick: (String) -> Unit)
                 val label = stringResource(preferenceKeyLabelRes(suggestion))
                 SuggestionChip(
                     onClick = { onPick(suggestion) },
-                    label = { Text(label) }
+                    label = { Text(label) },
+                    modifier = Modifier.focusRing()
                 )
             }
         }
@@ -1866,11 +1871,11 @@ private fun ClothingSizesPanel(
                         )
                         TextButton(
                             onClick = { onEditConfirm(item, editKey, editValue) },
-                            modifier = Modifier.focusRing()
+                            modifier = Modifier.buttonFocusRing()
                         ) { Text(stringResource(R.string.action_save)) }
                         TextButton(
                             onClick = onEditCancel,
-                            modifier = Modifier.focusRing()
+                            modifier = Modifier.buttonFocusRing()
                         ) { Text(stringResource(R.string.action_cancel)) }
                     }
                 }
@@ -1891,7 +1896,7 @@ private fun ClothingSizesPanel(
                     )
                     TextButton(
                         onClick = { onStartEdit(item) },
-                        modifier = Modifier.focusRing()
+                        modifier = Modifier.buttonFocusRing()
                     ) { Text(stringResource(R.string.action_edit)) }
                     IconButton(
                         onClick = { onDelete(item.id) },
@@ -1922,7 +1927,7 @@ private fun ClothingSizesPanel(
                 PreferenceCategory.CLOTHING_TYPE_SUGGESTIONS.take(4).forEach { suggestion ->
                     TextButton(
                         onClick = { onNewKeyChange(suggestion) },
-                        modifier = Modifier.focusRing()
+                        modifier = Modifier.buttonFocusRing()
                     ) {
                         Text(stringResource(preferenceKeyLabelRes(suggestion)))
                     }
@@ -1943,7 +1948,7 @@ private fun ClothingSizesPanel(
             TextButton(
                 onClick = { onAdd(newKey, newValue) },
                 enabled = newValue.isNotBlank(),
-                modifier = Modifier.focusRing()
+                modifier = Modifier.buttonFocusRing()
             ) {
                 Text(stringResource(R.string.preferences_clothing_add))
             }
@@ -1978,7 +1983,7 @@ internal fun GiftPreferencesPanel(
             )
             TextButton(
                 onClick = onAdd,
-                modifier = Modifier.focusRing()
+                modifier = Modifier.buttonFocusRing()
             ) { Text(stringResource(R.string.preferences_new)) }
         }
         if (items.isEmpty()) {
@@ -2094,7 +2099,7 @@ internal fun AgendaDialog(
             TextButton(
                 onClick = { onConfirm(content, normalizedUrl) },
                 enabled = content.isNotBlank() && urlValid,
-                modifier = Modifier.focusRing()
+                modifier = Modifier.buttonFocusRing()
             ) {
                 Text(
                     stringResource(if (isEditing) R.string.action_save else R.string.action_create)
@@ -2104,7 +2109,7 @@ internal fun AgendaDialog(
         dismissButton = {
             TextButton(
                 onClick = requestDismiss,
-                modifier = Modifier.focusRing()
+                modifier = Modifier.buttonFocusRing()
             ) { Text(stringResource(R.string.action_cancel)) }
         }
     )

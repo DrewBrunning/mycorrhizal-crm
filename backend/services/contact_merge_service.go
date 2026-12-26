@@ -105,6 +105,11 @@ func ComputeContactMergeResolution(keeper, loser *models.Contact) *models.Contac
 	res.OtherOnlineServices, addedOther = unionOnlineServices(keeper.Card.OtherOnlineServices, loser.Card.OtherOnlineServices, usedIDs)
 	res.AddedOnlineServices = append(addedSocial, addedOther...)
 	res.Circles = unionCircles(keeper.Circles, loser.Circles)
+	// Card-only members use the shared merge function; running it on a copy
+	// here makes the preview and commit compute the same not_carried list and
+	// never mutates either contact during preview.
+	previewKeeper := *keeper
+	res.NotCarried = MergeCardOnlyMembers(&previewKeeper, loser)
 	return res
 }
 
@@ -374,22 +379,29 @@ func projectIMPPs(rows []contactmodel.OnlineService) []models.ContactIMPP {
 	return out
 }
 
-// unionAddresses dedups on every field lowercased+trimmed -- a postal
+// unionAddresses dedups on every postal field lowercased+trimmed -- a postal
 // address has no single "value" to normalize on; its identity is the whole
 // tuple. The T79 sub-street fields (PO box / apartment / floor) are part of
 // that tuple: two addresses that differ only in apartment are genuinely
 // different, and since T79 gave the flat struct a slot for them, collapsing
 // them here would be real data loss the projection can now prevent.
+//
+// Coordinates and Sensitivity are metadata rather than part of the identity.
+// When duplicate entries collapse, the stricter sensitivity wins
+// (normal < private < secret) so a merge never downgrades a secret address,
+// and a non-empty coordinate fills an empty keeper coordinate; when both
+// carry coordinates the keeper's (first) entry's coordinate wins (issue #4076).
 func unionAddresses(a, b []models.ContactAddress) []models.ContactAddress {
-	seen := map[string]bool{}
+	seen := map[string]int{}
 	var out []models.ContactAddress
 	norm := func(s string) string { return strings.ToLower(strings.TrimSpace(s)) }
 	add := func(addr models.ContactAddress) {
 		key := strings.Join([]string{norm(addr.Type), norm(addr.Street), norm(addr.POBox), norm(addr.Apartment), norm(addr.Floor), norm(addr.City), norm(addr.Region), norm(addr.Postal), norm(addr.Country)}, "|")
-		if seen[key] {
+		if idx, ok := seen[key]; ok {
+			out[idx] = mergeDuplicateAddressMetadata(out[idx], addr)
 			return
 		}
-		seen[key] = true
+		seen[key] = len(out)
 		out = append(out, addr)
 	}
 	for _, addr := range a {
@@ -399,6 +411,34 @@ func unionAddresses(a, b []models.ContactAddress) []models.ContactAddress {
 		add(addr)
 	}
 	return out
+}
+
+// mergeDuplicateAddressMetadata combines the map metadata of two equal
+// addresses during a merge. kept is the earlier (keeper-side) entry: it keeps
+// its coordinates unless it has none, while the more protective sensitivity
+// wins from either side.
+func mergeDuplicateAddressMetadata(kept, incoming models.ContactAddress) models.ContactAddress {
+	if kept.Coordinates == "" && incoming.Coordinates != "" {
+		kept.Coordinates = incoming.Coordinates
+	}
+	if addressSensitivityRank(incoming.Sensitivity) > addressSensitivityRank(kept.Sensitivity) {
+		kept.Sensitivity = incoming.Sensitivity
+	}
+	return kept
+}
+
+// addressSensitivityRank orders the address sensitivity tiers: normal (and
+// empty, which means normal) < private < secret. Unknown tokens rank as normal
+// so they can never outrank a real classification.
+func addressSensitivityRank(s string) int {
+	switch s {
+	case models.RelationshipSensitivitySecret:
+		return 2
+	case models.RelationshipSensitivityPrivate:
+		return 1
+	default:
+		return 0
+	}
 }
 
 // unionCircles unions with case-insensitive dedup, keeping the keeper's
@@ -1335,6 +1375,12 @@ func BuildContactMergeNoteContent(
 			labels = append(labels, formatOnlineServiceForMergeNote(row))
 		}
 		fmt.Fprintf(&b, "\nAdded from the merged contact: %s\n", strings.Join(labels, ", "))
+	}
+	if len(res.NotCarried) > 0 {
+		b.WriteString("\nNot carried over from the merged contact (kept this record's conflicting value):\n")
+		for _, item := range res.NotCarried {
+			fmt.Fprintf(&b, "- %s: %q\n", item.Field, item.Value)
+		}
 	}
 
 	b.WriteString("\nRe-pointed: ")

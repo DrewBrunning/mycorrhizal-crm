@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
@@ -61,7 +60,10 @@ import androidx.compose.ui.unit.dp
 import com.mycorrhizal.crm.ui.avatar.InitialsAvatar
 import com.mycorrhizal.crm.ui.avatar.avatarPaletteIndex
 import com.mycorrhizal.crm.ui.components.AppCard
+import com.mycorrhizal.crm.ui.components.FocusRingControl
+import com.mycorrhizal.crm.ui.components.FocusRingPlacement
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
+import com.mycorrhizal.crm.ui.components.buttonFocusRing
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.theme.LocalWarningColors
 import com.mycorrhizal.crm.ui.theme.MycorrhizalTheme
@@ -140,15 +142,15 @@ private fun ButtonsSection() {
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Button(onClick = {}, modifier = Modifier.focusRing()) { Text("Filled") }
-            FilledTonalButton(onClick = {}, modifier = Modifier.focusRing()) { Text("Tonal") }
-            ElevatedButton(onClick = {}) { Text("Elevated") }
-            OutlinedButton(onClick = {}, modifier = Modifier.focusRing()) { Text("Outlined") }
-            TextButton(onClick = {}, modifier = Modifier.focusRing()) { Text("Text") }
+            Button(onClick = {}, modifier = Modifier.buttonFocusRing()) { Text("Filled") }
+            FilledTonalButton(onClick = {}, modifier = Modifier.buttonFocusRing()) { Text("Tonal") }
+            ElevatedButton(onClick = {}, modifier = Modifier.buttonFocusRing()) { Text("Elevated") }
+            OutlinedButton(onClick = {}, modifier = Modifier.buttonFocusRing()) { Text("Outlined") }
+            TextButton(onClick = {}, modifier = Modifier.buttonFocusRing()) { Text("Text") }
             Button(
                 onClick = {},
                 enabled = false,
-                modifier = Modifier.focusRing()
+                modifier = Modifier.buttonFocusRing()
             ) { Text("Disabled") }
         }
     }
@@ -184,39 +186,43 @@ private fun FormsSection() {
             Checkbox(
                 checked = true,
                 onCheckedChange = {},
-                modifier = Modifier.semantics { contentDescription = "Checked sample" }.focusRing()
+                modifier = Modifier.semantics { contentDescription = "Checked sample" }.focusRing(
+                    FocusRingControl.CHECKBOX
+                )
             )
             Checkbox(
                 checked = false,
                 onCheckedChange = {},
-                modifier = Modifier.semantics { contentDescription = "Unchecked sample" }.focusRing()
+                modifier = Modifier.semantics { contentDescription = "Unchecked sample" }.focusRing(
+                    FocusRingControl.CHECKBOX
+                )
             )
             RadioButton(
                 selected = true,
                 onClick = {},
                 modifier = Modifier.semantics { contentDescription = "Selected radio sample" }.focusRing(
-                    shape = CircleShape
+                    FocusRingControl.RADIO_BUTTON
                 )
             )
             RadioButton(
                 selected = false,
                 onClick = {},
                 modifier = Modifier.semantics { contentDescription = "Unselected radio sample" }.focusRing(
-                    shape = CircleShape
+                    FocusRingControl.RADIO_BUTTON
                 )
             )
             Switch(
                 checked = true,
                 onCheckedChange = {},
                 modifier = Modifier.semantics { contentDescription = "Switch on sample" }.focusRing(
-                    shape = CircleShape
+                    FocusRingControl.SWITCH
                 )
             )
             Switch(
                 checked = false,
                 onCheckedChange = {},
                 modifier = Modifier.semantics { contentDescription = "Switch off sample" }.focusRing(
-                    shape = CircleShape
+                    FocusRingControl.SWITCH
                 )
             )
         }
@@ -224,7 +230,7 @@ private fun FormsSection() {
         Slider(
             value = slider,
             onValueChange = { slider = it },
-            modifier = Modifier.semantics { contentDescription = "Slider sample" }
+            modifier = Modifier.semantics { contentDescription = "Slider sample" }.focusRing()
         )
     }
 }
@@ -317,7 +323,12 @@ private fun NavigationSection() {
         var tab by remember { mutableIntStateOf(0) }
         PrimaryTabRow(selectedTabIndex = tab) {
             listOf("Overview", "Notes", "Activities").forEachIndexed { i, label ->
-                Tab(selected = tab == i, onClick = { tab = i }, text = { Text(label) })
+                Tab(
+                    selected = tab == i,
+                    onClick = { tab = i },
+                    text = { Text(label) },
+                    modifier = Modifier.focusRing(placement = FocusRingPlacement.Inside)
+                )
             }
         }
         NavigationBar {
@@ -325,19 +336,22 @@ private fun NavigationSection() {
                 selected = true,
                 onClick = {},
                 icon = { Icon(Icons.Filled.Home, contentDescription = null) },
-                label = { Text("Home") }
+                label = { Text("Home") },
+                modifier = Modifier.focusRing(placement = FocusRingPlacement.Inside)
             )
             NavigationBarItem(
                 selected = false,
                 onClick = {},
                 icon = { Icon(Icons.Filled.Person, contentDescription = null) },
-                label = { Text("Contacts") }
+                label = { Text("Contacts") },
+                modifier = Modifier.focusRing(placement = FocusRingPlacement.Inside)
             )
             NavigationBarItem(
                 selected = false,
                 onClick = {},
                 icon = { Icon(Icons.Filled.Favorite, contentDescription = null) },
-                label = { Text("Favourites") }
+                label = { Text("Favourites") },
+                modifier = Modifier.focusRing(placement = FocusRingPlacement.Inside)
             )
         }
     }
@@ -360,8 +374,8 @@ private fun FeedbackSection() {
                     style = MaterialTheme.typography.bodyMedium
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TextButton(onClick = {}, modifier = Modifier.focusRing()) { Text("Cancel") }
-                    Button(onClick = {}, modifier = Modifier.focusRing()) { Text("Delete") }
+                    TextButton(onClick = {}, modifier = Modifier.buttonFocusRing()) { Text("Cancel") }
+                    Button(onClick = {}, modifier = Modifier.buttonFocusRing()) { Text("Delete") }
                 }
             }
         }
@@ -371,7 +385,7 @@ private fun FeedbackSection() {
                 // TextButton would use primary, which is unreadable on the inverse surface.
                 TextButton(
                     onClick = {},
-                    modifier = Modifier.focusRing(),
+                    modifier = Modifier.buttonFocusRing(),
                     colors = ButtonDefaults.textButtonColors(
                         contentColor = SnackbarDefaults.actionColor
                     )

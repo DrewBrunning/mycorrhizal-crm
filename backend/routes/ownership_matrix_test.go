@@ -1373,6 +1373,7 @@ var ownBodyFieldExemptions = func() map[string]string {
 	)
 	add("reminder contact link: on create the handler overwrites it from the owned contact in the path; on update it loads the contact with user_id scoping before saving (controllers/reminder_controller.go). Derived/validated, so no separate probe.",
 		"Reminder.ContactID",
+		"ReminderInput.ContactID",
 	)
 	add("import service resolves every id against the caller's own circles/tags/field definitions; an unknown or foreign id is a 400 and no foreign row is written.",
 		"ImportConfirmRequest.AssignCircleIDs",

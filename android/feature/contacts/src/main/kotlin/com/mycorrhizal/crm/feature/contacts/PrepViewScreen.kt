@@ -62,6 +62,7 @@ import com.mycorrhizal.crm.ui.components.FocusRingPlacement
 import com.mycorrhizal.crm.ui.components.LoadingSkeleton
 import com.mycorrhizal.crm.ui.components.RefreshableContent
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
+import com.mycorrhizal.crm.ui.components.buttonFocusRing
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.humanizeToken
 import com.mycorrhizal.crm.ui.components.lifeEventTypeLabel
@@ -163,7 +164,7 @@ private fun PrepErrorState(message: String, onRetry: () -> Unit) {
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        Button(onClick = onRetry, modifier = Modifier.padding(top = 16.dp).focusRing()) {
+        Button(onClick = onRetry, modifier = Modifier.padding(top = 16.dp).buttonFocusRing()) {
             Text(stringResource(R.string.action_retry))
         }
     }

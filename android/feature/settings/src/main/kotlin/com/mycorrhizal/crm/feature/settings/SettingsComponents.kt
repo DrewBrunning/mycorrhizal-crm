@@ -53,7 +53,9 @@ import com.mycorrhizal.crm.ui.components.AccessibleIconButton
 import com.mycorrhizal.crm.ui.components.FocusRingPlacement
 import com.mycorrhizal.crm.ui.components.ScreenTitle
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
+import com.mycorrhizal.crm.ui.components.buttonFocusRing
 import com.mycorrhizal.crm.ui.components.focusRing
+import com.mycorrhizal.crm.ui.components.menuItemFocusRing
 
 /* Issue #1759: the building blocks shared by the Settings root and its grouped sub-screens, so a
  * row, a section heading and a sub-screen frame look and behave the same everywhere.
@@ -301,7 +303,7 @@ internal fun SettingsSaveButton(
                     } else if (!canSave) {
                         stateDescription = disabledHint
                     }
-                }.focusRing()
+                }.buttonFocusRing()
         ) {
             if (isSaving) {
                 CircularProgressIndicator(
@@ -338,7 +340,7 @@ internal fun SettingsDropdown(
         Box {
             OutlinedButton(
                 onClick = { expanded = true },
-                modifier = Modifier.fillMaxWidth().focusRing()
+                modifier = Modifier.fillMaxWidth().buttonFocusRing()
             ) {
                 Text(
                     text = if (value.isEmpty()) {
@@ -362,7 +364,8 @@ internal fun SettingsDropdown(
                         onClick = {
                             expanded = false
                             onSelect(option)
-                        }
+                        },
+                        modifier = Modifier.menuItemFocusRing()
                     )
                 }
             }

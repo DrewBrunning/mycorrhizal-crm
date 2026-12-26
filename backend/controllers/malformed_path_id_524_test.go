@@ -51,7 +51,7 @@ func TestMalformedPathID_Returns400NotServerError(t *testing.T) {
 	router.DELETE("/notes/:id", DeleteNote)
 
 	router.GET("/reminders/:id", GetReminder)
-	router.PUT("/reminders/:id", withValidated(func() any { return &models.Reminder{} }), UpdateReminder)
+	router.PUT("/reminders/:id", withValidated(func() any { return &models.ReminderInput{} }), UpdateReminder)
 	router.DELETE("/reminders/:id", DeleteReminder)
 	router.POST("/reminders/:id/complete", CompleteReminder)
 	router.DELETE("/reminder-completions/:id", DeleteCompletion)

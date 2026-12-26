@@ -72,10 +72,15 @@ func DefaultBodySizeLimitMiddleware() gin.HandlerFunc {
 	}
 }
 
-// isLargeBodyRoute covers dynamic upload paths (activity image uploads) that
-// cannot be listed as exact paths. A new entry must also register its own
-// explicit per-route BodySizeLimitMiddleware, exactly like the exact-path
-// allowlist above.
+// isLargeBodyRoute covers dynamic upload paths that cannot be listed as exact
+// paths: activity/note/contact image uploads and contact attachment uploads
+// (issue #4099, whose 25 MB file cap + 1 MB multipart overhead would otherwise
+// be unreachable under the engine-wide 10 MB default). A new entry must also
+// register its own explicit per-route BodySizeLimitMiddleware, exactly like
+// the exact-path allowlist above.
 func isLargeBodyRoute(path string) bool {
+	if strings.HasPrefix(path, "/api/v1/contacts/") && strings.HasSuffix(path, "/attachments") {
+		return true
+	}
 	return (strings.HasPrefix(path, "/api/v1/activities/") || strings.HasPrefix(path, "/api/v1/notes/") || strings.HasPrefix(path, "/api/v1/contacts/")) && strings.HasSuffix(path, "/images")
 }

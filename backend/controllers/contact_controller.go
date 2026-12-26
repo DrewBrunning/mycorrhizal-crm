@@ -878,8 +878,8 @@ func DeleteContact(c *gin.Context) {
 	// transaction (ADR 0037). Photo and attachment files are deliberately NOT
 	// removed here: they stay on disk until the contact is purged (from the
 	// trash, or by the scheduled purge), so a restore finds them.
-	if err := services.DeleteContact(db, contact, userID, clock.FromContext(c).Now()); err != nil {
-		apperrors.AbortWithError(c, apperrors.ErrDatabase("Failed to delete contact and associated data").WithError(err))
+	if err := services.DeleteContact(db, contact, userID, clock.FromContext(c).Now(), c.GetHeader("If-Match")); err != nil {
+		abortDeleteTransactionError(c, err, "Failed to delete contact and associated data")
 		return
 	}
 

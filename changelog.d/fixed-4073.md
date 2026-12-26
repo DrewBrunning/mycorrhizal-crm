@@ -1,0 +1,1 @@
+- **Conditional deletes reject concurrent edits** ([#4073](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4073)): a delete with an outdated `If-Match` now returns 412 instead of removing the newer update, and a delete whose target vanished concurrently returns 404.

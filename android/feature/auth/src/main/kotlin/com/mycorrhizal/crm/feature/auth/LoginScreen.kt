@@ -85,8 +85,10 @@ import com.mycorrhizal.crm.ui.components.AccessibleIconButton
 import com.mycorrhizal.crm.ui.components.AutofillOutlinedTextField
 import com.mycorrhizal.crm.ui.components.BiometricActionIcons
 import com.mycorrhizal.crm.ui.components.BrandLogo
+import com.mycorrhizal.crm.ui.components.FocusRingPlacement
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
+import com.mycorrhizal.crm.ui.components.buttonFocusRing
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 import com.mycorrhizal.crm.ui.components.showErrorSnackbar
@@ -264,11 +266,14 @@ fun LoginScreenContent(
                         forgetCandidate = null
                         onForgetServer(server.id)
                     },
-                    modifier = Modifier.focusRing()
+                    modifier = Modifier.buttonFocusRing()
                 ) { Text(stringResource(R.string.login_forget_server_confirm)) }
             },
             dismissButton = {
-                TextButton(onClick = { forgetCandidate = null }, modifier = Modifier.focusRing()) {
+                TextButton(
+                    onClick = { forgetCandidate = null },
+                    modifier = Modifier.buttonFocusRing()
+                ) {
                     Text(stringResource(R.string.action_cancel))
                 }
             }
@@ -388,16 +393,23 @@ fun LoginScreenContent(
                             }
                         )
 
+                        val passwordShape = SegmentedButtonDefaults.itemShape(index = 0, count = 2)
+                        val tokenShape = SegmentedButtonDefaults.itemShape(index = 1, count = 2)
                         SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
                             SegmentedButton(
                                 selected = uiState.mode == LoginMode.PASSWORD,
                                 onClick = { onModeChange(LoginMode.PASSWORD) },
-                                shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2)
+                                shape = passwordShape,
+                                modifier = Modifier.focusRing(
+                                    passwordShape,
+                                    FocusRingPlacement.Inside
+                                )
                             ) { Text(stringResource(R.string.login_mode_password)) }
                             SegmentedButton(
                                 selected = uiState.mode == LoginMode.API_TOKEN,
                                 onClick = { onModeChange(LoginMode.API_TOKEN) },
-                                shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2)
+                                shape = tokenShape,
+                                modifier = Modifier.focusRing(tokenShape, FocusRingPlacement.Inside)
                             ) { Text(stringResource(R.string.login_api_token)) }
                         }
 
@@ -446,7 +458,7 @@ fun LoginScreenContent(
                                 onClick = {
                                     onSubmit(serverUrl, identifier, password, apiToken)
                                 },
-                                modifier = Modifier.fillMaxWidth().focusRing()
+                                modifier = Modifier.fillMaxWidth().buttonFocusRing()
                             ) {
                                 Text(stringResource(R.string.login_sign_in))
                             }
@@ -460,7 +472,7 @@ fun LoginScreenContent(
                             OutlinedButton(
                                 onClick = onUsePasswordlessPasskey,
                                 enabled = serverUrl.isNotBlank(),
-                                modifier = Modifier.fillMaxWidth().focusRing()
+                                modifier = Modifier.fillMaxWidth().buttonFocusRing()
                             ) {
                                 Text(stringResource(R.string.login_sign_in_with_passkey))
                             }
@@ -470,7 +482,7 @@ fun LoginScreenContent(
                             OutlinedButton(
                                 onClick = onUseBiometric,
                                 enabled = serverUrl.isNotBlank(),
-                                modifier = Modifier.fillMaxWidth().focusRing()
+                                modifier = Modifier.fillMaxWidth().buttonFocusRing()
                             ) {
                                 BiometricActionIcons()
                                 Spacer(Modifier.width(8.dp))
@@ -496,7 +508,7 @@ fun LoginScreenContent(
                             enabled = ssoEnabled,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .semantics { if (!ssoEnabled) stateDescription = ssoHint }.focusRing()
+                                .semantics { if (!ssoEnabled) stateDescription = ssoHint }.buttonFocusRing()
                         ) {
                             Text(stringResource(R.string.login_sso))
                         }
@@ -515,13 +527,13 @@ fun LoginScreenContent(
                         // them together here too.
                         TextButton(
                             onClick = onRegisterClick,
-                            modifier = Modifier.fillMaxWidth().focusRing()
+                            modifier = Modifier.fillMaxWidth().buttonFocusRing()
                         ) {
                             Text(stringResource(R.string.login_no_account))
                         }
                         TextButton(
                             onClick = onForgotPasswordClick,
-                            modifier = Modifier.fillMaxWidth().focusRing()
+                            modifier = Modifier.fillMaxWidth().buttonFocusRing()
                         ) {
                             Text(stringResource(R.string.login_forgot_password))
                         }
@@ -737,7 +749,7 @@ private fun ServerPickerContent(
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("add_server_confirm")
-                        .focusRing()
+                        .buttonFocusRing()
                 ) {
                     Text(stringResource(R.string.action_add))
                 }
@@ -770,7 +782,7 @@ private fun ServerPickerContent(
                             modifier = Modifier
                                 .testTag("forget_server_${server.id}")
                                 .semantics { contentDescription = forgetLabel }
-                                .focusRing()
+                                .buttonFocusRing()
                         ) {
                             Text(stringResource(R.string.login_forget_server_confirm))
                         }
@@ -910,7 +922,7 @@ private fun TwoFactorLoginStep(
             Button(
                 onClick = onUsePasskey,
                 enabled = !isLoading,
-                modifier = Modifier.fillMaxWidth().focusRing()
+                modifier = Modifier.fillMaxWidth().buttonFocusRing()
             ) {
                 Text(stringResource(R.string.login_two_factor_use_passkey))
             }
@@ -938,14 +950,14 @@ private fun TwoFactorLoginStep(
             Button(
                 onClick = onTwoFactorSubmit,
                 enabled = code.isNotBlank(),
-                modifier = Modifier.fillMaxWidth().focusRing()
+                modifier = Modifier.fillMaxWidth().buttonFocusRing()
             ) {
                 Text(stringResource(R.string.login_sign_in))
             }
             TextButton(
                 onClick = onBackToCredentials,
                 enabled = !isLoading,
-                modifier = Modifier.fillMaxWidth().focusRing()
+                modifier = Modifier.fillMaxWidth().buttonFocusRing()
             ) {
                 Text(stringResource(R.string.login_two_factor_back))
             }

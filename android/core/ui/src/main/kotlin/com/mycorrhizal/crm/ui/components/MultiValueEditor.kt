@@ -642,7 +642,10 @@ fun <T> MultiValueEditor(
         }
         // Issue #1724: visible "Add email" text (web parity) instead of a bare
         // plus whose only labelling was the generic "Add".
-        TextButton(onClick = { onChange(items + spec.blank()) }, modifier = Modifier.focusRing()) {
+        TextButton(
+            onClick = { onChange(items + spec.blank()) },
+            modifier = Modifier.buttonFocusRing()
+        ) {
             Icon(Icons.Outlined.Add, contentDescription = null)
             Spacer(Modifier.width(4.dp))
             Text(stringResource(R.string.contact_add_named, itemLabel))
@@ -886,7 +889,8 @@ private fun ServiceSuggestionsField(
                     onClick = {
                         expanded = false
                         onSuggestionPicked(suggestion)
-                    }
+                    },
+                    modifier = Modifier.menuItemFocusRing()
                 )
             }
         }
@@ -935,7 +939,8 @@ fun TypeDropdown(
                 onClick = {
                     expanded = false
                     onTypeChange(null)
-                }
+                },
+                modifier = Modifier.menuItemFocusRing()
             )
             options.forEach { option ->
                 DropdownMenuItem(
@@ -943,7 +948,8 @@ fun TypeDropdown(
                     onClick = {
                         expanded = false
                         onTypeChange(option)
-                    }
+                    },
+                    modifier = Modifier.menuItemFocusRing()
                 )
             }
         }

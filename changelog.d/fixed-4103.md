@@ -1,0 +1,1 @@
+- **Webhooks can subscribe to every supported event** ([#4103](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4103)): the API now accepts all 17 notification events, including alert and database-check events, and matches the settings form.

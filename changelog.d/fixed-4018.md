@@ -1,0 +1,1 @@
+- **The keyboard focus ring now reaches more Android controls** ([#4018](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4018)): menu items, chips, segmented buttons, tabs, the navigation rail, the crop slider and the floating add button now show where keyboard focus is.

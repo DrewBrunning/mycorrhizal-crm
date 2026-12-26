@@ -4,7 +4,9 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"mycorrhizal/internal/clock"
 	"mycorrhizal/models"
+	"mycorrhizal/services"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
@@ -21,7 +23,7 @@ func TestCreateReminder(t *testing.T) {
 
 	var user models.User
 	require.NoError(t, db.First(&user).Error)
-	router.POST("/contacts/:id/reminders", withValidated(func() any { return &models.Reminder{} }), CreateReminder)
+	router.POST("/contacts/:id/reminders", withValidated(func() any { return &models.ReminderInput{} }), CreateReminder)
 
 	// Helper for bool pointers
 	boolPtr := func(b bool) *bool { return &b }
@@ -103,7 +105,7 @@ func TestUpdateReminder(t *testing.T) {
 
 	var user models.User
 	require.NoError(t, db.First(&user).Error)
-	router.PUT("/reminders/:id", withValidated(func() any { return &models.Reminder{} }), UpdateReminder)
+	router.PUT("/reminders/:id", withValidated(func() any { return &models.ReminderInput{} }), UpdateReminder)
 
 	// Helper for bool pointers
 	boolPtr := func(b bool) *bool { return &b }
@@ -547,6 +549,49 @@ func TestCompleteReminder_SkipDoesNotCreateCompletionRecord(t *testing.T) {
 	var completions []models.ReminderCompletion
 	require.NoError(t, db.Where("reminder_id = ?", reminder.ID).Find(&completions).Error)
 	assert.Len(t, completions, 0)
+}
+
+// TestCompleteReminder_ReschedulesInReminderZone pins issue #4082 through the
+// real handler: with REMINDER_TIMEZONE=Asia/Tokyo and the clock at
+// 2026-08-07T16:00Z (local 8 August), completing a weekly reminder due 7
+// August stores the next remind_at as 15 August 00:00 UTC. Passing time.UTC
+// instead of wiring the configured location would store 14 August.
+func TestCompleteReminder_ReschedulesInReminderZone(t *testing.T) {
+	fixedNow := time.Date(2026, 8, 7, 16, 0, 0, 0, time.UTC)
+	setTimeNow(t, fixedNow)
+	defer services.SetClock(clock.NewFake(fixedNow))()
+
+	db, _ := setupRouter(t)
+	router := zoneRouter(t, db, "Asia/Tokyo")
+	router.POST("/reminders/:id/complete", CompleteReminder)
+
+	var user models.User
+	require.NoError(t, db.First(&user).Error)
+	contact := models.Contact{UserID: user.ID, Firstname: "Zone", Lastname: "Tester"}
+	require.NoError(t, db.Create(&contact).Error)
+
+	reoccur := true
+	reminder := models.Reminder{
+		UserID:                user.ID,
+		ContactID:             &contact.ID,
+		Message:               "Weekly check-in",
+		ByMail:                boolPtr(false),
+		RemindAt:              time.Date(2026, 8, 7, 0, 0, 0, 0, time.UTC),
+		Recurrence:            "weekly",
+		ReoccurFromCompletion: &reoccur,
+	}
+	require.NoError(t, db.Create(&reminder).Error)
+
+	req, _ := http.NewRequest(http.MethodPost, "/reminders/"+strconv.Itoa(int(reminder.ID))+"/complete", nil)
+	w := httptest.NewRecorder()
+	router.ServeHTTP(w, req)
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+
+	var updated models.Reminder
+	require.NoError(t, db.First(&updated, reminder.ID).Error)
+	want := time.Date(2026, 8, 15, 0, 0, 0, 0, time.UTC)
+	assert.True(t, updated.RemindAt.Equal(want), "remind_at = %v, want %v", updated.RemindAt, want)
+	assert.Equal(t, time.UTC, updated.RemindAt.Location(), "day-granular reminders are stored at 00:00 UTC")
 }
 
 // boolPtr returns a pointer to b for the pointer-bool fields (Reminder.ByMail).

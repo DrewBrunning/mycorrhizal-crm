@@ -68,13 +68,27 @@ func latestDeliveryHealth(db *gorm.DB, webhookIDs []uint) (map[uint]models.Webho
 	if len(webhookIDs) == 0 {
 		return out, nil
 	}
-	newestPerWebhook := db.Model(&models.WebhookDelivery{}).
-		Select("MAX(id)").
+	var newest []struct {
+		WebhookID uint
+		MaxID     uint
+	}
+	if err := db.Model(&models.WebhookDelivery{}).
+		Select("webhook_id, MAX(id) AS max_id").
 		Where("webhook_id IN ? AND deleted_at IS NULL", webhookIDs).
-		Group("webhook_id")
+		Group("webhook_id").
+		Scan(&newest).Error; err != nil {
+		return nil, err
+	}
+	ids := make([]uint, 0, len(newest))
+	for _, row := range newest {
+		ids = append(ids, row.MaxID)
+	}
+	if len(ids) == 0 {
+		return out, nil
+	}
 
 	var rows []models.WebhookDelivery
-	if err := db.Where("id IN (?)", newestPerWebhook).Find(&rows).Error; err != nil {
+	if err := db.Where("id IN ?", ids).Find(&rows).Error; err != nil {
 		return nil, err
 	}
 	for _, d := range rows {
@@ -162,9 +176,15 @@ func GetWebhook(c *gin.Context) {
 		return
 	}
 
+	health, err := latestDeliveryHealth(db, []uint{wh.ID})
+	if err != nil {
+		apperrors.AbortWithError(c, apperrors.ErrDatabase("query"))
+		return
+	}
+
 	signalWebhookDefaultDeprecation(c, wh)
 
-	c.JSON(http.StatusOK, toWebhookResponse(wh))
+	c.JSON(http.StatusOK, toWebhookResponses([]models.Webhook{wh}, health)[0])
 }
 
 func UpdateWebhook(c *gin.Context) {
@@ -193,6 +213,14 @@ func UpdateWebhook(c *gin.Context) {
 	// the server default (NULL), exactly like the other form fields.
 	wh.IncludeSensitive = input.IncludeSensitive
 
+	// Read health before writing so a failed health query cannot leave the
+	// update committed while the response reports a 500 (issue #4102).
+	health, err := latestDeliveryHealth(db, []uint{wh.ID})
+	if err != nil {
+		apperrors.AbortWithError(c, apperrors.ErrDatabase("query"))
+		return
+	}
+
 	if err := db.Save(&wh).Error; err != nil {
 		apperrors.AbortWithError(c, apperrors.ErrDatabase("update"))
 		return
@@ -200,7 +228,7 @@ func UpdateWebhook(c *gin.Context) {
 
 	signalWebhookDefaultDeprecation(c, wh)
 
-	c.JSON(http.StatusOK, toWebhookResponse(wh))
+	c.JSON(http.StatusOK, toWebhookResponses([]models.Webhook{wh}, health)[0])
 }
 
 func DeleteWebhook(c *gin.Context) {

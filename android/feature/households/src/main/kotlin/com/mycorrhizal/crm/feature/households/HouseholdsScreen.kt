@@ -74,8 +74,10 @@ import com.mycorrhizal.crm.ui.components.RowAction
 import com.mycorrhizal.crm.ui.components.RowOverflowMenu
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
+import com.mycorrhizal.crm.ui.components.buttonFocusRing
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
+import com.mycorrhizal.crm.ui.components.menuItemFocusRing
 import com.mycorrhizal.crm.ui.components.showErrorSnackbar
 import com.mycorrhizal.crm.ui.theme.LocalBrandBarColors
 
@@ -327,7 +329,7 @@ private fun AddressSuggestionCard(
                 TextButton(
                     onClick = onAccept,
                     enabled = !pending,
-                    modifier = Modifier.focusRing()
+                    modifier = Modifier.buttonFocusRing()
                 ) {
                     Icon(
                         Icons.Outlined.AutoAwesome,
@@ -339,7 +341,7 @@ private fun AddressSuggestionCard(
                 TextButton(
                     onClick = onDismiss,
                     enabled = !pending,
-                    modifier = Modifier.focusRing()
+                    modifier = Modifier.buttonFocusRing()
                 ) {
                     Text(stringResource(R.string.households_dismiss_suggestion))
                 }
@@ -386,13 +388,13 @@ private fun HouseholdListItem(
                         onDelete()
                         deleting = false
                     },
-                    modifier = Modifier.focusRing()
+                    modifier = Modifier.buttonFocusRing()
                 ) {
                     Text(stringResource(R.string.action_delete))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { deleting = false }, modifier = Modifier.focusRing()) {
+                TextButton(onClick = { deleting = false }, modifier = Modifier.buttonFocusRing()) {
                     Text(stringResource(R.string.action_cancel))
                 }
             }
@@ -517,7 +519,8 @@ fun HouseholdFormDialog(
                                 onClick = {
                                     type = t
                                     expanded = false
-                                }
+                                },
+                                modifier = Modifier.menuItemFocusRing()
                             )
                         }
                     }
@@ -526,7 +529,7 @@ fun HouseholdFormDialog(
                 if (current == null) {
                     TextButton(
                         onClick = { address = Address() },
-                        modifier = Modifier.heightIn(min = 48.dp).focusRing()
+                        modifier = Modifier.heightIn(min = 48.dp).buttonFocusRing()
                     ) {
                         Text(stringResource(R.string.households_add_address))
                     }
@@ -541,7 +544,7 @@ fun HouseholdFormDialog(
                     )
                     TextButton(
                         onClick = { address = null },
-                        modifier = Modifier.heightIn(min = 48.dp).focusRing()
+                        modifier = Modifier.heightIn(min = 48.dp).buttonFocusRing()
                     ) {
                         Text(stringResource(R.string.households_remove_address))
                     }
@@ -552,13 +555,13 @@ fun HouseholdFormDialog(
             TextButton(
                 onClick = { onConfirm(name, type, address?.takeUnless { it.isBlankAddress() }) },
                 enabled = name.isNotBlank(),
-                modifier = Modifier.focusRing()
+                modifier = Modifier.buttonFocusRing()
             ) {
                 Text(confirmLabel)
             }
         },
         dismissButton = {
-            TextButton(onClick = requestDismiss, modifier = Modifier.focusRing()) {
+            TextButton(onClick = requestDismiss, modifier = Modifier.buttonFocusRing()) {
                 Text(stringResource(R.string.action_cancel))
             }
         }

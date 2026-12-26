@@ -80,6 +80,7 @@ import com.mycorrhizal.crm.ui.components.RefreshableContent
 import com.mycorrhizal.crm.ui.components.ScreenTitle
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
+import com.mycorrhizal.crm.ui.components.buttonFocusRing
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 import com.mycorrhizal.crm.ui.components.showErrorSnackbar
@@ -272,11 +273,14 @@ fun ContactOccasionsScreen(
                         viewModel.delete(target.id)
                         pendingDelete = null
                     },
-                    modifier = Modifier.focusRing()
+                    modifier = Modifier.buttonFocusRing()
                 ) { Text(stringResource(R.string.action_delete)) }
             },
             dismissButton = {
-                TextButton(onClick = { pendingDelete = null }, modifier = Modifier.focusRing()) {
+                TextButton(
+                    onClick = { pendingDelete = null },
+                    modifier = Modifier.buttonFocusRing()
+                ) {
                     Text(stringResource(R.string.action_cancel))
                 }
             }
@@ -498,7 +502,8 @@ private fun OccasionObligationForm(
                 OccasionObligationKinds.ALL.forEach { suggestion ->
                     SuggestionChip(
                         onClick = { kind = suggestion },
-                        label = { Text(obligationKindText(suggestion)) }
+                        label = { Text(obligationKindText(suggestion)) },
+                        modifier = Modifier.focusRing()
                     )
                 }
             }

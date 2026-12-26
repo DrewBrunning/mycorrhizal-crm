@@ -206,10 +206,9 @@ var requestBodyBindings = map[string]requestBodyBinding{
 	"POST /data-decay-policies":                       bindingFor(models.DataDecayPolicyInput{}),
 	"PUT /data-decay-policies/{id}":                   bindingFor(models.DataDecayPolicyInput{}),
 
-	// --- Reminders (bind the raw GORM model, not an Input DTO — deliberate
-	// and already documented that way in openapi.yaml's Reminder schema). ---
-	"POST /contacts/{id}/reminders": bindingFor(models.Reminder{}),
-	"PUT /reminders/{id}":           bindingFor(models.Reminder{}),
+	// --- Reminders (issue #4064: explicit six-field input allowlist) ---
+	"POST /contacts/{id}/reminders": bindingFor(models.ReminderInput{}),
+	"PUT /reminders/{id}":           bindingFor(models.ReminderInput{}),
 
 	// --- API tokens / webhooks / notifications / calendars / subscriptions ---
 	"POST /api-tokens": bindingFor(models.ApiTokenInput{}),

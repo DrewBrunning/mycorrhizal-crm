@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -57,9 +56,11 @@ import com.mycorrhizal.crm.ui.components.AccessibleIconButton
 import com.mycorrhizal.crm.ui.components.BrandFab
 import com.mycorrhizal.crm.ui.components.EmptyState
 import com.mycorrhizal.crm.ui.components.FabListContentPadding
+import com.mycorrhizal.crm.ui.components.FocusRingControl
 import com.mycorrhizal.crm.ui.components.RefreshableContent
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
+import com.mycorrhizal.crm.ui.components.buttonFocusRing
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 import java.time.Duration
@@ -263,7 +264,7 @@ internal fun CalendarSyncContent(
                                 )
                                 TextButton(
                                     onClick = { onOpenContactEditor(null) },
-                                    modifier = Modifier.focusRing()
+                                    modifier = Modifier.buttonFocusRing()
                                 ) {
                                     Text(stringResource(R.string.settings_contact_sync_add))
                                 }
@@ -364,11 +365,14 @@ internal fun CalendarSyncContent(
                         onDelete(calendar)
                         deletingCalendar = null
                     },
-                    modifier = Modifier.focusRing()
+                    modifier = Modifier.buttonFocusRing()
                 ) { Text(stringResource(R.string.action_delete)) }
             },
             dismissButton = {
-                TextButton(onClick = { deletingCalendar = null }, modifier = Modifier.focusRing()) {
+                TextButton(
+                    onClick = { deletingCalendar = null },
+                    modifier = Modifier.buttonFocusRing()
+                ) {
                     Text(stringResource(R.string.settings_cancel))
                 }
             }
@@ -796,7 +800,7 @@ internal fun CalendarEditorDialog(
                     Switch(
                         checked = draft.syncEnabled,
                         onCheckedChange = { draft.syncEnabled = it },
-                        modifier = Modifier.focusRing(shape = CircleShape)
+                        modifier = Modifier.focusRing(FocusRingControl.SWITCH)
                     )
                     Text(stringResource(R.string.settings_calendar_sync_auto_sync))
                 }
@@ -837,7 +841,7 @@ internal fun CalendarEditorDialog(
                 enabled = !editor.isSaving &&
                     draft.name.isNotBlank() &&
                     draft.url.isNotBlank(),
-                modifier = Modifier.focusRing()
+                modifier = Modifier.buttonFocusRing()
             ) {
                 if (editor.isSaving) {
                     CircularProgressIndicator(
@@ -852,7 +856,7 @@ internal fun CalendarEditorDialog(
             TextButton(
                 onClick = onDismiss,
                 enabled = editor.canClose,
-                modifier = Modifier.focusRing()
+                modifier = Modifier.buttonFocusRing()
             ) { Text(stringResource(R.string.settings_cancel)) }
         }
     )
