@@ -1,6 +1,7 @@
 package com.mycorrhizal.crm
 
 import com.mycorrhizal.crm.data.compat.DefaultServerCapabilitiesStore
+import com.mycorrhizal.crm.data.repository.AuthRepositoryImpl
 import com.mycorrhizal.crm.data.session.AppLockController
 import com.mycorrhizal.crm.data.session.AppLockState
 import com.mycorrhizal.crm.data.session.DefaultSessionManager
@@ -12,8 +13,10 @@ import com.mycorrhizal.crm.domain.profile.ServerProfile
 import com.mycorrhizal.crm.domain.profile.ServerProfileKind
 import com.mycorrhizal.crm.domain.repository.AuthRepository
 import com.mycorrhizal.crm.domain.repository.ServerCompatibilityRepository
+import com.mycorrhizal.crm.model.network.MessageResponse
 import com.mycorrhizal.crm.model.network.ServerHealth
 import com.mycorrhizal.crm.model.network.UserProfile
+import com.mycorrhizal.crm.network.ApiClient
 import com.mycorrhizal.crm.testing.MainDispatcherRule
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -105,6 +108,14 @@ class MainViewModelProfileHydrationTest {
         return DefaultSessionManager(tokens, prefs).also { it.init() }
     }
 
+    // The real repository over a mocked transport, so the overlap rules hydration relies on
+    // (#4030) are the production ones.
+    private fun repository(manager: DefaultSessionManager, api: ApiClient): AuthRepository =
+        AuthRepositoryImpl(api, manager, mockk(relaxed = true))
+
+    private fun vm(manager: DefaultSessionManager, api: ApiClient): MainViewModel =
+        vm(manager, repository(manager, api))
+
     private fun vm(manager: DefaultSessionManager, auth: AuthRepository): MainViewModel {
         val lock = mockk<AppLockController> {
             every { state } returns MutableStateFlow(
@@ -129,13 +140,13 @@ class MainViewModelProfileHydrationTest {
         mainDispatcherRule.testDispatcher
     ) {
         val manager = restoredManager()
-        val auth = mockk<AuthRepository> {
-            coEvery { fetchCurrentUser() } returns Result.success(
+        val api = mockk<ApiClient> {
+            coEvery { currentUser() } returns Result.success(
                 admin
             )
         }
 
-        val viewModel = vm(manager, auth)
+        val viewModel = vm(manager, api)
         advanceUntilIdle()
 
         val s = viewModel.session.value
@@ -146,25 +157,25 @@ class MainViewModelProfileHydrationTest {
         assertEquals("DD.MM.YYYY", s.dateFormat)
         assertEquals(1, s.userId)
         assertEquals("uid-1", s.selfContactVCardUid)
-        coVerify(exactly = 1) { auth.fetchCurrentUser() }
+        coVerify(exactly = 1) { api.currentUser() }
     }
 
     @Test
     fun `an offline restore keeps the session logged in and does not retry-loop`() =
         runTest(mainDispatcherRule.testDispatcher) {
             val manager = restoredManager()
-            val auth = mockk<AuthRepository> {
-                coEvery { fetchCurrentUser() } returns Result.failure(IOException("offline"))
+            val api = mockk<ApiClient> {
+                coEvery { currentUser() } returns Result.failure(IOException("offline"))
             }
 
-            val viewModel = vm(manager, auth)
+            val viewModel = vm(manager, api)
             advanceUntilIdle()
 
             val s = viewModel.session.value
             assertTrue(s.isLoggedIn)
             assertNull(s.username)
             assertFalse(s.isAdmin)
-            coVerify(exactly = 1) { auth.fetchCurrentUser() }
+            coVerify(exactly = 1) { api.currentUser() }
         }
 
     // #2939: an offline cold start left the drawer without a username and Administration
@@ -174,14 +185,14 @@ class MainViewModelProfileHydrationTest {
     fun `a failed hydration is retried on resume and then fills username and admin`() =
         runTest(mainDispatcherRule.testDispatcher) {
             val manager = restoredManager()
-            val auth = mockk<AuthRepository> {
-                coEvery { fetchCurrentUser() } returnsMany listOf(
+            val api = mockk<ApiClient> {
+                coEvery { currentUser() } returnsMany listOf(
                     Result.failure(IOException("offline")),
                     Result.success(admin)
                 )
             }
 
-            val viewModel = vm(manager, auth)
+            val viewModel = vm(manager, api)
             advanceUntilIdle()
             assertNull(viewModel.session.value.username)
 
@@ -190,23 +201,23 @@ class MainViewModelProfileHydrationTest {
 
             assertEquals("admin-alice", viewModel.session.value.username)
             assertTrue(viewModel.session.value.isAdmin)
-            coVerify(exactly = 2) { auth.fetchCurrentUser() }
+            coVerify(exactly = 2) { api.currentUser() }
         }
 
     @Test
     fun `resume does not refetch once the profile is hydrated`() =
         runTest(mainDispatcherRule.testDispatcher) {
             val manager = restoredManager()
-            val auth = mockk<AuthRepository> {
-                coEvery { fetchCurrentUser() } returns Result.success(admin)
+            val api = mockk<ApiClient> {
+                coEvery { currentUser() } returns Result.success(admin)
             }
 
-            val viewModel = vm(manager, auth)
+            val viewModel = vm(manager, api)
             advanceUntilIdle()
             viewModel.onAppResumed()
             advanceUntilIdle()
 
-            coVerify(exactly = 1) { auth.fetchCurrentUser() }
+            coVerify(exactly = 1) { api.currentUser() }
         }
 
     // #2939: resuming while a profile fetch is still in flight must not start a second one.
@@ -215,18 +226,18 @@ class MainViewModelProfileHydrationTest {
         runTest(mainDispatcherRule.testDispatcher) {
             val manager = restoredManager()
             val gate = CompletableDeferred<Result<UserProfile>>()
-            val auth = mockk<AuthRepository> {
-                coEvery { fetchCurrentUser() } coAnswers { gate.await() }
+            val api = mockk<ApiClient> {
+                coEvery { currentUser() } coAnswers { gate.await() }
             }
 
-            val viewModel = vm(manager, auth)
+            val viewModel = vm(manager, api)
             advanceUntilIdle()
             viewModel.onAppResumed()
             advanceUntilIdle()
             gate.complete(Result.success(admin))
             advanceUntilIdle()
 
-            coVerify(exactly = 1) { auth.fetchCurrentUser() }
+            coVerify(exactly = 1) { api.currentUser() }
             assertEquals("admin-alice", viewModel.session.value.username)
         }
 
@@ -235,14 +246,14 @@ class MainViewModelProfileHydrationTest {
         mainDispatcherRule.testDispatcher
     ) {
         val manager = restoredManager()
-        val auth = mockk<AuthRepository> {
-            coEvery { fetchCurrentUser() } throws
+        val api = mockk<ApiClient> {
+            coEvery { currentUser() } throws
                 IllegalStateException(
                     "boom"
                 )
         }
 
-        val viewModel = vm(manager, auth)
+        val viewModel = vm(manager, api)
         advanceUntilIdle()
 
         assertTrue(viewModel.session.value.isLoggedIn)
@@ -253,12 +264,12 @@ class MainViewModelProfileHydrationTest {
         runTest(mainDispatcherRule.testDispatcher) {
             val manager = restoredManager()
             val bobGate = CompletableDeferred<Result<UserProfile>>()
-            val auth = mockk<AuthRepository>()
-            coEvery { auth.fetchCurrentUser() } returns Result.success(
+            val api = mockk<ApiClient>()
+            coEvery { api.currentUser() } returns Result.success(
                 admin
             ) coAndThen { bobGate.await() }
 
-            val viewModel = vm(manager, auth)
+            val viewModel = vm(manager, api)
             advanceUntilIdle()
             assertTrue(viewModel.session.value.isAdmin)
 
@@ -282,12 +293,12 @@ class MainViewModelProfileHydrationTest {
         runTest(mainDispatcherRule.testDispatcher) {
             val manager = restoredManager()
             val aGate = CompletableDeferred<Result<UserProfile>>()
-            val auth = mockk<AuthRepository>()
-            coEvery { auth.fetchCurrentUser() } coAnswers { aGate.await() } andThen Result.success(
+            val api = mockk<ApiClient>()
+            coEvery { api.currentUser() } coAnswers { aGate.await() } andThen Result.success(
                 plain
             )
 
-            val viewModel = vm(manager, auth)
+            val viewModel = vm(manager, api)
             advanceUntilIdle()
             manager.switchProfile("b")
             advanceUntilIdle()
@@ -299,17 +310,65 @@ class MainViewModelProfileHydrationTest {
             assertFalse(viewModel.session.value.isAdmin)
         }
 
+    // #4030: hydration's older answer must not put a cleared "me" pointer back.
+    @Test
+    fun `a hydration read overtaken by a clear leaves the pointer cleared`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val manager = restoredManager()
+            val gate = CompletableDeferred<Result<UserProfile>>()
+            val api = mockk<ApiClient> {
+                coEvery { currentUser() } coAnswers { gate.await() }
+                coEvery { updateSelfContact(null) } returns Result.success(MessageResponse("ok"))
+            }
+            val repository = repository(manager, api)
+
+            val viewModel = vm(manager, repository)
+            advanceUntilIdle()
+            assertTrue(repository.updateSelfContact(null).isSuccess)
+            gate.complete(Result.success(admin))
+            advanceUntilIdle()
+
+            assertNull(viewModel.session.value.selfContactVCardUid)
+        }
+
+    @Test
+    fun `a dropped hydration read is retried on resume`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val manager = restoredManager()
+            val gate = CompletableDeferred<Result<UserProfile>>()
+            val api = mockk<ApiClient> {
+                coEvery { currentUser() } coAnswers { gate.await() } andThen
+                    Result.success(admin.copy(selfContactVCardUid = null))
+                coEvery { updateSelfContact(null) } returns Result.success(MessageResponse("ok"))
+            }
+            val repository = repository(manager, api)
+
+            val viewModel = vm(manager, repository)
+            advanceUntilIdle()
+            repository.updateSelfContact(null)
+            gate.complete(Result.success(admin))
+            advanceUntilIdle()
+            assertNull(viewModel.session.value.username)
+
+            viewModel.onAppResumed()
+            advanceUntilIdle()
+
+            assertEquals("admin-alice", viewModel.session.value.username)
+            assertNull(viewModel.session.value.selfContactVCardUid)
+            coVerify(exactly = 2) { api.currentUser() }
+        }
+
     @Test
     fun `an already-populated session is not refetched`() = runTest(
         mainDispatcherRule.testDispatcher
     ) {
         val manager = restoredManager()
         manager.setProfile(ProfileUpdate(username = "alice", isAdmin = true))
-        val auth = mockk<AuthRepository>()
+        val api = mockk<ApiClient>()
 
-        vm(manager, auth)
+        vm(manager, api)
         advanceUntilIdle()
 
-        coVerify(exactly = 0) { auth.fetchCurrentUser() }
+        coVerify(exactly = 0) { api.currentUser() }
     }
 }
