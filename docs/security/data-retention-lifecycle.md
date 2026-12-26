@@ -829,7 +829,12 @@ design is ADR-0010 / CON-04, issue #479).
     params at all (stated in `openapi.yaml`'s `/export` description). Rationale: this is the user's own
     full personal-data backup landing on their own device — not a share to another party — and it is the
     only full-fidelity export the app offers, so filtering it would be silent data loss in the one file a
-    user relies on to hold everything. Sensitivity is a rule about copies that leave the instance, not an
+    user relies on to hold everything. Its CONTACTS section carries every canonical contact field —
+    structured name parts, organisation/title, anniversary, `Archived`/`Favorite` flags and compact-JSON
+    `Emails`/`Phones`/`URLs`/`IMPPs` columns after `Target Closeness` and before custom fields (issue
+    #4090). The CSV import wizard maps ordinary contact columns only: periods, ambient, target closeness,
+    archived, favorite and those JSON arrays stay unmapped and are named losses (issue #4097); the account
+    bundle is the full restore path. Sensitivity is a rule about copies that leave the instance, not an
     access-control tier against the owning user. Pinned by
     `backend/controllers/export_csv_full_fidelity_test.go`
     (`TestExportCSV_IsFullFidelityBackup_UnlikeVCard`), which asserts both halves — CSV withholds

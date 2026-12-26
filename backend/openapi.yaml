@@ -13855,12 +13855,20 @@ paths:
         fields. See docs/security/data-retention-lifecycle.md §11.
 
 
-        The CONTACTS header ends its fixed columns with `Addresses`,
-        `Address Sensitivities` and `Address Coordinates`: parallel
-        "; "-joined lists with one entry per postal address (formatted
-        text, `normal`/`private`/`secret`, `geo:` URI or empty). The legacy
-        `Address` column is still the first address only. Parse by header
-        name, not column position.
+        The CONTACTS header's fixed columns keep their pre-existing order and,
+        after `Target Closeness`, add the remaining canonical contact fields:
+        `Prefix`, `Middle Name`, `Suffix`, `Organization`, `Department`,
+        `Job Title`, `Role`, `Anniversary`, `Archived`, `Favorite`, and the
+        compact JSON columns `Emails JSON`, `Phones JSON`, `URLs JSON` and
+        `IMPPs JSON` (empty cell when the array is empty). Custom-field columns
+        follow them. `Addresses`, `Address Sensitivities` and `Address
+        Coordinates` are parallel "; "-joined lists with one entry per postal
+        address (formatted text, `normal`/`private`/`secret`, `geo:` URI or
+        empty); the legacy `Address` column is still the first address only.
+        Parse by header name, not column position. The CSV import wizard maps
+        ordinary contact columns only; the account bundle is the full restore
+        path for periods, ambient, target closeness, archived/favorite and the
+        JSON arrays.
       responses:
         "401":
           description: Not authenticated (missing or invalid session cookie or full-scope bearer token).
