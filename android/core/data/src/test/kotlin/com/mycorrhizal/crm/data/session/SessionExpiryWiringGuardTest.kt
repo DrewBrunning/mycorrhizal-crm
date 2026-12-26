@@ -72,7 +72,7 @@ class SessionExpiryWiringGuardTest {
         assertTrue(
             "provideSessionManager must pass the resolved SessionTeardown into DefaultSessionManager",
             dataModuleSource.contains(
-                "sessionTeardown = SessionTeardown { sessionTeardown.get().beforeClear() }"
+                "sessionTeardown = LazySessionTeardown { sessionTeardown.get() }"
             )
         )
     }

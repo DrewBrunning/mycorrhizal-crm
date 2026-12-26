@@ -83,7 +83,8 @@ class NotificationDeviceLifecycleTest : E2eBaseTest() {
             context = compose.activity.applicationContext,
             fcmToken = tokenSource,
             // Fail-open capabilities: this suite runs against a full server.
-            serverCapabilities = DefaultServerCapabilitiesStore()
+            serverCapabilities = DefaultServerCapabilitiesStore(),
+            sessionManager = compose.activity.sessionManager
         )
 
     private fun uniqueToken(label: String): String =
@@ -125,7 +126,8 @@ class NotificationDeviceLifecycleTest : E2eBaseTest() {
             fcmToken = FcmTokenSource {
                 error("the push seam must not fetch a token when push is unavailable")
             },
-            serverCapabilities = DefaultServerCapabilitiesStore()
+            serverCapabilities = DefaultServerCapabilitiesStore(),
+            sessionManager = compose.activity.sessionManager
         )
 
         assertTrue(
@@ -224,13 +226,13 @@ class NotificationDeviceLifecycleTest : E2eBaseTest() {
  *  physical device, so multiple managers in the same test never share state
  *  (unlike the real SharedPreferences-backed store, which is one per app). */
 private class InMemoryDeviceRegistrationStore : DeviceRegistrationStore {
-    private var deviceId: Int? = null
+    private val ids = mutableMapOf<String, Int>()
 
-    override fun loadDeviceId(): Int? = deviceId
-    override fun saveDeviceId(id: Int) {
-        deviceId = id
+    override fun loadDeviceId(owner: String): Int? = ids[owner]
+    override fun saveDeviceId(owner: String, id: Int) {
+        ids[owner] = id
     }
-    override fun clearDeviceId() {
-        deviceId = null
+    override fun clearDeviceId(owner: String) {
+        ids.remove(owner)
     }
 }

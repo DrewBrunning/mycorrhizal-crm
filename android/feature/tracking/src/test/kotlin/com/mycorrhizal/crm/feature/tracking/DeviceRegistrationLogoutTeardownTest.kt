@@ -6,6 +6,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.mycorrhizal.crm.data.compat.DefaultServerCapabilitiesStore
 import com.mycorrhizal.crm.data.session.DefaultSessionManager
 import com.mycorrhizal.crm.data.session.ProfilesSnapshot
+import com.mycorrhizal.crm.data.session.SessionManager
 import com.mycorrhizal.crm.data.session.SessionPrefsStorage
 import com.mycorrhizal.crm.data.session.SessionTeardown
 import com.mycorrhizal.crm.data.session.TokenStorage
@@ -52,7 +53,7 @@ class DeviceRegistrationLogoutTeardownTest {
         val availability = mockk<FcmAvailability>()
         every { availability.isAvailable(context) } returns true
         val store = mockk<DeviceRegistrationStore>(relaxed = true)
-        every { store.loadDeviceId() } returns 42
+        every { store.loadDeviceId(any()) } returns 42
 
         var tokenSeenByDeleteDevice: String? = null
         lateinit var sessionManager: DefaultSessionManager
@@ -70,7 +71,12 @@ class DeviceRegistrationLogoutTeardownTest {
             store,
             context,
             FcmTokenSource { "fetched-token" },
-            DefaultServerCapabilitiesStore()
+            DefaultServerCapabilitiesStore(),
+            // The manager needs the session manager built below.
+            object : SessionManager by mockk<SessionManager>() {
+                override suspend fun activeProfileId() = sessionManager.activeProfileId()
+                override fun baseUrl() = sessionManager.baseUrl()
+            }
         )
         sessionManager = DefaultSessionManager(
             InMemoryTokenStorage(),
@@ -91,7 +97,7 @@ class DeviceRegistrationLogoutTeardownTest {
             "jwt-1",
             tokenSeenByDeleteDevice
         )
-        coVerify { store.clearDeviceId() }
+        coVerify { store.clearDeviceId(any()) }
         assertNull("the session must still end up cleared", sessionManager.bearerToken())
     }
 

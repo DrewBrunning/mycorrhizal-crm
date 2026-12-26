@@ -3,6 +3,7 @@ package com.mycorrhizal.crm.feature.tracking
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Test
@@ -31,33 +32,53 @@ class SharedPrefsDeviceRegistrationStoreTest {
 
     @Test
     fun `loadDeviceId is null before anything is saved`() {
-        assertNull(store.loadDeviceId())
+        assertNull(store.loadDeviceId(OWNER))
     }
 
     @Test
     fun `saveDeviceId then loadDeviceId round-trips`() {
-        store.saveDeviceId(9)
+        store.saveDeviceId(OWNER, 9)
 
-        assertEquals(9, store.loadDeviceId())
+        assertEquals(9, store.loadDeviceId(OWNER))
+        assertEquals(9, SharedPrefsDeviceRegistrationStore(context).loadDeviceId(OWNER))
     }
 
     @Test
-    fun `clearDeviceId removes the stored id`() {
-        store.saveDeviceId(9)
+    fun `each owner keeps its own id`() {
+        store.saveDeviceId(OWNER, 9)
+        store.saveDeviceId(OTHER, 4)
 
-        store.clearDeviceId()
+        store.clearDeviceId(OTHER)
 
-        assertNull(store.loadDeviceId())
+        assertEquals(9, store.loadDeviceId(OWNER))
+        assertNull(store.loadDeviceId(OTHER))
+    }
+
+    @Test
+    fun `an id stored without an owner is discarded on upgrade`() {
+        prefs().edit().putInt(LEGACY_KEY, 7).putInt("$LEGACY_KEY:$OWNER", 9).apply()
+
+        val upgraded = SharedPrefsDeviceRegistrationStore(context)
+
+        assertFalse(prefs().contains(LEGACY_KEY))
+        assertEquals(9, upgraded.loadDeviceId(OWNER))
+        assertNull(upgraded.loadDeviceId(OTHER))
     }
 
     @Test
     fun `a stored value of zero or less is treated as absent`() {
-        context.getSharedPreferences("device_registration", Context.MODE_PRIVATE)
-            .edit().putInt("fcm_device_registration_id", 0).apply()
-        assertNull(store.loadDeviceId())
+        store.saveDeviceId(OWNER, 0)
+        assertNull(store.loadDeviceId(OWNER))
 
-        context.getSharedPreferences("device_registration", Context.MODE_PRIVATE)
-            .edit().putInt("fcm_device_registration_id", -1).apply()
-        assertNull(store.loadDeviceId())
+        store.saveDeviceId(OWNER, -1)
+        assertNull(store.loadDeviceId(OWNER))
+    }
+
+    private fun prefs() = context.getSharedPreferences("device_registration", Context.MODE_PRIVATE)
+
+    private companion object {
+        const val OWNER = "p1|https://a.example"
+        const val OTHER = "p2|https://b.example"
+        const val LEGACY_KEY = "fcm_device_registration_id"
     }
 }

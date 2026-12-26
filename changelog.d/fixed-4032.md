@@ -1,0 +1,1 @@
+- **Push notifications follow the server you switch to on Android** ([#4032](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4032)): after switching, the new server sends notifications to your phone and the previous one stops.

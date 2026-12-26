@@ -99,6 +99,24 @@ object NoopSessionDataCleaner : SessionDataCleaner {
  */
 fun interface SessionTeardown {
     suspend fun beforeClear()
+
+    /**
+     * Issue #4032: the active profile is about to change while its session stays
+     * valid. Runs while its bearer and origin are still active, to drop what
+     * must follow the profile in use (the push registration). Unlike
+     * [beforeClear] it must not revoke the session: the user can switch back.
+     */
+    suspend fun beforeProfileSwitch() = Unit
+}
+
+/**
+ * Resolves the real teardown on first use, which breaks the DI cycle between it
+ * and [SessionManager]. Forwards every method: a lambda would silently drop the
+ * ones with defaults.
+ */
+class LazySessionTeardown(private val delegate: () -> SessionTeardown) : SessionTeardown {
+    override suspend fun beforeClear() = delegate().beforeClear()
+    override suspend fun beforeProfileSwitch() = delegate().beforeProfileSwitch()
 }
 
 /** [SessionTeardown] that does nothing — the unit-test / no-binding default. */
