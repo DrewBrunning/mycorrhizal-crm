@@ -73,7 +73,7 @@ import java.time.format.FormatStyle
  * a read-only contact (CardDAV) subscription health list -- issue #390's
  * Android follow-up (#628). Mirrors web's `CalendarSyncSettings.tsx`: delete
  * is confirmed first, and creating a calendar triggers its first sync
- * immediately for feedback (handled in [CalendarSyncViewModel.save]).
+ * immediately for feedback (handled in [CalendarSubscriptionActions]).
  */
 @Composable
 fun CalendarSyncScreen(onBack: () -> Unit, viewModel: CalendarSyncViewModel = hiltViewModel()) {
@@ -82,7 +82,9 @@ fun CalendarSyncScreen(onBack: () -> Unit, viewModel: CalendarSyncViewModel = hi
         state = state,
         onBack = onBack,
         onSync = viewModel::sync,
-        onSave = viewModel::save,
+        onOpenCalendarEditor = viewModel::openCalendarEditor,
+        onCloseCalendarEditor = viewModel::closeCalendarEditor,
+        onSaveCalendar = viewModel::saveCalendar,
         onDelete = viewModel::delete,
         onRefresh = viewModel::load,
         onOpenContactEditor = viewModel::openContactEditor,
@@ -105,17 +107,17 @@ internal fun CalendarSyncContent(
     state: CalendarSyncUiState,
     onBack: () -> Unit,
     onSync: (CalendarSubscription) -> Unit,
-    onSave: (CalendarSubscriptionInput, Int?) -> Unit,
     onDelete: (CalendarSubscription) -> Unit,
     onRefresh: () -> Unit = {},
+    onOpenCalendarEditor: (CalendarSubscription?) -> Unit = {},
+    onCloseCalendarEditor: () -> Unit = {},
+    onSaveCalendar: (CalendarSubscriptionInput) -> Unit = {},
     onOpenContactEditor: (ContactSubscription?) -> Unit = {},
     onCloseContactEditor: () -> Unit = {},
     onSaveContact: (ContactSubscriptionForm) -> Unit = {},
     onDeleteContact: (ContactSubscription) -> Unit = {},
     onSyncContact: (ContactSubscription) -> Unit = {}
 ) {
-    var editorOpen by remember { mutableStateOf(false) }
-    var editingCalendar by remember { mutableStateOf<CalendarSubscription?>(null) }
     var deletingCalendar by remember { mutableStateOf<CalendarSubscription?>(null) }
     var deletingContact by remember { mutableStateOf<ContactSubscription?>(null) }
 
@@ -140,10 +142,7 @@ internal fun CalendarSyncContent(
             )
         },
         floatingActionButton = {
-            BrandFab(onClick = {
-                editingCalendar = null
-                editorOpen = true
-            }) {
+            BrandFab(onClick = { onOpenCalendarEditor(null) }) {
                 Icon(
                     Icons.Outlined.Add,
                     contentDescription = stringResource(R.string.settings_calendar_sync_add)
@@ -189,31 +188,52 @@ internal fun CalendarSyncContent(
                             )
                         }
                     }
-                    state.lastSyncResult?.let { result ->
+                    state.unconfirmedCalendarSyncName?.let { name ->
                         item {
                             Text(
-                                text = pluralStringResource(
-                                    R.plurals.settings_calendar_sync_sync_success,
-                                    result.created,
-                                    result.created,
-                                    result.updated,
-                                    result.skipped
+                                text = stringResource(
+                                    R.string.settings_contact_sync_unconfirmed,
+                                    name
                                 ),
-                                color = MaterialTheme.colorScheme.tertiary,
+                                color = MaterialTheme.colorScheme.error,
                                 style = MaterialTheme.typography.bodySmall,
-                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                                modifier = Modifier
+                                    .padding(horizontal = 16.dp, vertical = 4.dp)
+                                    .semantics { liveRegion = LiveRegionMode.Polite }
                             )
                         }
                     }
-                    if (state.calendars.isEmpty()) {
+                    state.lastSyncResult?.let { result ->
+                        item {
+                            Text(
+                                text = stringResource(
+                                    R.string.settings_contact_sync_result_for,
+                                    state.lastSyncName.orEmpty(),
+                                    pluralStringResource(
+                                        R.plurals.settings_calendar_sync_sync_success,
+                                        result.created,
+                                        result.created,
+                                        result.updated,
+                                        result.skipped
+                                    )
+                                ),
+                                color = MaterialTheme.colorScheme.tertiary,
+                                style = MaterialTheme.typography.bodySmall,
+                                modifier = Modifier
+                                    .padding(horizontal = 16.dp, vertical = 4.dp)
+                                    .semantics { liveRegion = LiveRegionMode.Polite }
+                            )
+                        }
+                    }
+                    if (state.calendars.isEmpty() &&
+                        !state.isLoading &&
+                        !state.calendarListFailed
+                    ) {
                         item {
                             EmptyState(
                                 title = stringResource(R.string.settings_calendar_sync_empty),
                                 actionLabel = stringResource(R.string.settings_calendar_sync_add),
-                                onAction = {
-                                    editingCalendar = null
-                                    editorOpen = true
-                                }
+                                onAction = { onOpenCalendarEditor(null) }
                             )
                         }
                     }
@@ -221,11 +241,9 @@ internal fun CalendarSyncContent(
                         CalendarSubscriptionRow(
                             calendar = calendar,
                             syncing = state.syncingIds.contains(calendar.id),
+                            deleting = state.deletingIds.contains(calendar.id),
                             onSync = { onSync(calendar) },
-                            onEdit = {
-                                editingCalendar = calendar
-                                editorOpen = true
-                            },
+                            onEdit = { onOpenCalendarEditor(calendar) },
                             onDelete = { deletingCalendar = calendar }
                         )
                     }
@@ -323,15 +341,11 @@ internal fun CalendarSyncContent(
         }
     }
 
-    if (editorOpen) {
+    state.calendarEditor?.let { editor ->
         CalendarEditorDialog(
-            initial = editingCalendar,
-            isSaving = state.isSaving,
-            onConfirm = { input ->
-                onSave(input, editingCalendar?.id)
-                editorOpen = false
-            },
-            onDismiss = { editorOpen = false }
+            editor = editor,
+            onConfirm = onSaveCalendar,
+            onDismiss = onCloseCalendarEditor
         )
     }
 
@@ -387,7 +401,8 @@ internal fun CalendarSubscriptionRow(
     syncing: Boolean,
     onSync: () -> Unit,
     onEdit: () -> Unit,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
+    deleting: Boolean = false
 ) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
@@ -441,7 +456,7 @@ internal fun CalendarSubscriptionRow(
                 includeArchived = false
             )
         }
-        AccessibleIconButton(onClick = onSync, enabled = !syncing) {
+        AccessibleIconButton(onClick = onSync, enabled = !syncing && !deleting) {
             if (syncing) {
                 CircularProgressIndicator(modifier = Modifier.padding(4.dp), strokeWidth = 2.dp)
             } else {
@@ -456,7 +471,7 @@ internal fun CalendarSubscriptionRow(
                 )
             }
         }
-        AccessibleIconButton(onClick = onEdit) {
+        AccessibleIconButton(onClick = onEdit, enabled = !deleting) {
             Icon(
                 Icons.Outlined.Edit,
                 contentDescription = stringResource(
@@ -465,7 +480,7 @@ internal fun CalendarSubscriptionRow(
                 )
             )
         }
-        AccessibleIconButton(onClick = onDelete) {
+        AccessibleIconButton(onClick = onDelete, enabled = !deleting) {
             Icon(
                 Icons.Outlined.Delete,
                 contentDescription = stringResource(
@@ -638,26 +653,27 @@ private fun formatSyncDate(iso: String): String = runCatching {
         .format(instant)
 }.getOrDefault(iso)
 
+/**
+ * Add/edit form for a calendar. The fields are [CalendarEditorState.draft]; the typed password
+ * lives only in this composition, as in [ContactSubscriptionEditorDialog].
+ */
+@Suppress("LongMethod")
 @Composable
 internal fun CalendarEditorDialog(
-    initial: CalendarSubscription?,
-    isSaving: Boolean,
+    editor: CalendarEditorState,
     onConfirm: (CalendarSubscriptionInput) -> Unit,
     onDismiss: () -> Unit
 ) {
-    var name by remember { mutableStateOf(initial?.name ?: "") }
-    var url by remember { mutableStateOf(initial?.url ?: "") }
-    var username by remember { mutableStateOf(initial?.username ?: "") }
-    var password by remember { mutableStateOf("") }
-    var syncEnabled by remember { mutableStateOf(initial?.syncEnabled ?: true) }
-    var pastDays by remember { mutableStateOf((initial?.pastDays ?: 5).toString()) }
-    var futureDays by remember { mutableStateOf((initial?.futureDays ?: 10).toString()) }
+    val initial = editor.subscription
+    val draft = editor.draft
+    var password by remember(draft) { mutableStateOf("") }
+    val passwordLost = draft.passwordTyped && password.isEmpty()
 
     val hasPassword = initial?.hasPassword ?: false
     val originalUsername = initial?.username ?: ""
 
     AlertDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { if (editor.canClose) onDismiss() },
         title = {
             Text(
                 stringResource(
@@ -682,14 +698,14 @@ internal fun CalendarEditorDialog(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 ThemedOutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it },
+                    value = draft.name,
+                    onValueChange = { draft.name = it },
                     label = { Text(stringResource(R.string.settings_calendar_sync_name)) },
                     singleLine = true
                 )
                 ThemedOutlinedTextField(
-                    value = url,
-                    onValueChange = { url = it },
+                    value = draft.url,
+                    onValueChange = { draft.url = it },
                     label = { Text(stringResource(R.string.settings_calendar_sync_url)) },
                     singleLine = true,
                     supportingText = {
@@ -698,8 +714,8 @@ internal fun CalendarEditorDialog(
                         )
                     }
                 )
-                if (url.trim().lowercase().startsWith("http://") &&
-                    (username.trim().isNotEmpty() || password.isNotEmpty() || hasPassword)
+                if (draft.url.trim().lowercase().startsWith("http://") &&
+                    (draft.username.trim().isNotEmpty() || password.isNotEmpty() || hasPassword)
                 ) {
                     Text(
                         text = stringResource(R.string.settings_calendar_sync_insecure_url_warning),
@@ -708,8 +724,8 @@ internal fun CalendarEditorDialog(
                     )
                 }
                 ThemedOutlinedTextField(
-                    value = username,
-                    onValueChange = { username = it },
+                    value = draft.username,
+                    onValueChange = { draft.username = it },
                     label = { Text(stringResource(R.string.settings_calendar_sync_username)) },
                     singleLine = true,
                     supportingText = {
@@ -720,28 +736,49 @@ internal fun CalendarEditorDialog(
                 )
                 ThemedOutlinedTextField(
                     value = password,
-                    onValueChange = { password = it },
+                    onValueChange = {
+                        password = it
+                        draft.passwordTyped = it.isNotEmpty()
+                    },
                     label = { Text(stringResource(R.string.settings_calendar_sync_password)) },
                     singleLine = true,
                     visualTransformation = PasswordVisualTransformation(),
-                    supportingText = if (hasPassword) {
-                        { Text(stringResource(R.string.settings_calendar_sync_password_keep)) }
+                    supportingText = if (hasPassword || passwordLost) {
+                        {
+                            Column {
+                                if (hasPassword) {
+                                    Text(
+                                        stringResource(
+                                            R.string.settings_calendar_sync_password_keep
+                                        )
+                                    )
+                                }
+                                if (passwordLost) {
+                                    Text(
+                                        text = stringResource(
+                                            R.string.settings_contact_sync_password_lost
+                                        ),
+                                        color = MaterialTheme.colorScheme.error
+                                    )
+                                }
+                            }
+                        }
                     } else {
                         null
                     }
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     ThemedOutlinedTextField(
-                        value = pastDays,
-                        onValueChange = { pastDays = it },
+                        value = draft.pastDays,
+                        onValueChange = { draft.pastDays = it },
                         label = { Text(stringResource(R.string.settings_calendar_sync_past_days)) },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         modifier = Modifier.weight(1f)
                     )
                     ThemedOutlinedTextField(
-                        value = futureDays,
-                        onValueChange = { futureDays = it },
+                        value = draft.futureDays,
+                        onValueChange = { draft.futureDays = it },
                         label = {
                             Text(
                                 stringResource(R.string.settings_calendar_sync_future_days)
@@ -757,11 +794,21 @@ internal fun CalendarEditorDialog(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Switch(
-                        checked = syncEnabled,
-                        onCheckedChange = { syncEnabled = it },
+                        checked = draft.syncEnabled,
+                        onCheckedChange = { draft.syncEnabled = it },
                         modifier = Modifier.focusRing(shape = CircleShape)
                     )
                     Text(stringResource(R.string.settings_calendar_sync_auto_sync))
+                }
+                editor.error?.let { error ->
+                    Text(
+                        text = error.localizedMessage(),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.semantics {
+                            liveRegion = LiveRegionMode.Assertive
+                        }
+                    )
                 }
             }
         },
@@ -770,27 +817,29 @@ internal fun CalendarEditorDialog(
                 onClick = {
                     onConfirm(
                         CalendarSubscriptionInput(
-                            name = name.trim(),
-                            url = url.trim(),
-                            username = username.trim(),
+                            name = draft.name.trim(),
+                            url = draft.url.trim(),
+                            username = draft.username.trim(),
                             password = password,
                             // Clear a stored password when the user removed the username of a
                             // previously protected calendar and left the password empty.
                             clearPassword = initial != null &&
                                 hasPassword &&
                                 originalUsername.isNotEmpty() &&
-                                username.trim().isEmpty() &&
+                                draft.username.trim().isEmpty() &&
                                 password.isEmpty(),
-                            syncEnabled = syncEnabled,
-                            pastDays = parseDays(pastDays, 5),
-                            futureDays = parseDays(futureDays, 10)
+                            syncEnabled = draft.syncEnabled,
+                            pastDays = parseDays(draft.pastDays, DEFAULT_PAST_DAYS),
+                            futureDays = parseDays(draft.futureDays, DEFAULT_FUTURE_DAYS)
                         )
                     )
                 },
-                enabled = !isSaving && name.isNotBlank() && url.isNotBlank(),
+                enabled = !editor.isSaving &&
+                    draft.name.isNotBlank() &&
+                    draft.url.isNotBlank(),
                 modifier = Modifier.focusRing()
             ) {
-                if (isSaving) {
+                if (editor.isSaving) {
                     CircularProgressIndicator(
                         modifier = Modifier.padding(end = 4.dp),
                         strokeWidth = 2.dp
@@ -802,6 +851,7 @@ internal fun CalendarEditorDialog(
         dismissButton = {
             TextButton(
                 onClick = onDismiss,
+                enabled = editor.canClose,
                 modifier = Modifier.focusRing()
             ) { Text(stringResource(R.string.settings_cancel)) }
         }

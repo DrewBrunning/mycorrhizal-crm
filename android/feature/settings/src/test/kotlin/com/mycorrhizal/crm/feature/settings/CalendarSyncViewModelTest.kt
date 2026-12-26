@@ -107,9 +107,9 @@ class CalendarSyncViewModelTest {
         val vm = viewModel()
         advanceUntilIdle()
 
-        vm.save(
-            CalendarSubscriptionInput(name = "New", url = "https://example.com/9.ics"),
-            editingId = null
+        vm.openCalendarEditor(null)
+        vm.saveCalendar(
+            CalendarSubscriptionInput(name = "New", url = "https://example.com/9.ics")
         )
         advanceUntilIdle()
 
@@ -133,14 +133,14 @@ class CalendarSyncViewModelTest {
         val vm = viewModel()
         advanceUntilIdle()
 
-        vm.save(
-            CalendarSubscriptionInput(name = "Renamed", url = "https://example.com/2.ics"),
-            editingId = 2
+        vm.openCalendarEditor(vm.uiState.value.calendars[1])
+        vm.saveCalendar(
+            CalendarSubscriptionInput(name = "Renamed", url = "https://example.com/2.ics")
         )
         advanceUntilIdle()
 
         assertEquals("Renamed", vm.uiState.value.calendars[1].name)
-        assertFalse(vm.uiState.value.isSaving)
+        assertNull(vm.uiState.value.calendarEditor)
     }
 
     @Test
