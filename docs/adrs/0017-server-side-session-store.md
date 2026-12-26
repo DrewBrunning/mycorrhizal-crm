@@ -86,8 +86,9 @@ A session row also records the device grant its device holds (`device_grant_id`,
 000111; existing rows stay `NULL`). Ending a session from `DELETE /sessions/:id` or `DELETE /sessions`
 revokes the grant in the same transaction, so a revoked device cannot re-mint a session with
 biometrics. Revoking a grant also ends its linked sessions. Two deliberate limits: `POST /logout`
-keeps the grant (ADR 0014), and the caller's own session and device are never ended by revoking a
-grant or a stale session of the same device. The link is not a foreign key: grants are only
+keeps the grant (ADR 0014), and revoking never turns off the caller's own biometric sign-in.
+`DELETE /sessions/:id` on the current session (the Android app's logout) or on an older session of the
+same device ends only that session, and revoking a grant keeps the caller's current session. The link is not a foreign key: grants are only
 hard-deleted by the user cascade, which deletes the sessions too.
 
 ## Consequences

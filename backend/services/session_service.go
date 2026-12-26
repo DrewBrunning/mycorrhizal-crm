@@ -128,10 +128,10 @@ func sessionDeviceGrantID(db *gorm.DB, userID uint, sessionID string) (*uint, er
 
 // RevokeSessionAndDeviceGrant ends one of the user's sessions from the session
 // management surface and, in the same transaction, the device grant linked to
-// it, so that device cannot sign back in with biometrics (issue #4021). When
-// the target is a different session of the same device as the caller, the grant
-// is kept: it belongs to the device in the user's hand. Logout does not use
-// this — ADR 0014 keeps the grant after an explicit logout.
+// it, so that device cannot sign back in with biometrics (issue #4021). The
+// grant of the caller's own device is always kept, whether the target is the
+// current session or an older one: the Android app logs out by deleting its
+// current session, and ADR 0014 keeps the grant after an explicit logout.
 //
 // It returns the ids of the grants it revoked, for the audit trail.
 func RevokeSessionAndDeviceGrant(db *gorm.DB, target models.Session, currentSessionID string) ([]uint, error) {
@@ -147,7 +147,7 @@ func RevokeSessionAndDeviceGrant(db *gorm.DB, target models.Session, currentSess
 		if err != nil {
 			return err // # pragma: no cover — needs a failing store
 		}
-		if target.ID != currentSessionID && current != nil && *current == *target.DeviceGrantID {
+		if current != nil && *current == *target.DeviceGrantID {
 			return nil
 		}
 		ids := []uint{*target.DeviceGrantID}

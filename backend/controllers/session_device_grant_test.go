@@ -214,16 +214,33 @@ func TestRevokeSession_EndsSiblingSessionsButNotTheCallersOwnDevice(t *testing.T
 	assert.True(t, e.grantLive(g2))
 }
 
-func TestRevokeSession_RevokingTheCurrentLinkedSessionEndsItsGrant(t *testing.T) {
+// The Android app (1.9.x included) logs out by listing its sessions and
+// deleting the current one (CurrentSessionRevoker). That is a logout, so the
+// grant stays and biometric sign-in still works (ADR 0014).
+func TestRevokeSession_AndroidLogoutKeepsTheDeviceGrant(t *testing.T) {
 	e := newGrantEnv(t)
 	u := e.user("alice")
 	g := e.grant(u)
 	current := e.exchange(g)
 
-	require.Equal(t, http.StatusOK, e.revokeSession(u.ID, current, current))
+	list := e.do(u.ID, current, http.MethodGet, "/sessions", "")
+	var body struct {
+		Sessions []models.SessionResponse `json:"sessions"`
+	}
+	require.NoError(t, json.Unmarshal(list.Body.Bytes(), &body))
+	var own string
+	for _, s := range body.Sessions {
+		if s.Current {
+			own = s.ID
+		}
+	}
+	require.Equal(t, current, own)
+
+	require.Equal(t, http.StatusOK, e.revokeSession(u.ID, current, own))
 
 	assert.False(t, e.sessionLive(current))
-	assert.False(t, e.grantLive(g))
+	assert.True(t, e.grantLive(g))
+	assert.NotEmpty(t, e.exchange(g), "biometric sign-in still works after logout")
 }
 
 // The session and grant revocations are one unit: a failing grant write
