@@ -314,7 +314,7 @@ class AuthRepositoryImpl @Inject constructor(
         return Result.success(Unit)
     }
 
-    override suspend fun refreshProfile(): Result<Unit> {
+    override suspend fun refreshProfile(): Result<Boolean> {
         val writes = selfContactWritesStarted.get()
         val writing = selfContactWritesInFlight.get() > 0
         val profileId = sessionManager.activeProfile()?.id
@@ -323,7 +323,7 @@ class AuthRepositoryImpl @Inject constructor(
         val outdated = writing || writes != selfContactWritesStarted.get()
         val otherSession = profileId != sessionManager.activeProfile()?.id ||
             token != sessionManager.bearerToken()
-        if (outdated || otherSession) return Result.success(Unit)
+        if (outdated || otherSession) return Result.success(false)
         // The pointer first, so an observer that sees the profile arrive also sees its contact.
         sessionManager.setSelfContactVCardUid(user.selfContactVCardUid)
         sessionManager.setProfile(
@@ -336,7 +336,7 @@ class AuthRepositoryImpl @Inject constructor(
                 enabledContactFields = user.enabledContactFields
             )
         )
-        return Result.success(Unit)
+        return Result.success(true)
     }
 
     override suspend fun updateSelfContact(vcardUid: String?): Result<Unit> {

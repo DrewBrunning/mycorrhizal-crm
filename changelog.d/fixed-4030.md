@@ -1,0 +1,1 @@
+- **A cleared "me" contact stays cleared on Android** ([#4030](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4030)): the profile read made when the app starts can no longer bring back a contact you cleared or replaced while it was still loading.

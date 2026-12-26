@@ -6,7 +6,6 @@ import androidx.lifecycle.viewModelScope
 import com.mycorrhizal.crm.data.local.LocalServerHost
 import com.mycorrhizal.crm.data.session.AppLockController
 import com.mycorrhizal.crm.data.session.AppLockState
-import com.mycorrhizal.crm.data.session.ProfileUpdate
 import com.mycorrhizal.crm.data.session.SessionManager
 import com.mycorrhizal.crm.domain.compat.Compatibility
 import com.mycorrhizal.crm.domain.compat.CompatibilityResolver
@@ -190,12 +189,13 @@ class MainViewModel @Inject constructor(
     /**
      * Issue #1400: [SessionState]'s username / isAdmin / language / dateFormat
      * are in-memory only and only the sign-in paths fill them, so a RESTORED
-     * session (app start, profile switch) had them blank. Fetch `/users/me`
-     * once per active profile and merge it in. Non-blocking (own coroutine),
+     * session (app start, profile switch) had them blank. Read `/users/me`
+     * once per active profile into the session ([AuthRepository.refreshProfile]). Non-blocking (own coroutine),
      * and failure-tolerant: an offline/erroring fetch leaves the session as it
      * is (the existing 401 handling alone decides logout). A profile switch
      * clears the previous profile's fields in the session manager first, and
-     * a response that lands after the active profile changed again is dropped.
+     * the repository drops an answer that lands after the session changed or
+     * that overlapped a write of the self-contact pointer.
      */
     private suspend fun hydrateProfileIfNeeded() {
         val profileId = sessionManager.activeProfile()?.id ?: return
@@ -205,26 +205,16 @@ class MainViewModel @Inject constructor(
         inFlightProfileId = profileId
         profileHydration?.cancel()
         profileHydration = viewModelScope.launch {
-            val user = try {
-                authRepository.fetchCurrentUser().getOrNull()
+            val applied = try {
+                authRepository.refreshProfile().getOrDefault(false)
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (_: Exception) {
-                null
-            } ?: return@launch // #2939: leave hydratedProfileId unset so the next resume retries
-            if (sessionManager.activeProfile()?.id != profileId) return@launch
-            hydratedProfileId = profileId
-            sessionManager.setProfile(
-                ProfileUpdate(
-                    userId = user.id.takeIf { it != 0 },
-                    username = user.username,
-                    isAdmin = user.isAdmin,
-                    language = user.language,
-                    dateFormat = user.dateFormat,
-                    enabledContactFields = user.enabledContactFields
-                )
-            )
-            sessionManager.setSelfContactVCardUid(user.selfContactVCardUid)
+                false
+            }
+            // #2939, #4030: a failed or dropped read leaves hydratedProfileId unset so the
+            // next resume retries.
+            if (applied) hydratedProfileId = profileId
         }
     }
 

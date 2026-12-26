@@ -198,8 +198,9 @@ interface AuthRepository {
      * Reads GET /users/me again and applies it to the session (issue #3897), so a "me" pointer
      * changed elsewhere, or a profile a restored session never got, is picked up. The answer is
      * dropped when an [updateSelfContact] overlapped the read or the session changed meanwhile.
+     * Success is true when the answer was applied, false when it was dropped.
      */
-    suspend fun refreshProfile(): Result<Unit>
+    suspend fun refreshProfile(): Result<Boolean>
 
     /**
      * GET /users/enabled-contact-fields (issue #832 Android parity) — the raw

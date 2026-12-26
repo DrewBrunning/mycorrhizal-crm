@@ -89,11 +89,11 @@ internal class FakeSelfContactServer(
         it.copy(username = USERNAME, selfContactVCardUid = serverUid)
     }
 
-    private fun readProfile(): Result<Unit> {
+    private fun readProfile(): Result<Boolean> {
         profileReads++
         profileError?.let { return Result.failure(it) }
         profileArrives()
-        return Result.success(Unit)
+        return Result.success(true)
     }
 
     private suspend fun update(uid: String?): Result<Unit> {

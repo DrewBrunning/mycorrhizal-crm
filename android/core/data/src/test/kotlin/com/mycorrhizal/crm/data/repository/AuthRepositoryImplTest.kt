@@ -26,6 +26,7 @@ import io.mockk.coVerifyOrder
 import io.mockk.mockk
 import java.net.UnknownHostException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent
@@ -434,7 +435,7 @@ class AuthRepositoryImplTest {
         val h = signedIn("uid-1")
         coEvery { h.apiClient.currentUser() } returns profile("uid-2")
 
-        assertTrue(h.repository.refreshProfile().isSuccess)
+        assertEquals(true, h.repository.refreshProfile().getOrNull())
 
         val state = h.sessionManager.observeSession().first()
         assertEquals("uid-2", state.selfContactVCardUid)
@@ -471,12 +472,12 @@ class AuthRepositoryImplTest {
         h.gatedRead(gate, profile("uid-1"))
         coEvery { h.apiClient.updateSelfContact(null) } returns
             Result.success(MessageResponse(message = "cleared"))
-        val read = launch { h.repository.refreshProfile() }
+        val read = async { h.repository.refreshProfile() }
         runCurrent()
 
         h.repository.updateSelfContact(null)
         gate.complete(Unit)
-        read.join()
+        assertEquals(false, read.await().getOrNull())
 
         assertNull(h.selfUid())
     }
@@ -493,7 +494,7 @@ class AuthRepositoryImplTest {
         val mark = launch { h.repository.updateSelfContact("uid-2") }
         runCurrent()
 
-        h.repository.refreshProfile()
+        assertEquals(false, h.repository.refreshProfile().getOrNull())
 
         assertEquals("uid-1", h.selfUid())
         gate.complete(Unit)
@@ -506,12 +507,12 @@ class AuthRepositoryImplTest {
         val h = signedIn("uid-1")
         val gate = CompletableDeferred<Unit>()
         h.gatedRead(gate, profile("uid-2"))
-        val read = launch { h.repository.refreshProfile() }
+        val read = async { h.repository.refreshProfile() }
         runCurrent()
 
         h.repository.logout()
         gate.complete(Unit)
-        read.join()
+        assertEquals(false, read.await().getOrNull())
 
         assertNull(h.selfUid())
     }
