@@ -1,5 +1,6 @@
 package com.mycorrhizal.crm.feature.settings
 
+import androidx.lifecycle.viewModelScope
 import com.mycorrhizal.crm.data.local.LocalServerHost
 import com.mycorrhizal.crm.data.session.SessionManager
 import com.mycorrhizal.crm.data.session.SwitchProfileResult
@@ -13,12 +14,15 @@ import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.yield
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -79,6 +83,51 @@ class ServersViewModelTest {
             // Issue #1264: stale export/snooze bookkeeping must not outlive the profile.
             coVerify { backup.forget("loc") }
             assertEquals(ServersEvent.Removed, vm.events.first())
+        }
+
+    // Issue #4026: leaving the screen clears the view model; a confirmed removal still
+    // has to run to the end.
+    @Test
+    fun `remove still forgets the backup bookkeeping when the screen is left`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val gate = CompletableDeferred<Unit>()
+            coEvery { session.removeProfile("p1") } coAnswers { gate.await() }
+            var forgotten = false
+            val backup = mockk<BundleBackupRepository> {
+                coEvery { forget("p1") } coAnswers {
+                    yield()
+                    forgotten = true
+                }
+            }
+            val vm = ServersViewModel(session, mockk(relaxed = true), backup)
+
+            vm.remove("p1")
+            advanceUntilIdle()
+            vm.viewModelScope.cancel()
+            gate.complete(Unit)
+            advanceUntilIdle()
+
+            assertTrue(forgotten)
+        }
+
+    @Test
+    fun `deleteLocalData still removes the profile when the screen is left mid-delete`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val gate = CompletableDeferred<Unit>()
+            val host = mockk<LocalServerHost> {
+                coEvery { deleteLocalData() } coAnswers { gate.await() }
+            }
+            val backup = mockk<BundleBackupRepository>(relaxed = true)
+            val vm = ServersViewModel(session, host, backup)
+
+            vm.deleteLocalData("loc")
+            advanceUntilIdle()
+            vm.viewModelScope.cancel()
+            gate.complete(Unit)
+            advanceUntilIdle()
+
+            coVerify { session.removeProfile("loc") }
+            coVerify { backup.forget("loc") }
         }
 
     // Issue #2050: a second tap must not start an overlapping switch while the

@@ -510,46 +510,50 @@ class DefaultSessionManager(
         }
     }
 
+    // Not cancellable, as clearSession is (issue #4026): the teardown revokes the server
+    // session, so a removal the user confirmed must also finish locally.
     override suspend fun removeProfile(id: String) {
-        transition {
-            if (cachedProfiles.none { it.id == id }) return@transition
-            val wasActive = id == cachedActiveProfileId
+        withContext(NonCancellable) {
+            transition {
+                if (cachedProfiles.none { it.id == id }) return@transition
+                val wasActive = id == cachedActiveProfileId
 
-            // Revoke the session while it is still the active bearer (the teardown
-            // step's requests read bearerToken()). Only possible for the active
-            // profile — a non-active profile's token is dropped without a server
-            // round-trip (there is no bearer to authenticate one).
-            if (wasActive && cachedToken != null) {
-                clearingSession.set(true)
-                try {
-                    runCatching { sessionTeardown.beforeClear() }
-                } finally {
-                    clearingSession.set(false)
+                // Revoke the session while it is still the active bearer (the teardown
+                // step's requests read bearerToken()). Only possible for the active
+                // profile — a non-active profile's token is dropped without a server
+                // round-trip (there is no bearer to authenticate one).
+                if (wasActive && cachedToken != null) {
+                    clearingSession.set(true)
+                    try {
+                        runCatching { sessionTeardown.beforeClear() }
+                    } finally {
+                        clearingSession.set(false)
+                    }
                 }
-            }
 
-            tokenStorage.clear(id)
-            profileSecretStorage.clear(id)
-            cachedProfiles = cachedProfiles.filterNot { it.id == id }
-            if (wasActive) {
-                // Issue #2051: ending the active session advances the epoch so a
-                // refresh in flight for it cannot write into the next profile.
-                sessionEpoch.incrementAndGet()
-                cachedToken = null
-                cachedActiveProfileId = cachedProfiles.firstOrNull()?.id
-                localDataCleaner.clear()
-                // Issue #2065: the remaining profile becomes active, so its stored
-                // credential must be loaded now — switchProfile early-returns for
-                // the already-active id and would never do it.
-                cachedToken = cachedActiveProfileId?.let { tokenStorage.load(it) }
-                sessionState.value = SessionState(
-                    serverUrl = profileBaseUrl(activeProfileSync()),
-                    isLoggedIn = !cachedToken.isNullOrBlank(),
-                    isApiToken = isApiTokenToken(cachedToken)
-                )
+                tokenStorage.clear(id)
+                profileSecretStorage.clear(id)
+                cachedProfiles = cachedProfiles.filterNot { it.id == id }
+                if (wasActive) {
+                    // Issue #2051: ending the active session advances the epoch so a
+                    // refresh in flight for it cannot write into the next profile.
+                    sessionEpoch.incrementAndGet()
+                    cachedToken = null
+                    cachedActiveProfileId = cachedProfiles.firstOrNull()?.id
+                    localDataCleaner.clear()
+                    // Issue #2065: the remaining profile becomes active, so its stored
+                    // credential must be loaded now — switchProfile early-returns for
+                    // the already-active id and would never do it.
+                    cachedToken = cachedActiveProfileId?.let { tokenStorage.load(it) }
+                    sessionState.value = SessionState(
+                        serverUrl = profileBaseUrl(activeProfileSync()),
+                        isLoggedIn = !cachedToken.isNullOrBlank(),
+                        isApiToken = isApiTokenToken(cachedToken)
+                    )
+                }
+                persistProfiles()
+                refreshProfiles()
             }
-            persistProfiles()
-            refreshProfiles()
         }
     }
 

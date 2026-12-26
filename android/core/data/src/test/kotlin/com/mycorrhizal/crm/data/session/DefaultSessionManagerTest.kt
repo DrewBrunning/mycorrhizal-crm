@@ -1046,6 +1046,69 @@ class DefaultSessionManagerTest {
     }
 
     @Test
+    fun `a removal whose caller is cancelled mid-teardown still completes`() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        var serverSignedOut = false
+        val teardown = object : SessionTeardown {
+            override suspend fun beforeClear() {
+                gate.await()
+                serverSignedOut = true
+            }
+        }
+        val tokenStorage = FakeTokenStorage()
+        val secrets = RecordingSecrets()
+        val prefs = FakeSessionPrefsStorage()
+        val manager = manager(
+            tokenStorage = tokenStorage,
+            prefsStorage = CancellablePrefsStorage(prefs),
+            teardown = teardown,
+            secrets = secrets
+        )
+        manager.init()
+        manager.setSession("https://crm.example", "jwt-1", SessionState(userId = 7))
+        val removed = manager.activeProfileId()!!
+
+        val caller = launch { manager.removeProfile(removed) }
+        advanceUntilIdle()
+        caller.cancel()
+        advanceUntilIdle()
+        gate.complete(Unit)
+        advanceUntilIdle()
+
+        assertTrue("the server-side teardown ran to its end", serverSignedOut)
+        assertTrue(manager.profiles().isEmpty())
+        assertTrue("the removal was persisted", prefs.snapshot.profiles.isEmpty())
+        assertNull(manager.bearerToken())
+        assertTrue(tokenStorage.tokens.isEmpty())
+        assertEquals(listOf(removed), secrets.cleared)
+        assertFalse(manager.observeSession().first().isLoggedIn)
+        assertFalse(manager.isClearingSession())
+    }
+
+    @Test
+    fun `a removal cancelled while waiting for another transition still happens`() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        val teardown = object : SessionTeardown {
+            override suspend fun beforeClear() = gate.await()
+        }
+        val manager = manager(prefsStorage = CancellablePrefsStorage(), teardown = teardown)
+        manager.init()
+        manager.setSession("https://crm.example", "jwt-1", SessionState(userId = 7))
+        val other = manager.addRemoteProfile("Two", "https://two.example.com").id
+
+        val signOut = launch { manager.clearSession() }
+        advanceUntilIdle()
+        val waiting = launch { manager.removeProfile(other) }
+        advanceUntilIdle()
+        waiting.cancel()
+        gate.complete(Unit)
+        advanceUntilIdle()
+
+        assertTrue(signOut.isCompleted)
+        assertTrue(manager.profiles().none { it.id == other })
+    }
+
+    @Test
     fun `removing the active profile loads the next profile's token so it is usable without restart`() =
         runTest {
             val tokenStorage = FakeTokenStorage()

@@ -1,0 +1,1 @@
+- **Removing an Android server profile now finishes** ([#4026](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4026)): leaving the screen while the removal is running can no longer leave the profile half removed.
