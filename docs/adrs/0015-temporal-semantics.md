@@ -49,8 +49,9 @@ Every date-ish value in the product is exactly one of these:
    `time.Time`. Server-generated instants are UTC by construction; a client-supplied RFC3339 instant is
    unambiguous because an offset is present. SQLite stores the driver's offset-bearing text serialization,
    so **write UTC** (`Z` or `+00:00`) at every instant boundary — the recurring-reminder arithmetic does
-   this deliberately (`CalculateNextReminderTime`, `backend/services/reminder_service.go:570-608`) — and a
-   value written with a non-UTC offset is a latent SQL-comparison hazard, not a feature.
+   this deliberately (`CalculateNextReminderTime`, `backend/services/reminder_service.go`): it chooses the
+   completion-anchored "today" in the reminder zone (Rule 4) and stores the resulting calendar day at
+   00:00 UTC — and a value written with a non-UTC offset is a latent SQL-comparison hazard, not a feature.
 2. **Date-only** — a whole calendar date with no time of day and no zone. `2026-03-14` is the 14th
    everywhere; it is never converted across zones. A birthday or anniversary is this.
 3. **Partial date** — a calendar date with one or more components deliberately unknown: month/day with no
@@ -198,6 +199,11 @@ future feature, not current behaviour. Concretely:
   only when `DaysUntilBirthday(...) == 0` against that zone's "now" (`reminder_service.go:151-156`).
 - Life-event reminders fire at a fixed 09:00 in the **same** zone (`nextRemindAt`,
   `backend/controllers/life_event_controller.go:73-81`).
+- Completing a recurring reminder reschedules it through `CalculateNextReminderTime`
+  (`backend/services/reminder_service.go`), whose completion-anchored "today" is the calendar
+  day of `Now()` in the reminder zone; the next day is still stored as its **00:00 UTC**
+  calendar date (Category 1), never local midnight, so clients read the same date everywhere.
+  Schedule-anchored recurrence (`reoccur_from_completion = false`) and `once` are unchanged.
 - **Resolved in DATE-02 (issue #483), no longer a divergence:** every interactive endpoint that decides
   "today" now goes through the same zone-aware helper the digest uses — `reminderNow(c)`
   (`backend/controllers/reminder_clock.go`), a single clock-injectable seam — so `GET /contacts/birthdays`
