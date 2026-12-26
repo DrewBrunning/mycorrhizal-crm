@@ -1,6 +1,8 @@
 package com.mycorrhizal.crm
 
+import android.util.Log
 import com.mycorrhizal.crm.data.session.OidcPendingRequestStore
+import com.mycorrhizal.crm.data.session.PendingWipeException
 import com.mycorrhizal.crm.data.session.ProfileUpdate
 import com.mycorrhizal.crm.data.session.SessionManager
 import com.mycorrhizal.crm.domain.repository.AuthRepository
@@ -102,6 +104,9 @@ internal class OidcLoginCoordinator(
         // pending request is consumed whatever the outcome.
         val pending = pendingStore.load(profileId)
         pendingStore.clear(profileId)
+        // Issue #4173: someone signed in since the request started. Their session
+        // stays, the code is not exchanged and there is no error to show.
+        if (sessionManager.token() != null) return OidcCallbackOutcome.Ignored
         if (pending == null ||
             pending.isExpired(nowMillis()) ||
             !OidcPkce.verifyState(pending.state, result.state)
@@ -109,15 +114,29 @@ internal class OidcLoginCoordinator(
             return OidcCallbackOutcome.Failed
         }
 
+        val generationBeforeExchange = sessionManager.sessionGeneration()
         val token = authRepository
             .completeOidcNativeLogin(result.code, pending.codeVerifier)
             .getOrElse { return OidcCallbackOutcome.Failed }
 
-        sessionManager.setSession(
-            serverUrl = serverUrl,
-            token = token,
-            state = SessionState(language = result.language, dateFormat = result.dateFormat)
-        )
+        // Issue #4173: the same again, for whatever happened during the exchange.
+        if (sessionManager.token() != null ||
+            sessionManager.activeProfileId() != profileId ||
+            sessionManager.sessionGeneration() != generationBeforeExchange
+        ) {
+            return OidcCallbackOutcome.Ignored
+        }
+
+        try {
+            sessionManager.setSession(
+                serverUrl = serverUrl,
+                token = token,
+                state = SessionState(language = result.language, dateFormat = result.dateFormat)
+            )
+        } catch (e: PendingWipeException) {
+            Log.w(TAG, "OIDC sign-in refused", e)
+            return OidcCallbackOutcome.Failed
+        }
         val generation = sessionManager.sessionGeneration()
 
         // Validate the JWT against the server and enrich the profile the way a
@@ -147,6 +166,10 @@ internal class OidcLoginCoordinator(
                 OidcCallbackOutcome.Failed
             }
         )
+    }
+
+    private companion object {
+        const val TAG = "OidcLoginCoordinator"
     }
 
     private fun encode(value: String): String =

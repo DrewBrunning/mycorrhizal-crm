@@ -1,0 +1,1 @@
+- **Signing out works even if clearing saved data fails** ([#4177](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4177)): the Android app still signs you out, and nobody can sign in until that data is removed.

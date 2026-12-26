@@ -8,6 +8,8 @@ import com.mycorrhizal.crm.domain.repository.PendingInteraction
 import com.mycorrhizal.crm.domain.repository.PendingInteractionRepository
 import com.mycorrhizal.crm.domain.repository.SessionState
 import com.mycorrhizal.crm.network.LOCAL_SERVER_SENTINEL_URL
+import java.io.IOException
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
@@ -1327,6 +1329,121 @@ class DefaultSessionManagerTest {
         assertEquals("https://remote.example.com", manager.baseUrl())
     }
 
+    // --- Issue #4173: a second sign-in over a live session ----------------------
+
+    @Test
+    fun `setSession over a live session tears down the old session and clears its cache`() =
+        runTest {
+            val outbox = OwnerAwareOutbox(rows = 2)
+            val cleaner = OutboxWipingCleaner(outbox)
+            val bearersAtTeardown = mutableListOf<String?>()
+            lateinit var manager: DefaultSessionManager
+            manager = manager(
+                cleaner = cleaner,
+                teardown = { bearersAtTeardown += manager.bearerToken() },
+                pending = outbox,
+                ownership = outbox
+            )
+            manager.init()
+            manager.setServerUrl("https://crm.example.com")
+            manager.setSession("https://crm.example.com", "jwt-a", SessionState(userId = 7))
+
+            manager.setSession("https://crm.example.com", "jwt-b", SessionState())
+
+            assertEquals("the old session, still authenticated", listOf("jwt-a"), bearersAtTeardown)
+            assertEquals(1, cleaner.keepingCalls)
+            assertEquals("A's rows are not B's to send", 0, manager.pendingInteractionCount())
+            assertEquals("jwt-b", manager.bearerToken())
+            assertNull(manager.observeSession().first().userId)
+
+            manager.setSession("https://crm.example.com", "jwt-b", SessionState(userId = 8))
+
+            assertEquals(1, bearersAtTeardown.size)
+            assertEquals(1, cleaner.keepingCalls)
+            assertTrue("B's login deletes A's retained rows", outbox.owners.isEmpty())
+        }
+
+    @Test
+    fun `the same user signing in over a live session keeps the unsent rows`() = runTest {
+        val outbox = OwnerAwareOutbox(rows = 2)
+        val manager = manager(
+            cleaner = OutboxWipingCleaner(outbox),
+            pending = outbox,
+            ownership = outbox
+        )
+        manager.init()
+        manager.setServerUrl("https://crm.example.com")
+        manager.setSession("https://crm.example.com", "jwt-1", SessionState(userId = 7))
+
+        manager.setSession("https://crm.example.com", "jwt-2", SessionState(userId = 7))
+
+        assertEquals(2, manager.pendingInteractionCount())
+    }
+
+    @Test
+    fun `setSession with the same token neither tears down nor wipes`() = runTest {
+        var teardowns = 0
+        val cleaner = RecordingSessionDataCleaner()
+        val manager = manager(cleaner = cleaner, teardown = { teardowns++ })
+
+        manager.setSession("https://crm.example.com", "jwt-1", SessionState())
+        manager.setSession("https://crm.example.com", "jwt-1", SessionState(userId = 7))
+
+        assertEquals(0, teardowns)
+        assertEquals(0, cleaner.clearCount)
+        assertTrue(manager.observeSession().first().isLoggedIn)
+    }
+
+    // --- Issue #4177: a cache wipe that throws ----------------------------------
+
+    private class ThrowingCleaner : SessionDataCleaner {
+        override suspend fun clear(): Unit = throw IOException("disk")
+        override suspend fun clearKeepingOutbox(): Unit = throw IOException("disk")
+    }
+
+    @Test
+    fun `clearSession leaves in-memory session logged out even when the cache wipe throws`() =
+        runTest {
+            val manager = manager(cleaner = ThrowingCleaner())
+            manager.setSession(
+                "https://crm.example.com",
+                "jwt-1",
+                SessionState(userId = 7, username = "alice")
+            )
+
+            runCatching { manager.clearSession() }
+
+            assertNull(manager.bearerToken())
+            val state = manager.observeSession().first()
+            assertFalse(state.isLoggedIn)
+            assertNull(state.userId)
+            assertNull(state.username)
+        }
+
+    @Test
+    fun `clearSession does not throw when the cache wipe does`() = runTest {
+        val manager = manager(cleaner = ThrowingCleaner())
+        manager.setSession("https://crm.example.com", "jwt-1", SessionState(userId = 7))
+
+        manager.clearSession()
+
+        assertNull(manager.bearerToken())
+    }
+
+    @Test
+    fun `removeProfile keeps the session logged out and persists removal when the wipe throws`() =
+        runTest {
+            val prefs = FakeSessionPrefsStorage()
+            val manager = manager(prefsStorage = prefs, cleaner = ThrowingCleaner())
+            manager.setSession("https://crm.example.com", "jwt-1", SessionState(userId = 7))
+
+            runCatching { manager.removeProfile(manager.activeProfileId()!!) }
+
+            assertFalse(manager.observeSession().first().isLoggedIn)
+            assertTrue(manager.observeProfiles().first().isEmpty())
+            assertTrue(prefs.snapshot.profiles.isEmpty())
+        }
+
     // --- Issue #3453: session expiry keeps the owner-tagged outbox --------------
 
     /** Outbox fake that models the owner tag: live rows (owner null) vs retained ones. */
@@ -1608,5 +1725,262 @@ class DefaultSessionManagerTest {
         manager.setProfileArchived("nope", true)
 
         assertFalse(manager.isActiveProfileArchived())
+    }
+
+    /** A cleaner that fails while [failing], recording what was asked and when. */
+    private class FlakyCleaner(var failing: Boolean = true) : SessionDataCleaner {
+        val calls = mutableListOf<String>()
+        var onCall: () -> Unit = {}
+        override suspend fun clear() = run("full")
+        override suspend fun clearKeepingOutbox() = run("keep")
+        private fun run(kind: String) {
+            calls += kind
+            onCall()
+            if (failing) throw IOException("disk")
+        }
+    }
+
+    /** Signed in as user 7 and then signed out with a wipe that failed. */
+    private suspend fun signedOutWithOwedWipe(
+        cleaner: FlakyCleaner,
+        tokens: FakeTokenStorage = FakeTokenStorage(),
+        prefs: FakeSessionPrefsStorage = FakeSessionPrefsStorage()
+    ): DefaultSessionManager {
+        val manager = manager(tokenStorage = tokens, prefsStorage = prefs, cleaner = cleaner)
+        manager.init()
+        manager.setSession("https://crm.example.com", "jwt-1", SessionState(userId = 7))
+        manager.clearSession()
+        cleaner.calls.clear()
+        return manager
+    }
+
+    @Test
+    fun `a failed wipe is retried before the next token is stored`() = runTest {
+        val cleaner = FlakyCleaner()
+        val tokens = FakeTokenStorage()
+        val prefs = FakeSessionPrefsStorage()
+        val manager = signedOutWithOwedWipe(cleaner, tokens, prefs)
+        assertEquals(PendingWipe.FULL, prefs.snapshot.pendingWipe)
+        cleaner.failing = false
+        var tokensDuringWipe: Int? = null
+        cleaner.onCall = { tokensDuringWipe = tokens.tokens.size }
+
+        manager.setSession("https://crm.example.com", "jwt-2", SessionState(userId = 8))
+
+        assertEquals(listOf("full"), cleaner.calls)
+        assertEquals(0, tokensDuringWipe)
+        assertNull(prefs.snapshot.pendingWipe)
+        assertEquals("jwt-2", manager.bearerToken())
+    }
+
+    @Test
+    fun `a wipe that fails again refuses the sign-in`() = runTest {
+        val cleaner = FlakyCleaner()
+        val tokens = FakeTokenStorage()
+        val manager = signedOutWithOwedWipe(cleaner, tokens)
+
+        val failure = runCatching {
+            manager.setSession("https://crm.example.com", "jwt-2", SessionState())
+        }.exceptionOrNull()
+
+        assertTrue(failure is PendingWipeException)
+        assertNull(manager.bearerToken())
+        assertTrue(tokens.tokens.isEmpty())
+        assertFalse(manager.observeSession().first().isLoggedIn)
+    }
+
+    @Test
+    fun `replacing a live session whose cache cannot be wiped signs nobody in`() = runTest {
+        val cleaner = FlakyCleaner()
+        val tokens = FakeTokenStorage()
+        val manager = manager(tokenStorage = tokens, cleaner = cleaner)
+        manager.setSession("https://crm.example.com", "jwt-1", SessionState(userId = 7))
+
+        val failure = runCatching {
+            manager.setSession("https://crm.example.com", "jwt-2", SessionState())
+        }.exceptionOrNull()
+
+        assertTrue(failure is PendingWipeException)
+        assertNull(manager.bearerToken())
+        assertTrue(tokens.tokens.isEmpty())
+    }
+
+    @Test
+    fun `an owed wipe survives a restart`() = runTest {
+        val cleaner = FlakyCleaner()
+        val tokens = FakeTokenStorage()
+        val prefs = FakeSessionPrefsStorage()
+        signedOutWithOwedWipe(cleaner, tokens, prefs)
+        cleaner.failing = false
+
+        val restarted = manager(tokenStorage = tokens, prefsStorage = prefs, cleaner = cleaner)
+        restarted.init()
+        restarted.setSession("https://crm.example.com", "jwt-2", SessionState())
+
+        assertEquals(listOf("full"), cleaner.calls)
+        assertNull(prefs.snapshot.pendingWipe)
+    }
+
+    @Test
+    fun `switching profile retries an owed wipe and refuses while it fails`() = runTest {
+        val cleaner = FlakyCleaner()
+        val tokens = FakeTokenStorage()
+        val manager = signedOutWithOwedWipe(cleaner, tokens)
+        val other = manager.addRemoteProfile("Two", "https://two.example.com")
+        manager.saveProfileToken(other.id, "jwt-two")
+        val before = manager.activeProfileId()
+
+        val failure = runCatching { manager.switchProfile(other.id) }.exceptionOrNull()
+
+        assertTrue(failure is PendingWipeException)
+        assertEquals(before, manager.activeProfileId())
+        assertNull(manager.bearerToken())
+
+        cleaner.failing = false
+        assertEquals(SwitchProfileResult.Switched, manager.switchProfile(other.id))
+        assertEquals("jwt-two", manager.bearerToken())
+    }
+
+    @Test
+    fun `a Local activation retries an owed wipe and refuses while it fails`() = runTest {
+        val cleaner = FlakyCleaner()
+        val manager = signedOutWithOwedWipe(cleaner)
+
+        val failure = runCatching { manager.activateLocalProfile("local") }.exceptionOrNull()
+
+        assertTrue(failure is PendingWipeException)
+        assertNull(manager.bearerToken())
+
+        cleaner.failing = false
+        manager.activateLocalProfile("local")
+        assertEquals("local", manager.bearerToken())
+    }
+
+    @Test
+    fun `a cancelled retry is not treated as a failed wipe`() = runTest {
+        val cleaner = FlakyCleaner()
+        val manager = signedOutWithOwedWipe(cleaner)
+        cleaner.failing = false
+        cleaner.onCall = { throw CancellationException("left the screen") }
+        val other = manager.addRemoteProfile("Two", "https://two.example.com")
+
+        val failure = runCatching { manager.switchProfile(other.id) }.exceptionOrNull()
+
+        assertTrue(failure is CancellationException)
+    }
+
+    /** Two profiles, the active one signed in, and the other holding a stored token. */
+    private suspend fun twoProfiles(
+        cleaner: FlakyCleaner,
+        tokens: FakeTokenStorage,
+        prefs: FakeSessionPrefsStorage
+    ): DefaultSessionManager {
+        val manager = manager(tokenStorage = tokens, prefsStorage = prefs, cleaner = cleaner)
+        manager.init()
+        manager.setSession("https://one.example.com", "jwt-one", SessionState(userId = 1))
+        val two = manager.addRemoteProfile("Two", "https://two.example.com")
+        manager.saveProfileToken(two.id, "jwt-two")
+        return manager
+    }
+
+    @Test
+    fun `a promoted profile stays signed out until the owed wipe succeeds`() = runTest {
+        val cleaner = FlakyCleaner()
+        val tokens = FakeTokenStorage()
+        val prefs = FakeSessionPrefsStorage()
+        val manager = twoProfiles(cleaner, tokens, prefs)
+
+        manager.removeProfile(manager.activeProfileId()!!)
+
+        assertNull(manager.bearerToken())
+        assertFalse(manager.observeSession().first().isLoggedIn)
+        assertEquals("https://two.example.com", manager.observeSession().first().serverUrl)
+
+        // Still failing after a restart: the stored token is not used.
+        val stillBroken = manager(tokenStorage = tokens, prefsStorage = prefs, cleaner = cleaner)
+        stillBroken.init()
+        assertNull(stillBroken.bearerToken())
+
+        cleaner.failing = false
+        val repaired = manager(tokenStorage = tokens, prefsStorage = prefs, cleaner = cleaner)
+        repaired.init()
+        assertEquals("jwt-two", repaired.bearerToken())
+        assertNull(prefs.snapshot.pendingWipe)
+    }
+
+    @Test
+    fun `forgetting a server whose wipe fails leaves the promoted profile signed out`() = runTest {
+        val cleaner = FlakyCleaner()
+        val manager = twoProfiles(cleaner, FakeTokenStorage(), FakeSessionPrefsStorage())
+
+        manager.clearSession(keepServerUrl = false)
+
+        assertEquals(1, manager.profiles().size)
+        assertNull(manager.bearerToken())
+        assertFalse(manager.observeSession().first().isLoggedIn)
+    }
+
+    @Test
+    fun `nothing is retained while a full wipe is owed`() = runTest {
+        val cleaner = FlakyCleaner()
+        val outbox = OwnerAwareOutbox(rows = 2)
+        val tokens = FakeTokenStorage()
+        val prefs = FakeSessionPrefsStorage()
+        val manager = manager(
+            tokenStorage = tokens,
+            prefsStorage = prefs,
+            cleaner = cleaner,
+            ownership = outbox
+        )
+        manager.init()
+        manager.setSession("https://one.example.com", "jwt-one", SessionState(userId = 1))
+        manager.setSession("https://one.example.com", "jwt-one", SessionState(userId = 1))
+        val first = manager.activeProfileId()!!
+        val two = manager.addRemoteProfile("Two", "https://two.example.com")
+        cleaner.failing = false
+        manager.switchProfile(two.id)
+        manager.setSession("https://two.example.com", "jwt-two", SessionState(userId = 2))
+        manager.switchProfile(first)
+        cleaner.failing = true
+        manager.removeProfile(first)
+        cleaner.calls.clear()
+
+        // The promoted profile has a known owner, but the rows on disk are not theirs.
+        manager.clearSession(retainOutbox = true)
+
+        assertEquals(listOf("full"), cleaner.calls)
+        assertEquals(PendingWipe.FULL, prefs.snapshot.pendingWipe)
+    }
+
+    @Test
+    fun `an owed expiry wipe is retried keeping the outbox`() = runTest {
+        val cleaner = FlakyCleaner()
+        val prefs = FakeSessionPrefsStorage()
+        val manager = manager(prefsStorage = prefs, cleaner = cleaner)
+        manager.setSession("https://crm.example.com", "jwt-1", SessionState(userId = 7))
+        manager.clearSession(retainOutbox = true)
+        assertEquals(PendingWipe.KEEP_OUTBOX, prefs.snapshot.pendingWipe)
+        cleaner.failing = false
+
+        manager.setSession("https://crm.example.com", "jwt-2", SessionState(userId = 7))
+
+        assertEquals(listOf("keep", "keep"), cleaner.calls)
+        assertNull(prefs.snapshot.pendingWipe)
+    }
+
+    @Test
+    fun `rows that cannot be tagged with their owner are wiped`() = runTest {
+        val cleaner = FlakyCleaner(failing = false)
+        val ownership = object : OutboxOwnership {
+            override suspend fun assignOwner(ownerKey: String) = throw IOException("db")
+            override suspend fun adoptOwner(ownerKey: String) = Unit
+        }
+        val manager = manager(cleaner = cleaner, ownership = ownership)
+        manager.setSession("https://crm.example.com", "jwt-1", SessionState(userId = 7))
+
+        manager.clearSession(retainOutbox = true)
+
+        assertEquals(listOf("full"), cleaner.calls)
+        assertNull(manager.bearerToken())
     }
 }

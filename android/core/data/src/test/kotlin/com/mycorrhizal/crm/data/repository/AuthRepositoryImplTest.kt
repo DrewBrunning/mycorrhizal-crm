@@ -3,6 +3,7 @@ package com.mycorrhizal.crm.data.repository
 import com.mycorrhizal.crm.data.session.DefaultSessionManager
 import com.mycorrhizal.crm.data.session.FakeSessionPrefsStorage
 import com.mycorrhizal.crm.data.session.FakeTokenStorage
+import com.mycorrhizal.crm.data.session.SessionDataCleaner
 import com.mycorrhizal.crm.domain.repository.DeviceGrantRepository
 import com.mycorrhizal.crm.domain.repository.LoginOutcome
 import com.mycorrhizal.crm.domain.repository.PasswordlessPasskeyChallenge
@@ -1860,5 +1861,64 @@ class AuthRepositoryImplTest {
         assertNull(manager.observeSession().first().userId)
         assertNull(manager.observeSession().first().username)
         assertNull(manager.activeProfile()?.lastUserId)
+    }
+
+    // Issue #4173: the two session writes of one login must not end it.
+    @Test
+    fun `a normal login runs no teardown and no cache wipe`() = runTest {
+        var teardowns = 0
+        var wipes = 0
+        val apiClient = mockk<ApiClient>()
+        val session = DefaultSessionManager(
+            FakeTokenStorage(),
+            FakeSessionPrefsStorage(),
+            localDataCleaner = object : SessionDataCleaner {
+                override suspend fun clear() {
+                    wipes++
+                }
+
+                override suspend fun clearKeepingOutbox() {
+                    wipes++
+                }
+            },
+            sessionTeardown = { teardowns++ }
+        )
+        val repository = AuthRepositoryImpl(apiClient, session, mockk(relaxed = true))
+        session.setServerUrl("https://crm.example.com")
+        coEvery { apiClient.login(any(), any()) } returns Result.success(
+            LoginResult(token = "jwt-123", language = "en", dateFormat = "eu")
+        )
+        coEvery { apiClient.currentUser() } returns Result.success(UserProfile(id = 7))
+
+        assertTrue(repository.login("alice", "secret").isSuccess)
+
+        assertEquals(0, teardowns)
+        assertEquals(0, wipes)
+    }
+
+    // Issue #4177.
+    @Test
+    fun `a login fails while the previous account's cache cannot be wiped`() = runTest {
+        val apiClient = mockk<ApiClient>()
+        val session = DefaultSessionManager(
+            FakeTokenStorage(),
+            FakeSessionPrefsStorage(),
+            localDataCleaner = object : SessionDataCleaner {
+                override suspend fun clear(): Unit = throw IllegalStateException("disk")
+                override suspend fun clearKeepingOutbox(): Unit = throw IllegalStateException()
+            }
+        )
+        val repository = AuthRepositoryImpl(apiClient, session, mockk(relaxed = true))
+        session.setSession("https://crm.example.com", "jwt-old", SessionState(userId = 1))
+        session.clearSession()
+        coEvery { apiClient.login(any(), any()) } returns Result.success(
+            LoginResult(token = "jwt-123", language = null, dateFormat = null)
+        )
+
+        val result = repository.login("alice", "secret")
+
+        assertTrue(result.exceptionOrNull() is ApiError.Unknown)
+        assertNull(session.bearerToken())
+        coVerify(exactly = 0) { apiClient.currentUser() }
     }
 }

@@ -1,11 +1,15 @@
 package com.mycorrhizal.crm
 
+import android.util.Log
 import com.mycorrhizal.crm.data.compat.DefaultServerCapabilitiesStore
 import com.mycorrhizal.crm.data.local.LocalServerHost
 import com.mycorrhizal.crm.data.session.AppLockController
 import com.mycorrhizal.crm.data.session.AppLockState
+import com.mycorrhizal.crm.data.session.PendingWipeException
 import com.mycorrhizal.crm.data.session.SessionManager
 import com.mycorrhizal.crm.domain.compat.ServerCapabilitiesStore
+import com.mycorrhizal.crm.domain.profile.ServerProfile
+import com.mycorrhizal.crm.domain.profile.ServerProfileKind
 import com.mycorrhizal.crm.domain.repository.AuthRepository
 import com.mycorrhizal.crm.domain.repository.ServerCompatibilityRepository
 import com.mycorrhizal.crm.domain.repository.SessionState
@@ -16,6 +20,8 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.mockkStatic
+import io.mockk.unmockkStatic
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -507,5 +513,55 @@ class MainViewModelTest {
         viewModel.logout()
         advanceUntilIdle()
         coVerify(exactly = 1) { authRepository.logout() }
+    }
+
+    // Issue #4177: a refused Local activation leaves the app signed out, without crashing.
+    @Test
+    fun `local mode is not activated while a cache wipe is owed`() = runTest(
+        mainDispatcherRule.testDispatcher
+    ) {
+        mockkStatic(Log::class)
+        every { Log.w(any(), any<String>(), any()) } returns 0
+        val sessionManager = sessionManager(MutableStateFlow(SessionState()))
+        coEvery { sessionManager.activateLocalProfile(any()) } throws
+            PendingWipeException(IllegalStateException("disk"))
+        val host = mockk<LocalServerHost>(relaxed = true)
+        coEvery { host.ensureStarted() } returns
+            Result.success(mockk { every { sessionToken } returns "local" })
+        val viewModel = vm(
+            sessionManager,
+            compatibilityRepository(Result.success(ServerHealth())),
+            localServerHost = host
+        )
+
+        viewModel.useLocalOnly()
+        advanceUntilIdle()
+
+        coVerify { sessionManager.activateLocalProfile("local") }
+        assertFalse(viewModel.session.value.isLoggedIn)
+        unmockkStatic(Log::class)
+    }
+
+    @Test
+    fun `a Local profile adopts the running server's token on the compatibility check`() = runTest(
+        mainDispatcherRule.testDispatcher
+    ) {
+        val sessionManager = sessionManager(
+            MutableStateFlow(SessionState(serverUrl = "http://local", isLoggedIn = true))
+        )
+        val local = ServerProfile("p1", ServerProfileKind.Local, "On this device")
+        coEvery { sessionManager.activeProfile() } returns local
+        coEvery { sessionManager.activateLocalProfile(any()) } returns local
+        val host = mockk<LocalServerHost>(relaxed = true)
+        coEvery { host.sessionTokenIfRunning() } returns "fresh"
+
+        vm(
+            sessionManager,
+            compatibilityRepository(Result.success(ServerHealth())),
+            localServerHost = host
+        )
+        advanceUntilIdle()
+
+        coVerify { sessionManager.activateLocalProfile("fresh") }
     }
 }

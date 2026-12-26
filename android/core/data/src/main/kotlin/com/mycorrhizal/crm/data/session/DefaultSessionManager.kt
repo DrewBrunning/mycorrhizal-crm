@@ -11,6 +11,9 @@ import com.mycorrhizal.crm.network.LOCAL_SERVER_SENTINEL_URL
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
+import java.util.logging.Level
+import java.util.logging.Logger
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -67,6 +70,9 @@ class DefaultSessionManager(
     @Volatile
     private var cachedActiveProfileId: String? = null
 
+    // Issue #4177: the wipe still owed after one that threw; persisted with the profiles.
+    private var pendingWipe: PendingWipe? = null
+
     private val sessionState = MutableStateFlow(SessionState())
     private val profilesState = MutableStateFlow<List<ServerProfile>>(emptyList())
     private val activeProfileState = MutableStateFlow<ServerProfile?>(null)
@@ -94,6 +100,7 @@ class DefaultSessionManager(
         stateMutex.withLock {
             val snapshot = prefsStorage.loadProfiles()
             cachedProfiles = snapshot.profiles
+            pendingWipe = snapshot.pendingWipe
             cachedActiveProfileId =
                 snapshot.activeProfileId?.takeIf { id -> cachedProfiles.any { it.id == id } }
 
@@ -104,6 +111,9 @@ class DefaultSessionManager(
             }
 
             cachedToken = cachedActiveProfileId?.let { tokenStorage.load(it) }
+            // Issue #4177: a stored token is not used on top of another account's data.
+            val owed = pendingWipe
+            if (cachedToken != null && owed != null && wipeCache(owed) != null) cachedToken = null
             refreshProfiles()
             refreshState()
             hydrated.complete(Unit)
@@ -214,34 +224,47 @@ class DefaultSessionManager(
     }
 
     override suspend fun setSession(serverUrl: String, token: String, state: SessionState) {
-        stateMutex.withLock {
-            // A full session implies an active profile; if the Auth screen somehow
-            // skipped setServerUrl (or a Local profile was active), anchor one now.
-            val activeId = cachedActiveProfileId ?: run {
-                val profile = ServerProfile(
-                    id = newProfileId(),
-                    kind = ServerProfileKind.Remote(serverUrl.trim().trimEnd('/')),
-                    label = labelForUrl(serverUrl.trim().trimEnd('/'))
-                )
-                cachedProfiles = cachedProfiles + profile
-                cachedActiveProfileId = profile.id
-                profile.id
+        withContext(NonCancellable) {
+            transition {
+                // Issue #4173: a different live token is another sign-in. End that
+                // session as an expiry would, so its unsent rows wait for their owner.
+                if (cachedToken != null && cachedToken != token) {
+                    endSessionLocked(keepServerUrl = true, retainOutbox = true)
+                }
+                requireNoPendingWipe()
+                installSession(serverUrl, token, state)
             }
-
-            // Issue #2051: an interactive login is a new session identity, so a
-            // refresh that started before it cannot overwrite its token.
-            sessionEpoch.incrementAndGet()
-            cachedToken = token
-            tokenStorage.save(activeId, token)
-            state.userId?.let { adoptSignedInUser(activeId, it) }
-            persistProfiles()
-            refreshProfiles()
-            sessionState.value = state.copy(
-                serverUrl = profileBaseUrl(activeProfileSync()),
-                isLoggedIn = true,
-                isApiToken = isApiTokenToken(token)
-            )
         }
+    }
+
+    /** Caller holds the transition. */
+    private suspend fun installSession(serverUrl: String, token: String, state: SessionState) {
+        // A full session implies an active profile; if the Auth screen somehow
+        // skipped setServerUrl (or a Local profile was active), anchor one now.
+        val activeId = cachedActiveProfileId ?: run {
+            val profile = ServerProfile(
+                id = newProfileId(),
+                kind = ServerProfileKind.Remote(serverUrl.trim().trimEnd('/')),
+                label = labelForUrl(serverUrl.trim().trimEnd('/'))
+            )
+            cachedProfiles = cachedProfiles + profile
+            cachedActiveProfileId = profile.id
+            profile.id
+        }
+
+        // Issue #2051: an interactive login is a new session identity, so a
+        // refresh that started before it cannot overwrite its token.
+        sessionEpoch.incrementAndGet()
+        cachedToken = token
+        tokenStorage.save(activeId, token)
+        state.userId?.let { adoptSignedInUser(activeId, it) }
+        persistProfiles()
+        refreshProfiles()
+        sessionState.value = state.copy(
+            serverUrl = profileBaseUrl(activeProfileSync()),
+            isLoggedIn = true,
+            isApiToken = isApiTokenToken(token)
+        )
     }
 
     /**
@@ -339,96 +362,139 @@ class DefaultSessionManager(
         retainOutbox: Boolean,
         runTeardown: Boolean = true,
         applies: () -> Boolean = { true }
-    ): Boolean {
-        return transition {
-            if (!applies()) return@transition false
-            // Issue #2051: keep the clearing guard up for the whole teardown and
-            // wipe, not just the teardown call. A 401 that arrives after the
-            // teardown step but before the token is dropped must not start a
-            // refresh that writes a credential into a session being ended.
-            clearingSession.set(true)
-            try {
-                // Issue #957: run the authenticated teardown step (FCM
-                // deregistration, server-side session revoke) BEFORE the bearer
-                // below is dropped — both need to reach the server as this session,
-                // and any request after this point goes out with no Authorization
-                // header. Skipped entirely when there is no session to tear down
-                // (already logged out, or a redundant/racing clearSession call), so
-                // a repeat call makes no network request. Best-effort: a teardown
-                // failure must never block the local clear below.
-                if (runTeardown && cachedToken != null) {
-                    runCatching { sessionTeardown.beforeClear() }
-                }
+    ): Boolean = transition {
+        if (!applies()) return@transition false
+        endSessionLocked(keepServerUrl, retainOutbox, runTeardown)
+        true
+    }
 
-                // Advance the epoch and drop the token under the same lock that
-                // guards a refresh's check-then-write: a device-grant refresh or
-                // Local re-mint that captured the old epoch is rejected instead of
-                // persisting a fresh credential after this logout.
-                sessionEpoch.incrementAndGet()
-                // Issue #3453: an expired session keeps its unsynced outbox, tagged with
-                // the owner. Without a known owner (or with "forget this server", which
-                // removes the profile the rows belong to) nothing is retained.
-                val ownerKey = if (retainOutbox && keepServerUrl) {
-                    val profile = activeProfileSync()
-                    val userId = sessionState.value.userId ?: profile?.lastUserId
-                    if (profile != null && userId != null) {
-                        outboxOwnerKey(profile.id, userId)
-                    } else {
-                        null
-                    }
-                } else {
-                    null
-                }
-                if (ownerKey != null) outboxOwnership?.assignOwner(ownerKey)
-                if (!retainOutbox) {
-                    // Explicit sign-out: forget who was signed in (privacy), like the outbox.
-                    cachedActiveProfileId?.let { id ->
-                        cachedProfiles = cachedProfiles.map {
-                            if (it.id == id) it.copy(lastUserId = null) else it
-                        }
-                        persistProfiles()
-                    }
-                }
-                cachedToken = null
-                cachedActiveProfileId?.let { tokenStorage.clear(it) }
-                // Issue #723: logout keeps the server profile (issue #723 / ADR 0028):
-                // it is non-credential device config, so the login screen can pre-fill
-                // it. `keepServerUrl = false` means "forget this server", which now
-                // removes the active profile and its per-profile secrets entirely.
-                if (!keepServerUrl) {
-                    val removedId = cachedActiveProfileId
-                    cachedProfiles = cachedProfiles.filterNot { it.id == removedId }
-                    cachedActiveProfileId = cachedProfiles.firstOrNull()?.id
-                    if (removedId != null) profileSecretStorage.clear(removedId)
-                    persistProfiles()
-                    refreshProfiles()
-                }
-                // Issue #385: purge the offline PII mirror + image cache on logout /
-                // account removal so a dropped session leaves no contact data on disk.
-                if (ownerKey != null) {
-                    localDataCleaner.clearKeepingOutbox()
-                } else {
-                    localDataCleaner.clear()
-                }
-                // Issue #2065: forgetting the server promotes another profile; load
-                // its credential rather than leaving it active but token-less.
-                if (!keepServerUrl) {
-                    cachedToken = cachedActiveProfileId?.let { tokenStorage.load(it) }
-                }
-                sessionState.value = SessionState(
-                    serverUrl = profileBaseUrl(activeProfileSync()),
-                    isLoggedIn = !cachedToken.isNullOrBlank(),
-                    isApiToken = isApiTokenToken(cachedToken)
-                )
-                if (cachedActiveProfileId == null) {
-                    // No profile left: don't keep a stale active pointer in the flow.
-                    activeProfileState.value = null
-                }
-            } finally {
-                clearingSession.set(false)
+    /** Caller holds the transition. */
+    private suspend fun endSessionLocked(
+        keepServerUrl: Boolean,
+        retainOutbox: Boolean,
+        runTeardown: Boolean = true
+    ) {
+        // Issue #2051: keep the clearing guard up for the whole teardown and
+        // wipe, not just the teardown call. A 401 that arrives after the
+        // teardown step but before the token is dropped must not start a
+        // refresh that writes a credential into a session being ended.
+        clearingSession.set(true)
+        try {
+            // Issue #957: run the authenticated teardown step (FCM
+            // deregistration, server-side session revoke) BEFORE the bearer
+            // below is dropped — both need to reach the server as this session,
+            // and any request after this point goes out with no Authorization
+            // header. Skipped entirely when there is no session to tear down
+            // (already logged out, or a redundant/racing clearSession call), so
+            // a repeat call makes no network request. Best-effort: a teardown
+            // failure must never block the local clear below.
+            if (runTeardown && cachedToken != null) {
+                runCatching { sessionTeardown.beforeClear() }
             }
-            true
+
+            // Advance the epoch and drop the token under the same lock that
+            // guards a refresh's check-then-write: a device-grant refresh or
+            // Local re-mint that captured the old epoch is rejected instead of
+            // persisting a fresh credential after this logout.
+            sessionEpoch.incrementAndGet()
+            val ownerKey = if (retainOutbox && keepServerUrl) tagOutboxWithOwner() else null
+            if (!retainOutbox) {
+                // Explicit sign-out: forget who was signed in (privacy), like the outbox.
+                cachedActiveProfileId?.let { id ->
+                    cachedProfiles = cachedProfiles.map {
+                        if (it.id == id) it.copy(lastUserId = null) else it
+                    }
+                }
+            }
+            cachedToken = null
+            cachedActiveProfileId?.let { tokenStorage.clear(it) }
+            // Issue #723: logout keeps the server profile (issue #723 / ADR 0028):
+            // it is non-credential device config, so the login screen can pre-fill
+            // it. `keepServerUrl = false` means "forget this server", which now
+            // removes the active profile and its per-profile secrets entirely.
+            if (!keepServerUrl) {
+                val removedId = cachedActiveProfileId
+                cachedProfiles = cachedProfiles.filterNot { it.id == removedId }
+                cachedActiveProfileId = cachedProfiles.firstOrNull()?.id
+                if (removedId != null) profileSecretStorage.clear(removedId)
+            }
+            // Issue #4177: signed out, persisted and published BEFORE the wipe, so a
+            // wipe that throws cannot leave the session looking live.
+            persistProfiles()
+            refreshProfiles()
+            refreshState()
+            // Issue #385: purge the offline PII mirror + image cache on logout /
+            // account removal so a dropped session leaves no contact data on disk.
+            val wiped = wipeCache(
+                if (ownerKey != null) PendingWipe.KEEP_OUTBOX else PendingWipe.FULL
+            ) == null
+            // Issue #2065: forgetting the server promotes another profile; load
+            // its credential rather than leaving it active but token-less.
+            if (!keepServerUrl && wiped) loadActiveToken()
+        } finally {
+            clearingSession.set(false)
         }
+    }
+
+    /**
+     * Issue #3453: an expired session keeps its unsynced outbox, tagged with the
+     * owner. Returns null, retaining nothing, when the owner is unknown, the rows
+     * cannot be tagged (issue #4177), or a full wipe is still owed (the rows on
+     * disk may be another account's). Caller holds the transition, before the
+     * session state is replaced.
+     */
+    private suspend fun tagOutboxWithOwner(): String? {
+        if (pendingWipe == PendingWipe.FULL) return null
+        val profile = activeProfileSync() ?: return null
+        val userId = sessionState.value.userId ?: profile.lastUserId ?: return null
+        val ownerKey = outboxOwnerKey(profile.id, userId)
+        val failure = runCatching { outboxOwnership?.assignOwner(ownerKey) }.exceptionOrNull()
+        if (failure == null) return ownerKey
+        if (failure is CancellationException) throw failure
+        logger.log(Level.WARNING, "Could not tag the unsent rows with their owner", failure)
+        return null
+    }
+
+    /**
+     * Issue #4177: runs one cache wipe. A failure is recorded as owed and returned
+     * rather than thrown; success settles what was owed. Caller holds [stateMutex].
+     */
+    private suspend fun wipeCache(kind: PendingWipe): Throwable? {
+        val failure = runCatching {
+            when (kind) {
+                PendingWipe.FULL -> localDataCleaner.clear()
+                PendingWipe.KEEP_OUTBOX -> localDataCleaner.clearKeepingOutbox()
+            }
+        }.exceptionOrNull()
+        if (failure is CancellationException) throw failure
+        val owed = when {
+            failure == null -> null
+            pendingWipe == PendingWipe.FULL -> PendingWipe.FULL
+            else -> kind
+        }
+        if (failure != null) {
+            logger.log(Level.WARNING, "Could not wipe the cached data; will retry", failure)
+        }
+        if (owed != pendingWipe) {
+            pendingWipe = owed
+            persistProfiles()
+        }
+        return failure
+    }
+
+    /**
+     * Issue #4177: nobody signs in on top of data that should be gone. Retries an
+     * owed wipe and throws [PendingWipeException] when it fails again.
+     */
+    private suspend fun requireNoPendingWipe() {
+        val owed = pendingWipe ?: return
+        wipeCache(owed)?.let { throw PendingWipeException(it) }
+    }
+
+    /** Loads the active profile's stored credential and publishes the resulting state. */
+    private suspend fun loadActiveToken() {
+        cachedToken = cachedActiveProfileId?.let { tokenStorage.load(it) }
+        refreshState()
     }
 
     override fun isClearingSession(): Boolean = clearingSession.get()
@@ -462,6 +528,7 @@ class DefaultSessionManager(
     }
 
     private suspend fun activateLocalProfileLocked(token: String): ServerProfile {
+        requireNoPendingWipe()
         val existing = cachedProfiles.find { it.kind is ServerProfileKind.Local }
         val profile = existing ?: ServerProfile(
             id = newProfileId(),
@@ -549,19 +616,17 @@ class DefaultSessionManager(
                     sessionEpoch.incrementAndGet()
                     cachedToken = null
                     cachedActiveProfileId = cachedProfiles.firstOrNull()?.id
-                    localDataCleaner.clear()
+                }
+                // Issue #4177: persisted and published before the wipe, which may throw.
+                persistProfiles()
+                refreshProfiles()
+                if (wasActive) {
+                    refreshState()
                     // Issue #2065: the remaining profile becomes active, so its stored
                     // credential must be loaded now — switchProfile early-returns for
                     // the already-active id and would never do it.
-                    cachedToken = cachedActiveProfileId?.let { tokenStorage.load(it) }
-                    sessionState.value = SessionState(
-                        serverUrl = profileBaseUrl(activeProfileSync()),
-                        isLoggedIn = !cachedToken.isNullOrBlank(),
-                        isApiToken = isApiTokenToken(cachedToken)
-                    )
+                    if (wipeCache(PendingWipe.FULL) == null) loadActiveToken()
                 }
-                persistProfiles()
-                refreshProfiles()
             }
         }
     }
@@ -573,6 +638,7 @@ class DefaultSessionManager(
             val target = cachedProfiles.find { it.id == id }
                 ?: return@transition SwitchProfileResult.Switched
             if (id == cachedActiveProfileId) return@transition SwitchProfileResult.Switched
+            requireNoPendingWipe()
 
             // 1. Best-effort drain (ADR 0028 Decision 1). A no-op drainer leaves
             //    the rows in place and routes to the confirmation below.
@@ -661,7 +727,11 @@ class DefaultSessionManager(
 
     private suspend fun persistProfiles() {
         prefsStorage.saveProfiles(
-            ProfilesSnapshot(profiles = cachedProfiles, activeProfileId = cachedActiveProfileId)
+            ProfilesSnapshot(
+                profiles = cachedProfiles,
+                activeProfileId = cachedActiveProfileId,
+                pendingWipe = pendingWipe
+            )
         )
     }
 
@@ -694,4 +764,9 @@ class DefaultSessionManager(
 
     private fun isApiTokenToken(token: String?): Boolean =
         token?.startsWith(SessionState.API_TOKEN_PREFIX) == true
+
+    private companion object {
+        /** java.util.logging reaches logcat and keeps this class runnable on a plain JVM. */
+        private val logger = Logger.getLogger("DefaultSessionManager")
+    }
 }

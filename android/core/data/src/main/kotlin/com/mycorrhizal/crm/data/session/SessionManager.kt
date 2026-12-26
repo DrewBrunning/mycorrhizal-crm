@@ -32,12 +32,23 @@ interface TokenStorage {
 /**
  * The persisted profile list and which one is active. The list is ordered as
  * the user sees it; [activeProfileId] must name one of [profiles] (or be null
- * when there are none).
+ * when there are none). [pendingWipe] (issue #4177) is set while a cache wipe
+ * that failed still has to run; no token may be installed before it succeeds.
  */
 data class ProfilesSnapshot(
     val profiles: List<ServerProfile> = emptyList(),
-    val activeProfileId: String? = null
+    val activeProfileId: String? = null,
+    val pendingWipe: PendingWipe? = null
 )
+
+/** Which [SessionDataCleaner] wipe is still owed; a retry must be of the same kind. */
+enum class PendingWipe {
+    /** [SessionDataCleaner.clear]. Covers [KEEP_OUTBOX] too. */
+    FULL,
+
+    /** [SessionDataCleaner.clearKeepingOutbox]. */
+    KEEP_OUTBOX
+}
 
 /**
  * Persists non-secret session preferences: the server profiles and the active
@@ -73,6 +84,13 @@ interface SessionDataCleaner {
      */
     suspend fun clearKeepingOutbox()
 }
+
+/**
+ * Issue #4177: a cache wipe that failed earlier failed again, so no session was
+ * installed: the previous account's data is still on disk.
+ */
+class PendingWipeException(cause: Throwable) :
+    Exception("The previous account's cached data could not be removed", cause)
 
 /** [SessionDataCleaner] that does nothing — the unit-test default. */
 object NoopSessionDataCleaner : SessionDataCleaner {
@@ -155,7 +173,18 @@ interface SessionManager :
     /** Persist a configured server origin before first authentication. */
     suspend fun setServerUrl(serverUrl: String)
 
-    /** Persist a full session (server URL + bearer token + profile). */
+    /**
+     * Persist a full session (server URL + bearer token + profile).
+     *
+     * Issue #4173: a live session holding a DIFFERENT token is ended first, as
+     * an expiry would end it (teardown, cache wipe, unsent rows retained for
+     * their owner). The same token is the second step of one sign-in and ends
+     * nothing. Not cancellable, like [clearSession].
+     *
+     * Throws [PendingWipeException], installing nothing, when a cache wipe is
+     * still owed and fails again. So do [switchProfile] and
+     * [activateLocalProfile].
+     */
     suspend fun setSession(serverUrl: String, token: String, state: SessionState)
 
     /**
@@ -215,6 +244,9 @@ interface SessionManager :
      * the session, so logout leaves it in place and the login screen can
      * pre-fill it. Pass `keepServerUrl = false` only when the URL itself must
      * go too (an explicit "forget this server" action, if one is ever added).
+     *
+     * Issue #4177: a cache wipe that throws does not fail the call. The session
+     * is over either way, and the wipe is retried before the next sign-in.
      *
      * Issue #3453: [retainOutbox] is for a session that EXPIRED (a failed 401
      * refresh) or a half-established login rolled back — not for an explicit
