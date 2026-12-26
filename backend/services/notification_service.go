@@ -514,7 +514,7 @@ func reminderWebPath(r models.Reminder) string {
 // sendPushMessage delivers one Web Push message to a subscription. Returns
 // stale=true when the push service no longer knows the subscription
 // (404/410) — the caller should drop it. Reuses clientFor so the webhook SSRF
-// policy governs the push endpoint too.
+// policy governs the push endpoint too, on a no-redirect copy (issue #4079).
 func sendPushMessage(db *gorm.DB, cfg config.Config, user models.User, sub models.PushSubscription, vapidPublic, vapidPrivate, title, message, path string) (stale bool, err error) {
 	// Issue #434 failure-injection seam for the Web Push path (webpush-go does
 	// not route through postNotificationJSON). An armed fault surfaces as a
@@ -538,7 +538,7 @@ func sendPushMessage(db *gorm.DB, cfg config.Config, user models.User, sub model
 		VAPIDPrivateKey: vapidPrivate,
 		TTL:             86400,
 		RecordSize:      pushRecordSize(len(payload)),
-		HTTPClient:      clientFor(cfg),
+		HTTPClient:      notificationClient(cfg),
 	})
 	if err != nil {
 		if resp != nil {
@@ -719,8 +719,9 @@ func apnsRelayConfigured(cfg config.Config) bool {
 // FCM reminder shape) with an optional bearer token. Returns stale=true only
 // on 410 Gone (APNs's unregistered-token status) so the caller drops the
 // registration; a 404 (for example a mistyped relay path) is an ordinary
-// failed delivery and keeps the registration. Uses clientFor so the webhook
-// SSRF policy governs the call.
+// failed delivery and keeps the registration. Uses clientFor's no-redirect
+// copy (issue #4079) so the webhook SSRF policy governs the call without
+// replaying the relay token to a redirect target.
 func sendAPNSMessage(ctx context.Context, cfg config.Config, token, title, message string, data map[string]string) (stale bool, err error) {
 	if ferr := faults.Hook(faultNotificationDelivery); ferr != nil {
 		return false, ferr
@@ -751,7 +752,7 @@ func sendAPNSMessage(ctx context.Context, cfg config.Config, token, title, messa
 		req.Header.Set("Authorization", "Bearer "+cfg.APNSRelayToken)
 	}
 
-	resp, err := clientFor(cfg).Do(req)
+	resp, err := notificationClient(cfg).Do(req)
 	if err != nil {
 		return false, err
 	}
@@ -871,7 +872,7 @@ func sendFCMMessage(ctx context.Context, cfg config.Config, sa *fcmServiceAccoun
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Authorization", "Bearer "+accessToken)
 
-	resp, err := clientFor(cfg).Do(req)
+	resp, err := notificationClient(cfg).Do(req)
 	if err != nil {
 		return false, err
 	}
@@ -937,7 +938,8 @@ func contactWebPath(id uint) string {
 // fcmAccessToken obtains a short-lived OAuth2 access token for the FCM API by
 // minting a signed JWT from the service account's private key and exchanging
 // it at Google's token endpoint (the two-legged OAuth2 JWT flow, RFC 7523).
-// Uses clientFor(cfg) so the webhook SSRF dialer policy governs the call.
+// Uses clientFor's no-redirect copy (issue #4079) so the webhook SSRF dialer
+// policy governs the call.
 func fcmAccessToken(ctx context.Context, cfg config.Config, sa *fcmServiceAccount) (string, error) {
 	block, _ := pem.Decode([]byte(sa.PrivateKey))
 	if block == nil {
@@ -975,7 +977,7 @@ func fcmAccessToken(ctx context.Context, cfg config.Config, sa *fcmServiceAccoun
 	}
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 
-	resp, err := clientFor(cfg).Do(req)
+	resp, err := notificationClient(cfg).Do(req)
 	if err != nil {
 		return "", err
 	}
@@ -1078,11 +1080,29 @@ func DeleteDeviceRegistration(db *gorm.DB, userID uint, id uint) error {
 // Shared helpers
 // ---------------------------------------------------------------------------
 
+// notificationClient returns a shallow copy of clientFor(cfg) that never
+// follows redirects (issue #4079). Notification channels attach stored
+// credentials (X-Gotify-Key, ntfy Authorization, push/APNs/FCM tokens) to the
+// request; Go forwards custom headers on every redirect and only strips
+// Authorization across hostnames, so a redirect to another host or another
+// port on the same host would replay the credential. Webhook delivery keeps
+// using clientFor directly and still follows redirects.
+func notificationClient(cfg config.Config) *http.Client {
+	c := *clientFor(cfg)
+	c.CheckRedirect = func(*http.Request, []*http.Request) error {
+		return http.ErrUseLastResponse
+	}
+	return &c
+}
+
 // postNotificationJSON performs the SSRF-guarded HTTP POST every push-style
 // channel uses (ntfy and Gotify are both trivial POSTs; push goes through
-// webpush-go's own HTTP client, which reuses clientFor too). When
-// WEBHOOK_BLOCK_PRIVATE_URLS is on, a private-address target is rejected with
-// ErrNotificationPrivateAddress before any network call.
+// webpush-go's own HTTP client, which gets the same no-redirect copy of
+// clientFor). When WEBHOOK_BLOCK_PRIVATE_URLS is on, a private-address target
+// is rejected with ErrNotificationPrivateAddress before any network call.
+// Redirects are never followed (issue #4079) so stored credentials
+// (X-Gotify-Key, ntfy Authorization) cannot be replayed to another host or
+// port; a 3xx is a failed delivery.
 func postNotificationJSON(ctx context.Context, cfg config.Config, rawURL string, body []byte, headerKey, headerValue string) error {
 	// Issue #434 failure-injection seam for the ntfy / Gotify POST path. An
 	// armed fault surfaces to the sender, which records a failed
@@ -1104,7 +1124,7 @@ func postNotificationJSON(ctx context.Context, cfg config.Config, rawURL string,
 		req.Header.Set(headerKey, headerValue)
 	}
 
-	resp, err := clientFor(cfg).Do(req)
+	resp, err := notificationClient(cfg).Do(req)
 	if err != nil {
 		return err
 	}
@@ -1115,6 +1135,9 @@ func postNotificationJSON(ctx context.Context, cfg config.Config, rawURL string,
 
 	if resp.StatusCode >= 200 && resp.StatusCode < 300 {
 		return nil
+	}
+	if isRedirectStatus(resp.StatusCode) {
+		return fmt.Errorf("unexpected redirect (status %d) from notification endpoint: check the server URL", resp.StatusCode)
 	}
 	return fmt.Errorf("unexpected status %d from notification endpoint", resp.StatusCode)
 }

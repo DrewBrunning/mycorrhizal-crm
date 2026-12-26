@@ -23957,9 +23957,10 @@ components:
         events:
           type: array
           minItems: 1
+          maxItems: 17
           items:
             type: string
-            enum: [contact.created, contact.updated, contact.deleted, contact.restored, note.created, note.updated, note.deleted, activity.created, activity.updated, activity.deleted, reminder.triggered, birthday.occurred]
+            enum: [contact.created, contact.updated, contact.deleted, contact.restored, note.created, note.updated, note.deleted, activity.created, activity.updated, activity.deleted, reminder.triggered, birthday.occurred, reach_out_suggested, db.integrity_check_failed, db.restore_drill_failed, alert.raised, alert.cleared]
         is_active: { type: boolean }
         include_sensitive:
           type: boolean
