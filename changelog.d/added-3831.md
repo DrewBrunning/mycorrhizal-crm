@@ -1,0 +1,1 @@
+- **Add activities directly from Android's dashboard, contact page and Activities list** ([#3831](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3831)): swipe a dashboard contact card or use the contact header's add-activity button to open a preselected form, pick New activity from the dashboard + menu, and create activities from the Activities page.

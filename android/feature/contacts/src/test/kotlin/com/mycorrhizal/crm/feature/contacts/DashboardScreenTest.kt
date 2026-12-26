@@ -5,6 +5,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
@@ -21,7 +22,10 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performCustomAccessibilityActionWithLabel
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.mycorrhizal.crm.data.session.SessionManager
@@ -73,6 +77,7 @@ private val TODAY: java.time.LocalDate = java.time.LocalDate.of(2026, 11, 13)
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
+@OptIn(ExperimentalTestApi::class)
 class DashboardScreenTest {
 
     @get:Rule
@@ -152,6 +157,7 @@ class DashboardScreenTest {
         onBackUpNow: () -> Unit = {},
         onDismissBackupReminder: () -> Unit = {},
         onCreateReminder: () -> Unit = {},
+        onAddActivity: (Int) -> Unit = {},
         onOccasionsDaysChange: (Int) -> Unit = {},
         darkTheme: Boolean = false,
         fontScale: Float = 1f
@@ -173,6 +179,7 @@ class DashboardScreenTest {
                         onBackUpNow = onBackUpNow,
                         onDismissBackupReminder = onDismissBackupReminder,
                         onCreateReminder = onCreateReminder,
+                        onAddActivity = onAddActivity,
                         onOccasionsDaysChange = onOccasionsDaysChange
                     )
                 }
@@ -689,7 +696,8 @@ class DashboardScreenTest {
     private fun setScreenContent(
         darkTheme: Boolean,
         onCreateNote: () -> Unit = {},
-        onCreateReminder: () -> Unit = {}
+        onCreateReminder: () -> Unit = {},
+        onCreateActivity: () -> Unit = {}
     ) {
         val apiClient = mockk<ApiClient>()
         coEvery { apiClient.getUpcomingOccasions(any()) } returns
@@ -718,6 +726,7 @@ class DashboardScreenTest {
                     onMenuClick = {},
                     onCreateNote = onCreateNote,
                     onCreateReminder = onCreateReminder,
+                    onCreateActivity = onCreateActivity,
                     viewModel = viewModel
                 )
             }
@@ -1147,5 +1156,70 @@ class DashboardScreenTest {
         composeTestRule.onNodeWithText("Log interaction").assertIsDisplayed()
         composeTestRule.onNodeWithText("New note").assertIsDisplayed()
         composeTestRule.onNodeWithText("New reminder").assertIsDisplayed()
+        composeTestRule.onNodeWithText("New activity").assertIsDisplayed()
+    }
+
+    // --- Issue #3831: quick add-activity actions on Android ---
+
+    @Test
+    fun `the quick action menu's activity entry invokes its callback`() {
+        var activity = false
+        setScreenContent(darkTheme = false, onCreateActivity = { activity = true })
+
+        composeTestRule.onNodeWithTag("dashboard-quick-capture").performClick()
+        composeTestRule.onNodeWithText("New activity").performClick()
+
+        assertTrue(activity)
+    }
+
+    @Test
+    fun `the quick action interaction entry opens the quick capture form`() {
+        setScreenContent(darkTheme = false)
+
+        composeTestRule.onNodeWithTag("dashboard-quick-capture").performClick()
+        composeTestRule.onNodeWithText("Log interaction").performClick()
+
+        composeTestRule.onNodeWithText("No contact").assertIsDisplayed()
+        composeTestRule.onNodeWithText("New note").assertDoesNotExist()
+    }
+
+    @Test
+    fun `swiping a favorite contact card left reveals add activity for that contact`() {
+        var addedFor: Int? = null
+        setContent(populatedState(), onAddActivity = { addedFor = it })
+
+        composeTestRule.onNodeWithTag("dashboard-favorite-9").performTouchInput { swipeLeft() }
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithContentDescription("Add activity for Zebra \"Z\" Smith")
+            .assertIsDisplayed()
+            .performClick()
+
+        assertEquals(9, addedFor)
+    }
+
+    @Test
+    fun `swiping a stay in touch contact card left reveals add activity for that contact`() {
+        var addedFor: Int? = null
+        setContent(populatedState(), onAddActivity = { addedFor = it })
+
+        scrollTo("Rex \"Rex\" Jones")
+        composeTestRule.onNodeWithTag("dashboard-random-4").performTouchInput { swipeLeft() }
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithContentDescription("Add activity for Rex \"Rex\" Jones")
+            .assertIsDisplayed()
+            .performClick()
+
+        assertEquals(4, addedFor)
+    }
+
+    @Test
+    fun `the add activity swipe action is also exposed as a custom accessibility action`() {
+        var addedFor: Int? = null
+        setContent(populatedState(), onAddActivity = { addedFor = it })
+
+        composeTestRule.onNodeWithTag("dashboard-favorite-9")
+            .performCustomAccessibilityActionWithLabel("Add activity for Zebra \"Z\" Smith")
+
+        assertEquals(9, addedFor)
     }
 }

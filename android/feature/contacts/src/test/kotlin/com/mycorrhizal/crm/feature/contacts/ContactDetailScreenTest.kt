@@ -100,7 +100,8 @@ class ContactDetailScreenTest {
         hideEmpty: Boolean = true,
         revealedFields: Set<ContactFieldKey> = emptySet(),
         onRevealField: (ContactFieldKey) -> Unit = {},
-        onCustomizeFields: () -> Unit = {}
+        onCustomizeFields: () -> Unit = {},
+        onAddActivity: () -> Unit = {}
     ) {
         composeTestRule.setContent {
             MycorrhizalTheme {
@@ -111,7 +112,8 @@ class ContactDetailScreenTest {
                     hideEmpty = hideEmpty,
                     revealedFields = revealedFields,
                     onRevealField = onRevealField,
-                    onCustomizeFields = onCustomizeFields
+                    onCustomizeFields = onCustomizeFields,
+                    onAddActivity = onAddActivity
                 )
             }
         }
@@ -155,6 +157,53 @@ class ContactDetailScreenTest {
         composeTestRule.onNodeWithContentDescription(
             "Unmark Dana White as favorite"
         ).assertIsDisplayed()
+    }
+
+    // --- Issue #3831: add-activity action in the contact header ---
+
+    @Test
+    fun `the contact header add activity button invokes its callback`() {
+        var taps = 0
+        setContent(
+            ContactDetailUiState(
+                contact = ContactRecordResponse(
+                    id = 5,
+                    card = Card(name = Name(full = "Dana White"))
+                )
+            ),
+            onAddActivity = { taps++ }
+        )
+        composeTestRule.onNodeWithContentDescription("Add activity")
+            .assertIsDisplayed()
+            .performClick()
+        assertEquals(1, taps)
+    }
+
+    @Test
+    fun `the contact page header add activity button passes this contact's id`() {
+        val contact = ContactRecordResponse(
+            id = 5,
+            uid = "uid-5",
+            card = Card(name = Name(full = "Dana White"))
+        )
+        val viewModel = mockk<ContactDetailViewModel>(relaxed = true)
+        every { viewModel.uiState } returns MutableStateFlow(
+            ContactDetailUiState(contact = contact)
+        )
+        every { viewModel.events } returns MutableStateFlow<ContactDetailEvent?>(null)
+
+        var addedFor: Int? = null
+        composeTestRule.setContent {
+            MycorrhizalTheme {
+                ContactDetailScreen(
+                    onBack = {},
+                    onAddActivity = { addedFor = it },
+                    viewModel = viewModel
+                )
+            }
+        }
+        composeTestRule.onNodeWithContentDescription("Add activity").performClick()
+        assertEquals(5, addedFor)
     }
 
     // --- Issue #1922: TalkBack focus on the contact's name on entry -------
