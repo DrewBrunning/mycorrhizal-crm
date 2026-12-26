@@ -25901,38 +25901,8 @@
       "name": "ReminderInput",
       "properties": [
         {
-          "name": "CreatedAt",
-          "type": "string",
-          "required": false
-        },
-        {
-          "name": "DeletedAt",
-          "type": "string",
-          "required": false
-        },
-        {
-          "name": "ID",
-          "type": "integer",
-          "required": false
-        },
-        {
-          "name": "UpdatedAt",
-          "type": "string",
-          "required": false
-        },
-        {
           "name": "by_mail",
           "type": "boolean",
-          "required": false
-        },
-        {
-          "name": "completed",
-          "type": "boolean",
-          "required": false
-        },
-        {
-          "name": "contact",
-          "type": "ref:ContactFlat",
           "required": false
         },
         {
@@ -25941,29 +25911,9 @@
           "required": true
         },
         {
-          "name": "email_sent",
-          "type": "boolean",
-          "required": false
-        },
-        {
-          "name": "last_sent",
-          "type": "string",
-          "required": false
-        },
-        {
-          "name": "life_event_id",
-          "type": "string",
-          "required": false
-        },
-        {
           "name": "message",
           "type": "string",
           "required": true
-        },
-        {
-          "name": "occasion_obligation_id",
-          "type": "string",
-          "required": false
         },
         {
           "name": "recurrence",
@@ -25986,11 +25936,6 @@
         {
           "name": "reoccur_from_completion",
           "type": "boolean",
-          "required": false
-        },
-        {
-          "name": "revision",
-          "type": "integer",
           "required": false
         }
       ]

@@ -760,9 +760,9 @@ func RegisterRoutes(router *gin.Engine, cfg *config.Config, db *gorm.DB, oidcPro
 			protected.GET("/reminders", controllers.GetAllReminders)
 			protected.GET("/reminders/upcoming", controllers.GetUpcomingReminders)
 			protected.GET("/contacts/:id/reminders", controllers.GetRemindersForContact)
-			protected.POST("/contacts/:id/reminders", middleware.ValidateJSONMiddleware(&models.Reminder{}), controllers.CreateReminder)
+			protected.POST("/contacts/:id/reminders", middleware.ValidateJSONMiddleware(&models.ReminderInput{}), controllers.CreateReminder)
 			protected.GET("/reminders/:id", controllers.GetReminder)
-			protected.PUT("/reminders/:id", middleware.ValidateJSONMiddleware(&models.Reminder{}), controllers.UpdateReminder)
+			protected.PUT("/reminders/:id", middleware.ValidateJSONMiddleware(&models.ReminderInput{}), controllers.UpdateReminder)
 			protected.POST("/reminders/:id/complete", controllers.CompleteReminder)
 			protected.DELETE("/reminders/:id", controllers.DeleteReminder)
 

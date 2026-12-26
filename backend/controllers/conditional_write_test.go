@@ -89,7 +89,7 @@ func newCWEnv(t *testing.T) *cwEnv {
 	router.DELETE("/activities/:id", DeleteActivity)
 	router.PUT("/life-events/:id", withValidated(func() any { return &models.LifeEventInput{} }), UpdateLifeEvent)
 	router.DELETE("/life-events/:id", DeleteLifeEvent)
-	router.PUT("/reminders/:id", withValidated(func() any { return &models.Reminder{} }), UpdateReminder)
+	router.PUT("/reminders/:id", withValidated(func() any { return &models.ReminderInput{} }), UpdateReminder)
 	router.DELETE("/reminders/:id", DeleteReminder)
 
 	do := func(method, path, ifMatch string, body any) *httptest.ResponseRecorder {

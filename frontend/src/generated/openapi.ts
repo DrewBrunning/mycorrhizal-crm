@@ -3176,23 +3176,12 @@ export type ReminderCompletion = {
 };
 
 export type ReminderInput = {
-  CreatedAt?: string;
-  DeletedAt?: string | null;
-  ID?: number;
-  UpdatedAt?: string;
   by_mail?: boolean | null;
-  completed?: boolean;
-  contact?: ContactFlat;
   contact_id: number | null;
-  email_sent?: boolean;
-  last_sent?: string | null;
-  life_event_id?: string;
   message: string;
-  occasion_obligation_id?: string;
   recurrence: 'once' | 'weekly' | 'monthly' | 'quarterly' | 'six-months' | 'yearly';
   remind_at: string;
   reoccur_from_completion?: boolean | null;
-  revision?: number;
 };
 
 export type ResolvedFieldVisibility = {
