@@ -1,6 +1,11 @@
 package com.mycorrhizal.crm.feature.settings
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -9,6 +14,7 @@ import androidx.compose.ui.test.performTextInput
 import com.mycorrhizal.crm.domain.repository.CalendarSubscriptionRepository
 import com.mycorrhizal.crm.domain.repository.ContactSubscriptionRepository
 import com.mycorrhizal.crm.model.network.CalendarSubscription
+import com.mycorrhizal.crm.model.network.CalendarSubscriptionInput
 import com.mycorrhizal.crm.model.network.CalendarSyncResult
 import com.mycorrhizal.crm.model.network.ContactSubscription
 import com.mycorrhizal.crm.network.ApiError
@@ -260,7 +266,6 @@ class CalendarSyncScreenTest {
                     state = CalendarSyncUiState(contactSubscriptions = listOf(subscription)),
                     onBack = {},
                     onSync = {},
-                    onSave = { _, _ -> },
                     onDelete = {}
                 )
             }
@@ -275,13 +280,13 @@ class CalendarSyncScreenTest {
 
     @Test
     fun `the editor dialog confirms with trimmed input`() {
+        val editor = CalendarEditorState()
         var confirmedName = ""
         var confirmedUrl = ""
         composeTestRule.setContent {
             MycorrhizalTheme {
                 CalendarEditorDialog(
-                    initial = null,
-                    isSaving = false,
+                    editor = editor,
                     onConfirm = { input ->
                         confirmedName = input.name
                         confirmedUrl = input.url
@@ -303,11 +308,11 @@ class CalendarSyncScreenTest {
 
     @Test
     fun `an insecure url with credentials shows a warning`() {
+        val editor = CalendarEditorState()
         composeTestRule.setContent {
             MycorrhizalTheme {
                 CalendarEditorDialog(
-                    initial = null,
-                    isSaving = false,
+                    editor = editor,
                     onConfirm = {},
                     onDismiss = {}
                 )
@@ -332,7 +337,6 @@ class CalendarSyncScreenTest {
                     state = CalendarSyncUiState(isLoading = true),
                     onBack = {},
                     onSync = {},
-                    onSave = { _, _ -> },
                     onDelete = {}
                 )
             }
@@ -349,7 +353,6 @@ class CalendarSyncScreenTest {
                     state = CalendarSyncUiState(),
                     onBack = {},
                     onSync = {},
-                    onSave = { _, _ -> },
                     onDelete = {}
                 )
             }
@@ -369,7 +372,6 @@ class CalendarSyncScreenTest {
                     ),
                     onBack = {},
                     onSync = {},
-                    onSave = { _, _ -> },
                     onDelete = {}
                 )
             }
@@ -385,18 +387,18 @@ class CalendarSyncScreenTest {
                 CalendarSyncContent(
                     state = CalendarSyncUiState(
                         calendars = listOf(CalendarSubscription(id = 1, name = "Personal")),
-                        lastSyncResult = CalendarSyncResult(created = 2, updated = 1, skipped = 0)
+                        lastSyncResult = CalendarSyncResult(created = 2, updated = 1, skipped = 0),
+                        lastSyncName = "Personal"
                     ),
                     onBack = {},
                     onSync = {},
-                    onSave = { _, _ -> },
                     onDelete = {}
                 )
             }
         }
 
         composeTestRule.onNodeWithText(
-            "Synced: 2 created, 1 updated, 0 skipped"
+            "Personal: Synced: 2 created, 1 updated, 0 skipped"
         ).assertIsDisplayed()
     }
 
@@ -412,7 +414,6 @@ class CalendarSyncScreenTest {
                     ),
                     onBack = {},
                     onSync = {},
-                    onSave = { _, _ -> },
                     onDelete = {}
                 )
             }
@@ -434,7 +435,6 @@ class CalendarSyncScreenTest {
                     ),
                     onBack = { backed = true },
                     onSync = {},
-                    onSave = { _, _ -> },
                     onDelete = {}
                 )
             }
@@ -454,7 +454,6 @@ class CalendarSyncScreenTest {
                     state = CalendarSyncUiState(calendars = listOf(calendar)),
                     onBack = {},
                     onSync = { synced = it },
-                    onSave = { _, _ -> },
                     onDelete = {}
                 )
             }
@@ -464,26 +463,33 @@ class CalendarSyncScreenTest {
         assertEquals(calendar, synced)
     }
 
-    @Test
-    fun `the fab opens the add dialog and confirming calls onSave with no editing id`() {
-        var savedName: String? = null
-        var savedEditingId: Int? = -1
+    /** The content wired to a form state the way the view model keeps it. */
+    private fun setContentWithEditor(
+        calendars: List<CalendarSubscription>,
+        onSave: (CalendarSubscriptionInput, Int?) -> Unit
+    ) {
         composeTestRule.setContent {
+            var editor by remember { mutableStateOf<CalendarEditorState?>(null) }
             MycorrhizalTheme {
                 CalendarSyncContent(
-                    state = CalendarSyncUiState(
-                        calendars = listOf(CalendarSubscription(id = 1, name = "Personal"))
-                    ),
+                    state = CalendarSyncUiState(calendars = calendars, calendarEditor = editor),
                     onBack = {},
                     onSync = {},
-                    onSave = { input, editingId ->
-                        savedName = input.name
-                        savedEditingId =
-                            editingId
-                    },
-                    onDelete = {}
+                    onDelete = {},
+                    onOpenCalendarEditor = { editor = CalendarEditorState(subscription = it) },
+                    onSaveCalendar = { onSave(it, editor?.subscription?.id) }
                 )
             }
+        }
+    }
+
+    @Test
+    fun `the fab opens the add dialog and confirming saves a new calendar`() {
+        var savedName: String? = null
+        var savedEditingId: Int? = -1
+        setContentWithEditor(listOf(CalendarSubscription(id = 1, name = "Personal"))) { input, id ->
+            savedName = input.name
+            savedEditingId = id
         }
 
         composeTestRule.onNodeWithContentDescription("Add calendar").performClick()
@@ -498,30 +504,169 @@ class CalendarSyncScreenTest {
     }
 
     @Test
-    fun `the edit button on a row opens a pre-filled dialog and confirming saves with that id`() {
+    fun `the edit button on a row opens a pre-filled dialog and confirming saves that calendar`() {
         var savedEditingId: Int? = null
         val calendar = CalendarSubscription(
             id = 7,
             name = "Personal",
             url = "https://example.com/a.ics"
         )
-        composeTestRule.setContent {
-            MycorrhizalTheme {
-                CalendarSyncContent(
-                    state = CalendarSyncUiState(calendars = listOf(calendar)),
-                    onBack = {},
-                    onSync = {},
-                    onSave = { _, editingId -> savedEditingId = editingId },
-                    onDelete = {}
-                )
-            }
-        }
+        setContentWithEditor(listOf(calendar)) { _, id -> savedEditingId = id }
 
         composeTestRule.onNodeWithContentDescription("Edit Personal").performClick()
         composeTestRule.onNodeWithText("Edit calendar").assertIsDisplayed()
         composeTestRule.onNodeWithText("Save").performClick()
 
         assertEquals(7, savedEditingId)
+    }
+
+    private fun setDialog(editor: CalendarEditorState, onDismiss: () -> Unit = {}) {
+        composeTestRule.setContent {
+            MycorrhizalTheme {
+                CalendarEditorDialog(editor = editor, onConfirm = {}, onDismiss = onDismiss)
+            }
+        }
+    }
+
+    @Test
+    fun `an unanswered save cannot be cancelled or saved again`() {
+        val editor = CalendarEditorState(isSaving = true)
+        editor.draft.name = "Club"
+        editor.draft.url = "https://example.com/club.ics"
+        setDialog(editor)
+
+        composeTestRule.onNodeWithText("Cancel").assertIsNotEnabled()
+        composeTestRule.onNodeWithText("Save").assertIsNotEnabled()
+    }
+
+    @Test
+    fun `a failed save shows its error and can be cancelled`() {
+        var dismissed = false
+        setDialog(
+            CalendarEditorState(error = ApiError.Server(500, "boom"))
+        ) { dismissed = true }
+
+        composeTestRule.onNodeWithText("Server error (500)").assertExists()
+        composeTestRule.onNodeWithText("Cancel").performClick()
+        assertTrue(dismissed)
+    }
+
+    @Test
+    fun `a password lost with the screen is mentioned`() {
+        val editor = CalendarEditorState(
+            subscription = CalendarSubscription(id = 1, name = "Personal", hasPassword = true)
+        )
+        editor.draft.passwordTyped = true
+        setDialog(editor)
+
+        composeTestRule.onNodeWithText("The password you typed was not kept. Type it again.")
+            .assertExists()
+    }
+
+    private fun confirmed(
+        editor: CalendarEditorState,
+        type: () -> Unit
+    ): CalendarSubscriptionInput {
+        var sent: CalendarSubscriptionInput? = null
+        composeTestRule.setContent {
+            MycorrhizalTheme {
+                CalendarEditorDialog(editor = editor, onConfirm = { sent = it }, onDismiss = {})
+            }
+        }
+        type()
+        composeTestRule.onNodeWithText("Save").performClick()
+        return checkNotNull(sent)
+    }
+
+    @Test
+    fun `a typed password is sent as typed`() {
+        val editor = CalendarEditorState(
+            subscription = CalendarSubscription(
+                id = 1,
+                name = "Personal",
+                url = "https://example.com/a.ics",
+                username = "drew",
+                hasPassword = true
+            )
+        )
+
+        val sent = confirmed(editor) {
+            composeTestRule.onNodeWithText("Password").performTextInput(" fake pass ")
+        }
+
+        assertEquals(" fake pass ", sent.password)
+        assertEquals(false, sent.clearPassword)
+        assertTrue(editor.draft.passwordTyped)
+    }
+
+    @Test
+    fun `removing the user name of a protected calendar clears its password`() {
+        val editor = CalendarEditorState(
+            subscription = CalendarSubscription(
+                id = 1,
+                name = "Personal",
+                url = "https://example.com/a.ics",
+                username = "drew",
+                hasPassword = true
+            )
+        )
+        editor.draft.username = ""
+
+        assertEquals(true, confirmed(editor) {}.clearPassword)
+    }
+
+    @Test
+    fun `an unconfirmed calendar sync names the calendar`() {
+        composeTestRule.setContent {
+            MycorrhizalTheme {
+                CalendarSyncContent(
+                    state = CalendarSyncUiState(unconfirmedCalendarSyncName = "Personal"),
+                    onBack = {},
+                    onSync = {},
+                    onDelete = {}
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithText("Personal: the server did not confirm", substring = true)
+            .assertIsDisplayed()
+    }
+
+    @Test
+    fun `a failed calendar read is not shown as no calendars`() {
+        composeTestRule.setContent {
+            MycorrhizalTheme {
+                CalendarSyncContent(
+                    state = CalendarSyncUiState(calendarListFailed = true),
+                    onBack = {},
+                    onSync = {},
+                    onDelete = {}
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithText("No calendars yet").assertDoesNotExist()
+    }
+
+    @Test
+    fun `a calendar being deleted has its actions off`() {
+        composeTestRule.setContent {
+            MycorrhizalTheme {
+                CalendarSyncContent(
+                    state = CalendarSyncUiState(
+                        calendars = listOf(CalendarSubscription(id = 1, name = "Personal")),
+                        deletingIds = setOf(1)
+                    ),
+                    onBack = {},
+                    onSync = {},
+                    onDelete = {}
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithContentDescription("Sync Personal now").assertIsNotEnabled()
+        composeTestRule.onNodeWithContentDescription("Edit Personal").assertIsNotEnabled()
+        composeTestRule.onNodeWithContentDescription("Delete Personal").assertIsNotEnabled()
     }
 
     @Test
@@ -534,7 +679,6 @@ class CalendarSyncScreenTest {
                     state = CalendarSyncUiState(calendars = listOf(calendar)),
                     onBack = {},
                     onSync = {},
-                    onSave = { _, _ -> },
                     onDelete = { deleted = it }
                 )
             }
