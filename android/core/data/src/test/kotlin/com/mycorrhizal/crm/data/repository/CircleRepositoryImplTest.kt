@@ -238,6 +238,18 @@ class CircleRepositoryImplTest {
     }
 
     @Test
+    fun `a later last page keeps the circles from earlier pages`() = runTest {
+        db.cachedCircleDao().upsert(CachedCircle(id = "c9", name = "On page one"))
+        coEvery { apiClient.listCircles(any(), any(), any()) } returns Result.success(
+            CirclesPage(circles = listOf(Circle(id = "c1", name = "Friends")), nextCursor = "")
+        )
+
+        repository.list(cursor = "page-two")
+
+        assertEquals("On page one", db.cachedCircleDao().getById("c9")?.name)
+    }
+
+    @Test
     fun `a partial first page keeps the rest of the mirror`() = runTest {
         db.cachedCircleDao().upsert(CachedCircle(id = "c9", name = "On page two"))
         coEvery { apiClient.listCircles(any(), any(), any()) } returns Result.success(
