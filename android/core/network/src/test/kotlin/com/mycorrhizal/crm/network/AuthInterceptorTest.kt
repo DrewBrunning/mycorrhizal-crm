@@ -141,6 +141,11 @@ class AuthInterceptorTest {
     }
 
     @Test
+    fun `does not attach the bearer to another host on the same scheme and port`() {
+        assertNull(authorizationFor("https://example.com", "https://other.example.com/x"))
+    }
+
+    @Test
     fun `an explicit default port is the same origin`() {
         assertEquals(
             "Bearer secret-jwt",
