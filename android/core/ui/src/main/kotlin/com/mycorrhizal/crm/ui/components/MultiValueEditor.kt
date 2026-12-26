@@ -889,7 +889,8 @@ private fun ServiceSuggestionsField(
                     onClick = {
                         expanded = false
                         onSuggestionPicked(suggestion)
-                    }
+                    },
+                    modifier = Modifier.menuItemFocusRing()
                 )
             }
         }
@@ -938,7 +939,8 @@ fun TypeDropdown(
                 onClick = {
                     expanded = false
                     onTypeChange(null)
-                }
+                },
+                modifier = Modifier.menuItemFocusRing()
             )
             options.forEach { option ->
                 DropdownMenuItem(
@@ -946,7 +948,8 @@ fun TypeDropdown(
                     onClick = {
                         expanded = false
                         onTypeChange(option)
-                    }
+                    },
+                    modifier = Modifier.menuItemFocusRing()
                 )
             }
         }

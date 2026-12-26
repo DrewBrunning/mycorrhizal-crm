@@ -75,6 +75,7 @@ import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
 import com.mycorrhizal.crm.ui.components.buttonFocusRing
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
+import com.mycorrhizal.crm.ui.components.menuItemFocusRing
 import com.mycorrhizal.crm.ui.components.showErrorSnackbar
 import java.time.Instant
 import java.time.ZoneId
@@ -383,7 +384,8 @@ private fun FilterDropdown(
                 onClick = {
                     onSelect(null)
                     expanded = false
-                }
+                },
+                modifier = Modifier.menuItemFocusRing()
             )
             options.forEach { token ->
                 DropdownMenuItem(
@@ -391,7 +393,8 @@ private fun FilterDropdown(
                     onClick = {
                         onSelect(token)
                         expanded = false
-                    }
+                    },
+                    modifier = Modifier.menuItemFocusRing()
                 )
             }
         }

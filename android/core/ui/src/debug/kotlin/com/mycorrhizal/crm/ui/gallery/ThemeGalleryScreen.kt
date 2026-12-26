@@ -61,6 +61,7 @@ import com.mycorrhizal.crm.ui.avatar.InitialsAvatar
 import com.mycorrhizal.crm.ui.avatar.avatarPaletteIndex
 import com.mycorrhizal.crm.ui.components.AppCard
 import com.mycorrhizal.crm.ui.components.FocusRingControl
+import com.mycorrhizal.crm.ui.components.FocusRingPlacement
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
 import com.mycorrhizal.crm.ui.components.buttonFocusRing
 import com.mycorrhizal.crm.ui.components.focusRing
@@ -229,7 +230,7 @@ private fun FormsSection() {
         Slider(
             value = slider,
             onValueChange = { slider = it },
-            modifier = Modifier.semantics { contentDescription = "Slider sample" }
+            modifier = Modifier.semantics { contentDescription = "Slider sample" }.focusRing()
         )
     }
 }
@@ -322,7 +323,12 @@ private fun NavigationSection() {
         var tab by remember { mutableIntStateOf(0) }
         PrimaryTabRow(selectedTabIndex = tab) {
             listOf("Overview", "Notes", "Activities").forEachIndexed { i, label ->
-                Tab(selected = tab == i, onClick = { tab = i }, text = { Text(label) })
+                Tab(
+                    selected = tab == i,
+                    onClick = { tab = i },
+                    text = { Text(label) },
+                    modifier = Modifier.focusRing(placement = FocusRingPlacement.Inside)
+                )
             }
         }
         NavigationBar {
@@ -330,19 +336,22 @@ private fun NavigationSection() {
                 selected = true,
                 onClick = {},
                 icon = { Icon(Icons.Filled.Home, contentDescription = null) },
-                label = { Text("Home") }
+                label = { Text("Home") },
+                modifier = Modifier.focusRing(placement = FocusRingPlacement.Inside)
             )
             NavigationBarItem(
                 selected = false,
                 onClick = {},
                 icon = { Icon(Icons.Filled.Person, contentDescription = null) },
-                label = { Text("Contacts") }
+                label = { Text("Contacts") },
+                modifier = Modifier.focusRing(placement = FocusRingPlacement.Inside)
             )
             NavigationBarItem(
                 selected = false,
                 onClick = {},
                 icon = { Icon(Icons.Filled.Favorite, contentDescription = null) },
-                label = { Text("Favourites") }
+                label = { Text("Favourites") },
+                modifier = Modifier.focusRing(placement = FocusRingPlacement.Inside)
             )
         }
     }

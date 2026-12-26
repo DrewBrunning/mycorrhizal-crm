@@ -81,6 +81,13 @@ fun Modifier.focusRing(
 fun Modifier.buttonFocusRing(): Modifier = focusRing(CircleShape)
 
 /**
+ * [focusRing] for a `DropdownMenuItem` (#4018): the item fills the menu's width, so the ring is
+ * drawn inside it, with the menu's own 4dp corners. Outside, the menu surface would cut it off.
+ */
+fun Modifier.menuItemFocusRing(): Modifier =
+    focusRing(RoundedCornerShape(4.dp), FocusRingPlacement.Inside)
+
+/**
  * A Material3 toggle whose layout is a 48dp touch target with a smaller control drawn in its
  * centre (#4016). The caller's modifier sits outside that target, so a plain [focusRing] would
  * ring the empty space; pass one of these and the ring hugs the control instead.
