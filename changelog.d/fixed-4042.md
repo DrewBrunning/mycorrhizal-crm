@@ -1,0 +1,1 @@
+- **Android: sizes, durations, month names and dates follow the app language** ([#4042](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4042)): choosing a language in the app now also formats numbers and dates that way, not the device's.
