@@ -1,0 +1,1 @@
+- **The keyboard focus ring fits dropdown fields with a hint or error** ([#4015](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4015)): on Android the ring now sits around the field and no longer takes in the message under it.
