@@ -1,6 +1,7 @@
 package services
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -438,4 +439,231 @@ func TestScheduledJobs_SkippedAndDisabledOutcomesUnchanged(t *testing.T) {
 			})
 		}
 	})
+}
+
+// scheduledJobFaultCases lists every job whose entry point must return the
+// lock-acquire and lock-release failures from issue #4098, with the minimal
+// configuration each needs to reach the lock when the feature is enabled.
+func scheduledJobFaultCases() []struct {
+	name    string
+	jobName string
+	cfg     func(t *testing.T) config.Config
+	run     func(db *gorm.DB, cfg config.Config) error
+} {
+	return []struct {
+		name    string
+		jobName string
+		cfg     func(t *testing.T) config.Config
+		run     func(db *gorm.DB, cfg config.Config) error
+	}{
+		{
+			name:    "overdue cadences",
+			jobName: models.JobNameCadenceOverdue,
+			cfg:     func(t *testing.T) config.Config { return config.Config{} },
+			run: func(db *gorm.DB, cfg config.Config) error {
+				_, err := ProcessOverdueCadences(db, cfg)
+				return err
+			},
+		},
+		{
+			name:    "reach-out detection",
+			jobName: models.JobNameReachOutDetection,
+			cfg:     func(t *testing.T) config.Config { return config.Config{} },
+			run: func(db *gorm.DB, cfg config.Config) error {
+				_, err := DetectReachOutSuggestions(db, cfg)
+				return err
+			},
+		},
+		{
+			name:    "alert evaluation",
+			jobName: models.JobNameAlertEval,
+			cfg: func(t *testing.T) config.Config {
+				return alertTestConfig(filepath.Join(t.TempDir(), "alerts.db"))
+			},
+			run: func(db *gorm.DB, cfg config.Config) error {
+				return EvaluateAlerts(db, cfg)
+			},
+		},
+		{
+			name:    "DB integrity check",
+			jobName: models.JobNameDBIntegrityCheck,
+			cfg: func(t *testing.T) config.Config {
+				return config.Config{DBIntegrityCheckEnabled: true, DBIntegrityCheckIntervalHours: 24}
+			},
+			run: func(db *gorm.DB, cfg config.Config) error {
+				return CheckDBIntegrityScheduled(db, cfg)
+			},
+		},
+		{
+			name:    "Immich sync",
+			jobName: models.JobNameImmichSync,
+			cfg:     func(t *testing.T) config.Config { return immichTestConfig() },
+			run: func(db *gorm.DB, cfg config.Config) error {
+				return SyncImmichWithRateLimit(db, cfg)
+			},
+		},
+		{
+			name:    "restore drill",
+			jobName: models.JobNameRestoreDrill,
+			cfg: func(t *testing.T) config.Config {
+				return config.Config{
+					DBPath:                      filepath.Join(t.TempDir(), "missing.db"),
+					DBRestoreDrillEnabled:       true,
+					DBRestoreDrillIntervalHours: 168,
+				}
+			},
+			run: func(db *gorm.DB, cfg config.Config) error {
+				return RunRestoreDrillScheduled(db, cfg)
+			},
+		},
+		{
+			name:    "storage sample",
+			jobName: models.JobNameStorageSample,
+			cfg:     func(t *testing.T) config.Config { return storageSampleConfigForTest(t) },
+			run: func(db *gorm.DB, cfg config.Config) error {
+				return RecordStorageSampleScheduled(db, cfg)
+			},
+		},
+		{
+			name:    "webhook retries",
+			jobName: models.JobNameWebhookRetries,
+			cfg:     func(t *testing.T) config.Config { return config.Config{} },
+			run: func(db *gorm.DB, cfg config.Config) error {
+				return ProcessWebhookRetries(db, cfg)
+			},
+		},
+		{
+			name:    "calendar sync",
+			jobName: models.JobNameCalendarSync,
+			cfg:     func(t *testing.T) config.Config { return calendarTestConfig() },
+			run: func(db *gorm.DB, cfg config.Config) error {
+				return SyncCalendarsWithRateLimit(db, cfg)
+			},
+		},
+	}
+}
+
+// failJobExecutionQueriesAfterFirst fails every job_executions query after the
+// acquire lookup, so a job that runs its work still reaches releaseJobLock and
+// its release-failure branch is exercised.
+func failJobExecutionQueriesAfterFirst(t *testing.T, db *gorm.DB) {
+	t.Helper()
+	var calls int32
+	name := "test:fail-job-execution-queries-after-first"
+	fail := func(tx *gorm.DB) {
+		if tx.Statement.Table == "job_executions" && atomic.AddInt32(&calls, 1) > 1 {
+			_ = tx.AddError(errors.New("injected job_executions query failure"))
+		}
+	}
+	require.NoError(t, db.Callback().Query().Before("gorm:query").Register(name, fail))
+	require.NoError(t, db.Callback().Row().Before("gorm:row").Register(name, fail))
+	t.Cleanup(func() {
+		_ = db.Callback().Query().Remove(name)
+		_ = db.Callback().Row().Remove(name)
+	})
+}
+
+func TestScheduledJobs_LockAcquisitionFailureIsReturned(t *testing.T) {
+	for _, tc := range scheduledJobFaultCases() {
+		t.Run(tc.name, func(t *testing.T) {
+			db := dbtest.New(t)
+			dbtest.HideTable(t, db, "job_executions")
+			cfg := tc.cfg(t)
+
+			err := tc.run(db, cfg)
+			require.Error(t, err, "an unreadable job lock must be returned, not swallowed")
+			assert.NotErrorIs(t, err, ErrJobSkipped)
+		})
+	}
+}
+
+func TestScheduledJobs_ReleaseFailureIsReturned(t *testing.T) {
+	for _, tc := range scheduledJobFaultCases() {
+		t.Run(tc.name, func(t *testing.T) {
+			db := dbtest.New(t)
+			seedJobLockAtAge(t, db, tc.jobName, 1000*time.Hour)
+			failJobExecutionQueriesAfterFirst(t, db)
+			cfg := tc.cfg(t)
+
+			err := tc.run(db, cfg)
+			require.ErrorContains(t, err, "injected job_executions query failure",
+				"a failed lock release must be joined into the job's returned error")
+		})
+	}
+}
+
+func TestScheduledJobs_CadenceActivityLoadFailureIsReturned(t *testing.T) {
+	db := dbtest.New(t)
+	user := models.User{Username: "cadence-activity-fail", Password: "password123!A", Email: "cadence-activity-fail@example.com"}
+	require.NoError(t, db.Create(&user).Error)
+	contact := models.Contact{UserID: user.ID, Firstname: "Alice"}
+	require.NoError(t, db.Create(&contact).Error)
+	seedOverduePolicy(t, db, user, contact)
+	stale := seedJobLockAtAge(t, db, models.JobNameCadenceOverdue, 23*time.Hour+45*time.Minute)
+
+	dbtest.HideTable(t, db, "activities")
+	emitted, err := ProcessOverdueCadences(db, config.Config{})
+	require.Error(t, err, "failing to load a user's activities must fail the run")
+	assert.Zero(t, emitted)
+	assert.Contains(t, err.Error(), "loading activities for user")
+	assertJobExecutionFailed(t, db, models.JobNameCadenceOverdue, stale)
+}
+
+func TestScheduledJobs_ReachOutPerContactAndUserFailuresAreReturned(t *testing.T) {
+	db := dbtest.New(t)
+	user := models.User{Username: "reachout-bad-snapshot", Password: "password123!A", Email: "reachout-bad-snapshot@example.com"}
+	require.NoError(t, db.Create(&user).Error)
+	// An unparseable before-snapshot makes processContactBaseline fail for one
+	// contact; the per-contact error must reach both the user loop and the job.
+	require.NoError(t, db.Create(&models.AuditEvent{
+		UserID:         user.ID,
+		EntityType:     models.AuditEntityContact,
+		EntityID:       "bad-snapshot-contact",
+		Operation:      models.AuditOpUpdate,
+		BeforeSnapshot: "{not-json",
+		CreatedAt:      time.Now().UTC(),
+		UpdatedAt:      time.Now().UTC(),
+	}).Error)
+	stale := seedJobLockAtAge(t, db, models.JobNameReachOutDetection, 1000*time.Hour)
+
+	created, err := DetectReachOutSuggestions(db, config.Config{})
+	require.Error(t, err, "a per-contact processing failure must fail the run")
+	assert.Zero(t, created)
+	assert.Contains(t, err.Error(), "parsing before-snapshot")
+	assert.Contains(t, err.Error(), "contact bad-snapshot-contact")
+	assert.Contains(t, err.Error(), "user ")
+	assertJobExecutionFailed(t, db, models.JobNameReachOutDetection, stale)
+}
+
+func TestScheduledJobs_StorageIntegrityPassErrorIsReturned(t *testing.T) {
+	db := dbtest.New(t)
+	stale := seedJobLockAtAge(t, db, models.JobNameDBIntegrityCheck, 23*time.Hour+45*time.Minute)
+	fail := func(tx *gorm.DB) {
+		if strings.Contains(tx.Statement.SQL.String(), "PRAGMA integrity_check") {
+			_ = tx.AddError(errors.New("injected pragma failure"))
+		}
+	}
+	for _, register := range []func() error{
+		func() error {
+			return db.Callback().Raw().Before("gorm:raw").Register("test:fail-storage-pragma-raw", fail)
+		},
+		func() error {
+			return db.Callback().Query().Before("gorm:query").Register("test:fail-storage-pragma-query", fail)
+		},
+		func() error {
+			return db.Callback().Row().Before("gorm:row").Register("test:fail-storage-pragma-row", fail)
+		},
+	} {
+		require.NoError(t, register())
+	}
+	t.Cleanup(func() {
+		_ = db.Callback().Raw().Remove("test:fail-storage-pragma-raw")
+		_ = db.Callback().Query().Remove("test:fail-storage-pragma-query")
+		_ = db.Callback().Row().Remove("test:fail-storage-pragma-row")
+	})
+
+	cfg := config.Config{DBIntegrityCheckEnabled: true, DBIntegrityCheckIntervalHours: 24}
+	err := CheckDBIntegrityScheduled(db, cfg)
+	require.ErrorContains(t, err, "storage integrity check could not run")
+	assertJobExecutionFailed(t, db, models.JobNameDBIntegrityCheck, stale)
 }

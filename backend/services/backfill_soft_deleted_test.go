@@ -1,6 +1,8 @@
 package services
 
 import (
+	"errors"
+	"fmt"
 	"testing"
 	"time"
 
@@ -170,4 +172,41 @@ func isNFCString(s string) bool {
 	return contactmodel.NormalizeRecord(&contactmodel.Record{
 		Card: contactmodel.Card{Nicknames: []contactmodel.Nickname{{Name: s}}},
 	}).Card.Nicknames[0].Name == s
+}
+
+func failContactUpdates(t *testing.T, db *gorm.DB) {
+	t.Helper()
+	name := "test:fail-contact-update"
+	require.NoError(t, db.Callback().Update().Before("gorm:update").Register(name, func(tx *gorm.DB) {
+		if tx.Statement.Table == "contacts" {
+			_ = tx.AddError(errors.New("injected contact update failure"))
+		}
+	}))
+	t.Cleanup(func() { _ = db.Callback().Update().Remove(name) })
+}
+
+func TestReviewBackfillsSurfaceTrashedWriteFailure(t *testing.T) {
+	trashAt := time.Date(2026, 10, 27, 12, 0, 0, 0, time.UTC)
+
+	t.Run("unicode NFC backfill", func(t *testing.T) {
+		db, user := newBackfillSoftDeleteFixture(t)
+		trashed := seedLegacyNFDContact(t, db, user.ID, "Rene\u0301e", "Mu\u0308ller", "trashed-fail@example.com")
+		require.NoError(t, DeleteContact(db, trashed, user.ID, trashAt))
+		failContactUpdates(t, db)
+
+		_, err := NormalizeContactRecordsToNFC(db)
+		require.ErrorContains(t, err, fmt.Sprintf("unicode NFC backfill (save contact id=%d)", trashed.ID))
+	})
+
+	t.Run("hobby preference backfill", func(t *testing.T) {
+		db, user := newBackfillSoftDeleteFixture(t)
+		contact := models.Contact{UserID: user.ID, Firstname: "Grace", Lastname: "Hopper"}
+		require.NoError(t, db.Create(&contact).Error)
+		require.NoError(t, DeleteContact(db, contact, user.ID, trashAt))
+		seedHobbyPreference(t, db, user.ID, contact.VCardUID, "favorite", "Piano", models.PreferenceLevelHigh, models.RelationshipSensitivityPrivate)
+		failContactUpdates(t, db)
+
+		_, err := MigrateHobbyPreferencesToPersonalInfo(db)
+		require.ErrorContains(t, err, fmt.Sprintf("hobby preference backfill (save contact id=%d)", contact.ID))
+	})
 }
