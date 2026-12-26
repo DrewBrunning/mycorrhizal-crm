@@ -788,7 +788,7 @@
     "com/mycorrhizal/crm/ui/theme/ThemeCatalog.kt": 94.05,
     "com/mycorrhizal/crm/ui/theme/ThemeContrastFloors.kt": 100,
     "com/mycorrhizal/crm/ui/util/FileSize.kt": 100,
-    "com/mycorrhizal/crm/ui/util/LocaleContextWrapper.kt": 0,
+    "com/mycorrhizal/crm/ui/util/LocaleContextWrapper.kt": 100,
     "com/mycorrhizal/crm/ui/util/SystemBarTone.kt": 100
   }
 }
