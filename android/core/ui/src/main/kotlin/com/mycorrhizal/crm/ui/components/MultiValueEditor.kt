@@ -642,7 +642,10 @@ fun <T> MultiValueEditor(
         }
         // Issue #1724: visible "Add email" text (web parity) instead of a bare
         // plus whose only labelling was the generic "Add".
-        TextButton(onClick = { onChange(items + spec.blank()) }, modifier = Modifier.focusRing()) {
+        TextButton(
+            onClick = { onChange(items + spec.blank()) },
+            modifier = Modifier.buttonFocusRing()
+        ) {
             Icon(Icons.Outlined.Add, contentDescription = null)
             Spacer(Modifier.width(4.dp))
             Text(stringResource(R.string.contact_add_named, itemLabel))

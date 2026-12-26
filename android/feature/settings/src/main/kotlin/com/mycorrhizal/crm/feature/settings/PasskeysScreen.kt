@@ -51,7 +51,7 @@ import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.AccessibleIconButton
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
-import com.mycorrhizal.crm.ui.components.focusRing
+import com.mycorrhizal.crm.ui.components.buttonFocusRing
 import com.mycorrhizal.crm.ui.components.localizedMessageOrServerText
 import java.time.OffsetDateTime
 import java.time.format.DateTimeFormatter
@@ -181,7 +181,7 @@ fun PasskeysContent(
                         enabled = !state.busy,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .semantics { if (state.busy) stateDescription = addingLabel }.focusRing()
+                            .semantics { if (state.busy) stateDescription = addingLabel }.buttonFocusRing()
                     ) {
                         Text(stringResource(R.string.settings_passkeys_add_button))
                     }
@@ -283,7 +283,7 @@ private fun PasskeyRow(passkey: WebAuthnCredential, enabled: Boolean, onRemove: 
         TextButton(
             onClick = onRemove,
             enabled = enabled,
-            modifier = Modifier.semantics { contentDescription = removeDescription }.focusRing()
+            modifier = Modifier.semantics { contentDescription = removeDescription }.buttonFocusRing()
         ) {
             Text(
                 stringResource(R.string.settings_passkeys_remove_button),
@@ -345,7 +345,7 @@ internal fun AddPasskeyDialog(
                         OutlinedButton(
                             onClick = { onUseExistingPasskey(name) },
                             enabled = !busy,
-                            modifier = Modifier.fillMaxWidth().focusRing()
+                            modifier = Modifier.fillMaxWidth().buttonFocusRing()
                         ) {
                             Text(stringResource(R.string.settings_passkeys_add_use_existing))
                         }
@@ -381,13 +381,13 @@ internal fun AddPasskeyDialog(
             TextButton(
                 onClick = { onConfirm(name, code) },
                 enabled = !busy && (!needsProof || code.isNotBlank()),
-                modifier = Modifier.focusRing()
+                modifier = Modifier.buttonFocusRing()
             ) {
                 Text(stringResource(R.string.settings_passkeys_add_confirm))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, enabled = !busy, modifier = Modifier.focusRing()) {
+            TextButton(onClick = onDismiss, enabled = !busy, modifier = Modifier.buttonFocusRing()) {
                 Text(stringResource(R.string.settings_cancel))
             }
         }
@@ -447,7 +447,7 @@ internal fun RemovePasskeyDialog(
                     OutlinedButton(
                         onClick = onUseAnotherPasskey,
                         enabled = !busy,
-                        modifier = Modifier.fillMaxWidth().focusRing()
+                        modifier = Modifier.fillMaxWidth().buttonFocusRing()
                     ) {
                         Text(stringResource(R.string.settings_passkeys_use_another))
                     }
@@ -458,7 +458,7 @@ internal fun RemovePasskeyDialog(
             TextButton(
                 onClick = { onConfirmCode(code) },
                 enabled = !busy && code.isNotBlank(),
-                modifier = Modifier.focusRing()
+                modifier = Modifier.buttonFocusRing()
             ) {
                 Text(
                     stringResource(
@@ -468,7 +468,7 @@ internal fun RemovePasskeyDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, enabled = !busy, modifier = Modifier.focusRing()) {
+            TextButton(onClick = onDismiss, enabled = !busy, modifier = Modifier.buttonFocusRing()) {
                 Text(stringResource(R.string.settings_cancel))
             }
         }

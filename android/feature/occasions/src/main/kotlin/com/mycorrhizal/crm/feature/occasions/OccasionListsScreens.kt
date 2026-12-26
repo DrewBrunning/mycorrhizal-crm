@@ -59,6 +59,7 @@ import com.mycorrhizal.crm.ui.components.EmptyState
 import com.mycorrhizal.crm.ui.components.LoadingSkeleton
 import com.mycorrhizal.crm.ui.components.ScreenTitle
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
+import com.mycorrhizal.crm.ui.components.buttonFocusRing
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 import com.mycorrhizal.crm.ui.currentToday
@@ -130,7 +131,7 @@ fun OccasionListsActions(
                     Button(
                         onClick = viewModel::download,
                         enabled = !state.isDownloading,
-                        modifier = Modifier.testTag("occasion-card-list-share").focusRing()
+                        modifier = Modifier.testTag("occasion-card-list-share").buttonFocusRing()
                     ) { Text(stringResource(R.string.occasion_card_list_share)) }
                 }
                 state.error?.let { error ->
@@ -202,7 +203,7 @@ private fun CardListSummaryLine(state: OccasionCardListUiState, onRetry: () -> U
             )
             TextButton(
                 onClick = onRetry,
-                modifier = Modifier.focusRing()
+                modifier = Modifier.buttonFocusRing()
             ) { Text(stringResource(R.string.action_retry)) }
         }
 
@@ -314,7 +315,7 @@ fun GiftShoppingListScreen(
                         state.error?.localizedMessage().orEmpty(),
                         color = MaterialTheme.colorScheme.error
                     )
-                    TextButton(onClick = viewModel::load, modifier = Modifier.focusRing()) {
+                    TextButton(onClick = viewModel::load, modifier = Modifier.buttonFocusRing()) {
                         Text(stringResource(R.string.action_retry))
                     }
                 }

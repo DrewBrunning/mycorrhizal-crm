@@ -39,6 +39,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.LoadingSkeleton
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
+import com.mycorrhizal.crm.ui.components.buttonFocusRing
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 import com.mycorrhizal.crm.ui.components.showErrorSnackbar
@@ -227,7 +228,10 @@ private fun PickStep(onPick: () -> Unit) {
             style = MaterialTheme.typography.bodyMedium,
             modifier = Modifier.padding(vertical = 16.dp)
         )
-        Button(onClick = onPick, modifier = Modifier.testTag("bundle-restore-pick").focusRing()) {
+        Button(
+            onClick = onPick,
+            modifier = Modifier.testTag("bundle-restore-pick").buttonFocusRing()
+        ) {
             Text(stringResource(R.string.bundle_restore_pick))
         }
     }

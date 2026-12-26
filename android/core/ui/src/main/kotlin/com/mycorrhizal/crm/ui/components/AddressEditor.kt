@@ -142,7 +142,7 @@ fun AddressEditor(
                     )
                 )
             },
-            modifier = Modifier.focusRing()
+            modifier = Modifier.buttonFocusRing()
         ) {
             Icon(Icons.Outlined.Add, contentDescription = null)
             Text(
@@ -361,7 +361,7 @@ private fun AddressRow(
                 )
             }
         } else {
-            TextButton(onClick = onRevealAdditional, modifier = Modifier.focusRing()) {
+            TextButton(onClick = onRevealAdditional, modifier = Modifier.buttonFocusRing()) {
                 Text(stringResource(R.string.contact_address_additional))
             }
         }
@@ -540,7 +540,7 @@ private fun CoordinatesField(
             OutlinedButton(
                 onClick = onFind,
                 enabled = findReason == null && !finding,
-                modifier = Modifier.padding(top = 8.dp).focusRing()
+                modifier = Modifier.padding(top = 8.dp).buttonFocusRing()
             ) {
                 Text(
                     stringResource(

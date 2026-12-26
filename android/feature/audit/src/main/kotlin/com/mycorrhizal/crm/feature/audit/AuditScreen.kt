@@ -64,6 +64,7 @@ import com.mycorrhizal.crm.ui.components.LoadingSkeleton
 import com.mycorrhizal.crm.ui.components.RefreshableContent
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
+import com.mycorrhizal.crm.ui.components.buttonFocusRing
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 import com.mycorrhizal.crm.ui.components.showErrorSnackbar
@@ -325,7 +326,7 @@ internal fun AuditFilterToolbar(
                 enabled = hasFilters,
                 modifier = Modifier
                     .testTag("audit-clear-filters")
-                    .align(Alignment.CenterVertically).focusRing()
+                    .align(Alignment.CenterVertically).buttonFocusRing()
             ) {
                 Icon(Icons.Outlined.Clear, contentDescription = null)
                 Text(
@@ -381,7 +382,7 @@ internal fun AuditEventList(
                     OutlinedButton(
                         onClick = onLoadMore,
                         enabled = !isLoadingMore,
-                        modifier = Modifier.testTag("audit-load-more").focusRing()
+                        modifier = Modifier.testTag("audit-load-more").buttonFocusRing()
                     ) {
                         Text(stringResource(R.string.action_load_more))
                     }
@@ -464,7 +465,7 @@ internal fun AuditEventRow(
                     enabled = canUndo,
                     modifier = Modifier
                         .testTag("audit-undo-${event.id}")
-                        .align(Alignment.End).focusRing()
+                        .align(Alignment.End).buttonFocusRing()
                 ) {
                     Icon(Icons.AutoMirrored.Outlined.Undo, contentDescription = null)
                     Text(
@@ -547,12 +548,20 @@ private fun AuditUndoDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onConfirm, enabled = !isUndoing, modifier = Modifier.focusRing()) {
+            TextButton(
+                onClick = onConfirm,
+                enabled = !isUndoing,
+                modifier = Modifier.buttonFocusRing()
+            ) {
                 Text(stringResource(R.string.audit_undo_confirm))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, enabled = !isUndoing, modifier = Modifier.focusRing()) {
+            TextButton(
+                onClick = onDismiss,
+                enabled = !isUndoing,
+                modifier = Modifier.buttonFocusRing()
+            ) {
                 Text(stringResource(R.string.action_cancel))
             }
         }

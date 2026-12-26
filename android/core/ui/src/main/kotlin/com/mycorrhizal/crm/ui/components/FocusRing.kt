@@ -72,6 +72,14 @@ fun Modifier.focusRing(
 ): Modifier = this.then(FocusRingElement(shape, placement, DpSize.Unspecified))
 
 /**
+ * [focusRing] for a Material3 button (#4017): `Button`, `OutlinedButton`, `TextButton`,
+ * `FilledTonalButton` and `ElevatedButton` are pills, so their ring is one too. A button given
+ * its own `shape =` passes that shape to [focusRing] instead. `FocusRingCoverageTest` requires
+ * one or the other on every button.
+ */
+fun Modifier.buttonFocusRing(): Modifier = focusRing(CircleShape)
+
+/**
  * A Material3 toggle whose layout is a 48dp touch target with a smaller control drawn in its
  * centre (#4016). The caller's modifier sits outside that target, so a plain [focusRing] would
  * ring the empty space; pass one of these and the ring hugs the control instead.

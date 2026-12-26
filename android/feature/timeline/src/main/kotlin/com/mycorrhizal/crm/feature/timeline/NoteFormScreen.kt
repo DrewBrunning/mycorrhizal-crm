@@ -42,7 +42,7 @@ import com.mycorrhizal.crm.ui.components.FormScaffold
 import com.mycorrhizal.crm.ui.components.LoadingSkeleton
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
 import com.mycorrhizal.crm.ui.components.WriteConflictDialog
-import com.mycorrhizal.crm.ui.components.focusRing
+import com.mycorrhizal.crm.ui.components.buttonFocusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 import com.mycorrhizal.crm.ui.components.showErrorSnackbar
 import com.mycorrhizal.crm.ui.isServerFeatureSupported
@@ -210,11 +210,11 @@ fun NoteFormContent(
                     modifier = Modifier.weight(1f)
                 )
                 if (!changing) {
-                    TextButton(onClick = { changing = true }, modifier = Modifier.focusRing()) {
+                    TextButton(onClick = { changing = true }, modifier = Modifier.buttonFocusRing()) {
                         Text(stringResource(R.string.note_change_contact))
                     }
                 }
-                TextButton(onClick = onClearContact, modifier = Modifier.focusRing()) {
+                TextButton(onClick = onClearContact, modifier = Modifier.buttonFocusRing()) {
                     Text(stringResource(R.string.note_clear_contact))
                 }
             }
@@ -260,7 +260,7 @@ fun NoteFormContent(
             HorizontalDivider()
             OutlinedButton(
                 onClick = { onShare(uuid) },
-                modifier = Modifier.fillMaxWidth().focusRing()
+                modifier = Modifier.fillMaxWidth().buttonFocusRing()
             ) {
                 Text(stringResource(R.string.shares_standing_title_note))
             }

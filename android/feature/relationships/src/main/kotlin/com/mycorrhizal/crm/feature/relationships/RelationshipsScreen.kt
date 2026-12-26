@@ -76,6 +76,7 @@ import com.mycorrhizal.crm.ui.components.LoadingSkeleton
 import com.mycorrhizal.crm.ui.components.RefreshableContent
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
+import com.mycorrhizal.crm.ui.components.buttonFocusRing
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 import com.mycorrhizal.crm.ui.components.relationshipRoleLabel
@@ -284,13 +285,16 @@ fun RelationshipsScreen(
                         viewModel.delete(edge.id)
                         pendingDelete = null
                     },
-                    modifier = Modifier.focusRing()
+                    modifier = Modifier.buttonFocusRing()
                 ) {
                     Text(stringResource(R.string.action_delete))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { pendingDelete = null }, modifier = Modifier.focusRing()) {
+                TextButton(
+                    onClick = { pendingDelete = null },
+                    modifier = Modifier.buttonFocusRing()
+                ) {
                     Text(stringResource(R.string.action_cancel))
                 }
             }
@@ -312,13 +316,16 @@ fun RelationshipsScreen(
                         viewModel.delete(edge.id)
                         pendingReject = null
                     },
-                    modifier = Modifier.focusRing()
+                    modifier = Modifier.buttonFocusRing()
                 ) {
                     Text(stringResource(R.string.relationships_reject))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { pendingReject = null }, modifier = Modifier.focusRing()) {
+                TextButton(
+                    onClick = { pendingReject = null },
+                    modifier = Modifier.buttonFocusRing()
+                ) {
                     Text(stringResource(R.string.action_cancel))
                 }
             }
@@ -675,7 +682,7 @@ fun RelationshipEdgeForm(
                                     selectedContact = null
                                     onSearchChange("")
                                 },
-                                modifier = Modifier.focusRing()
+                                modifier = Modifier.buttonFocusRing()
                             ) {
                                 Text(stringResource(R.string.relationships_change_selection))
                             }

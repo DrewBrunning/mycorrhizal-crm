@@ -46,7 +46,7 @@ import com.mycorrhizal.crm.ui.components.RefreshableContent
 import com.mycorrhizal.crm.ui.components.RowAction
 import com.mycorrhizal.crm.ui.components.RowOverflowMenu
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
-import com.mycorrhizal.crm.ui.components.focusRing
+import com.mycorrhizal.crm.ui.components.buttonFocusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 import com.mycorrhizal.crm.ui.components.showErrorSnackbar
 
@@ -168,7 +168,7 @@ fun SharedWithMeScreen(
                                 TextButton(
                                     onClick = viewModel::loadMore,
                                     enabled = !state.loadingMore,
-                                    modifier = Modifier.focusRing()
+                                    modifier = Modifier.buttonFocusRing()
                                 ) {
                                     Text(stringResource(R.string.action_load_more))
                                 }
@@ -234,13 +234,13 @@ private fun RecipientPromptDialog(
             TextButton(
                 onClick = onConfirm,
                 enabled = !busy,
-                modifier = Modifier.testTag("grant-prompt-confirm").focusRing()
+                modifier = Modifier.testTag("grant-prompt-confirm").buttonFocusRing()
             ) {
                 Text(confirm, color = MaterialTheme.colorScheme.error)
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, enabled = !busy, modifier = Modifier.focusRing()) {
+            TextButton(onClick = onDismiss, enabled = !busy, modifier = Modifier.buttonFocusRing()) {
                 Text(stringResource(R.string.action_cancel))
             }
         }
@@ -298,14 +298,14 @@ private fun IncomingGrantRow(
                     TextButton(
                         onClick = onAccept,
                         enabled = !busy,
-                        modifier = Modifier.focusRing()
+                        modifier = Modifier.buttonFocusRing()
                     ) {
                         Text(stringResource(R.string.shares_accept))
                     }
                     TextButton(
                         onClick = onDecline,
                         enabled = !busy,
-                        modifier = Modifier.focusRing()
+                        modifier = Modifier.buttonFocusRing()
                     ) {
                         Text(
                             stringResource(R.string.shares_decline),
@@ -313,7 +313,7 @@ private fun IncomingGrantRow(
                         )
                     }
                 } else {
-                    TextButton(onClick = onOpen, modifier = Modifier.focusRing()) {
+                    TextButton(onClick = onOpen, modifier = Modifier.buttonFocusRing()) {
                         Text(stringResource(R.string.shares_grant_open))
                     }
                 }
@@ -334,7 +334,7 @@ private fun BlockedSenderRow(block: ShareBlock, busy: Boolean, onUnblock: () -> 
             style = MaterialTheme.typography.bodyLarge,
             modifier = Modifier.weight(1f)
         )
-        TextButton(onClick = onUnblock, enabled = !busy, modifier = Modifier.focusRing()) {
+        TextButton(onClick = onUnblock, enabled = !busy, modifier = Modifier.buttonFocusRing()) {
             Text(stringResource(R.string.shares_grant_unblock))
         }
     }

@@ -48,6 +48,7 @@ import com.mycorrhizal.crm.model.network.ContactSummary
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.FocusRingPlacement
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
+import com.mycorrhizal.crm.ui.components.buttonFocusRing
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 import com.mycorrhizal.crm.ui.components.selectionIndicator
@@ -225,7 +226,7 @@ fun MergeContactsScreenContent(
                             it.field
                         )
                     },
-                    modifier = Modifier.fillMaxWidth().padding(top = 12.dp).focusRing()
+                    modifier = Modifier.fillMaxWidth().padding(top = 12.dp).buttonFocusRing()
                 ) {
                     Text(stringResource(R.string.merge_commit))
                 }
@@ -234,7 +235,7 @@ fun MergeContactsScreenContent(
                 Text(stringResource(R.string.merge_done), color = MaterialTheme.colorScheme.primary)
                 OutlinedButton(
                     onClick = onOpenKept,
-                    modifier = Modifier.fillMaxWidth().padding(top = 12.dp).focusRing()
+                    modifier = Modifier.fillMaxWidth().padding(top = 12.dp).buttonFocusRing()
                 ) {
                     Text(stringResource(R.string.cd_open_contact))
                 }

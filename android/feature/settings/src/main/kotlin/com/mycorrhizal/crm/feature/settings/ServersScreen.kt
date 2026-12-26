@@ -51,6 +51,7 @@ import com.mycorrhizal.crm.ui.components.FabListContentPadding
 import com.mycorrhizal.crm.ui.components.FocusRingPlacement
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
+import com.mycorrhizal.crm.ui.components.buttonFocusRing
 import com.mycorrhizal.crm.ui.components.focusRing
 
 /**
@@ -160,7 +161,7 @@ fun ServersScreen(
                     onClick = onUseLocalOnly,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(16.dp).focusRing()
+                        .padding(16.dp).buttonFocusRing()
                 ) {
                     Text(stringResource(R.string.login_use_local_only))
                 }
@@ -217,11 +218,11 @@ fun ServersScreen(
                             viewModel.remove(profile.id)
                             removing = null
                         },
-                        modifier = Modifier.focusRing()
+                        modifier = Modifier.buttonFocusRing()
                     ) { Text(stringResource(R.string.settings_servers_remove)) }
                 },
                 dismissButton = {
-                    TextButton(onClick = { removing = null }, modifier = Modifier.focusRing()) {
+                    TextButton(onClick = { removing = null }, modifier = Modifier.buttonFocusRing()) {
                         Text(stringResource(R.string.settings_cancel))
                     }
                 }
@@ -245,14 +246,17 @@ fun ServersScreen(
                 )
             },
             confirmButton = {
-                TextButton(onClick = viewModel::confirmDiscard, modifier = Modifier.focusRing()) {
+                TextButton(
+                    onClick = viewModel::confirmDiscard,
+                    modifier = Modifier.buttonFocusRing()
+                ) {
                     Text(stringResource(R.string.settings_servers_switch_confirm))
                 }
             },
             dismissButton = {
                 TextButton(
                     onClick = viewModel::dismissPendingSwitch,
-                    modifier = Modifier.focusRing()
+                    modifier = Modifier.buttonFocusRing()
                 ) {
                     Text(stringResource(R.string.settings_cancel))
                 }
@@ -352,7 +356,7 @@ internal fun ServerProfileRow(
                 enabled = !isBusy,
                 modifier = Modifier.padding(
                     horizontal = 8.dp
-                ).testTag("server-attach-${profile.id}").focusRing()
+                ).testTag("server-attach-${profile.id}").buttonFocusRing()
             ) {
                 Text(stringResource(R.string.attach_button))
             }
@@ -365,7 +369,7 @@ internal fun ServerProfileRow(
                 enabled = !isBusy,
                 modifier = Modifier.padding(
                     horizontal = 8.dp
-                ).testTag("server-delete-archive-${profile.id}").focusRing()
+                ).testTag("server-delete-archive-${profile.id}").buttonFocusRing()
             ) {
                 Text(
                     stringResource(R.string.attach_archived_delete),
@@ -411,7 +415,7 @@ internal fun AddServerDialog(
             TextButton(
                 onClick = { onConfirm(label, url) },
                 enabled = !isBusy && url.isNotBlank(),
-                modifier = Modifier.testTag("servers-add-confirm").focusRing()
+                modifier = Modifier.testTag("servers-add-confirm").buttonFocusRing()
             ) {
                 Text(stringResource(R.string.settings_servers_add))
             }
@@ -419,7 +423,7 @@ internal fun AddServerDialog(
         dismissButton = {
             TextButton(
                 onClick = onDismiss,
-                modifier = Modifier.focusRing()
+                modifier = Modifier.buttonFocusRing()
             ) { Text(stringResource(R.string.settings_cancel)) }
         }
     )
@@ -449,7 +453,7 @@ internal fun RenameServerDialog(
             TextButton(
                 onClick = { onConfirm(label) },
                 enabled = label.isNotBlank(),
-                modifier = Modifier.focusRing()
+                modifier = Modifier.buttonFocusRing()
             ) {
                 Text(stringResource(R.string.settings_servers_rename))
             }
@@ -457,7 +461,7 @@ internal fun RenameServerDialog(
         dismissButton = {
             TextButton(
                 onClick = onDismiss,
-                modifier = Modifier.focusRing()
+                modifier = Modifier.buttonFocusRing()
             ) { Text(stringResource(R.string.settings_cancel)) }
         }
     )
@@ -493,7 +497,7 @@ internal fun DeleteLocalDataDialog(label: String, onConfirm: () -> Unit, onDismi
             TextButton(
                 onClick = onConfirm,
                 enabled = typed == label,
-                modifier = Modifier.focusRing()
+                modifier = Modifier.buttonFocusRing()
             ) {
                 Text(stringResource(R.string.settings_delete_local_data_confirm))
             }
@@ -501,7 +505,7 @@ internal fun DeleteLocalDataDialog(label: String, onConfirm: () -> Unit, onDismi
         dismissButton = {
             TextButton(
                 onClick = onDismiss,
-                modifier = Modifier.focusRing()
+                modifier = Modifier.buttonFocusRing()
             ) { Text(stringResource(R.string.settings_cancel)) }
         }
     )

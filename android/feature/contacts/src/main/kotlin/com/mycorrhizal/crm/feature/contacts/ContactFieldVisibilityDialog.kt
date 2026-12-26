@@ -36,6 +36,7 @@ import com.mycorrhizal.crm.model.network.ContactFieldKey
 import com.mycorrhizal.crm.model.network.ContactFieldVisibility
 import com.mycorrhizal.crm.model.network.ContactFieldVisibilityInput
 import com.mycorrhizal.crm.ui.R
+import com.mycorrhizal.crm.ui.components.buttonFocusRing
 import com.mycorrhizal.crm.ui.components.contactFieldGroupLabel
 import com.mycorrhizal.crm.ui.components.contactFieldLabel
 import com.mycorrhizal.crm.ui.components.focusRing
@@ -159,7 +160,7 @@ fun ContactFieldVisibilityDialog(
                     TextButton(
                         onClick = onReset,
                         enabled = !saving,
-                        modifier = Modifier.focusRing()
+                        modifier = Modifier.buttonFocusRing()
                     ) {
                         Text(stringResource(R.string.contact_field_visibility_reset))
                     }
@@ -167,7 +168,7 @@ fun ContactFieldVisibilityDialog(
                         TextButton(
                             onClick = onDismiss,
                             enabled = !saving,
-                            modifier = Modifier.focusRing()
+                            modifier = Modifier.buttonFocusRing()
                         ) {
                             Text(stringResource(R.string.action_cancel))
                         }
@@ -181,7 +182,7 @@ fun ContactFieldVisibilityDialog(
                                 )
                             },
                             enabled = !saving,
-                            modifier = Modifier.focusRing()
+                            modifier = Modifier.buttonFocusRing()
                         ) {
                             if (saving) {
                                 CircularProgressIndicator(

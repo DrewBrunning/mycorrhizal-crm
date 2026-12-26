@@ -56,6 +56,7 @@ import com.mycorrhizal.crm.ui.components.RefreshableContent
 import com.mycorrhizal.crm.ui.components.RowAction
 import com.mycorrhizal.crm.ui.components.RowOverflowMenu
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
+import com.mycorrhizal.crm.ui.components.buttonFocusRing
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 import com.mycorrhizal.crm.ui.components.showErrorSnackbar
@@ -142,7 +143,7 @@ fun SharedByMeScreen(
                                 TextButton(
                                     onClick = viewModel::loadMore,
                                     enabled = !state.loadingMore,
-                                    modifier = Modifier.focusRing()
+                                    modifier = Modifier.buttonFocusRing()
                                 ) {
                                     Text(stringResource(R.string.action_load_more))
                                 }
@@ -252,7 +253,7 @@ private fun OwnerPromptDialog(
                         TextButton(
                             onClick = onOpenContact,
                             enabled = !busy,
-                            modifier = Modifier.testTag("grant-prompt-open-contact").focusRing()
+                            modifier = Modifier.testTag("grant-prompt-open-contact").buttonFocusRing()
                         ) {
                             Text(stringResource(R.string.shares_open_contact))
                         }
@@ -264,13 +265,13 @@ private fun OwnerPromptDialog(
             TextButton(
                 onClick = onConfirm,
                 enabled = !busy,
-                modifier = Modifier.testTag("grant-prompt-confirm").focusRing()
+                modifier = Modifier.testTag("grant-prompt-confirm").buttonFocusRing()
             ) {
                 Text(confirm)
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, enabled = !busy, modifier = Modifier.focusRing()) {
+            TextButton(onClick = onDismiss, enabled = !busy, modifier = Modifier.buttonFocusRing()) {
                 Text(stringResource(R.string.action_cancel))
             }
         }
@@ -336,7 +337,7 @@ private fun OutgoingGrantRow(
                 TextButton(
                     onClick = onReconfirm,
                     enabled = !busy,
-                    modifier = Modifier.focusRing()
+                    modifier = Modifier.buttonFocusRing()
                 ) {
                     Text(stringResource(R.string.shares_grant_reconfirm))
                 }
@@ -455,13 +456,17 @@ private fun EditGrantDialog(
             TextButton(
                 onClick = onSave,
                 enabled = !edit.saving,
-                modifier = Modifier.testTag("grant-edit-save").focusRing()
+                modifier = Modifier.testTag("grant-edit-save").buttonFocusRing()
             ) {
                 Text(stringResource(R.string.action_save))
             }
         },
         dismissButton = {
-            TextButton(onClick = onClose, enabled = !edit.saving, modifier = Modifier.focusRing()) {
+            TextButton(
+                onClick = onClose,
+                enabled = !edit.saving,
+                modifier = Modifier.buttonFocusRing()
+            ) {
                 Text(stringResource(R.string.action_cancel))
             }
         }

@@ -51,6 +51,7 @@ import com.mycorrhizal.crm.network.ApiError
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
+import com.mycorrhizal.crm.ui.components.buttonFocusRing
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 
@@ -263,7 +264,7 @@ fun NotificationChannelsContent(
                     .focusRequester(ntfyTokenFocusRequester)
             )
             if (state.ntfyHasToken && !state.clearNtfyToken) {
-                TextButton(onClick = onClearNtfyToken, modifier = Modifier.focusRing()) {
+                TextButton(onClick = onClearNtfyToken, modifier = Modifier.buttonFocusRing()) {
                     Text(stringResource(R.string.settings_notifications_ntfy_token_remove))
                 }
             }
@@ -374,7 +375,7 @@ fun NotificationChannelsContent(
                 enabled = !state.isSaving,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .semantics { if (state.isSaving) stateDescription = savingLabel }.focusRing()
+                    .semantics { if (state.isSaving) stateDescription = savingLabel }.buttonFocusRing()
             ) {
                 if (state.isSaving) {
                     CircularProgressIndicator(
@@ -419,7 +420,7 @@ private fun TestButton(enabled: Boolean, testing: Boolean, onClick: () -> Unit) 
     Button(
         onClick = onClick,
         enabled = enabled && !testing,
-        modifier = Modifier.fillMaxWidth().focusRing()
+        modifier = Modifier.fillMaxWidth().buttonFocusRing()
     ) {
         if (testing) {
             CircularProgressIndicator(modifier = Modifier.padding(end = 8.dp), strokeWidth = 2.dp)

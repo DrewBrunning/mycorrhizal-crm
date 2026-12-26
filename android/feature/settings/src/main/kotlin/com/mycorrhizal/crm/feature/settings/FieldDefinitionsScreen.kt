@@ -69,6 +69,7 @@ import com.mycorrhizal.crm.ui.components.LoadingSkeleton
 import com.mycorrhizal.crm.ui.components.RefreshableContent
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
+import com.mycorrhizal.crm.ui.components.buttonFocusRing
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 import com.mycorrhizal.crm.ui.components.showErrorSnackbar
@@ -306,7 +307,7 @@ private fun RetiredFieldRow(
                 modifier = Modifier
                     .heightIn(min = 48.dp)
                     .semantics { contentDescription = restoreLabel }
-                    .focusRing()
+                    .buttonFocusRing()
             ) {
                 Text(stringResource(R.string.settings_custom_fields_restore))
             }
@@ -316,7 +317,7 @@ private fun RetiredFieldRow(
                 modifier = Modifier
                     .heightIn(min = 48.dp)
                     .semantics { contentDescription = purgeLabel }
-                    .focusRing()
+                    .buttonFocusRing()
             ) {
                 Text(
                     stringResource(R.string.settings_custom_fields_purge),
@@ -376,7 +377,7 @@ private fun PurgeFieldDialog(
             TextButton(
                 enabled = matches && !busy,
                 onClick = { onConfirm(typed) },
-                modifier = Modifier.heightIn(min = 48.dp).testTag("purge-confirm").focusRing()
+                modifier = Modifier.heightIn(min = 48.dp).testTag("purge-confirm").buttonFocusRing()
             ) {
                 Text(
                     stringResource(R.string.settings_custom_fields_purge),
@@ -391,7 +392,7 @@ private fun PurgeFieldDialog(
         dismissButton = {
             TextButton(
                 onClick = onDismiss,
-                modifier = Modifier.heightIn(min = 48.dp).focusRing()
+                modifier = Modifier.heightIn(min = 48.dp).buttonFocusRing()
             ) {
                 Text(stringResource(R.string.action_cancel))
             }

@@ -51,7 +51,7 @@ import com.mycorrhizal.crm.ui.LocalDateFormat
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.ErrorState
 import com.mycorrhizal.crm.ui.components.RefreshableContent
-import com.mycorrhizal.crm.ui.components.focusRing
+import com.mycorrhizal.crm.ui.components.buttonFocusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 import com.mycorrhizal.crm.ui.formatInstant
 import com.mycorrhizal.crm.ui.util.formatFileSize
@@ -139,7 +139,7 @@ private fun SystemStatusContent(
                         .fillMaxWidth()
                         .semantics { liveRegion = LiveRegionMode.Assertive }
                 )
-                TextButton(onClick = onRetry, modifier = Modifier.focusRing()) {
+                TextButton(onClick = onRetry, modifier = Modifier.buttonFocusRing()) {
                     Text(stringResource(R.string.action_retry))
                 }
             }
@@ -196,7 +196,7 @@ private fun OverallStatus(overall: String, isLoading: Boolean, onRefresh: () -> 
         OutlinedButton(
             onClick = onRefresh,
             enabled = !isLoading,
-            modifier = Modifier.focusRing()
+            modifier = Modifier.buttonFocusRing()
         ) {
             Text(stringResource(R.string.settings_system_status_refresh))
         }

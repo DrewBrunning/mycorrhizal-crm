@@ -49,7 +49,7 @@ import com.mycorrhizal.crm.ui.components.AccessibleIconButton
 import com.mycorrhizal.crm.ui.components.AppCard
 import com.mycorrhizal.crm.ui.components.DateField
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
-import com.mycorrhizal.crm.ui.components.focusRing
+import com.mycorrhizal.crm.ui.components.buttonFocusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 import java.time.ZoneId
 
@@ -143,7 +143,7 @@ fun GeoPulseSuggestionsContent(
                     Button(
                         onClick = onLookup,
                         enabled = state.date.isNotBlank() && !state.isLoading,
-                        modifier = Modifier.heightIn(min = 56.dp).focusRing()
+                        modifier = Modifier.heightIn(min = 56.dp).buttonFocusRing()
                     ) {
                         Text(
                             stringResource(
@@ -193,7 +193,10 @@ fun GeoPulseSuggestionsContent(
                             style = MaterialTheme.typography.bodyMedium,
                             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive }
                         )
-                        OutlinedButton(onClick = onOpenSettings, modifier = Modifier.focusRing()) {
+                        OutlinedButton(
+                            onClick = onOpenSettings,
+                            modifier = Modifier.buttonFocusRing()
+                        ) {
                             Text(stringResource(R.string.geopulse_open_settings))
                         }
                     }
@@ -265,7 +268,7 @@ fun GeoPulseSuggestionsContent(
                                     },
                                     modifier = Modifier
                                         .heightIn(min = 48.dp)
-                                        .semantics { contentDescription = logLabel }.focusRing()
+                                        .semantics { contentDescription = logLabel }.buttonFocusRing()
                                 ) {
                                     Text(stringResource(R.string.geopulse_log_activity))
                                 }

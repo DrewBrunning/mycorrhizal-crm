@@ -56,6 +56,7 @@ import com.mycorrhizal.crm.ui.components.AccessibleIconButton
 import com.mycorrhizal.crm.ui.components.FocusRingPlacement
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
+import com.mycorrhizal.crm.ui.components.buttonFocusRing
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 
@@ -158,7 +159,7 @@ fun AttachToRemoteScreen(onBack: () -> Unit, viewModel: AttachToRemoteViewModel 
             confirmButton = {
                 TextButton(
                     onClick = viewModel::confirmDiscardAndFinish,
-                    modifier = Modifier.focusRing()
+                    modifier = Modifier.buttonFocusRing()
                 ) {
                     Text(stringResource(R.string.attach_discard_confirm))
                 }
@@ -166,7 +167,7 @@ fun AttachToRemoteScreen(onBack: () -> Unit, viewModel: AttachToRemoteViewModel 
             dismissButton = {
                 TextButton(
                     onClick = viewModel::dismissDiscard,
-                    modifier = Modifier.focusRing()
+                    modifier = Modifier.buttonFocusRing()
                 ) { Text(stringResource(R.string.settings_cancel)) }
             }
         )
@@ -180,7 +181,7 @@ private fun BlockedStep(onBack: () -> Unit) {
     Column(Modifier.padding(16.dp)) {
         TextButton(
             onClick = onBack,
-            modifier = Modifier.focusRing()
+            modifier = Modifier.buttonFocusRing()
         ) { Text(stringResource(R.string.cd_back)) }
     }
 }
@@ -263,7 +264,7 @@ private fun SignInStep(
         )
         Button(
             onClick = { onSignIn(selected, label, url, identifier, password) },
-            modifier = Modifier.fillMaxWidth().testTag("attach-sign-in").focusRing()
+            modifier = Modifier.fillMaxWidth().testTag("attach-sign-in").buttonFocusRing()
         ) {
             Text(stringResource(R.string.attach_sign_in))
         }
@@ -345,7 +346,7 @@ internal fun TwoFactorStep(
         if (prompt.offersPasskey) {
             Button(
                 onClick = onUsePasskey,
-                modifier = Modifier.fillMaxWidth().testTag("attach-2fa-passkey").focusRing()
+                modifier = Modifier.fillMaxWidth().testTag("attach-2fa-passkey").buttonFocusRing()
             ) {
                 Text(stringResource(R.string.login_two_factor_use_passkey))
             }
@@ -368,7 +369,7 @@ internal fun TwoFactorStep(
         Button(
             onClick = { onSubmit(code) },
             enabled = code.isNotBlank(),
-            modifier = Modifier.fillMaxWidth().testTag("attach-2fa-submit").focusRing()
+            modifier = Modifier.fillMaxWidth().testTag("attach-2fa-submit").buttonFocusRing()
         ) {
             Text(stringResource(R.string.attach_two_factor_verify))
         }
@@ -416,7 +417,7 @@ private fun PrepareFailedStep(onRetry: () -> Unit) {
         )
         Button(
             onClick = onRetry,
-            modifier = Modifier.fillMaxWidth().testTag("attach-retry").focusRing()
+            modifier = Modifier.fillMaxWidth().testTag("attach-retry").buttonFocusRing()
         ) {
             Text(stringResource(R.string.attach_retry))
         }
@@ -493,7 +494,7 @@ private fun DoneStep(state: AttachUiState, onDone: () -> Unit) {
         )
         Button(
             onClick = onDone,
-            modifier = Modifier.fillMaxWidth().testTag("attach-done").focusRing()
+            modifier = Modifier.fillMaxWidth().testTag("attach-done").buttonFocusRing()
         ) {
             Text(stringResource(R.string.attach_done_button))
         }

@@ -27,7 +27,7 @@ import androidx.core.content.FileProvider
 import com.mycorrhizal.crm.model.network.ImportResult
 import com.mycorrhizal.crm.model.network.ImportRowIssue
 import com.mycorrhizal.crm.ui.R
-import com.mycorrhizal.crm.ui.components.focusRing
+import com.mycorrhizal.crm.ui.components.buttonFocusRing
 import java.io.File
 
 /**
@@ -66,7 +66,7 @@ fun ImportResultReport(
             modifier = Modifier.padding(top = 24.dp, bottom = 16.dp).optionalTestTag(summaryTag)
         )
         if (result.issues.isEmpty()) {
-            Button(onClick = onDone, modifier = Modifier.optionalTestTag(doneTag).focusRing()) {
+            Button(onClick = onDone, modifier = Modifier.optionalTestTag(doneTag).buttonFocusRing()) {
                 Text(stringResource(doneLabel))
             }
             return
@@ -88,7 +88,10 @@ fun ImportResultReport(
                     MaterialTheme.colorScheme.onSurface
                 }
             )
-            OutlinedButton(onClick = { share(result.issues) }, modifier = Modifier.focusRing()) {
+            OutlinedButton(
+                onClick = { share(result.issues) },
+                modifier = Modifier.buttonFocusRing()
+            ) {
                 Text(stringResource(R.string.import_report_share))
             }
         }
@@ -97,7 +100,7 @@ fun ImportResultReport(
         }
         Button(
             onClick = onDone,
-            modifier = Modifier.padding(top = 8.dp).optionalTestTag(doneTag).focusRing()
+            modifier = Modifier.padding(top = 8.dp).optionalTestTag(doneTag).buttonFocusRing()
         ) {
             Text(stringResource(doneLabel))
         }

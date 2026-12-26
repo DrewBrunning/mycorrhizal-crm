@@ -58,6 +58,7 @@ import com.mycorrhizal.crm.ui.components.FabListContentPadding
 import com.mycorrhizal.crm.ui.components.RefreshableContent
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
+import com.mycorrhizal.crm.ui.components.buttonFocusRing
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 
@@ -269,11 +270,14 @@ fun WebhooksScreen(onBack: () -> Unit, viewModel: WebhooksViewModel = hiltViewMo
                         viewModel.delete(webhook)
                         deletingWebhook = null
                     },
-                    modifier = Modifier.focusRing()
+                    modifier = Modifier.buttonFocusRing()
                 ) { Text(stringResource(R.string.settings_webhooks_delete)) }
             },
             dismissButton = {
-                TextButton(onClick = { deletingWebhook = null }, modifier = Modifier.focusRing()) {
+                TextButton(
+                    onClick = { deletingWebhook = null },
+                    modifier = Modifier.buttonFocusRing()
+                ) {
                     Text(stringResource(R.string.settings_cancel))
                 }
             }
@@ -384,7 +388,7 @@ internal fun WebhookRow(
         }
         TextButton(
             onClick = onToggleDeliveries,
-            modifier = Modifier.padding(start = 4.dp).focusRing()
+            modifier = Modifier.padding(start = 4.dp).buttonFocusRing()
         ) {
             Text(
                 stringResource(
@@ -590,7 +594,7 @@ internal fun WebhookEditorDialog(
                 if (includeSensitive == null) {
                     TextButton(
                         onClick = { includeSensitive = true },
-                        modifier = Modifier.focusRing()
+                        modifier = Modifier.buttonFocusRing()
                     ) {
                         Text(stringResource(R.string.settings_webhooks_keep_full_data))
                     }
@@ -612,7 +616,7 @@ internal fun WebhookEditorDialog(
                     )
                 },
                 enabled = !isSaving && name.isNotBlank() && url.isNotBlank() && events.isNotEmpty(),
-                modifier = Modifier.semantics { if (isSaving) stateDescription = savingLabel }.focusRing()
+                modifier = Modifier.semantics { if (isSaving) stateDescription = savingLabel }.buttonFocusRing()
             ) {
                 if (isSaving) {
                     CircularProgressIndicator(
@@ -626,7 +630,7 @@ internal fun WebhookEditorDialog(
         dismissButton = {
             TextButton(
                 onClick = onDismiss,
-                modifier = Modifier.focusRing()
+                modifier = Modifier.buttonFocusRing()
             ) { Text(stringResource(R.string.settings_cancel)) }
         }
     )
@@ -652,7 +656,7 @@ private fun SecretRevealDialog(secret: String, onDismiss: () -> Unit) {
         confirmButton = {
             TextButton(
                 onClick = onDismiss,
-                modifier = Modifier.focusRing()
+                modifier = Modifier.buttonFocusRing()
             ) { Text(stringResource(R.string.settings_ok)) }
         }
     )

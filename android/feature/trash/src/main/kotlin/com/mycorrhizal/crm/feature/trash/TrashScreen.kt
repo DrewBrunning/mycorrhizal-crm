@@ -58,7 +58,7 @@ import com.mycorrhizal.crm.ui.components.EmptyState
 import com.mycorrhizal.crm.ui.components.LoadingSkeleton
 import com.mycorrhizal.crm.ui.components.RefreshableContent
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
-import com.mycorrhizal.crm.ui.components.focusRing
+import com.mycorrhizal.crm.ui.components.buttonFocusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 import com.mycorrhizal.crm.ui.components.showErrorSnackbar
 import com.mycorrhizal.crm.ui.formatInstant
@@ -184,7 +184,7 @@ fun TrashScreen(
                     modifier = Modifier
                         .align(Alignment.End)
                         .padding(horizontal = 16.dp, vertical = 8.dp)
-                        .testTag("trash-empty").focusRing()
+                        .testTag("trash-empty").buttonFocusRing()
                 ) {
                     Text(stringResource(R.string.trash_empty_action))
                 }
@@ -282,14 +282,17 @@ private fun ConfirmDialog(
         title = { Text(title) },
         text = { Text(message) },
         confirmButton = {
-            TextButton(onClick = onConfirm, modifier = Modifier.testTag(confirmTag).focusRing()) {
+            TextButton(
+                onClick = onConfirm,
+                modifier = Modifier.testTag(confirmTag).buttonFocusRing()
+            ) {
                 Text(confirmLabel, color = MaterialTheme.colorScheme.error)
             }
         },
         dismissButton = {
             TextButton(
                 onClick = onDismiss,
-                modifier = Modifier.focusRing()
+                modifier = Modifier.buttonFocusRing()
             ) { Text(stringResource(R.string.action_cancel)) }
         }
     )
@@ -369,14 +372,14 @@ private fun TrashRow(
                 Button(
                     onClick = onRestore,
                     enabled = enabled,
-                    modifier = Modifier.testTag("trash-restore-${item.contact.id}").focusRing()
+                    modifier = Modifier.testTag("trash-restore-${item.contact.id}").buttonFocusRing()
                 ) {
                     Text(stringResource(R.string.trash_restore))
                 }
                 TextButton(
                     onClick = onPurge,
                     enabled = enabled,
-                    modifier = Modifier.testTag("trash-delete-${item.contact.id}").focusRing()
+                    modifier = Modifier.testTag("trash-delete-${item.contact.id}").buttonFocusRing()
                 ) {
                     Text(
                         stringResource(R.string.trash_delete_forever),
@@ -455,7 +458,7 @@ private fun TrashEntityRow(item: TrashedEntity, enabled: Boolean, onRestore: () 
             Button(
                 onClick = onRestore,
                 enabled = enabled,
-                modifier = Modifier.testTag("trash-entity-restore-${item.entity.id}").focusRing()
+                modifier = Modifier.testTag("trash-entity-restore-${item.entity.id}").buttonFocusRing()
             ) {
                 Text(stringResource(R.string.trash_restore))
             }

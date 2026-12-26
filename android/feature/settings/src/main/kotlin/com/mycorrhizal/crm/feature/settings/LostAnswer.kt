@@ -7,7 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.mycorrhizal.crm.ui.R
-import com.mycorrhizal.crm.ui.components.focusRing
+import com.mycorrhizal.crm.ui.components.buttonFocusRing
 
 /**
  * Warns that a secret may have been issued without being shown (issue #4039). A dialog, so it
@@ -20,7 +20,7 @@ internal fun LostAnswerDialog(message: String, onDismiss: () -> Unit) {
         title = { Text(stringResource(R.string.settings_lost_answer_title)) },
         text = { Text(message) },
         confirmButton = {
-            TextButton(onClick = onDismiss, modifier = Modifier.focusRing()) {
+            TextButton(onClick = onDismiss, modifier = Modifier.buttonFocusRing()) {
                 Text(stringResource(R.string.settings_lost_answer_ok))
             }
         }

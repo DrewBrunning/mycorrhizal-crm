@@ -1,0 +1,1 @@
+- **The keyboard focus ring follows the shape of Android buttons** ([#4017](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4017)): on pill-shaped and rounded buttons the ring no longer stands away from the corners.
