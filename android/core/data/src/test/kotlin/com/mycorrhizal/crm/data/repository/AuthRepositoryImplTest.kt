@@ -29,6 +29,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -367,7 +368,7 @@ class AuthRepositoryImplTest {
         }
 
     @Test
-    fun `updateSelfContact with null clears the pointer even though setProfile would have kept it`() =
+    fun `updateSelfContact with null clears the pointer though a profile merge would keep it`() =
         runTest {
             val h = Harness()
             h.sessionManager.setSession(
@@ -1583,5 +1584,281 @@ class AuthRepositoryImplTest {
         h.repository.login("alice", "secret")
 
         coVerify(exactly = 0) { h.deviceGrants.linkStoredGrantToCurrentSession() }
+    }
+
+    // --- Issues #4170/#4172: a late response must not write into a newer session ---
+
+    /**
+     * Profile one holds "jwt-one"; runs [call], holds its response, runs
+     * [disrupt] while it is in flight, then releases it.
+     */
+    private suspend fun <T> TestScope.lateResponse(
+        stub: (Harness, CompletableDeferred<Unit>) -> Unit,
+        disrupt: suspend (Harness) -> Unit,
+        call: suspend (Harness) -> Result<T>
+    ): Pair<Harness, Result<T>> {
+        val h = Harness()
+        h.sessionManager.setServerUrl("https://one.example.com")
+        h.sessionManager.setSession(
+            "https://one.example.com",
+            "jwt-one",
+            SessionState(userId = 1, username = "alice", isAdmin = true)
+        )
+        val gate = CompletableDeferred<Unit>()
+        stub(h, gate)
+        val pending = async { call(h) }
+        runCurrent()
+        disrupt(h)
+        gate.complete(Unit)
+        return h to pending.await()
+    }
+
+    private val secondProfileState = SessionState(
+        userId = 2,
+        username = "bob",
+        language = "fr",
+        dateFormat = "eu",
+        selfContactVCardUid = "uid-b",
+        enabledContactFields = listOf("email")
+    )
+
+    private suspend fun switchToSecondProfile(h: Harness) {
+        val two = h.sessionManager.addRemoteProfile("Two", "https://two.example.com").id
+        h.tokenStorage.tokens[two] = "jwt-two"
+        h.sessionManager.switchProfile(two)
+        h.sessionManager.setSession("https://two.example.com", "jwt-two", secondProfileState)
+    }
+
+    private suspend fun signInAsAnotherUser(h: Harness) {
+        h.repository.logout()
+        h.sessionManager.setSession("https://one.example.com", "jwt-two", secondProfileState)
+    }
+
+    private suspend fun assertSecondSessionUntouched(h: Harness) {
+        assertEquals("jwt-two", h.sessionManager.bearerToken())
+        assertEquals("jwt-two", h.tokenStorage.tokens[h.sessionManager.activeProfileId()])
+        val state = h.sessionManager.observeSession().first()
+        assertEquals(2, state.userId)
+        assertEquals("bob", state.username)
+        assertFalse(state.isAdmin)
+        assertEquals("fr", state.language)
+        assertEquals("eu", state.dateFormat)
+        assertEquals("uid-b", state.selfContactVCardUid)
+        assertEquals(listOf("email"), state.enabledContactFields)
+    }
+
+    private fun reissued() = Result.success(
+        ReissuedTokenResult(TwoFactorConfirmResponse(recoveryCodes = emptyList()), "stale-jwt")
+    )
+
+    private fun stubConfirm(h: Harness, gate: CompletableDeferred<Unit>) {
+        coEvery { h.apiClient.confirmTwoFactor("1") } coAnswers {
+            gate.await()
+            reissued()
+        }
+    }
+
+    private fun stubDisable(h: Harness, gate: CompletableDeferred<Unit>) {
+        coEvery { h.apiClient.disableTwoFactor("1") } coAnswers {
+            gate.await()
+            Result.success(ReissuedTokenResult(MessageResponse("ok"), "stale-jwt"))
+        }
+    }
+
+    private fun stubRegenerate(h: Harness, gate: CompletableDeferred<Unit>) {
+        coEvery { h.apiClient.regenerateRecoveryCodes("1") } coAnswers {
+            gate.await()
+            reissued()
+        }
+    }
+
+    @Test
+    fun `a confirmTwoFactor reissue cannot overwrite a newer login`() = runTest {
+        val (h, result) = lateResponse(::stubConfirm, ::signInAsAnotherUser) {
+            it.repository.confirmTwoFactor("1")
+        }
+
+        assertTrue(result.isSuccess)
+        assertSecondSessionUntouched(h)
+    }
+
+    @Test
+    fun `a confirmTwoFactor reissue cannot overwrite another profile`() = runTest {
+        val (h, result) = lateResponse(::stubConfirm, ::switchToSecondProfile) {
+            it.repository.confirmTwoFactor("1")
+        }
+
+        assertTrue(result.isSuccess)
+        assertSecondSessionUntouched(h)
+    }
+
+    @Test
+    fun `a disableTwoFactor reissue cannot overwrite a newer login`() = runTest {
+        val (h, result) = lateResponse(::stubDisable, ::signInAsAnotherUser) {
+            it.repository.disableTwoFactor("1")
+        }
+
+        assertTrue(result.isSuccess)
+        assertSecondSessionUntouched(h)
+    }
+
+    @Test
+    fun `a disableTwoFactor reissue cannot overwrite another profile`() = runTest {
+        val (h, result) = lateResponse(::stubDisable, ::switchToSecondProfile) {
+            it.repository.disableTwoFactor("1")
+        }
+
+        assertTrue(result.isSuccess)
+        assertSecondSessionUntouched(h)
+    }
+
+    @Test
+    fun `a regenerateRecoveryCodes reissue cannot overwrite a newer login`() = runTest {
+        val (h, result) = lateResponse(::stubRegenerate, ::signInAsAnotherUser) {
+            it.repository.regenerateRecoveryCodes(SecondFactorProof.Code("1"))
+        }
+
+        assertTrue(result.isSuccess)
+        assertSecondSessionUntouched(h)
+    }
+
+    @Test
+    fun `a regenerateRecoveryCodes reissue cannot overwrite another profile`() = runTest {
+        val (h, result) = lateResponse(::stubRegenerate, ::switchToSecondProfile) {
+            it.repository.regenerateRecoveryCodes(SecondFactorProof.Code("1"))
+        }
+
+        assertTrue(result.isSuccess)
+        assertSecondSessionUntouched(h)
+    }
+
+    @Test
+    fun `a reissue that arrives after sign-out stores nothing`() = runTest {
+        val (h, result) = lateResponse(::stubConfirm, { it.repository.logout() }) {
+            it.repository.confirmTwoFactor("1")
+        }
+
+        assertTrue(result.isSuccess)
+        assertNull(h.sessionManager.bearerToken())
+        assertTrue(h.tokenStorage.tokens.isEmpty())
+        assertFalse(h.sessionManager.observeSession().first().isLoggedIn)
+    }
+
+    private fun stubLanguage(h: Harness, gate: CompletableDeferred<Unit>) {
+        coEvery { h.apiClient.updateLanguage("de") } coAnswers {
+            gate.await()
+            Result.success(MessageResponse("ok"))
+        }
+    }
+
+    @Test
+    fun `an update language response after a profile switch leaves the new profile alone`() =
+        runTest {
+            val (h, result) = lateResponse(::stubLanguage, ::switchToSecondProfile) {
+                it.repository.updateLanguage("de")
+            }
+
+            assertTrue(result.isSuccess)
+            assertSecondSessionUntouched(h)
+        }
+
+    @Test
+    fun `an update date format response after a profile switch leaves the new profile alone`() =
+        runTest {
+            val (h, result) = lateResponse(
+                { h, gate ->
+                    coEvery { h.apiClient.updateDateFormat("us") } coAnswers {
+                        gate.await()
+                        Result.success(MessageResponse("ok"))
+                    }
+                },
+                ::switchToSecondProfile
+            ) { it.repository.updateDateFormat("us") }
+
+            assertTrue(result.isSuccess)
+            assertSecondSessionUntouched(h)
+        }
+
+    @Test
+    fun `an update self-contact response after a profile switch leaves the new profile alone`() =
+        runTest {
+            val (h, result) = lateResponse(
+                { h, gate ->
+                    coEvery { h.apiClient.updateSelfContact("uid-a") } coAnswers {
+                        gate.await()
+                        Result.success(MessageResponse("ok"))
+                    }
+                },
+                ::switchToSecondProfile
+            ) { it.repository.updateSelfContact("uid-a") }
+
+            assertTrue(result.isSuccess)
+            assertSecondSessionUntouched(h)
+        }
+
+    @Test
+    fun `an update enabled fields response after a profile switch leaves the new profile alone`() =
+        runTest {
+            val (h, result) = lateResponse(
+                { h, gate ->
+                    coEvery { h.apiClient.updateEnabledContactFields(listOf("phone")) } coAnswers {
+                        gate.await()
+                        Result.success(
+                            EnabledContactFieldsResponse(enabledContactFields = listOf("phone"))
+                        )
+                    }
+                },
+                ::switchToSecondProfile
+            ) { it.repository.updateEnabledContactFields(listOf("phone")) }
+
+            assertEquals(listOf("phone"), result.getOrThrow())
+            assertSecondSessionUntouched(h)
+        }
+
+    @Test
+    fun `a profile read that completes after logout writes nothing`() = runTest {
+        val (h, result) = lateResponse(
+            { h, gate -> h.gatedRead(gate, profile("uid-a")) },
+            { it.repository.logout() }
+        ) { it.repository.refreshProfile() }
+
+        assertEquals(false, result.getOrNull())
+        val state = h.sessionManager.observeSession().first()
+        assertNull(state.userId)
+        assertNull(state.username)
+        assertNull(state.selfContactVCardUid)
+        assertNull(h.sessionManager.activeProfile()?.lastUserId)
+    }
+
+    @Test
+    fun `a profile read that completes while logout is tearing down writes nothing`() = runTest {
+        val teardownGate = CompletableDeferred<Unit>()
+        val manager = DefaultSessionManager(
+            FakeTokenStorage(),
+            FakeSessionPrefsStorage(),
+            sessionTeardown = { teardownGate.await() }
+        )
+        val apiClient = mockk<ApiClient>()
+        val repository = AuthRepositoryImpl(apiClient, manager, mockk(relaxed = true))
+        manager.setSession("https://one.example.com", "jwt-one", SessionState())
+        val readGate = CompletableDeferred<Unit>()
+        coEvery { apiClient.currentUser() } coAnswers {
+            readGate.await()
+            profile("uid-a")
+        }
+        val read = async { repository.refreshProfile() }
+        runCurrent()
+        val signOut = launch { repository.logout() }
+        runCurrent()
+
+        readGate.complete(Unit)
+        runCurrent()
+        teardownGate.complete(Unit)
+        signOut.join()
+
+        assertEquals(false, read.await().getOrNull())
+        assertNull(manager.observeSession().first().userId)
+        assertNull(manager.observeSession().first().username)
+        assertNull(manager.activeProfile()?.lastUserId)
     }
 }

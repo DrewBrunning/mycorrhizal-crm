@@ -258,15 +258,16 @@ class DefaultSessionManager(
 
     private fun outboxOwnerKey(profileId: String, userId: Int) = "$profileId:$userId"
 
-    override suspend fun setProfile(profile: ProfileUpdate) {
-        val userId = profile.userId
-        val activeId = cachedActiveProfileId
-        if (userId != null && activeId != null && cachedToken != null) {
-            stateMutex.withLock {
-                adoptSignedInUser(activeId, userId)
-                persistProfiles()
-                refreshProfiles()
-            }
+    override suspend fun setProfileIfCurrent(
+        profile: ProfileUpdate,
+        expectedGeneration: Long
+    ): Boolean = stateMutex.withLock {
+        if (!isCurrent(expectedGeneration)) return@withLock false
+        val activeId = cachedActiveProfileId ?: return@withLock false
+        profile.userId?.let {
+            adoptSignedInUser(activeId, it)
+            persistProfiles()
+            refreshProfiles()
         }
         val current = sessionState.value
         sessionState.value = current.copy(
@@ -280,30 +281,27 @@ class DefaultSessionManager(
             dateFormat = profile.dateFormat ?: current.dateFormat,
             enabledContactFields = profile.enabledContactFields ?: current.enabledContactFields
         )
+        true
     }
 
-    override suspend fun setSelfContactVCardUid(vcardUid: String?) {
+    override suspend fun setSelfContactIfCurrent(
+        vcardUid: String?,
+        expectedGeneration: Long
+    ): Boolean = stateMutex.withLock {
+        if (!isCurrent(expectedGeneration)) return@withLock false
         sessionState.value = sessionState.value.copy(selfContactVCardUid = vcardUid)
+        true
     }
 
-    override suspend fun setToken(token: String) {
-        stateMutex.withLock {
-            // A re-issued token belongs to the current session. If logout (or a
-            // switch) already ended it, writing here would resurrect the ended
-            // session — refuse and let the caller keep its logged-out state.
-            if (cachedToken == null) return@withLock
-            cachedToken = token
-            cachedActiveProfileId?.let { tokenStorage.save(it, token) }
-        }
-    }
+    /** Whether [generation] still names the logged-in session. Caller holds [stateMutex]. */
+    private fun isCurrent(generation: Long): Boolean =
+        sessionEpoch.get() == generation && cachedToken != null
 
     override fun sessionGeneration(): Long = sessionEpoch.get()
 
     override suspend fun setTokenIfCurrent(token: String, expectedGeneration: Long): Boolean =
         stateMutex.withLock {
-            if (sessionEpoch.get() != expectedGeneration || cachedToken == null) {
-                return@withLock false
-            }
+            if (!isCurrent(expectedGeneration)) return@withLock false
             val activeId = cachedActiveProfileId ?: return@withLock false
             cachedToken = token
             tokenStorage.save(activeId, token)
@@ -316,6 +314,16 @@ class DefaultSessionManager(
     // and the next suspending write would throw before the token was dropped.
     override suspend fun clearSession(keepServerUrl: Boolean, retainOutbox: Boolean) {
         withContext(NonCancellable) { endSession(keepServerUrl, retainOutbox) }
+    }
+
+    override suspend fun clearSessionIfCurrent(
+        expectedGeneration: Long,
+        expectedBearer: String,
+        retainOutbox: Boolean
+    ): Boolean = withContext(NonCancellable) {
+        endSession(keepServerUrl = true, retainOutbox = retainOutbox) {
+            sessionEpoch.get() == expectedGeneration && cachedToken == expectedBearer
+        }
     }
 
     override suspend fun clearDeletedAccountSession(profileId: String?): Boolean =

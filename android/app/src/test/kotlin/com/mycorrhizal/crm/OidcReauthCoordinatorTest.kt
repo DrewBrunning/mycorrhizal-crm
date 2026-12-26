@@ -232,7 +232,7 @@ class OidcReauthCoordinatorTest {
         assertEquals(binding("session-token"), proof.sessionBinding)
         assertEquals(OidcReauthStatus.Confirmed, h.coordinator.status.value)
         coVerify(exactly = 0) { h.session.setSession(any(), any(), any()) }
-        coVerify(exactly = 0) { h.session.setToken(any()) }
+        coVerify(exactly = 0) { h.session.setTokenIfCurrent(any(), any()) }
     }
 
     @Test
