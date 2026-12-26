@@ -13581,7 +13581,12 @@ paths:
       operationId: updateReminder
       tags:
         - Reminders
-      description: The Reminder model doubles as the request body — required fields (message, remind_at, recurrence, contact_id) must be re-sent.
+      description: >
+        The request body is ReminderInput. Only the six writable fields
+        (message, by_mail, remind_at, recurrence, reoccur_from_completion,
+        contact_id) are accepted; required fields (message, remind_at,
+        recurrence, contact_id) must be re-sent. Server-managed fields and a
+        nested contact are ignored, not rejected.
       parameters:
         - $ref: "#/components/parameters/IfMatchRevision"
       requestBody:
@@ -13714,9 +13719,11 @@ paths:
       tags:
         - Contacts
       description: >
-        The contact_id from the URL overrides any body contact_id, but the
-        field is still required in the body by validation (the Reminder model
-        is the request schema). remind_at's time-of-day is zeroed server-side.
+        The request body is ReminderInput. The contact_id from the URL
+        overrides any body contact_id, but the field is still required in the
+        body by validation. Only the six writable fields are accepted;
+        server-managed fields and a nested contact are ignored, not rejected.
+        remind_at's time-of-day is zeroed server-side.
       parameters:
         - $ref: "#/components/parameters/IdempotencyKey"
       requestBody:
@@ -20789,31 +20796,20 @@ components:
     ReminderInput:
       type: object
       description: >
-        The create/update request body. The backend binds models.Reminder
-        itself, so every Reminder property is accepted, but only the
-        validator-required fields (message, remind_at, recurrence,
-        contact_id) must be present on a write. Split from Reminder so the
-        response schema can mark its always-emitted fields required.
+        The create/update request body (issue #4064). Only the six
+        client-writable fields below are bound; server-managed properties
+        (life_event_id, occasion_obligation_id, completed, email_sent,
+        last_sent, revision, ID, timestamps and the nested contact) are
+        ignored on write, not rejected, so clients that echo a whole reminder
+        keep working.
       required: [message, remind_at, recurrence, contact_id]
       properties:
-        ID: { type: integer }
-        CreatedAt: { type: string, format: date-time }
-        UpdatedAt: { type: string, format: date-time }
-        DeletedAt: { type: string, format: date-time, nullable: true }
         message: { type: string, minLength: 1, maxLength: 500 }
         by_mail: { type: boolean, nullable: true }
         remind_at: { type: string, format: date-time }
         recurrence: { type: string, enum: [once, weekly, monthly, quarterly, six-months, yearly] }
         reoccur_from_completion: { type: boolean, nullable: true }
-        completed: { type: boolean }
-        email_sent: { type: boolean }
-        last_sent: { type: string, format: date-time, nullable: true }
         contact_id: { type: integer, nullable: true }
-        life_event_id: { type: string }
-        occasion_obligation_id: { type: string, description: "Server-set; never client-writable (ignored on write)." }
-        contact:
-          $ref: "#/components/schemas/ContactFlat"
-        revision: { type: integer, description: "Read-only (ADR 0006); ignored on write." }
     Reminder:
       # ContactFlat.reminders[].contact is a real cycle in the legacy flat DTO
       # (models.Contact embeds its reminders, each of which embeds its
@@ -20822,8 +20818,8 @@ components:
       type: object
       description: >
         A reminder as returned by the API. The request body for create/update
-        is ReminderInput (the same Go model, validated on message, remind_at,
-        recurrence and contact_id).
+        is ReminderInput (the six client-writable fields; server-managed
+        fields and a nested contact are ignored on write).
       required: [ID, CreatedAt, UpdatedAt, DeletedAt, message, by_mail, remind_at, recurrence, reoccur_from_completion, completed, email_sent, last_sent, contact_id, revision]
       properties:
         ID: { type: integer }

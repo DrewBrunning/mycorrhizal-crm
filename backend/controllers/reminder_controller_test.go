@@ -21,7 +21,7 @@ func TestCreateReminder(t *testing.T) {
 
 	var user models.User
 	require.NoError(t, db.First(&user).Error)
-	router.POST("/contacts/:id/reminders", withValidated(func() any { return &models.Reminder{} }), CreateReminder)
+	router.POST("/contacts/:id/reminders", withValidated(func() any { return &models.ReminderInput{} }), CreateReminder)
 
 	// Helper for bool pointers
 	boolPtr := func(b bool) *bool { return &b }
@@ -103,7 +103,7 @@ func TestUpdateReminder(t *testing.T) {
 
 	var user models.User
 	require.NoError(t, db.First(&user).Error)
-	router.PUT("/reminders/:id", withValidated(func() any { return &models.Reminder{} }), UpdateReminder)
+	router.PUT("/reminders/:id", withValidated(func() any { return &models.ReminderInput{} }), UpdateReminder)
 
 	// Helper for bool pointers
 	boolPtr := func(b bool) *bool { return &b }

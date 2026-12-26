@@ -104,10 +104,10 @@ func syncLifeEventReminder(tx *gorm.DB, userID uint, event *models.LifeEvent, no
 	// N9: their delivery state goes too (the reminders are Unscoped()-removed
 	// here, so the FK cascade would cover it — this explicit pass keeps the
 	// manual-cascade checklist complete).
-	if err := tx.Where("reminder_id IN (SELECT id FROM reminders WHERE life_event_id = ?)", event.ID).Delete(&models.NotificationDelivery{}).Error; err != nil {
+	if err := tx.Where("reminder_id IN (SELECT id FROM reminders WHERE life_event_id = ? AND user_id = ?)", event.ID, userID).Delete(&models.NotificationDelivery{}).Error; err != nil {
 		return err
 	}
-	if err := tx.Unscoped().Where("life_event_id = ?", event.ID).Delete(&models.Reminder{}).Error; err != nil {
+	if err := tx.Unscoped().Where("life_event_id = ? AND user_id = ?", event.ID, userID).Delete(&models.Reminder{}).Error; err != nil {
 		return err
 	}
 
@@ -447,10 +447,10 @@ func DeleteLifeEvent(c *gin.Context) {
 	err := db.Transaction(func(tx *gorm.DB) error {
 		// N9: clear this event's reminder delivery state alongside its
 		// machine-synthesized reminders.
-		if err := tx.Where("reminder_id IN (SELECT id FROM reminders WHERE life_event_id = ?)", event.ID).Delete(&models.NotificationDelivery{}).Error; err != nil {
+		if err := tx.Where("reminder_id IN (SELECT id FROM reminders WHERE life_event_id = ? AND user_id = ?)", event.ID, userID).Delete(&models.NotificationDelivery{}).Error; err != nil {
 			return err
 		}
-		if err := tx.Unscoped().Where("life_event_id = ?", event.ID).Delete(&models.Reminder{}).Error; err != nil {
+		if err := tx.Unscoped().Where("life_event_id = ? AND user_id = ?", event.ID, userID).Delete(&models.Reminder{}).Error; err != nil {
 			return err
 		}
 		return tx.Delete(&event).Error

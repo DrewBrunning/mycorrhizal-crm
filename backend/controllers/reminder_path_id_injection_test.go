@@ -52,7 +52,7 @@ func reminderCount(t *testing.T, db *gorm.DB) int64 {
 
 func TestCreateReminderMalformedContactIDIs400(t *testing.T) {
 	db, router := setupRouter(t)
-	router.POST("/contacts/:id/reminders", withValidated(func() any { return &models.Reminder{} }), CreateReminder)
+	router.POST("/contacts/:id/reminders", withValidated(func() any { return &models.ReminderInput{} }), CreateReminder)
 	injectionSeed(t, db)
 
 	for _, id := range []string{"abc", "not-a-number", "-1", "1.5", "null,null", "99999999999999999999999"} {
@@ -65,7 +65,7 @@ func TestCreateReminderMalformedContactIDIs400(t *testing.T) {
 
 func TestCreateReminderContactIDPathSQLInjection(t *testing.T) {
 	db, router := setupRouter(t)
-	router.POST("/contacts/:id/reminders", withValidated(func() any { return &models.Reminder{} }), CreateReminder)
+	router.POST("/contacts/:id/reminders", withValidated(func() any { return &models.ReminderInput{} }), CreateReminder)
 	own, foreign := injectionSeed(t, db)
 
 	f := strconv.FormatUint(uint64(foreign.ID), 10)
@@ -84,7 +84,7 @@ func TestCreateReminderContactIDPathSQLInjection(t *testing.T) {
 
 func TestCreateReminderForeignContactIDIs404(t *testing.T) {
 	db, router := setupRouter(t)
-	router.POST("/contacts/:id/reminders", withValidated(func() any { return &models.Reminder{} }), CreateReminder)
+	router.POST("/contacts/:id/reminders", withValidated(func() any { return &models.ReminderInput{} }), CreateReminder)
 	_, foreign := injectionSeed(t, db)
 
 	for _, id := range []string{strconv.FormatUint(uint64(foreign.ID), 10), "999999", "0"} {

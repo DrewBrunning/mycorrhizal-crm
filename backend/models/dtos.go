@@ -1397,3 +1397,19 @@ type SavedContactViewInput struct {
 type SavedContactViewRenameInput struct {
 	Name string `json:"name" validate:"required,min=1,max=100"`
 }
+
+// ReminderInput is the create/update request body for reminders (issue #4064).
+// It is an explicit allowlist of the six client-writable fields on
+// models.Reminder: lifecycle links (life_event_id, occasion_obligation_id),
+// delivery/completion state, revision, ID, timestamps and the nested contact
+// association are server-managed and ignored on write. Unknown fields are
+// ignored rather than rejected so clients that echo a whole reminder keep
+// working.
+type ReminderInput struct {
+	Message               string    `json:"message" validate:"required,min=1,max=500"`
+	ByMail                *bool     `json:"by_mail"`
+	RemindAt              time.Time `json:"remind_at" validate:"required"`
+	Recurrence            string    `json:"recurrence" validate:"required,oneof=once weekly monthly quarterly six-months yearly"`
+	ReoccurFromCompletion *bool     `json:"reoccur_from_completion"`
+	ContactID             *uint     `json:"contact_id" validate:"required"`
+}
