@@ -1,0 +1,1 @@
+- **A dropped connection on Android no longer repeats a request for a new token or code** ([#4039](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4039)): these requests are sent once, and the app says what may have changed when the answer was lost.

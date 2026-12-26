@@ -4593,4 +4593,14 @@
     <string name="settings_system_status_health_facets_data_integrity">Contrôle d\'intégrité des données</string>
     <string name="settings_system_status_health_job_stuck">Bloqué</string>
     <string name="settings_system_status_health_job_running">En cours</string>
+    <string name="settings_lost_answer_title">Aucune réponse du serveur</string>
+    <string name="settings_lost_answer_ok">OK</string>
+    <string name="settings_api_tokens_lost_create">Le jeton a peut-être été créé sans que vous le receviez. Actualisez la liste : si elle affiche un jeton que vous n’avez pas copié, révoquez-le et créez-en un autre.</string>
+    <string name="settings_api_tokens_lost_rotate">« %1$s » a peut-être été renouvelé sans que vous receviez le nouveau jeton. Actualisez la liste : si l’ancien est révoqué, révoquez son remplaçant et créez-en un autre.</string>
+    <string name="settings_webhooks_lost_create">Le webhook a peut-être été créé sans que vous receviez son secret. Actualisez la liste : s’il y figure, supprimez-le et ajoutez-le à nouveau.</string>
+    <string name="settings_two_factor_lost_confirm">L’authentification à deux facteurs est peut-être activée sans que vous ayez vu les codes de récupération. Si l’on vous demande de vous reconnecter, utilisez un code de votre application d’authentification. Si elle apparaît comme activée, régénérez vos codes de récupération.</string>
+    <string name="settings_two_factor_lost_regenerate">Vos codes de récupération ont peut-être été remplacés sans que vous voyiez les nouveaux : les anciens risquent de ne plus fonctionner. Régénérez à nouveau vos codes de récupération.</string>
+    <string name="settings_passkeys_lost_add">La clé d’accès a peut-être été ajoutée. Vérifiez la liste.</string>
+    <string name="settings_passkeys_lost_first">La clé d’accès a peut-être été ajoutée, avec des codes de récupération que vous n’avez pas vus. Si elle figure dans la liste, régénérez les codes dans Authentification à deux facteurs. Il se peut que l’on vous demande de vous reconnecter.</string>
+    <string name="biometric_enroll_lost">Aucune réponse du serveur : la connexion biométrique n’est pas activée. Une entrée inutilisée figure peut-être dans Appareils enregistrés ; supprimez-la à cet endroit, puis réessayez.</string>
 </resources>

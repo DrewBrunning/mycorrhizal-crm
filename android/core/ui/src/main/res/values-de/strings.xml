@@ -4440,4 +4440,14 @@
     <string name="settings_system_status_health_facets_data_integrity">Datenintegritätsprüfung</string>
     <string name="settings_system_status_health_job_stuck">Festgefahren</string>
     <string name="settings_system_status_health_job_running">Läuft</string>
+    <string name="settings_lost_answer_title">Keine Antwort vom Server</string>
+    <string name="settings_lost_answer_ok">OK</string>
+    <string name="settings_api_tokens_lost_create">Das Token wurde möglicherweise erstellt, ohne dass Sie es erhalten haben. Aktualisieren Sie die Liste: Falls dort ein Token steht, das Sie nicht kopiert haben, widerrufen Sie es und erstellen Sie ein neues.</string>
+    <string name="settings_api_tokens_lost_rotate">„%1$s“ wurde möglicherweise rotiert, ohne dass Sie das neue Token erhalten haben. Aktualisieren Sie die Liste: Falls das alte widerrufen ist, widerrufen Sie den Nachfolger und erstellen Sie ein neues.</string>
+    <string name="settings_webhooks_lost_create">Der Webhook wurde möglicherweise erstellt, ohne dass Sie das Secret erhalten haben. Aktualisieren Sie die Liste: Falls er dort steht, löschen Sie ihn und fügen Sie ihn erneut hinzu.</string>
+    <string name="settings_two_factor_lost_confirm">Die Zwei-Faktor-Authentifizierung ist möglicherweise aktiv, ohne dass Sie die Wiederherstellungscodes gesehen haben. Falls Sie sich erneut anmelden müssen, verwenden Sie einen Code aus Ihrer Authenticator-App. Falls sie als aktiv angezeigt wird, erzeugen Sie neue Wiederherstellungscodes.</string>
+    <string name="settings_two_factor_lost_regenerate">Ihre Wiederherstellungscodes wurden möglicherweise ersetzt, ohne dass Sie die neuen gesehen haben. Die alten funktionieren eventuell nicht mehr. Erzeugen Sie erneut neue Wiederherstellungscodes.</string>
+    <string name="settings_passkeys_lost_add">Der Passkey wurde möglicherweise hinzugefügt. Prüfen Sie die Liste.</string>
+    <string name="settings_passkeys_lost_first">Der Passkey wurde möglicherweise hinzugefügt, mit Wiederherstellungscodes, die Sie nicht gesehen haben. Falls er in der Liste steht, erzeugen Sie unter Zwei-Faktor-Authentifizierung neue Wiederherstellungscodes. Eventuell müssen Sie sich erneut anmelden.</string>
+    <string name="biometric_enroll_lost">Keine Antwort vom Server, daher ist die biometrische Anmeldung nicht aktiv. Unter den registrierten Geräten steht möglicherweise ein ungenutzter Eintrag; entfernen Sie ihn dort und versuchen Sie es erneut.</string>
 </resources>

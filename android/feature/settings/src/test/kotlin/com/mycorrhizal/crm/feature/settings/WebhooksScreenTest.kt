@@ -21,6 +21,7 @@ import com.mycorrhizal.crm.ui.theme.MycorrhizalTheme
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
+import java.io.IOException
 import kotlinx.coroutines.awaitCancellation
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -452,5 +453,34 @@ class WebhooksScreenTest {
         composeTestRule.onNodeWithText("Hook A").assertIsDisplayed()
         composeTestRule.onNodeWithText("Retry").assertDoesNotExist()
         coVerify(exactly = 2) { repository.list() }
+    }
+
+    // Issue #4039: the empty state has no error line, so the warning is a dialog.
+    @Test
+    fun `a lost answer to a create says the webhook may exist`() {
+        val repository = mockk<WebhookRepository>()
+        coEvery { repository.list() } returns Result.success(emptyList())
+        coEvery { repository.create(any()) } returns
+            Result.failure(ApiError.Network(IOException("reset")))
+        val viewModel = WebhooksViewModel(repository)
+        setScreen(viewModel)
+
+        composeTestRule.runOnIdle {
+            viewModel.save(
+                WebhookInput(
+                    name = "New",
+                    url = "https://example.com/new",
+                    events = listOf("note.created"),
+                    isActive = true
+                ),
+                editingId = null
+            )
+        }
+
+        composeTestRule.onNodeWithText("may have been created", substring = true)
+            .assertIsDisplayed()
+        composeTestRule.onNodeWithText("OK").performClick()
+        composeTestRule.onNodeWithText("may have been created", substring = true)
+            .assertDoesNotExist()
     }
 }

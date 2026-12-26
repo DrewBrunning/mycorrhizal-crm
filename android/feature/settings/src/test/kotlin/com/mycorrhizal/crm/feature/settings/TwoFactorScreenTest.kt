@@ -10,9 +10,16 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import com.mycorrhizal.crm.domain.repository.AuthRepository
+import com.mycorrhizal.crm.domain.repository.PasskeyRepository
 import com.mycorrhizal.crm.model.network.TwoFactorSetupResponse
+import com.mycorrhizal.crm.model.network.TwoFactorStatusResponse
 import com.mycorrhizal.crm.network.ApiError
+import com.mycorrhizal.crm.testing.FakePasskeyClient
 import com.mycorrhizal.crm.ui.theme.MycorrhizalTheme
+import io.mockk.coEvery
+import io.mockk.mockk
+import java.io.IOException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -386,5 +393,33 @@ class TwoFactorScreenTest {
         )
         composeTestRule.onNodeWithText("Account temporarily locked").assertIsDisplayed()
         composeTestRule.onNodeWithText("Please wait…").assertIsNotEnabled()
+    }
+
+    // Issue #4039: the warning must show whatever the screen is showing underneath.
+    @Test
+    fun `a lost regenerate says the old codes may not work`() {
+        val auth = mockk<AuthRepository>()
+        val passkeys = mockk<PasskeyRepository>()
+        coEvery { auth.getTwoFactorStatus() } returns
+            Result.success(TwoFactorStatusResponse(enabled = true))
+        coEvery { passkeys.listPasskeys() } returns Result.success(emptyList())
+        coEvery { auth.regenerateRecoveryCodes(any()) } returns
+            Result.failure(ApiError.Network(IOException("reset")))
+        val viewModel = TwoFactorViewModel(auth, passkeys, FakePasskeyClient()) { true }
+        composeTestRule.setContent {
+            MycorrhizalTheme { TwoFactorScreen(onBack = {}, viewModel = viewModel) }
+        }
+        composeTestRule.waitForIdle()
+
+        composeTestRule.runOnIdle {
+            viewModel.requestRegenerate()
+            viewModel.submitPromptCode("123456")
+        }
+
+        composeTestRule.onNodeWithText("old codes may no longer work", substring = true)
+            .assertIsDisplayed()
+        composeTestRule.onNodeWithText("OK").performClick()
+        composeTestRule.onNodeWithText("old codes may no longer work", substring = true)
+            .assertDoesNotExist()
     }
 }

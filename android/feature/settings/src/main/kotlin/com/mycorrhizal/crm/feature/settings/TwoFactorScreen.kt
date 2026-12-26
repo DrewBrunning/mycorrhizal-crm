@@ -113,6 +113,18 @@ fun TwoFactorScreen(onBack: () -> Unit, viewModel: TwoFactorViewModel = hiltView
             modifier = Modifier.padding(padding)
         )
     }
+
+    state.lostAnswer?.let { lost ->
+        LostAnswerDialog(
+            message = stringResource(
+                when (lost) {
+                    TwoFactorLostAnswer.CONFIRM -> R.string.settings_two_factor_lost_confirm
+                    TwoFactorLostAnswer.REGENERATE -> R.string.settings_two_factor_lost_regenerate
+                }
+            ),
+            onDismiss = viewModel::dismissLostAnswer
+        )
+    }
 }
 
 @Composable

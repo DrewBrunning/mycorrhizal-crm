@@ -629,7 +629,8 @@ class ApiClient(
     ): Result<ReissuedTokenResult<WebAuthnRegisterResponse>> {
         val request = Request.Builder()
             .url("$PLACEHOLDER_ORIGIN$WEBAUTHN_PATH/register/finish".toHttpUrl())
-            .post(credentialJson.toRequestBody(jsonMediaType))
+            // The answer can carry recovery codes, shown once.
+            .post(OneShotBody(credentialJson.toRequestBody(jsonMediaType)))
             .build()
         return execute(request) { response, body ->
             val parsed = moshi.adapter(WebAuthnRegisterResponse::class.java).fromJson(body)
@@ -723,11 +724,13 @@ class ApiClient(
     private suspend fun <T> executeRawPost(
         path: String,
         jsonBody: String,
+        oneShot: Boolean = false,
         mapper: (okhttp3.Response, String) -> T?
     ): Result<T> {
+        val json = jsonBody.toRequestBody(jsonMediaType)
         val request = Request.Builder()
             .url("$PLACEHOLDER_ORIGIN$path".toHttpUrl())
-            .post(jsonBody.toRequestBody(jsonMediaType))
+            .post(if (oneShot) OneShotBody(json) else json)
             .build()
         return execute(request, mapper = mapper)
     }
@@ -790,24 +793,27 @@ class ApiClient(
         }
         val json = enrollmentProofBody(null, code, assertionJson)
             ?: return Result.failure(ApiError.Parse(ASSERTION_NOT_OBJECT))
-        return executeRawPost("$TWO_FACTOR_PATH/setup", json, parse)
+        return executeRawPost("$TWO_FACTOR_PATH/setup", json, mapper = parse)
     }
 
     /** POST /api/v1/users/2fa/confirm — enables 2FA and mints the one-time recovery codes; re-issues the session cookie. */
     suspend fun confirmTwoFactor(
         code: String
-    ): Result<ReissuedTokenResult<TwoFactorConfirmResponse>> =
-        executePost("$TWO_FACTOR_PATH/confirm", TwoFactorCodeInput(code)) { response, body ->
-            val parsed = moshi.adapter(TwoFactorConfirmResponse::class.java).fromJson(body)
-            if (parsed == null) {
-                null
-            } else {
-                ReissuedTokenResult(
-                    parsed,
-                    extractCookie(response.headers("Set-Cookie"), AUTH_COOKIE)
-                )
-            }
+    ): Result<ReissuedTokenResult<TwoFactorConfirmResponse>> = executePost(
+        "$TWO_FACTOR_PATH/confirm",
+        TwoFactorCodeInput(code),
+        oneShot = true
+    ) { response, body ->
+        val parsed = moshi.adapter(TwoFactorConfirmResponse::class.java).fromJson(body)
+        if (parsed == null) {
+            null
+        } else {
+            ReissuedTokenResult(
+                parsed,
+                extractCookie(response.headers("Set-Cookie"), AUTH_COOKIE)
+            )
         }
+    }
 
     /** POST /api/v1/users/2fa/disable — disables 2FA with a live code; re-issues the session cookie. */
     suspend fun disableTwoFactor(code: String): Result<ReissuedTokenResult<MessageResponse>> =
@@ -837,7 +843,8 @@ class ApiClient(
             ?: return Result.failure(ApiError.Parse(ASSERTION_NOT_OBJECT))
         return executeRawPost(
             "$TWO_FACTOR_PATH/recovery-codes/regenerate",
-            json
+            json,
+            oneShot = true
         ) { response, body ->
             val parsed = moshi.adapter(TwoFactorConfirmResponse::class.java).fromJson(body)
             if (parsed == null) {
@@ -1263,7 +1270,7 @@ class ApiClient(
 
     /** POST /api/v1/webhooks — 201; the only response that carries the plaintext secret. */
     suspend fun createWebhook(input: WebhookInput): Result<WebhookCreateResponse> =
-        executePost(WEBHOOKS_PATH, input) { _, body ->
+        executePost(WEBHOOKS_PATH, input, oneShot = true) { _, body ->
             moshi.adapter(WebhookCreateResponse::class.java).fromJson(body)
         }
 
@@ -1331,7 +1338,7 @@ class ApiClient(
 
     /** POST /api/v1/api-tokens — 201; the only response that carries the plaintext token. */
     suspend fun createApiToken(input: ApiTokenInput): Result<ApiTokenCreateResponse> =
-        executePost(API_TOKENS_PATH, input) { _, body ->
+        executePost(API_TOKENS_PATH, input, oneShot = true) { _, body ->
             moshi.adapter(ApiTokenCreateResponse::class.java).fromJson(body)
         }
 
@@ -1354,7 +1361,7 @@ class ApiClient(
      * plaintext is shown exactly once.
      */
     suspend fun rotateApiToken(id: Int): Result<ApiTokenCreateResponse> =
-        executePostEmpty("$API_TOKENS_PATH/$id/rotate") { _, body ->
+        executePostEmpty("$API_TOKENS_PATH/$id/rotate", oneShot = true) { _, body ->
             moshi.adapter(ApiTokenCreateResponse::class.java).fromJson(body)
         }
 
@@ -1493,7 +1500,8 @@ class ApiClient(
         code: String? = null
     ): Result<DeviceGrantCreateResponse> = executePost(
         "$DEVICE_GRANTS_PATH",
-        DeviceGrantCreateRequest(label = label, currentPassword = currentPassword, code = code)
+        DeviceGrantCreateRequest(label = label, currentPassword = currentPassword, code = code),
+        oneShot = true
     ) { _, body ->
         moshi.adapter(DeviceGrantCreateResponse::class.java).fromJson(body)
     }

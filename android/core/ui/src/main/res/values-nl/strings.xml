@@ -4230,4 +4230,14 @@
     <string name="settings_system_status_health_facets_data_integrity">Gegevensintegriteitscontrole</string>
     <string name="settings_system_status_health_job_stuck">Vastgelopen</string>
     <string name="settings_system_status_health_job_running">Actief</string>
+    <string name="settings_lost_answer_title">Geen antwoord van de server</string>
+    <string name="settings_lost_answer_ok">OK</string>
+    <string name="settings_api_tokens_lost_create">Het token is mogelijk aangemaakt zonder dat je het hebt ontvangen. Vernieuw de lijst: staat er een token in dat je niet hebt gekopieerd, trek het dan in en maak een nieuw token aan.</string>
+    <string name="settings_api_tokens_lost_rotate">‘%1$s’ is mogelijk vernieuwd zonder dat je het nieuwe token hebt ontvangen. Vernieuw de lijst: is het oude ingetrokken, trek dan de vervanger in en maak een nieuw token aan.</string>
+    <string name="settings_webhooks_lost_create">De webhook is mogelijk aangemaakt zonder dat je het geheim hebt ontvangen. Vernieuw de lijst: staat hij erin, verwijder hem dan en voeg hem opnieuw toe.</string>
+    <string name="settings_two_factor_lost_confirm">Tweestapsverificatie staat mogelijk aan zonder dat je de herstelcodes hebt gezien. Moet je opnieuw inloggen, gebruik dan een code uit je authenticator-app. Staat ze als ingeschakeld, genereer dan nieuwe herstelcodes.</string>
+    <string name="settings_two_factor_lost_regenerate">Je herstelcodes zijn mogelijk vervangen zonder dat je de nieuwe hebt gezien, dus de oude werken misschien niet meer. Genereer opnieuw herstelcodes.</string>
+    <string name="settings_passkeys_lost_add">De passkey is mogelijk toegevoegd. Controleer de lijst.</string>
+    <string name="settings_passkeys_lost_first">De passkey is mogelijk toegevoegd, met herstelcodes die je niet hebt gezien. Staat hij in de lijst, genereer dan nieuwe herstelcodes onder Tweestapsverificatie. Mogelijk moet je opnieuw inloggen.</string>
+    <string name="biometric_enroll_lost">Geen antwoord van de server, dus biometrisch inloggen staat niet aan. Onder Geregistreerde apparaten staat mogelijk een ongebruikte vermelding; verwijder die daar en probeer het opnieuw.</string>
 </resources>

@@ -12,6 +12,7 @@ import com.mycorrhizal.crm.domain.repository.PasskeyRepository
 import com.mycorrhizal.crm.domain.repository.SecondFactorProof
 import com.mycorrhizal.crm.model.network.TwoFactorSetupResponse
 import com.mycorrhizal.crm.network.ApiError
+import com.mycorrhizal.crm.network.mayHaveBeenApplied
 import com.mycorrhizal.crm.network.toApiError
 import com.mycorrhizal.crm.ui.R
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -195,10 +196,23 @@ class TwoFactorViewModel @Inject constructor(
                         )
                     }
                 }
-                .onFailure { e ->
-                    _uiState.update { it.copy(busy = false).withCodeError(e) }
-                }
+                .onFailure { e -> onIssueFailure(e, TwoFactorLostAnswer.REGENERATE) }
         }
+    }
+
+    /**
+     * After an answer that was lost, the server may have acted: close what was being
+     * answered, warn, and re-read the status. A refusal stays in its dialog.
+     */
+    private fun onIssueFailure(error: Throwable, lost: TwoFactorLostAnswer) {
+        if (!error.toApiError().mayHaveBeenApplied()) {
+            _uiState.update { it.copy(busy = false).withCodeError(error) }
+            return
+        }
+        _uiState.update {
+            it.copy(busy = false, setup = null, prompt = null, lostAnswer = lost)
+        }
+        load()
     }
 
     fun dismissSetupProof() {
@@ -244,9 +258,7 @@ class TwoFactorViewModel @Inject constructor(
                         )
                     }
                 }
-                .onFailure { e ->
-                    _uiState.update { it.copy(busy = false).withCodeError(e) }
-                }
+                .onFailure { e -> onIssueFailure(e, TwoFactorLostAnswer.CONFIRM) }
         }
     }
 
@@ -294,6 +306,10 @@ class TwoFactorViewModel @Inject constructor(
         }
     }
 
+    fun dismissLostAnswer() {
+        _uiState.update { it.copy(lostAnswer = null) }
+    }
+
     /** Dismiss the exactly-once recovery-codes dialog. */
     fun dismissRecoveryCodes() {
         _uiState.update { it.copy(recoveryCodes = null) }
@@ -312,6 +328,9 @@ class TwoFactorViewModel @Inject constructor(
         }
     }
 }
+
+/** A call that issues recovery codes and got no definite answer (issue #4039). */
+enum class TwoFactorLostAnswer { CONFIRM, REGENERATE }
 
 data class TwoFactorUiState(
     /** null while the initial status is still loading. */
@@ -334,7 +353,9 @@ data class TwoFactorUiState(
     /** A transient action error (server text), shown and then cleared. */
     val error: ApiError? = null,
     /** A localized action error (rejected code), shown and then cleared. */
-    @StringRes val errorRes: Int? = null
+    @StringRes val errorRes: Int? = null,
+    /** Recovery codes may have been issued without being shown; kept until dismissed. */
+    val lostAnswer: TwoFactorLostAnswer? = null
 ) {
     /** "Verify with a passkey" for the setup proof: the gate is open and a passkey exists to answer. */
     val canProveWithPasskey: Boolean get() = hasPasskey && passkeysAvailable

@@ -10,9 +10,11 @@ import com.mycorrhizal.crm.testing.MainDispatcherRule
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
+import java.io.IOException
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -256,4 +258,55 @@ class WebhooksViewModelTest {
         assertTrue(vm.uiState.value.error is ApiError.Server)
         assertNull(vm.uiState.value.loadError)
     }
+
+    // --- Issue #4039: a create without a definite answer.
+
+    private val newWebhook = WebhookInput(
+        name = "New",
+        url = "https://example.com/new",
+        events = listOf("note.created"),
+        isActive = true
+    )
+
+    @Test
+    fun `a lost answer to a create warns and reloads the list`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            coEvery { repository.list() } returnsMany listOf(
+                Result.success(emptyList()),
+                Result.success(listOf(webhook(9, name = "New")))
+            )
+            coEvery { repository.create(any()) } returns
+                Result.failure(ApiError.Network(IOException("reset")))
+            val vm = WebhooksViewModel(repository)
+            advanceUntilIdle()
+
+            vm.save(newWebhook, editingId = null)
+            advanceUntilIdle()
+
+            val state = vm.uiState.value
+            assertTrue(state.createUnconfirmed)
+            assertEquals(1, state.webhooks.size)
+
+            vm.dismissCreateUnconfirmed()
+            assertFalse(vm.uiState.value.createUnconfirmed)
+        }
+
+    @Test
+    fun `a refused create and a lost update do not warn about a secret`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            coEvery { repository.list() } returns Result.success(listOf(webhook(1)))
+            coEvery { repository.create(any()) } returns
+                Result.failure(ApiError.Client(400, "no"))
+            coEvery { repository.update(1, any()) } returns
+                Result.failure(ApiError.Network(IOException("reset")))
+            val vm = WebhooksViewModel(repository)
+            advanceUntilIdle()
+
+            vm.save(newWebhook, editingId = null)
+            advanceUntilIdle()
+            vm.save(newWebhook, editingId = 1)
+            advanceUntilIdle()
+
+            assertFalse(vm.uiState.value.createUnconfirmed)
+        }
 }

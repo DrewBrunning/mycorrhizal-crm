@@ -6,6 +6,7 @@ import com.mycorrhizal.crm.domain.repository.BiometricEnrollmentStatus
 import com.mycorrhizal.crm.domain.repository.LocalAuthCapabilities
 import com.mycorrhizal.crm.domain.repository.LocalAuthSettingsRepository
 import com.mycorrhizal.crm.domain.repository.SessionState
+import com.mycorrhizal.crm.network.ApiError
 import com.mycorrhizal.crm.testing.MainDispatcherRule
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -163,5 +164,26 @@ class BiometricEnrollmentViewModelTest {
             h.viewModel.uiState.value.visible
         )
         assertFalse(h.viewModel.uiState.value.isBusy)
+    }
+
+    // Issue #4039: the grant may exist although its token never arrived.
+    @Test
+    fun `a lost answer to enrollment is told apart from a refusal`() = runTest(
+        mainDispatcherRule.testDispatcher
+    ) {
+        val h = harness()
+        advanceUntilIdle()
+        coEvery { h.manager.enroll(any()) } returnsMany listOf(
+            Result.failure(ApiError.Network(java.io.IOException("reset"))),
+            Result.failure(ApiError.Client(400, "no"))
+        )
+
+        h.viewModel.performEnroll("Pixel")
+        assertTrue(h.viewModel.uiState.value.lostAnswer)
+        assertTrue(h.viewModel.uiState.value.error)
+
+        h.viewModel.performEnroll("Pixel")
+        assertFalse(h.viewModel.uiState.value.lostAnswer)
+        assertTrue(h.viewModel.uiState.value.error)
     }
 }
