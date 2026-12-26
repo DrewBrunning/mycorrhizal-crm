@@ -79,11 +79,20 @@ data class CalendarSyncUiState(
     /** CardDAV contact subscriptions and their sync health (issue #3901: now manageable). */
     val contactSubscriptions: List<ContactSubscription> = emptyList(),
     val isLoading: Boolean = false,
-    val isSaving: Boolean = false,
+    /** The open calendar editor; null means closed. Never carries a password. */
+    val calendarEditor: CalendarEditorState? = null,
     /** Ids of calendars whose sync-now call is in flight. */
     val syncingIds: Set<Int> = emptySet(),
     /** The most recent calendar sync's tallies, shown once and then cleared. */
     val lastSyncResult: CalendarSyncResult? = null,
+    /** The calendar [lastSyncResult] belongs to. */
+    val lastSyncName: String? = null,
+    /** Set when a calendar sync got no answer: the server may still be running it. */
+    val unconfirmedCalendarSyncName: String? = null,
+    /** Ids of calendars whose delete is in flight. */
+    val deletingIds: Set<Int> = emptySet(),
+    /** The last read of the calendars failed, so an empty list means unknown. */
+    val calendarListFailed: Boolean = false,
     /** The open contact-subscription editor; null means closed. Never carries a password. */
     val contactEditor: ContactEditorState? = null,
     /** Ids of contact subscriptions whose sync-now call is in flight. */
@@ -107,8 +116,15 @@ data class CalendarSyncUiState(
 private const val HTTP_NOT_FOUND = 404
 
 /** Each try of the read may take 30 s and is repeated, which would hold the form for minutes. */
-private const val FORM_READ_TIMEOUT_MILLIS = 30_000L
+internal const val FORM_READ_TIMEOUT_MILLIS = 30_000L
 private val GATEWAY_CODES = 502..504
+
+/** No answer from the server itself: nothing, or only a gateway, replied. */
+internal fun ApiError.mayStillBeRunning(): Boolean = when (this) {
+    is ApiError.Timeout, is ApiError.Network -> true
+    is ApiError.Server -> code in GATEWAY_CODES && errorCode == null && reason == null
+    else -> false
+}
 
 /**
  * Calendar (CalDAV/iCal) subscription list/create/edit/delete/sync-now, plus
@@ -116,20 +132,23 @@ private val GATEWAY_CODES = 502..504
  * (#628) and #3901. Calendars mirror web's `CalendarSyncSettings.tsx`; contact
  * subscriptions mirror web's `ContactSyncSettings.tsx`.
  *
- * Create/update patch the returned subscription into state directly (it
- * already carries the full sync-health surface); delete filters locally;
- * sync-now re-fetches the list afterward since the sync response itself
+ * The calendar half lives in [CalendarSubscriptionActions]. Create/update patch the
+ * returned subscription into state directly (it already carries the full
+ * sync-health surface); delete filters locally; sync-now re-fetches the list afterward since the sync response itself
  * doesn't carry the updated health fields. A new subscription starts its first
  * sync immediately, as web and the calendar form do.
  */
 @HiltViewModel
 class CalendarSyncViewModel @Inject constructor(
-    private val calendarRepository: CalendarSubscriptionRepository,
+    calendarRepository: CalendarSubscriptionRepository,
     private val contactSubscriptionRepository: ContactSubscriptionRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(CalendarSyncUiState())
     val uiState: StateFlow<CalendarSyncUiState> = _uiState.asStateFlow()
+
+    private val calendarActions =
+        CalendarSubscriptionActions(calendarRepository, _uiState, viewModelScope)
 
     private var formCount = 0
 
@@ -173,25 +192,16 @@ class CalendarSyncViewModel @Inject constructor(
                 it.copy(
                     isLoading = true,
                     error = null,
+                    lastSyncResult = null,
+                    unconfirmedCalendarSyncName = null,
                     lastContactSyncResult = null,
                     unconfirmedSyncName = null
                 )
             }
-            calendarRepository.list()
-                .onSuccess { list ->
-                    _uiState.update {
-                        it.copy(
-                            calendars = list
-                        )
-                    }
-                }
-                .onFailure { e ->
-                    _uiState.update {
-                        it.copy(
-                            error = e.toApiError()
-                        )
-                    }
-                }
+            calendarActions.read().onFailure { e ->
+                // Don't replace the error of an action taken while this read was out.
+                _uiState.update { it.copy(error = it.error ?: e.toApiError()) }
+            }
             readContacts()
                 .onFailure { e ->
                     // Don't clobber a calendar-load error already on screen with this one.
@@ -211,99 +221,16 @@ class CalendarSyncViewModel @Inject constructor(
         }
     }
 
-    fun save(input: CalendarSubscriptionInput, editingId: Int?) {
-        if (_uiState.value.isSaving) return
-        viewModelScope.launch {
-            _uiState.update { it.copy(isSaving = true, error = null) }
-            if (editingId == null) {
-                calendarRepository.create(input)
-                    .onSuccess { created ->
-                        _uiState.update {
-                            it.copy(
-                                isSaving = false,
-                                calendars = it.calendars + created
-                            )
-                        }
-                        // Web: trigger the first sync right away so the user gets feedback.
-                        sync(created)
-                    }
-                    .onFailure { e ->
-                        _uiState.update {
-                            it.copy(
-                                isSaving = false,
-                                error = e.toApiError()
-                            )
-                        }
-                    }
-            } else {
-                calendarRepository.update(editingId, input)
-                    .onSuccess { updated ->
-                        _uiState.update {
-                            it.copy(
-                                isSaving = false,
-                                calendars = it.calendars.map { c ->
-                                    if (c.id ==
-                                        editingId
-                                    ) {
-                                        updated
-                                    } else {
-                                        c
-                                    }
-                                }
-                            )
-                        }
-                    }
-                    .onFailure { e ->
-                        _uiState.update {
-                            it.copy(
-                                isSaving = false,
-                                error = e.toApiError()
-                            )
-                        }
-                    }
-            }
-        }
-    }
+    fun openCalendarEditor(subscription: CalendarSubscription?) =
+        calendarActions.openEditor(subscription)
 
-    fun delete(calendar: CalendarSubscription) {
-        viewModelScope.launch {
-            _uiState.update { it.copy(error = null) }
-            calendarRepository.delete(calendar.id)
-                .onSuccess {
-                    _uiState.update {
-                        it.copy(
-                            calendars = it.calendars.filterNot { c -> c.id == calendar.id }
-                        )
-                    }
-                }
-                .onFailure { e -> _uiState.update { it.copy(error = e.toApiError()) } }
-        }
-    }
+    fun closeCalendarEditor() = calendarActions.closeEditor()
 
-    fun sync(calendar: CalendarSubscription) {
-        viewModelScope.launch {
-            _uiState.update {
-                it.copy(
-                    syncingIds = it.syncingIds + calendar.id,
-                    error = null,
-                    lastSyncResult = null
-                )
-            }
-            calendarRepository.sync(calendar.id)
-                .onSuccess { result -> _uiState.update { it.copy(lastSyncResult = result) } }
-                .onFailure { e -> _uiState.update { it.copy(error = e.toApiError()) } }
-            _uiState.update { it.copy(syncingIds = it.syncingIds - calendar.id) }
-            // Health fields (consecutive_failures, last_run_stats, ...) live on the
-            // subscription, not the sync response -- refresh to pick them up.
-            calendarRepository.list().onSuccess { list ->
-                _uiState.update {
-                    it.copy(
-                        calendars = list
-                    )
-                }
-            }
-        }
-    }
+    fun saveCalendar(input: CalendarSubscriptionInput) = calendarActions.save(input)
+
+    fun delete(calendar: CalendarSubscription) = calendarActions.delete(calendar)
+
+    fun sync(calendar: CalendarSubscription) = calendarActions.sync(calendar)
 
     // --- Contact (CardDAV) subscriptions (issue #3901) ------------------------------------------
 
@@ -589,13 +516,6 @@ class CalendarSyncViewModel @Inject constructor(
             contactRevision++
             readContacts()
         }
-    }
-
-    /** No answer from the server itself: nothing, or only a gateway, replied. */
-    private fun ApiError.mayStillBeRunning(): Boolean = when (this) {
-        is ApiError.Timeout, is ApiError.Network -> true
-        is ApiError.Server -> code in GATEWAY_CODES && errorCode == null && reason == null
-        else -> false
     }
 
     fun onErrorShown() {

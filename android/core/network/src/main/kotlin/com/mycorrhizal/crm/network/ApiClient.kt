@@ -1379,7 +1379,12 @@ class ApiClient(
     /** POST /api/v1/calendars — 201; raw response, not wrapped. */
     suspend fun createCalendarSubscription(
         input: CalendarSubscriptionInput
-    ): Result<CalendarSubscription> = executePost(CALENDARS_PATH, input) { _, body ->
+    ): Result<CalendarSubscription> = executePost(
+        CALENDARS_PATH,
+        input,
+        // Adding is not idempotent: OkHttp must not resend it on its own.
+        oneShot = true
+    ) { _, body ->
         moshi.adapter(CalendarSubscription::class.java).fromJson(body)
     }
 
@@ -1396,11 +1401,15 @@ class ApiClient(
     suspend fun deleteCalendarSubscription(id: Int): Result<Unit> =
         executeDelete("$PLACEHOLDER_ORIGIN$CALENDARS_PATH/$id")
 
-    /** POST /api/v1/calendars/{id}/sync — triggers an immediate sync. */
-    suspend fun syncCalendarSubscription(id: Int): Result<CalendarSyncResult> =
-        executePostEmpty("$CALENDARS_PATH/$id/sync") { _, body ->
-            moshi.adapter(CalendarSyncResult::class.java).fromJson(body)
-        }
+    /** POST /api/v1/calendars/{id}/sync — triggers an immediate sync (120 s). */
+    suspend fun syncCalendarSubscription(id: Int): Result<CalendarSyncResult> = executePostEmpty(
+        "$CALENDARS_PATH/$id/sync",
+        readTimeoutSeconds = SUBSCRIPTION_SYNC_TIMEOUT_SECONDS,
+        // A sync writes activities, so it is never sent twice either.
+        oneShot = true
+    ) { _, body ->
+        moshi.adapter(CalendarSyncResult::class.java).fromJson(body)
+    }
 
     /**
      * GET /api/v1/contact-subscriptions — `{ contact_subscriptions: [...] }`,
@@ -1441,7 +1450,7 @@ class ApiClient(
     /** POST /api/v1/contact-subscriptions/{id}/sync — triggers an immediate sync (120 s). */
     suspend fun syncContactSubscription(id: Int): Result<ContactSyncResult> = executePostEmpty(
         "$CONTACT_SUBSCRIPTIONS_PATH/$id/sync",
-        readTimeoutSeconds = CONTACT_SYNC_TIMEOUT_SECONDS,
+        readTimeoutSeconds = SUBSCRIPTION_SYNC_TIMEOUT_SECONDS,
         // A sync can archive contacts, so it is never sent twice either.
         oneShot = true
     ) { _, body ->
@@ -5234,8 +5243,8 @@ class ApiClient(
         private const val CONTACT_SUBSCRIPTIONS_PATH = "$API_V1/contact-subscriptions"
         private const val FEEDS_PATH = "$API_V1/feeds"
 
-        /** A contact sync pulls the whole address book, so it gets a longer read timeout. */
-        private const val CONTACT_SYNC_TIMEOUT_SECONDS = 120L
+        /** A sync pulls the whole collection, so it gets a longer read timeout. */
+        private const val SUBSCRIPTION_SYNC_TIMEOUT_SECONDS = 120L
         private const val DEVICE_GRANTS_PATH = "$API_V1/auth/device/grants"
         private const val DEVICE_SESSION_PATH = "$API_V1/auth/device/session"
         private const val SESSIONS_PATH = "$API_V1/sessions"
