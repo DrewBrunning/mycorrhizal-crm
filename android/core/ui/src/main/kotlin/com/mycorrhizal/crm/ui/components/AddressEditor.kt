@@ -460,7 +460,8 @@ private fun SensitivityDropdown(current: String?, onChange: (String) -> Unit) {
                     onClick = {
                         expanded = false
                         onChange(option)
-                    }
+                    },
+                    modifier = Modifier.menuItemFocusRing()
                 )
             }
         }

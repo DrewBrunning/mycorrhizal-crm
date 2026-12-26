@@ -43,6 +43,7 @@ import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
 import com.mycorrhizal.crm.ui.components.WriteConflictDialog
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
+import com.mycorrhizal.crm.ui.components.menuItemFocusRing
 import com.mycorrhizal.crm.ui.components.showErrorSnackbar
 import com.mycorrhizal.crm.ui.currentToday
 
@@ -183,7 +184,8 @@ fun ReminderFormContent(
                         onClick = {
                             onRecurrenceChange(option)
                             recurrenceExpanded = false
-                        }
+                        },
+                        modifier = Modifier.menuItemFocusRing()
                     )
                 }
             }

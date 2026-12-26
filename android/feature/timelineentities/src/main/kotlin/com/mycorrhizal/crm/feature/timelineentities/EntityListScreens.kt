@@ -1503,7 +1503,8 @@ internal fun KeySuggestions(suggestions: List<String>, onPick: (String) -> Unit)
                 val label = stringResource(preferenceKeyLabelRes(suggestion))
                 SuggestionChip(
                     onClick = { onPick(suggestion) },
-                    label = { Text(label) }
+                    label = { Text(label) },
+                    modifier = Modifier.focusRing()
                 )
             }
         }

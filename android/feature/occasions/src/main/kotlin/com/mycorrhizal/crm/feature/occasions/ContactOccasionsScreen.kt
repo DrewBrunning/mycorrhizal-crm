@@ -502,7 +502,8 @@ private fun OccasionObligationForm(
                 OccasionObligationKinds.ALL.forEach { suggestion ->
                     SuggestionChip(
                         onClick = { kind = suggestion },
-                        label = { Text(obligationKindText(suggestion)) }
+                        label = { Text(obligationKindText(suggestion)) },
+                        modifier = Modifier.focusRing()
                     )
                 }
             }

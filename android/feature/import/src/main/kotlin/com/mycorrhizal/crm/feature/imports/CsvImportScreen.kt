@@ -57,6 +57,7 @@ import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
 import com.mycorrhizal.crm.ui.components.buttonFocusRing
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
+import com.mycorrhizal.crm.ui.components.menuItemFocusRing
 import com.mycorrhizal.crm.ui.components.showErrorSnackbar
 import com.mycorrhizal.crm.ui.importStepSemantics
 import kotlinx.coroutines.Dispatchers
@@ -353,7 +354,8 @@ private fun ColumnMappingRow(
                     onClick = {
                         onFieldChange("")
                         expanded = false
-                    }
+                    },
+                    modifier = Modifier.menuItemFocusRing()
                 )
                 ImportableContactFields.ALL.forEach { field ->
                     DropdownMenuItem(
@@ -361,7 +363,8 @@ private fun ColumnMappingRow(
                         onClick = {
                             onFieldChange(field)
                             expanded = false
-                        }
+                        },
+                        modifier = Modifier.menuItemFocusRing()
                     )
                 }
             }

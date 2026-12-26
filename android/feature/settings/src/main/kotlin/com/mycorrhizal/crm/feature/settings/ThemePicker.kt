@@ -42,6 +42,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.focusRing
+import com.mycorrhizal.crm.ui.components.menuItemFocusRing
 import com.mycorrhizal.crm.ui.components.selectionIndicator
 import com.mycorrhizal.crm.ui.theme.GeneratedThemes
 import com.mycorrhizal.crm.ui.theme.ThemeGroup
@@ -178,7 +179,7 @@ internal fun ThemePicker(themeId: String, onSelect: (String) -> Unit) {
                             },
                             modifier = Modifier.testTag(themeOptionTag(id))
                                 .selectionIndicator(id == activeId)
-                                .semantics { selected = id == activeId },
+                                .semantics { selected = id == activeId }.menuItemFocusRing(),
                             onClick = {
                                 expanded = false
                                 onSelect(id)

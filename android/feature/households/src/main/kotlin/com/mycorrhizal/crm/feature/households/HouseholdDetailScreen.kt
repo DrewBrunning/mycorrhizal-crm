@@ -82,6 +82,7 @@ import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
 import com.mycorrhizal.crm.ui.components.buttonFocusRing
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
+import com.mycorrhizal.crm.ui.components.menuItemFocusRing
 import com.mycorrhizal.crm.ui.components.showErrorSnackbar
 import com.mycorrhizal.crm.ui.isServerFeatureSupported
 import com.mycorrhizal.crm.ui.theme.LocalBrandBarColors
@@ -431,12 +432,14 @@ private fun HouseholdRolePicker(
         ) {
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.households_no_role)) },
-                onClick = { onSelect(null) }
+                onClick = { onSelect(null) },
+                modifier = Modifier.menuItemFocusRing()
             )
             HouseholdRoles.ALL.forEach { token ->
                 DropdownMenuItem(
                     text = { Text(HouseholdRoleLabels.label(token)) },
-                    onClick = { onSelect(token) }
+                    onClick = { onSelect(token) },
+                    modifier = Modifier.menuItemFocusRing()
                 )
             }
         }
@@ -553,7 +556,8 @@ fun AddHouseholdMemberDialog(
                                 onClick = {
                                     role = token
                                     roleExpanded = false
-                                }
+                                },
+                                modifier = Modifier.menuItemFocusRing()
                             )
                         }
                     }

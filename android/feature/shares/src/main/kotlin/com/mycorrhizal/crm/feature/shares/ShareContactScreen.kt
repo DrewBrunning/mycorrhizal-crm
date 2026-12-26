@@ -63,6 +63,7 @@ import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
 import com.mycorrhizal.crm.ui.components.buttonFocusRing
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
+import com.mycorrhizal.crm.ui.components.menuItemFocusRing
 import com.mycorrhizal.crm.ui.components.selectionIndicator
 import com.mycorrhizal.crm.ui.components.showErrorSnackbar
 import com.mycorrhizal.crm.ui.isServerFeatureSupported
@@ -502,7 +503,8 @@ internal fun RecipientField(
                     onClick = {
                         onSelect(username)
                         onExpandedChange(false)
-                    }
+                    },
+                    modifier = Modifier.menuItemFocusRing()
                 )
             }
         }

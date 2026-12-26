@@ -49,10 +49,12 @@ import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.AccessibleIconButton
 import com.mycorrhizal.crm.ui.components.EmptyState
 import com.mycorrhizal.crm.ui.components.ErrorState
+import com.mycorrhizal.crm.ui.components.FocusRingPlacement
 import com.mycorrhizal.crm.ui.components.LoadingSkeleton
 import com.mycorrhizal.crm.ui.components.RefreshableContent
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
 import com.mycorrhizal.crm.ui.components.buttonFocusRing
+import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 import com.mycorrhizal.crm.ui.components.showErrorSnackbar
 import com.mycorrhizal.crm.ui.isServerFeatureSupported
@@ -108,12 +110,14 @@ fun ContactSharesScreen(
                 Tab(
                     selected = state.selectedTab == SharesTab.INCOMING,
                     onClick = { viewModel.selectTab(SharesTab.INCOMING) },
-                    text = { Text(stringResource(R.string.shares_tab_incoming)) }
+                    text = { Text(stringResource(R.string.shares_tab_incoming)) },
+                    modifier = Modifier.focusRing(placement = FocusRingPlacement.Inside)
                 )
                 Tab(
                     selected = state.selectedTab == SharesTab.OUTGOING,
                     onClick = { viewModel.selectTab(SharesTab.OUTGOING) },
-                    text = { Text(stringResource(R.string.shares_tab_outgoing)) }
+                    text = { Text(stringResource(R.string.shares_tab_outgoing)) },
+                    modifier = Modifier.focusRing(placement = FocusRingPlacement.Inside)
                 )
             }
             Box(modifier = Modifier.weight(1f).fillMaxWidth()) {

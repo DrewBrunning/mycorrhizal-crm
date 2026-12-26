@@ -118,6 +118,7 @@ import com.mycorrhizal.crm.ui.components.buttonFocusRing
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.keepClearOfFabOnFocus
 import com.mycorrhizal.crm.ui.components.localizedMessage
+import com.mycorrhizal.crm.ui.components.menuItemFocusRing
 import com.mycorrhizal.crm.ui.components.selectionIndicator
 import com.mycorrhizal.crm.ui.components.showErrorSnackbar
 import com.mycorrhizal.crm.ui.theme.LocalBrandBarColors
@@ -994,7 +995,8 @@ private fun ContactListFilterChips(
                         onClick = {
                             circleExpanded = false
                             onCircleFilterChange(null)
-                        }
+                        },
+                        modifier = Modifier.menuItemFocusRing()
                     )
                     circles.forEach { circle ->
                         DropdownMenuItem(
@@ -1002,7 +1004,8 @@ private fun ContactListFilterChips(
                             onClick = {
                                 circleExpanded = false
                                 onCircleFilterChange(circle.name)
-                            }
+                            },
+                            modifier = Modifier.menuItemFocusRing()
                         )
                     }
                 }
@@ -1028,7 +1031,7 @@ private fun ContactListFilterChips(
                                 sortExpanded = false
                                 onSortChange(option)
                             },
-                            modifier = Modifier.testTag("sort-option-${option.preferenceValue}")
+                            modifier = Modifier.testTag("sort-option-${option.preferenceValue}").menuItemFocusRing()
                         )
                     }
                 }

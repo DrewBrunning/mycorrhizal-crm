@@ -83,7 +83,8 @@ fun CountryField(
                     onClick = {
                         expanded = false
                         onChange(option.label, option.code)
-                    }
+                    },
+                    modifier = Modifier.menuItemFocusRing()
                 )
             }
         }
