@@ -62,9 +62,9 @@ internal fun CustomFieldGroupsCard(
     values: Map<String, Any?>,
     savingDefinitionId: String?,
     onSaveValue: (String, Any?) -> Unit,
-    valuesLoaded: Boolean = true,
-    valuesError: ApiError? = null,
-    onRetryValues: () -> Unit = {}
+    valuesLoaded: Boolean,
+    valuesError: ApiError?,
+    onRetryValues: () -> Unit
 ) {
     val groups = remember(definitions, values) { groupFieldDefinitions(definitions, values) }
     // The open group is remembered by label: after a save the groups are recomputed and the

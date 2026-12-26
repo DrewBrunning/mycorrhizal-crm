@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
@@ -173,5 +174,46 @@ class ContactFieldVisibilityDialogTest {
         composeTestRule.onNodeWithText("Save").assertDoesNotExist()
 
         assertEquals(1, retries)
+    }
+
+    @Test
+    fun `cancel dismisses the dialog`() {
+        var dismissals = 0
+        composeTestRule.setContent {
+            MycorrhizalTheme {
+                ContactFieldVisibilityDialog(
+                    visibility = visibility,
+                    saving = false,
+                    error = null,
+                    onDismiss = { dismissals += 1 },
+                    onSave = {},
+                    onReset = {}
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithText("Cancel").performClick()
+
+        assertEquals(1, dismissals)
+    }
+
+    @Test
+    fun `nothing can be pressed while a save is in flight`() {
+        composeTestRule.setContent {
+            MycorrhizalTheme {
+                ContactFieldVisibilityDialog(
+                    visibility = visibility,
+                    saving = true,
+                    error = null,
+                    onDismiss = {},
+                    onSave = {},
+                    onReset = {}
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithText("Save").assertIsNotEnabled()
+        composeTestRule.onNodeWithText("Cancel").assertIsNotEnabled()
+        composeTestRule.onNodeWithText("Reset to default").assertIsNotEnabled()
     }
 }

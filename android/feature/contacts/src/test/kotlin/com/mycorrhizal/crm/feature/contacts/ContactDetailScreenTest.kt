@@ -1919,6 +1919,28 @@ class ContactDetailScreenTest {
         composeTestRule.onNodeWithContentDescription("Edit Coffee order").assertDoesNotExist()
     }
 
+    @Test
+    fun `the visibility dialog shows the load error and retries the load`() {
+        val viewModel = mockk<ContactDetailViewModel>(relaxed = true)
+        every { viewModel.uiState } returns MutableStateFlow(
+            ContactDetailUiState(
+                contact = ContactRecordResponse(id = 5),
+                fieldVisibilityLoadError = ApiError.Client(500, "visibility unavailable")
+            )
+        )
+        every { viewModel.events } returns MutableStateFlow<ContactDetailEvent?>(null)
+        composeTestRule.setContent {
+            MycorrhizalTheme { ContactDetailScreen(onBack = {}, viewModel = viewModel) }
+        }
+
+        scrollTo("Customise fields")
+        composeTestRule.onNodeWithText("Customise fields").performClick()
+        composeTestRule.onNodeWithText("visibility unavailable").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Retry").performClick()
+
+        verify(exactly = 1) { viewModel.loadFieldVisibility() }
+    }
+
     // --- Issue #830: per-contact custom-field value editing ---
 
     @Test
