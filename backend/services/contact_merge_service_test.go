@@ -550,3 +550,95 @@ func TestComputeContactMergeResolution_SchemelessURIKeysMatchImppRows(t *testing
 	assert.Equal(t, "facebook.com/alice", res.ImppAddresses[0].URI)
 	assert.Equal(t, "alice", res.ImppAddresses[0].User)
 }
+
+// TestReviewMergePreservesDuplicateAddressSensitivityAndCoordinates reproduces
+// issue #4076: merging two contacts carrying the same normalized address must
+// keep the stricter sensitivity and non-empty coordinates rather than taking
+// the keeper's normal coordinate-less copy verbatim.
+func TestReviewMergePreservesDuplicateAddressSensitivityAndCoordinates(t *testing.T) {
+	db := setupAddressSuggestionTestDB(t)
+	user := createAddressTestUser(t, db, "merge-review")
+	normal := models.ContactAddress{Type: "home", Street: "1 Main St", City: "Springfield", Country: "USA"}
+	secret := normal
+	secret.Sensitivity = "secret"
+	secret.Coordinates = "geo:39.78,-89.65"
+	keeper := models.Contact{UserID: user.ID, Firstname: "Keeper", Addresses: []models.ContactAddress{normal}}
+	loser := models.Contact{UserID: user.ID, Firstname: "Loser", Addresses: []models.ContactAddress{secret}}
+	require.NoError(t, db.Create(&keeper).Error)
+	require.NoError(t, db.Create(&loser).Error)
+
+	res := ComputeContactMergeResolution(&keeper, &loser)
+	require.Len(t, res.Addresses, 1)
+	assert.Equal(t, "secret", res.Addresses[0].Sensitivity, "merge must not downgrade a secret address to normal")
+	assert.Equal(t, "geo:39.78,-89.65", res.Addresses[0].Coordinates, "merge must not drop coordinates")
+}
+
+// TestMergeDuplicateAddresses_StricterSensitivityBothDirections pins the
+// normal < private < secret ordering in both directions, so neither keeper
+// nor loser can lower the surviving tier.
+func TestMergeDuplicateAddresses_StricterSensitivityBothDirections(t *testing.T) {
+	base := models.ContactAddress{Type: "home", Street: "1 Main St", City: "Springfield", Country: "USA"}
+	cases := []struct {
+		name                string
+		keeperSensitivity   string
+		loserSensitivity    string
+		expectedSensitivity string
+	}{
+		{"keeper private loser secret", models.RelationshipSensitivityPrivate, models.RelationshipSensitivitySecret, models.RelationshipSensitivitySecret},
+		{"keeper secret loser private", models.RelationshipSensitivitySecret, models.RelationshipSensitivityPrivate, models.RelationshipSensitivitySecret},
+		{"keeper normal loser private", models.RelationshipSensitivityNormal, models.RelationshipSensitivityPrivate, models.RelationshipSensitivityPrivate},
+		{"keeper private loser normal", models.RelationshipSensitivityPrivate, models.RelationshipSensitivityNormal, models.RelationshipSensitivityPrivate},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			keeperAddr := base
+			keeperAddr.Sensitivity = tc.keeperSensitivity
+			loserAddr := base
+			loserAddr.Sensitivity = tc.loserSensitivity
+			keeper := &models.Contact{Addresses: []models.ContactAddress{keeperAddr}}
+			loser := &models.Contact{Addresses: []models.ContactAddress{loserAddr}}
+
+			res := ComputeContactMergeResolution(keeper, loser)
+			require.Len(t, res.Addresses, 1)
+			assert.Equal(t, tc.expectedSensitivity, res.Addresses[0].Sensitivity)
+		})
+	}
+}
+
+// TestMergeDuplicateAddresses_CoordinatesPrecedence pins the conflicting
+// coordinates rule: the keeper's coordinates win when both entries carry them,
+// the loser's fill an empty keeper coordinate, and a non-empty loser never
+// overwrites a non-empty keeper coordinate.
+func TestMergeDuplicateAddresses_CoordinatesPrecedence(t *testing.T) {
+	base := models.ContactAddress{Type: "home", Street: "1 Main St", City: "Springfield", Country: "USA"}
+	cases := []struct {
+		name           string
+		keeperSens     string
+		keeperCoords   string
+		loserSens      string
+		loserCoords    string
+		expectedSens   string
+		expectedCoords string
+	}{
+		{"keeper coordinates win when both present", models.RelationshipSensitivityNormal, "geo:39.70,-89.60", models.RelationshipSensitivitySecret, "geo:39.78,-89.65", models.RelationshipSensitivitySecret, "geo:39.70,-89.60"},
+		{"loser fills empty keeper coordinates", models.RelationshipSensitivitySecret, "", models.RelationshipSensitivityPrivate, "geo:39.78,-89.65", models.RelationshipSensitivitySecret, "geo:39.78,-89.65"},
+		{"stricter keeper coordinates override loser", models.RelationshipSensitivitySecret, "geo:39.70,-89.60", models.RelationshipSensitivityPrivate, "geo:39.78,-89.65", models.RelationshipSensitivitySecret, "geo:39.70,-89.60"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			keeperAddr := base
+			keeperAddr.Sensitivity = tc.keeperSens
+			keeperAddr.Coordinates = tc.keeperCoords
+			loserAddr := base
+			loserAddr.Sensitivity = tc.loserSens
+			loserAddr.Coordinates = tc.loserCoords
+			keeper := &models.Contact{Addresses: []models.ContactAddress{keeperAddr}}
+			loser := &models.Contact{Addresses: []models.ContactAddress{loserAddr}}
+
+			res := ComputeContactMergeResolution(keeper, loser)
+			require.Len(t, res.Addresses, 1)
+			assert.Equal(t, tc.expectedSens, res.Addresses[0].Sensitivity)
+			assert.Equal(t, tc.expectedCoords, res.Addresses[0].Coordinates)
+		})
+	}
+}
