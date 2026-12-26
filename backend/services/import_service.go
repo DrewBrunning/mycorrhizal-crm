@@ -1349,8 +1349,19 @@ func contactAddressKey(a models.ContactAddress) string {
 }
 func contactAddressDisplay(a models.ContactAddress) string { return models.FormatAddress(a) }
 
-// merges fields from an imported contact into an existing one, overwriting only non-empty incoming values
-func MergeImportedContact(existing *models.Contact, incoming *models.Contact) {
+// merges fields from an imported contact into an existing one, overwriting only non-empty incoming values.
+// It returns the Card-only values the shared Card-only merge could not carry
+// because the existing contact holds a conflicting value (issues #4091/#4092).
+func MergeImportedContact(existing *models.Contact, incoming *models.Contact) []models.ContactMergeNotCarried {
+	mergeImportedFlatFields(existing, incoming)
+	return MergeCardOnlyMembers(existing, incoming)
+}
+
+// mergeImportedFlatFields is the flat/online-service half of
+// MergeImportedContact, split out so the self-contact restore path can run the
+// shared Card-only merge exactly once (through carrySelfNeutralMembers) and
+// still apply the flat merge (#4095).
+func mergeImportedFlatFields(existing *models.Contact, incoming *models.Contact) {
 	if incoming.Firstname != "" {
 		existing.Firstname = incoming.Firstname
 	}
@@ -1570,6 +1581,12 @@ func ComputeImportMergeDiff(existing, incoming *models.Contact) models.ImportMer
 		append(append(addedSocial, filledSocial...), append(addedOther, filledOther...)...),
 		contactOnlineServiceDisplay,
 	))
+
+	// Card-only members (issue #4092): show what the shared merge will add so
+	// the preview matches the result.
+	existingCopy := *existing
+	cardMerge := mergeCardOnlyMembers(&existingCopy, incoming)
+	diff.Added = append(diff.Added, cardMerge.Added...)
 
 	return diff
 }
@@ -1820,6 +1837,43 @@ func CreateMergeNote(db *gorm.DB, userID uint, contactID uint, original *models.
 				changes = append(changes, fmt.Sprintf("- Circles: (empty) → %s", newCirclesStr))
 			}
 		}
+	}
+
+	originalCopy := *original
+	cardMerge := mergeCardOnlyMembers(&originalCopy, incoming)
+	addedByKind := map[string][]string{}
+	for _, a := range cardMerge.Added {
+		addedByKind[a.Kind] = append(addedByKind[a.Kind], a.Value)
+	}
+	for _, group := range []struct{ kind, label string }{
+		{"personal_info", "Personal info"},
+		{"note", "Notes"},
+		{"keyword", "Keywords"},
+		{"anniversary", "Anniversaries"},
+		{"speak_to_as", "Pronouns"},
+		{"media", "Media"},
+		{"vcard_property", "vCard properties"},
+		{"jscontact_property", "JSContact properties"},
+		{"related_to", "Related"},
+		{"members", "Members"},
+		{"calendars", "Calendars"},
+		{"free_busy_urls", "Free/busy URLs"},
+		{"scheduling_addresses", "Scheduling addresses"},
+		{"crypto_keys", "Crypto keys"},
+		{"directories", "Directories"},
+		{"contact_uris", "Contact URIs"},
+		{"preferred_languages", "Preferred languages"},
+		{"localizations", "Localizations"},
+		{"card_metadata", "Card metadata"},
+	} {
+		addAdded(group.label, addedByKind[group.kind])
+	}
+	if len(cardMerge.NotCarried) > 0 {
+		parts := make([]string, 0, len(cardMerge.NotCarried))
+		for _, item := range cardMerge.NotCarried {
+			parts = append(parts, fmt.Sprintf("%s=%s", item.Field, item.Value))
+		}
+		changes = append(changes, "- Not carried over (kept existing value): "+strings.Join(parts, ", "))
 	}
 
 	if len(changes) == 0 {

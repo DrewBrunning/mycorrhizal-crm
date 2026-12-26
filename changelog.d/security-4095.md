@@ -1,0 +1,1 @@
+- **Restoring an account backup keeps the privacy settings on your own contact's personal info** ([#4095](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4095)): secret hobbies stay private and hidden from CardDAV and shares, and other card-only details are restored too.

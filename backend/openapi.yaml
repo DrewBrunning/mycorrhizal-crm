@@ -3327,6 +3327,11 @@ paths:
                   message: { type: string, example: "Contacts merged" }
                   contact:
                     $ref: "#/components/schemas/ContactRecordResponse"
+                  not_carried:
+                    type: array
+                    description: Card-only loser values that could not be merged because the keeper holds a conflicting value (issue #4091). Always [] when nothing was lost.
+                    items:
+                      $ref: "#/components/schemas/ContactMergeNotCarried"
         "400":
           description: keep_id equals merge_id, unresolved conflicts, or validation failed.
           content:
@@ -20597,7 +20602,19 @@ components:
           $ref: "#/components/schemas/ContactMergeResolution"
         association_counts:
           $ref: "#/components/schemas/ContactMergeAssociationCounts"
-      required: [keep_id, merge_id, resolution, association_counts]
+        not_carried:
+          type: array
+          description: Card-only loser values that could not be merged because the keeper holds a conflicting value (issue #4091). Always [] when nothing was lost.
+          items:
+            $ref: "#/components/schemas/ContactMergeNotCarried"
+      required: [keep_id, merge_id, resolution, association_counts, not_carried]
+    ContactMergeNotCarried:
+      type: object
+      description: One Card-only value from the merged-away contact that was not carried because the keeper already holds a conflicting value (issue #4091).
+      properties:
+        field: { type: string, description: "Stable field key (for example pronouns or passthrough.vcard.X-CLUB)." }
+        value: { type: string, description: "Display rendering of the loser's value." }
+      required: [field, value]
     ContactMergeResolution:
       type: object
       properties:
@@ -24596,8 +24613,8 @@ components:
       description: >
         Per duplicate row, exactly what the "update" (Merge) action will
         change on the matched existing contact: scalars overwritten
-        (incoming-wins-when-non-empty) and multi-valued entries appended
-        (additive merge).
+        (incoming-wins-when-non-empty) and multi-valued and Card-only entries
+        appended (additive merge).
       properties:
         updated:
           type: array
@@ -24615,7 +24632,9 @@ components:
     ImportAddedValue:
       type: object
       properties:
-        kind: { type: string, description: "One of email, phone, address, url, impp, online_service." }
+        kind:
+          type: string
+          description: "One of email, phone, address, url, impp, online_service, personal_info, note, keyword, anniversary, speak_to_as, media, vcard_property, jscontact_property, related_to, members, calendars, free_busy_urls, scheduling_addresses, crypto_keys, directories, contact_uris, preferred_languages, localizations, card_metadata."
         value: { type: string, description: "Display rendering of the appended entry." }
     ImportRecordsRequest:
       type: object
@@ -24786,7 +24805,9 @@ components:
             Issue #2187 — every skipped or failed row with the reason ([] when
             there is nothing to report). Issue #2741 widens it additively with
             `warning` issues: rows that DID import but lost a value (an
-            invalid birthday/anniversary dropped; `concept` says which). A
+            invalid birthday/anniversary dropped; `concept` says which; or a
+            Card-only value that conflicted with the existing contact on an
+            update, whose reason names the field and value). A
             warning row is counted in created/updated like any imported row and
             never in skipped or errors, so the counters are unchanged.
           items: { $ref: "#/components/schemas/ImportRowIssue" }

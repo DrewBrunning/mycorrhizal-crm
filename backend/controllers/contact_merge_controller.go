@@ -137,6 +137,7 @@ func PreviewContactMerge(c *gin.Context) {
 		MergeID:           loser.ID,
 		Resolution:        *resolution,
 		AssociationCounts: counts,
+		NotCarried:        resolution.NotCarried,
 	})
 }
 
@@ -191,6 +192,7 @@ func CommitContactMerge(c *gin.Context) {
 
 	var keeper, loser models.Contact
 	var noteContent string
+	var notCarried []models.ContactMergeNotCarried
 
 	txErr := db.Transaction(func(tx *gorm.DB) error {
 		var appErr *apperrors.AppError
@@ -245,6 +247,13 @@ func CommitContactMerge(c *gin.Context) {
 		if err := services.ApplyContactMergeResolution(&keeper, resolution, input.Resolutions); err != nil {
 			return err // defense in depth; already validated above
 		}
+		// Card-only members merge through the shared function, the same one
+		// the preview ran on a copy (#4091).
+		resolution.NotCarried = services.MergeCardOnlyMembers(&keeper, &loser)
+		if resolution.NotCarried == nil {
+			resolution.NotCarried = []models.ContactMergeNotCarried{}
+		}
+		notCarried = resolution.NotCarried
 		if err := tx.Save(&keeper).Error; err != nil {
 			return err
 		}
@@ -305,7 +314,8 @@ func CommitContactMerge(c *gin.Context) {
 	services.TriggerWebhooksAsync(c.Request.Context(), db, currentConfig(c), userID, "contact.deleted", gin.H{"id": loser.ID})
 
 	c.JSON(http.StatusOK, gin.H{
-		"message": "Contacts merged",
-		"contact": models.NewContactRecordResponse(&keeper, currentConfig(c).ProfilePhotoDir, db),
+		"message":     "Contacts merged",
+		"contact":     models.NewContactRecordResponse(&keeper, currentConfig(c).ProfilePhotoDir, db),
+		"not_carried": notCarried,
 	})
 }
