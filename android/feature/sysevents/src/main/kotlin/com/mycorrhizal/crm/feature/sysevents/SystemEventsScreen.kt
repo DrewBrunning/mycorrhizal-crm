@@ -72,6 +72,7 @@ import com.mycorrhizal.crm.ui.components.LoadingSkeleton
 import com.mycorrhizal.crm.ui.components.RefreshableContent
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
+import com.mycorrhizal.crm.ui.components.buttonFocusRing
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 import com.mycorrhizal.crm.ui.components.showErrorSnackbar
@@ -329,7 +330,7 @@ internal fun SystemEventsFilterToolbar(
                 enabled = hasFilters,
                 modifier = Modifier
                     .testTag("sysevents-clear-filters")
-                    .align(Alignment.CenterVertically).focusRing()
+                    .align(Alignment.CenterVertically).buttonFocusRing()
             ) {
                 Icon(Icons.Outlined.Clear, contentDescription = null)
                 Text(
@@ -427,7 +428,7 @@ internal fun SubsystemHealthSection(
             )
             TextButton(
                 onClick = onRefresh,
-                modifier = Modifier.testTag("subsystem-health-refresh").focusRing()
+                modifier = Modifier.testTag("subsystem-health-refresh").buttonFocusRing()
             ) {
                 Text(stringResource(R.string.subsystem_health_refresh))
             }
@@ -560,7 +561,7 @@ internal fun BackgroundJobsSection(jobs: List<JobRunHealth>, onRefresh: () -> Un
             )
             TextButton(
                 onClick = onRefresh,
-                modifier = Modifier.testTag("background-jobs-refresh").focusRing()
+                modifier = Modifier.testTag("background-jobs-refresh").buttonFocusRing()
             ) {
                 Text(stringResource(R.string.jobruns_refresh))
             }
@@ -709,7 +710,7 @@ internal fun ErrorAggregationSection(
             )
             TextButton(
                 onClick = onRefresh,
-                modifier = Modifier.testTag("error-aggregation-refresh").focusRing()
+                modifier = Modifier.testTag("error-aggregation-refresh").buttonFocusRing()
             ) {
                 Text(stringResource(R.string.error_aggregation_refresh))
             }
@@ -771,7 +772,7 @@ private fun ErrorBucketCard(bucket: ErrorBucket, onViewEvents: () -> Unit) {
             TextButton(
                 onClick = onViewEvents,
                 enabled = bucket.eventIds.isNotEmpty(),
-                modifier = Modifier.testTag("error-bucket-view-${bucket.component}").focusRing()
+                modifier = Modifier.testTag("error-bucket-view-${bucket.component}").buttonFocusRing()
             ) {
                 Text(
                     pluralStringResource(
@@ -810,7 +811,7 @@ internal fun SystemEventList(
                     OutlinedButton(
                         onClick = onLoadMore,
                         enabled = !isLoadingMore,
-                        modifier = Modifier.testTag("sysevents-load-more").focusRing()
+                        modifier = Modifier.testTag("sysevents-load-more").buttonFocusRing()
                     ) {
                         Text(stringResource(R.string.action_load_more))
                     }
@@ -953,7 +954,7 @@ private fun SystemEventDetailDialog(
             TextButton(
                 onClick = onViewRelated,
                 enabled = event.correlationId.isNotBlank(),
-                modifier = Modifier.testTag("sysevents-view-related").focusRing()
+                modifier = Modifier.testTag("sysevents-view-related").buttonFocusRing()
             ) {
                 Text(stringResource(R.string.sysevents_details_view_related))
             }
@@ -961,7 +962,7 @@ private fun SystemEventDetailDialog(
         dismissButton = {
             TextButton(
                 onClick = onDismiss,
-                modifier = Modifier.focusRing()
+                modifier = Modifier.buttonFocusRing()
             ) { Text(stringResource(R.string.action_close)) }
         }
     )

@@ -32,13 +32,13 @@ fun WriteConflictDialog(
         confirmButton = {
             TextButton(
                 onClick = onLoadLatest,
-                modifier = Modifier.focusRing()
+                modifier = Modifier.buttonFocusRing()
             ) { Text(stringResource(R.string.conflict_load_latest)) }
         },
         dismissButton = {
             TextButton(
                 onClick = onKeep,
-                modifier = Modifier.focusRing()
+                modifier = Modifier.buttonFocusRing()
             ) { Text(stringResource(keepLabelRes)) }
         }
     )

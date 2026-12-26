@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import com.mycorrhizal.crm.model.network.WebDAVItem
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.FocusRingPlacement
+import com.mycorrhizal.crm.ui.components.buttonFocusRing
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.util.formatFileSize
 
@@ -60,7 +61,7 @@ fun NextcloudFilePickerDialog(
                     ) {
                         TextButton(
                             onClick = { onEnterDir(parentDirPath(browsePath) ?: "/") },
-                            modifier = Modifier.focusRing()
+                            modifier = Modifier.buttonFocusRing()
                         ) {
                             Text(stringResource(R.string.action_back))
                         }
@@ -130,7 +131,7 @@ fun NextcloudFilePickerDialog(
         dismissButton = {
             TextButton(
                 onClick = onDismiss,
-                modifier = Modifier.focusRing()
+                modifier = Modifier.buttonFocusRing()
             ) { Text(stringResource(R.string.action_cancel)) }
         }
     )

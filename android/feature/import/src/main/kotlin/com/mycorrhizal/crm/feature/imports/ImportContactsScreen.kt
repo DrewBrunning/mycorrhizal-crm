@@ -65,6 +65,7 @@ import com.mycorrhizal.crm.ui.components.EmptyState
 import com.mycorrhizal.crm.ui.components.FocusRingPlacement
 import com.mycorrhizal.crm.ui.components.LoadingSkeleton
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
+import com.mycorrhizal.crm.ui.components.buttonFocusRing
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 import com.mycorrhizal.crm.ui.components.showErrorSnackbar
@@ -197,7 +198,7 @@ fun ImportContactsScreen(
                     modifier = Modifier.fillMaxWidth().padding(
                         horizontal = 16.dp,
                         vertical = 4.dp
-                    ).focusRing()
+                    ).buttonFocusRing()
                 ) {
                     Icon(
                         Icons.Outlined.FileUpload,
@@ -211,7 +212,7 @@ fun ImportContactsScreen(
                     modifier = Modifier.fillMaxWidth().padding(
                         horizontal = 16.dp,
                         vertical = 4.dp
-                    ).focusRing()
+                    ).buttonFocusRing()
                 ) {
                     Icon(
                         Icons.Outlined.FileUpload,
@@ -223,7 +224,7 @@ fun ImportContactsScreen(
                 TextButton(
                     onClick = onImportMeerkat,
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
-                        .testTag("import-meerkat-entry").focusRing()
+                        .testTag("import-meerkat-entry").buttonFocusRing()
                 ) {
                     Icon(
                         Icons.Outlined.FileUpload,
@@ -235,7 +236,7 @@ fun ImportContactsScreen(
                 TextButton(
                     onClick = onImportMonica,
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
-                        .testTag("import-monica-entry").focusRing()
+                        .testTag("import-monica-entry").buttonFocusRing()
                 ) {
                     Icon(
                         Icons.Outlined.FileUpload,
@@ -310,7 +311,7 @@ fun ImportContactsScreen(
                     Button(
                         onClick = { viewModel.submitSelected() },
                         enabled = state.selected.isNotEmpty() && !state.isImporting,
-                        modifier = Modifier.fillMaxWidth().padding(16.dp).focusRing()
+                        modifier = Modifier.fillMaxWidth().padding(16.dp).buttonFocusRing()
                     ) {
                         Text(
                             if (state.selected.isEmpty()) {
@@ -366,12 +367,12 @@ private fun ContactsPermissionRationale(
         if (permanentlyDenied) {
             Button(
                 onClick = onOpenSettings,
-                modifier = Modifier.focusRing()
+                modifier = Modifier.buttonFocusRing()
             ) { Text(stringResource(R.string.import_permission_open_settings)) }
         } else {
             Button(
                 onClick = onGrant,
-                modifier = Modifier.focusRing()
+                modifier = Modifier.buttonFocusRing()
             ) { Text(stringResource(R.string.import_permission_grant)) }
         }
     }

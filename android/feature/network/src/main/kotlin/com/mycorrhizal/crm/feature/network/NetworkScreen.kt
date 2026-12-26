@@ -71,6 +71,7 @@ import com.mycorrhizal.crm.ui.components.LoadingSkeleton
 import com.mycorrhizal.crm.ui.components.RefreshableContent
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
+import com.mycorrhizal.crm.ui.components.buttonFocusRing
 import com.mycorrhizal.crm.ui.components.entityRoleLabelRes
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.healthBandLabel
@@ -219,7 +220,10 @@ fun NetworkScreenContent(
                             text = stringResource(R.string.network_pick_prompt),
                             style = MaterialTheme.typography.bodyLarge
                         )
-                        OutlinedButton(onClick = onOpenPicker, modifier = Modifier.focusRing()) {
+                        OutlinedButton(
+                            onClick = onOpenPicker,
+                            modifier = Modifier.buttonFocusRing()
+                        ) {
                             Text(stringResource(R.string.network_pick_button))
                         }
                     }
@@ -333,7 +337,7 @@ private fun NetworkControls(
                     overflow = TextOverflow.Ellipsis
                 )
             }
-            TextButton(onClick = onOpenPicker, modifier = Modifier.focusRing()) {
+            TextButton(onClick = onOpenPicker, modifier = Modifier.buttonFocusRing()) {
                 Text(stringResource(R.string.network_change))
             }
         }
@@ -377,7 +381,7 @@ private fun NetworkControls(
             )
             TextButton(
                 onClick = onRelationApply,
-                modifier = Modifier.testTag("relation-apply").focusRing()
+                modifier = Modifier.testTag("relation-apply").buttonFocusRing()
             ) {
                 Text(stringResource(R.string.network_relation_apply))
             }
@@ -421,7 +425,7 @@ private fun CircleFilter(uiState: NetworkUiState, onCircleSelect: (String?) -> U
     Box {
         OutlinedButton(
             onClick = { expanded = true },
-            modifier = Modifier.testTag("circle-filter").focusRing()
+            modifier = Modifier.testTag("circle-filter").buttonFocusRing()
         ) {
             Text(
                 text = selectedName ?: stringResource(R.string.network_all_circles),
@@ -476,7 +480,7 @@ private fun NetworkList(
                             color = MaterialTheme.colorScheme.error,
                             style = MaterialTheme.typography.bodyMedium
                         )
-                        TextButton(onClick = onRefresh, modifier = Modifier.focusRing()) {
+                        TextButton(onClick = onRefresh, modifier = Modifier.buttonFocusRing()) {
                             Text(stringResource(R.string.action_retry))
                         }
                     }
@@ -762,7 +766,7 @@ internal fun ContactPickerDialog(
         dismissButton = {
             TextButton(
                 onClick = onDismiss,
-                modifier = Modifier.focusRing()
+                modifier = Modifier.buttonFocusRing()
             ) { Text(stringResource(R.string.action_cancel)) }
         }
     )

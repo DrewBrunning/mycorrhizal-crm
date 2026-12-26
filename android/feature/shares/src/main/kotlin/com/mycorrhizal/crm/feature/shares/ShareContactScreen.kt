@@ -60,6 +60,7 @@ import com.mycorrhizal.crm.ui.components.FocusRingPlacement
 import com.mycorrhizal.crm.ui.components.LoadingSkeleton
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
+import com.mycorrhizal.crm.ui.components.buttonFocusRing
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 import com.mycorrhizal.crm.ui.components.selectionIndicator
@@ -252,7 +253,7 @@ fun ShareContactScreen(
                         if (!state.sensitiveRevealed) {
                             OutlinedButton(
                                 onClick = { showSensitiveConfirm = true },
-                                modifier = Modifier.fillMaxWidth().focusRing()
+                                modifier = Modifier.fillMaxWidth().buttonFocusRing()
                             ) {
                                 Icon(
                                     imageVector = Icons.Outlined.Lock,
@@ -284,7 +285,7 @@ fun ShareContactScreen(
                         OutlinedButton(
                             onClick = viewModel::share,
                             enabled = state.canShare,
-                            modifier = Modifier.fillMaxWidth().focusRing()
+                            modifier = Modifier.fillMaxWidth().buttonFocusRing()
                         ) {
                             Text(shareButtonLabel(state))
                         }
@@ -315,7 +316,7 @@ fun ShareContactScreen(
                         viewModel.revealSensitive()
                         showSensitiveConfirm = false
                     },
-                    modifier = Modifier.focusRing()
+                    modifier = Modifier.buttonFocusRing()
                 ) {
                     Text(stringResource(R.string.shares_reveal_confirm_button))
                 }
@@ -323,7 +324,7 @@ fun ShareContactScreen(
             dismissButton = {
                 TextButton(
                     onClick = { showSensitiveConfirm = false },
-                    modifier = Modifier.focusRing()
+                    modifier = Modifier.buttonFocusRing()
                 ) {
                     Text(stringResource(R.string.action_cancel))
                 }

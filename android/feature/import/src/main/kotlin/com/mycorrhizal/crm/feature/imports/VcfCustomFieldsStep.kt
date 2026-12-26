@@ -46,6 +46,7 @@ import com.mycorrhizal.crm.ui.components.DropdownOption
 import com.mycorrhizal.crm.ui.components.FocusRingPlacement
 import com.mycorrhizal.crm.ui.components.LabelledDropdown
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
+import com.mycorrhizal.crm.ui.components.buttonFocusRing
 import com.mycorrhizal.crm.ui.components.focusRing
 
 /**
@@ -100,7 +101,7 @@ internal fun CustomFieldsStep(
         Button(
             onClick = actions::continueFromCustomFields,
             enabled = canContinue,
-            modifier = Modifier.fillMaxWidth().padding(16.dp).testTag("vcf-cf-continue").focusRing()
+            modifier = Modifier.fillMaxWidth().padding(16.dp).testTag("vcf-cf-continue").buttonFocusRing()
         ) {
             Text(stringResource(R.string.import_vcf_cf_continue))
         }

@@ -28,6 +28,7 @@ import com.mycorrhizal.crm.model.network.ImportFixedAssignment
 import com.mycorrhizal.crm.model.network.Tag
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
+import com.mycorrhizal.crm.ui.components.buttonFocusRing
 import com.mycorrhizal.crm.ui.components.focusRing
 
 /**
@@ -141,7 +142,7 @@ private fun CreateNameDialog(title: String, onCreate: (String) -> Unit, onDismis
             TextButton(
                 onClick = { onCreate(name) },
                 enabled = name.isNotBlank(),
-                modifier = Modifier.focusRing()
+                modifier = Modifier.buttonFocusRing()
             ) {
                 Text(stringResource(R.string.import_fixed_create))
             }
@@ -149,7 +150,7 @@ private fun CreateNameDialog(title: String, onCreate: (String) -> Unit, onDismis
         dismissButton = {
             TextButton(
                 onClick = onDismiss,
-                modifier = Modifier.focusRing()
+                modifier = Modifier.buttonFocusRing()
             ) { Text(stringResource(R.string.action_cancel)) }
         }
     )

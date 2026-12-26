@@ -43,6 +43,7 @@ import com.mycorrhizal.crm.ui.components.DropdownOption
 import com.mycorrhizal.crm.ui.components.FocusRingPlacement
 import com.mycorrhizal.crm.ui.components.LabelledDropdown
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
+import com.mycorrhizal.crm.ui.components.buttonFocusRing
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 import kotlinx.coroutines.delay
@@ -237,7 +238,7 @@ internal fun ContactEntityLinkDialog(
         confirmButton = {
             TextButton(
                 enabled = !state.isSaving,
-                modifier = Modifier.testTag("contact-entity-link-save").focusRing(),
+                modifier = Modifier.testTag("contact-entity-link-save").buttonFocusRing(),
                 onClick = {
                     if (editing == null && entityId == null && newName.isNullOrBlank()) {
                         entityMissing = true
@@ -263,7 +264,7 @@ internal fun ContactEntityLinkDialog(
         dismissButton = {
             TextButton(
                 onClick = onDismiss,
-                modifier = Modifier.focusRing()
+                modifier = Modifier.buttonFocusRing()
             ) { Text(stringResource(R.string.action_cancel)) }
         }
     )
@@ -438,7 +439,7 @@ internal fun LinkOwnValueDialog(
         confirmButton = {
             TextButton(
                 enabled = value != null && !state.isSaving,
-                modifier = Modifier.testTag("contact-entity-own-link").focusRing(),
+                modifier = Modifier.testTag("contact-entity-own-link").buttonFocusRing(),
                 onClick = {
                     value?.let {
                         onLink(
@@ -453,7 +454,7 @@ internal fun LinkOwnValueDialog(
         dismissButton = {
             TextButton(
                 onClick = onDismiss,
-                modifier = Modifier.focusRing()
+                modifier = Modifier.buttonFocusRing()
             ) { Text(stringResource(R.string.action_cancel)) }
         }
     )

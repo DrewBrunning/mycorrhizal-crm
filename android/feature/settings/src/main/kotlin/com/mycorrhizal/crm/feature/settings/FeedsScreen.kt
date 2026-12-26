@@ -60,6 +60,7 @@ import com.mycorrhizal.crm.ui.components.EmptyState
 import com.mycorrhizal.crm.ui.components.ErrorState
 import com.mycorrhizal.crm.ui.components.FocusRingPlacement
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
+import com.mycorrhizal.crm.ui.components.buttonFocusRing
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 import com.mycorrhizal.crm.ui.formatInstant
@@ -108,7 +109,7 @@ fun FeedsScreen(onBack: () -> Unit, viewModel: FeedsViewModel = hiltViewModel())
                 Button(
                     onClick = { viewModel.openCreate(defaultName) },
                     enabled = state.hasLoaded && !state.isSaving,
-                    modifier = Modifier.weight(1f).focusRing()
+                    modifier = Modifier.weight(1f).buttonFocusRing()
                 ) {
                     Text(stringResource(R.string.settings_feeds_create_button))
                 }
@@ -118,7 +119,7 @@ fun FeedsScreen(onBack: () -> Unit, viewModel: FeedsViewModel = hiltViewModel())
                         revokeAllOpen = true
                     },
                     enabled = state.feeds.isNotEmpty() && !state.isSaving,
-                    modifier = Modifier.weight(1f).focusRing()
+                    modifier = Modifier.weight(1f).buttonFocusRing()
                 ) {
                     Text(stringResource(R.string.settings_feeds_revoke_all_button))
                 }
@@ -147,7 +148,7 @@ fun FeedsScreen(onBack: () -> Unit, viewModel: FeedsViewModel = hiltViewModel())
             // Rows from an earlier read stay, but must not pass for the current list.
             if (loadError != null && state.feeds.isNotEmpty()) {
                 ErrorLine(loadError)
-                TextButton(onClick = viewModel::load, modifier = Modifier.focusRing()) {
+                TextButton(onClick = viewModel::load, modifier = Modifier.buttonFocusRing()) {
                     Text(stringResource(R.string.action_retry))
                 }
             }
@@ -416,7 +417,7 @@ private fun FeedCreateDialog(
             TextButton(
                 onClick = onCreate,
                 enabled = canCreate,
-                modifier = Modifier.focusRing()
+                modifier = Modifier.buttonFocusRing()
             ) {
                 if (isSaving) {
                     CircularProgressIndicator(
@@ -431,7 +432,7 @@ private fun FeedCreateDialog(
             TextButton(
                 onClick = onDismiss,
                 enabled = !isSaving,
-                modifier = Modifier.focusRing()
+                modifier = Modifier.buttonFocusRing()
             ) {
                 Text(stringResource(R.string.settings_cancel))
             }
@@ -487,12 +488,12 @@ private fun FeedConfirmDialog(
         title = { Text(title) },
         text = { Text(message) },
         confirmButton = {
-            TextButton(onClick = onConfirm, modifier = Modifier.focusRing()) {
+            TextButton(onClick = onConfirm, modifier = Modifier.buttonFocusRing()) {
                 Text(confirmLabel)
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, modifier = Modifier.focusRing()) {
+            TextButton(onClick = onDismiss, modifier = Modifier.buttonFocusRing()) {
                 Text(stringResource(R.string.settings_cancel))
             }
         }
@@ -544,13 +545,13 @@ private fun FeedUrlDialog(url: String, rotated: Boolean, onDone: () -> Unit) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(
                         onClick = { copyFeedUrl(context, url) },
-                        modifier = Modifier.focusRing()
+                        modifier = Modifier.buttonFocusRing()
                     ) {
                         Text(stringResource(R.string.settings_feeds_url_copy))
                     }
                     OutlinedButton(
                         onClick = { shareFeedUrl(context, url) },
-                        modifier = Modifier.focusRing()
+                        modifier = Modifier.buttonFocusRing()
                     ) {
                         Text(stringResource(R.string.shares_share_button))
                     }
@@ -558,7 +559,7 @@ private fun FeedUrlDialog(url: String, rotated: Boolean, onDone: () -> Unit) {
             }
         },
         confirmButton = {
-            TextButton(onClick = onDone, modifier = Modifier.focusRing()) {
+            TextButton(onClick = onDone, modifier = Modifier.buttonFocusRing()) {
                 Text(stringResource(R.string.settings_feeds_created_dialog_done))
             }
         }

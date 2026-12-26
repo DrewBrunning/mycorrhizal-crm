@@ -57,6 +57,7 @@ import com.mycorrhizal.crm.ui.components.EmptyState
 import com.mycorrhizal.crm.ui.components.FocusRingPlacement
 import com.mycorrhizal.crm.ui.components.RefreshableContent
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
+import com.mycorrhizal.crm.ui.components.buttonFocusRing
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 import com.mycorrhizal.crm.ui.components.showErrorSnackbar
@@ -165,7 +166,7 @@ fun DuplicatePairsScreenContent(
                                 )
                                 Button(
                                     onClick = onLoad,
-                                    modifier = Modifier.padding(top = 12.dp).focusRing()
+                                    modifier = Modifier.padding(top = 12.dp).buttonFocusRing()
                                 ) {
                                     Text(stringResource(R.string.action_retry))
                                 }
@@ -251,13 +252,16 @@ fun DuplicatePairsScreenContent(
                         pendingDismiss = null
                         onDismiss(pair)
                     },
-                    modifier = Modifier.testTag("dismiss-confirm").focusRing()
+                    modifier = Modifier.testTag("dismiss-confirm").buttonFocusRing()
                 ) {
                     Text(stringResource(R.string.duplicates_not_duplicate))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { pendingDismiss = null }, modifier = Modifier.focusRing()) {
+                TextButton(
+                    onClick = { pendingDismiss = null },
+                    modifier = Modifier.buttonFocusRing()
+                ) {
                     Text(stringResource(R.string.action_cancel))
                 }
             }
@@ -322,14 +326,14 @@ private fun DuplicatePairRow(
             OutlinedButton(
                 onClick = onMerge,
                 enabled = !dismissing,
-                modifier = Modifier.testTag("merge-pair-${pair.reviewKey}").focusRing()
+                modifier = Modifier.testTag("merge-pair-${pair.reviewKey}").buttonFocusRing()
             ) {
                 Text(stringResource(R.string.duplicates_merge))
             }
             TextButton(
                 onClick = onDismiss,
                 enabled = !dismissing,
-                modifier = Modifier.focusRing()
+                modifier = Modifier.buttonFocusRing()
             ) {
                 Text(stringResource(R.string.duplicates_not_duplicate))
             }
@@ -434,13 +438,13 @@ private fun MergeKeeperDialog(
             TextButton(
                 onClick = { if (keeperUid.isNotBlank()) onConfirm(keeperUid) },
                 enabled = keeperUid.isNotBlank(),
-                modifier = Modifier.testTag("merge-confirm").focusRing()
+                modifier = Modifier.testTag("merge-confirm").buttonFocusRing()
             ) {
                 Text(stringResource(R.string.duplicates_merge))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismissRequest, modifier = Modifier.focusRing()) {
+            TextButton(onClick = onDismissRequest, modifier = Modifier.buttonFocusRing()) {
                 Text(stringResource(R.string.action_cancel))
             }
         }

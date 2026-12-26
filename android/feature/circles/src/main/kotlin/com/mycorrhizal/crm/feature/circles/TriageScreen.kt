@@ -41,6 +41,7 @@ import com.mycorrhizal.crm.ui.components.LoadingSkeleton
 import com.mycorrhizal.crm.ui.components.RefreshableContent
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
+import com.mycorrhizal.crm.ui.components.buttonFocusRing
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 import com.mycorrhizal.crm.ui.components.showErrorSnackbar
@@ -216,7 +217,7 @@ internal fun ClassifyContent(
             Button(
                 onClick = onApply,
                 enabled = state.hasWork && !state.applying,
-                modifier = Modifier.fillMaxWidth().focusRing()
+                modifier = Modifier.fillMaxWidth().buttonFocusRing()
             ) {
                 Text(stringResource(R.string.triage_apply))
             }
@@ -270,7 +271,7 @@ internal fun DoneContent(state: TriageUiState, onBack: () -> Unit) {
                 color = MaterialTheme.colorScheme.error
             )
         }
-        Button(onClick = onBack, modifier = Modifier.fillMaxWidth().focusRing()) {
+        Button(onClick = onBack, modifier = Modifier.fillMaxWidth().buttonFocusRing()) {
             Text(stringResource(R.string.action_done))
         }
     }

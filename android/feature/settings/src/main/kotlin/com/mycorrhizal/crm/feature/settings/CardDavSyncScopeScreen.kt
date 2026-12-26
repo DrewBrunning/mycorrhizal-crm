@@ -39,6 +39,7 @@ import com.mycorrhizal.crm.ui.components.EmptyState
 import com.mycorrhizal.crm.ui.components.ErrorState
 import com.mycorrhizal.crm.ui.components.FocusRingPlacement
 import com.mycorrhizal.crm.ui.components.LabelledDropdown
+import com.mycorrhizal.crm.ui.components.buttonFocusRing
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 
@@ -242,7 +243,7 @@ private fun CardDavSyncScopeForm(
         Button(
             onClick = onSave,
             enabled = state.canSave && !state.isSaving,
-            modifier = Modifier.fillMaxWidth().focusRing()
+            modifier = Modifier.fillMaxWidth().buttonFocusRing()
         ) {
             if (state.isSaving) {
                 CircularProgressIndicator(
@@ -270,7 +271,7 @@ private fun CardDavSyncScopeForm(
             confirmButton = {
                 TextButton(
                     onClick = onConfirmSave,
-                    modifier = Modifier.focusRing()
+                    modifier = Modifier.buttonFocusRing()
                 ) {
                     // The question ends in "Continue?", so reuse the existing Continue button.
                     Text(stringResource(R.string.settings_passkeys_add_confirm))
@@ -279,7 +280,7 @@ private fun CardDavSyncScopeForm(
             dismissButton = {
                 TextButton(
                     onClick = onCancelSave,
-                    modifier = Modifier.focusRing()
+                    modifier = Modifier.buttonFocusRing()
                 ) {
                     Text(stringResource(R.string.settings_cancel))
                 }

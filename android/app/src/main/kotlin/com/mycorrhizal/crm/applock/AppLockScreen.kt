@@ -40,7 +40,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.BiometricActionIcons
 import com.mycorrhizal.crm.ui.components.BrandLogo
-import com.mycorrhizal.crm.ui.components.focusRing
+import com.mycorrhizal.crm.ui.components.buttonFocusRing
 import kotlinx.coroutines.launch
 
 /**
@@ -164,7 +164,7 @@ fun AppLockContent(
             } else if (state.canAuthenticate) {
                 Button(
                     onClick = onUnlockRequest,
-                    modifier = Modifier.fillMaxWidth().focusRing()
+                    modifier = Modifier.fillMaxWidth().buttonFocusRing()
                 ) {
                     BiometricActionIcons()
                     Spacer(Modifier.width(8.dp))
@@ -184,7 +184,7 @@ fun AppLockContent(
 
             TextButton(
                 onClick = onLogout,
-                modifier = Modifier.fillMaxWidth().focusRing()
+                modifier = Modifier.fillMaxWidth().buttonFocusRing()
             ) {
                 Text(stringResource(R.string.settings_log_out))
             }

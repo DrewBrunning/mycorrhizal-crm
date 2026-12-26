@@ -40,6 +40,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.FocusRingPlacement
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
+import com.mycorrhizal.crm.ui.components.buttonFocusRing
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 
@@ -282,7 +283,7 @@ private fun SelfContactSection(
                 TextButton(
                     onClick = onClear,
                     enabled = !state.isClearing,
-                    modifier = Modifier.focusRing()
+                    modifier = Modifier.buttonFocusRing()
                 ) {
                     Text(stringResource(R.string.note_clear_contact))
                 }
@@ -476,7 +477,7 @@ fun ChangePasswordContent(
                     } else if (!canChangePassword) {
                         stateDescription = passwordHint
                     }
-                }.focusRing()
+                }.buttonFocusRing()
         ) {
             if (state.isChangingPassword) {
                 CircularProgressIndicator(modifier = Modifier.padding(end = 8.dp))
