@@ -93,7 +93,7 @@ truncates to microseconds for deterministic chain hashing (`audit.go`).
 
 | Field | Where | Notes |
 |---|---|---|
-| `Reminder.RemindAt`, `.LastSent`; `ReminderCompletion.CompletedAt` | `backend/models/reminder.go` | Day-granular in intent: the write path zeroes the time-of-day (`reminder_controller.go:49-58`) and the daily job compares against a day boundary |
+| `Reminder.RemindAt`, `.LastSent`; `ReminderCompletion.CompletedAt` | `backend/models/reminder.go` | Day-granular in intent: the write path zeroes the time-of-day (`reminder_controller.go:55-63`) and the daily job compares against a day boundary |
 | `ExternalActivity.OccurredAt` | `backend/models/external_activity.go` | Timeline sort key for an external system's event |
 | `ConversationAgenda.DiscussedAt` | `backend/models/conversation_agenda.go` | Nil = open item |
 | `SystemEvent.OccurredAt` | `backend/models/system_event.go` | Can be backdated vs `CreatedAt` |

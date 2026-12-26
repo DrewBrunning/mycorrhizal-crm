@@ -1,0 +1,1 @@
+- **Closed a way to reach another account's contact when adding a reminder** ([#4063](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4063)): a crafted request could attach a reminder to a contact you do not own; the contact number is now checked first.

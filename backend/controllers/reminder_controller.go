@@ -16,14 +16,19 @@ import (
 )
 
 func CreateReminder(c *gin.Context) {
+	// Validate before any query: GORM reads a non-numeric string passed to
+	// First(dest, cond) as raw SQL (issue #4063).
+	contactID, ok := requirePathUintID(c, "id")
+	if !ok {
+		return
+	}
+
 	db := c.MustGet("db").(*gorm.DB)
 
 	userID, ok := currentUserID(c)
 	if !ok {
 		return
 	}
-
-	contactID := c.Param("id")
 
 	// Find the contact by the ID
 	var contact models.Contact
