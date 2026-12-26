@@ -452,8 +452,15 @@ func DeleteContactInTx(tx *gorm.DB, contact models.Contact, userID uint, now tim
 // It also writes the deletion snapshot that makes the contact restorable from
 // the trash (ADR 0037) in that same transaction. Callers must NOT remove photo
 // or attachment files: they stay on disk until the contact is purged.
-func DeleteContact(db *gorm.DB, contact models.Contact, userID uint, now time.Time) error {
+//
+// An optional If-Match value (the REST DELETE header) is re-checked as the
+// transaction's first statement against the row's freshly read revision
+// (issue #4073, ADR 0018 §5). Callers without a precondition omit it.
+func DeleteContact(db *gorm.DB, contact models.Contact, userID uint, now time.Time, ifMatch ...string) error {
 	return db.Transaction(func(tx *gorm.DB) error {
+		if err := CheckDeletePrecondition(tx, firstIfMatch(ifMatch), "Contact", "contacts", contact.ID, userID); err != nil {
+			return err
+		}
 		payload, err := captureContactDeletion(tx, contact, userID)
 		if err != nil {
 			return err

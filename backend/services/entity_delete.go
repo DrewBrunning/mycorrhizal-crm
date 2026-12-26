@@ -118,14 +118,21 @@ var ErrEntitySnapshotUnsupported = errors.New("entity deletion snapshot version 
 // entity is tombstoned, its live links are tombstoned with one new batch id,
 // its field values are hard-deleted into an encrypted snapshot, and dismissals
 // naming it are removed. The snapshot exists iff the delete committed.
-func DeleteEntity(db *gorm.DB, userID uint, entityID string, now time.Time) error {
-	return deleteEntity(db, userID, entityID, now, "")
+//
+// An optional If-Match value (the REST DELETE header) is re-checked as the
+// transaction's first statement against the row's freshly read revision
+// (issue #4073, ADR 0018 §5). Callers without a precondition omit it.
+func DeleteEntity(db *gorm.DB, userID uint, entityID string, now time.Time, ifMatch ...string) error {
+	return deleteEntity(db, userID, entityID, now, "", ifMatch...)
 }
 
 // deleteEntity is DeleteEntity with the optional merge-survivor id recorded in
 // the snapshot, so a later restore can say the links stayed with the survivor.
-func deleteEntity(db *gorm.DB, userID uint, entityID string, now time.Time, mergedInto string) error {
+func deleteEntity(db *gorm.DB, userID uint, entityID string, now time.Time, mergedInto string, ifMatch ...string) error {
 	return db.Transaction(func(tx *gorm.DB) error {
+		if err := CheckDeletePrecondition(tx, firstIfMatch(ifMatch), "Organisation, place or pet", "entities", entityID, userID); err != nil {
+			return err
+		}
 		var entity models.Entity
 		if err := tx.Where("id = ? AND user_id = ?", entityID, userID).First(&entity).Error; err != nil {
 			return err

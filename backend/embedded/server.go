@@ -146,6 +146,9 @@ func Start(ctx context.Context, cfg *config.Config, opts Options) (*Server, erro
 	// Issue #2298: the owner's calendar day (reminder zone, ADR 0015) decides
 	// whether a primary entity link is current when it is projected into a Card.
 	models.InstallEntityProjectionClock(services.Now, cfg.GetReminderLocation())
+	// Issue #4074: share-grant reconfirmation markers have no request context,
+	// so the model hook reads the services-layer clock.
+	models.InstallShareGrantClock(services.Now)
 
 	// Issue #954 / #951: advisory boot warnings (advisory, never fatal).
 	for _, warning := range bootWarnings(cfg) {
