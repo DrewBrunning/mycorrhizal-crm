@@ -1094,7 +1094,8 @@
     "cancel": "Cancel",
     "save": "Save",
     "required": "Note content is required",
-    "saveError": "Failed to save note"
+    "saveError": "Failed to save note",
+    "photosSaveFailed": "The note was saved, but some photos could not be uploaded. Try saving again."
   },
   "shareTarget": {
     "missing": "This shared text is no longer available. Share it again to start a new note.",
@@ -1125,7 +1126,8 @@
     "existingLoadFailed": "Failed to load activities",
     "existingSaveFailed": "Failed to add to the selected activities",
     "existingPartialFailure": "Could not be updated: {{names}}",
-    "preselectedLoadFailed": "Couldn't load the selected contact."
+    "preselectedLoadFailed": "Couldn't load the selected contact.",
+    "photosSaveFailed": "The activity was saved, but some photos could not be uploaded. Try saving again."
   },
   "activities": {
     "title": "Activities",

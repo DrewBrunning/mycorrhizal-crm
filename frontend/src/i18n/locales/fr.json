@@ -1125,7 +1125,8 @@
     "cancel": "Annuler",
     "save": "Enregistrer",
     "required": "Le contenu est requis",
-    "saveError": "Échec de l'enregistrement de la note"
+    "saveError": "Échec de l'enregistrement de la note",
+    "photosSaveFailed": "La note a été enregistrée, mais certaines photos n'ont pas pu être téléversées. Réessayez."
   },
   "shareTarget": {
     "missing": "Le texte partagé n'est plus disponible. Partagez-le à nouveau pour commencer une nouvelle note.",
@@ -1156,7 +1157,8 @@
     "existingLoadFailed": "Échec du chargement des activités",
     "existingSaveFailed": "Échec de l'ajout aux activités sélectionnées",
     "existingPartialFailure": "Mise à jour impossible : {{names}}",
-    "preselectedLoadFailed": "Impossible de charger le contact sélectionné."
+    "preselectedLoadFailed": "Impossible de charger le contact sélectionné.",
+    "photosSaveFailed": "L'activité a été enregistrée, mais certaines photos n'ont pas pu être téléversées. Réessayez."
   },
   "activities": {
     "title": "Activités",
