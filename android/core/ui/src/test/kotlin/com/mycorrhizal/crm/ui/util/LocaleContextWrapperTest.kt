@@ -1,6 +1,7 @@
 package com.mycorrhizal.crm.ui.util
 
 import android.content.Context
+import android.content.res.Configuration
 import androidx.test.core.app.ApplicationProvider
 import com.mycorrhizal.crm.model.util.DateFormat
 import java.util.Locale
@@ -56,5 +57,39 @@ class LocaleContextWrapperTest {
     fun `with no app language the context is left as it is`() {
         assertEquals(context, LocaleContextWrapper.wrap(context, ""))
         assertEquals(Locale.US, Locale.getDefault())
+    }
+
+    @Test
+    @Config(qualifiers = "en-rDE")
+    fun `only the language changes, the device region is kept`() {
+        LocaleContextWrapper.wrap(context, "de")
+
+        assertEquals("de-DE", Locale.getDefault().toLanguageTag())
+        assertEquals("1,5 GB", formatFileSize(1_610_612_736L))
+    }
+
+    @Test
+    fun `a region unlike the language's own still formats the chosen language's way`() {
+        LocaleContextWrapper.wrap(context, "de")
+
+        assertEquals("US", Locale.getDefault().country)
+        assertEquals("1,5 GB", formatFileSize(1_610_612_736L))
+    }
+
+    @Test
+    fun `regional preferences of the device are kept, its digits are not`() {
+        val config = Configuration(context.resources.configuration)
+        config.setLocale(Locale.forLanguageTag("en-GB-u-fw-sun-nu-arab"))
+
+        LocaleContextWrapper.wrap(context.createConfigurationContext(config), "fr")
+
+        assertEquals("fr-GB-u-fw-sun", Locale.getDefault().toLanguageTag())
+    }
+
+    @Test
+    fun `a region in the chosen tag wins over the device's`() {
+        LocaleContextWrapper.wrap(context, "de-AT")
+
+        assertEquals("de-AT", Locale.getDefault().toLanguageTag())
     }
 }
