@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Test
@@ -81,5 +82,44 @@ class EncryptedDeviceGrantTokenStorageTest {
         storage.save("p1", "grant-two", 2L)
 
         assertNull(storage.loadServerUrl("p1"))
+    }
+
+    @Test
+    fun `owner and enrolled server url do not overwrite each other`() = runTest {
+        storage.save("p1", "grant-token", 1L)
+        storage.saveOwnerUserId("p1", 7)
+        storage.saveServerUrl("p1", "https://crm.example.com")
+
+        assertEquals(7, storage.loadOwnerUserId("p1"))
+        assertEquals("https://crm.example.com", storage.loadServerUrl("p1"))
+
+        storage.save("p2", "grant-two", 2L)
+        storage.saveServerUrl("p2", "https://two.example.com")
+        storage.saveOwnerUserId("p2", 8)
+
+        assertEquals("https://two.example.com", storage.loadServerUrl("p2"))
+        assertEquals(8, storage.loadOwnerUserId("p2"))
+    }
+
+    @Test
+    fun `saving a new grant clears only its server binding, not the owner`() = runTest {
+        storage.save("p1", "grant-one", 1L)
+        storage.saveOwnerUserId("p1", 7)
+        storage.saveServerUrl("p1", "https://crm.example.com")
+
+        storage.save("p1", "grant-two", 2L)
+
+        assertNull(storage.loadServerUrl("p1"))
+        assertEquals(7, storage.loadOwnerUserId("p1"))
+    }
+
+    @Test
+    fun `a string in the owner slot reads as no owner and is removed`() = runTest {
+        val prefs = ApplicationProvider.getApplicationContext<Context>()
+            .getSharedPreferences("device-grant-test", Context.MODE_PRIVATE)
+        prefs.edit().putString("device_grant_owner:p1", "https://crm.example.com").commit()
+
+        assertNull(storage.loadOwnerUserId("p1"))
+        assertFalse(prefs.contains("device_grant_owner:p1"))
     }
 }

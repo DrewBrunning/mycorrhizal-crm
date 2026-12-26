@@ -75,10 +75,14 @@ class EncryptedDeviceGrantTokenStorage internal constructor(private val prefs: S
             it != 0L
         } // # pragma: no cover — needs a real Android Keystore
 
-    override suspend fun loadOwnerUserId(profileId: String): Int? =
-        prefs.getInt(ownerKey(profileId), 0).takeIf {
-            it != 0
-        } // # pragma: no cover — needs a real Android Keystore
+    override suspend fun loadOwnerUserId(profileId: String): Int? = try {
+        prefs.getInt(ownerKey(profileId), 0).takeIf { it != 0 }
+    } catch (_: ClassCastException) {
+        // Issue #4168: development builds could leave the server URL (a string) in this slot.
+        // Drop it, so the next sign-in records the owner again.
+        prefs.edit { remove(ownerKey(profileId)) }
+        null
+    }
 
     override suspend fun saveOwnerUserId(profileId: String, userId: Int) { // # pragma: no cover — needs a real Android Keystore
         prefs.edit { putInt(ownerKey(profileId), userId) } // # pragma: no cover
@@ -116,7 +120,7 @@ class EncryptedDeviceGrantTokenStorage internal constructor(private val prefs: S
     private fun tokenKey(profileId: String): String = "$KEY_GRANT_PREFIX$profileId"
     private fun idKey(profileId: String): String = "$KEY_GRANT_ID_PREFIX$profileId"
     private fun ownerKey(profileId: String): String = "$KEY_GRANT_OWNER_PREFIX$profileId"
-    private fun serverKey(profileId: String): String = "$KEY_GRANT_OWNER_PREFIX$profileId"
+    private fun serverKey(profileId: String): String = "$KEY_GRANT_SERVER_PREFIX$profileId"
 
     companion object {
         private const val FILE_NAME = "secure_device_grant"
@@ -125,6 +129,7 @@ class EncryptedDeviceGrantTokenStorage internal constructor(private val prefs: S
         private const val KEY_GRANT_PREFIX = "device_grant:"
         private const val KEY_GRANT_ID_PREFIX = "device_grant_id:"
         private const val KEY_GRANT_OWNER_PREFIX = "device_grant_owner:"
+        private const val KEY_GRANT_SERVER_PREFIX = "device_grant_server:"
 
         /**
          * The production envelope: AES-256-GCM values behind an Android

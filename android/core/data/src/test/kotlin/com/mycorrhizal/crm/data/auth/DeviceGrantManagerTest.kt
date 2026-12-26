@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -37,6 +38,14 @@ class DeviceGrantManagerTest {
     ) {
         val manager = DeviceGrantManager(api, storage, settings, sessionManager)
 
+        fun profileAt(url: String) {
+            coEvery { sessionManager.activeProfile() } returns ServerProfile(
+                id = "profile-1",
+                kind = ServerProfileKind.Remote(url),
+                label = "server"
+            )
+        }
+
         init {
             coEvery { sessionManager.activeProfile() } returns profileId?.let {
                 ServerProfile(
@@ -47,6 +56,9 @@ class DeviceGrantManagerTest {
             }
             // ADR 0028 Decision 1: per-profile grants target the active profile.
             coEvery { sessionManager.activeProfileId() } returns profileId
+            // Default: a grant with no recorded server (stored by a released version).
+            coEvery { storage.loadServerUrl(any()) } returns null
+            coEvery { storage.saveServerUrl(any(), any()) } returns Unit
             every { sessionManager.sessionGeneration() } returns 0L
             every { sessionManager.observeSession() } returns
                 MutableStateFlow(SessionState(userId = sessionUserId))
@@ -523,5 +535,114 @@ class DeviceGrantManagerTest {
 
         assertTrue(result.isSuccess)
         coVerify(exactly = 1) { h.api.createDeviceGrant("Pixel", "hunter22", "123456") }
+    }
+
+    @Test
+    fun `a refresh does not send a grant enrolled on a different server`() = runTest {
+        val h = Harness()
+        coEvery { h.storage.loadToken("profile-1") } returns "grant-token"
+        coEvery { h.storage.loadServerUrl("profile-1") } returns "https://old.example.com"
+        coEvery { h.api.exchangeDeviceSession(any()) } returns Result.success("fresh-jwt")
+        coEvery { h.sessionManager.setTokenIfCurrent(any(), any()) } returns true
+
+        val refreshed = h.manager.refreshSessionFromStoredGrant()
+
+        assertFalse(refreshed)
+        coVerify(exactly = 0) { h.api.exchangeDeviceSession(any()) }
+        coVerify(exactly = 0) { h.sessionManager.setTokenIfCurrent(any(), any()) }
+        coVerify(exactly = 0) { h.storage.clear(any()) }
+    }
+
+    @Test
+    fun `a grant enrolled on the same server is refreshed, ignoring a trailing slash`() = runTest {
+        val h = Harness()
+        h.profileAt("https://crm.example.com/")
+        coEvery { h.storage.loadToken("profile-1") } returns "grant-token"
+        coEvery { h.storage.loadServerUrl("profile-1") } returns "https://crm.example.com"
+        coEvery { h.api.exchangeDeviceSession("grant-token") } returns Result.success("fresh-jwt")
+        coEvery { h.sessionManager.setTokenIfCurrent("fresh-jwt", 0L) } returns true
+
+        assertTrue(h.manager.hasStoredGrantFor("https://crm.example.com"))
+        assertEquals("grant-token", h.manager.storedGrantToken())
+        assertTrue(h.manager.refreshSessionFromStoredGrant())
+        coVerify { h.sessionManager.setTokenIfCurrent("fresh-jwt", 0L) }
+        coVerify(exactly = 0) { h.storage.saveServerUrl(any(), any()) }
+    }
+
+    @Test
+    fun `a grant for another server is not offered for biometric sign-in`() = runTest {
+        val h = Harness()
+        coEvery { h.storage.loadToken("profile-1") } returns "grant-token"
+        coEvery { h.storage.loadServerUrl("profile-1") } returns "https://old.example.com"
+
+        assertFalse(h.manager.hasStoredGrantFor("https://crm.example.com"))
+        assertNull(h.manager.storedGrantToken())
+        assertFalse(h.manager.isEnrolled())
+        coVerify(exactly = 0) { h.storage.clear(any()) }
+    }
+
+    @Test
+    fun `a grant with no recorded server is bound after a successful refresh`() = runTest {
+        val h = Harness()
+        h.profileAt("https://crm.example.com/")
+        coEvery { h.storage.loadToken("profile-1") } returns "grant-token"
+        coEvery { h.api.exchangeDeviceSession("grant-token") } returns Result.success("fresh-jwt")
+        coEvery { h.sessionManager.setTokenIfCurrent("fresh-jwt", 0L) } returns true
+
+        assertTrue(h.manager.refreshSessionFromStoredGrant())
+
+        coVerify(exactly = 1) {
+            h.storage.saveServerUrl("profile-1", "https://crm.example.com")
+        }
+    }
+
+    @Test
+    fun `a grant with no recorded server stays unbound after a failed refresh`() = runTest {
+        val h = Harness()
+        coEvery { h.storage.loadToken("profile-1") } returns "grant-token"
+        coEvery { h.api.exchangeDeviceSession(any()) } returns Result.failure(Exception("offline"))
+
+        assertFalse(h.manager.refreshSessionFromStoredGrant())
+
+        coVerify(exactly = 0) { h.storage.saveServerUrl(any(), any()) }
+    }
+
+    @Test
+    fun `removing a grant of another server clears it without a revoke request`() = runTest {
+        for (grantId in listOf(7L, null)) {
+            val h = Harness()
+            coEvery { h.storage.loadGrantId("profile-1") } returns grantId
+            coEvery { h.storage.loadServerUrl("profile-1") } returns "https://old.example.com"
+            coEvery { h.api.revokeDeviceGrant(any()) } returns Result.success(Unit)
+            coEvery { h.api.revokeAllDeviceGrants() } returns Result.success(
+                com.mycorrhizal.crm.model.network.RevokeAllDeviceGrantsResponse(1)
+            )
+            coEvery { h.storage.clear("profile-1") } returns Unit
+            coEvery { h.settings.setBiometricEnrollmentStatus(any()) } returns Unit
+
+            assertTrue(h.manager.removeEnrollment().isSuccess)
+
+            coVerify(exactly = 0) { h.api.revokeDeviceGrant(any()) }
+            coVerify(exactly = 0) { h.api.revokeAllDeviceGrants() }
+            coVerify { h.storage.clear("profile-1") }
+            coVerify {
+                h.settings.setBiometricEnrollmentStatus(BiometricEnrollmentStatus.OPTED_OUT)
+            }
+        }
+    }
+
+    @Test
+    fun `a local profile is never offered a stored grant`() = runTest {
+        val h = Harness()
+        coEvery { h.sessionManager.activeProfile() } returns ServerProfile(
+            id = "profile-1",
+            kind = ServerProfileKind.Local,
+            label = "On this device"
+        )
+        coEvery { h.storage.loadToken("profile-1") } returns "grant-token"
+
+        assertNull(h.manager.storedGrantToken())
+        assertFalse(h.manager.refreshSessionFromStoredGrant())
+        coVerify(exactly = 0) { h.api.exchangeDeviceSession(any()) }
     }
 }
