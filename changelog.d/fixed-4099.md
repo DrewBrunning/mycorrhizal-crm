@@ -1,0 +1,1 @@
+- **Large contact attachments upload successfully** ([#4099](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4099)): files up to 25 MB now reach the attachment handler instead of being rejected at 10 MB; oversized files still report the correct limit.
