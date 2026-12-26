@@ -25,7 +25,12 @@ import {
   replaceEntityFieldValues,
   restoreEntity,
 } from './api/entities';
-import { type FieldDefinition, type FieldValue, getFieldDefinitions } from './api/fieldDefinitions';
+import {
+  type FieldDefinition,
+  type FieldValue,
+  type FieldValueInput,
+  getFieldDefinitions,
+} from './api/fieldDefinitions';
 import { getTrashedEntities, type TrashedEntity } from './api/trash';
 import CustomFieldGroups from './components/CustomFieldGroups';
 import EntityDeleteDialog from './components/EntityDeleteDialog';
@@ -35,7 +40,7 @@ import LoadError from './components/LoadError';
 import PageHeader from './components/PageHeader';
 import { useSnackbar } from './context/SnackbarContext';
 import { useDocumentTitle } from './hooks/useDocumentTitle';
-import { fieldValueInputsWith } from './utils/contactDetailPayloads';
+import { useSerializedFieldValueSave } from './hooks/useSerializedFieldValueSave';
 import { coreToForm } from './utils/entityCore';
 import { ENTITY_KIND_KEYS, ENTITY_SENSITIVITY_KEYS, roleKey } from './utils/entityLabels';
 import { formatLinkPeriod } from './utils/entityPeriod';
@@ -95,6 +100,16 @@ export default function EntityDetailPage() {
 
   useDocumentTitle(entity?.name ?? t('entities.title'));
 
+  const replaceFieldValues = useCallback(
+    (targetId: string, inputs: FieldValueInput[]) => replaceEntityFieldValues(targetId, inputs),
+    [],
+  );
+  const { saveValue: saveSerializedFieldValue, syncValues } = useSerializedFieldValueSave(
+    id,
+    replaceFieldValues,
+    setValues,
+  );
+
   const load = useCallback(async () => {
     setLoading(true);
     setError('');
@@ -113,7 +128,12 @@ export default function EntityDetailPage() {
       setPeopleLoaded(people.status === 'fulfilled');
       setContacts(people.status === 'fulfilled' ? people.value : []);
       setDefinitions(defs.status === 'fulfilled' ? defs.value.field_definitions || [] : []);
-      setValues(vals.status === 'fulfilled' ? vals.value : []);
+      if (vals.status === 'fulfilled') {
+        syncValues(vals.value, id);
+        setValues(vals.value);
+      } else {
+        setValues([]);
+      }
     } catch (err) {
       setEntity(null);
       if (err instanceof ApiError && err.status === 404) {
@@ -131,7 +151,7 @@ export default function EntityDetailPage() {
     } finally {
       setLoading(false);
     }
-  }, [id, t]);
+  }, [id, t, syncValues]);
 
   useEffect(() => {
     void load();
@@ -148,12 +168,7 @@ export default function EntityDetailPage() {
 
   const saveFieldValue = async (definitionId: string, value: unknown) => {
     try {
-      setValues(
-        await replaceEntityFieldValues(
-          id,
-          fieldValueInputsWith(valuesByDefinition, definitionId, value),
-        ),
-      );
+      await saveSerializedFieldValue(definitionId, value);
       showSuccess(t('entities.detail.customFieldsSaved'));
     } catch (err) {
       showError(getErrorMessage(err));
@@ -441,9 +456,12 @@ export default function EntityDetailPage() {
           onClose={() => setMerging(false)}
           onMerged={(result, loser) => {
             setMerging(false);
-            void navigate(`/entities/${result.survivor.id}`, {
-              state: { mergedLoser: { id: loser.id, name: loser.name } },
-            });
+            void (async () => {
+              await navigate(`/entities/${result.survivor.id}`, {
+                state: { mergedLoser: { id: loser.id, name: loser.name } },
+              });
+              if (result.survivor.id === id) await load();
+            })();
           }}
         />
       )}
