@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.mycorrhizal.crm.data.local.AppDatabase
+import com.mycorrhizal.crm.data.local.CacheSessionGuard
 import com.mycorrhizal.crm.data.local.CachedCircle
 import com.mycorrhizal.crm.data.local.CachedCircleMember
 import com.mycorrhizal.crm.model.network.Circle
@@ -49,7 +50,8 @@ class CircleRepositoryImplTest {
         repository = CircleRepositoryImpl(
             apiClient,
             db.cachedCircleDao(),
-            db.cachedCircleMemberDao()
+            db.cachedCircleMemberDao(),
+            CacheSessionGuard()
         )
     }
 
@@ -269,7 +271,12 @@ class CircleRepositoryImplTest {
         db.cachedCircleDao().upsert(CachedCircle(id = "c1", name = "Friends", color = "teal"))
         val failingDao = spyk(db.cachedCircleDao())
         coEvery { failingDao.upsertAll(any()) } throws IllegalStateException("disk full")
-        val repo = CircleRepositoryImpl(apiClient, failingDao, db.cachedCircleMemberDao())
+        val repo = CircleRepositoryImpl(
+            apiClient,
+            failingDao,
+            db.cachedCircleMemberDao(),
+            CacheSessionGuard()
+        )
         coEvery { apiClient.listCircles(any(), any(), any()) } returns Result.success(
             CirclesPage(circles = listOf(Circle(id = "c2", name = "Family")))
         )

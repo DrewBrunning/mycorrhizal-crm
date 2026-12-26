@@ -1,5 +1,6 @@
 package com.mycorrhizal.crm.data.repository
 
+import com.mycorrhizal.crm.data.local.CacheSessionGuard
 import com.mycorrhizal.crm.data.local.CachedCadencePolicy
 import com.mycorrhizal.crm.data.local.CachedCadencePolicyDao
 import com.mycorrhizal.crm.domain.repository.CadencePolicyRepository
@@ -16,16 +17,20 @@ import javax.inject.Inject
  */
 class CadencePolicyRepositoryImpl @Inject constructor(
     private val apiClient: ApiClient,
-    private val dao: CachedCadencePolicyDao
+    private val dao: CachedCadencePolicyDao,
+    private val guard: CacheSessionGuard
 ) : CadencePolicyRepository {
     override suspend fun listForContact(entityId: String): Result<List<CadencePolicy>> {
+        val epoch = guard.epoch()
         val result = apiClient.listCadencePolicies(entityId = entityId)
         val page = result.getOrNull()
         if (page != null) {
-            dao.deleteForContact(entityId)
-            dao.upsertAll(
-                page.cadencePolicies.filterNot { it.deleted }.map { it.toCached(entityId) }
-            )
+            guard.writeIfCurrent(epoch) {
+                dao.deleteForContact(entityId)
+                dao.upsertAll(
+                    page.cadencePolicies.filterNot { it.deleted }.map { it.toCached(entityId) }
+                )
+            }
         }
         return result.map { it.cadencePolicies }
     }
@@ -33,20 +38,35 @@ class CadencePolicyRepositoryImpl @Inject constructor(
     override suspend fun get(id: String): Result<CadencePolicy> = apiClient.getCadencePolicy(id)
 
     override suspend fun create(input: CadencePolicyInput): Result<CadencePolicy> {
+        val epoch = guard.epoch()
         val result = apiClient.createCadencePolicy(input)
-        result.getOrNull()?.let { dao.upsert(it.toCached(input.entityId)) }
+        result.getOrNull()?.let {
+            guard.writeIfCurrent(epoch) {
+                dao.upsert(
+            it.toCached(input.entityId)
+        )
+            }
+        }
         return result
     }
 
     override suspend fun update(id: String, input: CadencePolicyInput): Result<CadencePolicy> {
+        val epoch = guard.epoch()
         val result = apiClient.updateCadencePolicy(id, input)
-        result.getOrNull()?.let { dao.upsert(it.toCached(input.entityId)) }
+        result.getOrNull()?.let {
+            guard.writeIfCurrent(epoch) {
+                dao.upsert(
+            it.toCached(input.entityId)
+        )
+            }
+        }
         return result
     }
 
     override suspend fun delete(id: String): Result<Unit> {
+        val epoch = guard.epoch()
         val result = apiClient.deleteCadencePolicy(id)
-        if (result.isSuccess) dao.deleteById(id)
+        if (result.isSuccess) guard.writeIfCurrent(epoch) { dao.deleteById(id) }
         return result
     }
 

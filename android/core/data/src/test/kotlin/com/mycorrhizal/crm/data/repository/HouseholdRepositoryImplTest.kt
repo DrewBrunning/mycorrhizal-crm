@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.mycorrhizal.crm.data.local.AppDatabase
+import com.mycorrhizal.crm.data.local.CacheSessionGuard
 import com.mycorrhizal.crm.model.network.AcceptHouseholdSuggestionInput
 import com.mycorrhizal.crm.model.network.Address
 import com.mycorrhizal.crm.model.network.AddressHouseholdSuggestion
@@ -57,7 +58,8 @@ class HouseholdRepositoryImplTest {
         repository = HouseholdRepositoryImpl(
             apiClient,
             db.cachedHouseholdDao(),
-            db.cachedHouseholdMemberDao()
+            db.cachedHouseholdMemberDao(),
+            CacheSessionGuard()
         )
     }
 
