@@ -43,6 +43,12 @@ describe('formatUserAgent', () => {
       'Mozilla/5.0 (iPad; CPU OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) EdgiOS/120.0.2210.126 Version/17.0 Mobile/15E148 Safari/604.1',
       'Edge 120 on iPad',
     ],
+    // The Android app's own agent (issue #4025).
+    ['Mycorrhizal/1.10.0 (Android 16)', 'Mycorrhizal 1.10 on Android'],
+    ['Mycorrhizal/2.0.0-rc.1 (Android)', 'Mycorrhizal 2.0 on Android'],
+    ['Mycorrhizal/2 (Android 14)', 'Mycorrhizal 2 on Android'],
+    ['Mycorrhizal/dev (Android 14)', 'Mycorrhizal on Android'],
+    ['Safari/604.1', 'Safari'],
     ['Some Completely Unknown Agent/1.0', ''],
     ['', ''],
   ])('userAgent %s -> %s', (ua, expected) => {

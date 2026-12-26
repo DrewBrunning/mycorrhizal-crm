@@ -1,12 +1,15 @@
 package com.mycorrhizal.crm.network
 
+import okhttp3.OkHttp
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
@@ -123,5 +126,95 @@ class ClientVersionInterceptorTest {
 
         val recorded = server.takeRequest()
         assertEquals("0.6.10", recorded.getHeader(ClientVersionInterceptor.CLIENT_VERSION_HEADER))
+    }
+
+    // Issue #4025: without its own User-Agent every session is "okhttp/x" and
+    // the Active sessions lists show "Unknown device".
+
+    private fun userAgentSent(
+        version: String?,
+        release: String? = "16",
+        configure: Request.Builder.() -> Unit = {}
+    ): String? {
+        val client = OkHttpClient.Builder()
+            .addInterceptor(
+                ClientVersionInterceptor(
+                    versionProvider = ClientVersionProvider { version },
+                    baseUrlProvider = BaseUrlProvider { server.url("/").toString().trimEnd('/') },
+                    androidRelease = { release }
+                )
+            )
+            .build()
+        server.enqueue(MockResponse().setResponseCode(200))
+
+        client.newCall(Request.Builder().url(server.url("/test")).apply(configure).build())
+            .execute()
+
+        return server.takeRequest().getHeader("User-Agent")
+    }
+
+    @Test
+    fun `sends the app name, app version and Android version as the User-Agent`() {
+        assertEquals("Mycorrhizal/1.10.0 (Android 16)", userAgentSent("1.10.0"))
+    }
+
+    @Test
+    fun `names the platform when the Android version is unavailable`() {
+        assertEquals("Mycorrhizal/1.10.0 (Android)", userAgentSent("1.10.0", release = null))
+        assertEquals("Mycorrhizal/1.10.0 (Android)", userAgentSent("1.10.0", release = " "))
+    }
+
+    @Test
+    fun `drops characters a header cannot carry rather than failing the request`() {
+        assertEquals(
+            "Mycorrhizal/1.10.0 (Android 16)",
+            userAgentSent("1.10.0", release = "16\u00e9\n")
+        )
+    }
+
+    @Test
+    fun `leaves a caller's own User-Agent alone`() {
+        assertEquals("custom/1", userAgentSent("1.10.0") { header("User-Agent", "custom/1") })
+    }
+
+    @Test
+    fun `does not identify the app when no version is available`() {
+        assertEquals("okhttp/${OkHttp.VERSION}", userAgentSent(null))
+    }
+
+    @Test
+    fun `does not identify the app to a different host`() {
+        val client = OkHttpClient.Builder()
+            .addInterceptor(
+                ClientVersionInterceptor(
+                    versionProvider = ClientVersionProvider { "1.10.0" },
+                    baseUrlProvider = BaseUrlProvider { "https://configured.example.com" },
+                    androidRelease = { "16" }
+                )
+            )
+            .build()
+        server.enqueue(MockResponse().setResponseCode(200))
+
+        client.newCall(Request.Builder().url(server.url("/x")).build()).execute()
+
+        assertEquals("okhttp/${OkHttp.VERSION}", server.takeRequest().getHeader("User-Agent"))
+    }
+
+    @Test
+    fun `NetworkFactory sends the User-Agent on a device-grant exchange`() {
+        val client = NetworkFactory.okHttpClient(
+            tokenProvider = TokenProvider { null },
+            baseUrlProvider = BaseUrlProvider { server.url("/").toString().trimEnd('/') },
+            clientVersionProvider = ClientVersionProvider { "1.10.0" }
+        )
+        server.enqueue(MockResponse().setResponseCode(200))
+
+        client.newCall(
+            Request.Builder().url(server.url("/api/v1/auth/device-grant/exchange"))
+                .post("{}".toRequestBody()).build()
+        ).execute()
+
+        val userAgent = server.takeRequest().getHeader("User-Agent").orEmpty()
+        assertTrue(userAgent, userAgent.startsWith("Mycorrhizal/1.10.0 (Android"))
     }
 }

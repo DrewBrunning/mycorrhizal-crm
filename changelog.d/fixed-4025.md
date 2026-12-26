@@ -1,0 +1,1 @@
+- **Android app sign-ins are no longer listed as "Unknown device"** ([#4025](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4025)): Active sessions now shows them as, for example, "Mycorrhizal 1.10 on Android". Sessions that already exist keep their old name until you sign in again.
