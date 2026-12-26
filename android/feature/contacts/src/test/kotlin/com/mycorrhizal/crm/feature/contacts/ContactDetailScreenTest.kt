@@ -69,6 +69,7 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
+import com.mycorrhizal.crm.domain.compat.ServerCapabilitiesInfo
 import com.mycorrhizal.crm.model.AppVersion
 import com.mycorrhizal.crm.model.network.Activity
 import com.mycorrhizal.crm.model.network.Anniversary
@@ -101,6 +102,7 @@ import com.mycorrhizal.crm.model.network.Pronouns
 import com.mycorrhizal.crm.model.network.Reminder
 import com.mycorrhizal.crm.model.network.Resource
 import com.mycorrhizal.crm.model.network.SpeakToAs
+import com.mycorrhizal.crm.ui.LocalServerCapabilities
 import com.mycorrhizal.crm.ui.LocalServerVersion
 import com.mycorrhizal.crm.ui.icons.MdiLinkIcons
 import com.mycorrhizal.crm.ui.theme.MycorrhizalTheme
@@ -2632,7 +2634,11 @@ class ContactDetailScreenTest {
 
     // --- T90 / issue #831: Mark as Me / Unmark as Me in the action menu (web parity) ---
 
-    private fun meViewModel(selfUid: String?): ContactDetailViewModel {
+    private fun meViewModel(
+        selfUid: String?,
+        serverVersion: AppVersion? = null,
+        capabilities: ServerCapabilitiesInfo = ServerCapabilitiesInfo.Unknown
+    ): ContactDetailViewModel {
         val contact = ContactRecordResponse(
             id = 5,
             uid = "uid-5",
@@ -2644,11 +2650,74 @@ class ContactDetailScreenTest {
         )
         every { viewModel.events } returns MutableStateFlow<ContactDetailEvent?>(null)
         composeTestRule.setContent {
-            MycorrhizalTheme {
-                ContactDetailScreen(onBack = {}, onShareContact = {}, viewModel = viewModel)
+            CompositionLocalProvider(
+                LocalServerVersion provides serverVersion,
+                LocalServerCapabilities provides capabilities
+            ) {
+                MycorrhizalTheme {
+                    ContactDetailScreen(onBack = {}, onShareContact = {}, viewModel = viewModel)
+                }
             }
         }
         return viewModel
+    }
+
+    private fun openContactActions() {
+        composeTestRule.onNodeWithContentDescription("Contact actions").performClick()
+    }
+
+    // #4027: up to v1.9.2 the next profile read marks a new contact after an unmark.
+    @Test
+    fun `below v1_10_0 the marked contact offers no unmark`() {
+        meViewModel(selfUid = "uid-5", serverVersion = AppVersion(1, 9, 2))
+
+        openContactActions()
+
+        composeTestRule.onNodeWithText("Delete contact").assertExists()
+        composeTestRule.onNodeWithText("This isn't me").assertDoesNotExist()
+        composeTestRule.onNodeWithText("This is me").assertDoesNotExist()
+    }
+
+    @Test
+    fun `below v1_10_0 another contact can still be marked as me`() {
+        meViewModel(selfUid = "uid-other", serverVersion = AppVersion(1, 9, 2))
+
+        openContactActions()
+
+        composeTestRule.onNodeWithText("This is me").assertExists()
+    }
+
+    @Test
+    fun `from v1_10_0 the marked contact offers unmark`() {
+        meViewModel(selfUid = "uid-5", serverVersion = AppVersion(1, 10, 0))
+
+        openContactActions()
+
+        composeTestRule.onNodeWithText("This isn't me").assertExists()
+    }
+
+    @Test
+    fun `the on-device server offers unmark whatever its version`() {
+        meViewModel(
+            selfUid = "uid-5",
+            serverVersion = AppVersion(1, 9, 2),
+            capabilities = ServerCapabilitiesInfo(
+                deployment = ServerCapabilitiesInfo.DEPLOYMENT_EMBEDDED
+            )
+        )
+
+        openContactActions()
+
+        composeTestRule.onNodeWithText("This isn't me").assertExists()
+    }
+
+    @Test
+    fun `an unknown server version offers unmark`() {
+        meViewModel(selfUid = "uid-5")
+
+        openContactActions()
+
+        composeTestRule.onNodeWithText("This isn't me").assertExists()
     }
 
     // Issue #2206 (web #2192): the item opens a confirmation; only confirm toggles.
