@@ -29,6 +29,7 @@ import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -1140,5 +1141,86 @@ class SettingsViewModelTest {
 
             assertFalse(vm.uiState.value.requireLocalAuth)
             coVerify(exactly = 0) { deviceGrantManager.enroll(any(), any()) }
+        }
+
+    // Issue #4224: the screen resumes right after the permission dialog, while
+    // the new value is still being written.
+    @Test
+    fun `resuming while the call grant is being saved leaves the switch on`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val vm = viewModel()
+            var stored = false
+            coEvery { trackingSettings.callTrackingEnabled() } coAnswers { stored }
+            coEvery { trackingSettings.setCallTrackingEnabled(any()) } coAnswers {
+                delay(100)
+                stored = firstArg()
+            }
+            advanceUntilIdle()
+            vm.setCallTrackingEnabled(true)
+            every { permissionChecker.isGranted(TrackingPermissions.READ_CALL_LOG) } returns true
+            every { permissionChecker.isGranted(TrackingPermissions.READ_PHONE_STATE) } returns true
+
+            vm.onPermissionRequestResult(
+                TrackingPermissionRequest.CALL_TRACKING,
+                permanentlyDenied = false
+            )
+            vm.refreshPermissionState()
+            advanceUntilIdle()
+
+            assertTrue(vm.uiState.value.callTrackingEnabled)
+        }
+
+    // Issue #4224: the screen resumes right after the permission dialog, while
+    // the new value is still being written.
+    @Test
+    fun `resuming while the SMS grant is being saved leaves the switch on`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val vm = viewModel()
+            var stored = false
+            coEvery { trackingSettings.smsTrackingEnabled() } coAnswers { stored }
+            coEvery { trackingSettings.setSmsTrackingEnabled(any()) } coAnswers {
+                delay(100)
+                stored = firstArg()
+            }
+            advanceUntilIdle()
+            vm.setSmsTrackingEnabled(true)
+            every { permissionChecker.isGranted(TrackingPermissions.READ_SMS) } returns true
+            every { permissionChecker.isGranted(TrackingPermissions.RECEIVE_SMS) } returns true
+
+            vm.onPermissionRequestResult(
+                TrackingPermissionRequest.SMS_TRACKING,
+                permanentlyDenied = false
+            )
+            vm.refreshPermissionState()
+            advanceUntilIdle()
+
+            assertTrue(vm.uiState.value.smsTrackingEnabled)
+        }
+
+    // Issue #4224: the screen resumes right after the permission dialog, while
+    // the new value is still being written.
+    @Test
+    fun `resuming while the notification grant is being saved leaves the switch on`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val vm = viewModel(notificationsStored = false, notificationsGranted = false)
+            var stored = false
+            coEvery { trackingSettings.notificationsEnabled() } coAnswers { stored }
+            coEvery { trackingSettings.setNotificationsEnabled(any()) } coAnswers {
+                delay(100)
+                stored = firstArg()
+            }
+            advanceUntilIdle()
+            vm.setNotificationsEnabled(true)
+            every { permissionChecker.isGranted(TrackingPermissions.POST_NOTIFICATIONS) } returns
+                true
+
+            vm.onPermissionRequestResult(
+                TrackingPermissionRequest.NOTIFICATIONS,
+                permanentlyDenied = false
+            )
+            vm.refreshPermissionState()
+            advanceUntilIdle()
+
+            assertTrue(vm.uiState.value.notificationsEnabled)
         }
 }

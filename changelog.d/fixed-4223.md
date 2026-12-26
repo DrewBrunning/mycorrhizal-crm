@@ -1,0 +1,1 @@
+- **Android logs calls again** ([#4223](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4223)): automatic call logging failed every time it read the phone's call history.

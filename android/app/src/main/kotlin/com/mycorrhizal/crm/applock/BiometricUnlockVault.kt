@@ -8,6 +8,7 @@ import android.security.keystore.KeyProperties
 import android.util.Base64
 import androidx.core.content.edit
 import java.security.KeyStore
+import javax.crypto.BadPaddingException
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -46,9 +47,11 @@ internal sealed interface UnlockCipherSpec {
  * biometrics permanently invalidates it and the app re-establishes the token
  * after a fresh unlock.
  */
-internal class BiometricUnlockVault(context: Context) {
+internal class BiometricUnlockVault(
+    context: Context,
+    private val keys: UnlockKeys = AndroidUnlockKeys()
+) {
     private val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-    private val keyStore: KeyStore = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
 
     /** The plaintext the wrapped token is required to decrypt back to. */
     fun expectedPlaintext(): ByteArray = PLAINTEXT
@@ -59,8 +62,10 @@ internal class BiometricUnlockVault(context: Context) {
      * The wrapped blob is `GCM_IV_LENGTH` IV bytes followed by the ciphertext.
      */
     fun prepare(): UnlockCipherSpec { // # pragma: no cover — AndroidKeyStore is unavailable under Robolectric; see BiometricUnlockVaultGuardTest + AppUnlockPrompterGuardTest
-        val key = loadOrCreateKey()
-        return storedWrapped()?.let { wrapped ->
+        val key = keys.getOrCreate()
+        // Issue #4222: releases up to 1.9.2 stored the ciphertext without its IV.
+        // Such a token can never be decrypted, so it is replaced, not tried.
+        return storedWrapped()?.takeIf { it.size == WRAPPED_LENGTH }?.let { wrapped ->
             // # pragma: no cover
             val cipher = Cipher.getInstance(TRANSFORMATION) // # pragma: no cover
             cipher.init(
@@ -95,8 +100,8 @@ internal class BiometricUnlockVault(context: Context) {
         return try {
             when (spec) {
                 is UnlockCipherSpec.Encrypt -> {
-                    val wrapped = cipher.doFinal(PLAINTEXT)
-                    storeWrapped(wrapped)
+                    // Decrypting needs the IV the Keystore generated, so it travels with the token.
+                    storeWrapped(cipher.iv + cipher.doFinal(PLAINTEXT))
                     true
                 }
 
@@ -113,6 +118,11 @@ internal class BiometricUnlockVault(context: Context) {
             )
             clear()
             false
+        } catch (e: BadPaddingException) {
+            // The token does not match the key; drop it so the next unlock writes a new one.
+            android.util.Log.w(TAG, "App-lock token did not decrypt; discarding it", e)
+            prefs.edit { remove(KEY_WRAPPED) }
+            false
         } catch (e: Exception) {
             android.util.Log.w(TAG, "App-lock unlock could not be cryptographically verified", e)
             false
@@ -122,10 +132,51 @@ internal class BiometricUnlockVault(context: Context) {
     /** Wipe the wrapped token + the auth-bound key (a permanently invalidated key can never be used again). */
     fun clear() { // # pragma: no cover — AndroidKeyStore is unavailable under Robolectric
         prefs.edit { remove(KEY_WRAPPED) }
+        keys.delete()
+    }
+
+    private fun storedWrapped(): ByteArray? { // # pragma: no cover
+        val stored = prefs.getString(KEY_WRAPPED, null) ?: return null
+        return Base64.decode(stored, Base64.NO_WRAP)
+    }
+
+    private fun storeWrapped(wrapped: ByteArray) { // # pragma: no cover
+        prefs.edit { putString(KEY_WRAPPED, Base64.encodeToString(wrapped, Base64.NO_WRAP)) }
+    }
+
+    companion object {
+        private const val TAG = "BiometricUnlockVault"
+        private const val PREFS_NAME = "app_lock"
+        private const val KEY_WRAPPED = "wrapped_unlock_token"
+        private const val TRANSFORMATION = "AES/GCM/NoPadding"
+        private const val GCM_TAG_BITS = 128
+        private const val GCM_IV_LENGTH = 12
+        private val PLAINTEXT = "mycorrhizal-unlock-v1".encodeToByteArray()
+        private val WRAPPED_LENGTH = GCM_IV_LENGTH + PLAINTEXT.size + GCM_TAG_BITS / Byte.SIZE_BITS
+    }
+}
+
+/** Where the auth-bound key lives; a seam so JVM tests can run the vault with a software key. */
+internal interface UnlockKeys {
+    fun getOrCreate(): SecretKey
+    fun delete()
+}
+
+/** The production [UnlockKeys]: a user-authentication-required AndroidKeyStore AES key. */
+internal class AndroidUnlockKeys : UnlockKeys { // # pragma: no cover — AndroidKeyStore is unavailable under Robolectric
+    private val keyStore: KeyStore by lazy {
+        KeyStore.getInstance(ANDROID_KEYSTORE).apply {
+            load(
+                null
+            )
+        }
+    }
+
+    override fun delete() { // # pragma: no cover
         keyStore.deleteEntry(KEY_ALIAS)
     }
 
-    private fun loadOrCreateKey(): SecretKey { // # pragma: no cover
+    override fun getOrCreate(): SecretKey { // # pragma: no cover
         (keyStore.getKey(KEY_ALIAS, null) as? SecretKey)?.let { return it }
         val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, ANDROID_KEYSTORE)
         val builder = KeyGenParameterSpec.Builder(
@@ -147,24 +198,8 @@ internal class BiometricUnlockVault(context: Context) {
         return generator.generateKey()
     }
 
-    private fun storedWrapped(): ByteArray? { // # pragma: no cover
-        val stored = prefs.getString(KEY_WRAPPED, null) ?: return null
-        return Base64.decode(stored, Base64.NO_WRAP)
-    }
-
-    private fun storeWrapped(wrapped: ByteArray) { // # pragma: no cover
-        prefs.edit { putString(KEY_WRAPPED, Base64.encodeToString(wrapped, Base64.NO_WRAP)) }
-    }
-
-    companion object {
-        private const val TAG = "BiometricUnlockVault"
-        private const val ANDROID_KEYSTORE = "AndroidKeyStore"
-        private const val KEY_ALIAS = "mycorrhizal_app_lock_key"
-        private const val PREFS_NAME = "app_lock"
-        private const val KEY_WRAPPED = "wrapped_unlock_token"
-        private const val TRANSFORMATION = "AES/GCM/NoPadding"
-        private const val GCM_TAG_BITS = 128
-        private const val GCM_IV_LENGTH = 12
-        private val PLAINTEXT = "mycorrhizal-unlock-v1".encodeToByteArray()
+    private companion object {
+        const val ANDROID_KEYSTORE = "AndroidKeyStore"
+        const val KEY_ALIAS = "mycorrhizal_app_lock_key"
     }
 }
