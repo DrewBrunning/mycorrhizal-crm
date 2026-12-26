@@ -20,6 +20,7 @@ import { useSearchParams } from 'react-router';
 import { getCurrentUser } from '../api/admin';
 import {
   type AccountDeletionCandidate,
+  AccountDeletionRejectedError,
   AccountDeletionRequiresPromotionError,
   AccountDeletionRequiresReauthError,
   deleteOwnAccount,
@@ -63,15 +64,21 @@ export default function DeleteAccountSettings() {
   const [error, setError] = useState(() =>
     returned === 'failed' ? t('settings.deleteAccount.reauthFailed') : '',
   );
+  const passwordRef = useRef<HTMLInputElement>(null);
   const totpInputRef = useRef<HTMLInputElement>(null);
-  const focusTotpRef = useRef(false);
+  // MUI Select's inputRef is a handle whose focus() focuses the combobox.
+  const promoteRef = useRef<HTMLInputElement>(null);
+  const reauthRef = useRef<HTMLButtonElement>(null);
+  const submitRef = useRef<HTMLButtonElement>(null);
+  const focusNextRef = useRef<React.RefObject<HTMLElement | null> | null>(null);
 
-  // The submit button is disabled while busy and stays disabled after the 409,
-  // which drops focus. Moving it to the cleared code field reads out why.
+  // The buttons are disabled while busy, and the submit button can stay
+  // disabled after a refusal, which drops focus. Once the request has settled,
+  // put it on the control to act on next (issues #3989, #4023).
   useEffect(() => {
-    if (busy || !focusTotpRef.current) return;
-    focusTotpRef.current = false;
-    totpInputRef.current?.focus();
+    if (busy || !focusNextRef.current) return;
+    focusNextRef.current.current?.focus();
+    focusNextRef.current = null;
   }, [busy]);
 
   useEffect(() => {
@@ -106,6 +113,7 @@ export default function DeleteAccountSettings() {
       window.location.assign(await startOIDCReauth());
     } catch (err) {
       setError(getErrorMessageOr(err, t('settings.deleteAccount.error')));
+      focusNextRef.current = reauthRef;
       setBusy(false);
     }
   };
@@ -142,14 +150,23 @@ export default function DeleteAccountSettings() {
         if (totpEnabled) {
           setTotpCode('');
           setTotpCodeUsed(true);
-          focusTotpRef.current = true;
         }
+        // With two-factor on, the cleared code field reads out why.
+        focusNextRef.current = totpEnabled ? totpInputRef : promoteRef;
         setError('');
       } else if (err instanceof AccountDeletionRequiresReauthError) {
         setConfirmed(false);
+        focusNextRef.current = reauthRef;
         setError(t('settings.deleteAccount.reauthExpired'));
       } else {
         setError(getErrorMessageOr(err, t('settings.deleteAccount.error')));
+        const field = err instanceof AccountDeletionRejectedError ? err.field : undefined;
+        focusNextRef.current =
+          field === 'current_password'
+            ? passwordRef
+            : field === 'totp_code'
+              ? totpInputRef
+              : submitRef;
       }
     } finally {
       setBusy(false);
@@ -205,6 +222,7 @@ export default function DeleteAccountSettings() {
                   fullWidth
                   size="small"
                   autoFocus
+                  inputRef={passwordRef}
                 />
               )}
               {passwordless && confirmed && (
@@ -219,7 +237,12 @@ export default function DeleteAccountSettings() {
                       provider: providerName,
                     })}
                   </Typography>
-                  <Button variant="outlined" onClick={() => void handleReauth()} disabled={busy}>
+                  <Button
+                    ref={reauthRef}
+                    variant="outlined"
+                    onClick={() => void handleReauth()}
+                    disabled={busy}
+                  >
                     {t('settings.deleteAccount.reauthButton', {
                       provider: providerName,
                     })}
@@ -254,6 +277,7 @@ export default function DeleteAccountSettings() {
                       {t('settings.deleteAccount.promoteUserLabel')}
                     </InputLabel>
                     <Select
+                      inputRef={promoteRef}
                       labelId="promote-user-label"
                       label={t('settings.deleteAccount.promoteUserLabel')}
                       value={promoteUserId}
@@ -278,6 +302,7 @@ export default function DeleteAccountSettings() {
                   {t('common.cancel')}
                 </Button>
                 <Button
+                  ref={submitRef}
                   type="submit"
                   variant="contained"
                   color="error"

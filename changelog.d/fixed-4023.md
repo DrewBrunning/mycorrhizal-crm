@@ -1,0 +1,1 @@
+- **Keyboard focus is kept when account deletion is refused** ([#4023](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4023)): focus now moves to the admin picker, the field to correct, or the button to try again with.
