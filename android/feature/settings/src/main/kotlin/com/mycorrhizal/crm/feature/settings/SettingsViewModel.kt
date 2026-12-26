@@ -29,6 +29,7 @@ import com.mycorrhizal.crm.feature.tracking.TrackingCatchUpScheduler
 import com.mycorrhizal.crm.feature.tracking.TrackingPermissions
 import com.mycorrhizal.crm.model.network.ServerHealth
 import com.mycorrhizal.crm.network.ApiError
+import com.mycorrhizal.crm.network.mayHaveBeenApplied
 import com.mycorrhizal.crm.network.toApiError
 import com.mycorrhizal.crm.ui.R
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -512,11 +513,17 @@ class SettingsViewModel @Inject constructor(
             onSuccess = {
                 _uiState.update { it.copy(isBiometricBusy = false, biometricReauth = null) }
             },
-            onFailure = {
+            onFailure = { error ->
+                // A lost answer says nothing about the password, and may have enrolled.
+                val message = if ((error as? ApiError)?.mayHaveBeenApplied() == true) {
+                    R.string.biometric_enroll_lost
+                } else {
+                    R.string.biometric_reauth_error
+                }
                 _uiState.update {
                     it.copy(
                         isBiometricBusy = false,
-                        biometricReauth = prompt.copy(errorRes = R.string.biometric_reauth_error)
+                        biometricReauth = prompt.copy(errorRes = message)
                     )
                 }
             }

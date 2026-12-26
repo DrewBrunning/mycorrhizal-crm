@@ -1459,4 +1459,27 @@ class SettingsViewModelTest {
             assertFalse(vm.uiState.value.requireLocalAuth)
             coVerify(exactly = 0) { deviceGrantManager.enroll(any(), any()) }
         }
+
+    // Issue #4039: the grant may exist although its token never arrived.
+    @Test
+    fun `a lost answer to enrollment does not blame the password`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            coEvery { localAuthSettings.setRequireLocalAuth(any()) } returns Unit
+            coEvery { authRepository.getTwoFactorStatus() } returns
+                Result.success(TwoFactorStatusResponse(enabled = false))
+            coEvery { deviceGrantManager.enroll(any(), any()) } returns
+                Result.failure(ApiError.Network(java.io.IOException("reset")))
+            val vm = viewModel()
+            advanceUntilIdle()
+            vm.setAppLock(enabled = true, offerBiometricSignIn = true)
+            advanceUntilIdle()
+
+            vm.submitBiometricReauth("password", "")
+            advanceUntilIdle()
+
+            assertEquals(
+                R.string.biometric_enroll_lost,
+                vm.uiState.value.biometricReauth?.errorRes
+            )
+        }
 }

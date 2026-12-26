@@ -7,6 +7,8 @@ import com.mycorrhizal.crm.data.session.SessionManager
 import com.mycorrhizal.crm.domain.repository.BiometricEnrollmentStatus
 import com.mycorrhizal.crm.domain.repository.LocalAuthCapabilities
 import com.mycorrhizal.crm.domain.repository.LocalAuthSettingsRepository
+import com.mycorrhizal.crm.network.ApiError
+import com.mycorrhizal.crm.network.mayHaveBeenApplied
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.channels.Channel
@@ -21,7 +23,9 @@ import kotlinx.coroutines.launch
 data class BiometricEnrollmentUiState(
     val visible: Boolean = false,
     val isBusy: Boolean = false,
-    val error: Boolean = false
+    val error: Boolean = false,
+    /** The failure left open whether the server enrolled this device (issue #4039). */
+    val lostAnswer: Boolean = false
 )
 
 sealed interface BiometricEnrollmentEvent {
@@ -83,14 +87,18 @@ class BiometricEnrollmentViewModel @Inject constructor(
      */
     internal suspend fun performEnroll(label: String) {
         if (_uiState.value.isBusy) return
-        _uiState.value = _uiState.value.copy(isBusy = true, error = false)
+        _uiState.value = _uiState.value.copy(isBusy = true, error = false, lostAnswer = false)
         deviceGrantManager.enroll(label).fold(
             onSuccess = {
                 _uiState.value = _uiState.value.copy(isBusy = false, visible = false)
                 _events.send(BiometricEnrollmentEvent.Done)
             },
             onFailure = {
-                _uiState.value = _uiState.value.copy(isBusy = false, error = true)
+                _uiState.value = _uiState.value.copy(
+                    isBusy = false,
+                    error = true,
+                    lostAnswer = (it as? ApiError)?.mayHaveBeenApplied() == true
+                )
             }
         )
     }

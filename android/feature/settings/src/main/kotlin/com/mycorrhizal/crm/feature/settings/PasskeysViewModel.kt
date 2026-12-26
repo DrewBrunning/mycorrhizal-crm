@@ -12,6 +12,7 @@ import com.mycorrhizal.crm.domain.repository.PasskeyRepository
 import com.mycorrhizal.crm.domain.repository.SecondFactorProof
 import com.mycorrhizal.crm.model.network.WebAuthnCredential
 import com.mycorrhizal.crm.network.ApiError
+import com.mycorrhizal.crm.network.mayHaveBeenApplied
 import com.mycorrhizal.crm.network.toApiError
 import com.mycorrhizal.crm.ui.R
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -245,7 +246,7 @@ class PasskeysViewModel @Inject constructor(
 
     private suspend fun finishAdd(attestationJson: String) {
         val registered = passkeyRepository.finishRegistration(attestationJson).getOrElse { e ->
-            _uiState.update { it.copy(busy = false, error = e.toApiError()) }
+            onFinishFailed(e.toApiError())
             return
         }
         val refreshed = passkeyRepository.listPasskeys().getOrNull()
@@ -258,6 +259,19 @@ class PasskeysViewModel @Inject constructor(
                 messageRes = R.string.settings_passkeys_add_success
             )
         }
+    }
+
+    private fun onFinishFailed(error: ApiError) {
+        if (!error.mayHaveBeenApplied()) {
+            _uiState.update { it.copy(busy = false, error = error) }
+            return
+        }
+        // The passkey may be registered: warn and re-read the list (issue #4039).
+        _uiState.update {
+            val lost = if (it.needsAddProof) LostPasskey.ADDED else LostPasskey.ADDED_FIRST
+            it.copy(busy = false, adding = false, lostAdd = lost)
+        }
+        load()
     }
 
     private fun onAddBeginFailed(error: Throwable, proofSent: Boolean) {
@@ -393,6 +407,10 @@ class PasskeysViewModel @Inject constructor(
         _uiState.update { it.copy(recoveryCodes = null) }
     }
 
+    fun dismissLostAdd() {
+        _uiState.update { it.copy(lostAdd = null) }
+    }
+
     fun onMessageShown() {
         _uiState.update { it.copy(messageRes = null) }
     }
@@ -421,6 +439,9 @@ class PasskeysViewModel @Inject constructor(
     }
 }
 
+/** A registration that got no definite answer; the first factor also mints recovery codes. */
+enum class LostPasskey { ADDED, ADDED_FIRST }
+
 data class PasskeysUiState(
     val loading: Boolean = true,
     /** The ceremony gate (server capability + device support); false hides Add and the passkey-proof route. */
@@ -443,7 +464,9 @@ data class PasskeysUiState(
     /** A one-shot success line, shown then cleared. */
     @StringRes val messageRes: Int? = null,
     val error: ApiError? = null,
-    @StringRes val errorRes: Int? = null
+    @StringRes val errorRes: Int? = null,
+    /** A passkey may have been added although this failed (issue #4039). */
+    val lostAdd: LostPasskey? = null
 ) {
     /** Enrollment is offered only through an open gate and for an account that is not blocked. */
     val canAdd: Boolean get() = available && blockedRes == null && blockedText == null

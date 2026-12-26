@@ -8,6 +8,7 @@ import com.mycorrhizal.crm.model.network.Feed
 import com.mycorrhizal.crm.model.network.FeedCreateResponse
 import com.mycorrhizal.crm.model.network.FeedInput
 import com.mycorrhizal.crm.network.ApiError
+import com.mycorrhizal.crm.network.mayHaveBeenApplied
 import com.mycorrhizal.crm.network.toApiError
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject

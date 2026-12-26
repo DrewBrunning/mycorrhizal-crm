@@ -17,6 +17,7 @@ import com.mycorrhizal.crm.ui.R
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
+import java.io.IOException
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -687,4 +688,69 @@ class TwoFactorViewModelTest {
         assertFalse(vm.uiState.value.proofPrompt)
         assertNull(vm.uiState.value.errorRes)
     }
+
+    // --- Issue #4039: confirm or regenerate without a definite answer.
+
+    private val lost = ApiError.Network(IOException("reset"))
+
+    @Test
+    fun `a lost confirm closes the wizard, warns and reloads the status`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val vm = enabledVm(false)
+            advanceUntilIdle()
+            coEvery { authRepository.setupTwoFactor() } returns
+                Result.success(TwoFactorSetupResponse(secret = "S", otpauthUrl = "otpauth://x"))
+            coEvery { authRepository.confirmTwoFactor("123456") } returns Result.failure(lost)
+            vm.startSetup()
+            advanceUntilIdle()
+            coEvery { authRepository.getTwoFactorStatus() } returns
+                Result.success(TwoFactorStatusResponse(enabled = true))
+
+            vm.confirmSetup("123456")
+            advanceUntilIdle()
+
+            val state = vm.uiState.value
+            assertEquals(TwoFactorLostAnswer.CONFIRM, state.lostAnswer)
+            assertEquals(null, state.setup)
+            assertEquals(true, state.enabled)
+            assertFalse(state.busy)
+
+            vm.dismissLostAnswer()
+            assertEquals(null, vm.uiState.value.lostAnswer)
+        }
+
+    @Test
+    fun `a lost regenerate closes the prompt, warns and reloads the status`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val vm = enabledVm(true)
+            advanceUntilIdle()
+            coEvery {
+                authRepository.regenerateRecoveryCodes(SecondFactorProof.Code("123456"))
+            } returns Result.failure(ApiError.Server(502, "bad"))
+
+            vm.requestRegenerate()
+            vm.submitPromptCode("123456")
+            advanceUntilIdle()
+
+            val state = vm.uiState.value
+            assertEquals(TwoFactorLostAnswer.REGENERATE, state.lostAnswer)
+            assertEquals(null, state.prompt)
+            coVerify(exactly = 2) { authRepository.getTwoFactorStatus() }
+        }
+
+    @Test
+    fun `a rejected code does not warn about a lost answer`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val vm = enabledVm(true)
+            advanceUntilIdle()
+            coEvery { authRepository.regenerateRecoveryCodes(any()) } returns
+                Result.failure(ApiError.Client(400, "no"))
+
+            vm.requestRegenerate()
+            vm.submitPromptCode("000000")
+            advanceUntilIdle()
+
+            assertEquals(null, vm.uiState.value.lostAnswer)
+            assertEquals(TwoFactorPrompt.REGENERATE, vm.uiState.value.prompt)
+        }
 }

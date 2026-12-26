@@ -106,6 +106,18 @@ fun PasskeysScreen(onBack: () -> Unit, viewModel: PasskeysViewModel = hiltViewMo
             modifier = Modifier.padding(padding)
         )
     }
+
+    state.lostAdd?.let { lost ->
+        LostAnswerDialog(
+            message = stringResource(
+                when (lost) {
+                    LostPasskey.ADDED -> R.string.settings_passkeys_lost_add
+                    LostPasskey.ADDED_FIRST -> R.string.settings_passkeys_lost_first
+                }
+            ),
+            onDismiss = viewModel::dismissLostAdd
+        )
+    }
 }
 
 @Composable

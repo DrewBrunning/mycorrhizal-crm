@@ -52,6 +52,7 @@ fun BiometricEnrollmentPromptHost(
         BiometricEnrollmentDialog(
             isBusy = state.isBusy,
             error = state.error,
+            lostAnswer = state.lostAnswer,
             onEnroll = viewModel::enroll,
             onNotNow = viewModel::notNow,
             onNeverAskAgain = viewModel::neverAskAgain
@@ -72,7 +73,8 @@ fun BiometricEnrollmentDialog(
     error: Boolean,
     onEnroll: () -> Unit,
     onNotNow: () -> Unit,
-    onNeverAskAgain: () -> Unit
+    onNeverAskAgain: () -> Unit,
+    lostAnswer: Boolean = false
 ) {
     AlertDialog(
         onDismissRequest = onNotNow,
@@ -81,7 +83,13 @@ fun BiometricEnrollmentDialog(
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (error) {
                     Text(
-                        text = stringResource(R.string.biometric_enroll_error),
+                        text = stringResource(
+                            if (lostAnswer) {
+                                R.string.biometric_enroll_lost
+                            } else {
+                                R.string.biometric_enroll_error
+                            }
+                        ),
                         color = MaterialTheme.colorScheme.error,
                         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive }
                     )

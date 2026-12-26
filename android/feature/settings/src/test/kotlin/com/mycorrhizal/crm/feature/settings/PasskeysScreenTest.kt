@@ -18,10 +18,18 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import com.mycorrhizal.crm.data.passkey.PasskeyResult
+import com.mycorrhizal.crm.domain.repository.AuthRepository
+import com.mycorrhizal.crm.domain.repository.PasskeyRepository
+import com.mycorrhizal.crm.model.network.TwoFactorStatusResponse
 import com.mycorrhizal.crm.model.network.WebAuthnCredential
 import com.mycorrhizal.crm.network.ApiError
+import com.mycorrhizal.crm.testing.FakePasskeyClient
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.theme.MycorrhizalTheme
+import io.mockk.coEvery
+import io.mockk.mockk
+import java.io.IOException
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -303,5 +311,37 @@ class PasskeysScreenTest {
         setContent(PasskeysUiState(loading = true))
         composeTestRule.onNodeWithTag(LOADING_TAG).assertIsDisplayed()
         composeTestRule.onNodeWithText("No passkeys yet").assertDoesNotExist()
+    }
+
+    // Issue #4039: the warning must show whatever the screen is showing underneath.
+    @Test
+    fun `a lost first registration points to the recovery codes`() {
+        val repo = mockk<PasskeyRepository>()
+        val auth = mockk<AuthRepository>()
+        coEvery { repo.listPasskeys() } returns Result.success(emptyList())
+        coEvery { auth.getTwoFactorStatus() } returns
+            Result.success(TwoFactorStatusResponse(enabled = false))
+        coEvery { repo.beginRegistration(any(), any()) } returns Result.success("{}")
+        coEvery { repo.finishRegistration(any()) } returns
+            Result.failure(ApiError.Network(IOException("reset")))
+        val client = FakePasskeyClient().apply {
+            createResult = PasskeyResult.Success("{}")
+        }
+        val viewModel = PasskeysViewModel(repo, client, auth) { true }
+        composeTestRule.setContent {
+            MycorrhizalTheme { PasskeysScreen(onBack = {}, viewModel = viewModel) }
+        }
+        composeTestRule.waitForIdle()
+
+        composeTestRule.runOnIdle {
+            viewModel.startAdd()
+            viewModel.addPasskey(mockk(relaxed = true), "Laptop")
+        }
+
+        composeTestRule.onNodeWithText("recovery codes you haven", substring = true)
+            .assertIsDisplayed()
+        composeTestRule.onNodeWithText("OK").performClick()
+        composeTestRule.onNodeWithText("recovery codes you haven", substring = true)
+            .assertDoesNotExist()
     }
 }

@@ -93,4 +93,22 @@ class BiometricEnrollmentDialogTest {
         composeTestRule.onNodeWithText("Set up").assertIsDisplayed()
         composeTestRule.onNodeWithText("Not now").assertIsDisplayed()
     }
+
+    @Test
+    fun `a lost answer says an unused device may have been added`() {
+        composeTestRule.setContent {
+            MycorrhizalTheme {
+                BiometricEnrollmentDialog(
+                    isBusy = false,
+                    error = true,
+                    lostAnswer = true,
+                    onEnroll = {},
+                    onNotNow = {},
+                    onNeverAskAgain = {}
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithText("Enrolled devices", substring = true).assertIsDisplayed()
+    }
 }

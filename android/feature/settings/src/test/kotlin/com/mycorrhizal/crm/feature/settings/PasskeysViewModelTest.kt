@@ -15,6 +15,7 @@ import com.mycorrhizal.crm.ui.R
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
+import java.io.IOException
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
@@ -800,5 +801,43 @@ class PasskeysViewModelTest {
 
             coVerify(exactly = 0) { repo.beginProof(any()) }
             assertTrue(client.requested.isEmpty())
+        }
+
+    // --- Issue #4039: a registration finish without a definite answer.
+
+    private fun TestScope.addWithLostFinish(list: List<WebAuthnCredential>): PasskeysViewModel {
+        val vm = vm(list)
+        coEvery { repo.beginRegistration(any(), any()) } returns Result.success("{}")
+        client.createResult = PasskeyResult.Success("""{"id":"att"}""")
+        coEvery { repo.finishRegistration(any()) } returns
+            Result.failure(ApiError.Network(IOException("reset")))
+        coEvery { repo.listPasskeys() } returns Result.success(list + key)
+        vm.startAdd()
+        vm.addPasskey(context, "Laptop", "123456")
+        advanceUntilIdle()
+        return vm
+    }
+
+    @Test
+    fun `a lost finish closes the dialog, warns and reloads the list`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val vm = addWithLostFinish(listOf(phone))
+
+            val state = vm.uiState.value
+            assertEquals(LostPasskey.ADDED, state.lostAdd)
+            assertFalse(state.adding)
+            assertFalse(state.busy)
+            assertEquals(listOf(phone, key), state.passkeys)
+
+            vm.dismissLostAdd()
+            assertEquals(null, vm.uiState.value.lostAdd)
+        }
+
+    @Test
+    fun `a lost finish of the first factor warns about unseen recovery codes`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val vm = addWithLostFinish(emptyList())
+
+            assertEquals(LostPasskey.ADDED_FIRST, vm.uiState.value.lostAdd)
         }
 }

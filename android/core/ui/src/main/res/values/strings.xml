@@ -4466,4 +4466,9 @@
     <string name="settings_api_tokens_lost_create">The token may have been created without you getting it. Refresh the list: if it shows a token you didn\'t copy, revoke it and create another.</string>
     <string name="settings_api_tokens_lost_rotate">“%1$s” may have been rotated without you getting the new token. Refresh the list: if the old one is revoked, revoke its replacement and create another.</string>
     <string name="settings_webhooks_lost_create">The webhook may have been created without you getting its secret. Refresh the list: if it is there, delete it and add it again.</string>
+    <string name="settings_two_factor_lost_confirm">Two-factor authentication may now be on, without you seeing the recovery codes. If you are asked to sign in again, use a code from your authenticator app. If it shows as on, regenerate your recovery codes.</string>
+    <string name="settings_two_factor_lost_regenerate">Your recovery codes may have been replaced without you seeing the new ones, so your old codes may no longer work. Regenerate your recovery codes again.</string>
+    <string name="settings_passkeys_lost_add">The passkey may have been added. Check the list.</string>
+    <string name="settings_passkeys_lost_first">The passkey may have been added, with recovery codes you haven\'t seen. If it is in the list, regenerate recovery codes under Two-factor authentication. You may be asked to sign in again.</string>
+    <string name="biometric_enroll_lost">No answer from the server, so biometric sign-in is not on. An unused entry may be listed under Enrolled devices; you can remove it there, then try again.</string>
 </resources>
