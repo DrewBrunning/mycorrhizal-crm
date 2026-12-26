@@ -38,7 +38,7 @@ func TestAccountReasonCodes_Preferences(t *testing.T) {
 		db, router := setupRouter(t)
 		var me models.User
 		require.NoError(t, db.First(&me).Error)
-		router.PATCH("/language", func(c *gin.Context) { c.Set("username", me.Username); UpdateLanguage(c) })
+		router.PATCH("/language", func(c *gin.Context) { c.Set("userID", me.ID); UpdateLanguage(c) })
 
 		requireReason(t, serveRaw(router, "PATCH", "/language", `{"language":5}`),
 			http.StatusBadRequest, "account_language_invalid")
@@ -51,7 +51,10 @@ func TestAccountReasonCodes_Preferences(t *testing.T) {
 
 	t.Run("language without a signed-in user", func(t *testing.T) {
 		_, router := setupRouter(t)
-		router.PATCH("/language", UpdateLanguage)
+		router.PATCH("/language", func(c *gin.Context) {
+			delete(c.Keys, "userID")
+			UpdateLanguage(c)
+		})
 		requireReason(t, serveRaw(router, "PATCH", "/language", `{"language":"en"}`),
 			http.StatusUnauthorized, "auth_required")
 	})
@@ -60,7 +63,7 @@ func TestAccountReasonCodes_Preferences(t *testing.T) {
 		db, router := setupRouter(t)
 		var me models.User
 		require.NoError(t, db.First(&me).Error)
-		router.PATCH("/date", func(c *gin.Context) { c.Set("username", me.Username); UpdateDateFormat(c) })
+		router.PATCH("/date", func(c *gin.Context) { c.Set("userID", me.ID); UpdateDateFormat(c) })
 
 		requireReason(t, serveRaw(router, "PATCH", "/date", `{"date_format":5}`),
 			http.StatusBadRequest, "account_date_format_invalid")
@@ -72,7 +75,7 @@ func TestAccountReasonCodes_Preferences(t *testing.T) {
 		db, router := setupRouter(t)
 		var me models.User
 		require.NoError(t, db.First(&me).Error)
-		router.PATCH("/time", func(c *gin.Context) { c.Set("username", me.Username); UpdateTimeFormat(c) })
+		router.PATCH("/time", func(c *gin.Context) { c.Set("userID", me.ID); UpdateTimeFormat(c) })
 
 		requireReason(t, serveRaw(router, "PATCH", "/time", `{"time_format":5}`),
 			http.StatusBadRequest, "account_time_format_invalid")
@@ -99,19 +102,18 @@ func TestAccountReasonCodes_RegistrationDisabledEnvelope(t *testing.T) {
 }
 
 func TestAccountReasonCodes_ChangePassword(t *testing.T) {
-	setup := func(t *testing.T, cfg *config.Config, in *models.ChangePasswordInput, username string) *gin.Engine {
+	setup := func(t *testing.T, cfg *config.Config, in *models.ChangePasswordInput, signedIn bool) *gin.Engine {
 		db, router := setupRouter(t)
 		hash, err := services.HashPassword(strongPassword)
 		require.NoError(t, err)
 		require.NoError(t, db.Model(&models.User{}).Where("1 = 1").Update("password", hash).Error)
 		var me models.User
 		require.NoError(t, db.First(&me).Error)
-		if username == "me" {
-			username = me.Username
-		}
 		router.POST("/change", func(c *gin.Context) {
-			if username != "" {
-				c.Set("username", username)
+			if signedIn {
+				c.Set("userID", me.ID)
+			} else {
+				delete(c.Keys, "userID")
 			}
 			c.Set("validated", in)
 			ChangePassword(c, cfg)
@@ -120,27 +122,27 @@ func TestAccountReasonCodes_ChangePassword(t *testing.T) {
 	}
 
 	t.Run("demo mode", func(t *testing.T) {
-		router := setup(t, &config.Config{DemoMode: true}, &models.ChangePasswordInput{}, "me")
+		router := setup(t, &config.Config{DemoMode: true}, &models.ChangePasswordInput{}, true)
 		requireReason(t, serveRaw(router, "POST", "/change", `{}`), http.StatusForbidden, "auth_password_change_disabled_demo")
 	})
 
 	t.Run("not signed in", func(t *testing.T) {
-		router := setup(t, &config.Config{}, &models.ChangePasswordInput{}, "")
+		router := setup(t, &config.Config{}, &models.ChangePasswordInput{}, false)
 		requireReason(t, serveRaw(router, "POST", "/change", `{}`), http.StatusUnauthorized, "auth_required")
 	})
 
 	t.Run("wrong current password", func(t *testing.T) {
-		router := setup(t, &config.Config{}, &models.ChangePasswordInput{CurrentPassword: "nope", NewPassword: strongPasswordAnother}, "me")
+		router := setup(t, &config.Config{}, &models.ChangePasswordInput{CurrentPassword: "nope", NewPassword: strongPasswordAnother}, true)
 		requireReason(t, serveRaw(router, "POST", "/change", `{}`), http.StatusBadRequest, "account_current_password_incorrect")
 	})
 
 	t.Run("new password equals current", func(t *testing.T) {
-		router := setup(t, &config.Config{}, &models.ChangePasswordInput{CurrentPassword: strongPassword, NewPassword: strongPassword}, "me")
+		router := setup(t, &config.Config{}, &models.ChangePasswordInput{CurrentPassword: strongPassword, NewPassword: strongPassword}, true)
 		requireReason(t, serveRaw(router, "POST", "/change", `{}`), http.StatusBadRequest, "account_new_password_same_as_current")
 	})
 
 	t.Run("password too long", func(t *testing.T) {
-		router := setup(t, &config.Config{}, &models.ChangePasswordInput{CurrentPassword: strongPassword, NewPassword: tooLongPassword}, "me")
+		router := setup(t, &config.Config{}, &models.ChangePasswordInput{CurrentPassword: strongPassword, NewPassword: tooLongPassword}, true)
 		requireReason(t, serveRaw(router, "POST", "/change", `{}`), http.StatusBadRequest, "auth_password_too_long")
 	})
 
@@ -149,7 +151,7 @@ func TestAccountReasonCodes_ChangePassword(t *testing.T) {
 		defer server.Close()
 		t.Cleanup(services.SetHIBPAPIBaseURLForTest(server.URL))
 		router := setup(t, &config.Config{HIBPCheckEnabled: true},
-			&models.ChangePasswordInput{CurrentPassword: strongPassword, NewPassword: strongPasswordAnother}, "me")
+			&models.ChangePasswordInput{CurrentPassword: strongPassword, NewPassword: strongPasswordAnother}, true)
 		requireReason(t, serveRaw(router, "POST", "/change", `{}`), http.StatusBadRequest, "auth_password_breached")
 	})
 }
