@@ -16,6 +16,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -33,10 +34,13 @@ import androidx.compose.ui.window.DialogProperties
 import com.mycorrhizal.crm.model.network.FieldDefinition
 import com.mycorrhizal.crm.model.network.FieldGroup
 import com.mycorrhizal.crm.model.network.groupFieldDefinitions
+import com.mycorrhizal.crm.network.ApiError
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.AccessibleIconButton
 import com.mycorrhizal.crm.ui.components.FocusRingPlacement
+import com.mycorrhizal.crm.ui.components.buttonFocusRing
 import com.mycorrhizal.crm.ui.components.focusRing
+import com.mycorrhizal.crm.ui.components.localizedMessage
 
 /** Test tag of the list inside an open custom-field group drill-down. */
 internal const val CUSTOM_FIELD_GROUP_LIST_TAG = "custom-field-group-list"
@@ -47,13 +51,20 @@ internal const val CUSTOM_FIELD_GROUP_LIST_TAG = "custom-field-group-list"
  * [CustomFieldGroupDialog] with the existing [CustomFieldValueRow] editors. Groups with no filled
  * value still appear (so they can be filled) but are muted and sorted below the filled ones —
  * [groupFieldDefinitions] owns that ordering.
+ *
+ * Issue #4207: until [valuesLoaded], the rows carry no filled count and the drill-down lists the
+ * field names only, so nothing can be edited from an incomplete value set; [valuesError] is shown
+ * here with Retry.
  */
 @Composable
 internal fun CustomFieldGroupsCard(
     definitions: List<FieldDefinition>,
     values: Map<String, Any?>,
     savingDefinitionId: String?,
-    onSaveValue: (String, Any?) -> Unit
+    onSaveValue: (String, Any?) -> Unit,
+    valuesLoaded: Boolean = true,
+    valuesError: ApiError? = null,
+    onRetryValues: () -> Unit = {}
 ) {
     val groups = remember(definitions, values) { groupFieldDefinitions(definitions, values) }
     // The open group is remembered by label: after a save the groups are recomputed and the
@@ -61,8 +72,22 @@ internal fun CustomFieldGroupsCard(
     var openLabel by rememberSaveable { mutableStateOf<String?>(null) }
 
     SectionCard(stringResource(R.string.contact_custom_fields)) {
+        if (valuesError != null) {
+            Text(
+                text = valuesError.localizedMessage(),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error
+            )
+            TextButton(onClick = onRetryValues, modifier = Modifier.buttonFocusRing()) {
+                Text(stringResource(R.string.action_retry))
+            }
+        }
         groups.forEach { group ->
-            CustomFieldGroupRow(group = group, onClick = { openLabel = group.label })
+            CustomFieldGroupRow(
+                group = group,
+                valuesLoaded = valuesLoaded,
+                onClick = { openLabel = group.label }
+            )
         }
     }
 
@@ -71,6 +96,7 @@ internal fun CustomFieldGroupsCard(
         CustomFieldGroupDialog(
             group = open,
             values = values,
+            valuesLoaded = valuesLoaded,
             savingDefinitionId = savingDefinitionId,
             onSaveValue = onSaveValue,
             onDismiss = { openLabel = null }
@@ -83,7 +109,7 @@ internal fun groupTitle(group: FieldGroup): String =
     if (group.isUngrouped) stringResource(R.string.contact_custom_fields) else group.label
 
 @Composable
-private fun CustomFieldGroupRow(group: FieldGroup, onClick: () -> Unit) {
+private fun CustomFieldGroupRow(group: FieldGroup, valuesLoaded: Boolean, onClick: () -> Unit) {
     val title = groupTitle(group)
     val supporting = pluralStringResource(
         R.plurals.contact_custom_field_group_filled,
@@ -91,7 +117,7 @@ private fun CustomFieldGroupRow(group: FieldGroup, onClick: () -> Unit) {
         group.filledCount,
         group.definitions.size
     )
-    val muted = !group.hasFilled
+    val muted = valuesLoaded && !group.hasFilled
     ListItem(
         modifier = Modifier
             .focusRing(placement = FocusRingPlacement.Inside)
@@ -107,7 +133,11 @@ private fun CustomFieldGroupRow(group: FieldGroup, onClick: () -> Unit) {
                 color = if (muted) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface
             )
         },
-        supportingContent = { Text(supporting) },
+        supportingContent = if (valuesLoaded) {
+            { Text(supporting) }
+        } else {
+            null
+        },
         trailingContent = {
             Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null)
         }
@@ -124,6 +154,7 @@ private fun CustomFieldGroupRow(group: FieldGroup, onClick: () -> Unit) {
 private fun CustomFieldGroupDialog(
     group: FieldGroup,
     values: Map<String, Any?>,
+    valuesLoaded: Boolean,
     savingDefinitionId: String?,
     onSaveValue: (String, Any?) -> Unit,
     onDismiss: () -> Unit
@@ -154,12 +185,16 @@ private fun CustomFieldGroupDialog(
                     ).fillMaxSize().testTag(CUSTOM_FIELD_GROUP_LIST_TAG)
                 ) {
                     items(group.definitions, key = { it.id }) { definition ->
-                        CustomFieldValueRow(
-                            definition = definition,
-                            value = values[definition.id],
-                            saving = savingDefinitionId == definition.id,
-                            onSave = { newValue -> onSaveValue(definition.id, newValue) }
-                        )
+                        if (valuesLoaded) {
+                            CustomFieldValueRow(
+                                definition = definition,
+                                value = values[definition.id],
+                                saving = savingDefinitionId == definition.id,
+                                onSave = { newValue -> onSaveValue(definition.id, newValue) }
+                            )
+                        } else {
+                            ListItem(headlineContent = { Text(definition.label.orEmpty()) })
+                        }
                     }
                 }
             }

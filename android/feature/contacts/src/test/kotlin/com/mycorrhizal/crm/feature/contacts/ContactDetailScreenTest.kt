@@ -102,6 +102,7 @@ import com.mycorrhizal.crm.model.network.Pronouns
 import com.mycorrhizal.crm.model.network.Reminder
 import com.mycorrhizal.crm.model.network.Resource
 import com.mycorrhizal.crm.model.network.SpeakToAs
+import com.mycorrhizal.crm.network.ApiError
 import com.mycorrhizal.crm.ui.LocalServerCapabilities
 import com.mycorrhizal.crm.ui.LocalServerVersion
 import com.mycorrhizal.crm.ui.icons.MdiLinkIcons
@@ -1868,6 +1869,54 @@ class ContactDetailScreenTest {
             .performScrollToNode(hasTestTag("custom-field-group-Travel"))
         composeTestRule.onNodeWithTag("custom-field-group-Travel").assertIsDisplayed()
         composeTestRule.onNodeWithTag("custom-field-group-travel").assertIsDisplayed()
+    }
+
+    // --- Issue #4207: custom fields before their values have loaded ---
+
+    private val coffee = FieldDefinition(id = "d1", label = "Coffee order", type = "string")
+
+    @Test
+    fun `while values are loading the field names show without edit controls`() {
+        composeTestRule.setContent {
+            MycorrhizalTheme {
+                ContactDetailContent(
+                    contact = ContactRecordResponse(id = 5),
+                    fieldDefinitions = listOf(coffee),
+                    fieldValuesLoaded = false
+                )
+            }
+        }
+
+        openGroup()
+        inGroup("Coffee order").assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("Edit Coffee order").assertDoesNotExist()
+        composeTestRule.onNodeWithText("0 of 1 filled").assertDoesNotExist()
+        composeTestRule.onNodeWithText("Retry").assertDoesNotExist()
+    }
+
+    @Test
+    fun `after a failed values request the section shows Retry and no edit control`() {
+        val viewModel = mockk<ContactDetailViewModel>(relaxed = true)
+        every { viewModel.uiState } returns MutableStateFlow(
+            ContactDetailUiState(
+                contact = ContactRecordResponse(id = 5),
+                fieldDefinitions = listOf(coffee),
+                fieldValuesError = ApiError.Client(500, "values unavailable")
+            )
+        )
+        every { viewModel.events } returns MutableStateFlow<ContactDetailEvent?>(null)
+        composeTestRule.setContent {
+            MycorrhizalTheme { ContactDetailScreen(onBack = {}, viewModel = viewModel) }
+        }
+
+        scrollTo("Retry")
+        composeTestRule.onNodeWithText("values unavailable").assertExists()
+        composeTestRule.onNodeWithText("Retry").performClick()
+        verify(exactly = 1) { viewModel.loadFieldValues() }
+
+        openGroup()
+        inGroup("Coffee order").assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("Edit Coffee order").assertDoesNotExist()
     }
 
     // --- Issue #830: per-contact custom-field value editing ---
