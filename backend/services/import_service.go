@@ -479,7 +479,7 @@ var headerToField = map[string]string{
 	"job title": "job_title", "title": "job_title", "organization title": "job_title", "position": "job_title",
 	"role": "role", "organization role": "role",
 	"how we met": "how_we_met", "how_we_met": "how_we_met", "notes": "how_we_met", "how i met": "how_we_met",
-	"work": "work_information", "work_information": "work_information", "job": "work_information", "occupation": "work_information",
+	"work": "work_information", "work_information": "work_information", "work information": "work_information", "job": "work_information", "occupation": "work_information",
 	"contact information": "contact_information", "contact_information": "contact_information", "other contact": "contact_information",
 	// Grouping vocabularies split by TARGET (T3), not all collapsed onto
 	// "circles" as they were before Tag existed as a real destination:

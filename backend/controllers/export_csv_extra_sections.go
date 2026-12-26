@@ -27,6 +27,7 @@ package controllers
 import (
 	"bytes"
 	"encoding/csv"
+	"encoding/json"
 	"fmt"
 	"mycorrhizal/contactmodel"
 	"mycorrhizal/models"
@@ -38,6 +39,37 @@ import (
 	"github.com/rs/zerolog"
 	"gorm.io/gorm"
 )
+
+// formatExportContactJSONColumns renders the CONTACTS section's multi-value
+// columns (issue #4090) as compact JSON cells: Emails, Phones, URLs and
+// IMPPs. An empty/nil array is an empty cell so a partial contact's row still
+// aligns with the header row. JSON is used because entries carry a type/label
+// and may contain the "; " separator the text lists use; csvSafeRecord still
+// neutralizes every emitted cell.
+func formatExportContactJSONColumns(contact models.Contact) ([]string, error) {
+	arrays := []struct {
+		values any
+		empty  bool
+	}{
+		{contact.Emails, len(contact.Emails) == 0},
+		{contact.Phones, len(contact.Phones) == 0},
+		{contact.URLs, len(contact.URLs) == 0},
+		{contact.IMPPs, len(contact.IMPPs) == 0},
+	}
+	out := make([]string, 0, len(arrays))
+	for _, a := range arrays {
+		if a.empty {
+			out = append(out, "")
+			continue
+		}
+		encoded, err := json.Marshal(a.values)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, string(encoded))
+	}
+	return out, nil
+}
 
 // exportContactRef resolves a Contact's ID and display name for the CSV
 // export's join sections. Shared between export_controller.go (which builds
