@@ -3879,7 +3879,7 @@
     <string name="activity_images_alt">Aktivitätsfoto</string>
     <string name="activity_images_delete">Foto löschen</string>
     <string name="activity_images_pending">Fotos zum Hochladen: %1$d</string>
-    <string name="activity_discard_photos_body">Die Aktivität ist gespeichert. Wenn du jetzt gehst, werden die nicht hochgeladenen Fotos verworfen.</string>
+    <string name="activity_discard_photos_body">Die Aktivität ist gespeichert. Wenn Sie jetzt gehen, werden die nicht hochgeladenen Fotos verworfen.</string>
     <string name="activity_photos_not_uploaded">Die Aktivität wurde gespeichert, aber einige Fotos wurden nicht hochgeladen. Erneut speichern, um sie hochzuladen.</string>
     <string name="contact_field_visibility_customize">Felder anpassen</string>
     <string name="contact_field_visibility_add_field">Feld hinzufügen</string>
@@ -3906,7 +3906,7 @@
     <string name="note_images_alt">Notizfoto</string>
     <string name="note_images_delete">Foto löschen</string>
     <string name="note_images_pending">Fotos zum Hochladen: %1$d</string>
-    <string name="note_discard_photos_body">Die Notiz ist gespeichert. Wenn du jetzt gehst, werden die nicht hochgeladenen Fotos verworfen.</string>
+    <string name="note_discard_photos_body">Die Notiz ist gespeichert. Wenn Sie jetzt gehen, werden die nicht hochgeladenen Fotos verworfen.</string>
     <string name="note_photos_not_uploaded">Die Notiz wurde gespeichert, aber einige Fotos wurden nicht hochgeladen. Erneut speichern, um sie hochzuladen.</string>
     <string name="contact_images_title">Fotos</string>
     <string name="contact_images_add">Fotos hinzufügen</string>
