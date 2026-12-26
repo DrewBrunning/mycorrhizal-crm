@@ -1007,13 +1007,15 @@ type LinkFieldTypeReorderInput struct {
 // management list so the user can recognise ("Pixel 8a", "work tablet").
 //
 // Minting a grant enables passwordless sign-in, so it needs re-authentication:
-// CurrentPassword, plus Code (a live TOTP or recovery code) when the account
-// has TOTP on — unless the session is inside the post-login window of a fresh
-// interactive sign-in (services.FreshLoginWindow).
+// CurrentPassword, plus Code (a live TOTP or recovery code) or Assertion (a
+// passkey assertion) when the account has any second factor — unless the
+// session is inside the post-login window of a fresh interactive sign-in
+// (services.FreshLoginWindow).
 type DeviceGrantInput struct {
-	Label           string `json:"label" validate:"omitempty,max=100"`
-	CurrentPassword string `json:"current_password" validate:"omitempty,max=1024"`
-	Code            string `json:"code" validate:"omitempty,max=64"`
+	Label           string          `json:"label" validate:"omitempty,max=100"`
+	CurrentPassword string          `json:"current_password" validate:"omitempty,max=1024"`
+	Code            string          `json:"code" validate:"omitempty,max=64"`
+	Assertion       json.RawMessage `json:"assertion"`
 }
 
 // DeviceGrantResponse is what the management list returns — never the token.
@@ -1342,13 +1344,15 @@ type DeviceAuthVerifyResponse struct {
 
 // DeviceAuthApproveInput approves or denies a pending flow. Approving mints a
 // long-lived credential from a session, so it needs re-authentication:
-// CurrentPassword, plus Code (a live TOTP or recovery code) when the account
-// has TOTP on. Denying needs neither.
+// CurrentPassword, plus Code (a live TOTP or recovery code) or Assertion (a
+// passkey assertion) when the account has any second factor. Denying needs
+// neither.
 type DeviceAuthApproveInput struct {
-	UserCode        string `json:"user_code" validate:"required,max=32"`
-	Decision        string `json:"decision" validate:"required,oneof=approve deny"`
-	CurrentPassword string `json:"current_password" validate:"omitempty,max=1024"`
-	Code            string `json:"code" validate:"omitempty,max=64"`
+	UserCode        string          `json:"user_code" validate:"required,max=32"`
+	Decision        string          `json:"decision" validate:"required,oneof=approve deny"`
+	CurrentPassword string          `json:"current_password" validate:"omitempty,max=1024"`
+	Code            string          `json:"code" validate:"omitempty,max=64"`
+	Assertion       json.RawMessage `json:"assertion"`
 }
 
 // DeviceAuthApproveResponse reports the decision recorded for the flow.
