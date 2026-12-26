@@ -1,0 +1,1 @@
+- **Single sign-on accounts can no longer gain a local password through password reset** ([#4065](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4065)): an account with no local password is refused a reset email, and any previously issued reset link is rejected.
