@@ -1457,7 +1457,7 @@
     "src/components/MergeContactsDialog.tsx": {
       "lines": 95.34,
       "linesTotal": 86,
-      "branches": 90.62,
+      "branches": 91.4,
       "branchesTotal": 128
     },
     "src/components/MigrateFieldDialog.tsx": {
@@ -2176,9 +2176,9 @@
     },
     "src/hooks/useContactMerge.ts": {
       "lines": 100,
-      "linesTotal": 33,
+      "linesTotal": 42,
       "branches": 100,
-      "branchesTotal": 18
+      "branchesTotal": 24
     },
     "src/hooks/useContactProfileEditing.ts": {
       "lines": 100,
