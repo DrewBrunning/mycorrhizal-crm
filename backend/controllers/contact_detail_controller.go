@@ -132,6 +132,8 @@ func buildContactDetailScoped(ctx context.Context, db *gorm.DB, userID uint, con
 	}
 
 	if err := db.Where("entity_id = ? AND user_id = ?", contact.VCardUID, userID).
+		Where("field_definition_id IN (?)",
+			models.ActiveFieldDefinitionsForUser(db.Model(&models.FieldDefinition{}), userID).Select("id")).
 		Find(&detail.FieldValues).Error; err != nil {
 		return nil, err
 	}
