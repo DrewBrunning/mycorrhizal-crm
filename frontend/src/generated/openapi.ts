@@ -3842,7 +3842,7 @@ export type WebhookDeliveryResponse = {
 };
 
 export type WebhookInput = {
-  events: ('contact.created' | 'contact.updated' | 'contact.deleted' | 'contact.restored' | 'note.created' | 'note.updated' | 'note.deleted' | 'activity.created' | 'activity.updated' | 'activity.deleted' | 'reminder.triggered' | 'birthday.occurred')[];
+  events: ('contact.created' | 'contact.updated' | 'contact.deleted' | 'contact.restored' | 'note.created' | 'note.updated' | 'note.deleted' | 'activity.created' | 'activity.updated' | 'activity.deleted' | 'reminder.triggered' | 'birthday.occurred' | 'reach_out_suggested' | 'db.integrity_check_failed' | 'db.restore_drill_failed' | 'alert.raised' | 'alert.cleared')[];
   include_sensitive?: boolean | null;
   is_active?: boolean;
   name: string;

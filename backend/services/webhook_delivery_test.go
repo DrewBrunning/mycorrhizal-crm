@@ -440,6 +440,33 @@ func TestDeliverWebhookMidRetryDoesNotEmitIntegrationFailed(t *testing.T) {
 	assert.Zero(t, count, "a mid-retry failure must not emit integration_failed")
 }
 
+func TestDeliverWebhookRedirectIsStillFollowed(t *testing.T) {
+	db := setupWebhookRetryTestDB(t)
+
+	var hits atomic.Int32
+	target := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hits.Add(1)
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer target.Close()
+
+	redirector := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, target.URL+r.URL.Path, http.StatusFound)
+	}))
+	defer redirector.Close()
+
+	wh := newTestWebhook(redirector.URL, "secret")
+	require.NoError(t, db.Create(&wh).Error)
+
+	body := []byte(`{"id":"evt_redirect","event":"contact.created","timestamp":"2026-01-01T00:00:00Z","data":{}}`)
+	delivery := deliverWebhook(context.Background(), db, config.Config{}, wh, "contact.created", body, 1)
+
+	require.NotNil(t, delivery.StatusCode)
+	assert.Equal(t, http.StatusOK, *delivery.StatusCode)
+	assert.Nil(t, delivery.Error)
+	assert.Equal(t, int32(1), hits.Load(), "webhook delivery must keep following redirects as before")
+}
+
 func TestDeliverWebhookSetsCorrelationHeader(t *testing.T) {
 	db := setupWebhookRetryTestDB(t)
 	var gotCorr string

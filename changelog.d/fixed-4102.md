@@ -1,0 +1,1 @@
+- **Webhook details now show delivery health** ([#4102](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4102)): opening or updating a webhook displays its latest delivery status and failure reason, matching the webhooks list.
