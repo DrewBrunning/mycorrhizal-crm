@@ -39,6 +39,7 @@ class SignOutTeardownTimeoutTest {
     private lateinit var server: MockWebServer
     private lateinit var sessionManager: DefaultSessionManager
     private val store = InMemoryDeviceStore()
+    private lateinit var deviceOwner: String
 
     @Before
     fun setUp() {
@@ -90,7 +91,7 @@ class SignOutTeardownTimeoutTest {
                 requests.map { "${it.method} ${it.path}" }
             )
             assertTrue(requests.all { it.getHeader("Authorization") == "Bearer jwt-1" })
-            assertNull(store.loadDeviceId())
+            assertNull(store.loadDeviceId(deviceOwner))
             assertNull(sessionManager.bearerToken())
         }
 
@@ -115,7 +116,8 @@ class SignOutTeardownTimeoutTest {
                 store,
                 mockk<Context>(),
                 { "fcm-token" },
-                DefaultServerCapabilitiesStore()
+                DefaultServerCapabilitiesStore(),
+                sessionManager
             ),
             CurrentSessionRevoker(api)
         )
@@ -124,6 +126,8 @@ class SignOutTeardownTimeoutTest {
             token = "jwt-1",
             state = SessionState(userId = 7)
         )
+        deviceOwner = "${sessionManager.activeProfileId()}|${sessionManager.baseUrl()}"
+        store.saveDeviceId(deviceOwner, DEVICE_ID)
     }
 
     private fun neverAnswers() = object : Dispatcher() {
@@ -143,13 +147,13 @@ class SignOutTeardownTimeoutTest {
     }
 
     private class InMemoryDeviceStore : DeviceRegistrationStore {
-        private var id: Int? = DEVICE_ID
-        override fun loadDeviceId(): Int? = id
-        override fun saveDeviceId(id: Int) {
-            this.id = id
+        private val ids = mutableMapOf<String, Int>()
+        override fun loadDeviceId(owner: String): Int? = ids[owner]
+        override fun saveDeviceId(owner: String, id: Int) {
+            ids[owner] = id
         }
-        override fun clearDeviceId() {
-            id = null
+        override fun clearDeviceId(owner: String) {
+            ids.remove(owner)
         }
     }
 

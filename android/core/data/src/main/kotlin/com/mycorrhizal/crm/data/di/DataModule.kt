@@ -96,6 +96,7 @@ import com.mycorrhizal.crm.data.repository.WebhookRepositoryImpl
 import com.mycorrhizal.crm.data.session.AppLockController
 import com.mycorrhizal.crm.data.session.DefaultAppLockController
 import com.mycorrhizal.crm.data.session.DefaultSessionManager
+import com.mycorrhizal.crm.data.session.LazySessionTeardown
 import com.mycorrhizal.crm.data.session.SessionDataCleaner
 import com.mycorrhizal.crm.data.session.SessionExpiryWiring
 import com.mycorrhizal.crm.data.session.SessionManager
@@ -431,7 +432,7 @@ object DataModule {
             tokenStorage,
             prefsStorage,
             localDataCleaner,
-            sessionTeardown = SessionTeardown { sessionTeardown.get().beforeClear() },
+            sessionTeardown = LazySessionTeardown { sessionTeardown.get() },
             pendingInteractions = pendingInteractionRepository,
             outboxOwnership = outboxOwnership,
             outboxDrainer = com.mycorrhizal.crm.data.session.OutboxDrainer {

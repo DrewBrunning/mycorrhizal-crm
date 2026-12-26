@@ -463,6 +463,7 @@ class DefaultSessionManager(
         if (existing == null) {
             cachedProfiles = cachedProfiles + profile
         }
+        if (cachedActiveProfileId != profile.id) releaseActiveProfile()
         // Issue #2050: clear the previous profile's bearer before the origin can
         // change, so a request racing the swap sees no token rather than the
         // previous profile's credential against the new origin.
@@ -575,6 +576,8 @@ class DefaultSessionManager(
                 }
             }
 
+            releaseActiveProfile()
+
             // 2. The Room mirror is a cache owned by the profile being left.
             localDataCleaner.clear()
 
@@ -633,6 +636,20 @@ class DefaultSessionManager(
     override fun isActiveProfileArchived(): Boolean = activeProfileSync()?.archived == true
 
     // --- internals ------------------------------------------------------------
+
+    /**
+     * Issue #4032: best-effort, with the profile being left still active. The
+     * clearing guard keeps a 401 on these requests from starting a token refresh.
+     */
+    private suspend fun releaseActiveProfile() {
+        if (cachedToken == null) return
+        clearingSession.set(true)
+        try {
+            runCatching { sessionTeardown.beforeProfileSwitch() }
+        } finally {
+            clearingSession.set(false)
+        }
+    }
 
     private suspend fun persistProfiles() {
         prefsStorage.saveProfiles(

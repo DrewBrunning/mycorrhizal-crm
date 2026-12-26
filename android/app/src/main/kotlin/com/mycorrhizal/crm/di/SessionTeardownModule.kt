@@ -34,6 +34,11 @@ class AppSessionTeardown @Inject constructor(
         runCatching { deviceRegistration.delete() }
         runCatching { sessionRevoker.revoke() }
     }
+
+    // Issue #4032: the server being left stops pushing to this device; its session stays.
+    override suspend fun beforeProfileSwitch() {
+        runCatching { deviceRegistration.delete() }
+    }
 }
 
 @Module
