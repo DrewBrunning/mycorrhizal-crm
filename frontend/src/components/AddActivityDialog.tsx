@@ -1,4 +1,5 @@
 import {
+  Alert,
   Autocomplete,
   Box,
   Button,
@@ -22,7 +23,14 @@ import {
   getActivities,
   uploadActivityImage,
 } from '../api/activities';
-import { type Contact, getContacts } from '../api/contacts';
+import {
+  type Contact,
+  type ContactRecordResponse,
+  getContactDisplayName,
+  getContactRecord,
+  getContacts,
+  nameComponentValue,
+} from '../api/contacts';
 import { useDiscardGuard } from '../hooks/useDiscardGuard';
 import { readSessionDraft, useSessionDraft } from '../hooks/useSessionDraft';
 import { endDateFieldError } from '../utils/activityRange';
@@ -64,6 +72,29 @@ interface AddActivityDialogProps {
 
 type DialogMode = 'new' | 'existing';
 
+type PreselectedState = 'idle' | 'loading' | 'ready' | 'error';
+
+function contactFromRecord(record: ContactRecordResponse): Contact {
+  const components = record.card?.name?.components;
+  const given = nameComponentValue(components, 'given');
+  const surname = nameComponentValue(components, 'surname');
+  if (!given && !surname) {
+    return {
+      ID: record.id,
+      uid: record.uid,
+      firstname: getContactDisplayName(record),
+      lastname: '',
+    };
+  }
+  return {
+    ID: record.id,
+    uid: record.uid,
+    firstname: given ?? '',
+    lastname: surname ?? '',
+    nickname: record.card.nicknames?.[0]?.name,
+  };
+}
+
 interface ActivityDraft {
   title: string;
   description: string;
@@ -91,6 +122,10 @@ export default function AddActivityDialog({
   const [endDateError, setEndDateError] = useState('');
   const [selectedContacts, setSelectedContacts] = useState<Contact[]>([]);
   const [contacts, setContacts] = useState<Contact[]>([]);
+  const [preselectedState, setPreselectedState] = useState<PreselectedState>('idle');
+  const [preselectedRetryKey, setPreselectedRetryKey] = useState(0);
+  const wasOpenRef = useRef(false);
+  const previousPreselectedIdRef = useRef<number | undefined>(preselectedContactId);
   const [searchInput, setSearchInput] = useState('');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
@@ -165,6 +200,8 @@ export default function AddActivityDialog({
     setEndDate('');
     setEndDateError('');
     setSelectedContacts([]);
+    setPreselectedState('idle');
+    setPreselectedRetryKey(0);
     setSearchInput('');
     setContacts([]);
     setError('');
@@ -196,26 +233,46 @@ export default function AddActivityDialog({
     }
   }, []);
 
-  // Load preselected contact on open
+  // Issue #3939: load a preselected contact directly by id instead of looking
+  // for it in the first page of contacts, which silently left the activity
+  // unlinked when the contact was outside those 100 rows. Ignore a response
+  // that arrives after the dialog closed or the preselected contact changed.
   useEffect(() => {
-    if (open && preselectedContactId) {
-      const loadPreselected = async () => {
-        try {
-          const response = await getContacts({ limit: 100 });
-          const preselected = response.contacts.find((c: Contact) => c.ID === preselectedContactId);
-          if (preselected) {
-            setSelectedContacts([preselected]);
-          }
-          setContacts(response.contacts || []);
-        } catch (err) {
-          console.error('Failed to load preselected contact:', err);
-        }
-      };
-      void loadPreselected();
-    } else if (open) {
-      void loadContacts('');
+    if (!open) {
+      wasOpenRef.current = false;
+      return;
     }
-  }, [open, preselectedContactId, loadContacts]);
+    const openedFresh = !wasOpenRef.current;
+    const contactChanged = previousPreselectedIdRef.current !== preselectedContactId;
+    wasOpenRef.current = true;
+    previousPreselectedIdRef.current = preselectedContactId;
+    if (preselectedContactId === undefined) {
+      setPreselectedState('idle');
+      void loadContacts('');
+      return;
+    }
+    let cancelled = false;
+    setPreselectedState('loading');
+    // Clear only when the dialog opens or the preselected contact changes;
+    // a retry must keep contacts the user picked while the load failed.
+    if (openedFresh || contactChanged) setSelectedContacts([]);
+    const loadPreselected = async () => {
+      try {
+        const record = await getContactRecord(preselectedContactId);
+        if (cancelled) return;
+        const loaded = contactFromRecord(record);
+        setSelectedContacts((prev) => [loaded, ...prev.filter((c) => c.ID !== loaded.ID)]);
+        setPreselectedState('ready');
+      } catch (err) {
+        console.error('Failed to load preselected contact:', err);
+        if (!cancelled) setPreselectedState('error');
+      }
+    };
+    void loadPreselected();
+    return () => {
+      cancelled = true;
+    };
+  }, [open, preselectedContactId, preselectedRetryKey, loadContacts]);
 
   // Debounced search effect
   useEffect(() => {
@@ -324,6 +381,8 @@ export default function AddActivityDialog({
   // click for every dialog) go through the discard guard -- a dirty
   // activity gets a confirmation instead of vanishing.
   const handleRequestClose = () => guardedClose(handleClose);
+
+  const retryPreselected = () => setPreselectedRetryKey((key) => key + 1);
 
   const getContactLabel = (contact: Contact) => {
     return `${contact.firstname}${contact.nickname ? ` "${contact.nickname}"` : ''} ${contact.lastname}`;
@@ -443,6 +502,19 @@ export default function AddActivityDialog({
               errorText={endDateError || (endBeforeStart ? t('activityDialog.endBeforeStart') : '')}
             />
 
+            {preselectedState === 'error' && (
+              <Alert
+                severity="error"
+                action={
+                  <Button color="inherit" size="small" onClick={retryPreselected}>
+                    {t('common.retry')}
+                  </Button>
+                }
+              >
+                {t('activityDialog.preselectedLoadFailed')}
+              </Alert>
+            )}
+
             <Autocomplete
               multiple
               options={contacts}
@@ -524,7 +596,12 @@ export default function AddActivityDialog({
           <Button
             onClick={() => void handleSave()}
             variant="contained"
-            disabled={saving || endBeforeStart}
+            disabled={
+              saving ||
+              endBeforeStart ||
+              preselectedState === 'loading' ||
+              preselectedState === 'error'
+            }
           >
             {t('activityDialog.save')}
           </Button>
