@@ -1,0 +1,1 @@
+- **Android contact-sync forms no longer stay locked when the server does not answer** ([#4038](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4038)): after a save goes unanswered the error shows and you can close the form, while the app checks the list for up to 30 seconds.

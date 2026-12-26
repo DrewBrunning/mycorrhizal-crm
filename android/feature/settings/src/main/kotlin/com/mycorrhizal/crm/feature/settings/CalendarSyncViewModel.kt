@@ -17,12 +17,14 @@ import com.mycorrhizal.crm.model.network.ContactSyncResult
 import com.mycorrhizal.crm.network.ApiError
 import com.mycorrhizal.crm.network.toApiError
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.net.SocketTimeoutException
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Issue #3901: what the user typed into the contact-subscription form. This lives only in the
@@ -54,13 +56,23 @@ class ContactDraft(subscription: ContactSubscription?) {
     var passwordTyped by mutableStateOf(false)
 }
 
-/** The open contact-subscription editor. [subscription] is null when adding a new one. */
+/**
+ * The open contact-subscription editor. [subscription] is null when adding a new one. [id] is new
+ * for each opened form, so a save that finishes late changes only the form that started it.
+ */
 data class ContactEditorState(
     val subscription: ContactSubscription? = null,
     val isSaving: Boolean = false,
     val error: ApiError? = null,
-    val draft: ContactDraft = ContactDraft(subscription)
-)
+    val draft: ContactDraft = ContactDraft(subscription),
+    val id: Int = 0
+) {
+    /**
+     * Not while the write is unanswered, so a late refusal is not hidden. Once it has failed
+     * ([error] is set) the form may close, though Save stays blocked until the list is read.
+     */
+    val canClose: Boolean get() = !isSaving || error != null
+}
 
 data class CalendarSyncUiState(
     val calendars: List<CalendarSubscription> = emptyList(),
@@ -93,6 +105,9 @@ data class CalendarSyncUiState(
 }
 
 private const val HTTP_NOT_FOUND = 404
+
+/** Each try of the read may take 30 s and is repeated, which would hold the form for minutes. */
+private const val FORM_READ_TIMEOUT_MILLIS = 30_000L
 private val GATEWAY_CODES = 502..504
 
 /**
@@ -115,6 +130,8 @@ class CalendarSyncViewModel @Inject constructor(
 
     private val _uiState = MutableStateFlow(CalendarSyncUiState())
     val uiState: StateFlow<CalendarSyncUiState> = _uiState.asStateFlow()
+
+    private var formCount = 0
 
     /** Bumped by every contact write, so a list read that started before it is not applied. */
     private var contactRevision = 0
@@ -293,15 +310,17 @@ class CalendarSyncViewModel @Inject constructor(
     fun openContactEditor(subscription: ContactSubscription?) {
         unconfirmedAdd = unconfirmedAdd?.copy(corrections = emptySet(), fromThisForm = false)
         _uiState.update {
-            it.copy(contactEditor = ContactEditorState(subscription = subscription))
+            it.copy(
+                contactEditor =
+                    ContactEditorState(subscription = subscription, id = ++formCount)
+            )
         }
     }
 
     fun closeContactEditor() {
         _uiState.update { state ->
             val editor = state.contactEditor ?: return@update state
-            // A refusal that arrives after a save was started must not be hidden by closing.
-            if (editor.isSaving) state else state.copy(contactEditor = null)
+            if (editor.canClose) state.copy(contactEditor = null) else state
         }
     }
 
@@ -316,23 +335,27 @@ class CalendarSyncViewModel @Inject constructor(
         }
         val input = form.toInput(editing)
         viewModelScope.launch {
-            if (editing == null) addContact(input) else updateContact(editing.id, input)
+            if (editing == null) {
+                addContact(editor.id, input)
+            } else {
+                updateContact(editor.id, editing.id, input)
+            }
         }
     }
 
-    private suspend fun addContact(input: ContactSubscriptionInput) {
+    private suspend fun addContact(formId: Int, input: ContactSubscriptionInput) {
         // Adding is not idempotent: after a lost answer, look before sending it again. In the
         // same form, whatever was changed since belongs to the row that add left behind.
         val earlier = unconfirmedAdd?.takeIf { it.fromThisForm || it.added == Sent(input) }
         if (earlier != null || !contactsRead || _uiState.value.contactListFailed) {
-            val books = readContacts().getOrElse {
-                showEditorError(it.toApiError())
+            val books = readContactsForForm().getOrElse {
+                showEditorError(formId, it.toApiError())
                 return
             }
             val row = earlier?.findIn(books)
             if (earlier != null && row != null) {
                 unconfirmedAdd = earlier.copy(fromThisForm = true)
-                completeAdd(row, input)
+                completeAdd(formId, row, input)
                 return
             }
         }
@@ -341,31 +364,36 @@ class CalendarSyncViewModel @Inject constructor(
             knownIds = _uiState.value.contactSubscriptions.map { it.id }.toSet()
         )
         contactSubscriptionRepository.create(input)
-            .onSuccess { onContactAdded(it) }
+            .onSuccess { onContactAdded(formId, it) }
             .onFailure { e ->
                 val error = e.toApiError()
                 if (error !is ApiError.Client) {
                     unconfirmedAdd = attempt
                     contactRevision++
-                    val landed = readContacts().getOrNull()?.let(attempt::findIn)
+                    showWriteError(formId, error)
+                    val landed = readContactsForForm().getOrNull()?.let(attempt::findIn)
                     if (landed != null) {
-                        onContactAdded(landed)
+                        onContactAdded(formId, landed)
                         return
                     }
                 }
-                showEditorError(error)
+                showEditorError(formId, error)
             }
     }
 
     /** Sends what the form holds now to the row an unanswered add left on the server. */
-    private suspend fun completeAdd(row: ContactSubscription, input: ContactSubscriptionInput) {
+    private suspend fun completeAdd(
+        formId: Int,
+        row: ContactSubscription,
+        input: ContactSubscriptionInput
+    ) {
         // An empty password would keep the stored one, and the form shows none.
         val clears = input.password == null && row.hasPassword
         contactSubscriptionRepository.update(
             row.id,
             input.copy(clearPassword = if (clears) true else null)
         )
-            .onSuccess { onContactAdded(it) }
+            .onSuccess { onContactAdded(formId, it) }
             .onFailure { e ->
                 val error = e.toApiError()
                 if (error !is ApiError.Client) {
@@ -374,26 +402,29 @@ class CalendarSyncViewModel @Inject constructor(
                     }
                 }
                 contactRevision++
-                readContacts()
-                showEditorError(error)
+                showWriteError(formId, error)
+                readContactsForForm()
+                showEditorError(formId, error)
             }
     }
 
-    private fun onContactAdded(saved: ContactSubscription) {
-        unconfirmedAdd = null
+    private fun onContactAdded(formId: Int, saved: ContactSubscription) {
+        // A form closed before its add was found showed a failure, so the same book may be
+        // entered again: keep the note, so that save finds this row instead of adding another.
+        if (_uiState.value.contactEditor?.id == formId) unconfirmedAdd = null
         contactRevision++
         _uiState.update { current ->
             current.copy(
                 contactSubscriptions =
                     current.contactSubscriptions.filterNot { it.id == saved.id } + saved,
-                contactEditor = null
+                contactEditor = current.contactEditor?.takeIf { it.id != formId }
             )
         }
         // Web: start the first sync at once so the user learns whether the address works.
         syncContact(saved)
     }
 
-    private suspend fun updateContact(id: Int, input: ContactSubscriptionInput) {
+    private suspend fun updateContact(formId: Int, id: Int, input: ContactSubscriptionInput) {
         contactSubscriptionRepository.update(id, input)
             .onSuccess { saved ->
                 contactRevision++
@@ -402,7 +433,7 @@ class CalendarSyncViewModel @Inject constructor(
                         contactSubscriptions = current.contactSubscriptions.map { book ->
                             if (book.id == id) saved else book
                         },
-                        contactEditor = null,
+                        contactEditor = current.contactEditor?.takeIf { it.id != formId },
                         lastContactSyncResult = null,
                         unconfirmedSyncName = null
                     )
@@ -413,27 +444,45 @@ class CalendarSyncViewModel @Inject constructor(
                 // Without an answer the edit may be stored; a 404 means the row is gone.
                 if (error !is ApiError.Client || error.code == HTTP_NOT_FOUND) {
                     contactRevision++
-                    readContacts().onSuccess { books ->
+                    showWriteError(formId, error)
+                    readContactsForForm().onSuccess { books ->
                         val now = books.firstOrNull { it.id == id } ?: return@onSuccess
-                        // Its switch goes with the stored password, so it must not stay on.
-                        if (!now.hasPassword) {
-                            _uiState.value.contactEditor?.draft?.clearPassword = false
-                        }
-                        _uiState.update {
-                            it.copy(contactEditor = it.contactEditor?.copy(subscription = now))
+                        updateEditor(formId) {
+                            // Its switch goes with the stored password, so it must not stay on.
+                            if (!now.hasPassword) it.draft.clearPassword = false
+                            it.copy(subscription = now)
                         }
                     }
                 }
-                showEditorError(error)
+                showEditorError(formId, error)
             }
     }
 
-    private fun showEditorError(error: ApiError) {
+    /** Changes the open form, but only if it is still [formId]. */
+    private fun updateEditor(formId: Int, change: (ContactEditorState) -> ContactEditorState) {
         _uiState.update { current ->
-            val editor = current.contactEditor ?: return@update current
-            current.copy(contactEditor = editor.copy(isSaving = false, error = error))
+            val editor = current.contactEditor?.takeIf { it.id == formId }
+                ?: return@update current
+            current.copy(contactEditor = change(editor))
         }
     }
+
+    /** The write failed: say so and let the form close, while the list is still being read. */
+    private fun showWriteError(formId: Int, error: ApiError) {
+        updateEditor(formId) { it.copy(error = error) }
+    }
+
+    private fun showEditorError(formId: Int, error: ApiError) {
+        updateEditor(formId) { it.copy(isSaving = false, error = error) }
+    }
+
+    /** [readContacts] for a form that is waiting on it: given up after a while. */
+    private suspend fun readContactsForForm(): Result<List<ContactSubscription>> =
+        withTimeoutOrNull(FORM_READ_TIMEOUT_MILLIS) { readContacts() }
+            ?: run {
+                _uiState.update { it.copy(contactListFailed = true) }
+                Result.failure(ApiError.Timeout(SocketTimeoutException("List read timed out")))
+            }
 
     /**
      * Reads the contact subscriptions into the state. An answer that a write overtook is stale,
