@@ -1871,7 +1871,12 @@
       "promoteUserLabel": "Zum Administrator befördern",
       "confirmButton": "Mein Konto dauerhaft löschen",
       "deleting": "Wird gelöscht...",
-      "error": "Ihr Konto konnte nicht gelöscht werden. Bitte versuchen Sie es erneut."
+      "error": "Ihr Konto konnte nicht gelöscht werden. Bitte versuchen Sie es erneut.",
+      "reauthNotice": "Dieses Konto meldet sich über {{provider}} an und hat kein Passwort. Um es zu löschen, melden Sie sich erneut an, um Ihre Identität zu bestätigen.",
+      "reauthButton": "Erneut mit {{provider}} anmelden",
+      "reauthDone": "Ihre Identität ist bestätigt. Sie können Ihr Konto jetzt löschen. Die Bestätigung läuft nach 5 Minuten ab.",
+      "reauthFailed": "Ihre Anmeldung konnte nicht bestätigt werden. Bitte versuchen Sie es erneut.",
+      "reauthExpired": "Ihre Bestätigung ist abgelaufen. Melden Sie sich erneut an, um fortzufahren."
     },
     "export": {
       "title": "Daten exportieren",

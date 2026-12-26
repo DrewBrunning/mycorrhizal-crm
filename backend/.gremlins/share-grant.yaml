@@ -113,6 +113,7 @@ unleash:
         - ^notification_service\.go$
         - ^occasion_service\.go$
         - ^oidc_native\.go$
+        - ^oidc_reauth\.go$
         - ^oidc_service\.go$
         - ^operational_alert\.go$
         - ^operational_check_result\.go$

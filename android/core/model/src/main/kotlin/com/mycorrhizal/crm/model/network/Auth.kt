@@ -106,7 +106,11 @@ data class UserProfile(
     @Json(name = "self_contact_vcard_uid") val selfContactVCardUid: String? = null,
     // Issue #3895 (backend #2010): whether the account password may sign in to
     // CardDAV/CalDAV. Older servers omit it; the safe default is false.
-    @Json(name = "allow_dav_password") val allowDavPassword: Boolean = false
+    @Json(name = "allow_dav_password") val allowDavPassword: Boolean = false,
+    // Issue #4028/#4051: false for an account created by OIDC sign-in (no
+    // password), which confirms deletion with a fresh provider sign-in instead.
+    // Older servers omit the field; null is treated as "has a password".
+    @Json(name = "has_password") val hasPassword: Boolean? = null
 )
 
 /**
@@ -183,6 +187,27 @@ data class OidcNativeExchangeResponse(
     val token: String = "",
     val language: String? = null,
     @Json(name = "date_format") val dateFormat: String? = null
+)
+
+// --- Issue #4028/#4051: fresh OIDC re-authentication for password-less account deletion ---
+
+/**
+ * POST /api/v1/account/reauth/oidc body. [client] is "android" so the server
+ * returns the proof by deep link instead of a browser cookie; [state] and the
+ * S256 [codeChallenge] bind the deep-link result to this app's pending request.
+ */
+@JsonClass(generateAdapter = true)
+data class OidcReauthStartInput(
+    val client: String,
+    val state: String,
+    @Json(name = "code_challenge") val codeChallenge: String,
+    @Json(name = "code_challenge_method") val codeChallengeMethod: String
+)
+
+/** POST /api/v1/account/reauth/oidc success body — where to send the browser. */
+@JsonClass(generateAdapter = true)
+data class OidcReauthStartResponse(
+    @Json(name = "authorization_url") val authorizationUrl: String = ""
 )
 
 // --- Issue #1293 WebAuthn / passkeys (backend #593, ADR 0034) ---

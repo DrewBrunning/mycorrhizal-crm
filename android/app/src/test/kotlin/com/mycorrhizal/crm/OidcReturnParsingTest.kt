@@ -103,6 +103,74 @@ class OidcReturnParsingTest {
         assertNull(parseOidcReturn(Uri.parse("mycorrhizal://oidc/callback?code=abc")))
     }
 
+    // --- Issues #4028/#4051: fresh re-authentication for password-less account deletion ---
+
+    @Test
+    fun `a reauth success captures only its state and proof`() {
+        val uri = Uri.parse("mycorrhizal://oidc/callback?state=s&reauth_code=reauth-proof")
+
+        assertEquals(
+            OidcReturn.ReauthSuccess(state = "s", code = "reauth-proof"),
+            parseOidcReturn(uri)
+        )
+    }
+
+    @Test
+    fun `a reauth error maps to its own failure case`() {
+        val uri = Uri.parse(
+            "mycorrhizal://oidc/callback?state=s&reauth_error=oidc_reauth_failed"
+        )
+
+        assertEquals(
+            OidcReturn.ReauthFailure(state = "s", error = "oidc_reauth_failed"),
+            parseOidcReturn(uri)
+        )
+    }
+
+    @Test
+    fun `a reauth return without a state is ignored`() {
+        assertNull(
+            parseOidcReturn(Uri.parse("mycorrhizal://oidc/callback?reauth_code=proof"))
+        )
+        assertNull(
+            parseOidcReturn(
+                Uri.parse("mycorrhizal://oidc/callback?reauth_error=oidc_reauth_failed")
+            )
+        )
+    }
+
+    @Test
+    fun `a blank reauth code is ignored`() {
+        assertNull(
+            parseOidcReturn(Uri.parse("mycorrhizal://oidc/callback?state=s&reauth_code="))
+        )
+        assertNull(
+            parseOidcReturn(Uri.parse("mycorrhizal://oidc/callback?state=s&reauth_code=%20%20"))
+        )
+    }
+
+    @Test
+    fun `reauth parameters are never parsed as a sign-in`() {
+        // Even if sign-in names are also present, the distinct reauth names win
+        // and the result stays in the re-authentication flow.
+        assertEquals(
+            OidcReturn.ReauthSuccess(state = "s", code = "proof"),
+            parseOidcReturn(
+                Uri.parse(
+                    "mycorrhizal://oidc/callback?state=s&reauth_code=proof&code=signin-code"
+                )
+            )
+        )
+        assertEquals(
+            OidcReturn.ReauthFailure(state = "s", error = "oidc_reauth_failed"),
+            parseOidcReturn(
+                Uri.parse(
+                    "mycorrhizal://oidc/callback?state=s&reauth_error=oidc_reauth_failed&error=access_denied"
+                )
+            )
+        )
+    }
+
     // Issue #965 regression: the pre-fix backend delivered the raw session JWT
     // in a `token` query parameter. That shape must stay unparseable — accepting
     // it would reintroduce the custom-scheme token theft the fix removed.

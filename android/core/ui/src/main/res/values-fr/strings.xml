@@ -4424,6 +4424,11 @@
     <string name="settings_delete_account_promotion_notice">Vous êtes le seul administrateur de cette instance et d\'autres comptes existent encore. Choisissez qui deviendra le nouvel administrateur avant que votre compte puisse être supprimé.</string>
     <string name="settings_delete_account_promote_user_label">Promouvoir en administrateur</string>
     <string name="settings_delete_account_confirm_button">Supprimer définitivement mon compte</string>
+    <string name="settings_delete_account_reauth_notice">Ce compte se connecte avec %1$s et n\'a pas de mot de passe. Pour le supprimer, reconnectez-vous afin de confirmer votre identité.</string>
+    <string name="settings_delete_account_reauth_button">Se reconnecter avec %1$s</string>
+    <string name="settings_delete_account_reauth_done">Votre identité est confirmée. Vous pouvez maintenant supprimer votre compte. Cette confirmation expire au bout de 5 minutes.</string>
+    <string name="settings_delete_account_reauth_failed">Votre connexion n\'a pas pu être confirmée. Veuillez réessayer.</string>
+    <string name="settings_delete_account_reauth_expired">Votre confirmation a expiré. Reconnectez-vous pour continuer.</string>
 
     <!-- Settings: birthday filter (issue #3899) -->
     <string name="settings_birthday_filter_title">Rappels d’anniversaire</string>

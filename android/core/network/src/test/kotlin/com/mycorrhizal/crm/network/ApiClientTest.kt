@@ -6137,6 +6137,28 @@ class ApiClientTest {
     }
 
     @Test
+    fun `currentUser parses has_password false and leaves it null on older servers`() =
+        runBlocking {
+            server.enqueue(
+                MockResponse()
+                    .setResponseCode(200)
+                    .setBody(
+                        """{"id":3,"username":"alice","has_password":false}"""
+                    )
+            )
+            val passwordless = client.currentUser().getOrThrow()
+            assertEquals(false, passwordless.hasPassword)
+
+            server.enqueue(
+                MockResponse()
+                    .setResponseCode(200)
+                    .setBody("""{"id":3,"username":"alice"}""")
+            )
+            val older = client.currentUser().getOrThrow()
+            assertEquals(null, older.hasPassword)
+        }
+
+    @Test
     fun `currentUser parses the self contact vcard uid`() = runBlocking {
         server.enqueue(
             MockResponse()

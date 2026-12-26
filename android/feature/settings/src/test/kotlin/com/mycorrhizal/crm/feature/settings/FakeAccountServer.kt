@@ -4,10 +4,12 @@ import com.mycorrhizal.crm.data.session.SessionManager
 import com.mycorrhizal.crm.domain.profile.ServerProfile
 import com.mycorrhizal.crm.domain.profile.ServerProfileKind
 import com.mycorrhizal.crm.domain.repository.AuthRepository
+import com.mycorrhizal.crm.model.network.AuthConfig
 import com.mycorrhizal.crm.model.network.ErrorReason
 import com.mycorrhizal.crm.model.network.ErrorReasonCode
 import com.mycorrhizal.crm.model.network.TwoFactorStatusResponse
 import com.mycorrhizal.crm.model.network.UserDirectoryEntry
+import com.mycorrhizal.crm.model.network.UserProfile
 import com.mycorrhizal.crm.network.ApiError
 import io.mockk.coEvery
 import io.mockk.every
@@ -19,17 +21,28 @@ import kotlinx.coroutines.flow.MutableStateFlow
 
 /**
  * Issue #3898: one account and its deletion, answering in the order `DeleteOwnAccount` in
- * backend/controllers/user_controller.go checks things: demo mode, password, code, then whether
- * somebody else has to become admin. As on the server, a code works once, also when the answer is
- * the 409 that asks for a new admin. Nothing here talks to a real server.
+ * backend/controllers/user_controller.go checks things: demo mode, (for a password-less
+ * OIDC account) the fresh re-authentication proof, password, code, then whether somebody
+ * else has to become admin. As on the server, a code works once, also when the answer is
+ * the 409 that asks for a new admin, and the OIDC proof is only spent by a successful
+ * deletion (a 400/409 or wrong TOTP code leaves it usable for the retry). Nothing here
+ * talks to a real server.
  *
  * [soleAdminOver] are the other users of a server whose only admin is this account.
  */
 internal class FakeAccountServer(
     private val authenticatorApp: Boolean = false,
-    var soleAdminOver: List<UserDirectoryEntry> = emptyList()
+    var soleAdminOver: List<UserDirectoryEntry> = emptyList(),
+    val passwordless: Boolean = false,
+    var providerName: String = "SSO"
 ) {
-    data class Request(val password: String, val code: String?, val promoteUserId: Long?)
+    data class Request(
+        val password: String?,
+        val code: String?,
+        val promoteUserId: Long?,
+        val proof: String? = null,
+        val verifier: String? = null
+    )
 
     /** Every deletion request, recorded before it is answered. */
     val requests = mutableListOf<Request>()
@@ -46,6 +59,19 @@ internal class FakeAccountServer(
 
     var demoMode = false
     var statusError: ApiError? = null
+
+    /** What GET /users/me returns; older-server absence is `hasPassword = null`. */
+    var currentUser = UserProfile(id = 7, hasPassword = !passwordless)
+    var currentUserError: ApiError? = null
+    var authConfigError: ApiError? = null
+
+    /** The server's bound re-authentication proof and PKCE verifier. */
+    var reauthCode = FakeOidcReauthRepository.PROOF
+    var reauthVerifier = FakeOidcReauthRepository.VERIFIER
+    private var proofConsumed = false
+
+    /** Issue #4028/#4051: confirm/fail this fake to simulate the browser round trip's deep link. */
+    val reauth = FakeOidcReauthRepository()
 
     /** The request fails without reaching the account. */
     var deleteError: ApiError? = null
@@ -68,12 +94,25 @@ internal class FakeAccountServer(
             statusError?.let { Result.failure(it) }
                 ?: Result.success(TwoFactorStatusResponse(enabled = authenticatorApp))
         }
-        coEvery { deleteAccount(any(), any(), any()) } coAnswers {
+        coEvery { deleteAccount(any(), any(), any(), any(), any()) } coAnswers {
             calls += "delete"
-            requests += Request(firstArg(), secondArg(), thirdArg())
+            requests += Request(
+                args[0] as? String,
+                args[1] as? String,
+                args[2] as? Long,
+                args[3] as? String,
+                args[4] as? String
+            )
             deleteGate?.await()
             val error = deleteError ?: delete(requests.last())
             if (error == null) Result.success(Unit) else Result.failure(error)
+        }
+        coEvery { fetchCurrentUser() } coAnswers {
+            currentUserError?.let { Result.failure(it) } ?: Result.success(currentUser)
+        }
+        coEvery { getAuthConfig() } coAnswers {
+            authConfigError?.let { Result.failure(it) }
+                ?: Result.success(AuthConfig(enabled = true, providerName = providerName))
         }
     }
 
@@ -100,7 +139,7 @@ internal class FakeAccountServer(
     fun profile(id: String, label: String = id) =
         ServerProfile(id, ServerProfileKind.Remote("https://$id.example.com"), label)
 
-    fun viewModel() = DeleteAccountViewModel(authRepository, sessionManager)
+    fun viewModel() = DeleteAccountViewModel(authRepository, sessionManager, reauth)
 
     fun count(call: String) = calls.count { it == call }
 
@@ -108,6 +147,7 @@ internal class FakeAccountServer(
         refusal(request)?.let { return it }
         promoted = request.promoteUserId.takeIf { soleAdminOver.isNotEmpty() }
         deleted = true
+        if (passwordless) proofConsumed = true
         return if (loseAnswer) timeout() else null
     }
 
@@ -116,8 +156,23 @@ internal class FakeAccountServer(
 
         demoMode -> demo()
 
+        passwordless -> if (
+            proofConsumed ||
+            request.password != null ||
+            request.proof != reauthCode ||
+            request.verifier != reauthVerifier
+        ) {
+            missingReauthProof()
+        } else {
+            otherRefusal(request)
+        }
+
         request.password != PASSWORD -> wrongPassword()
 
+        else -> otherRefusal(request)
+    }
+
+    private fun otherRefusal(request: Request): ApiError? = when {
         authenticatorApp && request.code.isNullOrEmpty() -> missingCode()
 
         // The repository trims the code; see DeleteAccountRepositoryTest.
@@ -143,11 +198,28 @@ internal class FakeAccountServer(
         val alex = UserDirectoryEntry(3, "alex")
         val robin = UserDirectoryEntry(12, "robin")
 
-        private fun refused(code: Int, reason: String, params: Map<String, Any?> = emptyMap()) =
-            ApiError.Client(code, RAW_SERVER_TEXT, reason = ErrorReason(reason, params))
+        private fun refused(
+            code: Int,
+            reason: String,
+            params: Map<String, Any?> = emptyMap(),
+            details: Map<String, Any?>? = null
+        ) = ApiError.Client(
+            code,
+            RAW_SERVER_TEXT,
+            reason = ErrorReason(reason, params),
+            details = details
+        )
 
         fun wrongPassword(): ApiError =
             refused(400, ErrorReasonCode.ACCOUNT_CURRENT_PASSWORD_INCORRECT)
+
+        /** DELETE /account's 400 when the fresh OIDC proof is missing, expired or wrong. */
+        fun missingReauthProof(): ApiError = refused(
+            400,
+            ErrorReasonCode.VALIDATION_MISSING_FIELD,
+            mapOf("field" to "oidc_reauth_proof"),
+            mapOf("field" to "oidc_reauth_proof")
+        )
 
         fun wrongCode(): ApiError = refused(400, ErrorReasonCode.AUTH_TWO_FACTOR_CODE_INVALID)
 

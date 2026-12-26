@@ -4,6 +4,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.mycorrhizal.crm.data.session.SessionManager
 import com.mycorrhizal.crm.domain.repository.AuthRepository
+import com.mycorrhizal.crm.domain.repository.OidcReauthProof
+import com.mycorrhizal.crm.domain.repository.OidcReauthRepository
+import com.mycorrhizal.crm.domain.repository.OidcReauthStatus
 import com.mycorrhizal.crm.model.network.UserDirectoryEntry
 import com.mycorrhizal.crm.network.ApiError
 import com.mycorrhizal.crm.network.toApiError
@@ -14,17 +17,27 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+/** A localised message for the fresh OIDC re-authentication step (#4028/#4051). */
+enum class ReauthNotice {
+    /** The provider sign-in or its state binding failed. */
+    Failed,
+
+    /** The stored proof expired or was refused (400 `oidc_reauth_proof`). */
+    Expired
+}
+
 /**
- * Issue #3898: Settings > Account > Delete account (web parity: `DeleteAccountSettings.tsx`,
- * ADR 0020). Secrets ([password], [code]) are method arguments only and never enter the state;
- * [codeResetKey] increments when an answer consumed, or may have consumed, the code so the screen
- * clears its field.
+ * Issue #3898 (plus #4028/#4051 for password-less accounts): Settings >
+ * Account > Delete account (web parity: `DeleteAccountSettings.tsx`,
+ * ADR 0020). Secrets ([password], [code], the OIDC re-authentication proof and
+ * verifier) are method/private members only and never enter the state;
+ * [codeResetKey] increments when an answer consumed, or may have consumed, the
+ * code so the screen clears its field.
  */
 data class DeleteAccountUiState(
     val isLoading: Boolean = true,
@@ -39,13 +52,26 @@ data class DeleteAccountUiState(
     /** A promotion answer used up the last authenticator code, so the field says why it is empty. */
     val codeUsed: Boolean = false,
     /** The app moved to another server profile, so this confirmation is for someone else. */
-    val accountChanged: Boolean = false
+    val accountChanged: Boolean = false,
+    /** True when GET /users/me says this account has no password (OIDC-created). */
+    val passwordless: Boolean = false,
+    /** Name of the linked provider for the "Sign in again with …" copy (defaults to SSO). */
+    val providerName: String = "SSO",
+    /** Waiting for the provider browser round trip. */
+    val reauthAwaiting: Boolean = false,
+    /** A fresh re-authentication proof is held for this session; Delete may be sent. */
+    val reauthConfirmed: Boolean = false,
+    /** The last re-authentication failure to show, if any. */
+    val reauthNotice: ReauthNotice? = null,
+    /** One-shot provider URL for the screen to open in the browser. */
+    val reauthUrl: String? = null
 )
 
 @HiltViewModel
 class DeleteAccountViewModel @Inject constructor(
     private val authRepository: AuthRepository,
-    private val sessionManager: SessionManager
+    private val sessionManager: SessionManager,
+    private val oidcReauth: OidcReauthRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(DeleteAccountUiState())
@@ -58,17 +84,83 @@ class DeleteAccountViewModel @Inject constructor(
     private var deleting = false
     private var deleted = false
     private var statusReady = false
+    private var startingReauth = false
+
+    /** The secret proof+verifier for DELETE /account; never copied into [_uiState]. */
+    private var reauthProof: OidcReauthProof? = null
 
     init {
         viewModelScope.launch {
+            var previousProfileId: String? = null
+            var first = true
             sessionManager.observeActiveProfile()
                 .map { it?.id }
                 .distinctUntilChanged()
-                .drop(1)
-                // Drawer navigation saves this screen, so it can come back after a switch.
-                .collect {
-                    _uiState.value = DeleteAccountUiState(isLoading = false, accountChanged = true)
+                .collect { profileId ->
+                    if (first) {
+                        first = false
+                        previousProfileId = profileId
+                        return@collect
+                    }
+                    if (profileId != previousProfileId) {
+                        val old = previousProfileId
+                        previousProfileId = profileId
+                        reauthProof = null
+                        if (old != null) oidcReauth.clear(old)
+                        _uiState.value = DeleteAccountUiState(
+                            isLoading = false,
+                            accountChanged = true
+                        )
+                    }
                 }
+        }
+        viewModelScope.launch {
+            oidcReauth.refresh()
+            oidcReauth.status.collect { status ->
+                if (_uiState.value.accountChanged) return@collect
+                when (status) {
+                    OidcReauthStatus.Confirmed -> {
+                        val proof = oidcReauth.proof()
+                        reauthProof = proof
+                        _uiState.update {
+                            it.copy(
+                                reauthConfirmed = proof != null,
+                                reauthAwaiting = false,
+                                reauthNotice = null
+                            )
+                        }
+                    }
+
+                    OidcReauthStatus.Awaiting -> {
+                        reauthProof = null
+                        _uiState.update {
+                            it.copy(
+                                reauthConfirmed = false,
+                                reauthAwaiting = true,
+                                reauthNotice = null
+                            )
+                        }
+                    }
+
+                    OidcReauthStatus.Failed -> {
+                        reauthProof = null
+                        _uiState.update {
+                            it.copy(
+                                reauthConfirmed = false,
+                                reauthAwaiting = false,
+                                reauthNotice = ReauthNotice.Failed
+                            )
+                        }
+                    }
+
+                    OidcReauthStatus.Idle -> {
+                        reauthProof = null
+                        _uiState.update {
+                            it.copy(reauthConfirmed = false, reauthAwaiting = false)
+                        }
+                    }
+                }
+            }
         }
         loadStatus()
     }
@@ -87,11 +179,23 @@ class DeleteAccountViewModel @Inject constructor(
                 if (_uiState.value.accountChanged) return@launch
                 result.fold(
                     onSuccess = { status ->
+                        val user = authRepository.fetchCurrentUser().getOrNull()
+                        if (_uiState.value.accountChanged) return@launch
+                        val passwordless = user?.hasPassword == false
+                        val providerName = if (passwordless) {
+                            authRepository.getAuthConfig().getOrNull()
+                                ?.providerName?.trim()?.takeIf { it.isNotEmpty() } ?: "SSO"
+                        } else {
+                            "SSO"
+                        }
+                        if (_uiState.value.accountChanged) return@launch
                         statusReady = true
                         _uiState.update {
                             it.copy(
                                 isLoading = false,
                                 needsCode = status.enabled,
+                                passwordless = passwordless,
+                                providerName = providerName,
                                 statusFailed = false,
                                 error = null
                             )
@@ -114,6 +218,44 @@ class DeleteAccountViewModel @Inject constructor(
         }
     }
 
+    /** Starts the fresh OIDC re-authentication; the returned URL is opened by the screen. */
+    fun startReauth() {
+        val current = _uiState.value
+        if (current.isDeleting || current.isLoading || current.statusFailed ||
+            current.accountChanged || current.reauthAwaiting || startingReauth
+        ) {
+            return
+        }
+        startingReauth = true
+        _uiState.update { it.copy(error = null, reauthNotice = null, reauthUrl = null) }
+        viewModelScope.launch {
+            try {
+                val profileId = sessionManager.activeProfileId()
+                oidcReauth.start().fold(
+                    onSuccess = { url ->
+                        if (_uiState.value.accountChanged) {
+                            oidcReauth.clear(profileId)
+                        } else {
+                            _uiState.update { it.copy(reauthUrl = url) }
+                        }
+                    },
+                    onFailure = { failure ->
+                        if (!_uiState.value.accountChanged) {
+                            _uiState.update { it.copy(error = failure.toApiError()) }
+                        }
+                    }
+                )
+            } finally {
+                startingReauth = false
+            }
+        }
+    }
+
+    /** The screen opened (or tried to open) [DeleteAccountUiState.reauthUrl]. */
+    fun onReauthUrlShown() {
+        _uiState.update { it.copy(reauthUrl = null) }
+    }
+
     /**
      * Sends the deletion after local validation. Nothing is cleared on failure; on success the
      * session is cleared through [SessionManager.clearDeletedAccountSession] before the one-shot LoggedOut event.
@@ -124,7 +266,11 @@ class DeleteAccountViewModel @Inject constructor(
         val current = _uiState.value
         if (deleting || deleted || current.isLoading || !statusReady) return
         if (current.accountChanged) return
-        if (password.isEmpty()) return
+        if (current.passwordless) {
+            if (reauthProof == null) return
+        } else if (password.isEmpty()) {
+            return
+        }
         if (current.needsCode && code.trim().isEmpty()) return
         if (current.candidates.isNotEmpty() && current.newAdmin == null) return
 
@@ -132,21 +278,32 @@ class DeleteAccountViewModel @Inject constructor(
         _uiState.update { it.copy(isDeleting = true, error = null) }
         val totpCode = code.trim().takeIf { current.needsCode }
         val promoteUserId = current.newAdmin.takeIf { current.candidates.isNotEmpty() }
+        val proof = if (current.passwordless) reauthProof else null
+        val currentPassword = if (current.passwordless) null else password
 
         viewModelScope.launch {
             withContext(NonCancellable) {
                 try {
                     val profileId = sessionManager.activeProfileId()
-                    authRepository.deleteAccount(password, totpCode, promoteUserId).fold(
-                        onSuccess = {
-                            deleted = true
-                            // After a switch, logging out would end the other server's session.
-                            if (sessionManager.clearDeletedAccountSession(profileId)) {
-                                _events.value = SettingsEvent.LoggedOut
-                            }
-                        },
-                        onFailure = { onDeleteFailed(it.toApiError()) }
+                    val result = authRepository.deleteAccount(
+                        currentPassword = currentPassword,
+                        totpCode = totpCode,
+                        promoteUserId = promoteUserId,
+                        oidcReauthProof = proof?.proof,
+                        oidcReauthCodeVerifier = proof?.codeVerifier
                     )
+                    val failure = result.exceptionOrNull()
+                    if (failure == null) {
+                        deleted = true
+                        reauthProof = null
+                        oidcReauth.clear(profileId)
+                        // After a switch, logging out would end the other server's session.
+                        if (sessionManager.clearDeletedAccountSession(profileId)) {
+                            _events.value = SettingsEvent.LoggedOut
+                        }
+                    } else {
+                        onDeleteFailed(failure.toApiError())
+                    }
                 } finally {
                     deleting = false
                     if (_uiState.value.isDeleting) {
@@ -157,7 +314,7 @@ class DeleteAccountViewModel @Inject constructor(
         }
     }
 
-    private fun onDeleteFailed(error: ApiError) {
+    private suspend fun onDeleteFailed(error: ApiError) {
         if (_uiState.value.accountChanged) return
         if (error is ApiError.AccountDeletionRequiresPromotion) {
             _uiState.update {
@@ -171,6 +328,21 @@ class DeleteAccountViewModel @Inject constructor(
                     // The 409 consumed the one-time code; ask for the next one.
                     codeResetKey = it.codeResetKey + 1,
                     codeUsed = it.needsCode
+                )
+            }
+            return
+        }
+        if (error.isOidcReauthProofMissing()) {
+            reauthProof = null
+            oidcReauth.invalidateProof()
+            _uiState.update {
+                it.copy(
+                    passwordless = true,
+                    reauthConfirmed = false,
+                    reauthAwaiting = false,
+                    reauthNotice = ReauthNotice.Expired,
+                    error = null,
+                    isDeleting = false
                 )
             }
             return
@@ -200,3 +372,8 @@ class DeleteAccountViewModel @Inject constructor(
         _events.value = null
     }
 }
+
+/** A 400 whose `details.field` is `oidc_reauth_proof`: the proof expired or never matched. */
+private fun ApiError.isOidcReauthProofMissing(): Boolean = this is ApiError.Client &&
+    code == 400 &&
+    details?.get("field") == "oidc_reauth_proof"

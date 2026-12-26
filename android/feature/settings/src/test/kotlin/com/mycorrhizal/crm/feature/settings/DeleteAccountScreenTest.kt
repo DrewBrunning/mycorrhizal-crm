@@ -6,6 +6,8 @@ import androidx.activity.ComponentActivity
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
@@ -83,15 +85,26 @@ class DeleteAccountScreenTest {
     /** The theme's colour for something dangerous. */
     private var danger = Color.Unspecified
 
+    /** URLs the screen asked to open in the browser. */
+    private val openedUrls = mutableListOf<String>()
+
+    private val uriHandler = object : UriHandler {
+        override fun openUri(uri: String) {
+            openedUrls += uri
+        }
+    }
+
     private fun show(server: FakeAccountServer) {
         val viewModel = server.viewModel()
         composeTestRule.setContent {
-            MycorrhizalTheme {
-                DeleteAccountScreen(
-                    onBack = { backs++ },
-                    onLoggedOut = { logouts++ },
-                    viewModel = viewModel
-                )
+            CompositionLocalProvider(LocalUriHandler provides uriHandler) {
+                MycorrhizalTheme {
+                    DeleteAccountScreen(
+                        onBack = { backs++ },
+                        onLoggedOut = { logouts++ },
+                        viewModel = viewModel
+                    )
+                }
             }
         }
         composeTestRule.waitForIdle()
@@ -689,5 +702,97 @@ class DeleteAccountScreenTest {
         const val PROMOTE = "Promote to admin"
         const val CODE_USED = "Your last code has been used"
         const val NOTICE = "You are the only admin on this instance"
+    }
+
+    // --- Password-less accounts (issues #4028/#4051) ---------------------------------------------
+
+    private val reauthButton
+        get() = composeTestRule.onNode(
+            hasClickAction() and hasText("Sign in again with", substring = true)
+        )
+
+    @Test
+    fun `a password-less account replaces the password field with provider sign-in`() {
+        val server = FakeAccountServer(passwordless = true, providerName = "Pocket ID")
+        show(server)
+
+        assertNotShown("Current password")
+        composeTestRule.onAllNodes(hasSetTextAction() and hasText("Current password"))
+            .assertCountEquals(0)
+        assertShown("This account signs in with Pocket ID and has no password")
+        reauthButton.assertIsDisplayed()
+        confirm.assertIsNotEnabled()
+
+        reauthButton.performClick()
+        composeTestRule.waitForIdle()
+
+        assertEquals(listOf(FakeOidcReauthRepository.AUTHORIZATION_URL), openedUrls)
+        assertEquals(1, server.reauth.startCount)
+
+        server.reauth.confirm()
+        composeTestRule.waitForIdle()
+        assertShown("Your identity is confirmed")
+        confirm.assertIsEnabled()
+        composeTestRule.assertAccessibleSemantics()
+
+        tapDelete()
+        assertEquals(
+            listOf(
+                Request(
+                    password = null,
+                    code = null,
+                    promoteUserId = null,
+                    proof = FakeOidcReauthRepository.PROOF,
+                    verifier = FakeOidcReauthRepository.VERIFIER
+                )
+            ),
+            server.requests
+        )
+        assertLoginShown(server)
+    }
+
+    @Test
+    fun `a failed reauth says so and keeps Delete disabled`() {
+        val server = FakeAccountServer(passwordless = true, providerName = "Pocket ID")
+        show(server)
+
+        server.reauth.fail()
+        composeTestRule.waitForIdle()
+
+        assertShown("Your sign-in could not be confirmed")
+        confirm.assertIsNotEnabled()
+        reauthButton.assertIsDisplayed()
+    }
+
+    @Test
+    fun `an expired reauth asks to sign in again instead of deleting`() {
+        val server = FakeAccountServer(passwordless = true)
+        server.reauth.confirm()
+        server.reauthCode = "changed-on-server"
+        show(server)
+
+        confirm.assertIsEnabled()
+        tapDelete()
+
+        assertShown("Your confirmation has expired")
+        confirm.assertIsNotEnabled()
+        reauthButton.assertIsDisplayed()
+        assertStillHere(server)
+        assertEquals(1, server.requests.size)
+    }
+
+    @Test
+    fun `a password-less account with 2FA shows both provider sign-in and the code field`() {
+        val server = FakeAccountServer(authenticatorApp = true, passwordless = true)
+        show(server)
+
+        codeField.assertIsDisplayed()
+        assertNotShown("Current password")
+        server.reauth.confirm()
+        composeTestRule.waitForIdle()
+        confirm.assertIsNotEnabled()
+        codeField.performTextInput(CODE)
+        composeTestRule.waitForIdle()
+        confirm.assertIsEnabled()
     }
 }

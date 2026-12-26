@@ -83,6 +83,11 @@ internal class OidcLoginCoordinator(
         }
 
         is OidcReturn.Success -> redeem(result)
+
+        // Issue #4028/#4051: re-authentication returns belong to the separate
+        // account-deletion flow and must never touch sign-in state.
+        is OidcReturn.ReauthSuccess, is OidcReturn.ReauthFailure ->
+            OidcCallbackOutcome.Ignored
     }
 
     private suspend fun redeem(result: OidcReturn.Success): OidcCallbackOutcome {

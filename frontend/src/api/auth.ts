@@ -1,5 +1,5 @@
 import { UserFacingError } from '../utils/userFacingError';
-import { API_BASE_URL, apiFetch, getAuthHeaders } from './client';
+import { API_BASE_URL, apiFetch, getAuthHeaders, parseErrorResponse } from './client';
 import { type ErrorDetails, extractDetailMessage, handleResponse } from './errorHandling';
 
 export async function requestPasswordReset(email: string): Promise<string> {
@@ -84,12 +84,37 @@ function parseDeletionCandidates(details: ErrorDetails): AccountDeletionCandidat
     .map((c) => ({ id: c.id, username: c.username }));
 }
 
+// The server wants a (new) OIDC re-authentication before it deletes a
+// password-less account: none was made, or the proof expired or was used.
+export class AccountDeletionRequiresReauthError extends Error {
+  constructor() {
+    super('Sign in again to confirm this action.');
+    this.name = 'AccountDeletionRequiresReauthError';
+  }
+}
+
+// startOIDCReauth returns the provider URL that re-authenticates the caller
+// (issue #4028). The proof comes back as an httpOnly cookie.
+export async function startOIDCReauth(): Promise<string> {
+  const response = await apiFetch(`${API_BASE_URL}/account/reauth/oidc`, {
+    method: 'POST',
+    headers: getAuthHeaders(),
+    body: JSON.stringify({}),
+  });
+  if (!response.ok) {
+    throw await parseErrorResponse(response);
+  }
+  const data = (await response.json()) as { authorization_url: string };
+  return data.authorization_url;
+}
+
 // deleteOwnAccount reads the response body itself (rather than delegating to
 // handleResponse) because a 409 needs its `details.candidates` array, not
 // just the flattened string message handleResponse extracts — the body can
 // only be read once, so there is no reusing that helper here.
 export async function deleteOwnAccount(
-  currentPassword: string,
+  // undefined for a password-less account, whose proof is a cookie.
+  currentPassword: string | undefined,
   totpCode?: string,
   promoteUserId?: number,
 ): Promise<string> {
@@ -97,7 +122,7 @@ export async function deleteOwnAccount(
     method: 'DELETE',
     headers: getAuthHeaders(),
     body: JSON.stringify({
-      current_password: currentPassword,
+      ...(currentPassword !== undefined ? { current_password: currentPassword } : {}),
       ...(totpCode ? { totp_code: totpCode } : {}),
       ...(promoteUserId !== undefined ? { promote_user_id: promoteUserId } : {}),
     }),
@@ -123,6 +148,16 @@ export async function deleteOwnAccount(
     data && typeof data === 'object'
       ? (data as { error?: { message?: string; details?: ErrorDetails } }).error
       : undefined;
+
+  const details = errorDetail?.details;
+  if (
+    response.status === 400 &&
+    details &&
+    typeof details === 'object' &&
+    (details as Record<string, unknown>).field === 'oidc_reauth_proof'
+  ) {
+    throw new AccountDeletionRequiresReauthError();
+  }
 
   if (response.status === 409) {
     const candidates = parseDeletionCandidates(errorDetail?.details);

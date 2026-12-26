@@ -109,6 +109,7 @@ unleash:
         - ^notification_health\.go$
         - ^notification_service\.go$
         - ^occasion_service\.go$
+        - ^oidc_reauth\.go$
         - ^operational_alert\.go$
         - ^operational_check_result\.go$
         - ^origin\.go$

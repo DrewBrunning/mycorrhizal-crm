@@ -1111,6 +1111,10 @@ type deleteOwnAccountInput struct {
 	CurrentPassword string `json:"current_password"`
 	TOTPCode        string `json:"totp_code"`
 	PromoteUserID   *uint  `json:"promote_user_id"`
+	// Issue #4028, password-less accounts only. A web client sends neither:
+	// its proof is the oidc_reauth_proof cookie.
+	OIDCReauthProof        string `json:"oidc_reauth_proof"`
+	OIDCReauthCodeVerifier string `json:"oidc_reauth_code_verifier"`
 }
 
 // soleAdminPromotionCandidates implements issue #972's promote-then-delete
@@ -1173,6 +1177,9 @@ func promotionRequiredError(candidates []models.User) *apperrors.AppError {
 // container/database directly is the more complete operator action — this
 // endpoint's job is logical erasure of one account.
 //
+// An account with no password presents a fresh OIDC re-authentication proof
+// instead of current_password (issue #4028).
+//
 // Re-proof mirrors this codebase's convention for its most sensitive
 // self-service actions: current password (ChangePassword), plus a live
 // TOTP/recovery-code proof if 2FA is enabled (DisableTwoFactor) — defense in
@@ -1203,14 +1210,33 @@ func DeleteOwnAccount(c *gin.Context, cfg *config.Config) {
 	}
 
 	var input deleteOwnAccountInput
-	if err := c.ShouldBindJSON(&input); err != nil || input.CurrentPassword == "" {
-		apperrors.AbortWithError(c, apperrors.ErrMissingField("current_password"))
-		return
-	}
+	bindErr := c.ShouldBindJSON(&input)
 
-	if err := bcrypt.CompareHashAndPassword([]byte(user.Password), []byte(input.CurrentPassword)); err != nil {
-		apperrors.AbortWithError(c, apperrors.ErrInvalidInput("current_password", "Current password is incorrect").WithReason(apperrors.ReasonAccountCurrentPasswordIncorrect, nil))
-		return
+	// An account created by OIDC sign-in has no password to confirm with; it
+	// presents a fresh re-authentication instead (issue #4028, ADR 0020). The
+	// proof is checked here and spent only once every other guard has passed.
+	passwordless := user.Password == ""
+	proof := input.OIDCReauthProof
+	sessionID := c.GetString("sessionID")
+	if passwordless {
+		if proof == "" {
+			proof, _ = c.Cookie(oidcReauthProofCookie)
+		}
+		granted, ok := services.DefaultOIDCReauths.CheckProof(proof, userID, sessionID, input.OIDCReauthCodeVerifier)
+		if bindErr != nil || !ok || user.OIDCSubject == nil || *user.OIDCSubject != granted.Subject ||
+			user.OIDCProvider == nil || *user.OIDCProvider != granted.Provider {
+			apperrors.AbortWithError(c, apperrors.ErrMissingField("oidc_reauth_proof"))
+			return
+		}
+	} else {
+		if bindErr != nil || input.CurrentPassword == "" {
+			apperrors.AbortWithError(c, apperrors.ErrMissingField("current_password"))
+			return
+		}
+		if err := bcrypt.CompareHashAndPassword([]byte(user.Password), []byte(input.CurrentPassword)); err != nil {
+			apperrors.AbortWithError(c, apperrors.ErrInvalidInput("current_password", "Current password is incorrect").WithReason(apperrors.ReasonAccountCurrentPasswordIncorrect, nil))
+			return
+		}
 	}
 
 	if user.TOTPEnabled {
@@ -1265,6 +1291,12 @@ func DeleteOwnAccount(c *gin.Context, cfg *config.Config) {
 		return
 	}
 
+	// Single use: a concurrent request holding the same proof loses here.
+	if passwordless && !services.DefaultOIDCReauths.ConsumeProof(proof, userID, sessionID, input.OIDCReauthCodeVerifier) {
+		apperrors.AbortWithError(c, apperrors.ErrMissingField("oidc_reauth_proof")) // # pragma: no cover — needs a concurrent spend or expiry between the check and here
+		return                                                                      // # pragma: no cover
+	}
+
 	flushAuditBeforeUserDelete(db, userID)
 	err = deleteUserWithAuditChain(db, func(tx *gorm.DB) error {
 		if promoteUser != nil {
@@ -1307,6 +1339,9 @@ func DeleteOwnAccount(c *gin.Context, cfg *config.Config) {
 	c.SetSameSite(http.SameSiteStrictMode)
 	c.SetCookie("auth_token", "", -1, "/", cfg.CookieDomain, cfg.CookieSecure, true)
 	c.SetCookie("id_token", "", -1, "/", cfg.CookieDomain, cfg.CookieSecure, true)
+	if passwordless {
+		c.SetCookie(oidcReauthProofCookie, "", -1, oidcReauthProofPath, cfg.CookieDomain, cfg.CookieSecure, true)
+	}
 
 	c.JSON(http.StatusOK, gin.H{"message": "Your account and all its data have been deleted"})
 }

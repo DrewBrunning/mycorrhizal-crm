@@ -4065,6 +4065,11 @@
     <string name="settings_delete_account_promotion_notice">Je bent de enige beheerder van deze instantie en er bestaan nog andere accounts. Kies wie de nieuwe beheerder wordt voordat je account kan worden verwijderd.</string>
     <string name="settings_delete_account_promote_user_label">Benoemen tot beheerder</string>
     <string name="settings_delete_account_confirm_button">Mijn account permanent verwijderen</string>
+    <string name="settings_delete_account_reauth_notice">Dit account meldt zich aan met %1$s en heeft geen wachtwoord. Meld je opnieuw aan om te bevestigen dat jij het bent voordat je het verwijdert.</string>
+    <string name="settings_delete_account_reauth_button">Opnieuw aanmelden met %1$s</string>
+    <string name="settings_delete_account_reauth_done">Je identiteit is bevestigd. Je kunt je account nu verwijderen. Deze bevestiging verloopt na 5 minuten.</string>
+    <string name="settings_delete_account_reauth_failed">Je aanmelding kon niet worden bevestigd. Probeer het opnieuw.</string>
+    <string name="settings_delete_account_reauth_expired">Je bevestiging is verlopen. Meld je opnieuw aan om door te gaan.</string>
 
     <!-- Settings: birthday filter (issue #3899) -->
     <string name="settings_birthday_filter_title">Verjaardagsherinneringen</string>

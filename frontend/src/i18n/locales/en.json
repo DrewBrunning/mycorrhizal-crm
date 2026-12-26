@@ -1911,7 +1911,12 @@
       "promoteUserLabel": "Promote to admin",
       "confirmButton": "Permanently delete my account",
       "deleting": "Deleting...",
-      "error": "We couldn't delete your account. Please try again."
+      "error": "We couldn't delete your account. Please try again.",
+      "reauthNotice": "This account signs in with {{provider}} and has no password. To delete it, sign in again to confirm it is you.",
+      "reauthButton": "Sign in again with {{provider}}",
+      "reauthDone": "Your identity is confirmed. You can delete your account now. This confirmation expires after 5 minutes.",
+      "reauthFailed": "Your sign-in could not be confirmed. Please try again.",
+      "reauthExpired": "Your confirmation has expired. Sign in again to continue."
     },
     "export": {
       "title": "Export Data",

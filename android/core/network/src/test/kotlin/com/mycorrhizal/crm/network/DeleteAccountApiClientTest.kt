@@ -69,11 +69,15 @@ class DeleteAccountApiClientTest {
     )
 
     private fun delete(
-        password: String = PASSWORD,
+        password: String? = PASSWORD,
         code: String? = null,
         promote: Long? = null,
+        proof: String? = null,
+        verifier: String? = null,
         using: ApiClient = client
-    ): Result<Unit> = runBlocking { using.deleteAccount(password, code, promote) }
+    ): Result<Unit> = runBlocking {
+        using.deleteAccount(password, code, promote, proof, verifier)
+    }
 
     /** The failure, which must never carry the password. */
     private fun failure(result: Result<Unit> = delete()): Throwable {
@@ -134,6 +138,82 @@ class DeleteAccountApiClientTest {
                 assertTrue(json, Regex(""""promote_user_id":\s*7\s*[,}]""").containsMatchIn(json))
             }
         }
+    }
+
+    @Test
+    fun `a password-less account sends the reauth proof and verifier and no current_password`() {
+        answerDeleted()
+
+        assertEquals(
+            Unit,
+            delete(password = null, proof = "reauth-proof", verifier = "pkce-verifier")
+                .getOrThrow()
+        )
+
+        val json = sentJson()
+        assertEquals(
+            mapOf(
+                "oidc_reauth_proof" to "reauth-proof",
+                "oidc_reauth_code_verifier" to "pkce-verifier"
+            ),
+            parse(json)
+        )
+    }
+
+    @Test
+    fun `the reauth proof combines with the code and promoted user`() {
+        answerDeleted()
+
+        delete(
+            password = null,
+            code = "123456",
+            promote = 7L,
+            proof = "reauth-proof",
+            verifier = "pkce-verifier"
+        ).getOrThrow()
+
+        assertEquals(
+            mapOf(
+                "oidc_reauth_proof" to "reauth-proof",
+                "oidc_reauth_code_verifier" to "pkce-verifier",
+                "totp_code" to "123456",
+                "promote_user_id" to 7.0
+            ),
+            parse(sentJson())
+        )
+    }
+
+    @Test
+    fun `the reauth proof and verifier are sent exactly, like the password`() {
+        listOf(" proof ", "f\u00e4ke-\uD83D\uDD11", "a\"b\\c\ttab").forEach { value ->
+            answerDeleted()
+            delete(password = null, proof = value, verifier = value).getOrThrow()
+            assertEquals(
+                mapOf(
+                    "oidc_reauth_proof" to value,
+                    "oidc_reauth_code_verifier" to value
+                ),
+                parse(sentJson())
+            )
+        }
+    }
+
+    @Test
+    fun `a password-less 400 oidc_reauth_proof keeps the field for the caller`() {
+        answer(
+            400,
+            """{"error":{"code":"VALIDATION_ERROR","message":"Required field 'oidc_reauth_proof' is missing",""" +
+                """"details":{"field":"oidc_reauth_proof"},""" +
+                """"reason_code":"validation_missing_field",""" +
+                """"reason_params":{"field":"oidc_reauth_proof"}}}"""
+        )
+
+        val error = clientError(delete(password = null, proof = "stale", verifier = "verifier"))
+
+        assertEquals(400, error.code)
+        assertEquals("oidc_reauth_proof", error.details?.get("field"))
+        assertEquals(ErrorReasonCode.VALIDATION_MISSING_FIELD, error.reason?.code)
+        assertEquals(0, expiries)
     }
 
     @Test

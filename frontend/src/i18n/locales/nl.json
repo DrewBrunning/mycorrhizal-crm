@@ -1911,7 +1911,12 @@
       "promoteUserLabel": "Benoemen tot beheerder",
       "confirmButton": "Mijn account permanent verwijderen",
       "deleting": "Verwijderen...",
-      "error": "We konden je account niet verwijderen. Probeer het opnieuw."
+      "error": "We konden je account niet verwijderen. Probeer het opnieuw.",
+      "reauthNotice": "Dit account meldt zich aan met {{provider}} en heeft geen wachtwoord. Meld je opnieuw aan om te bevestigen dat jij het bent voordat je het verwijdert.",
+      "reauthButton": "Opnieuw aanmelden met {{provider}}",
+      "reauthDone": "Je identiteit is bevestigd. Je kunt je account nu verwijderen. Deze bevestiging verloopt na 5 minuten.",
+      "reauthFailed": "Je aanmelding kon niet worden bevestigd. Probeer het opnieuw.",
+      "reauthExpired": "Je bevestiging is verlopen. Meld je opnieuw aan om door te gaan."
     },
     "export": {
       "title": "Gegevens exporteren",

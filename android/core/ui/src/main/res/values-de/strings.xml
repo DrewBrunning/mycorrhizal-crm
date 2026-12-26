@@ -4275,6 +4275,11 @@
     <string name="settings_delete_account_promotion_notice">Sie sind der einzige Administrator dieser Instanz, und es existieren noch weitere Konten. Wählen Sie, wer neuer Administrator wird, bevor Ihr Konto gelöscht werden kann.</string>
     <string name="settings_delete_account_promote_user_label">Zum Administrator befördern</string>
     <string name="settings_delete_account_confirm_button">Mein Konto dauerhaft löschen</string>
+    <string name="settings_delete_account_reauth_notice">Dieses Konto meldet sich über %1$s an und hat kein Passwort. Um es zu löschen, melden Sie sich erneut an, um Ihre Identität zu bestätigen.</string>
+    <string name="settings_delete_account_reauth_button">Erneut mit %1$s anmelden</string>
+    <string name="settings_delete_account_reauth_done">Ihre Identität ist bestätigt. Sie können Ihr Konto jetzt löschen. Die Bestätigung läuft nach 5 Minuten ab.</string>
+    <string name="settings_delete_account_reauth_failed">Ihre Anmeldung konnte nicht bestätigt werden. Bitte versuchen Sie es erneut.</string>
+    <string name="settings_delete_account_reauth_expired">Ihre Bestätigung ist abgelaufen. Melden Sie sich erneut an, um fortzufahren.</string>
 
     <!-- Settings: birthday filter (issue #3899) -->
     <string name="settings_birthday_filter_title">Geburtstagserinnerungen</string>

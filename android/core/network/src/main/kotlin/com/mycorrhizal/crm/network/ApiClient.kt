@@ -269,6 +269,8 @@ import com.mycorrhizal.crm.model.network.OccasionObligationInput
 import com.mycorrhizal.crm.model.network.OccasionObligationsResponse
 import com.mycorrhizal.crm.model.network.OidcNativeExchangeRequest
 import com.mycorrhizal.crm.model.network.OidcNativeExchangeResponse
+import com.mycorrhizal.crm.model.network.OidcReauthStartInput
+import com.mycorrhizal.crm.model.network.OidcReauthStartResponse
 import com.mycorrhizal.crm.model.network.OutgoingShareGrant
 import com.mycorrhizal.crm.model.network.OutgoingShareGrantResponse
 import com.mycorrhizal.crm.model.network.OutgoingShareGrantsPage
@@ -1061,24 +1063,36 @@ class ApiClient(
         )
 
     /**
-     * DELETE /api/v1/account (ADR 0020, issue #3898) — permanently delete the
-     * signed-in account and all its data. A 409 with usable promotion candidates
-     * becomes [ApiError.AccountDeletionRequiresPromotion], so the caller can choose
-     * who becomes the new admin and retry with promoteUserId.
+     * DELETE /api/v1/account (ADR 0020, issues #3898/#4028/#4051) — permanently
+     * delete the signed-in account and all its data. Password accounts send
+     * [currentPassword]; password-less (OIDC) accounts send the fresh
+     * re-authentication [oidcReauthProof] and its PKCE [oidcReauthCodeVerifier]
+     * instead (null fields are omitted from the body). A 409 with usable
+     * promotion candidates becomes [ApiError.AccountDeletionRequiresPromotion],
+     * so the caller can choose who becomes the new admin and retry with
+     * promoteUserId.
      *
      * It is never resent automatically: [AccountDeletionRequestTag] stops
      * [RetryInterceptor], and a one-shot body stops OkHttp's own recovery.
      */
     suspend fun deleteAccount(
-        currentPassword: String,
+        currentPassword: String?,
         totpCode: String?,
-        promoteUserId: Long?
+        promoteUserId: Long?,
+        oidcReauthProof: String? = null,
+        oidcReauthCodeVerifier: String? = null
     ): Result<Unit> {
         val request = Request.Builder()
             .url("$PLACEHOLDER_ORIGIN$ACCOUNT_PATH".toHttpUrl())
             .delete(
                 OneShotBody(
-                    DeleteAccountRequest(currentPassword, totpCode, promoteUserId).toJsonBody()
+                    DeleteAccountRequest(
+                        currentPassword = currentPassword,
+                        oidcReauthProof = oidcReauthProof,
+                        oidcReauthCodeVerifier = oidcReauthCodeVerifier,
+                        totpCode = totpCode,
+                        promoteUserId = promoteUserId
+                    ).toJsonBody()
                 )
             )
             .tag(AccountDeletionRequestTag::class.java, AccountDeletionRequestTag)
@@ -1520,6 +1534,28 @@ class ApiClient(
             moshi.adapter(OidcNativeExchangeResponse::class.java)
                 .fromJson(body)?.token?.takeIf { it.isNotBlank() }
         }
+
+    /**
+     * POST /api/v1/account/reauth/oidc (issue #4028/#4051) — start a fresh
+     * OIDC re-authentication for a password-less account. Authenticated; the
+     * server's route is absent (404) when OIDC is not enabled. Returns the
+     * provider authorization URL to open in the browser.
+     */
+    suspend fun startOidcReauth(
+        state: String,
+        codeChallenge: String
+    ): Result<OidcReauthStartResponse> = executePost(
+        OIDC_REAUTH_PATH,
+        OidcReauthStartInput(
+            client = "android",
+            state = state,
+            codeChallenge = codeChallenge,
+            codeChallengeMethod = "S256"
+        )
+    ) { _, body ->
+        moshi.adapter(OidcReauthStartResponse::class.java)
+            .fromJson(body)?.takeIf { it.authorizationUrl.isNotBlank() }
+    }
 
     /** DELETE /api/v1/auth/device/grants/{id} — revoke one enrolled device. */
     suspend fun revokeDeviceGrant(id: Long): Result<Unit> =
@@ -5146,6 +5182,7 @@ class ApiClient(
         const val PLACEHOLDER_ORIGIN = "http://mycorrhizal.invalid"
         private const val API_V1 = "/api/v1"
         private const val ACCOUNT_PATH = "$API_V1/account"
+        private const val OIDC_REAUTH_PATH = "$ACCOUNT_PATH/reauth/oidc"
         private const val LOGIN_PATH = "$API_V1/login"
         private const val LOGIN_2FA_PATH = "$API_V1/login/2fa"
         private const val TWO_FACTOR_PATH = "$API_V1/users/2fa"
