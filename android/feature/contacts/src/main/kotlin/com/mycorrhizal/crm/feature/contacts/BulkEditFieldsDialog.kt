@@ -24,6 +24,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.mycorrhizal.crm.model.network.BULK_EDITABLE_FIELDS
 import com.mycorrhizal.crm.ui.R
+import com.mycorrhizal.crm.ui.components.FocusRingControl
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
 import com.mycorrhizal.crm.ui.components.focusRing
 
@@ -79,7 +80,9 @@ internal fun BulkEditFieldsDialog(
                         Checkbox(
                             checked = isCleared,
                             onCheckedChange = { cleared[key] = it },
-                            modifier = Modifier.testTag("bulk-field-clear-$key").focusRing()
+                            modifier = Modifier.testTag("bulk-field-clear-$key").focusRing(
+                                FocusRingControl.CHECKBOX
+                            )
                         )
                         Text(
                             stringResource(R.string.bulk_edit_fields_clear),

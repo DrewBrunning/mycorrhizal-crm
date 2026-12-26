@@ -1,5 +1,6 @@
 package com.mycorrhizal.crm.ui.components
 
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusEventModifierNode
@@ -18,7 +19,9 @@ import androidx.compose.ui.node.currentValueOf
 import androidx.compose.ui.node.invalidateDraw
 import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.platform.LocalInputModeManager
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.isSpecified
 import com.mycorrhizal.crm.ui.theme.LocalFocusRingColor
 import com.mycorrhizal.crm.ui.theme.LocalThemeMetrics
 
@@ -66,15 +69,44 @@ fun Modifier.focusRing(
         10.dp
     ),
     placement: FocusRingPlacement = FocusRingPlacement.Outside
-): Modifier = this.then(FocusRingElement(shape, placement))
+): Modifier = this.then(FocusRingElement(shape, placement, DpSize.Unspecified))
 
-private data class FocusRingElement(val shape: Shape, val placement: FocusRingPlacement) :
-    ModifierNodeElement<FocusRingNode>() {
-    override fun create() = FocusRingNode(shape, placement)
+/**
+ * A Material3 toggle whose layout is a 48dp touch target with a smaller control drawn in its
+ * centre (#4016). The caller's modifier sits outside that target, so a plain [focusRing] would
+ * ring the empty space; pass one of these and the ring hugs the control instead.
+ * `FocusRingCoverageTest` requires it on every focusable toggle.
+ */
+enum class FocusRingControl(internal val visibleSize: DpSize, internal val shape: Shape) {
+    /** Material3's 24dp box (20dp drawn plus its 2dp padding). */
+    CHECKBOX(DpSize(24.dp, 24.dp), RoundedCornerShape(6.dp)),
+
+    /** Material3's 24dp circle (20dp drawn plus its 2dp padding). */
+    RADIO_BUTTON(DpSize(24.dp, 24.dp), CircleShape),
+
+    /** Material3's 52 by 32dp switch track. */
+    SWITCH(DpSize(52.dp, 32.dp), CircleShape)
+}
+
+/**
+ * [focusRing] 2dp outside the visible part of a toggle [control], centred in the element. The
+ * focus target and the 48dp touch target are unchanged; only the drawing is smaller.
+ */
+fun Modifier.focusRing(control: FocusRingControl): Modifier = this.then(
+    FocusRingElement(control.shape, FocusRingPlacement.Outside, control.visibleSize)
+)
+
+private data class FocusRingElement(
+    val shape: Shape,
+    val placement: FocusRingPlacement,
+    val visibleSize: DpSize
+) : ModifierNodeElement<FocusRingNode>() {
+    override fun create() = FocusRingNode(shape, placement, visibleSize)
 
     override fun update(node: FocusRingNode) {
         node.shape = shape
         node.placement = placement
+        node.visibleSize = visibleSize
         node.invalidateDraw()
     }
 
@@ -82,11 +114,15 @@ private data class FocusRingElement(val shape: Shape, val placement: FocusRingPl
         name = "focusRing"
         properties["shape"] = shape
         properties["placement"] = placement
+        properties["visibleSize"] = visibleSize
     }
 }
 
-private class FocusRingNode(var shape: Shape, var placement: FocusRingPlacement) :
-    Modifier.Node(),
+private class FocusRingNode(
+    var shape: Shape,
+    var placement: FocusRingPlacement,
+    var visibleSize: DpSize
+) : Modifier.Node(),
     FocusEventModifierNode,
     DrawModifierNode,
     CompositionLocalConsumerModifierNode {
@@ -111,8 +147,10 @@ private class FocusRingNode(var shape: Shape, var placement: FocusRingPlacement)
             val inside = -stroke / 2
             val dx = if (placement == FocusRingPlacement.Inside) inside else outside
             val dy = if (placement == FocusRingPlacement.Outside) outside else inside
-            val ringSize = Size(size.width + 2 * dx, size.height + 2 * dy)
-            translate(-dx, -dy) {
+            // A toggle control is drawn in the centre of a larger touch target.
+            val hugged = if (visibleSize.isSpecified) visibleSize.toSize() else size
+            val ringSize = Size(hugged.width + 2 * dx, hugged.height + 2 * dy)
+            translate((size.width - hugged.width) / 2 - dx, (size.height - hugged.height) / 2 - dy) {
                 drawOutline(
                     outline = shape.createOutline(ringSize, layoutDirection, this),
                     color = color,

@@ -1,0 +1,1 @@
+- **The keyboard focus ring fits checkboxes, switches and radio buttons** ([#4016](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4016)): on Android the ring now sits around the control instead of the larger area that accepts taps.
