@@ -242,7 +242,7 @@ func TestCalculateNextReminderTimeMonthlyEdgeCases(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			result := CalculateNextReminderTime(tt.reminder)
+			result := CalculateNextReminderTime(tt.reminder, time.UTC)
 			assert.Equal(t, tt.expected, result, "Expected %v but got %v", tt.expected, result)
 		})
 	}
@@ -262,7 +262,7 @@ func TestCalculateNextReminderTimeUTCConsistency(t *testing.T) {
 		ReoccurFromCompletion: &reoccurFalse,
 	}
 
-	result := CalculateNextReminderTime(reminder)
+	result := CalculateNextReminderTime(reminder, time.UTC)
 
 	// Result should be in UTC
 	assert.Equal(t, time.UTC, result.Location(), "Result should be in UTC")
@@ -270,6 +270,144 @@ func TestCalculateNextReminderTimeUTCConsistency(t *testing.T) {
 	// Should be exactly 7 days later
 	expectedUTC := remindAt.UTC().AddDate(0, 0, 7)
 	assert.Equal(t, expectedUTC, result, "Should be 7 days after the original UTC time")
+}
+
+// TestReviewCalculateNextReminderUsesReminderZone pins issue #4082: a
+// completion-anchored recurrence takes its "today" calendar day from the
+// deployment's reminder zone (ADR 0015 Rule 4) while still storing the result
+// at 00:00 UTC. The table is the issue's BDD example set, including the
+// UTC-boundary disagreements in both directions, the DST change, and
+// month-end/leap-day clamping in a non-UTC zone.
+func TestReviewCalculateNextReminderUsesReminderZone(t *testing.T) {
+	fromCompletion := true
+	weekly := func(remindAt time.Time) models.Reminder {
+		return models.Reminder{
+			RemindAt:              remindAt,
+			Recurrence:            "weekly",
+			ReoccurFromCompletion: &fromCompletion,
+		}
+	}
+
+	cases := []struct {
+		name string
+		zone string
+		now  time.Time
+		due  time.Time
+		want time.Time
+	}{
+		{
+			name: "Asia/Tokyo at 16:00Z is already the next local day",
+			zone: "Asia/Tokyo",
+			now:  time.Date(2026, 8, 7, 16, 0, 0, 0, time.UTC),
+			due:  time.Date(2026, 8, 7, 0, 0, 0, 0, time.UTC),
+			want: time.Date(2026, 8, 15, 0, 0, 0, 0, time.UTC),
+		},
+		{
+			name: "America/Chicago at 02:00Z is still the previous local day (due 7th)",
+			zone: "America/Chicago",
+			now:  time.Date(2026, 8, 8, 2, 0, 0, 0, time.UTC),
+			due:  time.Date(2026, 8, 7, 0, 0, 0, 0, time.UTC),
+			want: time.Date(2026, 8, 14, 0, 0, 0, 0, time.UTC),
+		},
+		{
+			name: "America/Chicago keeps the stored due day 8th after local today 7th",
+			zone: "America/Chicago",
+			now:  time.Date(2026, 8, 8, 2, 0, 0, 0, time.UTC),
+			due:  time.Date(2026, 8, 8, 0, 0, 0, 0, time.UTC),
+			want: time.Date(2026, 8, 15, 0, 0, 0, 0, time.UTC),
+		},
+		{
+			name: "UTC uses the UTC calendar day",
+			zone: "UTC",
+			now:  time.Date(2026, 8, 7, 16, 0, 0, 0, time.UTC),
+			due:  time.Date(2026, 8, 7, 0, 0, 0, 0, time.UTC),
+			want: time.Date(2026, 8, 14, 0, 0, 0, 0, time.UTC),
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			useFakeClock(t, tc.now)
+			loc, err := time.LoadLocation(tc.zone)
+			require.NoError(t, err)
+			got := CalculateNextReminderTime(weekly(tc.due), loc)
+			assert.Equal(t, tc.want, got)
+			assert.Equal(t, time.UTC, got.Location(), "day-granular reminders are stored at 00:00 UTC")
+		})
+	}
+
+	t.Run("DST change does not shift the day", func(t *testing.T) {
+		useFakeClock(t, time.Date(2026, 11, 1, 12, 0, 0, 0, time.UTC))
+		loc, err := time.LoadLocation("America/New_York")
+		require.NoError(t, err)
+		got := CalculateNextReminderTime(weekly(time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)), loc)
+		assert.Equal(t, time.Date(2026, 11, 8, 0, 0, 0, 0, time.UTC), got)
+	})
+
+	t.Run("nil location falls back to UTC", func(t *testing.T) {
+		useFakeClock(t, time.Date(2026, 8, 7, 16, 0, 0, 0, time.UTC))
+		got := CalculateNextReminderTime(weekly(time.Date(2026, 8, 7, 0, 0, 0, 0, time.UTC)), nil)
+		assert.Equal(t, time.Date(2026, 8, 14, 0, 0, 0, 0, time.UTC), got)
+	})
+
+	t.Run("schedule-anchored recurrence ignores the reminder zone", func(t *testing.T) {
+		useFakeClock(t, time.Date(2026, 8, 7, 16, 0, 0, 0, time.UTC))
+		loc, err := time.LoadLocation("Asia/Tokyo")
+		require.NoError(t, err)
+		reoccurFalse := false
+		reminder := models.Reminder{
+			RemindAt:              time.Date(2026, 8, 7, 0, 0, 0, 0, time.UTC),
+			Recurrence:            "weekly",
+			ReoccurFromCompletion: &reoccurFalse,
+		}
+		got := CalculateNextReminderTime(reminder, loc)
+		assert.Equal(t, time.Date(2026, 8, 14, 0, 0, 0, 0, time.UTC), got)
+	})
+
+	t.Run("month-end and leap-day clamping in a non-UTC zone", func(t *testing.T) {
+		chicago, err := time.LoadLocation("America/Chicago")
+		require.NoError(t, err)
+		clampingCases := []struct {
+			name       string
+			now        time.Time
+			due        time.Time
+			recurrence string
+			want       time.Time
+		}{
+			{
+				name:       "monthly from Jan 31 clamps to Feb 28 in a non-leap year",
+				now:        time.Date(2026, 2, 1, 2, 0, 0, 0, time.UTC), // Jan 31 20:00 CST
+				due:        time.Date(2026, 1, 31, 0, 0, 0, 0, time.UTC),
+				recurrence: "monthly",
+				want:       time.Date(2026, 2, 28, 0, 0, 0, 0, time.UTC),
+			},
+			{
+				name:       "monthly from Jan 31 clamps to Feb 29 in a leap year",
+				now:        time.Date(2028, 2, 1, 2, 0, 0, 0, time.UTC), // Jan 31 20:00 CST
+				due:        time.Date(2028, 1, 31, 0, 0, 0, 0, time.UTC),
+				recurrence: "monthly",
+				want:       time.Date(2028, 2, 29, 0, 0, 0, 0, time.UTC),
+			},
+			{
+				name:       "yearly from Feb 29 advances to Mar 1 in a non-leap year",
+				now:        time.Date(2028, 3, 1, 2, 0, 0, 0, time.UTC), // Feb 29 20:00 CST
+				due:        time.Date(2028, 2, 29, 0, 0, 0, 0, time.UTC),
+				recurrence: "yearly",
+				want:       time.Date(2029, 3, 1, 0, 0, 0, 0, time.UTC),
+			},
+		}
+		for _, tc := range clampingCases {
+			t.Run(tc.name, func(t *testing.T) {
+				useFakeClock(t, tc.now)
+				reminder := models.Reminder{
+					RemindAt:              tc.due,
+					Recurrence:            tc.recurrence,
+					ReoccurFromCompletion: &fromCompletion,
+				}
+				got := CalculateNextReminderTime(reminder, chicago)
+				assert.Equal(t, tc.want, got)
+			})
+		}
+	})
 }
 
 func TestSendReminders(t *testing.T) {
@@ -783,7 +921,7 @@ func TestCalculateNextReminderTime_OnceReturnsOriginal(t *testing.T) {
 		Recurrence: "once",
 	}
 
-	result := CalculateNextReminderTime(reminder)
+	result := CalculateNextReminderTime(reminder, time.UTC)
 	assert.Equal(t, remindAt, result)
 }
 
@@ -797,7 +935,7 @@ func TestCalculateNextReminderTime_SixMonths(t *testing.T) {
 		ReoccurFromCompletion: &reoccurFalse,
 	}
 
-	result := CalculateNextReminderTime(reminder)
+	result := CalculateNextReminderTime(reminder, time.UTC)
 	assert.Equal(t, time.Date(2024, 2, 29, 12, 0, 0, 0, time.UTC), result) // 2024 is a leap year
 }
 
@@ -812,7 +950,7 @@ func TestCalculateNextReminderTime_UnrecognizedRecurrence(t *testing.T) {
 		ReoccurFromCompletion: &reoccurFalse,
 	}
 
-	result := CalculateNextReminderTime(reminder)
+	result := CalculateNextReminderTime(reminder, time.UTC)
 	assert.Equal(t, remindAt, result, "unrecognized recurrence should return the original RemindAt unchanged")
 }
 
@@ -831,7 +969,7 @@ func TestCalculateNextReminderTime_ReoccurFromCompletionDefaultTrue_FutureRemind
 		ReoccurFromCompletion: nil, // nil defaults to true
 	}
 
-	result := CalculateNextReminderTime(reminder)
+	result := CalculateNextReminderTime(reminder, time.UTC)
 	expected := remindAt.AddDate(0, 0, 7)
 	assert.Equal(t, expected, result)
 }
@@ -849,7 +987,7 @@ func TestCalculateNextReminderTime_ReoccurFromCompletionTrue_PastRemindAt(t *tes
 		ReoccurFromCompletion: &reoccurTrue,
 	}
 
-	result := CalculateNextReminderTime(reminder)
+	result := CalculateNextReminderTime(reminder, time.UTC)
 
 	expected := time.Date(2030, 6, 22, 0, 0, 0, 0, time.UTC)
 	assert.Equal(t, expected, result)
@@ -1095,6 +1233,176 @@ func TestSendRemindersAt_RunsOncePerCalendarDayOnTheSameDay(t *testing.T) {
 	var reloaded models.Reminder
 	require.NoError(t, db.First(&reloaded, reminder.ID).Error)
 	assert.True(t, reloaded.EmailSent)
+}
+
+// TestReviewReminderDigestNoEmptyEmailForNonMailReminder pins issue #4080:
+// the email digest must not dispatch an empty "reminders" email for a user
+// whose only due reminders have ByMail=false and who has no birthday today.
+// A birthday today still makes the digest run (birthdays are carried by email
+// only), and the push-style channels still deliver a ByMail=false reminder.
+func TestReviewReminderDigestNoEmptyEmailForNonMailReminder(t *testing.T) {
+	digestNow := time.Date(2026, 8, 7, 6, 0, 0, 0, time.UTC)
+	digestCfg := config.Config{
+		UseResend:        true,
+		ResendAPIKey:     "test_api_key",
+		ResendFromEmail:  "noreply@example.com",
+		ReminderTime:     "06:00",
+		ReminderTimezone: "UTC",
+	}
+
+	type digestCapture struct {
+		calls   int
+		batches [][]models.Reminder
+	}
+	captureEmails := func(t *testing.T) *digestCapture {
+		t.Helper()
+		c := &digestCapture{}
+		original := sendReminderEmailFn
+		sendReminderEmailFn = func(_ context.Context, _ models.User, reminders []models.Reminder, _ config.Config, _ *gorm.DB) error {
+			c.calls++
+			c.batches = append(c.batches, append([]models.Reminder(nil), reminders...))
+			return nil
+		}
+		t.Cleanup(func() { sendReminderEmailFn = original })
+		return c
+	}
+
+	type reminderMode int
+	const (
+		noReminder reminderMode = iota
+		mailReminder
+		noMailReminder
+	)
+	cases := []struct {
+		name                 string
+		mode                 reminderMode
+		birthdayOffset       int // -1 = no birthday contact, 0 = today, >0 = days ahead
+		wantEmail            bool
+		wantReminderMessages []string
+	}{
+		{
+			name:           "ByMail=false and no birthday today sends no email",
+			mode:           noMailReminder,
+			birthdayOffset: -1,
+			wantEmail:      false,
+		},
+		{
+			name:                 "ByMail=true sends one email with the reminder",
+			mode:                 mailReminder,
+			birthdayOffset:       -1,
+			wantEmail:            true,
+			wantReminderMessages: []string{"mail-eligible"},
+		},
+		{
+			name:           "only a birthday today still sends one email",
+			mode:           noReminder,
+			birthdayOffset: 0,
+			wantEmail:      true,
+		},
+		{
+			name:           "ByMail=false reminder plus a birthday today sends one email",
+			mode:           noMailReminder,
+			birthdayOffset: 0,
+			wantEmail:      true,
+		},
+		{
+			name:           "ByMail=false reminder plus a birthday next week sends no email",
+			mode:           noMailReminder,
+			birthdayOffset: 7,
+			wantEmail:      false,
+		},
+	}
+
+	for _, tt := range cases {
+		t.Run(tt.name, func(t *testing.T) {
+			db := setupNotificationTestDB(t)
+			user := models.User{
+				Username: "digest-review",
+				Password: "password123!A",
+				Email:    "digest-review@example.com",
+				Language: "en",
+			}
+			require.NoError(t, db.Create(&user).Error)
+
+			contact := models.Contact{UserID: user.ID, Firstname: "Due", Lastname: "Person"}
+			require.NoError(t, db.Create(&contact).Error)
+
+			if tt.birthdayOffset >= 0 {
+				birthday := models.Contact{
+					UserID:    user.ID,
+					Firstname: "Birthday",
+					Lastname:  "Person",
+					Birthday:  digestNow.AddDate(-30, 0, tt.birthdayOffset).Format("2006-01-02"),
+				}
+				require.NoError(t, db.Create(&birthday).Error)
+			}
+
+			if tt.mode != noReminder {
+				byMail := tt.mode == mailReminder
+				message := "no-mail-reminder"
+				if byMail {
+					message = "mail-eligible"
+				}
+				reminder := models.Reminder{
+					UserID:     user.ID,
+					ContactID:  &contact.ID,
+					Message:    message,
+					ByMail:     &byMail,
+					RemindAt:   time.Date(2026, 8, 7, 0, 0, 0, 0, time.UTC),
+					Recurrence: "once",
+				}
+				require.NoError(t, db.Create(&reminder).Error)
+			}
+
+			capture := captureEmails(t)
+			_, err := sendRemindersAt(db, digestCfg, digestNow)
+			require.NoError(t, err)
+
+			if !tt.wantEmail {
+				assert.Zero(t, capture.calls, "the email sender must not be called for a non-mail-only digest")
+				assert.Empty(t, capture.batches)
+				return
+			}
+			require.Equal(t, 1, capture.calls, "exactly one digest email should be sent")
+			require.Len(t, capture.batches, 1)
+			var gotMessages []string
+			for _, r := range capture.batches[0] {
+				gotMessages = append(gotMessages, r.Message)
+			}
+			assert.Equal(t, tt.wantReminderMessages, gotMessages)
+		})
+	}
+
+	t.Run("other channels still send the ByMail=false reminder", func(t *testing.T) {
+		db := setupNotificationTestDB(t)
+		fake := newFakeChannelServer(t, nil)
+		user := newNotificationUser(t, db, true, false, false, fake.URL(), "")
+
+		contact := models.Contact{UserID: user.ID, Firstname: "Push", Lastname: "Only"}
+		require.NoError(t, db.Create(&contact).Error)
+		byMail := false
+		reminder := models.Reminder{
+			UserID:     user.ID,
+			ContactID:  &contact.ID,
+			Message:    "push-only reminder",
+			ByMail:     &byMail,
+			RemindAt:   time.Date(2026, 8, 7, 0, 0, 0, 0, time.UTC),
+			Recurrence: "once",
+		}
+		require.NoError(t, db.Create(&reminder).Error)
+
+		capture := captureEmails(t)
+		_, err := sendRemindersAt(db, digestCfg, digestNow)
+		require.NoError(t, err)
+
+		assert.Zero(t, capture.calls, "email must be skipped when the only reminder has ByMail=false")
+		assert.Equal(t, 1, fake.count(), "the ntfy channel must still deliver the ByMail=false reminder")
+		var deliveries []models.NotificationDelivery
+		require.NoError(t, db.Where("reminder_id = ?", reminder.ID).Find(&deliveries).Error)
+		require.Len(t, deliveries, 1)
+		assert.Equal(t, string(models.ChannelNtfy), deliveries[0].Channel)
+		assert.Equal(t, "sent", deliveries[0].Status)
+	})
 }
 
 // Issue #3458 (decision A): schedule-anchored recurrence keeps the ORIGINAL

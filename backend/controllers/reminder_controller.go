@@ -353,7 +353,8 @@ func CompleteReminder(c *gin.Context) {
 	reoccurFromCompletion := reminder.ReoccurFromCompletion == nil || *reminder.ReoccurFromCompletion
 	rescheduled := false
 	if reoccurFromCompletion && reminder.Recurrence != "once" {
-		reminder.RemindAt = services.CalculateNextReminderTime(reminder)
+		cfg := currentConfig(c)
+		reminder.RemindAt = services.CalculateNextReminderTime(reminder, cfg.GetReminderLocation())
 		// Reset completed and email_sent flags for recurring reminders
 		reminder.Completed = false
 		reminder.EmailSent = false

@@ -101,9 +101,12 @@ func sendRemindersAt(db *gorm.DB, config config.Config, now time.Time) (int, err
 	loc := config.GetReminderLocation()
 	endOfDay := time.Date(now.Year(), now.Month(), now.Day(), 23, 59, 59, 0, loc)
 
-	// Fetch reminders that are due today or before and not completed. Per-channel
-	// eligibility (ByMail for email, per-user toggles for the rest) is decided by
-	// each channel sender, keyed off the delivery records below.
+	// Fetch reminders that are due today or before and not completed. Per-user
+	// toggles and per-reminder eligibility are applied below / by each channel
+	// sender, keyed off the delivery records below. The email channel's ByMail
+	// filter is applied while building eligible so the empty-digest guard can
+	// skip a user whose only due reminders are not mail-eligible; the email
+	// sender keeps its own filter for direct callers.
 	if err := db.Where("remind_at <= ? AND completed = ?", endOfDay, false).Find(&reminders).Error; err != nil {
 		return 0, fmt.Errorf("failed to fetch reminders: %w", err)
 	}
@@ -226,6 +229,12 @@ func sendRemindersAt(db *gorm.DB, config config.Config, now time.Time) (int, err
 				// delivery row is somehow missing. The other channels have no
 				// legacy field — delivery rows are their only record.
 				if channel == models.ChannelEmail && r.EmailSent {
+					continue
+				}
+				// Email is gated per reminder by ByMail; applying it here lets
+				// the empty-digest check below skip the channel entirely when
+				// there is nothing to say and no birthday today (issue #4080).
+				if channel == models.ChannelEmail && (r.ByMail == nil || !*r.ByMail) {
 					continue
 				}
 				eligible = append(eligible, r)
@@ -613,23 +622,37 @@ func NextScheduledOccurrence(anchor, current time.Time, recurrence string) time.
 	}
 }
 
-// CalculateNextReminderTime determines the next reminder date based on recurrence settings.
-// All calculations are done in UTC to ensure consistency.
-func CalculateNextReminderTime(reminder models.Reminder) time.Time {
-	// Normalize to UTC for consistent calculations
-	now := Now().UTC()
+// CalculateNextReminderTime determines the next reminder date based on
+// recurrence settings. The completion-anchored "today" is the calendar date
+// of Now() in loc — the deployment's single reminder zone (REMINDER_TIMEZONE,
+// ADR 0015 Rule 4) — while the result is always stored as the date at
+// 00:00 UTC so day-granular reminders read back as the same calendar day in
+// every client. Arithmetic is done in UTC; schedule-anchored and once
+// recurrences are unchanged.
+func CalculateNextReminderTime(reminder models.Reminder, loc *time.Location) time.Time {
+	if loc == nil {
+		loc = time.UTC
+	}
+	nowInstant := Now()
+	nowUTC := nowInstant.UTC()
+	localNow := nowInstant.In(loc)
+	todayUTC := time.Date(localNow.Year(), localNow.Month(), localNow.Day(), 0, 0, 0, 0, time.UTC)
 	remindAtUTC := reminder.RemindAt.UTC()
+	remindDayUTC := time.Date(remindAtUTC.Year(), remindAtUTC.Month(), remindAtUTC.Day(), 0, 0, 0, 0, time.UTC)
 
 	var baseTime time.Time
 	// Default to true if not specified (nil)
 	reoccurFromCompletion := reminder.ReoccurFromCompletion == nil || *reminder.ReoccurFromCompletion
 	if reoccurFromCompletion {
-		if remindAtUTC.After(now) {
-			// For reminders in the future, use the original remind at time (e.g. if I already complete a monthly reminder set for next week I am reminded again next week in one month)
+		// A reminder still in the future, or whose stored UTC calendar day is
+		// after today in the reminder zone, keeps RemindAt as the base (e.g.
+		// completing a monthly reminder set for next week gives next week in
+		// one month). Otherwise anchor on today's calendar day in the reminder
+		// zone, stored as 00:00 UTC.
+		if remindAtUTC.After(nowUTC) || remindDayUTC.After(todayUTC) {
 			baseTime = remindAtUTC
 		} else {
-			// For reminders in the past use now as reference (if I complete a weekly reminder that was due last week, the next reminder is in one week from today)
-			baseTime = time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
+			baseTime = todayUTC
 		}
 	} else {
 		baseTime = remindAtUTC
