@@ -2,6 +2,7 @@ package com.mycorrhizal.crm.ui.components
 
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.IntState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusEventModifierNode
 import androidx.compose.ui.focus.FocusState
@@ -104,17 +105,33 @@ fun Modifier.focusRing(control: FocusRingControl): Modifier = this.then(
     FocusRingElement(control.shape, FocusRingPlacement.Outside, control.visibleSize)
 )
 
+/**
+ * [focusRing] around only the top [heightPx] of the element, full width, for a field whose helper
+ * or error line is inside the focused element but must stay outside the ring (#4015). 0 (not
+ * measured yet) means the whole element.
+ */
+internal fun Modifier.focusRing(heightPx: IntState): Modifier = this.then(
+    FocusRingElement(
+        RoundedCornerShape(10.dp),
+        FocusRingPlacement.Outside,
+        DpSize.Unspecified,
+        heightPx
+    )
+)
+
 private data class FocusRingElement(
     val shape: Shape,
     val placement: FocusRingPlacement,
-    val visibleSize: DpSize
+    val visibleSize: DpSize,
+    val topHeightPx: IntState? = null
 ) : ModifierNodeElement<FocusRingNode>() {
-    override fun create() = FocusRingNode(shape, placement, visibleSize)
+    override fun create() = FocusRingNode(shape, placement, visibleSize, topHeightPx)
 
     override fun update(node: FocusRingNode) {
         node.shape = shape
         node.placement = placement
         node.visibleSize = visibleSize
+        node.topHeightPx = topHeightPx
         node.invalidateDraw()
     }
 
@@ -129,7 +146,8 @@ private data class FocusRingElement(
 private class FocusRingNode(
     var shape: Shape,
     var placement: FocusRingPlacement,
-    var visibleSize: DpSize
+    var visibleSize: DpSize,
+    var topHeightPx: IntState?
 ) : Modifier.Node(),
     FocusEventModifierNode,
     DrawModifierNode,
@@ -155,10 +173,18 @@ private class FocusRingNode(
             val inside = -stroke / 2
             val dx = if (placement == FocusRingPlacement.Inside) inside else outside
             val dy = if (placement == FocusRingPlacement.Outside) outside else inside
-            // A toggle control is drawn in the centre of a larger touch target.
-            val hugged = if (visibleSize.isSpecified) visibleSize.toSize() else size
+            // A toggle control is drawn in the centre of a larger touch target, a field (#4015)
+            // at the top of one that also holds its supporting text. Read here so a new field
+            // height redraws.
+            val topHeight = topHeightPx?.intValue?.takeIf { it > 0 }
+            val hugged = when {
+                topHeight != null -> Size(size.width, topHeight.toFloat())
+                visibleSize.isSpecified -> visibleSize.toSize()
+                else -> size
+            }
             val ringSize = Size(hugged.width + 2 * dx, hugged.height + 2 * dy)
-            translate((size.width - hugged.width) / 2 - dx, (size.height - hugged.height) / 2 - dy) {
+            val top = if (topHeight != null) 0f else (size.height - hugged.height) / 2
+            translate((size.width - hugged.width) / 2 - dx, top - dy) {
                 drawOutline(
                     outline = shape.createOutline(ringSize, layoutDirection, this),
                     color = color,

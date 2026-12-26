@@ -19,11 +19,13 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -78,6 +80,8 @@ fun <T> LabelledDropdown(
     val metrics = LocalThemeMetrics.current
     val interactionSource = remember { MutableInteractionSource() }
     val open = expanded && enabled
+    // The outlined box without the supporting text under it, for the focus ring (#4015).
+    val fieldHeight = remember { mutableIntStateOf(0) }
     // The error wins; a blank error marks the field invalid but speaks through its pair.
     val supportingMessage = when {
         errorText == null -> helperText
@@ -111,7 +115,7 @@ fun <T> LabelledDropdown(
                 .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, enabled)
                 // The text field used to supply focus; a Box needs it explicitly
                 // for keyboard / D-pad users to reach the anchor at all.
-                .focusRing()
+                .focusRing(fieldHeight)
                 .focusable(enabled)
                 .semantics(mergeDescendants = true) {
                     role = Role.DropdownList
@@ -157,6 +161,7 @@ fun <T> LabelledDropdown(
                 supportingText = supportingMessage?.let { { Text(it) } },
                 container = {
                     OutlinedTextFieldDefaults.Container(
+                        modifier = Modifier.onSizeChanged { fieldHeight.intValue = it.height },
                         enabled = enabled,
                         isError = errorText != null,
                         interactionSource = interactionSource,
