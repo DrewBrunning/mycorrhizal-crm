@@ -1,0 +1,1 @@
+- **Unlocking the Android app now returns you to the screen you were on** ([#4040](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4040)): the app lock no longer sends you to the Dashboard, so unsaved input and a token or address that is shown only once are still there.
