@@ -15014,9 +15014,11 @@ paths:
         session id belonging to another account is a 404. Issue #4021: if the
         session is linked to a device grant, the grant is revoked in the same
         transaction, along with any other session linked to it, so that device
-        cannot sign back in with biometrics. The grant is kept when the target
-        is a different session of the caller's own device. Logging out
-        (POST /logout) does not revoke a grant.
+        cannot sign back in with biometrics. The grant of the caller's own
+        device is kept: deleting the current session (which is how the Android
+        app logs out) or an older session of the same device ends only that
+        session. Neither this nor POST /logout turns the caller's biometric
+        sign-in off.
       parameters:
         - name: id
           in: path

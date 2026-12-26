@@ -111,7 +111,8 @@ Three candidate designs were evaluated:
    [#4021](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4021) a session records the grant its
    device holds (`sessions.device_grant_id`, migration 000111): revoking a session also revokes that
    grant, so the revoked device cannot resume with biometrics, and revoking a grant ends its linked
-   sessions. Logout is unchanged and keeps the grant.
+   sessions. The grant of the caller's own device is always kept, so logout is unchanged, including the
+   Android app's logout, which deletes its current session with `DELETE /sessions/:id`.
 
 ## Scope → implementation map
 
@@ -145,7 +146,7 @@ biometrics**, not only as the invisible 401 resume and the app-lock gate:
   remove the device credential. **Turn off biometric sign-in** in Settings, or switching App lock
   off, revokes the grant on the server first (fail-closed) and removes it locally; password
   change/reset, 2FA posture changes and account deletion also revoke it server-side.
-- **Revoking a session from the session list is not a logout** (issue
+- **Revoking another device's session is not a logout** (issue
   [#4021](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4021)). It revokes the linked grant in
   the same transaction; "revoke all others" keeps only the current session's grant. A grant exchange
   and an enrolment link the session themselves. A password, 2FA, passkey or OIDC login on a phone
