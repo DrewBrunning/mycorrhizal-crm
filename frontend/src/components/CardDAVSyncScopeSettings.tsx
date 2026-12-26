@@ -27,6 +27,7 @@ import {
   putCardDAVSyncScope,
 } from '../api/carddavSyncScope';
 import { type Circle, listCircles } from '../api/circles';
+import { ApiError } from '../api/client';
 import { getHealth } from '../api/health';
 import { useSnackbar } from '../context/SnackbarContext';
 import { getErrorMessageOr } from '../utils/errorHandler';
@@ -64,6 +65,8 @@ export default function CardDAVSyncScopeSettings() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [scope, setScope] = useState<CardDAVSyncScope | null>(null);
+  // Set after an unanswered save: the server may hold either scope.
+  const [scopeUnknown, setScopeUnknown] = useState(false);
   const [circles, setCircles] = useState<Circle[]>([]);
   const [mode, setMode] = useState<CardDAVSyncScopeMode>('all');
   const [selectedIDs, setSelectedIDs] = useState<string[]>([]);
@@ -111,7 +114,8 @@ export default function CardDAVSyncScopeSettings() {
 
   const dirty =
     scope !== null &&
-    (mode !== scope.mode ||
+    (scopeUnknown ||
+      mode !== scope.mode ||
       !sameIDs(input.circle_ids, scope.circle_ids) ||
       input.default_circle_id !== scope.default_circle_id);
 
@@ -177,15 +181,22 @@ export default function CardDAVSyncScopeSettings() {
     setSaving(true);
     setError('');
     try {
-      const latest = await previewCardDAVSyncScope(input);
-      const removed = scope.in_scope_count - latest.in_scope_count;
-      if (
-        removed > 0 &&
-        !window.confirm(t('carddavSyncScope.confirmRemoval', { count: removed }))
-      ) {
-        return;
+      // removed_count is computed against the scope stored now, not the one
+      // loaded with the page. Ask again if it grew while the dialog was open.
+      let confirmed = 0;
+      for (;;) {
+        const { removed_count: removed } = await previewCardDAVSyncScope(input);
+        if (removed <= confirmed) break;
+        if (!window.confirm(t('carddavSyncScope.confirmRemoval', { count: removed }))) return;
+        confirmed = removed;
       }
-      const saved = await putCardDAVSyncScope(input);
+      const saved = await putCardDAVSyncScope(input).catch((err: unknown) => {
+        // Only a 4xx refusal proves nothing was stored.
+        const refused = err instanceof ApiError && err.status >= 400 && err.status < 500;
+        if (!refused) setScopeUnknown(true);
+        throw err;
+      });
+      setScopeUnknown(false);
       setScope(saved);
       setMode(saved.mode);
       setSelectedIDs(saved.circle_ids);

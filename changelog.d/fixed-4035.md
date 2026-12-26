@@ -1,0 +1,1 @@
+- **Saving the web CardDAV sync scope warns about current removals** ([#4035](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4035)): changes made elsewhere now count toward the confirmation, and after an unanswered save you can restore the previous selection without reloading.
