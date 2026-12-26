@@ -1,0 +1,1 @@
+- **Biometric sign-in stays with its own server** ([#4169](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4169)): after changing a server address, the Android app no longer sends the old server's sign-in credential to the new one.

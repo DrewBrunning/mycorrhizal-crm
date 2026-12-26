@@ -58,41 +58,61 @@ class DeviceGrantManager internal constructor(
         linkScope.launch {
             // A refusal (unknown grant, older server, offline) keeps the stored grant: the
             // session stays unlinked, and Active sessions says so.
-            api.linkDeviceGrant(link.grant, link.serverUrl, link.bearer).onSuccess {
-                if (link.unbound) storage.saveServerUrl(link.profileId, link.serverUrl)
+            api.linkDeviceGrant(link.grant.token, link.grant.serverUrl, link.bearer).onSuccess {
+                bindIfUnbound(link.grant)
             }
         }
     }
 
-    private class PendingLink(
+    private class UsableGrant(
         val profileId: String,
         val serverUrl: String,
-        val bearer: String,
-        val grant: String,
+        val token: String,
         val unbound: Boolean
     )
 
+    private class PendingLink(val grant: UsableGrant, val bearer: String)
+
     /**
-     * Everything the link request needs, read now so a later profile switch cannot redirect it.
-     * Null for the on-device server, an API-token sign-in, no stored grant, or a grant enrolled
-     * on a different server than the profile now points at.
+     * The active profile's stored grant, if it may be sent to that profile's server. Issue #4169:
+     * a profile's URL can be edited in place, and the grant must not follow it to another server.
+     * Null for the on-device server, no stored grant, or a grant enrolled elsewhere (which stays
+     * stored, so changing the URL back makes it usable again). A grant with no recorded server was
+     * stored by a released version and is accepted.
      */
-    private suspend fun pendingLink(): PendingLink? {
+    private suspend fun usableGrant(): UsableGrant? {
         val profile = sessionManager.activeProfile() ?: return null
         val serverUrl = profile.remoteUrl ?: return null
-        val bearer = sessionManager.bearerToken()
-            ?.takeUnless { it.startsWith(SessionState.API_TOKEN_PREFIX) } ?: return null
-        val grant = storage.loadToken(profile.id) ?: return null
-        val enrolledOn = storage.loadServerUrl(profile.id)
-        if (enrolledOn != null && enrolledOn != serverUrl) return null
-        return PendingLink(profile.id, serverUrl, bearer, grant, unbound = enrolledOn == null)
+        val token = storage.loadToken(profile.id) ?: return null
+        if (isEnrolledElsewhere(profile.id, serverUrl)) return null
+        val unbound = storage.loadServerUrl(profile.id) == null
+        return UsableGrant(profile.id, serverUrl, token, unbound)
     }
 
-    /** The plaintext grant stored for the active profile, or null. */
-    override suspend fun storedGrantToken(): String? =
-        activeProfileId()?.let { storage.loadToken(it) }
+    private suspend fun isEnrolledElsewhere(profileId: String, serverUrl: String?): Boolean {
+        val enrolledOn = storage.loadServerUrl(profileId) ?: return false
+        return enrolledOn.trimEnd('/') != serverUrl?.trimEnd('/')
+    }
 
-    /** Whether the active profile has an enrolled (stored) grant. */
+    /** Records the server that just accepted an unbound grant, so a later URL edit is caught. */
+    private suspend fun bindIfUnbound(grant: UsableGrant) {
+        if (grant.unbound) storage.saveServerUrl(grant.profileId, grant.serverUrl.trimEnd('/'))
+    }
+
+    /**
+     * Everything the link request needs, read now so a later profile switch cannot redirect it.
+     * Null for an API-token sign-in or when there is no [usableGrant].
+     */
+    private suspend fun pendingLink(): PendingLink? {
+        val bearer = sessionManager.bearerToken()
+            ?.takeUnless { it.startsWith(SessionState.API_TOKEN_PREFIX) } ?: return null
+        return usableGrant()?.let { PendingLink(it, bearer) }
+    }
+
+    /** The plaintext grant usable on the active profile's server, or null. */
+    override suspend fun storedGrantToken(): String? = usableGrant()?.token
+
+    /** Whether the active profile has a grant usable on its current server. */
     suspend fun isEnrolled(): Boolean = storedGrantToken() != null
 
     override suspend fun hasStoredGrantFor(serverUrl: String): Boolean {
@@ -174,15 +194,18 @@ class DeviceGrantManager internal constructor(
      * (the lost-phone path revokes every grant if the id is somehow missing),
      * clear the local copy, and drop the status back to OPTED_OUT so the user
      * is not nagged at the next login — they can re-enroll from Settings.
+     * A grant enrolled on another server is only cleared locally: its id would
+     * name an unrelated grant on this one (issue #4169).
      */
     suspend fun removeEnrollment(): Result<Unit> {
         val profileId = activeProfileId()
             ?: return Result.failure(IllegalStateException("No active server profile to remove"))
+        val serverUrl = sessionManager.activeProfile()?.remoteUrl
         val id = storage.loadGrantId(profileId)
-        val revoke = if (id != null) {
-            api.revokeDeviceGrant(id)
-        } else {
-            api.revokeAllDeviceGrants().map {}
+        val revoke = when {
+            isEnrolledElsewhere(profileId, serverUrl) -> Result.success(Unit)
+            id != null -> api.revokeDeviceGrant(id)
+            else -> api.revokeAllDeviceGrants().map {}
         }
         return revoke.fold(
             onSuccess = {
@@ -234,8 +257,10 @@ class DeviceGrantManager internal constructor(
     suspend fun refreshSessionFromStoredGrant(
         generation: Long = sessionManager.sessionGeneration()
     ): Boolean {
-        val token = activeProfileId()?.let { storage.loadToken(it) } ?: return false
-        return exchangeIntoSession(token, generation).isSuccess
+        val grant = usableGrant() ?: return false
+        val exchanged = exchangeIntoSession(grant.token, generation).isSuccess
+        if (exchanged) bindIfUnbound(grant)
+        return exchanged
     }
 
     override suspend fun revokeAllDeviceGrants(): Result<Unit> = api.revokeAllDeviceGrants().map {}
