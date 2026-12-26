@@ -2,9 +2,11 @@ package com.mycorrhizal.crm.feature.tracking
 
 import android.content.ContentResolver
 import android.database.MatrixCursor
+import android.net.Uri
 import android.provider.CallLog
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.slot
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -34,7 +36,7 @@ class CallLogReaderTest {
             addRow(arrayOf<Any>("+15551234567", CallLog.Calls.INCOMING_TYPE, 1_000L, 42L, "Jane"))
         }
         every {
-            contentResolver.query(CallLog.Calls.CONTENT_URI, fullProjection, any(), any(), any())
+            contentResolver.query(any(), fullProjection, any(), any(), any())
         } returns cursor
 
         val entries = reader.readSince(sinceMillis = 0L)
@@ -60,7 +62,7 @@ class CallLogReaderTest {
             addRow(arrayOf<Any>("+15551234567", CallLog.Calls.MISSED_TYPE, 2_000L, 0L))
         }
         every {
-            contentResolver.query(CallLog.Calls.CONTENT_URI, fullProjection, any(), any(), any())
+            contentResolver.query(any(), fullProjection, any(), any(), any())
         } returns cursor
 
         val entries = reader.readSince(sinceMillis = 0L)
@@ -71,7 +73,7 @@ class CallLogReaderTest {
     @Test
     fun `a null cursor from the provider is an empty list`() {
         every {
-            contentResolver.query(CallLog.Calls.CONTENT_URI, fullProjection, any(), any(), any())
+            contentResolver.query(any(), fullProjection, any(), any(), any())
         } returns null
 
         val entries = reader.readSince(sinceMillis = 0L)
@@ -82,11 +84,28 @@ class CallLogReaderTest {
     @Test
     fun `a missing READ_CALL_LOG grant (SecurityException) is an empty list, not a crash`() {
         every {
-            contentResolver.query(CallLog.Calls.CONTENT_URI, fullProjection, any(), any(), any())
+            contentResolver.query(any(), fullProjection, any(), any(), any())
         } throws SecurityException("Permission Denial: reading com.android.providers.contacts")
 
         val entries = reader.readSince(sinceMillis = 0L)
 
         assertTrue(entries.isEmpty())
+    }
+
+    // Issue #4223: the call log provider throws "Invalid token LIMIT" when the
+    // cap is smuggled into the sort order; it has to travel in the URI.
+    @Test
+    fun `the row cap is a query parameter, not part of the sort order`() {
+        val uri = slot<Uri>()
+        val sortOrder = slot<String>()
+        every {
+            contentResolver.query(capture(uri), fullProjection, any(), any(), capture(sortOrder))
+        } returns null
+
+        reader.readSince(sinceMillis = 0L, limit = 7)
+
+        assertEquals("${CallLog.Calls.DATE} DESC", sortOrder.captured)
+        assertEquals("7", uri.captured.getQueryParameter(CallLog.Calls.LIMIT_PARAM_KEY))
+        assertEquals(CallLog.Calls.CONTENT_URI.path, uri.captured.path)
     }
 }
