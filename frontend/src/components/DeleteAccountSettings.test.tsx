@@ -10,7 +10,12 @@ import es from '../i18n/locales/es.json';
 import fr from '../i18n/locales/fr.json';
 import it from '../i18n/locales/it.json';
 import nl from '../i18n/locales/nl.json';
-import { requestOptionsWire, stubWebAuthn, unstubWebAuthn } from '../webauthnTestUtils';
+import {
+  cancelledError,
+  requestOptionsWire,
+  stubWebAuthn,
+  unstubWebAuthn,
+} from '../webauthnTestUtils';
 import DeleteAccountSettings from './DeleteAccountSettings';
 
 vi.mock('../auth', async (importOriginal) => {
@@ -801,4 +806,68 @@ test('passkey-only account: a recovery code is accepted as the second-factor pro
     current_password: 'my-password',
     totp_code: 'AAAAA-BBBBB-CCCCC',
   });
+});
+
+test('passkey-only account: a cancelled passkey prompt shows the cancelled message and refocuses', async () => {
+  stubWebAuthn({
+    get: () => {
+      throw cancelledError();
+    },
+  });
+  mockFetchByUrl({
+    '/users/2fa/status': () => jsonResponse({ enabled: false }),
+    '/users/me': () => jsonResponse({ id: 1, has_password: true }),
+    '/webauthn/credentials': () => jsonResponse({ credentials: [passkey] }),
+    '/webauthn/assert/begin': () => jsonResponse(requestOptionsWire),
+  });
+  renderComponent();
+
+  fireEvent.click(screen.getByText('Delete my account'));
+  fireEvent.change(await screen.findByLabelText('Current password *'), {
+    target: { value: 'my-password' },
+  });
+  const passkeyButton = await screen.findByRole('button', {
+    name: 'Verify with a passkey instead',
+  });
+  fireEvent.click(passkeyButton);
+
+  await screen.findByText('The passkey prompt was cancelled or timed out.');
+  await waitFor(() => expect(passkeyButton).toHaveFocus());
+});
+
+test('passkey-only account: a failed passkey prompt shows the fallback error', async () => {
+  stubWebAuthn({
+    get: () => {
+      throw new Error('passkey failed');
+    },
+  });
+  mockFetchByUrl({
+    '/users/2fa/status': () => jsonResponse({ enabled: false }),
+    '/users/me': () => jsonResponse({ id: 1, has_password: true }),
+    '/webauthn/credentials': () => jsonResponse({ credentials: [passkey] }),
+    '/webauthn/assert/begin': () => jsonResponse(requestOptionsWire),
+  });
+  renderComponent();
+
+  fireEvent.click(screen.getByText('Delete my account'));
+  fireEvent.change(await screen.findByLabelText('Current password *'), {
+    target: { value: 'my-password' },
+  });
+  fireEvent.click(await screen.findByRole('button', { name: 'Verify with a passkey instead' }));
+
+  await screen.findByText("We couldn't delete your account. Please try again.");
+});
+
+test('passwordless account with a passkey keeps the passkey option disabled until confirmed', async () => {
+  stubWebAuthn();
+  mockPasswordless({
+    '/webauthn/credentials': () => jsonResponse({ credentials: [passkey] }),
+  });
+  renderComponent();
+
+  fireEvent.click(screen.getByText('Delete my account'));
+  const passkeyButton = await screen.findByRole('button', {
+    name: 'Verify with a passkey instead',
+  });
+  expect(passkeyButton).toBeDisabled();
 });

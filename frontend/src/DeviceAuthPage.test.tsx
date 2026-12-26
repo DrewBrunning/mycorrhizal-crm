@@ -5,7 +5,12 @@ import { afterEach, beforeEach, expect, test } from 'vitest';
 import './i18n/config';
 import DeviceAuthPage, { formatUserCode } from './DeviceAuthPage';
 import { mockApi, setupMswServer } from './test/mswServer';
-import { requestOptionsWire, stubWebAuthn, unstubWebAuthn } from './webauthnTestUtils';
+import {
+  cancelledError,
+  requestOptionsWire,
+  stubWebAuthn,
+  unstubWebAuthn,
+} from './webauthnTestUtils';
 
 setupMswServer();
 beforeEach(() => {
@@ -239,4 +244,85 @@ test('passkey-only account: a recovery code is accepted', async () => {
     current_password: 'pw',
     code: 'AAAAA-BBBBB-CCCCC',
   });
+});
+
+test('a failed status or passkey lookup still lets the user approve with a password', async () => {
+  mockApi(
+    'get',
+    '/users/2fa/status',
+    HttpResponse.json({ error: { message: 'down' } }, { status: 500 }),
+  );
+  mockApi(
+    'get',
+    '/webauthn/credentials',
+    HttpResponse.json({ error: { message: 'down' } }, { status: 500 }),
+  );
+  mockApi('post', '/device-auth/verify', pending);
+  const approve = mockApi('post', '/device-auth/approve', {
+    status: 'approved',
+    name: 'Pixel 8a',
+  });
+  renderPage();
+
+  await lookUp();
+  fireEvent.change(screen.getByLabelText(/^Current password/), { target: { value: 'pw' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
+
+  await screen.findByText(/Pixel 8a is signed in/);
+  expect(approve[0].body).toMatchObject({ current_password: 'pw' });
+});
+
+test('shows an error when approving the request fails', async () => {
+  mockApi('get', '/users/2fa/status', { enabled: false });
+  mockApi('post', '/device-auth/verify', pending);
+  mockApi(
+    'post',
+    '/device-auth/approve',
+    HttpResponse.json({ error: { message: 'Approval failed' } }, { status: 400 }),
+  );
+  renderPage();
+
+  await lookUp();
+  fireEvent.change(screen.getByLabelText(/^Current password/), { target: { value: 'pw' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
+
+  await screen.findByText('Approval failed');
+});
+
+test('passkey-only account: a cancelled passkey prompt shows the cancelled message', async () => {
+  stubWebAuthn({
+    get: () => {
+      throw cancelledError();
+    },
+  });
+  mockApi('get', '/users/2fa/status', { enabled: false });
+  mockApi('get', '/webauthn/credentials', { credentials: [passkey] });
+  mockApi('post', '/webauthn/assert/begin', requestOptionsWire);
+  mockApi('post', '/device-auth/verify', pending);
+  renderPage();
+
+  await lookUp();
+  await screen.findByLabelText(/Authenticator or recovery code/);
+  fireEvent.click(await screen.findByRole('button', { name: 'Verify with a passkey instead' }));
+
+  await screen.findByText('The passkey prompt was cancelled or timed out.');
+});
+
+test('passkey-only account: a failed passkey start shows the error', async () => {
+  stubWebAuthn();
+  mockApi('get', '/users/2fa/status', { enabled: false });
+  mockApi('get', '/webauthn/credentials', { credentials: [passkey] });
+  mockApi(
+    'post',
+    '/webauthn/assert/begin',
+    HttpResponse.json({ error: { message: 'Passkey check failed' } }, { status: 400 }),
+  );
+  mockApi('post', '/device-auth/verify', pending);
+  renderPage();
+
+  await lookUp();
+  await screen.findByLabelText(/Authenticator or recovery code/);
+  fireEvent.click(await screen.findByRole('button', { name: 'Verify with a passkey instead' }));
+
+  await screen.findByText('Passkey check failed');
 });

@@ -430,6 +430,45 @@ func TestReviewAuth_SecondFactorLookupFailureIs500(t *testing.T) {
 	}
 }
 
+func TestReviewAuth_PasskeyLoadFailureIs500(t *testing.T) {
+	for _, endpoint := range reviewSecondFactorEndpoints {
+		t.Run(endpoint, func(t *testing.T) {
+			e, session, userCode := reviewEndpointEnv(t, endpoint)
+			va := e.auth()
+			_, _, session = e.enroll(va, "phone", session)
+			flow := e.startReviewDeviceAuth()
+			flowCode := ""
+			if endpoint == reviewDeviceApprove {
+				userCode = flow.UserCode
+				flowCode = flow.DeviceCode
+			}
+			// Let the factor-set Count succeed, then fail the follow-up
+			// LoadWebAuthnUser Find so the handler's passkey-load 500 branch
+			// is exercised without the earlier lookup masking it.
+			failDBTableAfterNCalls(t, e.db, "webauthn_credentials", 1)
+
+			// Deletion rejects a completely proof-less request before loading
+			// the passkey rows, so supply a placeholder code to reach the load.
+			proof := map[string]any(nil)
+			if endpoint == reviewDeleteAccount {
+				proof = map[string]any{"totp_code": "000000"}
+			}
+			w := reviewRequest(e, endpoint, session, userCode, proof)
+			require.Equal(t, http.StatusInternalServerError, w.Code, w.Body.String())
+			var body struct {
+				Error struct {
+					Details struct {
+						Operation string `json:"operation"`
+					} `json:"details"`
+				} `json:"error"`
+			}
+			require.NoError(t, json.Unmarshal(w.Body.Bytes(), &body), w.Body.String())
+			assert.Equal(t, "query passkeys", body.Error.Details.Operation)
+			assert.False(t, reviewEndpointSucceeded(e, endpoint, flowCode))
+		})
+	}
+}
+
 func TestReviewAuth_OIDCDeleteWithPasskeyNeedsBothProofs(t *testing.T) {
 	e := newReauthEnv(t)
 	u := e.user("oidc-with-passkey", reauthSubject, false)
