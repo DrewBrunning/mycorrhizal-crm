@@ -1,5 +1,6 @@
 package com.mycorrhizal.crm.data.repository
 
+import com.mycorrhizal.crm.data.session.PendingWipeException
 import com.mycorrhizal.crm.data.session.ProfileUpdate
 import com.mycorrhizal.crm.data.session.SessionManager
 import com.mycorrhizal.crm.domain.repository.AuthRepository
@@ -473,7 +474,14 @@ class AuthRepositoryImpl @Inject constructor(
     private suspend fun persistSessionWithProfileFetch(
         token: String,
         linkGrant: Boolean = true
-    ): Result<Unit> {
+    ): Result<Unit> = try {
+        establishSession(token, linkGrant)
+    } catch (e: PendingWipeException) {
+        // Issue #4177: the previous account's data is still on disk, so nobody signs in.
+        Result.failure(e.toApiError())
+    }
+
+    private suspend fun establishSession(token: String, linkGrant: Boolean): Result<Unit> {
         // Persist the token BEFORE the profile fetch: the OkHttp stack's
         // AuthInterceptor reads bearerToken() synchronously, so currentUser()
         // below would otherwise go out with no Authorization header (and come

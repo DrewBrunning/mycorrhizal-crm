@@ -118,4 +118,24 @@ class DataStoreSessionPrefsStorageTest {
 
         assertEquals(ProfilesSnapshot(), storage.loadProfiles())
     }
+
+    // Issue #4177: the owed-wipe marker outlives the process, even with no profile left.
+    @Test
+    fun `an owed wipe round-trips without any profile and is removed once settled`() = runTest {
+        storage.saveProfiles(ProfilesSnapshot(pendingWipe = PendingWipe.KEEP_OUTBOX))
+        assertEquals(PendingWipe.KEEP_OUTBOX, storage.loadProfiles().pendingWipe)
+
+        storage.saveProfiles(ProfilesSnapshot())
+
+        assertNull(storage.loadProfiles().pendingWipe)
+    }
+
+    @Test
+    fun `clear removes an owed wipe`() = runTest {
+        storage.saveProfiles(ProfilesSnapshot(pendingWipe = PendingWipe.FULL))
+
+        storage.clear()
+
+        assertNull(storage.loadProfiles().pendingWipe)
+    }
 }
