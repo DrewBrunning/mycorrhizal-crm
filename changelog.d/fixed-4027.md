@@ -1,0 +1,1 @@
+- **Android no longer offers "This isn't me" on older servers** ([#4027](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4027)): before server 1.10.0 the unmark did not last and could leave an extra contact behind; you can still mark another contact as you.

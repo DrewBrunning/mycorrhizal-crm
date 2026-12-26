@@ -177,6 +177,7 @@ import com.mycorrhizal.crm.model.util.DateFieldMode
 import com.mycorrhizal.crm.model.util.DateFormat
 import com.mycorrhizal.crm.model.util.DateFormat.display
 import com.mycorrhizal.crm.ui.LocalDrawerOpen
+import com.mycorrhizal.crm.ui.LocalServerCapabilities
 import com.mycorrhizal.crm.ui.LocalServerUrl
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.address.AddressFormats
@@ -288,6 +289,10 @@ fun ContactDetailScreen(
     // mark/unmark-as-me menu item both key off whether this contact IS the
     // caller's self-contact pointer.
     val isMe = state.contact?.uid != null && state.contact?.uid == state.selfContactVCardUid
+    // #4027: up to v1.9.2 the next profile read marks a new contact after an unmark (#3987). The
+    // on-device server ships with the app, so it has the fix.
+    val unmarkMeSupported = LocalServerCapabilities.current.isEmbedded ||
+        isServerFeatureSupported(ServerFeature.SELF_CONTACT_CLEAR)
     val currentOnDeleted = rememberUpdatedState(onDeleted)
     var showAddToActivities by rememberSaveable { mutableStateOf(false) }
 
@@ -895,11 +900,12 @@ fun ContactDetailScreen(
                                         showDeleteConfirm = true
                                     }
                                 )
-                                if (!contact.archived) {
+                                if (!contact.archived && (!isMe || unmarkMeSupported)) {
                                     // T90 / issue #831 + #2206: web parity for Mark as Me /
                                     // Unmark as Me — last in the menu, below Delete behind a
                                     // divider (matching web), and confirmed before it applies.
-                                    // Hidden for an archived contact.
+                                    // Hidden for an archived contact, and unmark below the
+                                    // SELF_CONTACT_CLEAR floor (#4027).
                                     HorizontalDivider()
                                     DropdownMenuItem(
                                         text = {
