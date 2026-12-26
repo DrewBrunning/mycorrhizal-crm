@@ -1,0 +1,1 @@
+- **Merging contacts keeps the merged contact's hobbies, notes, keywords, pronouns, dates, media and extra card fields** ([#4091](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4091)): values that conflict with the kept contact are reported instead of dropped silently.

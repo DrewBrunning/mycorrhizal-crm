@@ -890,10 +890,16 @@ export type ContactMergeFieldConflict = {
   loser_value: string;
 };
 
+export type ContactMergeNotCarried = {
+  field: string;
+  value: string;
+};
+
 export type ContactMergePreviewResponse = {
   association_counts: ContactMergeAssociationCounts;
   keep_id: number;
   merge_id: number;
+  not_carried: ContactMergeNotCarried[];
   resolution: ContactMergeResolution;
 };
 
