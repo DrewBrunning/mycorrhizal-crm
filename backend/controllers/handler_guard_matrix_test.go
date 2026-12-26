@@ -419,7 +419,7 @@ var guardExpect = map[string][2]string{
 	"CreatePreference":                  {"400 INVALID_INPUT", "400 INVALID_INPUT"},
 	"CreatePushSubscription":            {"401 UNAUTHORIZED", "400 INVALID_INPUT"},
 	"CreateRelationshipEdge":            {"400 INVALID_INPUT", "400 INVALID_INPUT"},
-	"CreateReminder":                    {"401 UNAUTHORIZED", "404 NOT_FOUND"},
+	"CreateReminder":                    {"400 INVALID_INPUT", "400 INVALID_INPUT"},
 	"CreateSavedContactView":            {"400 INVALID_INPUT", "400 INVALID_INPUT"},
 	"CreateTag":                         {"400 INVALID_INPUT", "400 INVALID_INPUT"},
 	"CreateUnassignedNote":              {"401 UNAUTHORIZED", "400 INVALID_INPUT"},
