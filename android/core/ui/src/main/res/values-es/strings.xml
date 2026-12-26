@@ -542,6 +542,7 @@
     <string name="contact_address_sensitivity_hint">Las direcciones privadas y secretas se excluyen de la sincronización, las exportaciones y los envíos compartidos.</string>
     <string name="contact_address_find_coordinates_sensitive">Esta dirección está marcada como privada o secreta, por lo que nunca se envía al geocodificador. Introduce las coordenadas a mano.</string>
     <string name="contact_address_find_coordinates_loading">Buscando coordenadas…</string>
+    <string name="contact_address_find_coordinates_changed">La dirección ha cambiado. Vuelve a buscar las coordenadas.</string>
     <string name="contact_period_from">Desde (año)</string>
     <string name="contact_period_to">Hasta (año)</string>
     <string name="contact_create">Crear contacto</string>

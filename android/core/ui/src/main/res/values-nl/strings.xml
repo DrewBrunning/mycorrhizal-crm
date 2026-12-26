@@ -475,6 +475,7 @@
     <string name="contact_address_sensitivity_hint">Privé- en geheime adressen worden niet meegenomen bij synchronisatie, exports en delingen.</string>
     <string name="contact_address_find_coordinates_sensitive">Dit adres is als privé of geheim gemarkeerd en wordt daarom nooit naar de geocoder gestuurd. Voer de coördinaten in plaats daarvan handmatig in.</string>
     <string name="contact_address_find_coordinates_loading">Coördinaten opzoeken…</string>
+    <string name="contact_address_find_coordinates_changed">Het adres is gewijzigd. Zoek de coördinaten opnieuw op.</string>
     <string name="contact_period_from">Van (jaar)</string>
     <string name="contact_period_to">Tot (jaar)</string>
     <string name="contact_create">Contact aanmaken</string>

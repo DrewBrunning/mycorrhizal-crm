@@ -527,6 +527,7 @@
     <string name="contact_address_sensitivity_hint">Private und geheime Adressen werden von Synchronisierung, Exporten und Freigaben ausgenommen.</string>
     <string name="contact_address_find_coordinates_sensitive">Diese Adresse ist als privat oder geheim markiert und wird daher nie an den Geocoder gesendet. Geben Sie die Koordinaten stattdessen von Hand ein.</string>
     <string name="contact_address_find_coordinates_loading">Koordinaten werden gesucht…</string>
+    <string name="contact_address_find_coordinates_changed">Die Adresse wurde geändert. Suchen Sie die Koordinaten erneut.</string>
     <string name="contact_period_from">Von (Jahr)</string>
     <string name="contact_period_to">Bis (Jahr)</string>
     <string name="contact_create">Kontakt erstellen</string>
