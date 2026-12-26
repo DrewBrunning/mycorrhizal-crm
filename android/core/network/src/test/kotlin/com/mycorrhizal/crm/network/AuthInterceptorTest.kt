@@ -1,7 +1,10 @@
 package com.mycorrhizal.crm.network
 
 import okhttp3.OkHttpClient
+import okhttp3.Protocol
 import okhttp3.Request
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import org.junit.After
@@ -109,5 +112,61 @@ class AuthInterceptorTest {
 
         val recorded = server.takeRequest()
         assertNull(recorded.getHeader("Authorization"))
+    }
+
+    @Test
+    fun `does not attach the bearer to the same host on a different port`() {
+        val other = MockWebServer()
+        other.start()
+        try {
+            val client = OkHttpClient.Builder().addInterceptor(interceptor("secret-jwt")).build()
+            other.enqueue(MockResponse().setResponseCode(200))
+
+            client.newCall(Request.Builder().url(other.url("/x")).build()).execute()
+
+            assertNull(other.takeRequest().getHeader("Authorization"))
+        } finally {
+            other.shutdown()
+        }
+    }
+
+    @Test
+    fun `does not attach the bearer to the same host and port over another scheme`() {
+        assertNull(authorizationFor("https://example.com:8443", "http://example.com:8443/x"))
+    }
+
+    @Test
+    fun `does not attach the bearer to plain http when the server is https`() {
+        assertNull(authorizationFor("https://example.com", "http://example.com/x"))
+    }
+
+    @Test
+    fun `an explicit default port is the same origin`() {
+        assertEquals(
+            "Bearer secret-jwt",
+            authorizationFor("https://example.com", "https://example.com:443/x")
+        )
+    }
+
+    /** The header Auth would send to [url], answered in-process so nothing leaves the test. */
+    private fun authorizationFor(baseUrl: String, url: String): String? {
+        var sent: String? = null
+        val client = OkHttpClient.Builder()
+            .addInterceptor(
+                AuthInterceptor(TokenProvider { "secret-jwt" }, BaseUrlProvider { baseUrl })
+            )
+            .addInterceptor { chain ->
+                sent = chain.request().header("Authorization")
+                Response.Builder()
+                    .request(chain.request())
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(200)
+                    .message("OK")
+                    .body("".toResponseBody())
+                    .build()
+            }
+            .build()
+        client.newCall(Request.Builder().url(url).build()).execute().close()
+        return sent
     }
 }

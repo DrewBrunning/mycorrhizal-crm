@@ -104,7 +104,7 @@ class SessionExpiryWiringGuardTest {
     @Test
     fun `the app's OkHttp chain carries the session-expiry interceptor`() {
         assertTrue(
-            "AppNetworkModule must build a SessionExpiryInterceptor with the base-url host check",
+            "AppNetworkModule must build a SessionExpiryInterceptor with the base-url origin check",
             appNetworkModuleSource.contains(
                 "SessionExpiryInterceptor(sessionExpiryNotifier, baseUrlProvider)"
             )
