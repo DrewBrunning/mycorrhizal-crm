@@ -17,7 +17,7 @@ import androidx.compose.ui.unit.dp
 import com.mycorrhizal.crm.model.network.HouseholdRoles
 import com.mycorrhizal.crm.model.network.formatHouseholdAddress
 import com.mycorrhizal.crm.ui.R
-import com.mycorrhizal.crm.ui.components.focusRing
+import com.mycorrhizal.crm.ui.components.buttonFocusRing
 
 /**
  * Issue #3172 (#3163 parity): one "Lives at" card per household the contact belongs to — household
@@ -49,7 +49,7 @@ private fun ContactHouseholdCard(
             modifier = Modifier
                 .padding(horizontal = 8.dp)
                 .heightIn(min = 48.dp)
-                .focusRing()
+                .buttonFocusRing()
         ) {
             Text(text = block.household.name, style = MaterialTheme.typography.titleMedium)
         }
@@ -75,7 +75,7 @@ private fun ContactHouseholdCard(
                     if (contactId != null) {
                         TextButton(
                             onClick = { onOpenContact(contactId) },
-                            modifier = Modifier.heightIn(min = 48.dp).focusRing()
+                            modifier = Modifier.heightIn(min = 48.dp).buttonFocusRing()
                         ) {
                             Text(label)
                         }

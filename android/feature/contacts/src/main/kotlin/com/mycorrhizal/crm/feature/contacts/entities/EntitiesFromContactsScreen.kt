@@ -55,6 +55,7 @@ import com.mycorrhizal.crm.ui.components.LabelledDropdown
 import com.mycorrhizal.crm.ui.components.LoadingSkeleton
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
+import com.mycorrhizal.crm.ui.components.buttonFocusRing
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 
@@ -166,7 +167,7 @@ internal fun EntitiesFromContactsContent(
                             error = error,
                             tag = "from-contacts-load-error"
                         )
-                        TextButton(onClick = actions.onRetry, modifier = Modifier.focusRing()) {
+                        TextButton(onClick = actions.onRetry, modifier = Modifier.buttonFocusRing()) {
                             Text(stringResource(R.string.action_retry))
                         }
                     }
@@ -203,7 +204,7 @@ internal fun EntitiesFromContactsContent(
                 enabled = !state.isCreating && state.chosenCount > 0,
                 modifier = Modifier.fillMaxWidth().padding(
                     16.dp
-                ).testTag("from-contacts-create").focusRing()
+                ).testTag("from-contacts-create").buttonFocusRing()
             ) {
                 Text(createLabel(state.kind, state.chosenCount))
             }
@@ -428,7 +429,7 @@ private fun ResultCard(result: FromContactsResult, onDismiss: () -> Unit) {
             }
             TextButton(
                 onClick = onDismiss,
-                modifier = Modifier.testTag("from-contacts-result-dismiss").focusRing()
+                modifier = Modifier.testTag("from-contacts-result-dismiss").buttonFocusRing()
             ) { Text(stringResource(R.string.action_done)) }
         }
     }

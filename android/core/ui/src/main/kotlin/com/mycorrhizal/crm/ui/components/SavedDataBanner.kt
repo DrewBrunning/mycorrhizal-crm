@@ -64,7 +64,7 @@ fun SavedDataBanner(
                     )
                 }
             }
-            TextButton(onClick = onRetry, modifier = Modifier.focusRing()) {
+            TextButton(onClick = onRetry, modifier = Modifier.buttonFocusRing()) {
                 Text(stringResource(R.string.action_retry))
             }
         }

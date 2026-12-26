@@ -36,6 +36,7 @@ import com.mycorrhizal.crm.ui.components.EmptyState
 import com.mycorrhizal.crm.ui.components.ErrorState
 import com.mycorrhizal.crm.ui.components.FocusRingPlacement
 import com.mycorrhizal.crm.ui.components.LabelledDropdown
+import com.mycorrhizal.crm.ui.components.buttonFocusRing
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 
@@ -182,7 +183,7 @@ private fun BirthdayFilterForm(
         Button(
             onClick = onSave,
             enabled = state.canSave && !state.isSaving,
-            modifier = Modifier.fillMaxWidth().focusRing()
+            modifier = Modifier.fillMaxWidth().buttonFocusRing()
         ) {
             if (state.isSaving) {
                 CircularProgressIndicator(

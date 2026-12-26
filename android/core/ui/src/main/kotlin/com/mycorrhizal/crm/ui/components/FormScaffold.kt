@@ -97,7 +97,7 @@ fun PinnedSaveBar(
                         } else if (hint != null) {
                             stateDescription = hint
                         }
-                    }.focusRing()
+                    }.buttonFocusRing()
             ) {
                 if (isSaving) {
                     CircularProgressIndicator(modifier = Modifier.padding(end = 8.dp))
@@ -189,7 +189,7 @@ fun FormScaffold(
                                         } else if (topBarHint != null) {
                                             stateDescription = topBarHint
                                         }
-                                    }.focusRing()
+                                    }.buttonFocusRing()
                             ) {
                                 if (isSaving) {
                                     CircularProgressIndicator(

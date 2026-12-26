@@ -62,6 +62,7 @@ import com.mycorrhizal.crm.ui.avatar.avatarPaletteIndex
 import com.mycorrhizal.crm.ui.components.AppCard
 import com.mycorrhizal.crm.ui.components.FocusRingControl
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
+import com.mycorrhizal.crm.ui.components.buttonFocusRing
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.theme.LocalWarningColors
 import com.mycorrhizal.crm.ui.theme.MycorrhizalTheme
@@ -140,15 +141,15 @@ private fun ButtonsSection() {
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Button(onClick = {}, modifier = Modifier.focusRing()) { Text("Filled") }
-            FilledTonalButton(onClick = {}, modifier = Modifier.focusRing()) { Text("Tonal") }
-            ElevatedButton(onClick = {}) { Text("Elevated") }
-            OutlinedButton(onClick = {}, modifier = Modifier.focusRing()) { Text("Outlined") }
-            TextButton(onClick = {}, modifier = Modifier.focusRing()) { Text("Text") }
+            Button(onClick = {}, modifier = Modifier.buttonFocusRing()) { Text("Filled") }
+            FilledTonalButton(onClick = {}, modifier = Modifier.buttonFocusRing()) { Text("Tonal") }
+            ElevatedButton(onClick = {}, modifier = Modifier.buttonFocusRing()) { Text("Elevated") }
+            OutlinedButton(onClick = {}, modifier = Modifier.buttonFocusRing()) { Text("Outlined") }
+            TextButton(onClick = {}, modifier = Modifier.buttonFocusRing()) { Text("Text") }
             Button(
                 onClick = {},
                 enabled = false,
-                modifier = Modifier.focusRing()
+                modifier = Modifier.buttonFocusRing()
             ) { Text("Disabled") }
         }
     }
@@ -364,8 +365,8 @@ private fun FeedbackSection() {
                     style = MaterialTheme.typography.bodyMedium
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TextButton(onClick = {}, modifier = Modifier.focusRing()) { Text("Cancel") }
-                    Button(onClick = {}, modifier = Modifier.focusRing()) { Text("Delete") }
+                    TextButton(onClick = {}, modifier = Modifier.buttonFocusRing()) { Text("Cancel") }
+                    Button(onClick = {}, modifier = Modifier.buttonFocusRing()) { Text("Delete") }
                 }
             }
         }
@@ -375,7 +376,7 @@ private fun FeedbackSection() {
                 // TextButton would use primary, which is unreadable on the inverse surface.
                 TextButton(
                     onClick = {},
-                    modifier = Modifier.focusRing(),
+                    modifier = Modifier.buttonFocusRing(),
                     colors = ButtonDefaults.textButtonColors(
                         contentColor = SnackbarDefaults.actionColor
                     )

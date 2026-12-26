@@ -64,6 +64,7 @@ import com.mycorrhizal.crm.ui.components.LabelledDropdown
 import com.mycorrhizal.crm.ui.components.SavedDataBanner
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
+import com.mycorrhizal.crm.ui.components.buttonFocusRing
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 import com.mycorrhizal.crm.ui.icons.MdiLinkIcons
@@ -230,7 +231,7 @@ private fun LinkTypesActionError(error: ApiError, onRetry: () -> Unit, onDismiss
                 .padding(vertical = 8.dp)
                 .semantics { liveRegion = LiveRegionMode.Assertive }
         )
-        TextButton(onClick = onRetry, modifier = Modifier.focusRing()) {
+        TextButton(onClick = onRetry, modifier = Modifier.buttonFocusRing()) {
             Text(stringResource(R.string.action_retry))
         }
         IconButton(
@@ -537,7 +538,7 @@ private fun LinkTypeEditorDialog(
             TextButton(
                 onClick = onSave,
                 enabled = editor.name.isNotBlank() && !editor.isSaving,
-                modifier = Modifier.focusRing()
+                modifier = Modifier.buttonFocusRing()
             ) {
                 if (editor.isSaving) {
                     val savingLabel = stringResource(R.string.a11y_state_saving)
@@ -556,7 +557,7 @@ private fun LinkTypeEditorDialog(
             TextButton(
                 onClick = onDismiss,
                 enabled = !editor.isSaving,
-                modifier = Modifier.focusRing()
+                modifier = Modifier.buttonFocusRing()
             ) {
                 Text(stringResource(R.string.action_cancel))
             }
@@ -577,12 +578,12 @@ private fun DeleteLinkTypeDialog(
             Text(stringResource(R.string.settings_link_types_delete_message, type.name))
         },
         confirmButton = {
-            TextButton(onClick = onConfirm, modifier = Modifier.focusRing()) {
+            TextButton(onClick = onConfirm, modifier = Modifier.buttonFocusRing()) {
                 Text(stringResource(R.string.action_delete))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, modifier = Modifier.focusRing()) {
+            TextButton(onClick = onDismiss, modifier = Modifier.buttonFocusRing()) {
                 Text(stringResource(R.string.action_cancel))
             }
         }

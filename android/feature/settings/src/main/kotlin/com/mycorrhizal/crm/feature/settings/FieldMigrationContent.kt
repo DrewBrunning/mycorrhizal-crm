@@ -43,6 +43,7 @@ import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.AccessibleIconButton
 import com.mycorrhizal.crm.ui.components.FocusRingPlacement
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
+import com.mycorrhizal.crm.ui.components.buttonFocusRing
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 
@@ -158,7 +159,7 @@ private fun ReviewStep(
         }
         TextButton(
             onClick = onAddMapping,
-            modifier = Modifier.defaultMinSize(minHeight = MinTarget).focusRing()
+            modifier = Modifier.defaultMinSize(minHeight = MinTarget).buttonFocusRing()
         ) {
             Icon(
                 Icons.Outlined.Add,
@@ -180,7 +181,7 @@ private fun ReviewStep(
                 .fillMaxWidth()
                 .defaultMinSize(minHeight = MinTarget)
                 .testTag("migration-refresh-preview")
-                .focusRing()
+                .buttonFocusRing()
         ) {
             Text(stringResource(R.string.settings_custom_fields_migrate_refresh_preview))
         }
@@ -360,7 +361,7 @@ private fun DoneStep(
                 .fillMaxWidth()
                 .defaultMinSize(minHeight = MinTarget)
                 .testTag("migration-retire-old")
-                .focusRing()
+                .buttonFocusRing()
         ) {
             Text(stringResource(R.string.settings_custom_fields_migrate_retire_old))
         }
@@ -371,7 +372,7 @@ private fun DoneStep(
                 .fillMaxWidth()
                 .defaultMinSize(minHeight = MinTarget)
                 .testTag("migration-keep-old")
-                .focusRing()
+                .buttonFocusRing()
         ) {
             Text(stringResource(R.string.settings_custom_fields_migrate_keep_old))
         }
@@ -395,7 +396,7 @@ private fun DoneStep(
                             confirmingRetire = false
                             onRetireOld()
                         },
-                        modifier = Modifier.defaultMinSize(minHeight = MinTarget).focusRing()
+                        modifier = Modifier.defaultMinSize(minHeight = MinTarget).buttonFocusRing()
                     ) {
                         Text(
                             stringResource(R.string.settings_custom_fields_retire_action),
@@ -406,7 +407,7 @@ private fun DoneStep(
                 dismissButton = {
                     TextButton(
                         onClick = { confirmingRetire = false },
-                        modifier = Modifier.defaultMinSize(minHeight = MinTarget).focusRing()
+                        modifier = Modifier.defaultMinSize(minHeight = MinTarget).buttonFocusRing()
                     ) {
                         Text(stringResource(R.string.action_cancel))
                     }

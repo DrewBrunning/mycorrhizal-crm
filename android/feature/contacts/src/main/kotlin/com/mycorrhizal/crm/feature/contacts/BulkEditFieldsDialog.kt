@@ -26,6 +26,7 @@ import com.mycorrhizal.crm.model.network.BULK_EDITABLE_FIELDS
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.FocusRingControl
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
+import com.mycorrhizal.crm.ui.components.buttonFocusRing
 import com.mycorrhizal.crm.ui.components.focusRing
 
 /**
@@ -96,13 +97,13 @@ internal fun BulkEditFieldsDialog(
             TextButton(
                 onClick = { onApply(values.toMap(), clearKeys.toSet()) },
                 enabled = canApply,
-                modifier = Modifier.testTag("bulk-fields-apply").focusRing()
+                modifier = Modifier.testTag("bulk-fields-apply").buttonFocusRing()
             ) {
                 Text(stringResource(R.string.bulk_edit_fields_apply))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, modifier = Modifier.focusRing()) {
+            TextButton(onClick = onDismiss, modifier = Modifier.buttonFocusRing()) {
                 Text(stringResource(R.string.action_cancel))
             }
         }

@@ -47,6 +47,7 @@ import com.mycorrhizal.crm.ui.components.LoadingSkeleton
 import com.mycorrhizal.crm.ui.components.RefreshableContent
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
+import com.mycorrhizal.crm.ui.components.buttonFocusRing
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 import com.mycorrhizal.crm.ui.components.showErrorSnackbar
@@ -231,13 +232,13 @@ fun AddContactDialog(onConfirm: (String) -> Unit, onDismiss: () -> Unit) {
             TextButton(
                 onClick = { onConfirm(uid) },
                 enabled = uid.isNotBlank(),
-                modifier = Modifier.focusRing()
+                modifier = Modifier.buttonFocusRing()
             ) {
                 Text(stringResource(R.string.action_add))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, modifier = Modifier.focusRing()) {
+            TextButton(onClick = onDismiss, modifier = Modifier.buttonFocusRing()) {
                 Text(stringResource(R.string.action_cancel))
             }
         }

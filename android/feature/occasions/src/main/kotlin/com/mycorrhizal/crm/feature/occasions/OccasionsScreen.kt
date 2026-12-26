@@ -67,6 +67,7 @@ import com.mycorrhizal.crm.ui.components.FocusRingPlacement
 import com.mycorrhizal.crm.ui.components.SavedDataBanner
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
+import com.mycorrhizal.crm.ui.components.buttonFocusRing
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 import com.mycorrhizal.crm.ui.components.showErrorSnackbar
@@ -249,7 +250,7 @@ fun OccasionsScreen(
                         viewModel.delete(event.id)
                         pendingDelete = null
                     },
-                    modifier = Modifier.focusRing()
+                    modifier = Modifier.buttonFocusRing()
                 ) {
                     Text(stringResource(R.string.action_delete))
                 }
@@ -257,7 +258,7 @@ fun OccasionsScreen(
             dismissButton = {
                 TextButton(
                     onClick = { pendingDelete = null },
-                    modifier = Modifier.focusRing()
+                    modifier = Modifier.buttonFocusRing()
                 ) { Text(stringResource(R.string.action_cancel)) }
             }
         )
@@ -308,7 +309,7 @@ private fun OccasionEventRow(
             )
         }
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            TextButton(onClick = onOpen, modifier = Modifier.focusRing()) {
+            TextButton(onClick = onOpen, modifier = Modifier.buttonFocusRing()) {
                 Icon(Icons.Outlined.Group, contentDescription = null)
                 Text(stringResource(R.string.occasions_attendees))
             }
@@ -466,13 +467,13 @@ internal fun OccasionEventDialog(
                         )
                     }
                 },
-                modifier = Modifier.focusRing()
+                modifier = Modifier.buttonFocusRing()
             ) { Text(stringResource(R.string.action_save)) }
         },
         dismissButton = {
             TextButton(
                 onClick = requestDismiss,
-                modifier = Modifier.focusRing()
+                modifier = Modifier.buttonFocusRing()
             ) { Text(stringResource(R.string.action_cancel)) }
         }
     )
@@ -501,7 +502,7 @@ private fun SensitivitySelect(value: String, onSelect: (String) -> Unit) {
         Box {
             OutlinedButton(
                 onClick = { expanded = true },
-                modifier = Modifier.fillMaxWidth().focusRing()
+                modifier = Modifier.fillMaxWidth().buttonFocusRing()
             ) {
                 Text(sensitivityLabel(value), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }

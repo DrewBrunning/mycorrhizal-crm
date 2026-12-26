@@ -414,7 +414,7 @@ private fun DateFieldPickerDialog(
         onDismissRequest = onDismiss,
         confirmButton = {
             TextButton(
-                modifier = Modifier.testTag("date-picker-confirm").focusRing(),
+                modifier = Modifier.testTag("date-picker-confirm").buttonFocusRing(),
                 enabled = typed == null || typed is TypedDate.Day,
                 onClick = {
                     val millis = dateState.selectedDateMillis ?: initialMillis
@@ -449,7 +449,7 @@ private fun DateFieldPickerDialog(
             Row {
                 if (mode.allowsTime) {
                     TextButton(
-                        modifier = Modifier.testTag("date-picker-time").focusRing(),
+                        modifier = Modifier.testTag("date-picker-time").buttonFocusRing(),
                         onClick = { showTimePicker = true }
                     ) {
                         Text(
@@ -458,7 +458,7 @@ private fun DateFieldPickerDialog(
                         )
                     }
                 }
-                TextButton(onClick = onDismiss, modifier = Modifier.focusRing()) {
+                TextButton(onClick = onDismiss, modifier = Modifier.buttonFocusRing()) {
                     Text(stringResource(R.string.action_cancel))
                 }
             }
@@ -638,7 +638,7 @@ private fun DateFieldTimePickerDialog(
         text = { TimePicker(state = timeState) },
         confirmButton = {
             TextButton(
-                modifier = Modifier.testTag("time-picker-confirm").focusRing(),
+                modifier = Modifier.testTag("time-picker-confirm").buttonFocusRing(),
                 onClick = { onConfirm(LocalTime.of(timeState.hour, timeState.minute)) }
             ) {
                 Text(stringResource(R.string.action_confirm))
@@ -648,13 +648,13 @@ private fun DateFieldTimePickerDialog(
             Row {
                 if (initial != null) {
                     TextButton(
-                        modifier = Modifier.testTag("time-picker-remove").focusRing(),
+                        modifier = Modifier.testTag("time-picker-remove").buttonFocusRing(),
                         onClick = onRemove
                     ) {
                         Text(stringResource(R.string.date_field_remove_time))
                     }
                 }
-                TextButton(onClick = onDismiss, modifier = Modifier.focusRing()) {
+                TextButton(onClick = onDismiss, modifier = Modifier.buttonFocusRing()) {
                     Text(stringResource(R.string.action_cancel))
                 }
             }

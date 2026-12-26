@@ -28,8 +28,8 @@ import com.mycorrhizal.crm.domain.repository.AppSettingsRepository
 import com.mycorrhizal.crm.domain.repository.AutoLockDelay
 import com.mycorrhizal.crm.domain.repository.BiometricEnrollmentStatus
 import com.mycorrhizal.crm.ui.R
+import com.mycorrhizal.crm.ui.components.buttonFocusRing
 import com.mycorrhizal.crm.ui.components.fingerprintOffIcon
-import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.theme.LocalAutoThemeId
 
 /**
@@ -231,7 +231,7 @@ fun PrivacySettingsContent(
                     enabled = !state.isBiometricBusy,
                     modifier = Modifier.fillMaxWidth().testTag(
                         "biometric-signin-remove"
-                    ).focusRing()
+                    ).buttonFocusRing()
                 ) {
                     Icon(
                         imageVector = fingerprintOffIcon(),

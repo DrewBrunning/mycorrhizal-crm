@@ -79,6 +79,7 @@ import com.mycorrhizal.crm.ui.components.LoadingSkeleton
 import com.mycorrhizal.crm.ui.components.RefreshableContent
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
+import com.mycorrhizal.crm.ui.components.buttonFocusRing
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 import com.mycorrhizal.crm.ui.components.showErrorSnackbar
@@ -475,7 +476,7 @@ fun AddHouseholdMemberDialog(
                                 selectedContact = null
                                 onClearSearch()
                             },
-                            modifier = Modifier.focusRing()
+                            modifier = Modifier.buttonFocusRing()
                         ) {
                             Text(stringResource(R.string.households_change_selection))
                         }
@@ -566,13 +567,13 @@ fun AddHouseholdMemberDialog(
                     if (selectedUid != null) onConfirm(selectedUid, role)
                 },
                 enabled = selectedUid != null && selectedUid !in existingMemberUids,
-                modifier = Modifier.focusRing()
+                modifier = Modifier.buttonFocusRing()
             ) {
                 Text(stringResource(R.string.action_add))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, modifier = Modifier.focusRing()) {
+            TextButton(onClick = onDismiss, modifier = Modifier.buttonFocusRing()) {
                 Text(stringResource(R.string.action_cancel))
             }
         }
@@ -779,7 +780,7 @@ internal fun HouseholdAddressApplyDialog(
                     modifier = Modifier
                         .heightIn(min = 48.dp)
                         .testTag("household-apply-done")
-                        .focusRing()
+                        .buttonFocusRing()
                 ) {
                     Text(stringResource(R.string.action_done))
                 }
@@ -790,7 +791,7 @@ internal fun HouseholdAddressApplyDialog(
                     modifier = Modifier
                         .heightIn(min = 48.dp)
                         .testTag("household-apply-confirm")
-                        .focusRing()
+                        .buttonFocusRing()
                 ) {
                     Text(stringResource(R.string.data_apply_address))
                 }
@@ -804,7 +805,7 @@ internal fun HouseholdAddressApplyDialog(
                     modifier = Modifier
                         .heightIn(min = 48.dp)
                         .testTag("household-apply-cancel")
-                        .focusRing()
+                        .buttonFocusRing()
                 ) {
                     Text(stringResource(R.string.action_cancel))
                 }

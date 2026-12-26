@@ -118,7 +118,7 @@ internal fun ThemePicker(themeId: String, onSelect: (String) -> Unit) {
                 modifier = Modifier.fillMaxWidth()
                     .heightIn(min = ButtonDefaults.MinHeight)
                     .testTag(THEME_PICKER_TAG)
-                    .focusRing()
+                    .focusRing(ButtonDefaults.outlinedShape)
                     .clip(ButtonDefaults.outlinedShape)
                     .border(outline, ButtonDefaults.outlinedShape)
                     .clickable(role = Role.DropdownList) { expanded = true }

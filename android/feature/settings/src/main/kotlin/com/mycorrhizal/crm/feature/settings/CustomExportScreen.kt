@@ -53,6 +53,7 @@ import com.mycorrhizal.crm.model.network.ShareFieldSections
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.AccessibleIconButton
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
+import com.mycorrhizal.crm.ui.components.buttonFocusRing
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 import com.mycorrhizal.crm.ui.components.showErrorSnackbar
@@ -188,7 +189,7 @@ fun CustomExportScreen(onBack: () -> Unit, viewModel: CustomExportViewModel = hi
             if (!state.sensitiveRevealed) {
                 OutlinedButton(
                     onClick = { showSensitiveConfirm = true },
-                    modifier = Modifier.fillMaxWidth().focusRing()
+                    modifier = Modifier.fillMaxWidth().buttonFocusRing()
                 ) {
                     Icon(imageVector = Icons.Outlined.Lock, contentDescription = null)
                     Text(
@@ -203,7 +204,7 @@ fun CustomExportScreen(onBack: () -> Unit, viewModel: CustomExportViewModel = hi
             TextButton(
                 onClick = viewModel::checkLossReport,
                 enabled = state.selected.isNotEmpty() && !state.isCheckingLoss,
-                modifier = Modifier.fillMaxWidth().focusRing()
+                modifier = Modifier.fillMaxWidth().buttonFocusRing()
             ) {
                 if (state.isCheckingLoss) {
                     CircularProgressIndicator(modifier = Modifier.padding(end = 8.dp))
@@ -219,7 +220,7 @@ fun CustomExportScreen(onBack: () -> Unit, viewModel: CustomExportViewModel = hi
                 enabled = state.canExport,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .semantics { if (state.isExporting) stateDescription = exportingLabel }.focusRing()
+                    .semantics { if (state.isExporting) stateDescription = exportingLabel }.buttonFocusRing()
             ) {
                 if (state.isExporting) {
                     CircularProgressIndicator(modifier = Modifier.padding(end = 8.dp))
@@ -242,7 +243,7 @@ fun CustomExportScreen(onBack: () -> Unit, viewModel: CustomExportViewModel = hi
                         viewModel.revealSensitive()
                         showSensitiveConfirm = false
                     },
-                    modifier = Modifier.focusRing()
+                    modifier = Modifier.buttonFocusRing()
                 ) {
                     Text(stringResource(R.string.shares_reveal_confirm_button))
                 }
@@ -250,7 +251,7 @@ fun CustomExportScreen(onBack: () -> Unit, viewModel: CustomExportViewModel = hi
             dismissButton = {
                 TextButton(
                     onClick = { showSensitiveConfirm = false },
-                    modifier = Modifier.focusRing()
+                    modifier = Modifier.buttonFocusRing()
                 ) {
                     Text(stringResource(R.string.action_cancel))
                 }
@@ -279,7 +280,7 @@ fun CustomExportScreen(onBack: () -> Unit, viewModel: CustomExportViewModel = hi
             confirmButton = {
                 TextButton(
                     onClick = viewModel::onLossReportShown,
-                    modifier = Modifier.focusRing()
+                    modifier = Modifier.buttonFocusRing()
                 ) {
                     Text(stringResource(R.string.data_custom_export_preview_close))
                 }

@@ -35,7 +35,7 @@ import com.mycorrhizal.crm.ui.components.DiscardChangesDialog
 import com.mycorrhizal.crm.ui.components.DropdownOption
 import com.mycorrhizal.crm.ui.components.LabelledDropdown
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
-import com.mycorrhizal.crm.ui.components.focusRing
+import com.mycorrhizal.crm.ui.components.buttonFocusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 
 private const val NAME_MAX = 200
@@ -174,7 +174,7 @@ fun EntityFormDialog(
         confirmButton = {
             TextButton(
                 enabled = !saving,
-                modifier = Modifier.testTag("entity-form-save").focusRing(),
+                modifier = Modifier.testTag("entity-form-save").buttonFocusRing(),
                 onClick = {
                     val trimmed = name.trim()
                     if (trimmed.isEmpty()) {
@@ -197,7 +197,11 @@ fun EntityFormDialog(
             ) { Text(stringResource(R.string.action_save)) }
         },
         dismissButton = {
-            TextButton(enabled = !saving, onClick = requestClose, modifier = Modifier.focusRing()) {
+            TextButton(
+                enabled = !saving,
+                onClick = requestClose,
+                modifier = Modifier.buttonFocusRing()
+            ) {
                 Text(stringResource(R.string.action_cancel))
             }
         }

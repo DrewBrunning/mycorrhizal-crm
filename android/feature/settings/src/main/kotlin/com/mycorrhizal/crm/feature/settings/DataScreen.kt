@@ -51,6 +51,7 @@ import com.mycorrhizal.crm.ui.LocalServerVersion
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.AppCard
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
+import com.mycorrhizal.crm.ui.components.buttonFocusRing
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 import com.mycorrhizal.crm.ui.components.relationshipRoleLabel
@@ -226,7 +227,7 @@ fun DataScreen(
                             stateDescription =
                                 suggestingLabel
                         }
-                    }.focusRing()
+                    }.buttonFocusRing()
             ) {
                 if (state.isSuggestingRelationships) {
                     CircularProgressIndicator(modifier = Modifier.padding(end = 8.dp))
@@ -253,7 +254,7 @@ fun DataScreen(
                 enabled = !state.suggestionsLoading,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .semantics { if (state.suggestionsLoading) stateDescription = loadingLabel }.focusRing()
+                    .semantics { if (state.suggestionsLoading) stateDescription = loadingLabel }.buttonFocusRing()
             ) {
                 if (state.suggestionsLoading) {
                     CircularProgressIndicator(modifier = Modifier.padding(end = 8.dp))
@@ -338,7 +339,11 @@ private fun AddressSuggestionRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.padding(top = 8.dp)
             ) {
-                TextButton(onClick = onApply, enabled = !pending, modifier = Modifier.focusRing()) {
+                TextButton(
+                    onClick = onApply,
+                    enabled = !pending,
+                    modifier = Modifier.buttonFocusRing()
+                ) {
                     Icon(
                         Icons.Outlined.AutoAwesome,
                         contentDescription = null,
@@ -389,7 +394,7 @@ private fun ExportRow(
         enabled = !exporting,
         modifier = modifier
             .fillMaxWidth()
-            .semantics { if (exporting) stateDescription = loadingLabel }.focusRing()
+            .semantics { if (exporting) stateDescription = loadingLabel }.buttonFocusRing()
     ) {
         if (exporting) {
             CircularProgressIndicator(modifier = Modifier.padding(end = 8.dp))

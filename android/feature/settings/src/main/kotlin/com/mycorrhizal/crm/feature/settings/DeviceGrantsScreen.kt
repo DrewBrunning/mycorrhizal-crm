@@ -42,7 +42,7 @@ import com.mycorrhizal.crm.ui.components.AccessibleIconButton
 import com.mycorrhizal.crm.ui.components.EmptyState
 import com.mycorrhizal.crm.ui.components.RefreshableContent
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
-import com.mycorrhizal.crm.ui.components.focusRing
+import com.mycorrhizal.crm.ui.components.buttonFocusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 import java.time.OffsetDateTime
 import java.time.format.DateTimeFormatter
@@ -137,7 +137,7 @@ fun DeviceGrantsScreen(onBack: () -> Unit, viewModel: DeviceGrantsViewModel = hi
                             onClick = { revokeAllOpen = true },
                             enabled = !state.isRevokingAll && state.revokingId == null,
                             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-                                .focusRing()
+                                .buttonFocusRing()
                         ) {
                             Text(
                                 text = stringResource(R.string.settings_device_grants_revoke_all),
@@ -171,7 +171,7 @@ fun DeviceGrantsScreen(onBack: () -> Unit, viewModel: DeviceGrantsViewModel = hi
                         revokeAllOpen = false
                         viewModel.revokeAll()
                     },
-                    modifier = Modifier.focusRing()
+                    modifier = Modifier.buttonFocusRing()
                 ) {
                     Text(stringResource(R.string.settings_device_grants_revoke_all_confirm))
                 }
@@ -179,7 +179,7 @@ fun DeviceGrantsScreen(onBack: () -> Unit, viewModel: DeviceGrantsViewModel = hi
             dismissButton = {
                 TextButton(
                     onClick = { revokeAllOpen = false },
-                    modifier = Modifier.focusRing()
+                    modifier = Modifier.buttonFocusRing()
                 ) {
                     Text(stringResource(R.string.settings_cancel))
                 }
@@ -229,7 +229,7 @@ private fun DeviceGrantRow(
         TextButton(
             onClick = onRevoke,
             enabled = enabled && !revoking,
-            modifier = Modifier.focusRing()
+            modifier = Modifier.buttonFocusRing()
         ) {
             Text(
                 text = stringResource(

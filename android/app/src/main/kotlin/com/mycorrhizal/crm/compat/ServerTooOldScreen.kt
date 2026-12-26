@@ -22,7 +22,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.BrandLogo
-import com.mycorrhizal.crm.ui.components.focusRing
+import com.mycorrhizal.crm.ui.components.buttonFocusRing
 
 /**
  * Issue #692: the blocking gate shown when the configured server reports a
@@ -81,14 +81,14 @@ fun ServerTooOldScreen(
             if (loggedIn || onBackToLogin == null) {
                 Button(
                     onClick = onLogout,
-                    modifier = Modifier.fillMaxWidth().focusRing()
+                    modifier = Modifier.fillMaxWidth().buttonFocusRing()
                 ) {
                     Text(stringResource(R.string.settings_log_out))
                 }
             } else {
                 Button(
                     onClick = onBackToLogin,
-                    modifier = Modifier.fillMaxWidth().focusRing()
+                    modifier = Modifier.fillMaxWidth().buttonFocusRing()
                 ) {
                     Text(stringResource(R.string.force_update_back_to_login))
                 }

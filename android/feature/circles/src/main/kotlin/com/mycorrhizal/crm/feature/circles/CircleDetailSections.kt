@@ -54,6 +54,7 @@ import com.mycorrhizal.crm.ui.LocalDateFormat
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.DiscardChangesDialog
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
+import com.mycorrhizal.crm.ui.components.buttonFocusRing
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.lifeEventTypeLabelRes
 import com.mycorrhizal.crm.ui.components.localizedMessage
@@ -166,7 +167,7 @@ internal fun LazyListScope.circleTimelineSection(
                 )
                 TextButton(
                     onClick = onRetry,
-                    modifier = Modifier.focusRing()
+                    modifier = Modifier.buttonFocusRing()
                 ) { Text(stringResource(R.string.action_retry)) }
             }
         }
@@ -194,7 +195,7 @@ internal fun LazyListScope.circleTimelineSection(
             TextButton(
                 onClick = onLoadMore,
                 enabled = !state.isTimelineLoading,
-                modifier = Modifier.padding(horizontal = 8.dp).focusRing()
+                modifier = Modifier.padding(horizontal = 8.dp).buttonFocusRing()
             ) {
                 Text(stringResource(R.string.action_load_more))
             }
@@ -316,13 +317,13 @@ internal fun CircleEditDialog(
             TextButton(
                 onClick = { onConfirm(name, description, color) },
                 enabled = name.isNotBlank() && dirty && !isSaving,
-                modifier = Modifier.focusRing()
+                modifier = Modifier.buttonFocusRing()
             ) {
                 Text(stringResource(R.string.action_save))
             }
         },
         dismissButton = {
-            TextButton(onClick = requestDismiss, modifier = Modifier.focusRing()) {
+            TextButton(onClick = requestDismiss, modifier = Modifier.buttonFocusRing()) {
                 Text(stringResource(R.string.action_cancel))
             }
         }

@@ -28,7 +28,7 @@ fun DiscardChangesDialog(
         title = { Text(stringResource(R.string.unsaved_changes_title)) },
         text = { Text(stringResource(R.string.unsaved_changes_body, entityLabel)) },
         confirmButton = {
-            TextButton(onClick = onDiscard, modifier = Modifier.focusRing()) {
+            TextButton(onClick = onDiscard, modifier = Modifier.buttonFocusRing()) {
                 Text(
                     text = stringResource(R.string.unsaved_changes_discard),
                     color = MaterialTheme.colorScheme.error
@@ -36,7 +36,7 @@ fun DiscardChangesDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onKeepEditing, modifier = Modifier.focusRing()) {
+            TextButton(onClick = onKeepEditing, modifier = Modifier.buttonFocusRing()) {
                 Text(stringResource(R.string.unsaved_changes_keep_editing))
             }
         }
