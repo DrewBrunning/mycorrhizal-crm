@@ -8,11 +8,16 @@ import com.mycorrhizal.crm.domain.repository.DeviceGrantReauth
 import com.mycorrhizal.crm.domain.repository.DeviceGrantRepository
 import com.mycorrhizal.crm.domain.repository.DeviceGrantSummary
 import com.mycorrhizal.crm.domain.repository.LocalAuthSettingsRepository
+import com.mycorrhizal.crm.domain.repository.SessionState
 import com.mycorrhizal.crm.network.ApiClient
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 
 /**
  * Issue #722: the client half of fully biometric login — enroll this device
@@ -24,12 +29,64 @@ import kotlinx.coroutines.flow.first
  * framing).
  */
 @Singleton
-class DeviceGrantManager @Inject constructor(
+class DeviceGrantManager internal constructor(
     private val api: ApiClient,
     private val storage: DeviceGrantTokenStorage,
     private val settings: LocalAuthSettingsRepository,
-    private val sessionManager: SessionManager
+    private val sessionManager: SessionManager,
+    // Outlives the sign-in that starts a link, so the login never waits for it.
+    private val linkScope: CoroutineScope
 ) : DeviceGrantRepository {
+
+    @Inject
+    constructor(
+        api: ApiClient,
+        storage: DeviceGrantTokenStorage,
+        settings: LocalAuthSettingsRepository,
+        sessionManager: SessionManager
+    ) : this(
+        api,
+        storage,
+        settings,
+        sessionManager,
+        CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    )
+
+    override suspend fun linkStoredGrantToCurrentSession() {
+        // Best-effort: a sign-in must not fail because the grant could not be read.
+        val link = runCatching { pendingLink() }.getOrNull() ?: return
+        linkScope.launch {
+            // A refusal (unknown grant, older server, offline) keeps the stored grant: the
+            // session stays unlinked, and Active sessions says so.
+            api.linkDeviceGrant(link.grant, link.serverUrl, link.bearer).onSuccess {
+                if (link.unbound) storage.saveServerUrl(link.profileId, link.serverUrl)
+            }
+        }
+    }
+
+    private class PendingLink(
+        val profileId: String,
+        val serverUrl: String,
+        val bearer: String,
+        val grant: String,
+        val unbound: Boolean
+    )
+
+    /**
+     * Everything the link request needs, read now so a later profile switch cannot redirect it.
+     * Null for the on-device server, an API-token sign-in, no stored grant, or a grant enrolled
+     * on a different server than the profile now points at.
+     */
+    private suspend fun pendingLink(): PendingLink? {
+        val profile = sessionManager.activeProfile() ?: return null
+        val serverUrl = profile.remoteUrl ?: return null
+        val bearer = sessionManager.bearerToken()
+            ?.takeUnless { it.startsWith(SessionState.API_TOKEN_PREFIX) } ?: return null
+        val grant = storage.loadToken(profile.id) ?: return null
+        val enrolledOn = storage.loadServerUrl(profile.id)
+        if (enrolledOn != null && enrolledOn != serverUrl) return null
+        return PendingLink(profile.id, serverUrl, bearer, grant, unbound = enrolledOn == null)
+    }
 
     /** The plaintext grant stored for the active profile, or null. */
     override suspend fun storedGrantToken(): String? =
@@ -97,9 +154,11 @@ class DeviceGrantManager @Inject constructor(
         // grant is a credential for THIS account, and a later login as another
         // account must not keep it usable.
         val ownerUserId = sessionManager.observeSession().first().userId
+        val serverUrl = sessionManager.activeProfile()?.remoteUrl
         return createDeviceGrant(label, reauth).fold(
             onSuccess = { created ->
                 storage.save(profileId, created.token, created.id)
+                serverUrl?.let { storage.saveServerUrl(profileId, it) }
                 if (ownerUserId != null && ownerUserId != 0) {
                     storage.saveOwnerUserId(profileId, ownerUserId)
                 }

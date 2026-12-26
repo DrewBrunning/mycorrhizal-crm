@@ -1,5 +1,6 @@
 package com.mycorrhizal.crm.feature.settings
 
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -9,6 +10,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import com.mycorrhizal.crm.domain.repository.DeviceGrantRepository
 import com.mycorrhizal.crm.domain.repository.DeviceGrantSummary
+import com.mycorrhizal.crm.model.AppVersion
+import com.mycorrhizal.crm.ui.LocalServerVersion
 import com.mycorrhizal.crm.ui.theme.MycorrhizalTheme
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -41,10 +44,12 @@ class DeviceGrantsScreenTest {
         revokedAt = null
     )
 
-    private fun setScreen(viewModel: DeviceGrantsViewModel) {
+    private fun setScreen(viewModel: DeviceGrantsViewModel, serverVersion: AppVersion? = null) {
         composeTestRule.setContent {
-            MycorrhizalTheme {
-                DeviceGrantsScreen(onBack = {}, viewModel = viewModel)
+            CompositionLocalProvider(LocalServerVersion provides serverVersion) {
+                MycorrhizalTheme {
+                    DeviceGrantsScreen(onBack = {}, viewModel = viewModel)
+                }
             }
         }
         composeTestRule.waitForIdle()
@@ -106,9 +111,24 @@ class DeviceGrantsScreenTest {
         setScreen(DeviceGrantsViewModel(repository))
         composeTestRule.onNodeWithText("Revoke all devices").performScrollTo().performClick()
         composeTestRule.onNodeWithText("Revoke all devices?").assertIsDisplayed()
+        // Issue #4049: an unknown server version is not said to sign the devices out.
+        composeTestRule.onNodeWithText("have to sign in with a password again", substring = true)
+            .assertIsDisplayed()
         composeTestRule.onNodeWithText("Revoke all").performClick()
         composeTestRule.waitForIdle()
 
         coVerify { repository.revokeAllDeviceGrants() }
+    }
+
+    @Test
+    fun `4049 revoke all on a v1_10_0 server says the other devices are signed out`() {
+        val repository = mockk<DeviceGrantRepository>(relaxed = true)
+        coEvery { repository.listDeviceGrants() } returns
+            Result.success(listOf(DeviceGrantSummary(1L, "Pixel", null, null, null)))
+
+        setScreen(DeviceGrantsViewModel(repository), serverVersion = AppVersion(1, 10, 0))
+        composeTestRule.onNodeWithText("Revoke all devices").performScrollTo().performClick()
+
+        composeTestRule.onNodeWithText("will be signed out", substring = true).assertIsDisplayed()
     }
 }

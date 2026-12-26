@@ -34,7 +34,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.mycorrhizal.crm.domain.compat.ServerCapabilities
+import com.mycorrhizal.crm.domain.compat.ServerFeature
 import com.mycorrhizal.crm.model.network.SessionInfo
+import com.mycorrhizal.crm.ui.LocalServerVersion
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.ErrorState
 import com.mycorrhizal.crm.ui.components.focusRing
@@ -183,7 +186,11 @@ fun SessionsScreen(
                         stringResource(R.string.settings_sessions_revoke_current_dialog_body)
                     } else {
                         stringResource(
-                            R.string.settings_sessions_revoke_dialog_body,
+                            if (session.deviceGrantLinked) {
+                                R.string.settings_sessions_revoke_dialog_body_linked
+                            } else {
+                                R.string.settings_sessions_revoke_dialog_body_unlinked
+                            },
                             deviceClientLabel(session.userAgent)
                         )
                     }
@@ -223,7 +230,17 @@ fun SessionsScreen(
         AlertDialog(
             onDismissRequest = { confirmRevokeOthers = false },
             title = { Text(stringResource(R.string.settings_sessions_revoke_others_dialog_title)) },
-            text = { Text(stringResource(R.string.settings_sessions_revoke_others_dialog_body)) },
+            text = {
+                Text(
+                    stringResource(
+                        if (serverRevokesDeviceGrants()) {
+                            R.string.settings_sessions_revoke_others_dialog_body_revokes
+                        } else {
+                            R.string.settings_sessions_revoke_others_dialog_body
+                        }
+                    )
+                )
+            },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -245,6 +262,17 @@ fun SessionsScreen(
             }
         )
     }
+}
+
+/**
+ * Whether the connected server is known to revoke device grants with sessions, and sessions with
+ * grants (issue #4049). False for an unknown version: never claim biometrics were turned off.
+ */
+@Composable
+internal fun serverRevokesDeviceGrants(): Boolean {
+    val version = LocalServerVersion.current
+    return version != null &&
+        ServerCapabilities.isSupported(version, ServerFeature.SESSION_DEVICE_GRANT_REVOKE)
 }
 
 @Composable

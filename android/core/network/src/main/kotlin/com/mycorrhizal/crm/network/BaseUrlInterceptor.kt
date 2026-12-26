@@ -10,6 +10,13 @@ fun interface BaseUrlProvider {
 }
 
 /**
+ * A request tag naming the server origin captured when the request was built, for a request that
+ * carries a credential belonging to that server (issue #4049). It wins over the configured origin,
+ * which may have changed by the time the request is sent.
+ */
+internal data class PinnedOrigin(val baseUrl: String)
+
+/**
  * Rewrites the scheme/host/port of every request onto the user-configured
  * server origin. API calls are built against a placeholder origin so they
  * stay testable; this interceptor is what actually points them at the real
@@ -17,7 +24,8 @@ fun interface BaseUrlProvider {
  */
 class BaseUrlInterceptor(private val baseUrlProvider: BaseUrlProvider) : Interceptor {
     override fun intercept(chain: Interceptor.Chain): Response {
-        val base = baseUrlProvider.baseUrl()
+        val base = chain.request().tag(PinnedOrigin::class.java)?.baseUrl
+            ?: baseUrlProvider.baseUrl()
         if (base.isBlank()) return chain.proceed(chain.request())
 
         val baseUrl = base.toHttpUrlOrNull() ?: return chain.proceed(chain.request())

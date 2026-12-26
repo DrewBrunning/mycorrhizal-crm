@@ -244,6 +244,7 @@ existing `clearSession` fallback); a revoked grant still ends the session exactl
 Since issue #4021 sessions record their device's grant: revoking a linked session revokes the grant in
 the same transaction and revoking a grant ends its linked sessions
 (`backend/controllers/session_device_grant_test.go`); logout keeps the grant by design.
+The Android app names its stored grant after other sign-ins (`DeviceGrantLinkTest`, issue #4049).
 The client-side rationale, threat model and decision are recorded in `masvs-l1.md` P7 and
 `docs/adrs/0014-local-app-lock-and-biometric-resume.md`.
 

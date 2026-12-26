@@ -44,6 +44,7 @@ class EncryptedDeviceGrantTokenStorageTest {
     fun `clear removes the grant slots for only the named profile`() = runTest {
         storage.save("p1", "grant-one", 1L)
         storage.saveOwnerUserId("p1", 11)
+        storage.saveServerUrl("p1", "https://crm.example.com")
         storage.save("p2", "grant-two", 2L)
 
         storage.clear("p1")
@@ -51,6 +52,7 @@ class EncryptedDeviceGrantTokenStorageTest {
         assertNull(storage.loadToken("p1"))
         assertNull(storage.loadGrantId("p1"))
         assertNull(storage.loadOwnerUserId("p1"))
+        assertNull(storage.loadServerUrl("p1"))
         assertEquals("grant-two", storage.loadToken("p2"))
         assertEquals(2L, storage.loadGrantId("p2"))
     }
@@ -68,5 +70,16 @@ class EncryptedDeviceGrantTokenStorageTest {
         storage.clearLegacy()
 
         assertNull(storage.loadLegacy())
+    }
+
+    @Test
+    fun `a new grant does not inherit the old one's server`() = runTest {
+        storage.save("p1", "grant-one", 1L)
+        storage.saveServerUrl("p1", "https://crm.example.com")
+        assertEquals("https://crm.example.com", storage.loadServerUrl("p1"))
+
+        storage.save("p1", "grant-two", 2L)
+
+        assertNull(storage.loadServerUrl("p1"))
     }
 }

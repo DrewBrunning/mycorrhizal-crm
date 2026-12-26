@@ -326,5 +326,14 @@ enum class ServerFeature(val minServerVersion: AppVersion) {
      * marks it, so Settings > Account offers Clear only from this floor, and does not add a
      * profile read below it. The embedded (on-device) server ships with the app and has the fix.
      */
-    SELF_CONTACT_CLEAR(AppVersion(1, 10, 0))
+    SELF_CONTACT_CLEAR(AppVersion(1, 10, 0)),
+
+    /**
+     * A session knows its device grant, so revoking sessions also turns off biometric sign-in,
+     * and revoking a grant signs out its sessions (#4021, #4049; first in the v1.10.0 release,
+     * after v1.9.x). Gates the Active sessions and Enrolled devices dialogs that say so: a v1.9.x
+     * server does neither. Unlike a hidden entry point, this wording must not fail open on an
+     * unknown server version. The link call itself needs no gate: a 404 is ignored.
+     */
+    SESSION_DEVICE_GRANT_REVOKE(AppVersion(1, 10, 0))
 }

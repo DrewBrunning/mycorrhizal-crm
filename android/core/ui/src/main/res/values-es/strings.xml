@@ -848,6 +848,7 @@
     <string name="settings_device_grants_revoke_all">Revocar todos los dispositivos</string>
     <string name="settings_device_grants_revoke_all_title">¿Revocar todos los dispositivos?</string>
     <string name="settings_device_grants_revoke_all_body">Todos los dispositivos registrados para el inicio de sesión biométrico tendrán que iniciar sesión con contraseña de nuevo.</string>
+    <string name="settings_device_grants_revoke_all_body_revokes">La sesión se cerrará en los dispositivos registrados para el inicio de sesión biométrico, que tendrán que volver a iniciar sesión con contraseña. Este dispositivo seguirá con la sesión iniciada.</string>
     <string name="settings_device_grants_revoke_all_confirm">Revocar todos</string>
     <plurals name="settings_device_grants_revoke_all_success">
         <item quantity="one">%1$d dispositivo revocado</item>
@@ -4395,11 +4396,13 @@
     <string name="settings_sessions_expiry">Caduca</string>
     <string name="settings_sessions_unknown_time">desconocida</string>
     <string name="settings_sessions_revoke_dialog_title">¿Revocar sesión?</string>
-    <string name="settings_sessions_revoke_dialog_body">¿Cerrar la sesión de %1$s? Si tiene activado el inicio de sesión biométrico, puede volver a entrar hasta que lo revoques en Privacidad y seguridad &gt; Dispositivos registrados.</string>
+    <string name="settings_sessions_revoke_dialog_body_linked">¿Cerrar la sesión de %1$s? Tendrá que iniciar sesión de nuevo y se desactivará el inicio de sesión biométrico en ese dispositivo.</string>
+    <string name="settings_sessions_revoke_dialog_body_unlinked">¿Cerrar la sesión de %1$s? Es posible que el inicio de sesión biométrico siga funcionando en ese dispositivo. Si lo usa, revócalo también en Privacidad y seguridad &gt; Dispositivos registrados.</string>
     <string name="settings_sessions_revoke_current_dialog_title">¿Cerrar sesión en este dispositivo?</string>
     <string name="settings_sessions_revoke_current_dialog_body">Se cerrará tu sesión y tendrás que iniciar sesión de nuevo. Los demás dispositivos seguirán conectados.</string>
     <string name="settings_sessions_revoke_others_dialog_title">¿Cerrar sesión en los demás dispositivos?</string>
     <string name="settings_sessions_revoke_others_dialog_body">Se cerrará la sesión en los demás dispositivos. Los que tengan activado el inicio de sesión biométrico pueden volver a entrar hasta que los revoques en Privacidad y seguridad &gt; Dispositivos registrados. Tú sigues conectado aquí.</string>
+    <string name="settings_sessions_revoke_others_dialog_body_revokes">Se cerrará la sesión en todos los demás dispositivos y se desactivará en ellos el inicio de sesión biométrico. Aquí seguirá con la sesión iniciada.</string>
     <plurals name="settings_sessions_revoke_others_success">
         <item quantity="one">%1$d otra sesión revocada</item>
         <item quantity="many">%1$d otras sesiones revocadas</item>

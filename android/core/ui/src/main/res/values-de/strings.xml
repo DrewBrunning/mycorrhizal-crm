@@ -830,6 +830,7 @@
     <string name="settings_device_grants_revoke_all">Alle Geräte widerrufen</string>
     <string name="settings_device_grants_revoke_all_title">Alle Geräte widerrufen?</string>
     <string name="settings_device_grants_revoke_all_body">Jedes für die biometrische Anmeldung registrierte Gerät muss sich wieder mit einem Passwort anmelden.</string>
+    <string name="settings_device_grants_revoke_all_body_revokes">Für die biometrische Anmeldung registrierte Geräte werden abgemeldet und müssen sich erneut mit Passwort anmelden. Dieses Gerät bleibt angemeldet.</string>
     <string name="settings_device_grants_revoke_all_confirm">Alle widerrufen</string>
     <plurals name="settings_device_grants_revoke_all_success">
         <item quantity="one">%1$d Gerät widerrufen</item>
@@ -4249,11 +4250,13 @@
     <string name="settings_sessions_expiry">Läuft ab</string>
     <string name="settings_sessions_unknown_time">unbekannt</string>
     <string name="settings_sessions_revoke_dialog_title">Sitzung widerrufen?</string>
-    <string name="settings_sessions_revoke_dialog_body">Melden Sie %1$s ab? Ist dort die biometrische Anmeldung aktiviert, kann sich das Gerät wieder anmelden, bis Sie es unter Datenschutz &amp; Sicherheit &gt; Registrierte Geräte widerrufen.</string>
+    <string name="settings_sessions_revoke_dialog_body_linked">%1$s abmelden? Es muss sich erneut anmelden, und die biometrische Anmeldung auf diesem Gerät wird deaktiviert.</string>
+    <string name="settings_sessions_revoke_dialog_body_unlinked">%1$s abmelden? Die biometrische Anmeldung funktioniert auf diesem Gerät möglicherweise weiterhin. Falls es sie verwendet, widerrufen Sie sie auch unter Datenschutz &amp; Sicherheit &gt; Registrierte Geräte.</string>
     <string name="settings_sessions_revoke_current_dialog_title">Dieses Gerät abmelden?</string>
     <string name="settings_sessions_revoke_current_dialog_body">Sie werden abgemeldet und müssen sich erneut anmelden. Andere Geräte bleiben angemeldet.</string>
     <string name="settings_sessions_revoke_others_dialog_title">Von allen anderen Geräten abmelden?</string>
     <string name="settings_sessions_revoke_others_dialog_body">Alle anderen Geräte werden abgemeldet. Geräte mit aktivierter biometrischer Anmeldung können sich wieder anmelden, bis Sie sie unter Datenschutz &amp; Sicherheit &gt; Registrierte Geräte widerrufen. Sie bleiben hier angemeldet.</string>
+    <string name="settings_sessions_revoke_others_dialog_body_revokes">Alle anderen Geräte werden abgemeldet, und die biometrische Anmeldung darauf wird deaktiviert. Hier bleiben Sie angemeldet.</string>
     <plurals name="settings_sessions_revoke_others_success">
         <item quantity="one">%1$d andere Sitzung widerrufen</item>
         <item quantity="other">%1$d andere Sitzungen widerrufen</item>

@@ -13,6 +13,7 @@ import com.mycorrhizal.crm.model.network.UserProfile
 import com.mycorrhizal.crm.network.ApiError
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.coVerifyOrder
 import io.mockk.mockk
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -257,6 +258,11 @@ class OidcLoginCoordinatorTest {
             assertEquals("alice", session.username)
             assertEquals("de", session.language)
             assertEquals("eu", session.dateFormat)
+            // Issue #4049: name the stored grant to the server, after the owner check.
+            coVerifyOrder {
+                h.deviceGrants.clearIfOwnedByOtherUser(7)
+                h.deviceGrants.linkStoredGrantToCurrentSession()
+            }
         }
 
     @Test
@@ -272,6 +278,7 @@ class OidcLoginCoordinatorTest {
 
         assertEquals(OidcCallbackOutcome.Succeeded, outcome)
         coVerify(exactly = 0) { h.deviceGrants.clearIfOwnedByOtherUser(any()) }
+        coVerify(exactly = 0) { h.deviceGrants.linkStoredGrantToCurrentSession() }
     }
 
     @Test

@@ -96,12 +96,13 @@ class SessionsStringsTest {
     }
 
     /**
-     * Revoking a session does not revoke the device's biometric grant (issue #4021), so neither
-     * dialog about another device may promise that it has to sign in again.
+     * An unlinked session, and any session on a server older than v1.10.0, does not revoke the
+     * device's biometric grant (issues #4021, #4049), so neither of those dialogs may promise
+     * that the device has to sign in again.
      */
     private fun assertWarnsAboutBiometrics(valuesDir: String, stem: String, promise: String) {
         val texts = androidTexts(valuesDir)
-        listOf("revoke_dialog_body", "revoke_others_dialog_body").forEach { key ->
+        listOf("revoke_dialog_body_unlinked", "revoke_others_dialog_body").forEach { key ->
             val text = texts.getValue("settings_sessions_$key")
             assertTrue("$valuesDir $key: $text", text.contains(stem, ignoreCase = true))
             assertFalse("$valuesDir $key: $text", text.contains(promise, ignoreCase = true))

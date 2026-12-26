@@ -21,7 +21,12 @@ data class SessionInfo(
     @Json(name = "expires_at") val expiresAt: String? = null,
     @Json(name = "user_agent") val userAgent: String = "",
     val ip: String = "",
-    val current: Boolean = false
+    val current: Boolean = false,
+    /**
+     * Issue #4049: revoking this session also turns off biometric sign-in on that device. False
+     * on a server older than v1.10.0, which does not send it.
+     */
+    @Json(name = "device_grant_linked") val deviceGrantLinked: Boolean = false
 )
 
 /** GET /api/v1/sessions — `{ sessions: [...] }`. */

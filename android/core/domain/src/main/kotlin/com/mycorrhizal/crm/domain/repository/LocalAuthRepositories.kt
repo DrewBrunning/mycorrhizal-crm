@@ -172,6 +172,13 @@ interface DeviceGrantRepository {
      */
     suspend fun clearStoredGrantAfterAccountDeletion(profileId: String)
 
+    /**
+     * Issue #4049: name the stored grant to the server after an interactive sign-in, so revoking
+     * that session also revokes biometric sign-in. Call after [clearIfOwnedByOtherUser]. Returns
+     * without waiting for the server and never fails.
+     */
+    suspend fun linkStoredGrantToCurrentSession()
+
     /** POST /api/v1/auth/device/grants/revoke-all — the lost-phone path. */
     suspend fun revokeAllDeviceGrants(): Result<Unit>
 

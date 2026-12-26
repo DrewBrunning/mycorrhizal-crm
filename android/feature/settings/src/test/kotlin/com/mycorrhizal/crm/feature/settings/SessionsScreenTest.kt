@@ -30,6 +30,7 @@ import com.mycorrhizal.crm.feature.settings.FakeSessionsServer.Companion.desktop
 import com.mycorrhizal.crm.feature.settings.FakeSessionsServer.Companion.laptop
 import com.mycorrhizal.crm.feature.settings.FakeSessionsServer.Companion.thisDevice
 import com.mycorrhizal.crm.model.AppVersion
+import com.mycorrhizal.crm.model.network.SessionInfo
 import com.mycorrhizal.crm.model.util.DateFormat
 import com.mycorrhizal.crm.testing.a11y.assertAccessibleSemantics
 import com.mycorrhizal.crm.ui.LocalDateFormat
@@ -83,13 +84,15 @@ class SessionsScreenTest {
         server: FakeSessionsServer,
         dateFormat: String = DateFormat.EU,
         is24Hour: Boolean = true,
-        fontScale: Float = 1f
+        fontScale: Float = 1f,
+        serverVersion: AppVersion? = null
     ) {
         val viewModel = server.viewModel()
         composeTestRule.setContent {
             val density = LocalDensity.current
             CompositionLocalProvider(
                 LocalDensity provides Density(density.density, fontScale),
+                LocalServerVersion provides serverVersion,
                 LocalDateFormat provides dateFormat,
                 LocalIs24Hour provides is24Hour
             ) {
@@ -147,6 +150,59 @@ class SessionsScreenTest {
     private fun cancel() {
         composeTestRule.onNode(inDialog and hasText(CANCEL)).performClick()
         composeTestRule.waitForIdle()
+    }
+
+    private fun dialogFor(session: SessionInfo) {
+        show(FakeSessionsServer(thisDevice, session))
+        signOutButton(session.id).performClick()
+    }
+
+    private fun assertInDialog(text: String) = composeTestRule
+        .onNode(inDialog and hasText(text, substring = true))
+        .assertIsDisplayed()
+
+    @Test
+    fun `4049 TC5 a linked session says biometric sign-in is turned off`() {
+        dialogFor(laptop.copy(deviceGrantLinked = true))
+
+        assertInDialog("It will need to sign in again, and biometric sign-in on that device is")
+        assertNotShown("may still work")
+    }
+
+    @Test
+    fun `4049 TC5 an unlinked or unreported session says biometric sign-in may still work`() {
+        dialogFor(laptop.copy(deviceGrantLinked = false))
+
+        assertInDialog("Biometric sign-in may still work on that device")
+        assertInDialog("Privacy & security > Enrolled devices")
+        assertNotShown("is turned off")
+    }
+
+    @Test
+    fun `4049 log out all others says biometric sign-in is turned off there`() {
+        show(FakeSessionsServer(thisDevice, laptop), serverVersion = AppVersion(1, 10, 0))
+
+        signOutOthers.performClick()
+
+        assertInDialog("biometric sign-in on them is turned off")
+    }
+
+    @Test
+    fun `4049 an older server is not said to turn biometric sign-in off`() {
+        show(FakeSessionsServer(thisDevice, laptop), serverVersion = AppVersion(1, 9, 2))
+
+        signOutOthers.performClick()
+
+        assertInDialog("may sign back in")
+    }
+
+    @Test
+    fun `4049 an unknown server version is not said to turn biometric sign-in off`() {
+        show(FakeSessionsServer(thisDevice, laptop))
+
+        signOutOthers.performClick()
+
+        assertInDialog("may sign back in")
     }
 
     // --- The list --------------------------------------------------------------------------------

@@ -129,6 +129,10 @@ internal class OidcLoginCoordinator(
                         isAdmin = user.isAdmin
                     )
                 )
+                // Issue #4049: only after the owner check, as for a password sign-in.
+                if (user.id != 0) {
+                    deviceGrantRepository.linkStoredGrantToCurrentSession()
+                }
                 OidcCallbackOutcome.Succeeded
             },
             onFailure = {
