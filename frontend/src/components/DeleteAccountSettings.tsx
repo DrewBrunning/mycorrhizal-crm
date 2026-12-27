@@ -26,10 +26,10 @@ import {
   deleteOwnAccount,
   startOIDCReauth,
 } from '../api/auth';
-import { getTwoFactorStatus } from '../api/users';
-import { listPasskeys, proveWithAnyPasskey } from '../api/webauthn';
+import { proveWithAnyPasskey } from '../api/webauthn';
 import { logoutAndRedirect } from '../auth';
 import { useOIDCConfig } from '../hooks/useOIDCConfig';
+import { useSecondFactorStatus } from '../hooks/useSecondFactorStatus';
 import { getErrorMessageOr } from '../utils/errorHandler';
 import { isCeremonyCancelled, isWebAuthnSupported } from '../webauthnCeremony';
 import AppDialog from './AppDialog';
@@ -51,8 +51,7 @@ import AppDialog from './AppDialog';
 export default function DeleteAccountSettings() {
   const { t } = useTranslation();
 
-  const [totpEnabled, setTotpEnabled] = useState(false);
-  const [hasPasskey, setHasPasskey] = useState(false);
+  const { state: secondFactorState, totpEnabled, hasPasskey } = useSecondFactorStatus();
   const { provider_name: providerName } = useOIDCConfig();
   const [searchParams, setSearchParams] = useSearchParams();
   const [returned] = useState(() => searchParams.get('oidc_reauth'));
@@ -61,6 +60,7 @@ export default function DeleteAccountSettings() {
   const [open, setOpen] = useState(returned !== null);
   const [password, setPassword] = useState('');
   const [totpCode, setTotpCode] = useState('');
+  const [totpRequired, setTotpRequired] = useState(false);
   const [totpCodeUsed, setTotpCodeUsed] = useState(false);
   const [candidates, setCandidates] = useState<AccountDeletionCandidate[] | null>(null);
   const [promoteUserId, setPromoteUserId] = useState<number | ''>('');
@@ -85,20 +85,6 @@ export default function DeleteAccountSettings() {
     focusNextRef.current.current?.focus();
     focusNextRef.current = null;
   }, [busy]);
-
-  useEffect(() => {
-    getTwoFactorStatus()
-      .then((status) => setTotpEnabled(status.enabled))
-      .catch(() => {
-        // Non-critical here: worst case the code field is hidden and the
-        // backend's own 400 (missing totp_code) surfaces the same info.
-      });
-    listPasskeys()
-      .then((passkeys) => setHasPasskey(passkeys.length > 0))
-      .catch(() => {
-        // Non-critical: the backend still enforces the proof.
-      });
-  }, []);
 
   useEffect(() => {
     getCurrentUser()
@@ -132,17 +118,22 @@ export default function DeleteAccountSettings() {
     setOpen(false);
     setPassword('');
     setTotpCode('');
+    setTotpRequired(false);
     setTotpCodeUsed(false);
     setCandidates(null);
     setPromoteUserId('');
     setError('');
   };
 
-  const needsSecondFactor = totpEnabled || hasPasskey;
+  const statusKnown = secondFactorState === 'ready';
+  const showTotpCode =
+    totpRequired || secondFactorState === 'error' || (statusKnown && (totpEnabled || hasPasskey));
+  const requireTotpCode = totpRequired || (statusKnown && (totpEnabled || hasPasskey));
 
   const submitWithProof = async (proof: {
     totpCode?: string;
     assertion?: Record<string, unknown>;
+    totpCodeSent?: boolean;
   }) => {
     setBusy(true);
     setError('');
@@ -160,14 +151,14 @@ export default function DeleteAccountSettings() {
         // A chosen account can be gone by the retry; keeping it would spend
         // another code on a choice the server will not accept.
         setPromoteUserId((id) => (err.candidates.some((c) => c.id === id) ? id : ''));
-        // Issue #3989: the 409 consumed this one-time proof. Clear the code so
-        // the next submit cannot reuse it, and say why in the field's help text.
-        if (needsSecondFactor) {
+        // Issue #3989: the 409 consumed this one-time code. Clear it so the
+        // next submit cannot reuse it, and say why in the field's help text.
+        if (proof.totpCodeSent) {
           setTotpCode('');
           setTotpCodeUsed(true);
         }
-        // With a second factor on, the cleared code field reads out why.
-        focusNextRef.current = needsSecondFactor ? totpInputRef : promoteRef;
+        // With a code consumed, the cleared code field reads out why.
+        focusNextRef.current = proof.totpCodeSent ? totpInputRef : promoteRef;
         setError('');
       } else if (err instanceof AccountDeletionRequiresReauthError) {
         setConfirmed(false);
@@ -176,12 +167,12 @@ export default function DeleteAccountSettings() {
       } else {
         setError(getErrorMessageOr(err, t('settings.deleteAccount.error')));
         const field = err instanceof AccountDeletionRejectedError ? err.field : undefined;
-        focusNextRef.current =
-          field === 'current_password'
-            ? passwordRef
-            : field === 'totp_code'
-              ? totpInputRef
-              : submitRef;
+        if (field === 'totp_code') {
+          setTotpRequired(true);
+          focusNextRef.current = totpInputRef;
+        } else {
+          focusNextRef.current = field === 'current_password' ? passwordRef : submitRef;
+        }
       }
     } finally {
       setBusy(false);
@@ -190,7 +181,11 @@ export default function DeleteAccountSettings() {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    void submitWithProof({ totpCode: needsSecondFactor ? totpCode.trim() : undefined });
+    const totpCodeSent = showTotpCode && totpCode.trim().length > 0;
+    void submitWithProof({
+      totpCode: totpCodeSent ? totpCode.trim() : undefined,
+      totpCodeSent,
+    });
   };
 
   const handlePasskeySubmit = async () => {
@@ -214,7 +209,7 @@ export default function DeleteAccountSettings() {
   const canUsePasskey = hasPasskey && isWebAuthnSupported();
   const canSubmit =
     (passwordless ? confirmed : password.length > 0) &&
-    (!needsSecondFactor || totpCode.trim().length > 0) &&
+    (!requireTotpCode || totpCode.trim().length > 0) &&
     (!needsPromotion || promoteUserId !== '');
 
   return (
@@ -287,34 +282,37 @@ export default function DeleteAccountSettings() {
                   </Button>
                 </>
               )}
-              {needsSecondFactor && (
-                <>
-                  <TextField
-                    label={t('settings.deleteAccount.totpCodeLabel')}
-                    type="text"
-                    value={totpCode}
-                    inputRef={totpInputRef}
-                    onChange={(e) => setTotpCode(e.target.value)}
-                    required
-                    fullWidth
-                    size="small"
-                    helperText={
-                      totpCodeUsed
-                        ? t('settings.deleteAccount.totpCodeAgain')
-                        : t('settings.deleteAccount.totpCodeHelp')
-                    }
-                  />
-                  {canUsePasskey && (
-                    <Button
-                      ref={passkeyRef}
-                      variant="outlined"
-                      onClick={() => void handlePasskeySubmit()}
-                      disabled={busy || (passwordless ? !confirmed : password.length === 0)}
-                    >
-                      {t('settings.secondFactorProof.usePasskey')}
-                    </Button>
-                  )}
-                </>
+              {showTotpCode && (
+                <TextField
+                  label={
+                    requireTotpCode
+                      ? t('settings.deleteAccount.totpCodeLabel')
+                      : t('settings.deleteAccount.totpCodeOptionalLabel')
+                  }
+                  type="text"
+                  inputMode="numeric"
+                  value={totpCode}
+                  inputRef={totpInputRef}
+                  onChange={(e) => setTotpCode(e.target.value)}
+                  required={requireTotpCode}
+                  fullWidth
+                  size="small"
+                  helperText={
+                    totpCodeUsed
+                      ? t('settings.deleteAccount.totpCodeAgain')
+                      : t('settings.deleteAccount.totpCodeHelp')
+                  }
+                />
+              )}
+              {canUsePasskey && (
+                <Button
+                  ref={passkeyRef}
+                  variant="outlined"
+                  onClick={() => void handlePasskeySubmit()}
+                  disabled={busy || (passwordless ? !confirmed : password.length === 0)}
+                >
+                  {t('settings.secondFactorProof.usePasskey')}
+                </Button>
               )}
               {needsPromotion && (
                 <>

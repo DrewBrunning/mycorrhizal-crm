@@ -4,6 +4,10 @@ export interface GraphNode {
   id: string; // "c-{contactID}" for contacts, "a-{activityID}" for activities, "circle-{name}" for circles
   type: 'contact' | 'activity' | 'circle' | 'entity';
   label: string; // Contact name, activity title, or circle name
+  // Issue #4142: Contact.VCardUID on contact nodes, so circle memberships
+  // (keyed by member_vcard_uid) can be joined without the numeric id. Older
+  // servers omit it; such a contact belongs to no circle.
+  uid?: string;
   photo_thumbnail?: string;
   // Relationship health score (issue #383, ADR-0023) -- set only on
   // type: "contact" nodes, never on "activity" or "circle" nodes. See

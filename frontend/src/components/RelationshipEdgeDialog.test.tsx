@@ -276,3 +276,19 @@ test('linked create mode sends the dates too', async () => {
     day: undefined,
   });
 });
+
+test('an impossible birthday is rejected before saving (#4134)', async () => {
+  const onSave = vi.fn().mockResolvedValue(undefined);
+  renderDialog({ onSave });
+
+  fireEvent.mouseDown(screen.getAllByRole('combobox')[0]);
+  fireEvent.click(await screen.findByRole('option', { name: 'Parent' }));
+  fireEvent.change(screen.getByLabelText('Name *'), { target: { value: 'Bob' } });
+  fireEvent.change(screen.getByLabelText('Birthday'), { target: { value: '31.02.1990' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+  expect(
+    await screen.findByText('Invalid date format. Check your date format setting.'),
+  ).toBeInTheDocument();
+  expect(onSave).not.toHaveBeenCalled();
+});

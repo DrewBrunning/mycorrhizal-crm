@@ -2,11 +2,13 @@ package com.mycorrhizal.crm.feature.settings
 
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsToggleable
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -117,6 +119,7 @@ class WebhooksScreenTest {
     fun `top-level screen shows the test-delivered message above a populated list`() {
         val repository = mockk<WebhookRepository>()
         coEvery { repository.list() } returns Result.success(listOf(webhook(1, name = "Hook A")))
+        coEvery { repository.deliveries(1) } returns Result.success(emptyList())
         coEvery { repository.test(1) } returns Result.success(
             WebhookDelivery(id = 10, webhookId = 1, eventType = "test", statusCode = 200)
         )
@@ -134,6 +137,7 @@ class WebhooksScreenTest {
         // Was the hardcoded English "status 502" / "status unknown".
         val repository = mockk<WebhookRepository>()
         coEvery { repository.list() } returns Result.success(listOf(webhook(1, name = "Hook A")))
+        coEvery { repository.deliveries(1) } returns Result.success(emptyList())
         coEvery { repository.test(1) } returnsMany listOf(
             Result.success(
                 WebhookDelivery(id = 10, webhookId = 1, eventType = "test", statusCode = 502)
@@ -482,5 +486,44 @@ class WebhooksScreenTest {
         composeTestRule.onNodeWithText("OK").performClick()
         composeTestRule.onNodeWithText("may have been created", substring = true)
             .assertDoesNotExist()
+    }
+
+    @Test
+    fun `top-level screen shows an action error when the webhook list is empty`() {
+        val repository = mockk<WebhookRepository>()
+        coEvery { repository.list() } returns Result.success(emptyList())
+        coEvery { repository.create(any()) } returns Result.failure(ApiError.Client(400, "no"))
+        val viewModel = WebhooksViewModel(repository)
+        setScreen(viewModel)
+
+        composeTestRule.runOnIdle {
+            viewModel.save(
+                WebhookInput(
+                    name = "New",
+                    url = "https://example.com/new",
+                    events = listOf("note.created"),
+                    isActive = true
+                ),
+                editingId = null
+            )
+        }
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("no").assertIsDisplayed()
+        composeTestRule.onNodeWithText("No webhooks yet").assertIsDisplayed()
+
+        composeTestRule.runOnIdle { viewModel.onErrorShown() }
+        composeTestRule.onNodeWithText("no").assertDoesNotExist()
+    }
+
+    @Test
+    fun `a failed first load shows its message once`() {
+        val repository = mockk<WebhookRepository>()
+        coEvery { repository.list() } returns Result.failure(ApiError.Server(500, "boom"))
+
+        setScreen(WebhooksViewModel(repository))
+
+        composeTestRule.onAllNodesWithText("Server error (500)").assertCountEquals(1)
+        composeTestRule.onNodeWithText("Retry").assertIsDisplayed()
     }
 }

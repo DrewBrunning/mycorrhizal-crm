@@ -41,7 +41,8 @@ fun ContactSearchField(
     onPick: (ContactSummary) -> Unit,
     labelRes: Int,
     modifier: Modifier = Modifier,
-    hiddenMatchCount: Int = 0
+    hiddenMatchCount: Int = 0,
+    enabled: Boolean = true
 ) {
     Column(modifier = modifier) {
         ThemedOutlinedTextField(
@@ -49,6 +50,7 @@ fun ContactSearchField(
             onValueChange = onQueryChange,
             label = { Text(stringResource(labelRes)) },
             singleLine = true,
+            enabled = enabled,
             trailingIcon = {
                 if (loading) {
                     CircularProgressIndicator(modifier = Modifier.padding(4.dp), strokeWidth = 2.dp)
@@ -83,7 +85,7 @@ fun ContactSearchField(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .focusRing(placement = FocusRingPlacement.Row)
-                                    .clickable { onPick(contact) }
+                                    .clickable(enabled = enabled) { onPick(contact) }
                                     .padding(vertical = 8.dp)
                             )
                         }

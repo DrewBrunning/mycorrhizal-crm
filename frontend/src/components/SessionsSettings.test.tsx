@@ -1,11 +1,21 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import '../i18n/config';
+import { logoutAndRedirect } from '../auth';
 import { SnackbarProvider } from '../context/SnackbarContext';
 import { formatDateTime } from '../timeFormat';
 import SessionsSettings from './SessionsSettings';
 
+vi.mock('../auth', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../auth')>();
+  return { ...actual, logoutAndRedirect: vi.fn() };
+});
+
+const logoutAndRedirectMock = vi.mocked(logoutAndRedirect);
+
 beforeEach(() => {
+  logoutAndRedirectMock.mockReset();
+  logoutAndRedirectMock.mockResolvedValue(undefined);
   localStorage.setItem(
     'user_info',
     JSON.stringify({ user_id: 1, username: 'test', is_admin: false }),
@@ -162,10 +172,11 @@ test('revoking a session calls the API and refetches', async () => {
   await waitFor(() => expect(getHandler).toHaveBeenCalledTimes(2));
 });
 
-test('revoking the current session signs this device out', async () => {
+test('revoking the current session clears local auth and navigates away', async () => {
+  const getHandler = vi.fn(() => twoSessions);
   const delHandler = vi.fn(() => ({ message: 'Session revoked' }));
   mockFetchByUrl({
-    'GET /sessions': () => twoSessions,
+    'GET /sessions': getHandler,
     'DELETE /sessions/sid-current': delHandler,
   });
 
@@ -180,7 +191,32 @@ test('revoking the current session signs this device out', async () => {
   fireEvent.click(within(currentRow).getByRole('button', { name: 'Sign out' }));
 
   await waitFor(() => expect(delHandler).toHaveBeenCalledTimes(1));
-  expect(await screen.findByText('Signed out on this device')).toBeInTheDocument();
+  await waitFor(() => expect(logoutAndRedirectMock).toHaveBeenCalledTimes(1));
+  // The revoked current session is not listed again (which would 401).
+  expect(getHandler).toHaveBeenCalledTimes(1);
+  expect(screen.queryByText('Signed out on this device')).not.toBeInTheDocument();
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+});
+
+test('a failed revoke of the current session keeps the user signed in and shows the error', async () => {
+  mockFetchByUrl({
+    'GET /sessions': () => twoSessions,
+    'DELETE /sessions/sid-current': () => ({ ok: false, body: { error: 'could not revoke' } }),
+  });
+
+  render(
+    <SnackbarProvider>
+      <SessionsSettings />
+    </SnackbarProvider>,
+  );
+
+  await waitFor(() => expect(screen.getByText('Chrome 153 on Linux')).toBeInTheDocument());
+  const currentRow = screen.getByText('Chrome 153 on Linux').closest('tr') as HTMLElement;
+  fireEvent.click(within(currentRow).getByRole('button', { name: 'Sign out' }));
+
+  expect(await screen.findByText('could not revoke')).toBeInTheDocument();
+  expect(logoutAndRedirectMock).not.toHaveBeenCalled();
+  expect(localStorage.getItem('user_info')).not.toBeNull();
 });
 
 // #3271: with more than one non-current session every action was named

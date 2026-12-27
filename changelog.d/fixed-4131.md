@@ -1,0 +1,1 @@
+- **The web Data settings page only scans for address suggestions when you ask** ([#4131](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4131)): opening the page no longer starts a scan, and each click runs exactly one scan whose count matches the suggestions shown.
