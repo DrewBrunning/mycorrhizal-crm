@@ -303,14 +303,14 @@ export default function MergeContactsDialog(props: MergeContactsDialogProps) {
               >
                 <FormControlLabel
                   value={pair.a.uid}
-                  control={<Radio size="small" />}
+                  control={<Radio size="small" disabled={committing} />}
                   label={t('contactMerge.keepThisOne', {
                     name: contactName(pair.a),
                   })}
                 />
                 <FormControlLabel
                   value={pair.b.uid}
-                  control={<Radio size="small" />}
+                  control={<Radio size="small" disabled={committing} />}
                   label={t('contactMerge.keepThisOne', {
                     name: contactName(pair.b),
                   })}
@@ -318,7 +318,12 @@ export default function MergeContactsDialog(props: MergeContactsDialogProps) {
               </RadioGroup>
               <Tooltip title={t('contactMerge.swap')}>
                 <span>
-                  <IconButton onClick={handleSwap} size="small" aria-label={t('contactMerge.swap')}>
+                  <IconButton
+                    onClick={handleSwap}
+                    size="small"
+                    disabled={committing}
+                    aria-label={t('contactMerge.swap')}
+                  >
                     <SwapHorizIcon />
                   </IconButton>
                 </span>

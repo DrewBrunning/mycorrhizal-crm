@@ -1,0 +1,1 @@
+- **Web account-security cards no longer show a stale or falsely-enabled two-factor state** ([#4121](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4121)): the verification-code field appears when needed, and a failed load offers Retry instead of claiming 2FA is on.

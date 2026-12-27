@@ -81,17 +81,19 @@ function scheduleBlockedActions(reason: BlockedReason): void {
   if (Date.now() < suppressBlockedUntil) {
     return;
   }
+  if (isAnythingDirty()) {
+    // Never silently discard user input. The gate shows the consent dialog;
+    // when the user finishes saving, onDirtyChange below reloads for them.
+    // Checked before the reload cooldown so the loop guard cannot mask the
+    // dirty state and remove the user's only non-destructive option.
+    emit({ kind: 'blocked', reason, dirty: true, autoReloading: false });
+    return;
+  }
   if (hasRecentlyForcedReload()) {
     // The last forced reload did not converge (the server is still
     // advertising this floor); do not auto-loop — put a manual reload in
     // front of the user instead.
     emit({ kind: 'blocked', reason, dirty: false, autoReloading: false });
-    return;
-  }
-  if (isAnythingDirty()) {
-    // Never silently discard user input. The gate shows the consent dialog;
-    // when the user finishes saving, onDirtyChange below reloads for them.
-    emit({ kind: 'blocked', reason, dirty: true, autoReloading: false });
     return;
   }
   if (autoReloadAttempted) {

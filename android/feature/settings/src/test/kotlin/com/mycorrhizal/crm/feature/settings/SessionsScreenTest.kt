@@ -662,6 +662,7 @@ class SessionsScreenTest {
         onSessions: () -> Unit = {}
     ) {
         val settings = mockk<SettingsViewModel> {
+            every { refreshHasPassword() } returns Unit
             every { uiState } returns MutableStateFlow(SettingsUiState(session = session))
             every { events } returns MutableStateFlow(null)
         }

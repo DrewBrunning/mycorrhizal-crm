@@ -3,10 +3,19 @@ import { afterEach, vi } from 'vitest';
 import '@testing-library/jest-dom/vitest';
 import { consoleMessageText, FRAMEWORK_WARNING_PATTERNS } from './testSupport/consoleErrors';
 
+// This setup file is shared by the jsdom and real-browser Vitest configs
+// (frontend/AGENTS.md requires setupFiles parity). Detect jsdom rather than
+// just `window` so the shims below never replace native browser behavior in
+// Chromium, where aborting fetch and scrolling must stay real (issue #4137).
+// Also false under the node environment (viteConfig.test.ts runs there).
+export function isJsdomEnvironment(): boolean {
+  return typeof navigator !== 'undefined' && navigator.userAgent.includes('jsdom');
+}
+
 // jsdom does not implement scrolling; App calls window.scrollTo on route changes.
 // Guarded because viteConfig.test.ts runs under the node environment (it loads
 // Vite's own plugins, which refuse to run under jsdom) and has no window.
-if (typeof window !== 'undefined') {
+if (typeof window !== 'undefined' && isJsdomEnvironment()) {
   window.scrollTo = () => {};
 
   // jsdom's AbortSignal/AbortController are separate classes from Node's

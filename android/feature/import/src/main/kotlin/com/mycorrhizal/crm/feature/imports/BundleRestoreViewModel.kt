@@ -60,6 +60,13 @@ class BundleRestoreViewModel @Inject constructor(private val apiClient: ApiClien
     /** Poll cadence; overridable so tests need not wait in real time. */
     internal var pollIntervalMillis: Long = POLL_INTERVAL_MILLIS
 
+    private val session = ImportSessionLifecycle(viewModelScope) {
+        apiClient.cancelMycorrhizalImport(it)
+    }
+
+    /** Known from the upload answer on, so a session still being prepared can be cancelled. */
+    private var sessionId: String? = null
+
     fun onFileTooLarge() {
         _uiState.update {
             it.copy(
@@ -99,8 +106,12 @@ class BundleRestoreViewModel @Inject constructor(private val apiClient: ApiClien
             )
         }
         viewModelScope.launch {
-            apiClient.uploadMycorrhizalBundle(bytes, fileName).fold(
+            val uploaded = session.open({ it.sessionId }) {
+                apiClient.uploadMycorrhizalBundle(bytes, fileName)
+            } ?: return@launch
+            uploaded.fold(
                 onSuccess = { upload ->
+                    sessionId = upload.sessionId
                     _uiState.update { it.copy(totals = upload.totals) }
                     prepare(upload.sessionId)
                 },
@@ -173,14 +184,12 @@ class BundleRestoreViewModel @Inject constructor(private val apiClient: ApiClien
                     action
                 )
             }
-            val started = apiClient.confirmMycorrhizalImport(
-                ImportConfirmRequest(preview.sessionId, actions)
-            )
-            started.exceptionOrNull()?.let {
-                return@launch failToReview(
-                    it.toApiError()
+            val confirmed = session.confirm(preview.sessionId) {
+                apiClient.confirmMycorrhizalImport(
+                    ImportConfirmRequest(preview.sessionId, actions)
                 )
-            }
+            } ?: return@launch
+            confirmed.exceptionOrNull()?.let { return@launch failToReview(it.toApiError()) }
             val status = pollUntil(preview.sessionId, terminal = FINISHED_PHASES)
             if (status?.phase == PHASE_DONE && status.result != null) {
                 _uiState.update {
@@ -191,16 +200,23 @@ class BundleRestoreViewModel @Inject constructor(private val apiClient: ApiClien
                     )
                 }
             } else {
+                // A reported failure means the import is no longer running; with no
+                // status (poll failed or timed out) it may still be, so stay confirmed.
+                if (status != null) session.importFailed()
                 failToReview(text = status?.error)
             }
         }
     }
 
-    /** Drop the server session when the user leaves mid-flow (best effort). */
-    fun cancel() {
-        val sessionId = _uiState.value.preview?.sessionId ?: return
-        if (_uiState.value.step == BundleRestoreStep.RESULT) return
-        viewModelScope.launch { apiClient.cancelMycorrhizalImport(sessionId) }
+    /**
+     * Drop the server session (and the uploaded bundle). Called from [onCleared], so it runs
+     * however the screen is left: the app-bar back icon, the system back button or gesture, or
+     * any other pop of the destination. A no-op once the restore has been confirmed or finished.
+     */
+    fun cancel() = session.cancel(sessionId)
+
+    override fun onCleared() {
+        cancel()
     }
 
     fun onErrorShown() {
@@ -225,7 +241,10 @@ class BundleRestoreViewModel @Inject constructor(private val apiClient: ApiClien
         return null
     }
 
+    /** Back to the file picker; the abandoned session still holds the bundle, so cancel it. */
     private fun failToPick(error: ApiError? = null, text: String? = null) {
+        sessionId?.let(session::discard)
+        sessionId = null
         _uiState.update {
             it.copy(
                 step = BundleRestoreStep.PICK,

@@ -45,20 +45,25 @@ class AddToActivitiesViewModel @Inject constructor(
 
     private var searchJob: Job? = null
 
+    /** Bumped by every new query, so an answer for an older one is ignored. */
+    private var searchToken = 0
+
     init {
-        search("")
+        search("", searchToken)
     }
 
     fun onQueryChange(query: String) {
-        _uiState.update { it.copy(query = query) }
+        // Bumped now, not after the debounce: the old query is stale as soon as the user types.
+        val token = ++searchToken
+        _uiState.update { it.copy(query = query, isLoading = true) }
         searchJob?.cancel()
         searchJob = viewModelScope.launch {
             delay(SEARCH_DEBOUNCE_MS)
-            search(query)
+            search(query, token)
         }
     }
 
-    private fun search(query: String) {
+    private fun search(query: String, token: Int) {
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, error = null) }
             activityRepository.listAll(
@@ -67,9 +72,11 @@ class AddToActivitiesViewModel @Inject constructor(
                 search = query.trim().ifEmpty { null }
             ).foldApiError(
                 onSuccess = { page ->
+                    if (token != searchToken) return@foldApiError
                     _uiState.update { it.copy(isLoading = false, activities = page.activities) }
                 },
                 onError = { error ->
+                    if (token != searchToken) return@foldApiError
                     _uiState.update { it.copy(isLoading = false, error = error) }
                 }
             )

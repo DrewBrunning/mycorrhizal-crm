@@ -703,6 +703,7 @@
       "findCoordinates": "Koordinaten suchen",
       "findCoordinatesSensitive": "Diese Adresse ist als privat oder geheim markiert und wird daher nie an den Geocoder gesendet. Geben Sie die Koordinaten stattdessen von Hand ein.",
       "findCoordinatesFailed": "Für diese Adresse konnten keine Koordinaten gefunden werden.",
+      "findCoordinatesAddressChanged": "Die Adresse hat sich geändert. Suchen Sie die Koordinaten erneut.",
       "sensitivity": "Vertraulichkeit",
       "sensitivityNormal": "Normal",
       "sensitivityPrivate": "Privat",
@@ -1094,7 +1095,8 @@
     "cancel": "Abbrechen",
     "save": "Speichern",
     "required": "Inhalt ist erforderlich",
-    "saveError": "Notiz konnte nicht gespeichert werden"
+    "saveError": "Notiz konnte nicht gespeichert werden",
+    "photosSaveFailed": "Die Notiz wurde gespeichert, aber einige Fotos konnten nicht hochgeladen werden. Versuchen Sie es erneut."
   },
   "shareTarget": {
     "missing": "Der geteilte Text ist nicht mehr verfügbar. Teilen Sie ihn erneut, um eine neue Notiz zu beginnen.",
@@ -1125,7 +1127,8 @@
     "existingLoadFailed": "Aktivitäten konnten nicht geladen werden",
     "existingSaveFailed": "Hinzufügen zu den ausgewählten Aktivitäten fehlgeschlagen",
     "existingPartialFailure": "Konnte nicht aktualisiert werden: {{names}}",
-    "preselectedLoadFailed": "Der ausgewählte Kontakt konnte nicht geladen werden."
+    "preselectedLoadFailed": "Der ausgewählte Kontakt konnte nicht geladen werden.",
+    "photosSaveFailed": "Die Aktivität wurde gespeichert, aber einige Fotos konnten nicht hochgeladen werden. Versuchen Sie es erneut."
   },
   "activities": {
     "title": "Aktivitäten",
@@ -1775,6 +1778,7 @@
       "disableSuccess": "Zwei-Faktor-Authentifizierung deaktiviert.",
       "regenerateSuccess": "Wiederherstellungscodes neu generiert.",
       "invalidCode": "Ungültiger Code. Bitte versuchen Sie es erneut.",
+      "loadError": "Wir konnten Ihre Zwei-Faktor-Einstellungen nicht laden. Bitte versuchen Sie es erneut.",
       "codePromptLabel": "Verifizierungscode",
       "confirm": "Bestätigen",
       "submitting": "Bitte warten...",
@@ -1852,6 +1856,7 @@
       "title": "Bestätigen Sie, dass Sie es sind",
       "description": "Sie haben bereits einen zweiten Anmeldeschritt, daher braucht das Hinzufügen eines weiteren zuerst einen Nachweis. Geben Sie einen Wiederherstellungscode oder einen aktuellen Code aus Ihrer Authenticator-App ein, oder bestätigen Sie mit einem vorhandenen Passkey.",
       "codeLabel": "Bestätigungs- oder Wiederherstellungscode",
+      "codeOptionalLabel": "Bestätigungs- oder Wiederherstellungscode (optional)",
       "confirm": "Bestätigen und fortfahren",
       "submitting": "Bitte warten...",
       "usePasskey": "Stattdessen mit einem Passkey bestätigen",
@@ -1865,6 +1870,7 @@
       "dialogWarning": "Dies löscht Ihr Konto und alle Ihre Daten dauerhaft. Es gibt kein Zurück.",
       "currentPasswordLabel": "Aktuelles Passwort",
       "totpCodeLabel": "Bestätigungs- oder Wiederherstellungscode",
+      "totpCodeOptionalLabel": "Bestätigungs- oder Wiederherstellungscode (optional)",
       "totpCodeHelp": "6-stelliger Code aus Ihrer Authentifizierungs-App oder ein Wiederherstellungscode.",
       "totpCodeAgain": "Ihr letzter Code wurde bereits verwendet. Geben Sie einen neuen Code aus Ihrer Authentifizierungs-App ein.",
       "promotionNotice": "Sie sind der einzige Administrator dieser Instanz, und es existieren noch weitere Konten. Wählen Sie, wer neuer Administrator wird, bevor Ihr Konto gelöscht werden kann.",
@@ -2177,7 +2183,6 @@
         "loadingSuggestions": "Wird geladen…",
         "refreshSuggestions": "Aktualisieren",
         "addressSuggestionsTitle": "Vorgeschlagene Adressen",
-        "addressScanError": "Adressvorschläge konnten nicht gesucht werden.",
         "addressReasonRelationship": "Geteilt mit {{name}} ({{relation}})",
         "addressReasonHousehold": "Haushalt: {{name}}",
         "applyAddress": "Übernehmen",
@@ -2786,7 +2791,6 @@
     "description": "Geräte, die derzeit bei Ihrem Konto angemeldet sind. Widerrufen Sie alle, die Sie nicht kennen; eine widerrufene Sitzung funktioniert sofort nicht mehr, und die biometrische Anmeldung auf diesem Gerät wird deaktiviert, sofern der Server davon weiß.",
     "loadError": "Sitzungen konnten nicht geladen werden",
     "revokeSuccess": "Sitzung widerrufen",
-    "revokeCurrentSuccess": "Auf diesem Gerät abgemeldet",
     "revokeError": "Sitzung konnte nicht widerrufen werden",
     "revokeOthersSuccess_one": "{{count}} andere Sitzung widerrufen",
     "revokeOthersSuccess_other": "{{count}} andere Sitzungen widerrufen",
@@ -3038,7 +3042,19 @@
     "noLegacyCircles": "Keine bisherigen Kreise gefunden. Sie benötigen diese Migration möglicherweise nicht.",
     "refresh": "Aktualisieren",
     "countsPartial_one": "Die Kontaktanzahl für {{count}} Kreis konnte nicht geladen werden; bis zum erneuten Versuch wird 0 angezeigt.",
-    "countsPartial_other": "Die Kontaktanzahl für {{count}} Kreise konnte nicht geladen werden; bis zum erneuten Versuch wird 0 angezeigt."
+    "countsPartial_other": "Die Kontaktanzahl für {{count}} Kreise konnte nicht geladen werden; bis zum erneuten Versuch wird 0 angezeigt.",
+    "done": "Fertig",
+    "circleSummary_one": "{{count}} Mitglied zu Kreis \"{{name}}\" hinzugefügt",
+    "circleSummary_other": "{{count}} Mitglieder zu Kreis \"{{name}}\" hinzugefügt",
+    "tagSummary_one": "{{count}} Kontakt mit \"{{name}}\" getaggt",
+    "tagSummary_other": "{{count}} Kontakte mit \"{{name}}\" getaggt",
+    "alreadyInCircle_one": "{{count}} bereits im Kreis",
+    "alreadyInCircle_other": "{{count}} bereits im Kreis",
+    "alreadyTagged_one": "{{count}} bereits getaggt",
+    "alreadyTagged_other": "{{count}} bereits getaggt",
+    "failedContacts_one": "{{count}} fehlgeschlagen",
+    "failedContacts_other": "{{count}} fehlgeschlagen",
+    "memberSummaryWithDetails": "{{summary}} ({{details}})"
   },
   "customFields": {
     "addTitle": "Benutzerdefiniertes Feld hinzufügen",
@@ -5246,6 +5262,7 @@
     "currentPassword": "Aktuelles Passwort",
     "passwordHelp": "Zur Freigabe erforderlich. Konten, die sich nur über Single Sign-On anmelden, können es leer lassen.",
     "authenticatorCode": "Authentifizierungs- oder Wiederherstellungscode",
+    "authenticatorCodeOptional": "Authentifizierungs- oder Wiederherstellungscode (optional)",
     "approve": "Freigeben",
     "deny": "Ablehnen",
     "approved": "{{name}} ist angemeldet. Sie können zum Gerät zurückkehren.",
