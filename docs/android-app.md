@@ -72,6 +72,10 @@ supports:
 The password/passkey/biometric form is never shown without an active server, and a failed or dismissed
 prompt leaves the password form usable.
 
+If calls or texts are still waiting to sync (for example after your session expired), choosing or
+adding another server on the login screen says how many will be discarded and asks first. **Cancel**
+changes nothing.
+
 ## Server profiles
 
 The app keeps a list of **server profiles**, exactly one active at a time
@@ -88,7 +92,8 @@ Manage them under **Settings → Account → Servers**:
 - **Switch** — tap a profile. This is a full switch: the offline mirror is a
   per-profile cache and is wiped, so one server's cached data never appears
   under another. If the call/SMS outbox holds interactions that have not synced
-  yet, the app names the count and asks before discarding them.
+  yet, the app names the count and asks before discarding them. This includes
+  items kept after a session expired.
 - **Rename** — change a profile's label.
 - **Remove** — revoke the profile's saved sign-in and forget it on this device.
 
@@ -289,7 +294,7 @@ The app is online-first, with a saved copy for reading when the server cannot be
 
 - **Contacts and circles** are kept in an encrypted offline mirror on the phone. When a load fails because there is no connection, the list and a contact's details come from that copy, marked **Showing saved data**, with **Retry** to fetch fresh data. A server error such as "not found" never falls back to the saved copy. The mirror is wiped when you log out or switch server profile.
 - **Notes, occasions and gifts** keep a full saved copy in the same encrypted mirror ([ADR 0048](adrs/0048-android-offline-reads-notes-occasions-gifts.md)). Their lists and an event's attendees show **Showing saved data**, the last successful update time and **Retry** when the connection is unavailable; a not-found or permission error never falls back. Searching and date filters also work on the saved notes. Against a server older than `v1.10.0`, the attendees of an event are available offline only after you have opened that event while connected. The last update time is for the list on screen. **Settings > About** shows how many of each are saved and when they were last updated. The mirror keeps the full result set (soft budget: 10,000 notes, 2,000 events, 5,000 gifts) with no silent truncation or eviction.
-- **Calls and texts you log** wait in an offline queue and sync as new activities when the server is reachable. They stay queued if your session expires and sync once the same user signs back in. A different user signing in, or logging out yourself, clears them. An entry the server refuses for good, or that fails 20 times, stops blocking the queue, and **Settings → Tracking & notifications** shows how many could not sync.
+- **Calls and texts you log** wait in an offline queue and sync as new activities when the server is reachable. They stay queued if your session expires and sync once the same user signs back in to the same server address. If the address has changed (or an older app version kept them without one), the app asks first: **Same server, new address** sends them, **Discard** deletes them, and **Not now** keeps them and asks again at the next sign-in or app start. A different user signing in, or logging out yourself, clears them. An entry the server refuses for good, or that fails 20 times, stops blocking the queue, and **Settings → Tracking & notifications** shows how many could not sync.
 - Edits, deletes and everything else are online-only.
 
 ## Markdown export, birthdays and assistants

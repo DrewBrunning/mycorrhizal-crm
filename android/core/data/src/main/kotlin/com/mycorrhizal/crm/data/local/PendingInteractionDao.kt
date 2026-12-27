@@ -3,6 +3,7 @@ package com.mycorrhizal.crm.data.local
 import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.Query
+import com.mycorrhizal.crm.domain.repository.HeldRows
 
 @Dao
 interface PendingInteractionDao {
@@ -21,17 +22,43 @@ interface PendingInteractionDao {
 
     /** Issue #3453: stamps the live unsynced rows with the expiring session's owner. */
     @Query(
-        "UPDATE pending_interactions SET ownerKey = :ownerKey WHERE synced = 0 AND ownerKey IS NULL"
+        "UPDATE pending_interactions SET ownerKey = :ownerKey, ownerServerUrl = :serverUrl " +
+            "WHERE synced = 0 AND ownerKey IS NULL"
     )
-    suspend fun assignOwner(ownerKey: String)
+    suspend fun assignOwner(ownerKey: String, serverUrl: String?)
 
     /** Issue #3453: a different user signed in — their predecessor's retained rows are not theirs. */
     @Query("DELETE FROM pending_interactions WHERE ownerKey IS NOT NULL AND ownerKey != :ownerKey")
     suspend fun deleteOwnedByOthers(ownerKey: String)
 
-    /** Issue #3453: the same user signed back in — their retained rows are live again. */
-    @Query("UPDATE pending_interactions SET ownerKey = NULL WHERE ownerKey = :ownerKey")
-    suspend fun releaseOwned(ownerKey: String)
+    /**
+     * Issue #3453: the retained rows of this owner recorded for [serverUrl] are live again.
+     * `IS` so that null matches the rows with no recorded address (#4316).
+     */
+    @Query(
+        "UPDATE pending_interactions SET ownerKey = NULL, ownerServerUrl = NULL " +
+            "WHERE ownerKey = :ownerKey AND ownerServerUrl IS :serverUrl"
+    )
+    suspend fun releaseOwned(ownerKey: String, serverUrl: String?)
+
+    /** Issue #4316: the user discarded one address's retained rows. */
+    @Query(
+        "DELETE FROM pending_interactions " +
+            "WHERE synced = 0 AND ownerKey = :ownerKey AND ownerServerUrl IS :serverUrl"
+    )
+    suspend fun deleteOwned(ownerKey: String, serverUrl: String?)
+
+    /** Issue #4316: every unsynced row retained for some owner, parked ones included. */
+    @Query("SELECT COUNT(*) FROM pending_interactions WHERE synced = 0 AND ownerKey IS NOT NULL")
+    suspend fun countRetained(): Int
+
+    /** Issue #4316: the oldest address group still retained for this owner. */
+    @Query(
+        "SELECT ownerServerUrl AS serverUrl, COUNT(*) AS count FROM pending_interactions " +
+            "WHERE synced = 0 AND ownerKey = :ownerKey " +
+            "GROUP BY ownerServerUrl ORDER BY MIN(id) LIMIT 1"
+    )
+    suspend fun firstRetainedGroup(ownerKey: String): HeldRows?
 
     /** Issue #3453: every unsynced row, retained or live — the cleaner snapshots these. */
     @Query("SELECT * FROM pending_interactions WHERE synced = 0 ORDER BY id ASC")

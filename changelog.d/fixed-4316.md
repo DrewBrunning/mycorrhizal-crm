@@ -1,0 +1,1 @@
+- **Unsent calls and texts are no longer lost or misdirected on Android** ([#4316](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4316)): choosing another server while signed out asks first, and a changed server address needs confirmation before they are sent.

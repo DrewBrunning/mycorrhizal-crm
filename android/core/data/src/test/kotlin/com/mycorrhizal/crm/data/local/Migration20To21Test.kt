@@ -75,7 +75,7 @@ class Migration20To21Test {
         createV20Database()
 
         val db = migrate()
-        db.pendingInteractionDao().assignOwner("p1:7")
+        db.pendingInteractionDao().assignOwner("p1:7", null)
 
         assertEquals(0, db.pendingInteractionDao().getUnsynced().size)
         assertEquals(2, db.pendingInteractionDao().getAllUnsynced().size)

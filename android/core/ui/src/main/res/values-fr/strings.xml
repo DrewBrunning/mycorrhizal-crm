@@ -3023,6 +3023,21 @@
         <item quantity="other">%1$d interactions capturées n\'ont pas encore été envoyées. Passer à %2$s les supprimera.</item>
     </plurals>
     <string name="settings_servers_switch_confirm">Supprimer et changer</string>
+    <!-- Issue #4316: kept calls and texts recorded for another server address -->
+    <string name="held_interactions_title">Est-ce le même serveur ?</string>
+    <plurals name="held_interactions_body">
+        <item quantity="one">%1$d appel ou SMS a été enregistré pour %2$s. Vous êtes maintenant connecté à %3$s. S\'il s\'agit d\'un autre serveur, son envoi pourrait l\'ajouter au mauvais contact.</item>
+        <item quantity="many">%1$d appels et SMS ont été enregistrés pour %2$s. Vous êtes maintenant connecté à %3$s. S\'il s\'agit d\'un autre serveur, leur envoi pourrait les ajouter aux mauvais contacts.</item>
+        <item quantity="other">%1$d appels et SMS ont été enregistrés pour %2$s. Vous êtes maintenant connecté à %3$s. S\'il s\'agit d\'un autre serveur, leur envoi pourrait les ajouter aux mauvais contacts.</item>
+    </plurals>
+    <plurals name="held_interactions_body_unknown">
+        <item quantity="one">%1$d appel ou SMS a été enregistré pour une ancienne adresse du serveur. Vous êtes maintenant connecté à %2$s. S\'il s\'agit d\'un autre serveur, son envoi pourrait l\'ajouter au mauvais contact.</item>
+        <item quantity="many">%1$d appels et SMS ont été enregistrés pour une ancienne adresse du serveur. Vous êtes maintenant connecté à %2$s. S\'il s\'agit d\'un autre serveur, leur envoi pourrait les ajouter aux mauvais contacts.</item>
+        <item quantity="other">%1$d appels et SMS ont été enregistrés pour une ancienne adresse du serveur. Vous êtes maintenant connecté à %2$s. S\'il s\'agit d\'un autre serveur, leur envoi pourrait les ajouter aux mauvais contacts.</item>
+    </plurals>
+    <string name="held_interactions_same">Même serveur, nouvelle adresse</string>
+    <string name="held_interactions_discard">Supprimer</string>
+    <string name="held_interactions_later">Pas maintenant</string>
     <string name="servers_add_invalid_url">Saisissez une URL de serveur valide, par exemple https://crm.example.com.</string>
     <string name="login_use_local_only">Utiliser uniquement sur cet appareil</string>
 

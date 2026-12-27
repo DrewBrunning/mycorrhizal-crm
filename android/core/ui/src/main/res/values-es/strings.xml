@@ -3023,6 +3023,21 @@
         <item quantity="other">%1$d interacciones capturadas aún no se han enviado. Cambiar a %2$s las descartará.</item>
     </plurals>
     <string name="settings_servers_switch_confirm">Descartar y cambiar</string>
+    <!-- Issue #4316: kept calls and texts recorded for another server address -->
+    <string name="held_interactions_title">¿Es el mismo servidor?</string>
+    <plurals name="held_interactions_body">
+        <item quantity="one">%1$d llamada o SMS se guardó para %2$s. Ahora tu sesión está iniciada en %3$s. Si es otro servidor, al enviarlo podría añadirse al contacto equivocado.</item>
+        <item quantity="many">%1$d llamadas y SMS se guardaron para %2$s. Ahora tu sesión está iniciada en %3$s. Si es otro servidor, al enviarlos podrían añadirse a los contactos equivocados.</item>
+        <item quantity="other">%1$d llamadas y SMS se guardaron para %2$s. Ahora tu sesión está iniciada en %3$s. Si es otro servidor, al enviarlos podrían añadirse a los contactos equivocados.</item>
+    </plurals>
+    <plurals name="held_interactions_body_unknown">
+        <item quantity="one">%1$d llamada o SMS se guardó para una dirección anterior del servidor. Ahora tu sesión está iniciada en %2$s. Si es otro servidor, al enviarlo podría añadirse al contacto equivocado.</item>
+        <item quantity="many">%1$d llamadas y SMS se guardaron para una dirección anterior del servidor. Ahora tu sesión está iniciada en %2$s. Si es otro servidor, al enviarlos podrían añadirse a los contactos equivocados.</item>
+        <item quantity="other">%1$d llamadas y SMS se guardaron para una dirección anterior del servidor. Ahora tu sesión está iniciada en %2$s. Si es otro servidor, al enviarlos podrían añadirse a los contactos equivocados.</item>
+    </plurals>
+    <string name="held_interactions_same">Mismo servidor, nueva dirección</string>
+    <string name="held_interactions_discard">Descartar</string>
+    <string name="held_interactions_later">Ahora no</string>
     <string name="servers_add_invalid_url">Introduce una URL de servidor válida, por ejemplo https://crm.example.com.</string>
     <string name="login_use_local_only">Usar solo en este dispositivo</string>
 

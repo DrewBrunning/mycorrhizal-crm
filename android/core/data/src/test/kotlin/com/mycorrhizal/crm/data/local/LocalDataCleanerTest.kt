@@ -99,7 +99,7 @@ class LocalDataCleanerTest {
             dao.insert(
                 PendingInteraction(id = 43, timestampMillis = 3, kind = "call", synced = true)
             )
-            dao.assignOwner("p1:7")
+            dao.assignOwner("p1:7", null)
 
             cleaner.clearKeepingOutbox()
 

@@ -111,7 +111,9 @@ class LoginViewModelTest {
         // Issue #3148: the remembered-servers list observes the profile list.
         every { sessionManager.observeProfiles() } returns profiles
         every { sessionManager.observeActiveProfile() } returns activeProfile
-        coEvery { sessionManager.switchProfile(any(), any()) } returns SwitchProfileResult.Switched
+        coEvery { sessionManager.switchProfile(any(), any(), any()) } returns
+            SwitchProfileResult.Switched
+        coEvery { sessionManager.unsentInteractionCount() } returns 0
         coEvery { sessionManager.addRemoteProfile(any(), any()) } answers {
             ServerProfile(
                 "new",
@@ -1864,7 +1866,7 @@ class LoginViewModelTest {
         h.viewModel.onSelectServer("b")
         advanceUntilIdle()
 
-        coVerify { h.sessionManager.switchProfile("b", true) }
+        coVerify { h.sessionManager.switchProfile("b", false, false) }
         assertEquals("https://b.example.com/api", h.viewModel.uiState.value.serverUrl)
     }
 
@@ -1884,7 +1886,7 @@ class LoginViewModelTest {
             advanceUntilIdle()
 
             coVerify { h.sessionManager.addRemoteProfile("", "https://c.example.com") }
-            coVerify { h.sessionManager.switchProfile("new", true) }
+            coVerify { h.sessionManager.switchProfile("new", false, false) }
             coVerify(exactly = 0) { h.sessionManager.setServerUrl("https://c.example.com") }
         }
 
@@ -1919,7 +1921,7 @@ class LoginViewModelTest {
 
         coVerifyOrder {
             h.sessionManager.addRemoteProfile("", "h")
-            h.sessionManager.switchProfile("new", true)
+            h.sessionManager.switchProfile("new", false, false)
             h.sessionManager.setServerUrl("ht")
         }
     }
@@ -1964,7 +1966,7 @@ class LoginViewModelTest {
             assertTrue(state.passkeyAvailable)
             assertTrue(state.biometricAvailable)
             assertTrue(state.ssoEnabled)
-            coVerify { h.sessionManager.switchProfile("b", true) }
+            coVerify { h.sessionManager.switchProfile("b", false, false) }
         }
 
     @Test
@@ -2020,7 +2022,7 @@ class LoginViewModelTest {
             activeProfile = MutableStateFlow(alpha)
         )
         advanceUntilIdle()
-        coEvery { h.sessionManager.switchProfile(any(), any()) } throws
+        coEvery { h.sessionManager.switchProfile(any(), any(), any()) } throws
             PendingWipeException(IllegalStateException("disk"))
 
         h.viewModel.onSelectServer("b")
@@ -2038,7 +2040,7 @@ class LoginViewModelTest {
             activeProfile = MutableStateFlow(alpha)
         )
         advanceUntilIdle()
-        coEvery { h.sessionManager.switchProfile(any(), any()) } throws
+        coEvery { h.sessionManager.switchProfile(any(), any(), any()) } throws
             PendingWipeException(IllegalStateException("disk"))
         coEvery { h.sessionManager.removeProfile(any()) } returns Unit
         h.viewModel.onAddServer()
@@ -2049,5 +2051,128 @@ class LoginViewModelTest {
         coVerify { h.sessionManager.removeProfile("new") }
         assertTrue(h.viewModel.uiState.value.addingServer)
         assertTrue(h.viewModel.uiState.value.error is ApiError.Unknown)
+    }
+
+    // --- Issue #4316: another server would delete kept calls and texts, so ask ---
+
+    private fun signedOutWithUnsent(count: Int) = harness(
+        storedServerUrl = "https://a.example.com",
+        profiles = MutableStateFlow(listOf(alpha, beta)),
+        activeProfile = MutableStateFlow(alpha)
+    ).also { h ->
+        coEvery { h.sessionManager.unsentInteractionCount() } returns count
+        coEvery { h.sessionManager.switchProfile(any(), false, any()) } returns
+            SwitchProfileResult.NeedsConfirmation(count)
+        coEvery { h.sessionManager.switchProfile(any(), true, any()) } returns
+            SwitchProfileResult.Switched
+    }
+
+    @Test
+    fun `selecting a server with unsent items asks, and cancelling changes nothing`() = runTest {
+        val h = signedOutWithUnsent(2)
+        advanceUntilIdle()
+
+        h.viewModel.onSelectServer("b")
+        advanceUntilIdle()
+
+        val asked = h.viewModel.uiState.value
+        assertEquals(PendingDiscard(2, beta.label), asked.pendingDiscard)
+        assertEquals("https://a.example.com", asked.serverUrl)
+
+        h.viewModel.cancelDiscardUnsent()
+        advanceUntilIdle()
+        assertNull(h.viewModel.uiState.value.pendingDiscard)
+        assertEquals("https://a.example.com", h.viewModel.uiState.value.serverUrl)
+        coVerify(exactly = 0) { h.sessionManager.switchProfile(any(), true, any()) }
+    }
+
+    @Test
+    fun `confirming switches to the selected server and discards`() = runTest {
+        val h = signedOutWithUnsent(2)
+        advanceUntilIdle()
+        h.viewModel.onSelectServer("b")
+        advanceUntilIdle()
+
+        h.viewModel.confirmDiscardUnsent()
+        h.viewModel.confirmDiscardUnsent()
+        advanceUntilIdle()
+
+        coVerify(exactly = 1) { h.sessionManager.switchProfile("b", true, false) }
+        assertNull(h.viewModel.uiState.value.pendingDiscard)
+        assertEquals("https://b.example.com/api", h.viewModel.uiState.value.serverUrl)
+    }
+
+    @Test
+    fun `adding a server with unsent items asks before the profile exists`() = runTest {
+        val h = signedOutWithUnsent(2)
+        advanceUntilIdle()
+
+        h.viewModel.onAddServer()
+        h.viewModel.onServerUrlChange("https://c.example.com")
+        advanceUntilIdle()
+
+        assertEquals(
+            PendingDiscard(2, "c.example.com"),
+            h.viewModel.uiState.value.pendingDiscard
+        )
+        coVerify(exactly = 0) { h.sessionManager.addRemoteProfile(any(), any()) }
+
+        h.viewModel.confirmDiscardUnsent()
+        advanceUntilIdle()
+        coVerifyOrder {
+            h.sessionManager.addRemoteProfile("", "https://c.example.com")
+            h.sessionManager.switchProfile("new", true, false)
+        }
+        assertEquals("https://c.example.com", h.viewModel.uiState.value.serverUrl)
+        assertFalse(h.viewModel.uiState.value.addingServer)
+    }
+
+    @Test
+    fun `cancelling an added server returns to the old one and creates nothing`() = runTest {
+        val h = signedOutWithUnsent(2)
+        advanceUntilIdle()
+        h.viewModel.onAddServer()
+        h.viewModel.onServerUrlChange("https://c.example.com")
+        advanceUntilIdle()
+
+        h.viewModel.cancelDiscardUnsent()
+        advanceUntilIdle()
+
+        val state = h.viewModel.uiState.value
+        assertEquals("https://a.example.com", state.serverUrl)
+        assertFalse(state.addingServer)
+        assertNull(state.pendingDiscard)
+        coVerify(exactly = 0) { h.sessionManager.addRemoteProfile(any(), any()) }
+        coVerify(exactly = 0) { h.sessionManager.setServerUrl(any()) }
+    }
+
+    @Test
+    fun `an item captured between the check and the switch still asks`() = runTest {
+        val h = signedOutWithUnsent(1)
+        coEvery { h.sessionManager.unsentInteractionCount() } returns 0
+        advanceUntilIdle()
+        h.viewModel.onAddServer()
+
+        h.viewModel.onServerUrlChange("https://c.example.com")
+        advanceUntilIdle()
+
+        assertEquals(1, h.viewModel.uiState.value.pendingDiscard?.count)
+        coVerify { h.sessionManager.removeProfile("new") }
+    }
+
+    @Test
+    fun `typing while a new server waits edits that server, not the old one`() = runTest {
+        val h = signedOutWithUnsent(2)
+        advanceUntilIdle()
+        h.viewModel.onAddServer()
+        h.viewModel.onServerUrlChange("h")
+        h.viewModel.onServerUrlChange("ht")
+        advanceUntilIdle()
+
+        assertEquals(PendingDiscard(2, "ht"), h.viewModel.uiState.value.pendingDiscard)
+        coVerify(exactly = 0) { h.sessionManager.setServerUrl(any()) }
+        h.viewModel.confirmDiscardUnsent()
+        advanceUntilIdle()
+        coVerify { h.sessionManager.addRemoteProfile("", "ht") }
     }
 }
