@@ -133,6 +133,7 @@ class LinkTypesViewModel @Inject constructor(private val repository: LinkFieldTy
     }
 
     fun openEdit(type: LinkFieldType) {
+        if (!_uiState.value.canEdit) return
         editorSession++
         editing = type
         _uiState.update {
@@ -250,7 +251,8 @@ class LinkTypesViewModel @Inject constructor(private val repository: LinkFieldTy
     }
 
     fun delete(id: String) {
-        if (!deletingIds.add(id)) return
+        val state = _uiState.value
+        if (!state.canEdit || state.isReordering || !deletingIds.add(id)) return
         _uiState.update { it.copy(error = null) }
         viewModelScope.launch {
             try {
@@ -276,7 +278,10 @@ class LinkTypesViewModel @Inject constructor(private val repository: LinkFieldTy
     }
 
     fun move(id: String, direction: Int) {
-        if (_uiState.value.isReordering || (direction != -1 && direction != 1)) return
+        val state = _uiState.value
+        // A reorder and a delete would otherwise write over the same, shifting id list.
+        if (!state.canEdit || state.isReordering || deletingIds.isNotEmpty()) return
+        if (direction != -1 && direction != 1) return
         val groups = groupedLinkTypes(_uiState.value.types)
         val group = groups.firstOrNull { (_, rows) -> rows.any { it.id == id } } ?: return
         val rows = group.second

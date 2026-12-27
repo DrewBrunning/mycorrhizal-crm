@@ -11,6 +11,7 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
 import java.io.IOException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -59,7 +60,10 @@ class WebhooksViewModelTest {
     @Test
     fun `create prepends the new webhook and reveals the secret once`() =
         runTest(mainDispatcherRule.testDispatcher) {
-            coEvery { repository.list() } returns Result.success(emptyList())
+            coEvery { repository.list() } returnsMany listOf(
+                Result.success(emptyList()),
+                Result.success(listOf(webhook(9, name = "New")))
+            )
             coEvery { repository.create(any()) } returns Result.success(
                 WebhookCreateResponse(
                     id = 9,
@@ -94,10 +98,12 @@ class WebhooksViewModelTest {
     fun `update replaces the edited webhook in place`() = runTest(
         mainDispatcherRule.testDispatcher
     ) {
-        coEvery { repository.list() } returns Result.success(listOf(webhook(1), webhook(2)))
-        coEvery { repository.update(2, any()) } returns Result.success(
-            webhook(2, name = "Renamed", isActive = false)
+        val renamed = webhook(2, name = "Renamed", isActive = false)
+        coEvery { repository.list() } returnsMany listOf(
+            Result.success(listOf(webhook(1), webhook(2))),
+            Result.success(listOf(webhook(1), renamed))
         )
+        coEvery { repository.update(2, any()) } returns Result.success(renamed)
         val vm = WebhooksViewModel(repository)
         advanceUntilIdle()
 
@@ -121,7 +127,10 @@ class WebhooksViewModelTest {
     fun `delete removes the webhook after a confirmed call`() = runTest(
         mainDispatcherRule.testDispatcher
     ) {
-        coEvery { repository.list() } returns Result.success(listOf(webhook(1), webhook(2)))
+        coEvery { repository.list() } returnsMany listOf(
+            Result.success(listOf(webhook(1), webhook(2))),
+            Result.success(listOf(webhook(2)))
+        )
         coEvery { repository.delete(1) } returns Result.success(Unit)
         val vm = WebhooksViewModel(repository)
         advanceUntilIdle()
@@ -137,6 +146,7 @@ class WebhooksViewModelTest {
     fun `test with a 2xx delivery shows success and prepends the delivery`() =
         runTest(mainDispatcherRule.testDispatcher) {
             coEvery { repository.list() } returns Result.success(listOf(webhook(1)))
+            coEvery { repository.deliveries(1) } returns Result.success(emptyList())
             coEvery { repository.test(1) } returns Result.success(
                 WebhookDelivery(id = 10, webhookId = 1, eventType = "test", statusCode = 200)
             )
@@ -157,6 +167,7 @@ class WebhooksViewModelTest {
     fun `test with a failed delivery shows the error distinctly`() =
         runTest(mainDispatcherRule.testDispatcher) {
             coEvery { repository.list() } returns Result.success(listOf(webhook(1)))
+            coEvery { repository.deliveries(1) } returns Result.success(emptyList())
             coEvery { repository.test(1) } returns Result.success(
                 WebhookDelivery(
                     id = 11,
@@ -308,5 +319,193 @@ class WebhooksViewModelTest {
             advanceUntilIdle()
 
             assertFalse(vm.uiState.value.createUnconfirmed)
+        }
+
+    // --- Issue #4197: superseded list loads.
+
+    private val createdResponse = WebhookCreateResponse(
+        id = 9,
+        name = "New",
+        url = "https://example.com/new",
+        events = listOf("note.created"),
+        isActive = true,
+        secret = "s3cret"
+    )
+
+    /** Holds the first list answer until completed; later calls get [later]. */
+    private fun gateFirstList(vararg later: Webhook): CompletableDeferred<List<Webhook>> {
+        val first = CompletableDeferred<List<Webhook>>()
+        var calls = 0
+        coEvery { repository.list() } coAnswers {
+            Result.success(if (calls++ == 0) first.await() else later.toList())
+        }
+        return first
+    }
+
+    @Test
+    fun `a webhook created during an in-flight load survives the old list response`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val old = gateFirstList(webhook(9))
+            coEvery { repository.create(any()) } returns Result.success(createdResponse)
+            val vm = WebhooksViewModel(repository)
+            advanceUntilIdle()
+
+            vm.save(newWebhook, editingId = null)
+            advanceUntilIdle()
+            old.complete(emptyList())
+            advanceUntilIdle()
+
+            assertEquals(listOf(9), vm.uiState.value.webhooks.map { it.id })
+            assertEquals("s3cret", vm.uiState.value.createdWebhook?.secret)
+            assertFalse(vm.uiState.value.isLoading)
+        }
+
+    @Test
+    fun `a webhook deleted during an in-flight load stays deleted`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val old = gateFirstList()
+            coEvery { repository.delete(1) } returns Result.success(Unit)
+            val vm = WebhooksViewModel(repository)
+            advanceUntilIdle()
+
+            vm.delete(webhook(1))
+            advanceUntilIdle()
+            old.complete(listOf(webhook(1)))
+            advanceUntilIdle()
+
+            assertTrue(vm.uiState.value.webhooks.isEmpty())
+        }
+
+    @Test
+    fun `a webhook edit during an in-flight load is not rolled back`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val renamed = webhook(1, name = "Renamed")
+            val old = gateFirstList(renamed)
+            coEvery { repository.update(1, any()) } returns Result.success(renamed)
+            val vm = WebhooksViewModel(repository)
+            advanceUntilIdle()
+
+            vm.save(newWebhook, editingId = 1)
+            advanceUntilIdle()
+            old.complete(listOf(webhook(1)))
+            advanceUntilIdle()
+
+            assertEquals(listOf("Renamed"), vm.uiState.value.webhooks.map { it.name })
+        }
+
+    @Test
+    fun `a failed reload after a create keeps the local list and shows the load error`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            coEvery { repository.list() } returnsMany listOf(
+                Result.success(listOf(webhook(1))),
+                Result.failure(ApiError.Server(500, "boom"))
+            )
+            coEvery { repository.create(any()) } returns Result.success(createdResponse)
+            val vm = WebhooksViewModel(repository)
+            advanceUntilIdle()
+
+            vm.save(newWebhook, editingId = null)
+            advanceUntilIdle()
+
+            assertEquals(listOf(9, 1), vm.uiState.value.webhooks.map { it.id })
+            assertTrue(vm.uiState.value.loadError is ApiError.Server)
+        }
+
+    // --- Issue #4198: a test delivery is not the delivery history.
+
+    private fun delivery(id: Int) =
+        WebhookDelivery(id = id, webhookId = 1, eventType = "test", statusCode = 200)
+
+    private fun stubTest() {
+        coEvery { repository.list() } returns Result.success(listOf(webhook(1)))
+        coEvery { repository.test(1) } returns Result.success(delivery(10))
+    }
+
+    @Test
+    fun `a test delivery does not stop expanding from fetching the real history`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            stubTest()
+            coEvery { repository.deliveries(1) } returns
+                Result.success(listOf(delivery(10), delivery(7)))
+            val vm = WebhooksViewModel(repository)
+            advanceUntilIdle()
+
+            vm.test(webhook(1))
+            advanceUntilIdle()
+            vm.toggleDeliveries(1)
+            vm.toggleDeliveries(1)
+            advanceUntilIdle()
+
+            coVerify(exactly = 1) { repository.deliveries(1) }
+            assertEquals(listOf(10, 7), vm.uiState.value.deliveries[1]?.map { it.id })
+        }
+
+    @Test
+    fun `a failed history fetch keeps the test result and the next expand retries`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            stubTest()
+            coEvery { repository.deliveries(1) } returnsMany listOf(
+                Result.failure(ApiError.Server(500, "boom")),
+                Result.success(listOf(delivery(7)))
+            )
+            val vm = WebhooksViewModel(repository)
+            advanceUntilIdle()
+
+            vm.test(webhook(1))
+            advanceUntilIdle()
+            assertEquals(listOf(10), vm.uiState.value.deliveries[1]?.map { it.id })
+            assertTrue(vm.uiState.value.error is ApiError.Server)
+
+            vm.toggleDeliveries(1)
+            vm.toggleDeliveries(1)
+            advanceUntilIdle()
+
+            coVerify(exactly = 2) { repository.deliveries(1) }
+            assertEquals(listOf(10, 7), vm.uiState.value.deliveries[1]?.map { it.id })
+        }
+
+    @Test
+    fun `only one history request per webhook is in flight and a later test merges once`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val history = CompletableDeferred<Result<List<WebhookDelivery>>>()
+            val tested = CompletableDeferred<Result<WebhookDelivery>>()
+            coEvery { repository.list() } returns Result.success(listOf(webhook(1)))
+            coEvery { repository.deliveries(1) } coAnswers { history.await() }
+            coEvery { repository.test(1) } coAnswers { tested.await() }
+            val vm = WebhooksViewModel(repository)
+            advanceUntilIdle()
+
+            vm.toggleDeliveries(1)
+            vm.toggleDeliveries(1)
+            vm.toggleDeliveries(1)
+            vm.test(webhook(1))
+            advanceUntilIdle()
+            history.complete(Result.success(listOf(delivery(10), delivery(7))))
+            advanceUntilIdle()
+            tested.complete(Result.success(delivery(10)))
+            advanceUntilIdle()
+
+            coVerify(exactly = 1) { repository.deliveries(1) }
+            assertEquals(listOf(10, 7), vm.uiState.value.deliveries[1]?.map { it.id })
+        }
+
+    @Test
+    fun `deleting a webhook forgets that its history was loaded`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            coEvery { repository.list() } returns Result.success(listOf(webhook(1)))
+            coEvery { repository.deliveries(1) } returns Result.success(listOf(delivery(7)))
+            coEvery { repository.delete(1) } returns Result.success(Unit)
+            val vm = WebhooksViewModel(repository)
+            advanceUntilIdle()
+
+            vm.toggleDeliveries(1)
+            advanceUntilIdle()
+            vm.delete(webhook(1))
+            advanceUntilIdle()
+            // SQLite may hand the freed id to the next webhook.
+            vm.toggleDeliveries(1)
+            advanceUntilIdle()
+
+            coVerify(exactly = 2) { repository.deliveries(1) }
         }
 }

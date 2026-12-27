@@ -81,24 +81,58 @@ val WEBHOOK_EVENTS: List<String> = listOf(
     "activity.updated",
     "activity.deleted",
     "reminder.triggered",
-    "birthday.occurred"
+    "birthday.occurred",
+    // Issue #177: event-driven reach-out suggestions.
+    "reach_out_suggested",
+    // Issue #273/#275: scheduled DB integrity check / restore drill failures.
+    "db.integrity_check_failed",
+    "db.restore_drill_failed",
+    // Issue #428: subsystem failure/recovery alerts.
+    "alert.raised",
+    "alert.cleared"
 )
 
 /** Localized label for a webhook event token; falls back to the raw token. */
 @Composable
 private fun eventLabel(event: String): String = when (event) {
     "contact.created" -> stringResource(R.string.settings_webhooks_event_contact_created)
+
     "contact.updated" -> stringResource(R.string.settings_webhooks_event_contact_updated)
+
     "contact.deleted" -> stringResource(R.string.settings_webhooks_event_contact_deleted)
+
     "contact.restored" -> stringResource(R.string.settings_webhooks_event_contact_restored)
+
     "note.created" -> stringResource(R.string.settings_webhooks_event_note_created)
+
     "note.updated" -> stringResource(R.string.settings_webhooks_event_note_updated)
+
     "note.deleted" -> stringResource(R.string.settings_webhooks_event_note_deleted)
+
     "activity.created" -> stringResource(R.string.settings_webhooks_event_activity_created)
+
     "activity.updated" -> stringResource(R.string.settings_webhooks_event_activity_updated)
+
     "activity.deleted" -> stringResource(R.string.settings_webhooks_event_activity_deleted)
+
     "reminder.triggered" -> stringResource(R.string.settings_webhooks_event_reminder_triggered)
+
     "birthday.occurred" -> stringResource(R.string.settings_webhooks_event_birthday_occurred)
+
+    "reach_out_suggested" -> stringResource(R.string.settings_webhooks_event_reach_out_suggested)
+
+    "db.integrity_check_failed" -> stringResource(
+        R.string.settings_webhooks_event_db_integrity_check_failed
+    )
+
+    "db.restore_drill_failed" -> stringResource(
+        R.string.settings_webhooks_event_db_restore_drill_failed
+    )
+
+    "alert.raised" -> stringResource(R.string.settings_webhooks_event_alert_raised)
+
+    "alert.cleared" -> stringResource(R.string.settings_webhooks_event_alert_cleared)
+
     else -> event
 }
 
@@ -155,92 +189,96 @@ fun WebhooksScreen(onBack: () -> Unit, viewModel: WebhooksViewModel = hiltViewMo
             onRefresh = viewModel::load,
             modifier = Modifier.fillMaxSize().padding(padding)
         ) {
-            if (state.isLoading && state.webhooks.isEmpty()) {
-                Column(
-                    modifier = Modifier.fillMaxSize(),
-                    verticalArrangement = Arrangement.Center,
-                    horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally
-                ) {
-                    CircularProgressIndicator()
-                }
-            } else if (state.webhooks.isEmpty() && state.loadError != null) {
-                state.loadError?.let { error ->
-                    ErrorState(error = error, onRetry = viewModel::load)
-                }
-            } else if (state.webhooks.isEmpty()) {
-                EmptyState(
-                    title = stringResource(R.string.settings_webhooks_empty),
-                    body = stringResource(R.string.settings_webhooks_description),
-                    actionLabel = stringResource(R.string.settings_webhooks_add),
-                    onAction = {
-                        editingWebhook = null
-                        editorOpen = true
-                    }
-                )
-            } else {
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = FabListContentPadding
-                ) {
-                    item {
+            Column(modifier = Modifier.fillMaxSize()) {
+                // Above the empty state and the list alike; a failed first load already
+                // shows its message in ErrorState.
+                if (!(state.webhooks.isEmpty() && state.loadError != null)) {
+                    val errorText = state.error?.localizedMessage()
+                        ?: state.deliveryFailure?.message()
+                    errorText?.let {
                         Text(
-                            text = stringResource(R.string.settings_webhooks_description),
+                            text = it,
+                            color = MaterialTheme.colorScheme.error,
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                            modifier = Modifier
+                                .padding(horizontal = 16.dp, vertical = 4.dp)
+                                .semantics { liveRegion = LiveRegionMode.Assertive }
                         )
                     }
-                    if (state.webhooks.any { it.includeSensitive == null }) {
+                }
+                if (state.isLoading && state.webhooks.isEmpty()) {
+                    Column(
+                        modifier = Modifier.fillMaxSize(),
+                        verticalArrangement = Arrangement.Center,
+                        horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally
+                    ) {
+                        CircularProgressIndicator()
+                    }
+                } else if (state.webhooks.isEmpty() && state.loadError != null) {
+                    state.loadError?.let { error ->
+                        ErrorState(error = error, onRetry = viewModel::load)
+                    }
+                } else if (state.webhooks.isEmpty()) {
+                    EmptyState(
+                        title = stringResource(R.string.settings_webhooks_empty),
+                        body = stringResource(R.string.settings_webhooks_description),
+                        actionLabel = stringResource(R.string.settings_webhooks_add),
+                        onAction = {
+                            editingWebhook = null
+                            editorOpen = true
+                        }
+                    )
+                } else {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = FabListContentPadding
+                    ) {
                         item {
                             Text(
-                                text = stringResource(R.string.settings_webhooks_default_notice),
+                                text = stringResource(R.string.settings_webhooks_description),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
                             )
                         }
-                    }
-                    if (state.error != null || state.deliveryFailure != null) {
-                        item {
-                            Text(
-                                text =
-                                    state.error?.localizedMessage()
-                                        ?: state.deliveryFailure?.message().orEmpty(),
-                                color = MaterialTheme.colorScheme.error,
-                                style = MaterialTheme.typography.bodySmall,
-                                modifier = Modifier
-                                    .padding(horizontal = 16.dp, vertical = 4.dp)
-                                    .semantics { liveRegion = LiveRegionMode.Assertive }
+                        if (state.webhooks.any { it.includeSensitive == null }) {
+                            item {
+                                Text(
+                                    text = stringResource(R.string.settings_webhooks_default_notice),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                                )
+                            }
+                        }
+                        if (state.message != null) {
+                            item {
+                                Text(
+                                    text = stringResource(
+                                        R.string.settings_webhooks_test_success,
+                                        state.message.orEmpty()
+                                    ),
+                                    color = MaterialTheme.colorScheme.tertiary,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                                )
+                            }
+                        }
+                        items(state.webhooks, key = { it.id }) { webhook ->
+                            WebhookRow(
+                                webhook = webhook,
+                                testing = state.testingIds.contains(webhook.id),
+                                expanded = state.expandedIds.contains(webhook.id),
+                                deliveries = state.deliveries[webhook.id].orEmpty(),
+                                onTest = { viewModel.test(webhook) },
+                                onEdit = {
+                                    editingWebhook = webhook
+                                    editorOpen = true
+                                },
+                                onDelete = { deletingWebhook = webhook },
+                                onToggleDeliveries = { viewModel.toggleDeliveries(webhook.id) }
                             )
                         }
-                    }
-                    if (state.message != null) {
-                        item {
-                            Text(
-                                text = stringResource(
-                                    R.string.settings_webhooks_test_success,
-                                    state.message.orEmpty()
-                                ),
-                                color = MaterialTheme.colorScheme.tertiary,
-                                style = MaterialTheme.typography.bodySmall,
-                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
-                            )
-                        }
-                    }
-                    items(state.webhooks, key = { it.id }) { webhook ->
-                        WebhookRow(
-                            webhook = webhook,
-                            testing = state.testingIds.contains(webhook.id),
-                            expanded = state.expandedIds.contains(webhook.id),
-                            deliveries = state.deliveries[webhook.id].orEmpty(),
-                            onTest = { viewModel.test(webhook) },
-                            onEdit = {
-                                editingWebhook = webhook
-                                editorOpen = true
-                            },
-                            onDelete = { deletingWebhook = webhook },
-                            onToggleDeliveries = { viewModel.toggleDeliveries(webhook.id) }
-                        )
                     }
                 }
             }
@@ -462,6 +500,10 @@ internal fun WebhookEditorDialog(
     var url by remember { mutableStateOf(initial?.url ?: "") }
     var isActive by remember { mutableStateOf(initial?.isActive ?: true) }
     var events by remember { mutableStateOf(initial?.events?.toSet() ?: emptySet()) }
+    // An event this app does not know (a newer server's) still gets a chip, to see and remove it.
+    val offeredEvents = remember {
+        (WEBHOOK_EVENTS + initial?.events.orEmpty()).distinct()
+    }
     // null = follow the server default; true/false is an explicit choice.
     var includeSensitive by remember { mutableStateOf(initial?.includeSensitive) }
 
@@ -508,7 +550,7 @@ internal fun WebhookEditorDialog(
                         .heightIn(max = 180.dp)
                         .verticalScroll(rememberScrollState())
                 ) {
-                    WEBHOOK_EVENTS.forEach { event ->
+                    offeredEvents.forEach { event ->
                         FilterChip(
                             selected = events.contains(event),
                             onClick = {

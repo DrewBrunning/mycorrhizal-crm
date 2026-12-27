@@ -43,7 +43,8 @@
       "id": "c-11",
       "label": "Fixture Primary",
       "photo_thumbnail": "https://example.com/thumb.jpg",
-      "type": "contact"
+      "type": "contact",
+      "uid": "458bc9ba-b9a7-4853-a3f8-d9cd907bbc9f"
     },
     {
       "circles": [],
@@ -51,7 +52,8 @@
       "health_score": null,
       "id": "c-12",
       "label": "Fixture Sibling",
-      "type": "contact"
+      "type": "contact",
+      "uid": "0836c948-4c37-4ac8-bb27-358936e6b67c"
     },
     {
       "id": "a-2",

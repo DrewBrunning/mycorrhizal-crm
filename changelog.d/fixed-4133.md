@@ -1,0 +1,1 @@
+- **Date format changes from another device apply on startup** ([#4133](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4133)): the saved date format now refreshes with the language and time format on load.
