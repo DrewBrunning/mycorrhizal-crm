@@ -3,6 +3,7 @@ package services
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"mycorrhizal/atrest"
 	"mycorrhizal/config"
@@ -266,33 +267,34 @@ func compareTableCounts(liveCounts map[string]int64, scratchDB *gorm.DB) (ok boo
 
 // RunRestoreDrillScheduled is the scheduled job entry point (issue #275).
 // Job-lock guarded like every other scheduled job in this package.
-func RunRestoreDrillScheduled(db *gorm.DB, cfg config.Config) {
+func RunRestoreDrillScheduled(db *gorm.DB, cfg config.Config) (err error) {
 	if !cfg.DBRestoreDrillEnabled {
-		return
+		return nil
 	}
 
 	ctx := logger.JobContext(models.JobNameRestoreDrill)
 
-	acquired, err := acquireJobLock(db, models.JobNameRestoreDrill, restoreDrillMinInterval(cfg))
-	if err != nil {
-		logger.Ctx(ctx).Error().Err(err).Msg("restore drill: failed to check job lock")
-		return
+	acquired, lockErr := acquireJobLock(db, models.JobNameRestoreDrill, restoreDrillMinInterval(cfg))
+	if lockErr != nil {
+		logger.Ctx(ctx).Error().Err(lockErr).Msg("restore drill: failed to check job lock")
+		return lockErr
 	}
 	if !acquired {
-		return
+		return ErrJobSkipped
 	}
 	defer func() {
-		if err := releaseJobLock(db, models.JobNameRestoreDrill, true); err != nil {
-			logger.Ctx(ctx).Error().Err(err).Msg("restore drill: failed to release job lock")
+		if relErr := releaseJobLock(db, models.JobNameRestoreDrill, err == nil); relErr != nil {
+			logger.Ctx(ctx).Error().Err(relErr).Msg("restore drill: failed to release job lock")
+			err = errors.Join(err, relErr)
 		}
 	}()
 
 	start := time.Now() // rawtime:allow elapsed-duration measurement for a latency/duration log or metric; the value is never compared to a stored instant, so a pinned clock adds nothing
-	ok, detail, err := runRestoreDrill(db, cfg)
+	ok, detail, runErr := runRestoreDrill(db, cfg)
 	durMS := time.Since(start).Milliseconds() // rawtime:allow elapsed-duration measurement for a latency/duration log or metric; the value is never compared to a stored instant, so a pinned clock adds nothing
 
-	if err != nil {
-		logger.Ctx(ctx).Error().Err(err).
+	if runErr != nil {
+		logger.Ctx(ctx).Error().Err(runErr).
 			Str(logger.FieldEvent, models.SysEventBackupFailed).
 			Str(logger.FieldComponent, logger.ComponentBackup).
 			Str(logger.FieldResult, logger.ResultFailure).
@@ -301,16 +303,16 @@ func RunRestoreDrillScheduled(db *gorm.DB, cfg config.Config) {
 		// Last-known status per subsystem (#421/#620) and the operational-event
 		// timeline (#424) are complementary: the former is "what state is it in
 		// now", the latter is the dated history.
-		RecordOperationalCheckResult(db, models.JobNameRestoreDrill, models.OpCheckStatusError, err.Error())
+		RecordOperationalCheckResult(db, models.JobNameRestoreDrill, models.OpCheckStatusError, runErr.Error())
 		models.RecordSystemEvent(ctx, db, models.SystemEvent{
 			EventType: models.SysEventBackupFailed, Component: logger.ComponentBackup,
 			Operation: models.JobNameRestoreDrill, Result: models.SysResult(logger.ResultFailure),
-			DurationMS: &durMS, Error: err.Error(), Detail: "restore drill could not run",
+			DurationMS: &durMS, Error: runErr.Error(), Detail: "restore drill could not run",
 		})
 		triggerWebhooksForAllUsers(ctx, db, cfg, EventRestoreDrillFailed, map[string]interface{}{
-			"error": err.Error(),
+			"error": runErr.Error(),
 		})
-		return
+		return fmt.Errorf("restore drill could not run: %w", runErr)
 	}
 	if !ok {
 		logger.Ctx(ctx).Error().Str("detail", detail).
@@ -328,7 +330,7 @@ func RunRestoreDrillScheduled(db *gorm.DB, cfg config.Config) {
 		triggerWebhooksForAllUsers(ctx, db, cfg, EventRestoreDrillFailed, map[string]interface{}{
 			"detail": detail,
 		})
-		return
+		return nil
 	}
 
 	// RTO-budget check (issue #506). The drill has proven the backup restores;
@@ -350,6 +352,7 @@ func RunRestoreDrillScheduled(db *gorm.DB, cfg config.Config) {
 		Operation: models.JobNameRestoreDrill, Result: models.SysResult(logger.ResultSuccess),
 		DurationMS: &durMS, Detail: rtoDetail,
 	})
+	return nil
 }
 
 // evaluateRestoreDrillRTOBudget compares a completed drill's wall-clock against
