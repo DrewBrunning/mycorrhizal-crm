@@ -2,6 +2,7 @@ package com.mycorrhizal.crm.ui.util
 
 import android.content.Context
 import android.content.res.Configuration
+import android.os.Build
 import androidx.test.core.app.ApplicationProvider
 import com.mycorrhizal.crm.model.util.DateFormat
 import java.util.Locale
@@ -11,7 +12,9 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import org.robolectric.util.ReflectionHelpers
 
 /**
  * #4042: formatters that read the default locale (file sizes, durations, month names, java.time)
@@ -91,5 +94,69 @@ class LocaleContextWrapperTest {
         LocaleContextWrapper.wrap(context, "de-AT")
 
         assertEquals("de-AT", Locale.getDefault().toLanguageTag())
+    }
+
+    /** A base context as API 33+ builds it under a per-app language: [tag] instead of the device's. */
+    private fun perApp(tag: String): Context {
+        val config = Configuration(context.resources.configuration)
+        config.setLocale(Locale.forLanguageTag(tag))
+        return context.createConfigurationContext(config)
+    }
+
+    private val Context.locale: Locale get() = resources.configuration.locales[0]
+
+    @Test
+    @Config(qualifiers = "ja-rJP")
+    fun `a per-app language without a region keeps the device's system region`() {
+        val wrapped = LocaleContextWrapper.wrap(perApp("de"), null)
+
+        assertEquals("de-JP", Locale.getDefault().toLanguageTag())
+        assertEquals("de-JP", wrapped.locale.toLanguageTag())
+    }
+
+    @Test
+    @Config(qualifiers = "ja-rJP")
+    fun `the in-app choice mirrored to the system keeps the device's system region`() {
+        val wrapped = LocaleContextWrapper.wrap(perApp("de"), "de")
+
+        assertEquals("de-JP", Locale.getDefault().toLanguageTag())
+        assertEquals("de-JP", wrapped.locale.toLanguageTag())
+    }
+
+    @Test
+    @Config(qualifiers = "ja-rJP")
+    fun `a per-app language naming a region keeps that region`() {
+        val base = perApp("de-AT")
+
+        assertEquals(base, LocaleContextWrapper.wrap(base, null))
+        assertEquals("de-AT", Locale.getDefault().toLanguageTag())
+    }
+
+    @Test
+    @Config(qualifiers = "ja-rJP")
+    fun `the chosen language's configuration has the device region`() {
+        val wrapped = LocaleContextWrapper.wrap(context, "de")
+
+        assertEquals("de-JP", Locale.getDefault().toLanguageTag())
+        assertEquals("de-JP", wrapped.locale.toLanguageTag())
+    }
+
+    @Test
+    @Config(qualifiers = "ja-rJP")
+    fun `before API 33 the base context is the device's, no system locale is asked for`() {
+        ReflectionHelpers.setStaticField(Build.VERSION::class.java, "SDK_INT", 32)
+        val base = perApp("de")
+
+        assertEquals(base, LocaleContextWrapper.wrap(base, null))
+        assertEquals("de", Locale.getDefault().toLanguageTag())
+    }
+
+    @Test
+    fun `with no region anywhere the context is left as it is`() {
+        val base = perApp("de")
+        RuntimeEnvironment.setQualifiers("fr")
+
+        assertEquals(base, LocaleContextWrapper.wrap(base, null))
+        assertEquals("de", Locale.getDefault().toLanguageTag())
     }
 }
