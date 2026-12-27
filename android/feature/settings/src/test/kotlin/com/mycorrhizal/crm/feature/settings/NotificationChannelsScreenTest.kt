@@ -7,11 +7,14 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsToggleable
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -46,7 +49,7 @@ class NotificationChannelsScreenTest {
         composeTestRule.setContent {
             MycorrhizalTheme {
                 NotificationChannelsContent(
-                    state = NotificationChannelsUiState(isLoading = false),
+                    state = NotificationChannelsUiState(isLoading = false, configLoaded = true),
                     onNtfyUrlChange = {},
                     onNtfyTopicChange = {},
                     onNotifyNtfyChange = {},
@@ -71,7 +74,11 @@ class NotificationChannelsScreenTest {
         composeTestRule.setContent {
             MycorrhizalTheme {
                 NotificationChannelsContent(
-                    state = NotificationChannelsUiState(isLoading = false, gotifyHasToken = true),
+                    state = NotificationChannelsUiState(
+                        isLoading = false,
+                        configLoaded = true,
+                        gotifyHasToken = true
+                    ),
                     onNtfyUrlChange = {},
                     onNtfyTopicChange = {},
                     onNotifyNtfyChange = {},
@@ -97,6 +104,7 @@ class NotificationChannelsScreenTest {
                 NotificationChannelsContent(
                     state = NotificationChannelsUiState(
                         isLoading = false,
+                        configLoaded = true,
                         ntfyUrl = "https://new.example",
                         ntfySavedUrl = "https://old.example",
                         ntfyHasToken = true,
@@ -123,6 +131,7 @@ class NotificationChannelsScreenTest {
                 NotificationChannelsContent(
                     state = NotificationChannelsUiState(
                         isLoading = false,
+                        configLoaded = true,
                         testResult = mapOf(
                             "ntfy" to NotificationTestOutcome(
                                 ok = false,
@@ -154,6 +163,7 @@ class NotificationChannelsScreenTest {
                 NotificationChannelsContent(
                     state = NotificationChannelsUiState(
                         isLoading = false,
+                        configLoaded = true,
                         testResult = mapOf(
                             "ntfy" to NotificationTestOutcome(
                                 ok = false,
@@ -184,7 +194,11 @@ class NotificationChannelsScreenTest {
         composeTestRule.setContent {
             MycorrhizalTheme {
                 NotificationChannelsContent(
-                    state = NotificationChannelsUiState(isLoading = false, notifyNtfy = false),
+                    state = NotificationChannelsUiState(
+                        isLoading = false,
+                        configLoaded = true,
+                        notifyNtfy = false
+                    ),
                     onNtfyUrlChange = {},
                     onNtfyTopicChange = {},
                     onNotifyNtfyChange = { value = it },
@@ -215,6 +229,7 @@ class NotificationChannelsScreenTest {
                 NotificationChannelsContent(
                     state = NotificationChannelsUiState(
                         isLoading = false,
+                        configLoaded = true,
                         saveError = ApiError.Client(400, "Could not save")
                     ),
                     onNtfyUrlChange = {},
@@ -255,6 +270,7 @@ class NotificationChannelsScreenTest {
                 NotificationChannelsContent(
                     state = NotificationChannelsUiState(
                         isLoading = false,
+                        configLoaded = true,
                         gotifyHasToken = true,
                         gotifyUrl = "https://other.example",
                         gotifySavedUrl = "https://gotify.example",
@@ -287,6 +303,7 @@ class NotificationChannelsScreenTest {
                 NotificationChannelsContent(
                     state = NotificationChannelsUiState(
                         isLoading = false,
+                        configLoaded = true,
                         ntfyHasToken = true,
                         ntfyUrl = "https://other.example",
                         ntfySavedUrl = "https://ntfy.example",
@@ -309,6 +326,7 @@ class NotificationChannelsScreenTest {
         reenabling: String? = null
     ) = NotificationChannelsUiState(
         isLoading = false,
+        configLoaded = true,
         health = NotificationHealth(autoDisableEnabled = true, channels = channels.toList()),
         reenablingKey = reenabling
     )
@@ -326,7 +344,7 @@ class NotificationChannelsScreenTest {
 
     @Test
     fun `no health section against a server without the endpoint`() {
-        setHealth(NotificationChannelsUiState(isLoading = false))
+        setHealth(NotificationChannelsUiState(isLoading = false, configLoaded = true))
         composeTestRule.onAllNodesWithText("Delivery health").assertCountEquals(0)
     }
 
@@ -587,6 +605,7 @@ class NotificationChannelsScreenTest {
                 NotificationChannelsContent(
                     state = NotificationChannelsUiState(
                         isLoading = false,
+                        configLoaded = true,
                         testResult = mapOf(
                             "gotify" to NotificationTestOutcome(
                                 ok = false,
@@ -609,5 +628,94 @@ class NotificationChannelsScreenTest {
         composeTestRule.onNodeWithText(
             "Test failed: the service rejected the credentials (HTTP 401)"
         ).performScrollTo().assertIsDisplayed()
+    }
+
+    // #4178
+    @Test
+    fun `a failed load shows Retry and no form, Save or Test`() {
+        composeTestRule.setContent {
+            MycorrhizalTheme {
+                NotificationChannelsContent(
+                    state = NotificationChannelsUiState(
+                        isLoading = false,
+                        loadError = ApiError.Server(500, "boom")
+                    )
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithText("Retry").assertIsDisplayed()
+        composeTestRule.onAllNodesWithText("Save notification settings").assertCountEquals(0)
+        composeTestRule.onAllNodesWithText("Send test notification").assertCountEquals(0)
+        composeTestRule.onAllNodesWithText("ntfy server URL").assertCountEquals(0)
+    }
+
+    @Test
+    fun `Retry reloads and delivery health stays visible while the config is unloaded`() {
+        var retries = 0
+        composeTestRule.setContent {
+            MycorrhizalTheme {
+                NotificationChannelsContent(
+                    state = NotificationChannelsUiState(
+                        isLoading = false,
+                        loadError = ApiError.Server(500, "boom"),
+                        health = NotificationHealth(autoDisableEnabled = true)
+                    ),
+                    onRetry = { retries++ }
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithText("Delivery health").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithText("Retry").performScrollTo().performClick()
+        assertEquals(1, retries)
+    }
+
+    @Test
+    fun `a failed reload keeps the form and shows the error above it`() {
+        composeTestRule.setContent {
+            MycorrhizalTheme {
+                NotificationChannelsContent(
+                    state = NotificationChannelsUiState(
+                        isLoading = false,
+                        configLoaded = true,
+                        loadError = ApiError.Client(400, "Could not load")
+                    )
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithText("Could not load").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Save notification settings").performScrollTo()
+            .assertIsEnabled()
+    }
+
+    @Test
+    fun `Save and Test are disabled while saving`() {
+        assertWritesDisabled(configured().copy(isSaving = true))
+    }
+
+    @Test
+    fun `Save and Test are disabled while a test runs`() {
+        assertWritesDisabled(configured().copy(testingChannel = "ntfy"))
+    }
+
+    private fun configured() = NotificationChannelsUiState(
+        isLoading = false,
+        configLoaded = true,
+        notifyGotify = true,
+        gotifyUrl = "http://gotify:8080"
+    )
+
+    private fun assertWritesDisabled(state: NotificationChannelsUiState) {
+        composeTestRule.setContent {
+            MycorrhizalTheme { NotificationChannelsContent(state = state) }
+        }
+
+        composeTestRule.onNodeWithText("Save notification settings").performScrollTo()
+            .assertIsNotEnabled()
+        // The idle channel's Test button (the running one reads "Testing…").
+        composeTestRule.onAllNodesWithText("Send test notification").onLast()
+            .performScrollTo().assertIsNotEnabled()
     }
 }

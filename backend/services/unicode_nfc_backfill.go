@@ -182,10 +182,37 @@ func normalizeContactRecordToNFC(tx *gorm.DB, c *models.Contact) (bool, error) {
 	// ApplyRecordToContact marks the save as card-set-directly, so BeforeSave
 	// derives the flat columns from the normalized Record instead of merging
 	// the (still-NFD) flat fields back over it — the exact ingress semantics.
-	// Unscoped so a soft-deleted row (someone's undo button) is rewritten too.
 	models.ApplyRecordToContact(c, nrec, "")
+	if c.DeletedAt.Valid {
+		// A trashed contact cannot go through Save: its revision CAS refuses
+		// soft-deleted rows by design (ADR 0018). Write the normalized card
+		// and envelope plus every flat column derived from them, because a
+		// restore does not re-derive flat columns; leave deleted_at,
+		// updated_at, revision and etag untouched. UpdateColumns still applies
+		// the at-rest serializer.
+		c.RederiveDenormalized()
+		if err := tx.Unscoped().Model(&models.Contact{}).Where("id = ?", c.ID).
+			Select(nfcTrashedContactColumns[0], nfcTrashedContactColumns[1:]...).UpdateColumns(c).Error; err != nil {
+			return false, fmt.Errorf("unicode NFC backfill (save contact id=%d): %w", c.ID, err)
+		}
+		return true, nil
+	}
 	if err := tx.Unscoped().Save(c).Error; err != nil {
 		return false, fmt.Errorf("unicode NFC backfill (save contact id=%d): %w", c.ID, err)
 	}
 	return true, nil
+}
+
+// nfcTrashedContactColumns is the column set rewritten for a soft-deleted
+// contact needing NFC repair: the normalized card/envelope plus every flat
+// column ApplyRecordToContact + deriveDenormalized derives from them. It
+// deliberately excludes deleted_at, updated_at, revision and etag.
+var nfcTrashedContactColumns = []any{
+	"card", "crm",
+	"firstname", "lastname", "nickname", "gender", "email", "phone",
+	"birthday", "anniversary", "prefix", "middle_name", "suffix",
+	"organization", "department", "job_title", "role", "address",
+	"emails", "phones", "addresses", "urls", "impps", "circles",
+	"how_we_met", "work_information", "contact_information",
+	"fn", "org", "addresses_flat", "phones_normalized", "sort_name",
 }

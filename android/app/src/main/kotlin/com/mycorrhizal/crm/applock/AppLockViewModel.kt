@@ -80,7 +80,12 @@ class AppLockViewModel @Inject constructor(
     /** The local-auth prompt finished. */
     fun onAuthResult(outcome: AppLockAuthOutcome) {
         when (outcome) {
-            AppLockAuthOutcome.Success -> appLockController.onUserAuthenticated()
+            AppLockAuthOutcome.Success -> {
+                // Issue #4202: this view model outlives the lock screen, so the
+                // next lock episode must not inherit the in-flight flag.
+                _uiState.update { it.copy(isUnlocking = false, errorRes = null) }
+                appLockController.onUserAuthenticated()
+            }
 
             AppLockAuthOutcome.Cancelled -> _uiState.update { it.copy(isUnlocking = false) }
 

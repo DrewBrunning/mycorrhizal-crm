@@ -1721,16 +1721,21 @@ describe('health', () => {
 });
 
 describe('auth.deleteOwnAccount request body', () => {
-  test('sends only the password by default, then totp and promote_user_id when given', async () => {
+  test('sends only the password by default, then totp, promote_user_id or assertion when given', async () => {
     const calls = mockApi('delete', '/account', { message: 'bye' });
     expect(await auth.deleteOwnAccount('pw')).toBe('bye');
     await auth.deleteOwnAccount('pw', '123456', 0);
+    await auth.deleteOwnAccount('pw', undefined, undefined, { id: 'cred-id' });
     expect(calls[0].method).toBe('DELETE');
     expect(calls[0].body).toEqual({ current_password: 'pw' });
     expect(calls[1].body).toEqual({
       current_password: 'pw',
       totp_code: '123456',
       promote_user_id: 0,
+    });
+    expect(calls[2].body).toEqual({
+      current_password: 'pw',
+      assertion: { id: 'cred-id' },
     });
   });
 });
