@@ -2,6 +2,7 @@ package services
 
 import (
 	"errors"
+	"sync"
 	"testing"
 	"time"
 
@@ -329,5 +330,76 @@ func TestIsDBClosed(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			assert.Equal(t, tc.want, isDBClosed(tc.err))
 		})
+	}
+}
+
+// Stopping a renewer waits for an in-flight renewal. Without the wait, a
+// renewal that raced releaseJobLock found the lock cleared, warned "Job lock
+// renewal failed" after the job was over, and raced whichever later test was
+// installing its log recorder (issue #4307).
+func TestJobLock_StopWaitsForInFlightRenewal(t *testing.T) {
+	db := dbtest.New(t)
+	const job = "test_lock_stop_waits"
+	defer asInstance("A")()
+	prev := jobLockRenewInterval
+	jobLockRenewInterval = 5 * time.Millisecond
+	defer func() { jobLockRenewInterval = prev }()
+
+	now := Now()
+	require.NoError(t, db.Create(&models.JobExecution{
+		JobName: job, LastRunAt: now, LockedAt: &now, LockedBy: "A",
+	}).Error)
+
+	entered := make(chan struct{})
+	release := make(chan struct{})
+	var once sync.Once
+	require.NoError(t, db.Callback().Update().Before("gorm:update").Register("test:block_renewal", func(*gorm.DB) {
+		once.Do(func() {
+			close(entered)
+			<-release
+		})
+	}))
+
+	exited := startJobLockRenewal(db, job)
+	<-entered
+
+	stopped := make(chan struct{})
+	go func() {
+		stopJobLockRenewal(job)
+		close(stopped)
+	}()
+	select {
+	case <-stopped:
+		t.Error("stop returned while a renewal was still in flight")
+	case <-time.After(100 * time.Millisecond):
+	}
+
+	close(release)
+	<-stopped
+	select {
+	case <-exited:
+	default:
+		t.Error("stop returned before the renewal goroutine exited")
+		<-exited
+	}
+}
+
+// Starting a renewer for a job that already has one stops the old one first.
+func TestJobLock_RestartStopsPreviousRenewer(t *testing.T) {
+	db := dbtest.New(t)
+	const job = "test_lock_restart"
+	first := startJobLockRenewal(db, job)
+	second := startJobLockRenewal(db, job)
+	defer stopJobLockRenewal(job)
+
+	select {
+	case <-first:
+	default:
+		t.Fatal("the previous renewer is still running")
+	}
+	select {
+	case <-second:
+		t.Fatal("the new renewer stopped")
+	default:
 	}
 }

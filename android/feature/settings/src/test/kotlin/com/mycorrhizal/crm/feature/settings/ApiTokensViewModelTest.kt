@@ -13,6 +13,7 @@ import io.mockk.slot
 import java.io.IOException
 import java.net.ConnectException
 import java.net.UnknownHostException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
@@ -450,5 +451,151 @@ class ApiTokensViewModelTest {
 
             assertEquals(1, vm.uiState.value.tokens.size)
             assertFalse(vm.uiState.value.isLoading)
+        }
+
+    // --- Issue #4194: concurrent actions and superseded list loads.
+
+    private fun created(id: Int, secret: String = "s3cret") =
+        ApiTokenCreateResponse(id = id, name = "New", scope = "full", token = secret)
+
+    /** Holds the first list answer ([first]) until completed; later calls get [later]. */
+    private fun gateFirstList(vararg later: ApiToken): CompletableDeferred<List<ApiToken>> {
+        val first = CompletableDeferred<List<ApiToken>>()
+        var calls = 0
+        coEvery { repository.list() } coAnswers {
+            Result.success(if (calls++ == 0) first.await() else later.toList())
+        }
+        return first
+    }
+
+    @Test
+    fun `create during an in-flight load keeps the created token after the old list arrives`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val old = gateFirstList(token(9))
+            coEvery { repository.create(any()) } returns Result.success(created(9))
+            val vm = ApiTokensViewModel(repository)
+            advanceUntilIdle()
+
+            vm.create("New", scope = "full")
+            advanceUntilIdle()
+            old.complete(emptyList())
+            advanceUntilIdle()
+
+            val state = vm.uiState.value
+            assertEquals(listOf(9), state.tokens.map { it.id })
+            assertEquals("s3cret", state.revealedToken?.token)
+            assertFalse(state.isLoading)
+        }
+
+    @Test
+    fun `a rotate during an in-flight load keeps the secret and the new list`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val old = gateFirstList(token(8))
+            coEvery { repository.rotate(1) } returns Result.success(created(8, "rotated"))
+            val vm = ApiTokensViewModel(repository)
+            advanceUntilIdle()
+
+            vm.rotate(token(1))
+            advanceUntilIdle()
+            old.complete(listOf(token(1)))
+            advanceUntilIdle()
+
+            val state = vm.uiState.value
+            assertEquals(listOf(8), state.tokens.map { it.id })
+            assertEquals("rotated", state.revealedToken?.token)
+        }
+
+    @Test
+    fun `a revoke during an in-flight load is not undone by the old list`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val revoked = token(1, revokedAt = "2026-01-02T00:00:00Z")
+            val old = gateFirstList(revoked)
+            coEvery { repository.revoke(1) } returns Result.success(Unit)
+            val vm = ApiTokensViewModel(repository)
+            advanceUntilIdle()
+
+            vm.revoke(token(1))
+            advanceUntilIdle()
+            old.complete(listOf(token(1)))
+            advanceUntilIdle()
+
+            assertEquals(listOf(revoked), vm.uiState.value.tokens)
+        }
+
+    @Test
+    fun `a revoke-all during an in-flight load is not undone by the old list`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val revoked = token(1, revokedAt = "2026-01-02T00:00:00Z")
+            val old = gateFirstList(revoked)
+            coEvery { repository.revokeAll() } returns
+                Result.success(RevokeAllApiTokensResponse(revoked = 1))
+            val vm = ApiTokensViewModel(repository)
+            advanceUntilIdle()
+
+            vm.revokeAll()
+            advanceUntilIdle()
+            old.complete(listOf(token(1)))
+            advanceUntilIdle()
+
+            assertEquals(listOf(revoked), vm.uiState.value.tokens)
+        }
+
+    @Test
+    fun `a failed superseded load is ignored`() = runTest(mainDispatcherRule.testDispatcher) {
+        val old = CompletableDeferred<Result<List<ApiToken>>>()
+        coEvery { repository.list() } coAnswers { old.await() } andThen
+            Result.success(listOf(token(9)))
+        coEvery { repository.create(any()) } returns Result.success(created(9))
+        val vm = ApiTokensViewModel(repository)
+        advanceUntilIdle()
+
+        vm.create("New", scope = "full")
+        advanceUntilIdle()
+        old.complete(Result.failure(ApiError.Server(500, "boom")))
+        advanceUntilIdle()
+
+        assertNull(vm.uiState.value.error)
+        assertNull(vm.uiState.value.loadError)
+    }
+
+    @Test
+    fun `a second rotate or a create while a rotation is in flight is ignored`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val answer = CompletableDeferred<Result<ApiTokenCreateResponse>>()
+            coEvery { repository.list() } returns Result.success(listOf(token(1), token(2)))
+            coEvery { repository.rotate(1) } coAnswers { answer.await() }
+            coEvery { repository.rotate(2) } returns Result.success(created(3, "second"))
+            coEvery { repository.create(any()) } returns Result.success(created(4, "third"))
+            val vm = ApiTokensViewModel(repository)
+            advanceUntilIdle()
+
+            vm.rotate(token(1))
+            vm.rotate(token(2))
+            vm.create("New", scope = "full")
+            advanceUntilIdle()
+            answer.complete(Result.success(created(5, "first")))
+            advanceUntilIdle()
+
+            coVerify(exactly = 0) { repository.rotate(2) }
+            coVerify(exactly = 0) { repository.create(any()) }
+            assertEquals("first", vm.uiState.value.revealedToken?.token)
+        }
+
+    @Test
+    fun `a rotate while a create is in flight is ignored`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            coEvery { repository.list() } returns Result.success(listOf(token(1)))
+            coEvery { repository.create(any()) } coAnswers { awaitCancellation() }
+            coEvery { repository.rotate(1) } returns Result.success(created(3))
+            val vm = ApiTokensViewModel(repository)
+            advanceUntilIdle()
+
+            vm.create("New", scope = "full")
+            vm.create("Again", scope = "full")
+            vm.rotate(token(1))
+            advanceUntilIdle()
+
+            coVerify(exactly = 1) { repository.create(any()) }
+            coVerify(exactly = 0) { repository.rotate(1) }
         }
 }

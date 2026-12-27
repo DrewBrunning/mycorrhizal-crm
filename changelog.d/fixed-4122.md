@@ -1,0 +1,1 @@
+- **Calendar, contact-sync and webhook save errors stay visible in their dialogs** ([#4122](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4122)): a failed save now explains what went wrong inside the open dialog instead of on the page behind it.

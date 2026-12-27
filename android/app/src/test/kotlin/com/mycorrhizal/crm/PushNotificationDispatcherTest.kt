@@ -11,6 +11,8 @@ import com.mycorrhizal.crm.feature.tracking.NotificationBuilder
 import com.mycorrhizal.crm.feature.tracking.PushMessage
 import com.mycorrhizal.crm.feature.tracking.PushNotificationDispatcher
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -122,5 +124,58 @@ class PushNotificationDispatcherTest {
         )
 
         assertTrue(shadow.allNotifications.isEmpty())
+    }
+
+    @Test
+    fun `two notifications keep their own deep links`() {
+        dispatchReminder(1, "mycorrhizal://contacts/1")
+        dispatchReminder(2, "mycorrhizal://contacts/2")
+
+        assertEquals("mycorrhizal://contacts/1", deepLinkOf(reminderId = 1))
+        assertEquals("mycorrhizal://contacts/2", deepLinkOf(reminderId = 2))
+    }
+
+    @Test
+    fun `a notification without a link does not pick up a later one's link`() {
+        val birthday = NotificationBuilder.birthday(context, "Birthday", "Jane")
+
+        dispatchReminder(2, "mycorrhizal://contacts/2")
+
+        assertNotNull(birthday.contentIntent)
+        assertNull(
+            Shadows.shadowOf(birthday.contentIntent).savedIntent
+                .getStringExtra(NotificationBuilder.EXTRA_DEEP_LINK)
+        )
+    }
+
+    @Test
+    fun `a blank link shares the no-link intent`() {
+        val none = NotificationBuilder.reminder(context, "Reminder", "a")
+        val blank = NotificationBuilder.reminder(context, "Reminder", "b", deepLink = " ")
+
+        assertEquals(none.contentIntent, blank.contentIntent)
+    }
+
+    private fun dispatchReminder(reminderId: Int, deepLink: String) {
+        PushNotificationDispatcher().dispatch(
+            context,
+            PushMessage(
+                title = "Reminder",
+                body = "Call",
+                channel = MycorrhizalNotificationChannels.REMINDERS,
+                idempotenceKey = "$reminderId:$DUE_AT",
+                deepLink = deepLink
+            )
+        )
+    }
+
+    private fun deepLinkOf(reminderId: Int): String? {
+        val id = AlertNotificationIds.forReminder(reminderId, DUE_AT)
+        return Shadows.shadowOf(shadow.getNotification(id).contentIntent).savedIntent
+            .getStringExtra(NotificationBuilder.EXTRA_DEEP_LINK)
+    }
+
+    private companion object {
+        const val DUE_AT = "2026-08-18T06:00:00Z"
     }
 }

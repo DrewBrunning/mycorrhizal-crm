@@ -5,6 +5,14 @@ plugins {
 
 android {
     namespace = "com.mycorrhizal.crm.testing"
+
+    // Issue #4189: MockApiServer serves the spec-generated contract fixtures
+    // from their one canonical directory, as :core:network's tests do.
+    sourceSets {
+        getByName("main") {
+            resources.directories += "../../../testdata/contract-fixtures"
+        }
+    }
 }
 
 // Issue #214: this module's *main* source set (not `test`) holds shared test
@@ -21,6 +29,8 @@ dependencies {
     // Issue #1483: AssumeOrFailInCi uses JUnit's Assume and reads the instrumentation arguments.
     implementation(libs.junit)
     implementation(libs.androidx.test.runner)
+    // Issue #4189: MockApiServer. This module is only ever a test dependency.
+    implementation(libs.mockwebserver)
     // `createComposeRule()` needs the ComponentActivity from the test manifest,
     // and this module's own `test` source set now exercises the sweep helper
     // with real clickable/toggleable composables.
@@ -28,4 +38,5 @@ dependencies {
     testImplementation(platform(libs.androidx.compose.bom))
     testImplementation(libs.androidx.compose.foundation)
     testImplementation(libs.androidx.compose.material3)
+    testImplementation(project(":core:network"))
 }

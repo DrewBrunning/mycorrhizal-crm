@@ -1418,6 +1418,15 @@ jobs:
         working-directory: frontend
         run: npm run test:browser
 
+      # Issue #4138: browser smoke for the mock-API dev mode. Needs no Go
+      # backend and reuses the Chromium installed above; it runs inside this
+      # existing job rather than as a new required check.
+      - name: Mock API E2E smoke
+        working-directory: frontend
+        run: yarn test:e2e:mock
+        env:
+          CI: true
+
       # #3055: the internal theme gallery (its own Vite build, no backend) scanned
       # with axe for every assets/themes/*.json x light|dark, plus its query-override
       # specs. One page x all themes, so it rides on the chromium installed above

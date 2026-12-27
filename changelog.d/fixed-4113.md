@@ -1,0 +1,1 @@
+- **Web address coordinate lookups no longer overwrite your edits** ([#4113](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4113)): a lookup now fills in only the row that asked for it and keeps changes made while it was running.

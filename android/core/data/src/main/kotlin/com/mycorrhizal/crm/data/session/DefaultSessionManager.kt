@@ -237,6 +237,19 @@ class DefaultSessionManager(
         }
     }
 
+    override suspend fun setSessionIfCurrent(
+        expectedGeneration: Long,
+        expectedBearer: String,
+        serverUrl: String,
+        state: SessionState
+    ): Boolean = withContext(NonCancellable) {
+        transition {
+            val current = sessionEpoch.get() == expectedGeneration && cachedToken == expectedBearer
+            if (current) installSession(serverUrl, expectedBearer, state)
+            current
+        }
+    }
+
     /** Caller holds the transition. */
     private suspend fun installSession(serverUrl: String, token: String, state: SessionState) {
         // A full session implies an active profile; if the Auth screen somehow

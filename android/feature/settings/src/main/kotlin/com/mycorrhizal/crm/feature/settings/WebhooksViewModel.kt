@@ -12,7 +12,6 @@ import com.mycorrhizal.crm.network.mayHaveBeenApplied
 import com.mycorrhizal.crm.network.toApiError
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -34,8 +33,10 @@ data class WebhooksUiState(
     val testingIds: Set<Int> = emptySet(),
     /** Ids whose delivery history is expanded. */
     val expandedIds: Set<Int> = emptySet(),
-    /** Loaded delivery history per webhook id. */
+    /** Deliveries to show per webhook id: test results and/or the fetched history. */
     val deliveries: Map<Int, List<WebhookDelivery>> = emptyMap(),
+    /** Ids whose history was fetched; a test result alone does not count. */
+    val deliveriesLoadedIds: Set<Int> = emptySet(),
     /** The just-created webhook whose secret is on screen (one-shot dialog). */
     val createdWebhook: WebhookCreateResponse? = null,
     /** A transient action error (test/delete/save/load), shown and then cleared. */
@@ -57,26 +58,33 @@ class WebhooksViewModel @Inject constructor(private val repository: WebhookRepos
     private val _uiState = MutableStateFlow(WebhooksUiState())
     val uiState: StateFlow<WebhooksUiState> = _uiState.asStateFlow()
 
-    private var loadJob: Job? = null
+    /** A newer list request (or a mutation's follow-up) supersedes an older one. */
+    private var loadToken = 0L
+
+    /** Ids whose history request is in flight. */
+    private val historyRequests = mutableSetOf<Int>()
 
     init {
         load()
     }
 
     fun load() {
-        if (_uiState.value.isLoading) return
         _uiState.update { it.copy(error = null, deliveryFailure = null, message = null) }
         fetch()
     }
 
+    /** Reads the list, keeping any action error or message already on screen. */
     private fun fetch() {
-        loadJob = viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, loadError = null) }
+        val token = ++loadToken
+        _uiState.update { it.copy(isLoading = true, loadError = null) }
+        viewModelScope.launch {
             repository.list()
                 .onSuccess { list ->
+                    if (token != loadToken) return@onSuccess
                     _uiState.update { it.copy(isLoading = false, webhooks = list) }
                 }
                 .onFailure { e ->
+                    if (token != loadToken) return@onFailure
                     val error = e.toApiError()
                     _uiState.update { it.copy(isLoading = false, error = error, loadError = error) }
                 }
@@ -104,6 +112,7 @@ class WebhooksViewModel @Inject constructor(private val repository: WebhookRepos
                                 createdWebhook = created
                             )
                         }
+                        fetch()
                     }
                     .onFailure { e ->
                         val error = e.toApiError()
@@ -127,6 +136,7 @@ class WebhooksViewModel @Inject constructor(private val repository: WebhookRepos
                                 }
                             )
                         }
+                        fetch()
                     }
                     .onFailure { e ->
                         _uiState.update { it.copy(isSaving = false, error = e.toApiError()) }
@@ -137,8 +147,6 @@ class WebhooksViewModel @Inject constructor(private val repository: WebhookRepos
 
     /** Re-reads the list so a webhook nobody has the secret of can be deleted. */
     private fun warnAndReload() {
-        // A load already running may predate the create.
-        loadJob?.cancel()
         _uiState.update { it.copy(createUnconfirmed = true) }
         // Not load(), which would drop the error just reported.
         fetch()
@@ -157,9 +165,11 @@ class WebhooksViewModel @Inject constructor(private val repository: WebhookRepos
                         it.copy(
                             webhooks = it.webhooks.filterNot { w -> w.id == webhook.id },
                             deliveries = it.deliveries - webhook.id,
+                            deliveriesLoadedIds = it.deliveriesLoadedIds - webhook.id,
                             expandedIds = it.expandedIds - webhook.id
                         )
                     }
+                    fetch()
                 }
                 .onFailure { e ->
                     _uiState.update { it.copy(error = e.toApiError()) }
@@ -183,11 +193,7 @@ class WebhooksViewModel @Inject constructor(private val repository: WebhookRepos
                     _uiState.update {
                         it.copy(
                             testingIds = it.testingIds - webhook.id,
-                            deliveries = it.deliveries + (
-                                webhook.id to listOf(
-                                    delivery
-                                ) + it.deliveries[webhook.id].orEmpty()
-                                ),
+                            deliveries = it.deliveries.merge(webhook.id, listOf(delivery)),
                             expandedIds = it.expandedIds + webhook.id,
                             message = if (success) delivery.statusCode?.toString() else null,
                             error = null,
@@ -198,6 +204,7 @@ class WebhooksViewModel @Inject constructor(private val repository: WebhookRepos
                             }
                         )
                     }
+                    loadHistory(webhook.id)
                 }
                 .onFailure { e ->
                     _uiState.update {
@@ -222,22 +229,29 @@ class WebhooksViewModel @Inject constructor(private val repository: WebhookRepos
                 }
             )
         }
-        if (!expanded && !_uiState.value.deliveries.containsKey(webhookId)) {
-            viewModelScope.launch {
-                repository.deliveries(webhookId)
-                    .onSuccess { list ->
-                        _uiState.update {
-                            it.copy(
-                                deliveries = it.deliveries + (webhookId to list)
-                            )
-                        }
+        if (!expanded) loadHistory(webhookId)
+    }
+
+    /** Fetches the delivery history once; a failed request is retried on the next call. */
+    private fun loadHistory(webhookId: Int) {
+        if (webhookId in _uiState.value.deliveriesLoadedIds) return
+        if (!historyRequests.add(webhookId)) return
+        viewModelScope.launch {
+            repository.deliveries(webhookId)
+                .onSuccess { list ->
+                    _uiState.update {
+                        it.copy(
+                            deliveries = it.deliveries.merge(webhookId, list),
+                            deliveriesLoadedIds = it.deliveriesLoadedIds + webhookId
+                        )
                     }
-                    .onFailure { e ->
-                        // Delivery history is a secondary surface — a failed load
-                        // shows the row's own inline error, not the whole screen's.
-                        _uiState.update { it.copy(error = e.toApiError()) }
-                    }
-            }
+                }
+                .onFailure { e ->
+                    // Delivery history is a secondary surface — a failed load
+                    // shows the row's own inline error, not the whole screen's.
+                    _uiState.update { it.copy(error = e.toApiError()) }
+                }
+            historyRequests.remove(webhookId)
         }
     }
 
@@ -249,6 +263,16 @@ class WebhooksViewModel @Inject constructor(private val repository: WebhookRepos
         _uiState.update { it.copy(error = null, deliveryFailure = null, message = null) }
     }
 }
+
+/** Adds [more] to a webhook's deliveries, each id once, newest first (ids only grow). */
+private fun Map<Int, List<WebhookDelivery>>.merge(
+    webhookId: Int,
+    more: List<WebhookDelivery>
+): Map<Int, List<WebhookDelivery>> = this + (
+    webhookId to (get(webhookId).orEmpty() + more)
+        .distinctBy { it.id }
+        .sortedByDescending { it.id }
+    )
 
 private fun WebhookCreateResponse.toWebhook(): Webhook = Webhook(
     id = id,

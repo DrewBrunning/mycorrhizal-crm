@@ -16,6 +16,7 @@ import com.mycorrhizal.crm.model.util.ActivityDateRange
 import com.mycorrhizal.crm.model.util.DateFieldValue
 import com.mycorrhizal.crm.network.ApiError
 import com.mycorrhizal.crm.network.foldApiError
+import com.mycorrhizal.crm.network.toApiError
 import com.mycorrhizal.crm.ui.R
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -61,6 +62,11 @@ data class ActivityFormState(
     val images: List<ActivityImage> = emptyList(),
     /** Picked in create mode; uploaded after the activity exists. */
     val pendingImages: List<PendingActivityImage> = emptyList(),
+    /**
+     * Create mode: the activity exists but not all of its photos uploaded. While set,
+     * [pendingImages] is what is left, save() only uploads them, and the other fields are locked.
+     */
+    val createdId: Int? = null,
     val imagesLoading: Boolean = false,
     val imagesBusy: Boolean = false,
     /** #2369: the image whose last sensitivity change failed; its viewer shows the error. */
@@ -370,7 +376,7 @@ class ActivityFormViewModel @Inject constructor(
             var failed: ApiError? = null
             for (image in picked) {
                 activityRepository.uploadImage(id, image.fileName, image.mimeType, image.bytes)
-                    .onFailure { failed = it as? ApiError }
+                    .onFailure { failed = it.toApiError() }
             }
             _uiState.update { it.copy(imagesBusy = false, error = failed) }
             loadImages()
@@ -426,6 +432,13 @@ class ActivityFormViewModel @Inject constructor(
         val state = _uiState.value
         if (state.isSaving) return
 
+        // A retry after a partial save: the activity exists, so only its photos are left.
+        state.createdId?.let { id ->
+            _uiState.update { it.copy(isSaving = true, errorRes = null, error = null) }
+            viewModelScope.launch { uploadPendingImages(id) }
+            return
+        }
+
         // Issue #2006: a reversed range is already flagged on the end field; don't also toast.
         if (state.endBeforeStart) return
 
@@ -443,27 +456,16 @@ class ActivityFormViewModel @Inject constructor(
             } else {
                 activityRepository.create(input)
             }
+            var createdId: Int? = null
             result.foldApiError(
                 onSuccess = { saved ->
-                    val pending = _uiState.value.pendingImages
-                    if (state.activityId == null && pending.isNotEmpty()) {
-                        viewModelScope.launch {
-                            for (image in pending) {
-                                activityRepository.uploadImage(
-                                    saved.id,
-                                    image.fileName,
-                                    image.mimeType,
-                                    image.bytes
-                                )
-                            }
-                        }
+                    if (state.activityId == null && _uiState.value.pendingImages.isNotEmpty()) {
+                        createdId = saved.id
+                        _uiState.update { it.copy(createdId = saved.id) }
+                    } else {
+                        _uiState.update { it.copy(isSaving = false) }
+                        _events.value = ActivityFormEvent.Saved
                     }
-                    _uiState.update {
-                        it.copy(
-                            isSaving = false
-                        )
-                    }
-                    _events.value = ActivityFormEvent.Saved
                 },
                 onError = { error ->
                     _uiState.update {
@@ -478,7 +480,35 @@ class ActivityFormViewModel @Inject constructor(
                     }
                 }
             )
+            createdId?.let { uploadPendingImages(it) }
         }
+    }
+
+    /**
+     * Upload the queued photos of the just-created activity one after the other, dropping each as it
+     * succeeds. Saved is emitted only once none is left; a failed one stays queued for a retry.
+     */
+    private suspend fun uploadPendingImages(id: Int) {
+        val failed = mutableListOf<PendingActivityImage>()
+        var error: ApiError? = null
+        while (true) {
+            // Re-read each time: photos can be added while an upload is in flight.
+            val image = _uiState.value.pendingImages
+                .firstOrNull { pending -> failed.none { it === pending } } ?: break
+            activityRepository.uploadImage(id, image.fileName, image.mimeType, image.bytes).fold(
+                onSuccess = {
+                    _uiState.update { state ->
+                        state.copy(pendingImages = state.pendingImages.filterNot { it === image })
+                    }
+                },
+                onFailure = {
+                    failed += image
+                    error = it.toApiError()
+                }
+            )
+        }
+        _uiState.update { it.copy(isSaving = false, error = error) }
+        if (failed.isEmpty()) _events.value = ActivityFormEvent.Saved
     }
 
     fun onSaveShown() {

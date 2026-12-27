@@ -495,6 +495,30 @@ time-based rule.
   [`release-gates.md`](release-gates.html#the-android-decision-issue-527) — issue
   #994.
 
+### Android instrumented tests against a mock server
+
+- **`MockEndpointE2eTest`** (issue #4189, `android/app/src/androidTest/.../e2e/`)
+  drives the real app against `MockApiServer`, not the Go backend, so it needs an
+  emulator or device but **no Docker**: sign in and open a contact, a failing
+  contact list and its Retry, and a `401` back to sign-in. It does not extend
+  `E2eBaseTest` and does not replace the real-backend suite. Run it alone with:
+
+  ```bash
+  cd android
+  ./gradlew :app:connectedObtainiumDebugAndroidTest \
+    -Pandroid.testInstrumentationRunnerArguments.class=com.mycorrhizal.crm.e2e.MockEndpointE2eTest
+  ```
+
+  The full instrumented suite (`android-e2e`) includes it.
+- **`MockApiServer`** (`android/core/testing`) is read-only. Reads come from the
+  spec-generated `testdata/contract-fixtures/` (no second copy); only
+  `POST /login`, `POST /logout` and `GET /users/me` are hand-written, and any
+  other method or path answers `501` with the error envelope. `override` swaps
+  one answer for a status and body or a dropped connection, and `requests` lists
+  what arrived. Writes are not simulated: a journey that needs them belongs to the
+  real-backend suite. `MockApiServerTest` covers it on the JVM
+  (`./gradlew :core:testing:testDebugUnitTest`).
+
 ### On-demand accessibility scan (ATF probe)
 
 `android/app/src/androidTest/.../e2e/AccessibilitySweepTest.kt` runs Google's
