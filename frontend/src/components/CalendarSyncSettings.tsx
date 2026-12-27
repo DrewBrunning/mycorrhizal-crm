@@ -79,6 +79,7 @@ export default function CalendarSyncSettings() {
   const [editingUsername, setEditingUsername] = useState('');
   const [form, setForm] = useState<CalendarFormState>(emptyForm());
   const [saving, setSaving] = useState(false);
+  const [dialogError, setDialogError] = useState('');
 
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [calendarToDelete, setCalendarToDelete] = useState<CalendarSubscription | null>(null);
@@ -108,6 +109,7 @@ export default function CalendarSyncSettings() {
     setEditingHasPassword(false);
     setEditingUsername('');
     setForm(emptyForm());
+    setDialogError('');
     setDialogOpen(true);
   };
 
@@ -124,7 +126,13 @@ export default function CalendarSyncSettings() {
       past_days: String(cal.past_days),
       future_days: String(cal.future_days),
     });
+    setDialogError('');
     setDialogOpen(true);
+  };
+
+  const closeDialog = () => {
+    setDialogError('');
+    setDialogOpen(false);
   };
 
   const parseDays = (value: string, fallback: number) => {
@@ -135,6 +143,7 @@ export default function CalendarSyncSettings() {
   const handleSave = async () => {
     setSaving(true);
     setError('');
+    setDialogError('');
     setSuccess('');
     const input = {
       name: form.name.trim(),
@@ -158,16 +167,16 @@ export default function CalendarSyncSettings() {
       if (editingId !== null) {
         const updated = await updateCalendarSubscription(editingId, input);
         setCalendars((prev) => prev.map((c) => (c.id === editingId ? updated : c)));
-        setDialogOpen(false);
+        closeDialog();
       } else {
         const created = await createCalendarSubscription(input);
         setCalendars((prev) => [...prev, created]);
-        setDialogOpen(false);
+        closeDialog();
         // Trigger the first sync right away so the user gets feedback.
         await handleSync(created);
       }
     } catch (err) {
-      setError(getErrorMessageOr(err, t('settings.calendarSync.saveError')));
+      setDialogError(getErrorMessageOr(err, t('settings.calendarSync.saveError')));
     } finally {
       setSaving(false);
     }
@@ -468,7 +477,7 @@ export default function CalendarSyncSettings() {
         </CardContent>
       </Card>
 
-      <Dialog open={dialogOpen} onClose={() => setDialogOpen(false)} maxWidth="sm" fullWidth>
+      <Dialog open={dialogOpen} onClose={closeDialog} maxWidth="sm" fullWidth>
         <DialogTitle>
           {editingId !== null
             ? t('settings.calendarSync.editTitle')
@@ -476,6 +485,11 @@ export default function CalendarSyncSettings() {
         </DialogTitle>
         <DialogContent>
           <Stack spacing={2} sx={{ mt: 1 }}>
+            {dialogError && (
+              <Alert severity="error" sx={{ py: 0 }}>
+                {dialogError}
+              </Alert>
+            )}
             <Alert severity="info" role="status" sx={{ py: 0.5 }}>
               {t('settings.calendarSync.dialogInfo')}
             </Alert>
@@ -565,7 +579,7 @@ export default function CalendarSyncSettings() {
           </Stack>
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setDialogOpen(false)}>{t('common.cancel')}</Button>
+          <Button onClick={closeDialog}>{t('common.cancel')}</Button>
           <Button
             variant="contained"
             onClick={() => void handleSave()}

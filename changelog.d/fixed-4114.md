@@ -1,0 +1,1 @@
+- **Web merging no longer keeps a stale contact preview** ([#4114](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4114)): swapping or changing the target disables Merge until the new preview loads, and clears old conflict choices.

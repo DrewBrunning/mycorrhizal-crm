@@ -48,6 +48,7 @@ import com.mycorrhizal.crm.domain.repository.SessionState
 import com.mycorrhizal.crm.domain.repository.TrackingSettingsRepository
 import com.mycorrhizal.crm.model.network.ServerHealth
 import com.mycorrhizal.crm.model.network.TwoFactorStatusResponse
+import com.mycorrhizal.crm.model.network.UserProfile
 import com.mycorrhizal.crm.network.ApiError
 import com.mycorrhizal.crm.testing.a11y.assertAccessibleSemantics
 import com.mycorrhizal.crm.ui.theme.GeneratedThemes
@@ -1357,8 +1358,10 @@ class SettingsScreenTest {
     // Mounts the real screens (Scaffold + TopAppBar included) via a mocked-repository
     // SettingsViewModel -- the same construction SettingsViewModelTest uses.
 
-    private fun makeViewModel(): SettingsViewModel {
+    private fun makeViewModel(hasPassword: Boolean? = true): SettingsViewModel {
         val authRepository = mockk<AuthRepository>()
+        coEvery { authRepository.fetchCurrentUser() } returns
+            Result.success(UserProfile(id = 7, hasPassword = hasPassword))
         val trackingSettings = mockk<TrackingSettingsRepository>()
         val appSettings = mockk<AppSettingsRepository>()
         val permissionChecker = mockk<com.mycorrhizal.crm.feature.tracking.PermissionChecker>()
@@ -1429,6 +1432,44 @@ class SettingsScreenTest {
             },
             appContext
         )
+    }
+
+    private fun showAccountScreen(hasPassword: Boolean?) {
+        val viewModel = makeViewModel(hasPassword)
+        val davPassword = FakeDavPasswordServer().viewModel()
+        val selfContact = FakeSelfContactServer(null).viewModel()
+        composeTestRule.setContent {
+            MycorrhizalTheme {
+                AccountSettingsScreen(
+                    onBack = {},
+                    viewModel = viewModel,
+                    davPasswordViewModel = davPassword,
+                    selfContactViewModel = selfContact
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+    }
+
+    // Issue #4239: an OIDC-provisioned account has no local password to change.
+    @Test
+    fun `an account without a password has no password row`() {
+        showAccountScreen(hasPassword = false)
+        composeTestRule.onNodeWithText("Change password").assertDoesNotExist()
+        composeTestRule.onNodeWithText("Two-factor authentication").performScrollTo()
+            .assertIsDisplayed()
+    }
+
+    @Test
+    fun `an account with a password has the password row`() {
+        showAccountScreen(hasPassword = true)
+        composeTestRule.onNodeWithText("Change password").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun `a server that does not report has_password keeps the password row`() {
+        showAccountScreen(hasPassword = null)
+        composeTestRule.onNodeWithText("Change password").performScrollTo().assertIsDisplayed()
     }
 
     private fun setScreen(darkTheme: Boolean, screen: @Composable (SettingsViewModel) -> Unit) {
