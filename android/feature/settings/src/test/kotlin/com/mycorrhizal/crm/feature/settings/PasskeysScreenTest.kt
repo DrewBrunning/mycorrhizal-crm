@@ -152,7 +152,7 @@ class PasskeysScreenTest {
     @Test
     fun `the first passkey needs no proof field`() {
         setContent(ready(passkeys = emptyList()) { copy(adding = true) })
-        composeTestRule.onNodeWithText("Verification code").assertDoesNotExist()
+        composeTestRule.onNodeWithText("Verification or recovery code").assertDoesNotExist()
         composeTestRule.onNodeWithText(
             "Verify with an existing passkey instead"
         ).assertDoesNotExist()
@@ -167,7 +167,9 @@ class PasskeysScreenTest {
         )
         composeTestRule.onNodeWithText("Continue").assertIsNotEnabled()
         composeTestRule.onNodeWithText("Passkey name (optional)").performTextInput("Laptop")
-        composeTestRule.onNodeWithText("Verification code").performTextInput("ABCDE-12345")
+        composeTestRule.onNodeWithText(
+            "Verification or recovery code"
+        ).performTextInput("ABCDE-12345")
         composeTestRule.onNodeWithText("Continue").assertIsEnabled().performClick()
         assertEquals("Laptop" to "ABCDE-12345", submitted)
     }
@@ -175,7 +177,7 @@ class PasskeysScreenTest {
     @Test
     fun `a TOTP-only account is asked for a proof but offered no passkey route`() {
         setContent(ready(passkeys = emptyList()) { copy(adding = true, totpEnabled = true) })
-        composeTestRule.onNodeWithText("Verification code").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Verification or recovery code").assertIsDisplayed()
         composeTestRule.onNodeWithText(
             "Verify with an existing passkey instead"
         ).assertDoesNotExist()
@@ -206,7 +208,7 @@ class PasskeysScreenTest {
             onRequestRemove = { removed = it },
             onRemoveWithCode = { code = it }
         )
-        composeTestRule.onNodeWithText("Verification code").performTextInput("123456")
+        composeTestRule.onNodeWithText("Verification or recovery code").performTextInput("123456")
         // Title and confirm button share the text; the confirm button is the last one.
         composeTestRule.onAllNodes(hasText("Remove passkey")).onLast().performClick()
         assertEquals("123456", code)
@@ -235,7 +237,7 @@ class PasskeysScreenTest {
     @Test
     fun `the sole passkey has no another-passkey option`() {
         setContent(ready(listOf(phone)) { copy(removing = phone) })
-        composeTestRule.onNodeWithText("Verification code").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Verification or recovery code").assertIsDisplayed()
         composeTestRule.onNodeWithText("Verify with another passkey instead").assertDoesNotExist()
     }
 

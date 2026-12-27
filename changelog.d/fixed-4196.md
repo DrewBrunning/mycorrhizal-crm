@@ -1,0 +1,1 @@
+- **Android Link types no longer mixes changes** ([#4196](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4196)): a type cannot be deleted while the list is being reordered, or changed while the list is reloading or showing saved data.

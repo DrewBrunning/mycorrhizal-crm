@@ -9,6 +9,7 @@ import { ApiError } from './api/client';
 import { DateFormatProvider } from './DateFormatProvider';
 import NetworkPage from './NetworkPage';
 import type { GraphData, GraphNode } from './types/graph';
+import { computeFilteredGraphData } from './utils/networkGraphData';
 
 // NetworkGraph renders to a canvas via react-force-graph-2d, which is out of
 // scope here (triaged as low-value) and not meaningfully testable under
@@ -17,28 +18,47 @@ import type { GraphData, GraphNode } from './types/graph';
 // touching canvas rendering.
 vi.mock('./components/NetworkGraph', () => ({
   default: (props: {
+    data: GraphData;
     onNodeClick: (node: GraphNode) => void;
     onActivityClick?: (node: GraphNode) => void;
     selectedCircle?: string;
-  }) => (
-    <div data-testid="network-graph-stub">
-      <div data-testid="selected-circle">{props.selectedCircle ?? ''}</div>
-      <button
-        type="button"
-        onClick={() => props.onNodeClick({ id: 'c-1', type: 'contact', label: 'Alice' })}
-      >
-        trigger-node-click
-      </button>
-      <button
-        type="button"
-        onClick={() =>
-          props.onActivityClick?.({ id: 'a-7', type: 'activity', label: 'Coffee Chat' })
-        }
-      >
-        trigger-activity-click
-      </button>
-    </div>
-  ),
+    showRelationships: boolean;
+    showActivities: boolean;
+    showCircles: boolean;
+    centeredNodeId?: string;
+    circleNamesByUid?: Map<string, string[]>;
+  }) => {
+    const filtered = computeFilteredGraphData(props.data, {
+      selectedCircle: props.selectedCircle,
+      showRelationships: props.showRelationships,
+      showActivities: props.showActivities,
+      showCircles: props.showCircles,
+      centeredNodeId: props.centeredNodeId,
+      circleNamesByUid: props.circleNamesByUid,
+    });
+    return (
+      <div data-testid="network-graph-stub">
+        <div data-testid="selected-circle">{props.selectedCircle ?? ''}</div>
+        <div data-testid="graph-filtered-node-ids">
+          {filtered.nodes.map((node) => node.id).join(',')}
+        </div>
+        <button
+          type="button"
+          onClick={() => props.onNodeClick({ id: 'c-1', type: 'contact', label: 'Alice' })}
+        >
+          trigger-node-click
+        </button>
+        <button
+          type="button"
+          onClick={() =>
+            props.onActivityClick?.({ id: 'a-7', type: 'activity', label: 'Coffee Chat' })
+          }
+        >
+          trigger-activity-click
+        </button>
+      </div>
+    );
+  },
 }));
 
 const mockUseGraphResult = {
@@ -126,7 +146,9 @@ beforeEach(() => {
   mockUseGraphResult.error = null;
   mockUseGraphResult.data = { ...mockUseGraphResult.data, scoped: undefined, depth: undefined };
   mockUseGraphResult.loading = false;
+  mockUseGraphResult.refetch.mockReset();
   mockUseCirclesResult.loading = false;
+  mockUseCirclesResult.circleNamesByUid = new Map<string, string[]>();
   useGraphCalls.length = 0;
 });
 
@@ -202,6 +224,9 @@ test('handleActivitySave submits the edited fields and closes the dialog', async
   await waitFor(() => {
     expect(screen.queryByDisplayValue('Coffee Chat')).toBeNull();
   });
+  await waitFor(() => {
+    expect(mockUseGraphResult.refetch).toHaveBeenCalledTimes(1);
+  });
 });
 
 test('handleActivitySave does nothing when the title has been cleared', async () => {
@@ -237,6 +262,7 @@ test('handleActivitySave logs on a failed update and leaves the dialog open', as
     expect(consoleError).toHaveBeenCalledWith('Failed to update activity:', expect.any(Error));
   });
   expect(screen.getByDisplayValue('Coffee Chat')).toBeDefined();
+  expect(mockUseGraphResult.refetch).not.toHaveBeenCalled();
   consoleError.mockRestore();
 });
 
@@ -251,6 +277,11 @@ test('a 412 on activity save opens the conflict dialog; Load latest closes the e
 
   fireEvent.click(screen.getByRole('button', { name: 'Save' }));
   const reload = await screen.findByRole('button', { name: 'Load latest version' });
+  // Issue #4148: a 412 means the activity changed elsewhere, so the graph
+  // reloads while the conflict dialog is shown.
+  await waitFor(() => {
+    expect(mockUseGraphResult.refetch).toHaveBeenCalledTimes(1);
+  });
 
   // Keep editing: dialog closes, the edit stays open.
   fireEvent.click(screen.getByRole('button', { name: 'Keep editing' }));
@@ -282,6 +313,9 @@ test('a 412 on activity delete opens the conflict dialog and keeps the edit open
 
   await screen.findByRole('button', { name: 'Load latest version' });
   expect(screen.getByDisplayValue('Coffee Chat')).toBeDefined();
+  await waitFor(() => {
+    expect(mockUseGraphResult.refetch).toHaveBeenCalledTimes(1);
+  });
 });
 
 test('saving an activity keeps its attendees as contact_ids', async () => {
@@ -323,6 +357,7 @@ test('a non-412 failure on activity delete logs and leaves the dialog open', asy
   });
   expect(screen.queryByRole('button', { name: 'Load latest version' })).toBeNull();
   expect(screen.getByDisplayValue('Coffee Chat')).toBeDefined();
+  expect(mockUseGraphResult.refetch).not.toHaveBeenCalled();
   consoleError.mockRestore();
 });
 
@@ -373,6 +408,9 @@ test('deleting the activity confirms, calls deleteActivity, and closes the dialo
   await waitFor(() => {
     expect(screen.queryByDisplayValue('Coffee Chat')).toBeNull();
   });
+  await waitFor(() => {
+    expect(mockUseGraphResult.refetch).toHaveBeenCalledTimes(1);
+  });
   confirmSpy.mockRestore();
 });
 
@@ -384,6 +422,43 @@ test('handleCircleChange updates the selected circle passed down to the graph', 
 
   await waitFor(() => {
     expect(screen.getByTestId('selected-circle').textContent).toBe('Family');
+  });
+});
+
+// Issue #4142: real circle memberships are keyed by contact VCardUID while
+// graph contact nodes carry numeric c-<id> ids, so the page must join through
+// node.uid.
+test('production-shaped circle filter keeps matching contacts and synthesizes the circle node', async () => {
+  mockUseGraphResult.data = {
+    nodes: [
+      { id: 'c-1', type: 'contact', label: 'Alice', uid: 'uid-1' },
+      { id: 'c-2', type: 'contact', label: 'Bob', uid: 'uid-2' },
+      { id: 'c-3', type: 'contact', label: 'Carol', uid: 'uid-3' },
+    ],
+    edges: [],
+  };
+  mockUseCirclesResult.circleNamesByUid = new Map<string, string[]>([
+    ['uid-1', ['Family']],
+    ['uid-2', ['Family']],
+    ['uid-3', ['Work']],
+  ]);
+
+  await renderPage();
+
+  fireEvent.mouseDown(screen.getByLabelText('Filter by Circle'));
+  fireEvent.click(screen.getByRole('option', { name: 'Family' }));
+
+  await waitFor(() => {
+    expect(screen.getByTestId('graph-filtered-node-ids').textContent).toBe('c-1,c-2');
+  });
+  expect(screen.getByRole('button', { name: 'Alice' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Bob' })).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Carol' })).toBeNull();
+
+  fireEvent.click(screen.getByLabelText('Circles'));
+
+  await waitFor(() => {
+    expect(screen.getByTestId('graph-filtered-node-ids').textContent).toContain('circle-Family');
   });
 });
 

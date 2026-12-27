@@ -78,6 +78,7 @@ export default function ContactSyncSettings() {
   const [editingUsername, setEditingUsername] = useState('');
   const [form, setForm] = useState<ContactFormState>(emptyForm());
   const [saving, setSaving] = useState(false);
+  const [dialogError, setDialogError] = useState('');
 
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [toDelete, setToDelete] = useState<ContactSubscription | null>(null);
@@ -106,6 +107,7 @@ export default function ContactSyncSettings() {
     setEditingHasPassword(false);
     setEditingUsername('');
     setForm(emptyForm());
+    setDialogError('');
     setDialogOpen(true);
   };
 
@@ -120,12 +122,19 @@ export default function ContactSyncSettings() {
       password: '',
       sync_enabled: sub.sync_enabled,
     });
+    setDialogError('');
     setDialogOpen(true);
+  };
+
+  const closeDialog = () => {
+    setDialogError('');
+    setDialogOpen(false);
   };
 
   const handleSave = async () => {
     setSaving(true);
     setError('');
+    setDialogError('');
     setSuccess('');
     const input = {
       name: form.name.trim(),
@@ -144,15 +153,15 @@ export default function ContactSyncSettings() {
       if (editingId !== null) {
         const updated = await updateContactSubscription(editingId, input);
         setSubscriptions((prev) => prev.map((s) => (s.id === editingId ? updated : s)));
-        setDialogOpen(false);
+        closeDialog();
       } else {
         const created = await createContactSubscription(input);
         setSubscriptions((prev) => [...prev, created]);
-        setDialogOpen(false);
+        closeDialog();
         await handleSync(created);
       }
     } catch (err) {
-      setError(getErrorMessageOr(err, t('settings.contactSync.saveError')));
+      setDialogError(getErrorMessageOr(err, t('settings.contactSync.saveError')));
     } finally {
       setSaving(false);
     }
@@ -394,7 +403,7 @@ export default function ContactSyncSettings() {
         </CardContent>
       </Card>
 
-      <Dialog open={dialogOpen} onClose={() => setDialogOpen(false)} maxWidth="sm" fullWidth>
+      <Dialog open={dialogOpen} onClose={closeDialog} maxWidth="sm" fullWidth>
         <DialogTitle>
           {editingId !== null
             ? t('settings.contactSync.editTitle')
@@ -402,6 +411,11 @@ export default function ContactSyncSettings() {
         </DialogTitle>
         <DialogContent>
           <Stack spacing={2} sx={{ mt: 1 }}>
+            {dialogError && (
+              <Alert severity="error" sx={{ py: 0 }}>
+                {dialogError}
+              </Alert>
+            )}
             <Alert severity="info" role="status" sx={{ py: 0.5 }}>
               {t('settings.contactSync.dialogInfo')}
             </Alert>
@@ -467,7 +481,7 @@ export default function ContactSyncSettings() {
           </Stack>
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setDialogOpen(false)}>{t('common.cancel')}</Button>
+          <Button onClick={closeDialog}>{t('common.cancel')}</Button>
           <Button
             variant="contained"
             onClick={() => void handleSave()}

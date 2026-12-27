@@ -6,6 +6,8 @@
 // load/save pair keeps them all in sync and gives the stale-circle cleanup
 // (below) one place to live.
 
+import * as safeStorage from './utils/safeStorage';
+
 export interface NetworkFilters {
   selectedCircle: string;
   showRelationships: boolean;
@@ -33,23 +35,23 @@ export const DEFAULT_NETWORK_FILTERS: NetworkFilters = {
 export function loadNetworkFilters(): NetworkFilters {
   return {
     selectedCircle:
-      localStorage.getItem(STORAGE_KEYS.selectedCircle) ?? DEFAULT_NETWORK_FILTERS.selectedCircle,
-    showRelationships: localStorage.getItem(STORAGE_KEYS.showRelationships) !== 'false',
-    showActivities: localStorage.getItem(STORAGE_KEYS.showActivities) !== 'false',
-    showCircles: localStorage.getItem(STORAGE_KEYS.showCircles) === 'true',
-    centeredNodeId: localStorage.getItem(STORAGE_KEYS.centeredNodeId),
+      safeStorage.getItem(STORAGE_KEYS.selectedCircle) ?? DEFAULT_NETWORK_FILTERS.selectedCircle,
+    showRelationships: safeStorage.getItem(STORAGE_KEYS.showRelationships) !== 'false',
+    showActivities: safeStorage.getItem(STORAGE_KEYS.showActivities) !== 'false',
+    showCircles: safeStorage.getItem(STORAGE_KEYS.showCircles) === 'true',
+    centeredNodeId: safeStorage.getItem(STORAGE_KEYS.centeredNodeId),
   };
 }
 
 export function saveNetworkFilters(filters: NetworkFilters): void {
-  localStorage.setItem(STORAGE_KEYS.selectedCircle, filters.selectedCircle);
-  localStorage.setItem(STORAGE_KEYS.showRelationships, String(filters.showRelationships));
-  localStorage.setItem(STORAGE_KEYS.showActivities, String(filters.showActivities));
-  localStorage.setItem(STORAGE_KEYS.showCircles, String(filters.showCircles));
+  safeStorage.setItem(STORAGE_KEYS.selectedCircle, filters.selectedCircle);
+  safeStorage.setItem(STORAGE_KEYS.showRelationships, String(filters.showRelationships));
+  safeStorage.setItem(STORAGE_KEYS.showActivities, String(filters.showActivities));
+  safeStorage.setItem(STORAGE_KEYS.showCircles, String(filters.showCircles));
   if (filters.centeredNodeId !== null) {
-    localStorage.setItem(STORAGE_KEYS.centeredNodeId, filters.centeredNodeId);
+    safeStorage.setItem(STORAGE_KEYS.centeredNodeId, filters.centeredNodeId);
   } else {
-    localStorage.removeItem(STORAGE_KEYS.centeredNodeId);
+    safeStorage.removeItem(STORAGE_KEYS.centeredNodeId);
   }
 }
 

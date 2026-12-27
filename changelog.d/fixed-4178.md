@@ -1,0 +1,1 @@
+- **Android keeps notification settings after a failed load** ([#4178](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4178)): saving no longer wipes your ntfy and Gotify setup; the screen offers Retry instead.
