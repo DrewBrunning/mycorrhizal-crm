@@ -10,8 +10,13 @@
 // break under vitest's jsdom environment (esbuild refuses to run there) and
 // that belong to the tsconfig.node.json project, not the DOM project.
 import browserslistToEsbuild from 'browserslist-to-esbuild';
-import { describe, expect, test } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import viteConfig from './vite.config';
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.resetModules();
+});
 
 describe('Vite configuration (T48)', () => {
   // COMPAT-01 (issue #472): package.json's "browserslist" must actually
@@ -27,6 +32,39 @@ describe('Vite configuration (T48)', () => {
 
   test('serves the dev server on port 7300 (launch.json + e2e base URL depend on it)', () => {
     expect(viteConfig.server?.port).toBe(7300);
+  });
+
+  test('disables the dev proxy in mock mode and leaves it unchanged otherwise', async () => {
+    expect(Object.keys(viteConfig.server?.proxy ?? {}).sort()).toEqual([
+      '/.well-known',
+      '/api',
+      '/health',
+    ]);
+
+    vi.stubEnv('VITE_MOCK_API', '1');
+    vi.resetModules();
+    const { default: mockConfig } = await import('./vite.config');
+    expect(mockConfig.server?.proxy).toEqual({});
+  });
+
+  test('serves the MSW worker script in mock mode only', async () => {
+    vi.stubEnv('VITE_MOCK_API', '1');
+    vi.resetModules();
+    const { default: mockConfig } = await import('./vite.config');
+    const names = (config: typeof viteConfig) => {
+      const out: string[] = [];
+      const visit = (plugin: unknown) => {
+        if (Array.isArray(plugin)) {
+          plugin.forEach(visit);
+        } else if (plugin && typeof plugin === 'object' && 'name' in plugin) {
+          out.push((plugin as { name: string }).name);
+        }
+      };
+      (config.plugins ?? []).forEach(visit);
+      return out;
+    };
+    expect(names(mockConfig)).toContain('mock-service-worker');
+    expect(names(viteConfig)).not.toContain('mock-service-worker');
   });
 
   test('writes the production bundle to build/ so Docker COPY paths are unchanged', () => {

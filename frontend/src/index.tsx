@@ -23,43 +23,57 @@ const logError = (error: Error, errorInfo: React.ErrorInfo) => {
   console.error('Error Info:', errorInfo);
 };
 
-const root = ReactDOM.createRoot(document.getElementById('root') as HTMLElement);
+async function startApp() {
+  // Issue #4138: browser/mock API mode. import.meta.env.DEV is statically
+  // false in production builds, so this branch and its dynamic import of the
+  // MSW worker are removed from the bundle entirely.
+  /* v8 ignore start -- src/index.tsx is the browser entry point and is never imported by vitest; the DEV-only mock branch is proved by scripts/mockModeBuild.test.mjs and the mock E2E smoke */
+  if (import.meta.env.DEV && import.meta.env.VITE_MOCK_API === '1') {
+    const { worker } = await import('./test/mockApi/browser');
+    await worker.start({ onUnhandledFrame: 'bypass' });
+  }
+  /* v8 ignore stop -- end of the entry-point-only mock-mode guard */
 
-root.render(
-  <React.StrictMode>
-    <AppThemeProvider>
-      <DateFormatProvider>
-        <SnackbarProvider>
-          <AnnouncerProvider>
-            {/* Issue #477 (WEB-03): ServerStartingGate is the outermost gate --
-                while the backend reports up-but-not-ready (mid-migration), the
-                tree below it is held back behind a "starting up" screen so a
-                client loading during a deploy does not fire a wall of failed
-                requests. It fails open (an unreachable/ambiguous /health/ready
-                mounts the app as before) and, once passed, stays passed. Issue
-                #557: SessionExpiredGate sits outside the ErrorBoundary on
-                purpose -- a page crash or a route navigation must not take the
-                re-auth prompt down with it. StaleClientGate sits here for the
-                same reason: a forced reload must keep working even if the
-                routed page (or the whole app) has crashed. */}
-            <ServerStartingGate>
-              <SessionExpiredGate />
-              <StaleClientGate />
-              <ErrorBoundary
-                name="Application"
-                onError={logError}
-                showDetails={import.meta.env.DEV}
-              >
-                <App />
-                <ServiceWorkerUpdatePrompt />
-              </ErrorBoundary>
-            </ServerStartingGate>
-          </AnnouncerProvider>
-        </SnackbarProvider>
-      </DateFormatProvider>
-    </AppThemeProvider>
-  </React.StrictMode>,
-);
+  const root = ReactDOM.createRoot(document.getElementById('root') as HTMLElement);
+
+  root.render(
+    <React.StrictMode>
+      <AppThemeProvider>
+        <DateFormatProvider>
+          <SnackbarProvider>
+            <AnnouncerProvider>
+              {/* Issue #477 (WEB-03): ServerStartingGate is the outermost gate --
+                  while the backend reports up-but-not-ready (mid-migration), the
+                  tree below it is held back behind a "starting up" screen so a
+                  client loading during a deploy does not fire a wall of failed
+                  requests. It fails open (an unreachable/ambiguous /health/ready
+                  mounts the app as before) and, once passed, stays passed. Issue
+                  #557: SessionExpiredGate sits outside the ErrorBoundary on
+                  purpose -- a page crash or a route navigation must not take the
+                  re-auth prompt down with it. StaleClientGate sits here for the
+                  same reason: a forced reload must keep working even if the
+                  routed page (or the whole app) has crashed. */}
+              <ServerStartingGate>
+                <SessionExpiredGate />
+                <StaleClientGate />
+                <ErrorBoundary
+                  name="Application"
+                  onError={logError}
+                  showDetails={import.meta.env.DEV}
+                >
+                  <App />
+                  <ServiceWorkerUpdatePrompt />
+                </ErrorBoundary>
+              </ServerStartingGate>
+            </AnnouncerProvider>
+          </SnackbarProvider>
+        </DateFormatProvider>
+      </AppThemeProvider>
+    </React.StrictMode>,
+  );
+}
+
+void startApp();
 
 // The service worker is REGISTERED, not unregistered (CRA scaffolds the
 // opposite and it stayed that way until 2026-08-06).
