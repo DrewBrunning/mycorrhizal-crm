@@ -100,8 +100,11 @@ This applies to the shipped flow and comes before any new capability.
    queue of notes and activities drain first, and their workers are held until the wizard ends. If
    some cannot be sent, the wizard says how many before it exports. `finish()` no longer drains to
    the source: whatever is still unsent is counted in the existing discard confirmation.
-7. **A signed-in profile can be the destination (G6).** The wizard uses the stored session. If there
-   is none, it opens the normal sign-in for that server, so every method the app supports works.
+7. **A signed-in profile can be the destination (G6).** The wizard uses the stored session, so an
+   account that signs in with SSO or a passkey works. Without a session, the wizard offers the
+   password form and explains the other route: sign in to that server from **Servers** first, then
+   start the move. SSO is not started inside the wizard, because its browser flow returns to the
+   active profile.
 8. **Moving back warns (G4).** If the review finds bundle contacts whose UID already exists in the
    destination but which are not in its ledger, it says that this account seems to have held the data
    before and that related items may be duplicated. Real round-trip matching is deferred (below).
@@ -139,7 +142,9 @@ not carry (`bundleExcluded`) and the user must do:
 - share contacts again, since shares name users of the old server;
 - expect the audit log, trash and saved contact views to stay behind;
 - when satisfied, delete the old account through its own flow (ADR 0020). The wizard links to it and
-  never does it.
+  never does it. That flow deletes the **active** profile's account, and after a move the active
+  profile is the new server, so the link switches back to the old server first and the screen names
+  the account and server.
 
 **If anything was left behind, the checklist does not offer the deletion link.** It names what exists
 only on the old server ("12 attachments were not moved") and advises keeping that account. This
@@ -217,6 +222,7 @@ which makes a local profile's backup complete (G8). Plain JSON bundles stay impo
 
 ## Delivery
 
+The work is tracked in [issue 4335](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4335).
 Each phase is useful alone and ships in order. Phase 1 is a correctness fix for a shipped flow and
 should not wait for the other two.
 
