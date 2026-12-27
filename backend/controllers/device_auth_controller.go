@@ -517,16 +517,36 @@ func ApproveDeviceAuth(c *gin.Context) {
 			apperrors.AbortWithError(c, apperrors.ErrDatabase("query user").WithError(err))
 			return
 		}
-		// The password, plus a live code when TOTP is on, every time: unlike
-		// passwordless enrolment, no post-login window applies, because the
-		// approval link can be built by whoever started the flow (#3774).
-		// OIDC-provisioned accounts hold no local password to re-prove and
-		// keep the session-only bar.
+		// The password, plus a live TOTP/recovery code or passkey assertion
+		// when any second factor is enrolled, every time: unlike passwordless
+		// enrolment, no post-login window applies, because the approval link
+		// can be built by whoever started the flow (#3774). OIDC-provisioned
+		// accounts hold no local password to re-prove and keep the
+		// session-only bar.
 		if !isOIDCUser(user) {
 			cfg := currentConfig(c)
-			confirmedTOTP := user.TOTPEnabled && user.TOTPSecretEncrypted != nil && *user.TOTPSecretEncrypted != ""
-			in := reauthInput{CurrentPassword: input.CurrentPassword, secondFactorProofInput: secondFactorProofInput{Code: input.Code}}
-			if !requirePasswordReauthentication(c, db, &cfg, &user, nil, in, confirmedTOTP) {
+			methods, err := services.SecondFactorMethods(db, user)
+			if err != nil {
+				apperrors.AbortWithError(c, apperrors.ErrDatabase("query second factors").WithError(err))
+				return
+			}
+			needFactor := len(methods) > 0
+			var waUser *services.WebAuthnUser
+			if needFactor {
+				waUser, _, err = services.LoadWebAuthnUser(db, user)
+				if err != nil {
+					apperrors.AbortWithError(c, apperrors.ErrDatabase("query passkeys").WithError(err))
+					return
+				}
+			}
+			in := reauthInput{
+				CurrentPassword: input.CurrentPassword,
+				secondFactorProofInput: secondFactorProofInput{
+					Code:      input.Code,
+					Assertion: input.Assertion,
+				},
+			}
+			if !requirePasswordReauthentication(c, db, &cfg, &user, waUser, in, needFactor) {
 				return
 			}
 		}

@@ -1,0 +1,1 @@
+- **Android app lock can be unlocked again** ([#4202](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4202)): after one unlock, the next lock could show only a spinner until you restarted the app.

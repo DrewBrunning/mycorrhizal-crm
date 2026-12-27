@@ -1038,11 +1038,12 @@ paths:
         Issue #3440: the signed-in user decides a pending flow, once.
         Approving hands a long-lived API token to another device, so it needs
         re-authentication: `current_password`, plus a live TOTP or recovery
-        `code` when the account has TOTP on (OIDC-provisioned accounts have no
-        local password and are exempt). Denying needs neither. Session only:
-        an API token gets 403. Wrong user codes share the verify lockout.
-        Approve, deny and the later token mint are audited under entity type
-        `device_auth`.
+        `code` or a passkey `assertion` (from /webauthn/assert/begin) when the
+        account has any second factor (TOTP or a passkey; issue #4069).
+        OIDC-provisioned accounts have no local password and are exempt.
+        Denying needs neither. Session only: an API token gets 403. Wrong user
+        codes share the verify lockout. Approve, deny and the later token mint
+        are audited under entity type `device_auth`.
       requestBody:
         required: true
         content:
@@ -1059,8 +1060,8 @@ paths:
         "400":
           description: >
             The code is unknown, expired or already decided
-            (`auth_device_auth_user_code_invalid`), the password or code is
-            missing (MISSING_FIELD) or wrong
+            (`auth_device_auth_user_code_invalid`), the password or
+            second-factor proof is missing (MISSING_FIELD) or wrong
             (`account_current_password_incorrect`, `auth_two_factor_code_invalid`),
             or validation failed.
           content:
@@ -2427,8 +2428,10 @@ paths:
         cascade-delete transaction, scoped to the caller. Requires
         current_password (an account with no password, created by OIDC
         sign-in, instead requires a fresh re-authentication proof: see POST
-        /account/reauth/oidc), plus a valid totp_code if the caller has 2FA
-        enabled. If the caller is the only admin and other user rows exist,
+        /account/reauth/oidc), plus a live second-factor proof (`totp_code`, a
+        TOTP or recovery code, or `assertion` from /webauthn/assert/begin) when
+        the caller has any second factor (TOTP or a passkey; issue #4069). If
+        the caller is the only admin and other user rows exist,
         deleting alone would strand them with no admin forever, so
         promote_user_id (naming another existing user to promote to admin
         first) is required in that case — the response is 409 with the
@@ -2456,7 +2459,8 @@ paths:
             Missing or incorrect current_password; for a password-less account,
             a missing, expired, already-used or foreign re-authentication proof
             (error.details.field is oidc_reauth_proof); or a missing/invalid
-            totp_code when 2FA is enabled.
+            second-factor proof (totp_code, or assertion) when any second
+            factor (TOTP or a passkey) is enrolled.
           content:
             application/json:
               schema:
@@ -14534,11 +14538,12 @@ paths:
         Issue #722: mints a grant for the authenticated caller. A grant is a
         passwordless sign-in credential, so minting one needs
         re-authentication: `current_password`, plus `code` (a TOTP or recovery
-        code) when the account has TOTP on. A session minted by an interactive
-        sign-in less than five minutes ago may instead send neither, once (the
-        post-login enrolment offer). OIDC-provisioned accounts have no local
-        password and are exempt. The plaintext token is returned only here,
-        once.
+        code) or `assertion` (from /webauthn/assert/begin) when the account has
+        any second factor (TOTP or a passkey; issue #4069). A session minted by
+        an interactive sign-in less than five minutes ago may instead send
+        neither, once (the post-login enrolment offer). OIDC-provisioned
+        accounts have no local password and are exempt. The plaintext token is
+        returned only here, once.
       requestBody:
         required: true
         content:
@@ -14553,7 +14558,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/DeviceGrantCreateResponse"
         "400":
-          description: Validation failed, or the re-authentication (password, or TOTP code) is missing or wrong.
+          description: Validation failed, or the re-authentication (password, or second-factor proof) is missing or wrong.
           content:
             application/json:
               schema:
@@ -19430,7 +19435,11 @@ components:
           description: "Native only: the PKCE verifier matching the challenge sent at start."
         totp_code:
           type: string
-          description: Required only if the caller has 2FA enabled.
+          description: A TOTP or recovery code; required (with or without assertion) when the caller has any second factor (TOTP or a passkey).
+        assertion:
+          type: object
+          additionalProperties: true
+          description: "JSON-serialized PublicKeyCredential from an assertion begun at /webauthn/assert/begin; accepted in place of totp_code when a passkey is enrolled."
         promote_user_id:
           type: integer
           description: >
@@ -23865,7 +23874,11 @@ components:
       properties:
         label: { type: string, maxLength: 100, description: "A free-form device name shown in the management list so the user can recognise it." }
         current_password: { type: string, maxLength: 1024, description: "The account password (re-authentication); required outside the post-login window." }
-        code: { type: string, maxLength: 64, description: "A TOTP or recovery code; required with current_password when the account has TOTP on." }
+        code: { type: string, maxLength: 64, description: "A TOTP or recovery code; required with current_password when the account has any second factor (TOTP or a passkey)." }
+        assertion:
+          type: object
+          additionalProperties: true
+          description: "JSON-serialized PublicKeyCredential from an assertion begun at /webauthn/assert/begin; accepted in place of code when a passkey is enrolled."
     DeviceGrantResponse:
       type: object
       properties:
@@ -23973,7 +23986,11 @@ components:
         user_code: { type: string, maxLength: 32 }
         decision: { type: string, enum: [approve, deny] }
         current_password: { type: string, maxLength: 1024, description: "Required to approve (not to deny), except for OIDC-provisioned accounts." }
-        code: { type: string, maxLength: 64, description: "A live TOTP or recovery code; required to approve when the account has TOTP on." }
+        code: { type: string, maxLength: 64, description: "A live TOTP or recovery code; required to approve when the account has any second factor (TOTP or a passkey)." }
+        assertion:
+          type: object
+          additionalProperties: true
+          description: "JSON-serialized PublicKeyCredential from an assertion begun at /webauthn/assert/begin; accepted in place of code when a passkey is enrolled."
     DeviceAuthApproveResponse:
       type: object
       required: [status, name]

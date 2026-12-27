@@ -344,6 +344,8 @@ class TwoFactorViewModelTest {
             com.mycorrhizal.crm.ui.R.string.settings_two_factor_invalid_code,
             state.errorRes
         )
+        assertNull(state.lostAnswer)
+        coVerify(exactly = 1) { authRepository.getTwoFactorStatus() }
         assertFalse(state.busy)
     }
 
@@ -752,5 +754,28 @@ class TwoFactorViewModelTest {
 
             assertEquals(null, vm.uiState.value.lostAnswer)
             assertEquals(TwoFactorPrompt.REGENERATE, vm.uiState.value.prompt)
+        }
+
+    @Test
+    fun `a lost answer while disabling reloads the status and warns`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val vm = enabledVm(true)
+            advanceUntilIdle()
+            coEvery { authRepository.disableTwoFactor("654321") } returns
+                Result.failure(ApiError.Server(502, "bad"))
+            coEvery { authRepository.getTwoFactorStatus() } returns
+                Result.success(TwoFactorStatusResponse(enabled = false))
+
+            vm.requestDisable()
+            vm.submitPromptCode("654321")
+            advanceUntilIdle()
+
+            val state = vm.uiState.value
+            assertEquals(TwoFactorLostAnswer.DISABLE, state.lostAnswer)
+            assertEquals(false, state.enabled)
+            assertNull(state.prompt)
+            assertNull(state.errorRes)
+            assertFalse(state.busy)
+            coVerify(exactly = 2) { authRepository.getTwoFactorStatus() }
         }
 }

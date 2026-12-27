@@ -44,6 +44,7 @@ const note: Note = {
   revision: 4,
   content: 'hello',
   date: '2026-08-12T10:00:00Z',
+  contact_id: 42,
   CreatedAt: '2026-08-12T10:00:00Z',
   UpdatedAt: '2026-08-12T10:00:00Z',
 };
@@ -62,8 +63,10 @@ const activity: Activity = {
   contacts: [contact],
 };
 
-test('starts editing a note with its content and date', async () => {
-  const { result } = renderHook(() => useTimelineEditing(42, vi.fn()));
+test('starts editing a note with its content, date and current contact', async () => {
+  const { result } = renderHook(() =>
+    useTimelineEditing(42, vi.fn(), undefined, undefined, 'Alice A'),
+  );
 
   await act(async () => {
     await result.current.handleStartEditTimelineItem('note', note);
@@ -73,6 +76,8 @@ test('starts editing a note with its content and date', async () => {
   expect(result.current.editTimelineValues).toEqual({
     noteContent: 'hello',
     noteDate: '2026-08-12',
+    noteContactId: 42,
+    noteContactName: 'Alice A',
   });
   expect(getAllContacts).not.toHaveBeenCalled();
 });
@@ -151,16 +156,148 @@ test('handleUpdateNote saves, refreshes and resets', async () => {
   expect(result.current.editTimelineValues).toEqual({});
 });
 
-test('handleUpdateNote is a no-op with empty content', async () => {
+test('starts editing a note assigned to another contact with that contact id', async () => {
+  const { result } = renderHook(() =>
+    useTimelineEditing(42, vi.fn(), undefined, undefined, 'Alice A'),
+  );
+
+  await act(async () => {
+    await result.current.handleStartEditTimelineItem('note', { ...note, contact_id: 99 });
+  });
+
+  expect(result.current.editTimelineValues).toEqual({
+    noteContent: 'hello',
+    noteDate: '2026-08-12',
+    noteContactId: 99,
+    noteContactName: 'Alice A',
+  });
+});
+
+test('a note without a contact id falls back to the page contact', async () => {
+  const { result } = renderHook(() =>
+    useTimelineEditing(42, vi.fn(), undefined, undefined, 'Alice A'),
+  );
+
+  await act(async () => {
+    await result.current.handleStartEditTimelineItem('note', { ...note, contact_id: undefined });
+  });
+
+  expect(result.current.editTimelineValues).toEqual({
+    noteContent: 'hello',
+    noteDate: '2026-08-12',
+    noteContactId: 42,
+    noteContactName: 'Alice A',
+  });
+});
+
+test('a note explicitly unassigned opens with no contact or contact name', async () => {
+  const { result } = renderHook(() =>
+    useTimelineEditing(42, vi.fn(), undefined, undefined, 'Alice A'),
+  );
+
+  await act(async () => {
+    await result.current.handleStartEditTimelineItem('note', { ...note, contact_id: null });
+  });
+
+  expect(result.current.editTimelineValues.noteContactId).toBeUndefined();
+  expect(result.current.editTimelineValues.noteContactName).toBeUndefined();
+});
+
+test('saving a reassigned note sends the chosen contact id', async () => {
+  vi.mocked(updateNote).mockResolvedValue(note);
   const onRefresh = vi.fn().mockResolvedValue(undefined);
   const { result } = renderHook(() => useTimelineEditing(42, onRefresh));
 
   await act(async () => {
+    await result.current.handleStartEditTimelineItem('note', note);
+  });
+  act(() => {
+    result.current.setEditTimelineValues({
+      ...result.current.editTimelineValues,
+      noteContactId: 99,
+      noteContactName: 'Other Contact',
+    });
+  });
+  await act(async () => {
     await result.current.handleUpdateNote(1);
   });
 
-  expect(updateNote).not.toHaveBeenCalled();
+  expect(updateNote).toHaveBeenCalledWith(
+    1,
+    {
+      content: 'hello',
+      date: new Date('2026-08-12').toISOString(),
+      contact_id: 99,
+    },
+    4,
+  );
+  expect(onRefresh).toHaveBeenCalledTimes(1);
+});
+
+test('saving a note with the assigned contact cleared sends null', async () => {
+  vi.mocked(updateNote).mockResolvedValue(note);
+  const { result } = renderHook(() => useTimelineEditing(42, vi.fn().mockResolvedValue(undefined)));
+
+  await act(async () => {
+    await result.current.handleStartEditTimelineItem('note', note);
+  });
+  act(() => {
+    result.current.setEditTimelineValues({
+      ...result.current.editTimelineValues,
+      noteContactId: undefined,
+      noteContactName: undefined,
+    });
+  });
+  await act(async () => {
+    await result.current.handleUpdateNote(1);
+  });
+
+  expect(updateNote).toHaveBeenCalledWith(1, expect.objectContaining({ contact_id: null }), 4);
+});
+
+test('handleUpdateNote sends empty content when the editor has none', async () => {
+  vi.mocked(updateNote).mockResolvedValue(note);
+  const { result } = renderHook(() => useTimelineEditing(42, vi.fn().mockResolvedValue(undefined)));
+
+  act(() => {
+    result.current.setEditTimelineValues({ noteContactId: 42 });
+  });
+  await act(async () => {
+    await result.current.handleUpdateNote(1);
+  });
+
+  expect(updateNote).toHaveBeenCalledWith(
+    1,
+    expect.objectContaining({ content: '', contact_id: 42 }),
+    undefined,
+  );
+});
+
+test('handleUpdateNote sends empty content and keeps editing when the server rejects it', async () => {
+  vi.mocked(updateNote).mockRejectedValue(new UserFacingError('content required'));
+  const showError = vi.fn();
+  const onRefresh = vi.fn().mockResolvedValue(undefined);
+  const { result } = renderHook(() => useTimelineEditing(42, onRefresh, { showError }));
+
+  await act(async () => {
+    await result.current.handleStartEditTimelineItem('note', { ...note, content: '' });
+  });
+  await act(async () => {
+    await result.current.handleUpdateNote(1);
+  });
+
+  expect(updateNote).toHaveBeenCalledWith(
+    1,
+    {
+      content: '',
+      date: new Date('2026-08-12').toISOString(),
+      contact_id: 42,
+    },
+    4,
+  );
+  expect(showError).toHaveBeenCalledWith('content required');
   expect(onRefresh).not.toHaveBeenCalled();
+  expect(result.current.editingTimelineItem).not.toBeNull();
 });
 
 test('handleUpdateActivity saves, refreshes and resets', async () => {
@@ -286,7 +423,11 @@ test('a note with no content or date opens with empty strings', async () => {
       date: undefined,
     } as unknown as Note);
   });
-  expect(result.current.editTimelineValues).toEqual({ noteContent: '', noteDate: '' });
+  expect(result.current.editTimelineValues).toEqual({
+    noteContent: '',
+    noteDate: '',
+    noteContactId: 42,
+  });
 });
 
 test('an activity with only a title opens with empty optional fields and no contacts', async () => {
@@ -327,8 +468,9 @@ test('the autocomplete fetch asks for up to 1000 contacts, tolerates an empty an
   );
 });
 
-test('blank note content or activity title (whitespace only) is not saved', async () => {
-  const { result } = renderHook(() => useTimelineEditing(42, vi.fn()));
+test('blank activity title is not saved while empty note content reaches the server', async () => {
+  vi.mocked(updateNote).mockResolvedValue(note);
+  const { result } = renderHook(() => useTimelineEditing(42, vi.fn().mockResolvedValue(undefined)));
   await act(async () => {
     result.current.setEditTimelineValues({ noteContent: '   ', activityTitle: '  \t' });
   });
@@ -336,7 +478,11 @@ test('blank note content or activity title (whitespace only) is not saved', asyn
     await result.current.handleUpdateNote(1);
     await result.current.handleUpdateActivity(2);
   });
-  expect(updateNote).not.toHaveBeenCalled();
+  expect(updateNote).toHaveBeenCalledWith(
+    1,
+    expect.objectContaining({ content: '   ' }),
+    undefined,
+  );
   expect(updateActivity).not.toHaveBeenCalled();
 });
 
@@ -346,7 +492,7 @@ test('a note saved without a date is stamped with the current time', async () =>
   vi.mocked(updateNote).mockResolvedValue(note);
   const { result } = renderHook(() => useTimelineEditing(42, vi.fn().mockResolvedValue(undefined)));
   await act(async () => {
-    result.current.setEditTimelineValues({ noteContent: 'hi' });
+    result.current.setEditTimelineValues({ noteContent: 'hi', noteContactId: 42 });
   });
   await act(async () => {
     await result.current.handleUpdateNote(1);
