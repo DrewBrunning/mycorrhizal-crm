@@ -208,9 +208,14 @@ type BundleImageImportResult struct {
 // bundle's portable ids: contacts through refToID (the entity import's
 // source-ref map), notes and activities by their preserved uuid; an unresolved
 // owner skips the image. mainByContact (contact uid -> image uuid) is applied
-// after every image has landed.
+// after every image has landed; a contact from an earlier run keeps a main
+// image it already has (reports[0] says which those are).
 func ImportBundleImages(ctx context.Context, db *gorm.DB, opts BundleImageImport, userID uint, images []models.AccountBundleImage, mainByContact map[string]string, refToID map[string]uint, reports ...*ImportReport) BundleImageImportResult {
 	var res BundleImageImportResult
+	var report *ImportReport
+	if len(reports) > 0 {
+		report = reports[0]
+	}
 	cfg := opts.Config
 	if cfg.ImagesDir == "" || len(images) == 0 {
 		return res
@@ -298,15 +303,27 @@ func ImportBundleImages(ctx context.Context, db *gorm.DB, opts BundleImageImport
 		if ctx.Err() != nil {
 			break // # pragma: no cover — defensive: reached only by a cancelled context mid-loop or a row deleted between two reads
 		}
-		issue := applyBundleMainImage(ctx, db, store, cfg, userID, refToID["contact/"+uid], landed[mainByContact[uid]], bundleContactRef(uid).String())
+		contactID := refToID["contact/"+uid]
+		if report.fromEarlierRun(contactID) && hasMainImage(ctx, db, userID, contactID) {
+			continue // chosen on this server, maybe since
+		}
+		issue := applyBundleMainImage(ctx, db, store, cfg, userID, contactID, landed[mainByContact[uid]], bundleContactRef(uid).String())
 		if issue != nil {
 			res.Issues = append(res.Issues, *issue)
-			if len(reports) > 0 && reports[0] != nil {
-				reports[0].appendIssue(*issue)
+			if report != nil {
+				report.appendIssue(*issue)
 			}
 		}
 	}
 	return res
+}
+
+// hasMainImage reports whether the contact has a main image. A failed read
+// counts as yes, so that nothing is overwritten.
+func hasMainImage(ctx context.Context, db *gorm.DB, userID, contactID uint) bool {
+	var n int64
+	err := db.WithContext(ctx).Model(&models.Contact{}).Where("id = ? AND user_id = ? AND main_image_id IS NULL", contactID, userID).Count(&n).Error
+	return err != nil || n == 0
 }
 
 // imageUUIDTaken reports whether any account other than userID holds an image

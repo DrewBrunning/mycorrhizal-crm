@@ -159,6 +159,10 @@ a server** (ADR 0028 Decision 3, one-time — never a live sync). The wizard:
    a persistent **Delete archived local data** action stays on its row. Nothing
    is deleted automatically.
 
+**Running the import again** adds new items and missing images to contacts that
+already arrived. It does not change those contacts. It does not add new members
+to a circle, household or tag that already arrived.
+
 **Size limit.** The bundle is one JSON document held in memory, and the import
 accepts at most **64 MiB**. The export enforces the same limit: if the account
 is too large (typically many contacts with photos), the **Export** step (and

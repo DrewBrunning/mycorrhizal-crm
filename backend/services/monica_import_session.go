@@ -573,6 +573,8 @@ func (m *MonicaImportManager) runImport(ctx context.Context, db *gorm.DB, s *mon
 
 	result := sourceImportResultFromReport(report, len(previews))
 
+	// A repeated import never changes the photo of a contact already here.
+	refToID = report.createdOrMerged(refToID)
 	var tasks []avatarTask
 	for i := range plan.Contacts {
 		mc := &plan.Contacts[i]
