@@ -43,7 +43,7 @@ import {
   Typography,
 } from '@mui/material';
 import type { SelectChangeEvent } from '@mui/material/Select';
-import { type FormEvent, useCallback, useEffect, useId, useState } from 'react';
+import { type FormEvent, useCallback, useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { type ThemePreference, useThemePreference } from './AppThemeProvider';
 import { getCurrentUser } from './api/admin';
@@ -119,6 +119,9 @@ export default function SettingsPage({ section }: { section: SettingsSection }) 
   const [passwordError, setPasswordError] = useState('');
   const [passwordSuccess, setPasswordSuccess] = useState('');
   const [changingPassword, setChangingPassword] = useState(false);
+  // #4237: OIDC-provisioned accounts have no local password. Default to true so
+  // a server that omits has_password keeps today's behaviour.
+  const [hasPassword, setHasPassword] = useState(true);
 
   // T90: "Your contact" picker — which of the caller's own contacts is them.
   const [selfContact, setSelfContact] = useState<Contact | null>(null);
@@ -150,6 +153,10 @@ export default function SettingsPage({ section }: { section: SettingsSection }) 
   const [rotateDialogOpen, setRotateDialogOpen] = useState(false);
   const [rotatingToken, setRotatingToken] = useState<ApiToken | null>(null);
   const [rotateLoading, setRotateLoading] = useState(false);
+  // #4152: state alone lags a second Enter/click before React re-renders, so
+  // the synchronous ref is the in-flight guard for the one-time-secret APIs.
+  const createInFlightRef = useRef(false);
+  const rotateInFlightRef = useRef(false);
 
   const fetchTokens = useCallback(async () => {
     setTokensLoading(true);
@@ -170,7 +177,9 @@ export default function SettingsPage({ section }: { section: SettingsSection }) 
   }, [section, fetchTokens]);
 
   const handleCreateToken = async () => {
+    if (createInFlightRef.current) return;
     if (!newTokenName.trim()) return;
+    createInFlightRef.current = true;
     setCreateLoading(true);
     try {
       const result = await createApiTokenWithScopes(
@@ -191,6 +200,7 @@ export default function SettingsPage({ section }: { section: SettingsSection }) 
     } catch (err) {
       showError(getErrorMessageOr(err, t('apiTokens.createError')));
     } finally {
+      createInFlightRef.current = false;
       setCreateLoading(false);
     }
   };
@@ -270,7 +280,9 @@ export default function SettingsPage({ section }: { section: SettingsSection }) 
   };
 
   const handleRotate = async () => {
+    if (rotateInFlightRef.current) return;
     if (!rotatingToken) return;
+    rotateInFlightRef.current = true;
     setRotateLoading(true);
     try {
       const result = await rotateApiToken(rotatingToken.id);
@@ -284,6 +296,7 @@ export default function SettingsPage({ section }: { section: SettingsSection }) 
     } catch (err) {
       showError(getErrorMessageOr(err, t('apiTokens.rotateError')));
     } finally {
+      rotateInFlightRef.current = false;
       setRotateLoading(false);
     }
   };
@@ -371,6 +384,7 @@ export default function SettingsPage({ section }: { section: SettingsSection }) 
     void (async () => {
       try {
         const user = await getCurrentUser();
+        if (!cancelled) setHasPassword(user.has_password !== false);
         const uid = user.self_contact_vcard_uid ?? null;
         if (!uid) {
           if (!cancelled) setSelfContact(null);
@@ -670,80 +684,82 @@ export default function SettingsPage({ section }: { section: SettingsSection }) 
             </CardContent>
           </Card>
 
-          <Card sx={{ mb: 2 }}>
-            <CardContent sx={{ py: 1.5, '&:last-child': { pb: 1.5 } }}>
-              <Box sx={{ display: 'flex', alignItems: 'center', mb: 1 }}>
-                <LockResetIcon sx={{ mr: 1, color: 'text.secondary', fontSize: 20 }} />
-                <Typography variant="subtitle1" component="h2" sx={{ fontWeight: 500 }}>
-                  {t('settings.password.title')}
-                </Typography>
-              </Box>
-              <Divider sx={{ mb: 1.5 }} />
-
-              <form onSubmit={(p0) => void handlePasswordChange(p0)}>
-                <Stack spacing={1.5}>
-                  <Typography
-                    variant="body2"
-                    sx={{
-                      color: 'text.secondary',
-                    }}
-                  >
-                    {t('settings.password.description')}
+          {hasPassword && (
+            <Card sx={{ mb: 2 }}>
+              <CardContent sx={{ py: 1.5, '&:last-child': { pb: 1.5 } }}>
+                <Box sx={{ display: 'flex', alignItems: 'center', mb: 1 }}>
+                  <LockResetIcon sx={{ mr: 1, color: 'text.secondary', fontSize: 20 }} />
+                  <Typography variant="subtitle1" component="h2" sx={{ fontWeight: 500 }}>
+                    {t('settings.password.title')}
                   </Typography>
-                  {passwordError && (
-                    <Alert severity="error" sx={{ py: 0 }}>
-                      {passwordError}
-                    </Alert>
-                  )}
-                  {passwordSuccess && (
-                    <Alert severity="success" sx={{ py: 0 }}>
-                      {passwordSuccess}
-                    </Alert>
-                  )}
-                  <TextField
-                    label={t('settings.password.current')}
-                    autoComplete="current-password"
-                    type="password"
-                    value={currentPassword}
-                    onChange={(event) => setCurrentPassword(event.target.value)}
-                    fullWidth
-                    required
-                    size="small"
-                  />
-                  <TextField
-                    label={t('settings.password.new')}
-                    autoComplete="new-password"
-                    type="password"
-                    value={newPassword}
-                    onChange={(event) => setNewPassword(event.target.value)}
-                    fullWidth
-                    required
-                    size="small"
-                  />
-                  <TextField
-                    label={t('settings.password.confirm')}
-                    autoComplete="new-password"
-                    type="password"
-                    value={confirmPassword}
-                    onChange={(event) => setConfirmPassword(event.target.value)}
-                    fullWidth
-                    required
-                    size="small"
-                  />
-                  <Button
-                    type="submit"
-                    variant="contained"
-                    size="small"
-                    disabled={changingPassword}
-                  >
-                    {changingPassword
-                      ? t('settings.password.changing')
-                      : t('settings.password.changeButton')}
-                  </Button>
-                </Stack>
-              </form>
-            </CardContent>
-          </Card>
+                </Box>
+                <Divider sx={{ mb: 1.5 }} />
+
+                <form onSubmit={(p0) => void handlePasswordChange(p0)}>
+                  <Stack spacing={1.5}>
+                    <Typography
+                      variant="body2"
+                      sx={{
+                        color: 'text.secondary',
+                      }}
+                    >
+                      {t('settings.password.description')}
+                    </Typography>
+                    {passwordError && (
+                      <Alert severity="error" sx={{ py: 0 }}>
+                        {passwordError}
+                      </Alert>
+                    )}
+                    {passwordSuccess && (
+                      <Alert severity="success" sx={{ py: 0 }}>
+                        {passwordSuccess}
+                      </Alert>
+                    )}
+                    <TextField
+                      label={t('settings.password.current')}
+                      autoComplete="current-password"
+                      type="password"
+                      value={currentPassword}
+                      onChange={(event) => setCurrentPassword(event.target.value)}
+                      fullWidth
+                      required
+                      size="small"
+                    />
+                    <TextField
+                      label={t('settings.password.new')}
+                      autoComplete="new-password"
+                      type="password"
+                      value={newPassword}
+                      onChange={(event) => setNewPassword(event.target.value)}
+                      fullWidth
+                      required
+                      size="small"
+                    />
+                    <TextField
+                      label={t('settings.password.confirm')}
+                      autoComplete="new-password"
+                      type="password"
+                      value={confirmPassword}
+                      onChange={(event) => setConfirmPassword(event.target.value)}
+                      fullWidth
+                      required
+                      size="small"
+                    />
+                    <Button
+                      type="submit"
+                      variant="contained"
+                      size="small"
+                      disabled={changingPassword}
+                    >
+                      {changingPassword
+                        ? t('settings.password.changing')
+                        : t('settings.password.changeButton')}
+                    </Button>
+                  </Stack>
+                </form>
+              </CardContent>
+            </Card>
+          )}
 
           {/* N8: TOTP two-factor auth */}
           <TwoFactorSettings />
@@ -923,7 +939,10 @@ export default function SettingsPage({ section }: { section: SettingsSection }) 
           {/* Create token dialog */}
           <AppDialog
             open={createDialogOpen}
-            onClose={() => setCreateDialogOpen(false)}
+            onClose={() => {
+              if (createInFlightRef.current) return;
+              setCreateDialogOpen(false);
+            }}
             maxWidth="sm"
             fullWidth
           >
@@ -937,6 +956,7 @@ export default function SettingsPage({ section }: { section: SettingsSection }) 
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') void handleCreateToken();
                 }}
+                disabled={createLoading}
                 fullWidth
                 margin="normal"
                 slotProps={{
@@ -948,7 +968,7 @@ export default function SettingsPage({ section }: { section: SettingsSection }) 
                 label={t('apiTokens.createDialog.expiryLabel')}
                 value={newTokenExpiryDays}
                 onChange={(e) => setNewTokenExpiryDays(Number(e.target.value))}
-                disabled={newTokenNeverExpires}
+                disabled={newTokenNeverExpires || createLoading}
                 fullWidth
                 margin="normal"
               >
@@ -962,7 +982,7 @@ export default function SettingsPage({ section }: { section: SettingsSection }) 
                 control={
                   <Switch
                     checked={newTokenNeverExpires}
-                    disabled={!davOnlyPreset}
+                    disabled={!davOnlyPreset || createLoading}
                     onChange={(event) => setNewTokenNeverExpires(event.target.checked)}
                   />
                 }
@@ -978,6 +998,7 @@ export default function SettingsPage({ section }: { section: SettingsSection }) 
                 select
                 label={t('apiTokens.createDialog.scopeLabel')}
                 value={newTokenPreset}
+                disabled={createLoading}
                 onChange={(e) => {
                   const preset = e.target.value as ApiTokenPreset;
                   setNewTokenPreset(preset);
@@ -1163,7 +1184,13 @@ export default function SettingsPage({ section }: { section: SettingsSection }) 
           </Dialog>
 
           {/* Rotate confirmation dialog (issue #572) */}
-          <Dialog open={rotateDialogOpen} onClose={() => setRotateDialogOpen(false)}>
+          <Dialog
+            open={rotateDialogOpen}
+            onClose={() => {
+              if (rotateInFlightRef.current) return;
+              setRotateDialogOpen(false);
+            }}
+          >
             <DialogTitle>{t('apiTokens.rotateDialog.title')}</DialogTitle>
             <DialogContent>
               <Typography>

@@ -177,10 +177,10 @@
       "branchesTotal": 2
     },
     "src/SettingsPage.tsx": {
-      "lines": 95.56,
-      "linesTotal": 248,
-      "branches": 81.37,
-      "branchesTotal": 145
+      "lines": 95.76,
+      "linesTotal": 260,
+      "branches": 81.93,
+      "branchesTotal": 155
     },
     "src/ShareTargetPage.tsx": {
       "lines": 92.85,
