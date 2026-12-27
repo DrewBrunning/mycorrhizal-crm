@@ -84,7 +84,8 @@ a server record, so nothing ever holds a reference that would need rewriting.
 The state is text and icon, not colour alone, and is announced by TalkBack. A count of unsent items
 is visible from Settings, so an item on a contact nobody reopens is still found. A pending item that
 has never been sent (empty `first_sent_at`) may be edited in place. Once sent, it can only be retried or discarded, and
-editing a failed item creates a new body with a new key. Discard always asks first; discarding a
+editing a failed item creates a new body with a new key. Discard always asks first and moves the
+item to the recovery list below; discarding a
 sent item does not undo a write the server may already have made.
 
 **Retry rules.** A WorkManager job with a network constraint drains the queue oldest first, under
@@ -147,6 +148,41 @@ that reads earlier than `first_sent_at` is treated as past the window.
 (proposed: 200 unsent rows), a further offline save is refused with a message and the form keeps its
 text. Rows are never expired by age.
 
+**Possible losses are recorded and recoverable.** Whenever something the user captured leaves a
+queue without the app knowing the server has it, a copy goes into a second table,
+`recovery_entries`, in the same transaction as the removal. Nothing else writes to it.
+
+| Event | Recorded |
+|---|---|
+| The user discards a pending, failed or needs-review item | The full request. |
+| A queued item cannot be read or decoded after an app update | What can be read, and the reason. |
+| The interaction outbox evicts an unsent row past its cap | The call or text metadata it held. |
+| The user discards unsent interactions, or a permanently failed one is removed | The same. |
+| Phase 3: "Discard mine" on a conflict | The user's version. |
+
+Each entry holds the owner, the reason, the time, the contact and its name as last known, the
+content, and whether it may already have reached the server. It is shown on a **Possible losses**
+screen, reachable from Settings and from the unsent count, with a count-only indicator when the app
+adds an entry without the user acting. From there the user can read it, copy the text, open the
+contact, **Save again** (the normal create form, prefilled, with a new key and a duplicate warning
+if it may have been sent), and remove one entry or all of them. Saving again does not remove the
+entry. Entries do not expire, and typed entries are never evicted; interaction entries are capped
+(proposed: 500), and the screen says how many older ones were dropped.
+
+The list has the same owner check, encryption and logging rules as the queue. It is a record for the
+user, not an application log: no content goes to logcat, crash reports or diagnostics.
+
+Privacy wipes still win:
+
+- **Explicit sign-out, profile switch, forgetting a server and account deletion** erase the list
+  with everything else. The confirmation counts its entries as well as unsent items.
+- **A different user signing in after an expiry** erases the previous owner's content. The app keeps
+  only an owner key, a count and a date, outside the wiped database, and tells that owner on their
+  next sign-in that items were removed. The content cannot be recovered.
+
+It cannot cover losing the database itself (uninstall, "clear data", a lost Keystore key, a lost
+phone).
+
 **Session, profile and sign-out.**
 
 - Only rows whose `owner_key` matches the live session are shown or sent. Ownership is checked in
@@ -168,7 +204,8 @@ analytics or notification text. Any notification about unsent items gives a coun
 interaction sync does now. A queued create for a contact does not change that contact's own tier or
 what leaves the instance, because the server applies its rules when it receives the write.
 
-The implementation updates `docs/security/data-retention-lifecycle.md` for the new on-device copy.
+The implementation updates `docs/security/data-retention-lifecycle.md` for both new on-device
+copies.
 
 ### Phase 2: cache-first display
 
@@ -206,7 +243,8 @@ Deferred until phase 1 has been used. The shape, to be confirmed then:
 - Some ambiguous items need a human decision. This is preferred to a silent duplicate or loss.
 - A small additive server change (the advertised retention) is required, with OpenAPI coverage.
   Older servers keep today's behaviour.
-- Sign-out gains a confirmation when work is unsent.
+- Sign-out gains a confirmation when work is unsent or the recovery list is not empty.
+- Discarded text stays on the device until the user removes it from Possible losses.
 - A device whose session is revoked remotely takes the expiry path, so unsent text stays on it,
   encrypted and hidden, until another user signs in or the app's data is cleared. The interaction
   outbox already behaves this way.
@@ -234,6 +272,9 @@ Deferred until phase 1 has been used. The shape, to be confirmed then:
   server longer than the window would turn safe items into Needs review.
 - **Clear a Needs review item automatically when a matching entry exists.** See the retention
   section: a false match loses a record.
+- **A content-free loss log.** It says that something was lost but not what, so the user cannot
+  check for it or restore it.
+- **Keep the recovery list across sign-out.** It would leave one user's text on a handed-over device.
 - **Retry old ambiguous items anyway.** A silent duplicate is the thing ADR 0010 exists to prevent.
 - **A general sync engine or local-first store.** A second source of truth, already rejected for
   remote profiles by ADR 0028.
@@ -248,6 +289,7 @@ leaving `first_sent_at` empty; a failure after `requestHeadersStart`, including 
 OkHttp's own retry ending in a connection error, leaving it set; a clean failure not clearing an
 earlier doubtful attempt; process death mid-call leaving it set; a never-sent row sent after the
 window; both sides of the retention window with an injected clock; a matching server entry not
-removing a Needs review row; owner isolation across
+removing a Needs review row; every recording event writing its recovery entry atomically with the
+removal; Save again; removing one and all entries; owner isolation and wipes of the recovery list; owner isolation across
 expiry, a different user and a profile switch; wipe on sign-out; no queued text in logs or worker
 data; the Room migration; and the three visible states in all locales with TalkBack labels.
