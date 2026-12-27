@@ -3,8 +3,10 @@ package com.mycorrhizal.crm.feature.settings
 import android.os.Bundle
 import android.os.Parcel
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performTextInput
 import androidx.test.platform.app.InstrumentationRegistry
 import com.mycorrhizal.crm.ui.theme.MycorrhizalTheme
@@ -24,6 +26,21 @@ class BiometricReauthDialogTest {
 
     @get:Rule
     val composeTestRule = createAndroidComposeRule<ComponentActivity>()
+
+    @Test
+    fun `the code field is labelled for recovery codes`() {
+        composeTestRule.setContent {
+            MycorrhizalTheme {
+                BiometricReauthDialog(
+                    prompt = BiometricReauthPrompt(needsCode = true),
+                    isBusy = false,
+                    onSubmit = { _, _ -> },
+                    onCancel = {}
+                )
+            }
+        }
+        composeTestRule.onNodeWithText("Authenticator or recovery code").assertIsDisplayed()
+    }
 
     @Test
     fun `the typed password and code are not in the saved instance state`() {

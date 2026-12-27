@@ -1,5 +1,8 @@
 package com.mycorrhizal.crm.feature.imports
 
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelStore
 import com.mycorrhizal.crm.model.network.ImportConfirmRequest
 import com.mycorrhizal.crm.model.network.ImportRowIssue
 import com.mycorrhizal.crm.model.network.ImportRowPreview
@@ -17,11 +20,16 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
 import io.mockk.slot
+import java.net.SocketTimeoutException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 
@@ -32,6 +40,12 @@ class BundleRestoreViewModelTest {
     val mainDispatcherRule = MainDispatcherRule()
 
     private val apiClient = mockk<ApiClient>()
+
+    // A failed preparation cancels the session it abandons (issue #4211).
+    @Before
+    fun stubCancel() {
+        coEvery { apiClient.cancelMycorrhizalImport(any()) } returns Result.success(Unit)
+    }
 
     private fun newVm() = BundleRestoreViewModel(apiClient).also { it.pollIntervalMillis = 10L }
 
@@ -418,5 +432,262 @@ class BundleRestoreViewModelTest {
             advanceUntilIdle()
 
             assertEquals(issues, vm.uiState.value.result?.issues)
+        }
+
+    private fun TestScope.reviewVm(): BundleRestoreViewModel {
+        stubUploadAndPrepare(status("ready"))
+        coEvery { apiClient.cancelMycorrhizalImport("s1") } returns Result.success(Unit)
+        val vm = newVm()
+        vm.onFilePicked("b.json", "{}".toByteArray())
+        advanceUntilIdle()
+        return vm
+    }
+
+    /** Clears [this] through a [ViewModelStore], exactly as popping its nav destination does. */
+    @Suppress("UNCHECKED_CAST")
+    private fun BundleRestoreViewModel.leaveScreen() {
+        val self = this
+        val store = ViewModelStore()
+        ViewModelProvider(
+            store,
+            object : ViewModelProvider.Factory {
+                override fun <T : ViewModel> create(modelClass: Class<T>): T = self as T
+            }
+        )[BundleRestoreViewModel::class.java]
+        store.clear()
+    }
+
+    @Test
+    fun `a confirm refused after the screen was left cancels the session once`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val vm = reviewVm()
+            val gate = CompletableDeferred<Unit>()
+            coEvery { apiClient.confirmMycorrhizalImport(any()) } coAnswers {
+                gate.await()
+                Result.failure(ApiError.Client(409, "Already running"))
+            }
+            coEvery { apiClient.cancelMycorrhizalImport("s1") } returns Result.success(Unit)
+
+            vm.confirm()
+            runCurrent()
+            vm.leaveScreen()
+            advanceUntilIdle()
+            coVerify(exactly = 0) { apiClient.cancelMycorrhizalImport(any()) }
+            gate.complete(Unit)
+            advanceUntilIdle()
+
+            coVerify(exactly = 1) { apiClient.cancelMycorrhizalImport("s1") }
+        }
+
+    @Test
+    fun `leaving while the confirm request is in flight lets the request finish`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val vm = reviewVm()
+            val gate = CompletableDeferred<Unit>()
+            var answered = false
+            coEvery { apiClient.confirmMycorrhizalImport(any()) } coAnswers {
+                gate.await()
+                answered = true
+                Result.success(Unit)
+            }
+            coEvery { apiClient.cancelMycorrhizalImport(any()) } returns Result.success(Unit)
+
+            vm.confirm()
+            runCurrent()
+            vm.leaveScreen()
+            gate.complete(Unit)
+            advanceUntilIdle()
+
+            assertTrue(answered)
+            coVerify(exactly = 0) { apiClient.cancelMycorrhizalImport(any()) }
+        }
+
+    @Test
+    fun `a confirm whose answer was lost is not cancelled on leaving, even after a refused retry`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val vm = reviewVm()
+            coEvery { apiClient.confirmMycorrhizalImport(any()) } returnsMany listOf(
+                Result.failure(ApiError.Timeout(SocketTimeoutException())),
+                Result.failure(ApiError.Client(409, "Already running"))
+            )
+            coEvery { apiClient.cancelMycorrhizalImport(any()) } returns Result.success(Unit)
+
+            vm.confirm()
+            advanceUntilIdle()
+            vm.confirm()
+            advanceUntilIdle()
+            vm.leaveScreen()
+            advanceUntilIdle()
+
+            coVerify(exactly = 0) { apiClient.cancelMycorrhizalImport(any()) }
+        }
+
+    @Test
+    fun `leaving while the confirm request is in flight does not cancel the import being confirmed`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val vm = reviewVm()
+            val gate = CompletableDeferred<Unit>()
+            coEvery { apiClient.confirmMycorrhizalImport(any()) } coAnswers {
+                gate.await()
+                Result.success(Unit)
+            }
+            coEvery { apiClient.getMycorrhizalImportStatus("s1") } returns
+                Result.success(status("done", result = SourceImportResult(created = 1)))
+
+            vm.confirm()
+            runCurrent()
+            vm.cancel()
+            gate.complete(Unit)
+            advanceUntilIdle()
+
+            coVerify(exactly = 0) { apiClient.cancelMycorrhizalImport(any()) }
+        }
+
+    @Test
+    fun `leaving from review cancels the server session`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val vm = reviewVm()
+
+            vm.leaveScreen()
+            advanceUntilIdle()
+
+            coVerify(exactly = 1) { apiClient.cancelMycorrhizalImport("s1") }
+        }
+
+    @Test
+    fun `leaving while the bundle is being prepared still cancels its session`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            stubUploadAndPrepare(status("ready"))
+            val gate = CompletableDeferred<Unit>()
+            coEvery { apiClient.startMycorrhizalFetch("s1") } coAnswers {
+                gate.await()
+                Result.success(Unit)
+            }
+            coEvery { apiClient.cancelMycorrhizalImport("s1") } returns Result.success(Unit)
+            val vm = newVm()
+
+            vm.onFilePicked("b.json", "{}".toByteArray())
+            runCurrent()
+            vm.leaveScreen()
+            gate.complete(Unit)
+            advanceUntilIdle()
+
+            coVerify(exactly = 1) { apiClient.cancelMycorrhizalImport("s1") }
+        }
+
+    @Test
+    fun `a session whose upload answers after the screen was left is cancelled`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            stubUploadAndPrepare(status("ready"))
+            val gate = CompletableDeferred<Unit>()
+            coEvery { apiClient.uploadMycorrhizalBundle(any(), any()) } coAnswers {
+                gate.await()
+                Result.success(MycorrhizalUploadResponse(sessionId = "s1"))
+            }
+            coEvery { apiClient.cancelMycorrhizalImport("s1") } returns Result.success(Unit)
+            val vm = newVm()
+
+            vm.onFilePicked("b.json", "{}".toByteArray())
+            runCurrent()
+            vm.leaveScreen()
+            gate.complete(Unit)
+            advanceUntilIdle()
+
+            coVerify(exactly = 1) { apiClient.cancelMycorrhizalImport("s1") }
+            coVerify(exactly = 0) { apiClient.startMycorrhizalFetch(any()) }
+        }
+
+    @Test
+    fun `leaving after the restore finished does not cancel`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val vm = reviewVm()
+            coEvery { apiClient.confirmMycorrhizalImport(any()) } returns Result.success(Unit)
+            coEvery { apiClient.getMycorrhizalImportStatus("s1") } returns
+                Result.success(status("done", result = SourceImportResult(created = 1)))
+            vm.confirm()
+            advanceUntilIdle()
+            assertEquals(BundleRestoreStep.RESULT, vm.uiState.value.step)
+
+            vm.leaveScreen()
+            advanceUntilIdle()
+
+            coVerify(exactly = 0) { apiClient.cancelMycorrhizalImport(any()) }
+        }
+
+    @Test
+    fun `an explicit cancel followed by leaving sends one cancel`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val vm = reviewVm()
+
+            vm.cancel()
+            vm.leaveScreen()
+            advanceUntilIdle()
+
+            coVerify(exactly = 1) { apiClient.cancelMycorrhizalImport("s1") }
+        }
+
+    @Test
+    fun `a cancel API failure is best-effort`() = runTest(mainDispatcherRule.testDispatcher) {
+        val vm = reviewVm()
+        coEvery { apiClient.cancelMycorrhizalImport("s1") } returns
+            Result.failure(ApiError.Server(500, "x"))
+
+        vm.leaveScreen()
+        advanceUntilIdle()
+
+        coVerify(exactly = 1) { apiClient.cancelMycorrhizalImport("s1") }
+        assertEquals(BundleRestoreStep.REVIEW, vm.uiState.value.step)
+    }
+
+    @Test
+    fun `a failed preparation cancels its session and shows the picker`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            stubUploadAndPrepare(status("ready"))
+            coEvery { apiClient.getMycorrhizalImportPreview("s1") } returns
+                Result.failure(ApiError.Client(400, "nope"))
+            coEvery { apiClient.cancelMycorrhizalImport("s1") } returns Result.success(Unit)
+            val vm = newVm()
+
+            vm.onFilePicked("b.json", "{}".toByteArray())
+            advanceUntilIdle()
+
+            assertEquals(BundleRestoreStep.PICK, vm.uiState.value.step)
+            coVerify(exactly = 1) { apiClient.cancelMycorrhizalImport("s1") }
+            vm.leaveScreen()
+            advanceUntilIdle()
+            coVerify(exactly = 1) { apiClient.cancelMycorrhizalImport("s1") }
+        }
+
+    @Test
+    fun `leaving after the status could not be read keeps the restore`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val vm = reviewVm()
+            coEvery { apiClient.confirmMycorrhizalImport(any()) } returns Result.success(Unit)
+            coEvery { apiClient.getMycorrhizalImportStatus("s1") } returns
+                Result.failure(ApiError.Server(500, "x"))
+            vm.confirm()
+            advanceUntilIdle()
+            assertEquals(BundleRestoreStep.REVIEW, vm.uiState.value.step)
+
+            vm.leaveScreen()
+            advanceUntilIdle()
+
+            coVerify(exactly = 0) { apiClient.cancelMycorrhizalImport(any()) }
+        }
+
+    @Test
+    fun `leaving after the server reported a failed restore cancels the session`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val vm = reviewVm()
+            coEvery { apiClient.confirmMycorrhizalImport(any()) } returns Result.success(Unit)
+            coEvery { apiClient.getMycorrhizalImportStatus("s1") } returns
+                Result.success(status("failed", error = "disk full"))
+            vm.confirm()
+            advanceUntilIdle()
+
+            vm.leaveScreen()
+            advanceUntilIdle()
+
+            coVerify(exactly = 1) { apiClient.cancelMycorrhizalImport("s1") }
         }
 }

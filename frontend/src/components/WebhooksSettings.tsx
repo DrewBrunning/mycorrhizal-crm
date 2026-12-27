@@ -108,6 +108,7 @@ export default function WebhooksSettings() {
   const [editingId, setEditingId] = useState<number | null>(null);
   const [form, setForm] = useState<WebhookFormState>(emptyForm());
   const [saving, setSaving] = useState(false);
+  const [dialogError, setDialogError] = useState('');
 
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [webhookToDelete, setWebhookToDelete] = useState<Webhook | null>(null);
@@ -142,6 +143,7 @@ export default function WebhooksSettings() {
   const openCreate = () => {
     setEditingId(null);
     setForm(emptyForm());
+    setDialogError('');
     setDialogOpen(true);
   };
 
@@ -154,26 +156,33 @@ export default function WebhooksSettings() {
       is_active: wh.is_active,
       include_sensitive: wh.include_sensitive ?? null,
     });
+    setDialogError('');
     setDialogOpen(true);
+  };
+
+  const closeDialog = () => {
+    setDialogError('');
+    setDialogOpen(false);
   };
 
   const handleSave = async () => {
     setSaving(true);
     setError('');
+    setDialogError('');
     try {
       if (editingId !== null) {
         const updated = await updateWebhook(editingId, form);
         setWebhooks((prev) => prev.map((w) => (w.id === editingId ? updated : w)));
-        setDialogOpen(false);
+        closeDialog();
       } else {
         const created = await createWebhook(form);
         setWebhooks((prev) => [created, ...prev]);
-        setDialogOpen(false);
+        closeDialog();
         setCreatedWebhook(created);
         setSecretCopied(false);
       }
     } catch (err) {
-      setError(getErrorMessageOr(err, t('settings.webhooks.saveError')));
+      setDialogError(getErrorMessageOr(err, t('settings.webhooks.saveError')));
     } finally {
       setSaving(false);
     }
@@ -518,12 +527,17 @@ export default function WebhooksSettings() {
       </Card>
 
       {/* Add/Edit dialog */}
-      <Dialog open={dialogOpen} onClose={() => setDialogOpen(false)} maxWidth="sm" fullWidth>
+      <Dialog open={dialogOpen} onClose={closeDialog} maxWidth="sm" fullWidth>
         <DialogTitle>
           {editingId !== null ? t('settings.webhooks.editTitle') : t('settings.webhooks.addTitle')}
         </DialogTitle>
         <DialogContent>
           <Stack spacing={2} sx={{ mt: 1 }}>
+            {dialogError && (
+              <Alert severity="error" sx={{ py: 0 }}>
+                {dialogError}
+              </Alert>
+            )}
             <TextField
               label={t('settings.webhooks.name')}
               value={form.name}
@@ -603,7 +617,7 @@ export default function WebhooksSettings() {
           </Stack>
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setDialogOpen(false)}>{t('settings.webhooks.cancel')}</Button>
+          <Button onClick={closeDialog}>{t('settings.webhooks.cancel')}</Button>
           <Button
             onClick={() => void handleSave()}
             variant="contained"

@@ -185,7 +185,11 @@ export async function deleteOwnAccount(
 
   let message = 'Unable to delete account.';
   if (errorDetail) {
-    const specificMessage = extractDetailMessage(errorDetail.details);
+    const code = (errorDetail as { code?: unknown }).code;
+    // A MISSING_FIELD's details carries only the machine field name; the
+    // error message is the prose to show (issue #4121).
+    const specificMessage =
+      code === 'MISSING_FIELD' ? null : extractDetailMessage(errorDetail.details);
     if (specificMessage) {
       message = specificMessage;
     } else if (typeof errorDetail.message === 'string' && errorDetail.message.trim().length > 0) {

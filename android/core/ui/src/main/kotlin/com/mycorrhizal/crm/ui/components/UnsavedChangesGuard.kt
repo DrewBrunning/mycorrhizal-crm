@@ -13,20 +13,22 @@ import com.mycorrhizal.crm.ui.R
 /**
  * Issue #1751: the confirmation shown before an in-progress create/edit form is discarded.
  * [entityLabel] is the localized noun for what is being edited ("contact", "note", …), so the
- * body reads naturally in each locale.
+ * body reads naturally in each locale. [message] replaces that body for a form where "your edits
+ * haven't been saved" is not what would be lost.
  */
 @Composable
 fun DiscardChangesDialog(
     entityLabel: String,
     onKeepEditing: () -> Unit,
     onDiscard: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    message: String? = null
 ) {
     AlertDialog(
         onDismissRequest = onKeepEditing,
         modifier = modifier.testTag("discard-changes-dialog"),
         title = { Text(stringResource(R.string.unsaved_changes_title)) },
-        text = { Text(stringResource(R.string.unsaved_changes_body, entityLabel)) },
+        text = { Text(message ?: stringResource(R.string.unsaved_changes_body, entityLabel)) },
         confirmButton = {
             TextButton(onClick = onDiscard, modifier = Modifier.buttonFocusRing()) {
                 Text(

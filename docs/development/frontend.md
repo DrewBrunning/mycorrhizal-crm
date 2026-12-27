@@ -31,6 +31,64 @@ app and API same-origin as nginx does in production. Leave `VITE_API_URL` empty:
 `Cross-Origin-Resource-Policy: same-origin` (ADR 0040), which the browser enforces for a split-origin
 setup (#2364). `backend-dev` serves on :8080, matching the default.
 
+### Mock API mode (no backend)
+
+```sh
+yarn dev:mock  # Vite dev server on :7300 with VITE_MOCK_API=1
+```
+
+Mock mode runs the browser app against Mock Service Worker (MSW) handlers instead of a Go backend.
+The dev proxy is disabled, so no request can reach a real backend, and the read-only handlers replay
+the shared contract fixtures from `testdata/contract-fixtures/`. `POST /login` accepts any
+credentials and `GET /users/me` returns a mock user; `POST /logout` succeeds. Writes are not
+simulated: every other API request (including unsupported reads and any write) answers `501` with
+the standard error envelope and the message `Not available in mock mode`, so the UI shows its normal
+error handling.
+
+The mode is dev-server only. `src/index.tsx` guards the dynamic import of
+`src/test/mockApi/browser.ts` behind `import.meta.env.DEV`, so production builds contain neither MSW
+nor `mockServiceWorker.js`, even when `VITE_MOCK_API=1` is set at build time. In mock mode only, a
+small Vite plugin serves `mockServiceWorker.js` from `node_modules/msw`; it is never placed in
+`public/`.
+
+Mocked endpoints:
+
+| Method | Path | Response |
+|---|---|---|
+| GET | `/health` | `health.json` |
+| GET | `/api/v1/dashboard` | `dashboard.json` |
+| GET | `/api/v1/contacts` | `contacts-list.json` |
+| GET | `/api/v1/contacts/counts` | `contact-counts.json` |
+| GET | `/api/v1/contacts/:id` | `contact-detail.json`'s `contact` |
+| GET | `/api/v1/contacts/:id/detail` | `contact-detail.json` |
+| GET | `/api/v1/contacts/:id/notes` | `contact-notes.json` |
+| GET | `/api/v1/contacts/:id/activities` | `activities-list.json` |
+| GET | `/api/v1/contacts/:id/reminders` | `contact-reminders.json` |
+| GET | `/api/v1/notes` | `notes-list.json` |
+| GET | `/api/v1/activities` | `activities-list.json` |
+| GET | `/api/v1/circles` | `circles-list.json` |
+| GET | `/api/v1/tags` | `tags-list.json` |
+| GET | `/api/v1/reminders` | `reminders-list.json` |
+| GET | `/api/v1/households` | `households-list.json` |
+| GET | `/api/v1/entities` | `entities-list.json` |
+| GET | `/api/v1/graph` | `graph.json` |
+| GET | `/api/v1/graph/connections` | `graph-connections.json` |
+| GET | `/api/v1/search` | `search.json` |
+| GET | `/api/v1/life-events` | `life-events-list.json` |
+| POST | `/api/v1/login` | hand-written `LoginResponse` (any credentials) |
+| POST | `/api/v1/logout` | hand-written `LogoutResponse` |
+| GET | `/api/v1/users/me` | hand-written `CurrentUserResponse` |
+
+The browser smoke test exercises sign-in → dashboard → contacts → contact detail with no backend:
+
+```sh
+yarn test:e2e:mock  # playwright.mock.config.ts, e2e/mock/, port 7310
+```
+
+It has no `globalSetup`, and the main Playwright config ignores `e2e/mock/`. CI runs it in the
+`Frontend (Vitest)` job after `npm run test:browser`, which already installs Chromium; it is not a
+separate required check.
+
 ## Adding a New Page
 
 1. Create `src/FooPage.tsx`.
