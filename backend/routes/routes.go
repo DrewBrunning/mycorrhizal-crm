@@ -525,7 +525,10 @@ func RegisterRoutes(router *gin.Engine, cfg *config.Config, db *gorm.DB, oidcPro
 
 			// Attachment routes (N7 — N7). Registered before /contacts/:id reads
 			// where needed; download/delete are addressed by attachment ID.
-			protected.POST("/contacts/:id/attachments", func(c *gin.Context) {
+			// The upload route carries its own body limit (25 MB file cap + 1 MB
+			// multipart overhead); DefaultBodySizeLimitMiddleware exempts this
+			// path via middleware.isLargeBodyRoute (issue #4099).
+			protected.POST("/contacts/:id/attachments", middleware.BodySizeLimitMiddleware(controllers.AttachmentUploadBodyLimit()), func(c *gin.Context) {
 				controllers.UploadAttachment(c, cfg)
 			})
 			protected.GET("/contacts/:id/attachments", controllers.ListContactAttachments)

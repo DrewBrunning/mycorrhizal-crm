@@ -1,0 +1,1 @@
+- **Relationship records no longer accept the same relationship twice in reverse** ([#4087](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4087)): adding a spouse, parent/child or other relationship from the other person's side is now refused as a duplicate, while existing duplicate entries remain editable.

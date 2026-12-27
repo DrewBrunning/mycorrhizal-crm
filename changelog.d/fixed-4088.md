@@ -1,0 +1,1 @@
+- **CardDAV and address-book sync now protect a contact's permanent identifier** ([#4088](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4088)): renaming a contact's UID over CardDAV is rejected, and syncing a renamed remote card keeps the existing identifier so related data stays attached.

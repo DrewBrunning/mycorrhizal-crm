@@ -102,13 +102,24 @@ would leave four others with the same latent bug. The fix and its tests
 `CalendarEventLink`/`FieldValue` are unaffected: ADR 0006 already excluded them (no `revision`
 column), so there is nothing for `bumpRevisionCAS` to protect there.
 
-### 5. `DELETE` is not changed by this ADR
+### 5. `DELETE` re-checks `If-Match` inside the delete transaction
 
-Both filed issues are about the `Save()`/`Updates()` write path. A `DELETE` racing a concurrent
-edit (the *other* direction — a stale `If-Match` on a delete request, checked before the row moved)
-is a real, separate residual ADR 0008's own precondition does not fully close either, but it is not
-the mechanism either #920 or #924 reports, and is left for a future ticket rather than folded in
-here as an unrequested scope expansion.
+Both filed issues were about the `Save()`/`Updates()` write path, so this ADR originally left the
+`DELETE` race open as a separate residual. Issue #4073 closes it for all seven conditional-delete
+handlers (`Contact`, `Note`, `Activity`, `Reminder`, `LifeEvent`, `Entity`, `ContactEntityLink`).
+
+Each handler keeps its pre-transaction load and `checkIfMatch` as the fast path, then, as the
+**first** statement of the delete's own write transaction, re-reads the row's revision (same ID and
+owner, `deleted_at IS NULL`) through the shared `services.CheckDeletePrecondition` helper and
+evaluates the request's `If-Match` with `services.IfMatchSatisfied`. A missing row rolls back as 404;
+a mismatch rolls back with the existing 412 shape; an absent or `*` `If-Match` behaves as before.
+`services.DeleteContact` runs the same check inside its transaction. `_txlock=immediate` takes the
+write lock at `BEGIN` (backend trap #9), so no concurrent update can land between the re-check and
+the delete.
+
+The revision is deliberately **not** added to the final `DELETE ... WHERE` clause: a cascade can bump
+the row's own revision before that statement runs (for example `RelationshipEdge.AfterDelete` bumps
+both contacts), which would turn valid conditional deletes into 412s.
 
 ## Consequences
 

@@ -217,21 +217,30 @@ func DeleteReminder(c *gin.Context) {
 		return
 	}
 
-	if err := services.DeleteNotificationDeliveries(db, []uint{reminder.ID}); err != nil {
-		logger.FromContext(c).Error().Err(err).Uint("reminder_id", reminder.ID).Msg("Failed to clear notification deliveries for reminder")
-	}
-
-	if err := db.Delete(&reminder).Error; err != nil {
-		apperrors.AbortWithError(c, apperrors.ErrDatabase("Failed to delete reminder").WithError(err))
+	// Issue #4073: re-check the revision as the delete transaction's first
+	// statement, closing the window between the fast-path load/checkIfMatch
+	// above and the write.
+	if err := db.Transaction(func(tx *gorm.DB) error {
+		if err := services.CheckDeletePrecondition(tx, c.GetHeader("If-Match"), "Reminder", "reminders", reminder.ID, userID); err != nil {
+			return err
+		}
+		if err := services.DeleteNotificationDeliveries(tx, []uint{reminder.ID}); err != nil {
+			logger.FromContext(c).Error().Err(err).Uint("reminder_id", reminder.ID).Msg("Failed to clear notification deliveries for reminder")
+		}
+		if err := tx.Delete(&reminder).Error; err != nil {
+			return err
+		}
+		// Issue #177: a reminder deleted directly (rather than completed/skipped
+		// via CompleteReminder) still needs its linked ReachOutSuggestion
+		// dismissed — otherwise the suggestion stays pending forever with a
+		// reminder_id pointing at a now-nonexistent row.
+		if err := services.DismissReachOutSuggestionByReminderID(tx, userID, reminder.ID); err != nil {
+			logger.FromContext(c).Error().Err(err).Uint("reminder_id", reminder.ID).Msg("Failed to dismiss reach-out suggestion for reminder")
+		}
+		return nil
+	}); err != nil {
+		abortDeleteTransactionError(c, err, "Failed to delete reminder")
 		return
-	}
-
-	// Issue #177: a reminder deleted directly (rather than completed/skipped
-	// via CompleteReminder) still needs its linked ReachOutSuggestion
-	// dismissed — otherwise the suggestion stays pending forever with a
-	// reminder_id pointing at a now-nonexistent row.
-	if err := services.DismissReachOutSuggestionByReminderID(db, userID, reminder.ID); err != nil {
-		logger.FromContext(c).Error().Err(err).Uint("reminder_id", reminder.ID).Msg("Failed to dismiss reach-out suggestion for reminder")
 	}
 
 	c.JSON(http.StatusOK, gin.H{"message": "Reminder deleted"})
@@ -353,7 +362,8 @@ func CompleteReminder(c *gin.Context) {
 	reoccurFromCompletion := reminder.ReoccurFromCompletion == nil || *reminder.ReoccurFromCompletion
 	rescheduled := false
 	if reoccurFromCompletion && reminder.Recurrence != "once" {
-		reminder.RemindAt = services.CalculateNextReminderTime(reminder)
+		cfg := currentConfig(c)
+		reminder.RemindAt = services.CalculateNextReminderTime(reminder, cfg.GetReminderLocation())
 		// Reset completed and email_sent flags for recurring reminders
 		reminder.Completed = false
 		reminder.EmailSent = false

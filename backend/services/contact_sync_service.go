@@ -715,6 +715,12 @@ func reconcileContactSyncWithBaselines(db *gorm.DB, sub *models.ContactSubscript
 				// not a delete (issue #2055). Re-attach the stored values
 				// before the apply; ordinary remote fields stay authoritative.
 				models.PreserveLocalOnlyCRMFields(&contact, record)
+				// Contact.VCardUID is immutable: every UID-keyed graph row
+				// references it, so a remote card that changed its UID must
+				// not overwrite the local UID and orphan that data (issue
+				// #4088). The link row already identifies the remote card, so
+				// keep the local UID rather than rejecting the update.
+				record.Card.UID = contact.VCardUID
 				models.ApplyRecordToContact(&contact, record, photoDir)
 				// Issue #512: same fix-up as the create branch above -- clean
 				// before the remote snapshot is taken, so both the conflict

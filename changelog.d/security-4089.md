@@ -1,0 +1,1 @@
+- **Account backups no longer store copied relationship, tag, hobby and custom-field values** ([#4089](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4089)): restored backups now show those facts only from their own sections, so deleting or hiding the source removes them.

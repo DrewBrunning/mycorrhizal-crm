@@ -3751,6 +3751,7 @@
     <string name="error_reason_bundle_size">Le paquet est vide ou dépasse la limite de 64 Mio</string>
     <string name="error_reason_bundle_upload_unreadable">Le fichier envoyé n’a pas pu être lu</string>
     <string name="error_reason_bundle_not_bundle">Ce fichier n’est pas un paquet de compte Mycorrhizal</string>
+    <string name="error_reason_bundle_version_unsupported">Ce paquet de compte a été créé avec une version non prise en charge</string>
     <string name="error_reason_bundle_too_many_contacts">Ce paquet contient plus de contacts que l’import n’en prend en charge</string>
     <string name="error_reason_bundle_too_many_records">Ce paquet contient plus d’enregistrements que l’import n’en prend en charge</string>
     <string name="error_reason_bundle_import_in_progress">Cet import est déjà en cours de préparation</string>

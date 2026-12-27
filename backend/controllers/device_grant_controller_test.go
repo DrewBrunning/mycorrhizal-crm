@@ -177,7 +177,7 @@ func TestDeviceGrant_PasswordChangeRevokesAllGrants(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, db.Model(&user).Update("password", hashedOld).Error)
 	router.POST("/users/change-password", func(c *gin.Context) {
-		c.Set("username", "erin")
+		c.Set("userID", user.ID)
 		c.Set("validated", &models.ChangePasswordInput{
 			CurrentPassword: "old-secret",
 			NewPassword:     "new-secret-123",

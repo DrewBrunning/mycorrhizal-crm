@@ -576,7 +576,7 @@ func TestChangePassword_Succeeds(t *testing.T) {
 	require.NoError(t, db.Create(&user).Error)
 
 	router.POST("/change-password", func(c *gin.Context) {
-		c.Set("username", "changeme")
+		c.Set("userID", user.ID)
 		c.Set("validated", &models.ChangePasswordInput{
 			CurrentPassword: strongPassword,
 			NewPassword:     strongPasswordAnother,
@@ -646,7 +646,6 @@ func TestChangePassword_DemoModeDisabled(t *testing.T) {
 	initialPassword, _ := services.HashPassword(strongPassword)
 	require.NoError(t, db.Create(&models.User{Username: "irrelevant", Email: "irrelevant@example.com", Password: initialPassword}).Error)
 	router.POST("/change-password", func(c *gin.Context) {
-		c.Set("username", "irrelevant")
 		c.Set("validated", &models.ChangePasswordInput{
 			CurrentPassword: strongPassword,
 			NewPassword:     strongPasswordAnother,
@@ -772,7 +771,7 @@ func TestChangePassword_HIBPCheckEnabled_RejectsBreachedPassword(t *testing.T) {
 	require.NoError(t, db.Create(&user).Error)
 
 	router.POST("/change-password", func(c *gin.Context) {
-		c.Set("username", "changebreached")
+		c.Set("userID", user.ID)
 		c.Set("validated", &models.ChangePasswordInput{
 			CurrentPassword: strongPassword,
 			NewPassword:     strongPasswordAnother,
@@ -1246,7 +1245,7 @@ func TestChangePassword_ClearsPendingPasswordResetToken(t *testing.T) {
 	require.NoError(t, db.Create(&user).Error)
 
 	router.POST("/change-password", func(c *gin.Context) {
-		c.Set("username", "pendingreset")
+		c.Set("userID", user.ID)
 		c.Set("validated", &models.ChangePasswordInput{
 			CurrentPassword: strongPassword,
 			NewPassword:     strongPasswordAnother,
@@ -1374,7 +1373,7 @@ func TestUpdateLanguage_Succeeds(t *testing.T) {
 	require.NoError(t, db.First(&user).Error)
 
 	router.PATCH("/language", func(c *gin.Context) {
-		c.Set("username", user.Username)
+		c.Set("userID", user.ID)
 		UpdateLanguage(c)
 	})
 
@@ -1407,7 +1406,7 @@ func TestUpdateLanguage_RejectsUnsupportedCode(t *testing.T) {
 	require.NoError(t, db.First(&user).Error)
 
 	router.PATCH("/language", func(c *gin.Context) {
-		c.Set("username", user.Username)
+		c.Set("userID", user.ID)
 		UpdateLanguage(c)
 	})
 
@@ -1439,7 +1438,7 @@ func TestUpdateLanguage_NormalizesBeforePersisting(t *testing.T) {
 	require.NoError(t, db.First(&user).Error)
 
 	router.PATCH("/language", func(c *gin.Context) {
-		c.Set("username", user.Username)
+		c.Set("userID", user.ID)
 		UpdateLanguage(c)
 	})
 
@@ -1468,7 +1467,7 @@ func TestUpdateLanguage_RejectsMalformedJSON(t *testing.T) {
 	require.NoError(t, db.First(&user).Error)
 
 	router.PATCH("/language", func(c *gin.Context) {
-		c.Set("username", user.Username)
+		c.Set("userID", user.ID)
 		UpdateLanguage(c)
 	})
 
@@ -1490,9 +1489,12 @@ func TestUpdateLanguage_RequiresAuth(t *testing.T) {
 	db, router := setupRouter(t)
 	var before models.User
 	require.NoError(t, db.First(&before).Error)
-	// setupRouter's shared middleware sets "userID" but not "username", so
-	// mounting UpdateLanguage directly exercises the unauthenticated path.
-	router.PATCH("/language", UpdateLanguage)
+	// Clear the shared middleware's userID so mounting UpdateLanguage directly
+	// exercises the unauthenticated path.
+	router.PATCH("/language", func(c *gin.Context) {
+		delete(c.Keys, "userID")
+		UpdateLanguage(c)
+	})
 
 	req, _ := http.NewRequest("PATCH", "/language", bytes.NewBufferString(`{"language":"de"}`))
 	req.Header.Set("Content-Type", "application/json")
@@ -1512,7 +1514,7 @@ func TestUpdateDateFormat_Succeeds(t *testing.T) {
 	require.NoError(t, db.First(&user).Error)
 
 	router.PATCH("/date-format", func(c *gin.Context) {
-		c.Set("username", user.Username)
+		c.Set("userID", user.ID)
 		UpdateDateFormat(c)
 	})
 
@@ -1539,7 +1541,7 @@ func TestUpdateDateFormat_AcceptsNewFormats(t *testing.T) {
 	require.NoError(t, db.First(&user).Error)
 
 	router.PATCH("/date-format", func(c *gin.Context) {
-		c.Set("username", user.Username)
+		c.Set("userID", user.ID)
 		UpdateDateFormat(c)
 	})
 
@@ -1564,7 +1566,7 @@ func TestUpdateDateFormat_RejectsUnsupportedFormat(t *testing.T) {
 	require.NoError(t, db.First(&user).Error)
 
 	router.PATCH("/date-format", func(c *gin.Context) {
-		c.Set("username", user.Username)
+		c.Set("userID", user.ID)
 		UpdateDateFormat(c)
 	})
 
@@ -1586,7 +1588,10 @@ func TestUpdateDateFormat_RequiresAuth(t *testing.T) {
 	db, router := setupRouter(t)
 	var before models.User
 	require.NoError(t, db.First(&before).Error)
-	router.PATCH("/date-format", UpdateDateFormat)
+	router.PATCH("/date-format", func(c *gin.Context) {
+		delete(c.Keys, "userID")
+		UpdateDateFormat(c)
+	})
 
 	req, _ := http.NewRequest("PATCH", "/date-format", bytes.NewBufferString(`{"date_format":"iso"}`))
 	req.Header.Set("Content-Type", "application/json")

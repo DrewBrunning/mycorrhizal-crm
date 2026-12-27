@@ -1410,4 +1410,28 @@ class ContactRepositoryImplTest {
 
             assertTrue(db.cachedContactDao().getAll().isEmpty())
         }
+
+    @Test
+    fun `getContact does not fall back to the new profile's cache after a session switch`() =
+        runTest {
+            val offline = ApiError.Network(java.io.IOException("offline"))
+            coEvery { apiClient.getContact(5) } coAnswers {
+                // The session ends mid-request, and profile B caches its own contact 5.
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    guard.wipe { db.clearAllTables() }
+                }
+                db.cachedContactDao().upsert(
+                    com.mycorrhizal.crm.data.local.CachedContact(
+                        id = 5,
+                        fn = "Profile B Contact",
+                        card = com.mycorrhizal.crm.model.network.Card()
+                    )
+                )
+                Result.failure(offline)
+            }
+
+            val result = repository.getContact(5)
+
+            assertEquals(offline, result.exceptionOrNull())
+        }
 }

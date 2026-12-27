@@ -3,6 +3,7 @@ package controllers
 import (
 	"errors"
 	apperrors "mycorrhizal/errors"
+	"mycorrhizal/internal/clock"
 	"mycorrhizal/middleware"
 	"mycorrhizal/models"
 	"mycorrhizal/services"
@@ -339,15 +340,20 @@ func DeleteNote(c *gin.Context) {
 	}
 
 	// ADR 0042 decision 10: deleting the note ends its standing-share grants,
-	// in the same transaction so the two cannot diverge.
+	// in the same transaction so the two cannot diverge. Issue #4073: re-check
+	// the revision as the transaction's first statement, closing the window
+	// between the fast-path load/checkIfMatch above and this write.
 	if err := db.Transaction(func(tx *gorm.DB) error {
+		if err := services.CheckDeletePrecondition(tx, c.GetHeader("If-Match"), "Note", "notes", note.ID, userID); err != nil {
+			return err
+		}
 		if err := tx.Delete(&note).Error; err != nil {
 			return err
 		}
-		_, err := services.RevokeShareGrantsForEntity(tx, userID, models.ShareGrantEntityNote, note.UUID, services.Now())
+		_, err := services.RevokeShareGrantsForEntity(tx, userID, models.ShareGrantEntityNote, note.UUID, clock.FromContext(c).Now())
 		return err
 	}); err != nil {
-		apperrors.AbortWithError(c, apperrors.ErrDatabase("Failed to delete note").WithError(err))
+		abortDeleteTransactionError(c, err, "Failed to delete note")
 		return
 	}
 

@@ -1092,7 +1092,7 @@ func TestRelationshipEdgeDuplicate_DatabaseError(t *testing.T) {
 
 	aerr := relationshipEdgeDuplicate(db, &models.RelationshipEdge{
 		UserID: 1, SourceID: "a", TargetID: "b", Type: "friend_of",
-	}, time.Now())
+	}, time.Now(), true)
 	require.NotNil(t, aerr)
 	assert.Equal(t, http.StatusInternalServerError, aerr.HTTPStatus)
 }

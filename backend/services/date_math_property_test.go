@@ -220,13 +220,16 @@ func TestCalculateNextReminderTime_Property(t *testing.T) {
 		}
 		SetClock(clock.NewFake(now))
 
-		got := CalculateNextReminderTime(models.Reminder{RemindAt: remindAt, Recurrence: recurrence, ReoccurFromCompletion: fromCompletion})
+		got := CalculateNextReminderTime(models.Reminder{RemindAt: remindAt, Recurrence: recurrence, ReoccurFromCompletion: fromCompletion}, loc)
 
 		nowUTC, remindUTC := now.UTC(), remindAt.UTC()
+		remindDay := civilDay(remindUTC.Year(), remindUTC.Month(), remindUTC.Day())
+		localNow := now.In(loc)
+		today := civilDay(localNow.Year(), localNow.Month(), localNow.Day())
 		base := remindUTC
 		if fromCompletion == nil || *fromCompletion {
-			if !remindUTC.After(nowUTC) {
-				base = civilDay(nowUTC.Year(), nowUTC.Month(), nowUTC.Day())
+			if !remindUTC.After(nowUTC) && !remindDay.After(today) {
+				base = today
 			}
 		}
 		var want time.Time

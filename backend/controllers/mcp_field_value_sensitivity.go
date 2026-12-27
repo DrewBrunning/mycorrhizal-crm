@@ -17,8 +17,8 @@ func mcpWithholdSensitiveFieldValues(db *gorm.DB, userID uint, values []models.F
 		return values, nil
 	}
 	var normalIDs []string
-	if err := db.Model(&models.FieldDefinition{}).
-		Where("user_id = ? AND sensitivity = ?", userID, models.RelationshipSensitivityNormal).
+	if err := models.ActiveFieldDefinitionsForUser(db.Model(&models.FieldDefinition{}), userID).
+		Where("sensitivity = ?", models.RelationshipSensitivityNormal).
 		Pluck("id", &normalIDs).Error; err != nil {
 		return nil, err
 	}

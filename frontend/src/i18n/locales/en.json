@@ -4520,6 +4520,7 @@
       "bundle_size": "The bundle is empty or larger than the 64 MiB limit",
       "bundle_upload_unreadable": "The upload could not be read",
       "bundle_not_bundle": "That file is not a Mycorrhizal account bundle",
+      "bundle_version_unsupported": "This account bundle was made by an unsupported version",
       "bundle_too_many_contacts": "This bundle has more contacts than the import supports",
       "bundle_too_many_records": "This bundle has more records than the import supports",
       "bundle_import_in_progress": "This import is already being prepared",

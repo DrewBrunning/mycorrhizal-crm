@@ -256,6 +256,7 @@ object ErrorReasonCode {
     const val BUNDLE_SIZE = "bundle_size"
     const val BUNDLE_UPLOAD_UNREADABLE = "bundle_upload_unreadable"
     const val BUNDLE_NOT_BUNDLE = "bundle_not_bundle"
+    const val BUNDLE_VERSION_UNSUPPORTED = "bundle_version_unsupported"
     const val BUNDLE_TOO_MANY_CONTACTS = "bundle_too_many_contacts"
     const val BUNDLE_TOO_MANY_RECORDS = "bundle_too_many_records"
     const val BUNDLE_IMPORT_IN_PROGRESS = "bundle_import_in_progress"
