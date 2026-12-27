@@ -549,7 +549,7 @@
     <string name="settings_two_factor_regenerate_title">Herstelcodes opnieuw genereren</string>
     <string name="settings_two_factor_regenerate_description">Voer een actuele code uit je authenticator-app in. De oude herstelcodes werken direct niet meer.</string>
     <string name="settings_two_factor_regenerate_proof_description">Voer een herstelcode of een actuele code uit je authenticator-app in, of verifieer met een passkey. De oude herstelcodes werken direct niet meer.</string>
-    <string name="settings_two_factor_code_prompt_label">Verificatiecode</string>
+    <string name="settings_two_factor_code_prompt_label">Verificatie- of herstelcode</string>
     <string name="settings_two_factor_confirm">Bevestigen</string>
     <string name="settings_two_factor_submitting">Even geduld…</string>
     <string name="settings_two_factor_recovery_title">Herstelcodes</string>
@@ -584,7 +584,7 @@
     <string name="settings_passkeys_remove_cd">Passkey %1$s verwijderen</string>
     <string name="settings_passkeys_remove_title">Passkey verwijderen</string>
     <string name="settings_passkeys_remove_description">Voer een huidige code uit je authenticator-app of een herstelcode in om \"%1$s\" te verwijderen.</string>
-    <string name="settings_passkeys_code_label">Verificatiecode</string>
+    <string name="settings_passkeys_code_label">Verificatie- of herstelcode</string>
     <string name="settings_passkeys_remove_confirm">Passkey verwijderen</string>
     <string name="settings_passkeys_remove_submitting">Even geduld…</string>
     <string name="settings_passkeys_use_another">Liever verifiëren met een andere passkey</string>
@@ -799,7 +799,7 @@
     <string name="biometric_reauth_body">Voer je wachtwoord in om biometrisch inloggen voor dit apparaat in te schakelen.</string>
     <string name="biometric_reauth_body_code">Voer je wachtwoord en een code uit je authenticator-app (of een herstelcode) in om biometrisch inloggen voor dit apparaat in te schakelen.</string>
     <string name="biometric_reauth_password">Huidig wachtwoord</string>
-    <string name="biometric_reauth_code">Verificatiecode</string>
+    <string name="biometric_reauth_code">Authenticatie- of herstelcode</string>
     <string name="biometric_reauth_confirm">Inschakelen</string>
     <string name="biometric_reauth_error">We konden dat niet verifiëren. Controleer je wachtwoord en code en probeer het opnieuw.</string>
     <string name="settings_biometric_signin_enabled">Biometrisch inloggen staat aan voor dit apparaat</string>
@@ -4063,8 +4063,8 @@
     <string name="settings_delete_account_title">Account verwijderen</string>
     <string name="settings_delete_account_description">Verwijder je account en al je gegevens permanent — contacten, activiteiten, notities, herinneringen, alles. Dit kan niet ongedaan worden gemaakt.</string>
     <string name="settings_delete_account_current_password_label">Huidig wachtwoord</string>
-    <string name="settings_delete_account_totp_code_label">Verificatiecode</string>
-    <string name="settings_delete_account_totp_code_help">Zescijferige code uit je authenticator-app.</string>
+    <string name="settings_delete_account_totp_code_label">Verificatie- of herstelcode</string>
+    <string name="settings_delete_account_totp_code_help">Zescijferige code uit je authenticator-app of een herstelcode.</string>
     <string name="settings_delete_account_totp_code_again">Je laatste code is al gebruikt. Voer een nieuwe in vanuit je authenticator-app.</string>
     <string name="settings_delete_account_promotion_notice">Je bent de enige beheerder van deze instantie en er bestaan nog andere accounts. Kies wie de nieuwe beheerder wordt voordat je account kan worden verwijderd.</string>
     <string name="settings_delete_account_promote_user_label">Benoemen tot beheerder</string>

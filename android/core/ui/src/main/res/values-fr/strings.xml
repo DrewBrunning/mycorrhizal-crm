@@ -623,7 +623,7 @@
     <string name="settings_two_factor_regenerate_title">Régénérer les codes de récupération</string>
     <string name="settings_two_factor_regenerate_description">Saisissez un code actuel de votre application d\'authentification. Les anciens codes de récupération cesseront immédiatement de fonctionner.</string>
     <string name="settings_two_factor_regenerate_proof_description">Saisissez un code de récupération ou un code actuel de votre application d\'authentification, ou vérifiez avec une clé d\'accès. Les anciens codes de récupération cesseront immédiatement de fonctionner.</string>
-    <string name="settings_two_factor_code_prompt_label">Code de vérification</string>
+    <string name="settings_two_factor_code_prompt_label">Code de vérification ou de récupération</string>
     <string name="settings_two_factor_confirm">Confirmer</string>
     <string name="settings_two_factor_submitting">Veuillez patienter…</string>
     <string name="settings_two_factor_recovery_title">Codes de récupération</string>
@@ -660,7 +660,7 @@
     <string name="settings_passkeys_remove_cd">Supprimer la clé d\'accès %1$s</string>
     <string name="settings_passkeys_remove_title">Supprimer la clé d\'accès</string>
     <string name="settings_passkeys_remove_description">Saisissez un code actuel de votre application d\'authentification, ou un code de récupération, pour supprimer « %1$s ».</string>
-    <string name="settings_passkeys_code_label">Code de vérification</string>
+    <string name="settings_passkeys_code_label">Code de vérification ou de récupération</string>
     <string name="settings_passkeys_remove_confirm">Supprimer la clé d\'accès</string>
     <string name="settings_passkeys_remove_submitting">Veuillez patienter…</string>
     <string name="settings_passkeys_use_another">Vérifier plutôt avec une autre clé d\'accès</string>
@@ -828,7 +828,7 @@
     <string name="biometric_reauth_body">Saisissez votre mot de passe pour activer la connexion biométrique sur cet appareil.</string>
     <string name="biometric_reauth_body_code">Saisissez votre mot de passe et un code de votre application d\'authentification (ou un code de récupération) pour activer la connexion biométrique sur cet appareil.</string>
     <string name="biometric_reauth_password">Mot de passe actuel</string>
-    <string name="biometric_reauth_code">Code de vérification</string>
+    <string name="biometric_reauth_code">Code d\'authentification ou de récupération</string>
     <string name="biometric_reauth_confirm">Activer</string>
     <string name="biometric_reauth_error">La vérification a échoué. Vérifiez votre mot de passe et le code, puis réessayez.</string>
     <string name="settings_biometric_signin_enabled">La connexion biométrique est activée sur cet appareil</string>
@@ -4422,8 +4422,8 @@
     <string name="settings_delete_account_title">Supprimer le compte</string>
     <string name="settings_delete_account_description">Supprime définitivement votre compte et toutes vos données : contacts, activités, notes, rappels, tout. Cette action est irréversible.</string>
     <string name="settings_delete_account_current_password_label">Mot de passe actuel</string>
-    <string name="settings_delete_account_totp_code_label">Code de vérification</string>
-    <string name="settings_delete_account_totp_code_help">Code à 6 chiffres de votre application d\'authentification.</string>
+    <string name="settings_delete_account_totp_code_label">Code de vérification ou de récupération</string>
+    <string name="settings_delete_account_totp_code_help">Code à 6 chiffres de votre application d\'authentification ou code de récupération.</string>
     <string name="settings_delete_account_totp_code_again">Votre dernier code a déjà été utilisé. Saisissez-en un nouveau depuis votre application d\'authentification.</string>
     <string name="settings_delete_account_promotion_notice">Vous êtes le seul administrateur de cette instance et d\'autres comptes existent encore. Choisissez qui deviendra le nouvel administrateur avant que votre compte puisse être supprimé.</string>
     <string name="settings_delete_account_promote_user_label">Promouvoir en administrateur</string>
