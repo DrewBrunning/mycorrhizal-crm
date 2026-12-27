@@ -99,7 +99,7 @@ class LocalDataCleanerTest {
             dao.insert(
                 PendingInteraction(id = 43, timestampMillis = 3, kind = "call", synced = true)
             )
-            dao.assignOwner("p1:7", null)
+            dao.assignOwner("p1:7", "https://a.example")
 
             cleaner.clearKeepingOutbox()
 
@@ -108,6 +108,8 @@ class LocalDataCleanerTest {
             assertEquals(listOf(41L, 42L), kept.map { it.id })
             assertEquals(listOf("k1", "k2"), kept.map { it.idempotencyKey })
             assertEquals(listOf("p1:7", "p1:7"), kept.map { it.ownerKey })
+            // Issue #4316: without its address a kept row could not be matched to its server.
+            assertEquals(List(2) { "https://a.example" }, kept.map { it.ownerServerUrl })
         }
 
     @Test
