@@ -260,4 +260,11 @@ class ServerProfileCodecTest {
             assertNull(column, profile.idempotencyRetentionHours)
         }
     }
+
+    @Test
+    fun `a row with more columns than are known is dropped`() {
+        val raw = "p2\tlocal\t\tLocal\t1\t9\t1,2,3\t24\textra"
+
+        assertTrue(ServerProfileCodec.decode(raw, "p2").profiles.isEmpty())
+    }
 }

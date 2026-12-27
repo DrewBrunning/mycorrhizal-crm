@@ -2274,4 +2274,17 @@ class DefaultSessionManagerTest {
 
         assertEquals(24, manager.retention())
     }
+
+    @Test
+    fun `recording one profile's retention leaves the others alone`() = runTest {
+        val manager = withRetention()
+        val other = manager.addRemoteProfile("b", "https://b.example")
+
+        manager.recordIdempotencyRetention(other.id, "https://b.example", 48)
+
+        assertEquals(
+            listOf<Int?>(24, 48),
+            manager.profiles().map { it.idempotencyRetentionHours }
+        )
+    }
 }
