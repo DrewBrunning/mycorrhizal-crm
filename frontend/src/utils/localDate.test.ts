@@ -2,6 +2,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest';
 import { formatDateWithFormat } from '../DateFormatProvider';
 import { useTimeZone } from '../testSupport/timeZone';
 import {
+  addMonthsClamped,
   calendarDateOnly,
   isBeforeLocalToday,
   localDaysUntil,
@@ -45,6 +46,36 @@ describe('todayLocalISODate (#1727)', () => {
   test('zero-pads a year below 1000 to four digits', () => {
     useTimeZone('UTC');
     expect(localISODate(new Date(999, 0, 5))).toBe('0999-01-05');
+  });
+});
+
+describe('addMonthsClamped (#4145)', () => {
+  test.each([
+    ['2026-01-31', 1, '2026-02-28'],
+    ['2028-01-31', 1, '2028-02-29'],
+    ['2026-01-31', 3, '2026-04-30'],
+    ['2026-08-31', 6, '2027-02-28'],
+    ['2026-01-15', 1, '2026-02-15'],
+    ['2026-12-31', 1, '2027-01-31'],
+    ['2026-03-31', 1, '2026-04-30'],
+  ])('%s + %i month(s) = %s', (today, months, expected) => {
+    const [year, month, day] = today.split('-').map(Number);
+    const result = addMonthsClamped(new Date(year, month - 1, day, 12, 34, 56, 789), months);
+    expect(localISODate(result)).toBe(expected);
+    // The time of day is carried over, as Go's time.AddDate does.
+    expect([
+      result.getHours(),
+      result.getMinutes(),
+      result.getSeconds(),
+      result.getMilliseconds(),
+    ]).toEqual([12, 34, 56, 789]);
+  });
+
+  test('does not mutate its input', () => {
+    const input = new Date(2026, 0, 31, 12);
+    const copy = new Date(input);
+    addMonthsClamped(input, 1);
+    expect(input.getTime()).toBe(copy.getTime());
   });
 });
 
