@@ -1,0 +1,1 @@
+- **Contact field settings handle load and save failures safely** ([#4123](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4123)): a failed load now offers Retry instead of presenting default switches, and failed toggles return to their saved value.

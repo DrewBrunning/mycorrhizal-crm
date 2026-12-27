@@ -159,7 +159,7 @@ class TwoFactorScreenTest {
             onSubmitPromptCode = { submitted = it }
         )
         composeTestRule.onNodeWithText("Disable two-factor authentication").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Verification code").performTextInput("654321")
+        composeTestRule.onNodeWithText("Verification or recovery code").performTextInput("654321")
         composeTestRule.onNodeWithText("Confirm").performClick()
 
         assertEquals("654321", submitted)
@@ -295,7 +295,7 @@ class TwoFactorScreenTest {
         }
 
         composeTestRule.onNodeWithText("Disable two-factor authentication").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Verification code").performTextInput("654321")
+        composeTestRule.onNodeWithText("Verification or recovery code").performTextInput("654321")
         composeTestRule.onNodeWithText("Confirm").performClick()
 
         assertEquals("654321", confirmed)
@@ -318,7 +318,7 @@ class TwoFactorScreenTest {
         }
 
         composeTestRule.onNodeWithText("Regenerate recovery codes").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Verification code").performTextInput("123456")
+        composeTestRule.onNodeWithText("Verification or recovery code").performTextInput("123456")
         composeTestRule.onNodeWithText("Confirm").performClick()
 
         assertEquals("123456", confirmed)
@@ -340,7 +340,9 @@ class TwoFactorScreenTest {
         )
         composeTestRule.onNodeWithText("Verify it's you").assertIsDisplayed()
         composeTestRule.onNodeWithText("Verify and continue").assertIsNotEnabled()
-        composeTestRule.onNodeWithText("Verification code").performTextInput("AAAAA-BBBBB-CCCCC")
+        composeTestRule.onNodeWithText(
+            "Verification or recovery code"
+        ).performTextInput("AAAAA-BBBBB-CCCCC")
         composeTestRule.onNodeWithText("Verify and continue").assertIsEnabled().performClick()
         assertEquals("AAAAA-BBBBB-CCCCC", submitted)
     }

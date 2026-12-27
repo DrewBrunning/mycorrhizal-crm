@@ -133,6 +133,9 @@ export default function AddActivityDialog({
   // ADR 0040 slice (a): images are uploaded after the activity exists, so the
   // dialog keeps the picked files until onSave returns the created activity.
   const [selectedImages, setSelectedImages] = useState<File[]>([]);
+  // Issue #4112: set once the activity exists so a failed image upload and
+  // retry never creates a second activity.
+  const [createdId, setCreatedId] = useState<number | null>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
 
   // Issue #2007: from a contact's page the dialog can instead add that contact
@@ -178,9 +181,11 @@ export default function AddActivityDialog({
   // With a prefill the location is already filled in, so it alone is not "work
   // the user would lose" — only what they typed themselves is.
   const isDirty =
-    (hasPrefill
-      ? Boolean(title.trim() || description.trim())
-      : Boolean(title.trim() || description.trim() || location.trim())) ||
+    (createdId != null
+      ? false
+      : hasPrefill
+        ? Boolean(title.trim() || description.trim())
+        : Boolean(title.trim() || description.trim() || location.trim())) ||
     selectedActivityIds.length > 0 ||
     selectedImages.length > 0;
   const { clearDraft } = useSessionDraft(
@@ -211,6 +216,8 @@ export default function AddActivityDialog({
     setSelectedActivityIds([]);
     setExistingError('');
     setSelectedImages([]);
+    setCreatedId(null);
+    if (imageInputRef.current) imageInputRef.current.value = '';
     onClose();
   }, [clearDraft, onClose]);
   // Issue #557 + #805: one discard guard covers every way of leaving a dirty
@@ -346,31 +353,38 @@ export default function AddActivityDialog({
   const endBeforeStart = endDate !== '' && date !== '' && endDate < date;
 
   const handleSave = async () => {
-    if (!title.trim() || !date) {
+    if (createdId == null && (!title.trim() || !date)) {
       setError(t('activityDialog.required'));
       return;
     }
 
     setSaving(true);
+    let activityId = createdId;
     try {
-      const created = await onSave({
-        title,
-        description,
-        location,
-        date,
-        ...(endDate ? { end_date: endDate } : {}),
-        contact_ids: selectedContacts.map((c) => c.ID),
-        ...(prefill?.externalRef ? { external_ref: prefill.externalRef } : {}),
-      });
-      if (created && selectedImages.length > 0) {
+      if (activityId == null) {
+        const created = await onSave({
+          title,
+          description,
+          location,
+          date,
+          ...(endDate ? { end_date: endDate } : {}),
+          contact_ids: selectedContacts.map((c) => c.ID),
+          ...(prefill?.externalRef ? { external_ref: prefill.externalRef } : {}),
+        });
+        activityId = created?.ID ?? null;
+        if (activityId != null) setCreatedId(activityId);
+      }
+      if (activityId != null) {
         for (const file of selectedImages) {
-          await uploadActivityImage(created.ID, file);
+          await uploadActivityImage(activityId, file);
+          setSelectedImages((prev) => prev.filter((f) => f !== file));
         }
       }
       handleClose();
     } catch (err) {
-      const fieldError = endDateFieldError(err);
+      const fieldError = activityId == null ? endDateFieldError(err) : undefined;
       if (fieldError) setEndDateError(fieldError);
+      else if (activityId != null) setError(t('activityDialog.photosSaveFailed'));
       else setError('Failed to save activity');
     } finally {
       setSaving(false);
@@ -449,16 +463,22 @@ export default function AddActivityDialog({
           </Box>
         ) : (
           <Box sx={{ pt: 1, display: 'flex', flexDirection: 'column', gap: 2 }}>
+            {createdId != null && error && (
+              <Alert severity="warning" role="alert">
+                {error}
+              </Alert>
+            )}
             <TextField
               label={t('activityDialog.activityTitle')}
               placeholder={t('activityDialog.titlePlaceholder')}
               value={title}
+              disabled={createdId != null}
               onChange={(e) => {
                 setTitle(e.target.value);
                 setError('');
               }}
-              error={!!error}
-              helperText={error}
+              error={createdId == null && !!error}
+              helperText={createdId == null ? error : undefined}
               fullWidth
               required
               autoFocus
@@ -470,6 +490,7 @@ export default function AddActivityDialog({
               multiline
               rows={3}
               value={description}
+              disabled={createdId != null}
               onChange={(e) => setDescription(e.target.value)}
               fullWidth
             />
@@ -478,6 +499,7 @@ export default function AddActivityDialog({
               label={t('activityDialog.location')}
               placeholder={t('activityDialog.locationPlaceholder')}
               value={location}
+              disabled={createdId != null}
               onChange={(e) => setLocation(e.target.value)}
               fullWidth
             />
@@ -490,6 +512,7 @@ export default function AddActivityDialog({
                 setEndDateError('');
               }}
               required
+              disabled={createdId != null}
             />
             <DateField
               label={t('activityDialog.endDate')}
@@ -500,6 +523,7 @@ export default function AddActivityDialog({
               }}
               min={date || undefined}
               errorText={endDateError || (endBeforeStart ? t('activityDialog.endBeforeStart') : '')}
+              disabled={createdId != null}
             />
 
             {preselectedState === 'error' && (
@@ -520,6 +544,7 @@ export default function AddActivityDialog({
               options={contacts}
               getOptionLabel={getContactLabel}
               value={selectedContacts}
+              disabled={createdId != null}
               onChange={(_, newValue) => setSelectedContacts(newValue)}
               onInputChange={(_, value) => setSearchInput(value)}
               inputValue={searchInput}

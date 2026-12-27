@@ -606,7 +606,7 @@
     <string name="settings_two_factor_regenerate_title">Wiederherstellungscodes neu generieren</string>
     <string name="settings_two_factor_regenerate_description">Geben Sie einen aktuellen Code aus Ihrer Authentifizierungs-App ein. Die alten Wiederherstellungscodes funktionieren sofort nicht mehr.</string>
     <string name="settings_two_factor_regenerate_proof_description">Geben Sie einen Wiederherstellungscode oder einen aktuellen Code aus Ihrer Authentifizierungs-App ein oder bestätigen Sie mit einem Passkey. Die alten Wiederherstellungscodes funktionieren sofort nicht mehr.</string>
-    <string name="settings_two_factor_code_prompt_label">Verifizierungscode</string>
+    <string name="settings_two_factor_code_prompt_label">Bestätigungs- oder Wiederherstellungscode</string>
     <string name="settings_two_factor_confirm">Bestätigen</string>
     <string name="settings_two_factor_submitting">Bitte warten…</string>
     <string name="settings_two_factor_recovery_title">Wiederherstellungscodes</string>
@@ -643,7 +643,7 @@
     <string name="settings_passkeys_remove_cd">Passkey %1$s entfernen</string>
     <string name="settings_passkeys_remove_title">Passkey entfernen</string>
     <string name="settings_passkeys_remove_description">Geben Sie einen aktuellen Code aus Ihrer Authentifizierungs-App oder einen Wiederherstellungscode ein, um „%1$s“ zu entfernen.</string>
-    <string name="settings_passkeys_code_label">Verifizierungscode</string>
+    <string name="settings_passkeys_code_label">Bestätigungs- oder Wiederherstellungscode</string>
     <string name="settings_passkeys_remove_confirm">Passkey entfernen</string>
     <string name="settings_passkeys_remove_submitting">Bitte warten…</string>
     <string name="settings_passkeys_use_another">Stattdessen mit einem anderen Passkey bestätigen</string>
@@ -810,7 +810,7 @@
     <string name="biometric_reauth_body">Geben Sie Ihr Passwort ein, um die biometrische Anmeldung auf diesem Gerät einzuschalten.</string>
     <string name="biometric_reauth_body_code">Geben Sie Ihr Passwort und einen Code aus Ihrer Authenticator-App (oder einen Wiederherstellungscode) ein, um die biometrische Anmeldung auf diesem Gerät einzuschalten.</string>
     <string name="biometric_reauth_password">Aktuelles Passwort</string>
-    <string name="biometric_reauth_code">Bestätigungscode</string>
+    <string name="biometric_reauth_code">Authentifizierungs- oder Wiederherstellungscode</string>
     <string name="biometric_reauth_confirm">Einschalten</string>
     <string name="biometric_reauth_error">Die Bestätigung ist fehlgeschlagen. Prüfen Sie Passwort und Code und versuchen Sie es erneut.</string>
     <string name="settings_biometric_signin_enabled">Biometrische Anmeldung ist für dieses Gerät aktiv</string>
