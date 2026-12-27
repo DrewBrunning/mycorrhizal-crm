@@ -185,8 +185,16 @@ func TestRecordForContactBackup_DoesNotProject(t *testing.T) {
 	f, _, _, _, _ := surfaceFixture(t)
 	var c Contact
 	require.NoError(t, f.db.First(&c, f.contact.ID).Error)
-	rec := RecordForContactBackup(&c, "", f.db)
+	rec := RecordForContactBackup(&c, "")
 	require.Len(t, rec.Card.Organizations, 1)
 	require.Len(t, rec.Card.Addresses, 1)
 	assert.Len(t, RecordForContact(&c, "", f.db).Card.Organizations, 2, "the owner REST read does project")
+}
+
+func TestRecordForContactBackup_ZeroCardFallsBackToFlatDerivation(t *testing.T) {
+	c := &Contact{VCardUID: "backup-fallback", Firstname: "Ada", Lastname: "Lovelace"}
+	rec := RecordForContactBackup(c, "")
+	require.NotNil(t, rec)
+	assert.Equal(t, "backup-fallback", rec.Card.UID)
+	assert.Equal(t, "Ada", rec.Card.Name.Components[0].Value)
 }

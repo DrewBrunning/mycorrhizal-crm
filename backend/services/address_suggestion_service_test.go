@@ -416,3 +416,172 @@ func TestApplyContactAddressSuggestion_InputAndSuggestionGuards(t *testing.T) {
 		assert.Equal(t, "contact_address_source_kind_invalid", appErr.ReasonCode)
 	})
 }
+
+// TestReviewApplyContactAddressSuggestionPreservesSensitivityAndCoordinates
+// reproduces issue #4076: applying an address suggestion must carry the source
+// address's sensitivity and geo coordinates onto the recipient instead of
+// silently downgrading it to a normal, coordinate-less address.
+func TestReviewApplyContactAddressSuggestionPreservesSensitivityAndCoordinates(t *testing.T) {
+	db := setupAddressSuggestionTestDB(t)
+	user := createAddressTestUser(t, db, "apply-review")
+	sensitive := models.ContactAddress{
+		Type:        "home",
+		Street:      "1 Secret Way",
+		City:        "Springfield",
+		Region:      "IL",
+		Postal:      "62701",
+		Country:     "USA",
+		Coordinates: "geo:39.7817,-89.6501",
+		Sensitivity: "secret",
+	}
+	alice := createAddressTestContact(t, db, user.ID, "Alice")
+	bob := createAddressTestContact(t, db, user.ID, "Bob", sensitive)
+	createAddressTestEdge(t, db, user.ID, alice.VCardUID, bob.VCardUID, "spouse_of", models.RelationshipStatusConfirmed, models.RelationshipSensitivityNormal)
+
+	contact, err := ApplyContactAddressSuggestion(db, user.ID, &models.ApplyContactAddressSuggestionInput{
+		ContactVCardUID: alice.VCardUID,
+		SourceKind:      addressSuggestionSourceRelationship,
+		SourceID:        bob.VCardUID,
+		AddressKey:      AddressNormalizedKey(sensitive),
+	})
+	require.NoError(t, err)
+	require.Len(t, contact.Addresses, 1)
+	assert.Equal(t, "secret", contact.Addresses[0].Sensitivity, "suggested address must not be downgraded to normal")
+	assert.Equal(t, "geo:39.7817,-89.6501", contact.Addresses[0].Coordinates, "suggested address coordinates must survive apply")
+
+	var reloaded models.Contact
+	require.NoError(t, db.Where("vcard_uid = ? AND user_id = ?", alice.VCardUID, user.ID).First(&reloaded).Error)
+	require.Len(t, reloaded.Addresses, 1)
+	assert.Equal(t, "secret", reloaded.Addresses[0].Sensitivity)
+	assert.Equal(t, "geo:39.7817,-89.6501", reloaded.Addresses[0].Coordinates)
+}
+
+// TestApplyContactAddressSuggestion_PreservesSensitivityOrdering pins that
+// both above-normal tiers survive apply (private and secret), rather than only
+// the secret case in the named regression test.
+func TestApplyContactAddressSuggestion_PreservesSensitivityOrdering(t *testing.T) {
+	for _, sensitivity := range []string{models.RelationshipSensitivityPrivate, models.RelationshipSensitivitySecret} {
+		t.Run(sensitivity, func(t *testing.T) {
+			db := setupAddressSuggestionTestDB(t)
+			user := createAddressTestUser(t, db, "apply-"+sensitivity)
+			address := models.ContactAddress{
+				Type:        "home",
+				Street:      "1 Tiered Way",
+				City:        "Springfield",
+				Country:     "USA",
+				Coordinates: "geo:39.78,-89.65",
+				Sensitivity: sensitivity,
+			}
+			alice := createAddressTestContact(t, db, user.ID, "Alice")
+			bob := createAddressTestContact(t, db, user.ID, "Bob", address)
+			createAddressTestEdge(t, db, user.ID, alice.VCardUID, bob.VCardUID, "spouse_of", models.RelationshipStatusConfirmed, models.RelationshipSensitivityNormal)
+
+			contact, err := ApplyContactAddressSuggestion(db, user.ID, &models.ApplyContactAddressSuggestionInput{
+				ContactVCardUID: alice.VCardUID,
+				SourceKind:      addressSuggestionSourceRelationship,
+				SourceID:        bob.VCardUID,
+				AddressKey:      AddressNormalizedKey(address),
+			})
+			require.NoError(t, err)
+			require.Len(t, contact.Addresses, 1)
+			assert.Equal(t, sensitivity, contact.Addresses[0].Sensitivity)
+			assert.Equal(t, "geo:39.78,-89.65", contact.Addresses[0].Coordinates)
+		})
+	}
+}
+
+// TestApplyContactAddressSuggestion_ConflictKeepsRecipientCoordinates pins the
+// conflicting-coordinates rule for apply: when the recipient already holds the
+// address with different coordinates, apply refuses the duplicate and the
+// recipient's existing entry (including its coordinates) is left untouched.
+func TestApplyContactAddressSuggestion_ConflictKeepsRecipientCoordinates(t *testing.T) {
+	db := setupAddressSuggestionTestDB(t)
+	user := createAddressTestUser(t, db, "apply-conflict-coords")
+	recipientAddress := models.ContactAddress{
+		Type:        "home",
+		Street:      "1 Main St",
+		City:        "Springfield",
+		Country:     "USA",
+		Coordinates: "geo:39.70,-89.60",
+		Sensitivity: models.RelationshipSensitivityPrivate,
+	}
+	sourceAddress := recipientAddress
+	sourceAddress.Coordinates = "geo:39.78,-89.65"
+	sourceAddress.Sensitivity = models.RelationshipSensitivitySecret
+	alice := createAddressTestContact(t, db, user.ID, "Alice", recipientAddress)
+	bob := createAddressTestContact(t, db, user.ID, "Bob", sourceAddress)
+	createAddressTestEdge(t, db, user.ID, alice.VCardUID, bob.VCardUID, "spouse_of", models.RelationshipStatusConfirmed, models.RelationshipSensitivityNormal)
+
+	_, err := ApplyContactAddressSuggestion(db, user.ID, &models.ApplyContactAddressSuggestionInput{
+		ContactVCardUID: alice.VCardUID,
+		SourceKind:      addressSuggestionSourceRelationship,
+		SourceID:        bob.VCardUID,
+		AddressKey:      AddressNormalizedKey(sourceAddress),
+	})
+	var appErr *apperrors.AppError
+	require.ErrorAs(t, err, &appErr)
+	assert.Equal(t, apperrors.ErrCodeConflict, appErr.Code)
+
+	var reloaded models.Contact
+	require.NoError(t, db.Where("vcard_uid = ? AND user_id = ?", alice.VCardUID, user.ID).First(&reloaded).Error)
+	require.Len(t, reloaded.Addresses, 1)
+	assert.Equal(t, "geo:39.70,-89.60", reloaded.Addresses[0].Coordinates, "the recipient's existing coordinates must be kept")
+	assert.Equal(t, models.RelationshipSensitivityPrivate, reloaded.Addresses[0].Sensitivity)
+}
+
+// TestReviewGenerateAddressSuggestionSkipsUnkeyableAddress reproduces issue
+// #4077: a PO-box-only address has an empty AddressNormalizedKey and cannot be
+// applied, so it must never be emitted as a suggestion.
+func TestReviewGenerateAddressSuggestionSkipsUnkeyableAddress(t *testing.T) {
+	db := setupAddressSuggestionTestDB(t)
+	user := createAddressTestUser(t, db, "keyless")
+	poBoxOnly := models.ContactAddress{Type: "home", POBox: "PO Box 42"}
+	alice := createAddressTestContact(t, db, user.ID, "Alice")
+	bob := createAddressTestContact(t, db, user.ID, "Bob", poBoxOnly)
+	createAddressTestEdge(t, db, user.ID, alice.VCardUID, bob.VCardUID, "spouse_of", models.RelationshipStatusConfirmed, models.RelationshipSensitivityNormal)
+
+	suggestions, err := GenerateContactAddressSuggestions(db, user.ID)
+	require.NoError(t, err)
+	// Every returned suggestion must be actionable: its AddressKey must be non-empty
+	// and match what ApplyContactAddressSuggestion will accept.
+	for _, s := range suggestions {
+		assert.NotEmpty(t, s.AddressKey, "suggestion has an empty address_key and cannot be applied")
+	}
+	assert.Empty(t, suggestions, "a PO-box-only address has no normalized key and must not yield a suggestion")
+}
+
+// TestGenerateContactAddressSuggestions_EverySuggestionIsActionable is the
+// property-style companion to issue #4077: over a mixed fixture (keyed
+// relationship and household addresses plus keyless PO-box addresses), every
+// generated suggestion must carry a non-empty key and apply successfully.
+func TestGenerateContactAddressSuggestions_EverySuggestionIsActionable(t *testing.T) {
+	db := setupAddressSuggestionTestDB(t)
+	user := createAddressTestUser(t, db, "actionable")
+	work := models.ContactAddress{Type: "work", Street: "500 Office Park", City: "Springfield", Region: "IL", Postal: "62702", Country: "USA"}
+	poBoxOnly := models.ContactAddress{Type: "home", POBox: "PO Box 42"}
+
+	alice := createAddressTestContact(t, db, user.ID, "Alice")
+	bob := createAddressTestContact(t, db, user.ID, "Bob", clarkSt, work, poBoxOnly)
+	carol := createAddressTestContact(t, db, user.ID, "Carol", poBoxOnly)
+	dave := createAddressTestContact(t, db, user.ID, "Dave", poBoxOnly)
+	createAddressTestEdge(t, db, user.ID, alice.VCardUID, bob.VCardUID, "spouse_of", models.RelationshipStatusConfirmed, models.RelationshipSensitivityNormal)
+	createAddressTestEdge(t, db, user.ID, alice.VCardUID, carol.VCardUID, "roommate_of", models.RelationshipStatusConfirmed, models.RelationshipSensitivityNormal)
+	createAddressTestEdge(t, db, user.ID, dave.VCardUID, alice.VCardUID, "roommate_of", models.RelationshipStatusConfirmed, models.RelationshipSensitivityNormal)
+	createAddressTestHousehold(t, db, user.ID, "Home", clarkSt, alice, bob)
+	createAddressTestHousehold(t, db, user.ID, "Keyless Home", poBoxOnly, alice)
+
+	suggestions, err := GenerateContactAddressSuggestions(db, user.ID)
+	require.NoError(t, err)
+	require.NotEmpty(t, suggestions)
+
+	for _, s := range suggestions {
+		require.NotEmpty(t, s.AddressKey, "every generated suggestion must have a non-empty address_key")
+		_, err := ApplyContactAddressSuggestion(db, user.ID, &models.ApplyContactAddressSuggestionInput{
+			ContactVCardUID: s.ContactVCardUID,
+			SourceKind:      s.SourceKind,
+			SourceID:        s.SourceID,
+			AddressKey:      s.AddressKey,
+		})
+		require.NoError(t, err, "generated suggestion %+v must be accepted by apply", s)
+	}
+}

@@ -160,6 +160,7 @@ func TestParseOIDCNativeExchangeCode_RejectsInvalidCodes(t *testing.T) {
 	base := func() jwt.MapClaims {
 		return jwt.MapClaims{
 			"purpose": OIDCNativeExchangePurpose, "user_id": 42, "code_challenge": "c",
+			"jti": "test-jti", "token_version": uint(0),
 			"iat": Now().Unix(), "exp": Now().Add(time.Minute).Unix(),
 		}
 	}

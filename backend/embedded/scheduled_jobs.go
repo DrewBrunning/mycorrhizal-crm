@@ -82,19 +82,13 @@ func reminderTask(db *gorm.DB, cfg config.Config) func() (int, error) {
 }
 
 func webhookRetriesTask(db *gorm.DB, cfg config.Config) func() error {
-	return func() error {
-		services.ProcessWebhookRetries(db, cfg)
-		return nil
-	}
+	return func() error { return services.ProcessWebhookRetries(db, cfg) }
 }
 
 // calendarSyncTask syncs calendar subscriptions regularly (rate-limited via
 // job lock).
 func calendarSyncTask(db *gorm.DB, cfg config.Config) func() error {
-	return func() error {
-		services.SyncCalendarsWithRateLimit(db, cfg)
-		return nil
-	}
+	return func() error { return services.SyncCalendarsWithRateLimit(db, cfg) }
 }
 
 // cadenceOverdueTask emits overdue-cadence webhooks daily (T19). Reports the
@@ -124,45 +118,30 @@ func reachOutTask(db *gorm.DB, cfg config.Config) func() (int, error) {
 
 // immichSyncTask syncs Immich enrichment regularly (T16).
 func immichSyncTask(db *gorm.DB, cfg config.Config) func() error {
-	return func() error {
-		services.SyncImmichWithRateLimit(db, cfg)
-		return nil
-	}
+	return func() error { return services.SyncImmichWithRateLimit(db, cfg) }
 }
 
 // dbIntegrityTask checks the live database for corruption on a schedule
 // (issue #273). Config-gated (DB_INTEGRITY_CHECK_ENABLED).
 func dbIntegrityTask(db *gorm.DB, cfg config.Config) func() error {
-	return func() error {
-		services.CheckDBIntegrityScheduled(db, cfg)
-		return nil
-	}
+	return func() error { return services.CheckDBIntegrityScheduled(db, cfg) }
 }
 
 // restoreDrillTask periodically proves a backup actually restores (issue
 // #275). Config-gated (DB_RESTORE_DRILL_ENABLED).
 func restoreDrillTask(db *gorm.DB, cfg config.Config) func() error {
-	return func() error {
-		services.RunRestoreDrillScheduled(db, cfg)
-		return nil
-	}
+	return func() error { return services.RunRestoreDrillScheduled(db, cfg) }
 }
 
 // alertEvalTask evaluates alert conditions on a schedule (issue #428).
 // Config-gated (ALERTING_ENABLED).
 func alertEvalTask(db *gorm.DB, cfg config.Config) func() error {
-	return func() error {
-		services.EvaluateAlerts(db, cfg)
-		return nil
-	}
+	return func() error { return services.EvaluateAlerts(db, cfg) }
 }
 
 // storageSampleTask is the daily storage-growth sampler (issue #652).
 func storageSampleTask(db *gorm.DB, cfg config.Config) func() error {
-	return func() error {
-		services.RecordStorageSampleScheduled(db, cfg)
-		return nil
-	}
+	return func() error { return services.RecordStorageSampleScheduled(db, cfg) }
 }
 
 // scheduledJobRegistration pairs a models.JobName* token with the closure

@@ -55,6 +55,18 @@ func SnapshotFieldDefinitionProjection(db *gorm.DB, userID uint, definitionID st
 	return &FieldDefinitionProjectionSnapshot{userID: userID, before: digests}, nil
 }
 
+// SnapshotContactFieldProjection records what each of uids currently projects
+// on its card from custom fields. Unlike SnapshotFieldDefinitionProjection it
+// takes the contacts explicitly, whether or not they already carry a value, so
+// a value-write path can detect a contact's first value too.
+func SnapshotContactFieldProjection(db *gorm.DB, userID uint, uids []string) (*FieldDefinitionProjectionSnapshot, error) {
+	digests, err := customFieldProjectionDigests(db, userID, uids)
+	if err != nil {
+		return nil, err
+	}
+	return &FieldDefinitionProjectionSnapshot{userID: userID, before: digests}, nil
+}
+
 // BumpChanged re-reads the custom-field projection of every snapshotted
 // contact and bumps (revision, ETag, updated_at) those whose projection
 // differs. It returns the number bumped. Soft-deleted contacts are skipped

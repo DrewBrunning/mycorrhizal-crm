@@ -3327,6 +3327,11 @@ paths:
                   message: { type: string, example: "Contacts merged" }
                   contact:
                     $ref: "#/components/schemas/ContactRecordResponse"
+                  not_carried:
+                    type: array
+                    description: Card-only loser values that could not be merged because the keeper holds a conflicting value (issue #4091). Always [] when nothing was lost.
+                    items:
+                      $ref: "#/components/schemas/ContactMergeNotCarried"
         "400":
           description: keep_id equals merge_id, unresolved conflicts, or validation failed.
           content:
@@ -7850,9 +7855,17 @@ paths:
               required: [file]
               properties:
                 file: { type: string, format: binary }
+                sensitivity:
+                  type: string
+                  enum: [normal, private, secret]
+                  default: normal
+                  description: >-
+                    Optional image sensitivity (default normal; missing or empty means
+                    normal). A deduplicated upload raises the existing image's sensitivity
+                    to the stricter of the two and never lowers it.
       responses:
         "200":
-          description: A near-duplicate of an existing gallery image (perceptual-hash match). That image is returned and nothing is stored, so a retried upload is idempotent. Exempt from the image cap.
+          description: A near-duplicate of an existing gallery image (perceptual-hash match). That image is returned and nothing is stored, so a retried upload is idempotent. Its sensitivity is raised to the stricter of the stored and uploaded values and never lowered. Exempt from the image cap.
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ContactImageUploadResponse" }
@@ -7862,7 +7875,7 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/ContactImageUploadResponse" }
         "400":
-          description: Unsupported, corrupt, HEIC or oversized-pixel image.
+          description: Invalid sensitivity, or an unsupported, corrupt, HEIC or oversized-pixel image.
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
@@ -8036,6 +8049,14 @@ paths:
               required: [file]
               properties:
                 file: { type: string, format: binary }
+                sensitivity:
+                  type: string
+                  enum: [normal, private, secret]
+                  default: normal
+                  description: >-
+                    Optional image sensitivity (default normal; missing or empty means
+                    normal). A deduplicated upload raises the existing image's sensitivity
+                    to the stricter of the two and never lowers it.
       responses:
         "201":
           description: The stored image.
@@ -8047,7 +8068,7 @@ paths:
                 properties:
                   image: { $ref: "#/components/schemas/NoteImage" }
         "400":
-          description: Unsupported, corrupt, HEIC or oversized-pixel image.
+          description: Invalid sensitivity, or an unsupported, corrupt, HEIC or oversized-pixel image.
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
@@ -8221,6 +8242,14 @@ paths:
               required: [file]
               properties:
                 file: { type: string, format: binary }
+                sensitivity:
+                  type: string
+                  enum: [normal, private, secret]
+                  default: normal
+                  description: >-
+                    Optional image sensitivity (default normal; missing or empty means
+                    normal). A deduplicated upload raises the existing image's sensitivity
+                    to the stricter of the two and never lowers it.
       responses:
         "201":
           description: The stored image.
@@ -8232,7 +8261,7 @@ paths:
                 properties:
                   image: { $ref: "#/components/schemas/ActivityImage" }
         "400":
-          description: Unsupported, corrupt, HEIC or oversized-pixel image.
+          description: Invalid sensitivity, or an unsupported, corrupt, HEIC or oversized-pixel image.
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
@@ -13850,12 +13879,20 @@ paths:
         fields. See docs/security/data-retention-lifecycle.md §11.
 
 
-        The CONTACTS header ends its fixed columns with `Addresses`,
-        `Address Sensitivities` and `Address Coordinates`: parallel
-        "; "-joined lists with one entry per postal address (formatted
-        text, `normal`/`private`/`secret`, `geo:` URI or empty). The legacy
-        `Address` column is still the first address only. Parse by header
-        name, not column position.
+        The CONTACTS header's fixed columns keep their pre-existing order and,
+        after `Target Closeness`, add the remaining canonical contact fields:
+        `Prefix`, `Middle Name`, `Suffix`, `Organization`, `Department`,
+        `Job Title`, `Role`, `Anniversary`, `Archived`, `Favorite`, and the
+        compact JSON columns `Emails JSON`, `Phones JSON`, `URLs JSON` and
+        `IMPPs JSON` (empty cell when the array is empty). Custom-field columns
+        follow them. `Addresses`, `Address Sensitivities` and `Address
+        Coordinates` are parallel "; "-joined lists with one entry per postal
+        address (formatted text, `normal`/`private`/`secret`, `geo:` URI or
+        empty); the legacy `Address` column is still the first address only.
+        Parse by header name, not column position. The CSV import wizard maps
+        ordinary contact columns only; the account bundle is the full restore
+        path for periods, ambient, target closeness, archived/favorite and the
+        JSON arrays.
       responses:
         "401":
           description: Not authenticated (missing or invalid session cookie or full-scope bearer token).
@@ -20597,7 +20634,19 @@ components:
           $ref: "#/components/schemas/ContactMergeResolution"
         association_counts:
           $ref: "#/components/schemas/ContactMergeAssociationCounts"
-      required: [keep_id, merge_id, resolution, association_counts]
+        not_carried:
+          type: array
+          description: Card-only loser values that could not be merged because the keeper holds a conflicting value (issue #4091). Always [] when nothing was lost.
+          items:
+            $ref: "#/components/schemas/ContactMergeNotCarried"
+      required: [keep_id, merge_id, resolution, association_counts, not_carried]
+    ContactMergeNotCarried:
+      type: object
+      description: One Card-only value from the merged-away contact that was not carried because the keeper already holds a conflicting value (issue #4091).
+      properties:
+        field: { type: string, description: "Stable field key (for example pronouns or passthrough.vcard.X-CLUB)." }
+        value: { type: string, description: "Display rendering of the loser's value." }
+      required: [field, value]
     ContactMergeResolution:
       type: object
       properties:
@@ -24596,8 +24645,8 @@ components:
       description: >
         Per duplicate row, exactly what the "update" (Merge) action will
         change on the matched existing contact: scalars overwritten
-        (incoming-wins-when-non-empty) and multi-valued entries appended
-        (additive merge).
+        (incoming-wins-when-non-empty) and multi-valued and Card-only entries
+        appended (additive merge).
       properties:
         updated:
           type: array
@@ -24615,7 +24664,9 @@ components:
     ImportAddedValue:
       type: object
       properties:
-        kind: { type: string, description: "One of email, phone, address, url, impp, online_service." }
+        kind:
+          type: string
+          description: "One of email, phone, address, url, impp, online_service, personal_info, note, keyword, anniversary, speak_to_as, media, vcard_property, jscontact_property, related_to, members, calendars, free_busy_urls, scheduling_addresses, crypto_keys, directories, contact_uris, preferred_languages, localizations, card_metadata."
         value: { type: string, description: "Display rendering of the appended entry." }
     ImportRecordsRequest:
       type: object
@@ -24786,7 +24837,9 @@ components:
             Issue #2187 — every skipped or failed row with the reason ([] when
             there is nothing to report). Issue #2741 widens it additively with
             `warning` issues: rows that DID import but lost a value (an
-            invalid birthday/anniversary dropped; `concept` says which). A
+            invalid birthday/anniversary dropped; `concept` says which; or a
+            Card-only value that conflicted with the existing contact on an
+            update, whose reason names the field and value). A
             warning row is counted in created/updated like any imported row and
             never in skipped or errors, so the counters are unchanged.
           items: { $ref: "#/components/schemas/ImportRowIssue" }

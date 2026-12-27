@@ -179,8 +179,10 @@ integration in the classification registry to its <a id> on this page. -->
   their profile photo, which downloads it normally).
 - **Optional.** Yes.
 - **Configured by.** The **user** (Settings): their Immich base URL + API key,
-  stored encrypted. Operator knob: `IMMICH_SYNC_INTERVAL_HOURS` (default 6).
-  SSRF posture: `guarded-always` — see [The SSRF boundary](#the-ssrf-boundary).
+  stored encrypted. Operator knobs: `IMMICH_SYNC_INTERVAL_HOURS` (default 6) and
+  `IMMICH_BLOCK_PRIVATE_URLS` (default off). SSRF posture: `guarded-when-enabled`
+  — set `IMMICH_BLOCK_PRIVATE_URLS=true` for cloud/multi-tenant deployments; see
+  [The SSRF boundary](#the-ssrf-boundary).
 - **Ownership.** Mycorrhizal owns the match/import job and failure handling;
   the user owns the Immich account and key; the operator runs/reaches the
   server.
@@ -248,8 +250,9 @@ integration in the classification registry to its <a id> on this page. -->
   the user's token and cached locally so links survive without re-fetching.
 - **Optional.** Yes.
 - **Configured by.** The **user** (Settings): base URL + API token, stored
-  encrypted. SSRF posture: `guarded-always` — see
-  [The SSRF boundary](#the-ssrf-boundary).
+  encrypted. Operator knob: `PAPERLESS_BLOCK_PRIVATE_URLS` (default off). SSRF
+  posture: `guarded-when-enabled` — set `PAPERLESS_BLOCK_PRIVATE_URLS=true` for
+  cloud/multi-tenant deployments; see [The SSRF boundary](#the-ssrf-boundary).
 - **Ownership.** As Immich. Paperless remains the system of record; nothing is
   ever written or deleted there by this app.
 - **If it is unavailable.** Links stay but stop resolving live once the config
@@ -322,7 +325,9 @@ integration in the classification registry to its <a id> on this page. -->
   to *store* your attachments, that is a different feature than this link.
 - **Optional.** Yes.
 - **Configured by.** The **user** (Settings): server URL + API token, encrypted.
-  SSRF posture: `guarded-always` — see [The SSRF boundary](#the-ssrf-boundary).
+  Operator knob: `SEAFILE_BLOCK_PRIVATE_URLS` (default off). SSRF posture:
+  `guarded-when-enabled` — set `SEAFILE_BLOCK_PRIVATE_URLS=true` for
+  cloud/multi-tenant deployments; see [The SSRF boundary](#the-ssrf-boundary).
 - **Ownership.** As Immich. Remote files are Seafile-owned.
 - **If it is unavailable.** Links stop resolving. Nothing local breaks.
   Seafile redirects are never followed (your credentials would travel with
@@ -345,8 +350,10 @@ integration in the classification registry to its <a id> on this page. -->
   URL, and metadata. Like Seafile, **not an attachment backend**.
 - **Optional.** Yes.
 - **Configured by.** The **user** (Settings): URL + username + an **app
-  password** (enforced — a real password is rejected). SSRF posture:
-  `guarded-always` — see [The SSRF boundary](#the-ssrf-boundary).
+  password** (enforced — a real password is rejected). Operator knob:
+  `WEBDAV_BLOCK_PRIVATE_URLS` (default off). SSRF posture:
+  `guarded-when-enabled` — set `WEBDAV_BLOCK_PRIVATE_URLS=true` for
+  cloud/multi-tenant deployments; see [The SSRF boundary](#the-ssrf-boundary).
 - **Ownership / unavailable / removing it / tested versions.** Identical to
   Seafile: links only, config deletion keeps them, remote files untouched, no
   real WebDAV server in CI (fakes). (A real **Nextcloud** container does appear
@@ -570,15 +577,20 @@ per-integration posture; what an operator experiences is one of three:
 - **`guarded-always`** — every connection goes through the safe dialer,
   unconditionally. There is no off-switch. Point one of these at a private
   address and it is refused, deliberately. Rows in this posture today:
-  **Immich, Paperless, Seafile, WebDAV/Nextcloud, update-check**.
+  **update-check and the contact-map geocoder** (fixed public hosts).
 - **`guarded-when-enabled`** — guarded only when the operator opts in with the
   family's `*_BLOCK_PRIVATE_URLS` knob (default **off**, so LAN self-hosted
   targets work out of the box). Enable the knob and a URL that resolves to a
   private address is refused with a clear error before any request is made.
-  Rows in this posture today: **CardDAV subscriptions, CalDAV, webhooks, ntfy,
-  Gotify, Web Push, OIDC, Meerkat import, Monica import**. The webhook/notification/push family share the
-  `WEBHOOK_BLOCK_PRIVATE_URLS` knob; CardDAV/CalDAV share `CALDAV_BLOCK_PRIVATE_URLS`;
-  OIDC has `OIDC_BLOCK_PRIVATE_URLS`; the import assistants have
+  Rows in this posture today: **CardDAV subscriptions, CalDAV, Immich,
+  Paperless, GeoPulse, Seafile, WebDAV/Nextcloud, webhooks, ntfy, Gotify, Web
+  Push, OIDC, Meerkat import, Monica import**. The webhook/notification/push
+  family share the `WEBHOOK_BLOCK_PRIVATE_URLS` knob; CardDAV/CalDAV share
+  `CALDAV_BLOCK_PRIVATE_URLS`; Immich, Paperless, GeoPulse, Seafile and
+  WebDAV/Nextcloud each have their own `IMMICH_BLOCK_PRIVATE_URLS`,
+  `PAPERLESS_BLOCK_PRIVATE_URLS`, `GEOPULSE_BLOCK_PRIVATE_URLS`,
+  `SEAFILE_BLOCK_PRIVATE_URLS` and `WEBDAV_BLOCK_PRIVATE_URLS`; OIDC has
+  `OIDC_BLOCK_PRIVATE_URLS`; the import assistants have
   `MEERKAT_BLOCK_PRIVATE_URLS` and `MONICA_BLOCK_PRIVATE_URLS`.
 - **`fixed-endpoint`** — no user-supplied URL at all (compiled-in vendor/operator
   host), so there is no dialer to guard: **Resend, SMTP, HIBP**.
@@ -597,7 +609,8 @@ loopback, other LAN hosts, and the cloud-metadata endpoint
 substitute. Set `WEBHOOK_BLOCK_PRIVATE_URLS`, `CALDAV_BLOCK_PRIVATE_URLS`,
 `IMMICH_BLOCK_PRIVATE_URLS`, `PAPERLESS_BLOCK_PRIVATE_URLS`, `GEOPULSE_BLOCK_PRIVATE_URLS`,
 `SEAFILE_BLOCK_PRIVATE_URLS`, `WEBDAV_BLOCK_PRIVATE_URLS`,
-`MONICA_BLOCK_PRIVATE_URLS`, and `OIDC_BLOCK_PRIVATE_URLS` to `true` — the
+`MONICA_BLOCK_PRIVATE_URLS`, `MEERKAT_BLOCK_PRIVATE_URLS`, and
+`OIDC_BLOCK_PRIVATE_URLS` to `true` — the
 operator checklist is the "SSRF hardening" row in
 [the deployment security baseline](security/deployment-baseline.md).
 

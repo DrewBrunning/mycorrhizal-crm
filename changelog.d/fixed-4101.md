@@ -1,0 +1,1 @@
+- **Validation errors explain each affected field in your language** ([#4101](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4101)): form errors from every validated API route now use the translated per-field message instead of falling back to English or a generic failure.

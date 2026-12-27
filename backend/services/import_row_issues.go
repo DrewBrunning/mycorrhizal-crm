@@ -46,6 +46,16 @@ func reportImportWarnings(result *models.ImportResult, p models.ImportRowPreview
 	}
 }
 
+// reportNotCarriedWarnings records one "warning" issue per Card-only value
+// the import merge could not carry because the existing contact holds a
+// conflicting value (issues #4091/#4092).
+func reportNotCarriedWarnings(result *models.ImportResult, p models.ImportRowPreview, notCarried []models.ContactMergeNotCarried) {
+	for _, item := range notCarried {
+		reason := fmt.Sprintf("%s not carried over: %s", item.Field, item.Value)
+		result.Issues = append(result.Issues, importIssueFor(p, importIssueWarning, reason))
+	}
+}
+
 // applyImportNameFallback gives a row with no name at all (no first or last
 // name) its first email, else its first phone, as the first name, so a
 // contact that can be identified by either is not rejected for an empty name.
