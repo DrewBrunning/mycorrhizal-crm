@@ -1,3 +1,4 @@
+import { localizeReason } from '../i18n/reason';
 import { UserFacingError } from '../utils/userFacingError';
 
 // Shared error handling utilities for API responses
@@ -40,6 +41,32 @@ export function extractDetailMessage(details: ErrorDetails): string | null {
   return messages.join(' ');
 }
 
+// The translated per-field messages for a VALIDATION_ERROR's field_reasons, or
+// null when any entry cannot be rendered so the caller falls back to details
+// (issue #4101).
+function localizeFieldReasons(raw: unknown): string | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const entries = Object.values(raw as Record<string, unknown>);
+  if (entries.length === 0) return null;
+  const messages: string[] = [];
+  for (const entry of entries) {
+    if (!entry || typeof entry !== 'object') return null;
+    const { reason_code: reasonCode, reason_params: reasonParams } = entry as {
+      reason_code?: unknown;
+      reason_params?: unknown;
+    };
+    if (typeof reasonCode !== 'string') return null;
+    const params =
+      reasonParams && typeof reasonParams === 'object'
+        ? (reasonParams as Record<string, string | number>)
+        : undefined;
+    const translated = localizeReason(reasonCode, params);
+    if (translated === undefined) return null;
+    messages.push(translated);
+  }
+  return messages.join('. ');
+}
+
 export async function handleResponse(
   response: Response,
   fallback: string,
@@ -75,7 +102,10 @@ export async function handleResponse(
       message = lockoutMessage.trim();
     } else if (errorDetail && typeof errorDetail === 'object') {
       const details = (errorDetail as { details?: ErrorDetails }).details;
-      const specificMessage = extractDetailMessage(details);
+      const localizedFields = localizeFieldReasons(
+        (errorDetail as { field_reasons?: unknown }).field_reasons,
+      );
+      const specificMessage = localizedFields ?? extractDetailMessage(details);
       if (specificMessage) {
         message = specificMessage;
       } else {

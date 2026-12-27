@@ -166,6 +166,54 @@ func TestGetContactDetail_ComposesAllBlocks(t *testing.T) {
 	assert.Equal(t, contact.ID, resp.Contact.ID)
 }
 
+// Issue #4094: contact detail hides values of retired custom-field definitions
+// by default, while keeping active definitions' values.
+func TestGetContactDetail_ExcludesRetiredCustomFieldValues(t *testing.T) {
+	db, router := setupRouter(t)
+	router.GET("/contacts/:id/detail", GetContactDetail)
+
+	var user models.User
+	require.NoError(t, db.First(&user).Error)
+	contact := models.Contact{UserID: user.ID, Firstname: "Ada"}
+	require.NoError(t, db.Create(&contact).Error)
+
+	active := models.FieldDefinition{
+		UserID: user.ID, Label: "Active", Key: "active", Target: models.FieldDefinitionTargetContact,
+		Type: models.FieldTypeText, Projection: "internal-only", Sensitivity: models.RelationshipSensitivityNormal,
+	}
+	retired := models.FieldDefinition{
+		UserID: user.ID, Label: "Retired", Key: "retired", Target: models.FieldDefinitionTargetContact,
+		Type: models.FieldTypeText, Projection: "internal-only", Sensitivity: models.RelationshipSensitivityNormal,
+	}
+	require.NoError(t, db.Create(&active).Error)
+	require.NoError(t, db.Create(&retired).Error)
+	require.NoError(t, db.Model(&models.FieldDefinition{}).Where("id = ?", retired.ID).
+		Update("retired_at", time.Now().UTC()).Error)
+	for _, item := range []struct {
+		def   models.FieldDefinition
+		value string
+	}{
+		{active, `"ActiveValue"`},
+		{retired, `"RetiredValue"`},
+	} {
+		require.NoError(t, db.Create(&models.FieldValue{
+			FieldDefinitionID: item.def.ID, UserID: user.ID, EntityID: contact.VCardUID,
+			Value: json.RawMessage(item.value),
+		}).Error)
+	}
+
+	req, _ := http.NewRequest("GET", "/contacts/"+idString(contact.ID)+"/detail", nil)
+	w := httptest.NewRecorder()
+	router.ServeHTTP(w, req)
+	require.Equal(t, http.StatusOK, w.Code)
+
+	var resp models.ContactDetailResponse
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &resp))
+	require.Len(t, resp.FieldValues, 1, "only active definitions' field values are returned")
+	assert.Equal(t, active.ID, resp.FieldValues[0].FieldDefinitionID)
+	assert.JSONEq(t, `"ActiveValue"`, string(resp.FieldValues[0].Value))
+}
+
 // TestGetContactDetail_ExcludesSecretRelationships mirrors the briefing
 // composite's own coverage (TestGetContactBriefing_ExcludesSensitiveAndSuggestedRelationships)
 // -- resolveConfirmedRelationships is shared code, but the composite's own

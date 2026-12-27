@@ -3645,6 +3645,7 @@
     <string name="error_reason_bundle_size">The bundle is empty or larger than the 64 MiB limit</string>
     <string name="error_reason_bundle_upload_unreadable">The upload could not be read</string>
     <string name="error_reason_bundle_not_bundle">That file is not a Mycorrhizal account bundle</string>
+    <string name="error_reason_bundle_version_unsupported">This account bundle was made by an unsupported version</string>
     <string name="error_reason_bundle_too_many_contacts">This bundle has more contacts than the import supports</string>
     <string name="error_reason_bundle_too_many_records">This bundle has more records than the import supports</string>
     <string name="error_reason_bundle_import_in_progress">This import is already being prepared</string>

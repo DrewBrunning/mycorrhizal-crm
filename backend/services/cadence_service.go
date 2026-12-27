@@ -1,6 +1,7 @@
 package services
 
 import (
+	"errors"
 	"fmt"
 	"mycorrhizal/config"
 	"mycorrhizal/logger"
@@ -407,7 +408,8 @@ type OverdueCadence struct {
 // currently overdue, in order of most-overdue first, joined with the
 // contact's numeric ID and display name (the frontend links to
 // /contacts/<numeric id>). Overdue means derived OverdueBy > 0 — a policy
-// with no qualifying interaction ever can never be overdue.
+// with no qualifying interaction ever can never be overdue. Archived
+// contacts are out of rotation and excluded at read time (issue #4081).
 //
 // Activities are pre-fetched in a single query (fetchLastInteractionDates)
 // rather than N per-policy queries, since a personal-CRM user may have a
@@ -460,9 +462,10 @@ func ListOverdueCadences(db *gorm.DB, userID uint, now time.Time) ([]OverdueCade
 	}
 	var contacts []models.Contact
 	// Exclude the caller's own self contact (issue #1793): a cadence policy on
-	// "me" is not a relationship to maintain. The row is dropped from the map
-	// below, so the candidate loop must tolerate a missing contact.
-	if err := ExcludeSelfContact(db.Where("user_id = ? AND vcard_uid IN ?", userID, uids), userID).
+	// "me" is not a relationship to maintain, and archived contacts are out of
+	// rotation (issue #4081). The rows are dropped from the map below, so the
+	// candidate loop tolerates a missing contact.
+	if err := ExcludeSelfContact(db.Where("user_id = ? AND archived = ? AND vcard_uid IN ?", userID, false, uids), userID).
 		Find(&contacts).Error; err != nil {
 		return nil, err
 	}
@@ -601,20 +604,25 @@ var cadenceOverdueMinInterval = JobCatchupWindow(24 * time.Hour)
 //
 // Returns the number of overdue webhooks emitted and, for the job-run record
 // (issue #391), ErrJobSkipped when the lock is held / it ran too recently.
-func ProcessOverdueCadences(db *gorm.DB, cfg config.Config) (int, error) {
+func ProcessOverdueCadences(db *gorm.DB, cfg config.Config) (emitted int, err error) {
 	ctx := logger.JobContext(models.JobNameCadenceOverdue)
-	acquired, err := acquireJobLock(db, models.JobNameCadenceOverdue, cadenceOverdueMinInterval)
-	if err != nil {
-		logger.Error().Err(err).Msg("cadence: failed to check job lock")
-		return 0, err
+	acquired, lockErr := acquireJobLock(db, models.JobNameCadenceOverdue, cadenceOverdueMinInterval)
+	if lockErr != nil {
+		logger.Error().Err(lockErr).Msg("cadence: failed to check job lock")
+		return 0, lockErr
 	}
 	if !acquired {
 		logger.Info().Msg("cadence: skipping overdue job - rate limited")
 		return 0, ErrJobSkipped
 	}
 	defer func() {
-		if err := releaseJobLock(db, models.JobNameCadenceOverdue, true); err != nil {
-			logger.Error().Err(err).Msg("cadence: failed to release job lock")
+		// A failed run normally leaves last_run_at untouched so the next boot
+		// retries it. If at least one webhook was already emitted, a retry
+		// would resend it, so release as success and let the returned error
+		// mark job_runs failed (issue #4098).
+		if relErr := releaseJobLock(db, models.JobNameCadenceOverdue, err == nil || emitted > 0); relErr != nil {
+			logger.Error().Err(relErr).Msg("cadence: failed to release job lock")
+			err = errors.Join(err, relErr)
 		}
 	}()
 
@@ -644,23 +652,28 @@ func ProcessOverdueCadences(db *gorm.DB, cfg config.Config) (int, error) {
 	}
 	contactID := make(map[key]uint)
 
-	emitted := 0
+	emitted = 0
+	var userErrs []error
 	for userID, userPolicies := range byUser {
 		lastByPolicy, err := fetchLastInteractionDates(db, userID, userPolicies)
 		if err != nil {
 			logger.Error().Err(err).Uint("user_id", userID).Msg("cadence: failed to pre-fetch activities for webhooks")
+			userErrs = append(userErrs, fmt.Errorf("loading activities for user %d: %w", userID, err))
 			continue
 		}
 
-		// Resolve contacts for this user.
+		// Resolve contacts for this user: the self contact (issue #1793) and
+		// archived contacts (issue #4081) are out of rotation, so they never
+		// reach the webhook loop below.
 		uids := make([]string, len(userPolicies))
 		for i, p := range userPolicies {
 			uids[i] = p.EntityID
 		}
 		var contacts []models.Contact
-		if err := ExcludeSelfContact(db.Where("user_id = ? AND vcard_uid IN ?", userID, uids), userID).
+		if err := ExcludeSelfContact(db.Where("user_id = ? AND archived = ? AND vcard_uid IN ?", userID, false, uids), userID).
 			Find(&contacts).Error; err != nil {
 			logger.Error().Err(err).Uint("user_id", userID).Msg("cadence: failed to resolve contacts for webhook payload")
+			userErrs = append(userErrs, fmt.Errorf("loading contacts for user %d: %w", userID, err))
 			continue
 		}
 		// Issue #1193: deceased contacts (Card.Anniversaries[kind=death]) are
@@ -679,6 +692,7 @@ func ProcessOverdueCadences(db *gorm.DB, cfg config.Config) (int, error) {
 		ambient, err := ambientByEntityID(db, userID, uids, now)
 		if err != nil {
 			logger.Error().Err(err).Uint("user_id", userID).Msg("cadence: failed to resolve ambient contacts for webhooks")
+			userErrs = append(userErrs, fmt.Errorf("loading ambient contacts for user %d: %w", userID, err))
 			continue
 		}
 
@@ -708,7 +722,7 @@ func ProcessOverdueCadences(db *gorm.DB, cfg config.Config) (int, error) {
 	if emitted > 0 {
 		logger.Info().Int("emitted", emitted).Msg("cadence: emitted overdue webhooks")
 	}
-	return emitted, nil
+	return emitted, errors.Join(userErrs...)
 }
 
 // buildOverduePayload constructs the `cadence.overdue` webhook payload from

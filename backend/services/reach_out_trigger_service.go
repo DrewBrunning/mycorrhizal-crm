@@ -46,20 +46,21 @@ var reachOutDetectionMinInterval = JobCatchupWindow(24 * time.Hour)
 //
 // Returns the number of suggestions created and, for the job-run record
 // (issue #391), ErrJobSkipped when the lock is held / it ran too recently.
-func DetectReachOutSuggestions(db *gorm.DB, cfg config.Config) (int, error) {
+func DetectReachOutSuggestions(db *gorm.DB, cfg config.Config) (created int, err error) {
 	ctx := logger.JobContext(models.JobNameReachOutDetection)
-	acquired, err := acquireJobLock(db, models.JobNameReachOutDetection, reachOutDetectionMinInterval)
-	if err != nil {
-		logger.Error().Err(err).Msg("reach-out: failed to check job lock")
-		return 0, err
+	acquired, lockErr := acquireJobLock(db, models.JobNameReachOutDetection, reachOutDetectionMinInterval)
+	if lockErr != nil {
+		logger.Error().Err(lockErr).Msg("reach-out: failed to check job lock")
+		return 0, lockErr
 	}
 	if !acquired {
 		logger.Info().Msg("reach-out: skipping detection job - rate limited")
 		return 0, ErrJobSkipped
 	}
 	defer func() {
-		if err := releaseJobLock(db, models.JobNameReachOutDetection, true); err != nil {
-			logger.Error().Err(err).Msg("reach-out: failed to release job lock")
+		if relErr := releaseJobLock(db, models.JobNameReachOutDetection, err == nil); relErr != nil {
+			logger.Error().Err(relErr).Msg("reach-out: failed to release job lock")
+			err = errors.Join(err, relErr)
 		}
 	}()
 
@@ -71,27 +72,31 @@ func DetectReachOutSuggestions(db *gorm.DB, cfg config.Config) (int, error) {
 		return 0, fmt.Errorf("loading users with contact audit events: %w", err)
 	}
 
-	created := 0
+	created = 0
+	var errs []error
 	for _, userID := range userIDs {
-		n, err := detectReachOutSuggestionsForUser(ctx, db, cfg, userID)
-		if err != nil {
-			logger.Error().Err(err).Uint("user_id", userID).Msg("reach-out: detection failed for user")
+		n, userErr := detectReachOutSuggestionsForUser(ctx, db, cfg, userID)
+		if userErr != nil {
+			logger.Error().Err(userErr).Uint("user_id", userID).Msg("reach-out: detection failed for user")
+			errs = append(errs, fmt.Errorf("user %d: %w", userID, userErr))
 			continue
 		}
 		created += n
 	}
 
 	// Second pass (issue #1796): state-driven target_behind suggestions, still
-	// under this job lock. A failure here never discards the audit-pass count.
-	n, err := detectTargetBehindSuggestions(ctx, db, cfg, Now().In(cfg.GetReminderLocation()))
-	if err != nil {
-		logger.Error().Err(err).Msg("reach-out: target_behind pass failed")
+	// under this job lock. A failure here never discards the audit-pass count,
+	// but it is still returned so the run is recorded as failed.
+	n, targetErr := detectTargetBehindSuggestions(ctx, db, cfg, Now().In(cfg.GetReminderLocation()))
+	if targetErr != nil {
+		logger.Error().Err(targetErr).Msg("reach-out: target_behind pass failed")
+		errs = append(errs, targetErr)
 	}
 	created += n
 	if created > 0 {
 		logger.Info().Int("created", created).Msg("reach-out: created suggestions")
 	}
-	return created, nil
+	return created, errors.Join(errs...)
 }
 
 // detectReachOutSuggestionsForUser runs the detection algorithm for one user
@@ -142,7 +147,7 @@ func detectReachOutSuggestionsForUser(ctx context.Context, db *gorm.DB, cfg conf
 	}
 
 	created := 0
-	anyFailed := false
+	var contactErrs []error
 	// Deterministic order so tests and logs are stable across runs.
 	uids := make([]string, 0, len(baselineByContact))
 	for uid := range baselineByContact {
@@ -155,7 +160,7 @@ func detectReachOutSuggestionsForUser(ctx context.Context, db *gorm.DB, cfg conf
 		n, err := processContactBaseline(ctx, db, cfg, userID, baseline)
 		if err != nil {
 			logger.Error().Err(err).Str("contact_vcard_uid", uid).Msg("reach-out: failed to process contact")
-			anyFailed = true
+			contactErrs = append(contactErrs, fmt.Errorf("contact %s: %w", uid, err))
 			continue
 		}
 		created += n
@@ -167,10 +172,10 @@ func detectReachOutSuggestionsForUser(ctx context.Context, db *gorm.DB, cfg conf
 	// window on every future run). Re-scanning the whole batch next run is
 	// safe: already-created-and-still-pending suggestions are caught by
 	// pendingSuggestionExists, so only the genuinely failed contacts actually
-	// get retried.
-	if anyFailed {
+	// get retried. The errors are returned so the run is recorded as failed.
+	if len(contactErrs) > 0 {
 		logger.Warn().Uint("user_id", userID).Msg("reach-out: not advancing cursor — at least one contact failed this run")
-		return created, nil
+		return created, errors.Join(contactErrs...)
 	}
 	if err := upsertReachOutCursor(db, userID, maxID); err != nil {
 		return created, fmt.Errorf("advancing reach-out cursor: %w", err)

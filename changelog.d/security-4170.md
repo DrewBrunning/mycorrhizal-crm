@@ -1,0 +1,1 @@
+- **A slow reply can no longer change the account you switched to** ([#4170](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4170), [#4172](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4172)): the Android app now ignores sign-in, profile and settings replies that arrive after you signed out or switched servers.

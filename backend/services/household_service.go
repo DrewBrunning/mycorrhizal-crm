@@ -745,8 +745,8 @@ func ApplyHouseholdAddress(ctx context.Context, db *gorm.DB, cfg config.Config, 
 	}
 
 	// §2.5 apply gate: check every member, target or not. A matching address
-	// above normal sensitivity (or a sensitive member contact) blocks the whole
-	// action unless acknowledged; a dry run reports it instead of failing.
+	// above normal sensitivity blocks the whole action unless acknowledged; a
+	// dry run reports it instead of failing.
 	sensitiveSet := map[string]bool{}
 	for _, m := range members {
 		c, ok := contactsByUID[m.MemberVCardUID]

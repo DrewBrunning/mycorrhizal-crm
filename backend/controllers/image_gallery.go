@@ -40,6 +40,10 @@ type gallerySpec[T any, P interface {
 	remove func(c *gin.Context, svc *services.ImageService[T, P], userID uint, owner *O, id uint) error
 	// abort overrides how a delete error is rendered.
 	abort func(c *gin.Context, err error)
+	// afterUpload, when set, runs on the uploaded (or deduplicated) image
+	// before the response is written; the contact gallery uses it to clear a
+	// main image whose sensitivity was raised above normal.
+	afterUpload func(c *gin.Context, svc *services.ImageService[T, P], userID uint, owner *O, img *T) error
 }
 
 // galleryImageID parses the :image_id path parameter.
@@ -64,6 +68,12 @@ func serveImageUpload[T any, P interface {
 	if !ok {
 		return
 	}
+	rawSensitivity, _ := c.GetPostForm("sensitivity")
+	sensitivity, err := services.NormalizeUploadSensitivity(rawSensitivity)
+	if err != nil {
+		apperrors.AbortWithError(c, apperrors.GetAppError(err))
+		return
+	}
 	fileHeader, err := c.FormFile("file")
 	if err != nil {
 		apperrors.AbortWithError(c, apperrors.ErrInvalidInput("file", "No file uploaded").WithReason(apperrors.ReasonAttachmentFileMissing, nil))
@@ -83,10 +93,16 @@ func serveImageUpload[T any, P interface {
 	svc := spec.service(c)
 	ref := spec.ownerRef(owner)
 	if spec.dedupe {
-		img, duplicated, err := svc.UploadDeduped(c.Request.Context(), userID, ref, file)
+		img, duplicated, err := svc.UploadDeduped(c.Request.Context(), userID, ref, file, sensitivity)
 		if err != nil {
 			apperrors.AbortWithError(c, apperrors.GetAppError(err))
 			return
+		}
+		if spec.afterUpload != nil {
+			if err := spec.afterUpload(c, svc, userID, owner, img); err != nil {
+				apperrors.AbortWithError(c, apperrors.GetAppError(err))
+				return
+			}
 		}
 		status := http.StatusCreated
 		if duplicated {
@@ -95,7 +111,7 @@ func serveImageUpload[T any, P interface {
 		c.JSON(status, gin.H{"image": spec.dto(*img, owner), "deduplicated": duplicated})
 		return
 	}
-	img, err := svc.Upload(c.Request.Context(), userID, ref, file)
+	img, err := svc.Upload(c.Request.Context(), userID, ref, file, sensitivity)
 	if err != nil {
 		apperrors.AbortWithError(c, apperrors.GetAppError(err))
 		return

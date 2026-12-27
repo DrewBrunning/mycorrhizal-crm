@@ -218,8 +218,11 @@ func GetUpcomingOccasions(db *gorm.DB, userID uint, now time.Time, days int, inc
 	return out, nil
 }
 
-// contactsByVCardUID batch-loads every distinct owned contact referenced by
-// entityIDFn across rows, avoiding an N+1 per-row lookup.
+// contactsByVCardUID batch-loads every distinct owned, unarchived contact
+// referenced by entityIDFn across rows, avoiding an N+1 per-row lookup.
+// Archived contacts are out of rotation (issue #4081): callers skip a missing
+// contact, so their derived occasion/gift rows drop out at read time without
+// touching the stored rows.
 func contactsByVCardUID[T any](db *gorm.DB, userID uint, rows []T, entityIDFn func(T) string) (map[string]models.Contact, error) {
 	seen := map[string]bool{}
 	var uids []string
@@ -236,7 +239,7 @@ func contactsByVCardUID[T any](db *gorm.DB, userID uint, rows []T, entityIDFn fu
 	var contacts []models.Contact
 	// Callers read only the id and display name (never the encrypted Card).
 	if err := db.Select("id", "vcard_uid", "firstname", "lastname", "nickname").
-		Where("user_id = ? AND vcard_uid IN ?", userID, uids).Find(&contacts).Error; err != nil {
+		Where("user_id = ? AND archived = ? AND vcard_uid IN ?", userID, false, uids).Find(&contacts).Error; err != nil {
 		return nil, fmt.Errorf("failed to batch-load contacts: %w", err)
 	}
 	out := make(map[string]models.Contact, len(contacts))

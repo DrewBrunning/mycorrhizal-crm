@@ -21,6 +21,7 @@ unleash:
         - ^carddav_sync_scope\.go$
         - ^clock\.go$
         - ^conditional_write\.go$
+        - ^contact_card_only_merge\.go$
         - ^contact_dav_delete_repair\.go$
         - ^contact_delete\.go$
         - ^contact_entity_link\.go$
@@ -43,6 +44,7 @@ unleash:
         - ^dav_redirect\.go$
         - ^db_integrity_service\.go$
         - ^deep_health\.go$
+        - ^delete_precondition\.go$
         - ^derived_contact_columns_service\.go$
         - ^device_auth_purge_service\.go$
         - ^device_auth_service\.go$

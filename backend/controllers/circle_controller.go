@@ -3,6 +3,7 @@ package controllers
 import (
 	"errors"
 	apperrors "mycorrhizal/errors"
+	"mycorrhizal/internal/clock"
 	"mycorrhizal/middleware"
 	"mycorrhizal/models"
 	"mycorrhizal/services"
@@ -355,7 +356,7 @@ func DeleteCircle(c *gin.Context) {
 		if err := tx.Delete(&circle).Error; err != nil {
 			return err
 		}
-		_, err := services.RevokeShareGrantsForEntity(tx, userID, models.ShareGrantEntityCircle, circle.ID, services.Now())
+		_, err := services.RevokeShareGrantsForEntity(tx, userID, models.ShareGrantEntityCircle, circle.ID, clock.FromContext(c).Now())
 		return err
 	}); err != nil {
 		apperrors.AbortWithError(c, apperrors.ErrDatabase("Failed to delete circle").WithError(err))

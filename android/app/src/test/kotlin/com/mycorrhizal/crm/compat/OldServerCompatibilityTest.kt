@@ -12,6 +12,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import com.mycorrhizal.crm.MainViewModel
 import com.mycorrhizal.crm.data.compat.DefaultServerCapabilitiesStore
+import com.mycorrhizal.crm.data.local.CacheSessionGuard
 import com.mycorrhizal.crm.data.local.CachedOccasionEventDao
 import com.mycorrhizal.crm.data.local.LocalServerHost
 import com.mycorrhizal.crm.data.passkey.PasskeyAvailability
@@ -361,6 +362,7 @@ class OldServerCompatibilityTest {
             )
             val sessionManager = mockk<SessionManager> {
                 every { observeSession() } returns sessionFlow
+                every { sessionGeneration() } returns 0L
             }
             val authRepository = AuthRepositoryImpl(
                 apiClient,
@@ -531,7 +533,8 @@ class OldServerCompatibilityTest {
                 api,
                 dao,
                 store,
-                Clock.systemUTC()
+                Clock.systemUTC(),
+                CacheSessionGuard()
             )
 
             assertTrue(repository.list().isSuccess)

@@ -1,0 +1,1 @@
+- **A late server answer can no longer leak one account's saved data into another on Android** ([#4174](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4174), [#4175](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4175)): after you sign out or switch profiles, a request still in progress no longer changes the offline copy or shows the other profile's saved data.

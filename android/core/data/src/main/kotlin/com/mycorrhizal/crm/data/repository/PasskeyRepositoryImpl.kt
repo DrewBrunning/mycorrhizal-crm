@@ -38,12 +38,13 @@ class PasskeyRepositoryImpl @Inject constructor(
     override suspend fun finishRegistration(
         attestationJson: String
     ): Result<WebAuthnRegisterResponse> {
+        val generation = sessionManager.sessionGeneration()
         val body = apiClient.webauthnRegisterFinish(attestationJson)
             .getOrElse { return Result.failure(it.toApiError()) }
         // The first second factor bumps token_version server-side: swap in the
         // re-issued session token so this session isn't invalidated by the very
         // mutation that just succeeded (same as confirmTwoFactor).
-        body.reissuedToken?.let { sessionManager.setToken(it) }
+        body.reissuedToken?.let { sessionManager.setTokenIfCurrent(it, generation) }
         return Result.success(body.value)
     }
 
@@ -54,10 +55,12 @@ class PasskeyRepositoryImpl @Inject constructor(
         )
 
     override suspend fun removeWithCode(id: String, code: String): Result<Unit> =
-        adoptReissuedToken(apiClient.deleteWebAuthnCredential(id, code.trim()))
+        adoptReissuedToken { apiClient.deleteWebAuthnCredential(id, code.trim()) }
 
     override suspend fun removeWithAssertion(id: String, assertionJson: String): Result<Unit> =
-        adoptReissuedToken(apiClient.deleteWebAuthnCredentialWithAssertion(id, assertionJson))
+        adoptReissuedToken {
+            apiClient.deleteWebAuthnCredentialWithAssertion(id, assertionJson)
+        }
 
     /**
      * Removing the account's last second factor bumps token_version and revokes
@@ -65,10 +68,11 @@ class PasskeyRepositoryImpl @Inject constructor(
      * in so the next request doesn't 401 and sign the user out (as disableTwoFactor does).
      */
     private suspend fun adoptReissuedToken(
-        result: Result<ReissuedTokenResult<MessageResponse>>
+        request: suspend () -> Result<ReissuedTokenResult<MessageResponse>>
     ): Result<Unit> {
-        val body = result.getOrElse { return Result.failure(it.toApiError()) }
-        body.reissuedToken?.let { sessionManager.setToken(it) }
+        val generation = sessionManager.sessionGeneration()
+        val body = request().getOrElse { return Result.failure(it.toApiError()) }
+        body.reissuedToken?.let { sessionManager.setTokenIfCurrent(it, generation) }
         return Result.success(Unit)
     }
 }
