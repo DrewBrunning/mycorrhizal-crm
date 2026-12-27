@@ -767,7 +767,7 @@ function AppContent({
                   : t('app.openNavigation')
               }
               aria-expanded={mobileDrawerOpen}
-              aria-controls="mobile-nav-drawer"
+              aria-controls={mobileDrawerOpen ? 'mobile-nav-drawer' : undefined}
               onClick={handleDrawerToggle}
               sx={{ mr: 0.5 }}
             >
