@@ -153,7 +153,7 @@ test('a missing-code setup response opens the proof dialog with a required code 
 
   fireEvent.click(await screen.findByText('Enable two-factor authentication'));
   expect(await screen.findByText("Verify it's you")).toBeInTheDocument();
-  const code = screen.getByLabelText('Verification code *');
+  const code = screen.getByLabelText('Verification or recovery code *');
   expect(code).toBeRequired();
   await waitFor(() => expect(code).toHaveFocus());
   fireEvent.change(code, { target: { value: '123456' } });
@@ -291,7 +291,7 @@ test('reloads on mycorrhizal:second-factor-changed and demands proof after a pas
 
   fireEvent.click(enable);
   expect(await screen.findByText("Verify it's you")).toBeInTheDocument();
-  expect(screen.getByLabelText('Verification code *')).toBeInTheDocument();
+  expect(screen.getByLabelText('Verification or recovery code *')).toBeInTheDocument();
   // No setup request went out without the required proof.
   expect(fetchMock.mock.calls.some(([url]) => String(url).includes('/users/2fa/setup'))).toBe(
     false,

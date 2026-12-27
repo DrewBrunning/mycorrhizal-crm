@@ -87,7 +87,9 @@ async function addWithPassword(password = 'hunter22') {
     target: { value: password },
   });
   // A first passkey needs no second-factor code.
-  expect(within(dialog).queryByLabelText('Verification code *')).not.toBeInTheDocument();
+  expect(
+    within(dialog).queryByLabelText('Verification or recovery code *'),
+  ).not.toBeInTheDocument();
   fireEvent.click(confirm);
   return dialog;
 }
@@ -564,7 +566,7 @@ test('reloads the second-factor status on mycorrhizal:second-factor-changed and 
   fireEvent.change(within(dialog).getByLabelText('Current password *'), {
     target: { value: 'hunter22' },
   });
-  const code = within(dialog).getByLabelText('Verification code *');
+  const code = within(dialog).getByLabelText('Verification or recovery code *');
   fireEvent.change(code, { target: { value: '123456' } });
   fireEvent.click(within(dialog).getByRole('button', { name: 'Verify and continue' }));
 
@@ -590,7 +592,7 @@ test('a failed status read keeps the passkey list and offers an optional code wh
   expect(await screen.findByText('Laptop')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Add a passkey' }));
   const dialog = await screen.findByRole('dialog');
-  const code = await within(dialog).findByLabelText('Verification code (optional)');
+  const code = await within(dialog).findByLabelText('Verification or recovery code (optional)');
   expect(code).not.toBeRequired();
   expect(within(dialog).getByLabelText('Current password *')).toBeInTheDocument();
 });
@@ -635,11 +637,11 @@ test('a missing-code response reveals a required, focused code field and keeps t
   fireEvent.change(within(dialog).getByLabelText('Current password *'), {
     target: { value: 'hunter22' },
   });
-  const optional = await within(dialog).findByLabelText('Verification code (optional)');
+  const optional = await within(dialog).findByLabelText('Verification or recovery code (optional)');
   fireEvent.change(optional, { target: { value: '654321' } });
   fireEvent.click(within(dialog).getByRole('button', { name: 'Verify and continue' }));
 
-  const required = await within(dialog).findByLabelText('Verification code *');
+  const required = await within(dialog).findByLabelText('Verification or recovery code *');
   expect(required).toBeRequired();
   expect(required).toHaveValue('654321');
   await waitFor(() => expect(required).toHaveFocus());

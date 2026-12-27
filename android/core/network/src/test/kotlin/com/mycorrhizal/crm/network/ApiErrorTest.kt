@@ -11,6 +11,7 @@ import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 import javax.net.ssl.SSLHandshakeException
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -177,5 +178,35 @@ class ApiErrorTest {
             "You are the only admin; choose another user to promote to admin before deleting your account",
             ApiError.AccountDeletionRequiresPromotion(emptyList()).displayMessage
         )
+    }
+
+    @Test
+    fun `explicit refusals are not treated as possibly applied`() {
+        listOf(
+            ApiError.Client(400, "bad"),
+            ApiError.Client(404, "missing"),
+            ApiError.Client(409, "conflict"),
+            ApiError.ArchivedProfile(ArchivedProfileWriteException("POST")),
+            ApiError.PreconditionFailed("stale"),
+            ApiError.AccountDeletionRequiresPromotion(emptyList())
+        ).forEach { assertFalse("$it", it.mayHaveBeenApplied()) }
+    }
+
+    @Test
+    fun `a connection that was never made is not treated as possibly applied`() {
+        listOf(UnknownHostException("x"), ConnectException("x")).forEach {
+            assertFalse("$it", ApiError.Network(it).mayHaveBeenApplied())
+        }
+    }
+
+    @Test
+    fun `uncertain failures are treated as possibly applied`() {
+        listOf(
+            ApiError.Network(SocketException("reset")),
+            ApiError.Timeout(SocketTimeoutException()),
+            ApiError.Server(502, "bad gateway"),
+            ApiError.Parse("bad json"),
+            ApiError.Unknown(SSLHandshakeException("cut"))
+        ).forEach { assertTrue("$it", it.mayHaveBeenApplied()) }
     }
 }

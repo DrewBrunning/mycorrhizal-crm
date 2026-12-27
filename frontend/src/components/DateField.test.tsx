@@ -80,6 +80,12 @@ describe('DateField calendar button', () => {
       'due-label',
     );
   });
+
+  test('a disabled field cannot be edited or open its calendar', () => {
+    renderField({ value: '2026-01-15', disabled: true });
+    expect(input()).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Open calendar' })).toBeDisabled();
+  });
 });
 
 describe('DateField picker', () => {

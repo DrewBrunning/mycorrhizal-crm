@@ -11,9 +11,11 @@ import com.mycorrhizal.crm.testing.MainDispatcherRule
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
+import java.io.IOException
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -368,6 +370,127 @@ class ContactGalleryViewModelTest {
         val vm = loaded()
 
         vm.onErrorShown()
+
+        assertNull(vm.uiState.value.error)
+    }
+
+    // --- #4193: the upload error must survive the follow-up refresh ---
+
+    private val picked = PickedContactImage("a.jpg", "image/jpeg", byteArrayOf(1))
+    private val rejected = PickedContactImage("b.jpg", "image/jpeg", byteArrayOf(2))
+
+    private fun stubUpload(name: String, result: Result<ContactImage>) {
+        coEvery { repository.upload(5, name, any(), any()) } returns result
+    }
+
+    @Test
+    fun `a failed upload is visible after the follow-up refresh`() = runTest(
+        mainDispatcherRule.testDispatcher
+    ) {
+        stubLoad()
+        stubUpload("a.jpg", Result.failure(ApiError.Client(400, "bad image")))
+        val vm = loaded()
+
+        vm.uploadAll(listOf(picked))
+        advanceUntilIdle()
+
+        assertEquals("bad image", vm.uiState.value.error?.message)
+        assertFalse(vm.uiState.value.isUploading)
+        coVerify(exactly = 2) { repository.photos(5) }
+    }
+
+    @Test
+    fun `a mixed batch keeps the failure and shows the uploaded photo`() = runTest(
+        mainDispatcherRule.testDispatcher
+    ) {
+        stubLoad(emptyList())
+        stubUpload("a.jpg", Result.success(ContactImage(id = 7)))
+        stubUpload("b.jpg", Result.failure(ApiError.Client(400, "bad image")))
+        val vm = loaded()
+        coEvery { repository.photos(5) } returns Result.success(listOf(own))
+
+        vm.uploadAll(listOf(picked, rejected))
+        advanceUntilIdle()
+
+        assertEquals("bad image", vm.uiState.value.error?.message)
+        assertEquals(listOf(7), vm.uiState.value.photos.map { it.id })
+    }
+
+    @Test
+    fun `the upload error wins over a failing follow-up refresh`() = runTest(
+        mainDispatcherRule.testDispatcher
+    ) {
+        stubLoad()
+        stubUpload("a.jpg", Result.failure(ApiError.Client(400, "bad image")))
+        val vm = loaded()
+        coEvery { repository.photos(5) } returns Result.failure(ApiError.Client(500, "boom"))
+
+        vm.uploadAll(listOf(picked))
+        advanceUntilIdle()
+
+        assertEquals("bad image", vm.uiState.value.error?.message)
+        assertFalse(vm.uiState.value.isLoading)
+    }
+
+    @Test
+    fun `a refresh failure after a successful upload is reported`() = runTest(
+        mainDispatcherRule.testDispatcher
+    ) {
+        stubLoad()
+        stubUpload("a.jpg", Result.success(ContactImage(id = 7)))
+        val vm = loaded()
+        coEvery { repository.photos(5) } returns Result.failure(ApiError.Client(500, "boom"))
+
+        vm.uploadAll(listOf(picked))
+        advanceUntilIdle()
+
+        assertEquals("boom", vm.uiState.value.error?.message)
+    }
+
+    @Test
+    fun `an upload failing with a plain exception still surfaces`() = runTest(
+        mainDispatcherRule.testDispatcher
+    ) {
+        stubLoad()
+        stubUpload("a.jpg", Result.failure(IOException("reset")))
+        val vm = loaded()
+
+        vm.uploadAll(listOf(picked))
+        advanceUntilIdle()
+
+        assertTrue(vm.uiState.value.error is ApiError.Network)
+    }
+
+    @Test
+    fun `the next upload starts clean and a successful one leaves no error`() = runTest(
+        mainDispatcherRule.testDispatcher
+    ) {
+        stubLoad()
+        stubUpload("b.jpg", Result.failure(ApiError.Client(400, "bad image")))
+        stubUpload("a.jpg", Result.success(ContactImage(id = 7)))
+        val vm = loaded()
+        vm.uploadAll(listOf(rejected))
+        advanceUntilIdle()
+
+        vm.uploadAll(listOf(picked))
+        assertNull(vm.uiState.value.error)
+        advanceUntilIdle()
+
+        assertNull(vm.uiState.value.error)
+    }
+
+    @Test
+    fun `an explicit reload clears the upload error`() = runTest(
+        mainDispatcherRule.testDispatcher
+    ) {
+        stubLoad()
+        stubUpload("a.jpg", Result.failure(ApiError.Client(400, "bad image")))
+        val vm = loaded()
+        vm.uploadAll(listOf(picked))
+        advanceUntilIdle()
+
+        vm.load()
+        advanceUntilIdle()
 
         assertNull(vm.uiState.value.error)
     }

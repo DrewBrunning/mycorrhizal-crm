@@ -1,0 +1,1 @@
+- **Android delivery health stays current** ([#4180](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4180)): a slow, older answer no longer replaces a newer one.

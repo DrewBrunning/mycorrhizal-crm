@@ -3,11 +3,13 @@ import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
 import { type DeviceAuthPending, decideDeviceAuth, verifyDeviceAuth } from './api/deviceAuth';
+import { proveWithAnyPasskey } from './api/webauthn';
 import Surface from './components/Surface';
 import { useDocumentTitle } from './hooks/useDocumentTitle';
 import { useSecondFactorStatus } from './hooks/useSecondFactorStatus';
 import { apiTokenScopeLabelKeys } from './utils/apiTokenScopeLabels';
 import { getErrorMessage, isMissingFieldError } from './utils/errorHandler';
+import { isCeremonyCancelled, isWebAuthnSupported } from './webauthnCeremony';
 
 type Outcome = 'approved' | 'denied';
 
@@ -22,7 +24,8 @@ export function formatUserCode(raw: string): string {
  * A native client shows its user a short code; the signed-in user enters it
  * here, sees the name the device gave itself, and approves or denies it.
  * Approving hands that device a long-lived API token, so it needs the current
- * password and, when two-factor authentication is on, an authenticator code.
+ * password and, when any second factor is enrolled, an authenticator/recovery
+ * code or a passkey assertion (issue #4069).
  */
 export default function DeviceAuthPage() {
   const { t } = useTranslation();
@@ -32,7 +35,7 @@ export default function DeviceAuthPage() {
   const [pending, setPending] = useState<DeviceAuthPending | null>(null);
   const [password, setPassword] = useState('');
   const [otp, setOtp] = useState('');
-  const { state: secondFactorState, totpEnabled } = useSecondFactorStatus();
+  const { state: secondFactorState, totpEnabled, hasPasskey } = useSecondFactorStatus();
   const [codeRequired, setCodeRequired] = useState(false);
   const [outcome, setOutcome] = useState<{ status: Outcome; name: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -48,8 +51,10 @@ export default function DeviceAuthPage() {
   }, [busy, codeRequired]);
 
   const statusKnown = secondFactorState === 'ready';
-  const showOtp = codeRequired || secondFactorState === 'error' || (statusKnown && totpEnabled);
-  const requireOtp = codeRequired || (statusKnown && totpEnabled);
+  const showOtp =
+    codeRequired || secondFactorState === 'error' || (statusKnown && (totpEnabled || hasPasskey));
+  const requireOtp = codeRequired || (statusKnown && (totpEnabled || hasPasskey));
+  const canUsePasskey = hasPasskey && isWebAuthnSupported();
 
   const lookUp = async (e: FormEvent) => {
     e.preventDefault();
@@ -64,13 +69,18 @@ export default function DeviceAuthPage() {
     }
   };
 
-  const decide = async (decision: 'approve' | 'deny') => {
+  const decide = async (decision: 'approve' | 'deny', assertion?: Record<string, unknown>) => {
     setBusy(true);
     setError(null);
     try {
       const res = await decideDeviceAuth(
         decision === 'approve'
-          ? { user_code: userCode.trim(), decision, current_password: password, code: otp.trim() }
+          ? {
+              user_code: userCode.trim(),
+              decision,
+              current_password: password,
+              ...(assertion ? { assertion } : { code: otp.trim() }),
+            }
           : { user_code: userCode.trim(), decision },
       );
       setOutcome({ status: res.status, name: res.name });
@@ -83,6 +93,18 @@ export default function DeviceAuthPage() {
       }
       setError(getErrorMessage(err));
     } finally {
+      setBusy(false);
+    }
+  };
+
+  const approveWithPasskey = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const { assertion } = await proveWithAnyPasskey();
+      await decide('approve', assertion);
+    } catch (err) {
+      setError(isCeremonyCancelled(err) ? t('settings.passkeys.cancelled') : getErrorMessage(err));
       setBusy(false);
     }
   };
@@ -145,6 +167,11 @@ export default function DeviceAuthPage() {
                 required={requireOtp}
                 onChange={(e) => setOtp(e.target.value)}
               />
+            )}
+            {canUsePasskey && (
+              <Button variant="outlined" onClick={() => void approveWithPasskey()} disabled={busy}>
+                {t('settings.secondFactorProof.usePasskey')}
+              </Button>
             )}
             <Stack direction="row" spacing={1} sx={{ justifyContent: 'flex-end' }}>
               <Button onClick={() => void decide('deny')} disabled={busy}>

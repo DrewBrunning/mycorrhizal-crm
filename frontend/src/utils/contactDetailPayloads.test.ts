@@ -74,6 +74,23 @@ describe('buildRecordPatch', () => {
     ]);
   });
 
+  test('inline department edits preserve additional organization units (#4115)', () => {
+    const multi = {
+      organizations: [
+        {
+          name: 'Acme',
+          units: [{ name: 'Sales', sortAs: 'Sales Dept' }, { name: 'Support' }],
+        },
+      ],
+    } as Card;
+    expect(buildRecordPatch(multi, 'department', 'Revenue').card?.organizations).toEqual([
+      {
+        name: 'Acme',
+        units: [{ name: 'Revenue', sortAs: 'Sales Dept' }, { name: 'Support' }],
+      },
+    ]);
+  });
+
   test('job title keeps the existing role and vice versa', () => {
     expect(buildRecordPatch(card, 'job_title', 'CTO').card?.titles).toEqual([
       { name: 'CTO', kind: 'title' },

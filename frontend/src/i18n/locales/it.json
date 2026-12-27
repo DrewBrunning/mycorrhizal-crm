@@ -1125,7 +1125,8 @@
     "cancel": "Annulla",
     "save": "Salva",
     "required": "Il contenuto è obbligatorio",
-    "saveError": "Impossibile salvare la nota"
+    "saveError": "Impossibile salvare la nota",
+    "photosSaveFailed": "La nota è stata salvata, ma non è stato possibile caricare alcune foto. Riprova."
   },
   "shareTarget": {
     "missing": "Il testo condiviso non è più disponibile. Condividilo di nuovo per iniziare una nuova nota.",
@@ -1156,7 +1157,8 @@
     "existingLoadFailed": "Impossibile caricare le attività",
     "existingSaveFailed": "Impossibile aggiungere alle attività selezionate",
     "existingPartialFailure": "Impossibile aggiornare: {{names}}",
-    "preselectedLoadFailed": "Impossibile caricare il contatto selezionato."
+    "preselectedLoadFailed": "Impossibile caricare il contatto selezionato.",
+    "photosSaveFailed": "L'attività è stata salvata, ma non è stato possibile caricare alcune foto. Riprova."
   },
   "activities": {
     "title": "Attività",
@@ -1894,8 +1896,8 @@
     "secondFactorProof": {
       "title": "Conferma la tua identità",
       "description": "Hai già un secondo passaggio di accesso, quindi aggiungerne un altro richiede prima una verifica. Inserisci un codice di recupero o un codice attuale della tua app di autenticazione, oppure verifica con una passkey che hai già.",
-      "codeLabel": "Codice di verifica",
-      "codeOptionalLabel": "Codice di verifica (facoltativo)",
+      "codeLabel": "Codice di verifica o di recupero",
+      "codeOptionalLabel": "Codice di verifica o di recupero (facoltativo)",
       "confirm": "Verifica e continua",
       "submitting": "Attendi...",
       "usePasskey": "Verifica invece con una passkey",
@@ -1908,9 +1910,9 @@
       "dialogTitle": "Eliminare il tuo account?",
       "dialogWarning": "Questa azione elimina definitivamente il tuo account e tutti i tuoi dati. Non è possibile annullarla.",
       "currentPasswordLabel": "Password attuale",
-      "totpCodeLabel": "Codice di verifica",
-      "totpCodeOptionalLabel": "Codice di verifica (facoltativo)",
-      "totpCodeHelp": "Codice a 6 cifre dalla tua app di autenticazione.",
+      "totpCodeLabel": "Codice di verifica o di recupero",
+      "totpCodeOptionalLabel": "Codice di verifica o di recupero (facoltativo)",
+      "totpCodeHelp": "Codice a 6 cifre dalla tua app di autenticazione o un codice di recupero.",
       "totpCodeAgain": "Il tuo ultimo codice è già stato utilizzato. Inserisci un nuovo codice dalla tua app di autenticazione.",
       "promotionNotice": "Sei l'unico amministratore di questa istanza e esistono ancora altri account. Scegli chi diventerà il nuovo amministratore prima che il tuo account possa essere eliminato.",
       "promoteUserLabel": "Promuovi ad amministratore",
@@ -3148,7 +3150,24 @@
     "refresh": "Aggiorna",
     "countsPartial_one": "Impossibile caricare il numero di contatti di {{count}} cerchia; mostra 0 finché non riprovi.",
     "countsPartial_other": "Impossibile caricare il numero di contatti di {{count}} cerchie; mostrano 0 finché non riprovi.",
-    "countsPartial_many": "Impossibile caricare il numero di contatti di {{count}} cerchie; mostrano 0 finché non riprovi."
+    "countsPartial_many": "Impossibile caricare il numero di contatti di {{count}} cerchie; mostrano 0 finché non riprovi.",
+    "done": "Fatto",
+    "circleSummary_one": "{{count}} membro aggiunto alla cerchia \"{{name}}\"",
+    "circleSummary_other": "{{count}} membri aggiunti alla cerchia \"{{name}}\"",
+    "circleSummary_many": "{{count}} membri aggiunti alla cerchia \"{{name}}\"",
+    "tagSummary_one": "{{count}} contatto etichettato con \"{{name}}\"",
+    "tagSummary_other": "{{count}} contatti etichettati con \"{{name}}\"",
+    "tagSummary_many": "{{count}} contatti etichettati con \"{{name}}\"",
+    "alreadyInCircle_one": "{{count}} già nella cerchia",
+    "alreadyInCircle_other": "{{count}} già nella cerchia",
+    "alreadyInCircle_many": "{{count}} già nella cerchia",
+    "alreadyTagged_one": "{{count}} già etichettato",
+    "alreadyTagged_other": "{{count}} già etichettati",
+    "alreadyTagged_many": "{{count}} già etichettati",
+    "failedContacts_one": "{{count}} non riuscito",
+    "failedContacts_other": "{{count}} non riusciti",
+    "failedContacts_many": "{{count}} non riusciti",
+    "memberSummaryWithDetails": "{{summary}} ({{details}})"
   },
   "customFields": {
     "addTitle": "Aggiungi campo personalizzato",
@@ -5410,8 +5429,8 @@
     "warning": "Approva solo un dispositivo che hai in mano e da cui hai appena avviato l'accesso. L'approvazione gli dà accesso al tuo account finché non lo revochi in Impostazioni > Account > Token API.",
     "currentPassword": "Password attuale",
     "passwordHelp": "Necessaria per approvare. Gli account che accedono solo tramite single sign-on possono lasciarla vuota.",
-    "authenticatorCode": "Codice di autenticazione",
-    "authenticatorCodeOptional": "Codice di autenticazione (facoltativo)",
+    "authenticatorCode": "Codice di autenticazione o di recupero",
+    "authenticatorCodeOptional": "Codice di autenticazione o di recupero (facoltativo)",
     "approve": "Approva",
     "deny": "Rifiuta",
     "approved": "{{name}} ha effettuato l'accesso. Puoi tornare al dispositivo.",

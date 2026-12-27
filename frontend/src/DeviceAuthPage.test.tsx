@@ -6,12 +6,21 @@ import './i18n/config';
 import { API_BASE_URL } from './api/client';
 import DeviceAuthPage, { formatUserCode } from './DeviceAuthPage';
 import { mockApi, server, setupMswServer } from './test/mswServer';
+import {
+  cancelledError,
+  requestOptionsWire,
+  stubWebAuthn,
+  unstubWebAuthn,
+} from './webauthnTestUtils';
 
 setupMswServer();
 beforeEach(() => {
   mockApi('get', '/webauthn/credentials', { credentials: [] });
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  unstubWebAuthn();
+});
 
 // Issue #3440: the web approval screen for RFC 8628 device authorization.
 
@@ -46,7 +55,7 @@ test('shows which device is asking before the user decides, and approves with th
   await lookUp();
   expect(verify[0].body).toEqual({ user_code: 'wdjb-mjht' });
   expect(screen.getByText(/Only approve a device you are holding/)).toBeTruthy();
-  expect(screen.queryByLabelText(/Authenticator code/)).toBeNull();
+  expect(screen.queryByLabelText(/Authenticator or recovery code/)).toBeNull();
 
   fireEvent.change(screen.getByLabelText(/^Current password/), { target: { value: 'pw' } });
   fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
@@ -83,7 +92,7 @@ test('a rejected approval shows the error without adding a code field', async ()
   fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
 
   expect(await screen.findByText('Wrong password')).toBeInTheDocument();
-  expect(screen.queryByLabelText(/Authenticator code/)).toBeNull();
+  expect(screen.queryByLabelText(/Authenticator.*code/)).toBeNull();
 });
 
 test('asks for an authenticator code when two-factor authentication is on', async () => {
@@ -93,9 +102,11 @@ test('asks for an authenticator code when two-factor authentication is on', asyn
   renderPage();
 
   await lookUp();
-  await screen.findByLabelText(/Authenticator code/);
+  await screen.findByLabelText(/Authenticator or recovery code/);
   fireEvent.change(screen.getByLabelText(/^Current password/), { target: { value: 'pw' } });
-  fireEvent.change(screen.getByLabelText(/Authenticator code/), { target: { value: '123456' } });
+  fireEvent.change(screen.getByLabelText(/Authenticator or recovery code/), {
+    target: { value: '123456' },
+  });
   fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
 
   await waitFor(() => expect(approve).toHaveLength(1));
@@ -205,6 +216,145 @@ test('formatUserCode normalises a typed code to the device format', () => {
   expect(formatUserCode('wdj')).toBe('WDJ');
 });
 
+// Issue #4069: a passkey-only account still has a second factor, so the
+// approval screen must show the second-factor step and accept a passkey
+// assertion or a recovery code.
+const passkey = { id: 'p1', name: 'Phone', created_at: '2026-01-01T00:00:00Z' };
+
+test('passkey-only account: shows the second-factor step and approves with a passkey', async () => {
+  stubWebAuthn();
+  mockApi('get', '/users/2fa/status', { enabled: false });
+  mockApi('get', '/webauthn/credentials', { credentials: [passkey] });
+  mockApi('post', '/webauthn/assert/begin', requestOptionsWire);
+  mockApi('post', '/device-auth/verify', pending);
+  const approve = mockApi('post', '/device-auth/approve', {
+    status: 'approved',
+    name: 'Pixel 8a',
+  });
+  renderPage();
+
+  await lookUp();
+  await screen.findByLabelText(/Authenticator or recovery code/);
+  fireEvent.change(screen.getByLabelText(/^Current password/), { target: { value: 'pw' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Verify with a passkey instead' }));
+
+  await screen.findByText(/Pixel 8a is signed in/);
+  expect(approve[0].body).toMatchObject({
+    user_code: 'wdjb-mjht',
+    decision: 'approve',
+    current_password: 'pw',
+    assertion: { id: 'cred-id' },
+  });
+  expect(approve[0].body).not.toHaveProperty('code');
+});
+
+test('passkey-only account: a recovery code is accepted', async () => {
+  mockApi('get', '/users/2fa/status', { enabled: false });
+  mockApi('get', '/webauthn/credentials', { credentials: [passkey] });
+  mockApi('post', '/device-auth/verify', pending);
+  const approve = mockApi('post', '/device-auth/approve', {
+    status: 'approved',
+    name: 'Pixel 8a',
+  });
+  renderPage();
+
+  await lookUp();
+  const codeField = await screen.findByLabelText(/Authenticator or recovery code/);
+  expect(codeField).toBeTruthy();
+  fireEvent.change(screen.getByLabelText(/^Current password/), { target: { value: 'pw' } });
+  fireEvent.change(codeField, { target: { value: 'AAAAA-BBBBB-CCCCC' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
+
+  await screen.findByText(/Pixel 8a is signed in/);
+  expect(approve[0].body).toMatchObject({
+    user_code: 'wdjb-mjht',
+    decision: 'approve',
+    current_password: 'pw',
+    code: 'AAAAA-BBBBB-CCCCC',
+  });
+});
+
+test('a failed status or passkey lookup still lets the user approve with a password', async () => {
+  mockApi(
+    'get',
+    '/users/2fa/status',
+    HttpResponse.json({ error: { message: 'down' } }, { status: 500 }),
+  );
+  mockApi(
+    'get',
+    '/webauthn/credentials',
+    HttpResponse.json({ error: { message: 'down' } }, { status: 500 }),
+  );
+  mockApi('post', '/device-auth/verify', pending);
+  const approve = mockApi('post', '/device-auth/approve', {
+    status: 'approved',
+    name: 'Pixel 8a',
+  });
+  renderPage();
+
+  await lookUp();
+  fireEvent.change(screen.getByLabelText(/^Current password/), { target: { value: 'pw' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
+
+  await screen.findByText(/Pixel 8a is signed in/);
+  expect(approve[0].body).toMatchObject({ current_password: 'pw' });
+});
+
+test('shows an error when approving the request fails', async () => {
+  mockApi('get', '/users/2fa/status', { enabled: false });
+  mockApi('post', '/device-auth/verify', pending);
+  mockApi(
+    'post',
+    '/device-auth/approve',
+    HttpResponse.json({ error: { message: 'Approval failed' } }, { status: 400 }),
+  );
+  renderPage();
+
+  await lookUp();
+  fireEvent.change(screen.getByLabelText(/^Current password/), { target: { value: 'pw' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
+
+  await screen.findByText('Approval failed');
+});
+
+test('passkey-only account: a cancelled passkey prompt shows the cancelled message', async () => {
+  stubWebAuthn({
+    get: () => {
+      throw cancelledError();
+    },
+  });
+  mockApi('get', '/users/2fa/status', { enabled: false });
+  mockApi('get', '/webauthn/credentials', { credentials: [passkey] });
+  mockApi('post', '/webauthn/assert/begin', requestOptionsWire);
+  mockApi('post', '/device-auth/verify', pending);
+  renderPage();
+
+  await lookUp();
+  await screen.findByLabelText(/Authenticator or recovery code/);
+  fireEvent.click(await screen.findByRole('button', { name: 'Verify with a passkey instead' }));
+
+  await screen.findByText('The passkey prompt was cancelled or timed out.');
+});
+
+test('passkey-only account: a failed passkey start shows the error', async () => {
+  stubWebAuthn();
+  mockApi('get', '/users/2fa/status', { enabled: false });
+  mockApi('get', '/webauthn/credentials', { credentials: [passkey] });
+  mockApi(
+    'post',
+    '/webauthn/assert/begin',
+    HttpResponse.json({ error: { message: 'Passkey check failed' } }, { status: 400 }),
+  );
+  mockApi('post', '/device-auth/verify', pending);
+  renderPage();
+
+  await lookUp();
+  await screen.findByLabelText(/Authenticator or recovery code/);
+  fireEvent.click(await screen.findByRole('button', { name: 'Verify with a passkey instead' }));
+
+  await screen.findByText('Passkey check failed');
+});
+
 // Issue #4121: a failed status read must not hide the code field forever, and
 // a missing-code rejection must leave the user something actionable.
 test('after a failed status read, a missing-code rejection shows, requires and focuses the code field', async () => {
@@ -242,14 +392,14 @@ test('after a failed status read, a missing-code rejection shows, requires and f
   renderPage();
 
   await lookUp();
-  const optional = await screen.findByLabelText('Authenticator code (optional)');
+  const optional = await screen.findByLabelText('Authenticator or recovery code (optional)');
   expect(optional).not.toBeRequired();
   fireEvent.change(screen.getByLabelText(/^Current password/), { target: { value: 'pw' } });
   fireEvent.change(optional, { target: { value: '123456' } });
   fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
 
   expect(await screen.findByText("Required field 'code' is missing")).toBeInTheDocument();
-  const required = await screen.findByLabelText('Authenticator code *');
+  const required = await screen.findByLabelText('Authenticator or recovery code *');
   expect(required).toBeRequired();
   expect(required).toHaveValue('123456');
   await waitFor(() => expect(required).toHaveFocus());
