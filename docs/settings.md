@@ -374,6 +374,8 @@ Successful exports also report the limit in an `X-Mycorrhizal-Bundle-Max-Bytes` 
 
 Export the bundle from the source, then import it on the destination with **Data → Import
 account bundle**. You get the same review step as other imports, with per-contact add, merge or skip.
+The review step also lists what the bundle left behind, such as file attachments, and any data this
+server does not know.
 The import is a one-time move, never a live sync, and re-running it does not duplicate contacts that
 already arrived. For moving an Android local-only profile to a server, see
 [Android app](android-app.html).

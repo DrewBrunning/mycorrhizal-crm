@@ -90,6 +90,7 @@ func ExportAccountBundle(c *gin.Context) {
 	c.Header("X-Mycorrhizal-Bundle-Photos-Omitted", strconv.Itoa(stats.PhotosOmitted))
 	c.Header("X-Mycorrhizal-Bundle-Images", strconv.Itoa(stats.ImagesEmbedded))
 	c.Header("X-Mycorrhizal-Bundle-Images-Omitted", strconv.Itoa(stats.ImagesOmitted))
+	c.Header("X-Mycorrhizal-Bundle-Attachments-Omitted", strconv.Itoa(stats.AttachmentsOmitted))
 
 	c.Data(http.StatusOK, "application/json; charset=utf-8", payload)
 
@@ -99,6 +100,7 @@ func ExportAccountBundle(c *gin.Context) {
 		Int("photos_omitted", stats.PhotosOmitted).
 		Int("images", stats.ImagesEmbedded).
 		Int("images_omitted", stats.ImagesOmitted).
+		Int("attachments_omitted", stats.AttachmentsOmitted).
 		Msg("Account bundle export completed successfully")
 }
 

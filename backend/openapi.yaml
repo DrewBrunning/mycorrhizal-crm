@@ -14120,6 +14120,9 @@ paths:
             X-Mycorrhizal-Bundle-Images-Omitted:
               description: Gallery images that did not fit the size budget; also recorded in omitted.images_omitted.
               schema: { type: integer }
+            X-Mycorrhizal-Bundle-Attachments-Omitted:
+              description: Attachments listed by metadata only, whose files are not in the bundle.
+              schema: { type: integer }
           content:
             application/json:
               schema:

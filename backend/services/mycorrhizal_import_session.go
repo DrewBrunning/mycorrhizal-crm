@@ -1,12 +1,18 @@
 package services
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"mime/multipart"
 	"net/http"
+	"reflect"
+	"slices"
+	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -53,6 +59,9 @@ const (
 	// MaxMycorrhizalImportSessionsPerUser bounds concurrent bundle wizards per
 	// user, matching the Monica/Meerkat cap.
 	MaxMycorrhizalImportSessionsPerUser = 3
+	// maxBundleUnknownSectionIssues bounds the unknown paths named one by one:
+	// the file is hostile input and could carry millions of made-up keys.
+	maxBundleUnknownSectionIssues = 50
 )
 
 // ErrMycorrhizalBundle is the log-safe sentinel for a rejected upload (never
@@ -63,7 +72,11 @@ type mycorrhizalImportSession struct {
 	id     string
 	userID uint
 	bundle *models.AccountBundle
-	cancel context.CancelFunc
+	// unknownSections are the first bundle paths this server has no field for;
+	// unknownSectionsMore counts the ones beyond them.
+	unknownSections     []string
+	unknownSectionsMore int
+	cancel              context.CancelFunc
 
 	mu         sync.Mutex
 	phase      string
@@ -257,15 +270,21 @@ func (m *MycorrhizalImportManager) Upload(userID uint, header *multipart.FileHea
 		return nil, apperrors.ErrInvalidInput("file", "This bundle has more records than the import supports").WithReason(apperrors.ReasonBundleTooManyRecords, nil) // # pragma: no cover — requires a >500k-entity document
 	}
 
+	unknown := unknownBundleSections(data)
+	named := min(len(unknown), maxBundleUnknownSectionIssues)
+
 	sessionID := generateSessionID()
 	now := Now()
 	session := &mycorrhizalImportSession{
-		id:         sessionID,
-		userID:     userID,
-		bundle:     &bundle,
-		phase:      models.SourceImportPhaseConnecting,
-		expiresAt:  now.Add(mycorrhizalSessionExpiry),
-		hardExpiry: now.Add(mycorrhizalSessionMaxLifetime),
+		id:     sessionID,
+		userID: userID,
+		bundle: &bundle,
+		// Clone so the session does not pin the full list's backing array.
+		unknownSections:     slices.Clone(unknown[:named]),
+		unknownSectionsMore: len(unknown) - named,
+		phase:               models.SourceImportPhaseConnecting,
+		expiresAt:           now.Add(mycorrhizalSessionExpiry),
+		hardExpiry:          now.Add(mycorrhizalSessionMaxLifetime),
 	}
 	m.mu.Lock()
 	m.sessions[sessionID] = session
@@ -276,6 +295,58 @@ func (m *MycorrhizalImportManager) Upload(userID uint, header *multipart.FileHea
 		Version:   bundle.Version,
 		Totals:    mycorrhizalBundleCounts(&bundle),
 	}, nil
+}
+
+// unknownBundleSections returns the sorted paths of the non-empty top-level and
+// plan keys this server has no field for, which the typed decode drops without
+// a word: a newer server's data must be named, not lost. data must already have
+// decoded as an AccountBundle.
+func unknownBundleSections(data []byte) []string {
+	var top, plan map[string]json.RawMessage
+	_ = json.Unmarshal(data, &top) // cannot fail: see the precondition
+
+	var paths []string
+	collect := func(prefix string, got map[string]json.RawMessage, into reflect.Type) {
+		known := jsonFieldNames(into)
+		for key, value := range got {
+			// encoding/json matches field names case-insensitively.
+			if !known[strings.ToLower(key)] && !isEmptyJSON(value) {
+				paths = append(paths, prefix+key)
+			}
+		}
+	}
+	collect("", top, reflect.TypeFor[models.AccountBundle]())
+	for key, value := range top {
+		if strings.EqualFold(key, "plan") {
+			_ = json.Unmarshal(value, &plan) // an object or null: see the precondition
+		}
+	}
+	collect("plan.", plan, reflect.TypeFor[models.AccountBundlePlan]())
+	slices.Sort(paths)
+	return paths
+}
+
+// jsonFieldNames reads a struct's json tags, so the known list cannot go stale.
+func jsonFieldNames(t reflect.Type) map[string]bool {
+	names := make(map[string]bool, t.NumField())
+	for i := range t.NumField() {
+		name, _, _ := strings.Cut(t.Field(i).Tag.Get("json"), ",")
+		names[name] = true
+	}
+	return names
+}
+
+// isEmptyJSON reports whether a valid JSON value carries no data.
+func isEmptyJSON(raw json.RawMessage) bool {
+	v := bytes.TrimSpace(raw)
+	switch s := string(v); {
+	case s == "null", s == `""`, s == "false":
+		return true
+	case v[0] == '[', v[0] == '{':
+		return len(bytes.TrimSpace(v[1:len(v)-1])) == 0
+	}
+	n, err := strconv.ParseFloat(string(v), 64)
+	return err == nil && n == 0
 }
 
 func mycorrhizalBundleCounts(b *models.AccountBundle) models.MycorrhizalBundleCounts {
@@ -338,6 +409,17 @@ func (m *MycorrhizalImportManager) runFetch(ctx context.Context, db *gorm.DB, s 
 	}
 	s.setPhase(models.SourceImportPhaseMapping, 0, 0)
 	plan := MapAccountBundle(s.bundle)
+	unknown := func(field, message string) {
+		plan.Report.Issues = append(plan.Report.Issues, ImportIssue{
+			Record: "bundle", Field: field, Category: ImportIssueCategoryUnsupported, Message: message,
+		})
+	}
+	for _, path := range s.unknownSections {
+		unknown(path, "this server does not know this kind of data, so it was not moved; upgrade the server and import again")
+	}
+	if s.unknownSectionsMore > 0 {
+		unknown("bundle", fmt.Sprintf("%d more kinds of data were not moved", s.unknownSectionsMore))
+	}
 
 	if ctx.Err() != nil { // # pragma: no cover — cancel-during-fetch guard
 		return // # pragma: no cover — cancel-during-fetch guard

@@ -1,0 +1,1 @@
+- **Account bundle imports now say what was left behind** ([#4336](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4336)): the review step lists files, oversized photos and images that did not move, and data this server does not know.

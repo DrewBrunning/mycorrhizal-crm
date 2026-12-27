@@ -568,6 +568,7 @@ func corsHeaderLists() (allowHeaders, exposeHeaders []string) {
 		"X-Mycorrhizal-Bundle-Photos-Omitted",
 		"X-Mycorrhizal-Bundle-Images",
 		"X-Mycorrhizal-Bundle-Images-Omitted",
+		"X-Mycorrhizal-Bundle-Attachments-Omitted",
 		"X-Mycorrhizal-Bundle-Max-Bytes",
 		"Idempotency-Replayed",
 		"Deprecation",
