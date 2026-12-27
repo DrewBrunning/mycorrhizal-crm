@@ -623,7 +623,7 @@
     <string name="settings_two_factor_regenerate_title">Rigenera i codici di recupero</string>
     <string name="settings_two_factor_regenerate_description">Inserisci un codice attuale dalla tua app di autenticazione. I vecchi codici di recupero smetteranno immediatamente di funzionare.</string>
     <string name="settings_two_factor_regenerate_proof_description">Inserisci un codice di recupero o un codice attuale della tua app di autenticazione, oppure verifica con una passkey. I vecchi codici di recupero smetteranno di funzionare immediatamente.</string>
-    <string name="settings_two_factor_code_prompt_label">Codice di verifica</string>
+    <string name="settings_two_factor_code_prompt_label">Codice di verifica o di recupero</string>
     <string name="settings_two_factor_confirm">Conferma</string>
     <string name="settings_two_factor_submitting">Attendere prego…</string>
     <string name="settings_two_factor_recovery_title">Codici di recupero</string>
@@ -660,7 +660,7 @@
     <string name="settings_passkeys_remove_cd">Rimuovi la passkey %1$s</string>
     <string name="settings_passkeys_remove_title">Rimuovi passkey</string>
     <string name="settings_passkeys_remove_description">Inserisci un codice attuale della tua app di autenticazione, o un codice di recupero, per rimuovere «%1$s».</string>
-    <string name="settings_passkeys_code_label">Codice di verifica</string>
+    <string name="settings_passkeys_code_label">Codice di verifica o di recupero</string>
     <string name="settings_passkeys_remove_confirm">Rimuovi passkey</string>
     <string name="settings_passkeys_remove_submitting">Attendi…</string>
     <string name="settings_passkeys_use_another">Verifica invece con un\'altra passkey</string>
@@ -828,7 +828,7 @@
     <string name="biometric_reauth_body">Inserisci la password per attivare l\'accesso biometrico su questo dispositivo.</string>
     <string name="biometric_reauth_body_code">Inserisci la password e un codice dell\'app di autenticazione (o un codice di recupero) per attivare l\'accesso biometrico su questo dispositivo.</string>
     <string name="biometric_reauth_password">Password attuale</string>
-    <string name="biometric_reauth_code">Codice di verifica</string>
+    <string name="biometric_reauth_code">Codice di autenticazione o di recupero</string>
     <string name="biometric_reauth_confirm">Attiva</string>
     <string name="biometric_reauth_error">Verifica non riuscita. Controlla la password e il codice, poi riprova.</string>
     <string name="settings_biometric_signin_enabled">L\'accesso biometrico è attivo su questo dispositivo</string>
