@@ -576,6 +576,53 @@ describe('organization fields', () => {
   test('withOrganizationEntry drops the first entry on a blank name', () => {
     expect(withOrganizationEntry([{ id: 'org-1', name: 'Acme' }], '', '')).toEqual([]);
   });
+
+  // Issue #4115: CardOrganization.units is an array; the department field
+  // edits only the first unit and keeps the rest, including their properties.
+  test('withOrganizationEntry keeps units beyond the first and their extra properties', () => {
+    const updated = withOrganizationEntry(
+      [
+        {
+          id: 'org-1',
+          name: 'Acme',
+          units: [
+            { name: 'Sales', sortAs: 'Sales Dept' },
+            { name: 'Support', sortAs: 'Support Dept' },
+          ],
+        },
+      ],
+      'Acme',
+      'Revenue',
+    );
+    expect(updated[0].units).toEqual([
+      { name: 'Revenue', sortAs: 'Sales Dept' },
+      { name: 'Support', sortAs: 'Support Dept' },
+    ]);
+  });
+
+  test('withOrganizationEntry clearing the department removes only the first unit', () => {
+    const updated = withOrganizationEntry(
+      [
+        {
+          id: 'org-1',
+          name: 'Acme',
+          units: [{ name: 'Sales' }, { name: 'Support', sortAs: 'Support Dept' }],
+        },
+      ],
+      'Acme',
+      '',
+    );
+    expect(updated[0].units).toEqual([{ name: 'Support', sortAs: 'Support Dept' }]);
+  });
+
+  test('withOrganizationEntry clearing the only department leaves units undefined', () => {
+    const updated = withOrganizationEntry(
+      [{ id: 'org-1', name: 'Acme', units: [{ name: 'Sales' }] }],
+      'Acme',
+      '',
+    );
+    expect(updated[0].units).toBeUndefined();
+  });
 });
 
 describe('title fields', () => {
