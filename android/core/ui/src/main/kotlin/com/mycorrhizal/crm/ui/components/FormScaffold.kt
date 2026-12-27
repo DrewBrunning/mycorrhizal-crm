@@ -134,6 +134,7 @@ fun FormScaffold(
     saveDisabledHint: String? = null,
     isDirty: Boolean = false,
     entityLabel: String = "",
+    discardMessage: String? = null,
     content: @Composable (PaddingValues) -> Unit
 ) {
     var showDiscardDialog by rememberSaveable { mutableStateOf(false) }
@@ -241,6 +242,7 @@ fun FormScaffold(
     if (showDiscardDialog) {
         DiscardChangesDialog(
             entityLabel = entityLabel,
+            message = discardMessage,
             onKeepEditing = { showDiscardDialog = false },
             onDiscard = {
                 showDiscardDialog = false

@@ -66,12 +66,59 @@ test('the stored enabled fields determine which switches are checked', async () 
   expect(screen.getByLabelText('Email')).not.toBeChecked();
 });
 
-test('a load failure shows an error message', async () => {
+test('a load failure shows an error with retry and renders no switches', async () => {
   vi.mocked(getEnabledContactFields).mockRejectedValue(new UserFacingError('Backend unreachable'));
 
   render(<ContactFieldSettings />);
 
   await waitFor(() => expect(screen.getByText('Backend unreachable')).toBeInTheDocument());
+  expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
+  expect(screen.queryByRole('switch')).not.toBeInTheDocument();
+  expect(screen.queryByText('Personal')).not.toBeInTheDocument();
+  expect(updateEnabledContactFields).not.toHaveBeenCalled();
+  expect(updateHideEmptyFields).not.toHaveBeenCalled();
+});
+
+test('a hide-empty load failure also shows the error with retry and renders no switches', async () => {
+  vi.mocked(getEnabledContactFields).mockResolvedValue(['emails']);
+  vi.mocked(getHideEmptyFields).mockRejectedValue(new UserFacingError('Could not load hide-empty'));
+
+  render(<ContactFieldSettings />);
+
+  await waitFor(() => expect(screen.getByText('Could not load hide-empty')).toBeInTheDocument());
+  expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
+  expect(screen.queryByRole('switch')).not.toBeInTheDocument();
+});
+
+test('retrying a failed load repeats both requests, renders the stored values, and allows toggling', async () => {
+  vi.mocked(getEnabledContactFields)
+    .mockRejectedValueOnce(new UserFacingError('Backend unreachable'))
+    .mockResolvedValueOnce(['links']);
+  vi.mocked(getHideEmptyFields).mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+  vi.mocked(updateEnabledContactFields).mockResolvedValue(['links', 'emails']);
+
+  render(<ContactFieldSettings />);
+
+  await waitFor(() => expect(screen.getByText('Backend unreachable')).toBeInTheDocument());
+  expect(screen.queryByRole('switch')).not.toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+
+  await waitFor(() => expect(screen.getByLabelText('Websites')).toBeChecked());
+  expect(screen.getByLabelText('Email')).not.toBeChecked();
+  expect(screen.getByLabelText('Hide empty fields')).toBeChecked();
+  expect(screen.queryByText('Backend unreachable')).not.toBeInTheDocument();
+  expect(getEnabledContactFields).toHaveBeenCalledTimes(2);
+  expect(getHideEmptyFields).toHaveBeenCalledTimes(2);
+
+  fireEvent.click(screen.getByLabelText('Email'));
+
+  expect(screen.getByLabelText('Email')).toBeChecked();
+  await waitFor(() =>
+    expect(updateEnabledContactFields).toHaveBeenCalledWith(
+      expect.arrayContaining(['links', 'emails']),
+    ),
+  );
 });
 
 test('toggling a field off saves the updated set without that key', async () => {
@@ -108,7 +155,7 @@ test('toggling a field on saves the updated set including that key', async () =>
   );
 });
 
-test('a save failure shows an error message but the optimistic toggle stays applied', async () => {
+test('a save failure shows an error message and rolls back the optimistic toggle', async () => {
   vi.mocked(getEnabledContactFields).mockResolvedValue(['emails']);
   vi.mocked(updateEnabledContactFields).mockRejectedValue(new UserFacingError('Save failed hard'));
 
@@ -118,7 +165,7 @@ test('a save failure shows an error message but the optimistic toggle stays appl
   fireEvent.click(screen.getByLabelText('Websites'));
 
   await waitFor(() => expect(screen.getByText('Save failed hard')).toBeInTheDocument());
-  expect(screen.getByLabelText('Websites')).toBeChecked();
+  expect(screen.getByLabelText('Websites')).not.toBeChecked();
 });
 test('ambiguous field pairs carry one-line descriptions (issue #1775)', async () => {
   vi.mocked(getEnabledContactFields).mockResolvedValue(['emails']);
@@ -176,7 +223,7 @@ test('toggling hide-empty saves the account default without touching the field l
   expect(updateEnabledContactFields).not.toHaveBeenCalled();
 });
 
-test('a failed hide-empty save shows an error', async () => {
+test('a failed hide-empty save shows an error and rolls back the optimistic toggle', async () => {
   vi.mocked(getEnabledContactFields).mockResolvedValue(['emails']);
   vi.mocked(updateHideEmptyFields).mockRejectedValue(
     new UserFacingError('Could not save hide-empty'),
@@ -187,7 +234,9 @@ test('a failed hide-empty save shows an error', async () => {
 
   fireEvent.click(screen.getByLabelText('Hide empty fields'));
 
+  expect(screen.getByLabelText('Hide empty fields')).toBeChecked();
   await waitFor(() => expect(screen.getByText('Could not save hide-empty')).toBeInTheDocument());
+  expect(screen.getByLabelText('Hide empty fields')).not.toBeChecked();
 });
 
 // Issue #2917: with the backend down, fetch rejects with a bare TypeError whose

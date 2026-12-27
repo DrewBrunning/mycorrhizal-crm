@@ -13,8 +13,10 @@ import dagger.assisted.AssistedInject
 /** Notification ids — must stay distinct across the three channels. */
 object AlertNotificationIds {
     const val REMINDERS = 2001
-    const val CADENCE = 2002
-    const val BIRTHDAYS = 2003
+
+    // Start of a block of 100 ids each: a worker posts under base + index.
+    const val CADENCE = 2100
+    const val BIRTHDAYS = 2200
 
     /**
      * M5 §6.8 (issue #152): the notification id for one reminder occurrence,

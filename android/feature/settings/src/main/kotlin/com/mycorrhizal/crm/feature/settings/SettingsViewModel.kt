@@ -35,6 +35,8 @@ import com.mycorrhizal.crm.ui.R
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -66,6 +68,8 @@ data class SettingsUiState(
     val session: SessionState = SessionState(),
     /** Issue #1293: the passkey gate is open, so Settings offers the Passkeys screen. */
     val passkeysAvailable: Boolean = false,
+    /** Issue #4239: false only for an account the server reports as having no local password. */
+    val hasPassword: Boolean = true,
     val isLoggingOut: Boolean = false,
     val callTrackingEnabled: Boolean = false,
     val smsTrackingEnabled: Boolean = false,
@@ -163,6 +167,8 @@ class SettingsViewModel @Inject constructor(
 
     private val trackingPreferencesMutex = Mutex()
 
+    private var hasPasswordRead: Job? = null
+
     private val _uiState = MutableStateFlow(SettingsUiState(buildInfo = buildInfo))
     val uiState: StateFlow<SettingsUiState> = _uiState.asStateFlow()
 
@@ -236,6 +242,20 @@ class SettingsViewModel @Inject constructor(
             }
         }
         _uiState.update { it.copy(localAuthSupported = localAuthCapabilities.canEnableLocalAuth()) }
+    }
+
+    /**
+     * Issue #4239: re-reads `has_password` for the account on screen. Only an explicit false hides
+     * the password row; an older server or a failed read keeps it. A newer read replaces an older
+     * one, so an answer for a previous server profile cannot land last.
+     */
+    fun refreshHasPassword() {
+        hasPasswordRead?.cancel()
+        hasPasswordRead = viewModelScope.launch {
+            val user = authRepository.fetchCurrentUser().getOrNull()
+            ensureActive()
+            _uiState.update { it.copy(hasPassword = user?.hasPassword != false) }
+        }
     }
 
     /**

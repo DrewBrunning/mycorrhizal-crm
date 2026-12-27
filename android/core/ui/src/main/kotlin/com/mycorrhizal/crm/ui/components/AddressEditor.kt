@@ -45,7 +45,6 @@ import com.mycorrhizal.crm.model.network.parseCoordinateInput
 import com.mycorrhizal.crm.model.network.parseGeoUri
 import com.mycorrhizal.crm.model.network.upsertEntryPeriod
 import com.mycorrhizal.crm.model.network.yearTemporalRange
-import com.mycorrhizal.crm.network.ApiError
 import com.mycorrhizal.crm.ui.R
 import java.util.UUID
 
@@ -126,7 +125,12 @@ fun AddressEditor(
                 favouriteCountries = favouriteCountries,
                 findReason = findCoordinatesReason(address, geocode, onFindCoordinates != null),
                 finding = key in geocode.inFlight,
-                findError = geocode.errors[key],
+                findError = geocode.errors[key]?.localizedMessage()
+                    ?: if (key in geocode.addressChanged) {
+                        stringResource(R.string.contact_address_find_coordinates_changed)
+                    } else {
+                        null
+                    },
                 onFindCoordinates = { onFindCoordinates?.invoke(key) }
             )
         }
@@ -291,7 +295,7 @@ private fun AddressRow(
     favouriteCountries: List<String>,
     findReason: String?,
     finding: Boolean,
-    findError: ApiError?,
+    findError: String?,
     onFindCoordinates: () -> Unit
 ) {
     Column(
@@ -489,7 +493,7 @@ private fun CoordinatesField(
     onCoordinatesChange: (String?) -> Unit,
     findReason: String?,
     finding: Boolean,
-    findError: ApiError?,
+    findError: String?,
     onFind: () -> Unit
 ) {
     fun display(stored: String?): String =
@@ -559,7 +563,7 @@ private fun CoordinatesField(
         }
         findError?.let {
             Text(
-                it.localizedMessage(),
+                it,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.error
             )

@@ -45,6 +45,7 @@
   "scripts": {
     "start": "vite",
     "dev": "vite",
+    "dev:mock": "VITE_MOCK_API=1 vite",
     "build": "tsc --noEmit && vite build",
     "budget": "node scripts/check-bundle-budget.mjs",
     "budget:update": "node scripts/check-bundle-budget.mjs --update",
@@ -59,6 +60,7 @@
     "coverage:ratchet": "node scripts/check-coverage-ratchet.mjs",
     "coverage:ratchet:update": "node scripts/check-coverage-ratchet.mjs --update",
     "test:e2e": "playwright test",
+    "test:e2e:mock": "playwright test -c playwright.mock.config.ts",
     "test:e2e:ui": "playwright test --ui",
     "test:e2e:headed": "playwright test --headed",
     "test:e2e:debug": "playwright test --debug",

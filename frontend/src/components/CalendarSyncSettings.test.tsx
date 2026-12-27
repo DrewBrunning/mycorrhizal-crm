@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import '../i18n/config';
 import {
@@ -421,4 +421,79 @@ test('terminal notice shows a recent success as a date rather than "0 days ago"'
   expect(
     screen.getByText(`Last successful sync ${formatLocalDate(oneHourAgo)}`),
   ).toBeInTheDocument();
+});
+
+// Issue #4122: save errors in the add/edit dialog must render inside the open
+// modal, not only on the page-level alert hidden behind it.
+test('an add save failure renders the error inside the dialog and keeps it open (#4122)', async () => {
+  vi.mocked(getCalendarSubscriptions).mockResolvedValue([]);
+  vi.mocked(createCalendarSubscription).mockRejectedValue(
+    new UserFacingError('calendar save exploded'),
+  );
+
+  render(<CalendarSyncSettings />);
+  await waitFor(() => expect(screen.getByText('No calendars connected yet.')).toBeInTheDocument());
+
+  fireEvent.click(screen.getByRole('button', { name: /add calendar/i }));
+  fireEvent.change(screen.getByLabelText('Name *'), { target: { value: 'Broken' } });
+  fireEvent.change(screen.getByLabelText(/calendar url/i), {
+    target: { value: 'https://example.com/cal/' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: /^save$/i }));
+
+  const dialog = screen.getByRole('dialog');
+  expect(await within(dialog).findByRole('alert')).toHaveTextContent('calendar save exploded');
+  expect(screen.getByRole('dialog')).toBeInTheDocument();
+  expect((screen.getByLabelText('Name *') as HTMLInputElement).value).toBe('Broken');
+  // The page-level alert stays empty; the dialog's alert is the only one.
+  expect(screen.getAllByRole('alert')).toHaveLength(1);
+});
+
+test('an edit save failure renders the error inside the dialog and keeps it open (#4122)', async () => {
+  vi.mocked(getCalendarSubscriptions).mockResolvedValue([calendar({ id: 7, name: 'Personal' })]);
+  vi.mocked(updateCalendarSubscription).mockRejectedValue(
+    new UserFacingError('calendar update failed'),
+  );
+
+  render(<CalendarSyncSettings />);
+  await waitFor(() => expect(screen.getByText('Personal')).toBeInTheDocument());
+
+  fireEvent.click(screen.getByRole('button', { name: /edit/i }));
+  fireEvent.click(screen.getByRole('button', { name: /^save$/i }));
+
+  const dialog = screen.getByRole('dialog');
+  expect(await within(dialog).findByRole('alert')).toHaveTextContent('calendar update failed');
+  expect(screen.getByRole('dialog')).toBeInTheDocument();
+  expect(screen.getAllByRole('alert')).toHaveLength(1);
+});
+
+test('the dialog save error is cleared when closing, reopening, and saving again (#4122)', async () => {
+  vi.mocked(getCalendarSubscriptions).mockResolvedValue([]);
+  vi.mocked(createCalendarSubscription)
+    .mockRejectedValueOnce(new UserFacingError('first failure'))
+    .mockImplementationOnce(() => new Promise(() => {}));
+
+  render(<CalendarSyncSettings />);
+  await waitFor(() => expect(screen.getByText('No calendars connected yet.')).toBeInTheDocument());
+
+  fireEvent.click(screen.getByRole('button', { name: /add calendar/i }));
+  fireEvent.change(screen.getByLabelText('Name *'), { target: { value: 'Broken' } });
+  fireEvent.change(screen.getByLabelText(/calendar url/i), {
+    target: { value: 'https://example.com/cal/' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: /^save$/i }));
+
+  let dialog = screen.getByRole('dialog');
+  expect(await within(dialog).findByRole('alert')).toHaveTextContent('first failure');
+
+  // Clicking Save again clears the old error immediately.
+  fireEvent.click(within(dialog).getByRole('button', { name: /^save$/i }));
+  await waitFor(() => expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument());
+
+  // Closing and reopening starts from a clean dialog too.
+  fireEvent.click(within(dialog).getByRole('button', { name: /cancel/i }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  fireEvent.click(screen.getByRole('button', { name: /add calendar/i }));
+  dialog = screen.getByRole('dialog');
+  expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument();
 });

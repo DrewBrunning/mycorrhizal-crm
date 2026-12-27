@@ -4,10 +4,12 @@
 // User info is cached in localStorage for UI purposes
 
 import { parseErrorBody } from './api/errorBody';
+import { initializeDateFormatFromBackend } from './dateFormat';
 import i18n from './i18n/config';
 import { localizeReason } from './i18n/reason';
 import { initializeTimeFormatFromBackend } from './timeFormat';
 import { currentLocationPath, safeReturnPath } from './utils/returnPath';
+import * as safeStorage from './utils/safeStorage';
 import { clearAllSessionDrafts } from './utils/sessionDraftStorage';
 import { UserFacingError } from './utils/userFacingError';
 import { getAssertion, type WireRequestOptions } from './webauthnCeremony';
@@ -22,6 +24,11 @@ const API_SERVER_URL = import.meta.env?.VITE_API_URL || '';
 export const API_BASE_URL = `${API_SERVER_URL}/api/v1`;
 
 const USER_INFO_KEY = 'user_info';
+
+// Dispatched on window whenever fetchAndCacheUserInfo writes a user_info that
+// differs from the cached one (issue #4129). The storage event only fires in
+// other tabs; this notifies the current tab's App shell and SettingsPage.
+export const USER_INFO_CHANGED_EVENT = 'mycorrhizal:user-info-changed';
 
 export interface LoginResponse {
   language?: string;
@@ -73,7 +80,9 @@ export async function loginUser(identifier: string, password: string): Promise<L
   }
 
   // Fetch user info and cache it (since we can't read the httpOnly cookie)
-  await fetchAndCacheUserInfo();
+  if (!(await fetchAndCacheUserInfo())) {
+    clearCachedUserInfo();
+  }
 
   return {
     language: data.language,
@@ -108,7 +117,9 @@ export async function login2FA(code: string): Promise<LoginResponse> {
   }
   const data = await response.json();
 
-  await fetchAndCacheUserInfo();
+  if (!(await fetchAndCacheUserInfo())) {
+    clearCachedUserInfo();
+  }
 
   return {
     language: data.language,
@@ -144,7 +155,9 @@ export async function loginWithPasskey(): Promise<LoginResponse> {
   }
   const data = await finish.json();
 
-  await fetchAndCacheUserInfo();
+  if (!(await fetchAndCacheUserInfo())) {
+    clearCachedUserInfo();
+  }
 
   return {
     language: data.language,
@@ -184,7 +197,9 @@ export async function loginWithPasskeyPasswordless(): Promise<LoginResponse> {
   }
   const data = await finish.json();
 
-  await fetchAndCacheUserInfo();
+  if (!(await fetchAndCacheUserInfo())) {
+    clearCachedUserInfo();
+  }
 
   return {
     language: data.language,
@@ -239,10 +254,31 @@ export async function fetchAndCacheUserInfo(): Promise<FetchedUserInfo | null> {
       is_admin: data.is_admin || false,
       self_contact_vcard_uid: data.self_contact_vcard_uid ?? null,
     };
-    localStorage.setItem(USER_INFO_KEY, JSON.stringify(userInfo));
+    const previousRaw = safeStorage.getItem(USER_INFO_KEY);
+    let previousUserId: number | null = null;
+    if (previousRaw !== null) {
+      try {
+        const parsed = JSON.parse(previousRaw) as { user_id?: unknown };
+        previousUserId = typeof parsed.user_id === 'number' ? parsed.user_id : null;
+      } catch {
+        previousUserId = null;
+      }
+    }
+    // Issue #4150: drafts belong to the previous account. Clear them before
+    // the new identity is readable by the rest of the page.
+    if (previousRaw !== null && previousUserId !== userInfo.user_id) {
+      clearAllSessionDrafts();
+    }
+    const serialized = JSON.stringify(userInfo);
+    safeStorage.setItem(USER_INFO_KEY, serialized);
+    if (previousRaw !== serialized && typeof window !== 'undefined') {
+      window.dispatchEvent(new Event(USER_INFO_CHANGED_EVENT));
+    }
     // Issue #1830: keep the time-format preference in step with the server (it
     // may have been changed on another device).
     initializeTimeFormatFromBackend(data.time_format);
+    // Issue #4133: the same refresh covers date_format on cached-session start.
+    initializeDateFormatFromBackend(data.date_format);
     return { ...userInfo, language: typeof data.language === 'string' ? data.language : undefined };
   } catch {
     return null;
@@ -258,17 +294,27 @@ const OIDC_PENDING_KEY = 'oidc_pending';
 // Issue #3748: the same round trip is full-page, so the validated relative
 // return path (for example /device?user_code=...) also waits in sessionStorage.
 const OIDC_RETURN_KEY = 'oidc_return_path';
+// Issue #4150: the account that started the provider round trip, so a
+// re-authentication as a different user cannot restore the old page.
+const OIDC_RETURN_USER_KEY = 'oidc_return_user_id';
 
 // Start the SSO sign-in: leave the hint and return path, then hand the tab to
 // the provider.
 export function startOidcLogin(returnPath?: string): void {
   const target = safeReturnPath(returnPath ?? currentLocationPath());
+  const userId = getCachedUserId();
   try {
     sessionStorage.setItem(OIDC_PENDING_KEY, '1');
     if (target === '/') {
       sessionStorage.removeItem(OIDC_RETURN_KEY);
+      sessionStorage.removeItem(OIDC_RETURN_USER_KEY);
     } else {
       sessionStorage.setItem(OIDC_RETURN_KEY, target);
+      if (userId !== null) {
+        sessionStorage.setItem(OIDC_RETURN_USER_KEY, String(userId));
+      } else {
+        sessionStorage.removeItem(OIDC_RETURN_USER_KEY);
+      }
     }
   } catch {
     // Storage blocked: the return trip then relies on a manual reload.
@@ -282,8 +328,16 @@ export function startOidcLogin(returnPath?: string): void {
 export function consumeOidcReturnPath(): string | null {
   try {
     const raw = sessionStorage.getItem(OIDC_RETURN_KEY);
+    const storedUserId = sessionStorage.getItem(OIDC_RETURN_USER_KEY);
     sessionStorage.removeItem(OIDC_RETURN_KEY);
-    return raw === null ? null : safeReturnPath(raw);
+    sessionStorage.removeItem(OIDC_RETURN_USER_KEY);
+    if (raw === null) return null;
+    const path = safeReturnPath(raw);
+    if (storedUserId !== null) {
+      const currentUserId = getCachedUserId();
+      if (currentUserId === null || String(currentUserId) !== storedUserId) return '/';
+    }
+    return path;
   } catch {
     return null;
   }
@@ -300,7 +354,7 @@ export function shouldProbeSession(): boolean {
   } catch {
     // Storage blocked.
   }
-  return returningFromSso || localStorage.getItem(USER_INFO_KEY) !== null;
+  return returningFromSso || safeStorage.getItem(USER_INFO_KEY) !== null;
 }
 
 // Returns null - token is in httpOnly cookie (not accessible from JS)
@@ -308,8 +362,25 @@ export function shouldProbeSession(): boolean {
 export function getToken(): string | null {
   // Return a placeholder if user info exists (indicates logged in)
   // This maintains compatibility with existing code that checks for token presence
-  const userInfo = localStorage.getItem(USER_INFO_KEY);
+  const userInfo = safeStorage.getItem(USER_INFO_KEY);
   return userInfo ? 'cookie-auth' : null;
+}
+
+// The cached user's numeric id, or null when absent/corrupt.
+export function getCachedUserId(): number | null {
+  const userInfoStr = safeStorage.getItem(USER_INFO_KEY);
+  if (!userInfoStr) return null;
+  try {
+    const userInfo: UserInfo = JSON.parse(userInfoStr);
+    return typeof userInfo.user_id === 'number' ? userInfo.user_id : null;
+  } catch {
+    return null;
+  }
+}
+
+// Remove the cached identity (sign-in could not determine /users/me).
+export function clearCachedUserInfo(): void {
+  safeStorage.removeItem(USER_INFO_KEY);
 }
 
 // T90: the cached self-contact VCardUID, or null when none is set or the cache
@@ -317,7 +388,7 @@ export function getToken(): string | null {
 // uid against this. Callers that just PATCHed the self contact should call
 // fetchAndCacheUserInfo() first so this reflects the change.
 export function getCachedSelfContactVCardUID(): string | null {
-  const userInfoStr = localStorage.getItem(USER_INFO_KEY);
+  const userInfoStr = safeStorage.getItem(USER_INFO_KEY);
   if (!userInfoStr) return null;
   try {
     const userInfo: UserInfo = JSON.parse(userInfoStr);
@@ -329,8 +400,12 @@ export function getCachedSelfContactVCardUID(): string | null {
 
 // Check if user is authenticated (has cached user info)
 export function isAuthenticated(): boolean {
-  return localStorage.getItem(USER_INFO_KEY) !== null;
+  return safeStorage.getItem(USER_INFO_KEY) !== null;
 }
+
+// Bound /logout so an unresponsive server cannot leave the browser signed in
+// locally forever (issue #4149; compare Android #4029).
+const LOGOUT_TIMEOUT_MS = 5000;
 
 // Returns the provider's RP-Initiated Logout URL when this session was
 // authenticated via OIDC, so the caller can navigate there to also end the
@@ -338,17 +413,32 @@ export function isAuthenticated(): boolean {
 // without a prompt).
 async function logoutUser(): Promise<string | undefined> {
   let redirectURL: string | undefined;
-  try {
-    const response = await fetch(`${API_BASE_URL}/logout`, {
-      method: 'POST',
-      credentials: 'include',
-    });
-    const data: LogoutResponse | null = await response.json().catch(() => null);
-    redirectURL = data?.redirect_url;
-  } catch {
-    // Ignore errors - clear local state anyway
-  }
-  localStorage.removeItem(USER_INFO_KEY);
+  const controller = new AbortController();
+  let timer!: ReturnType<typeof setTimeout>;
+  const timeout = new Promise<void>((resolve) => {
+    timer = setTimeout(() => {
+      controller.abort();
+      resolve();
+    }, LOGOUT_TIMEOUT_MS);
+  });
+  const request = (async () => {
+    try {
+      const response = await fetch(`${API_BASE_URL}/logout`, {
+        method: 'POST',
+        credentials: 'include',
+        signal: controller.signal,
+      });
+      const data: LogoutResponse | null = await response.json().catch(() => null);
+      redirectURL = data?.redirect_url;
+    } catch {
+      // Ignore errors - clear local state anyway
+    }
+  })();
+  await Promise.race([request, timeout]);
+  clearTimeout(timer);
+  // Limitation: if /logout never reached the server, the session stays valid
+  // there until it expires; the httpOnly cookie cannot be cleared by the page.
+  clearCachedUserInfo();
   // Drafts belong to the signed-in user: an explicit logout must not leave
   // note/activity content for the next account on this tab to restore.
   clearAllSessionDrafts();
@@ -371,7 +461,7 @@ interface DecodedToken {
 
 // Returns cached user info (previously decoded from token)
 function decodeToken(): DecodedToken | null {
-  const userInfoStr = localStorage.getItem(USER_INFO_KEY);
+  const userInfoStr = safeStorage.getItem(USER_INFO_KEY);
   if (!userInfoStr) {
     return null;
   }

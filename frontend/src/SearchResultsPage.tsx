@@ -2,6 +2,7 @@ import SearchIcon from '@mui/icons-material/Search';
 import {
   Box,
   Chip,
+  CircularProgress,
   IconButton,
   InputAdornment,
   List,
@@ -53,7 +54,7 @@ export default function SearchResultsPage() {
   const requestedTab = explicitTab(searchParams.get('tab'));
   const tooShort = [...query].length < MIN_QUERY_LENGTH;
 
-  const [result, setResult] = useState<SearchResult | null>(null);
+  const [result, setResult] = useState<{ query: string; data: SearchResult } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const requestRef = useRef(0);
@@ -70,7 +71,7 @@ export default function SearchResultsPage() {
     setError(null);
     try {
       const r = await searchAll(query, PAGE_LIMIT);
-      if (requestRef.current === requestId) setResult(r);
+      if (requestRef.current === requestId) setResult({ query, data: r });
     } catch (err) {
       if (requestRef.current === requestId) {
         setResult(null);
@@ -85,11 +86,16 @@ export default function SearchResultsPage() {
     void load();
   }, [load]);
 
+  // Issue #4147: a result belongs to the query that produced it. Treat it as
+  // absent whenever the URL has moved to another query, even on the first
+  // render before the new request starts, so old hits are never shown as new.
+  const currentResult = result?.query === query ? result.data : null;
+
   const counts: Record<SearchTab, number> = {
-    contacts: result?.contacts.length ?? 0,
-    notes: result?.notes.length ?? 0,
-    activities: result?.activities.length ?? 0,
-    entities: result?.entities.length ?? 0,
+    contacts: currentResult?.contacts.length ?? 0,
+    notes: currentResult?.notes.length ?? 0,
+    activities: currentResult?.activities.length ?? 0,
+    entities: currentResult?.entities.length ?? 0,
   };
 
   // #2698: with no explicit tab, open the first category that has hits (an
@@ -119,7 +125,7 @@ export default function SearchResultsPage() {
           : t('globalSearch.groupEntities');
 
   const tabLabel = (k: SearchTab) =>
-    result ? `${categoryName(k)} (${counts[k]})` : categoryName(k);
+    currentResult ? `${categoryName(k)} (${counts[k]})` : categoryName(k);
 
   const emptyText = (k: SearchTab) =>
     k === 'contacts'
@@ -173,13 +179,13 @@ export default function SearchResultsPage() {
   );
 
   const renderTab = () => {
-    if (!result) return null;
+    if (!currentResult) return null;
     if (counts[tab] === 0) return empty(tab);
     return (
       <Paper>
         <List>
           {tab === 'contacts' &&
-            result.contacts.map((c) =>
+            currentResult.contacts.map((c) =>
               row(
                 c.id,
                 contactHref(c.id),
@@ -190,7 +196,7 @@ export default function SearchResultsPage() {
               ),
             )}
           {tab === 'notes' &&
-            result.notes.map((n) =>
+            currentResult.notes.map((n) =>
               row(
                 n.id,
                 noteHref(n, query),
@@ -202,7 +208,7 @@ export default function SearchResultsPage() {
               ),
             )}
           {tab === 'activities' &&
-            result.activities.map((a) =>
+            currentResult.activities.map((a) =>
               row(
                 a.id,
                 activityHref(query),
@@ -211,7 +217,7 @@ export default function SearchResultsPage() {
               ),
             )}
           {tab === 'entities' &&
-            result.entities.map((e) =>
+            currentResult.entities.map((e) =>
               row(
                 e.id,
                 entityHref(e.id),
@@ -284,7 +290,11 @@ export default function SearchResultsPage() {
           </Tabs>
           {error ? (
             <LoadError message={error} onRetry={() => void load()} />
-          ) : loading && !result ? null : (
+          ) : loading && !currentResult ? (
+            <Box sx={{ display: 'flex', justifyContent: 'center', my: 2 }}>
+              <CircularProgress aria-label={t('common.loading')} />
+            </Box>
+          ) : (
             renderTab()
           )}
         </>

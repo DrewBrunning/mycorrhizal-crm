@@ -23,5 +23,7 @@ data class AddressGeocodeState(
     /** Row keys (`addressRowKey`) with a lookup in flight. */
     val inFlight: Set<String> = emptySet(),
     /** Row key (`addressRowKey`) -> message for a failed lookup. */
-    val errors: Map<String, ApiError> = emptyMap()
+    val errors: Map<String, ApiError> = emptyMap(),
+    /** Row keys whose result was dropped because the address was edited during the lookup. */
+    val addressChanged: Set<String> = emptySet()
 )

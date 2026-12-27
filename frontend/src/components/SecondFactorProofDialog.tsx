@@ -8,7 +8,7 @@ import {
   TextField,
   Typography,
 } from '@mui/material';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import AppDialog from './AppDialog';
 
@@ -31,9 +31,11 @@ interface SecondFactorProofDialogProps {
   // Passwordless-enrolment re-authentication (adding a passkey from
   // Settings): ask for the account password too. requireCode=false drops the
   // code field for an account with no second factor yet, where the password
-  // alone re-authenticates.
+  // alone re-authenticates. codeOptional keeps the field visible while the
+  // server has yet to decide whether a code is needed (issue #4121).
   requirePassword?: boolean;
   requireCode?: boolean;
+  codeOptional?: boolean;
 }
 
 // SecondFactorProofDialog asks for a live proof before an ADDITIONAL second
@@ -53,10 +55,13 @@ export default function SecondFactorProofDialog({
   description,
   requirePassword = false,
   requireCode = true,
+  codeOptional = false,
 }: SecondFactorProofDialogProps) {
   const { t } = useTranslation();
   const [code, setCode] = useState('');
   const [password, setPassword] = useState('');
+  const codeRef = useRef<HTMLInputElement>(null);
+  const previous = useRef({ open, requireCode, codeOptional });
 
   useEffect(() => {
     if (open) {
@@ -65,8 +70,20 @@ export default function SecondFactorProofDialog({
     }
   }, [open]);
 
+  // A server rejection that asks for a missing code turns the field from
+  // hidden/optional into required: move focus there without clearing it.
+  useEffect(() => {
+    const was = previous.current;
+    const codeRequired = requireCode && !codeOptional;
+    if (open && was.open && requireCode && codeRequired && (!was.requireCode || was.codeOptional)) {
+      codeRef.current?.focus();
+    }
+    previous.current = { open, requireCode, codeOptional };
+  }, [open, requireCode, codeOptional]);
+
   const passwordMissing = requirePassword && password.length === 0;
-  const codeMissing = requireCode && code.trim().length === 0;
+  const codeRequired = requireCode && !codeOptional;
+  const codeMissing = codeRequired && code.trim().length === 0;
 
   return (
     <AppDialog open={open} onClose={() => !busy && onClose()} maxWidth="xs" fullWidth>
@@ -96,15 +113,20 @@ export default function SecondFactorProofDialog({
             )}
             {requireCode && (
               <TextField
-                label={t('settings.secondFactorProof.codeLabel')}
+                label={
+                  codeOptional
+                    ? t('settings.secondFactorProof.codeOptionalLabel')
+                    : t('settings.secondFactorProof.codeLabel')
+                }
                 type="text"
                 autoComplete="one-time-code"
                 value={code}
+                inputRef={codeRef}
                 onChange={(e) => setCode(e.target.value)}
-                required
+                required={codeRequired}
                 fullWidth
                 size="small"
-                autoFocus={!requirePassword}
+                autoFocus={!requirePassword && codeRequired}
               />
             )}
             {error && (
