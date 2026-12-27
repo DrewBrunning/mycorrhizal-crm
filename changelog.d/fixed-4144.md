@@ -1,0 +1,1 @@
+- **Notes and activities search follows URL changes** ([#4144](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4144)): clearing or changing the search in the address bar now updates the field and results.

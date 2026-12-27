@@ -3,8 +3,8 @@
   "tolerancePct": 1.5,
   "files": {
     "src/ActivitiesPage.tsx": {
-      "lines": 92.92,
-      "linesTotal": 113,
+      "lines": 93.44,
+      "linesTotal": 122,
       "branches": 93.61,
       "branchesTotal": 94
     },
@@ -129,8 +129,8 @@
       "branchesTotal": 0
     },
     "src/NotesPage.tsx": {
-      "lines": 93.1,
-      "linesTotal": 87,
+      "lines": 93.75,
+      "linesTotal": 96,
       "branches": 94.93,
       "branchesTotal": 79
     },
