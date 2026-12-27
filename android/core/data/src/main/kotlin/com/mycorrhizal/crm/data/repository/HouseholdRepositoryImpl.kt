@@ -1,5 +1,6 @@
 package com.mycorrhizal.crm.data.repository
 
+import com.mycorrhizal.crm.data.local.CacheSessionGuard
 import com.mycorrhizal.crm.data.local.CachedHousehold
 import com.mycorrhizal.crm.data.local.CachedHouseholdDao
 import com.mycorrhizal.crm.data.local.CachedHouseholdMember
@@ -28,27 +29,34 @@ import javax.inject.Inject
 class HouseholdRepositoryImpl @Inject constructor(
     private val apiClient: ApiClient,
     private val householdDao: CachedHouseholdDao,
-    private val memberDao: CachedHouseholdMemberDao
+    private val memberDao: CachedHouseholdMemberDao,
+    private val guard: CacheSessionGuard
 ) : HouseholdRepository {
 
     override suspend fun list(cursor: String?, limit: Int): Result<List<Household>> {
+        val epoch = guard.epoch()
         val result = apiClient.listHouseholds(cursor = cursor, limit = limit)
         val page = result.getOrNull()
         if (page != null) {
-            householdDao.upsertAll(page.households.map { it.toCached() })
+            guard.writeIfCurrent(epoch) {
+                householdDao.upsertAll(page.households.map { it.toCached() })
+            }
         }
         return result.map { page -> page.households }
     }
 
     override suspend fun getWithMembers(id: String): Result<HouseholdDetail> {
+        val epoch = guard.epoch()
         val result = apiClient.getHousehold(id)
         val detail = result.getOrNull()
         val household = detail?.household
         if (household != null) {
-            householdDao.upsert(household.toCached())
             val members = detail.members.orEmpty()
-            memberDao.deleteByHouseholdId(id)
-            memberDao.upsertAll(members.map { it.toCached() })
+            guard.writeIfCurrent(epoch) {
+                householdDao.upsert(household.toCached())
+                memberDao.deleteByHouseholdId(id)
+                memberDao.upsertAll(members.map { it.toCached() })
+            }
             return Result.success(HouseholdDetail(household = household, members = members))
         }
         return result.map { d ->
@@ -57,10 +65,11 @@ class HouseholdRepositoryImpl @Inject constructor(
     }
 
     override suspend fun create(name: String, type: String, address: Address?): Result<Household> {
+        val epoch = guard.epoch()
         val result = apiClient.createHousehold(
             HouseholdInput(name = name, type = type, address = address)
         )
-        result.getOrNull()?.let { householdDao.upsert(it.toCached()) }
+        result.getOrNull()?.let { guard.writeIfCurrent(epoch) { householdDao.upsert(it.toCached()) } }
         return result
     }
 
@@ -70,6 +79,7 @@ class HouseholdRepositoryImpl @Inject constructor(
         type: String,
         address: Address?
     ): Result<Household> {
+        val epoch = guard.epoch()
         val input = HouseholdInput(
             name = name,
             type = type,
@@ -77,7 +87,7 @@ class HouseholdRepositoryImpl @Inject constructor(
             clearAddress = address == null
         )
         val result = apiClient.updateHousehold(id, input)
-        result.getOrNull()?.let { householdDao.upsert(it.toCached()) }
+        result.getOrNull()?.let { guard.writeIfCurrent(epoch) { householdDao.upsert(it.toCached()) } }
         return result
     }
 
@@ -93,10 +103,13 @@ class HouseholdRepositoryImpl @Inject constructor(
         }
 
     override suspend fun delete(id: String): Result<Unit> {
+        val epoch = guard.epoch()
         val result = apiClient.deleteHousehold(id)
         if (result.isSuccess) {
-            householdDao.deleteById(id)
-            memberDao.deleteByHouseholdId(id)
+            guard.writeIfCurrent(epoch) {
+                householdDao.deleteById(id)
+                memberDao.deleteByHouseholdId(id)
+            }
         }
         return result
     }
@@ -106,6 +119,7 @@ class HouseholdRepositoryImpl @Inject constructor(
         vcardUid: String,
         role: String?
     ): Result<HouseholdMember> {
+        val epoch = guard.epoch()
         val result = apiClient.addHouseholdMember(
             id,
             // role must never serialize as null: the backend's member DTOs bind
@@ -114,19 +128,23 @@ class HouseholdRepositoryImpl @Inject constructor(
             // drops it entirely on add).
             HouseholdMemberInput(memberVCardUid = vcardUid, role = role.orEmpty())
         )
-        result.getOrNull()?.let { memberDao.upsertAll(listOf(it.toCached())) }
+        result.getOrNull()?.let {
+            guard.writeIfCurrent(epoch) { memberDao.upsertAll(listOf(it.toCached())) }
+        }
         return result
     }
 
     override suspend fun removeMember(id: String, vcardUid: String): Result<Unit> {
+        val epoch = guard.epoch()
         val result = apiClient.removeHouseholdMember(id, vcardUid)
         if (result.isSuccess) {
-            memberDao.deleteMember(id, vcardUid)
+            guard.writeIfCurrent(epoch) { memberDao.deleteMember(id, vcardUid) }
         }
         return result
     }
 
     override suspend fun updateMember(id: String, vcardUid: String, role: String?): Result<Unit> {
+        val epoch = guard.epoch()
         val result = apiClient.updateHouseholdMember(
             id,
             vcardUid,
@@ -137,9 +155,11 @@ class HouseholdRepositoryImpl @Inject constructor(
         )
         if (result.isSuccess) {
             // Re-pull the member rows so the cache reflects the new role.
-            memberDao.deleteByHouseholdId(id)
+            guard.writeIfCurrent(epoch) { memberDao.deleteByHouseholdId(id) }
             apiClient.getHousehold(id).getOrNull()?.members?.let { members ->
-                memberDao.upsertAll(members.map { it.toCached() })
+                guard.writeIfCurrent(epoch) {
+                    memberDao.upsertAll(members.map { it.toCached() })
+                }
             }
         }
         return result
@@ -169,9 +189,12 @@ class HouseholdRepositoryImpl @Inject constructor(
 
     override suspend fun acceptAddressSuggestion(
         input: AcceptHouseholdSuggestionInput
-    ): Result<Household> = apiClient.acceptHouseholdSuggestion(input).map { household ->
-        householdDao.upsert(household.toCached())
-        household
+    ): Result<Household> {
+        val epoch = guard.epoch()
+        return apiClient.acceptHouseholdSuggestion(input).map { household ->
+            guard.writeIfCurrent(epoch) { householdDao.upsert(household.toCached()) }
+            household
+        }
     }
 
     override suspend fun dismissAddressSuggestion(

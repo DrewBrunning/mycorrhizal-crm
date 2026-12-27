@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.mycorrhizal.crm.data.local.AppDatabase
+import com.mycorrhizal.crm.data.local.CacheSessionGuard
 import com.mycorrhizal.crm.model.network.Circle
 import com.mycorrhizal.crm.model.network.CircleMember
 import com.mycorrhizal.crm.model.network.CirclesPage
@@ -51,7 +52,12 @@ class MembershipDerivationRepositoryTest {
 
     @Test
     fun `circlesForContact filters the member snapshot by the contact's uid`() = runTest {
-        val repo = CircleRepositoryImpl(apiClient, db.cachedCircleDao(), db.cachedCircleMemberDao())
+        val repo = CircleRepositoryImpl(
+            apiClient,
+            db.cachedCircleDao(),
+            db.cachedCircleMemberDao(),
+            CacheSessionGuard()
+        )
         coEvery {
             apiClient.listCircles(
                 cursor = any(),
@@ -82,7 +88,12 @@ class MembershipDerivationRepositoryTest {
 
     @Test
     fun `circlesForContact with a blank uid short-circuits without a network call`() = runTest {
-        val repo = CircleRepositoryImpl(apiClient, db.cachedCircleDao(), db.cachedCircleMemberDao())
+        val repo = CircleRepositoryImpl(
+            apiClient,
+            db.cachedCircleDao(),
+            db.cachedCircleMemberDao(),
+            CacheSessionGuard()
+        )
 
         val result = repo.circlesForContact("")
 
@@ -93,7 +104,12 @@ class MembershipDerivationRepositoryTest {
 
     @Test
     fun `tagsForContact filters the tagging snapshot by the contact's uid`() = runTest {
-        val repo = TagRepositoryImpl(apiClient, db.cachedTagDao(), db.cachedContactTagDao())
+        val repo = TagRepositoryImpl(
+            apiClient,
+            db.cachedTagDao(),
+            db.cachedContactTagDao(),
+            CacheSessionGuard()
+        )
         coEvery {
             apiClient.listTags(
                 cursor = any(),
@@ -118,7 +134,12 @@ class MembershipDerivationRepositoryTest {
 
     @Test
     fun `tagsForContact propagates a failure rather than returning a partial list`() = runTest {
-        val repo = TagRepositoryImpl(apiClient, db.cachedTagDao(), db.cachedContactTagDao())
+        val repo = TagRepositoryImpl(
+            apiClient,
+            db.cachedTagDao(),
+            db.cachedContactTagDao(),
+            CacheSessionGuard()
+        )
         coEvery {
             apiClient.listTags(
                 cursor = any(),

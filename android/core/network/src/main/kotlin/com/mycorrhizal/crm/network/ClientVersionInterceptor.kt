@@ -25,7 +25,7 @@ fun interface ClientVersionProvider {
  * OkHttp's `okhttp/x`.
  *
  * The headers are only attached when the request targets the configured server
- * origin (the same host check [AuthInterceptor] uses): this OkHttpClient is
+ * origin (the same check [AuthInterceptor] uses): this OkHttpClient is
  * shared with Coil for image loading, and the app's version must not leak to
  * arbitrary external image hosts. A header the caller already set is kept.
  *
@@ -46,7 +46,7 @@ class ClientVersionInterceptor(
             return chain.proceed(request)
         }
         val base = baseUrlProvider.baseUrl().toHttpUrlOrNull()
-        if (base == null || request.url.host != base.host) {
+        if (base == null || !request.url.isSameOrigin(base)) {
             return chain.proceed(request)
         }
         val identified = request.newBuilder()

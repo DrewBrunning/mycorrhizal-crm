@@ -6,6 +6,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.mycorrhizal.crm.data.compat.DefaultServerCapabilitiesStore
 import com.mycorrhizal.crm.data.local.AppDatabase
 import com.mycorrhizal.crm.data.local.CacheScopes
+import com.mycorrhizal.crm.data.local.CacheSessionGuard
 import com.mycorrhizal.crm.data.local.CacheSurfaces
 import com.mycorrhizal.crm.data.local.CachedOccasionEvent
 import com.mycorrhizal.crm.domain.compat.ServerCapabilitiesInfo
@@ -71,7 +72,8 @@ class OccasionEventRepositoryImplTest {
             apiClient,
             db.cachedOccasionEventDao(),
             capabilitiesStore,
-            fixedClock
+            fixedClock,
+            CacheSessionGuard()
         )
     }
 

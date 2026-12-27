@@ -21,6 +21,7 @@ export interface DeviceAuthDecisionInput {
   decision: 'approve' | 'deny';
   current_password?: string;
   code?: string;
+  assertion?: Record<string, unknown>;
 }
 
 export interface DeviceAuthDecisionResponse {
@@ -45,7 +46,8 @@ export async function decideDeviceAuth(
 ): Promise<DeviceAuthDecisionResponse> {
   const body: DeviceAuthDecisionInput = { user_code: input.user_code, decision: input.decision };
   if (input.current_password) body.current_password = input.current_password;
-  if (input.code) body.code = input.code;
+  if (input.assertion) body.assertion = input.assertion;
+  else if (input.code) body.code = input.code;
   const response = await apiFetch(`${API_BASE_URL}/device-auth/approve`, {
     method: 'POST',
     headers: getAuthHeaders(),

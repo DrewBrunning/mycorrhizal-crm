@@ -537,10 +537,12 @@ describe('behavior', () => {
       rerender({ id: 2 });
       await act(async () => {
         await result.current.refresh();
-        await result.current.save([]);
+        await result.current.save('d1', 'x');
       });
       expect(getContactFieldValues).toHaveBeenLastCalledWith(2);
-      expect(replaceContactFieldValues).toHaveBeenLastCalledWith(2, []);
+      expect(replaceContactFieldValues).toHaveBeenLastCalledWith(2, [
+        { field_definition_id: 'd1', value: 'x' },
+      ]);
     });
 
     test('valuesByDefinition tracks later changes to the values', async () => {
@@ -549,19 +551,22 @@ describe('behavior', () => {
         .mockResolvedValueOnce([fv('d1', 'two')] as never);
       const { result } = renderHook(() => useContactFieldValues(1));
       await act(async () => {
-        await result.current.save([]);
+        await result.current.save('d1', 'one');
       });
       expect(result.current.valuesByDefinition.get('d1')).toBe('one');
       await act(async () => {
-        await result.current.save([]);
+        await result.current.save('d1', 'two');
       });
+      expect(replaceContactFieldValues).toHaveBeenLastCalledWith(1, [
+        { field_definition_id: 'd1', value: 'two' },
+      ]);
       expect(result.current.valuesByDefinition.get('d1')).toBe('two');
     });
 
     test('save without a contact id is a no-op', async () => {
       const { result } = renderHook(() => useContactFieldValues(undefined));
       await act(async () => {
-        await result.current.save([]);
+        await result.current.save('d1', 'x');
       });
       expect(replaceContactFieldValues).not.toHaveBeenCalled();
     });
@@ -569,11 +574,12 @@ describe('behavior', () => {
     test('save replaces the values and stores the server response', async () => {
       vi.mocked(replaceContactFieldValues).mockResolvedValue([fv('d1', 'saved')] as never);
       const { result } = renderHook(() => useContactFieldValues(3));
-      const input = [{ field_definition_id: 'd1', value: 'saved' }] as never;
       await act(async () => {
-        await result.current.save(input);
+        await result.current.save('d1', 'saved');
       });
-      expect(replaceContactFieldValues).toHaveBeenCalledWith(3, input);
+      expect(replaceContactFieldValues).toHaveBeenCalledWith(3, [
+        { field_definition_id: 'd1', value: 'saved' },
+      ]);
       expect(result.current.valuesByDefinition.get('d1')).toBe('saved');
     });
 
@@ -582,7 +588,7 @@ describe('behavior', () => {
       const showError = vi.fn();
       const { result } = renderHook(() => useContactFieldValues(3, { showError }));
       await act(async () => {
-        await expect(result.current.save([])).rejects.toThrow('rejected');
+        await expect(result.current.save('d1', 'x')).rejects.toThrow('rejected');
       });
       expect(showError).toHaveBeenCalledWith('rejected');
       expect(console.error).toHaveBeenCalledWith(
