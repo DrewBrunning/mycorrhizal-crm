@@ -1219,6 +1219,7 @@ export default function ContactsPage() {
                           e.preventDefault();
                           e.stopPropagation();
                           setSelectedCircle(name);
+                          resetPage();
                         }}
                         sx={{ height: 20, fontSize: '0.75rem' }}
                       />

@@ -3,6 +3,7 @@ import HomeIcon from '@mui/icons-material/Home';
 import RefreshIcon from '@mui/icons-material/Refresh';
 import { Alert, AlertTitle, Box, Button, Container, Paper, Typography } from '@mui/material';
 import { Component, type ErrorInfo, type ReactNode } from 'react';
+import i18n from '../i18n/config';
 
 /**
  * Props for ErrorBoundary component
@@ -68,8 +69,9 @@ class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
    * Log error information
    */
   componentDidCatch(error: Error, errorInfo: ErrorInfo): void {
+    const label = this.props.name ? `ErrorBoundary (${this.props.name})` : 'ErrorBoundary';
     // Log to console
-    console.error('ErrorBoundary caught an error:', error, errorInfo);
+    console.error(`${label} caught an error:`, error, errorInfo);
 
     // Update state with error info
     this.setState({
@@ -109,7 +111,7 @@ class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
 
   render(): ReactNode {
     const { hasError, error, errorInfo } = this.state;
-    const { children, fallback, showDetails, errorMessage, name } = this.props;
+    const { children, fallback, showDetails, errorMessage } = this.props;
 
     if (hasError) {
       // If custom fallback is provided, use it
@@ -145,24 +147,26 @@ class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
               />
 
               <Typography variant="h4" gutterBottom>
-                Oops! Something went wrong
+                {i18n.t('errorBoundary.title', { defaultValue: 'Oops! Something went wrong' })}
               </Typography>
 
               <Typography variant="body1" sx={{ marginBottom: '16px', color: 'text.secondary' }}>
                 {errorMessage ||
-                  `We encountered an unexpected error${name ? ` in ${name}` : ''}. ` +
-                    'Please try refreshing the page or return to the home page.'}
+                  i18n.t('errorBoundary.description', {
+                    defaultValue:
+                      'We encountered an unexpected error. Please try refreshing the page or return to the home page.',
+                  })}
               </Typography>
 
               <Box sx={{ mt: 3, display: 'flex', gap: 2, justifyContent: 'center' }}>
                 <Button variant="contained" startIcon={<RefreshIcon />} onClick={this.handleReset}>
-                  Try Again
+                  {i18n.t('errorBoundary.tryAgain', { defaultValue: 'Try Again' })}
                 </Button>
                 <Button variant="outlined" startIcon={<RefreshIcon />} onClick={this.handleReload}>
-                  Reload Page
+                  {i18n.t('errorBoundary.reloadPage', { defaultValue: 'Reload Page' })}
                 </Button>
                 <Button variant="outlined" startIcon={<HomeIcon />} onClick={this.handleGoHome}>
-                  Go Home
+                  {i18n.t('errorBoundary.goHome', { defaultValue: 'Go Home' })}
                 </Button>
               </Box>
 

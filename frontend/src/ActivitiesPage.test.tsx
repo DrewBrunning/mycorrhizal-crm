@@ -1,5 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter } from 'react-router';
+import { type ReactNode, useState } from 'react';
+import { MemoryRouter, useNavigate } from 'react-router';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { silenceAppConsoleErrors } from './testSupport/consoleErrors';
 import './i18n/config';
@@ -91,15 +92,39 @@ function mockFetchRoutes(
   return calls;
 }
 
-function renderPage(url = '/') {
+function renderPage(url = '/', extra?: ReactNode) {
   return render(
     <MemoryRouter initialEntries={[url]}>
       <AnnouncerProvider>
         <DateFormatProvider>
           <ActivitiesPage />
+          {extra}
         </DateFormatProvider>
       </AnnouncerProvider>
     </MemoryRouter>,
+  );
+}
+
+function NavControls() {
+  const navigate = useNavigate();
+  return (
+    <>
+      <button type="button" onClick={() => void navigate('/activities')}>
+        Navigate to activities
+      </button>
+      <button type="button" onClick={() => void navigate('/activities?search=tea')}>
+        Navigate to tea
+      </button>
+    </>
+  );
+}
+
+function RerenderControl() {
+  const [, setTick] = useState(0);
+  return (
+    <button type="button" onClick={() => setTick((value) => value + 1)}>
+      Rerender page
+    </button>
   );
 }
 
@@ -835,6 +860,81 @@ test('the search query parameter prefills the search box and filters the list', 
     const listCall = calls.find((c) => c.method === 'GET' && c.url.includes('/activities?'));
     expect(listCall?.url).toContain('search=lunch');
   });
+});
+
+// #4144: the URL's search value drives the field and list query after mount.
+test('clearing the URL search clears the field and the next request omits search (#4144)', async () => {
+  const calls = mockFetchRoutes([
+    { pattern: '/activities?', handler: { body: { activities: [], next_cursor: '', limit: 25 } } },
+  ]);
+  renderPage('/activities?search=fair', <NavControls />);
+
+  expect(await screen.findByDisplayValue('fair')).toBeDefined();
+  const listCalls = () => calls.filter((c) => c.method === 'GET' && c.url.includes('/activities?'));
+  await waitFor(() => expect(listCalls().some((c) => c.url.includes('search=fair'))).toBe(true));
+
+  const before = listCalls().length;
+  fireEvent.click(screen.getByRole('button', { name: 'Navigate to activities' }));
+
+  await waitFor(() => expect(screen.getByLabelText('Search activities...')).toHaveValue(''));
+  await waitFor(() => {
+    const latest = listCalls().at(-1);
+    expect(latest).toBeDefined();
+    expect(new URL(latest?.url as string, 'http://x').searchParams.has('search')).toBe(false);
+  });
+  const after = listCalls().slice(before);
+  expect(after.length).toBeGreaterThan(0);
+  for (const call of after) {
+    expect(new URL(call.url, 'http://x').searchParams.get('search')).toBeNull();
+  }
+});
+
+test('changing the URL search between deep-links updates the field and request (#4144)', async () => {
+  const calls = mockFetchRoutes([
+    { pattern: '/activities?', handler: { body: { activities: [], next_cursor: '', limit: 25 } } },
+  ]);
+  renderPage('/activities?search=fair', <NavControls />);
+
+  expect(await screen.findByDisplayValue('fair')).toBeDefined();
+  const listCalls = () => calls.filter((c) => c.method === 'GET' && c.url.includes('/activities?'));
+  await waitFor(() => expect(listCalls().some((c) => c.url.includes('search=fair'))).toBe(true));
+
+  const before = listCalls().length;
+  fireEvent.click(screen.getByRole('button', { name: 'Navigate to tea' }));
+
+  await waitFor(() => expect(screen.getByLabelText('Search activities...')).toHaveValue('tea'));
+  await waitFor(() => {
+    const latest = listCalls().at(-1);
+    expect(new URL(latest?.url as string, 'http://x').searchParams.get('search')).toBe('tea');
+  });
+  const after = listCalls().slice(before);
+  expect(after.length).toBeGreaterThan(0);
+  for (const call of after) {
+    expect(new URL(call.url, 'http://x').searchParams.get('search')).toBe('tea');
+  }
+});
+
+test('typing still filters after the debounce and is not reset by a re-render (#4144)', async () => {
+  const calls = mockFetchRoutes([
+    { pattern: '/activities?', handler: { body: { activities: [], next_cursor: '', limit: 25 } } },
+  ]);
+  renderPage('/activities', <RerenderControl />);
+  const listCalls = () => calls.filter((c) => c.method === 'GET' && c.url.includes('/activities?'));
+  await waitFor(() => expect(listCalls().length).toBeGreaterThan(0));
+  const before = listCalls().length;
+
+  fireEvent.change(screen.getByLabelText('Search activities...'), { target: { value: 'Coffee' } });
+  expect(listCalls()).toHaveLength(before);
+
+  await waitFor(
+    () => {
+      expect(listCalls().some((c) => c.url.includes('search=Coffee'))).toBe(true);
+    },
+    { timeout: 2000 },
+  );
+
+  fireEvent.click(screen.getByRole('button', { name: 'Rerender page' }));
+  expect(screen.getByLabelText('Search activities...')).toHaveValue('Coffee');
 });
 
 // #2920: two activities with the same title gave every row action the same
