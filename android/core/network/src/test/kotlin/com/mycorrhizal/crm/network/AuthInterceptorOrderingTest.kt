@@ -12,7 +12,7 @@ import org.junit.Test
 
 /**
  * Pins the interceptor ORDER the auth design depends on: BaseUrl must run
- * before Auth, because Auth's host check compares the request URL against the
+ * before Auth, because Auth's origin check compares the request URL against the
  * configured server. If Auth runs first, the URL is still the placeholder
  * origin and the check always fails — every authenticated request would go
  * out without the token (a real bug the isolated interceptor tests can't see).

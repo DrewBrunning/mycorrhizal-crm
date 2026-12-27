@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import {
   type ContactMergePreviewResponse,
   commitContactMerge,
@@ -15,13 +15,25 @@ export function useContactMerge(notifier?: ErrorNotifier) {
   const [loading, setLoading] = useState(false);
   const [committing, setCommitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // A keeper/merge pair change starts a new preview while the previous one may
+  // still be in flight. Only the newest response may write state, or an older
+  // orientation's preview/conflicts can replace the current one (issue #4114).
+  const requestRef = useRef(0);
 
   const loadPreview = useCallback(
     async (keepId: number, mergeId: number) => {
+      // Stryker disable next-line ArithmeticOperator: the counter has a single increment site, so any strictly monotonic id sequence works
+      const requestId = requestRef.current + 1;
+      requestRef.current = requestId;
+      // Clear the previous orientation before awaiting: its preview and
+      // resolutions must not stay actionable while the new one loads.
+      setPreview(null);
+      setResolutions({});
       setLoading(true);
       setError(null);
       try {
         const result = await previewContactMerge(keepId, mergeId);
+        if (requestRef.current !== requestId) return;
         // Backend sends a bare `null` (not `[]`) for an empty Go slice --
         // same convention as GetRelationshipEdges, normalized once here
         // rather than guarding every render-site access.
@@ -41,13 +53,14 @@ export function useContactMerge(notifier?: ErrorNotifier) {
         });
         setResolutions({});
       } catch (err) {
+        if (requestRef.current !== requestId) return;
         setError(handleFetchError(err, 'previewing contact merge'));
         setPreview(null);
       } finally {
-        setLoading(false);
+        if (requestRef.current === requestId) setLoading(false);
       }
     },
-    // Stryker disable next-line ArrayDeclaration: callback closes over state setters only (stable), so its deps array is equivalent either way
+    // Stryker disable next-line ArrayDeclaration: callback closes over state setters and a ref only (stable), so its deps array is equivalent either way
     [],
   );
 
@@ -86,11 +99,15 @@ export function useContactMerge(notifier?: ErrorNotifier) {
 
   const reset = useCallback(
     () => {
+      // Invalidate any in-flight preview so a response arriving after the
+      // dialog closed/reopened cannot populate it.
+      requestRef.current += 1;
       setPreview(null);
       setResolutions({});
       setError(null);
+      setLoading(false);
     },
-    // Stryker disable next-line ArrayDeclaration: callback closes over state setters only (stable), so its deps array is equivalent either way
+    // Stryker disable next-line ArrayDeclaration: callback closes over state setters and a ref only (stable), so its deps array is equivalent either way
     [],
   );
 

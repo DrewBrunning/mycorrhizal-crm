@@ -1,0 +1,1 @@
+- **Android no longer says a refused change may have been applied** ([#4205](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4205)): for example when the record had changed elsewhere, nothing was saved and no lost-answer warning appears.

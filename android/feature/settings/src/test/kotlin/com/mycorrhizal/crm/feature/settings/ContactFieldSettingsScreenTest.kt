@@ -4,10 +4,12 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsToggleable
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -39,6 +41,7 @@ class ContactFieldSettingsScreenTest {
                 ContactFieldSettingsContent(
                     state = ContactFieldSettingsUiState(
                         isLoading = false,
+                        loaded = true,
                         enabled = DEFAULT_ENABLED_CONTACT_FIELDS
                     )
                 )
@@ -55,6 +58,7 @@ class ContactFieldSettingsScreenTest {
                 ContactFieldSettingsContent(
                     state = ContactFieldSettingsUiState(
                         isLoading = false,
+                        loaded = true,
                         enabled = DEFAULT_ENABLED_CONTACT_FIELDS
                     )
                 )
@@ -74,6 +78,7 @@ class ContactFieldSettingsScreenTest {
                 ContactFieldSettingsContent(
                     state = ContactFieldSettingsUiState(
                         isLoading = false,
+                        loaded = true,
                         enabled = DEFAULT_ENABLED_CONTACT_FIELDS
                     ),
                     onToggle = { toggled = it }
@@ -89,7 +94,9 @@ class ContactFieldSettingsScreenTest {
     fun `group headers are shown`() {
         composeTestRule.setContent {
             MycorrhizalTheme {
-                ContactFieldSettingsContent(state = ContactFieldSettingsUiState(isLoading = false))
+                ContactFieldSettingsContent(
+                    state = ContactFieldSettingsUiState(isLoading = false, loaded = true)
+                )
             }
         }
 
@@ -104,6 +111,7 @@ class ContactFieldSettingsScreenTest {
                 ContactFieldSettingsContent(
                     state = ContactFieldSettingsUiState(
                         isLoading = false,
+                        loaded = true,
                         enabled = DEFAULT_ENABLED_CONTACT_FIELDS,
                         savingKey = ContactFieldKey.EMAILS
                     )
@@ -122,6 +130,7 @@ class ContactFieldSettingsScreenTest {
                 ContactFieldSettingsContent(
                     state = ContactFieldSettingsUiState(
                         isLoading = false,
+                        loaded = true,
                         saveError = ApiError.Client(400, "Could not save")
                     )
                 )
@@ -152,7 +161,9 @@ class ContactFieldSettingsScreenTest {
     fun `the former Mycorrhizal group is renamed to Relationship notes`() {
         composeTestRule.setContent {
             MycorrhizalTheme {
-                ContactFieldSettingsContent(state = ContactFieldSettingsUiState(isLoading = false))
+                ContactFieldSettingsContent(
+                    state = ContactFieldSettingsUiState(isLoading = false, loaded = true)
+                )
             }
         }
 
@@ -164,7 +175,9 @@ class ContactFieldSettingsScreenTest {
     fun `ambiguous pairs carry one-line descriptions`() {
         composeTestRule.setContent {
             MycorrhizalTheme {
-                ContactFieldSettingsContent(state = ContactFieldSettingsUiState(isLoading = false))
+                ContactFieldSettingsContent(
+                    state = ContactFieldSettingsUiState(isLoading = false, loaded = true)
+                )
             }
         }
 
@@ -186,7 +199,9 @@ class ContactFieldSettingsScreenTest {
     fun `jargon labels match the form wording`() {
         composeTestRule.setContent {
             MycorrhizalTheme {
-                ContactFieldSettingsContent(state = ContactFieldSettingsUiState(isLoading = false))
+                ContactFieldSettingsContent(
+                    state = ContactFieldSettingsUiState(isLoading = false, loaded = true)
+                )
             }
         }
 
@@ -201,7 +216,11 @@ class ContactFieldSettingsScreenTest {
         composeTestRule.setContent {
             MycorrhizalTheme {
                 ContactFieldSettingsContent(
-                    state = ContactFieldSettingsUiState(isLoading = false, hideEmpty = true),
+                    state = ContactFieldSettingsUiState(
+                        isLoading = false,
+                        loaded = true,
+                        hideEmpty = true
+                    ),
                     onToggleHideEmpty = { toggled += 1 }
                 )
             }
@@ -222,6 +241,7 @@ class ContactFieldSettingsScreenTest {
                 ContactFieldSettingsContent(
                     state = ContactFieldSettingsUiState(
                         isLoading = false,
+                        loaded = true,
                         hideEmptyError = ApiError.Client(400, "Could not save hide-empty")
                     )
                 )
@@ -235,5 +255,26 @@ class ContactFieldSettingsScreenTest {
                     LiveRegionMode.Assertive
                 )
             )
+    }
+
+    @Test
+    fun `a load error offers Retry and no switches`() {
+        var retried = 0
+        composeTestRule.setContent {
+            MycorrhizalTheme {
+                ContactFieldSettingsContent(
+                    state = ContactFieldSettingsUiState(
+                        isLoading = false,
+                        loadError = ApiError.Client(400, "Could not load")
+                    ),
+                    onRetry = { retried += 1 }
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithText("Could not load").assertIsDisplayed()
+        composeTestRule.onAllNodes(isToggleable()).assertCountEquals(0)
+        composeTestRule.onNodeWithText("Retry").assertIsDisplayed().performClick()
+        assertEquals(1, retried)
     }
 }

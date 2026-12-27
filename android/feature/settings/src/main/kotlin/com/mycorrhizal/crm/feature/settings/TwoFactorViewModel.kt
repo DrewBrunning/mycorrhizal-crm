@@ -300,9 +300,7 @@ class TwoFactorViewModel @Inject constructor(
                 .onSuccess {
                     _uiState.update { it.copy(busy = false, prompt = null, enabled = false) }
                 }
-                .onFailure { e ->
-                    _uiState.update { it.copy(busy = false).withCodeError(e) }
-                }
+                .onFailure { e -> onIssueFailure(e, TwoFactorLostAnswer.DISABLE) }
         }
     }
 
@@ -329,8 +327,8 @@ class TwoFactorViewModel @Inject constructor(
     }
 }
 
-/** A call that issues recovery codes and got no definite answer (issue #4039). */
-enum class TwoFactorLostAnswer { CONFIRM, REGENERATE }
+/** A two-factor change that got no definite answer (issues #4039, #4183). */
+enum class TwoFactorLostAnswer { CONFIRM, REGENERATE, DISABLE }
 
 data class TwoFactorUiState(
     /** null while the initial status is still loading. */
@@ -354,7 +352,7 @@ data class TwoFactorUiState(
     val error: ApiError? = null,
     /** A localized action error (rejected code), shown and then cleared. */
     @StringRes val errorRes: Int? = null,
-    /** Recovery codes may have been issued without being shown; kept until dismissed. */
+    /** The server may have acted without the app learning the result; kept until dismissed. */
     val lostAnswer: TwoFactorLostAnswer? = null
 ) {
     /** "Verify with a passkey" for the setup proof: the gate is open and a passkey exists to answer. */

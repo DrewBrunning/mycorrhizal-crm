@@ -625,6 +625,464 @@ test('ntfy access token is sent when entered and omitted when empty', async () =
   expect(putBody).toMatchObject({ clear_ntfy_token: true });
 });
 
+test('a failed config load cannot be saved over the stored configuration', async () => {
+  const storedConfig = {
+    ...emptyConfig,
+    ntfy_url: 'https://ntfy.example.com',
+    ntfy_topic: 'alerts',
+    notify_ntfy: true,
+  };
+  let failConfig = true;
+  let putCount = 0;
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, init?: RequestInit) => {
+      if (String(url).includes('/notifications/config')) {
+        if (init?.method === 'PUT') {
+          putCount += 1;
+          return { ok: true, json: async () => storedConfig };
+        }
+        if (failConfig) {
+          return {
+            ok: false,
+            status: 500,
+            statusText: 'Internal Server Error',
+            json: async () => ({
+              error: { code: 'INTERNAL_ERROR', message: 'Simulated outage' },
+              request_id: 'req-config-4126',
+            }),
+          };
+        }
+        return { ok: true, json: async () => storedConfig };
+      }
+      if (String(url).includes('/notifications/push-subscriptions')) {
+        return {
+          ok: true,
+          json: async () => ({
+            subscriptions: [
+              {
+                id: 7,
+                endpoint: 'https://push.example.com/x',
+                p256dh: 'k',
+                auth: 'a',
+                device_label: 'Chrome',
+                created_at: '2026-01-01T00:00:00Z',
+              },
+            ],
+          }),
+        };
+      }
+      if (String(url).includes('/notifications/devices')) {
+        return {
+          ok: true,
+          json: async () => ({
+            devices: [
+              {
+                id: 3,
+                token: 'fcm-token-abc',
+                client: 'fcm',
+                device_label: "Drew's Pixel",
+                created_at: '2026-01-01T00:00:00Z',
+                updated_at: '2026-01-01T00:00:00Z',
+              },
+            ],
+          }),
+        };
+      }
+      if (String(url).includes('/notifications/health')) {
+        return { ok: true, json: async () => emptyHealth };
+      }
+      throw new Error(`unexpected fetch: ${url}`);
+    }),
+  );
+
+  render(
+    <SnackbarProvider>
+      <NotificationSettings />
+    </SnackbarProvider>,
+  );
+
+  expect(await screen.findByText("Couldn't load this data")).toBeInTheDocument();
+  expect(screen.getByText(/Simulated outage.*req-config-4126/)).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Save notification settings' })).toBeNull();
+  expect(screen.queryAllByRole('button', { name: 'Send test notification' })).toHaveLength(0);
+  expect(screen.queryByLabelText('ntfy server URL')).toBeNull();
+  // Device lists load separately and stay visible when only the config failed.
+  expect(await screen.findByText('Chrome')).toBeInTheDocument();
+  expect(screen.getByText("Drew's Pixel")).toBeInTheDocument();
+  expect(putCount).toBe(0);
+
+  failConfig = false;
+  fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+  expect(await screen.findByLabelText('ntfy server URL')).toHaveValue('https://ntfy.example.com');
+  expect(screen.getByLabelText('Topic')).toHaveValue('alerts');
+  expect(screen.getByRole('button', { name: 'Save notification settings' })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Save notification settings' }));
+  await waitFor(() => expect(putCount).toBe(1));
+});
+
+test('retrying a failed config load shows the loading state before rendering the stored config', async () => {
+  const storedConfig = {
+    ...emptyConfig,
+    ntfy_url: 'https://ntfy.example.com',
+    ntfy_topic: 'alerts',
+  };
+  let getCount = 0;
+  let resolveRetry: ((value: unknown) => void) | undefined;
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((url: string) => {
+      if (String(url).includes('/notifications/config')) {
+        getCount += 1;
+        if (getCount === 1) {
+          return Promise.resolve({
+            ok: false,
+            status: 500,
+            statusText: 'Internal Server Error',
+            json: async () => ({
+              error: { code: 'INTERNAL_ERROR', message: 'Simulated outage' },
+              request_id: 'req-config-retry',
+            }),
+          });
+        }
+        return new Promise((resolve) => {
+          resolveRetry = resolve;
+        });
+      }
+      if (String(url).includes('/notifications/push-subscriptions')) {
+        return Promise.resolve({ ok: true, json: async () => ({ subscriptions: [] }) });
+      }
+      if (String(url).includes('/notifications/devices')) {
+        return Promise.resolve({ ok: true, json: async () => ({ devices: [] }) });
+      }
+      if (String(url).includes('/notifications/health')) {
+        return Promise.resolve({ ok: true, json: async () => emptyHealth });
+      }
+      return Promise.reject(new Error(`unexpected fetch: ${url}`));
+    }),
+  );
+
+  render(
+    <SnackbarProvider>
+      <NotificationSettings />
+    </SnackbarProvider>,
+  );
+
+  expect(await screen.findByText("Couldn't load this data")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+  await waitFor(() => expect(screen.getByRole('progressbar')).toBeInTheDocument());
+  resolveRetry?.({ ok: true, json: async () => storedConfig });
+  expect(await screen.findByLabelText('ntfy server URL')).toHaveValue('https://ntfy.example.com');
+});
+
+test('a successful test notification saves and clears a newly entered ntfy token', async () => {
+  const storedConfig = {
+    ...emptyConfig,
+    ntfy_url: 'https://ntfy.example.com',
+    ntfy_topic: 'alerts',
+    notify_ntfy: true,
+  };
+  const savedConfig = { ...storedConfig, ntfy_has_token: true };
+  let testChannel: unknown = null;
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, init?: RequestInit) => {
+      if (String(url).includes('/notifications/config/test')) {
+        testChannel = init?.body ? JSON.parse(String(init.body)).channel : null;
+        return { ok: true, json: async () => ({ ok: true }) };
+      }
+      if (String(url).includes('/notifications/config')) {
+        if (init?.method === 'PUT') {
+          return { ok: true, json: async () => savedConfig };
+        }
+        return { ok: true, json: async () => storedConfig };
+      }
+      if (String(url).includes('/notifications/push-subscriptions')) {
+        return { ok: true, json: async () => ({ subscriptions: [] }) };
+      }
+      if (String(url).includes('/notifications/devices')) {
+        return { ok: true, json: async () => ({ devices: [] }) };
+      }
+      if (String(url).includes('/notifications/health')) {
+        return { ok: true, json: async () => emptyHealth };
+      }
+      throw new Error(`unexpected fetch: ${url}`);
+    }),
+  );
+
+  render(
+    <SnackbarProvider>
+      <NotificationSettings />
+    </SnackbarProvider>,
+  );
+
+  await waitFor(() => expect(screen.getByLabelText('ntfy access token')).toBeInTheDocument());
+  fireEvent.change(screen.getByLabelText('ntfy access token'), {
+    target: { value: 'tk_new_secret' },
+  });
+  fireEvent.click(screen.getAllByRole('button', { name: 'Send test notification' })[0]);
+
+  await waitFor(() => expect(testChannel).toBe('ntfy'));
+  await waitFor(() => expect(screen.getByLabelText('ntfy access token')).toHaveValue(''));
+  expect(screen.getByRole('button', { name: 'Remove token' })).toBeInTheDocument();
+});
+
+test('testing after removing an ntfy token resets the pending removal to the saved config', async () => {
+  const storedConfig = {
+    ...emptyConfig,
+    ntfy_url: 'https://ntfy.example.com',
+    ntfy_topic: 'alerts',
+    ntfy_has_token: true,
+    notify_ntfy: true,
+  };
+  const savedConfig = { ...storedConfig, ntfy_has_token: false };
+  let putBody: Record<string, unknown> | null = null;
+  let testChannel: unknown = null;
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, init?: RequestInit) => {
+      if (String(url).includes('/notifications/config/test')) {
+        testChannel = init?.body ? JSON.parse(String(init.body)).channel : null;
+        return { ok: true, json: async () => ({ ok: true }) };
+      }
+      if (String(url).includes('/notifications/config')) {
+        if (init?.method === 'PUT') {
+          putBody = JSON.parse(String(init.body));
+          return { ok: true, json: async () => savedConfig };
+        }
+        return { ok: true, json: async () => storedConfig };
+      }
+      if (String(url).includes('/notifications/push-subscriptions')) {
+        return { ok: true, json: async () => ({ subscriptions: [] }) };
+      }
+      if (String(url).includes('/notifications/devices')) {
+        return { ok: true, json: async () => ({ devices: [] }) };
+      }
+      if (String(url).includes('/notifications/health')) {
+        return { ok: true, json: async () => emptyHealth };
+      }
+      throw new Error(`unexpected fetch: ${url}`);
+    }),
+  );
+
+  render(
+    <SnackbarProvider>
+      <NotificationSettings />
+    </SnackbarProvider>,
+  );
+
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: 'Remove token' })).toBeInTheDocument(),
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Remove token' }));
+  expect(screen.getByText('The stored token will be removed when you save.')).toBeInTheDocument();
+  fireEvent.click(screen.getAllByRole('button', { name: 'Send test notification' })[0]);
+
+  await waitFor(() => expect(testChannel).toBe('ntfy'));
+  expect(putBody).toMatchObject({ clear_ntfy_token: true });
+  expect(
+    screen.getByText(
+      'Optional. Needed only if your ntfy server requires authentication to publish.',
+    ),
+  ).toBeInTheDocument();
+  expect(
+    screen.queryByText('The stored token will be removed when you save.'),
+  ).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Remove token' })).not.toBeInTheDocument();
+});
+
+test('a failed test request still shows the config saved by its implicit save', async () => {
+  const storedConfig = {
+    ...emptyConfig,
+    ntfy_url: 'https://ntfy.example.com',
+    ntfy_topic: 'alerts',
+    notify_ntfy: true,
+  };
+  const savedConfig = { ...storedConfig, ntfy_has_token: true };
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, init?: RequestInit) => {
+      if (String(url).includes('/notifications/config/test')) {
+        return {
+          ok: false,
+          status: 500,
+          statusText: 'Internal Server Error',
+          json: async () => ({
+            error: { code: 'INTERNAL_ERROR', message: 'Test endpoint failed' },
+            request_id: 'req-test-4125',
+          }),
+        };
+      }
+      if (String(url).includes('/notifications/config')) {
+        if (init?.method === 'PUT') {
+          return { ok: true, json: async () => savedConfig };
+        }
+        return { ok: true, json: async () => storedConfig };
+      }
+      if (String(url).includes('/notifications/push-subscriptions')) {
+        return { ok: true, json: async () => ({ subscriptions: [] }) };
+      }
+      if (String(url).includes('/notifications/devices')) {
+        return { ok: true, json: async () => ({ devices: [] }) };
+      }
+      if (String(url).includes('/notifications/health')) {
+        return { ok: true, json: async () => emptyHealth };
+      }
+      throw new Error(`unexpected fetch: ${url}`);
+    }),
+  );
+
+  render(
+    <SnackbarProvider>
+      <NotificationSettings />
+    </SnackbarProvider>,
+  );
+
+  await waitFor(() => expect(screen.getByLabelText('ntfy access token')).toBeInTheDocument());
+  fireEvent.change(screen.getByLabelText('ntfy access token'), {
+    target: { value: 'tk_new_secret' },
+  });
+  fireEvent.click(screen.getAllByRole('button', { name: 'Send test notification' })[0]);
+
+  expect(await screen.findByText(/Test failed:/)).toBeInTheDocument();
+  expect(screen.getByLabelText('ntfy access token')).toHaveValue('');
+  expect(screen.getByRole('button', { name: 'Remove token' })).toBeInTheDocument();
+});
+
+test('Gotify test is enabled with a stored token', async () => {
+  const storedConfig = {
+    ...emptyConfig,
+    gotify_url: 'http://gotify:8080',
+    gotify_has_token: true,
+    notify_gotify: true,
+  };
+  let putBody: Record<string, unknown> | null = null;
+  let testChannel: unknown = null;
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, init?: RequestInit) => {
+      if (String(url).includes('/notifications/config/test')) {
+        testChannel = init?.body ? JSON.parse(String(init.body)).channel : null;
+        return { ok: true, json: async () => ({ ok: true }) };
+      }
+      if (String(url).includes('/notifications/config')) {
+        if (init?.method === 'PUT') {
+          putBody = JSON.parse(String(init.body));
+          return { ok: true, json: async () => storedConfig };
+        }
+        return { ok: true, json: async () => storedConfig };
+      }
+      if (String(url).includes('/notifications/push-subscriptions')) {
+        return { ok: true, json: async () => ({ subscriptions: [] }) };
+      }
+      if (String(url).includes('/notifications/devices')) {
+        return { ok: true, json: async () => ({ devices: [] }) };
+      }
+      if (String(url).includes('/notifications/health')) {
+        return { ok: true, json: async () => emptyHealth };
+      }
+      throw new Error(`unexpected fetch: ${url}`);
+    }),
+  );
+
+  render(
+    <SnackbarProvider>
+      <NotificationSettings />
+    </SnackbarProvider>,
+  );
+
+  await waitFor(() =>
+    expect(screen.getAllByRole('button', { name: 'Send test notification' })).toHaveLength(3),
+  );
+  // ntfy/Gotify/push in document order.
+  const gotifyTest = screen.getAllByRole('button', { name: 'Send test notification' })[1];
+  expect(gotifyTest).not.toBeDisabled();
+  fireEvent.click(gotifyTest);
+
+  await waitFor(() => expect(testChannel).toBe('gotify'));
+  expect(putBody).not.toBeNull();
+  expect(putBody).toMatchObject({ gotify_url: 'http://gotify:8080' });
+  expect(putBody).not.toHaveProperty('gotify_token');
+});
+
+test('Gotify test with a typed replacement token saves it before testing', async () => {
+  const storedConfig = {
+    ...emptyConfig,
+    gotify_url: 'http://gotify:8080',
+    gotify_has_token: true,
+    notify_gotify: true,
+  };
+  let putBody: Record<string, unknown> | null = null;
+  let testChannel: unknown = null;
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, init?: RequestInit) => {
+      if (String(url).includes('/notifications/config/test')) {
+        testChannel = init?.body ? JSON.parse(String(init.body)).channel : null;
+        return { ok: true, json: async () => ({ ok: true }) };
+      }
+      if (String(url).includes('/notifications/config')) {
+        if (init?.method === 'PUT') {
+          putBody = JSON.parse(String(init.body));
+          return { ok: true, json: async () => storedConfig };
+        }
+        return { ok: true, json: async () => storedConfig };
+      }
+      if (String(url).includes('/notifications/push-subscriptions')) {
+        return { ok: true, json: async () => ({ subscriptions: [] }) };
+      }
+      if (String(url).includes('/notifications/devices')) {
+        return { ok: true, json: async () => ({ devices: [] }) };
+      }
+      if (String(url).includes('/notifications/health')) {
+        return { ok: true, json: async () => emptyHealth };
+      }
+      throw new Error(`unexpected fetch: ${url}`);
+    }),
+  );
+
+  render(
+    <SnackbarProvider>
+      <NotificationSettings />
+    </SnackbarProvider>,
+  );
+
+  await waitFor(() => expect(screen.getByLabelText('App token')).toBeInTheDocument());
+  fireEvent.change(screen.getByLabelText('App token'), { target: { value: 'new-gotify-token' } });
+  const gotifyTest = screen.getAllByRole('button', { name: 'Send test notification' })[1];
+  expect(gotifyTest).not.toBeDisabled();
+  fireEvent.click(gotifyTest);
+
+  await waitFor(() => expect(testChannel).toBe('gotify'));
+  expect(putBody).toMatchObject({ gotify_token: 'new-gotify-token' });
+});
+
+test('Gotify test stays disabled with no stored or typed token', async () => {
+  const storedConfig = {
+    ...emptyConfig,
+    gotify_url: 'http://gotify:8080',
+    gotify_has_token: false,
+    notify_gotify: true,
+  };
+  mockFetchByUrl({
+    '/notifications/health': () => emptyHealth,
+    '/notifications/config': () => storedConfig,
+    '/notifications/push-subscriptions': () => ({ subscriptions: [] }),
+    '/notifications/devices': () => ({ devices: [] }),
+  });
+
+  render(
+    <SnackbarProvider>
+      <NotificationSettings />
+    </SnackbarProvider>,
+  );
+
+  await waitFor(() =>
+    expect(screen.getAllByRole('button', { name: 'Send test notification' })).toHaveLength(3),
+  );
+  expect(screen.getAllByRole('button', { name: 'Send test notification' })[1]).toBeDisabled();
+});
+
 // #2673: a device with no label still gets a distinguishing name.
 test('unlabelled devices fall back to a generic name in the remove button', async () => {
   vi.stubGlobal(
