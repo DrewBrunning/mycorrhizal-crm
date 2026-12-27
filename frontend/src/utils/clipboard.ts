@@ -13,8 +13,9 @@ export async function copyToClipboard(text: string): Promise<boolean> {
     }
   }
 
+  const previouslyFocused = document.activeElement;
+  const textarea = document.createElement('textarea');
   try {
-    const textarea = document.createElement('textarea');
     textarea.value = text;
     // Keep it off-screen and non-interactive so it never flashes visibly.
     textarea.style.position = 'fixed';
@@ -24,10 +25,13 @@ export async function copyToClipboard(text: string): Promise<boolean> {
     document.body.appendChild(textarea);
     textarea.focus();
     textarea.select();
-    const ok = document.execCommand('copy');
-    document.body.removeChild(textarea);
-    return ok;
+    return document.execCommand('copy');
   } catch {
     return false;
+  } finally {
+    textarea.remove();
+    if (previouslyFocused instanceof HTMLElement && document.contains(previouslyFocused)) {
+      previouslyFocused.focus({ preventScroll: true });
+    }
   }
 }
