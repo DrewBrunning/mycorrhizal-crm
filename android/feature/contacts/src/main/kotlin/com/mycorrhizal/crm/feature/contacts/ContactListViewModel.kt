@@ -254,6 +254,15 @@ class ContactListViewModel @Inject constructor(
     private val _events = Channel<ContactListEvent>(Channel.BUFFERED)
     val events = _events.receiveAsFlow()
 
+    // The star bookkeeping is declared above init: its first load can reach it synchronously.
+
+    /** A star the user set here; [settledAt] is [PENDING] until the server has answered. */
+    private data class StarWrite(val isFavorite: Boolean, val settledAt: Int = PENDING)
+
+    /** Advances each time a star toggle settles. */
+    private var favoriteEpoch = 0
+    private val starWrites = mutableMapOf<Int, StarWrite>()
+
     init {
         // Keep the list populated from the local cache even when the network
         // is unreachable (online-first with graceful offline degradation).
@@ -366,6 +375,7 @@ class ContactListViewModel @Inject constructor(
                 )
             }
             val request = _uiState.value
+            val epochAtStart = favoriteEpoch
             loadCounts()
             val page = contactRepository.listContacts(
                 cursor = null,
@@ -385,7 +395,7 @@ class ContactListViewModel @Inject constructor(
                         it.copy(
                             isLoading = false,
                             showingSavedData = false,
-                            contacts = result.contacts,
+                            contacts = result.contacts.withRecentStars(epochAtStart, request),
                             pagination = it.pagination.copy(
                                 nextCursor = result.nextCursor,
                                 isLoadingMore = false,
@@ -461,6 +471,7 @@ class ContactListViewModel @Inject constructor(
         if (state.isLoading || state.pagination.isLoadingMore || !state.pagination.hasMore) return
         _uiState.update { it.copy(pagination = it.pagination.copy(isLoadingMore = true)) }
         nextPageJob = viewModelScope.launch {
+            val epochAtStart = favoriteEpoch
             val page = contactRepository.listContacts(
                 cursor = state.pagination.nextCursor,
                 limit = state.pagination.limit,
@@ -479,8 +490,9 @@ class ContactListViewModel @Inject constructor(
                         // between the two page fetches; the list is keyed by id, so a
                         // repeat must be dropped rather than rendered twice.
                         val seen = it.contacts.mapTo(HashSet()) { c -> c.id }
+                        val fresh = result.contacts.withRecentStars(epochAtStart, state)
                         it.copy(
-                            contacts = it.contacts + result.contacts.filter { c -> seen.add(c.id) },
+                            contacts = it.contacts + fresh.filter { c -> seen.add(c.id) },
                             pagination = it.pagination.copy(
                                 nextCursor = result.nextCursor,
                                 isLoadingMore = false,
@@ -573,6 +585,32 @@ class ContactListViewModel @Inject constructor(
     // --- Issue #212: favorite toggle ----------------------------------------
 
     /**
+     * Issue #4166: a page requested before a star toggle settled (under way, or
+     * answered before the server committed it) carries the old flag and must not
+     * undo the star. A page requested afterwards is the server's truth. The same
+     * rule as [ContactDetailViewModel]'s favorite epoch (issue #1567), per row.
+     */
+    private fun List<ContactSummary>.withRecentStars(
+        epochAtStart: Int,
+        request: ContactListUiState
+    ): List<ContactSummary> = mapNotNull { row ->
+        val write = starWrites[row.id]?.takeIf { it.settledAt > epochAtStart }
+        when {
+            write == null -> row
+
+            // Unfavorited and confirmed: it no longer belongs on a favorites page.
+            request.includeFavorites && !write.isFavorite && write.settledAt != PENDING -> null
+
+            else -> row.copy(isFavorite = write.isFavorite)
+        }
+    }
+
+    /** Records how [pending] turned out, unless a later toggle of the same row replaced it. */
+    private fun settleStar(id: Int, pending: StarWrite, isFavorite: Boolean) {
+        if (starWrites[id] === pending) starWrites[id] = StarWrite(isFavorite, ++favoriteEpoch)
+    }
+
+    /**
      * Toggles a single row's favorite flag, mirroring web's
      * ContactsPage.handleToggleFavorite. The optimistic flip keeps the star
      * responsive; on failure it rolls back and surfaces the error so the icon
@@ -582,6 +620,8 @@ class ContactListViewModel @Inject constructor(
      */
     fun toggleFavorite(contact: ContactSummary) {
         val wasFavorite = contact.isFavorite
+        val pending = StarWrite(!wasFavorite)
+        starWrites[contact.id] = pending
         viewModelScope.launch {
             _uiState.update { state ->
                 state.copy(
@@ -597,6 +637,7 @@ class ContactListViewModel @Inject constructor(
             }
             result.foldApiError(
                 onSuccess = {
+                    settleStar(contact.id, pending, !wasFavorite)
                     if (_uiState.value.includeFavorites && wasFavorite) {
                         _uiState.update { state ->
                             state.copy(contacts = state.contacts.filterNot { it.id == contact.id })
@@ -606,6 +647,7 @@ class ContactListViewModel @Inject constructor(
                     loadCounts()
                 },
                 onError = { error ->
+                    settleStar(contact.id, pending, wasFavorite)
                     _uiState.update { state ->
                         state.copy(
                             contacts = state.contacts.map {
@@ -773,6 +815,9 @@ class ContactListViewModel @Inject constructor(
 
     companion object {
         private const val SEARCH_DEBOUNCE_MS = 300L
+
+        /** [StarWrite.settledAt] while the toggle is still unanswered. */
+        private const val PENDING = Int.MAX_VALUE
 
         /** Nav-argument name of the `contacts?search={search}` route (issue #1269). */
         const val SEARCH_ARG = "search"
