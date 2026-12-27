@@ -7,7 +7,17 @@
 // Only the dev server (`vite serve`) reads this; builds ignore `server.proxy`.
 export const DEFAULT_DEV_PROXY_TARGET = 'http://localhost:8080';
 
-export const DEV_PROXY_PATHS = ['/api', '/health', '/.well-known'] as const;
+// Issue #4136: mirror every backend location production nginx routes (MCP,
+// CardDAV/CalDAV discovery) so the split-port dev server never answers them
+// with the SPA fallback. No app route starts with any of these prefixes.
+export const DEV_PROXY_PATHS = [
+  '/.well-known',
+  '/api',
+  '/caldav',
+  '/carddav',
+  '/health',
+  '/mcp',
+] as const;
 
 export function devProxy(target?: string, mockMode = false) {
   // Issue #4138: mock mode must never reach a real backend, so the proxy is
