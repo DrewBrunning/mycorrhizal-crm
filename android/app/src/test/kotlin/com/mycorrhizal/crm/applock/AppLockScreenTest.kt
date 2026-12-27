@@ -22,6 +22,7 @@ import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -257,6 +258,33 @@ class AppLockScreenTest {
         composeTestRule.onNodeWithText("Log out").performClick()
         composeTestRule.waitForIdle()
         coVerify(exactly = 1) { authRepository.logout() }
+    }
+
+    // Issue #4202: the host must redraw from "in flight" back to the button
+    // once a prompt that stayed up for a while reports success.
+    @Test
+    fun `the unlock button returns after a pending prompt succeeds`() {
+        val outcome = CompletableDeferred<AppLockAuthOutcome>()
+        val prompter = object : AppUnlockPrompter {
+            override suspend fun requestUnlock(
+                title: String,
+                subtitle: String,
+                negativeButtonText: String?
+            ): AppLockAuthOutcome = outcome.await()
+        }
+        val viewModel = hostViewModel()
+        composeTestRule.setContent {
+            MycorrhizalTheme {
+                AppLockScreen(viewModel = viewModel, prompter = prompter)
+            }
+        }
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("Unlock").assertDoesNotExist()
+
+        outcome.complete(AppLockAuthOutcome.Success)
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("Unlock").assertIsDisplayed()
     }
 
     @Test
