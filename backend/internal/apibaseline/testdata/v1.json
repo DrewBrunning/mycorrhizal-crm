@@ -17804,6 +17804,11 @@
       "name": "DeleteAccountInput",
       "properties": [
         {
+          "name": "assertion",
+          "type": "object",
+          "required": false
+        },
+        {
           "name": "current_password",
           "type": "string",
           "required": false
@@ -17833,6 +17838,11 @@
     {
       "name": "DeviceAuthApproveInput",
       "properties": [
+        {
+          "name": "assertion",
+          "type": "object",
+          "required": false
+        },
         {
           "name": "code",
           "type": "string",
@@ -18118,6 +18128,11 @@
     {
       "name": "DeviceGrantInput",
       "properties": [
+        {
+          "name": "assertion",
+          "type": "object",
+          "required": false
+        },
         {
           "name": "code",
           "type": "string",
@@ -20741,6 +20756,11 @@
             "contact",
             "activity"
           ]
+        },
+        {
+          "name": "uid",
+          "type": "string",
+          "required": false
         }
       ]
     },

@@ -534,6 +534,7 @@
     <string name="contact_address_sensitivity_hint">Private and secret addresses are withheld from sync, exports and shares.</string>
     <string name="contact_address_find_coordinates_sensitive">This address is marked private or secret, so it is never sent to the geocoder. Enter coordinates by hand instead.</string>
     <string name="contact_address_find_coordinates_loading">Looking up coordinates…</string>
+    <string name="contact_address_find_coordinates_changed">The address changed. Find coordinates again.</string>
     <string name="contact_period_from">From (year)</string>
     <string name="contact_period_to">To (year)</string>
     <string name="contact_create">Create contact</string>
@@ -614,7 +615,7 @@
     <string name="settings_two_factor_regenerate_title">Regenerate recovery codes</string>
     <string name="settings_two_factor_regenerate_description">Enter a current code from your authenticator app. The old recovery codes will stop working immediately.</string>
     <string name="settings_two_factor_regenerate_proof_description">Enter a recovery code or a current code from your authenticator app, or verify with a passkey. The old recovery codes will stop working immediately.</string>
-    <string name="settings_two_factor_code_prompt_label">Verification code</string>
+    <string name="settings_two_factor_code_prompt_label">Verification or recovery code</string>
     <string name="settings_two_factor_confirm">Confirm</string>
     <string name="settings_two_factor_submitting">Please wait…</string>
     <string name="settings_two_factor_recovery_title">Recovery codes</string>
@@ -651,7 +652,7 @@
     <string name="settings_passkeys_remove_cd">Remove passkey %1$s</string>
     <string name="settings_passkeys_remove_title">Remove passkey</string>
     <string name="settings_passkeys_remove_description">Enter a current code from your authenticator app, or a recovery code, to remove \"%1$s\".</string>
-    <string name="settings_passkeys_code_label">Verification code</string>
+    <string name="settings_passkeys_code_label">Verification or recovery code</string>
     <string name="settings_passkeys_remove_confirm">Remove passkey</string>
     <string name="settings_passkeys_remove_submitting">Please wait…</string>
     <string name="settings_passkeys_use_another">Verify with another passkey instead</string>
@@ -892,7 +893,7 @@
     <string name="biometric_reauth_body">Enter your password to turn on biometric sign-in for this device.</string>
     <string name="biometric_reauth_body_code">Enter your password and a code from your authenticator app (or a recovery code) to turn on biometric sign-in for this device.</string>
     <string name="biometric_reauth_password">Current password</string>
-    <string name="biometric_reauth_code">Verification code</string>
+    <string name="biometric_reauth_code">Authenticator or recovery code</string>
     <string name="biometric_reauth_confirm">Turn on</string>
     <string name="biometric_reauth_error">We couldn\'t verify that. Check your password and code, then try again.</string>
     <string name="settings_biometric_signin_enabled">Biometric sign-in is on for this device</string>
@@ -963,6 +964,11 @@
     <string name="settings_webhooks_event_activity_deleted">Activity deleted</string>
     <string name="settings_webhooks_event_reminder_triggered">Reminder triggered</string>
     <string name="settings_webhooks_event_birthday_occurred">Birthday</string>
+    <string name="settings_webhooks_event_reach_out_suggested">Reach-out suggested</string>
+    <string name="settings_webhooks_event_db_integrity_check_failed">Database integrity check failed</string>
+    <string name="settings_webhooks_event_db_restore_drill_failed">Restore drill failed</string>
+    <string name="settings_webhooks_event_alert_raised">Alert raised</string>
+    <string name="settings_webhooks_event_alert_cleared">Alert cleared</string>
 
     <!-- Settings: CardDAV/CalDAV account-password policy (issue #3895) -->
     <string name="settings_dav_password_description">Allow your account password to sign in to CardDAV and CalDAV clients when no second factor is enrolled. App passwords are safer and recommended.</string>
@@ -4302,8 +4308,8 @@
     <string name="settings_delete_account_title">Delete account</string>
     <string name="settings_delete_account_description">Permanently delete your account and all your data — contacts, activities, notes, reminders, everything. This cannot be undone.</string>
     <string name="settings_delete_account_current_password_label">Current password</string>
-    <string name="settings_delete_account_totp_code_label">Verification code</string>
-    <string name="settings_delete_account_totp_code_help">6-digit code from your authenticator app.</string>
+    <string name="settings_delete_account_totp_code_label">Verification or recovery code</string>
+    <string name="settings_delete_account_totp_code_help">6-digit code from your authenticator app, or a recovery code.</string>
     <string name="settings_delete_account_totp_code_again">Your last code has been used. Enter a new one from your authenticator app.</string>
     <string name="settings_delete_account_promotion_notice">You are the only admin on this instance, and other accounts still exist. Choose who becomes the new admin before your account can be deleted.</string>
     <string name="settings_delete_account_promote_user_label">Promote to admin</string>

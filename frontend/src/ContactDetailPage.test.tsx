@@ -10,7 +10,7 @@ import type { ContactRecordResponse } from './api/contacts';
 import type { ConversationAgenda } from './api/conversationAgenda';
 import type { DataDecayPolicy } from './api/dataDecayPolicies';
 import type { ContactEntityLink } from './api/entities';
-import type { FieldDefinition, FieldValue } from './api/fieldDefinitions';
+import type { FieldDefinition, FieldValue, FieldValueInput } from './api/fieldDefinitions';
 import type { Gift } from './api/gifts';
 import type { LifeEvent } from './api/lifeEvents';
 import type { Note } from './api/notes';
@@ -296,6 +296,7 @@ function mockFetch({
   entityLinks = [],
   fieldDefinitions = [],
   fieldValues = [],
+  fieldValueSave,
   giftItems = gifts,
   listNextCursor = '',
   attachmentItems = [],
@@ -319,6 +320,13 @@ function mockFetch({
   // GET /field-definitions and GET /contacts/1/field-values (issue #2447).
   fieldDefinitions?: FieldDefinition[];
   fieldValues?: FieldValue[];
+  // Optional hook for PUT /contacts/1/field-values: receives the requested
+  // full-replace set and its 1-based attempt, returns the values to echo or
+  // throws to answer 500. A Promise defers the response.
+  fieldValueSave?: (
+    inputs: FieldValueInput[],
+    attempt: number,
+  ) => FieldValueInput[] | Promise<FieldValueInput[]>;
   failGet?: Endpoint[];
   // Status the failed 'record' GET answers with: 404 = no such contact, 5xx = a server fault.
   recordFailStatus?: number;
@@ -356,6 +364,7 @@ function mockFetch({
   let current = record;
   let stale = staleWrite;
   const staleOnce = [...staleOnceInput];
+  let fieldValueAttempts = 0;
   const obligations = [...occasionObligations];
   const giftList = [...giftItems];
   const attachmentList = [...attachmentItems];
@@ -661,6 +670,26 @@ function mockFetch({
         };
         return json(visibilityBody());
       }
+      if (path === '/contacts/1/field-values' && method === 'PUT') {
+        const inputs =
+          (body as { field_values?: FieldValueInput[] } | undefined)?.field_values ?? [];
+        const attempt = ++fieldValueAttempts;
+        try {
+          const saved = fieldValueSave ? await fieldValueSave(inputs, attempt) : inputs;
+          return json({
+            field_values: saved.map((input, index) => ({
+              id: 1000 + index,
+              field_definition_id: input.field_definition_id,
+              entity_id: 'alice-uid',
+              value: input.value,
+              created_at: '',
+              updated_at: '',
+            })),
+          });
+        } catch {
+          return errorResponse('save failed');
+        }
+      }
       if (path === '/contacts/1/field-visibility' && method === 'DELETE') {
         vis = { overrides: {}, hideEmpty: 'inherit' };
         return json(visibilityBody());
@@ -890,6 +919,293 @@ test('contact-targeted custom field definitions load on mount and render with th
   expect(screen.getByText('Teal')).toBeInTheDocument();
   // Only contact-targeted definitions appear on the contact page.
   expect(screen.queryByText('Hull colour')).not.toBeInTheDocument();
+});
+
+test('concurrent custom-field saves preserve both values', async () => {
+  let releaseFirst!: () => void;
+  const firstGate = new Promise<void>((resolve) => {
+    releaseFirst = resolve;
+  });
+  const requests: FieldValueInput[][] = [];
+  const calls = mockFetch({
+    fieldDefinitions: [
+      {
+        id: 'def-a',
+        label: 'Alpha',
+        key: 'alpha',
+        target: 'contact',
+        type: 'string',
+        projection: 'internal-only',
+        sensitivity: 'normal',
+        position: 0,
+        group: '',
+        created_at: '',
+        updated_at: '',
+      },
+      {
+        id: 'def-b',
+        label: 'Beta',
+        key: 'beta',
+        target: 'contact',
+        type: 'string',
+        projection: 'internal-only',
+        sensitivity: 'normal',
+        position: 1,
+        group: '',
+        created_at: '',
+        updated_at: '',
+      },
+    ],
+    fieldValueSave: async (inputs, attempt) => {
+      requests.push(inputs);
+      if (attempt === 1) await firstGate;
+      return inputs;
+    },
+  });
+  await renderLoaded();
+
+  const alpha = customFieldRow('Alpha');
+  fireEvent.click(within(alpha).getByLabelText('Edit Alpha'));
+  fireEvent.change(within(alpha).getByRole('textbox'), { target: { value: 'one' } });
+  fireEvent.click(within(alpha).getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(requests).toHaveLength(1));
+
+  const beta = customFieldRow('Beta');
+  fireEvent.click(within(beta).getByLabelText('Edit Beta'));
+  expect(within(beta).getByRole('button', { name: 'Save' })).toBeEnabled();
+  fireEvent.change(within(beta).getByRole('textbox'), { target: { value: 'two' } });
+  fireEvent.click(within(beta).getByRole('button', { name: 'Save' }));
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(requests).toHaveLength(1);
+
+  releaseFirst();
+  await waitFor(() => expect(requests).toHaveLength(2));
+  expect(requests[1]).toEqual([
+    { field_definition_id: 'def-a', value: 'one' },
+    { field_definition_id: 'def-b', value: 'two' },
+  ]);
+  await waitFor(() => {
+    expect(within(alpha).getByText('one')).toBeInTheDocument();
+    expect(within(beta).getByText('two')).toBeInTheDocument();
+  });
+  expect(calls.filter((c) => c.method === 'PUT')).toHaveLength(2);
+});
+
+test('a failed custom-field save keeps its row open and does not drop the confirmed value on the next save', async () => {
+  const requests: FieldValueInput[][] = [];
+  mockFetch({
+    fieldDefinitions: [
+      {
+        id: 'def-a',
+        label: 'Alpha',
+        key: 'alpha',
+        target: 'contact',
+        type: 'string',
+        projection: 'internal-only',
+        sensitivity: 'normal',
+        position: 0,
+        group: '',
+        created_at: '',
+        updated_at: '',
+      },
+      {
+        id: 'def-b',
+        label: 'Beta',
+        key: 'beta',
+        target: 'contact',
+        type: 'string',
+        projection: 'internal-only',
+        sensitivity: 'normal',
+        position: 1,
+        group: '',
+        created_at: '',
+        updated_at: '',
+      },
+    ],
+    fieldValues: [
+      {
+        id: 1,
+        field_definition_id: 'def-a',
+        entity_id: 'alice-uid',
+        value: 'old-a',
+        created_at: '',
+        updated_at: '',
+      },
+    ],
+    fieldValueSave: (inputs, attempt) => {
+      requests.push(inputs);
+      if (attempt === 1) throw new Error('save failed');
+      return inputs;
+    },
+  });
+  await renderLoaded();
+
+  const alpha = customFieldRow('Alpha');
+  fireEvent.click(within(alpha).getByLabelText('Edit Alpha'));
+  fireEvent.change(within(alpha).getByRole('textbox'), { target: { value: 'new-a' } });
+  fireEvent.click(within(alpha).getByRole('button', { name: 'Save' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('save failed');
+  expect(within(alpha).getByRole('textbox')).toHaveValue('new-a');
+  expect(requests[0]).toEqual([{ field_definition_id: 'def-a', value: 'new-a' }]);
+
+  const beta = customFieldRow('Beta');
+  fireEvent.click(within(beta).getByLabelText('Edit Beta'));
+  fireEvent.change(within(beta).getByRole('textbox'), { target: { value: 'b' } });
+  fireEvent.click(within(beta).getByRole('button', { name: 'Save' }));
+
+  await waitFor(() => expect(requests).toHaveLength(2));
+  expect(requests[1]).toEqual([
+    { field_definition_id: 'def-a', value: 'old-a' },
+    { field_definition_id: 'def-b', value: 'b' },
+  ]);
+  await waitFor(() => expect(within(beta).getByText('b')).toBeInTheDocument());
+  expect(within(alpha).getByRole('textbox')).toHaveValue('new-a');
+});
+
+test('three custom-field saves run one at a time in order', async () => {
+  const gates: Array<() => void> = [];
+  const requests: FieldValueInput[][] = [];
+  const fieldDefinitions: FieldDefinition[] = ['Alpha', 'Beta', 'Gamma'].map((label, i) => ({
+    id: `def-${label.toLowerCase()}`,
+    label,
+    key: label.toLowerCase(),
+    target: 'contact',
+    type: 'string',
+    projection: 'internal-only',
+    sensitivity: 'normal',
+    position: i,
+    group: '',
+    created_at: '',
+    updated_at: '',
+  }));
+  mockFetch({
+    fieldDefinitions,
+    fieldValueSave: async (inputs, attempt) => {
+      requests.push(inputs);
+      await new Promise<void>((resolve) => {
+        gates[attempt - 1] = resolve;
+      });
+      return inputs;
+    },
+  });
+  await renderLoaded();
+
+  const saveField = async (label: string, value: string) => {
+    const row = customFieldRow(label);
+    fireEvent.click(within(row).getByLabelText(`Edit ${label}`));
+    fireEvent.change(within(row).getByRole('textbox'), { target: { value } });
+    fireEvent.click(within(row).getByRole('button', { name: 'Save' }));
+  };
+  await saveField('Alpha', 'a');
+  await saveField('Beta', 'b');
+  await saveField('Gamma', 'c');
+  await waitFor(() => expect(requests).toHaveLength(1));
+  expect(requests[0]).toEqual([{ field_definition_id: 'def-alpha', value: 'a' }]);
+
+  await waitFor(() => expect(gates[0]).toBeDefined());
+  gates[0]();
+  await waitFor(() => expect(requests).toHaveLength(2));
+  expect(requests[1]).toEqual([
+    { field_definition_id: 'def-alpha', value: 'a' },
+    { field_definition_id: 'def-beta', value: 'b' },
+  ]);
+
+  await waitFor(() => expect(gates[1]).toBeDefined());
+  gates[1]();
+  await waitFor(() => expect(requests).toHaveLength(3));
+  expect(requests[2]).toEqual([
+    { field_definition_id: 'def-alpha', value: 'a' },
+    { field_definition_id: 'def-beta', value: 'b' },
+    { field_definition_id: 'def-gamma', value: 'c' },
+  ]);
+  gates[2]();
+  await waitFor(() => {
+    expect(within(customFieldRow('Alpha')).getByText('a')).toBeInTheDocument();
+    expect(within(customFieldRow('Beta')).getByText('b')).toBeInTheDocument();
+    expect(within(customFieldRow('Gamma')).getByText('c')).toBeInTheDocument();
+  });
+});
+
+test('clearing one custom field while another save is in flight removes only that value', async () => {
+  let releaseFirst!: () => void;
+  const firstGate = new Promise<void>((resolve) => {
+    releaseFirst = resolve;
+  });
+  const requests: FieldValueInput[][] = [];
+  mockFetch({
+    fieldDefinitions: [
+      {
+        id: 'def-a',
+        label: 'Alpha',
+        key: 'alpha',
+        target: 'contact',
+        type: 'string',
+        projection: 'internal-only',
+        sensitivity: 'normal',
+        position: 0,
+        group: '',
+        created_at: '',
+        updated_at: '',
+      },
+      {
+        id: 'def-b',
+        label: 'Beta',
+        key: 'beta',
+        target: 'contact',
+        type: 'string',
+        projection: 'internal-only',
+        sensitivity: 'normal',
+        position: 1,
+        group: '',
+        created_at: '',
+        updated_at: '',
+      },
+    ],
+    fieldValues: [
+      {
+        id: 1,
+        field_definition_id: 'def-a',
+        entity_id: 'alice-uid',
+        value: 'old-a',
+        created_at: '',
+        updated_at: '',
+      },
+      {
+        id: 2,
+        field_definition_id: 'def-b',
+        entity_id: 'alice-uid',
+        value: 'old-b',
+        created_at: '',
+        updated_at: '',
+      },
+    ],
+    fieldValueSave: async (inputs, attempt) => {
+      requests.push(inputs);
+      if (attempt === 1) await firstGate;
+      return inputs;
+    },
+  });
+  await renderLoaded();
+
+  const alpha = customFieldRow('Alpha');
+  fireEvent.click(within(alpha).getByLabelText('Edit Alpha'));
+  fireEvent.change(within(alpha).getByRole('textbox'), { target: { value: 'new-a' } });
+  fireEvent.click(within(alpha).getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(requests).toHaveLength(1));
+
+  const beta = customFieldRow('Beta');
+  fireEvent.click(within(beta).getByLabelText('Edit Beta'));
+  fireEvent.change(within(beta).getByRole('textbox'), { target: { value: '' } });
+  fireEvent.click(within(beta).getByRole('button', { name: 'Save' }));
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(requests).toHaveLength(1);
+
+  releaseFirst();
+  await waitFor(() => expect(requests).toHaveLength(2));
+  expect(requests[1]).toEqual([{ field_definition_id: 'def-a', value: 'new-a' }]);
+  await waitFor(() =>
+    expect(within(customFieldRow('Alpha')).getByText('new-a')).toBeInTheDocument(),
+  );
 });
 
 test('the happy path renders every populated section from the fixture', async () => {
@@ -1416,6 +1732,12 @@ function rowWith(text: string, scope: HTMLElement = document.body): HTMLElement 
   return el as HTMLElement;
 }
 
+// CustomFieldValueRow's label Typography sits in the header Box inside the
+// row's outer wrapper.
+function customFieldRow(label: string): HTMLElement {
+  return screen.getByText(label).parentElement?.parentElement as HTMLElement;
+}
+
 async function openDialog(open: () => unknown): Promise<HTMLElement> {
   open();
   return screen.findByRole('dialog');
@@ -1693,6 +2015,115 @@ test('editing an organization keeps its ID and period; deleting a title drops it
   ]);
 });
 
+test('editing an organisation preserves additional units', async () => {
+  const calls = mockFetch({
+    record: {
+      ...contactRecord,
+      card: {
+        ...contactRecord.card,
+        organizations: [
+          {
+            id: 'org-1',
+            name: 'Acme',
+            units: [
+              { name: 'Sales', sortAs: 'Sales Dept' },
+              { name: 'Support', sortAs: 'Support Dept' },
+            ],
+          },
+        ],
+      },
+    },
+    enabledFields: ['organizations'],
+  });
+  await renderLoaded();
+
+  const orgRow = rowWith('Acme', section('work'));
+  const dialog = await openDialog(() =>
+    fireEvent.click(within(orgRow).getByRole('button', { name: /^Edit\b/ })),
+  );
+  fireEvent.change(within(dialog).getByLabelText('Organisation *'), {
+    target: { value: 'Acme Ltd' },
+  });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  const body = lastPutBody(calls);
+  expect(body?.card?.organizations).toEqual([
+    {
+      id: 'org-1',
+      name: 'Acme Ltd',
+      units: [
+        { name: 'Sales', sortAs: 'Sales Dept' },
+        { name: 'Support', sortAs: 'Support Dept' },
+      ],
+    },
+  ]);
+});
+
+test('clearing the department removes only the first unit and keeps the rest', async () => {
+  const calls = mockFetch({
+    record: {
+      ...contactRecord,
+      card: {
+        ...contactRecord.card,
+        organizations: [
+          {
+            id: 'org-1',
+            name: 'Acme',
+            units: [{ name: 'Sales' }, { name: 'Support', sortAs: 'Support Dept' }],
+          },
+        ],
+      },
+    },
+    enabledFields: ['organizations'],
+  });
+  await renderLoaded();
+
+  const orgRow = rowWith('Acme', section('work'));
+  const dialog = await openDialog(() =>
+    fireEvent.click(within(orgRow).getByRole('button', { name: /^Edit\b/ })),
+  );
+  fireEvent.change(within(dialog).getByLabelText('Department'), { target: { value: '' } });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  const body = lastPutBody(calls);
+  expect(body?.card?.organizations).toEqual([
+    {
+      id: 'org-1',
+      name: 'Acme',
+      units: [{ name: 'Support', sortAs: 'Support Dept' }],
+    },
+  ]);
+});
+
+test('clearing the only department omits units from the saved organization', async () => {
+  const calls = mockFetch({
+    record: {
+      ...contactRecord,
+      card: {
+        ...contactRecord.card,
+        organizations: [{ id: 'org-1', name: 'Acme', units: [{ name: 'Sales' }] }],
+      },
+    },
+    enabledFields: ['organizations'],
+  });
+  await renderLoaded();
+
+  const orgRow = rowWith('Acme', section('work'));
+  const dialog = await openDialog(() =>
+    fireEvent.click(within(orgRow).getByRole('button', { name: /^Edit\b/ })),
+  );
+  fireEvent.change(within(dialog).getByLabelText('Department'), { target: { value: '' } });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  const organization = (
+    lastPutBody(calls)?.card?.organizations as Array<Record<string, unknown>> | undefined
+  )?.[0];
+  expect(organization).toEqual({ id: 'org-1', name: 'Acme' });
+});
+
 test('deleting an organization drops its period and leaves the other entries alone', async () => {
   const calls = mockFetch({
     record: {
@@ -1954,6 +2385,22 @@ test('editing a timeline note saves it through the edit dialog', async () => {
   fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
   await waitFor(() =>
     expect(calls.some((c) => c.method === 'PUT' && c.url.endsWith('/notes/2'))).toBe(true),
+  );
+});
+
+test('editing a timeline note shows the current contact in Assign contact', async () => {
+  const calls = mockFetch();
+  await renderLoaded();
+  const row = rowWith('Contract fixture note', section('timeline'));
+  fireEvent.click(within(row).getByRole('button', { name: /^Edit\b/ }));
+  const dialog = await screen.findByRole('dialog');
+  expect(within(dialog).getByText('Assigned to Alice Wonder')).toBeInTheDocument();
+
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+  await waitFor(() =>
+    expect(calls.find((c) => c.method === 'PUT' && c.url.endsWith('/notes/2'))?.body).toMatchObject(
+      { contact_id: 1 },
+    ),
   );
 });
 

@@ -3,6 +3,7 @@ import {
   Box,
   Button,
   Chip,
+  CircularProgress,
   Paper,
   Table,
   TableBody,
@@ -17,6 +18,7 @@ import type { ErrorBucket } from '../api/errorAggregation';
 import { useErrorAggregation } from '../hooks/useErrorAggregation';
 import { formatDateTime as formatLocalDateTime } from '../timeFormat';
 import { statusTextColor } from '../utils/statusText';
+import LoadError from './LoadError';
 import PageHeader from './PageHeader';
 
 const WINDOW_HOURS = 24;
@@ -85,13 +87,15 @@ export default function ErrorAggregationPanel({
         }
       />
 
-      {error && (
-        <Typography color="error" variant="body2" data-user-content sx={{ mb: 1 }}>
-          {error}
-        </Typography>
+      {error && <LoadError message={error} onRetry={() => void refresh()} sx={{ mb: 1 }} />}
+
+      {loading && buckets.length === 0 && (
+        <Box sx={{ display: 'flex', justifyContent: 'center', py: 2 }}>
+          <CircularProgress size={24} aria-label={t('common.loading')} />
+        </Box>
       )}
 
-      {buckets.length === 0 ? (
+      {!loading && !error && buckets.length === 0 && (
         <Typography
           variant="body2"
           sx={{
@@ -100,7 +104,9 @@ export default function ErrorAggregationPanel({
         >
           {t('errorAggregation.empty', { hours: WINDOW_HOURS })}
         </Typography>
-      ) : (
+      )}
+
+      {buckets.length > 0 && (
         <TableContainer sx={{ overflowX: 'auto' }}>
           <Table size="small" sx={{ minWidth: 640 }}>
             <TableHead>

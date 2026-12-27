@@ -274,6 +274,7 @@ private fun LinkTypesList(
                         enabled = uiState.canEdit,
                         canMoveUp = index > 0 && !uiState.isReordering,
                         canMoveDown = index < rows.lastIndex && !uiState.isReordering,
+                        canDelete = !uiState.isReordering,
                         onMoveUp = { onMove(type.id, -1) },
                         onMoveDown = { onMove(type.id, 1) },
                         onEdit = { onEdit(type) },
@@ -299,6 +300,7 @@ private fun LinkTypeRow(
     enabled: Boolean,
     canMoveUp: Boolean,
     canMoveDown: Boolean,
+    canDelete: Boolean,
     onMoveUp: () -> Unit,
     onMoveDown: () -> Unit,
     onEdit: () -> Unit,
@@ -388,7 +390,7 @@ private fun LinkTypeRow(
                 }
                 IconButton(
                     onClick = onDelete,
-                    enabled = enabled,
+                    enabled = enabled && canDelete,
                     modifier = Modifier.size(48.dp).focusRing(shape = CircleShape)
                 ) {
                     Icon(
@@ -397,7 +399,7 @@ private fun LinkTypeRow(
                             R.string.settings_link_types_delete,
                             type.name
                         ),
-                        tint = if (enabled) {
+                        tint = if (enabled && canDelete) {
                             MaterialTheme.colorScheme.error
                         } else {
                             LocalContentColor.current

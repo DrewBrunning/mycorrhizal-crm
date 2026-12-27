@@ -58,6 +58,7 @@ test('an unauthenticated /device?user_code link returns to the prefilled device 
     registration_disabled: false,
   });
   mockApi('get', '/users/2fa/status', { enabled: false });
+  mockApi('get', '/webauthn/credentials', { credentials: [] });
   mockApi('get', '/share-grants/notifications', { pending_count: 0, notifications: [] });
 
   renderApp();

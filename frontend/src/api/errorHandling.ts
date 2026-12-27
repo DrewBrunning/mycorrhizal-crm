@@ -128,5 +128,15 @@ export async function handleResponse(
   }
 
   // A server message (or the caller's fallback) meant for display (#2920).
-  throw new UserFacingError(message);
+  const structured =
+    data && typeof data === 'object'
+      ? (data as { error?: { code?: unknown; details?: unknown } }).error
+      : undefined;
+  throw new UserFacingError(message, {
+    code: typeof structured?.code === 'string' ? structured.code : undefined,
+    details:
+      structured?.details && typeof structured.details === 'object'
+        ? (structured.details as Record<string, unknown>)
+        : undefined,
+  });
 }

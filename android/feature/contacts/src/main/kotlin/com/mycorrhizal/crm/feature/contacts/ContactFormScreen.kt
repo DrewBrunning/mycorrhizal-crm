@@ -417,7 +417,8 @@ fun ContactFormContent(
                     canGeocode = state.contactId != null,
                     localProfile = state.localProfile,
                     inFlight = state.geocodeInFlight,
-                    errors = state.geocodeErrors
+                    errors = state.geocodeErrors,
+                    addressChanged = state.geocodeAddressChanged
                 ),
                 onFindCoordinates = onFindCoordinates,
                 favouriteCountries = state.favouriteCountries
