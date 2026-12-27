@@ -2934,6 +2934,7 @@
 
     <string name="settings_delete_local_data_title">Delete local data?</string>
     <string name="settings_delete_local_data_body">This permanently deletes everything stored on this device for “%1$s”. There is no server copy and no backup.</string>
+    <string name="settings_delete_local_data_body_archived">This permanently deletes the archived copy of “%1$s” on this device. What you moved to the server stays there.</string>
     <string name="settings_delete_local_data_hint">Type %1$s to confirm</string>
     <string name="settings_delete_local_data_confirm">Delete local data</string>
     <string name="settings_servers_switch_title">Unsent activity</string>
@@ -2947,7 +2948,7 @@
 
     <!-- Issue #1265: attach-to-remote migration wizard (ADR 0028 Decision 3) -->
     <string name="attach_title">Move data to a server</string>
-    <string name="attach_intro">This copies everything on this device to a server you choose. Your data here stays untouched until the move finishes, and afterwards becomes a read-only archive.</string>
+    <string name="attach_intro">This copies your contacts and everything recorded about them to a server you choose. File attachments are not copied. Your data here stays untouched until the move finishes, and afterwards becomes a read-only archive.</string>
     <string name="attach_server_heading">Server</string>
     <string name="attach_server_new">Add a new server</string>
     <string name="attach_identifier">Username or email</string>
@@ -2969,6 +2970,23 @@
         <item quantity="one">%1$d field can\'t be carried over exactly.</item>
         <item quantity="other">%1$d fields can\'t be carried over exactly.</item>
     </plurals>
+    <plurals name="left_behind_attachments">
+        <item quantity="one">%1$d attachment</item>
+        <item quantity="other">%1$d attachments</item>
+    </plurals>
+    <plurals name="left_behind_photos">
+        <item quantity="one">%1$d profile photo</item>
+        <item quantity="other">%1$d profile photos</item>
+    </plurals>
+    <plurals name="left_behind_images">
+        <item quantity="one">%1$d image</item>
+        <item quantity="other">%1$d images</item>
+    </plurals>
+    <string name="attach_left_behind">Not moved: %1$s</string>
+    <string name="attach_left_behind_done">Not moved: %1$s. These stay only on this device.</string>
+    <string name="attach_attachments_not_moved">Attachments are not moved. Any you added stay only on this device.</string>
+    <string name="delete_left_behind">Only on this device: %1$s. Deleting removes them for good.</string>
+    <string name="delete_attachments_not_moved">Attachments were not moved to the server. If you added any, they exist only on this device.</string>
     <string name="attach_prepare_failed">The move could not be prepared. Nothing on this device was changed.</string>
     <string name="attach_retry">Try again</string>
     <string name="attach_done_title">Data moved</string>
@@ -3002,7 +3020,7 @@
     <string name="attach_archived_badge">Read-only archive</string>
     <string name="attach_archived_hint">This copy was moved to a server. You can browse it, but not change it.</string>
     <string name="attach_archived_delete">Delete archived local data</string>
-    <string name="data_export_bundle">Account bundle (full backup)</string>
+    <string name="data_export_bundle">Account bundle (backup without attachments)</string>
     <string name="data_restore_bundle">Restore from bundle</string>
     <string name="data_bundle_exported">Account bundle saved</string>
     <string name="data_bundle_write_failed">Could not save the account bundle to that location</string>
@@ -3101,7 +3119,7 @@
     <string name="monica_import_error_failed">The import did not complete. Nothing was changed.</string>
     <string name="monica_import_unreachable">Couldn\'t reach Monica at %1$s</string>
     <string name="dashboard_backup_reminder_title">Back up your data</string>
-    <string name="dashboard_backup_reminder_body">Your data lives only on this device. Save an account bundle so you can restore it if this device is lost or reset.</string>
+    <string name="dashboard_backup_reminder_body">Your data lives only on this device. Save an account bundle so you can restore it if this device is lost or reset. Attachments are not included.</string>
     <string name="dashboard_backup_reminder_action">Back up now</string>
     <string name="dashboard_backup_reminder_dismiss">Dismiss</string>
     <!-- ADR 0029 §6 (issue #1271): share-to-CRM -->

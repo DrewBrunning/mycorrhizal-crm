@@ -2907,6 +2907,7 @@
 
     <string name="settings_delete_local_data_title">Lokale Daten löschen?</string>
     <string name="settings_delete_local_data_body">Dies löscht dauerhaft alle auf diesem Gerät für „%1$s“ gespeicherten Daten. Es gibt weder eine Serverkopie noch ein Backup.</string>
+    <string name="settings_delete_local_data_body_archived">Dies löscht dauerhaft die archivierte Kopie von „%1$s“ auf diesem Gerät. Was Sie auf den Server übertragen haben, bleibt dort erhalten.</string>
     <string name="settings_delete_local_data_hint">%1$s zur Bestätigung eingeben</string>
     <string name="settings_delete_local_data_confirm">Lokale Daten löschen</string>
     <string name="settings_servers_switch_title">Ungesendete Aktivitäten</string>
@@ -2920,7 +2921,7 @@
 
     <!-- Issue #1265: attach-to-remote migration wizard (ADR 0028 Decision 3) -->
     <string name="attach_title">Daten auf einen Server verschieben</string>
-    <string name="attach_intro">Dies kopiert alles auf diesem Gerät auf einen Server Ihrer Wahl. Ihre Daten hier bleiben unverändert, bis der Umzug abgeschlossen ist, und werden danach zu einem schreibgeschützten Archiv.</string>
+    <string name="attach_intro">Dies kopiert Ihre Kontakte und alles, was zu ihnen erfasst ist, auf einen Server Ihrer Wahl. Dateianhänge werden nicht kopiert. Ihre Daten hier bleiben unverändert, bis der Umzug abgeschlossen ist, und werden danach zu einem schreibgeschützten Archiv.</string>
     <string name="attach_server_heading">Server</string>
     <string name="attach_server_new">Neuen Server hinzufügen</string>
     <string name="attach_identifier">Benutzername oder E-Mail</string>
@@ -2942,6 +2943,23 @@
         <item quantity="one">%1$d Feld kann nicht exakt übernommen werden.</item>
         <item quantity="other">%1$d Felder können nicht exakt übernommen werden.</item>
     </plurals>
+    <plurals name="left_behind_attachments">
+        <item quantity="one">%1$d Anhang</item>
+        <item quantity="other">%1$d Anhänge</item>
+    </plurals>
+    <plurals name="left_behind_photos">
+        <item quantity="one">%1$d Profilfoto</item>
+        <item quantity="other">%1$d Profilfotos</item>
+    </plurals>
+    <plurals name="left_behind_images">
+        <item quantity="one">%1$d Bild</item>
+        <item quantity="other">%1$d Bilder</item>
+    </plurals>
+    <string name="attach_left_behind">Nicht übertragen: %1$s</string>
+    <string name="attach_left_behind_done">Nicht übertragen: %1$s. Diese verbleiben nur auf diesem Gerät.</string>
+    <string name="attach_attachments_not_moved">Anhänge werden nicht übertragen. Von Ihnen hinzugefügte Anhänge verbleiben nur auf diesem Gerät.</string>
+    <string name="delete_left_behind">Nur auf diesem Gerät: %1$s. Beim Löschen gehen diese Daten endgültig verloren.</string>
+    <string name="delete_attachments_not_moved">Anhänge wurden nicht auf den Server übertragen. Falls Sie welche hinzugefügt haben, sind diese nur auf diesem Gerät vorhanden.</string>
     <string name="attach_prepare_failed">Der Umzug konnte nicht vorbereitet werden. Auf diesem Gerät wurde nichts geändert.</string>
     <string name="attach_retry">Erneut versuchen</string>
     <string name="attach_done_title">Daten verschoben</string>
@@ -2975,7 +2993,7 @@
     <string name="attach_archived_badge">Schreibgeschütztes Archiv</string>
     <string name="attach_archived_hint">Diese Kopie wurde auf einen Server verschoben. Sie können sie ansehen, aber nicht ändern.</string>
     <string name="attach_archived_delete">Archivierte lokale Daten löschen</string>
-    <string name="data_export_bundle">Konto-Bundle (vollständige Sicherung)</string>
+    <string name="data_export_bundle">Konto-Bundle (Sicherung ohne Anhänge)</string>
     <string name="data_restore_bundle">Aus Bundle wiederherstellen</string>
     <string name="data_bundle_exported">Konto-Bundle gespeichert</string>
     <string name="data_bundle_write_failed">Das Konto-Bundle konnte an diesem Ort nicht gespeichert werden</string>
@@ -3074,7 +3092,7 @@
     <string name="monica_import_error_failed">Der Import wurde nicht abgeschlossen. Es wurde nichts geändert.</string>
     <string name="monica_import_unreachable">Monica unter %1$s ist nicht erreichbar</string>
     <string name="dashboard_backup_reminder_title">Sichern Sie Ihre Daten</string>
-    <string name="dashboard_backup_reminder_body">Ihre Daten liegen nur auf diesem Gerät. Speichern Sie ein Konto-Bundle, um sie wiederherzustellen, falls das Gerät verloren geht oder zurückgesetzt wird.</string>
+    <string name="dashboard_backup_reminder_body">Ihre Daten liegen nur auf diesem Gerät. Speichern Sie ein Konto-Bundle, um sie wiederherzustellen, falls das Gerät verloren geht oder zurückgesetzt wird. Anhänge sind nicht enthalten.</string>
     <string name="dashboard_backup_reminder_action">Jetzt sichern</string>
     <string name="dashboard_backup_reminder_dismiss">Ausblenden</string>
     <!-- ADR 0029 §6 (issue #1271): share-to-CRM -->

@@ -125,7 +125,7 @@ class DataScreenTest {
         setScreen()
 
         composeTestRule.onNodeWithText(
-            "Account bundle (full backup)"
+            "Account bundle (backup without attachments)"
         ).performScrollTo().assertIsDisplayed()
     }
 

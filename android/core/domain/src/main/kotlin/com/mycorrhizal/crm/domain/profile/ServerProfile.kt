@@ -1,5 +1,7 @@
 package com.mycorrhizal.crm.domain.profile
 
+import com.mycorrhizal.crm.model.LeftBehind
+
 /**
  * ADR 0028 Decision 1: the app talks to exactly one *server profile* at a time.
  * A profile is either a [Remote] server (today's only shipping kind, identified
@@ -39,7 +41,13 @@ data class ServerProfile(
      * tagged with its owner even after a process restart, and dropped on an
      * explicit sign-out.
      */
-    val lastUserId: Int? = null
+    val lastUserId: Int? = null,
+    /**
+     * Issue #4339: what the move of this `Local` profile could not take along and
+     * therefore exists only here. Null when it was never moved, or was moved by an
+     * app version that did not record it.
+     */
+    val leftBehind: LeftBehind? = null
 ) {
     /** The remote origin, or null for a [ServerProfileKind.Local] profile. */
     val remoteUrl: String? get() = (kind as? ServerProfileKind.Remote)?.url

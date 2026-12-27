@@ -51,6 +51,7 @@ import com.mycorrhizal.crm.data.passkey.SecondFactorPrompt
 import com.mycorrhizal.crm.data.passkey.offersPasskey
 import com.mycorrhizal.crm.domain.profile.ServerProfile
 import com.mycorrhizal.crm.feature.imports.ImportReviewStep
+import com.mycorrhizal.crm.feature.imports.SourceImportLossReport
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.AccessibleIconButton
 import com.mycorrhizal.crm.ui.components.FocusRingPlacement
@@ -445,13 +446,24 @@ private fun ReviewStep(
             style = MaterialTheme.typography.bodyMedium,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
         )
-        val lossCount = attachPreview.preview.lossReport.size
-        if (lossCount > 0) {
-            Text(
-                text = pluralStringResource(R.plurals.attach_review_loss, lossCount, lossCount),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 16.dp).testTag("attach-loss")
+        LeftBehindLine(
+            text = leftBehindText(
+                attachPreview.leftBehind,
+                R.string.attach_left_behind,
+                R.string.attach_attachments_not_moved
+            ),
+            modifier = Modifier.padding(horizontal = 16.dp)
+        )
+        val issues = attachPreview.preview.lossReport
+        if (issues.isNotEmpty()) {
+            SourceImportLossReport(
+                issues = issues,
+                headerText = pluralStringResource(
+                    R.plurals.attach_review_loss,
+                    issues.size,
+                    issues.size
+                ),
+                tagPrefix = "attach"
             )
         }
         Box(Modifier.weight(1f)) {
@@ -467,9 +479,23 @@ private fun ReviewStep(
 }
 
 @Composable
+private fun LeftBehindLine(text: String?, modifier: Modifier = Modifier) {
+    if (text == null) return
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.error,
+        modifier = modifier.testTag("attach-left-behind")
+    )
+}
+
+@Composable
 private fun DoneStep(state: AttachUiState, onDone: () -> Unit) {
     val result = state.result
-    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(
+        modifier = Modifier.verticalScroll(rememberScrollState()).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
         Text(
             stringResource(R.string.attach_done_title),
             style = MaterialTheme.typography.titleLarge,
@@ -492,6 +518,15 @@ private fun DoneStep(state: AttachUiState, onDone: () -> Unit) {
             stringResource(R.string.attach_done_archive_note),
             style = MaterialTheme.typography.bodyMedium
         )
+        state.preview?.let {
+            LeftBehindLine(
+                leftBehindText(
+                    it.leftBehind,
+                    R.string.attach_left_behind_done,
+                    R.string.attach_attachments_not_moved
+                )
+            )
+        }
         Button(
             onClick = onDone,
             modifier = Modifier.fillMaxWidth().testTag("attach-done").buttonFocusRing()

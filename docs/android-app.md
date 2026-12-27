@@ -133,14 +133,17 @@ Constraints:
   app, or **Settings → Account → Servers → (local) → Delete local data**, permanently
   deletes it — hence the typed confirmation.
 - **Backup and attach are user-initiated.** "Export account bundle to file"
-  writes a full-fidelity JSON backup through the system file picker; a local
+  writes a JSON backup through the system file picker. File attachments are not
+  in it, and stay only on the device. A local
   profile can later be *attached* to a remote server by importing that bundle
   (one-time move, never a live two-way sync). See ADR 0028 Decisions 3 and 5.
 
 ### Moving a local profile to a server
 
 **Settings → Account → Servers**, on the active local profile, offers **Move this data to
-a server** (ADR 0028 Decision 3, one-time — never a live sync). The wizard:
+a server** (ADR 0028 Decision 3, one-time — never a live sync). File attachments
+are not moved. They stay only on the device, and deleting the archive removes them
+for good. The wizard:
 
 1. asks you to add or pick a *Remote* server and sign in to it (2FA supported) —
    without switching to it, so the local profile stays active and writable;
@@ -149,15 +152,17 @@ a server** (ADR 0028 Decision 3, one-time — never a live sync). The wizard:
 3. uploads it to the remote's `mycorrhizal` import source under an
    `Idempotency-Key`;
 4. shows the remote's preview with per-contact add / merge / skip — the same
-   review screen the VCF import uses — plus a count of anything the bundle can't
-   carry over exactly;
+   review screen the VCF import uses — plus how many attachments, profile photos
+   and images are not moved, and a list of anything that can't be carried over
+   exactly;
 5. on confirm, applies it (and drops the remote's finished import session, which
    would otherwise count against its per-user cap), then **switches to the remote
    profile**;
 6. marks the local profile a **read-only archive**: still browsable, every write
    is refused before it leaves the app (with a "read-only archive" message), and
-   a persistent **Delete archived local data** action stays on its row. Nothing
-   is deleted automatically.
+   a persistent **Delete archived local data** action stays on its row. Its
+   confirmation says what exists only on the device. Nothing is deleted
+   automatically.
 
 **Size limit.** The bundle is one JSON document held in memory, and the import
 accepts at most **64 MiB**. The export enforces the same limit: if the account
