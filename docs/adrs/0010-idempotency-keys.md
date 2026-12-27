@@ -10,6 +10,10 @@
   change to it as breaking.
 - **Mirror:** #466 (INT-03) is the same reasoning for *outbound* operations we retry against
   someone else.
+- **Amended:** 2026-12-27 by ADR 0052, for the Android offline write queue only: that client treats
+  `409 IDEMPOTENCY_RESULT_UNAVAILABLE` as unknown and asks the user, rather than as applied, because
+  an expired pending claim can also belong to a write that died before it committed. The server
+  behaviour is unchanged.
 
 ## Context
 

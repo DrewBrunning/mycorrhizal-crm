@@ -1,11 +1,16 @@
 # ADR 0052: Android optimistic display and an offline write queue
 
-- **Status:** proposed — design only; no code ships with this ADR.
+- **Status:** accepted for phase 1, as a design only; no code ships with this ADR. Phases 2 and 3
+  are directions, not accepted decisions: each needs its own approval, recorded here, before
+  implementation.
 - **Date:** 2026-12-27
 - **Related:** ADR 0008 (conditional writes), ADR 0009 (REST conflict policy), ADR 0010
   (idempotency keys), ADR 0014 (app lock), ADR 0019 (SMS capture and its outbox), ADR 0028
-  (server profiles), ADR 0048 (read-only offline caches). If accepted, this ADR amends ADR 0048's
-  "read-only" rule for creating notes and activities, and its fallback-only cache rule in phase 2.
+  (server profiles), ADR 0038 (error reason codes), ADR 0048 (read-only offline caches), ADR 0050
+  (what belongs in Settings).
+- **Amends:** ADR 0048's "read-only" rule, for creating notes and activities only; ADR 0010's advice
+  on `IDEMPOTENCY_RESULT_UNAVAILABLE`, for this queue. ADR 0048's rule that the cache is served only
+  after a failed load stays in force unless phase 2 is approved.
 
 ## Context
 
@@ -19,8 +24,8 @@ What exists today:
   (`ApiClient.createNote`, `createUnassignedNote`, and `createActivity` as called from
   `ActivityRepositoryImpl`). A failure returns to the form. If the server committed and the response
   was lost, pressing Save again creates a duplicate.
-- `pending_interactions` is the only write queue. It holds detected calls and texts, sends each as an
-  activity with a per-row key (`PendingInteractionRepositoryImpl`, `PendingInteractionFlusher`),
+- `pending_interactions` is the only write queue. It holds detected calls and texts, sends each as
+  an activity with a per-row key (`PendingInteractionRepositoryImpl`, `PendingInteractionFlusher`),
   evicts the oldest rows past a cap, drops a contact link that returns 404, and survives a session
   expiry tagged with its owner (`LocalDataCleaner.clearKeepingOutbox`).
 - The server stores idempotency keys for `IDEMPOTENCY_KEY_RETENTION_HOURS` (default 24, set by the
@@ -37,8 +42,8 @@ not be treated as doubtful however long it waited.
 
 ## Decision
 
-Build the queue in phases, each shippable alone. Phase 1 is the recommendation to implement; phases
-2 and 3 are directions that need a confirming pass before implementation.
+Build the queue in phases, each shippable alone. Phase 1 is accepted for implementation. Phases 2
+and 3 are directions that need separate approval first.
 
 ### Phase 1: queued creates for notes and activities
 
@@ -53,40 +58,74 @@ empty. Online, the row is gone before the user notices. There is no separate "on
 first attempt and every retry carry the same key and the same bytes, and process death cannot lose
 the write.
 
+**What the form does.** With no network, the form closes as soon as the row is committed and the
+item shows as Pending. With a network, the form waits up to 5 seconds for the attempt:
+
+- Sent, or stays pending: the form closes.
+- Refused: the form stays open with its text and the error, as today, and the row is removed.
+- No answer in 5 seconds: the form closes and the item shows as Pending. The attempt is not
+  cancelled; it belongs to the queue, not the screen. A refusal that arrives later makes the item
+  Failed.
+
+**Storage.** `pending_writes` and `recovery_entries` (below) live in their own SQLCipher database,
+not in `AppDatabase`. That database is a rebuildable cache and is treated as one: it has
+`fallbackToDestructiveMigration`, `RoomDatabaseRecovery` deletes it when it cannot be opened, and a
+session expiry clears every table and re-inserts the outbox from memory, so a crash in between loses
+the rows. None of that is acceptable for the only copy of typed text. The new database:
+
+- has hand-written migrations only and no destructive fallback;
+- is never deleted because it failed to open. The file is kept, the user is told, and creates behave
+  as they do today (online only, no queue) until it opens or the user chooses to delete it;
+- is left alone by a session expiry, and is wiped with the cache on every full wipe, including a
+  wipe that failed and is still owed;
+- uses the existing passphrase store and is excluded from backup, like the cache.
+
+ADR 0048 rejected a second *cache* database. This is not a cache.
+
 Each row holds:
 
 | Field | Purpose |
 |---|---|
 | `local_id` | Random UUID. The item's only identity until the server answers. |
 | `owner_key` | `<profileId>:<userId>`, set when the row is created. |
+| `server_url` | The server address the item was written for. |
+| `contact_name` | The contact's name as last known, for display when the contact cannot be loaded. |
 | `kind`, `path`, `body` | The request exactly as first serialized. |
 | `idempotency_key` | Random UUID, set once. |
 | `created_at`, `first_sent_at`, `attempts` | `first_sent_at` marks a request that may have reached the server. It is committed **before** transmission and cleared only as described below. |
-| `state`, `failure_reason` | `pending`, `sending`, `failed` or `needs_review`. |
+| `key_window` | The key retention the server advertised when the item was first sent. |
+| `state`, `failure_reason` | `pending`, `sending`, `failed` or `needs_review`. The reason is stored as a code (ADR 0038), not as text. |
 
 The body is stored serialized because the server fingerprints method, path and bytes; rebuilding it
 after an app update could turn a safe retry into `422 IDEMPOTENCY_KEY_REUSED`. The entry's date is
 the one chosen when it was written, not when it was sent.
 
+A row is claimed for sending, or opened for editing, with an atomic state change, so an item cannot
+be edited while it is being sent. A row found in `sending` with no live attempt (the process died)
+goes back to `pending` and keeps its `first_sent_at`.
+
 **Temporary IDs.** `local_id` is never sent as an entity ID and never stored in `cached_notes` or
 `cached_activities`, which are keyed by server IDs. Lists merge `pending_writes` for the current
-owner and contact into what they show. On success, one transaction deletes the pending row and
-mirrors the returned entity. A pending item cannot be linked to, shared, given photos, or opened as
-a server record, so nothing ever holds a reference that would need rewriting.
+owner and contact into what they show. On success, the returned entity is mirrored first and the
+pending row deleted second. The two are in different databases, so a crash in between leaves the
+row, and the retry replays the same entity. A pending item cannot be linked to, shared, given
+photos, or opened as a server record, so nothing ever holds a reference that would need rewriting.
 
 **Visible states.** A queued item appears in its list and contact timeline, marked:
 
 - **Pending** — "Waiting to send". The default after any failure that can be retried.
-- **Failed** — the server refused it; the reason is shown, with Edit and Discard.
+- **Failed** — the server refused it; the reason is shown, with Try again, Edit and Discard. Try
+  again sends the same body and key, for a cause that has since been fixed (a restored contact, for
+  example). It is not offered for `422 IDEMPOTENCY_KEY_REUSED`.
 - **Needs review** — the app cannot tell whether it was saved; the user is told so, with "Send
   again" (new key, may duplicate) and Discard, after checking the refreshed list.
 
 The state is text and icon, not colour alone, and is announced by TalkBack. A count of unsent items
-is visible from Settings, so an item on a contact nobody reopens is still found. A pending item that
-has never been sent (empty `first_sent_at`) may be edited in place. Once sent, it can only be retried or discarded, and
-editing a failed item creates a new body with a new key. Discard always asks first and moves the
-item to the recovery list below; discarding a
-sent item does not undo a write the server may already have made.
+is shown on the Data destination, so an item on a contact nobody reopens is still found. A pending
+item that has never been sent (empty `first_sent_at`) may be edited in place. Once sent, it can only
+be retried or discarded, and editing a failed item creates a new body with a new key. Discard always
+asks first and moves the item to the recovery list below; discarding a sent item does not undo a
+write the server may already have made.
 
 **Retry rules.** A WorkManager job with a network constraint drains the queue oldest first, under
 the same session-transition lock the interaction flusher uses. One parked item does not block the
@@ -94,19 +133,20 @@ rest.
 
 | Outcome | Result |
 |---|---|
-| 2xx, including a replay | Sent: remove the row, mirror the entity. |
+| 2xx whose body contains the created entity, including a replay | Sent: mirror the entity, remove the row. |
+| 2xx without it, or a redirect | Stays pending and counts as sent; retry later. A Wi-Fi sign-in page or a proxy may have answered. |
 | No network | Not attempted; stays pending and never sent. |
 | Nothing transmitted (DNS failure, connection refused, TLS failure, server unreachable) | Stays pending; does not count as sent. |
 | No response or timeout after transmission began, 5xx | Stays pending and counts as sent; retry with backoff, same key and body. |
 | `409 IDEMPOTENCY_IN_PROGRESS` | Stays pending and counts as sent; retry later. |
 | 429 | Stays pending; retry later. The refusal does not count as sent. |
 | 401 | Stays pending; the normal refresh or expiry flow runs. The refusal does not count as sent. |
-| `409 IDEMPOTENCY_RESULT_UNAVAILABLE` | Needs review. The server's claim may be for a write that committed or one that died first, so the app does not guess. |
-| Any other 4xx, including a 404 contact and `422 IDEMPOTENCY_KEY_REUSED` | Failed. |
+| `409 IDEMPOTENCY_RESULT_UNAVAILABLE` | Needs review. The server's claim may be for a write that committed or one that died first, so the app does not guess. ADR 0010 advises treating it as applied; for typed text that could be a silent loss. |
+| Any other 4xx without the API's error envelope | Stays pending and counts as sent; retry later. A proxy may have answered, not the server. |
+| Any other 4xx with the envelope, including a 404 contact and `422 IDEMPOTENCY_KEY_REUSED` | Failed. Except for the reused key, the refusal does not count as sent. |
 
 A 404 for the contact does **not** silently unlink a note or activity the user wrote for that
-person, unlike a detected call. On the first, foreground attempt a validation refusal returns to the
-form as today and removes the row.
+person, unlike a detected call.
 
 **What counts as sent.** `first_sent_at` is set when a request may have reached the server, so
 that an item the server has certainly never processed stays safe to send at any age.
@@ -115,8 +155,9 @@ that an item the server has certainly never processed stays safe to send at any 
   sent, which is the safe direction.
 - It is cleared afterwards only if this attempt certainly did not save anything **and** it was empty
   before the attempt. An earlier doubtful attempt is never erased by a later clean failure.
-- "Certainly did not save" means either nothing was transmitted or the server refused the request
-  with 401 or 429.
+- "Certainly did not save" means either nothing was transmitted or the server itself refused the
+  request: a 4xx with the API's error envelope, other than the two idempotency `409`s and
+  `422 IDEMPOTENCY_KEY_REUSED`.
 - "Nothing was transmitted" is read from an OkHttp `EventListener`: `requestHeadersStart` never
   fired during the whole call. The exception type is not enough, because OkHttp retries inside one
   call (other routes, a stale pooled connection), and the last error can be a connection failure
@@ -127,9 +168,14 @@ that an item the server has certainly never processed stays safe to send at any 
 - The server advertises its retention in `/health` (an additive field, for example
   `idempotency_retention_hours`; 0 means no purge). A server that does not advertise it gets no
   queueing: the app sends a key but fails back to the form as today.
+- The app saves the last advertised value with the server profile and refreshes it on every
+  successful `/health`. The capability store is in memory only, so without this an app restarted
+  offline could not queue anything. The saved value is cleared when the profile's address changes.
 - A row whose `first_sent_at` is empty may be sent at any age.
-- A row that has been sent is retried automatically only while `now - first_sent_at` is inside the
-  advertised window less a safety margin of one hour, or an eighth of the window if that is smaller.
+- The window for a row is the shorter of its `key_window` and the latest advertised value, so an
+  operator lowering the retention cannot cause a duplicate. "No purge" counts as the longest.
+- A row that has been sent is retried automatically only while `now - first_sent_at` is inside that
+  window less a safety margin of one hour, or an eighth of the window if that is smaller.
   Past that it becomes **Needs review**: resending stops, and the row is kept until the user
   decides. It is never discarded or invalidated for its age, because it may be the only copy of
   what they typed.
@@ -150,7 +196,10 @@ text. Rows are never expired by age.
 
 **Possible losses are recorded and recoverable.** Whenever something the user captured leaves a
 queue without the app knowing the server has it, a copy goes into a second table,
-`recovery_entries`, in the same transaction as the removal. Nothing else writes to it.
+`recovery_entries`. For `pending_writes` this is the same transaction as the removal. The
+interaction outbox stays in the cache database, so its copy is committed first and the row removed
+second; a unique source ID on the entry stops a crash in between from recording it twice. Nothing
+else writes to this table.
 
 | Event | Recorded |
 |---|---|
@@ -161,13 +210,15 @@ queue without the app knowing the server has it, a copy goes into a second table
 | Phase 3: "Discard mine" on a conflict | The user's version. |
 
 Each entry holds the owner, the reason, the time, the contact and its name as last known, the
-content, and whether it may already have reached the server. It is shown on a **Possible losses**
-screen, reachable from Settings and from the unsent count, with a count-only indicator when the app
-adds an entry without the user acting. From there the user can read it, copy the text, open the
-contact, **Save again** (the normal create form, prefilled, with a new key and a duplicate warning
-if it may have been sent), and remove one entry or all of them. Saving again does not remove the
-entry. Entries do not expire, and typed entries are never evicted; interaction entries are capped
-(proposed: 500), and the screen says how many older ones were dropped.
+content, and whether it may already have reached the server. One screen under **Data** lists the
+unsent items and, below them, **Possible losses**. It is opened from the unsent count, and a
+count-only indicator appears when the app adds an entry without the user acting. It is not in
+Settings, which holds configuration only (ADR 0050 §6), and it adds no top-level destination. From
+there the user can read it, copy the text, open the contact, **Save again** (the normal create form,
+prefilled, with a new key and a duplicate warning if it may have been sent), and remove one entry or
+all of them. Saving again does not remove the entry. Entries do not expire, and typed entries are
+never evicted; interaction entries are capped (proposed: 500), and the screen says how many older
+ones were dropped.
 
 The list has the same owner check, encryption and logging rules as the queue. It is a record for the
 user, not an application log: no content goes to logcat, crash reports or diagnostics.
@@ -194,8 +245,9 @@ and says they will be permanently deleted from this phone. It offers "Send now" 
 Cancel. The destructive button works only after the user ticks that they accept the loss. With
 nothing at risk, a plain confirmation is enough. The read cache is not counted: the server can
 rebuild it. Every user-initiated path that wipes this data uses the same confirmation, including
-signing out this device from the Sessions screen or the lock screen, switching profile and
-forgetting a server. It shows counts and no content.
+signing out this device from the Sessions screen or the lock screen, switching profile, forgetting a
+server, and choosing or adding another server on the login screen after a session expired. The
+counts include rows kept for the expired session's owner. It shows counts and no content.
 
 **Session, profile and sign-out.**
 
@@ -204,24 +256,30 @@ forgetting a server. It shows counts and no content.
 - **Session expiry** keeps unsent rows, as for the interaction outbox. They return when the same
   user signs in to the same profile; a different user's sign-in to that profile deletes them. This
   is accepted as the cost of expiry.
+- **A changed server address.** After an expiry the login screen can edit a profile's address in
+  place; the profile ID stays the same, and the user ID can match on an unrelated server, where the
+  queued contact ID may be someone else. An item whose `server_url` differs from the live address is
+  therefore not sent and not shown on any contact. The unsent screen names both addresses and asks
+  once for all such items: "Same server, new address" releases them and stores the new address.
+  Otherwise the user can copy the text or discard them.
 - **Sign out, profile switch, forgetting a server and account deletion** wipe them. Where the user
   initiates it, the confirmation above applies (ADR 0028's rule for the outbox, extended).
 - A response that arrives after the session changed is dropped, not mirrored
   (`CacheSessionGuard`).
-- The Room migration is hand-written and tested; unsent rows must survive an app upgrade, and
-  destructive fallback must never reach this table.
+- Unsent rows must survive an app upgrade, which is why they have their own database (see Storage).
 
 **Sensitivity and storage.** Note and activity text has no tier, so it is treated as private: it
-lives only in the SQLCipher database, never in WorkManager input data, logs, crash breadcrumbs,
-analytics or notification text. Any notification about unsent items gives a count only. The app lock
-(ADR 0014) still gates viewing; the background job may send while the app is locked, as the
-interaction sync does now. A queued create for a contact does not change that contact's own tier or
-what leaves the instance, because the server applies its rules when it receives the write.
+lives only in the SQLCipher database described under Storage, never in WorkManager input data, logs,
+crash breadcrumbs, analytics or notification text. Any notification about unsent items gives a count
+only. The app lock (ADR 0014) still gates viewing; the background job may send while the app is
+locked, as the interaction sync does now. A queued create for a contact does not change that
+contact's own tier or what leaves the instance, because the server applies its rules when it
+receives the write.
 
 The implementation updates `docs/security/data-retention-lifecycle.md` for both new on-device
 copies.
 
-### Phase 2: cache-first display
+### Phase 2: cache-first display (direction, not accepted)
 
 For surfaces whose mirror is complete (contacts, circles, and the ADR 0048 lists), show cached rows
 immediately with a "Refreshing" indicator, then replace them with the live result. On a
@@ -232,7 +290,7 @@ This trades ADR 0048's guarantee that a deleted or revoked record is never shown
 says so for a brief flash of it before the answer arrives. It is separate from phase 1 so it can be
 judged separately, and it does not gate the queue.
 
-### Phase 3: queued updates and deletes
+### Phase 3: queued updates and deletes (direction, not accepted)
 
 Deferred until phase 1 has been used. The shape, to be confirmed then:
 
@@ -263,15 +321,22 @@ Deferred until phase 1 has been used. The shape, to be confirmed then:
   encrypted and hidden, until another user signs in or the app's data is cleared. The interaction
   outbox already behaves this way.
 - The existing interaction outbox has the same retention exposure: an ambiguous send retried more
-  than 24 hours later can create a second activity. This ADR does not change it. Its follow-up fix
-  should use the same never-sent rule: an interaction that was never transmitted syncs at any age,
-  and only one that may have reached the server is held back after the window.
+  than 24 hours later can create a second activity. It also has the changed-address exposure,
+  through its matched contact ID. This ADR changes only one thing about that outbox: what it evicts
+  or removes is recorded in Possible losses. The rest is follow-up work, which should use the same
+  never-sent rule: an interaction that was never transmitted syncs at any age, and only one that may
+  have reached the server is held back after the window.
+- The app opens and migrates a second encrypted database, and every full wipe must cover both.
+- Moving a server to a new address needs one confirmation if items were unsent at the time.
 - Dashboard, search and other server-computed views do not include unsent items.
 
 ## Rejected options
 
 - **Extend `pending_interactions` to hold notes and activities.** Its eviction of the oldest rows,
   its unlinking on 404 and its call-shaped columns are all wrong for text the user typed.
+- **Keep the unsent rows in the cache database.** Saves a file and allows one transaction with the
+  mirror, but every reset, recovery and expiry path of a rebuildable cache would then need an
+  exception for them, and one missed path loses typed text.
 - **Queue only after a network failure.** The first attempt then has to be keyed and persisted
   anyway to make the retry safe, and process death in between loses the write.
 - **Write the pending item into the cache tables with a negative ID.** Every reader of those tables
@@ -288,7 +353,8 @@ Deferred until phase 1 has been used. The shape, to be confirmed then:
   section: a false match loses a record.
 - **A content-free loss log.** It says that something was lost but not what, so the user cannot
   check for it or restore it.
-- **Keep the recovery list across sign-out.** It would leave one user's text on a handed-over device.
+- **Keep the recovery list across sign-out.** It would leave one user's text on a handed-over
+  device.
 - **Keep each user's cache per server across another user's sign-in.** The device would hold several
   people's data, separated only by the app's own owner checks: they share one database key, and
   Android biometrics identify the phone's enrolled fingers, not which person. Data would also stay
@@ -313,9 +379,15 @@ leaving `first_sent_at` empty; a failure after `requestHeadersStart`, including 
 OkHttp's own retry ending in a connection error, leaving it set; a clean failure not clearing an
 earlier doubtful attempt; process death mid-call leaving it set; a never-sent row sent after the
 window; both sides of the retention window with an injected clock; a matching server entry not
-removing a Needs review row; every recording event writing its recovery entry atomically with the
-removal; Save again; removing one and all entries; owner isolation and wipes of the recovery list;
-the confirmation on each wiping entry point, with and without data at risk, including that the
-destructive button is disabled until the loss is accepted; owner isolation across
-expiry, a different user and a profile switch; wipe on sign-out; no queued text in logs or worker
-data; the Room migration; and the three visible states in all locales with TalkBack labels.
+removing a Needs review row; a 2xx without the entity, a redirect and a 4xx without the envelope not
+removing or failing the row; Try again; the form's three results around the 5-second limit; a row
+left in `sending`; queueing after an offline restart, and a retention lowered after the first send;
+an item written for another server address not being sent until confirmed; a crash between mirroring
+and deleting; the queue database surviving a session expiry, a cache rebuild and a failed open;
+every recording event writing its recovery entry with the
+removal (before it, and only once, for the interaction outbox); Save again; removing
+one and all entries; owner isolation and wipes of the recovery list; the confirmation on each wiping
+entry point, including the login screen after an expiry, with and without data at risk, including
+that the destructive button is disabled until the loss is accepted; owner isolation across expiry, a
+different user and a profile switch; wipe on sign-out; no queued text in logs or worker data; the
+migrations of the queue database; and the three visible states in all locales with TalkBack labels.
