@@ -1,20 +1,26 @@
 package com.mycorrhizal.crm
 
+import android.util.Log
 import com.mycorrhizal.crm.data.session.DefaultSessionManager
 import com.mycorrhizal.crm.data.session.OIDC_PENDING_REQUEST_TTL_MILLIS
 import com.mycorrhizal.crm.data.session.OidcPendingRequest
 import com.mycorrhizal.crm.data.session.OidcPendingRequestStore
 import com.mycorrhizal.crm.data.session.ProfilesSnapshot
+import com.mycorrhizal.crm.data.session.SessionDataCleaner
 import com.mycorrhizal.crm.data.session.SessionPrefsStorage
 import com.mycorrhizal.crm.data.session.TokenStorage
 import com.mycorrhizal.crm.domain.repository.AuthRepository
 import com.mycorrhizal.crm.domain.repository.DeviceGrantRepository
+import com.mycorrhizal.crm.domain.repository.SessionState
 import com.mycorrhizal.crm.model.network.UserProfile
 import com.mycorrhizal.crm.network.ApiError
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.coVerifyOrder
+import io.mockk.every
 import io.mockk.mockk
+import io.mockk.mockkStatic
+import io.mockk.unmockkStatic
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -350,4 +356,133 @@ class OidcLoginCoordinatorTest {
 
     private fun success(state: String): OidcReturn.Success =
         OidcReturn.Success(state = state, code = "code-1", language = null, dateFormat = null)
+
+    // Issue #4172: the profile is applied only to the session this return established.
+    @Test
+    fun `a profile answer for a session replaced meanwhile is not applied`() = runTest {
+        val h = Harness()
+        h.withServer()
+        seedPending(h)
+        coEvery { h.auth.completeOidcNativeLogin(any(), any()) } returns Result.success("jwt-one")
+        coEvery { h.auth.fetchCurrentUser() } coAnswers {
+            h.session.setSession(
+                "https://crm.example.com",
+                "jwt-two",
+                SessionState(userId = 2, username = "bob")
+            )
+            Result.success(UserProfile(id = 1, username = "alice"))
+        }
+
+        h.coordinator().onCallback(success(state = "state-a"))
+
+        val state = h.session.observeSession().first()
+        assertEquals(2, state.userId)
+        assertEquals("bob", state.username)
+    }
+
+    // Issue #4173: a callback must never replace a session that is already live.
+    @Test
+    fun `a callback while a session is live is ignored without exchanging the code`() = runTest {
+        val h = Harness()
+        h.withServer()
+        seedPending(h)
+        h.session.setSession(
+            "https://crm.example.com",
+            "jwt-password",
+            SessionState(userId = 2, username = "bob")
+        )
+
+        val outcome = h.coordinator().onCallback(success(state = "state-a"))
+
+        assertEquals(OidcCallbackOutcome.Ignored, outcome)
+        assertNull("the pending request is consumed", h.pending.request)
+        coVerify(exactly = 0) { h.auth.completeOidcNativeLogin(any(), any()) }
+        assertEquals("jwt-password", h.session.bearerToken())
+    }
+
+    @Test
+    fun `a login that completes during the exchange is kept`() = runTest {
+        val h = Harness()
+        h.withServer()
+        seedPending(h)
+        coEvery { h.auth.completeOidcNativeLogin(any(), any()) } coAnswers {
+            h.session.setSession(
+                "https://crm.example.com",
+                "jwt-password",
+                SessionState(userId = 2, username = "bob")
+            )
+            Result.success("jwt-oidc")
+        }
+        coEvery { h.auth.fetchCurrentUser() } returns Result.success(UserProfile(id = 1))
+
+        val outcome = h.coordinator().onCallback(success(state = "state-a"))
+
+        assertEquals(OidcCallbackOutcome.Ignored, outcome)
+        assertEquals("jwt-password", h.session.bearerToken())
+    }
+
+    @Test
+    fun `a sign-in and sign-out during the exchange also drops the callback`() = runTest {
+        val h = Harness()
+        h.withServer()
+        seedPending(h)
+        coEvery { h.auth.completeOidcNativeLogin(any(), any()) } coAnswers {
+            h.session.setSession("https://crm.example.com", "jwt-password", SessionState())
+            h.session.clearSession()
+            Result.success("jwt-oidc")
+        }
+        coEvery { h.auth.fetchCurrentUser() } returns Result.success(UserProfile(id = 1))
+
+        val outcome = h.coordinator().onCallback(success(state = "state-a"))
+
+        assertEquals(OidcCallbackOutcome.Ignored, outcome)
+        assertNull(h.session.bearerToken())
+    }
+
+    @Test
+    fun `a profile switch during the exchange drops the callback`() = runTest {
+        val h = Harness()
+        h.withServer()
+        seedPending(h)
+        coEvery { h.auth.completeOidcNativeLogin(any(), any()) } coAnswers {
+            val other = h.session.addRemoteProfile("Other", "https://other.example.com")
+            h.session.switchProfile(other.id)
+            Result.success("jwt-oidc")
+        }
+        coEvery { h.auth.fetchCurrentUser() } returns Result.success(UserProfile(id = 1))
+
+        val outcome = h.coordinator().onCallback(success(state = "state-a"))
+
+        assertEquals(OidcCallbackOutcome.Ignored, outcome)
+        assertNull(h.session.bearerToken())
+    }
+
+    // Issue #4177: nobody is signed in on top of data that should be gone.
+    @Test
+    fun `a callback fails while the previous account's cache cannot be wiped`() = runTest {
+        mockkStatic(Log::class)
+        every { Log.w(any(), any<String>(), any()) } returns 0
+        val auth = mockk<AuthRepository>()
+        val session = DefaultSessionManager(
+            FakeTokenStorage(),
+            FakePrefsStorage(),
+            localDataCleaner = object : SessionDataCleaner {
+                override suspend fun clear(): Unit = throw IllegalStateException("disk")
+                override suspend fun clearKeepingOutbox(): Unit = throw IllegalStateException()
+            }
+        )
+        val pending = FakePendingStore()
+        session.init()
+        session.setSession("https://crm.example.com", "jwt-old", SessionState(userId = 1))
+        session.clearSession()
+        pending.request = OidcPendingRequest("state-a", "verifier-a", System.currentTimeMillis())
+        coEvery { auth.completeOidcNativeLogin(any(), any()) } returns Result.success("jwt-1")
+        val coordinator = OidcLoginCoordinator(session, auth, pending, {}, mockk(relaxed = true))
+
+        val outcome = coordinator.onCallback(success(state = "state-a"))
+
+        assertEquals(OidcCallbackOutcome.Failed, outcome)
+        assertNull(session.bearerToken())
+        unmockkStatic(Log::class)
+    }
 }

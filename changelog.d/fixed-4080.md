@@ -1,0 +1,1 @@
+- **Reminder emails no longer send an empty digest** ([#4080](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4080)): a day with only reminders not set to send email, and no birthday today, no longer sends a blank email.

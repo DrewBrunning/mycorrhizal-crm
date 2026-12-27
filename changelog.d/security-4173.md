@@ -1,0 +1,1 @@
+- **Signing in over another account ends it first** ([#4173](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4173)): the Android app signs out the old account and removes its saved data, and ignores a late single sign-on reply.

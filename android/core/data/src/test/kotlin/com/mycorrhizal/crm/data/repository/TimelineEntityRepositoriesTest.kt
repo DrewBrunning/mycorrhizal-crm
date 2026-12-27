@@ -5,6 +5,7 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.mycorrhizal.crm.data.local.AppDatabase
 import com.mycorrhizal.crm.data.local.CacheScopes
+import com.mycorrhizal.crm.data.local.CacheSessionGuard
 import com.mycorrhizal.crm.data.local.CacheSurfaces
 import com.mycorrhizal.crm.data.local.CachedLifeEvent
 import com.mycorrhizal.crm.model.network.ConversationAgenda
@@ -74,7 +75,11 @@ class TimelineEntityRepositoriesTest {
 
     @Test
     fun `lifeEvents listForContact resyncs the cache and drops deleted rows`() = runTest {
-        val repository = LifeEventRepositoryImpl(apiClient, db.cachedLifeEventDao())
+        val repository = LifeEventRepositoryImpl(
+            apiClient,
+            db.cachedLifeEventDao(),
+            CacheSessionGuard()
+        )
         db.cachedLifeEventDao().upsertAll(
             listOf(CachedLifeEvent(id = "stale", entityId = "c1"))
         )
@@ -97,7 +102,11 @@ class TimelineEntityRepositoriesTest {
 
     @Test
     fun `lifeEvents listForContact failure propagates without touching the cache`() = runTest {
-        val repository = LifeEventRepositoryImpl(apiClient, db.cachedLifeEventDao())
+        val repository = LifeEventRepositoryImpl(
+            apiClient,
+            db.cachedLifeEventDao(),
+            CacheSessionGuard()
+        )
         coEvery {
             apiClient.listLifeEvents(
                 entityId = "c1"
@@ -112,7 +121,11 @@ class TimelineEntityRepositoriesTest {
 
     @Test
     fun `lifeEvents create mirrors into the cache`() = runTest {
-        val repository = LifeEventRepositoryImpl(apiClient, db.cachedLifeEventDao())
+        val repository = LifeEventRepositoryImpl(
+            apiClient,
+            db.cachedLifeEventDao(),
+            CacheSessionGuard()
+        )
         val input = LifeEventInput(entityId = "c1", type = "graduation")
         coEvery { apiClient.createLifeEvent(input) } returns Result.success(
             LifeEvent(id = "le1", entityId = "c1", type = "graduation")
@@ -126,7 +139,11 @@ class TimelineEntityRepositoriesTest {
 
     @Test
     fun `lifeEvents update mirrors into the cache`() = runTest {
-        val repository = LifeEventRepositoryImpl(apiClient, db.cachedLifeEventDao())
+        val repository = LifeEventRepositoryImpl(
+            apiClient,
+            db.cachedLifeEventDao(),
+            CacheSessionGuard()
+        )
         val input = LifeEventInput(
             entityId = "c1",
             type = "graduation",
@@ -152,7 +169,11 @@ class TimelineEntityRepositoriesTest {
 
     @Test
     fun `lifeEvents delete removes the cached row`() = runTest {
-        val repository = LifeEventRepositoryImpl(apiClient, db.cachedLifeEventDao())
+        val repository = LifeEventRepositoryImpl(
+            apiClient,
+            db.cachedLifeEventDao(),
+            CacheSessionGuard()
+        )
         db.cachedLifeEventDao().upsert(CachedLifeEvent(id = "le1", entityId = "c1"))
         coEvery { apiClient.deleteLifeEvent("le1") } returns Result.success(Unit)
 
@@ -164,7 +185,11 @@ class TimelineEntityRepositoriesTest {
 
     @Test
     fun `lifeEvents delete failure leaves the cache untouched`() = runTest {
-        val repository = LifeEventRepositoryImpl(apiClient, db.cachedLifeEventDao())
+        val repository = LifeEventRepositoryImpl(
+            apiClient,
+            db.cachedLifeEventDao(),
+            CacheSessionGuard()
+        )
         db.cachedLifeEventDao().upsert(CachedLifeEvent(id = "le1", entityId = "c1"))
         coEvery {
             apiClient.deleteLifeEvent(
@@ -182,7 +207,12 @@ class TimelineEntityRepositoriesTest {
 
     @Test
     fun `gifts listForContact resyncs the cache and drops deleted rows`() = runTest {
-        val repository = GiftRepositoryImpl(apiClient, db.cachedGiftDao(), fixedClock)
+        val repository = GiftRepositoryImpl(
+            apiClient,
+            db.cachedGiftDao(),
+            fixedClock,
+            CacheSessionGuard()
+        )
         coEvery {
             apiClient.listGifts(
                 entityId = "c1",
@@ -206,7 +236,12 @@ class TimelineEntityRepositoriesTest {
 
     @Test
     fun `gifts create update delete round-trip through the cache`() = runTest {
-        val repository = GiftRepositoryImpl(apiClient, db.cachedGiftDao(), fixedClock)
+        val repository = GiftRepositoryImpl(
+            apiClient,
+            db.cachedGiftDao(),
+            fixedClock,
+            CacheSessionGuard()
+        )
         val createInput = GiftInput(entityId = "c1", occasion = "birthday")
         coEvery { apiClient.createGift(createInput) } returns Result.success(
             Gift(id = "g1", entityId = "c1", occasion = "birthday")
@@ -229,7 +264,12 @@ class TimelineEntityRepositoriesTest {
 
     @Test
     fun `gifts cache every server field`() = runTest {
-        val repository = GiftRepositoryImpl(apiClient, db.cachedGiftDao(), fixedClock)
+        val repository = GiftRepositoryImpl(
+            apiClient,
+            db.cachedGiftDao(),
+            fixedClock,
+            CacheSessionGuard()
+        )
         coEvery {
             apiClient.listGifts(
                 entityId = "c1",
@@ -276,7 +316,12 @@ class TimelineEntityRepositoriesTest {
 
     @Test
     fun `gifts connectivity failure serves the full cached rows flagged`() = runTest {
-        val repository = GiftRepositoryImpl(apiClient, db.cachedGiftDao(), fixedClock)
+        val repository = GiftRepositoryImpl(
+            apiClient,
+            db.cachedGiftDao(),
+            fixedClock,
+            CacheSessionGuard()
+        )
         coEvery {
             apiClient.listGifts(
                 entityId = "c1",
@@ -335,7 +380,12 @@ class TimelineEntityRepositoriesTest {
 
     @Test
     fun `gifts 404 never serves cached rows`() = runTest {
-        val repository = GiftRepositoryImpl(apiClient, db.cachedGiftDao(), fixedClock)
+        val repository = GiftRepositoryImpl(
+            apiClient,
+            db.cachedGiftDao(),
+            fixedClock,
+            CacheSessionGuard()
+        )
         db.cachedGiftDao().upsert(
             com.mycorrhizal.crm.data.local.CachedGift(
                 id = "g1",
@@ -361,7 +411,12 @@ class TimelineEntityRepositoriesTest {
 
     @Test
     fun `gifts empty cache plus failure is the normal error`() = runTest {
-        val repository = GiftRepositoryImpl(apiClient, db.cachedGiftDao(), fixedClock)
+        val repository = GiftRepositoryImpl(
+            apiClient,
+            db.cachedGiftDao(),
+            fixedClock,
+            CacheSessionGuard()
+        )
         coEvery {
             apiClient.listGifts(
                 entityId = "c1",
@@ -377,7 +432,12 @@ class TimelineEntityRepositoriesTest {
 
     @Test
     fun `gifts retry success replaces the cache and clears cached flag`() = runTest {
-        val repository = GiftRepositoryImpl(apiClient, db.cachedGiftDao(), fixedClock)
+        val repository = GiftRepositoryImpl(
+            apiClient,
+            db.cachedGiftDao(),
+            fixedClock,
+            CacheSessionGuard()
+        )
         coEvery {
             apiClient.listGifts(
                 entityId = "c1",
@@ -416,7 +476,12 @@ class TimelineEntityRepositoriesTest {
 
     @Test
     fun `gifts empty successful refresh clears the cached list`() = runTest {
-        val repository = GiftRepositoryImpl(apiClient, db.cachedGiftDao(), fixedClock)
+        val repository = GiftRepositoryImpl(
+            apiClient,
+            db.cachedGiftDao(),
+            fixedClock,
+            CacheSessionGuard()
+        )
         coEvery {
             apiClient.listGifts(
                 entityId = "c1",
@@ -457,7 +522,11 @@ class TimelineEntityRepositoriesTest {
 
     @Test
     fun `preferences listForContact resyncs the cache and drops deleted rows`() = runTest {
-        val repository = PreferenceRepositoryImpl(apiClient, db.cachedPreferenceDao())
+        val repository = PreferenceRepositoryImpl(
+            apiClient,
+            db.cachedPreferenceDao(),
+            CacheSessionGuard()
+        )
         coEvery { apiClient.listPreferences(entityId = "c1") } returns Result.success(
             PreferencesPage(
                 preferences = listOf(
@@ -475,7 +544,11 @@ class TimelineEntityRepositoriesTest {
 
     @Test
     fun `preferences create update delete round-trip through the cache`() = runTest {
-        val repository = PreferenceRepositoryImpl(apiClient, db.cachedPreferenceDao())
+        val repository = PreferenceRepositoryImpl(
+            apiClient,
+            db.cachedPreferenceDao(),
+            CacheSessionGuard()
+        )
         val createInput = PreferenceInput(entityId = "c1", category = "food", value = "Italian")
         coEvery { apiClient.createPreference(createInput) } returns Result.success(
             Preference(id = "p1", entityId = "c1", category = "food", value = "Italian")
@@ -501,7 +574,8 @@ class TimelineEntityRepositoriesTest {
     fun `conversationAgenda listForContact resyncs the cache and drops deleted rows`() = runTest {
         val repository = ConversationAgendaRepositoryImpl(
             apiClient,
-            db.cachedConversationAgendaDao()
+            db.cachedConversationAgendaDao(),
+            CacheSessionGuard()
         )
         coEvery { apiClient.listConversationAgenda(entityId = "c1") } returns Result.success(
             ConversationAgendaPage(
@@ -530,7 +604,8 @@ class TimelineEntityRepositoriesTest {
     fun `conversationAgenda create update delete round-trip through the cache`() = runTest {
         val repository = ConversationAgendaRepositoryImpl(
             apiClient,
-            db.cachedConversationAgendaDao()
+            db.cachedConversationAgendaDao(),
+            CacheSessionGuard()
         )
         val createInput = ConversationAgendaInput(entityId = "c1", content = "Ask about trip")
         coEvery { apiClient.createConversationAgenda(createInput) } returns Result.success(
@@ -561,7 +636,8 @@ class TimelineEntityRepositoriesTest {
     fun `conversationAgenda discuss mirrors the linked activity into the cache`() = runTest {
         val repository = ConversationAgendaRepositoryImpl(
             apiClient,
-            db.cachedConversationAgendaDao()
+            db.cachedConversationAgendaDao(),
+            CacheSessionGuard()
         )
         coEvery { apiClient.discussConversationAgenda("a1", 42) } returns Result.success(
             ConversationAgenda(
@@ -585,7 +661,8 @@ class TimelineEntityRepositoriesTest {
     fun `conversationAgenda discuss failure propagates`() = runTest {
         val repository = ConversationAgendaRepositoryImpl(
             apiClient,
-            db.cachedConversationAgendaDao()
+            db.cachedConversationAgendaDao(),
+            CacheSessionGuard()
         )
         coEvery {
             apiClient.discussConversationAgenda(
@@ -603,7 +680,11 @@ class TimelineEntityRepositoriesTest {
     // Issue #1665 / ADR 0008: life-event update/delete forward the revision as If-Match.
     @Test
     fun `lifeEvents update and delete forward the revision`() = runTest {
-        val repository = LifeEventRepositoryImpl(apiClient, db.cachedLifeEventDao())
+        val repository = LifeEventRepositoryImpl(
+            apiClient,
+            db.cachedLifeEventDao(),
+            CacheSessionGuard()
+        )
         val input = LifeEventInput(entityId = "c1", type = "wedding")
         coEvery { apiClient.updateLifeEvent("le1", any(), 5) } returns
             Result.success(LifeEvent(id = "le1", entityId = "c1", type = "wedding"))
@@ -619,7 +700,7 @@ class TimelineEntityRepositoriesTest {
     // -- #3361 review: gift paging, per-contact freshness and order --
 
     private fun giftRepository(clock: Clock = fixedClock) =
-        GiftRepositoryImpl(apiClient, db.cachedGiftDao(), clock)
+        GiftRepositoryImpl(apiClient, db.cachedGiftDao(), clock, CacheSessionGuard())
 
     private fun giftPage(entityId: String, cursor: String?, next: String?, vararg gifts: Gift) {
         coEvery { apiClient.listGifts(entityId = entityId, cursor = cursor, limit = any()) } returns

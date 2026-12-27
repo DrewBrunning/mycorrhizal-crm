@@ -834,7 +834,7 @@ func (m *ImportSessionManager) ConfirmVCF(ctx context.Context, db *gorm.DB, user
 					log.Warn().Err(err).Uint("contact_id", existing.ID).Msg("Failed to create merge note")
 				}
 
-				MergeImportedContact(&existing, incoming)
+				notCarried := MergeImportedContact(&existing, incoming)
 
 				// Issue #514: promote the incoming row's X-* passthrough
 				// properties into FieldValues on the matched existing contact.
@@ -854,6 +854,7 @@ func (m *ImportSessionManager) ConfirmVCF(ctx context.Context, db *gorm.DB, user
 						reportRowFailure(log, &result, preview, "apply fixed circles/tags", err)
 					}
 					result.Updated++
+					reportNotCarriedWarnings(&result, preview, notCarried)
 					reportImportWarnings(&result, preview, editMap)
 					// Queue photo processing only if contact doesn't already have a photo
 					if existing.Photo == "" && (len(vcfData.PhotoData) > 0 || vcfData.PhotoURL != "") {

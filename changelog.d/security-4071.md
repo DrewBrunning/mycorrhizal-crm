@@ -1,0 +1,1 @@
+- **Two simultaneous first registrations can no longer both become administrator** ([#4071](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4071)): the first-user check and account creation now run as one database transaction, so exactly one initial account receives administrator access.

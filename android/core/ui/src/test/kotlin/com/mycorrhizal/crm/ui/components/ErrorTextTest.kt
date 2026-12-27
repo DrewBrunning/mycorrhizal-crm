@@ -682,6 +682,23 @@ class ErrorTextTest {
     }
 
     @Test
+    fun `field reasons win over the generic validation request failed reason`() {
+        val error = ApiError.Client(
+            400,
+            "Request validation failed",
+            reason = ErrorReason(ErrorReasonCode.VALIDATION_REQUEST_FAILED, emptyMap()),
+            fieldReasons = mapOf(
+                "Name" to ErrorReason(
+                    ErrorReasonCode.VALIDATION_REQUIRED,
+                    mapOf("field" to "Name")
+                )
+            ),
+            details = mapOf("Name" to "Name is required")
+        )
+        assertEquals("Name is required", render(error))
+    }
+
+    @Test
     fun `one unknown validation field reason falls back to the details map`() {
         val error = ApiError.Client(
             400,

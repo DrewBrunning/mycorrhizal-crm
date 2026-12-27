@@ -1,0 +1,1 @@
+- **Image uploads now honour the sensitivity field and never loosen an image's privacy level when deduplicating** ([#4085](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4085)): private and secret images are kept out of the outward contact avatar.

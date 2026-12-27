@@ -1,6 +1,7 @@
 package controllers
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"net/http"
@@ -105,6 +106,21 @@ func contactOwnerRef(contact *models.Contact) services.OwnerRef {
 	return services.OwnerRef{ID: contact.ID, UID: contact.VCardUID}
 }
 
+// clearMainImageIfRaised clears the contact's main-image pointer and derived
+// avatar when the image is the main image and its sensitivity is no longer
+// normal (issue #4085), mirroring PatchContactImage's guard so the avatar
+// never leaves the instance through CardDAV, vCard or shares.
+func clearMainImageIfRaised(ctx context.Context, db *gorm.DB, userID uint, contact *models.Contact, img *models.ContactImage, photoDir string) error {
+	if img == nil || img.Sensitivity == models.ImageSensitivityNormal {
+		return nil
+	}
+	if contact.MainImageID == nil || *contact.MainImageID != img.ID {
+		return nil
+	}
+	_, err := services.ClearContactMainImage(ctx, db, userID, contact, photoDir)
+	return err
+}
+
 var contactGallery = gallerySpec[models.ContactImage, *models.ContactImage, models.Contact, ContactImageDTO]{
 	service:  contactImageService,
 	load:     loadOwnedContact,
@@ -118,6 +134,10 @@ var contactGallery = gallerySpec[models.ContactImage, *models.ContactImage, mode
 		return services.DeleteContactImageAndClearMain(c.Request.Context(), db, svc, userID, contact, id, currentConfig(c).ProfilePhotoDir)
 	},
 	abort: abortContactImageError,
+	afterUpload: func(c *gin.Context, _ *services.ImageService[models.ContactImage, *models.ContactImage], userID uint, contact *models.Contact, img *models.ContactImage) error {
+		db := c.MustGet("db").(*gorm.DB)
+		return clearMainImageIfRaised(c.Request.Context(), db, userID, contact, img, currentConfig(c).ProfilePhotoDir)
+	},
 }
 
 // UploadContactImage stores one image against a contact.
@@ -297,7 +317,7 @@ func AdoptContactImage(c *gin.Context) {
 		return
 	}
 	svc := contactImageService(c)
-	img, duplicated, err := services.AdoptImageIntoContact(c.Request.Context(), svc, userID, contact, input.SourceKind, input.SourceID, input.ImageID)
+	img, duplicated, err := services.AdoptImageIntoContact(c.Request.Context(), svc, userID, contact, input.SourceKind, input.SourceID, input.ImageID, currentConfig(c).ProfilePhotoDir)
 	if err != nil {
 		apperrors.AbortWithError(c, apperrors.GetAppError(err))
 		return

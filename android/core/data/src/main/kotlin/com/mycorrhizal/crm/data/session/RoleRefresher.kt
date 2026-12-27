@@ -14,7 +14,7 @@ import kotlinx.coroutines.launch
  * Issue #1826: Android fetches `/users/me` once per active profile per process,
  * so a server-side demotion left the admin UI on screen until a cold start.
  * Every authenticated 403 (signalled by [ForbiddenNotifier]) re-reads the
- * profile, applies a changed `isAdmin` through [SessionManager.setProfile], and
+ * profile, applies a changed `isAdmin` through [SessionManager.setProfileIfCurrent], and
  * — when the user lost admin — emits on [demotions] so the app can leave an
  * admin-only screen. The 401 path ([SessionExpiryWiring]) is untouched.
  *
@@ -68,14 +68,17 @@ class RoleRefresher(
 
     private suspend fun refresh() {
         try {
+            val generation = sessionManager.sessionGeneration()
             val before = sessionManager.observeSession().first()
             if (!before.isLoggedIn) return
-            val profileId = sessionManager.activeProfileId()
             val isAdmin = fetchIsAdmin() ?: return
-            // The user may have switched profile or logged out while we fetched.
-            if (sessionManager.activeProfileId() != profileId) return
             if (isAdmin == before.isAdmin) return
-            sessionManager.setProfile(ProfileUpdate(isAdmin = isAdmin))
+            // Refused when the user switched profile or signed out while we fetched.
+            val applied = sessionManager.setProfileIfCurrent(
+                ProfileUpdate(isAdmin = isAdmin),
+                generation
+            )
+            if (!applied) return
             if (before.isAdmin && !isAdmin) _demotions.tryEmit(Unit)
         } catch (e: CancellationException) {
             throw e

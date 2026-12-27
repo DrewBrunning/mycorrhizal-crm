@@ -1,0 +1,1 @@
+- **Cross-origin API clients can send all supported headers** ([#4100](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4100)): browser deployments served from a different origin can now use idempotency keys and client-version headers, and read response headers such as export loss reports and bundle metadata.

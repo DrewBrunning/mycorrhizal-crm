@@ -553,9 +553,10 @@ func TestAmbient_NullTenureColumnsReadAsOpen(t *testing.T) {
 	assert.Equal(t, scoring.AmbientReasonHousehold, got[mate.VCardUID])
 }
 
-// The ambient lookup failing is an error from the overdue list, and a skipped
-// user (no webhooks, logged) in the webhook job -- never a silent "nobody is
-// ambient" that would fire nudges for the people the user lives with.
+// The ambient lookup failing is an error from the overdue list, and a failed
+// user-data load in the webhook job is reported as a job failure -- never a
+// silent "nobody is ambient" that would fire nudges for the people the user
+// lives with (issue #4098).
 func TestAmbientLookupFailure_ListOverdueErrorsAndWebhookJobSkipsUser(t *testing.T) {
 	db, user, contact := setupCadenceServiceTestDB(t)
 	seedOverduePolicy(t, db, user, contact)
@@ -566,6 +567,6 @@ func TestAmbientLookupFailure_ListOverdueErrorsAndWebhookJobSkipsUser(t *testing
 	assert.Error(t, err)
 
 	emitted, err := ProcessOverdueCadences(db, config.Config{})
-	require.NoError(t, err)
+	require.Error(t, err, "failing to resolve ambient contacts must fail the run (issue #4098)")
 	assert.Zero(t, emitted, "no cadence.overdue webhook when ambient cannot be resolved")
 }

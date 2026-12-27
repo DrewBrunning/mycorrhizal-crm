@@ -172,9 +172,10 @@ func loadBundleContacts(db *gorm.DB, userID uint, photoDir string, stats *Accoun
 	for i := range contacts {
 		c := &contacts[i]
 		uidByID[c.ID] = c.VCardUID
-		// The bundle is the stored card: a primary entity link's projected ORG/ADR
-		// is read-time synthesis (issue #2298) and travels as the entity + link instead.
-		record := models.RecordForContactBackup(c, photoDir, db)
+		// The bundle is the stored card only: every read-time projection (entity
+		// ORG/ADR, relationship edges, tags, hobby preferences, custom fields)
+		// travels in its dedicated section instead (issues #2298, #4089).
+		record := models.RecordForContactBackup(c, photoDir)
 		bc := models.AccountBundleContact{
 			UID:         c.VCardUID,
 			ETag:        c.ETag,

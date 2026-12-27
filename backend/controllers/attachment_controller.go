@@ -21,7 +21,18 @@ import (
 )
 
 // maxAttachmentSize caps a single uploaded attachment (N7's per-file size cap).
-const maxAttachmentSize = 25 * 1024 * 1024 // 25MB
+// attachmentMultipartOverhead leaves room for the multipart framing around the
+// file so a request carrying a 25 MB file is not rejected by the route's body
+// limit before UploadAttachment can enforce its own per-file cap (issue #4099).
+const (
+	maxAttachmentSize           = 25 * 1024 * 1024 // 25MB
+	attachmentMultipartOverhead = 1 << 20          // 1MB
+)
+
+// AttachmentUploadBodyLimit exports the per-request upload cap for routes.
+func AttachmentUploadBodyLimit() int64 {
+	return maxAttachmentSize + attachmentMultipartOverhead
+}
 
 // inlineContentTypes are the attachment types served with
 // Content-Disposition: inline (rendered in the browser) rather than forced

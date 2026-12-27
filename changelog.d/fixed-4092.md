@@ -1,0 +1,1 @@
+- **Updating a duplicate contact during vCard or JSContact import now keeps its hobbies, notes, keywords, pronouns, dates, media and extra card fields** ([#4092](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4092)): conflicting values are reported in the import result and merge note.

@@ -1,0 +1,1 @@
+- **Applying or merging addresses now keeps their privacy and location settings** ([#4076](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4076)): copying a suggested address or merging duplicate addresses never lowers a private or secret address to normal or drops its map coordinates.

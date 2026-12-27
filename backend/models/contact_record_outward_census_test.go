@@ -165,10 +165,10 @@ var outwardProjectionSites = []outwardSiteRow{
 			"It deliberately keeps every sensitivity level; withholding " +
 			"would be silent data loss (backend/AGENTS.md sensitivity " +
 			"exceptions; ADR 0028 Decision 3). It builds through " +
-			"RecordForContactBackup: every read-time projection except the " +
-			"primary-entity ORG/ADR (#2298), which is synthesis, not the " +
-			"contact's own data (entities and links travel as their own " +
-			"bundle sections, ADR 0043 decision 7).",
+			"RecordForContactBackup: the stored contact row with every " +
+			"sensitivity level and NO read-time projections (issue #4089); " +
+			"relationships, tags, preferences, custom fields and entity " +
+			"ORG/ADR travel as their own bundle sections (ADR 0043 decision 7).",
 	},
 	{
 		file: "models/contact_summary.go", fn: "NewContactRecordResponseFiltered",

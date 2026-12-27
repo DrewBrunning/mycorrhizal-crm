@@ -32,12 +32,23 @@ interface TokenStorage {
 /**
  * The persisted profile list and which one is active. The list is ordered as
  * the user sees it; [activeProfileId] must name one of [profiles] (or be null
- * when there are none).
+ * when there are none). [pendingWipe] (issue #4177) is set while a cache wipe
+ * that failed still has to run; no token may be installed before it succeeds.
  */
 data class ProfilesSnapshot(
     val profiles: List<ServerProfile> = emptyList(),
-    val activeProfileId: String? = null
+    val activeProfileId: String? = null,
+    val pendingWipe: PendingWipe? = null
 )
+
+/** Which [SessionDataCleaner] wipe is still owed; a retry must be of the same kind. */
+enum class PendingWipe {
+    /** [SessionDataCleaner.clear]. Covers [KEEP_OUTBOX] too. */
+    FULL,
+
+    /** [SessionDataCleaner.clearKeepingOutbox]. */
+    KEEP_OUTBOX
+}
 
 /**
  * Persists non-secret session preferences: the server profiles and the active
@@ -73,6 +84,13 @@ interface SessionDataCleaner {
      */
     suspend fun clearKeepingOutbox()
 }
+
+/**
+ * Issue #4177: a cache wipe that failed earlier failed again, so no session was
+ * installed: the previous account's data is still on disk.
+ */
+class PendingWipeException(cause: Throwable) :
+    Exception("The previous account's cached data could not be removed", cause)
 
 /** [SessionDataCleaner] that does nothing — the unit-test default. */
 object NoopSessionDataCleaner : SessionDataCleaner {
@@ -155,7 +173,18 @@ interface SessionManager :
     /** Persist a configured server origin before first authentication. */
     suspend fun setServerUrl(serverUrl: String)
 
-    /** Persist a full session (server URL + bearer token + profile). */
+    /**
+     * Persist a full session (server URL + bearer token + profile).
+     *
+     * Issue #4173: a live session holding a DIFFERENT token is ended first, as
+     * an expiry would end it (teardown, cache wipe, unsent rows retained for
+     * their owner). The same token is the second step of one sign-in and ends
+     * nothing. Not cancellable, like [clearSession].
+     *
+     * Throws [PendingWipeException], installing nothing, when a cache wipe is
+     * still owed and fails again. So do [switchProfile] and
+     * [activateLocalProfile].
+     */
     suspend fun setSession(serverUrl: String, token: String, state: SessionState)
 
     /**
@@ -167,27 +196,23 @@ interface SessionManager :
      */
     suspend fun awaitHydrated()
 
-    /** Merge profile details (userId, admin, language, …) into the session. */
-    suspend fun setProfile(profile: ProfileUpdate)
+    /**
+     * Merge profile details (userId, admin, language, …) into the session, only
+     * while it is still the one identified by [expectedGeneration] (issue #4172).
+     * Callers read [sessionGeneration] before the request whose response they
+     * apply. Returns false, writing nothing, when that session has ended.
+     */
+    suspend fun setProfileIfCurrent(profile: ProfileUpdate, expectedGeneration: Long): Boolean
 
     /**
      * Set the caller's "Me" contact pointer (T90, issue #831 Android parity)
      * in the session, replacing it outright rather than merging through
-     * [setProfile] — unlike language/dateFormat, a null value here IS a
-     * legitimate target state (the pointer cleared), so [setProfile]'s
-     * "null means unchanged" merge semantics would make clearing it
-     * impossible.
+     * [setProfileIfCurrent] — unlike language/dateFormat, a null value here IS a
+     * legitimate target state (the pointer cleared), so the merge's "null means
+     * unchanged" semantics would make clearing it impossible. Guarded by
+     * [expectedGeneration] like [setProfileIfCurrent].
      */
-    suspend fun setSelfContactVCardUid(vcardUid: String?)
-
-    /**
-     * Replace the stored bearer token in place, keeping the rest of the
-     * session (server URL + profile) untouched. Used when the server re-issues
-     * the session token after a token_version bump (2FA confirm/disable) so
-     * the current session survives the mutation instead of 401ing on the next
-     * request.
-     */
-    suspend fun setToken(token: String)
+    suspend fun setSelfContactIfCurrent(vcardUid: String?, expectedGeneration: Long): Boolean
 
     /**
      * Monotonic epoch of the active session. It advances whenever the active
@@ -204,6 +229,11 @@ interface SessionManager :
      * resolves after logout (or after a profile switch) is discarded rather
      * than persisted; returns false in that case, leaving the current session
      * untouched.
+     *
+     * Also how the server's re-issued session token (after a token_version bump:
+     * 2FA and passkey changes) replaces the current one, keeping the rest of the
+     * session, so it survives its own mutation instead of 401ing. The generation
+     * does not advance, so other in-flight responses of the session still apply.
      */
     suspend fun setTokenIfCurrent(token: String, expectedGeneration: Long): Boolean
 
@@ -215,6 +245,9 @@ interface SessionManager :
      * pre-fill it. Pass `keepServerUrl = false` only when the URL itself must
      * go too (an explicit "forget this server" action, if one is ever added).
      *
+     * Issue #4177: a cache wipe that throws does not fail the call. The session
+     * is over either way, and the wipe is retried before the next sign-in.
+     *
      * Issue #3453: [retainOutbox] is for a session that EXPIRED (a failed 401
      * refresh) or a half-established login rolled back — not for an explicit
      * sign-out, which keeps wiping the outbox. The unsynced call/SMS rows stay,
@@ -223,6 +256,18 @@ interface SessionManager :
      * when the owner is known, otherwise the full wipe runs.
      */
     suspend fun clearSession(keepServerUrl: Boolean = true, retainOutbox: Boolean = false)
+
+    /**
+     * [clearSession] for a session that expired (issue #4171): clears only while
+     * the session is still the one identified by [expectedGeneration] AND still
+     * holds [expectedBearer], so a token re-issued meanwhile is not thrown away.
+     * Checked and cleared under one lock. Returns whether it cleared.
+     */
+    suspend fun clearSessionIfCurrent(
+        expectedGeneration: Long,
+        expectedBearer: String,
+        retainOutbox: Boolean
+    ): Boolean
 
     /**
      * The explicit sign-out after the server deleted the account of [profileId] (issue #3898).

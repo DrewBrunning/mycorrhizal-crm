@@ -106,6 +106,10 @@ func applyRelationshipEdgeInput(db *gorm.DB, userID uint, edge *models.Relations
 	}
 
 	return db.Transaction(func(tx *gorm.DB) error {
+		isUpdate := edge.ID != ""
+		priorSourceID, priorTargetID, priorType := edge.SourceID, edge.TargetID, edge.Type
+		priorStartDate, priorEndDate := edge.StartDate, edge.EndDate
+
 		sourceID, aerr := resolveRelationshipEndpoint(tx, userID, "source_id", input.SourceID, input.SourceThin, input.Type, true, quota)
 		if aerr != nil {
 			return aerr
@@ -127,16 +131,26 @@ func applyRelationshipEdgeInput(db *gorm.DB, userID uint, edge *models.Relations
 		edge.EndDate = input.EndDate
 		edge.Sensitivity = sensitivity
 
-		// Natural-key duplicate gate (issue #928, refined by #3308). An edge is
-		// identified by (user, source, target, type), but only while it is
-		// current: a relationship that ended is its own period, so two people
-		// may be linked the same way again after a break (monicahq/monica#8052,
-		// #8056). This check is the clear 409; the partial unique index from
-		// migration 000098 is the race-proof backstop and its violation is
-		// mapped to the same 409 below. On update the edge is excluded from its
-		// own lookup, but re-pointing an edge onto an existing current tuple is
-		// the same duplicate.
-		if aerr := relationshipEdgeDuplicate(tx, edge, now); aerr != nil {
+		// Natural-key duplicate gate (issue #928, refined by #3308 and
+		// #4087). An edge is identified by (user, source, target, type) or the
+		// reciprocal storage direction (user, target, source, inverse(type)),
+		// but only while it is current: a relationship that ended is its own
+		// period, so two people may be linked the same way again after a break
+		// (monicahq/monica#8052, #8056). This check is the clear 409; the
+		// partial unique index from migration 000098 is the race-proof backstop
+		// for exact tuples and its violation is mapped to the same 409 below.
+		// On update the edge is excluded from its own lookup, but re-pointing an
+		// edge onto an existing current tuple is the same duplicate. The
+		// reciprocal check only runs on update when source, target, type or
+		// period changes, so a pre-existing duplicate pair (no migration
+		// repairs it) stays editable without rotating its direction.
+		checkReciprocal := !isUpdate ||
+			priorSourceID != edge.SourceID ||
+			priorTargetID != edge.TargetID ||
+			priorType != edge.Type ||
+			!sameRelationshipPartialDate(priorStartDate, edge.StartDate) ||
+			!sameRelationshipPartialDate(priorEndDate, edge.EndDate)
+		if aerr := relationshipEdgeDuplicate(tx, edge, now, checkReciprocal); aerr != nil {
 			return aerr
 		}
 
@@ -182,24 +196,33 @@ func validateRelationshipEdgeDates(start, end *contactmodel.PartialDate) *apperr
 }
 
 // relationshipEdgeDuplicate returns a 409 AppError when another *current* edge
-// with the same natural key (user, source, target, type) already exists. A
-// current edge is one that has not ended (models.RelationshipEdge.Ended), so a
-// past period does not block a new one; a future end date is still current. On
-// update the edge under edit is excluded from the lookup so re-saving it is not
-// a duplicate.
-func relationshipEdgeDuplicate(tx *gorm.DB, edge *models.RelationshipEdge, now time.Time) *apperrors.AppError {
+// with the same natural key (user, source, target, type) already exists, or —
+// when checkReciprocal is set — the same relationship stored in the reverse
+// direction (target, source, InverseRelationType(type)); for a symmetric type
+// the inverse is itself (issue #4087, INV-D2). A current edge is one that has
+// not ended (models.RelationshipEdge.Ended), so a past period does not block a
+// new one; a future end date is still current. On update the edge under edit is
+// excluded from the lookup so re-saving it is not a duplicate.
+func relationshipEdgeDuplicate(tx *gorm.DB, edge *models.RelationshipEdge, now time.Time, checkReciprocal bool) *apperrors.AppError {
 	if edge.Ended(now) {
 		// The edge being written is itself a finished period; it cannot make
 		// the pair newly current, so there is nothing to refuse.
 		return nil
 	}
-	q := tx.Model(&models.RelationshipEdge{}).Where(
-		"user_id = ? AND source_id = ? AND target_id = ? AND type = ?",
-		edge.UserID, edge.SourceID, edge.TargetID, edge.Type,
-	)
-	if edge.ID != "" {
-		q = q.Where("id != ?", edge.ID)
+	condition := "(user_id = ? AND source_id = ? AND target_id = ? AND type = ?)"
+	args := []any{edge.UserID, edge.SourceID, edge.TargetID, edge.Type}
+	if checkReciprocal {
+		condition = "((user_id = ? AND source_id = ? AND target_id = ? AND type = ?) OR " +
+			"(user_id = ? AND source_id = ? AND target_id = ? AND type = ?))"
+		args = append(args,
+			edge.UserID, edge.TargetID, edge.SourceID, models.InverseRelationType(edge.Type),
+		)
 	}
+	if edge.ID != "" {
+		condition += " AND id != ?"
+		args = append(args, edge.ID)
+	}
+	q := tx.Model(&models.RelationshipEdge{}).Where(condition, args...)
 	var existing []models.RelationshipEdge
 	if err := q.Find(&existing).Error; err != nil {
 		return apperrors.ErrDatabase("Failed to check for an existing relationship edge").WithError(err)
@@ -210,6 +233,26 @@ func relationshipEdgeDuplicate(tx *gorm.DB, edge *models.RelationshipEdge, now t
 		}
 	}
 	return nil
+}
+
+// sameRelationshipPartialDate compares two optional relationship period
+// endpoints by value, so an update that leaves the period untouched does not
+// trip the reciprocal duplicate check on a pre-existing duplicate pair.
+func sameRelationshipPartialDate(a, b *contactmodel.PartialDate) bool {
+	if a == nil || b == nil {
+		return a == nil && b == nil
+	}
+	return sameRelationshipInt(a.Year, b.Year) &&
+		sameRelationshipInt(a.Month, b.Month) &&
+		sameRelationshipInt(a.Day, b.Day) &&
+		a.CalendarScale == b.CalendarScale
+}
+
+func sameRelationshipInt(a, b *int) bool {
+	if a == nil || b == nil {
+		return a == nil && b == nil
+	}
+	return *a == *b
 }
 
 // relationshipEdgeWriteError maps a SQLite unique-constraint violation on the

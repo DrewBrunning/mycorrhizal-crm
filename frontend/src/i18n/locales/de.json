@@ -4520,6 +4520,7 @@
       "bundle_size": "Das Paket ist leer oder größer als das Limit von 64 MiB",
       "bundle_upload_unreadable": "Der Upload konnte nicht gelesen werden",
       "bundle_not_bundle": "Diese Datei ist kein Mycorrhizal-Kontopaket",
+      "bundle_version_unsupported": "Dieses Kontopaket wurde mit einer nicht unterstützten Version erstellt",
       "bundle_too_many_contacts": "Dieses Paket enthält mehr Kontakte, als der Import unterstützt",
       "bundle_too_many_records": "Dieses Paket enthält mehr Datensätze, als der Import unterstützt",
       "bundle_import_in_progress": "Dieser Import wird bereits vorbereitet",
