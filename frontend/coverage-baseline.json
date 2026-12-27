@@ -2663,7 +2663,7 @@
     "src/staleClient/detector.ts": {
       "lines": 100,
       "linesTotal": 100,
-      "branches": 94,
+      "branches": 96,
       "branchesTotal": 50
     },
     "src/staleClient/dirty.ts": {
