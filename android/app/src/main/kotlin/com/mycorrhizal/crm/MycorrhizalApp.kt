@@ -535,8 +535,9 @@ fun MycorrhizalApp(
                 )
             }
 
-            // Composed below, where its state outlives the other surfaces.
-            RootSurface.Main -> Unit
+            // The main tree is composed below, where its state outlives the other surfaces.
+            // Issue #4316: its question is never asked over the app lock or the login screen.
+            RootSurface.Main -> HeldInteractionsPrompt()
         }
         RetainedMainTree(
             shown = surface == RootSurface.Main,

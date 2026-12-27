@@ -3023,6 +3023,21 @@
         <item quantity="other">%1$d interazioni acquisite non sono state ancora inviate. Passando a %2$s verranno eliminate.</item>
     </plurals>
     <string name="settings_servers_switch_confirm">Elimina e cambia</string>
+    <!-- Issue #4316: kept calls and texts recorded for another server address -->
+    <string name="held_interactions_title">È lo stesso server?</string>
+    <plurals name="held_interactions_body">
+        <item quantity="one">%1$d chiamata o SMS è stato salvato per %2$s. Ora hai effettuato l\'accesso a %3$s. Se è un server diverso, inviandolo potrebbe essere aggiunto al contatto sbagliato.</item>
+        <item quantity="many">%1$d chiamate e SMS sono stati salvati per %2$s. Ora hai effettuato l\'accesso a %3$s. Se è un server diverso, inviandoli potrebbero essere aggiunti ai contatti sbagliati.</item>
+        <item quantity="other">%1$d chiamate e SMS sono stati salvati per %2$s. Ora hai effettuato l\'accesso a %3$s. Se è un server diverso, inviandoli potrebbero essere aggiunti ai contatti sbagliati.</item>
+    </plurals>
+    <plurals name="held_interactions_body_unknown">
+        <item quantity="one">%1$d chiamata o SMS è stato salvato per un indirizzo precedente del server. Ora hai effettuato l\'accesso a %2$s. Se è un server diverso, inviandolo potrebbe essere aggiunto al contatto sbagliato.</item>
+        <item quantity="many">%1$d chiamate e SMS sono stati salvati per un indirizzo precedente del server. Ora hai effettuato l\'accesso a %2$s. Se è un server diverso, inviandoli potrebbero essere aggiunti ai contatti sbagliati.</item>
+        <item quantity="other">%1$d chiamate e SMS sono stati salvati per un indirizzo precedente del server. Ora hai effettuato l\'accesso a %2$s. Se è un server diverso, inviandoli potrebbero essere aggiunti ai contatti sbagliati.</item>
+    </plurals>
+    <string name="held_interactions_same">Stesso server, nuovo indirizzo</string>
+    <string name="held_interactions_discard">Elimina</string>
+    <string name="held_interactions_later">Non ora</string>
     <string name="servers_add_invalid_url">Inserisci un URL del server valido, ad esempio https://crm.example.com.</string>
     <string name="login_use_local_only">Usa solo su questo dispositivo</string>
 

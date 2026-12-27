@@ -4,6 +4,8 @@ import com.mycorrhizal.crm.domain.profile.LOCAL_PROFILE_LABEL
 import com.mycorrhizal.crm.domain.profile.ServerProfile
 import com.mycorrhizal.crm.domain.profile.ServerProfileKind
 import com.mycorrhizal.crm.domain.profile.defaultProfileLabel
+import com.mycorrhizal.crm.domain.profile.normalizedServerUrl
+import com.mycorrhizal.crm.domain.repository.HeldInteractions
 import com.mycorrhizal.crm.domain.repository.OutboxOwnership
 import com.mycorrhizal.crm.domain.repository.PendingInteractionRepository
 import com.mycorrhizal.crm.domain.repository.SessionState
@@ -75,6 +77,12 @@ class DefaultSessionManager(
 
     // Issue #4177: the wipe still owed after one that threw; persisted with the profiles.
     private var pendingWipe: PendingWipe? = null
+
+    // Issue #4316: the question about kept rows recorded for another address, whose
+    // rows they are, and whether the user put it off since the last sign-in.
+    private val heldState = MutableStateFlow<HeldInteractions?>(null)
+    private var heldOwnerKey: String? = null
+    private var heldDismissed = false
 
     private val sessionState = MutableStateFlow(SessionState())
     private val profilesState = MutableStateFlow<List<ServerProfile>>(emptyList())
@@ -229,6 +237,7 @@ class DefaultSessionManager(
                         profile
                     }
                 }
+                forgetHeld()
                 persistProfiles()
                 refreshProfiles()
                 refreshState()
@@ -283,6 +292,8 @@ class DefaultSessionManager(
         sessionEpoch.incrementAndGet()
         cachedToken = token
         tokenStorage.save(activeId, token)
+        forgetHeld()
+        heldDismissed = false
         state.userId?.let { adoptSignedInUser(activeId, it) }
         persistProfiles()
         refreshProfiles()
@@ -302,7 +313,32 @@ class DefaultSessionManager(
         cachedProfiles = cachedProfiles.map {
             if (it.id == profileId) it.copy(lastUserId = userId) else it
         }
-        outboxOwnership?.adoptOwner(outboxOwnerKey(profileId, userId))
+        val ownerKey = outboxOwnerKey(profileId, userId)
+        outboxOwnership?.adoptOwner(ownerKey, liveServerAddress())
+        publishHeld(ownerKey)
+    }
+
+    private fun liveServerAddress() =
+        normalizedServerUrl(profileBaseUrl(activeProfileSync()).orEmpty())
+
+    /** Publishes the next group kept for [ownerKey], unless the user put the question off. */
+    private suspend fun publishHeld(ownerKey: String) {
+        if (heldDismissed) return
+        // Issue #4316: failing to read the held rows must not break sign-in.
+        val rows = runCatching { outboxOwnership?.held(ownerKey) }
+            .onFailure {
+                if (it is CancellationException) throw it
+                logger.log(Level.WARNING, "Could not read the kept unsent rows", it)
+            }
+            .getOrNull()
+        heldOwnerKey = ownerKey
+        heldState.value =
+            rows?.let { HeldInteractions(it.count, it.serverUrl, liveServerAddress()) }
+    }
+
+    private fun forgetHeld() {
+        heldState.value = null
+        heldOwnerKey = null
     }
 
     private fun outboxOwnerKey(profileId: String, userId: Int) = "$profileId:$userId"
@@ -433,6 +469,7 @@ class DefaultSessionManager(
                 }
             }
             cachedToken = null
+            forgetHeld()
             cachedActiveProfileId?.let { tokenStorage.clear(it) }
             // Issue #723: logout keeps the server profile (issue #723 / ADR 0028):
             // it is non-credential device config, so the login screen can pre-fill
@@ -474,7 +511,9 @@ class DefaultSessionManager(
         val profile = activeProfileSync() ?: return null
         val userId = sessionState.value.userId ?: profile.lastUserId ?: return null
         val ownerKey = outboxOwnerKey(profile.id, userId)
-        val failure = runCatching { outboxOwnership?.assignOwner(ownerKey) }.exceptionOrNull()
+        val failure = runCatching {
+            outboxOwnership?.assignOwner(ownerKey, liveServerAddress())
+        }.exceptionOrNull()
         if (failure == null) return ownerKey
         if (failure is CancellationException) throw failure
         logger.log(Level.WARNING, "Could not tag the unsent rows with their owner", failure)
@@ -577,6 +616,7 @@ class DefaultSessionManager(
         }
         // Issue #2051: a Local activation is a new session identity.
         sessionEpoch.incrementAndGet()
+        forgetHeld()
         cachedToken = token
         tokenStorage.save(profile.id, token)
         persistProfiles()
@@ -641,6 +681,7 @@ class DefaultSessionManager(
                     // refresh in flight for it cannot write into the next profile.
                     sessionEpoch.incrementAndGet()
                     cachedToken = null
+                    forgetHeld()
                     cachedActiveProfileId = cachedProfiles.firstOrNull()?.id
                 }
                 // Issue #4177: persisted and published before the wipe, which may throw.
@@ -659,13 +700,48 @@ class DefaultSessionManager(
 
     override suspend fun pendingInteractionCount(): Int = pendingInteractions?.unsynced()?.size ?: 0
 
+    override suspend fun unsentInteractionCount(): Int =
+        pendingInteractionCount() + (outboxOwnership?.retainedCount() ?: 0)
+
+    override fun observeHeldInteractions(): Flow<HeldInteractions?> = heldState
+
+    override suspend fun resolveHeldInteractions(sameServer: Boolean) {
+        // The answer holds even when the screen that gave it is left.
+        withContext(NonCancellable) {
+            transition {
+                val held = heldState.value ?: return@transition
+                val ownerKey = heldOwnerKey ?: return@transition
+                val failure = runCatching {
+                    if (sameServer) {
+                        outboxOwnership?.releaseHeld(ownerKey, held.oldServerUrl)
+                    } else {
+                        outboxOwnership?.deleteHeld(ownerKey, held.oldServerUrl)
+                    }
+                }.exceptionOrNull()
+                if (failure == null) {
+                    publishHeld(ownerKey)
+                } else {
+                    // The rows stay held; the next sign-in asks again.
+                    logger.log(Level.WARNING, "Could not settle the kept unsent rows", failure)
+                    forgetHeld()
+                }
+            }
+        }
+    }
+
+    override suspend fun dismissHeldInteractions() {
+        stateMutex.withLock {
+            heldDismissed = true
+            forgetHeld()
+        }
+    }
+
     override suspend fun drainOutbox(): Int = transition { drainBestEffort() }
 
     /** Sends what it can to the active profile and returns how many rows are left. */
     private suspend fun drainBestEffort(): Int {
-        if (pendingInteractionCount() == 0) return 0
-        runCatching { outboxDrainer.drain() }
-        return pendingInteractionCount()
+        if (pendingInteractionCount() > 0) runCatching { outboxDrainer.drain() }
+        return unsentInteractionCount()
     }
 
     override suspend fun switchProfile(
@@ -682,12 +758,13 @@ class DefaultSessionManager(
         //    the rows in place and routes to the confirmation below.
         //    Issue #4340: a caller that has already exported passes drainFirst
         //    = false, so nothing more reaches the profile being left.
-        val remaining = if (drainFirst) drainBestEffort() else pendingInteractionCount()
+        val remaining = if (drainFirst) drainBestEffort() else unsentInteractionCount()
         if (remaining > 0 && !discardPending) {
             return@transition SwitchProfileResult.NeedsConfirmation(remaining)
         }
 
         releaseActiveProfile()
+        forgetHeld()
 
         // 2. The Room mirror is a cache owned by the profile being left.
         localDataCleaner.clear()

@@ -263,11 +263,22 @@ val MIGRATION_23_24: Migration = object : Migration(startVersion = 23, endVersio
 }
 
 /**
+ * Issue #4316: `pending_interactions` gains a nullable `ownerServerUrl`. Rows already retained
+ * stay null, which holds them until the user confirms the server. Hand-written because the
+ * destructive fallback would drop the not-yet-synced outbox.
+ */
+val MIGRATION_24_25: Migration = object : Migration(startVersion = 24, endVersion = 25) {
+    override fun migrate(connection: SQLiteConnection) {
+        connection.execSQL("ALTER TABLE `pending_interactions` ADD COLUMN `ownerServerUrl` TEXT")
+    }
+}
+
+/**
  * The [AppDatabase] schema version. A `const val` (rather than a bare `18` in the `@Database`
  * annotation) so [MigrationVersionCoverageTest] can read the exact same value the annotation
  * compiles with, instead of a second, independently-maintained copy of the number.
  */
-const val CURRENT_VERSION: Int = 24
+const val CURRENT_VERSION: Int = 25
 
 /**
  * Issue #480: the lowest [AppDatabase] version this repo has any evidence of shipping.
@@ -296,7 +307,8 @@ val REGISTERED_MIGRATIONS: List<Migration> = listOf(
     MIGRATION_20_21,
     MIGRATION_21_22,
     MIGRATION_22_23,
-    MIGRATION_23_24
+    MIGRATION_23_24,
+    MIGRATION_24_25
 )
 
 /**

@@ -1,6 +1,7 @@
 package com.mycorrhizal.crm.data.session
 
 import com.mycorrhizal.crm.domain.profile.ServerProfile
+import com.mycorrhizal.crm.domain.repository.HeldInteractions
 import com.mycorrhizal.crm.domain.repository.SessionState
 import com.mycorrhizal.crm.model.LeftBehind
 import com.mycorrhizal.crm.network.ArchivedProfileProvider
@@ -368,6 +369,21 @@ interface SessionManager :
 
     /** Unsent interactions in the outbox — named in the switch confirmation. */
     suspend fun pendingInteractionCount(): Int
+
+    /**
+     * Issue #4316: every unsent call and text on this phone: the ones ready to sync plus
+     * the ones kept across a session expiry. This is what a wipe would lose.
+     */
+    suspend fun unsentInteractionCount(): Int
+
+    /** Issue #4316: kept items waiting for the user to confirm the server address; null = none. */
+    fun observeHeldInteractions(): Flow<HeldInteractions?>
+
+    /** Issue #4316: true sends the held items to this server, false deletes them. */
+    suspend fun resolveHeldInteractions(sameServer: Boolean)
+
+    /** Issue #4316: keep the items held and stop asking until the next sign-in or app start. */
+    suspend fun dismissHeldInteractions()
 
     /**
      * Switch the active profile (ADR 0028 Decision 1):
