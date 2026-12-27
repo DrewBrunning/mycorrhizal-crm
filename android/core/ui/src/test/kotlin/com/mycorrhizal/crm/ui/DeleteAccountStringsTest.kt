@@ -36,7 +36,9 @@ class DeleteAccountStringsTest {
         "totpCodeHelp",
         "totpCodeAgain",
         "deleting",
-        "error"
+        "error",
+        "deleted",
+        "promotionRequired"
     )
 
     /** "confirmButton" is settings_delete_account_confirm_button. */
