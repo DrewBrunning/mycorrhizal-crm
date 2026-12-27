@@ -1,0 +1,1 @@
+- **Android sends your sign-in only to your server's exact address** ([#4204](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4204)): another port or protocol on the same host no longer receives it, or can sign you out.

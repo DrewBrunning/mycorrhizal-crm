@@ -306,7 +306,8 @@ func TestTargetBehind_DBErrorsSurface(t *testing.T) {
 }
 
 // The job entry point runs the target pass under the same lock and counts its
-// rows; a failing pass is logged and never discards the audit pass's count.
+// rows; a failing pass still keeps the audit pass's count but the error is
+// returned so the run is recorded as failed (issue #4098).
 func TestDetectReachOutSuggestions_IncludesTargetPass(t *testing.T) {
 	e := newTargetEnv(t)
 	c := e.contact(t, "Alice", "close")
@@ -326,9 +327,10 @@ func TestDetectReachOutSuggestions_TargetPassFailureIsLoggedNotFatal(t *testing.
 	dbtest.HideTable(t, e.db, "reach_out_suggestions")
 
 	// The audit pass also reads reach_out_cursors only, so the job itself still
-	// completes; the hidden table makes just the target pass fail.
+	// completes its audit pass; the hidden table makes just the target pass
+	// fail, and the job reports that failure.
 	_, err := DetectReachOutSuggestions(e.db, e.cfg)
-	require.NoError(t, err)
+	require.Error(t, err)
 }
 
 // The reminder's "last interaction" date is the activity's calendar day, so it

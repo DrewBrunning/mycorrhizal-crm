@@ -1,0 +1,1 @@
+- **Password resets, admin resets and first passkey setup now roll back if standing sign-in credentials cannot be revoked** ([#4067](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4067)): API tokens, feeds, device grants and sessions are revoked as part of the same change.

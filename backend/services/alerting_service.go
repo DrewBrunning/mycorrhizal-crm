@@ -2,6 +2,8 @@ package services
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"time"
 
 	"mycorrhizal/config"
@@ -34,49 +36,53 @@ func alertEvalMinInterval(cfg config.Config) time.Duration {
 
 // EvaluateAlerts is the scheduled entry point. Job-lock guarded like every
 // other scheduled job in this package; config-gated by ALERTING_ENABLED.
-func EvaluateAlerts(db *gorm.DB, cfg config.Config) {
+func EvaluateAlerts(db *gorm.DB, cfg config.Config) (err error) {
 	if !cfg.AlertingEnabled {
-		return
+		return nil
 	}
 
 	ctx := logger.JobContext(models.JobNameAlertEval)
 
-	acquired, err := acquireJobLock(db, models.JobNameAlertEval, alertEvalMinInterval(cfg))
-	if err != nil { // # pragma: no cover — acquireJobLock folds every failure into acquired=false with a nil error; the branch guards a future signature change
-		logger.Ctx(ctx).Error().Err(err).Msg("alerting: failed to check job lock")
-		return
+	acquired, lockErr := acquireJobLock(db, models.JobNameAlertEval, alertEvalMinInterval(cfg))
+	if lockErr != nil {
+		logger.Ctx(ctx).Error().Err(lockErr).Msg("alerting: failed to check job lock")
+		return lockErr
 	}
 	if !acquired {
-		return
+		return ErrJobSkipped
 	}
 	defer func() {
-		if err := releaseJobLock(db, models.JobNameAlertEval, true); err != nil {
-			logger.Ctx(ctx).Error().Err(err).Msg("alerting: failed to release job lock")
+		if relErr := releaseJobLock(db, models.JobNameAlertEval, err == nil); relErr != nil {
+			logger.Ctx(ctx).Error().Err(relErr).Msg("alerting: failed to release job lock")
+			err = errors.Join(err, relErr)
 		}
 	}()
 
-	RunAlertEvaluation(ctx, db, cfg)
+	return RunAlertEvaluation(ctx, db, cfg)
 }
 
 // RunAlertEvaluation is the lock-free core: compute subsystem health, evaluate
 // every enabled condition, and transition each one. Split out so tests can
-// drive it directly without the job lock.
-func RunAlertEvaluation(ctx context.Context, db *gorm.DB, cfg config.Config) {
+// drive it directly without the job lock. It returns an error only when the
+// job could not do its work (health/state load failed); an alert firing is a
+// successful run.
+func RunAlertEvaluation(ctx context.Context, db *gorm.DB, cfg config.Config) error {
 	health, err := ComputeSubsystemHealth(ctx, db)
 	if err != nil {
 		logger.Ctx(ctx).Error().Err(err).Msg("alerting: failed to compute subsystem health")
-		return
+		return fmt.Errorf("computing subsystem health: %w", err)
 	}
 
 	prev, err := loadAlertStates(ctx, db)
 	if err != nil {
 		logger.Ctx(ctx).Error().Err(err).Msg("alerting: failed to load alert states")
-		return
+		return fmt.Errorf("loading alert states: %w", err)
 	}
 
 	for _, res := range evaluateAlertConditions(ctx, db, cfg, health, prev) {
 		transitionAlertState(ctx, db, cfg, res, prev[res.key])
 	}
+	return nil
 }
 
 func loadAlertStates(ctx context.Context, db *gorm.DB) (map[string]models.AlertState, error) {

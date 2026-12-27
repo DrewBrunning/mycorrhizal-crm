@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.mycorrhizal.crm.data.local.AppDatabase
+import com.mycorrhizal.crm.data.local.CacheSessionGuard
 import com.mycorrhizal.crm.model.network.AcceptHouseholdSuggestionInput
 import com.mycorrhizal.crm.model.network.Address
 import com.mycorrhizal.crm.model.network.AddressHouseholdSuggestion
@@ -57,7 +58,8 @@ class HouseholdRepositoryImplTest {
         repository = HouseholdRepositoryImpl(
             apiClient,
             db.cachedHouseholdDao(),
-            db.cachedHouseholdMemberDao()
+            db.cachedHouseholdMemberDao(),
+            CacheSessionGuard()
         )
     }
 
@@ -347,5 +349,36 @@ class HouseholdRepositoryImplTest {
         assertEquals(true, input.captured.dryRun)
         assertEquals(false, input.captured.acknowledgeSensitive)
         assertNull(input.captured.memberRevisions)
+    }
+
+    @Test
+    fun `same-session list, detail and delete responses still update the mirror`() = runTest {
+        val household = com.mycorrhizal.crm.model.network.Household(id = "h1", name = "Home")
+        val member = com.mycorrhizal.crm.model.network.HouseholdMember(
+            id = 1,
+            householdId = "h1",
+            memberVCardUid = "u1"
+        )
+        io.mockk.coEvery { apiClient.listHouseholds(any(), any(), any(), any()) } returns
+            Result.success(
+                com.mycorrhizal.crm.model.network.HouseholdsPage(households = listOf(household))
+            )
+        io.mockk.coEvery { apiClient.getHousehold("h1") } returns Result.success(
+            com.mycorrhizal.crm.model.network.HouseholdDetailResponse(
+                household = household,
+                members = listOf(member)
+            )
+        )
+        io.mockk.coEvery { apiClient.deleteHousehold("h1") } returns Result.success(Unit)
+
+        repository.list(null, 25)
+        assertEquals(listOf("Home"), db.cachedHouseholdDao().getAll().map { it.name })
+
+        repository.getWithMembers("h1")
+        assertEquals(1, db.cachedHouseholdMemberDao().getByHouseholdId("h1").size)
+
+        repository.delete("h1")
+        assertEquals(0, db.cachedHouseholdDao().getAll().size)
+        assertEquals(0, db.cachedHouseholdMemberDao().getByHouseholdId("h1").size)
     }
 }
