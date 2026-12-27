@@ -203,12 +203,70 @@ test('renders the derived warnings from the server', async () => {
   ).toBeInTheDocument();
 });
 
-test('stays hidden when the scope load fails', async () => {
-  getScopeMock.mockRejectedValue(new Error('boom'));
+test('shows the load error and retries when the scope load fails', async () => {
+  getScopeMock.mockRejectedValueOnce(new Error('boom'));
+  renderCard();
+
+  expect(await screen.findByText("Couldn't load this data")).toBeInTheDocument();
+  expect(screen.getByText('Unable to load the CardDAV sync scope.')).toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: 'CardDAV sync scope' })).toBeInTheDocument();
+  expect(screen.queryByLabelText('Which contacts to sync')).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Save sync scope' })).not.toBeInTheDocument();
+
+  let resolveScope!: (scope: CardDAVSyncScope) => void;
+  getScopeMock.mockReturnValueOnce(
+    new Promise((resolve) => {
+      resolveScope = resolve;
+    }),
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+
+  expect(screen.getByRole('progressbar')).toBeInTheDocument();
+  await waitFor(() => expect(getHealthMock).toHaveBeenCalledTimes(2));
+  await waitFor(() => expect(getScopeMock).toHaveBeenCalledTimes(2));
+
+  resolveScope(allScope);
+  expect(await screen.findByText('3 of 3 contacts will sync.')).toBeInTheDocument();
+  expect(screen.getByLabelText('Which contacts to sync')).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
+});
+
+test('shows the load error and retries when the health check fails', async () => {
+  getHealthMock.mockRejectedValueOnce(new Error('boom'));
+  renderCard();
+
+  expect(await screen.findByText("Couldn't load this data")).toBeInTheDocument();
+  expect(screen.getByText('Unable to load the CardDAV sync scope.')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
+  expect(screen.queryByLabelText('Which contacts to sync')).not.toBeInTheDocument();
+  expect(getScopeMock).not.toHaveBeenCalled();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+
+  expect(await screen.findByText('3 of 3 contacts will sync.')).toBeInTheDocument();
+  expect(getHealthMock).toHaveBeenCalledTimes(2);
+});
+
+test('renders nothing until the health answer arrives', async () => {
+  let resolveHealth!: (health: Awaited<ReturnType<typeof getHealth>>) => void;
+  getHealthMock.mockReturnValueOnce(
+    new Promise((resolve) => {
+      resolveHealth = resolve;
+    }),
+  );
   const { container } = renderCard();
 
-  await waitFor(() => expect(getScopeMock).toHaveBeenCalled());
-  await waitFor(() => expect(container).toBeEmptyDOMElement());
+  await waitFor(() => expect(getHealthMock).toHaveBeenCalled());
+  expect(container).toBeEmptyDOMElement();
+
+  resolveHealth({
+    status: 'healthy',
+    timestamp: '2026-01-01T00:00:00Z',
+    database: { status: 'healthy', response_time_ms: 1 },
+    version: '1.0.0',
+    capabilities: ['contacts', 'carddav'],
+  });
+  expect(await screen.findByRole('heading', { name: 'CardDAV sync scope' })).toBeInTheDocument();
 });
 
 test('loads settling after unmount do not update state', async () => {

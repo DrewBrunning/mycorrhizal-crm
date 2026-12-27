@@ -112,7 +112,6 @@ import {
   consumeOidcReturnPath,
   fetchAndCacheUserInfo,
   getToken,
-  isAdmin,
   logoutAndRedirect,
   shouldProbeSession,
 } from './auth';
@@ -135,6 +134,7 @@ import DataSettingsPage from './DataSettingsPage';
 import HouseholdsPage from './HouseholdsPage';
 import { useFocusClearance } from './hooks/useFocusClearance';
 import { useSearchShortcut } from './hooks/useSearchShortcut';
+import { useUserIsAdmin } from './hooks/useUserIsAdmin';
 import { applyAccountLanguage } from './i18n/accountLanguage';
 import LoginPage from './LoginPage';
 import NetworkPage from './NetworkPage';
@@ -405,8 +405,9 @@ function AppContent({
     </>
   );
 
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- token changes trigger admin status recalculation
-  const userIsAdmin = useMemo(() => isAdmin(), [token]);
+  // Issue #4129: keep the derived admin flag reactive to cached user_info
+  // changes in this tab, storage events from other tabs, and token changes.
+  const userIsAdmin = useUserIsAdmin(token);
 
   // ADR 0050 §6 (#3892): the drawer follows the information architecture.
   // Settings holds only the configuration groups from SETTINGS_AREAS (with

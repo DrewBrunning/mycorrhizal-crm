@@ -380,6 +380,76 @@ class OidcLoginCoordinatorTest {
         assertEquals("bob", state.username)
     }
 
+    // Issue #4283: a late profile fetch belongs only to the session this return established.
+    private suspend fun signInAsBob(h: Harness) {
+        h.session.clearSession()
+        h.session.setSession(
+            "https://crm.example.com",
+            "jwt-two",
+            SessionState(userId = 2, username = "bob")
+        )
+    }
+
+    private suspend fun assertBobSignedIn(h: Harness) {
+        assertEquals("jwt-two", h.session.bearerToken())
+        assertEquals("jwt-two", h.tokenStorage.stored)
+        val state = h.session.observeSession().first()
+        assertEquals(2, state.userId)
+        assertEquals("bob", state.username)
+    }
+
+    @Test
+    fun `a late failed profile fetch keeps the newer session`() = runTest {
+        val h = Harness()
+        h.withServer()
+        seedPending(h)
+        coEvery { h.auth.completeOidcNativeLogin(any(), any()) } returns Result.success("jwt-one")
+        coEvery { h.auth.fetchCurrentUser() } coAnswers {
+            signInAsBob(h)
+            Result.failure(ApiError.Client(500, "boom"))
+        }
+
+        val outcome = h.coordinator().onCallback(success(state = "state-a"))
+
+        assertEquals(OidcCallbackOutcome.Failed, outcome)
+        assertBobSignedIn(h)
+    }
+
+    @Test
+    fun `a late successful profile fetch touches neither the session nor the grant`() = runTest {
+        val h = Harness()
+        h.withServer()
+        seedPending(h)
+        coEvery { h.auth.completeOidcNativeLogin(any(), any()) } returns Result.success("jwt-one")
+        coEvery { h.auth.fetchCurrentUser() } coAnswers {
+            signInAsBob(h)
+            Result.success(UserProfile(id = 1, username = "alice"))
+        }
+
+        val outcome = h.coordinator().onCallback(success(state = "state-a"))
+
+        assertEquals(OidcCallbackOutcome.Succeeded, outcome)
+        assertBobSignedIn(h)
+        coVerify(exactly = 0) { h.deviceGrants.clearIfOwnedByOtherUser(any()) }
+        coVerify(exactly = 0) { h.deviceGrants.linkStoredGrantToCurrentSession() }
+    }
+
+    @Test
+    fun `a session replaced during the grant owner check is not linked`() = runTest {
+        val h = Harness()
+        h.withServer()
+        seedPending(h)
+        coEvery { h.auth.completeOidcNativeLogin(any(), any()) } returns Result.success("jwt-one")
+        coEvery { h.auth.fetchCurrentUser() } returns
+            Result.success(UserProfile(id = 1, username = "alice"))
+        coEvery { h.deviceGrants.clearIfOwnedByOtherUser(1) } coAnswers { signInAsBob(h) }
+
+        h.coordinator().onCallback(success(state = "state-a"))
+
+        assertBobSignedIn(h)
+        coVerify(exactly = 0) { h.deviceGrants.linkStoredGrantToCurrentSession() }
+    }
+
     // Issue #4173: a callback must never replace a session that is already live.
     @Test
     fun `a callback while a session is live is ignored without exchanging the code`() = runTest {

@@ -47,7 +47,11 @@ class CallLogSyncWorker @AssistedInject constructor(
         }
 
         val since = trackingSettings.lastCallLogTimestamp()
-        val entries = CallLogReader(applicationContext.contentResolver).readSince(since)
+        // Only the first run is capped, so that turning tracking on does not import
+        // the whole history. Later runs read everything since the watermark: the
+        // watermark passes all of it, so a capped page would lose the rest.
+        val limit = if (since > 0L) null else FIRST_RUN_LIMIT
+        val entries = CallLogReader(applicationContext.contentResolver).readSince(since, limit)
         if (entries.isEmpty()) return Result.success()
 
         var maxTs = since
@@ -88,5 +92,6 @@ class CallLogSyncWorker @AssistedInject constructor(
 
     private companion object {
         const val TAG = "CallLogSyncWorker"
+        const val FIRST_RUN_LIMIT = 50
     }
 }

@@ -39,7 +39,6 @@ import MarkdownText from './components/MarkdownText';
 import PageHeader from './components/PageHeader';
 import StandingShareDialog from './components/StandingShareDialog';
 import { useAnnouncer } from './context/AnnouncerContext';
-import { useDebouncedValue } from './hooks/useDebounce';
 import { useDocumentTitle } from './hooks/useDocumentTitle';
 import { useNotes } from './hooks/useNotes';
 import { useRecordConflict } from './hooks/useRecordConflict';
@@ -54,9 +53,30 @@ const NotesPage: React.FC = () => {
   useDocumentTitle(t('nav.notes'));
   const { announce } = useAnnouncer();
   // #2174: the global search deep-links here with ?search=<query>.
-  const [initialParams] = useSearchParams();
-  const [searchInput, setSearchInput] = useState(initialParams.get('search') ?? '');
-  const debouncedSearch = useDebouncedValue(searchInput, 400);
+  const [searchParams] = useSearchParams();
+  const urlSearch = searchParams.get('search') ?? '';
+  const [searchInput, setSearchInput] = useState(urlSearch);
+  const [debouncedSearch, setDebouncedSearch] = useState(urlSearch);
+
+  // #4144: the URL drives the field whenever its search value changes (for
+  // example clicking the Notes nav link or moving between deep-links). Apply
+  // the new term immediately so the list never sends the previous URL's term
+  // while the typing debounce is pending.
+  useEffect(() => {
+    setSearchInput(urlSearch);
+    setDebouncedSearch(urlSearch);
+  }, [urlSearch]);
+
+  // Typing still debounces before the term reaches the list query; typing does
+  // not write the URL (#2174).
+  useEffect(() => {
+    const timeoutId = window.setTimeout(() => {
+      setDebouncedSearch(searchInput);
+    }, 400);
+    return () => {
+      window.clearTimeout(timeoutId);
+    };
+  }, [searchInput]);
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
   // #2180: every note by default, like Activities; 'unfiled' is the inbox view.

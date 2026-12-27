@@ -28,6 +28,7 @@ import com.mycorrhizal.crm.feature.tracking.TrackingCatchUpScheduler
 import com.mycorrhizal.crm.feature.tracking.TrackingPermissions
 import com.mycorrhizal.crm.model.network.ServerHealth
 import com.mycorrhizal.crm.model.network.TwoFactorStatusResponse
+import com.mycorrhizal.crm.model.network.UserProfile
 import com.mycorrhizal.crm.network.ApiError
 import com.mycorrhizal.crm.testing.MainDispatcherRule
 import com.mycorrhizal.crm.ui.R
@@ -1563,5 +1564,56 @@ class SettingsViewModelTest {
             advanceUntilIdle()
 
             assertTrue(vm.uiState.value.notificationsEnabled)
+        }
+
+    // Issue #4239: only an explicit has_password = false marks the account passwordless.
+    @Test
+    fun `refreshHasPassword is false only when the server says so`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val vm = viewModel()
+            listOf(false to false, true to true, null to true).forEach { (reported, expected) ->
+                coEvery { authRepository.fetchCurrentUser() } returns
+                    Result.success(UserProfile(id = 7, hasPassword = reported))
+                vm.refreshHasPassword()
+                advanceUntilIdle()
+
+                assertEquals(expected, vm.uiState.value.hasPassword)
+            }
+        }
+
+    @Test
+    fun `a failed has_password read does not keep hiding the password row`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val vm = viewModel()
+            coEvery { authRepository.fetchCurrentUser() } returns
+                Result.success(UserProfile(id = 7, hasPassword = false))
+            vm.refreshHasPassword()
+            advanceUntilIdle()
+            coEvery { authRepository.fetchCurrentUser() } returns
+                Result.failure(IllegalStateException("offline"))
+
+            vm.refreshHasPassword()
+            advanceUntilIdle()
+
+            assertTrue(vm.uiState.value.hasPassword)
+        }
+
+    @Test
+    fun `a newer has_password read wins over a slower older one`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val vm = viewModel()
+            coEvery { authRepository.fetchCurrentUser() } coAnswers {
+                delay(100)
+                Result.success(UserProfile(id = 7, hasPassword = false))
+            }
+            vm.refreshHasPassword()
+            runCurrent()
+            coEvery { authRepository.fetchCurrentUser() } returns
+                Result.success(UserProfile(id = 8, hasPassword = true))
+
+            vm.refreshHasPassword()
+            advanceUntilIdle()
+
+            assertTrue(vm.uiState.value.hasPassword)
         }
 }

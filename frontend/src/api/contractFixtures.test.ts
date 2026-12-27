@@ -613,10 +613,12 @@ describe('contract fixtures: search, graph, households and entities fields', () 
     expect(graph.nodes.find((node) => node.id === 'c-11')).toMatchObject({
       type: 'contact',
       label: 'Fixture Primary',
+      uid: '458bc9ba-b9a7-4853-a3f8-d9cd907bbc9f',
       health_score: 72,
       health_band: 'moss',
       deceased: false,
     });
+    expect(graph.nodes.find((node) => node.id === 'a-2')?.uid).toBeUndefined();
     expect(graph.nodes.find((node) => node.id === 'c-12')?.health_score).toBeNull();
     expect(graph.edges[0]).toMatchObject({ type: 'relationship', source: 'c-11', target: 'c-12' });
     expect(graph.entity_nodes?.[0]).toMatchObject({

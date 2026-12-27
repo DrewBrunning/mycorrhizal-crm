@@ -102,7 +102,9 @@ fun NoteFormScreen(
         } else {
             stringResource(R.string.note_new)
         },
-        onBack = onBack,
+        // After a partial save the note exists, so leaving goes the saved way (the list
+        // reloads) and only the photos still queued are lost.
+        onBack = if (state.createdId != null) onSaved else onBack,
         saveLabel = if (state.isEdit) {
             stringResource(
                 R.string.note_save
@@ -113,8 +115,9 @@ fun NoteFormScreen(
         isSaving = state.isSaving,
         onSave = viewModel::save,
         snackbarHostState = snackbarHostState,
-        isDirty = state.isDirty,
+        isDirty = state.createdId != null || state.isDirty,
         entityLabel = stringResource(R.string.entity_note),
+        discardMessage = state.createdId?.let { stringResource(R.string.note_discard_photos_body) },
         showSaveBar = !state.isLoading
     ) { padding ->
         when {
@@ -173,11 +176,21 @@ fun NoteFormContent(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        // A retry only uploads photos, so after a partial save nothing else can be changed.
+        val editable = state.createdId == null
+        if (!editable) {
+            Text(
+                text = stringResource(R.string.note_photos_not_uploaded),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.error
+            )
+        }
         ThemedOutlinedTextField(
             value = state.content,
             onValueChange = onContentChange,
             label = { Text(stringResource(R.string.note_content)) },
             minLines = 6,
+            enabled = editable,
             modifier = Modifier.fillMaxWidth()
         )
         DateField(
@@ -186,6 +199,7 @@ fun NoteFormContent(
             label = stringResource(R.string.note_date),
             mode = DateFieldMode.DATE_TIME,
             testTag = "note-date",
+            enabled = editable,
             modifier = Modifier.fillMaxWidth()
         )
 
@@ -210,11 +224,19 @@ fun NoteFormContent(
                     modifier = Modifier.weight(1f)
                 )
                 if (!changing) {
-                    TextButton(onClick = { changing = true }, modifier = Modifier.buttonFocusRing()) {
+                    TextButton(
+                        onClick = { changing = true },
+                        enabled = editable,
+                        modifier = Modifier.buttonFocusRing()
+                    ) {
                         Text(stringResource(R.string.note_change_contact))
                     }
                 }
-                TextButton(onClick = onClearContact, modifier = Modifier.buttonFocusRing()) {
+                TextButton(
+                    onClick = onClearContact,
+                    enabled = editable,
+                    modifier = Modifier.buttonFocusRing()
+                ) {
                     Text(stringResource(R.string.note_clear_contact))
                 }
             }
@@ -229,7 +251,8 @@ fun NoteFormContent(
                     changing = false
                     onPickContact(it)
                 },
-                labelRes = R.string.note_search_contact
+                labelRes = R.string.note_search_contact,
+                enabled = editable
             )
         }
 

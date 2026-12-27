@@ -182,65 +182,70 @@ fun ApiTokensScreen(onBack: () -> Unit, viewModel: ApiTokensViewModel = hiltView
             onRefresh = viewModel::load,
             modifier = Modifier.fillMaxSize().padding(padding)
         ) {
-            if (state.isLoading && state.tokens.isEmpty()) {
-                Column(
-                    modifier = Modifier.fillMaxSize(),
-                    verticalArrangement = Arrangement.Center,
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    CircularProgressIndicator()
-                }
-            } else if (state.tokens.isEmpty() && state.loadError != null) {
-                state.loadError?.let { error ->
-                    ErrorState(error = error, onRetry = viewModel::load)
-                }
-            } else if (state.tokens.isEmpty()) {
-                EmptyState(
-                    title = stringResource(R.string.settings_api_tokens_empty),
-                    body = stringResource(R.string.settings_api_tokens_empty_body),
-                    actionLabel = stringResource(R.string.settings_api_tokens_create),
-                    onAction = { createOpen = true }
-                )
-            } else {
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = FabListContentPadding
-                ) {
-                    if (state.error != null) {
-                        item {
-                            Text(
-                                text = state.error?.localizedMessage().orEmpty(),
-                                color = MaterialTheme.colorScheme.error,
-                                style = MaterialTheme.typography.bodySmall,
-                                modifier = Modifier
-                                    .padding(horizontal = 16.dp, vertical = 4.dp)
-                                    .semantics { liveRegion = LiveRegionMode.Assertive }
-                            )
-                        }
-                    }
-                    state.revokedAllCount?.let { count ->
-                        item {
-                            Text(
-                                text = pluralStringResource(
-                                    R.plurals.settings_api_tokens_revoke_all_success,
-                                    count,
-                                    count
-                                ),
-                                color = MaterialTheme.colorScheme.tertiary,
-                                style = MaterialTheme.typography.bodySmall,
-                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
-                            )
-                        }
-                    }
-                    items(state.tokens, key = { it.id }) { token ->
-                        ApiTokenRow(
-                            token = token,
-                            rotating = state.rotatingId == token.id,
-                            revoking = state.revokingId == token.id,
-                            rotateSupported = advancedTokensSupported,
-                            onRotate = { rotatingToken = token },
-                            onRevoke = { revokingToken = token }
+            Column(modifier = Modifier.fillMaxSize()) {
+                // Above the empty state and the list alike; a failed first load already
+                // shows its message in ErrorState.
+                state.error
+                    ?.takeUnless { state.tokens.isEmpty() && state.loadError != null }
+                    ?.let { error ->
+                        Text(
+                            text = error.localizedMessage(),
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier
+                                .padding(horizontal = 16.dp, vertical = 4.dp)
+                                .semantics { liveRegion = LiveRegionMode.Assertive }
                         )
+                    }
+                if (state.isLoading && state.tokens.isEmpty()) {
+                    Column(
+                        modifier = Modifier.fillMaxSize(),
+                        verticalArrangement = Arrangement.Center,
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        CircularProgressIndicator()
+                    }
+                } else if (state.tokens.isEmpty() && state.loadError != null) {
+                    state.loadError?.let { error ->
+                        ErrorState(error = error, onRetry = viewModel::load)
+                    }
+                } else if (state.tokens.isEmpty()) {
+                    EmptyState(
+                        title = stringResource(R.string.settings_api_tokens_empty),
+                        body = stringResource(R.string.settings_api_tokens_empty_body),
+                        actionLabel = stringResource(R.string.settings_api_tokens_create),
+                        onAction = { createOpen = true }
+                    )
+                } else {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = FabListContentPadding
+                    ) {
+                        state.revokedAllCount?.let { count ->
+                            item {
+                                Text(
+                                    text = pluralStringResource(
+                                        R.plurals.settings_api_tokens_revoke_all_success,
+                                        count,
+                                        count
+                                    ),
+                                    color = MaterialTheme.colorScheme.tertiary,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                                )
+                            }
+                        }
+                        items(state.tokens, key = { it.id }) { token ->
+                            ApiTokenRow(
+                                token = token,
+                                rotating = state.rotatingId == token.id,
+                                issuing = state.isIssuing,
+                                revoking = state.revokingId == token.id,
+                                rotateSupported = advancedTokensSupported,
+                                onRotate = { rotatingToken = token },
+                                onRevoke = { revokingToken = token }
+                            )
+                        }
                     }
                 }
             }
@@ -259,6 +264,7 @@ fun ApiTokensScreen(onBack: () -> Unit, viewModel: ApiTokensViewModel = hiltView
     if (createOpen) {
         CreateApiTokenDialog(
             isSaving = state.isSaving,
+            isRotating = state.rotatingId != null,
             scopedSupported = scopedTokensSupported,
             onConfirm = { name, expiresInDays, scopes, scope ->
                 viewModel.create(name, expiresInDays, scope = scope, scopes = scopes)
@@ -304,6 +310,7 @@ fun ApiTokensScreen(onBack: () -> Unit, viewModel: ApiTokensViewModel = hiltView
                         viewModel.rotate(token)
                         rotatingToken = null
                     },
+                    enabled = !state.isIssuing,
                     modifier = Modifier.buttonFocusRing()
                 ) { Text(stringResource(R.string.settings_api_tokens_rotate_confirm)) }
             },
@@ -367,7 +374,8 @@ internal fun ApiTokenRow(
     revoking: Boolean,
     onRotate: () -> Unit,
     onRevoke: () -> Unit,
-    rotateSupported: Boolean = true
+    rotateSupported: Boolean = true,
+    issuing: Boolean = false
 ) {
     val active = token.isActive()
     Row(
@@ -431,7 +439,7 @@ internal fun ApiTokenRow(
         }
         if (active) {
             if (rotateSupported) {
-                AccessibleIconButton(onClick = onRotate, enabled = !rotating) {
+                AccessibleIconButton(onClick = onRotate, enabled = !rotating && !issuing) {
                     if (rotating) {
                         CircularProgressIndicator(
                             modifier = Modifier.padding(4.dp),
@@ -507,7 +515,8 @@ internal fun CreateApiTokenDialog(
     isSaving: Boolean,
     onConfirm: (name: String, expiresInDays: Int, scopes: List<String>?, scope: String?) -> Unit,
     onDismiss: () -> Unit,
-    scopedSupported: Boolean = true
+    scopedSupported: Boolean = true,
+    isRotating: Boolean = false
 ) {
     var name by remember { mutableStateOf("") }
     var expiresInDays by remember { mutableIntStateOf(DEFAULT_API_TOKEN_EXPIRY_DAYS) }
@@ -619,7 +628,7 @@ internal fun CreateApiTokenDialog(
                         if (scopedSupported) null else LEGACY_TOKEN_PRESET_SCOPES.getValue(preset)
                     )
                 },
-                enabled = !isSaving && name.isNotBlank(),
+                enabled = !isSaving && !isRotating && name.isNotBlank(),
                 modifier = Modifier.buttonFocusRing()
             ) {
                 if (isSaving) {

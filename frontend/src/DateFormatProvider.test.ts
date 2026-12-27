@@ -1,4 +1,4 @@
-import { act, renderHook } from '@testing-library/react';
+import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import {
   autoFormatBirthdayInputWithFormat,
@@ -20,6 +20,13 @@ import {
 // hook test needs the app's i18n instance registered before it renders.
 import i18n from './i18n/config';
 import { useTimeZone } from './testSupport/timeZone';
+
+// Auto-cleanup is off (no vitest globals). A provider left mounted can have a
+// render still queued when a later test stubs `window` away, or when the jsdom
+// environment is torn down ("window is not defined").
+afterEach(() => {
+  cleanup();
+});
 
 describe('formatDateWithFormat', () => {
   test('formats ISO dates in EU and US styles', () => {
@@ -293,6 +300,50 @@ describe('parseDateInputWithFormat', () => {
     expect(parseDateInputWithFormat('04/30/1990', 'eu')).toBeNull();
     expect(parseDateInputWithFormat('30/04/1990', 'eu-hyphen')).toBeNull();
   });
+
+  // Issue #4134: month length and leap years must be real calendar checks.
+  test.each([
+    ['eu', '31.02.2026'],
+    ['eu', '29.02.2025'],
+    ['eu', '31.04.2026'],
+    ['us', '02/31/2026'],
+    ['us', '02/29/2025'],
+    ['us', '04/31/2026'],
+    ['ca', '31/02/2026'],
+    ['eu-hyphen', '31-02-2026'],
+  ] as Array<[DateFormat, string]>)('rejects impossible date %s in %s', (format, input) => {
+    expect(parseDateInputWithFormat(input, format)).toBeNull();
+  });
+
+  test.each([
+    ['eu', '29.02.2024'],
+    ['us', '02/29/2024'],
+    ['ca', '29/02/2024'],
+    ['eu-hyphen', '29-02-2024'],
+  ] as Array<[DateFormat, string]>)('accepts leap day %s in %s', (format, input) => {
+    expect(parseDateInputWithFormat(input, format)).toBe('2024-02-29');
+  });
+
+  test.each(['eu', 'us', 'iso', 'ca', 'eu-hyphen', 'us-mmm', 'eu-mmm'] as DateFormat[])(
+    'rejects impossible direct ISO date regardless of active format (%s)',
+    (format) => {
+      expect(parseDateInputWithFormat('2026-02-31', format)).toBeNull();
+      expect(parseDateInputWithFormat('2026-04-31', format)).toBeNull();
+      expect(parseDateInputWithFormat('--02-29', format)).toBe('--02-29');
+      expect(parseDateInputWithFormat('--02-30', format)).toBeNull();
+    },
+  );
+
+  test('year-less dates use a leap year so 29.02. stays valid but 30.02. does not', () => {
+    expect(parseDateInputWithFormat('29.02.', 'eu')).toBe('--02-29');
+    expect(parseDateInputWithFormat('30.02.', 'eu')).toBeNull();
+    expect(parseDateInputWithFormat('02/29', 'us')).toBe('--02-29');
+    expect(parseDateInputWithFormat('02/30', 'us')).toBeNull();
+    expect(parseDateInputWithFormat('29/02', 'ca')).toBe('--02-29');
+    expect(parseDateInputWithFormat('30/02', 'ca')).toBeNull();
+    expect(parseDateInputWithFormat('29-02', 'eu-hyphen')).toBe('--02-29');
+    expect(parseDateInputWithFormat('30-02', 'eu-hyphen')).toBeNull();
+  });
 });
 
 describe('autoFormatBirthdayInputWithFormat', () => {
@@ -409,6 +460,18 @@ describe('the module-level date preference', () => {
     }
   });
 
+  test('applies a changed preference for the session when storage writes throw', () => {
+    const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('storage unavailable');
+    });
+    try {
+      setDateFormatPreference('us');
+      expect(getDateFormat()).toBe('us');
+    } finally {
+      setItem.mockRestore();
+    }
+  });
+
   test('the provider follows a module-level change and exposes its setter', () => {
     const { result } = renderHook(() => useDateFormat(), { wrapper: DateFormatProvider });
     act(() => setDateFormatPreference('us'));
@@ -463,5 +526,49 @@ describe('date placeholders (#2536)', () => {
     act(() => result.current.setDateFormat('ca'));
     expect(result.current.getBirthdayPlaceholder()).toBe('TT/MM/JJJJ');
     expect(result.current.getDatePlaceholder()).toBe('TT/MM/JJJJ');
+  });
+});
+
+describe('date format module import', () => {
+  test('reads a valid stored preference at module import', async () => {
+    vi.resetModules();
+    window.localStorage.setItem('dateFormat', 'us');
+    try {
+      const mod = await import('./dateFormat');
+      expect(mod.getDateFormat()).toBe('us');
+    } finally {
+      window.localStorage.removeItem('dateFormat');
+      vi.resetModules();
+    }
+  });
+
+  test('falls back to eu without a window', async () => {
+    vi.resetModules();
+    vi.stubGlobal('window', undefined);
+    try {
+      const mod = await import('./dateFormat');
+      expect(mod.getDateFormat()).toBe('eu');
+      expect(() => mod.setDateFormatPreference('us')).not.toThrow();
+      expect(mod.getDateFormat()).toBe('us');
+    } finally {
+      vi.unstubAllGlobals();
+      vi.resetModules();
+    }
+  });
+});
+
+describe('blocked storage at module import (#4135)', () => {
+  test('importing the date module falls back to eu instead of throwing', async () => {
+    vi.resetModules();
+    const getItem = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new DOMException('blocked', 'SecurityError');
+    });
+    try {
+      const mod = await import('./DateFormatProvider');
+      expect(mod.getDateFormat()).toBe('eu');
+    } finally {
+      getItem.mockRestore();
+      vi.resetModules();
+    }
   });
 });

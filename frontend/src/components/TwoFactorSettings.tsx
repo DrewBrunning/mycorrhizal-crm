@@ -17,20 +17,21 @@ import {
   Typography,
 } from '@mui/material';
 import { QRCodeSVG } from 'qrcode.react';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   confirmTwoFactor,
   disableTwoFactor,
-  getTwoFactorStatus,
   regenerateRecoveryCodes,
   setupTwoFactor,
 } from '../api/users';
-import { listPasskeys, proveWithAnyPasskey, type SecondFactorProof } from '../api/webauthn';
+import { proveWithAnyPasskey, type SecondFactorProof } from '../api/webauthn';
 import { useSnackbar } from '../context/SnackbarContext';
-import { getErrorMessage, getErrorMessageOr } from '../utils/errorHandler';
+import { useSecondFactorStatus } from '../hooks/useSecondFactorStatus';
+import { getErrorMessage, getErrorMessageOr, isMissingFieldError } from '../utils/errorHandler';
 import { isCeremonyCancelled, isWebAuthnSupported } from '../webauthnCeremony';
 import AppDialog from './AppDialog';
+import LoadError from './LoadError';
 import SecondFactorProofDialog from './SecondFactorProofDialog';
 import Surface from './Surface';
 
@@ -48,8 +49,12 @@ export default function TwoFactorSettings() {
   const { t } = useTranslation();
   const { showSuccess } = useSnackbar();
 
-  const [enabled, setEnabled] = useState<boolean | null>(null);
-  const [loading, setLoading] = useState(true);
+  const {
+    state: statusState,
+    totpEnabled: enabled,
+    hasPasskey,
+    refresh: refreshStatus,
+  } = useSecondFactorStatus();
 
   // Enrollment wizard state.
   const [setupOpen, setSetupOpen] = useState(false);
@@ -62,7 +67,6 @@ export default function TwoFactorSettings() {
   const [copied, setCopied] = useState(false);
 
   // Enrollment proof for accounts that already hold a passkey (issue #1337).
-  const [hasPasskey, setHasPasskey] = useState(false);
   const [proofOpen, setProofOpen] = useState(false);
   const [proofBusy, setProofBusy] = useState(false);
   const [proofError, setProofError] = useState('');
@@ -79,27 +83,6 @@ export default function TwoFactorSettings() {
   const [actionBusy, setActionBusy] = useState(false);
   const [actionError, setActionError] = useState('');
 
-  const refreshStatus = async () => {
-    try {
-      const status = await getTwoFactorStatus();
-      setEnabled(status.enabled);
-    } catch {
-      // Non-critical on the settings page; keep whatever we have.
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    void refreshStatus();
-    listPasskeys()
-      .then((passkeys) => setHasPasskey(passkeys.length > 0))
-      .catch(() => {
-        // Non-critical: the backend still enforces the proof and its rejection
-        // is surfaced when setup is attempted.
-      });
-  }, []);
-
   const handleStartSetup = async (proof?: SecondFactorProof) => {
     setEnrolling(true);
     setSetupError('');
@@ -113,6 +96,13 @@ export default function TwoFactorSettings() {
     } catch (err) {
       const message = getErrorMessageOr(err, t('settings.twoFactor.setupError'));
       setSetupError(message);
+      if (isMissingFieldError(err, 'code')) {
+        // The status said no proof was needed, but the server disagrees
+        // (issue #4121): open the proof dialog so the required code can be
+        // entered without losing the attempt.
+        setProofError(message);
+        setProofOpen(true);
+      }
       return message;
     } finally {
       setEnrolling(false);
@@ -166,7 +156,6 @@ export default function TwoFactorSettings() {
       setConfirmCode('');
       setRecoveryCodes(result.recovery_codes);
       setCopied(false);
-      setEnabled(true);
       window.dispatchEvent(new Event('mycorrhizal:second-factor-changed'));
       showSuccess(t('settings.twoFactor.enableSuccess'));
     } catch (err) {
@@ -198,7 +187,6 @@ export default function TwoFactorSettings() {
     try {
       if (action === 'disable') {
         await disableTwoFactor(actionCode.trim());
-        setEnabled(false);
         window.dispatchEvent(new Event('mycorrhizal:second-factor-changed'));
         showSuccess(t('settings.twoFactor.disableSuccess'));
       } else {
@@ -266,9 +254,14 @@ export default function TwoFactorSettings() {
         </Box>
         <Divider sx={{ mb: 1.5 }} />
 
-        {loading ? (
+        {statusState === 'loading' ? (
           <CircularProgress size={24} />
-        ) : enabled === false ? (
+        ) : statusState === 'error' ? (
+          <LoadError
+            message={t('settings.twoFactor.loadError')}
+            onRetry={() => void refreshStatus()}
+          />
+        ) : !enabled ? (
           <Stack spacing={1}>
             <Typography
               variant="body2"
