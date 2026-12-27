@@ -10,6 +10,25 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.9.3] - 2026-12-26
+
+> **Upgrade**
+> - **No database migrations and no breaking changes.** Take a backup first, as for any upgrade.
+> - **Android app lock:** if the app has been rejecting your PIN or biometric unlock, updating fixes it on the next unlock. Nothing needs resetting.
+> - **One small Android feature ships in this patch release:** buttons and a swipe action for adding activities.
+
+### Added
+
+- **Add activities directly from Android's dashboard, contact page and Activities list** ([#3831](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3831)): swipe a dashboard contact card or use the contact header's add-activity button to open a preselected form, pick New activity from the dashboard + menu, and create activities from the Activities page.
+
+### Fixed
+
+- **Android app lock accepts your PIN again** ([#4222](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4222)): app lock and biometric sign-in no longer fail every time after the app is restarted.
+- **Android logs calls again** ([#4223](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4223)): automatic call logging failed every time it read the phone's call history.
+- **Android tracking switches show their real state** ([#4224](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4224)): "Log calls" and similar switches could look off straight after you allowed the permission.
+- **Android store listing mentions map tiles** ([#4225](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4225)): it now says the Map screen loads tiles from a third-party provider, tiles.openfreemap.org unless your server sets another.
+- **Adding an activity from a contact now always links that contact** ([#3939](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3939)): a contact outside the first page of a large contact list is loaded by id instead of saving the activity unlinked.
+
 ## [1.9.2] - 2026-12-22
 
 > **Upgrade**
