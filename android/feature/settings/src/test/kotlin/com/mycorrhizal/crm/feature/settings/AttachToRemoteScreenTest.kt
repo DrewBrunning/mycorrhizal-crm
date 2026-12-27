@@ -452,4 +452,30 @@ class AttachToRemoteScreenTest {
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("attach-loss-item-unsupported-0").assertExists()
     }
+
+    // --- Issue #4340: calls and texts that could not be sent before the export ---
+
+    @Test
+    fun `unsent calls are explained, with try again and continue`() {
+        coEvery { coordinator.sendUnsent() } returnsMany listOf(3, 1)
+        reachReview()
+
+        composeTestRule.onNodeWithText(
+            "3 calls and texts could not be saved to this device\u2019s data yet, " +
+                "so they will not be moved."
+        ).assertIsDisplayed()
+
+        composeTestRule.onNodeWithTag("attach-unsent-retry").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText(
+            "1 call or text could not be saved to this device\u2019s data yet, " +
+                "so it will not be moved."
+        ).assertIsDisplayed()
+
+        composeTestRule.onNodeWithTag("attach-unsent-continue").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText(
+            "Ready to move 3 contacts, 4 notes and 5 activities."
+        ).assertIsDisplayed()
+    }
 }

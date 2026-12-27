@@ -3074,6 +3074,12 @@
     <string name="delete_attachments_not_moved">Les pièces jointes n’ont pas été transférées vers le serveur. Si vous en avez ajouté, elles n’existent que sur cet appareil.</string>
     <string name="attach_prepare_failed">Le transfert n\'a pas pu être préparé. Rien n\'a été modifié sur cet appareil.</string>
     <string name="attach_retry">Réessayer</string>
+    <plurals name="attach_unsent_body">
+        <item quantity="one">%1$d appel ou SMS n\'a pas encore pu être enregistré dans les données de cet appareil et ne sera donc pas transféré.</item>
+        <item quantity="many">%1$d appels et SMS n\'ont pas encore pu être enregistrés dans les données de cet appareil et ne seront donc pas transférés.</item>
+        <item quantity="other">%1$d appels et SMS n\'ont pas encore pu être enregistrés dans les données de cet appareil et ne seront donc pas transférés.</item>
+    </plurals>
+    <string name="attach_unsent_continue">Continuer sans eux</string>
     <string name="attach_done_title">Données déplacées</string>
     <plurals name="attach_done_result">
         <item quantity="one">%1$d créé, %2$d fusionnés, %3$d ignorés.</item>

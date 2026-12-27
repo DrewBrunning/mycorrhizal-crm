@@ -2962,6 +2962,11 @@
     <string name="delete_attachments_not_moved">Anhänge wurden nicht auf den Server übertragen. Falls Sie welche hinzugefügt haben, sind diese nur auf diesem Gerät vorhanden.</string>
     <string name="attach_prepare_failed">Der Umzug konnte nicht vorbereitet werden. Auf diesem Gerät wurde nichts geändert.</string>
     <string name="attach_retry">Erneut versuchen</string>
+    <plurals name="attach_unsent_body">
+        <item quantity="one">%1$d Anruf oder SMS konnte noch nicht in den Daten dieses Geräts gespeichert werden und wird daher nicht verschoben.</item>
+        <item quantity="other">%1$d Anrufe und SMS konnten noch nicht in den Daten dieses Geräts gespeichert werden und werden daher nicht verschoben.</item>
+    </plurals>
+    <string name="attach_unsent_continue">Ohne sie fortfahren</string>
     <string name="attach_done_title">Daten verschoben</string>
     <plurals name="attach_done_result">
         <item quantity="one">%1$d erstellt, %2$d zusammengeführt, %3$d übersprungen.</item>

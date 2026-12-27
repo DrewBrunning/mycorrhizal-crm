@@ -1,6 +1,7 @@
 package com.mycorrhizal.crm.data.repository
 
 import com.mycorrhizal.crm.data.session.OutboxDrainer
+import com.mycorrhizal.crm.data.session.OutboxHold
 import com.mycorrhizal.crm.data.session.SessionTransitionGate
 import com.mycorrhizal.crm.domain.repository.OUTBOX_MAX_ATTEMPTS
 import com.mycorrhizal.crm.domain.repository.PendingInteraction
@@ -30,7 +31,8 @@ import kotlinx.coroutines.sync.withLock
 class PendingInteractionFlusher @Inject constructor(
     private val pendingInteractionRepository: PendingInteractionRepository,
     private val apiClient: ApiClient,
-    private val transitionGate: SessionTransitionGate
+    private val transitionGate: SessionTransitionGate,
+    private val outboxHold: OutboxHold
 ) : OutboxDrainer {
 
     /**
@@ -46,7 +48,10 @@ class PendingInteractionFlusher @Inject constructor(
      * switch/logout (issue #2065) so rows are only ever sent as the profile
      * that recorded them.
      */
-    suspend fun flush(): Int = transitionGate.mutex.withLock { flushLocked() }
+    suspend fun flush(): Int = transitionGate.mutex.withLock {
+        // Issue #4340: read under the gate, so a flush already waiting honours a new hold.
+        if (outboxHold.isHeld) pendingInteractionRepository.unsynced().size else flushLocked()
+    }
 
     private suspend fun flushLocked(): Int {
         val pending = pendingInteractionRepository.unsynced()

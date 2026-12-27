@@ -52,7 +52,8 @@ class InteractionSyncWorkerLogicTest {
         pendingInteractionRepository = pendingRepo,
         trackingSettings = trackingSettings,
         apiClient = apiClient,
-        transitionGate = com.mycorrhizal.crm.data.session.SessionTransitionGate()
+        transitionGate = com.mycorrhizal.crm.data.session.SessionTransitionGate(),
+        outboxHold = com.mycorrhizal.crm.data.session.OutboxHold()
     )
 
     private fun enabledTracking() {

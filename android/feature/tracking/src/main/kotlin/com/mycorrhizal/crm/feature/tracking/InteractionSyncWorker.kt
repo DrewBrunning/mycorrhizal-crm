@@ -5,6 +5,7 @@ import androidx.hilt.work.HiltWorker
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.mycorrhizal.crm.data.repository.PendingInteractionFlusher
+import com.mycorrhizal.crm.data.session.OutboxHold
 import com.mycorrhizal.crm.data.session.SessionTransitionGate
 import com.mycorrhizal.crm.domain.repository.PendingInteractionRepository
 import com.mycorrhizal.crm.domain.repository.TrackingSettingsRepository
@@ -39,13 +40,15 @@ class InteractionSyncWorker @AssistedInject constructor(
     private val pendingInteractionRepository: PendingInteractionRepository,
     private val trackingSettings: TrackingSettingsRepository,
     apiClient: ApiClient,
-    transitionGate: SessionTransitionGate
+    transitionGate: SessionTransitionGate,
+    outboxHold: OutboxHold
 ) : CoroutineWorker(appContext, workerParams) {
 
     private val flusher = PendingInteractionFlusher(
         pendingInteractionRepository,
         apiClient,
-        transitionGate
+        transitionGate,
+        outboxHold
     )
 
     override suspend fun doWork(): Result {

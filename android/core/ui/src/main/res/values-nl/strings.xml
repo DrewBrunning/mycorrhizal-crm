@@ -2764,6 +2764,11 @@
     <string name="delete_attachments_not_moved">Bijlagen zijn niet naar de server verplaatst. Als je er hebt toegevoegd, staan ze alleen op dit apparaat.</string>
     <string name="attach_prepare_failed">De verplaatsing kon niet worden voorbereid. Er is niets gewijzigd op dit apparaat.</string>
     <string name="attach_retry">Opnieuw proberen</string>
+    <plurals name="attach_unsent_body">
+        <item quantity="one">%1$d oproep of sms kon nog niet in de gegevens van dit apparaat worden opgeslagen en wordt daarom niet verplaatst.</item>
+        <item quantity="other">%1$d oproepen en sms\'jes konden nog niet in de gegevens van dit apparaat worden opgeslagen en worden daarom niet verplaatst.</item>
+    </plurals>
+    <string name="attach_unsent_continue">Doorgaan zonder deze</string>
     <string name="attach_done_title">Gegevens verplaatst</string>
     <plurals name="attach_done_result">
         <item quantity="one">%1$d aangemaakt, %2$d samengevoegd, %3$d overgeslagen.</item>

@@ -425,6 +425,7 @@ object DataModule {
         outboxDrainer: javax.inject.Provider<com.mycorrhizal.crm.data.session.OutboxDrainer>,
         profileSecretStorage: com.mycorrhizal.crm.data.session.ProfileSecretStorage,
         transitionGate: com.mycorrhizal.crm.data.session.SessionTransitionGate,
+        outboxHold: com.mycorrhizal.crm.data.session.OutboxHold,
         // Issue #1312: a Provider for the same cycle-avoidance reason as above.
         localServerHost: javax.inject.Provider<com.mycorrhizal.crm.data.local.LocalServerHost>
     ): DefaultSessionManager {
@@ -439,7 +440,8 @@ object DataModule {
                 outboxDrainer.get().drain()
             },
             profileSecretStorage = profileSecretStorage,
-            transitionGate = transitionGate
+            transitionGate = transitionGate,
+            outboxHold = outboxHold
         )
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         // Issue #678: a 401 on any API call must clear the session so the app
