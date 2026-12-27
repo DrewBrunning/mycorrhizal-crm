@@ -1,0 +1,1 @@
+- **Entity pages refresh after a merge where the viewed entity survives** ([#4119](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4119)): swapping sides during a merge now reloads the page's fields, links and counts instead of showing pre-merge data.

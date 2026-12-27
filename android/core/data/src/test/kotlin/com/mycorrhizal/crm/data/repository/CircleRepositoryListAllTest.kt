@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.mycorrhizal.crm.data.local.AppDatabase
+import com.mycorrhizal.crm.data.local.CacheSessionGuard
 import com.mycorrhizal.crm.data.local.CachedCircle
 import com.mycorrhizal.crm.domain.repository.CircleRepository
 import com.mycorrhizal.crm.model.network.Circle
@@ -45,7 +46,12 @@ class CircleRepositoryListAllTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
         db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).build()
         repository =
-            CircleRepositoryImpl(apiClient, db.cachedCircleDao(), db.cachedCircleMemberDao())
+            CircleRepositoryImpl(
+                apiClient,
+                db.cachedCircleDao(),
+                db.cachedCircleMemberDao(),
+                CacheSessionGuard()
+            )
     }
 
     @After

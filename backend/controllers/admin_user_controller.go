@@ -503,50 +503,73 @@ func UpdateUser(c *gin.Context) {
 		// An admin resetting someone's password must end that user's existing
 		// sessions, otherwise the reset does not actually lock anyone out.
 		user.TokenVersion++
+		// Issue #4068: an admin password reset also invalidates any pending
+		// password-reset token, so an older reset link cannot overwrite the
+		// operator-set password.
+		user.PasswordResetTokenHash = nil
+		user.PasswordResetExpiresAt = nil
+		user.PasswordResetRequestedAt = nil
 	}
 	if input.IsAdmin != nil {
 		user.IsAdmin = *input.IsAdmin
 	}
 
-	if err := db.Save(&user).Error; err != nil {
-		log.Error().Err(err).Uint("user_id", user.ID).Msg("Failed to update user")
+	// Issue #4067: the user write and every standing-credential revocation
+	// share one transaction. A revocation failure rolls the whole update back
+	// and answers 500 instead of leaving a changed password beside live API
+	// tokens, feeds, device grants or sessions.
+	err = db.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Save(&user).Error; err != nil {
+			log.Error().Err(err).Uint("user_id", user.ID).Msg("Failed to update user")
+			return err
+		}
+		if input.Password == nil {
+			return nil
+		}
+		// Issue #413: an admin password reset is the operator-side response to
+		// a suspected account takeover, so it must end standing API tokens the
+		// same way the self-service recovery-path reset already does (#411) --
+		// TokenVersion above only covers JWTs, which carry no version of their
+		// own. Shares services.RevokeAllAPITokens with that call site.
+		if _, err := services.RevokeAllAPITokens(tx, user.ID); err != nil {
+			log.Error().Err(err).Uint("user_id", user.ID).Msg("Failed to revoke API tokens after admin password reset")
+			return apperrors.ErrDatabase("revoke API tokens").WithError(err)
+		}
+		// Issue #382 (ADR 0030 decision 6): a feed URL grants read access to
+		// the same data a leaked API token would, so the operator-side reset
+		// ends the user's feeds too.
+		if _, err := services.RevokeAllFeeds(tx, user.ID); err != nil {
+			log.Error().Err(err).Uint("user_id", user.ID).Msg("Failed to revoke feeds after admin password reset")
+			return apperrors.ErrDatabase("revoke feeds").WithError(err)
+		}
+		// Issue #722: an admin password reset must not leave remembered
+		// devices able to mint fresh sessions via biometric unlock either.
+		if _, err := services.RevokeAllDeviceGrants(tx, user.ID); err != nil {
+			log.Error().Err(err).Uint("user_id", user.ID).Msg("Failed to revoke device grants after admin password reset")
+			return apperrors.ErrDatabase("revoke device grants").WithError(err)
+		}
+		// Issue #866: revoke the server-side session rows alongside the
+		// token_version bump so an admin takeover response ends them at the
+		// row level too (this admin is not the reset user, so nothing is
+		// re-issued — the user logs in fresh).
+		if _, err := services.RevokeAllSessions(tx, user.ID); err != nil {
+			log.Error().Err(err).Uint("user_id", user.ID).Msg("Failed to revoke sessions after admin password reset")
+			return apperrors.ErrDatabase("revoke sessions").WithError(err)
+		}
+		return nil
+	})
+	if err != nil {
+		var appErr *apperrors.AppError
+		if errors.As(err, &appErr) {
+			apperrors.AbortWithError(c, appErr)
+			return
+		}
 		if strings.Contains(err.Error(), "UNIQUE constraint failed") {
 			apperrors.AbortWithError(c, apperrors.ErrAlreadyExists("User").WithDetails("field", "username or email"))
 			return
 		}
 		apperrors.AbortWithError(c, apperrors.ErrDatabase("update user").WithError(err))
 		return
-	}
-
-	// Issue #413: an admin password reset is the operator-side response to a
-	// suspected account takeover, so it must end standing API tokens the
-	// same way the self-service recovery-path reset already does (#411) --
-	// TokenVersion above only covers JWTs, which carry no version of their
-	// own. Shares services.RevokeAllAPITokens with that call site.
-	if input.Password != nil {
-		if _, err := services.RevokeAllAPITokens(db, user.ID); err != nil {
-			// The password change already succeeded; a failure here would be
-			// misleading to report as an update failure. Logged so it isn't silent.
-			log.Error().Err(err).Uint("user_id", user.ID).Msg("Failed to revoke API tokens after admin password reset")
-		}
-		// Issue #382 (ADR 0030 decision 6): a feed URL grants read access to
-		// the same data a leaked API token would, so the operator-side reset
-		// ends the user's feeds too.
-		if _, err := services.RevokeAllFeeds(db, user.ID); err != nil {
-			log.Error().Err(err).Uint("user_id", user.ID).Msg("Failed to revoke feeds after admin password reset") // # pragma: no cover — best-effort post-success revocation; only a failing store trips this
-		}
-		// Issue #722: an admin password reset must not leave remembered
-		// devices able to mint fresh sessions via biometric unlock either.
-		if _, err := services.RevokeAllDeviceGrants(db, user.ID); err != nil {
-			log.Error().Err(err).Uint("user_id", user.ID).Msg("Failed to revoke device grants after admin password reset") // # pragma: no cover — best-effort post-success revocation; only a failing store trips this
-		}
-		// Issue #866: revoke the server-side session rows alongside the
-		// token_version bump so an admin takeover response ends them at the
-		// row level too (this admin is not the reset user, so nothing is
-		// re-issued — the user logs in fresh).
-		if _, err := services.RevokeAllSessions(db, user.ID); err != nil {
-			log.Error().Err(err).Uint("user_id", user.ID).Msg("Failed to revoke sessions after admin password reset") // # pragma: no cover — best-effort post-success revocation; only a failing store trips this
-		}
 	}
 
 	// T18 audit: admin user edit, with the security-relevant deltas spelled
@@ -632,11 +655,31 @@ func ResetUserTwoFactor(c *gin.Context) {
 		if err := tx.Where("user_id = ?", user.ID).Delete(&models.WebAuthnCredential{}).Error; err != nil {
 			return err
 		}
+		// Issue #722: an admin 2FA reset ends every device grant too — the 2FA
+		// that previously stood between a stolen grant and a full account is
+		// gone, so remembered devices must re-enroll under the new posture.
+		// Issue #4067: the revocations share this transaction with the 2FA
+		// reset, so a failure rolls the whole change back and answers 500
+		// rather than leaving a live grant or session beside the new posture.
+		if _, err := services.RevokeAllDeviceGrants(tx, user.ID); err != nil {
+			log.Error().Err(err).Uint("user_id", user.ID).Msg("Failed to revoke device grants after 2FA reset")
+			return apperrors.ErrDatabase("revoke device grants").WithError(err)
+		}
+		// Issue #866: an admin 2FA reset revokes the server-side session rows too.
+		if _, err := services.RevokeAllSessions(tx, user.ID); err != nil {
+			log.Error().Err(err).Uint("user_id", user.ID).Msg("Failed to revoke sessions after 2FA reset")
+			return apperrors.ErrDatabase("revoke sessions").WithError(err)
+		}
 		return nil
 	})
 	if err != nil {
 		log.Error().Err(err).Uint("user_id", user.ID).Msg("Failed to reset user's 2FA")
-		apperrors.AbortWithError(c, apperrors.ErrDatabase("reset two-factor authentication").WithError(err))
+		var appErr *apperrors.AppError
+		if errors.As(err, &appErr) {
+			apperrors.AbortWithError(c, appErr)
+		} else {
+			apperrors.AbortWithError(c, apperrors.ErrDatabase("reset two-factor authentication").WithError(err))
+		}
 		return
 	}
 
@@ -646,17 +689,6 @@ func ResetUserTwoFactor(c *gin.Context) {
 		log.Error().Err(err).Uint64("user_id", id).Msg("Failed to reload user after 2FA reset")
 		apperrors.AbortWithError(c, apperrors.ErrDatabase("get user").WithError(err))
 		return
-	}
-
-	// Issue #722: an admin 2FA reset ends every device grant too — the 2FA
-	// that previously stood between a stolen grant and a full account is now
-	// gone, so remembered devices must re-enroll under the new posture.
-	if _, err := services.RevokeAllDeviceGrants(db, user.ID); err != nil {
-		log.Error().Err(err).Uint("user_id", user.ID).Msg("Failed to revoke device grants after 2FA reset") // # pragma: no cover — best-effort post-success revocation; only a failing store trips this
-	}
-	// Issue #866: an admin 2FA reset revokes the server-side session rows too.
-	if _, err := services.RevokeAllSessions(db, user.ID); err != nil {
-		log.Error().Err(err).Uint("user_id", user.ID).Msg("Failed to revoke sessions after 2FA reset") // # pragma: no cover — best-effort post-success revocation; only a failing store trips this
 	}
 
 	// Issue #592 audit: admin-initiated 2FA reset, attributed to the acting
@@ -745,6 +777,15 @@ func DeleteUser(c *gin.Context) {
 		return
 	}
 
+	// Capture contact profile-photo names too (issue #4084), including trashed
+	// contacts; the files are removed after the transaction commits.
+	userPhotoNames, err := services.CollectUserContactPhotoFiles(db, uint(id))
+	if err != nil {
+		log.Error().Err(err).Uint64("user_id", id).Msg("Failed to load contact profile photos for deletion")
+		apperrors.AbortWithError(c, apperrors.ErrDatabase("load user profile photos").WithError(err))
+		return
+	}
+
 	// Delete user's data in a transaction. The cascade itself is shared with
 	// the self-service DeleteOwnAccount (user_delete_cascade.go) — only the
 	// guards above and the audit/response handling below differ per caller.
@@ -764,6 +805,7 @@ func DeleteUser(c *gin.Context) {
 	// the config; the deleted user's files are addressed by stored name.
 	deleteUserAttachmentFiles(c, userAttachmentNames)
 	deleteUserImageFiles(c, uint(id), userImageNames)
+	services.RemovePurgedFiles(currentConfig(c), services.PurgedFiles{Photos: userPhotoNames})
 
 	// T18 audit: admin deleted an account (issue #381). Recorded after the
 	// transaction so the event itself (UserID = acting admin) survives the

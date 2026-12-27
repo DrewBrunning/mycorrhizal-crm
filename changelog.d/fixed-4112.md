@@ -1,0 +1,1 @@
+- **Retrying a photo upload after saving an activity no longer creates a duplicate activity** ([#4112](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4112)): the saved activity is reused for the retry, and closing the dialog keeps the activity without the failed photo.

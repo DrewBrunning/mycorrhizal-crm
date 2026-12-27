@@ -1,0 +1,1 @@
+- **Password-reset emails are now delivered reliably** ([#4066](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4066)): the message is sent with its own time limit instead of a request context that is cancelled as soon as the response finishes.

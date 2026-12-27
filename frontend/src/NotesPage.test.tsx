@@ -845,6 +845,57 @@ test('an image-only note is created with awaiting_images and its photo uploads',
   expect(JSON.parse(create?.body ?? '{}')).toMatchObject({ content: '', awaiting_images: true });
 });
 
+// Issue #4111: NotesPage keeps AddNoteDialog mounted with only `open` toggling,
+// so a second note in the same page session must create a new note too.
+test('saving a second note in the same page session posts it', async () => {
+  sessionStorage.clear();
+  const createdBodies: string[] = [];
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, options?: { method?: string; body?: string }) => {
+      if (options?.method === 'POST' && url.endsWith('/notes')) {
+        createdBodies.push(options.body ?? '');
+        return {
+          ok: true,
+          json: async () => ({
+            ID: createdBodies.length === 1 ? 9 : 10,
+            content: JSON.parse(options.body ?? '{}').content,
+            date: '2026-01-01',
+          }),
+        };
+      }
+      if (url.includes('/contacts')) {
+        return { ok: true, json: async () => ({ contacts: [] }) };
+      }
+      if (url.includes('/notes')) {
+        return {
+          ok: true,
+          json: async () => ({ notes: [], next_cursor: '', limit: 25, total: 0 }),
+        };
+      }
+      throw new Error(`unexpected fetch: ${url}`);
+    }),
+  );
+  renderPage();
+  await waitFor(() => expect(screen.getByText(NO_NOTES)).toBeDefined());
+
+  fireEvent.click(screen.getAllByText('Add Note')[0]);
+  await waitFor(() => expect(screen.getByRole('dialog')).toBeDefined());
+  fireEvent.change(screen.getByLabelText('Content *'), { target: { value: 'First note' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(createdBodies).toHaveLength(1));
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+  fireEvent.click(screen.getAllByText('Add Note')[0]);
+  await waitFor(() => expect(screen.getByRole('dialog')).toBeDefined());
+  expect(screen.getByLabelText('Content *')).toHaveValue('');
+  fireEvent.change(screen.getByLabelText('Content *'), { target: { value: 'Second note' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+  await waitFor(() => expect(createdBodies).toHaveLength(2));
+  expect(JSON.parse(createdBodies[1]).content).toBe('Second note');
+});
+
 test('clearing a note’s text still sends the update; the server decides if it is valid', async () => {
   const putBodies: string[] = [];
   vi.stubGlobal(
