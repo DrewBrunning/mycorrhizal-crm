@@ -1,0 +1,1 @@
+- **More webhook events on Android** ([#4210](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4210)): on Android, webhooks can now subscribe to reach-out, database check, restore drill and alert events.

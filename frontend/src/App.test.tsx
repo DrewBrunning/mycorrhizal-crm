@@ -5,7 +5,15 @@ import { AppThemeProvider } from './AppThemeProvider';
 import { apiFetch } from './api/client';
 import type { DashboardResponse } from './api/dashboard';
 import { searchAll } from './api/search';
-import { type FetchedUserInfo, fetchAndCacheUserInfo, isAdmin, logoutAndRedirect } from './auth';
+import { notifySessionExpired, onSessionRestored } from './api/sessionExpiry';
+import {
+  type FetchedUserInfo,
+  fetchAndCacheUserInfo,
+  isAdmin,
+  loginUser,
+  logoutAndRedirect,
+} from './auth';
+import SessionExpiredGate from './components/SessionExpiredGate';
 import { AnnouncerProvider } from './context/AnnouncerContext';
 import { SnackbarProvider } from './context/SnackbarContext';
 import { DateFormatProvider } from './DateFormatProvider';
@@ -43,6 +51,7 @@ vi.mock('./auth', async (importOriginal) => {
   return {
     ...actual,
     isAdmin: vi.fn(),
+    loginUser: vi.fn(),
     fetchAndCacheUserInfo: vi.fn().mockResolvedValue(null),
     logoutAndRedirect: vi.fn().mockResolvedValue(undefined),
   };
@@ -1529,5 +1538,53 @@ test('nav labels observe resizes, ellipsize when truncated, and keep the full ar
     scrollWidth.mockRestore();
     clientWidth.mockRestore();
     vi.unstubAllGlobals();
+  }
+});
+
+test('re-authenticating as a different user reloads at / and drops the old drafts (#4150)', async () => {
+  setLoggedInUser(true);
+  vi.mocked(isAdmin).mockReturnValue(true);
+  sessionStorage.setItem('mycorrhizal:draft:note-dialog:unassigned', '{"content":"A draft"}');
+  vi.mocked(loginUser).mockImplementation(async () => {
+    localStorage.setItem(
+      'user_info',
+      JSON.stringify({ user_id: 2, username: 'bob', is_admin: false }),
+    );
+    return {};
+  });
+  const restored = vi.fn();
+  const offRestored = onSessionRestored(restored);
+
+  render(
+    <AppThemeProvider>
+      <DateFormatProvider>
+        <SnackbarProvider>
+          <AnnouncerProvider>
+            <SessionExpiredGate />
+            <App />
+          </AnnouncerProvider>
+        </SnackbarProvider>
+      </DateFormatProvider>
+    </AppThemeProvider>,
+  );
+  expect(await screen.findByRole('heading', { level: 1, name: 'Dashboard' })).toBeInTheDocument();
+
+  act(() => notifySessionExpired('blocking'));
+  const identifier = await screen.findByLabelText(/username or email/i);
+  fireEvent.change(identifier, { target: { value: 'bob' } });
+  fireEvent.change(screen.getByLabelText(/^password/i), { target: { value: 'secret123' } });
+
+  const originalLocation = window.location;
+  const fakeLocation = { replace: vi.fn(), href: '' } as unknown as Location;
+  Object.defineProperty(window, 'location', { configurable: true, value: fakeLocation });
+  try {
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+    await waitFor(() => expect(fakeLocation.replace).toHaveBeenCalledWith('/'));
+    expect(sessionStorage.getItem('mycorrhizal:draft:note-dialog:unassigned')).toBeNull();
+    expect(restored).not.toHaveBeenCalled();
+    expect(loginUser).toHaveBeenCalledWith('bob', 'secret123');
+  } finally {
+    offRestored();
+    Object.defineProperty(window, 'location', { configurable: true, value: originalLocation });
   }
 });

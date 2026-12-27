@@ -11,8 +11,16 @@
  * it without importing errorHandler's dependencies.
  */
 export class UserFacingError extends Error {
-  constructor(message: string) {
+  // Structured backend error context (issue #4121): callers sometimes need to
+  // tell a missing-field rejection apart from another refusal while still
+  // showing the same localized message.
+  readonly code?: string;
+  readonly details?: Record<string, unknown>;
+
+  constructor(message: string, context?: { code?: string; details?: Record<string, unknown> }) {
     super(message);
     this.name = 'UserFacingError';
+    this.code = context?.code;
+    this.details = context?.details;
   }
 }

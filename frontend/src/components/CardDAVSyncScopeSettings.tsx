@@ -32,6 +32,7 @@ import { getHealth } from '../api/health';
 import { useSnackbar } from '../context/SnackbarContext';
 import { getErrorMessageOr } from '../utils/errorHandler';
 import GlossaryText from './GlossaryText';
+import LoadError from './LoadError';
 
 async function loadAllCircles(): Promise<Circle[]> {
   const circles: Circle[] = [];
@@ -60,9 +61,12 @@ function sameIDs(a: string[], b: string[]): boolean {
 export default function CardDAVSyncScopeSettings() {
   const { t } = useTranslation();
   const { showSuccess } = useSnackbar();
-  const [enabled, setEnabled] = useState(false);
-  const [loading, setLoading] = useState(true);
+  const [status, setStatus] = useState<'pending' | 'loading' | 'ready' | 'error' | 'unavailable'>(
+    'pending',
+  );
+  const [reloadToken, setReloadToken] = useState(0);
   const [saving, setSaving] = useState(false);
+  const [loadError, setLoadError] = useState('');
   const [error, setError] = useState('');
   const [scope, setScope] = useState<CardDAVSyncScope | null>(null);
   // Set after an unanswered save: the server may hold either scope.
@@ -77,31 +81,40 @@ export default function CardDAVSyncScopeSettings() {
     let cancelled = false;
     void (async () => {
       try {
+        // Stay hidden until health answers so the card never flashes on a
+        // deployment without CardDAV.
         const health = await getHealth();
+        if (cancelled) return;
         if (!health.capabilities?.includes('carddav')) {
-          if (!cancelled) setEnabled(false);
+          setStatus('unavailable');
           return;
         }
+        setStatus('loading');
         const [loaded, allCircles] = await Promise.all([getCardDAVSyncScope(), loadAllCircles()]);
         if (cancelled) return;
-        setEnabled(true);
         setScope(loaded);
         setCircles(allCircles);
         setMode(loaded.mode);
         setSelectedIDs(loaded.circle_ids);
         setDefaultCircleID(loaded.default_circle_id);
+        setStatus('ready');
       } catch (err) {
         if (!cancelled) {
-          setError(getErrorMessageOr(err, t('carddavSyncScope.loadError')));
+          setLoadError(getErrorMessageOr(err, t('carddavSyncScope.loadError')));
+          setStatus('error');
         }
-      } finally {
-        if (!cancelled) setLoading(false);
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, [t]);
+  }, [t, reloadToken]);
+
+  const retryLoad = () => {
+    setLoadError('');
+    setStatus('loading');
+    setReloadToken((token) => token + 1);
+  };
 
   const input = useMemo<CardDAVSyncScopeInput>(
     () => ({
@@ -120,7 +133,7 @@ export default function CardDAVSyncScopeSettings() {
       input.default_circle_id !== scope.default_circle_id);
 
   useEffect(() => {
-    if (!enabled || !dirty) {
+    if (status !== 'ready' || !dirty) {
       setPreview(null);
       return;
     }
@@ -138,7 +151,7 @@ export default function CardDAVSyncScopeSettings() {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [enabled, dirty, input]);
+  }, [status, dirty, input]);
 
   const allowedDefaultCircles = useMemo(() => {
     if (mode === 'include') return circles.filter((c) => selectedIDs.includes(c.id));
@@ -210,7 +223,7 @@ export default function CardDAVSyncScopeSettings() {
     }
   };
 
-  if (!enabled && !loading) return null;
+  if (status === 'pending' || status === 'unavailable') return null;
 
   const warnings = preview?.warnings ?? scope?.warnings ?? [];
   const inScope = preview?.in_scope_count ?? scope?.in_scope_count ?? 0;
@@ -230,8 +243,9 @@ export default function CardDAVSyncScopeSettings() {
           <GlossaryText text={t('carddavSyncScope.description')} terms={['api']} />
         </Typography>
 
-        {loading && <CircularProgress size={24} />}
-        {!loading && (
+        {status === 'loading' && <CircularProgress size={24} />}
+        {status === 'error' && <LoadError message={loadError} onRetry={retryLoad} />}
+        {status === 'ready' && (
           <Stack spacing={1.5}>
             {error && <Alert severity="error">{error}</Alert>}
             {warnings.map((warning) => (

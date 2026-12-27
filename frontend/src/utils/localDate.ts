@@ -1,4 +1,32 @@
 /**
+ * Adds calendar months to a local date, clamping the day to the last day of
+ * the target month, as the backend's `addMonths` does (Jan 31 + 1 month is
+ * Feb 28, or Feb 29 in a leap year). Years advance by the calendar, so a Dec
+ * date rolls into the next year. Does not mutate `date` (issue #4145).
+ *
+ * The yearly 29-Feb rule is deliberately different: it advances to 1 March via
+ * `setFullYear` (ADR 0015), so callers must not route yearly steps through
+ * this helper.
+ */
+export function addMonthsClamped(date: Date, months: number): Date {
+  const targetMonth = date.getMonth() + months;
+  // Anchor at day 1 so a 31st cannot overflow into the following month before
+  // the day is clamped; the Date constructor normalizes year rollover.
+  const target = new Date(
+    date.getFullYear(),
+    targetMonth,
+    1,
+    date.getHours(),
+    date.getMinutes(),
+    date.getSeconds(),
+    date.getMilliseconds(),
+  );
+  const lastDayOfTargetMonth = new Date(target.getFullYear(), target.getMonth() + 1, 0).getDate();
+  target.setDate(Math.min(date.getDate(), lastDayOfTargetMonth));
+  return target;
+}
+
+/**
  * The user's *local* calendar date as `YYYY-MM-DD`, for `<input type="date">`
  * values and `min` attributes.
  *

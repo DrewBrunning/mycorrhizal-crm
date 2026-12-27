@@ -1,9 +1,10 @@
 import { Alert, Autocomplete, TablePagination, TextField } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
-import { cleanup, render, screen } from '@testing-library/react';
-import { afterEach, expect, test } from 'vitest';
-import { AppThemeProvider } from './AppThemeProvider';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, expect, test, vi } from 'vitest';
+import { AppThemeProvider, useThemePreference } from './AppThemeProvider';
 import i18n from './i18n/config';
+import * as safeStorage from './utils/safeStorage';
 
 // #1787: MUI's component strings are theme options fragments, not i18next
 // keys. These tests render real MUI components under AppThemeProvider so a
@@ -133,4 +134,72 @@ test.each([
 
   await screen.findByTestId('child');
   expect(injectedCss().replace(/\s+/g, '')).toContain(`color-scheme:${scheme}`);
+});
+
+test('renders and changes preference when storage access throws (#4135)', () => {
+  const getItem = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+    throw new DOMException('blocked', 'SecurityError');
+  });
+  const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+    throw new DOMException('blocked', 'SecurityError');
+  });
+  function Probe() {
+    const { preference, setPreference } = useThemePreference();
+    return (
+      <>
+        <span data-testid="preference">{preference}</span>
+        <button type="button" onClick={() => setPreference('dark')}>
+          dark
+        </button>
+      </>
+    );
+  }
+  try {
+    render(
+      <AppThemeProvider>
+        <Probe />
+      </AppThemeProvider>,
+    );
+    expect(screen.getByTestId('preference')).toHaveTextContent('system');
+    fireEvent.click(screen.getByRole('button', { name: 'dark' }));
+    expect(screen.getByTestId('preference')).toHaveTextContent('dark');
+  } finally {
+    getItem.mockRestore();
+    setItem.mockRestore();
+    safeStorage.removeItem('themePreference');
+    safeStorage.removeItem('themeId');
+  }
+});
+
+test('follows system colour-scheme changes when matchMedia supports events (#4135)', () => {
+  let changeHandler: ((event: MediaQueryListEvent) => void) | null = null;
+  const original = window.matchMedia;
+  window.matchMedia = ((query: string) => ({
+    matches: false,
+    media: query,
+    onchange: null,
+    addListener: () => {},
+    removeListener: () => {},
+    addEventListener: (_event: string, handler: (event: MediaQueryListEvent) => void) => {
+      changeHandler = handler;
+    },
+    removeEventListener: () => {},
+    dispatchEvent: () => false,
+  })) as unknown as typeof window.matchMedia;
+  function ModeProbe() {
+    const { mode } = useThemePreference();
+    return <span data-testid="mode">{mode}</span>;
+  }
+  try {
+    render(
+      <AppThemeProvider>
+        <ModeProbe />
+      </AppThemeProvider>,
+    );
+    expect(screen.getByTestId('mode')).toHaveTextContent('light');
+    act(() => changeHandler?.({ matches: true } as MediaQueryListEvent));
+    expect(screen.getByTestId('mode')).toHaveTextContent('dark');
+  } finally {
+    window.matchMedia = original;
+  }
 });

@@ -272,23 +272,26 @@ var (
 
 // startJobLockRenewal starts the ticker that keeps jobName's lock fresh until
 // releaseJobLock stops it. Every acquireJobLock caller pairs the acquire with a
-// deferred/following releaseJobLock, which is what stops it. The returned
-// channel closes when the goroutine has exited (tests wait on it).
+// deferred/following releaseJobLock, which is what stops it. Stopping waits for
+// the goroutine to exit, so an in-flight renewal never runs against a released
+// lock. The returned channel closes when the goroutine has exited (tests wait on
+// it).
 func startJobLockRenewal(db *gorm.DB, jobName string) (exited <-chan struct{}) {
 	done := make(chan struct{})
 	var once sync.Once
-	stop := func() { once.Do(func() { close(done) }) }
+	exitedCh := make(chan struct{})
+	stop := func() {
+		once.Do(func() { close(done) })
+		<-exitedCh
+	}
 
 	jobLockRenewersMu.Lock()
-	if prev := jobLockRenewers[jobName]; prev != nil {
-		prev()
-	}
+	prev := jobLockRenewers[jobName]
 	jobLockRenewers[jobName] = stop
 	jobLockRenewersMu.Unlock()
 
 	interval := jobLockRenewInterval
 	instanceID := jobInstanceID()
-	exitedCh := make(chan struct{})
 	go func() {
 		defer close(exitedCh)
 		ticker := time.NewTicker(interval)
@@ -314,9 +317,14 @@ func startJobLockRenewal(db *gorm.DB, jobName string) (exited <-chan struct{}) {
 			}
 		}
 	}()
+	// Outside the mutex: stopping the previous renewer waits for it to exit.
+	if prev != nil {
+		prev()
+	}
 	return exitedCh
 }
 
+// stopJobLockRenewal stops jobName's renewer, if any, and waits for it to exit.
 func stopJobLockRenewal(jobName string) {
 	jobLockRenewersMu.Lock()
 	stop := jobLockRenewers[jobName]

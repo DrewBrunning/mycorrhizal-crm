@@ -116,6 +116,7 @@ class DeleteAccountScreenTest {
         session: SessionState = SessionState()
     ) {
         val settings = mockk<SettingsViewModel> {
+            every { refreshHasPassword() } returns Unit
             every { uiState } returns MutableStateFlow(SettingsUiState(session = session))
             every { events } returns MutableStateFlow(null)
         }
@@ -144,7 +145,7 @@ class DeleteAccountScreenTest {
     private val passwordField
         get() = composeTestRule.onNode(hasSetTextAction() and hasText("Current password"))
 
-    private val isCodeField = hasSetTextAction() and hasText("Verification code")
+    private val isCodeField = hasSetTextAction() and hasText("Verification or recovery code")
 
     private val codeField get() = composeTestRule.onNode(isCodeField)
 

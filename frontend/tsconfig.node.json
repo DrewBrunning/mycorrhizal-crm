@@ -19,9 +19,11 @@
     "viteConfig.test.ts",
     "devProxy.ts",
     "devProxy.test.ts",
+    "mockServiceWorkerPlugin.ts",
     "vitest.config.ts",
     "vitest.browser.config.ts",
     "playwright.config.ts",
+    "playwright.mock.config.ts",
     "e2e/**/*.ts"
   ]
 }
