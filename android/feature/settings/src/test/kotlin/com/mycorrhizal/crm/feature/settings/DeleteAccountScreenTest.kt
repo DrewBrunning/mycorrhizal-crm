@@ -144,7 +144,7 @@ class DeleteAccountScreenTest {
     private val passwordField
         get() = composeTestRule.onNode(hasSetTextAction() and hasText("Current password"))
 
-    private val isCodeField = hasSetTextAction() and hasText("Verification code")
+    private val isCodeField = hasSetTextAction() and hasText("Verification or recovery code")
 
     private val codeField get() = composeTestRule.onNode(isCodeField)
 
