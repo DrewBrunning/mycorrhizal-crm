@@ -58,3 +58,4 @@ ticket backlog moved to GitHub Issues.
 | [0050](0050-information-architecture.md) | Information architecture — a Contacts view switcher, one Groups destination, no new task surfaces | accepted |
 | [0051](0051-households-stay-separate-and-address-write-through.md) | Households stay separate from Circles; household address applied to members only by an explicit, previewed action | accepted |
 | [0052](0052-android-optimistic-display-and-offline-write-queue.md) | Android optimistic display and an offline write queue — phase 1 (queued creates for notes and activities); phases 2 and 3 are directions only | accepted (phase 1) |
+| [0053](0053-moving-an-account-between-servers.md) | Moving an account between servers — one bundle, carried by the client | accepted |
