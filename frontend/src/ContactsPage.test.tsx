@@ -789,6 +789,32 @@ test('clearing the circle chip drops the filter and returns to page one', async 
   );
 });
 
+test('clicking a circle chip on a contact card while paginated filters the circle and returns to page one (issue #4120)', async () => {
+  mockTwoPages();
+  vi.mocked(listCircles).mockResolvedValue({
+    circles: [circle('Friends')],
+    members: [{ id: 1, circle_id: 'circle-Friends', member_vcard_uid: 'uid-3' }],
+    total: 1,
+    next_cursor: '',
+    limit: 100,
+  });
+  renderPage('/contacts?page=2');
+  await screen.findByText('Carol');
+
+  const chipLabel = await screen.findByText('Friends', { selector: '.MuiChip-label' });
+  const chipRoot = chipLabel.closest('.MuiChip-root');
+  if (!chipRoot) throw new Error('circle chip root not found');
+  fireEvent.click(chipRoot);
+
+  await waitFor(() =>
+    expect(getContacts).toHaveBeenLastCalledWith(
+      expect.objectContaining({ circle: 'Friends', offset: 0 }),
+    ),
+  );
+  const search = screen.getByTestId('location-search').textContent ?? '';
+  expect(search).not.toContain('page=');
+});
+
 test('typing a search term filters the list through the debounced URL param', async () => {
   mockTwoPages();
   renderPage();
