@@ -407,6 +407,9 @@ interface SessionManager :
      * network layer's write-blocking interceptor reads [isActiveProfileArchived].
      */
     suspend fun setProfileArchived(id: String, archived: Boolean, leftBehind: LeftBehind? = null)
+
+    /** ADR 0052: saves what /health advertised; ignored when the profile is gone or re-pointed. */
+    suspend fun recordIdempotencyRetention(profileId: String, serverUrl: String, hours: Int?)
 }
 
 /**

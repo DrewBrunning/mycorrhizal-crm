@@ -2140,4 +2140,138 @@ class DefaultSessionManagerTest {
 
         assertTrue(hold.isHeld)
     }
+
+    // --- ADR 0052 / issue #4318: remembered idempotency key retention ---
+
+    private suspend fun withRetention(
+        prefs: FakeSessionPrefsStorage = FakeSessionPrefsStorage()
+    ): DefaultSessionManager {
+        val manager = manager(prefsStorage = prefs)
+        manager.setServerUrl("https://a.example")
+        manager.recordIdempotencyRetention("profile-1", "https://a.example", 24)
+        return manager
+    }
+
+    private suspend fun DefaultSessionManager.retention(): Int? =
+        activeProfile()?.idempotencyRetentionHours
+
+    @Test
+    fun `a recorded retention is persisted and published`() = runTest {
+        val prefs = FakeSessionPrefsStorage()
+        val manager = withRetention(prefs)
+
+        assertEquals(24, prefs.snapshot.profiles.single().idempotencyRetentionHours)
+        assertEquals(24, manager.observeProfiles().first().single().idempotencyRetentionHours)
+        assertEquals(24, manager.observeActiveProfile().first()?.idempotencyRetentionHours)
+    }
+
+    @Test
+    fun `the retention survives an offline restart`() = runTest {
+        val prefs = FakeSessionPrefsStorage()
+        withRetention(prefs)
+
+        val restarted = manager(prefsStorage = prefs)
+        restarted.init()
+
+        assertEquals(24, restarted.retention())
+    }
+
+    @Test
+    fun `a server that stops advertising the retention clears it`() = runTest {
+        val manager = withRetention()
+
+        manager.recordIdempotencyRetention("profile-1", "https://a.example", null)
+
+        assertNull(manager.retention())
+    }
+
+    @Test
+    fun `zero means never purged and is kept, a negative value is unknown`() = runTest {
+        val manager = withRetention()
+
+        manager.recordIdempotencyRetention("profile-1", "https://a.example", 0)
+        assertEquals(0, manager.retention())
+
+        manager.recordIdempotencyRetention("profile-1", "https://a.example", -5)
+        assertNull(manager.retention())
+    }
+
+    @Test
+    fun `an unchanged retention is not persisted again`() = runTest {
+        val prefs = FakeSessionPrefsStorage()
+        val manager = withRetention(prefs)
+        val saved = prefs.snapshot
+        prefs.snapshot = ProfilesSnapshot()
+
+        manager.recordIdempotencyRetention("profile-1", "https://a.example", 24)
+
+        assertEquals(ProfilesSnapshot(), prefs.snapshot)
+        assertEquals(24, saved.profiles.single().idempotencyRetentionHours)
+    }
+
+    @Test
+    fun `a retention for an unknown profile is ignored`() = runTest {
+        val manager = withRetention()
+        val before = manager.profiles()
+
+        manager.recordIdempotencyRetention("nope", "https://a.example", 48)
+
+        assertEquals(before, manager.profiles())
+    }
+
+    @Test
+    fun `changing the address forgets the retention`() = runTest {
+        val prefs = FakeSessionPrefsStorage()
+        val manager = withRetention(prefs)
+
+        manager.setServerUrl("https://b.example")
+
+        assertNull(manager.retention())
+        assertNull(prefs.snapshot.profiles.single().idempotencyRetentionHours)
+    }
+
+    @Test
+    fun `saving the same address keeps the retention`() = runTest {
+        val manager = withRetention()
+
+        manager.setServerUrl("https://a.example/")
+
+        assertEquals(24, manager.retention())
+    }
+
+    @Test
+    fun `a late answer is not saved for another address`() = runTest {
+        val manager = manager()
+        manager.setServerUrl("https://a.example")
+        manager.setServerUrl("https://b.example")
+
+        manager.recordIdempotencyRetention("profile-1", "https://a.example", 24)
+
+        assertNull(manager.retention())
+    }
+
+    @Test
+    fun `renaming, signing out and expiry keep the retention`() = runTest {
+        val manager = withRetention()
+        manager.renameProfile("profile-1", "Home")
+        assertEquals(24, manager.retention())
+
+        manager.setSession("https://a.example", "jwt-a", SessionState(userId = 7))
+        manager.clearSession(keepServerUrl = true, retainOutbox = true)
+        assertEquals(24, manager.retention())
+
+        manager.setSession("https://a.example", "jwt-b", SessionState(userId = 7))
+        manager.clearSession(keepServerUrl = true, retainOutbox = false)
+        assertEquals(24, manager.retention())
+    }
+
+    @Test
+    fun `the local profile's retention is recorded against its sentinel address`() = runTest {
+        val manager = manager()
+        manager.activateLocalProfile("local")
+
+        manager.recordIdempotencyRetention("profile-1", LOCAL_SERVER_SENTINEL_URL, 24)
+
+        assertEquals(24, manager.retention())
+    }
 }
