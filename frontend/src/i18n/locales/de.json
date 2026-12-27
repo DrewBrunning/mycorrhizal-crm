@@ -1094,7 +1094,8 @@
     "cancel": "Abbrechen",
     "save": "Speichern",
     "required": "Inhalt ist erforderlich",
-    "saveError": "Notiz konnte nicht gespeichert werden"
+    "saveError": "Notiz konnte nicht gespeichert werden",
+    "photosSaveFailed": "Die Notiz wurde gespeichert, aber einige Fotos konnten nicht hochgeladen werden. Versuchen Sie es erneut."
   },
   "shareTarget": {
     "missing": "Der geteilte Text ist nicht mehr verfügbar. Teilen Sie ihn erneut, um eine neue Notiz zu beginnen.",
@@ -1125,7 +1126,8 @@
     "existingLoadFailed": "Aktivitäten konnten nicht geladen werden",
     "existingSaveFailed": "Hinzufügen zu den ausgewählten Aktivitäten fehlgeschlagen",
     "existingPartialFailure": "Konnte nicht aktualisiert werden: {{names}}",
-    "preselectedLoadFailed": "Der ausgewählte Kontakt konnte nicht geladen werden."
+    "preselectedLoadFailed": "Der ausgewählte Kontakt konnte nicht geladen werden.",
+    "photosSaveFailed": "Die Aktivität wurde gespeichert, aber einige Fotos konnten nicht hochgeladen werden. Versuchen Sie es erneut."
   },
   "activities": {
     "title": "Aktivitäten",
@@ -3038,7 +3040,19 @@
     "noLegacyCircles": "Keine bisherigen Kreise gefunden. Sie benötigen diese Migration möglicherweise nicht.",
     "refresh": "Aktualisieren",
     "countsPartial_one": "Die Kontaktanzahl für {{count}} Kreis konnte nicht geladen werden; bis zum erneuten Versuch wird 0 angezeigt.",
-    "countsPartial_other": "Die Kontaktanzahl für {{count}} Kreise konnte nicht geladen werden; bis zum erneuten Versuch wird 0 angezeigt."
+    "countsPartial_other": "Die Kontaktanzahl für {{count}} Kreise konnte nicht geladen werden; bis zum erneuten Versuch wird 0 angezeigt.",
+    "done": "Fertig",
+    "circleSummary_one": "{{count}} Mitglied zu Kreis \"{{name}}\" hinzugefügt",
+    "circleSummary_other": "{{count}} Mitglieder zu Kreis \"{{name}}\" hinzugefügt",
+    "tagSummary_one": "{{count}} Kontakt mit \"{{name}}\" getaggt",
+    "tagSummary_other": "{{count}} Kontakte mit \"{{name}}\" getaggt",
+    "alreadyInCircle_one": "{{count}} bereits im Kreis",
+    "alreadyInCircle_other": "{{count}} bereits im Kreis",
+    "alreadyTagged_one": "{{count}} bereits getaggt",
+    "alreadyTagged_other": "{{count}} bereits getaggt",
+    "failedContacts_one": "{{count}} fehlgeschlagen",
+    "failedContacts_other": "{{count}} fehlgeschlagen",
+    "memberSummaryWithDetails": "{{summary}} ({{details}})"
   },
   "customFields": {
     "addTitle": "Benutzerdefiniertes Feld hinzufügen",

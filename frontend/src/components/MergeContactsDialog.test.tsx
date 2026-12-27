@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import '../i18n/config';
 import { SnackbarProvider } from '../context/SnackbarContext';
@@ -346,6 +346,66 @@ test('shows no hidden-match count when every server result still matches', async
 const aliceContact = { ID: 1, uid: 'alice-uid', firstname: 'Alice', lastname: 'Anderson' } as const;
 const bobContact = { ID: 2, uid: 'bob-uid', firstname: 'Bob', lastname: 'Brown' } as const;
 
+function previewBody(overrides: Record<string, unknown> = {}) {
+  return {
+    resolution: {
+      emails: [],
+      phones: [],
+      addresses: [],
+      urls: [],
+      impps: [],
+      circles: [],
+      conflicts: [],
+      field_value_conflicts: [],
+    },
+    association_counts: emptyAssociationCounts,
+    ...overrides,
+  };
+}
+
+function deferredPreviewFetch(contactsResponse: () => unknown = bobContactsResponse) {
+  const pending: Array<{
+    body: { keep_id: number; merge_id: number };
+    resolve: (payload: unknown) => void;
+    reject: (error: unknown) => void;
+    fail: (status: number, message: string) => void;
+  }> = [];
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((url: string, init?: RequestInit) => {
+      if (url.includes('/contacts/merge/preview')) {
+        const body = JSON.parse(String(init?.body)) as { keep_id: number; merge_id: number };
+        return new Promise((resolve, reject) => {
+          pending.push({
+            body,
+            resolve: (payload) => resolve({ ok: true, status: 200, json: async () => payload }),
+            reject,
+            fail: (status, message) =>
+              resolve({
+                ok: false,
+                status,
+                statusText: message,
+                json: async () => ({ error: { code: 'INTERNAL_ERROR', message } }),
+              }),
+          });
+        });
+      }
+      if (url.includes('/contacts/merge')) {
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          json: async () => ({ message: 'merged', contact: { id: 2 } }),
+        });
+      }
+      if (url.includes('/contacts?')) {
+        return Promise.resolve({ ok: true, status: 200, json: async () => contactsResponse() });
+      }
+      throw new Error(`unexpected fetch: ${url}`);
+    }),
+  );
+  return pending;
+}
+
 function mockPairFetch(overrides: { mergeBody?: (body: unknown) => void } = {}) {
   vi.stubGlobal(
     'fetch',
@@ -489,4 +549,201 @@ test('a date conflict shows each value in the user date format', async () => {
   expect(await screen.findByLabelText(/02\.04\.1990/)).toBeInTheDocument();
   expect(screen.getByLabelText(/03\.04\./)).toBeInTheDocument();
   expect(screen.queryByLabelText(/1990-04-02/)).not.toBeInTheDocument();
+});
+
+// --- issue #4114: stale preview while a new preview is loading ---
+
+test('Swap disables Merge until the new preview resolves', async () => {
+  const pending = deferredPreviewFetch();
+  renderDialog({ pair: { a: aliceContact, b: bobContact } });
+
+  await waitFor(() => expect(pending).toHaveLength(1));
+  expect(pending[0].body).toEqual({ keep_id: 1, merge_id: 2 });
+  await act(async () => {
+    pending[0].resolve(previewBody({ keep_id: 1, merge_id: 2 }));
+  });
+  await screen.findByText('No conflicts to resolve. Ready to merge.');
+  expect(screen.getByRole('button', { name: 'Merge' })).not.toBeDisabled();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Swap' }));
+  await waitFor(() => expect(pending).toHaveLength(2));
+  expect(pending[1].body).toEqual({ keep_id: 2, merge_id: 1 });
+
+  // While the swapped preview is pending, the old preview is gone, Merge is
+  // disabled, and the loading indicator is shown.
+  expect(screen.getByRole('button', { name: 'Merge' })).toBeDisabled();
+  expect(screen.queryByText('No conflicts to resolve. Ready to merge.')).not.toBeInTheDocument();
+  expect(screen.getByRole('progressbar')).toBeInTheDocument();
+
+  await act(async () => {
+    pending[1].resolve(
+      previewBody({
+        keep_id: 2,
+        merge_id: 1,
+        resolution: {
+          emails: [],
+          phones: [],
+          addresses: [],
+          urls: [],
+          impps: [],
+          circles: [],
+          conflicts: [
+            { field: 'firstname', label: 'First Name', keeper_value: 'Bob', loser_value: 'Alice' },
+          ],
+          field_value_conflicts: [],
+        },
+      }),
+    );
+  });
+  await screen.findByText('First Name');
+  expect(screen.queryByText('No conflicts to resolve. Ready to merge.')).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Merge' })).toBeDisabled();
+  expect(screen.getByLabelText('Bob Brown: Bob')).toBeInTheDocument();
+  expect(screen.getByLabelText('Alice Anderson: Alice')).toBeInTheDocument();
+});
+
+test('a late preview response after Swap does not overwrite the latest preview', async () => {
+  const pending = deferredPreviewFetch();
+  renderDialog({ pair: { a: aliceContact, b: bobContact } });
+  await waitFor(() => expect(pending).toHaveLength(1));
+
+  fireEvent.click(screen.getByRole('button', { name: 'Swap' }));
+  await waitFor(() => expect(pending).toHaveLength(2));
+
+  await act(async () => {
+    pending[1].resolve(
+      previewBody({
+        keep_id: 2,
+        merge_id: 1,
+        resolution: {
+          ...previewBody().resolution,
+          conflicts: [
+            { field: 'nickname', label: 'Nickname', keeper_value: 'Bobby', loser_value: 'Alice' },
+          ],
+        },
+      }),
+    );
+  });
+  await screen.findByText('Nickname');
+
+  await act(async () => {
+    pending[0].resolve(
+      previewBody({
+        keep_id: 1,
+        merge_id: 2,
+        resolution: {
+          ...previewBody().resolution,
+          conflicts: [
+            { field: 'firstname', label: 'First Name', keeper_value: 'Alice', loser_value: 'Bob' },
+          ],
+        },
+      }),
+    );
+  });
+  expect(screen.getByText('Nickname')).toBeInTheDocument();
+  expect(screen.queryByText('First Name')).not.toBeInTheDocument();
+});
+
+test('a rejected preview after Swap shows the error and keeps Merge disabled', async () => {
+  const pending = deferredPreviewFetch();
+  renderDialog({ pair: { a: aliceContact, b: bobContact } });
+  await waitFor(() => expect(pending).toHaveLength(1));
+
+  await act(async () => {
+    pending[0].resolve(previewBody({ keep_id: 1, merge_id: 2 }));
+  });
+  await screen.findByText('No conflicts to resolve. Ready to merge.');
+  expect(screen.getByRole('button', { name: 'Merge' })).not.toBeDisabled();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Swap' }));
+  await waitFor(() => expect(pending).toHaveLength(2));
+  await act(async () => {
+    pending[1].fail(500, 'Preview exploded');
+  });
+
+  await screen.findByText('Preview exploded');
+  expect(screen.getByRole('button', { name: 'Merge' })).toBeDisabled();
+  expect(screen.queryByText('No conflicts to resolve. Ready to merge.')).not.toBeInTheDocument();
+});
+
+test('Swap and keeper radios are disabled while the merge is committing', async () => {
+  let resolveCommit!: (response: unknown) => void;
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((url: string) => {
+      if (url.includes('/contacts/merge/preview')) {
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          json: async () => previewBody({ keep_id: 1, merge_id: 2 }),
+        });
+      }
+      if (url.includes('/contacts/merge')) {
+        return new Promise((resolve) => {
+          resolveCommit = resolve;
+        });
+      }
+      throw new Error(`unexpected fetch: ${url}`);
+    }),
+  );
+
+  renderDialog({ pair: { a: aliceContact, b: bobContact } });
+  await screen.findByText('No conflicts to resolve. Ready to merge.');
+  const swap = screen.getByRole('button', { name: 'Swap' });
+  const keepAlice = screen.getByLabelText('Keep Alice Anderson');
+  const keepBob = screen.getByLabelText('Keep Bob Brown');
+  expect(swap).not.toBeDisabled();
+  expect(keepAlice).not.toBeDisabled();
+  expect(keepBob).not.toBeDisabled();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Merge' }));
+  await waitFor(() => expect(swap).toBeDisabled());
+  expect(keepAlice).toBeDisabled();
+  expect(keepBob).toBeDisabled();
+
+  await act(async () => {
+    resolveCommit({
+      ok: true,
+      status: 200,
+      json: async () => ({ message: 'merged', contact: { id: 2 } }),
+    });
+  });
+});
+
+test('selecting another target in single mode clears the previous preview while the new one is pending', async () => {
+  const pending = deferredPreviewFetch(() => ({
+    contacts: [
+      { id: 2, uid: 'bob-uid', firstname: 'Bob', lastname: 'Brown' },
+      { id: 3, uid: 'carol-uid', firstname: 'Carol', lastname: 'Smith' },
+    ],
+    total: 2,
+    page: 1,
+    limit: 100,
+  }));
+  renderDialog();
+
+  await selectBob();
+  await waitFor(() => expect(pending).toHaveLength(1));
+  expect(pending[0].body).toEqual({ keep_id: 2, merge_id: 1 });
+  await act(async () => {
+    pending[0].resolve(previewBody({ keep_id: 2, merge_id: 1 }));
+  });
+  await screen.findByText('No conflicts to resolve. Ready to merge.');
+  expect(screen.getByRole('button', { name: 'Merge' })).not.toBeDisabled();
+
+  const input = screen.getByLabelText('Merge into');
+  fireEvent.focus(input);
+  fireEvent.change(input, { target: { value: 'Carol' } });
+  fireEvent.click(await screen.findByText('Carol Smith'));
+  await waitFor(() => expect(pending).toHaveLength(2));
+  expect(pending[1].body).toEqual({ keep_id: 3, merge_id: 1 });
+
+  expect(screen.getByRole('button', { name: 'Merge' })).toBeDisabled();
+  expect(screen.queryByText('No conflicts to resolve. Ready to merge.')).not.toBeInTheDocument();
+  expect(screen.getByRole('progressbar')).toBeInTheDocument();
+
+  await act(async () => {
+    pending[1].resolve(previewBody({ keep_id: 3, merge_id: 1 }));
+  });
+  await screen.findByText('No conflicts to resolve. Ready to merge.');
 });

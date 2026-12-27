@@ -1,4 +1,5 @@
 import {
+  Alert,
   Autocomplete,
   Box,
   Button,
@@ -111,7 +112,12 @@ export default function AddNoteDialog({
     if (open && initialContent) setContent(initialContent);
   }, [open, initialContent]);
 
-  const isDirty = content.trim().length > 0 || (!lockedContact && selectedContact !== null);
+  const isDirty =
+    createdId != null
+      ? selectedImages.length > 0
+      : content.trim().length > 0 ||
+        (!lockedContact && selectedContact !== null) ||
+        selectedImages.length > 0;
   const { clearDraft } = useSessionDraft(
     draftKey,
     { content, date, selectedContact },
@@ -128,6 +134,9 @@ export default function AddNoteDialog({
     setSelectedContact(null);
     setSearchInput('');
     setContacts([]);
+    setSelectedImages([]);
+    setCreatedId(null);
+    if (imageInputRef.current) imageInputRef.current.value = '';
     onClose();
   }, [clearDraft, onClose]);
   // Issue #557 + #805: one discard guard covers every way of leaving a dirty
@@ -173,8 +182,8 @@ export default function AddNoteDialog({
     }
 
     setSaving(true);
+    let noteId = createdId;
     try {
-      let noteId = createdId;
       if (noteId == null) {
         const created = await onSave(
           content,
@@ -188,6 +197,7 @@ export default function AddNoteDialog({
       if (noteId != null) {
         for (const file of selectedImages) {
           await uploadNoteImage(noteId, file);
+          setSelectedImages((prev) => prev.filter((f) => f !== file));
         }
       }
       // The caller may navigate on close (the share target lands on /notes).
@@ -196,7 +206,7 @@ export default function AddNoteDialog({
       allowNavigation();
       handleClose();
     } catch {
-      setError(t('noteDialog.saveError'));
+      setError(noteId != null ? t('noteDialog.photosSaveFailed') : t('noteDialog.saveError'));
     } finally {
       setSaving(false);
     }
@@ -221,6 +231,7 @@ export default function AddNoteDialog({
               options={contacts}
               getOptionLabel={contactLabel}
               value={selectedContact}
+              disabled={createdId != null}
               onChange={(_, value) => setSelectedContact(value)}
               onInputChange={(_, value, reason) => {
                 if (reason === 'input') setSearchInput(value);
@@ -251,23 +262,34 @@ export default function AddNoteDialog({
               noOptionsText={searchInput ? t('notes.noContactsFound') : t('notes.typeToSearch')}
             />
           )}
+          {createdId != null && error && (
+            <Alert severity="warning" role="alert">
+              {error}
+            </Alert>
+          )}
           <TextField
             label={t('noteDialog.content')}
             placeholder={t('noteDialog.contentPlaceholder')}
             multiline
             rows={4}
             value={content}
+            disabled={createdId != null}
             onChange={(e) => {
               setContent(e.target.value);
               setError('');
             }}
-            error={!!error}
-            helperText={error}
+            error={createdId == null && !!error}
+            helperText={createdId == null ? error : undefined}
             fullWidth
             required
             autoFocus
           />
-          <DateField label={t('noteDialog.date')} value={date} onChange={setDate} />
+          <DateField
+            label={t('noteDialog.date')}
+            value={date}
+            onChange={setDate}
+            disabled={createdId != null}
+          />
         </Box>
       </DialogContent>
       <Box sx={{ mt: 1 }}>

@@ -1125,7 +1125,8 @@
     "cancel": "Cancelar",
     "save": "Guardar",
     "required": "El contenido es obligatorio",
-    "saveError": "Error al guardar la nota"
+    "saveError": "Error al guardar la nota",
+    "photosSaveFailed": "La nota se guardó, pero no se pudieron subir algunas fotos. Inténtalo de nuevo."
   },
   "shareTarget": {
     "missing": "El texto compartido ya no está disponible. Compártelo de nuevo para empezar una nota nueva.",
@@ -1156,7 +1157,8 @@
     "existingLoadFailed": "No se pudieron cargar las actividades",
     "existingSaveFailed": "No se pudo añadir a las actividades seleccionadas",
     "existingPartialFailure": "No se pudo actualizar: {{names}}",
-    "preselectedLoadFailed": "No se pudo cargar el contacto seleccionado."
+    "preselectedLoadFailed": "No se pudo cargar el contacto seleccionado.",
+    "photosSaveFailed": "La actividad se guardó, pero no se pudieron subir algunas fotos. Inténtalo de nuevo."
   },
   "activities": {
     "title": "Actividades",
@@ -3145,7 +3147,24 @@
     "refresh": "Actualizar",
     "countsPartial_one": "No se pudo cargar el número de contactos de {{count}} círculo; se muestra 0 hasta que reintentes.",
     "countsPartial_other": "No se pudo cargar el número de contactos de {{count}} círculos; se muestran 0 hasta que reintentes.",
-    "countsPartial_many": "No se pudo cargar el número de contactos de {{count}} círculos; se muestran 0 hasta que reintentes."
+    "countsPartial_many": "No se pudo cargar el número de contactos de {{count}} círculos; se muestran 0 hasta que reintentes.",
+    "done": "Hecho",
+    "circleSummary_one": "{{count}} miembro añadido al círculo \"{{name}}\"",
+    "circleSummary_other": "{{count}} miembros añadidos al círculo \"{{name}}\"",
+    "circleSummary_many": "{{count}} miembros añadidos al círculo \"{{name}}\"",
+    "tagSummary_one": "{{count}} contacto etiquetado con \"{{name}}\"",
+    "tagSummary_other": "{{count}} contactos etiquetados con \"{{name}}\"",
+    "tagSummary_many": "{{count}} contactos etiquetados con \"{{name}}\"",
+    "alreadyInCircle_one": "{{count}} ya en el círculo",
+    "alreadyInCircle_other": "{{count}} ya en el círculo",
+    "alreadyInCircle_many": "{{count}} ya en el círculo",
+    "alreadyTagged_one": "{{count}} ya etiquetado",
+    "alreadyTagged_other": "{{count}} ya etiquetados",
+    "alreadyTagged_many": "{{count}} ya etiquetados",
+    "failedContacts_one": "{{count}} fallido",
+    "failedContacts_other": "{{count}} fallidos",
+    "failedContacts_many": "{{count}} fallidos",
+    "memberSummaryWithDetails": "{{summary}} ({{details}})"
   },
   "customFields": {
     "addTitle": "Añadir campo personalizado",
