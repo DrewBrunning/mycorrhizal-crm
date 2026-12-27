@@ -1987,6 +1987,7 @@ export type GraphNode = {
   label?: string;
   photo_thumbnail?: string;
   type?: 'contact' | 'activity';
+  uid?: string;
 };
 
 export type GraphResponse = {

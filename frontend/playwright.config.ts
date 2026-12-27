@@ -17,7 +17,9 @@ export default defineConfig({
   // what keeps `npx playwright test` from accidentally trying to run those
   // specs against the wrong server. The project-level testIgnore below
   // repeats the pattern for the authenticated project.
-  testIgnore: [/sw-upgrade/, /docs-screenshots/, /e2e\/gallery\//],
+  // Issue #4138: the mock-API smoke lives under e2e/mock/ and runs under
+  // playwright.mock.config.ts with no backend; the real E2E suite ignores it.
+  testIgnore: [/sw-upgrade/, /docs-screenshots/, /e2e\/gallery\//, /e2e\/mock\//],
 
   fullyParallel: true,
 
@@ -99,6 +101,7 @@ export default defineConfig({
         /sw-upgrade/,
         /docs-screenshots/,
         /e2e\/gallery\//,
+        /e2e\/mock\//,
         /webkitSmoke/,
         /firefoxSmoke/,
       ],
@@ -140,6 +143,7 @@ export default defineConfig({
         /sw-upgrade/,
         /docs-screenshots/,
         /e2e\/gallery\//,
+        /e2e\/mock\//,
         /webkitSmoke/,
       ],
     },

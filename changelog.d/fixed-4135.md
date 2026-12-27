@@ -1,0 +1,1 @@
+- **The app starts when browser storage is blocked** ([#4135](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4135)): date format, theme and sign-in preferences fall back to memory for the current tab instead of crashing on load.

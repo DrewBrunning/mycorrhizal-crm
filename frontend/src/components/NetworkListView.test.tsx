@@ -12,9 +12,9 @@ afterEach(cleanup);
 function sampleData(): GraphData {
   return {
     nodes: [
-      { id: 'c-1', type: 'contact', label: 'Alice' },
-      { id: 'c-2', type: 'contact', label: 'Bob' },
-      { id: 'c-3', type: 'contact', label: 'Carol' },
+      { id: 'c-1', type: 'contact', label: 'Alice', uid: 'uid-1' },
+      { id: 'c-2', type: 'contact', label: 'Bob', uid: 'uid-2' },
+      { id: 'c-3', type: 'contact', label: 'Carol', uid: 'uid-3' },
     ],
     edges: [{ id: 'e-1', source: 'c-1', target: 'c-2', type: 'relationship', label: 'friend_of' }],
   };
@@ -42,9 +42,9 @@ test('renders one entry per contact node, with connection text derived from the 
 
 test('honours selectedCircle: only contacts in the selected circle are listed', () => {
   const circleNamesByUid = new Map<string, string[]>([
-    ['1', ['Book Club']],
-    ['2', ['Book Club']],
-    // Carol (contact ID 3) is deliberately not a member of any circle.
+    ['uid-1', ['Book Club']],
+    ['uid-2', ['Book Club']],
+    // Carol (uid-3) is deliberately not a member of any circle.
   ]);
 
   const filtered = computeFilteredGraphData(sampleData(), {

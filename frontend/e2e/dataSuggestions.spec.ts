@@ -105,7 +105,7 @@ test.describe('Data suggestions (propose data)', () => {
       expect(edge.ok(), `seed edge: ${await edge.text()}`).toBeTruthy();
 
       await page.goto('/settings/data');
-      // The address suggestions load on mount; click the button to (re)scan.
+      // Clicking the button runs the single scan that populates the inbox.
       await page.getByRole('button', { name: /suggest addresses/i }).click();
 
       const addressLine = `${address.street}, Springfield, IL, 62704`;

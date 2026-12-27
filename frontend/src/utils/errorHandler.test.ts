@@ -3,7 +3,13 @@ import { afterEach, expect, test, vi } from 'vitest';
 import { ApiError } from '../api/client';
 import i18n from '../i18n/config';
 import { silenceAppConsoleErrors } from '../testSupport/consoleErrors';
-import { getErrorMessage, getErrorMessageOr, handleError, handleFetchError } from './errorHandler';
+import {
+  getErrorMessage,
+  getErrorMessageOr,
+  handleError,
+  handleFetchError,
+  isMissingFieldError,
+} from './errorHandler';
 import { UserFacingError } from './userFacingError';
 
 const originalOnLine = Object.getOwnPropertyDescriptor(window.navigator, 'onLine');
@@ -183,4 +189,42 @@ test('a non-Error value logs no raw message (#2920)', () => {
     i18n.t('common.unexpectedError'),
   );
   expect(log.mock.calls[0]?.[1]).toMatchObject({ rawMessage: undefined });
+});
+
+test('isMissingFieldError matches only the named missing field', () => {
+  expect(
+    isMissingFieldError(new ApiError('missing', 'MISSING_FIELD', 400, { field: 'code' }), 'code'),
+  ).toBe(true);
+  expect(
+    isMissingFieldError(new ApiError('missing', 'MISSING_FIELD', 400, { field: 'other' }), 'code'),
+  ).toBe(false);
+  expect(
+    isMissingFieldError(new ApiError('missing', 'OTHER', 400, { field: 'code' }), 'code'),
+  ).toBe(false);
+  expect(
+    isMissingFieldError(
+      new ApiError('missing', 'OTHER', 400, undefined, 'req', 'validation_missing_field', {
+        field: 'code',
+      }),
+      'code',
+    ),
+  ).toBe(true);
+  expect(
+    isMissingFieldError(
+      new ApiError('missing', 'OTHER', 400, undefined, 'req', 'validation_missing_field'),
+      'code',
+    ),
+  ).toBe(false);
+  expect(
+    isMissingFieldError(
+      new UserFacingError('x', { code: 'MISSING_FIELD', details: { field: 'code' } }),
+      'code',
+    ),
+  ).toBe(true);
+  expect(isMissingFieldError(new UserFacingError('x'), 'code')).toBe(false);
+  expect(
+    isMissingFieldError(new UserFacingError('x', { details: { field: 'code' } }), 'code'),
+  ).toBe(false);
+  expect(isMissingFieldError('not an error', 'code')).toBe(false);
+  expect(isMissingFieldError(undefined, 'code')).toBe(false);
 });

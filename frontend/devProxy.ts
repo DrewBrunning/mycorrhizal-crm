@@ -9,7 +9,10 @@ export const DEFAULT_DEV_PROXY_TARGET = 'http://localhost:8080';
 
 export const DEV_PROXY_PATHS = ['/api', '/health', '/.well-known'] as const;
 
-export function devProxy(target?: string) {
+export function devProxy(target?: string, mockMode = false) {
+  // Issue #4138: mock mode must never reach a real backend, so the proxy is
+  // disabled entirely.
+  if (mockMode) return {};
   const origin = (target || DEFAULT_DEV_PROXY_TARGET).replace(/\/+$/, '');
   return Object.fromEntries(
     DEV_PROXY_PATHS.map((p) => [p, { target: origin, changeOrigin: false }]),
