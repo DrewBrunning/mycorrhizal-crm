@@ -377,6 +377,8 @@ account bundle**. You get the same review step as other imports, with per-contac
 The review step also lists what the bundle left behind, such as file attachments, and any data this
 server does not know.
 The import is a one-time move, never a live sync, and re-running it does not duplicate contacts that
+already arrived. Running the import again adds new items and missing images to those contacts. It does
+not change the contacts themselves. It does not add new members to a circle, household or tag that
 already arrived. For moving an Android local-only profile to a server, see
 [Android app](android-app.html).
 

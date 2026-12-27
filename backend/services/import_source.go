@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
 	"time"
 
@@ -369,6 +371,10 @@ type ImportReport struct {
 	CustomFieldsCreated  int
 
 	Issues []ImportIssue
+
+	// earlier holds the local ids of contacts this run resolved from an earlier
+	// one; deferred photo and main-image work must leave them as they are.
+	earlier map[uint]bool
 }
 
 // appendIssue records one issue, deduplicating exact repeats within one run
@@ -420,9 +426,10 @@ func ExecuteSourceImport(db *gorm.DB, userID uint, plan *ImportSourcePlan) (*Imp
 // ExecuteSourceImportWithActions is ExecuteSourceImport plus a per-contact
 // action map (SourceRef.ExternalID → SourceContactAction) from an assistant's
 // review step. It also returns externalID → local contact ID for every
-// contact created or merged, so the caller can attach deferred work (avatar
-// downloads) to the right rows. A nil or empty actions map is identical to
-// ExecuteSourceImport.
+// contact created or merged, or imported by an earlier run and still there, so
+// the caller can attach deferred work (images) to the right rows. Deferred
+// work that would change a contact must filter with report.createdOrMerged.
+// A nil or empty actions map is identical to ExecuteSourceImport.
 //
 // ctx cancels the whole import: the run happens in one transaction bound to
 // ctx, so cancelling it fails the next statement and rolls everything back —
@@ -438,7 +445,7 @@ func ExecuteSourceImportWithActions(ctx context.Context, db *gorm.DB, userID uin
 	// (dangling relationships, skipped deleted rows, unmappable photos) are
 	// part of the returned report — the execution pass appends to the same
 	// list, and appendIssue deduplicates.
-	report := &ImportReport{Issues: append([]ImportIssue(nil), plan.Report.Issues...)}
+	report := &ImportReport{Issues: append([]ImportIssue(nil), plan.Report.Issues...), earlier: map[uint]bool{}}
 	refToID := make(map[string]uint, len(plan.Contacts))
 
 	// total = one tick per contact + one per pass-2 entity kind (importGraphKinds).
@@ -493,13 +500,21 @@ func executeSourceImport(ctx context.Context, tx *gorm.DB, userID uint, plan *Im
 		return err
 	}
 
-	imported := loadSourceLinks(tx, userID, plan.System)
+	links := loadSourceLinkRows(tx, userID, plan.System)
+	imported := linkedRefs(links)
 	// ids maps a source row's ExternalID ("life_event/<sourceID>", ...) to the
 	// local primary key it landed as (issue #1355). UUID primary keys are
 	// globally unique, so a row is never inserted under its source's key --
 	// that collided when a bundle was imported into a second account on the
 	// same instance.
 	ids := importIDMap{}
+	if err := rememberEarlierRows(tx, userID, plan, links, ids); err != nil {
+		return err
+	}
+	earlier, err := earlierContacts(tx, userID, plan, links)
+	if err != nil {
+		return err
+	}
 
 	// Pass 1: contacts. refToUID maps each plan contact's SourceRef to the
 	// local VCardUID it landed as; graph entities resolve through it.
@@ -520,6 +535,13 @@ func executeSourceImport(ctx context.Context, tx *gorm.DB, userID uint, plan *Im
 				Category: ImportIssueCategorySkipped,
 				Message:  "already imported in an earlier run",
 			})
+			// The contact stays as it is, but resolves so that its new notes,
+			// images and so on attach.
+			if c, ok := earlier[mc.Ref.ExternalID]; ok && actions[mc.Ref.ExternalID].Action != SourceActionSkip {
+				refToUID[mc.Ref.ExternalID] = c.VCardUID
+				refToID[mc.Ref.ExternalID] = c.ID
+				report.earlier[c.ID] = true
+			}
 			continue
 		}
 
@@ -1001,10 +1023,19 @@ func (w *importedPhotoFiles) remove(name string) {
 // loadSourceLinks returns the set of already-imported external IDs for a
 // system and user, so the import can skip without a per-row query.
 func loadSourceLinks(tx *gorm.DB, userID uint, system string) map[string]bool {
+	return linkedRefs(loadSourceLinkRows(tx, userID, system))
+}
+
+// loadSourceLinkRows returns the user's ledger rows for a system.
+func loadSourceLinkRows(tx *gorm.DB, userID uint, system string) []models.ImportSourceLink {
 	var links []models.ImportSourceLink
 	if err := tx.Where("user_id = ? AND system = ?", userID, system).Find(&links).Error; err != nil { // # pragma: no cover — defensive error handling, unreachable in a healthy migrated schema
-		return map[string]bool{}
+		return nil
 	}
+	return links
+}
+
+func linkedRefs(links []models.ImportSourceLink) map[string]bool {
 	out := make(map[string]bool, len(links))
 	for _, l := range links {
 		out[l.ExternalID] = true
@@ -1635,4 +1666,115 @@ func removeOrphanedPhoto(photoDir, name string) {
 	if err := photostore.RemoveContactPhoto(photoDir, name); err != nil { // # pragma: no cover — removing a file this process just wrote; failure is a filesystem fault
 		log.Warn().Err(err).Str("file", name).Msg("could not remove orphaned import photo")
 	}
+}
+
+// -- repeated imports ----------------------------------------------------------
+
+// What a repeated import needs from earlier runs (issue #4337, ADR 0053
+// decision 2): the rows they created, so that new rows can attach to them.
+// Nothing here writes, and nothing deleted is resolved.
+
+// importLookupChunk bounds one IN-list below SQLite's bound-variable limit.
+const importLookupChunk = 500
+
+// earlierContacts maps the external id of each plan contact an earlier run
+// imported to its live local contact (id and vcard_uid only).
+func earlierContacts(tx *gorm.DB, userID uint, plan *ImportSourcePlan, links []models.ImportSourceLink) (map[string]models.Contact, error) {
+	uidByRef := ledgerUIDs(links, models.ImportSourceLinkKindContact)
+	var uids []string
+	for _, mc := range plan.Contacts {
+		if uid, ok := uidByRef[mc.Ref.ExternalID]; ok {
+			uids = append(uids, uid)
+		}
+	}
+	byUID := make(map[string]models.Contact, len(uids))
+	for chunk := range slices.Chunk(uids, importLookupChunk) {
+		var found []models.Contact
+		if err := tx.Select("id", "vcard_uid").Where("user_id = ? AND vcard_uid IN ?", userID, chunk).Find(&found).Error; err != nil {
+			return nil, err
+		}
+		for _, c := range found {
+			byUID[c.VCardUID] = c
+		}
+	}
+	out := make(map[string]models.Contact, len(byUID))
+	for ref, uid := range uidByRef {
+		if c, ok := byUID[uid]; ok {
+			out[ref] = c
+		}
+	}
+	return out, nil
+}
+
+// rememberEarlierRows puts into ids the life events, occasions and field
+// definitions of this plan that an earlier run created and that still exist, so
+// a new gift, reminder or custom-field value can link to them.
+func rememberEarlierRows(tx *gorm.DB, userID uint, plan *ImportSourcePlan, links []models.ImportSourceLink, ids importIDMap) error {
+	var lifeEvents, occasions, definitions []SourceRef
+	for _, r := range plan.LifeEvents {
+		lifeEvents = append(lifeEvents, r.Ref)
+	}
+	for _, r := range plan.Occasions {
+		occasions = append(occasions, r.Ref)
+	}
+	for _, r := range plan.FieldDefinitions {
+		definitions = append(definitions, r.Ref)
+	}
+	for _, kind := range []struct {
+		name  string
+		model any
+		refs  []SourceRef
+	}{
+		{models.ImportSourceLinkKindLifeEvent, &models.LifeEvent{}, lifeEvents},
+		{models.ImportSourceLinkKindOccasion, &models.OccasionObligation{}, occasions},
+		{models.ImportSourceLinkKindFieldDefinition, &models.FieldDefinition{}, definitions},
+	} {
+		uidByRef := ledgerUIDs(links, kind.name)
+		var uids []string
+		for _, ref := range kind.refs {
+			if uid, ok := uidByRef[ref.ExternalID]; ok {
+				uids = append(uids, uid)
+			}
+		}
+		live := make(map[string]bool, len(uids))
+		for chunk := range slices.Chunk(uids, importLookupChunk) {
+			var found []string
+			if err := tx.Model(kind.model).Where("user_id = ? AND id IN ?", userID, chunk).Pluck("id", &found).Error; err != nil {
+				return err
+			}
+			for _, id := range found {
+				live[id] = true
+			}
+		}
+		for _, ref := range kind.refs {
+			if uid := uidByRef[ref.ExternalID]; live[uid] {
+				ids.remember(ref, uid)
+			}
+		}
+	}
+	return nil
+}
+
+// ledgerUIDs maps external id to local key for one ledger kind.
+func ledgerUIDs(links []models.ImportSourceLink, kind string) map[string]string {
+	out := map[string]string{}
+	for _, l := range links {
+		if l.EntityKind == kind {
+			out[l.ExternalID] = l.EntityUID
+		}
+	}
+	return out
+}
+
+// fromEarlierRun reports whether an earlier run imported this contact, so
+// deferred work must not change it. A nil report knows of none.
+func (r *ImportReport) fromEarlierRun(contactID uint) bool {
+	return r != nil && r.earlier[contactID]
+}
+
+// createdOrMerged is refToID without the contacts an earlier run imported.
+func (r *ImportReport) createdOrMerged(refToID map[string]uint) map[string]uint {
+	out := maps.Clone(refToID)
+	maps.DeleteFunc(out, func(_ string, id uint) bool { return r.fromEarlierRun(id) })
+	return out
 }
