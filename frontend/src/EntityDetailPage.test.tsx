@@ -17,7 +17,11 @@ import {
   restoreEntity,
   updateEntity,
 } from './api/entities';
-import { type FieldDefinition, getFieldDefinitions } from './api/fieldDefinitions';
+import {
+  type FieldDefinition,
+  type FieldValueInput,
+  getFieldDefinitions,
+} from './api/fieldDefinitions';
 import { getTrashedEntities } from './api/trash';
 import { SnackbarProvider } from './context/SnackbarContext';
 import { DateFormatProvider } from './DateFormatProvider';
@@ -95,11 +99,11 @@ function link(overrides: Partial<EntityContactLink> = {}): EntityContactLink {
   };
 }
 
-function renderPage(state?: unknown) {
+function renderPage(state?: unknown, id = 'e1') {
   return render(
     <SnackbarProvider>
       <DateFormatProvider>
-        <MemoryRouter initialEntries={[{ pathname: '/entities/e1', state }]}>
+        <MemoryRouter initialEntries={[{ pathname: `/entities/${id}`, state }]}>
           <Routes>
             <Route path="/entities/:id" element={<EntityDetailPage />} />
             <Route path="/entities" element={<div>entity list</div>} />
@@ -220,6 +224,89 @@ test('custom fields for this kind are editable and saved as the full value set',
   await waitFor(() =>
     expect(replaceMock).toHaveBeenCalledWith('e1', [{ field_definition_id: 'd1', value: 'B-2' }]),
   );
+});
+
+test('concurrent custom-field saves preserve both values', async () => {
+  const def = (id: string, label: string): FieldDefinition => ({
+    id,
+    label,
+    key: label.toLowerCase(),
+    target: 'organisation',
+    type: 'string',
+    projection: 'internal-only',
+    sensitivity: 'normal',
+    position: 0,
+    group: '',
+    created_at: '',
+    updated_at: '',
+  });
+  const toValues = (inputs: FieldValueInput[]) =>
+    inputs.map((input, index) => ({
+      id: index + 1,
+      field_definition_id: input.field_definition_id,
+      entity_id: 'e1',
+      value: input.value,
+      created_at: '',
+      updated_at: '',
+    }));
+  let releaseFirst!: () => void;
+  const firstGate = new Promise<void>((resolve) => {
+    releaseFirst = resolve;
+  });
+  const requests: FieldValueInput[][] = [];
+  defsMock.mockResolvedValue({
+    field_definitions: [def('d1', 'Account number'), def('d2', 'Registration')],
+    total: 2,
+    next_cursor: '',
+    limit: 100,
+  });
+  replaceMock.mockImplementation(async (_id, inputs) => {
+    requests.push(inputs);
+    if (requests.length === 1) await firstGate;
+    return toValues(inputs);
+  });
+  renderPage();
+  await screen.findByText('Account number');
+  const region = screen.getByRole('region', { name: 'Custom fields' });
+  const row = (label: string) =>
+    within(region).getByText(label).parentElement?.parentElement as HTMLElement;
+
+  const first = row('Account number');
+  fireEvent.click(within(first).getByLabelText('Edit Account number'));
+  fireEvent.change(within(first).getByRole('textbox'), { target: { value: 'A-1' } });
+  fireEvent.click(within(first).getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(requests).toHaveLength(1));
+
+  const second = row('Registration');
+  fireEvent.click(within(second).getByLabelText('Edit Registration'));
+  expect(within(second).getByRole('button', { name: 'Save' })).toBeEnabled();
+  fireEvent.change(within(second).getByRole('textbox'), { target: { value: 'R-2' } });
+  fireEvent.click(within(second).getByRole('button', { name: 'Save' }));
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(requests).toHaveLength(1);
+
+  releaseFirst();
+  await waitFor(() => expect(requests).toHaveLength(2));
+  expect(requests[1]).toEqual([
+    { field_definition_id: 'd1', value: 'A-1' },
+    { field_definition_id: 'd2', value: 'R-2' },
+  ]);
+  expect(replaceMock).toHaveBeenLastCalledWith('e1', requests[1]);
+  await waitFor(() => {
+    expect(within(first).getByText('A-1')).toBeInTheDocument();
+    expect(within(second).getByText('R-2')).toBeInTheDocument();
+  });
+});
+
+test('a field-values load failure still renders the entity with no custom values', async () => {
+  valuesMock.mockRejectedValueOnce(new Error('values down'));
+  renderPage();
+  expect(await screen.findByRole('heading', { level: 1, name: 'Acme' })).toBeInTheDocument();
+  expect(
+    screen.getByText(
+      'No custom fields for this kind yet. Add one under Settings → Contacts & fields.',
+    ),
+  ).toBeInTheDocument();
 });
 
 test('delete names how many contacts lose the organisation and deletes with the revision', async () => {
@@ -393,6 +480,87 @@ test('merge into another entity navigates to the survivor and offers to restore 
   });
   fireEvent.click(screen.getByRole('button', { name: 'Restore Acme' }));
   await waitFor(() => expect(restoreMock).toHaveBeenCalledWith('e1'));
+});
+
+test('swapping the survivor to the viewed entity reloads it and shows the merged banner', async () => {
+  const other: Entity = { ...acme, id: 'e2', name: 'Beta', core: { notes: 'Other note' } };
+  const merged: Entity = {
+    ...acme,
+    core: { ...acme.core, notes: 'Copied from Beta' },
+    link_count: 1,
+  };
+  let afterMerge = false;
+  listMock.mockResolvedValue({ entities: [acme, other], limit: 100, next_cursor: '' });
+  getMock.mockImplementation(async (id) => {
+    if (id === 'e2') return other;
+    return afterMerge ? merged : acme;
+  });
+  mergeMock.mockResolvedValue({
+    survivor: merged,
+    loser_id: 'e2',
+    links_repointed: 1,
+    links_collapsed: 0,
+    primaries_demoted: [],
+    field_values_moved: 0,
+    field_values_dropped: [],
+    resolved_fields: [],
+    restore_scope: 'entity_only',
+  });
+  renderPage();
+  await screen.findByRole('heading', { name: 'Acme' });
+  fireEvent.click(screen.getByRole('button', { name: 'Merge into another…' }));
+  const dialog = await screen.findByRole('dialog');
+  fireEvent.mouseDown(within(dialog).getByLabelText('Merge into'));
+  fireEvent.click(await screen.findByRole('option', { name: 'Beta' }));
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Swap which one is kept' }));
+
+  const getCallsBefore = getMock.mock.calls.filter(([id]) => id === 'e1').length;
+  const contactsCallsBefore = contactsMock.mock.calls.filter(([id]) => id === 'e1').length;
+  const valuesCallsBefore = valuesMock.mock.calls.filter(([id]) => id === 'e1').length;
+  afterMerge = true;
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Merge' }));
+
+  await waitFor(() => expect(mergeMock).toHaveBeenCalledWith('e2', { into: 'e1' }));
+  await waitFor(() =>
+    expect(getMock.mock.calls.filter(([id]) => id === 'e1').length).toBe(getCallsBefore + 1),
+  );
+  expect(contactsMock.mock.calls.filter(([id]) => id === 'e1').length).toBe(
+    contactsCallsBefore + 1,
+  );
+  expect(valuesMock.mock.calls.filter(([id]) => id === 'e1').length).toBe(valuesCallsBefore + 1);
+  expect(await screen.findByText('Copied from Beta')).toBeInTheDocument();
+  expect(await screen.findByText('Beta was merged away')).toBeInTheDocument();
+});
+
+test('merge into another entity loads the survivor once', async () => {
+  const other: Entity = { ...acme, id: 'e2', name: 'Acme Inc', core: { notes: 'Survivor note' } };
+  listMock.mockResolvedValue({ entities: [acme, other], limit: 100, next_cursor: '' });
+  getMock.mockImplementation(async (id) => (id === 'e2' ? other : acme));
+  mergeMock.mockResolvedValue({
+    survivor: other,
+    loser_id: 'e1',
+    links_repointed: 3,
+    links_collapsed: 0,
+    primaries_demoted: [],
+    field_values_moved: 0,
+    field_values_dropped: [],
+    resolved_fields: [],
+    restore_scope: 'entity_only',
+  });
+  renderPage();
+  await screen.findByRole('heading', { name: 'Acme' });
+  fireEvent.click(screen.getByRole('button', { name: 'Merge into another…' }));
+  const dialog = await screen.findByRole('dialog');
+  fireEvent.mouseDown(within(dialog).getByLabelText('Merge into'));
+  fireEvent.click(await screen.findByRole('option', { name: 'Acme Inc' }));
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Merge' }));
+
+  await waitFor(() => expect(mergeMock).toHaveBeenCalledWith('e1', { into: 'e2' }));
+  expect(await screen.findByRole('heading', { name: 'Acme Inc' })).toBeInTheDocument();
+  await waitFor(() => expect(screen.getByText('Survivor note')).toBeInTheDocument());
+  expect(getMock.mock.calls.filter(([id]) => id === 'e2')).toHaveLength(1);
+  expect(contactsMock.mock.calls.filter(([id]) => id === 'e2')).toHaveLength(1);
+  expect(valuesMock.mock.calls.filter(([id]) => id === 'e2')).toHaveLength(1);
 });
 
 // #2702: "Linked to N contacts" counts distinct contacts, not links.
