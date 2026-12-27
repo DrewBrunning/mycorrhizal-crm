@@ -891,10 +891,10 @@
       "branchesTotal": 26
     },
     "src/components/CalendarSyncSettings.tsx": {
-      "lines": 91.86,
-      "linesTotal": 123,
-      "branches": 83.54,
-      "branchesTotal": 79
+      "lines": 93.75,
+      "linesTotal": 128,
+      "branches": 83.95,
+      "branchesTotal": 81
     },
     "src/components/CardDAVSyncScopeSettings.tsx": {
       "lines": 93.27,
@@ -1011,10 +1011,10 @@
       "branchesTotal": 22
     },
     "src/components/ContactSyncSettings.tsx": {
-      "lines": 87.03,
-      "linesTotal": 108,
-      "branches": 62.12,
-      "branchesTotal": 66
+      "lines": 89.65,
+      "linesTotal": 116,
+      "branches": 66.21,
+      "branchesTotal": 74
     },
     "src/components/ContactTimeline.tsx": {
       "lines": 93.1,
@@ -1168,9 +1168,9 @@
     },
     "src/components/ErrorAggregationPanel.tsx": {
       "lines": 100,
-      "linesTotal": 22,
-      "branches": 66.66,
-      "branchesTotal": 24
+      "linesTotal": 23,
+      "branches": 74.19,
+      "branchesTotal": 31
     },
     "src/components/ErrorBoundary.tsx": {
       "lines": 100,
@@ -1935,10 +1935,10 @@
       "branchesTotal": 2
     },
     "src/components/WebhooksSettings.tsx": {
-      "lines": 88.8,
-      "linesTotal": 125,
-      "branches": 90.52,
-      "branchesTotal": 95
+      "lines": 90.76,
+      "linesTotal": 130,
+      "branches": 90.72,
+      "branchesTotal": 97
     },
     "src/components/WorkInformationDialog.tsx": {
       "lines": 100,
