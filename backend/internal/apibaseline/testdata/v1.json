@@ -20863,6 +20863,11 @@
           ]
         },
         {
+          "name": "idempotency_retention_hours",
+          "type": "integer",
+          "required": false
+        },
+        {
           "name": "min_client_version",
           "type": "string",
           "required": false

@@ -64,3 +64,44 @@ func TestHealthCheck_CompatibilityFieldsSurviveTypedDecode(t *testing.T) {
 	assert.Equal(t, "0.7.0", resp.MinClientVersion)
 	assert.Equal(t, "v1", resp.APIContractVersion)
 }
+
+// ADR 0052 (issue #4317): Android may only retry an uncertain save while the
+// server still remembers its Idempotency-Key, so /health always advertises the
+// retention window. Asserted on the raw map so a missing key fails.
+func TestHealthCheck_ReportsIdempotencyRetention(t *testing.T) {
+	for _, tc := range []struct {
+		name       string
+		configured int
+		want       float64
+	}{
+		{"default", 24, 24},
+		{"configured", 72, 72},
+		{"purge disabled", 0, 0},
+		{"negative means never purged", -5, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, cfg, r := migratedHealthRouter(t)
+			cfg.IdempotencyKeyRetentionHours = tc.configured
+
+			code, body := getJSON(t, r, "/health")
+			require.Equal(t, http.StatusOK, code)
+
+			got, present := body["idempotency_retention_hours"]
+			require.True(t, present, "idempotency_retention_hours must always be present")
+			assert.Equal(t, tc.want, got)
+		})
+	}
+}
+
+func TestHealthCheck_ReportsIdempotencyRetentionWhenUnhealthy(t *testing.T) {
+	db, cfg, r := migratedHealthRouter(t)
+	cfg.IdempotencyKeyRetentionHours = 72
+
+	sqlDB, err := db.DB()
+	require.NoError(t, err)
+	require.NoError(t, sqlDB.Close())
+
+	code, body := getJSON(t, r, "/health")
+	require.Equal(t, http.StatusServiceUnavailable, code)
+	assert.Equal(t, float64(72), body["idempotency_retention_hours"])
+}
