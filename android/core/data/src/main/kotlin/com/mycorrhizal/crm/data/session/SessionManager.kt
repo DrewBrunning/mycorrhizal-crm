@@ -365,7 +365,17 @@ interface SessionManager :
      *     profile active, and load its token — the session flow re-emits, which
      *     re-runs the compatibility gate for the new server.
      */
-    suspend fun switchProfile(id: String, discardPending: Boolean = false): SwitchProfileResult
+    suspend fun switchProfile(
+        id: String,
+        discardPending: Boolean = false,
+        drainFirst: Boolean = true
+    ): SwitchProfileResult
+
+    /**
+     * Issue #4340: send the outbox to the active profile now and return how many
+     * interactions are still unsent.
+     */
+    suspend fun drainOutbox(): Int
 
     // --- ADR 0028 Decision 3 / issue #1265: attach-to-remote migration --------
 

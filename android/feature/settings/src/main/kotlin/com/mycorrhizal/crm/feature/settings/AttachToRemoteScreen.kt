@@ -20,6 +20,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -145,6 +146,12 @@ fun AttachToRemoteScreen(onBack: () -> Unit, viewModel: AttachToRemoteViewModel 
                     onRowActionChange = viewModel::setRowAction,
                     onResolveAll = viewModel::resolveAll,
                     onConfirm = viewModel::confirm
+                )
+
+                AttachStep.UnsentItems -> UnsentItemsStep(
+                    count = state.unsentCount,
+                    onRetry = viewModel::retryUnsent,
+                    onContinue = viewModel::continueWithoutUnsent
                 )
 
                 AttachStep.Done -> DoneStep(state = state, onDone = onBack)
@@ -421,6 +428,32 @@ private fun PrepareFailedStep(onRetry: () -> Unit) {
             modifier = Modifier.fillMaxWidth().testTag("attach-retry").buttonFocusRing()
         ) {
             Text(stringResource(R.string.attach_retry))
+        }
+    }
+}
+
+@Composable
+private fun UnsentItemsStep(count: Int, onRetry: () -> Unit, onContinue: () -> Unit) {
+    Column(
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text(
+            pluralStringResource(R.plurals.attach_unsent_body, count, count),
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+        )
+        Button(
+            onClick = onRetry,
+            modifier = Modifier.fillMaxWidth().testTag("attach-unsent-retry").buttonFocusRing()
+        ) {
+            Text(stringResource(R.string.attach_retry))
+        }
+        OutlinedButton(
+            onClick = onContinue,
+            modifier = Modifier.fillMaxWidth().testTag("attach-unsent-continue").buttonFocusRing()
+        ) {
+            Text(stringResource(R.string.attach_unsent_continue))
         }
     }
 }

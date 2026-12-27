@@ -3074,6 +3074,12 @@
     <string name="delete_attachments_not_moved">Los archivos adjuntos no se trasladaron al servidor. Si añadiste alguno, solo existe en este dispositivo.</string>
     <string name="attach_prepare_failed">No se pudo preparar el traslado. No se cambió nada en este dispositivo.</string>
     <string name="attach_retry">Reintentar</string>
+    <plurals name="attach_unsent_body">
+        <item quantity="one">%1$d llamada o SMS todavía no se pudo guardar en los datos de este dispositivo, así que no se trasladará.</item>
+        <item quantity="many">%1$d llamadas y SMS todavía no se pudieron guardar en los datos de este dispositivo, así que no se trasladarán.</item>
+        <item quantity="other">%1$d llamadas y SMS todavía no se pudieron guardar en los datos de este dispositivo, así que no se trasladarán.</item>
+    </plurals>
+    <string name="attach_unsent_continue">Continuar sin ellos</string>
     <string name="attach_done_title">Datos movidos</string>
     <plurals name="attach_done_result">
         <item quantity="one">%1$d creado, %2$d combinados, %3$d omitidos.</item>

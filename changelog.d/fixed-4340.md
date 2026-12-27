@@ -1,0 +1,1 @@
+- **Moving on-device data to a server no longer silently loses waiting calls and texts** ([#4340](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4340)): on Android they are saved first, and you are told about any that will not move.

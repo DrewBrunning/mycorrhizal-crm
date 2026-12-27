@@ -2989,6 +2989,11 @@
     <string name="delete_attachments_not_moved">Attachments were not moved to the server. If you added any, they exist only on this device.</string>
     <string name="attach_prepare_failed">The move could not be prepared. Nothing on this device was changed.</string>
     <string name="attach_retry">Try again</string>
+    <plurals name="attach_unsent_body">
+        <item quantity="one">%1$d call or text could not be saved to this device’s data yet, so it will not be moved.</item>
+        <item quantity="other">%1$d calls and texts could not be saved to this device’s data yet, so they will not be moved.</item>
+    </plurals>
+    <string name="attach_unsent_continue">Continue without them</string>
     <string name="attach_done_title">Data moved</string>
     <plurals name="attach_done_result">
         <item quantity="one">%1$d created, %2$d merged, %3$d skipped.</item>

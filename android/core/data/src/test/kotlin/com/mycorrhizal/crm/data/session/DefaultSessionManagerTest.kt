@@ -9,6 +9,8 @@ import com.mycorrhizal.crm.domain.repository.PendingInteractionRepository
 import com.mycorrhizal.crm.domain.repository.SessionState
 import com.mycorrhizal.crm.model.LeftBehind
 import com.mycorrhizal.crm.network.LOCAL_SERVER_SENTINEL_URL
+import io.mockk.coEvery
+import io.mockk.mockk
 import java.io.IOException
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -16,6 +18,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.yield
@@ -2002,4 +2005,119 @@ class DefaultSessionManagerTest {
             manager.setProfileArchived(local.id, false)
             assertNull(manager.activeProfile()?.leftBehind)
         }
+
+    // --- Issue #4340: the account move controls when the outbox is sent ---
+
+    private fun outboxManager(sent: MutableList<Int>, waiting: MutableList<PendingInteraction>) =
+        DefaultSessionManager(
+            tokenStorage = FakeTokenStorage(),
+            prefsStorage = FakeSessionPrefsStorage(),
+            pendingInteractions = mockk { coEvery { unsynced() } answers { waiting.toList() } },
+            // Sends one and leaves the rest, as a half-working connection would.
+            outboxDrainer = OutboxDrainer {
+                sent += waiting.size
+                waiting.removeFirstOrNull()
+                waiting.isEmpty()
+            }
+        )
+
+    @Test
+    fun `drainOutbox sends what is waiting and returns what is left`() = runTest {
+        val sent = mutableListOf<Int>()
+        val waiting = mutableListOf<PendingInteraction>(mockk(), mockk())
+        val manager = outboxManager(sent, waiting)
+        manager.init()
+        manager.activateLocalProfile("t")
+
+        assertEquals(1, manager.drainOutbox())
+        assertEquals(listOf(2), sent)
+        assertEquals(
+            "the profile is unchanged",
+            ServerProfileKind.Local,
+            manager.activeProfile()?.kind
+        )
+    }
+
+    @Test
+    fun `drainOutbox survives a drain that throws`() = runTest {
+        val manager = DefaultSessionManager(
+            tokenStorage = FakeTokenStorage(),
+            prefsStorage = FakeSessionPrefsStorage(),
+            pendingInteractions = mockk { coEvery { unsynced() } returns listOf(mockk()) },
+            outboxDrainer = OutboxDrainer { throw java.io.IOException("offline") }
+        )
+        manager.init()
+        manager.activateLocalProfile("t")
+
+        assertEquals(1, manager.drainOutbox())
+    }
+
+    @Test
+    fun `a switch told not to drain asks about every waiting item and sends none`() = runTest {
+        val sent = mutableListOf<Int>()
+        val waiting = mutableListOf<PendingInteraction>(mockk(), mockk())
+        val manager = outboxManager(sent, waiting)
+        manager.init()
+        manager.activateLocalProfile("t")
+        val remote = manager.addRemoteProfile("Home", "https://home.example")
+
+        assertEquals(
+            SwitchProfileResult.NeedsConfirmation(2),
+            manager.switchProfile(remote.id, drainFirst = false)
+        )
+        assertEquals(
+            SwitchProfileResult.Switched,
+            manager.switchProfile(remote.id, discardPending = true, drainFirst = false)
+        )
+        assertTrue("nothing may reach the profile being left", sent.isEmpty())
+    }
+
+    private suspend fun TestScope.heldOnLocal(hold: OutboxHold): DefaultSessionManager {
+        val manager = DefaultSessionManager(
+            tokenStorage = FakeTokenStorage(),
+            prefsStorage = FakeSessionPrefsStorage(),
+            pendingInteractions = mockk { coEvery { unsynced() } returns listOf(mockk()) },
+            outboxHold = hold
+        )
+        manager.init()
+        manager.activateLocalProfile("t")
+        hold.hold()
+        return manager
+    }
+
+    @Test
+    fun `leaving the profile a move paused ends the pause, so the next one syncs`() = runTest {
+        val hold = OutboxHold()
+        val manager = heldOnLocal(hold)
+        val remote = manager.addRemoteProfile("Home", "https://home.example")
+
+        manager.switchProfile(remote.id)
+        assertTrue("a switch still waiting for the user keeps the pause", hold.isHeld)
+
+        manager.switchProfile(remote.id, discardPending = true)
+        assertFalse(hold.isHeld)
+    }
+
+    @Test
+    fun `removing the paused profile ends the pause`() = runTest {
+        val hold = OutboxHold()
+        val manager = heldOnLocal(hold)
+        manager.addRemoteProfile("Home", "https://home.example")
+
+        manager.removeProfile(manager.activeProfileId()!!)
+
+        assertFalse(hold.isHeld)
+    }
+
+    @Test
+    fun `staying on the same profile keeps the pause`() = runTest {
+        val hold = OutboxHold()
+        val manager = heldOnLocal(hold)
+
+        manager.drainOutbox()
+        manager.switchProfile(manager.activeProfileId()!!)
+        manager.addRemoteProfile("Home", "https://home.example")
+
+        assertTrue(hold.isHeld)
+    }
 }

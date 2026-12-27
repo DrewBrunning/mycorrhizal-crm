@@ -1,5 +1,6 @@
 package com.mycorrhizal.crm.data.attach
 
+import com.mycorrhizal.crm.data.session.OutboxHold
 import com.mycorrhizal.crm.data.session.SessionManager
 import com.mycorrhizal.crm.data.session.SwitchProfileResult
 import com.mycorrhizal.crm.domain.compat.ServerCapability
@@ -127,7 +128,8 @@ class AttachException(
 class AttachToRemoteCoordinator @Inject constructor(
     private val sessionManager: SessionManager,
     private val localApi: ApiClient,
-    private val remoteApiFactory: AttachRemoteApiFactory
+    private val remoteApiFactory: AttachRemoteApiFactory,
+    private val outboxHold: OutboxHold
 ) {
     /** Poll interval and cap; overridable so tests do not sleep. */
     internal var pollIntervalMs: Long = POLL_INTERVAL_MS
@@ -236,6 +238,18 @@ class AttachToRemoteCoordinator @Inject constructor(
     }
 
     /**
+     * Issue #4340: before the export, send the calls and texts still waiting on this
+     * device to the source, and keep later ones from going there. Returns how many
+     * could not be sent and will therefore not be moved.
+     */
+    suspend fun sendUnsent(): Int {
+        // Already exported: anything sent now would miss the move.
+        if (bundle != null) return 0
+        outboxHold.hold()
+        return sessionManager.drainOutbox()
+    }
+
+    /**
      * Steps 2–4: export the bundle from the Local server (in memory), upload it
      * to the remote `mycorrhizal` import source, build the preview and return it.
      * Resumes from the first incomplete step on a retry.
@@ -302,9 +316,10 @@ class AttachToRemoteCoordinator @Inject constructor(
     suspend fun finish(discardPending: Boolean = false): AttachFinishResult {
         val remoteId = remoteProfileId ?: throw AttachException(AttachFailure.NotSignedIn)
         val localId = localProfileId ?: throw AttachException(AttachFailure.NoLocalProfile)
-        return when (val switched = sessionManager.switchProfile(remoteId, discardPending)) {
+        val result = sessionManager.switchProfile(remoteId, discardPending, drainFirst = false)
+        return when (result) {
             is SwitchProfileResult.NeedsConfirmation -> AttachFinishResult.NeedsConfirmation(
-                switched.pendingCount
+                result.pendingCount
             )
 
             SwitchProfileResult.Switched -> {
@@ -321,8 +336,12 @@ class AttachToRemoteCoordinator @Inject constructor(
         close()
     }
 
-    /** Forget the bundle, key, session and credentials. The stored profile token is kept. */
+    /**
+     * Forget the bundle, key, session and credentials, and let the periodic sync
+     * run again. The stored profile token is kept.
+     */
     fun close() {
+        outboxHold.release()
         bundle = null
         resetRemoteSession()
         uploadKey = null

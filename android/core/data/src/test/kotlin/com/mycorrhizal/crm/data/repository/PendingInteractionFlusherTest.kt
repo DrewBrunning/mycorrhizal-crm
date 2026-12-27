@@ -1,5 +1,6 @@
 package com.mycorrhizal.crm.data.repository
 
+import com.mycorrhizal.crm.data.session.OutboxHold
 import com.mycorrhizal.crm.data.session.SessionTransitionGate
 import com.mycorrhizal.crm.domain.repository.PendingInteraction
 import com.mycorrhizal.crm.domain.repository.PendingInteractionRepository
@@ -12,6 +13,7 @@ import io.mockk.mockk
 import kotlinx.coroutines.async
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -29,7 +31,8 @@ class PendingInteractionFlusherTest {
     private val repository = mockk<PendingInteractionRepository>(relaxed = true)
     private val api = mockk<ApiClient>()
     private val gate = SessionTransitionGate()
-    private val flusher = PendingInteractionFlusher(repository, api, gate)
+    private val hold = OutboxHold()
+    private val flusher = PendingInteractionFlusher(repository, api, gate, hold)
 
     private fun interaction(
         id: Long = 1,
@@ -238,5 +241,46 @@ class PendingInteractionFlusherTest {
 
         coVerify(exactly = 0) { repository.recordFailedAttempt(any()) }
         coVerify(exactly = 0) { repository.markFailedPermanently(any()) }
+    }
+
+    // --- Issue #4340: the periodic sync pauses while an account move runs ---
+
+    @Test
+    fun `while held the periodic flush sends nothing and reports what is waiting`() = runTest {
+        coEvery { repository.unsynced() } returns listOf(interaction(1), interaction(2))
+        hold.hold()
+
+        assertEquals(2, flusher.flush())
+
+        coVerify(exactly = 0) { api.createActivity(any(), any()) }
+        coVerify(exactly = 0) { repository.markSynced(any(), any()) }
+    }
+
+    @Test
+    fun `a flush already waiting for the gate honours a hold set meanwhile`() = runTest {
+        coEvery { repository.unsynced() } returns listOf(interaction())
+        gate.mutex.lock()
+        val waiting = async { flusher.flush() }
+        runCurrent()
+
+        hold.hold()
+        gate.mutex.unlock()
+
+        assertEquals(1, waiting.await())
+        coVerify(exactly = 0) { api.createActivity(any(), any()) }
+    }
+
+    @Test
+    fun `drain still sends while held, and release resumes the periodic flush`() = runTest {
+        coEvery { api.createActivity(any(), any()) } returns Result.success(Activity(id = 9))
+        coEvery { repository.unsynced() } returnsMany
+            listOf(listOf(interaction()), emptyList(), listOf(interaction()), emptyList())
+        hold.hold()
+        assertTrue(flusher.drain())
+        coVerify(exactly = 1) { api.createActivity(any(), any()) }
+
+        hold.release()
+        assertEquals(0, flusher.flush())
+        coVerify(exactly = 2) { api.createActivity(any(), any()) }
     }
 }
