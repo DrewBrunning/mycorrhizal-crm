@@ -1916,6 +1916,8 @@
       "confirmButton": "Eliminar mi cuenta de forma permanente",
       "deleting": "Eliminando...",
       "error": "No pudimos eliminar tu cuenta. Inténtalo de nuevo.",
+      "deleted": "Tu cuenta y todos tus datos se han eliminado.",
+      "promotionRequired": "Elige a otro usuario para ascenderlo a administrador antes de eliminar tu cuenta.",
       "reauthNotice": "Esta cuenta inicia sesión con {{provider}} y no tiene contraseña. Para eliminarla, vuelve a iniciar sesión para confirmar que eres tú.",
       "reauthButton": "Volver a iniciar sesión con {{provider}}",
       "reauthDone": "Tu identidad está confirmada. Ya puedes eliminar tu cuenta. Esta confirmación caduca a los 5 minutos.",

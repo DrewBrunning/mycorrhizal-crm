@@ -1,6 +1,8 @@
+import i18n from '../i18n/config';
+import { getErrorMessageOr } from '../utils/errorHandler';
 import { UserFacingError } from '../utils/userFacingError';
 import { API_BASE_URL, apiFetch, getAuthHeaders, parseErrorResponse } from './client';
-import { type ErrorDetails, extractDetailMessage, handleResponse } from './errorHandling';
+import { type ErrorDetails, handleResponse } from './errorHandling';
 
 export async function requestPasswordReset(email: string): Promise<string> {
   const response = await apiFetch(`${API_BASE_URL}/password-reset/request`, {
@@ -119,10 +121,10 @@ export class AccountDeletionRejectedError extends UserFacingError {
   }
 }
 
-// deleteOwnAccount reads the response body itself (rather than delegating to
-// handleResponse) because a 409 needs its `details.candidates` array, not
-// just the flattened string message handleResponse extracts — the body can
-// only be read once, so there is no reusing that helper here.
+// deleteOwnAccount parses the error response through the shared ApiError
+// parser so localized reasons and field reasons resolve consistently. The 409
+// promotion refusal still needs the `details.candidates` array, and the
+// dialog still needs `details.field` to focus the rejected input.
 export async function deleteOwnAccount(
   // undefined for a password-less account, whose proof is a cookie.
   currentPassword: string | undefined,
@@ -141,59 +143,41 @@ export async function deleteOwnAccount(
     }),
   });
 
-  const raw = await response.text();
-  let data: unknown = null;
-  if (raw) {
-    try {
-      data = JSON.parse(raw);
-    } catch {
-      data = raw;
-    }
-  }
-
   if (response.ok) {
+    const raw = await response.text();
+    let data: unknown = null;
+    if (raw) {
+      try {
+        data = JSON.parse(raw);
+      } catch {
+        data = raw;
+      }
+    }
     const message =
       data && typeof data === 'object' ? (data as { message?: string }).message : undefined;
-    return message || 'Your account and all its data have been deleted.';
+    return message || i18n.t('settings.deleteAccount.deleted');
   }
 
-  const errorDetail =
-    data && typeof data === 'object'
-      ? (data as { error?: { message?: string; details?: ErrorDetails } }).error
-      : undefined;
+  const err = await parseErrorResponse(response);
+  const details = err.details as Record<string, unknown> | undefined;
 
-  const details = errorDetail?.details;
-  if (
-    response.status === 400 &&
-    details &&
-    typeof details === 'object' &&
-    (details as Record<string, unknown>).field === 'oidc_reauth_proof'
-  ) {
+  if (response.status === 400 && details?.field === 'oidc_reauth_proof') {
     throw new AccountDeletionRequiresReauthError();
   }
 
   if (response.status === 409) {
-    const candidates = parseDeletionCandidates(errorDetail?.details);
+    const candidates = parseDeletionCandidates(err.details);
     if (candidates.length > 0) {
       throw new AccountDeletionRequiresPromotionError(
-        errorDetail?.message ||
-          'Choose another user to promote to admin before deleting your account.',
+        getErrorMessageOr(err, i18n.t('settings.deleteAccount.promotionRequired')),
         candidates,
       );
     }
   }
 
-  let message = 'Unable to delete account.';
-  if (errorDetail) {
-    const specificMessage = extractDetailMessage(errorDetail.details);
-    if (specificMessage) {
-      message = specificMessage;
-    } else if (typeof errorDetail.message === 'string' && errorDetail.message.trim().length > 0) {
-      message = errorDetail.message.trim();
-    }
-  } else if (typeof data === 'string' && data.trim().length > 0) {
-    message = data.trim();
-  }
-  const field = (details as Record<string, unknown> | undefined)?.field;
-  throw new AccountDeletionRejectedError(message, typeof field === 'string' ? field : undefined);
+  const field = details?.field;
+  throw new AccountDeletionRejectedError(
+    getErrorMessageOr(err, i18n.t('settings.deleteAccount.error')),
+    typeof field === 'string' ? field : undefined,
+  );
 }

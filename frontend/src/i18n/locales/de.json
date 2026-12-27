@@ -1874,6 +1874,8 @@
       "confirmButton": "Mein Konto dauerhaft löschen",
       "deleting": "Wird gelöscht...",
       "error": "Ihr Konto konnte nicht gelöscht werden. Bitte versuchen Sie es erneut.",
+      "deleted": "Ihr Konto und alle dazugehörigen Daten wurden gelöscht.",
+      "promotionRequired": "Wählen Sie einen anderen Benutzer aus, der zum Administrator ernannt wird, bevor Sie Ihr Konto löschen.",
       "reauthNotice": "Dieses Konto meldet sich über {{provider}} an und hat kein Passwort. Um es zu löschen, melden Sie sich erneut an, um Ihre Identität zu bestätigen.",
       "reauthButton": "Erneut mit {{provider}} anmelden",
       "reauthDone": "Ihre Identität ist bestätigt. Sie können Ihr Konto jetzt löschen. Die Bestätigung läuft nach 5 Minuten ab.",
