@@ -362,6 +362,53 @@ describe('loop guard and consent', () => {
     ]);
   });
 
+  test('dirty tab keeps dirty:true even during the reload cooldown', async () => {
+    const dirtyKey = nextDirtyKey('note');
+    reportDirty(dirtyKey, true);
+    mockedRecentlyReloaded.mockReturnValue(true);
+    const { notices } = subscribe();
+    mockedGetHealth.mockResolvedValue(healthBody({ min_client_version: '0.6.10' }));
+
+    await checkNow();
+
+    expect(mockedForceReload).not.toHaveBeenCalled();
+    expect(notices).toEqual([
+      { kind: 'blocked', reason: 'below-floor', dirty: true, autoReloading: false },
+    ]);
+    reportDirty(dirtyKey, false);
+  });
+
+  test('dirty notice during cooldown does not reload when saved, next check shows manual dialog', async () => {
+    const dirtyKey = nextDirtyKey('note');
+    reportDirty(dirtyKey, true);
+    mockedRecentlyReloaded.mockReturnValue(true);
+    const { notices } = subscribe();
+    mockedGetHealth.mockResolvedValue(healthBody({ min_client_version: '0.6.10' }));
+
+    startStaleClientDetector();
+    await vi.waitFor(() => expect(notices.length).toBeGreaterThan(0));
+    expect(notices.at(-1)).toEqual({
+      kind: 'blocked',
+      reason: 'below-floor',
+      dirty: true,
+      autoReloading: false,
+    });
+
+    reportDirty(dirtyKey, false);
+    await Promise.resolve();
+    expect(mockedForceReload).not.toHaveBeenCalled();
+
+    await checkNow();
+    expect(mockedForceReload).not.toHaveBeenCalled();
+    expect(notices.at(-1)).toEqual({
+      kind: 'blocked',
+      reason: 'below-floor',
+      dirty: false,
+      autoReloading: false,
+    });
+    stopStaleClientDetector();
+  });
+
   test('dismissBlockedNotice suppresses further automatic reloads for a while', async () => {
     const { notices } = subscribe();
     // Loop-guard mode (an earlier reload did not converge) so the first block
