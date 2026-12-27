@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { AppThemeProvider } from '../AppThemeProvider';
 import '../i18n/config';
@@ -65,6 +65,17 @@ describe('StaleClientGate', () => {
     expect(screen.getByText(/unsaved changes/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Reload now' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Later' })).toBeInTheDocument();
+  });
+
+  test('a dirty cooldown notice offers Later and Escape dismisses without reloading', () => {
+    renderGate();
+    pushNotice(blocked(true));
+
+    expect(screen.getByRole('button', { name: 'Later' })).toBeInTheDocument();
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape', code: 'Escape' });
+
+    expect(detector.dismissBlockedNotice).toHaveBeenCalledTimes(1);
+    expect(detector.reloadBlockedClient).not.toHaveBeenCalled();
   });
 
   test('Later on a dirty block dismisses without reloading', () => {
