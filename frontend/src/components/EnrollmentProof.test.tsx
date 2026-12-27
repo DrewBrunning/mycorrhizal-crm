@@ -110,7 +110,8 @@ test('passkey account: Add asks for a proof first and sends the code with begin'
   const confirm = within(dialog).getByRole('button', { name: 'Verify and continue' });
   expect(confirm).toBeDisabled();
 
-  fireEvent.change(within(dialog).getByLabelText('Verification code *'), {
+  // Passkey-only account: the code field explicitly accepts a recovery code.
+  fireEvent.change(within(dialog).getByLabelText('Verification or recovery code *'), {
     target: { value: '  AAAAA-BBBBB-CCCCC ' },
   });
   fireEvent.click(confirm);
@@ -181,7 +182,7 @@ test('TOTP-only account: proof is required for the first passkey, by code only',
   ).not.toBeInTheDocument();
   expect(called(fetchMock, 'register/begin')).toBe(false);
 
-  fireEvent.change(within(dialog).getByLabelText('Verification code *'), {
+  fireEvent.change(within(dialog).getByLabelText('Verification or recovery code *'), {
     target: { value: '123456' },
   });
   fireEvent.click(within(dialog).getByRole('button', { name: 'Verify and continue' }));
@@ -210,7 +211,7 @@ test('a wrong code keeps the proof dialog open with the backend message', async 
   fireEvent.change(within(dialog).getByLabelText('Current password *'), {
     target: { value: 'hunter22' },
   });
-  fireEvent.change(within(dialog).getByLabelText('Verification code *'), {
+  fireEvent.change(within(dialog).getByLabelText('Verification or recovery code *'), {
     target: { value: '000000' },
   });
   fireEvent.click(within(dialog).getByRole('button', { name: 'Verify and continue' }));
@@ -302,7 +303,7 @@ test('passkey-only account: Enable asks for a proof, then runs setup with it', a
   expect(called(fetchMock, '/users/2fa/setup')).toBe(false);
   const dialog = screen.getByRole('dialog');
 
-  fireEvent.change(within(dialog).getByLabelText('Verification code *'), {
+  fireEvent.change(within(dialog).getByLabelText('Verification or recovery code *'), {
     target: { value: 'AAAAA-BBBBB-CCCCC' },
   });
   fireEvent.click(within(dialog).getByRole('button', { name: 'Verify and continue' }));
@@ -354,7 +355,7 @@ test('a rejected proof stays in the dialog with the server message and mints no 
     expect(screen.queryByText("Verify it's you")).toBeInTheDocument();
   });
   const dialog = screen.getByRole('dialog');
-  fireEvent.change(within(dialog).getByLabelText('Verification code *'), {
+  fireEvent.change(within(dialog).getByLabelText('Verification or recovery code *'), {
     target: { value: '000000' },
   });
   fireEvent.click(within(dialog).getByRole('button', { name: 'Verify and continue' }));

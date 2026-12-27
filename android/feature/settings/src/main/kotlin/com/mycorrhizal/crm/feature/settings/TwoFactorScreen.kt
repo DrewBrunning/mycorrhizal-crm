@@ -120,6 +120,7 @@ fun TwoFactorScreen(onBack: () -> Unit, viewModel: TwoFactorViewModel = hiltView
                 when (lost) {
                     TwoFactorLostAnswer.CONFIRM -> R.string.settings_two_factor_lost_confirm
                     TwoFactorLostAnswer.REGENERATE -> R.string.settings_two_factor_lost_regenerate
+                    TwoFactorLostAnswer.DISABLE -> R.string.settings_two_factor_lost_disable
                 }
             ),
             onDismiss = viewModel::dismissLostAnswer

@@ -40,6 +40,23 @@ describe('deviceAuth', () => {
     expect(res.status).toBe('approved');
   });
 
+  test('decideDeviceAuth sends a passkey assertion instead of a code', async () => {
+    const calls = mockApi('post', '/device-auth/approve', { status: 'approved', name: 'Pixel 8a' });
+    await decideDeviceAuth({
+      user_code: 'WDJB-MJHT',
+      decision: 'approve',
+      current_password: 'secret',
+      code: 'ignored-when-assertion-present',
+      assertion: { id: 'cred-id' },
+    });
+    expect(calls[0].body).toEqual({
+      user_code: 'WDJB-MJHT',
+      decision: 'approve',
+      current_password: 'secret',
+      assertion: { id: 'cred-id' },
+    });
+  });
+
   test('decideDeviceAuth omits empty re-authentication fields', async () => {
     const calls = mockApi('post', '/device-auth/approve', { status: 'denied', name: 'Pixel 8a' });
     await decideDeviceAuth({

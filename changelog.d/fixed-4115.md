@@ -1,0 +1,1 @@
+- **Editing an organisation keeps all of its departments** ([#4115](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4115)): changing the organisation or its first department preserves the remaining units, and clearing the first department removes only that one.

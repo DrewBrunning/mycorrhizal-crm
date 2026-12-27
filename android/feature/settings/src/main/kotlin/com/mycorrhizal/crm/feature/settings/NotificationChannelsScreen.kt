@@ -49,6 +49,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mycorrhizal.crm.model.network.ErrorReasonCode
 import com.mycorrhizal.crm.network.ApiError
 import com.mycorrhizal.crm.ui.R
+import com.mycorrhizal.crm.ui.components.ErrorState
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
 import com.mycorrhizal.crm.ui.components.buttonFocusRing
@@ -107,6 +108,7 @@ fun NotificationChannelsScreen(
             onTest = viewModel::test,
             onSave = viewModel::save,
             onReenable = viewModel::reenable,
+            onRetry = viewModel::load,
             modifier = Modifier.padding(padding)
         )
     }
@@ -127,9 +129,11 @@ fun NotificationChannelsContent(
     onNotifyGotifyChange: (Boolean) -> Unit = {},
     onTest: (String) -> Unit = {},
     onSave: () -> Unit = {},
-    onReenable: (channel: String, deviceKind: String?, deviceId: Int?) -> Unit = { _, _, _ -> }
+    onReenable: (channel: String, deviceKind: String?, deviceId: Int?) -> Unit = { _, _, _ -> },
+    onRetry: () -> Unit = {}
 ) {
     val saveError = state.saveError
+    val writeInFlight = state.isSaving || state.testingChannel != null
     val tokenErrorField = saveError?.notificationTokenField()
     val tokenError = saveError?.takeIf {
         tokenErrorField == "ntfy_token" || tokenErrorField == "gotify_token"
@@ -172,6 +176,10 @@ fun NotificationChannelsContent(
             Row(horizontalArrangement = Arrangement.Center, modifier = Modifier.fillMaxWidth()) {
                 CircularProgressIndicator()
             }
+        } else if (!state.configLoaded) {
+            // No form until the stored config is known: saving blanks would clear it (#4178).
+            state.loadError?.let { ErrorState(error = it, onRetry = onRetry) }
+            NotificationDeliveryHealthSection(state = state, onReenable = onReenable)
         } else {
             Text(
                 text = stringResource(R.string.settings_notifications_description),
@@ -269,7 +277,7 @@ fun NotificationChannelsContent(
                 }
             }
             TestButton(
-                enabled =
+                enabled = !writeInFlight &&
                     state.notifyNtfy && state.ntfyUrl.isNotBlank() && state.ntfyTopic.isNotBlank(),
                 testing = state.testingChannel == "ntfy",
                 onClick = { onTest("ntfy") }
@@ -332,7 +340,7 @@ fun NotificationChannelsContent(
                     .focusRequester(gotifyTokenFocusRequester)
             )
             TestButton(
-                enabled = state.notifyGotify && state.gotifyUrl.isNotBlank(),
+                enabled = !writeInFlight && state.notifyGotify && state.gotifyUrl.isNotBlank(),
                 testing = state.testingChannel == "gotify",
                 onClick = { onTest("gotify") }
             )
@@ -372,7 +380,7 @@ fun NotificationChannelsContent(
             val savingLabel = stringResource(R.string.a11y_state_saving)
             Button(
                 onClick = onSave,
-                enabled = !state.isSaving,
+                enabled = !writeInFlight,
                 modifier = Modifier
                     .fillMaxWidth()
                     .semantics { if (state.isSaving) stateDescription = savingLabel }.buttonFocusRing()
@@ -419,7 +427,7 @@ private fun ChannelToggle(label: String, checked: Boolean, onCheckedChange: (Boo
 private fun TestButton(enabled: Boolean, testing: Boolean, onClick: () -> Unit) {
     Button(
         onClick = onClick,
-        enabled = enabled && !testing,
+        enabled = enabled,
         modifier = Modifier.fillMaxWidth().buttonFocusRing()
     ) {
         if (testing) {

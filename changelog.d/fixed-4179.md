@@ -1,0 +1,1 @@
+- **Android notification Test shows what it saved** ([#4179](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4179)): the token fields update, and Save and Test can no longer run at once.

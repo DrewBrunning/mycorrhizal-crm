@@ -521,6 +521,15 @@ func (c *Contact) deriveDenormalized() {
 	c.SortName = DeriveSortName(c.Lastname, c.Firstname)
 }
 
+// RederiveDenormalized runs the same denormalized-field derivation BeforeSave
+// does, for callers that must persist a contact through UpdateColumns (which
+// skips the GORM hooks) — for example repairing a soft-deleted row whose
+// tombstone, updated_at and revision/ETag must stay untouched. It mutates the
+// receiver in memory and writes nothing.
+func (c *Contact) RederiveDenormalized() {
+	c.deriveDenormalized()
+}
+
 // generates VCardUID for new contacts
 func (c *Contact) BeforeCreate(tx *gorm.DB) error {
 	// Generate VCardUID if not set (required for unique constraint)
