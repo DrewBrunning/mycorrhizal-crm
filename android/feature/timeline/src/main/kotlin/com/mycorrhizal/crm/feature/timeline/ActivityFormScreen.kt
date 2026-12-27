@@ -96,7 +96,9 @@ fun ActivityFormScreen(
         } else {
             stringResource(R.string.activity_new)
         },
-        onBack = onBack,
+        // After a partial save the activity exists, so leaving goes the saved way (the list
+        // reloads) and only the photos still queued are lost.
+        onBack = if (state.createdId != null) onSaved else onBack,
         saveLabel = if (state.isEdit) {
             stringResource(
                 R.string.activity_save
@@ -107,8 +109,13 @@ fun ActivityFormScreen(
         isSaving = state.isSaving,
         onSave = viewModel::save,
         snackbarHostState = snackbarHostState,
-        isDirty = state.isDirty,
+        isDirty = state.createdId != null || state.isDirty,
         entityLabel = stringResource(R.string.entity_activity),
+        discardMessage = state.createdId?.let {
+            stringResource(
+                R.string.activity_discard_photos_body
+            )
+        },
         showSaveBar = true
     ) { padding ->
         ActivityFormContent(
@@ -175,10 +182,20 @@ fun ActivityFormContent(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        // A retry only uploads photos, so after a partial save nothing else can be changed.
+        val editable = state.createdId == null
+        if (!editable) {
+            Text(
+                text = stringResource(R.string.activity_photos_not_uploaded),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.error
+            )
+        }
         ThemedOutlinedTextField(
             value = state.title,
             onValueChange = onTitleChange,
             label = { Text(stringResource(R.string.activity_title)) },
+            enabled = editable,
             singleLine = true,
             modifier = Modifier.fillMaxWidth()
         )
@@ -186,6 +203,7 @@ fun ActivityFormContent(
             value = state.type,
             onValueChange = onTypeChange,
             label = { Text(stringResource(R.string.activity_type)) },
+            enabled = editable,
             placeholder = { Text(stringResource(R.string.activity_type_hint)) },
             singleLine = true,
             modifier = Modifier.fillMaxWidth()
@@ -196,6 +214,7 @@ fun ActivityFormContent(
             label = stringResource(R.string.activity_date),
             mode = DateFieldMode.DATE_TIME,
             testTag = "activity-date",
+            enabled = editable,
             modifier = Modifier.fillMaxWidth()
         )
         // Issue #2006: optional last day of a multi-day activity. A calendar day (no time), its
@@ -213,12 +232,14 @@ fun ActivityFormContent(
                 null
             },
             testTag = "activity-end-date",
+            enabled = editable,
             modifier = Modifier.fillMaxWidth()
         )
         ThemedOutlinedTextField(
             value = state.location,
             onValueChange = onLocationChange,
             label = { Text(stringResource(R.string.activity_location)) },
+            enabled = editable,
             singleLine = true,
             modifier = Modifier.fillMaxWidth()
         )
@@ -226,6 +247,7 @@ fun ActivityFormContent(
             value = state.description,
             onValueChange = onDescriptionChange,
             label = { Text(stringResource(R.string.activity_description)) },
+            enabled = editable,
             minLines = 3,
             modifier = Modifier.fillMaxWidth()
         )
@@ -248,6 +270,7 @@ fun ActivityFormContent(
                 InputChip(
                     selected = false,
                     onClick = { onRemoveParticipant(participant.id) },
+                    enabled = editable,
                     label = { Text(participant.displayName) },
                     trailingIcon = {
                         Icon(
@@ -268,7 +291,8 @@ fun ActivityFormContent(
             loading = state.contactSearchLoading,
             onQueryChange = onContactSearchChange,
             onPick = onAddParticipant,
-            labelRes = R.string.activity_search_contact
+            labelRes = R.string.activity_search_contact,
+            enabled = editable
         )
 
         HorizontalDivider()
