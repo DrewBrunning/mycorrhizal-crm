@@ -117,8 +117,8 @@
       "branchesTotal": 18
     },
     "src/NetworkPage.tsx": {
-      "lines": 84.25,
-      "linesTotal": 108,
+      "lines": 85.96,
+      "linesTotal": 114,
       "branches": 75,
       "branchesTotal": 100
     },
@@ -1497,9 +1497,9 @@
       "branchesTotal": 18
     },
     "src/components/NetworkListView.tsx": {
-      "lines": 94.87,
+      "lines": 97.43,
       "linesTotal": 39,
-      "branches": 79.54,
+      "branches": 84.09,
       "branchesTotal": 44
     },
     "src/components/NextcloudFilePickerDialog.tsx": {
@@ -2998,9 +2998,9 @@
     },
     "src/utils/networkGraphData.ts": {
       "lines": 100,
-      "linesTotal": 61,
+      "linesTotal": 60,
       "branches": 100,
-      "branchesTotal": 47
+      "branchesTotal": 50
     },
     "src/utils/notificationReason.ts": {
       "lines": 100,

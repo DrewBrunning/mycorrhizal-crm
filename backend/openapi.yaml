@@ -14241,6 +14241,7 @@ paths:
                   - id: c-11
                     type: contact
                     label: Fixture Primary
+                    uid: 458bc9ba-b9a7-4853-a3f8-d9cd907bbc9f
                     photo_thumbnail: https://example.com/thumb.jpg
                     circles:
                       - contract-fixture-circle
@@ -14250,6 +14251,7 @@ paths:
                   - id: c-12
                     type: contact
                     label: Fixture Sibling
+                    uid: 0836c948-4c37-4ac8-bb27-358936e6b67c
                     circles: []
                     health_score: null
                     health_band: chanterelle
@@ -24410,6 +24412,7 @@ components:
         id: { type: string, description: '"c-<contactID>" or "a-<activityID>".' }
         type: { type: string, enum: [contact, activity] }
         label: { type: string }
+        uid: { type: string, description: "Issue #4142: the contact's Contact.VCardUID, present only on contact nodes and omitted on activity nodes." }
         photo_thumbnail: { type: string }
         circles:
           type: array

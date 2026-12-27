@@ -649,6 +649,7 @@ type GraphNode struct {
 	ID             string `json:"id"`                        // "c-{contactID}" or "a-{activityID}"
 	Type           string `json:"type"`                      // "contact" or "activity"
 	Label          string `json:"label"`                     // Display name or activity title
+	UID            string `json:"uid,omitempty"`             // Contact.VCardUID (issue #4142); contact nodes only
 	PhotoThumbnail string `json:"photo_thumbnail,omitempty"` // Profile picture for contacts (base64)
 	// HealthScore/HealthBand are the relationship health score (issue #383,
 	// ADR-0023) — set only for contact nodes, omitted for activity nodes.
