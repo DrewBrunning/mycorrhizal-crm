@@ -6,51 +6,31 @@ import {
   applyContactAddressSuggestion,
   type ContactAddressSuggestion,
   formatSuggestionAddress,
-  suggestContactAddresses,
 } from '../api/dataSuggestions';
 import { handleFetchError } from '../utils/errorHandler';
 
 // Address-suggestion review surface (inverse of T40): proposes addresses a
 // contact probably shares — from a confirmed parent/child, spouse, or
-// roommate edge, or from household membership. Read-only generation; the user
-// explicitly applies each one. Reloads whenever `loadKey` changes (the Data
-// page bumps it after a fresh scan).
+// roommate edge, or from household membership. Presentational: the Data page
+// runs the single generation scan on an explicit click and passes its result
+// down. Still keeps local state for applying and removing an applied row.
 interface ContactAddressSuggestionsProps {
-  loadKey: number;
+  suggestions: ContactAddressSuggestion[];
+  loading: boolean;
 }
 
-export default function ContactAddressSuggestions({ loadKey }: ContactAddressSuggestionsProps) {
+export default function ContactAddressSuggestions({
+  suggestions,
+  loading,
+}: ContactAddressSuggestionsProps) {
   const { t } = useTranslation();
-  const [suggestions, setSuggestions] = useState<ContactAddressSuggestion[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [items, setItems] = useState<ContactAddressSuggestion[]>(suggestions);
   const [success, setSuccess] = useState(false);
-  const [loaded, setLoaded] = useState(false);
   const [busyKey, setBusyKey] = useState<string | null>(null);
 
   useEffect(() => {
-    let cancelled = false;
-    setLoading(true);
-    setError(null);
-    suggestContactAddresses()
-      .then((response) => {
-        if (cancelled) return;
-        setSuggestions(response.suggestions ?? []);
-        setLoaded(true);
-      })
-      .catch((err) => {
-        if (cancelled) return;
-        handleFetchError(err, 'scanning for address suggestions');
-        setError(t('settings.data.propose.addressScanError'));
-        setLoaded(true);
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [loadKey, t]);
+    setItems(suggestions);
+  }, [suggestions]);
 
   const handleApply = async (suggestion: ContactAddressSuggestion) => {
     setBusyKey(`${suggestion.contact_vcard_uid}|${suggestion.address_key}`);
@@ -61,7 +41,7 @@ export default function ContactAddressSuggestions({ loadKey }: ContactAddressSug
         source_id: suggestion.source_id,
         address_key: suggestion.address_key,
       });
-      setSuggestions((prev) =>
+      setItems((prev) =>
         prev.filter(
           (s) =>
             !(
@@ -88,10 +68,6 @@ export default function ContactAddressSuggestions({ loadKey }: ContactAddressSug
     });
   };
 
-  if (!loaded) {
-    return null;
-  }
-
   return (
     <Box sx={{ mt: 2 }}>
       <Divider sx={{ mb: 1.5 }} />
@@ -110,23 +86,18 @@ export default function ContactAddressSuggestions({ loadKey }: ContactAddressSug
           {t('settings.data.propose.addressApplied')}
         </Alert>
       )}
-      {error && (
-        <Alert severity="error" sx={{ mb: 1 }}>
-          {error}
-        </Alert>
-      )}
       {loading && (
         <Alert severity="info" role="status" sx={{ mb: 1 }}>
           {t('settings.data.propose.loadingSuggestions')}
         </Alert>
       )}
-      {suggestions.length === 0 && !loading && (
+      {items.length === 0 && !loading && (
         <Alert severity="info" role="status">
           {t('settings.data.propose.noAddressSuggestions')}
         </Alert>
       )}
       <Stack spacing={1}>
-        {suggestions.map((suggestion) => {
+        {items.map((suggestion) => {
           const key = `${suggestion.contact_vcard_uid}|${suggestion.address_key}`;
           const busy = busyKey === key;
           return (

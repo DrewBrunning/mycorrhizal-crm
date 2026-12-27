@@ -2235,7 +2235,6 @@
         "loadingSuggestions": "Loading…",
         "refreshSuggestions": "Refresh",
         "addressSuggestionsTitle": "Suggested addresses",
-        "addressScanError": "Could not scan for address suggestions.",
         "addressReasonRelationship": "Shared with {{name}} ({{relation}})",
         "addressReasonHousehold": "Household: {{name}}",
         "applyAddress": "Apply",
