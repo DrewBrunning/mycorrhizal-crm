@@ -1,5 +1,6 @@
 package com.mycorrhizal.crm.data.repository
 
+import com.mycorrhizal.crm.data.local.CacheSessionGuard
 import com.mycorrhizal.crm.data.local.CachedContactTag
 import com.mycorrhizal.crm.data.local.CachedContactTagDao
 import com.mycorrhizal.crm.data.local.CachedTag
@@ -20,19 +21,22 @@ import javax.inject.Inject
 class TagRepositoryImpl @Inject constructor(
     private val apiClient: ApiClient,
     private val tagDao: CachedTagDao,
-    private val contactTagDao: CachedContactTagDao
+    private val contactTagDao: CachedContactTagDao,
+    private val guard: CacheSessionGuard
 ) : TagRepository {
 
     override suspend fun list(cursor: String?, limit: Int): Result<List<Tag>> {
+        val epoch = guard.epoch()
         val result = apiClient.listTags(cursor = cursor, limit = limit)
         val page = result.getOrNull()
         if (page != null) {
-            tagDao.upsertAll(page.tags.map { it.toCached() })
+            guard.writeIfCurrent(epoch) { tagDao.upsertAll(page.tags.map { it.toCached() }) }
         }
         return result.map { page -> page.tags }
     }
 
     override suspend fun tagsForContact(vcardUid: String): Result<List<Tag>> {
+        val epoch = guard.epoch()
         if (vcardUid.isBlank()) return Result.success(emptyList())
         // 100 is the backend's maxLimit (the default is 25 — omitting it would silently
         // truncate a user with >25 tags and miss the contact's later tags), matching web's
@@ -40,11 +44,13 @@ class TagRepositoryImpl @Inject constructor(
         val result = apiClient.listTags(includeContacts = true, limit = 100)
         if (result.isFailure) return result.map { it.tags }
         val page = result.getOrThrow()
-        tagDao.upsertAll(page.tags.map { it.toCached() })
-        // Full snapshot — replace the tagging mirror wholesale rather than merging, so a
-        // removed tagging doesn't linger in the cache (join rows hard-delete server-side).
-        contactTagDao.deleteAll()
-        contactTagDao.upsertAll(page.contacts.orEmpty().map { it.toCached() })
+        guard.writeIfCurrent(epoch) {
+            tagDao.upsertAll(page.tags.map { it.toCached() })
+            // Full snapshot — replace the tagging mirror wholesale rather than merging, so a
+            // removed tagging doesn't linger in the cache (join rows hard-delete server-side).
+            contactTagDao.deleteAll()
+            contactTagDao.upsertAll(page.contacts.orEmpty().map { it.toCached() })
+        }
         val tagIds = page.contacts.orEmpty()
             .filter { it.contactVCardUid == vcardUid }
             .map { it.tagId }
@@ -53,14 +59,17 @@ class TagRepositoryImpl @Inject constructor(
     }
 
     override suspend fun getWithContacts(id: String): Result<TagDetail> {
+        val epoch = guard.epoch()
         val result = apiClient.getTag(id)
         val detail = result.getOrNull()
         val tag = detail?.tag
         if (tag != null) {
-            tagDao.upsert(tag.toCached())
             val contacts = detail.contacts.orEmpty()
-            contactTagDao.deleteByTagId(id)
-            contactTagDao.upsertAll(contacts.map { it.toCached() })
+            guard.writeIfCurrent(epoch) {
+                tagDao.upsert(tag.toCached())
+                contactTagDao.deleteByTagId(id)
+                contactTagDao.upsertAll(contacts.map { it.toCached() })
+            }
             return Result.success(TagDetail(tag = tag, contacts = contacts))
         }
         return result.map { d ->
@@ -69,36 +78,45 @@ class TagRepositoryImpl @Inject constructor(
     }
 
     override suspend fun create(name: String): Result<Tag> {
+        val epoch = guard.epoch()
         val result = apiClient.createTag(TagInput(name = name))
-        result.getOrNull()?.let { tagDao.upsert(it.toCached()) }
+        result.getOrNull()?.let { guard.writeIfCurrent(epoch) { tagDao.upsert(it.toCached()) } }
         return result
     }
 
     override suspend fun rename(id: String, name: String): Result<Tag> {
+        val epoch = guard.epoch()
         val result = apiClient.updateTag(id, TagInput(name = name))
-        result.getOrNull()?.let { tagDao.upsert(it.toCached()) }
+        result.getOrNull()?.let { guard.writeIfCurrent(epoch) { tagDao.upsert(it.toCached()) } }
         return result
     }
 
     override suspend fun delete(id: String): Result<Unit> {
+        val epoch = guard.epoch()
         val result = apiClient.deleteTag(id)
         if (result.isSuccess) {
-            tagDao.deleteById(id)
-            contactTagDao.deleteByTagId(id)
+            guard.writeIfCurrent(epoch) {
+                tagDao.deleteById(id)
+                contactTagDao.deleteByTagId(id)
+            }
         }
         return result
     }
 
     override suspend fun addContact(tagId: String, vcardUid: String): Result<ContactTag> {
+        val epoch = guard.epoch()
         val result = apiClient.addContactTag(tagId, ContactTagInput(contactVCardUid = vcardUid))
-        result.getOrNull()?.let { contactTagDao.upsertAll(listOf(it.toCached())) }
+        result.getOrNull()?.let {
+            guard.writeIfCurrent(epoch) { contactTagDao.upsertAll(listOf(it.toCached())) }
+        }
         return result
     }
 
     override suspend fun removeContact(tagId: String, vcardUid: String): Result<Unit> {
+        val epoch = guard.epoch()
         val result = apiClient.removeContactTag(tagId, vcardUid)
         if (result.isSuccess) {
-            contactTagDao.deleteTagging(tagId, vcardUid)
+            guard.writeIfCurrent(epoch) { contactTagDao.deleteTagging(tagId, vcardUid) }
         }
         return result
     }

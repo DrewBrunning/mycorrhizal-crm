@@ -414,7 +414,9 @@ Session/JWT cookies, TOTP recovery codes, WebAuthn passkey credentials, password
   (sensitivity and crop included; main images first, then newest first, within the size budget). What
   does not fit is counted in `omitted.images_omitted` / `image_bytes_omitted` and the
   `X-Mycorrhizal-Bundle-Images-Omitted` header. Import re-validates every image through the upload
-  pipeline; the flat CSV export carries no image data.
+  pipeline; a main-image pointer naming a `private` or `secret` image is not restored (the gallery
+  image still lands with its sensitivity, the contact's own photo is kept, and the import report
+  names the skipped main-image choice — issue #4086); the flat CSV export carries no image data.
 - **Retention**: the metadata row (`Attachment`) follows §1's soft-delete/purge window. An attachment
   deleted on its own (`DeleteAttachment`) has its file removed immediately (N7: "an attachment's
   content IS the file; a tombstone that outlives a vanished file is acceptable for the change feed, an
@@ -425,8 +427,10 @@ Session/JWT cookies, TOTP recovery codes, WebAuthn passkey credentials, password
   A contact purge — `DELETE /api/v1/trash/contacts[/:id]` or the scheduled `PurgeSoftDeletedRows` —
   collects the contact's photo, legacy thumbnail and attachment file names before deleting the rows and
   removes the files only after the purge committed (file deletion can't be rolled back, so it happens
-  after, not inside, the transaction). A failed file removal is logged as a leak but never fails the
-  request.
+  after, not inside, the transaction). Both account-deletion paths (`DeleteOwnAccount` and `DeleteUser`)
+  likewise collect every owned contact's `photo`/`photo_thumbnail` (trashed contacts included, `data:`
+  thumbnails skipped) before the transaction and remove them after commit through the shared purge
+  remover (issue #4084). A failed file removal is logged as a leak but never fails the request.
 - **Import-written photos (#1341)**: the source-import engine (account bundle, Meerkat, Monica rows
   carrying an embedded photo) writes the photo file inside the import transaction, which a rollback
   cannot unwrite, so it tracks each file it writes and removes them all when the transaction does not

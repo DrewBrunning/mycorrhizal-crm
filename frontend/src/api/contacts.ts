@@ -903,6 +903,22 @@ export function organizationEntry(
   return organizations?.[0];
 }
 
+// withDepartmentUnits edits only the first organization unit's name: a
+// non-empty department replaces its name while preserving its properties and
+// every later unit; a blank department removes only that first unit. Returns
+// undefined when no units remain.
+export function withDepartmentUnits(
+  units: CardOrgUnit[] | undefined,
+  department: string,
+): CardOrgUnit[] | undefined {
+  const list = units ?? [];
+  if (!department) {
+    const rest = list.slice(1);
+    return rest.length > 0 ? rest : undefined;
+  }
+  return [{ ...(list[0] ?? {}), name: department }, ...list.slice(1)];
+}
+
 // withOrganizationEntry is the edit-path counterpart of withOrganization: it
 // updates the first organization's name/department while PRESERVING that
 // entry's element ID (and any unmodeled fields), so a period attached to it
@@ -919,12 +935,11 @@ export function withOrganizationEntry(
   const rest = list.slice(1);
   if (!organization) return rest;
   const first = list[0] ?? {};
-  const unit = first.units?.[0];
   return [
     {
       ...first,
       name: organization,
-      units: department ? [{ ...unit, name: department }] : undefined,
+      units: withDepartmentUnits(first.units, department),
     },
     ...rest,
   ];

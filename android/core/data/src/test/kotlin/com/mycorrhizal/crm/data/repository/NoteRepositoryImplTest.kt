@@ -5,6 +5,7 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.mycorrhizal.crm.data.local.AppDatabase
 import com.mycorrhizal.crm.data.local.CacheScopes
+import com.mycorrhizal.crm.data.local.CacheSessionGuard
 import com.mycorrhizal.crm.data.local.CacheSurfaces
 import com.mycorrhizal.crm.data.local.CachedNote
 import com.mycorrhizal.crm.domain.repository.NotesScope
@@ -44,6 +45,7 @@ class NoteRepositoryImplTest {
     private lateinit var db: AppDatabase
     private lateinit var apiClient: ApiClient
     private lateinit var repository: NoteRepositoryImpl
+    private lateinit var guard: CacheSessionGuard
 
     private val fixedClock: Clock =
         Clock.fixed(Instant.parse("2026-12-20T12:00:00Z"), ZoneOffset.UTC)
@@ -54,7 +56,8 @@ class NoteRepositoryImplTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
         db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).build()
         apiClient = mockk()
-        repository = NoteRepositoryImpl(apiClient, db.cachedNoteDao(), fixedClock)
+        guard = CacheSessionGuard()
+        repository = NoteRepositoryImpl(apiClient, db.cachedNoteDao(), fixedClock, guard)
     }
 
     @After
@@ -910,5 +913,22 @@ class NoteRepositoryImplTest {
         val page = repository.listForContact(5).getOrThrow()
 
         assertEquals(listOf(3, 2, 1), page.notes.map { it.id })
+    }
+
+    @Test
+    fun `a response landing after the session cache was wiped does not repopulate it`() = runTest {
+        coEvery {
+            apiClient.listContactNotes(5, any(), any(), any(), any(), any(), any())
+        } coAnswers {
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                guard.wipe { db.clearAllTables() }
+            }
+            Result.success(ContactNotesResponse(notes = listOf(Note(id = 3, content = "Old"))))
+        }
+
+        val result = repository.listForContact(5)
+
+        assertEquals(1, result.getOrThrow().notes.size)
+        assertTrue(db.cachedNoteDao().getAll().isEmpty())
     }
 }
