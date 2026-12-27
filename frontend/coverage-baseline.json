@@ -1533,10 +1533,10 @@
       "branchesTotal": 27
     },
     "src/components/NotificationSettings.tsx": {
-      "lines": 80.76,
-      "linesTotal": 156,
-      "branches": 78.81,
-      "branchesTotal": 118
+      "lines": 85.55,
+      "linesTotal": 180,
+      "branches": 84.28,
+      "branchesTotal": 140
     },
     "src/components/OccasionEventAttendeesDialog.tsx": {
       "lines": 100,
@@ -2681,7 +2681,7 @@
     "src/staleClient/detector.ts": {
       "lines": 100,
       "linesTotal": 100,
-      "branches": 94,
+      "branches": 96,
       "branchesTotal": 50
     },
     "src/staleClient/dirty.ts": {
