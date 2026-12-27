@@ -504,4 +504,271 @@ class NotificationChannelsViewModelTest {
         assertEquals(0, gotify?.consecutiveFailures)
         coVerify(exactly = 2) { repository.health() }
     }
+
+    // #4178: a failed load leaves the form blank; a full-config PUT of it would clear the server's.
+    @Test
+    fun `a failed load does not let Save clear the stored notification config`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            coEvery { repository.config() } returns Result.failure(ApiError.Server(500, "boom"))
+            coEvery { repository.save(any()) } returns Result.success(config())
+            val vm = NotificationChannelsViewModel(repository)
+            advanceUntilIdle()
+
+            vm.save()
+            advanceUntilIdle()
+
+            coVerify(exactly = 0) { repository.save(any()) }
+        }
+
+    @Test
+    fun `test after a failed load sends no request`() = runTest(mainDispatcherRule.testDispatcher) {
+        coEvery { repository.config() } returns Result.failure(ApiError.Server(500, "boom"))
+        coEvery { repository.save(any()) } returns Result.success(config())
+        coEvery { repository.test(any()) } returns Result.success(NotificationTestResult(ok = true))
+        val vm = NotificationChannelsViewModel(repository)
+        advanceUntilIdle()
+
+        vm.test("ntfy")
+        advanceUntilIdle()
+
+        coVerify(exactly = 0) { repository.save(any()) }
+        coVerify(exactly = 0) { repository.test(any()) }
+    }
+
+    @Test
+    fun `dismissing the load error does not unlock Save`() = runTest(
+        mainDispatcherRule.testDispatcher
+    ) {
+        coEvery { repository.config() } returns Result.failure(ApiError.Server(500, "boom"))
+        coEvery { repository.save(any()) } returns Result.success(config())
+        val vm = NotificationChannelsViewModel(repository)
+        advanceUntilIdle()
+
+        vm.onSaveErrorShown()
+        vm.save()
+        advanceUntilIdle()
+
+        coVerify(exactly = 0) { repository.save(any()) }
+        assertTrue(vm.uiState.value.loadError is ApiError.Server)
+    }
+
+    @Test
+    fun `a successful retry populates the form and enables Save`() = runTest(
+        mainDispatcherRule.testDispatcher
+    ) {
+        coEvery { repository.config() } returnsMany listOf(
+            Result.failure(ApiError.Server(500, "boom")),
+            Result.success(config(ntfyUrl = "https://ntfy.sh"))
+        )
+        coEvery { repository.save(any()) } returns Result.success(config())
+        val vm = NotificationChannelsViewModel(repository)
+        advanceUntilIdle()
+
+        vm.load()
+        advanceUntilIdle()
+        assertEquals("https://ntfy.sh", vm.uiState.value.ntfyUrl)
+        vm.save()
+        advanceUntilIdle()
+
+        coVerify(exactly = 1) { repository.save(any()) }
+    }
+
+    // #4179
+    @Test
+    fun `test applies the config the pre-test save stored`() = runTest(
+        mainDispatcherRule.testDispatcher
+    ) {
+        coEvery { repository.config() } returns Result.success(config())
+        coEvery { repository.save(any()) } returns Result.success(
+            config(
+                ntfyUrl = "https://ntfy.sh",
+                ntfyTopic = "t",
+                notifyNtfy = true,
+                ntfyHasToken = true
+            )
+        )
+        coEvery { repository.test("ntfy") } returns Result.failure(ApiError.Server(500, "boom"))
+        val vm = NotificationChannelsViewModel(repository)
+        advanceUntilIdle()
+
+        vm.onNtfyUrlChange(" https://ntfy.sh ")
+        vm.onNtfyTopicChange("t")
+        vm.onNtfyTokenChange("tk_abc")
+        vm.test("ntfy")
+        advanceUntilIdle()
+
+        val state = vm.uiState.value
+        assertTrue(state.ntfyHasToken)
+        assertEquals("", state.ntfyToken)
+        assertEquals("https://ntfy.sh", state.ntfyUrl)
+        assertTrue(state.notifyNtfy)
+        assertTrue(state.testResult["ntfy"]?.ok == false)
+        // The pre-test save can reset a failure state, so health is re-read (init + save).
+        coVerify(exactly = 2) { repository.health() }
+    }
+
+    @Test
+    fun `clearing a stored token via Test updates the remove state`() = runTest(
+        mainDispatcherRule.testDispatcher
+    ) {
+        coEvery { repository.config() } returns Result.success(config(ntfyHasToken = true))
+        coEvery { repository.save(any()) } returns Result.success(config(ntfyHasToken = false))
+        coEvery { repository.test("ntfy") } returns Result.success(
+            NotificationTestResult(ok = true)
+        )
+        val vm = NotificationChannelsViewModel(repository)
+        advanceUntilIdle()
+
+        vm.onClearNtfyToken()
+        vm.test("ntfy")
+        advanceUntilIdle()
+
+        assertTrue(!vm.uiState.value.clearNtfyToken)
+        assertTrue(!vm.uiState.value.ntfyHasToken)
+    }
+
+    @Test
+    fun `a test while a save is running does not start a second save`() = runTest(
+        mainDispatcherRule.testDispatcher
+    ) {
+        coEvery { repository.config() } returns Result.success(config())
+        val gate = CompletableDeferred<Unit>()
+        coEvery { repository.save(any()) } coAnswers {
+            gate.await()
+            Result.success(config())
+        }
+        coEvery { repository.test(any()) } returns Result.success(NotificationTestResult(ok = true))
+        val vm = NotificationChannelsViewModel(repository)
+        advanceUntilIdle()
+
+        vm.save()
+        vm.test("ntfy")
+        runCurrent()
+        gate.complete(Unit)
+        advanceUntilIdle()
+
+        coVerify(exactly = 1) { repository.save(any()) }
+        coVerify(exactly = 0) { repository.test(any()) }
+    }
+
+    @Test
+    fun `a save while a test is running does not start a second save`() = runTest(
+        mainDispatcherRule.testDispatcher
+    ) {
+        coEvery { repository.config() } returns Result.success(config())
+        coEvery { repository.save(any()) } returns Result.success(config())
+        val gate = CompletableDeferred<Unit>()
+        coEvery { repository.test(any()) } coAnswers {
+            gate.await()
+            Result.success(NotificationTestResult(ok = true))
+        }
+        val vm = NotificationChannelsViewModel(repository)
+        advanceUntilIdle()
+
+        vm.test("ntfy")
+        runCurrent()
+        vm.save()
+        runCurrent()
+        gate.complete(Unit)
+        advanceUntilIdle()
+
+        coVerify(exactly = 1) { repository.save(any()) }
+    }
+
+    // #4180
+    private fun ntfyHealth(state: String) =
+        health(NotificationChannelHealth(channel = "ntfy", state = state))
+
+    private fun gatedHealth(vararg gates: CompletableDeferred<Result<NotificationHealth>>) {
+        var call = 0
+        coEvery { repository.health() } coAnswers { gates[call++].await() }
+    }
+
+    private fun NotificationChannelsViewModel.healthState() =
+        uiState.value.health?.channels?.single()?.state
+
+    @Test
+    fun `an older delivery-health answer does not overwrite a newer one`() = runTest(
+        mainDispatcherRule.testDispatcher
+    ) {
+        coEvery { repository.config() } returns Result.success(config())
+        coEvery { repository.save(any()) } returns Result.success(config())
+        val older = CompletableDeferred<Result<NotificationHealth>>()
+        val newer = CompletableDeferred<Result<NotificationHealth>>()
+        gatedHealth(older, newer)
+        val vm = NotificationChannelsViewModel(repository)
+        advanceUntilIdle()
+
+        vm.save()
+        advanceUntilIdle()
+        newer.complete(Result.success(ntfyHealth("ok")))
+        advanceUntilIdle()
+        older.complete(Result.success(ntfyHealth("failing")))
+        advanceUntilIdle()
+
+        assertEquals("ok", vm.healthState())
+    }
+
+    @Test
+    fun `a failed newer health request does not let the older answer in`() = runTest(
+        mainDispatcherRule.testDispatcher
+    ) {
+        coEvery { repository.config() } returns Result.success(config())
+        val older = CompletableDeferred<Result<NotificationHealth>>()
+        val newer = CompletableDeferred<Result<NotificationHealth>>()
+        gatedHealth(older, newer)
+        val vm = NotificationChannelsViewModel(repository)
+        advanceUntilIdle()
+
+        vm.loadHealth()
+        advanceUntilIdle()
+        newer.complete(Result.failure(ApiError.Server(500, "boom")))
+        advanceUntilIdle()
+        older.complete(Result.success(ntfyHealth("failing")))
+        advanceUntilIdle()
+
+        assertNull(vm.uiState.value.health)
+    }
+
+    @Test
+    fun `re-enable's refreshed health wins over an in-flight older read`() = runTest(
+        mainDispatcherRule.testDispatcher
+    ) {
+        coEvery { repository.config() } returns Result.success(config())
+        coEvery { repository.reenable(any()) } returns Result.success(
+            NotificationReenableResult(ok = true, health = ntfyHealth("ok"))
+        )
+        val older = CompletableDeferred<Result<NotificationHealth>>()
+        gatedHealth(older)
+        val vm = NotificationChannelsViewModel(repository)
+        advanceUntilIdle()
+
+        vm.reenable("ntfy")
+        advanceUntilIdle()
+        older.complete(Result.success(ntfyHealth("disabled")))
+        advanceUntilIdle()
+
+        assertEquals("ok", vm.healthState())
+    }
+
+    @Test
+    fun `a re-enable without health does not discard an in-flight read`() = runTest(
+        mainDispatcherRule.testDispatcher
+    ) {
+        coEvery { repository.config() } returns Result.success(config())
+        coEvery { repository.reenable(any()) } returns Result.success(
+            NotificationReenableResult(ok = false, health = null)
+        )
+        val inFlight = CompletableDeferred<Result<NotificationHealth>>()
+        gatedHealth(inFlight)
+        val vm = NotificationChannelsViewModel(repository)
+        advanceUntilIdle()
+
+        vm.reenable("ntfy")
+        advanceUntilIdle()
+        inFlight.complete(Result.success(ntfyHealth("disabled")))
+        advanceUntilIdle()
+
+        assertEquals("disabled", vm.healthState())
+    }
 }

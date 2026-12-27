@@ -136,6 +136,52 @@ func (s *ImageService[T, P]) newRow() ImageRow {
 	return P(&row)
 }
 
+// NormalizeUploadSensitivity validates the optional multipart/image-upload
+// sensitivity field (ADR 0040 decision 7). Missing or empty means normal; only
+// the three documented tiers are accepted.
+func NormalizeUploadSensitivity(raw string) (string, error) {
+	switch raw {
+	case "", models.ImageSensitivityNormal:
+		return models.ImageSensitivityNormal, nil
+	case models.ImageSensitivityPrivate, models.ImageSensitivitySecret:
+		return raw, nil
+	default:
+		return "", apperrors.ErrInvalidInput("sensitivity", "must be normal, private or secret").
+			WithReason(apperrors.ReasonValidationInvalid, map[string]any{"field": "sensitivity"})
+	}
+}
+
+func uploadSensitivity(values []string) (string, error) {
+	raw := ""
+	if len(values) > 0 {
+		raw = values[0]
+	}
+	return NormalizeUploadSensitivity(raw)
+}
+
+func imageSensitivityRank(s string) int {
+	switch s {
+	case models.ImageSensitivitySecret:
+		return 2
+	case models.ImageSensitivityPrivate:
+		return 1
+	default:
+		return 0
+	}
+}
+
+// maxImageSensitivity returns the stricter of two sensitivity tiers
+// (normal < private < secret), never lowering an already-classified image.
+func maxImageSensitivity(a, b string) string {
+	if imageSensitivityRank(b) > imageSensitivityRank(a) {
+		return b
+	}
+	if a == "" {
+		return models.ImageSensitivityNormal
+	}
+	return a
+}
+
 // List returns an owner's live images, newest first.
 func (s *ImageService[T, P]) List(ctx context.Context, userID uint, owner OwnerRef) ([]T, error) {
 	var rows []T
@@ -287,7 +333,7 @@ func (s *ImageService[T, P]) insertWithinLimits(ctx context.Context, userID uint
 
 // storeUpload writes the processed variants and inserts the row. A failed
 // insert removes the files so no orphan is left behind (ADR 0040 decision 5).
-func (s *ImageService[T, P]) storeUpload(ctx context.Context, userID uint, owner OwnerRef, result *imaging.Result) (*T, error) {
+func (s *ImageService[T, P]) storeUpload(ctx context.Context, userID uint, owner OwnerRef, result *imaging.Result, sensitivity string) (*T, error) {
 	storedName, thumbName, err := s.Store.Save(userID, result.Full, result.Thumb, result.Ext, result.Ext)
 	if err != nil {
 		return nil, apperrors.ErrInternal("Failed to store image").WithError(err)
@@ -307,7 +353,7 @@ func (s *ImageService[T, P]) storeUpload(ctx context.Context, userID uint, owner
 	f.Height = result.Height
 	f.SizeBytes = int64(len(result.Full))
 	f.ThumbSizeBytes = int64(len(result.Thumb))
-	f.Sensitivity = models.ImageSensitivityNormal
+	f.Sensitivity = sensitivity
 	f.DHash = &result.DHash
 	f.TakenAt = result.TakenAt
 	f.TakenDate = result.TakenDate
@@ -328,7 +374,11 @@ func (s *ImageService[T, P]) storeUpload(ctx context.Context, userID uint, owner
 // Upload validates and stores one image, then inserts its row. The on-disk
 // files are removed if the row insert fails, so a failed request leaves no
 // orphan behind (ADR 0040 decision 5).
-func (s *ImageService[T, P]) Upload(ctx context.Context, userID uint, owner OwnerRef, src io.Reader) (*T, error) {
+func (s *ImageService[T, P]) Upload(ctx context.Context, userID uint, owner OwnerRef, src io.Reader, sensitivity ...string) (*T, error) {
+	sens, err := uploadSensitivity(sensitivity)
+	if err != nil {
+		return nil, err
+	}
 	if err := s.checkLimit(ctx, s.DB, userID, owner); err != nil {
 		return nil, err
 	}
@@ -336,7 +386,7 @@ func (s *ImageService[T, P]) Upload(ctx context.Context, userID uint, owner Owne
 	if err != nil {
 		return nil, err
 	}
-	return s.storeUpload(ctx, userID, owner, result)
+	return s.storeUpload(ctx, userID, owner, result, sens)
 }
 
 // Restore is Upload for an account-bundle import: the bytes go through the
@@ -386,7 +436,11 @@ func (s *ImageService[T, P]) Restore(ctx context.Context, userID uint, owner Own
 // contact whose dHash is within imaging.DedupeMaxHamming is returned instead
 // of inserting a re-encoded copy (ADR 0040 decision 9). Other owner kinds
 // never dedupe. The bool reports whether an existing row was returned.
-func (s *ImageService[T, P]) UploadDeduped(ctx context.Context, userID uint, owner OwnerRef, src io.Reader) (*T, bool, error) {
+func (s *ImageService[T, P]) UploadDeduped(ctx context.Context, userID uint, owner OwnerRef, src io.Reader, sensitivity ...string) (*T, bool, error) {
+	sens, err := uploadSensitivity(sensitivity)
+	if err != nil {
+		return nil, false, err
+	}
 	// A duplicate is an idempotent retry, so it is exempt from the cap: the
 	// cap verdict is held back until dedupe has had its say.
 	limitErr := s.checkLimit(ctx, s.DB, userID, owner)
@@ -399,13 +453,34 @@ func (s *ImageService[T, P]) UploadDeduped(ctx context.Context, userID uint, own
 		return nil, false, err
 	}
 	if dup != nil {
-		return dup, true, nil
+		raised, err := s.raiseDuplicateSensitivity(ctx, userID, owner, dup, sens)
+		if err != nil {
+			return nil, false, err
+		}
+		return raised, true, nil
 	}
 	if limitErr != nil {
 		return nil, false, limitErr
 	}
-	row, err := s.storeUpload(ctx, userID, owner, result)
+	row, err := s.storeUpload(ctx, userID, owner, result, sens)
 	return row, false, err
+}
+
+// raiseDuplicateSensitivity raises a deduplicated row's sensitivity to the
+// stricter of the stored and incoming tiers. It never lowers it.
+func (s *ImageService[T, P]) raiseDuplicateSensitivity(ctx context.Context, userID uint, owner OwnerRef, dup *T, incoming string) (*T, error) {
+	p := P(dup)
+	f := p.Fields()
+	raised := maxImageSensitivity(f.Sensitivity, incoming)
+	if raised == f.Sensitivity {
+		return dup, nil
+	}
+	if err := s.DB.WithContext(ctx).Model(dup).Update("sensitivity", raised).Error; err != nil {
+		return nil, apperrors.ErrDatabase("Failed to update image sensitivity").WithError(err)
+	}
+	f.Sensitivity = raised
+	models.RecordAuditEvent(s.DB, s.auditEntity(), imageAuditID(owner), models.AuditOpUpdate, userID)
+	return dup, nil
 }
 
 // Update applies the PATCH allowlist (sensitivity and crop) to one image.

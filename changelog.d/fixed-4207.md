@@ -1,0 +1,1 @@
+- **Android custom fields are no longer deleted** ([#4207](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4207)): saving one before the others had loaded could remove them; they are now read-only until loaded, with Retry after a failure.

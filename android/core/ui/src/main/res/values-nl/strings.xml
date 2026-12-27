@@ -4238,6 +4238,7 @@
     <string name="settings_webhooks_lost_create">De webhook is mogelijk aangemaakt zonder dat je het geheim hebt ontvangen. Vernieuw de lijst: staat hij erin, verwijder hem dan en voeg hem opnieuw toe.</string>
     <string name="settings_two_factor_lost_confirm">Tweestapsverificatie staat mogelijk aan zonder dat je de herstelcodes hebt gezien. Moet je opnieuw inloggen, gebruik dan een code uit je authenticator-app. Staat ze als ingeschakeld, genereer dan nieuwe herstelcodes.</string>
     <string name="settings_two_factor_lost_regenerate">Je herstelcodes zijn mogelijk vervangen zonder dat je de nieuwe hebt gezien, dus de oude werken misschien niet meer. Genereer opnieuw herstelcodes.</string>
+    <string name="settings_two_factor_lost_disable">Het antwoord van de server is verloren gegaan. Tweestapsverificatie staat mogelijk al uit. Als je bent uitgelogd, log dan in met je wachtwoord.</string>
     <string name="settings_passkeys_lost_add">De passkey is mogelijk toegevoegd. Controleer de lijst.</string>
     <string name="settings_passkeys_lost_first">De passkey is mogelijk toegevoegd, met herstelcodes die je niet hebt gezien. Staat hij in de lijst, genereer dan nieuwe herstelcodes onder Tweestapsverificatie. Mogelijk moet je opnieuw inloggen.</string>
     <string name="biometric_enroll_lost">Geen antwoord van de server, dus biometrisch inloggen staat niet aan. Onder Geregistreerde apparaten staat mogelijk een ongebruikte vermelding; verwijder die daar en probeer het opnieuw.</string>

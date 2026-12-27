@@ -226,7 +226,7 @@ export default function EntityMergeDialog({
                       : survivor.name,
                   })}
                 </Typography>
-                {survivorId && (
+                {survivor && (
                   <Tooltip title={t('entities.merge.swap')}>
                     <IconButton aria-label={t('entities.merge.swap')} onClick={swap}>
                       <SwapVertIcon />

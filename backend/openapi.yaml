@@ -7855,9 +7855,17 @@ paths:
               required: [file]
               properties:
                 file: { type: string, format: binary }
+                sensitivity:
+                  type: string
+                  enum: [normal, private, secret]
+                  default: normal
+                  description: >-
+                    Optional image sensitivity (default normal; missing or empty means
+                    normal). A deduplicated upload raises the existing image's sensitivity
+                    to the stricter of the two and never lowers it.
       responses:
         "200":
-          description: A near-duplicate of an existing gallery image (perceptual-hash match). That image is returned and nothing is stored, so a retried upload is idempotent. Exempt from the image cap.
+          description: A near-duplicate of an existing gallery image (perceptual-hash match). That image is returned and nothing is stored, so a retried upload is idempotent. Its sensitivity is raised to the stricter of the stored and uploaded values and never lowered. Exempt from the image cap.
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ContactImageUploadResponse" }
@@ -7867,7 +7875,7 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/ContactImageUploadResponse" }
         "400":
-          description: Unsupported, corrupt, HEIC or oversized-pixel image.
+          description: Invalid sensitivity, or an unsupported, corrupt, HEIC or oversized-pixel image.
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
@@ -8041,6 +8049,14 @@ paths:
               required: [file]
               properties:
                 file: { type: string, format: binary }
+                sensitivity:
+                  type: string
+                  enum: [normal, private, secret]
+                  default: normal
+                  description: >-
+                    Optional image sensitivity (default normal; missing or empty means
+                    normal). A deduplicated upload raises the existing image's sensitivity
+                    to the stricter of the two and never lowers it.
       responses:
         "201":
           description: The stored image.
@@ -8052,7 +8068,7 @@ paths:
                 properties:
                   image: { $ref: "#/components/schemas/NoteImage" }
         "400":
-          description: Unsupported, corrupt, HEIC or oversized-pixel image.
+          description: Invalid sensitivity, or an unsupported, corrupt, HEIC or oversized-pixel image.
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
@@ -8226,6 +8242,14 @@ paths:
               required: [file]
               properties:
                 file: { type: string, format: binary }
+                sensitivity:
+                  type: string
+                  enum: [normal, private, secret]
+                  default: normal
+                  description: >-
+                    Optional image sensitivity (default normal; missing or empty means
+                    normal). A deduplicated upload raises the existing image's sensitivity
+                    to the stricter of the two and never lowers it.
       responses:
         "201":
           description: The stored image.
@@ -8237,7 +8261,7 @@ paths:
                 properties:
                   image: { $ref: "#/components/schemas/ActivityImage" }
         "400":
-          description: Unsupported, corrupt, HEIC or oversized-pixel image.
+          description: Invalid sensitivity, or an unsupported, corrupt, HEIC or oversized-pixel image.
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
