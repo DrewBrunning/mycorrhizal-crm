@@ -1,12 +1,15 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import i18n from '../i18n/config';
 import { silenceAppConsoleErrors } from '../testSupport/consoleErrors';
 import ErrorBoundary from './ErrorBoundary';
 
 // This codebase's vitest setup does not auto-cleanup between tests.
-afterEach(() => {
+let consoleError: ReturnType<typeof silenceAppConsoleErrors>;
+afterEach(async () => {
   cleanup();
   vi.restoreAllMocks();
+  await i18n.changeLanguage('en');
 });
 
 // A child that throws on render, controlled by a prop, so a test can
@@ -30,7 +33,7 @@ function stubLocation() {
 beforeEach(() => {
   // React logs every caught render error; the boundary also logs in
   // componentDidCatch. Neither should leak into the test output.
-  silenceAppConsoleErrors();
+  consoleError = silenceAppConsoleErrors();
 });
 
 test('renders its children when nothing throws', () => {
@@ -54,11 +57,80 @@ test('captures a render error, renders the fallback UI, and reports it via onErr
   );
 
   expect(screen.getByText('Oops! Something went wrong')).toBeInTheDocument();
-  expect(screen.getByText(/We encountered an unexpected error in PrepView/)).toBeInTheDocument();
+  expect(
+    screen.getByText(
+      'We encountered an unexpected error. Please try refreshing the page or return to the home page.',
+    ),
+  ).toBeInTheDocument();
+  // The component name is diagnostic context for the log, not visible copy.
+  expect(screen.queryByText(/PrepView/)).not.toBeInTheDocument();
+  const logged = consoleError.mock.calls.map((call) => call.map(String).join(' '));
+  expect(logged.some((line) => line.includes('PrepView'))).toBe(true);
   expect(onError).toHaveBeenCalledTimes(1);
   expect(onError.mock.calls[0][0]).toBeInstanceOf(Error);
   expect(onError.mock.calls[0][0].message).toBe('boom');
   expect(screen.queryByText('healthy content')).not.toBeInTheDocument();
+});
+
+test('renders the fallback in the active locale', async () => {
+  await i18n.changeLanguage('de');
+
+  render(
+    <ErrorBoundary name="PrepView">
+      <Bomb shouldThrow />
+    </ErrorBoundary>,
+  );
+
+  expect(screen.getByText('Hoppla! Etwas ist schiefgelaufen')).toBeInTheDocument();
+  expect(
+    screen.getByText(
+      'Es ist ein unerwarteter Fehler aufgetreten. Bitte laden Sie die Seite neu oder kehren Sie zur Startseite zurück.',
+    ),
+  ).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Erneut versuchen' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Seite neu laden' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Zur Startseite' })).toBeInTheDocument();
+});
+
+test('falls back to the English default text when a translation is missing', async () => {
+  await i18n.changeLanguage('de');
+  const translate = i18n.t.bind(i18n);
+  vi.spyOn(i18n, 't').mockImplementation(((key: string, options?: Record<string, unknown>) => {
+    if (key.startsWith('errorBoundary.')) {
+      return options?.defaultValue;
+    }
+    return translate(key as never, options as never);
+  }) as unknown as typeof i18n.t);
+
+  render(
+    <ErrorBoundary>
+      <Bomb shouldThrow />
+    </ErrorBoundary>,
+  );
+
+  expect(screen.getByText('Oops! Something went wrong')).toBeInTheDocument();
+  expect(
+    screen.getByText(
+      'We encountered an unexpected error. Please try refreshing the page or return to the home page.',
+    ),
+  ).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Try Again' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Reload Page' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Go Home' })).toBeInTheDocument();
+  expect(screen.queryByText('errorBoundary.title')).not.toBeInTheDocument();
+});
+
+test('still prefers a custom errorMessage override in a translated locale', async () => {
+  await i18n.changeLanguage('de');
+
+  render(
+    <ErrorBoundary errorMessage="Eigene Fehlermeldung">
+      <Bomb shouldThrow />
+    </ErrorBoundary>,
+  );
+
+  expect(screen.getByText('Eigene Fehlermeldung')).toBeInTheDocument();
+  expect(screen.queryByText(/unerwarteter Fehler/)).not.toBeInTheDocument();
 });
 
 test('renders a custom fallback when one is provided', () => {

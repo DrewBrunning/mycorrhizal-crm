@@ -1378,6 +1378,13 @@
     "mergeDone_other": "Se fusionaron {{count}} contactos con {{name}}",
     "mergeDone_many": "Se fusionaron {{count}} contactos con {{name}}"
   },
+  "errorBoundary": {
+    "title": "¡Vaya! Algo salió mal",
+    "description": "Se ha producido un error inesperado. Intenta recargar la página o volver a la página de inicio.",
+    "tryAgain": "Intentar de nuevo",
+    "reloadPage": "Recargar página",
+    "goHome": "Ir al inicio"
+  },
   "common": {
     "save": "Guardar",
     "saving": "Guardando...",

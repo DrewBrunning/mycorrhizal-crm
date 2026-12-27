@@ -1383,6 +1383,13 @@
     "mergeDone_one": "Merged {{count}} contact into {{name}}",
     "mergeDone_other": "Merged {{count}} contacts into {{name}}"
   },
+  "errorBoundary": {
+    "title": "Oops! Something went wrong",
+    "description": "We encountered an unexpected error. Please try refreshing the page or return to the home page.",
+    "tryAgain": "Try Again",
+    "reloadPage": "Reload Page",
+    "goHome": "Go Home"
+  },
   "common": {
     "save": "Save",
     "saving": "Saving...",

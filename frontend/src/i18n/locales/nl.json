@@ -1383,6 +1383,13 @@
     "mergeDone_one": "{{count}} contact samengevoegd met {{name}}",
     "mergeDone_other": "{{count}} contacten samengevoegd met {{name}}"
   },
+  "errorBoundary": {
+    "title": "Oeps! Er is iets misgegaan",
+    "description": "Er is een onverwachte fout opgetreden. Probeer de pagina te vernieuwen of terug te keren naar de startpagina.",
+    "tryAgain": "Opnieuw proberen",
+    "reloadPage": "Pagina vernieuwen",
+    "goHome": "Naar startpagina"
+  },
   "common": {
     "save": "Opslaan",
     "saving": "Opslaan...",

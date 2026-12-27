@@ -1378,6 +1378,13 @@
     "mergeDone_other": "{{count}} contatti uniti a {{name}}",
     "mergeDone_many": "{{count}} contatti uniti a {{name}}"
   },
+  "errorBoundary": {
+    "title": "Ops! Qualcosa è andato storto",
+    "description": "Si è verificato un errore imprevisto. Prova ad aggiornare la pagina o a tornare alla pagina iniziale.",
+    "tryAgain": "Riprova",
+    "reloadPage": "Ricarica pagina",
+    "goHome": "Torna alla home"
+  },
   "common": {
     "save": "Salva",
     "saving": "Salvataggio in corso...",

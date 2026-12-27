@@ -1343,6 +1343,13 @@
     "mergeDone_one": "{{count}} Kontakt mit {{name}} zusammengeführt",
     "mergeDone_other": "{{count}} Kontakte mit {{name}} zusammengeführt"
   },
+  "errorBoundary": {
+    "title": "Hoppla! Etwas ist schiefgelaufen",
+    "description": "Es ist ein unerwarteter Fehler aufgetreten. Bitte laden Sie die Seite neu oder kehren Sie zur Startseite zurück.",
+    "tryAgain": "Erneut versuchen",
+    "reloadPage": "Seite neu laden",
+    "goHome": "Zur Startseite"
+  },
   "common": {
     "save": "Speichern",
     "saving": "Speichern...",
