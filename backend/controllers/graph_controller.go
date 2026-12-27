@@ -166,6 +166,7 @@ func GetGraph(c *gin.Context) {
 			ID:             nodeID,
 			Type:           "contact",
 			Label:          label,
+			UID:            contact.VCardUID,
 			PhotoThumbnail: contact.PhotoThumbnail,
 			Deceased:       contact.Card.IsDeceased(),
 		}

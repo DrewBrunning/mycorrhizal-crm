@@ -1,0 +1,1 @@
+- **Leaving a Meerkat or Monica import on Android at the wrong moment no longer cancels it** ([#4212](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4212)): an import you just confirmed carries on, and a connection that finishes after you left is discarded from the server.

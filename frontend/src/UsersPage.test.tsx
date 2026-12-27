@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import './i18n/config';
@@ -11,7 +11,7 @@ import {
   triggerReminders,
   updateUser,
 } from './api/admin';
-import { isAdmin } from './auth';
+import { fetchAndCacheUserInfo, isAdmin } from './auth';
 import { SnackbarProvider } from './context/SnackbarContext';
 import type { User } from './types';
 import UsersPage from './UsersPage';
@@ -37,7 +37,7 @@ vi.mock('./api/admin', async (importOriginal) => {
 });
 vi.mock('./auth', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./auth')>();
-  return { ...actual, isAdmin: vi.fn() };
+  return { ...actual, isAdmin: vi.fn(), fetchAndCacheUserInfo: vi.fn() };
 });
 
 // MUI's useMediaQuery needs window.matchMedia; jsdom provides none, so tests
@@ -80,6 +80,8 @@ beforeEach(() => {
   vi.mocked(triggerReminders).mockReset();
   vi.mocked(isAdmin).mockReset();
   vi.mocked(isAdmin).mockReturnValue(true);
+  vi.mocked(fetchAndCacheUserInfo).mockReset();
+  localStorage.clear();
 });
 
 function renderPage() {
@@ -386,13 +388,21 @@ test('promoting a user to admin includes is_admin in the update', async () => {
 });
 
 test('deleting a user requires confirmation and warns it is permanent', async () => {
-  vi.mocked(getUsers).mockResolvedValue({
-    users: [user({ id: 4, username: 'to-delete' })],
-    total: 1,
-    page: 1,
-    limit: 25,
-    total_pages: 1,
-  });
+  vi.mocked(getUsers)
+    .mockResolvedValueOnce({
+      users: [user({ id: 4, username: 'to-delete' })],
+      total: 1,
+      page: 1,
+      limit: 25,
+      total_pages: 1,
+    })
+    .mockResolvedValueOnce({
+      users: [],
+      total: 0,
+      page: 1,
+      limit: 25,
+      total_pages: 0,
+    });
   vi.mocked(deleteUser).mockResolvedValue(undefined);
 
   renderPage();
@@ -406,6 +416,7 @@ test('deleting a user requires confirmation and warns it is permanent', async ()
 
   await waitFor(() => expect(deleteUser).toHaveBeenCalledWith(4));
   await waitFor(() => expect(screen.queryByText('to-delete')).not.toBeInTheDocument());
+  expect(getUsers).toHaveBeenCalledTimes(2);
 });
 
 test('a failed delete surfaces the error and keeps the user listed', async () => {
@@ -498,4 +509,94 @@ test('triggering reminder emails calls the endpoint', async () => {
   fireEvent.click(screen.getByRole('button', { name: /send reminder emails/i }));
 
   await waitFor(() => expect(triggerReminders).toHaveBeenCalled());
+});
+
+test('editing the signed-in user refreshes cached user info (#4129)', async () => {
+  localStorage.setItem(
+    'user_info',
+    JSON.stringify({ user_id: 1, username: 'alice', is_admin: true }),
+  );
+  vi.mocked(getUsers).mockResolvedValue({
+    users: [user({ id: 1, username: 'alice', is_admin: true })],
+    total: 1,
+    page: 1,
+    limit: 25,
+    total_pages: 1,
+  });
+  vi.mocked(updateUser).mockResolvedValue(user({ id: 1, username: 'alice', is_admin: false }));
+  vi.mocked(fetchAndCacheUserInfo).mockImplementation(async () => {
+    const updated = { user_id: 1, username: 'alice', is_admin: false };
+    localStorage.setItem('user_info', JSON.stringify(updated));
+    return { ...updated, self_contact_vcard_uid: null };
+  });
+
+  renderPage();
+  await waitFor(() => expect(screen.getByText('alice')).toBeInTheDocument());
+
+  fireEvent.click(screen.getByTitle('Edit'));
+  fireEvent.click(screen.getByLabelText('Administrator'));
+  fireEvent.click(screen.getByRole('button', { name: /^save$/i }));
+
+  await waitFor(() => expect(updateUser).toHaveBeenCalledWith(1, { is_admin: false }));
+  await waitFor(() => expect(fetchAndCacheUserInfo).toHaveBeenCalledTimes(1));
+  expect(JSON.parse(localStorage.getItem('user_info') || '{}').is_admin).toBe(false);
+});
+
+test('editing another user does not refetch /users/me (#4129)', async () => {
+  localStorage.setItem(
+    'user_info',
+    JSON.stringify({ user_id: 1, username: 'alice', is_admin: true }),
+  );
+  vi.mocked(getUsers).mockResolvedValue({
+    users: [user({ id: 7, username: 'other', is_admin: false })],
+    total: 1,
+    page: 1,
+    limit: 25,
+    total_pages: 1,
+  });
+  vi.mocked(updateUser).mockResolvedValue(user({ id: 7, username: 'renamed' }));
+
+  renderPage();
+  await waitFor(() => expect(screen.getByText('other')).toBeInTheDocument());
+
+  fireEvent.click(screen.getByTitle('Edit'));
+  fireEvent.change(screen.getByLabelText('Username'), { target: { value: 'renamed' } });
+  fireEvent.click(screen.getByRole('button', { name: /^save$/i }));
+
+  await waitFor(() => expect(updateUser).toHaveBeenCalledWith(7, { username: 'renamed' }));
+  expect(fetchAndCacheUserInfo).not.toHaveBeenCalled();
+});
+
+test('deleting the last row on a later page moves to the previous page and refetches (#4128)', async () => {
+  const pageOne = Array.from({ length: 25 }, (_, i) =>
+    user({ id: i + 1, username: `user-${i + 1}` }),
+  );
+  vi.mocked(getUsers).mockImplementation(async (page = 1) => {
+    if (page === 1) {
+      return { users: pageOne, total: 26, page: 1, limit: 25, total_pages: 2 };
+    }
+    return {
+      users: [user({ id: 26, username: 'last-user' })],
+      total: 26,
+      page: 2,
+      limit: 25,
+      total_pages: 2,
+    };
+  });
+  vi.mocked(deleteUser).mockResolvedValue(undefined);
+
+  renderPage();
+  await waitFor(() => expect(screen.getByText('user-1')).toBeInTheDocument());
+
+  fireEvent.click(screen.getByRole('button', { name: 'Go to next page' }));
+  await waitFor(() => expect(screen.getByText('last-user')).toBeInTheDocument());
+
+  const row = screen.getByText('last-user').closest('tr') as HTMLElement;
+  fireEvent.click(within(row).getByTitle('Delete'));
+  fireEvent.click(screen.getAllByRole('button', { name: /^delete$/i })[0]);
+
+  await waitFor(() => expect(deleteUser).toHaveBeenCalledWith(26));
+  await waitFor(() => expect(getUsers).toHaveBeenLastCalledWith(1, 25));
+  await waitFor(() => expect(screen.getByText('user-1')).toBeInTheDocument());
+  expect(screen.queryByText('last-user')).not.toBeInTheDocument();
 });

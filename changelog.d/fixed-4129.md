@@ -1,0 +1,1 @@
+- **Admin navigation updates after your own account changes** ([#4129](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4129)): editing your own username or admin role, or a role change from another device, refreshes the menu without a reload.

@@ -355,10 +355,13 @@ class LinkTypesScreenTest {
         button("Move Signal up").assertIsNotEnabled()
         button("Move Pager up").assertIsNotEnabled()
         button("Move Signal down").assertIsNotEnabled()
+        button("Delete Signal").assertIsNotEnabled()
+        button("Delete Pager").assertIsNotEnabled()
 
         gate.complete(Unit)
         composeTestRule.waitForIdle()
         button("Move Signal up").assertIsEnabled()
+        button("Delete Signal").assertIsEnabled()
     }
 
     @Test
@@ -732,6 +735,20 @@ class LinkTypesScreenTest {
             0,
             redPixels("Delete Signal")
         )
+    }
+
+    @Test
+    fun `the delete icon is not red while a reorder runs`() {
+        val gate = CompletableDeferred<Unit>()
+        show(signal, pager) { writeGate = gate }
+
+        button("Move Signal down").performClick()
+        composeTestRule.waitForIdle()
+        assertEquals(0, redPixels("Delete Signal"))
+
+        gate.complete(Unit)
+        composeTestRule.waitForIdle()
+        assertTrue(redPixels("Delete Signal") > 0)
     }
 
     private fun redPixels(description: String): Int {
