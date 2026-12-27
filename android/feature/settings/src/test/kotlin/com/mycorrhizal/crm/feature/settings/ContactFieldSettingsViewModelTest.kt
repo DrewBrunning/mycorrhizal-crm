@@ -28,6 +28,7 @@ class ContactFieldSettingsViewModelTest {
     @Test
     fun `load with a never-configured null value applies the default enabled set`() =
         runTest(mainDispatcherRule.testDispatcher) {
+            coEvery { repository.getHideEmptyFields() } returns Result.success(false)
             coEvery { repository.getEnabledContactFields() } returns Result.success(null)
             val vm = ContactFieldSettingsViewModel(repository)
             advanceUntilIdle()
@@ -40,6 +41,7 @@ class ContactFieldSettingsViewModelTest {
     @Test
     fun `load with an explicit empty list shows nothing enabled, not the defaults`() =
         runTest(mainDispatcherRule.testDispatcher) {
+            coEvery { repository.getHideEmptyFields() } returns Result.success(false)
             coEvery { repository.getEnabledContactFields() } returns Result.success(emptyList())
             val vm = ContactFieldSettingsViewModel(repository)
             advanceUntilIdle()
@@ -61,6 +63,7 @@ class ContactFieldSettingsViewModelTest {
     @Test
     fun `toggling on a disabled key enables it and patches the full resulting set`() =
         runTest(mainDispatcherRule.testDispatcher) {
+            coEvery { repository.getHideEmptyFields() } returns Result.success(false)
             coEvery { repository.getEnabledContactFields() } returns Result.success(
                 DEFAULT_ENABLED_CONTACT_FIELDS.map { it.wireKey }
             )
@@ -82,6 +85,7 @@ class ContactFieldSettingsViewModelTest {
 
     @Test
     fun `toggling off an enabled key disables it`() = runTest(mainDispatcherRule.testDispatcher) {
+        coEvery { repository.getHideEmptyFields() } returns Result.success(false)
         coEvery { repository.getEnabledContactFields() } returns Result.success(
             DEFAULT_ENABLED_CONTACT_FIELDS.map { it.wireKey }
         )
@@ -103,6 +107,7 @@ class ContactFieldSettingsViewModelTest {
     @Test
     fun `a failed toggle reverts the optimistic flip and surfaces an error`() =
         runTest(mainDispatcherRule.testDispatcher) {
+            coEvery { repository.getHideEmptyFields() } returns Result.success(false)
             coEvery { repository.getEnabledContactFields() } returns Result.success(emptyList())
             coEvery { repository.updateEnabledContactFields(any()) } returns Result.failure(
                 ApiError.Server(500, "boom")
@@ -122,6 +127,7 @@ class ContactFieldSettingsViewModelTest {
     fun `a second toggle while one is already saving is ignored`() = runTest(
         mainDispatcherRule.testDispatcher
     ) {
+        coEvery { repository.getHideEmptyFields() } returns Result.success(false)
         coEvery { repository.getEnabledContactFields() } returns Result.success(emptyList())
         coEvery {
             repository.updateEnabledContactFields(
@@ -202,5 +208,88 @@ class ContactFieldSettingsViewModelTest {
 
         assertFalse(vm.uiState.value.hideEmpty)
         assertEquals("boom", vm.uiState.value.hideEmptyError?.message)
+    }
+
+    @Test
+    fun `a toggle after a failed load cannot overwrite the stored settings with defaults`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            coEvery { repository.getEnabledContactFields() } returns Result.failure(
+                ApiError.Server(500, "boom")
+            )
+            coEvery { repository.getHideEmptyFields() } returns Result.failure(
+                ApiError.Server(500, "boom")
+            )
+            stubUpdates()
+            val vm = ContactFieldSettingsViewModel(repository)
+            advanceUntilIdle()
+
+            vm.onToggle(ContactFieldKey.KEYWORDS)
+            vm.onToggleHideEmpty()
+            advanceUntilIdle()
+
+            assertNoUpdates()
+        }
+
+    @Test
+    fun `a failed hide-empty read alone is a load error and blocks both toggles`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            coEvery { repository.getEnabledContactFields() } returns Result.success(
+                listOf("emails")
+            )
+            coEvery { repository.getHideEmptyFields() } returns Result.failure(
+                ApiError.Server(500, "boom")
+            )
+            stubUpdates()
+            val vm = ContactFieldSettingsViewModel(repository)
+            advanceUntilIdle()
+
+            vm.onToggle(ContactFieldKey.KEYWORDS)
+            vm.onToggleHideEmpty()
+            advanceUntilIdle()
+
+            assertTrue(vm.uiState.value.loadError is ApiError.Server)
+            assertFalse(vm.uiState.value.isLoading)
+            assertNoUpdates()
+        }
+
+    @Test
+    fun `retrying a failed load populates the stored state and re-enables toggles`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            coEvery { repository.getEnabledContactFields() } returnsMany listOf(
+                Result.failure(ApiError.Server(500, "boom")),
+                Result.success(listOf("emails"))
+            )
+            coEvery { repository.getHideEmptyFields() } returns Result.success(true)
+            stubUpdates()
+            val vm = ContactFieldSettingsViewModel(repository)
+            advanceUntilIdle()
+
+            vm.load()
+            advanceUntilIdle()
+
+            assertNull(vm.uiState.value.loadError)
+            assertEquals(setOf(ContactFieldKey.EMAILS), vm.uiState.value.enabled)
+            assertTrue(vm.uiState.value.hideEmpty)
+
+            vm.onToggle(ContactFieldKey.KEYWORDS)
+            vm.onToggleHideEmpty()
+            advanceUntilIdle()
+
+            coVerify(exactly = 1) {
+                repository.updateEnabledContactFields(listOf("emails", "keywords"))
+            }
+            coVerify(exactly = 1) { repository.updateHideEmptyFields(false) }
+        }
+
+    private fun stubUpdates() {
+        coEvery { repository.updateEnabledContactFields(any()) } answers {
+            Result.success(firstArg())
+        }
+        coEvery { repository.updateHideEmptyFields(any()) } answers { Result.success(firstArg()) }
+    }
+
+    private fun assertNoUpdates() {
+        coVerify(exactly = 0) { repository.updateEnabledContactFields(any()) }
+        coVerify(exactly = 0) { repository.updateHideEmptyFields(any()) }
     }
 }

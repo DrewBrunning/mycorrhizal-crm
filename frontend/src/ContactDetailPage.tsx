@@ -34,6 +34,7 @@ import {
   newCardEntryID,
   uploadProfilePicture,
   upsertEntryPeriod,
+  withDepartmentUnits,
 } from './api/contacts';
 import type { ConversationAgenda } from './api/conversationAgenda';
 import type { DataDecayPolicy, DataDecayPolicyInput } from './api/dataDecayPolicies';
@@ -148,11 +149,7 @@ import { usePreferences } from './hooks/usePreferences';
 import { useRelationshipEdges } from './hooks/useRelationshipEdges';
 import { useReminderManagement } from './hooks/useReminderManagement';
 import { useTimelineEditing } from './hooks/useTimelineEditing';
-import {
-  fieldValueInputsWith,
-  lifeEventPayloadFromForm,
-  markGivenGiftInput,
-} from './utils/contactDetailPayloads';
+import { lifeEventPayloadFromForm, markGivenGiftInput } from './utils/contactDetailPayloads';
 import { buildTimelineItems } from './utils/contactTimeline';
 import { getErrorMessage, handleFetchError } from './utils/errorHandler';
 
@@ -537,7 +534,13 @@ export default function ContactDetailPage() {
     handleDeleteActivity,
     setEditTimelineValues,
     endDateError: activityEndDateError,
-  } = useTimelineEditing(record?.id, refreshNotesAndActivities, { showError }, handleConflict);
+  } = useTimelineEditing(
+    record?.id,
+    refreshNotesAndActivities,
+    { showError },
+    handleConflict,
+    contactName,
+  );
 
   const {
     reminders,
@@ -837,7 +840,7 @@ export default function ContactDetailPage() {
 
   const handleSaveFieldValue = async (definitionId: string, value: unknown) => {
     if (!record) return;
-    await saveFieldValues(fieldValueInputsWith(fieldValuesByDefinition, definitionId, value));
+    await saveFieldValues(definitionId, value);
   };
 
   // Overview-tab preferences, and a second dialog instance for the
@@ -1137,9 +1140,7 @@ export default function ContactDetailPage() {
       ...(editing ?? {}),
       id,
       name: data.name,
-      units: data.department
-        ? [{ ...(editing?.units?.[0] ?? {}), name: data.department }]
-        : undefined,
+      units: withDepartmentUnits(editing?.units, data.department || ''),
     };
     const organizations = replaceWorkEntry(record.card.organizations ?? [], editing, entry);
     const periods = upsertEntryPeriod(
