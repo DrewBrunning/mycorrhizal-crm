@@ -32,7 +32,8 @@ What exists today:
 
 The dangerous case for a queue is therefore not "offline for a week". An item that never left the
 device can be sent at any age. It is the item that **was sent, got no answer, and is retried after
-the server has forgotten the key**.
+the server has forgotten the key**. An item that was never sent cannot have been saved, and must
+not be treated as doubtful however long it waited.
 
 ## Decision
 
@@ -47,7 +48,8 @@ note with `awaiting_images` would be empty until it ran. Updates, deletes, conta
 every other entity fail offline as they do today.
 
 **One path, queue first.** Save writes a row to a new `pending_writes` table, then attempts it at
-once. Online, the row is gone before the user notices. There is no separate "online" path, so the
+once if the device has a network. With no network, no send is attempted and `first_sent_at` stays
+empty. Online, the row is gone before the user notices. There is no separate "online" path, so the
 first attempt and every retry carry the same key and the same bytes, and process death cannot lose
 the write.
 
@@ -59,7 +61,7 @@ Each row holds:
 | `owner_key` | `<profileId>:<userId>`, set when the row is created. |
 | `kind`, `path`, `body` | The request exactly as first serialized. |
 | `idempotency_key` | Random UUID, set once. |
-| `created_at`, `first_sent_at`, `attempts` | `first_sent_at` is committed **before** the request is sent. |
+| `created_at`, `first_sent_at`, `attempts` | `first_sent_at` marks a request that may have reached the server. It is committed **before** transmission and cleared only as described below. |
 | `state`, `failure_reason` | `pending`, `sending`, `failed` or `needs_review`. |
 
 The body is stored serialized because the server fingerprints method, path and bytes; rebuilding it
@@ -81,7 +83,7 @@ a server record, so nothing ever holds a reference that would need rewriting.
 
 The state is text and icon, not colour alone, and is announced by TalkBack. A count of unsent items
 is visible from Settings, so an item on a contact nobody reopens is still found. A pending item that
-has never been sent may be edited in place. Once sent, it can only be retried or discarded, and
+has never been sent (empty `first_sent_at`) may be edited in place. Once sent, it can only be retried or discarded, and
 editing a failed item creates a new body with a new key. Discard always asks first; discarding a
 sent item does not undo a write the server may already have made.
 
@@ -92,15 +94,32 @@ rest.
 | Outcome | Result |
 |---|---|
 | 2xx, including a replay | Sent: remove the row, mirror the entity. |
-| No response, timeout, 5xx | Stays pending; retry with backoff, same key and body. |
-| `409 IDEMPOTENCY_IN_PROGRESS`, 429 | Stays pending; retry later. |
-| 401 | Stays pending; the normal refresh or expiry flow runs. |
+| No network | Not attempted; stays pending and never sent. |
+| Nothing transmitted (DNS failure, connection refused, TLS failure, server unreachable) | Stays pending; does not count as sent. |
+| No response or timeout after transmission began, 5xx | Stays pending and counts as sent; retry with backoff, same key and body. |
+| `409 IDEMPOTENCY_IN_PROGRESS` | Stays pending and counts as sent; retry later. |
+| 429 | Stays pending; retry later. The refusal does not count as sent. |
+| 401 | Stays pending; the normal refresh or expiry flow runs. The refusal does not count as sent. |
 | `409 IDEMPOTENCY_RESULT_UNAVAILABLE` | Needs review. The server's claim may be for a write that committed or one that died first, so the app does not guess. |
 | Any other 4xx, including a 404 contact and `422 IDEMPOTENCY_KEY_REUSED` | Failed. |
 
 A 404 for the contact does **not** silently unlink a note or activity the user wrote for that
 person, unlike a detected call. On the first, foreground attempt a validation refusal returns to the
 form as today and removes the row.
+
+**What counts as sent.** `first_sent_at` is set when a request may have reached the server, so
+that an item the server has certainly never processed stays safe to send at any age.
+
+- It is committed before the call starts. A crash during the call therefore leaves the row marked
+  sent, which is the safe direction.
+- It is cleared afterwards only if this attempt certainly did not save anything **and** it was empty
+  before the attempt. An earlier doubtful attempt is never erased by a later clean failure.
+- "Certainly did not save" means either nothing was transmitted or the server refused the request
+  with 401 or 429.
+- "Nothing was transmitted" is read from an OkHttp `EventListener`: `requestHeadersStart` never
+  fired during the whole call. The exception type is not enough, because OkHttp retries inside one
+  call (other routes, a stale pooled connection), and the last error can be a connection failure
+  after an earlier try had already written the request. If the listener cannot say, the row is sent.
 
 **Key retention against long offline periods.**
 
@@ -110,12 +129,19 @@ form as today and removes the row.
 - A row whose `first_sent_at` is empty may be sent at any age.
 - A row that has been sent is retried automatically only while `now - first_sent_at` is inside the
   advertised window less a safety margin of one hour, or an eighth of the window if that is smaller.
-  Past that it becomes **Needs review** and is never resent on its own.
-- A request that failed without a response counts as sent. The app does not try to tell "never
-  connected" from "response lost".
+  Past that it becomes **Needs review**: resending stops, and the row is kept until the user
+  decides. It is never discarded or invalidated for its age, because it may be the only copy of
+  what they typed.
 
-Device clock changes can move this boundary; the margin absorbs ordinary drift, and a clock that
-reads earlier than `first_sent_at` is treated as past the window.
+For a Needs review item the app refreshes the contact's list (or unassigned notes) first. If an
+entry with the same contact, text and date is there, the item says so and offers Discard beside
+"Send again". **The app does not remove the row by itself.** A match does not prove it is the same
+write: two "Call" activities on one day are ordinary, and an identical earlier entry would make the
+app drop one that was never saved. No match proves nothing either, since the entry may have been
+edited or deleted elsewhere, so the app still asks.
+
+Device clock changes can move the window boundary; the margin absorbs ordinary drift, and a clock
+that reads earlier than `first_sent_at` is treated as past the window.
 
 **Bounds.** No silent eviction: these rows are the only copy of something the user typed. At a cap
 (proposed: 200 unsent rows), a further offline save is refused with a message and the form keeps its
@@ -185,8 +211,9 @@ Deferred until phase 1 has been used. The shape, to be confirmed then:
   encrypted and hidden, until another user signs in or the app's data is cleared. The interaction
   outbox already behaves this way.
 - The existing interaction outbox has the same retention exposure: an ambiguous send retried more
-  than 24 hours later can create a second activity. This ADR does not change it; it should be fixed
-  with the same `first_sent_at` rule or a server-side guard.
+  than 24 hours later can create a second activity. This ADR does not change it. Its follow-up fix
+  should use the same never-sent rule: an interaction that was never transmitted syncs at any age,
+  and only one that may have reached the server is held back after the window.
 - Dashboard, search and other server-computed views do not include unsent items.
 
 ## Rejected options
@@ -203,6 +230,10 @@ Deferred until phase 1 has been used. The shape, to be confirmed then:
   problem for good and is the better answer if Needs review turns out to be common. It changes the
   create contract and ownership checks for both entities, so it is not worth it before phase 1
   shows the need.
+- **Count every failed request as sent.** Simpler, but an ordinary offline spell or an unreachable
+  server longer than the window would turn safe items into Needs review.
+- **Clear a Needs review item automatically when a matching entry exists.** See the retention
+  section: a false match loses a record.
 - **Retry old ambiguous items anyway.** A silent duplicate is the thing ADR 0010 exists to prevent.
 - **A general sync engine or local-first store.** A second source of truth, already rejected for
   remote profiles by ADR 0028.
@@ -212,6 +243,11 @@ Deferred until phase 1 has been used. The shape, to be confirmed then:
 ## Implementation notes
 
 Tests for phase 1 must cover: same key and bytes across retries and process death; each row of the
-outcome table; both sides of the retention window with an injected clock; owner isolation across
+outcome table; no send without a network; DNS, refused-connection, TLS and unreachable failures
+leaving `first_sent_at` empty; a failure after `requestHeadersStart`, including one followed by
+OkHttp's own retry ending in a connection error, leaving it set; a clean failure not clearing an
+earlier doubtful attempt; process death mid-call leaving it set; a never-sent row sent after the
+window; both sides of the retention window with an injected clock; a matching server entry not
+removing a Needs review row; owner isolation across
 expiry, a different user and a profile switch; wipe on sign-out; no queued text in logs or worker
 data; the Room migration; and the three visible states in all locales with TalkBack labels.
