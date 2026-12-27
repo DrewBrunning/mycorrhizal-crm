@@ -1,0 +1,1 @@
+- **An incompatible-version warning no longer hides the Later option when a form has unsaved changes** ([#4139](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4139)): after a recent forced reload, the warning still lets the user save and dismiss before reloading.

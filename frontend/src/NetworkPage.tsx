@@ -50,7 +50,7 @@ export default function NetworkPage() {
   // ADR 0043 decision 2: the organisations, places and pets the contacts link to
   // are an explicit opt-in (the server only returns them when asked).
   const [showEntities, setShowEntities] = useState(false);
-  const { data, loading, error } = useGraph(fullNetwork, showEntities);
+  const { data, loading, error, refetch } = useGraph(fullNetwork, showEntities);
   const { circles: circleEntities, circleNamesByUid, loading: circlesLoading } = useCircles();
 
   const [filters, setFilters] = useState(() => loadNetworkFilters());
@@ -207,8 +207,14 @@ export default function NetworkPage() {
         editingActivity.revision,
       );
       handleActivityEditClose();
+      void refetch();
     } catch (err) {
-      if (handleConflict(err)) return;
+      if (handleConflict(err)) {
+        // Issue #4148: a 412 means the activity changed elsewhere, so the
+        // graph is already stale even while the conflict dialog is shown.
+        void refetch();
+        return;
+      }
       const fieldError = endDateFieldError(err);
       if (fieldError) {
         setEndDateError(fieldError);
@@ -223,8 +229,14 @@ export default function NetworkPage() {
     try {
       await deleteActivity(editingActivity.ID, editingActivity.revision);
       handleActivityEditClose();
+      void refetch();
     } catch (err) {
-      if (handleConflict(err)) return;
+      if (handleConflict(err)) {
+        // Issue #4148: a 412 means the activity changed elsewhere, so the
+        // graph is already stale even while the conflict dialog is shown.
+        void refetch();
+        return;
+      }
       console.error('Failed to delete activity:', err);
     }
   };

@@ -12,7 +12,6 @@ import com.mycorrhizal.crm.network.mayHaveBeenApplied
 import com.mycorrhizal.crm.network.toApiError
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -44,6 +43,9 @@ data class ApiTokensUiState(
     /** A secret may have been issued without being shown; kept until dismissed. */
     val lostAnswer: LostAnswer? = null
 ) {
+    /** A create or rotation is in flight; there is one slot for its one-time secret. */
+    val isIssuing: Boolean get() = isSaving || rotatingId != null
+
     val activeCount: Int get() = tokens.count { it.isActive() }
 }
 
@@ -78,24 +80,30 @@ class ApiTokensViewModel @Inject constructor(private val repository: ApiTokenRep
     private val _uiState = MutableStateFlow(ApiTokensUiState())
     val uiState: StateFlow<ApiTokensUiState> = _uiState.asStateFlow()
 
-    private var loadJob: Job? = null
+    /** A newer list request (or a mutation's follow-up) supersedes an older one. */
+    private var loadToken = 0L
 
     init {
         load()
     }
 
     fun load() {
-        if (_uiState.value.isLoading) return
         _uiState.update { it.copy(error = null) }
         fetch()
     }
 
+    /** Reads the list, keeping any action error already on screen. */
     private fun fetch() {
-        loadJob = viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, loadError = null) }
+        val token = ++loadToken
+        _uiState.update { it.copy(isLoading = true, loadError = null) }
+        viewModelScope.launch {
             repository.list()
-                .onSuccess { list -> _uiState.update { it.copy(isLoading = false, tokens = list) } }
+                .onSuccess { list ->
+                    if (token != loadToken) return@onSuccess
+                    _uiState.update { it.copy(isLoading = false, tokens = list) }
+                }
                 .onFailure { e ->
+                    if (token != loadToken) return@onFailure
                     val error = e.toApiError()
                     _uiState.update {
                         it.copy(isLoading = false, error = error, loadError = error)
@@ -110,10 +118,10 @@ class ApiTokensViewModel @Inject constructor(private val repository: ApiTokenRep
         scope: String? = null,
         scopes: List<String>? = null
     ) {
-        if (_uiState.value.isSaving || name.isBlank()) return
+        if (_uiState.value.isIssuing || name.isBlank()) return
         require(scopes != null || scope != null) { "choose scopes or a legacy scope" }
+        _uiState.update { it.copy(isSaving = true, error = null) }
         viewModelScope.launch {
-            _uiState.update { it.copy(isSaving = true, error = null) }
             val input = if (scopes != null) {
                 ApiTokenInput(name = name.trim(), expiresInDays = expiresInDays, scopes = scopes)
             } else {
@@ -128,7 +136,7 @@ class ApiTokensViewModel @Inject constructor(private val repository: ApiTokenRep
                             revealedIsRotation = false
                         )
                     }
-                    load()
+                    fetch()
                 }
                 .onFailure { e ->
                     val error = e.toApiError()
@@ -144,7 +152,7 @@ class ApiTokensViewModel @Inject constructor(private val repository: ApiTokenRep
             repository.revoke(token.id)
                 .onSuccess {
                     _uiState.update { it.copy(revokingId = null) }
-                    load()
+                    fetch()
                 }
                 .onFailure { e ->
                     _uiState.update {
@@ -169,7 +177,7 @@ class ApiTokensViewModel @Inject constructor(private val repository: ApiTokenRep
                             revokedAllCount = result.revoked
                         )
                     }
-                    load()
+                    fetch()
                 }
                 .onFailure { e ->
                     _uiState.update {
@@ -183,8 +191,9 @@ class ApiTokensViewModel @Inject constructor(private val repository: ApiTokenRep
     }
 
     fun rotate(token: ApiToken) {
+        if (_uiState.value.isIssuing) return
+        _uiState.update { it.copy(rotatingId = token.id, error = null) }
         viewModelScope.launch {
-            _uiState.update { it.copy(rotatingId = token.id, error = null) }
             repository.rotate(token.id)
                 .onSuccess { result ->
                     _uiState.update {
@@ -194,7 +203,7 @@ class ApiTokensViewModel @Inject constructor(private val repository: ApiTokenRep
                             revealedIsRotation = true
                         )
                     }
-                    load()
+                    fetch()
                 }
                 .onFailure { e ->
                     val error = e.toApiError()
@@ -206,11 +215,10 @@ class ApiTokensViewModel @Inject constructor(private val repository: ApiTokenRep
 
     /**
      * A create or rotation may have gone through although it failed here: warn, and re-read
-     * the list so the token can be revoked. A load already running may predate the change.
+     * the list so the token can be revoked.
      */
     private fun onIssueFailure(error: ApiError, lost: LostAnswer) {
         if (!error.mayHaveBeenApplied()) return
-        loadJob?.cancel()
         _uiState.update { it.copy(lostAnswer = lost) }
         // Not load(), which would drop the error just reported.
         fetch()

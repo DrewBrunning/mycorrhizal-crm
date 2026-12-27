@@ -527,6 +527,7 @@
     <string name="contact_address_sensitivity_hint">Private und geheime Adressen werden von Synchronisierung, Exporten und Freigaben ausgenommen.</string>
     <string name="contact_address_find_coordinates_sensitive">Diese Adresse ist als privat oder geheim markiert und wird daher nie an den Geocoder gesendet. Geben Sie die Koordinaten stattdessen von Hand ein.</string>
     <string name="contact_address_find_coordinates_loading">Koordinaten werden gesucht…</string>
+    <string name="contact_address_find_coordinates_changed">Die Adresse wurde geändert. Suchen Sie die Koordinaten erneut.</string>
     <string name="contact_period_from">Von (Jahr)</string>
     <string name="contact_period_to">Bis (Jahr)</string>
     <string name="contact_create">Kontakt erstellen</string>
@@ -606,7 +607,7 @@
     <string name="settings_two_factor_regenerate_title">Wiederherstellungscodes neu generieren</string>
     <string name="settings_two_factor_regenerate_description">Geben Sie einen aktuellen Code aus Ihrer Authentifizierungs-App ein. Die alten Wiederherstellungscodes funktionieren sofort nicht mehr.</string>
     <string name="settings_two_factor_regenerate_proof_description">Geben Sie einen Wiederherstellungscode oder einen aktuellen Code aus Ihrer Authentifizierungs-App ein oder bestätigen Sie mit einem Passkey. Die alten Wiederherstellungscodes funktionieren sofort nicht mehr.</string>
-    <string name="settings_two_factor_code_prompt_label">Verifizierungscode</string>
+    <string name="settings_two_factor_code_prompt_label">Bestätigungs- oder Wiederherstellungscode</string>
     <string name="settings_two_factor_confirm">Bestätigen</string>
     <string name="settings_two_factor_submitting">Bitte warten…</string>
     <string name="settings_two_factor_recovery_title">Wiederherstellungscodes</string>
@@ -643,7 +644,7 @@
     <string name="settings_passkeys_remove_cd">Passkey %1$s entfernen</string>
     <string name="settings_passkeys_remove_title">Passkey entfernen</string>
     <string name="settings_passkeys_remove_description">Geben Sie einen aktuellen Code aus Ihrer Authentifizierungs-App oder einen Wiederherstellungscode ein, um „%1$s“ zu entfernen.</string>
-    <string name="settings_passkeys_code_label">Verifizierungscode</string>
+    <string name="settings_passkeys_code_label">Bestätigungs- oder Wiederherstellungscode</string>
     <string name="settings_passkeys_remove_confirm">Passkey entfernen</string>
     <string name="settings_passkeys_remove_submitting">Bitte warten…</string>
     <string name="settings_passkeys_use_another">Stattdessen mit einem anderen Passkey bestätigen</string>
@@ -810,7 +811,7 @@
     <string name="biometric_reauth_body">Geben Sie Ihr Passwort ein, um die biometrische Anmeldung auf diesem Gerät einzuschalten.</string>
     <string name="biometric_reauth_body_code">Geben Sie Ihr Passwort und einen Code aus Ihrer Authenticator-App (oder einen Wiederherstellungscode) ein, um die biometrische Anmeldung auf diesem Gerät einzuschalten.</string>
     <string name="biometric_reauth_password">Aktuelles Passwort</string>
-    <string name="biometric_reauth_code">Bestätigungscode</string>
+    <string name="biometric_reauth_code">Authentifizierungs- oder Wiederherstellungscode</string>
     <string name="biometric_reauth_confirm">Einschalten</string>
     <string name="biometric_reauth_error">Die Bestätigung ist fehlgeschlagen. Prüfen Sie Passwort und Code und versuchen Sie es erneut.</string>
     <string name="settings_biometric_signin_enabled">Biometrische Anmeldung ist für dieses Gerät aktiv</string>
@@ -881,6 +882,11 @@
     <string name="settings_webhooks_event_activity_deleted">Aktivität gelöscht</string>
     <string name="settings_webhooks_event_reminder_triggered">Erinnerung ausgelöst</string>
     <string name="settings_webhooks_event_birthday_occurred">Geburtstag</string>
+    <string name="settings_webhooks_event_reach_out_suggested">Kontaktaufnahme vorgeschlagen</string>
+    <string name="settings_webhooks_event_db_integrity_check_failed">Datenbank-Integritätsprüfung fehlgeschlagen</string>
+    <string name="settings_webhooks_event_db_restore_drill_failed">Wiederherstellungstest fehlgeschlagen</string>
+    <string name="settings_webhooks_event_alert_raised">Warnung ausgelöst</string>
+    <string name="settings_webhooks_event_alert_cleared">Warnung aufgehoben</string>
 
     <!-- Settings: CardDAV/CalDAV account-password policy (issue #3895) -->
     <string name="settings_dav_password_description">Erlauben Sie die Anmeldung bei CardDAV- und CalDAV-Clients mit Ihrem Kontopasswort, solange kein zweiter Faktor eingerichtet ist. App-Passwörter sind sicherer und empfohlen.</string>
@@ -4273,8 +4279,8 @@
     <string name="settings_delete_account_title">Konto löschen</string>
     <string name="settings_delete_account_description">Löscht Ihr Konto und alle Ihre Daten dauerhaft – Kontakte, Aktivitäten, Notizen, Erinnerungen, alles. Dies kann nicht widerrufen werden.</string>
     <string name="settings_delete_account_current_password_label">Aktuelles Passwort</string>
-    <string name="settings_delete_account_totp_code_label">Bestätigungscode</string>
-    <string name="settings_delete_account_totp_code_help">6-stelliger Code aus Ihrer Authentifizierungs-App.</string>
+    <string name="settings_delete_account_totp_code_label">Bestätigungs- oder Wiederherstellungscode</string>
+    <string name="settings_delete_account_totp_code_help">6-stelliger Code aus Ihrer Authentifizierungs-App oder ein Wiederherstellungscode.</string>
     <string name="settings_delete_account_totp_code_again">Ihr letzter Code wurde bereits verwendet. Geben Sie einen neuen Code aus Ihrer Authentifizierungs-App ein.</string>
     <string name="settings_delete_account_promotion_notice">Sie sind der einzige Administrator dieser Instanz, und es existieren noch weitere Konten. Wählen Sie, wer neuer Administrator wird, bevor Ihr Konto gelöscht werden kann.</string>
     <string name="settings_delete_account_promote_user_label">Zum Administrator befördern</string>

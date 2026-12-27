@@ -10,6 +10,8 @@ import com.mycorrhizal.crm.domain.repository.LinkFieldTypeRepository
 import com.mycorrhizal.crm.domain.repository.TagRepository
 import com.mycorrhizal.crm.model.network.Address
 import com.mycorrhizal.crm.model.network.AddressComponent
+import com.mycorrhizal.crm.model.network.Anniversary
+import com.mycorrhizal.crm.model.network.AnniversaryDate
 import com.mycorrhizal.crm.model.network.CRMEnvelope
 import com.mycorrhizal.crm.model.network.Card
 import com.mycorrhizal.crm.model.network.CardNote
@@ -3074,5 +3076,212 @@ class ContactFormViewModelTest {
                 any()
             )
         }
+    }
+
+    // --- #4187: a lookup follows its row, not its position ---
+
+    private fun kotlinx.coroutines.test.TestScope.startGatedLookup(
+        vm: ContactFormViewModel,
+        rowKey: String
+    ): kotlinx.coroutines.CompletableDeferred<Result<GeocodeDraftResponse>> {
+        val response = kotlinx.coroutines.CompletableDeferred<Result<GeocodeDraftResponse>>()
+        coEvery { mapRepository.geocodeAddressDraft(5, any()) } coAnswers { response.await() }
+        vm.onFindCoordinates(rowKey)
+        advanceUntilIdle()
+        return response
+    }
+
+    @Test
+    fun `removing an earlier existing address mid-lookup does not move a new row's result`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val vm = editVm(Address(id = "a1"))
+            val rowB = streetAddress(null, "2 B St")
+            val rowC = streetAddress(null, "3 C St")
+            vm.onAddressesChange(listOf(Address(id = "a1"), rowB, rowC))
+            val response = startGatedLookup(vm, "row-1")
+
+            vm.onAddressesChange(listOf(rowB, rowC))
+            // The spinner moves with the row.
+            assertEquals(setOf("row-0"), vm.uiState.value.geocodeInFlight)
+            response.complete(draftResult("geo:7,8"))
+            advanceUntilIdle()
+
+            val state = vm.uiState.value
+            assertEquals("geo:7,8", state.addresses[0].coordinates)
+            assertNull(state.addresses[1].coordinates)
+            assertTrue(state.geocodeInFlight.isEmpty())
+        }
+
+    @Test
+    fun `removing the target new row mid-lookup updates no other address`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val vm = editVm(Address(id = "a1"))
+            val rowB = streetAddress(null, "2 B St")
+            val rowC = streetAddress(null, "3 C St")
+            vm.onAddressesChange(listOf(Address(id = "a1"), rowB, rowC))
+            val response = startGatedLookup(vm, "row-1")
+
+            vm.onAddressesChange(listOf(Address(id = "a1"), rowC))
+            assertTrue(vm.uiState.value.geocodeInFlight.isEmpty())
+            response.complete(draftResult("geo:7,8"))
+            advanceUntilIdle()
+
+            val state = vm.uiState.value
+            assertEquals(listOf(null, null), state.addresses.map { it.coordinates })
+            assertTrue(state.geocodeErrors.isEmpty())
+            assertTrue(state.geocodeAddressChanged.isEmpty())
+        }
+
+    @Test
+    fun `editing a saved row's street mid-lookup drops the result and says the address changed`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val vm = editVm(streetAddress("a1", "1 Main St"))
+            val response = startGatedLookup(vm, "a1")
+
+            vm.onAddressesChange(listOf(streetAddress("a1", "99 Edited Rd")))
+            assertEquals(setOf("a1"), vm.uiState.value.geocodeInFlight)
+            response.complete(draftResult("geo:7,8"))
+            advanceUntilIdle()
+
+            val state = vm.uiState.value
+            assertNull(state.addresses.single().coordinates)
+            assertEquals(setOf("a1"), state.geocodeAddressChanged)
+            assertTrue(state.geocodeInFlight.isEmpty())
+
+            // Asking again clears the notice and applies the new result.
+            coEvery { mapRepository.geocodeAddressDraft(5, any()) } returns draftResult("geo:1,2")
+            vm.onFindCoordinates("a1")
+            assertTrue(vm.uiState.value.geocodeAddressChanged.isEmpty())
+            advanceUntilIdle()
+            assertEquals("geo:1,2", vm.uiState.value.addresses.single().coordinates)
+        }
+
+    @Test
+    fun `editing a new row's street mid-lookup drops the result`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val vm = editVm(Address(id = "a1"))
+            vm.onAddressesChange(listOf(Address(id = "a1"), streetAddress(null, "2 B St")))
+            val response = startGatedLookup(vm, "row-1")
+
+            vm.onAddressesChange(listOf(Address(id = "a1"), streetAddress(null, "2 B Street")))
+            response.complete(draftResult("geo:7,8"))
+            advanceUntilIdle()
+
+            val state = vm.uiState.value
+            assertEquals(listOf(null, null), state.addresses.map { it.coordinates })
+            assertTrue(state.geocodeInFlight.isEmpty())
+            assertTrue(state.geocodeAddressChanged.isEmpty())
+        }
+
+    @Test
+    fun `a failed lookup reports the error on the row that asked after an earlier row is removed`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val vm = editVm(Address(id = "a1"))
+            val rowB = streetAddress(null, "2 B St")
+            vm.onAddressesChange(listOf(Address(id = "a1"), rowB))
+            val response = startGatedLookup(vm, "row-1")
+
+            vm.onAddressesChange(listOf(rowB))
+            response.complete(Result.failure(ApiError.Client(422, "no match")))
+            advanceUntilIdle()
+
+            assertEquals(setOf("row-0"), vm.uiState.value.geocodeErrors.keys)
+            assertTrue(vm.uiState.value.geocodeInFlight.isEmpty())
+
+            // The error keeps following the row, and goes when the row does.
+            vm.onAddressesChange(listOf(Address(id = "a1"), rowB))
+            assertEquals(setOf("row-1"), vm.uiState.value.geocodeErrors.keys)
+            vm.onAddressesChange(listOf(Address(id = "a1")))
+            assertTrue(vm.uiState.value.geocodeErrors.isEmpty())
+        }
+
+    // --- #4192: the birth anniversary keeps its identity ---
+
+    private val birthPlace = streetAddress(null, "1 Birth Rd")
+
+    private fun birthAnniversary(date: AnniversaryDate) =
+        Anniversary(id = "birth-1", kind = "birth", date = date, place = birthPlace)
+
+    private fun kotlinx.coroutines.test.TestScope.savedAnniversaries(
+        stored: List<Anniversary>?,
+        edit: (ContactFormViewModel) -> Unit
+    ): List<Anniversary> {
+        val base = recordWithAddresses()
+        val record = base.copy(card = base.card?.copy(anniversaries = stored))
+        val input = io.mockk.slot<ContactRecordInput>()
+        coEvery { contactRepository.getContact(5) } returns Result.success(record)
+        coEvery { contactRepository.updateContact(5, capture(input), any()) } returns
+            Result.success(record)
+        val vm = createViewModel(5)
+        advanceUntilIdle()
+        edit(vm)
+        vm.save()
+        advanceUntilIdle()
+        return input.captured.card?.anniversaries.orEmpty()
+    }
+
+    @Test
+    fun `editing the birthday preserves the birth anniversary id and place`() = runTest(
+        mainDispatcherRule.testDispatcher
+    ) {
+        val wedding = Anniversary(
+            id = "w1",
+            kind = "wedding",
+            date = AnniversaryDate(partial = PartialDate(2020, 6, 1)),
+            place = birthPlace
+        )
+        val saved = savedAnniversaries(
+            listOf(birthAnniversary(AnniversaryDate(partial = PartialDate(1990, 6, 15))), wedding)
+        ) { it.onBirthdayChange("1990-07-04") }
+
+        assertEquals(
+            listOf(
+                wedding,
+                birthAnniversary(AnniversaryDate(partial = PartialDate(1990, 7, 4)))
+            ),
+            saved
+        )
+    }
+
+    @Test
+    fun `a blank birthday round-trips the existing birth anniversary`() = runTest(
+        mainDispatcherRule.testDispatcher
+    ) {
+        val stored = birthAnniversary(AnniversaryDate(partial = PartialDate(1990, 6, 15)))
+        val saved = savedAnniversaries(listOf(stored)) { it.onBirthdayChange("") }
+
+        assertEquals(listOf(stored), saved)
+    }
+
+    @Test
+    fun `an unchanged birthday is sent back exactly as loaded`() = runTest(
+        mainDispatcherRule.testDispatcher
+    ) {
+        val stored = birthAnniversary(
+            AnniversaryDate(
+                partial = PartialDate(1990, 6, 15, calendarScale = "gregorian"),
+                timestamp = "1990-06-15T04:00:00Z"
+            )
+        )
+        val saved = savedAnniversaries(listOf(stored)) { it.onSurnameChange("White") }
+
+        assertEquals(listOf(stored), saved)
+    }
+
+    @Test
+    fun `adding a birthday when none existed sends a new birth anniversary`() = runTest(
+        mainDispatcherRule.testDispatcher
+    ) {
+        val saved = savedAnniversaries(null) { it.onBirthdayChange("--12-25") }
+
+        assertEquals(
+            listOf(
+                Anniversary(
+                    kind = "birth",
+                    date = AnniversaryDate(partial = PartialDate(month = 12, day = 25))
+                )
+            ),
+            saved
+        )
     }
 }

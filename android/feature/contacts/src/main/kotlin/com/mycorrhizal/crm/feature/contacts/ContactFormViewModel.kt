@@ -121,6 +121,8 @@ data class ContactFormState(
     /** The active profile is on-device: the embedded backend has no geocode routes. */
     val localProfile: Boolean = false,
     val geocodeErrors: Map<String, ApiError> = emptyMap(),
+    /** Row keys whose lookup answered after the address was edited, so the result was dropped. */
+    val geocodeAddressChanged: Set<String> = emptySet(),
     /** #3205: ISO codes the address country picker lists first (display only, not form data). */
     val favouriteCountries: List<String> = emptyList(),
     val organizationName: String = "",
@@ -196,6 +198,7 @@ data class ContactFormState(
         conflict = false,
         geocodeInFlight = emptySet(),
         geocodeErrors = emptyMap(),
+        geocodeAddressChanged = emptySet(),
         favouriteCountries = emptyList(),
         allCircles = emptyList(),
         allTags = emptyList(),
@@ -447,9 +450,10 @@ data class ContactFormState(
 
     /**
      * Rebuild the full anniversaries array from the birth scalar field plus
-     * the (issue #832) general list editor's non-birth entries. A blank
-     * [birthday] preserves whatever `birth` entry [base] already had (so a
-     * year-only partial isn't silently deleted); a filled one replaces it.
+     * the (issue #832) general list editor's non-birth entries. A blank or
+     * unchanged [birthday] sends the `birth` entry [base] already had as it is
+     * (so a year-only partial or a timestamp isn't lost); an edited one changes
+     * only that entry's date, keeping its id and place.
      * [editedOthers] is the general editor's current state — already the
      * real loaded objects (`id`/`place` ride along via `.copy()`, same as
      * every other MultiValueEditor-backed list) — so an anniversary the user
@@ -462,13 +466,12 @@ data class ContactFormState(
         editedOthers: List<Anniversary>
     ): List<Anniversary>? {
         val trimmedOthers = editedOthers.filter { it.date.hasEditableDate() }
-        val birth = if (birthday.isBlank()) {
-            base.orEmpty().firstOrNull { it.kind == "birth" }
+        val stored = base.orEmpty().firstOrNull { it.kind == "birth" }
+        val birth = if (birthday.isBlank() || birthday == stored?.date?.partial?.formatForEdit()) {
+            stored
         } else {
-            Anniversary(
-                kind = "birth",
-                date = AnniversaryDate(partial = parsePartialDateForEdit(birthday))
-            )
+            (stored ?: Anniversary(kind = "birth"))
+                .copy(date = AnniversaryDate(partial = parsePartialDateForEdit(birthday)))
         }
         return (trimmedOthers + listOfNotNull(birth)).ifEmpty { null }
     }
@@ -579,6 +582,9 @@ class ContactFormViewModel @Inject constructor(
     /** The record this form was loaded from; used to preserve unmodeled data on save. */
     private var baseRecord: ContactRecordResponse? = null
 
+    /** Running and failed geocode lookups; the per-row key sets in the state derive from these. */
+    private var lookups = emptyList<GeocodeLookup>()
+
     init {
         if (contactId != null) {
             loadExisting()
@@ -675,6 +681,7 @@ class ContactFormViewModel @Inject constructor(
                         val loaded = state.toFormState(record).copy(isLoading = false)
                         loaded.copy(baseline = loaded.snapshotForBaseline())
                     }
+                    refreshLookups()
                     loadMemberships(record)
                 },
                 onError = { error ->
@@ -732,7 +739,10 @@ class ContactFormViewModel @Inject constructor(
     // `blank()`, the single place a new entry's default type (phone `cell`) lives.
     fun onEmailsChange(value: List<Email>) = _uiState.update { it.copy(emails = value) }
     fun onPhonesChange(value: List<Phone>) = _uiState.update { it.copy(phones = value) }
-    fun onAddressesChange(value: List<Address>) = _uiState.update { it.copy(addresses = value) }
+    fun onAddressesChange(value: List<Address>) {
+        _uiState.update { it.copy(addresses = value) }
+        refreshLookups()
+    }
 
     /**
      * ADR 0031: one explicit geocode lookup for one address row, keyed by
@@ -743,6 +753,9 @@ class ContactFormViewModel @Inject constructor(
      * contact to exist (the route is under /contacts/{id}). A private/secret
      * address is refused here without a request, matching the backend's 400, and
      * nothing is sent from a local (embedded) profile, which has no geocode route.
+     *
+     * The key is positional for a row without an id, so the lookup remembers the
+     * row's id and the text it sent instead, and the answer follows the row.
      */
     fun onFindCoordinates(rowKey: String) {
         val id = contactId ?: return
@@ -755,40 +768,65 @@ class ContactFormViewModel @Inject constructor(
             ) == rowKey
         }?.value ?: return
         if (!address.isGeocodable) return
-        _uiState.update {
-            it.copy(
-                geocodeInFlight = it.geocodeInFlight + rowKey,
-                geocodeErrors = it.geocodeErrors - rowKey
+        val lookup = GeocodeLookup(address.id, address.toGeocodeDraft())
+        // A new tap replaces the row's previous error or notice.
+        lookups = lookups.filterNot {
+            it.status != GeocodeStatus.Running && it.isFor(address)
+        } + lookup
+        refreshLookups()
+        viewModelScope.launch {
+            mapRepository.geocodeAddressDraft(id, lookup.sent).foldApiError(
+                onSuccess = { result -> onGeocoded(lookup, result.coordinates) },
+                onError = { error -> onGeocodeFailed(lookup, error) }
             )
         }
-        viewModelScope.launch {
-            mapRepository.geocodeAddressDraft(id, address.toGeocodeDraft()).foldApiError(
-                onSuccess = { result ->
-                    _uiState.update { s ->
-                        s.copy(
-                            addresses = s.addresses.mapIndexed { i, a ->
-                                if (addressRowKey(
-                                        a,
-                                        i
-                                    ) == rowKey
-                                ) {
-                                    a.copy(coordinates = result.coordinates)
-                                } else {
-                                    a
-                                }
-                            },
-                            geocodeInFlight = s.geocodeInFlight - rowKey
-                        )
+    }
+
+    /** Coordinates belong to the text that was sent: an edited saved row gets a notice instead. */
+    private fun onGeocoded(lookup: GeocodeLookup, coordinates: String?) {
+        lookups = lookups - lookup
+        val addresses = _uiState.value.addresses
+        if (addresses.any(lookup::answers)) {
+            _uiState.update { s ->
+                s.copy(
+                    addresses = s.addresses.map {
+                        if (lookup.answers(it)) it.copy(coordinates = coordinates) else it
                     }
-                },
-                onError = { error ->
-                    _uiState.update {
-                        it.copy(
-                            geocodeInFlight = it.geocodeInFlight - rowKey,
-                            geocodeErrors = it.geocodeErrors + (rowKey to error)
-                        )
-                    }
-                }
+                )
+            }
+        } else if (lookup.id != null) {
+            lookups = lookups + lookup.copy(status = GeocodeStatus.AddressChanged)
+        }
+        refreshLookups()
+    }
+
+    private fun onGeocodeFailed(lookup: GeocodeLookup, error: ApiError) {
+        lookups = lookups - lookup
+        if (_uiState.value.addresses.any(lookup::answers)) {
+            lookups = lookups + lookup.copy(status = GeocodeStatus.Failed(error))
+        }
+        refreshLookups()
+    }
+
+    /** Recompute the per-row geocode state; call after [lookups] or the addresses change. */
+    private fun refreshLookups() {
+        val addresses = _uiState.value.addresses
+        // A finished lookup whose row is gone is forgotten; a running one is kept until it answers.
+        lookups = lookups.filter {
+            it.status == GeocodeStatus.Running || addresses.any(it::isFor)
+        }
+        val rows = addresses.flatMapIndexed { i, a ->
+            lookups.filter { it.isFor(a) }.map { addressRowKey(a, i) to it.status }
+        }
+        _uiState.update { state ->
+            state.copy(
+                geocodeInFlight = rows.filter { it.second == GeocodeStatus.Running }
+                    .map { it.first }.toSet(),
+                geocodeErrors = rows.mapNotNull { (key, status) ->
+                    (status as? GeocodeStatus.Failed)?.let { key to it.error }
+                }.toMap(),
+                geocodeAddressChanged = rows.filter { it.second == GeocodeStatus.AddressChanged }
+                    .map { it.first }.toSet()
             )
         }
     }
@@ -1097,6 +1135,25 @@ class ContactFormViewModel @Inject constructor(
  * vCard PROP-ID a period references), mirroring the web's `newCardEntryID`.
  */
 private fun newEntryId(): String = UUID.randomUUID().toString()
+
+private sealed interface GeocodeStatus {
+    data object Running : GeocodeStatus
+    data object AddressChanged : GeocodeStatus
+    data class Failed(val error: ApiError) : GeocodeStatus
+}
+
+/** One geocode lookup, identified by the row's [id] (null for a new row) and the text [sent]. */
+private data class GeocodeLookup(
+    val id: String?,
+    val sent: GeocodeDraftRequest,
+    val status: GeocodeStatus = GeocodeStatus.Running
+) {
+    /** Whether [address] is the row that asked. A saved row stays itself when edited. */
+    fun isFor(address: Address): Boolean = if (id != null) address.id == id else answers(address)
+
+    /** Whether the answer still applies to [address]. */
+    fun answers(address: Address): Boolean = address.id == id && address.toGeocodeDraft() == sent
+}
 
 /** The postal fields the draft geocode route reads, from the row's current text. */
 private fun Address.toGeocodeDraft(): GeocodeDraftRequest {

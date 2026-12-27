@@ -903,6 +903,22 @@ export function organizationEntry(
   return organizations?.[0];
 }
 
+// withDepartmentUnits edits only the first organization unit's name: a
+// non-empty department replaces its name while preserving its properties and
+// every later unit; a blank department removes only that first unit. Returns
+// undefined when no units remain.
+export function withDepartmentUnits(
+  units: CardOrgUnit[] | undefined,
+  department: string,
+): CardOrgUnit[] | undefined {
+  const list = units ?? [];
+  if (!department) {
+    const rest = list.slice(1);
+    return rest.length > 0 ? rest : undefined;
+  }
+  return [{ ...(list[0] ?? {}), name: department }, ...list.slice(1)];
+}
+
 // withOrganizationEntry is the edit-path counterpart of withOrganization: it
 // updates the first organization's name/department while PRESERVING that
 // entry's element ID (and any unmodeled fields), so a period attached to it
@@ -919,12 +935,11 @@ export function withOrganizationEntry(
   const rest = list.slice(1);
   if (!organization) return rest;
   const first = list[0] ?? {};
-  const unit = first.units?.[0];
   return [
     {
       ...first,
       name: organization,
-      units: department ? [{ ...unit, name: department }] : undefined,
+      units: withDepartmentUnits(first.units, department),
     },
     ...rest,
   ];
@@ -1418,18 +1433,31 @@ export async function getLegacyCircles(): Promise<string[]> {
 
 // Temporary: filters contacts by a legacy flat-circle string. Used by the
 // T2 triage page's member-add step. Remove after migration.
+//
+// Issue #4118: the server caps a page at 100 rows, so a single limit=500
+// request silently dropped every contact past the first 100. Follow
+// next_cursor until the list is exhausted (or fail the whole call if any page
+// fails, so callers never act on a partial member list).
 export async function getContactsByLegacyCircle(
   circle: string,
 ): Promise<{ contacts: Contact[]; total?: number }> {
-  const queryParams = new URLSearchParams({
-    limit: '500',
-    circle_legacy: circle,
-  });
-  const response = await apiFetch(`${API_BASE_URL}/contacts?${queryParams.toString()}`, {
-    headers: getAuthHeaders(),
-  });
-  if (!response.ok) throw await parseErrorResponse(response);
-  return response.json();
+  const contacts: Contact[] = [];
+  let cursor = '';
+  do {
+    const queryParams = new URLSearchParams({
+      limit: '100',
+      circle_legacy: circle,
+    });
+    if (cursor) queryParams.append('cursor', cursor);
+    const response = await apiFetch(`${API_BASE_URL}/contacts?${queryParams.toString()}`, {
+      headers: getAuthHeaders(),
+    });
+    if (!response.ok) throw await parseErrorResponse(response);
+    const data: { contacts?: Contact[]; next_cursor?: string } = await response.json();
+    if (Array.isArray(data.contacts)) contacts.push(...data.contacts);
+    cursor = data.next_cursor || '';
+  } while (cursor);
+  return { contacts, total: contacts.length };
 }
 
 // Get random contacts (returns 5 contacts). NOTE: unlike every other
