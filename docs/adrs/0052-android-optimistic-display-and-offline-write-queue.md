@@ -145,6 +145,13 @@ rest.
 | Any other 4xx without the API's error envelope | Stays pending and counts as sent; retry later. A proxy may have answered, not the server. |
 | Any other 4xx with the envelope, including a 404 contact and `422 IDEMPOTENCY_KEY_REUSED` | Failed. Except for the reused key, the refusal does not count as sent. |
 
+**Repeated server errors.** After 20 attempts answered with a 5xx (the interaction outbox's limit,
+`OUTBOX_MAX_ATTEMPTS`), the item stays Pending and queued but says that the server keeps failing, and
+offers Try again and Discard. Unlike the interaction outbox it is not parked: background retries
+continue at the longest backoff until it is sent or becomes Needs review. Without this, a server that
+never purges its keys would leave the item on "Waiting to send" forever with no sign of a problem.
+`attempts` counts only 5xx answers, so time spent offline never triggers the message.
+
 A 404 for the contact does **not** silently unlink a note or activity the user wrote for that
 person, unlike a detected call.
 
@@ -380,7 +387,8 @@ OkHttp's own retry ending in a connection error, leaving it set; a clean failure
 earlier doubtful attempt; process death mid-call leaving it set; a never-sent row sent after the
 window; both sides of the retention window with an injected clock; a matching server entry not
 removing a Needs review row; a 2xx without the entity, a redirect and a 4xx without the envelope not
-removing or failing the row; Try again; the form's three results around the 5-second limit; a row
+removing or failing the row; the 20th 5xx answer showing the message while
+retries continue, and offline time not counting towards it; Try again; the form's three results around the 5-second limit; a row
 left in `sending`; queueing after an offline restart, and a retention lowered after the first send;
 an item written for another server address not being sent until confirmed; a crash between mirroring
 and deleting; the queue database surviving a session expiry, a cache rebuild and a failed open;
