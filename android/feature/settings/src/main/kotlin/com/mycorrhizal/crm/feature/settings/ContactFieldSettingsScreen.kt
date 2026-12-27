@@ -37,6 +37,7 @@ import com.mycorrhizal.crm.model.network.CONTACT_FIELD_GROUP
 import com.mycorrhizal.crm.model.network.CONTACT_FIELD_GROUP_ORDER
 import com.mycorrhizal.crm.model.network.ContactFieldKey
 import com.mycorrhizal.crm.ui.R
+import com.mycorrhizal.crm.ui.components.ErrorState
 import com.mycorrhizal.crm.ui.components.FocusRingPlacement
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
 import com.mycorrhizal.crm.ui.components.contactFieldDescription
@@ -85,6 +86,7 @@ fun ContactFieldSettingsScreen(
             state = state,
             onToggle = viewModel::onToggle,
             onToggleHideEmpty = viewModel::onToggleHideEmpty,
+            onRetry = viewModel::load,
             modifier = Modifier.padding(padding)
         )
     }
@@ -96,8 +98,15 @@ fun ContactFieldSettingsContent(
     state: ContactFieldSettingsUiState,
     modifier: Modifier = Modifier,
     onToggle: (ContactFieldKey) -> Unit = {},
-    onToggleHideEmpty: () -> Unit = {}
+    onToggleHideEmpty: () -> Unit = {},
+    onRetry: () -> Unit = {}
 ) {
+    // Issue #4181: no switches until the stored settings are known.
+    if (!state.isLoading && !state.loaded) {
+        state.loadError?.let { ErrorState(it, onRetry, modifier.fillMaxSize()) }
+        return
+    }
+
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -118,14 +127,6 @@ fun ContactFieldSettingsContent(
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
 
-        state.loadError?.let {
-            Text(
-                it.localizedMessage(),
-                color = MaterialTheme.colorScheme.error,
-                style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive }
-            )
-        }
         state.saveError?.let {
             Text(
                 it.localizedMessage(),

@@ -474,7 +474,7 @@ class ApiClient(
         val request = Request.Builder()
             .url("$PLACEHOLDER_ORIGIN$LOGIN_2FA_PATH".toHttpUrl())
             .addHeader("Cookie", "$TWO_FACTOR_COOKIE=$pending2faCookie")
-            .post(TwoFactorCodeInput(code).toJsonBody())
+            .post(OneShotBody(TwoFactorCodeInput(code).toJsonBody()))
             .build()
         return execute(request) { response, body ->
             val loginResponse = moshi.adapter(LoginResponse::class.java).fromJson(body)
@@ -521,7 +521,7 @@ class ApiClient(
         val request = Request.Builder()
             .url("$PLACEHOLDER_ORIGIN$WEBAUTHN_PATH/login/finish".toHttpUrl())
             .addHeader("Cookie", "$TWO_FACTOR_COOKIE=$pending2faCookie")
-            .post(credentialJson.toRequestBody(jsonMediaType))
+            .post(OneShotBody(credentialJson.toRequestBody(jsonMediaType)))
             .build()
         return execute(request) { response, body ->
             val loginResponse = runCatching {
@@ -568,7 +568,7 @@ class ApiClient(
         val body = """{"ceremony_token":$tokenJson,"assertion":$credentialJson}"""
         val request = Request.Builder()
             .url("$PLACEHOLDER_ORIGIN$WEBAUTHN_PATH/login/passwordless/finish".toHttpUrl())
-            .post(body.toRequestBody(jsonMediaType))
+            .post(OneShotBody(body.toRequestBody(jsonMediaType)))
             .build()
         return execute(request) { response, responseBody ->
             val loginResponse = runCatching {
@@ -613,7 +613,8 @@ class ApiClient(
             ?: return Result.failure(ApiError.Parse(ASSERTION_NOT_OBJECT))
         return executeRawPost(
             "$WEBAUTHN_PATH/register/begin",
-            json
+            json,
+            oneShot = true
         ) { _, body -> body.ifBlank { null } }
     }
 
@@ -744,7 +745,7 @@ class ApiClient(
             .build()
         val request = Request.Builder()
             .url(url)
-            .delete(jsonBody.toRequestBody(jsonMediaType))
+            .delete(OneShotBody(jsonBody.toRequestBody(jsonMediaType)))
             .build()
         return execute(request) { response, body ->
             val parsed = moshi.adapter(MessageResponse::class.java).fromJson(body)
@@ -793,7 +794,7 @@ class ApiClient(
         }
         val json = enrollmentProofBody(null, code, assertionJson)
             ?: return Result.failure(ApiError.Parse(ASSERTION_NOT_OBJECT))
-        return executeRawPost("$TWO_FACTOR_PATH/setup", json, mapper = parse)
+        return executeRawPost("$TWO_FACTOR_PATH/setup", json, oneShot = true, mapper = parse)
     }
 
     /** POST /api/v1/users/2fa/confirm — enables 2FA and mints the one-time recovery codes; re-issues the session cookie. */
@@ -817,7 +818,11 @@ class ApiClient(
 
     /** POST /api/v1/users/2fa/disable — disables 2FA with a live code; re-issues the session cookie. */
     suspend fun disableTwoFactor(code: String): Result<ReissuedTokenResult<MessageResponse>> =
-        executePost("$TWO_FACTOR_PATH/disable", TwoFactorCodeInput(code)) { response, body ->
+        executePost(
+            "$TWO_FACTOR_PATH/disable",
+            TwoFactorCodeInput(code),
+            oneShot = true
+        ) { response, body ->
             val parsed = moshi.adapter(MessageResponse::class.java).fromJson(body)
             if (parsed == null) {
                 null
@@ -1564,7 +1569,8 @@ class ApiClient(
     suspend fun exchangeOidcNativeCode(code: String, codeVerifier: String): Result<String> =
         executePost(
             OIDC_NATIVE_EXCHANGE_PATH,
-            OidcNativeExchangeRequest(code = code, codeVerifier = codeVerifier)
+            OidcNativeExchangeRequest(code = code, codeVerifier = codeVerifier),
+            oneShot = true
         ) { _, body ->
             moshi.adapter(OidcNativeExchangeResponse::class.java)
                 .fromJson(body)?.token?.takeIf { it.isNotBlank() }

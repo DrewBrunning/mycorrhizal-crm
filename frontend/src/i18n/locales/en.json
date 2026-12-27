@@ -1095,7 +1095,8 @@
     "cancel": "Cancel",
     "save": "Save",
     "required": "Note content is required",
-    "saveError": "Failed to save note"
+    "saveError": "Failed to save note",
+    "photosSaveFailed": "The note was saved, but some photos could not be uploaded. Try saving again."
   },
   "shareTarget": {
     "missing": "This shared text is no longer available. Share it again to start a new note.",
@@ -1126,7 +1127,8 @@
     "existingLoadFailed": "Failed to load activities",
     "existingSaveFailed": "Failed to add to the selected activities",
     "existingPartialFailure": "Could not be updated: {{names}}",
-    "preselectedLoadFailed": "Couldn't load the selected contact."
+    "preselectedLoadFailed": "Couldn't load the selected contact.",
+    "photosSaveFailed": "The activity was saved, but some photos could not be uploaded. Try saving again."
   },
   "activities": {
     "title": "Activities",
@@ -1299,7 +1301,19 @@
     "noLegacyCircles": "No legacy circles found. You may not need this migration.",
     "refresh": "Refresh",
     "countsPartial_one": "Couldn't load the contact count for {{count}} circle; it shows 0 until you retry.",
-    "countsPartial_other": "Couldn't load the contact count for {{count}} circles; they show 0 until you retry."
+    "countsPartial_other": "Couldn't load the contact count for {{count}} circles; they show 0 until you retry.",
+    "done": "Done",
+    "circleSummary_one": "Added {{count}} member to Circle \"{{name}}\"",
+    "circleSummary_other": "Added {{count}} members to Circle \"{{name}}\"",
+    "tagSummary_one": "Tagged {{count}} contact with \"{{name}}\"",
+    "tagSummary_other": "Tagged {{count}} contacts with \"{{name}}\"",
+    "alreadyInCircle_one": "{{count}} already in the circle",
+    "alreadyInCircle_other": "{{count}} already in the circle",
+    "alreadyTagged_one": "{{count}} already tagged",
+    "alreadyTagged_other": "{{count}} already tagged",
+    "failedContacts_one": "{{count}} failed",
+    "failedContacts_other": "{{count}} failed",
+    "memberSummaryWithDetails": "{{summary}} ({{details}})"
   },
   "reminders": {
     "groupOverdue": "Overdue",
@@ -1892,7 +1906,7 @@
     "secondFactorProof": {
       "title": "Verify it's you",
       "description": "You already have a second sign-in step, so adding another needs proof first. Enter a recovery code, or a current code from your authenticator app, or verify with a passkey you already have.",
-      "codeLabel": "Verification code",
+      "codeLabel": "Verification or recovery code",
       "confirm": "Verify and continue",
       "submitting": "Please wait...",
       "usePasskey": "Verify with a passkey instead",
@@ -1905,8 +1919,8 @@
       "dialogTitle": "Delete your account?",
       "dialogWarning": "This permanently deletes your account and all your data. There is no undo.",
       "currentPasswordLabel": "Current password",
-      "totpCodeLabel": "Verification code",
-      "totpCodeHelp": "6-digit code from your authenticator app.",
+      "totpCodeLabel": "Verification or recovery code",
+      "totpCodeHelp": "6-digit code from your authenticator app, or a recovery code.",
       "totpCodeAgain": "Your last code has been used. Enter a new one from your authenticator app.",
       "promotionNotice": "You are the only admin on this instance, and other accounts still exist. Choose who becomes the new admin before your account can be deleted.",
       "promoteUserLabel": "Promote to admin",
@@ -5246,7 +5260,7 @@
     "warning": "Only approve a device you are holding and that you just started signing in on. Approving gives it access to your account until you revoke it under Settings > Account > API tokens.",
     "currentPassword": "Current password",
     "passwordHelp": "Required to approve. Accounts that sign in only through single sign-on can leave it empty.",
-    "authenticatorCode": "Authenticator code",
+    "authenticatorCode": "Authenticator or recovery code",
     "approve": "Approve",
     "deny": "Deny",
     "approved": "{{name}} is signed in. You can return to the device.",

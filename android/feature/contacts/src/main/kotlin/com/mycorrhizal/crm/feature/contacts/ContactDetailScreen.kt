@@ -176,6 +176,7 @@ import com.mycorrhizal.crm.model.network.wireToEditorValue
 import com.mycorrhizal.crm.model.util.DateFieldMode
 import com.mycorrhizal.crm.model.util.DateFormat
 import com.mycorrhizal.crm.model.util.DateFormat.display
+import com.mycorrhizal.crm.network.ApiError
 import com.mycorrhizal.crm.ui.LocalDrawerOpen
 import com.mycorrhizal.crm.ui.LocalServerCapabilities
 import com.mycorrhizal.crm.ui.LocalServerUrl
@@ -1010,6 +1011,9 @@ fun ContactDetailScreen(
                             fieldValuesByDefinitionId = state.fieldValuesByDefinitionId,
                             savingFieldDefinitionId = state.savingFieldDefinitionId,
                             onSaveFieldValue = viewModel::saveFieldValue,
+                            fieldValuesLoaded = state.fieldValuesLoaded,
+                            fieldValuesError = state.fieldValuesError,
+                            onRetryFieldValues = viewModel::loadFieldValues,
                             allCircles = state.allCircles,
                             contactCircles = state.contactCircles,
                             allTags = state.allTags,
@@ -1116,7 +1120,9 @@ fun ContactDetailScreen(
                 viewModel.onFieldVisibilityErrorShown()
             },
             onSave = viewModel::saveFieldVisibility,
-            onReset = viewModel::resetFieldVisibility
+            onReset = viewModel::resetFieldVisibility,
+            loadError = state.fieldVisibilityLoadError?.localizedMessage(),
+            onRetry = viewModel::loadFieldVisibility
         )
     }
     if (showDeleteConfirm && contact != null) {
@@ -1539,6 +1545,10 @@ fun ContactDetailContent(
     /** The one field definition currently being saved, or null — see ContactDetailViewModel. */
     savingFieldDefinitionId: String? = null,
     onSaveFieldValue: (String, Any?) -> Unit = { _, _ -> },
+    /** Issue #4207: false shows the field names without edit controls. */
+    fieldValuesLoaded: Boolean = true,
+    fieldValuesError: ApiError? = null,
+    onRetryFieldValues: () -> Unit = {},
     // M24: inline circle/tag editors. `all*` back the add menus, `contact*` are the currently
     // applied memberships derived from the join rows.
     allCircles: List<Circle> = emptyList(),
@@ -2088,7 +2098,10 @@ fun ContactDetailContent(
                     definitions = fieldDefinitions,
                     values = fieldValuesByDefinitionId,
                     savingDefinitionId = savingFieldDefinitionId,
-                    onSaveValue = onSaveFieldValue
+                    onSaveValue = onSaveFieldValue,
+                    valuesLoaded = fieldValuesLoaded,
+                    valuesError = fieldValuesError,
+                    onRetryValues = onRetryFieldValues
                 )
             }
         }

@@ -91,4 +91,39 @@ class OneTimeSecretApiClientTest {
     @Test
     fun `finishing a passkey registration is sent once`() =
         assertSentOnce { client.webauthnRegisterFinish("""{"id":"x"}""") }
+
+    @Test
+    fun `disabling two-factor is sent once`() = assertSentOnce { client.disableTwoFactor("123456") }
+
+    @Test
+    fun `removing a passkey with a code is sent once`() =
+        assertSentOnce { client.deleteWebAuthnCredential("1", "123456") }
+
+    @Test
+    fun `removing a passkey with an assertion is sent once`() =
+        assertSentOnce { client.deleteWebAuthnCredentialWithAssertion("1", """{"id":"x"}""") }
+
+    @Test
+    fun `exchanging an OIDC native code is sent once`() =
+        assertSentOnce { client.exchangeOidcNativeCode("code", "verifier") }
+
+    @Test
+    fun `completing a two-factor login is sent once`() =
+        assertSentOnce { client.complete2faLogin("123456", "pending") }
+
+    @Test
+    fun `setting up two-factor with a proof is sent once`() =
+        assertSentOnce { client.setupTwoFactor(code = "123456") }
+
+    @Test
+    fun `beginning a passkey registration with a proof is sent once`() =
+        assertSentOnce { client.webauthnRegisterBegin(code = "123456") }
+
+    @Test
+    fun `finishing a passkey login is sent once`() =
+        assertSentOnce { client.webauthnLoginFinish("""{"id":"x"}""", "pending") }
+
+    @Test
+    fun `finishing a passwordless passkey login is sent once`() =
+        assertSentOnce { client.webauthnPasswordlessLoginFinish("ceremony", """{"id":"x"}""") }
 }

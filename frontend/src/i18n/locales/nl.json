@@ -1095,7 +1095,8 @@
     "cancel": "Annuleren",
     "save": "Opslaan",
     "required": "Inhoud is verplicht",
-    "saveError": "De notitie kon niet worden opgeslagen"
+    "saveError": "De notitie kon niet worden opgeslagen",
+    "photosSaveFailed": "De notitie is opgeslagen, maar sommige foto's konden niet worden geüpload. Probeer het opnieuw."
   },
   "shareTarget": {
     "missing": "Deze gedeelde tekst is niet meer beschikbaar. Deel de tekst opnieuw om een nieuwe notitie te beginnen.",
@@ -1126,7 +1127,8 @@
     "existingLoadFailed": "De activiteiten konden niet worden geladen",
     "existingSaveFailed": "Toevoegen aan de geselecteerde activiteiten is mislukt",
     "existingPartialFailure": "Kon niet worden bijgewerkt: {{names}}",
-    "preselectedLoadFailed": "Het geselecteerde contact kon niet worden geladen."
+    "preselectedLoadFailed": "Het geselecteerde contact kon niet worden geladen.",
+    "photosSaveFailed": "De activiteit is opgeslagen, maar sommige foto's konden niet worden geüpload. Probeer het opnieuw."
   },
   "activities": {
     "title": "Activiteiten",
@@ -1299,7 +1301,19 @@
     "noLegacyCircles": "Geen oude kringen gevonden. Je hebt deze migratie waarschijnlijk niet nodig.",
     "refresh": "Vernieuwen",
     "countsPartial_one": "Het aantal contacten voor {{count}} kring kon niet worden geladen; het toont 0 totdat je het opnieuw probeert.",
-    "countsPartial_other": "Het aantal contacten voor {{count}} kringen kon niet worden geladen; ze tonen 0 totdat je het opnieuw probeert."
+    "countsPartial_other": "Het aantal contacten voor {{count}} kringen kon niet worden geladen; ze tonen 0 totdat je het opnieuw probeert.",
+    "done": "Klaar",
+    "circleSummary_one": "{{count}} lid toegevoegd aan kring \"{{name}}\"",
+    "circleSummary_other": "{{count}} leden toegevoegd aan kring \"{{name}}\"",
+    "tagSummary_one": "{{count}} contact getagd met \"{{name}}\"",
+    "tagSummary_other": "{{count}} contacten getagd met \"{{name}}\"",
+    "alreadyInCircle_one": "{{count}} al in de kring",
+    "alreadyInCircle_other": "{{count}} al in de kring",
+    "alreadyTagged_one": "{{count}} al getagd",
+    "alreadyTagged_other": "{{count}} al getagd",
+    "failedContacts_one": "{{count}} mislukt",
+    "failedContacts_other": "{{count}} mislukt",
+    "memberSummaryWithDetails": "{{summary}} ({{details}})"
   },
   "reminders": {
     "groupOverdue": "Achterstallig",
@@ -1892,7 +1906,7 @@
     "secondFactorProof": {
       "title": "Verifieer dat jij het bent",
       "description": "Je hebt al een tweede inlogstap, dus voor het toevoegen van nog een is eerst een bewijs nodig. Voer een herstelcode of een actuele code van je authenticator-app in, of verifieer met een passkey die je al hebt.",
-      "codeLabel": "Verificatiecode",
+      "codeLabel": "Verificatie- of herstelcode",
       "confirm": "Verifiëren en doorgaan",
       "submitting": "Even geduld...",
       "usePasskey": "Liever verifiëren met een passkey",
@@ -1905,8 +1919,8 @@
       "dialogTitle": "Je account verwijderen?",
       "dialogWarning": "Hiermee verwijder je je account en al je gegevens permanent. Dit kan niet ongedaan worden gemaakt.",
       "currentPasswordLabel": "Huidig wachtwoord",
-      "totpCodeLabel": "Verificatiecode",
-      "totpCodeHelp": "Zescijferige code uit je authenticator-app.",
+      "totpCodeLabel": "Verificatie- of herstelcode",
+      "totpCodeHelp": "Zescijferige code uit je authenticator-app of een herstelcode.",
       "totpCodeAgain": "Je laatste code is al gebruikt. Voer een nieuwe in vanuit je authenticator-app.",
       "promotionNotice": "Je bent de enige beheerder van deze instantie en er bestaan nog andere accounts. Kies wie de nieuwe beheerder wordt voordat je account kan worden verwijderd.",
       "promoteUserLabel": "Benoemen tot beheerder",
@@ -5246,7 +5260,7 @@
     "warning": "Keur alleen een apparaat goed dat je zelf vasthoudt en waarop je net bent begonnen met inloggen. Door goed te keuren krijgt het apparaat toegang tot je account totdat je die intrekt onder Instellingen > Account > API-tokens.",
     "currentPassword": "Huidig wachtwoord",
     "passwordHelp": "Vereist om goed te keuren. Accounts die alleen via single sign-on inloggen, kunnen dit leeg laten.",
-    "authenticatorCode": "Authenticatiecode",
+    "authenticatorCode": "Authenticatie- of herstelcode",
     "approve": "Goedkeuren",
     "deny": "Weigeren",
     "approved": "{{name}} is ingelogd. Je kunt terugkeren naar het apparaat.",

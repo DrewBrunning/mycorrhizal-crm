@@ -1,9 +1,15 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { useState } from 'react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { silenceAppConsoleErrors } from '../testSupport/consoleErrors';
 import '../i18n/config';
-import { addContactToActivities, getActivities, uploadActivityImage } from '../api/activities';
+import {
+  type ActivityImage,
+  addContactToActivities,
+  getActivities,
+  uploadActivityImage,
+} from '../api/activities';
 import {
   type Contact,
   type ContactRecordResponse,
@@ -66,11 +72,8 @@ function contactRecord(overrides: Partial<ContactRecordResponse> = {}): ContactR
   };
 }
 
-beforeEach(() => {
-  vi.mocked(getActivities).mockReset();
-  vi.mocked(addContactToActivities).mockReset();
-  vi.mocked(uploadActivityImage).mockReset();
-  vi.mocked(uploadActivityImage).mockResolvedValue({
+function activityImage(overrides: Partial<ActivityImage> = {}): ActivityImage {
+  return {
     id: 9,
     uuid: 'i',
     activity_id: 42,
@@ -84,7 +87,15 @@ beforeEach(() => {
     created_at: '2026-01-01T00:00:00Z',
     file_url: '/f',
     thumbnail_url: '/t',
-  });
+    ...overrides,
+  };
+}
+
+beforeEach(() => {
+  vi.mocked(getActivities).mockReset();
+  vi.mocked(addContactToActivities).mockReset();
+  vi.mocked(uploadActivityImage).mockReset();
+  vi.mocked(uploadActivityImage).mockResolvedValue(activityImage());
   vi.mocked(getActivities).mockResolvedValue({
     activities: [
       { ID: 11, title: 'Group dinner', date: '2026-08-01T00:00:00Z' },
@@ -1115,5 +1126,148 @@ describe('activity images', () => {
     fireEvent.click(screen.getByRole('button', { name: /^save$/i }));
 
     await waitFor(() => expect(uploadActivityImage).toHaveBeenCalledWith(42, file));
+  });
+
+  function renderControlledDialog(
+    props: Partial<React.ComponentProps<typeof AddActivityDialog>> = {},
+  ) {
+    const onClose = vi.fn();
+    const merged: React.ComponentProps<typeof AddActivityDialog> = {
+      open: true,
+      onClose: vi.fn(),
+      onSave: vi.fn().mockResolvedValue(undefined),
+      ...props,
+    };
+    let changeOpen: (open: boolean) => void = () => {};
+    function Wrapper() {
+      const [open, setOpen] = useState(true);
+      changeOpen = setOpen;
+      return (
+        <DateFormatProvider>
+          <AddActivityDialog
+            {...merged}
+            open={open}
+            onClose={() => {
+              onClose();
+              setOpen(false);
+            }}
+          />
+        </DateFormatProvider>
+      );
+    }
+    render(<Wrapper />);
+    return {
+      onClose,
+      setOpen: (open: boolean) => act(() => changeOpen(open)),
+    };
+  }
+
+  // Issue #4112: a failed image upload must not turn the retry into a second
+  // activity creation, and the upload error must be distinct from create failure.
+  test('retrying a failed image upload does not create a second activity', async () => {
+    const onSave = vi.fn().mockResolvedValue({ ID: 42 });
+    const onClose = vi.fn();
+    vi.mocked(uploadActivityImage).mockRejectedValueOnce(new Error('boom'));
+    renderDialog({ onSave, onClose });
+    await waitFor(() => expect(getContacts).toHaveBeenCalled());
+
+    const file = new File(['x'], 'photo.jpg', { type: 'image/jpeg' });
+    fireEvent.change(screen.getByLabelText('Add photos'), { target: { files: [file] } });
+    fireEvent.change(screen.getByLabelText('Title *'), { target: { value: 'Trip' } });
+    fireEvent.click(screen.getByRole('button', { name: /^save$/i }));
+
+    const uploadMessage = await screen.findByText(
+      'The activity was saved, but some photos could not be uploaded. Try saving again.',
+    );
+    expect(uploadMessage.textContent).not.toBe('Failed to save activity');
+    expect(screen.queryByText('Failed to save activity')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Title *')).toBeDisabled();
+    expect(screen.getByLabelText('Description')).toBeDisabled();
+    expect(screen.getByLabelText('Location')).toBeDisabled();
+    expect(screen.getByLabelText('Date *')).toBeDisabled();
+    expect(screen.getByLabelText('End date (optional)')).toBeDisabled();
+    expect(screen.getByLabelText('Contacts')).toBeDisabled();
+    expect(onSave).toHaveBeenCalledTimes(1);
+    expect(uploadActivityImage).toHaveBeenCalledTimes(1);
+    expect(uploadActivityImage).toHaveBeenCalledWith(42, file);
+
+    fireEvent.click(screen.getByRole('button', { name: /^save$/i }));
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    expect(onSave).toHaveBeenCalledTimes(1);
+    expect(uploadActivityImage).toHaveBeenCalledTimes(2);
+    expect(uploadActivityImage).toHaveBeenNthCalledWith(1, 42, file);
+    expect(uploadActivityImage).toHaveBeenNthCalledWith(2, 42, file);
+  });
+
+  // Issue #4112: a partly failed upload retries only the remaining file.
+  test('two queued photos with the second failing once make three upload calls', async () => {
+    const onSave = vi.fn().mockResolvedValue({ ID: 42 });
+    const onClose = vi.fn();
+    vi.mocked(uploadActivityImage)
+      .mockResolvedValueOnce(activityImage())
+      .mockRejectedValueOnce(new Error('boom'));
+    renderDialog({ onSave, onClose });
+    await waitFor(() => expect(getContacts).toHaveBeenCalled());
+
+    const first = new File(['x'], 'first.jpg', { type: 'image/jpeg' });
+    const second = new File(['x'], 'second.jpg', { type: 'image/jpeg' });
+    fireEvent.change(screen.getByLabelText('Add photos'), { target: { files: [first, second] } });
+    fireEvent.change(screen.getByLabelText('Title *'), { target: { value: 'Trip' } });
+    fireEvent.click(screen.getByRole('button', { name: /^save$/i }));
+
+    await screen.findByText(
+      'The activity was saved, but some photos could not be uploaded. Try saving again.',
+    );
+    expect(uploadActivityImage).toHaveBeenCalledTimes(2);
+    expect(onSave).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole('button', { name: /^save$/i }));
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    expect(uploadActivityImage).toHaveBeenCalledTimes(3);
+    expect(vi.mocked(uploadActivityImage).mock.calls).toEqual([
+      [42, first],
+      [42, second],
+      [42, second],
+    ]);
+    expect(onSave).toHaveBeenCalledTimes(1);
+  });
+
+  // Issue #4112: dismissing after a partial save keeps the created activity
+  // (no retry, no undo), and reopening starts a new empty activity.
+  test('closing after a partial save and reopening starts a new activity', async () => {
+    const onSave = vi.fn().mockResolvedValueOnce({ ID: 42 }).mockResolvedValueOnce({ ID: 43 });
+    vi.mocked(uploadActivityImage).mockRejectedValueOnce(new Error('boom'));
+    const { onClose, setOpen } = renderControlledDialog({ onSave });
+    await waitFor(() => expect(getContacts).toHaveBeenCalled());
+
+    const photo = new File(['x'], 'photo.jpg', { type: 'image/jpeg' });
+    fireEvent.change(screen.getByLabelText('Add photos'), { target: { files: [photo] } });
+    fireEvent.change(screen.getByLabelText('Title *'), { target: { value: 'First activity' } });
+    fireEvent.click(screen.getByRole('button', { name: /^save$/i }));
+    await screen.findByText(
+      'The activity was saved, but some photos could not be uploaded. Try saving again.',
+    );
+    expect(onSave).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole('button', { name: /^cancel$/i }));
+    expect(screen.getByText('Discard unsaved changes?')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    await waitFor(() =>
+      expect(screen.queryByText('Discard unsaved changes?')).not.toBeInTheDocument(),
+    );
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(onSave).toHaveBeenCalledTimes(1);
+    expect(uploadActivityImage).toHaveBeenCalledTimes(1);
+
+    setOpen(true);
+    await waitFor(() => expect(screen.getByLabelText('Title *')).toHaveValue(''));
+    expect(screen.queryByText(/photo selected/i)).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Title *'), { target: { value: 'Second activity' } });
+    fireEvent.click(screen.getByRole('button', { name: /^save$/i }));
+
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(2));
+    expect(onSave.mock.calls[1][0].title).toBe('Second activity');
+    expect(uploadActivityImage).toHaveBeenCalledTimes(1);
   });
 });
