@@ -1178,12 +1178,6 @@
       "branches": 100,
       "branchesTotal": 13
     },
-    "src/components/ErrorFallback.tsx": {
-      "lines": 100,
-      "linesTotal": 7,
-      "branches": 78.12,
-      "branchesTotal": 32
-    },
     "src/components/ExportFieldPickerDialog.tsx": {
       "lines": 94.59,
       "linesTotal": 37,

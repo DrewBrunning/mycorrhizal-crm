@@ -126,6 +126,11 @@ contactos = "contactos"
 posible = "posible"
 possibile = "possibile"
 bord = "bord"
+# #4140 error-boundary translation expectations in web tests (German, Italian).
+ist = "ist"
+ein = "ein"
+oder = "oder"
+verificato = "verificato"
 # Project vocabulary typos does not ship in its dictionary.
 mycorrhizal = "mycorrhizal"
 vcard = "vcard"
