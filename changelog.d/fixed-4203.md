@@ -1,0 +1,1 @@
+- **Tapping an older Android notification opens the right place** ([#4203](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4203)): a newer notification no longer changes where earlier ones lead.
