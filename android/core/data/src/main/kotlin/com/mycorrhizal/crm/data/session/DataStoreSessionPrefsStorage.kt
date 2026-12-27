@@ -42,15 +42,24 @@ class DataStoreSessionPrefsStorage(context: Context) : SessionPrefsStorage {
             } else {
                 prefs[KEY_ACTIVE_PROFILE_ID] = snapshot.activeProfileId
             }
+            if (snapshot.pendingWipe == null) {
+                prefs.remove(KEY_PENDING_WIPE)
+            } else {
+                prefs[KEY_PENDING_WIPE] = snapshot.pendingWipe.name
+            }
         }
     }
 
     override suspend fun loadProfiles(): ProfilesSnapshot {
         val prefs = dataStore.data.first()
+        // An unreadable marker still means a wipe is owed: take the thorough one.
+        val pendingWipe = prefs[KEY_PENDING_WIPE]?.let { name ->
+            PendingWipe.entries.firstOrNull { it.name == name } ?: PendingWipe.FULL
+        }
         return ServerProfileCodec.decode(
             raw = prefs[KEY_PROFILES],
             activeId = prefs[KEY_ACTIVE_PROFILE_ID]
-        )
+        ).copy(pendingWipe = pendingWipe)
     }
 
     override suspend fun clear() {
@@ -58,6 +67,7 @@ class DataStoreSessionPrefsStorage(context: Context) : SessionPrefsStorage {
             prefs.remove(KEY_SERVER_URL)
             prefs.remove(KEY_PROFILES)
             prefs.remove(KEY_ACTIVE_PROFILE_ID)
+            prefs.remove(KEY_PENDING_WIPE)
         }
     }
 
@@ -65,5 +75,6 @@ class DataStoreSessionPrefsStorage(context: Context) : SessionPrefsStorage {
         private val KEY_SERVER_URL = stringPreferencesKey("server_url")
         private val KEY_PROFILES = stringPreferencesKey("server_profiles")
         private val KEY_ACTIVE_PROFILE_ID = stringPreferencesKey("active_profile_id")
+        private val KEY_PENDING_WIPE = stringPreferencesKey("pending_cache_wipe")
     }
 }

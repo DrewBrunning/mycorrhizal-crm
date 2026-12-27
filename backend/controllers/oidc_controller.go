@@ -429,22 +429,36 @@ func OIDCNativeExchangeHandler(cfg *config.Config) gin.HandlerFunc {
 			return
 		}
 
-		userID, codeChallenge, ok := services.ParseOIDCNativeExchangeCode(input.Code, cfg)
+		claims, ok := services.ParseOIDCNativeExchangeCodeClaims(input.Code, cfg)
 		if !ok {
 			apperrors.AbortWithError(c, apperrors.ErrInvalidCredentials())
 			return
 		}
 		// The code verifier is the whole point: an interceptor of the deep link
 		// has the code but not this, so it cannot redeem. Constant-time inside.
-		if !services.VerifyOIDCNativePKCE(input.CodeVerifier, codeChallenge) {
-			log.Warn().Uint("user_id", userID).Msg("OIDC native exchange: PKCE verifier mismatch")
+		// This runs before claiming the jti so a wrong verifier cannot burn
+		// someone else's code.
+		if !services.VerifyOIDCNativePKCE(input.CodeVerifier, claims.CodeChallenge) {
+			log.Warn().Uint("user_id", claims.UserID).Msg("OIDC native exchange: PKCE verifier mismatch")
 			apperrors.AbortWithError(c, apperrors.ErrInvalidCredentials())
 			return
 		}
 
 		db := c.MustGet("db").(*gorm.DB)
 		var user models.User
-		if err := db.First(&user, userID).Error; err != nil {
+		if err := db.First(&user, claims.UserID).Error; err != nil {
+			apperrors.AbortWithError(c, apperrors.ErrInvalidCredentials())
+			return
+		}
+		// A code minted before a credential revocation (password change, 2FA
+		// reset) must not mint a session for the new token_version.
+		if claims.TokenVersion != user.TokenVersion {
+			apperrors.AbortWithError(c, apperrors.ErrInvalidCredentials())
+			return
+		}
+		// Single-use: claim the jti atomically only after every caller-controlled
+		// check above has passed, so the first valid redemption is the only one.
+		if !services.DefaultOIDCNativeExchanges.Consume(claims.JTI) {
 			apperrors.AbortWithError(c, apperrors.ErrInvalidCredentials())
 			return
 		}

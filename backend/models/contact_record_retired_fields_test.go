@@ -54,6 +54,42 @@ func TestProjectCustomFieldsExcludesRetiredDefinitions(t *testing.T) {
 	assert.Contains(t, vcardPropNames(record), "X-RETIRED-FIELD")
 }
 
+// Issue #4093: the batch projection loader used by CardDAV listings must
+// exclude retired definitions exactly like the single-contact loader.
+func TestRecordsForContactsForSync_MatchesSingleWithRetiredDefinition(t *testing.T) {
+	db := dbtest.New(t)
+	user := User{Username: "retired-batch", Password: "password123!A", Email: "retired-batch@example.com"}
+	require.NoError(t, db.Create(&user).Error)
+	contact := Contact{UserID: user.ID, Firstname: "Ada"}
+	require.NoError(t, db.Create(&contact).Error)
+
+	active := FieldDefinition{
+		UserID: user.ID, Label: "Active", Key: "active", Target: FieldDefinitionTargetContact,
+		Type: FieldTypeText, Projection: "vcard:X-ACTIVE-FIELD", Sensitivity: RelationshipSensitivityNormal,
+	}
+	retired := FieldDefinition{
+		UserID: user.ID, Label: "Retired", Key: "retired", Target: FieldDefinitionTargetContact,
+		Type: FieldTypeText, Projection: "vcard:X-RETIRED-FIELD", Sensitivity: RelationshipSensitivityNormal,
+	}
+	require.NoError(t, db.Create(&active).Error)
+	require.NoError(t, db.Create(&retired).Error)
+	require.NoError(t, db.Model(&FieldDefinition{}).Where("id = ?", retired.ID).
+		Update("retired_at", time.Now().UTC()).Error)
+	for _, def := range []FieldDefinition{active, retired} {
+		require.NoError(t, db.Create(&FieldValue{
+			FieldDefinitionID: def.ID, UserID: user.ID, EntityID: contact.VCardUID,
+			Value: json.RawMessage(`"visible"`),
+		}).Error)
+	}
+
+	single := RecordForContactForSync(&contact, "", db)
+	batched := RecordsForContactsForSync([]Contact{contact}, "", db)
+	require.Len(t, batched, 1)
+	assert.Equal(t, single, batched[0], "batch and single projections must agree")
+	assert.Contains(t, vcardPropNames(batched[0]), "X-ACTIVE-FIELD")
+	assert.NotContains(t, vcardPropNames(batched[0]), "X-RETIRED-FIELD", "a retired definition must not project in a batch listing")
+}
+
 func vcardPropNames(record *contactmodel.Record) []string {
 	names := make([]string, 0, len(record.Passthrough.VCard))
 	for _, prop := range record.Passthrough.VCard {

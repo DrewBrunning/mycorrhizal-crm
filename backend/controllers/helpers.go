@@ -109,6 +109,19 @@ func ifMatchSatisfied(header string, currentRevision int64) bool {
 	return services.IfMatchSatisfied(header, currentRevision)
 }
 
+// abortDeleteTransactionError maps an error returned from a delete
+// transaction onto the response: a typed *apperrors.AppError (the 404/412
+// precondition outcomes from services.CheckDeletePrecondition) is surfaced
+// verbatim, and any other error becomes the handler's database-error message.
+func abortDeleteTransactionError(c *gin.Context, err error, message string) {
+	var appErr *apperrors.AppError
+	if errors.As(err, &appErr) {
+		apperrors.AbortWithError(c, appErr)
+		return
+	}
+	apperrors.AbortWithError(c, apperrors.ErrDatabase(message).WithError(err))
+}
+
 // handleRevisionConflict classifies an error from a revision-bearing
 // entity's db.Save()/db.Updates() call (CON-01 follow-up, issues #920,
 // #924; ADR 0018). A *models.ErrRevisionConflict means the atomic

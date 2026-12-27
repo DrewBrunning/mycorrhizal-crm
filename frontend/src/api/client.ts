@@ -122,15 +122,10 @@ export class ApiError extends Error {
   // 4xx is the user's own input and needs no correlation id.
   getDisplayMessage(): string {
     let message = this.message;
-    const localized = this.localizedReason();
-    if (localized !== undefined) {
-      message = localized;
-    } else if (this.code === 'INVALID_INPUT') {
-      const reason = this.details?.reason;
-      if (typeof reason === 'string' && reason !== '') {
-        message = reason;
-      }
-    } else if (this.code === 'VALIDATION_ERROR') {
+    if (this.code === 'VALIDATION_ERROR') {
+      // Per-field reasons (or the legacy English details) describe the actual
+      // problems; the top-level validation_request_failed reason is only a
+      // generic summary (issue #4101).
       const localizedFields = this.localizedFieldReasons();
       if (localizedFields !== undefined) {
         message = localizedFields.join('. ');
@@ -138,6 +133,21 @@ export class ApiError extends Error {
         message = Object.values(this.details)
           .map((msg) => `${msg}`)
           .join('. ');
+      } else {
+        const localized = this.localizedReason();
+        if (localized !== undefined) {
+          message = localized;
+        }
+      }
+    } else {
+      const localized = this.localizedReason();
+      if (localized !== undefined) {
+        message = localized;
+      } else if (this.code === 'INVALID_INPUT') {
+        const reason = this.details?.reason;
+        if (typeof reason === 'string' && reason !== '') {
+          message = reason;
+        }
       }
     }
 

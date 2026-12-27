@@ -70,13 +70,32 @@ func RecordForContactFiltered(c *Contact, photoDir string, db *gorm.DB, sel *Fie
 }
 
 // RecordForContactBackup is RecordForContact for the owner's own full-fidelity
-// account bundle: every read-time projection EXCEPT the primary-entity ORG/ADR
-// (issue #2298, ADR 0043 decision 7). The bundle carries entities and links as
-// their own sections, so a projected value in the contact's card would duplicate
-// it and, once restored, look like a contact-owned value. Sensitivity behaves as
-// in RecordForContact.
-func RecordForContactBackup(c *Contact, photoDir string, db *gorm.DB) *contactmodel.Record {
-	return recordForContact(c, photoDir, db, nil, false, nil)
+// account bundle: it returns only what the contact row stores, with NO
+// read-time projections at all (no relationship edges, tags, primary-entity
+// ORG/ADR, hobby preferences or custom fields; issue #4089). The bundle carries
+// those as their own sections, so a projected value in the contact's card would
+// duplicate the section and, once restored, look like a contact-owned value.
+// There is deliberately no db parameter: the backup path cannot project.
+// Sensitivity behaves as in RecordForContact (the bundle is a full-fidelity
+// owner backup).
+func RecordForContactBackup(c *Contact, photoDir string) *contactmodel.Record {
+	if c != nil && !reflect.DeepEqual(c.Card, contactmodel.Card{}) {
+		card := c.Card
+		if card.UID == "" {
+			card.UID = c.VCardUID
+		}
+		envelope := c.CRM
+		envelope.Ambient = ambientPtr(c.Ambient)
+		envelope.TargetCloseness = c.TargetCloseness
+		return &contactmodel.Record{
+			UID:         c.VCardUID,
+			ETag:        c.ETag,
+			Card:        card,
+			Envelope:    envelope,
+			Passthrough: c.Passthrough,
+		}
+	}
+	return RecordFromContact(c, photoDir)
 }
 
 func recordForContact(c *Contact, photoDir string, db *gorm.DB, sel *FieldSelection, entities bool, idx *RecordProjectionIndex) *contactmodel.Record {

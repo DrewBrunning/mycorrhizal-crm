@@ -80,9 +80,14 @@ func SaveContactEntityLink(tx *gorm.DB, link *models.ContactEntityLink) error {
 }
 
 // DeleteContactEntityLink soft-deletes link (ADR 0043 decision 6) and bumps its
-// contact when the link was projecting.
-func DeleteContactEntityLink(db *gorm.DB, link *models.ContactEntityLink) error {
+// contact when the link was projecting. An optional If-Match value (the REST
+// DELETE header) is re-checked as the transaction's first statement against
+// the row's freshly read revision (issue #4073, ADR 0018 §5).
+func DeleteContactEntityLink(db *gorm.DB, link *models.ContactEntityLink, ifMatch ...string) error {
 	return db.Transaction(func(tx *gorm.DB) error {
+		if err := CheckDeletePrecondition(tx, firstIfMatch(ifMatch), "Link to organisation, place or pet", "contact_entity_links", link.ID, link.UserID); err != nil {
+			return err
+		}
 		return trackLinkProjection(tx, link, func() error { return tx.Delete(link).Error })
 	})
 }

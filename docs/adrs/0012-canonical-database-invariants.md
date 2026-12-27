@@ -162,8 +162,10 @@ in CI via `RunDataIntegrityChecks`.
 > The inverse of a stored relationship is always derivable and unambiguous; there is never a stored
 > reciprocal edge that could disagree with its partner.
 
-- **Holds because:** only one direction of an edge is ever persisted; the reciprocal is derived
-  through `InverseRelationType`, never stored
+- **Holds because:** new writes persist only one direction of an edge — the write gate rejects the
+  reciprocal storage direction `(target, source, InverseRelationType(type))` (self-inverse for
+  symmetric types) as a duplicate (issue #4087) — and the reciprocal is derived through
+  `InverseRelationType`, never stored
   ([`models/relationship_edge.go:49`](../../backend/models/relationship_edge.go),
   [`models/relationship_type_registry.go:151`](../../backend/models/relationship_type_registry.go)).
   The registry is total over the token set the `relation_type` validator accepts
@@ -171,10 +173,12 @@ in CI via `RunDataIntegrityChecks`.
   `Inverse` is itself a registered token whose own `Inverse` points back — pinned by
   `TestRelationTypeRegistryInversesAreConsistent`
   ([`models/relationship_edge_test.go:73`](../../backend/models/relationship_edge_test.go)).
+  Pre-existing duplicate pairs are deliberately left in place (no migration) and stay editable
+  when only non-key fields such as sensitivity change.
 - **Can be violated by:** a registry edit that adds a token with an `Inverse` that is not itself
   registered, or an asymmetric pair (`parent_of`/`child_of`) whose two rows stop being mutual
   inverses; a stored edge whose `Type` is not in the registry (bypassing the validator via a raw
-  write or a migration).
+  write or a migration); a pre-existing duplicate pair left by an earlier release.
 - **Checked by:** `checkRelationshipRegistry` asserts `InverseRelationType(InverseRelationType(t)) == t`
   for every `KnownRelationTypes()` token (`relationship_type.registry_inconsistent`) and flags any
   stored `relationship_edges.type` the registry does not know (`relationship_edge.unknown_type`).
@@ -239,7 +243,9 @@ in CI via `RunDataIntegrityChecks`.
   ([`models/contact.go:431`](../../backend/models/contact.go),
   [`models/relationship_edge.go:115`](../../backend/models/relationship_edge.go)). Update handlers
   use explicit field allowlists (no mass assignment, `backend/AGENTS.md`'s sensitivity and safety rules), and no allowlist
-  includes the id column. The mutable `revision`/`etag` tokens are a *separate* column so that
+  includes the id column. A CardDAV PUT whose card body changes an existing contact's UID is refused
+  with `CARDDAV:no-uid-conflict`, and contact-subscription reconcile preserves the local UID
+  (issue #4088). The mutable `revision`/`etag` tokens are a *separate* column so that
   optimistic-concurrency churn never touches identity (ADR 0006).
 - **Can be violated by:** a raw `UPDATE` or a migration that rewrites a key column without carrying
   references with it; `AutoMigrate` on a UUID-PK entity (adds a conflicting `ID uint`, `backend/AGENTS.md`

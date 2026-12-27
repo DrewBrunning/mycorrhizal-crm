@@ -362,6 +362,7 @@ class OldServerCompatibilityTest {
             )
             val sessionManager = mockk<SessionManager> {
                 every { observeSession() } returns sessionFlow
+                every { sessionGeneration() } returns 0L
             }
             val authRepository = AuthRepositoryImpl(
                 apiClient,

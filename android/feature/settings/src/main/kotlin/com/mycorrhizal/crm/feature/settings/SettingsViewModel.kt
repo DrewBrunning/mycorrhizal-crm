@@ -161,6 +161,8 @@ class SettingsViewModel @Inject constructor(
     @ApplicationContext private val appContext: Context
 ) : ViewModel() {
 
+    private val trackingPreferencesMutex = Mutex()
+
     private val _uiState = MutableStateFlow(SettingsUiState(buildInfo = buildInfo))
     val uiState: StateFlow<SettingsUiState> = _uiState.asStateFlow()
 
@@ -249,7 +251,7 @@ class SettingsViewModel @Inject constructor(
      * settings, must flip the toggle immediately).
      */
     fun refreshPermissionState() {
-        viewModelScope.launch {
+        updateTrackingPreferences {
             val callStored = trackingSettings.callTrackingEnabled()
             val smsStored = trackingSettings.smsTrackingEnabled()
             val notificationsStored = trackingSettings.notificationsEnabled()
@@ -287,6 +289,16 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
+    /**
+     * Issue #4224: the screen resumes as soon as the permission dialog closes,
+     * so a reconcile could read a toggle's old value while the new one was still
+     * being written and switch it back off in the UI. Running reads and writes
+     * one at a time, in call order, rules that out.
+     */
+    private fun updateTrackingPreferences(block: suspend () -> Unit) {
+        viewModelScope.launch { trackingPreferencesMutex.withLock { block() } }
+    }
+
     // --- tracking toggles (issue #721) ---
 
     /**
@@ -318,7 +330,7 @@ class SettingsViewModel @Inject constructor(
                     }
                 )
             }
-            viewModelScope.launch {
+            updateTrackingPreferences {
                 trackingSettings.setCallTrackingEnabled(false)
                 stopCallDetectionService()
             }
@@ -355,7 +367,7 @@ class SettingsViewModel @Inject constructor(
                     }
                 )
             }
-            viewModelScope.launch { trackingSettings.setSmsTrackingEnabled(false) }
+            updateTrackingPreferences { trackingSettings.setSmsTrackingEnabled(false) }
             return
         }
         if (smsPermissionsGranted()) {
@@ -390,7 +402,7 @@ class SettingsViewModel @Inject constructor(
                     }
                 )
             }
-            viewModelScope.launch { trackingSettings.setNotificationsEnabled(false) }
+            updateTrackingPreferences { trackingSettings.setNotificationsEnabled(false) }
             return
         }
         if (notificationsPermissionGranted()) {
@@ -633,13 +645,18 @@ class SettingsViewModel @Inject constructor(
 
     private fun enableNotifications() {
         _uiState.update { it.copy(notificationsEnabled = true) }
-        viewModelScope.launch { trackingSettings.setNotificationsEnabled(true) }
+        updateTrackingPreferences {
+            trackingSettings.setNotificationsEnabled(true)
+            // A reconcile queued ahead of this write may have published the old value.
+            _uiState.update { it.copy(notificationsEnabled = true) }
+        }
     }
 
     private fun enableCallTracking() {
         _uiState.update { it.copy(callTrackingEnabled = true) }
-        viewModelScope.launch {
+        updateTrackingPreferences {
             trackingSettings.setCallTrackingEnabled(true)
+            _uiState.update { it.copy(callTrackingEnabled = true) }
             startCallDetectionService()
             // Issue #721 scope #5: don't wait for the periodic cadence or the
             // next call — stage recent call-log history right after the grant.
@@ -649,8 +666,9 @@ class SettingsViewModel @Inject constructor(
 
     private fun enableSmsTracking() {
         _uiState.update { it.copy(smsTrackingEnabled = true) }
-        viewModelScope.launch {
+        updateTrackingPreferences {
             trackingSettings.setSmsTrackingEnabled(true)
+            _uiState.update { it.copy(smsTrackingEnabled = true) }
             // Issue #721 scope #5: stage recent outgoing texts right after the grant.
             catchUpScheduler.enqueueSmsBackfill()
         }
