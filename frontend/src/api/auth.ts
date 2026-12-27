@@ -128,6 +128,7 @@ export async function deleteOwnAccount(
   currentPassword: string | undefined,
   totpCode?: string,
   promoteUserId?: number,
+  assertion?: Record<string, unknown>,
 ): Promise<string> {
   const response = await apiFetch(`${API_BASE_URL}/account`, {
     method: 'DELETE',
@@ -136,6 +137,7 @@ export async function deleteOwnAccount(
       ...(currentPassword !== undefined ? { current_password: currentPassword } : {}),
       ...(totpCode ? { totp_code: totpCode } : {}),
       ...(promoteUserId !== undefined ? { promote_user_id: promoteUserId } : {}),
+      ...(assertion ? { assertion } : {}),
     }),
   });
 

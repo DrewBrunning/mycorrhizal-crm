@@ -1,0 +1,1 @@
+- **Photo upload errors stay visible on Android** ([#4193](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4193)): a failed upload's message is no longer cleared when the gallery refreshes.

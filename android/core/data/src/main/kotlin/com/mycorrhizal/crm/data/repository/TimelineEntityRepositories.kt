@@ -1,6 +1,7 @@
 package com.mycorrhizal.crm.data.repository
 
 import com.mycorrhizal.crm.data.local.CacheScopes
+import com.mycorrhizal.crm.data.local.CacheSessionGuard
 import com.mycorrhizal.crm.data.local.CacheSurfaces
 import com.mycorrhizal.crm.data.local.CachedConversationAgenda
 import com.mycorrhizal.crm.data.local.CachedConversationAgendaDao
@@ -38,23 +39,34 @@ import javax.inject.Inject
  */
 class LifeEventRepositoryImpl @Inject constructor(
     private val apiClient: ApiClient,
-    private val dao: CachedLifeEventDao
+    private val dao: CachedLifeEventDao,
+    private val guard: CacheSessionGuard
 ) : LifeEventRepository {
     override suspend fun listForContact(entityId: String): Result<List<LifeEvent>> {
+        val epoch = guard.epoch()
         val result = apiClient.listLifeEvents(entityId = entityId)
         val page = result.getOrNull()
         if (page != null) {
-            dao.deleteForContact(entityId)
-            dao.upsertAll(
-                page.lifeEvents.filterNot { it.deleted == true }.map { it.toCached(entityId) }
-            )
+            guard.writeIfCurrent(epoch) {
+                dao.deleteForContact(entityId)
+                dao.upsertAll(
+                    page.lifeEvents.filterNot { it.deleted == true }.map { it.toCached(entityId) }
+                )
+            }
         }
         return result.map { page -> page.lifeEvents }
     }
 
     override suspend fun create(input: LifeEventInput): Result<LifeEvent> {
+        val epoch = guard.epoch()
         val result = apiClient.createLifeEvent(input)
-        result.getOrNull()?.let { dao.upsert(it.toCached(input.entityId)) }
+        result.getOrNull()?.let {
+            guard.writeIfCurrent(epoch) {
+                dao.upsert(
+                    it.toCached(input.entityId)
+                )
+            }
+        }
         return result
     }
 
@@ -63,14 +75,22 @@ class LifeEventRepositoryImpl @Inject constructor(
         input: LifeEventInput,
         revision: Int?
     ): Result<LifeEvent> {
+        val epoch = guard.epoch()
         val result = apiClient.updateLifeEvent(id, input, revision)
-        result.getOrNull()?.let { dao.upsert(it.toCached(input.entityId)) }
+        result.getOrNull()?.let {
+            guard.writeIfCurrent(epoch) {
+                dao.upsert(
+                    it.toCached(input.entityId)
+                )
+            }
+        }
         return result
     }
 
     override suspend fun delete(id: String, revision: Int?): Result<Unit> {
+        val epoch = guard.epoch()
         val result = apiClient.deleteLifeEvent(id, revision)
-        if (result.isSuccess) dao.deleteById(id)
+        if (result.isSuccess) guard.writeIfCurrent(epoch) { dao.deleteById(id) }
         return result
     }
 
@@ -94,16 +114,19 @@ class LifeEventRepositoryImpl @Inject constructor(
 class GiftRepositoryImpl @Inject constructor(
     private val apiClient: ApiClient,
     private val dao: CachedGiftDao,
-    private val clock: Clock
+    private val clock: Clock,
+    private val guard: CacheSessionGuard
 ) : GiftRepository {
 
     constructor(apiClient: ApiClient, dao: CachedGiftDao) : this(
         apiClient,
         dao,
-        Clock.systemUTC()
+        Clock.systemUTC(),
+        CacheSessionGuard()
     )
 
     override suspend fun listForContact(entityId: String): Result<List<Gift>> {
+        val epoch = guard.epoch()
         val scope = CacheScopes.entity(entityId)
         val gifts = mutableListOf<Gift>()
         val cursors = mutableSetOf<String>()
@@ -130,33 +153,37 @@ class GiftRepositoryImpl @Inject constructor(
         val live = gifts.distinctBy { it.id }
         val cached = live.filterNot { it.deleted == true }.map { it.toCached(entityId) }
         if (failure == null) {
-            dao.replaceForContact(entityId, cached)
-            dao.recordSuccess(
-                CacheSurfaces.GIFTS,
-                scope,
-                Instant.now(clock),
-                dao.count(),
-                dao.approxBytes()
-            )
+            guard.writeIfCurrent(epoch) {
+                dao.replaceForContact(entityId, cached)
+                dao.recordSuccess(
+                    CacheSurfaces.GIFTS,
+                    scope,
+                    Instant.now(clock),
+                    dao.count(),
+                    dao.approxBytes()
+                )
+            }
             return Result.success(live)
         }
         // A crawl that stopped early only adds: nothing is removed from the mirror.
-        if (cached.isNotEmpty()) dao.upsertAll(cached)
+        if (cached.isNotEmpty()) guard.writeIfCurrent(epoch) { dao.upsertAll(cached) }
         val error = failure.toApiErrorOrUnknown()
         if (error.canServeSavedData()) {
-            val saved = dao.getForContact(entityId)
-            if (saved.isNotEmpty()) {
-                recordAttempt(scope, "cached")
-                val lastSyncedAt = dao.lastSyncedAt(CacheSurfaces.GIFTS, scope)
-                return Result.success(
-                    saved.newestFirst().map {
-                        it.toGift(servedFromCache = true, lastSyncedAt = lastSyncedAt)
-                    }
-                )
-            }
+            val saved = guard.writeIfCurrent(epoch) { savedGifts(entityId, scope) }
+            if (!saved.isNullOrEmpty()) return Result.success(saved)
         }
-        recordAttempt(scope, "error")
+        guard.writeIfCurrent(epoch) { recordAttempt(scope, "error") }
         return Result.failure(error)
+    }
+
+    private suspend fun savedGifts(entityId: String, scope: String): List<Gift> {
+        val saved = dao.getForContact(entityId)
+        if (saved.isEmpty()) return emptyList()
+        recordAttempt(scope, "cached")
+        val lastSyncedAt = dao.lastSyncedAt(CacheSurfaces.GIFTS, scope)
+        return saved.newestFirst().map {
+            it.toGift(servedFromCache = true, lastSyncedAt = lastSyncedAt)
+        }
     }
 
     /** The server's list order: last update, then id, both descending. */
@@ -166,20 +193,35 @@ class GiftRepositoryImpl @Inject constructor(
     )
 
     override suspend fun create(input: GiftInput): Result<Gift> {
+        val epoch = guard.epoch()
         val result = apiClient.createGift(input)
-        result.getOrNull()?.let { dao.upsert(it.toCached(input.entityId)) }
+        result.getOrNull()?.let {
+            guard.writeIfCurrent(epoch) {
+                dao.upsert(
+                    it.toCached(input.entityId)
+                )
+            }
+        }
         return result
     }
 
     override suspend fun update(id: String, input: GiftInput): Result<Gift> {
+        val epoch = guard.epoch()
         val result = apiClient.updateGift(id, input)
-        result.getOrNull()?.let { dao.upsert(it.toCached(input.entityId)) }
+        result.getOrNull()?.let {
+            guard.writeIfCurrent(epoch) {
+                dao.upsert(
+                    it.toCached(input.entityId)
+                )
+            }
+        }
         return result
     }
 
     override suspend fun delete(id: String): Result<Unit> {
+        val epoch = guard.epoch()
         val result = apiClient.deleteGift(id)
-        if (result.isSuccess) dao.deleteById(id)
+        if (result.isSuccess) guard.writeIfCurrent(epoch) { dao.deleteById(id) }
         return result
     }
 
@@ -237,35 +279,54 @@ class GiftRepositoryImpl @Inject constructor(
 
 class PreferenceRepositoryImpl @Inject constructor(
     private val apiClient: ApiClient,
-    private val dao: CachedPreferenceDao
+    private val dao: CachedPreferenceDao,
+    private val guard: CacheSessionGuard
 ) : PreferenceRepository {
     override suspend fun listForContact(entityId: String): Result<List<Preference>> {
+        val epoch = guard.epoch()
         val result = apiClient.listPreferences(entityId = entityId)
         val page = result.getOrNull()
         if (page != null) {
-            dao.deleteForContact(entityId)
-            dao.upsertAll(
-                page.preferences.filterNot { it.deleted == true }.map { it.toCached(entityId) }
-            )
+            guard.writeIfCurrent(epoch) {
+                dao.deleteForContact(entityId)
+                dao.upsertAll(
+                    page.preferences.filterNot { it.deleted == true }.map { it.toCached(entityId) }
+                )
+            }
         }
         return result.map { page -> page.preferences }
     }
 
     override suspend fun create(input: PreferenceInput): Result<Preference> {
+        val epoch = guard.epoch()
         val result = apiClient.createPreference(input)
-        result.getOrNull()?.let { dao.upsert(it.toCached(input.entityId)) }
+        result.getOrNull()?.let {
+            guard.writeIfCurrent(epoch) {
+                dao.upsert(
+                    it.toCached(input.entityId)
+                )
+            }
+        }
         return result
     }
 
     override suspend fun update(id: String, input: PreferenceInput): Result<Preference> {
+        val epoch = guard.epoch()
         val result = apiClient.updatePreference(id, input)
-        result.getOrNull()?.let { dao.upsert(it.toCached(input.entityId)) }
+        result.getOrNull()?.let {
+            guard.writeIfCurrent(epoch) {
+                dao.upsert(
+                    it.toCached(input.entityId)
+                )
+            }
+        }
         return result
     }
 
     override suspend fun delete(id: String): Result<Unit> {
+        val epoch = guard.epoch()
         val result = apiClient.deletePreference(id)
-        if (result.isSuccess) dao.deleteById(id)
+        if (result.isSuccess) guard.writeIfCurrent(epoch) { dao.deleteById(id) }
         return result
     }
 
@@ -282,27 +343,36 @@ class PreferenceRepositoryImpl @Inject constructor(
 
 class ConversationAgendaRepositoryImpl @Inject constructor(
     private val apiClient: ApiClient,
-    private val dao: CachedConversationAgendaDao
+    private val dao: CachedConversationAgendaDao,
+    private val guard: CacheSessionGuard
 ) : ConversationAgendaRepository {
     override suspend fun listForContact(entityId: String): Result<List<ConversationAgenda>> {
+        val epoch = guard.epoch()
         val result = apiClient.listConversationAgenda(entityId = entityId)
         val page = result.getOrNull()
         if (page != null) {
-            dao.deleteForContact(entityId)
-            dao.upsertAll(
-                page.conversationAgenda.filterNot { it.deleted == true }.map {
-                    it.toCached(
-                        entityId
-                    )
-                }
-            )
+            guard.writeIfCurrent(epoch) {
+                dao.deleteForContact(entityId)
+                dao.upsertAll(
+                    page.conversationAgenda
+                        .filterNot { it.deleted == true }
+                        .map { it.toCached(entityId) }
+                )
+            }
         }
         return result.map { page -> page.conversationAgenda }
     }
 
     override suspend fun create(input: ConversationAgendaInput): Result<ConversationAgenda> {
+        val epoch = guard.epoch()
         val result = apiClient.createConversationAgenda(input)
-        result.getOrNull()?.let { dao.upsert(it.toCached(input.entityId)) }
+        result.getOrNull()?.let {
+            guard.writeIfCurrent(epoch) {
+                dao.upsert(
+                    it.toCached(input.entityId)
+                )
+            }
+        }
         return result
     }
 
@@ -310,20 +380,29 @@ class ConversationAgendaRepositoryImpl @Inject constructor(
         id: String,
         input: ConversationAgendaInput
     ): Result<ConversationAgenda> {
+        val epoch = guard.epoch()
         val result = apiClient.updateConversationAgenda(id, input)
-        result.getOrNull()?.let { dao.upsert(it.toCached(input.entityId)) }
+        result.getOrNull()?.let {
+            guard.writeIfCurrent(epoch) {
+                dao.upsert(
+                    it.toCached(input.entityId)
+                )
+            }
+        }
         return result
     }
 
     override suspend fun delete(id: String): Result<Unit> {
+        val epoch = guard.epoch()
         val result = apiClient.deleteConversationAgenda(id)
-        if (result.isSuccess) dao.deleteById(id)
+        if (result.isSuccess) guard.writeIfCurrent(epoch) { dao.deleteById(id) }
         return result
     }
 
     override suspend fun discuss(id: String, activityId: Int?): Result<ConversationAgenda> {
+        val epoch = guard.epoch()
         val result = apiClient.discussConversationAgenda(id, activityId)
-        result.getOrNull()?.let { dao.upsert(it.toCached(it.entityId)) }
+        result.getOrNull()?.let { guard.writeIfCurrent(epoch) { dao.upsert(it.toCached(it.entityId)) } }
         return result
     }
 

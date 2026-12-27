@@ -26,7 +26,7 @@ class ForbiddenInterceptor(
         val base = baseUrlProvider.baseUrl().toHttpUrlOrNull()
         val authenticated = response.request.header("Authorization")
             ?.startsWith("Bearer ", ignoreCase = true) == true
-        if (response.code == 403 && base != null && request.url.host == base.host &&
+        if (response.code == 403 && base != null && request.url.isSameOrigin(base) &&
             authenticated
         ) {
             notifier.onForbidden()

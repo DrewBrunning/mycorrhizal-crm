@@ -117,6 +117,7 @@ export default function NotificationSettings() {
   const [devicesError, setDevicesError] = useState('');
 
   const loadConfig = useCallback(async () => {
+    setLoading(true);
     try {
       setLoadError('');
       const data = await getNotificationConfig();
@@ -131,6 +132,7 @@ export default function NotificationSettings() {
       setNotifyGotify(data.notify_gotify);
       setNotifyPush(data.notify_push);
     } catch (err) {
+      setConfig(null);
       setLoadError(getErrorMessageOr(err, t('notifications.settings.loadError')));
     } finally {
       setLoading(false);
@@ -177,7 +179,21 @@ export default function NotificationSettings() {
     void loadDevices();
   }, [loadConfig, loadSubscriptions, loadDevices]);
 
+  const applySavedConfig = (saved: NotificationConfig) => {
+    setConfig(saved);
+    setNtfyUrl(saved.ntfy_url);
+    setNtfyTopic(saved.ntfy_topic);
+    setNtfyToken('');
+    setClearNtfyToken(false);
+    setGotifyUrl(saved.gotify_url);
+    setGotifyToken('');
+    setNotifyNtfy(saved.notify_ntfy);
+    setNotifyGotify(saved.notify_gotify);
+    setNotifyPush(saved.notify_push);
+  };
+
   const handleSave = async () => {
+    if (!config) return;
     setSaving(true);
     setSaveError('');
     setTestResult(null);
@@ -193,16 +209,7 @@ export default function NotificationSettings() {
         notify_gotify: notifyGotify,
         notify_push: notifyPush,
       });
-      setConfig(saved);
-      setNtfyUrl(saved.ntfy_url);
-      setNtfyTopic(saved.ntfy_topic);
-      setNtfyToken('');
-      setClearNtfyToken(false);
-      setGotifyUrl(saved.gotify_url);
-      setGotifyToken('');
-      setNotifyNtfy(saved.notify_ntfy);
-      setNotifyGotify(saved.notify_gotify);
-      setNotifyPush(saved.notify_push);
+      applySavedConfig(saved);
       showSuccess(t('notifications.settings.saved'));
     } catch (err) {
       const msg = getErrorMessageOr(err, t('notifications.settings.saveFailed'));
@@ -213,6 +220,7 @@ export default function NotificationSettings() {
   };
 
   const handleTest = async (channel: NotificationChannel) => {
+    if (!config) return;
     setTesting(channel);
     setTestResult(null);
     setSaveError('');
@@ -220,7 +228,7 @@ export default function NotificationSettings() {
       // For the push-style channels, save first so the test uses what the user
       // is looking at, not the stale stored config.
       if (channel !== 'push') {
-        await saveNotificationConfig({
+        const saved = await saveNotificationConfig({
           ntfy_url: ntfyUrl.trim(),
           ntfy_topic: ntfyTopic.trim(),
           ntfy_token: ntfyToken.trim() || undefined,
@@ -231,6 +239,7 @@ export default function NotificationSettings() {
           notify_gotify: notifyGotify,
           notify_push: notifyPush,
         });
+        applySavedConfig(saved);
       }
       const result = await testNotificationChannel(channel);
       setTestResult({
@@ -315,6 +324,161 @@ export default function NotificationSettings() {
   const noKnownPushDevices =
     subsLoaded && devicesLoaded && subscriptions.length === 0 && devices.length === 0;
 
+  // Device lists load separately from the channel config, so they stay
+  // visible even when the config GET failed (issue #4126).
+  const deviceLists = (
+    <>
+      <Box sx={{ mt: 1.5 }}>
+        <Box
+          sx={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            mb: 0.5,
+          }}
+        >
+          <Typography
+            variant="caption"
+            sx={{
+              color: 'text.secondary',
+            }}
+          >
+            {t('notifications.settings.push.devices')}
+          </Typography>
+          {subsLoading && <CircularProgress size={14} />}
+        </Box>
+        {subsError ? (
+          <LoadError message={subsError} onRetry={() => void loadSubscriptions()} />
+        ) : subscriptions.length > 0 ? (
+          <List dense sx={{ py: 0 }}>
+            {subscriptions.map((sub) => (
+              <ListItem
+                key={sub.id}
+                sx={{ px: 0, py: 0.5 }}
+                secondaryAction={
+                  <IconButton
+                    edge="end"
+                    size="small"
+                    color="error"
+                    onClick={() => void handleDeleteDevice(sub)}
+                    title={t('notifications.settings.push.removeDevice')}
+                    aria-label={t('notifications.settings.push.removeDeviceNamed', {
+                      name: sub.device_label || 'Browser',
+                    })}
+                  >
+                    <DeleteIcon fontSize="small" />
+                  </IconButton>
+                }
+              >
+                <ListItemText
+                  primary={sub.device_label || 'Browser'}
+                  secondary={formatLocalDateTime(new Date(sub.created_at))}
+                  slotProps={{
+                    primary: { component: 'div', variant: 'body2' },
+                    secondary: { component: 'div', variant: 'caption' },
+                  }}
+                />
+              </ListItem>
+            ))}
+          </List>
+        ) : subsLoaded ? (
+          <Typography
+            variant="caption"
+            sx={{
+              color: 'text.secondary',
+              fontStyle: 'italic',
+            }}
+          >
+            {t('notifications.settings.push.noDevices')}
+          </Typography>
+        ) : null}
+        {config && (
+          <Box sx={{ mt: 1 }}>
+            <Button
+              variant="outlined"
+              size="small"
+              startIcon={<PlayArrowIcon />}
+              onClick={() => void handleTest('push')}
+              aria-describedby={pushLabelId}
+              disabled={testing === 'push' || !notifyPush || noKnownPushDevices}
+            >
+              {testing === 'push'
+                ? t('notifications.settings.testing')
+                : t('notifications.settings.test')}
+            </Button>
+          </Box>
+        )}
+      </Box>
+
+      <Box sx={{ mt: 1.5 }}>
+        <Box
+          sx={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            mb: 0.5,
+          }}
+        >
+          <Typography
+            variant="caption"
+            sx={{
+              color: 'text.secondary',
+            }}
+          >
+            {t('notifications.settings.push.mobileDevicesTitle')}
+          </Typography>
+          {devicesLoading && <CircularProgress size={14} />}
+        </Box>
+        {devicesError ? (
+          <LoadError message={devicesError} onRetry={() => void loadDevices()} />
+        ) : devices.length > 0 ? (
+          <List dense sx={{ py: 0 }}>
+            {devices.map((device) => (
+              <ListItem
+                key={device.id}
+                sx={{ px: 0, py: 0.5 }}
+                secondaryAction={
+                  <IconButton
+                    edge="end"
+                    size="small"
+                    color="error"
+                    onClick={() => void handleDeleteMobileDevice(device)}
+                    title={t('notifications.settings.push.removeDevice')}
+                    aria-label={t('notifications.settings.push.removeDeviceNamed', {
+                      name: device.device_label || device.client.toUpperCase(),
+                    })}
+                  >
+                    <DeleteIcon fontSize="small" />
+                  </IconButton>
+                }
+              >
+                <PhoneIphoneIcon fontSize="small" sx={{ mr: 1, color: 'text.secondary' }} />
+                <ListItemText
+                  primary={device.device_label || device.client.toUpperCase()}
+                  secondary={formatLocalDateTime(new Date(device.created_at))}
+                  slotProps={{
+                    primary: { component: 'div', variant: 'body2' },
+                    secondary: { component: 'div', variant: 'caption' },
+                  }}
+                />
+              </ListItem>
+            ))}
+          </List>
+        ) : devicesLoaded ? (
+          <Typography
+            variant="caption"
+            sx={{
+              color: 'text.secondary',
+              fontStyle: 'italic',
+            }}
+          >
+            {t('notifications.settings.push.noMobileDevices')}
+          </Typography>
+        ) : null}
+      </Box>
+    </>
+  );
+
   return (
     <Card sx={{ mb: 2 }}>
       <CardContent sx={{ py: 1.5, '&:last-child': { pb: 1.5 } }}>
@@ -339,401 +503,264 @@ export default function NotificationSettings() {
               {t('notifications.settings.description')}
             </Typography>
 
-            {loadError && (
-              <Alert severity="error" sx={{ py: 0 }}>
-                {loadError}
-              </Alert>
-            )}
-            {saveError && (
-              <Alert severity="error" sx={{ py: 0 }}>
-                {saveError}
-              </Alert>
-            )}
-
-            {/* ntfy */}
-            <Box>
-              <FormControlLabel
-                control={
-                  <Switch
-                    checked={notifyNtfy}
-                    onChange={(e) => setNotifyNtfy(e.target.checked)}
-                    size="small"
-                  />
-                }
-                label={<span id={ntfyLabelId}>{t('notifications.settings.ntfy.enable')}</span>}
+            {!config ? (
+              <LoadError
+                message={loadError || t('notifications.settings.loadError')}
+                onRetry={() => void loadConfig()}
               />
-              <Stack spacing={1.5} sx={{ mt: 1 }}>
-                <TextField
-                  label={t('notifications.settings.ntfy.url')}
-                  value={ntfyUrl}
-                  onChange={(e) => {
-                    setNtfyUrl(e.target.value);
-                    setSaveError('');
-                    setTestResult(null);
-                  }}
-                  fullWidth
-                  size="small"
-                  placeholder="https://ntfy.sh"
-                  slotProps={{ htmlInput: { translate: 'no' } }}
-                  helperText={t('notifications.settings.ntfy.urlHint')}
-                />
-                <TextField
-                  label={t('notifications.settings.ntfy.topic')}
-                  value={ntfyTopic}
-                  onChange={(e) => {
-                    setNtfyTopic(e.target.value);
-                    setSaveError('');
-                    setTestResult(null);
-                  }}
-                  fullWidth
-                  size="small"
-                  placeholder="my-reminders"
-                  slotProps={{ htmlInput: { translate: 'no' } }}
-                />
-                <TextField
-                  label={t('notifications.settings.ntfy.token')}
-                  type="password"
-                  value={ntfyToken}
-                  onChange={(e) => {
-                    setNtfyToken(e.target.value);
-                    setClearNtfyToken(false);
-                    setSaveError('');
-                    setTestResult(null);
-                  }}
-                  fullWidth
-                  size="small"
-                  helperText={
-                    clearNtfyToken
-                      ? t('notifications.settings.ntfy.tokenHintRemoving')
-                      : config?.ntfy_has_token
-                        ? t('notifications.settings.ntfy.tokenHintExisting')
-                        : t('notifications.settings.ntfy.tokenHintNew')
-                  }
-                />
-                {config?.ntfy_has_token && !clearNtfyToken && (
-                  <Box>
-                    <Button
-                      size="small"
-                      color="warning"
-                      onClick={() => {
-                        setClearNtfyToken(true);
-                        setNtfyToken('');
+            ) : (
+              <>
+                {saveError && (
+                  <Alert severity="error" sx={{ py: 0 }}>
+                    {saveError}
+                  </Alert>
+                )}
+
+                {/* ntfy */}
+                <Box>
+                  <FormControlLabel
+                    control={
+                      <Switch
+                        checked={notifyNtfy}
+                        onChange={(e) => setNotifyNtfy(e.target.checked)}
+                        size="small"
+                      />
+                    }
+                    label={<span id={ntfyLabelId}>{t('notifications.settings.ntfy.enable')}</span>}
+                  />
+                  <Stack spacing={1.5} sx={{ mt: 1 }}>
+                    <TextField
+                      label={t('notifications.settings.ntfy.url')}
+                      value={ntfyUrl}
+                      onChange={(e) => {
+                        setNtfyUrl(e.target.value);
                         setSaveError('');
                         setTestResult(null);
                       }}
+                      fullWidth
+                      size="small"
+                      placeholder="https://ntfy.sh"
+                      slotProps={{ htmlInput: { translate: 'no' } }}
+                      helperText={t('notifications.settings.ntfy.urlHint')}
+                    />
+                    <TextField
+                      label={t('notifications.settings.ntfy.topic')}
+                      value={ntfyTopic}
+                      onChange={(e) => {
+                        setNtfyTopic(e.target.value);
+                        setSaveError('');
+                        setTestResult(null);
+                      }}
+                      fullWidth
+                      size="small"
+                      placeholder="my-reminders"
+                      slotProps={{ htmlInput: { translate: 'no' } }}
+                    />
+                    <TextField
+                      label={t('notifications.settings.ntfy.token')}
+                      type="password"
+                      value={ntfyToken}
+                      onChange={(e) => {
+                        setNtfyToken(e.target.value);
+                        setClearNtfyToken(false);
+                        setSaveError('');
+                        setTestResult(null);
+                      }}
+                      fullWidth
+                      size="small"
+                      helperText={
+                        clearNtfyToken
+                          ? t('notifications.settings.ntfy.tokenHintRemoving')
+                          : config?.ntfy_has_token
+                            ? t('notifications.settings.ntfy.tokenHintExisting')
+                            : t('notifications.settings.ntfy.tokenHintNew')
+                      }
+                    />
+                    {config?.ntfy_has_token && !clearNtfyToken && (
+                      <Box>
+                        <Button
+                          size="small"
+                          color="warning"
+                          onClick={() => {
+                            setClearNtfyToken(true);
+                            setNtfyToken('');
+                            setSaveError('');
+                            setTestResult(null);
+                          }}
+                        >
+                          {t('notifications.settings.ntfy.tokenRemove')}
+                        </Button>
+                      </Box>
+                    )}
+                    {ntfyPrivate && (
+                      <Alert severity="warning" sx={{ py: 0 }}>
+                        {t('notifications.settings.privateUrlWarning')}
+                      </Alert>
+                    )}
+                    <Box>
+                      <Button
+                        variant="outlined"
+                        size="small"
+                        startIcon={<PlayArrowIcon />}
+                        onClick={() => void handleTest('ntfy')}
+                        aria-describedby={ntfyLabelId}
+                        disabled={
+                          testing === 'ntfy' || !notifyNtfy || !ntfyUrl.trim() || !ntfyTopic.trim()
+                        }
+                      >
+                        {testing === 'ntfy'
+                          ? t('notifications.settings.testing')
+                          : t('notifications.settings.test')}
+                      </Button>
+                    </Box>
+                  </Stack>
+                </Box>
+
+                {/* Gotify */}
+                <Divider />
+                <Box>
+                  <FormControlLabel
+                    control={
+                      <Switch
+                        checked={notifyGotify}
+                        onChange={(e) => setNotifyGotify(e.target.checked)}
+                        size="small"
+                      />
+                    }
+                    label={
+                      <span id={gotifyLabelId}>{t('notifications.settings.gotify.enable')}</span>
+                    }
+                  />
+                  <Stack spacing={1.5} sx={{ mt: 1 }}>
+                    <TextField
+                      label={t('notifications.settings.gotify.url')}
+                      value={gotifyUrl}
+                      onChange={(e) => {
+                        setGotifyUrl(e.target.value);
+                        setSaveError('');
+                        setTestResult(null);
+                      }}
+                      fullWidth
+                      size="small"
+                      placeholder="http://gotify:8080"
+                      slotProps={{ htmlInput: { translate: 'no' } }}
+                      helperText={t('notifications.settings.gotify.urlHint')}
+                    />
+                    <TextField
+                      label={t('notifications.settings.gotify.token')}
+                      type="password"
+                      value={gotifyToken}
+                      onChange={(e) => {
+                        setGotifyToken(e.target.value);
+                        setSaveError('');
+                        setTestResult(null);
+                      }}
+                      fullWidth
+                      size="small"
+                      helperText={
+                        config?.gotify_has_token
+                          ? t('notifications.settings.gotify.tokenHintExisting')
+                          : t('notifications.settings.gotify.tokenHintNew')
+                      }
+                    />
+                    {gotifyPrivate && (
+                      <Alert severity="warning" sx={{ py: 0 }}>
+                        {t('notifications.settings.privateUrlWarning')}
+                      </Alert>
+                    )}
+                    <Box>
+                      <Button
+                        variant="outlined"
+                        size="small"
+                        startIcon={<PlayArrowIcon />}
+                        onClick={() => void handleTest('gotify')}
+                        aria-describedby={gotifyLabelId}
+                        disabled={
+                          testing === 'gotify' ||
+                          !notifyGotify ||
+                          !gotifyUrl.trim() ||
+                          (!gotifyToken.trim() && !config?.gotify_has_token)
+                        }
+                      >
+                        {testing === 'gotify'
+                          ? t('notifications.settings.testing')
+                          : t('notifications.settings.test')}
+                      </Button>
+                    </Box>
+                  </Stack>
+                </Box>
+
+                {/* Web Push */}
+                <Divider />
+                <Box>
+                  <FormControlLabel
+                    control={
+                      <Switch
+                        checked={notifyPush}
+                        onChange={(e) => setNotifyPush(e.target.checked)}
+                        size="small"
+                      />
+                    }
+                    label={<span id={pushLabelId}>{t('notifications.settings.push.enable')}</span>}
+                  />
+                  <Typography
+                    variant="body2"
+                    sx={{
+                      color: 'text.secondary',
+                      mt: 0.5,
+                    }}
+                  >
+                    {t('notifications.settings.push.description')}
+                  </Typography>
+                  <Stack direction="row" spacing={1} sx={{ mt: 1 }}>
+                    <Button
+                      variant="outlined"
+                      size="small"
+                      startIcon={<NotificationsIcon />}
+                      onClick={() => void handleEnablePush()}
+                      disabled={enablingPush || !browserSupportsPush()}
                     >
-                      {t('notifications.settings.ntfy.tokenRemove')}
+                      {enablingPush
+                        ? t('notifications.settings.push.enabling')
+                        : t('notifications.settings.push.enableButton')}
                     </Button>
-                  </Box>
-                )}
-                {ntfyPrivate && (
-                  <Alert severity="warning" sx={{ py: 0 }}>
-                    {t('notifications.settings.privateUrlWarning')}
+                  </Stack>
+
+                  {deviceLists}
+                </Box>
+
+                {testResult && (
+                  <Alert severity={testResult.ok ? 'success' : 'warning'} sx={{ py: 0 }}>
+                    {testResult.ok
+                      ? t('notifications.settings.testSuccess', {
+                          channel: t(`notifications.settings.channels.${testResult.channel}`),
+                        })
+                      : t('notifications.settings.testFailed', {
+                          error: testResult.reason
+                            ? notificationReasonLabel(
+                                t,
+                                testResult.reason,
+                                testResult.reason_params?.status,
+                              )
+                            : (testResult.clientError ?? notificationReasonLabel(t, undefined)),
+                        })}
                   </Alert>
                 )}
+
                 <Box>
                   <Button
-                    variant="outlined"
+                    variant="contained"
                     size="small"
-                    startIcon={<PlayArrowIcon />}
-                    onClick={() => void handleTest('ntfy')}
-                    aria-describedby={ntfyLabelId}
-                    disabled={
-                      testing === 'ntfy' || !notifyNtfy || !ntfyUrl.trim() || !ntfyTopic.trim()
-                    }
+                    onClick={() => void handleSave()}
+                    disabled={saving}
                   >
-                    {testing === 'ntfy'
-                      ? t('notifications.settings.testing')
-                      : t('notifications.settings.test')}
+                    {saving ? t('common.saving') : t('notifications.settings.saveButton')}
                   </Button>
                 </Box>
-              </Stack>
-            </Box>
-
-            {/* Gotify */}
-            <Divider />
-            <Box>
-              <FormControlLabel
-                control={
-                  <Switch
-                    checked={notifyGotify}
-                    onChange={(e) => setNotifyGotify(e.target.checked)}
-                    size="small"
-                  />
-                }
-                label={<span id={gotifyLabelId}>{t('notifications.settings.gotify.enable')}</span>}
-              />
-              <Stack spacing={1.5} sx={{ mt: 1 }}>
-                <TextField
-                  label={t('notifications.settings.gotify.url')}
-                  value={gotifyUrl}
-                  onChange={(e) => {
-                    setGotifyUrl(e.target.value);
-                    setSaveError('');
-                    setTestResult(null);
-                  }}
-                  fullWidth
-                  size="small"
-                  placeholder="http://gotify:8080"
-                  slotProps={{ htmlInput: { translate: 'no' } }}
-                  helperText={t('notifications.settings.gotify.urlHint')}
-                />
-                <TextField
-                  label={t('notifications.settings.gotify.token')}
-                  type="password"
-                  value={gotifyToken}
-                  onChange={(e) => {
-                    setGotifyToken(e.target.value);
-                    setSaveError('');
-                    setTestResult(null);
-                  }}
-                  fullWidth
-                  size="small"
-                  helperText={
-                    config?.gotify_has_token
-                      ? t('notifications.settings.gotify.tokenHintExisting')
-                      : t('notifications.settings.gotify.tokenHintNew')
-                  }
-                />
-                {gotifyPrivate && (
-                  <Alert severity="warning" sx={{ py: 0 }}>
-                    {t('notifications.settings.privateUrlWarning')}
-                  </Alert>
-                )}
-                <Box>
-                  <Button
-                    variant="outlined"
-                    size="small"
-                    startIcon={<PlayArrowIcon />}
-                    onClick={() => void handleTest('gotify')}
-                    aria-describedby={gotifyLabelId}
-                    disabled={
-                      testing === 'gotify' ||
-                      !notifyGotify ||
-                      !gotifyUrl.trim() ||
-                      !gotifyToken.trim()
-                    }
-                  >
-                    {testing === 'gotify'
-                      ? t('notifications.settings.testing')
-                      : t('notifications.settings.test')}
-                  </Button>
-                </Box>
-              </Stack>
-            </Box>
-
-            {/* Web Push */}
-            <Divider />
-            <Box>
-              <FormControlLabel
-                control={
-                  <Switch
-                    checked={notifyPush}
-                    onChange={(e) => setNotifyPush(e.target.checked)}
-                    size="small"
-                  />
-                }
-                label={<span id={pushLabelId}>{t('notifications.settings.push.enable')}</span>}
-              />
-              <Typography
-                variant="body2"
-                sx={{
-                  color: 'text.secondary',
-                  mt: 0.5,
-                }}
-              >
-                {t('notifications.settings.push.description')}
-              </Typography>
-              <Stack direction="row" spacing={1} sx={{ mt: 1 }}>
-                <Button
-                  variant="outlined"
-                  size="small"
-                  startIcon={<NotificationsIcon />}
-                  onClick={() => void handleEnablePush()}
-                  disabled={enablingPush || !browserSupportsPush()}
-                >
-                  {enablingPush
-                    ? t('notifications.settings.push.enabling')
-                    : t('notifications.settings.push.enableButton')}
-                </Button>
-              </Stack>
-
-              <Box sx={{ mt: 1.5 }}>
-                <Box
-                  sx={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    mb: 0.5,
-                  }}
-                >
-                  <Typography
-                    variant="caption"
-                    sx={{
-                      color: 'text.secondary',
-                    }}
-                  >
-                    {t('notifications.settings.push.devices')}
-                  </Typography>
-                  {subsLoading && <CircularProgress size={14} />}
-                </Box>
-                {subsError ? (
-                  <LoadError message={subsError} onRetry={() => void loadSubscriptions()} />
-                ) : subscriptions.length > 0 ? (
-                  <List dense sx={{ py: 0 }}>
-                    {subscriptions.map((sub) => (
-                      <ListItem
-                        key={sub.id}
-                        sx={{ px: 0, py: 0.5 }}
-                        secondaryAction={
-                          <IconButton
-                            edge="end"
-                            size="small"
-                            color="error"
-                            onClick={() => void handleDeleteDevice(sub)}
-                            title={t('notifications.settings.push.removeDevice')}
-                            aria-label={t('notifications.settings.push.removeDeviceNamed', {
-                              name: sub.device_label || 'Browser',
-                            })}
-                          >
-                            <DeleteIcon fontSize="small" />
-                          </IconButton>
-                        }
-                      >
-                        <ListItemText
-                          primary={sub.device_label || 'Browser'}
-                          secondary={formatLocalDateTime(new Date(sub.created_at))}
-                          slotProps={{
-                            primary: { component: 'div', variant: 'body2' },
-                            secondary: { component: 'div', variant: 'caption' },
-                          }}
-                        />
-                      </ListItem>
-                    ))}
-                  </List>
-                ) : subsLoaded ? (
-                  <Typography
-                    variant="caption"
-                    sx={{
-                      color: 'text.secondary',
-                      fontStyle: 'italic',
-                    }}
-                  >
-                    {t('notifications.settings.push.noDevices')}
-                  </Typography>
-                ) : null}
-                <Box sx={{ mt: 1 }}>
-                  <Button
-                    variant="outlined"
-                    size="small"
-                    startIcon={<PlayArrowIcon />}
-                    onClick={() => void handleTest('push')}
-                    aria-describedby={pushLabelId}
-                    disabled={testing === 'push' || !notifyPush || noKnownPushDevices}
-                  >
-                    {testing === 'push'
-                      ? t('notifications.settings.testing')
-                      : t('notifications.settings.test')}
-                  </Button>
-                </Box>
-              </Box>
-
-              <Box sx={{ mt: 1.5 }}>
-                <Box
-                  sx={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    mb: 0.5,
-                  }}
-                >
-                  <Typography
-                    variant="caption"
-                    sx={{
-                      color: 'text.secondary',
-                    }}
-                  >
-                    {t('notifications.settings.push.mobileDevicesTitle')}
-                  </Typography>
-                  {devicesLoading && <CircularProgress size={14} />}
-                </Box>
-                {devicesError ? (
-                  <LoadError message={devicesError} onRetry={() => void loadDevices()} />
-                ) : devices.length > 0 ? (
-                  <List dense sx={{ py: 0 }}>
-                    {devices.map((device) => (
-                      <ListItem
-                        key={device.id}
-                        sx={{ px: 0, py: 0.5 }}
-                        secondaryAction={
-                          <IconButton
-                            edge="end"
-                            size="small"
-                            color="error"
-                            onClick={() => void handleDeleteMobileDevice(device)}
-                            title={t('notifications.settings.push.removeDevice')}
-                            aria-label={t('notifications.settings.push.removeDeviceNamed', {
-                              name: device.device_label || device.client.toUpperCase(),
-                            })}
-                          >
-                            <DeleteIcon fontSize="small" />
-                          </IconButton>
-                        }
-                      >
-                        <PhoneIphoneIcon fontSize="small" sx={{ mr: 1, color: 'text.secondary' }} />
-                        <ListItemText
-                          primary={device.device_label || device.client.toUpperCase()}
-                          secondary={formatLocalDateTime(new Date(device.created_at))}
-                          slotProps={{
-                            primary: { component: 'div', variant: 'body2' },
-                            secondary: { component: 'div', variant: 'caption' },
-                          }}
-                        />
-                      </ListItem>
-                    ))}
-                  </List>
-                ) : devicesLoaded ? (
-                  <Typography
-                    variant="caption"
-                    sx={{
-                      color: 'text.secondary',
-                      fontStyle: 'italic',
-                    }}
-                  >
-                    {t('notifications.settings.push.noMobileDevices')}
-                  </Typography>
-                ) : null}
-              </Box>
-            </Box>
-
-            {testResult && (
-              <Alert severity={testResult.ok ? 'success' : 'warning'} sx={{ py: 0 }}>
-                {testResult.ok
-                  ? t('notifications.settings.testSuccess', {
-                      channel: t(`notifications.settings.channels.${testResult.channel}`),
-                    })
-                  : t('notifications.settings.testFailed', {
-                      error: testResult.reason
-                        ? notificationReasonLabel(
-                            t,
-                            testResult.reason,
-                            testResult.reason_params?.status,
-                          )
-                        : (testResult.clientError ?? notificationReasonLabel(t, undefined)),
-                    })}
-              </Alert>
+              </>
             )}
 
-            <Box>
-              <Button
-                variant="contained"
-                size="small"
-                onClick={() => void handleSave()}
-                disabled={saving}
-              >
-                {saving ? t('common.saving') : t('notifications.settings.saveButton')}
-              </Button>
-            </Box>
+            {!config && deviceLists}
 
             <Divider />
             <NotificationDeliveryHealth />

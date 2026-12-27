@@ -17,8 +17,8 @@ fun interface TokenProvider {
  * The token is only attached when the request targets the configured server
  * origin ([BaseUrlProvider]). This is defense in depth: every API call is
  * built against a placeholder origin and rewritten by [BaseUrlInterceptor],
- * but if a future code path ever reuses this client for a different host
- * (image loading, deep links), the JWT is not silently leaked to it.
+ * but if a future code path ever reuses this client for a different origin
+ * (scheme, host or port), the JWT is not silently leaked to it.
  */
 class AuthInterceptor(
     private val tokenProvider: TokenProvider,
@@ -31,8 +31,7 @@ class AuthInterceptor(
             return chain.proceed(request)
         }
         val base = baseUrlProvider.baseUrl().toHttpUrlOrNull()
-        val sameHost = base != null && request.url.host == base.host
-        if (!sameHost) {
+        if (base == null || !request.url.isSameOrigin(base)) {
             return chain.proceed(request)
         }
         return chain.proceed(
