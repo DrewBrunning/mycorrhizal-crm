@@ -1719,9 +1719,9 @@
       "branchesTotal": 23
     },
     "src/components/ReminderDialog.tsx": {
-      "lines": 91.42,
-      "linesTotal": 70,
-      "branches": 79.31,
+      "lines": 98.5,
+      "linesTotal": 67,
+      "branches": 86.2,
       "branchesTotal": 29
     },
     "src/components/ReminderGroups.tsx": {
@@ -2992,7 +2992,7 @@
     },
     "src/utils/localDate.ts": {
       "lines": 100,
-      "linesTotal": 21,
+      "linesTotal": 26,
       "branches": 100,
       "branchesTotal": 11
     },

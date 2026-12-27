@@ -9,7 +9,15 @@ import { UserFacingError } from '../utils/userFacingError';
 import ReminderDialog from './ReminderDialog';
 
 // This codebase's vitest setup does not auto-cleanup between tests.
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
+
+function setLocalNow(year: number, monthIndex: number, day: number) {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date(year, monthIndex, day, 12, 0, 0));
+}
 
 function reminder(overrides: Partial<Reminder> = {}): Reminder {
   return {
@@ -141,6 +149,58 @@ test('changing the recurrence re-schedules the date for a new reminder', async (
   expect(
     screen.getByRole('checkbox', { name: 'Reschedule from completion date' }),
   ).toBeInTheDocument();
+});
+
+// Issue #4145: month-end dates must clamp like the backend's addMonths.
+test('monthly recurrence on Jan 31 clamps to Feb 28 and saves it', async () => {
+  setLocalNow(2026, 0, 31);
+  const { onSave } = renderDialog();
+
+  fireEvent.change(screen.getByLabelText('Message *'), { target: { value: 'Pay rent' } });
+  fireEvent.mouseDown(screen.getByLabelText('Recurrence *'));
+  fireEvent.click(await screen.findByRole('option', { name: 'Monthly' }));
+
+  expect(screen.getByLabelText('Date *')).toHaveValue(
+    formatDateWithFormat('2026-02-28', getDateFormat()),
+  );
+
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
+  expect(onSave.mock.calls[0][0].remind_at).toBe('2026-02-28T00:00:00.000Z');
+});
+
+test('quarterly recurrence on Jan 31 clamps to Apr 30 and saves it', async () => {
+  setLocalNow(2026, 0, 31);
+  const { onSave } = renderDialog();
+
+  fireEvent.change(screen.getByLabelText('Message *'), { target: { value: 'Pay taxes' } });
+  fireEvent.mouseDown(screen.getByLabelText('Recurrence *'));
+  fireEvent.click(await screen.findByRole('option', { name: 'Quarterly' }));
+
+  expect(screen.getByLabelText('Date *')).toHaveValue(
+    formatDateWithFormat('2026-04-30', getDateFormat()),
+  );
+
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
+  expect(onSave.mock.calls[0][0].remind_at).toBe('2026-04-30T00:00:00.000Z');
+});
+
+test('yearly recurrence on leap day advances to Mar 1', async () => {
+  setLocalNow(2028, 1, 29);
+  const { onSave } = renderDialog();
+
+  fireEvent.change(screen.getByLabelText('Message *'), { target: { value: 'Leap birthday' } });
+  fireEvent.mouseDown(screen.getByLabelText('Recurrence *'));
+  fireEvent.click(await screen.findByRole('option', { name: 'Yearly' }));
+
+  expect(screen.getByLabelText('Date *')).toHaveValue(
+    formatDateWithFormat('2029-03-01', getDateFormat()),
+  );
+
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
+  expect(onSave.mock.calls[0][0].remind_at).toBe('2029-03-01T00:00:00.000Z');
 });
 
 test('a failed save surfaces the error and keeps the dialog open', async () => {
