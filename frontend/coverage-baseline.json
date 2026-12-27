@@ -63,10 +63,10 @@
       "branchesTotal": 276
     },
     "src/DashboardPage.tsx": {
-      "lines": 85.4,
-      "linesTotal": 185,
-      "branches": 86.02,
-      "branchesTotal": 136
+      "lines": 89,
+      "linesTotal": 191,
+      "branches": 86.42,
+      "branchesTotal": 140
     },
     "src/DataSettingsPage.tsx": {
       "lines": 100,

@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { createActivity } from './api/activities';
@@ -14,7 +14,8 @@ import {
 } from './api/contacts';
 import { type DashboardResponse, getDashboard } from './api/dashboard';
 import { getUpcomingOccasions, type UpcomingOccasion } from './api/occasionObligations';
-import { completeReminder, getUpcomingReminders, skipReminder } from './api/reminders';
+import { completeReminder, skipReminder } from './api/reminders';
+import { SnackbarProvider } from './context/SnackbarContext';
 import DashboardPage from './DashboardPage';
 import { DateFormatProvider } from './DateFormatProvider';
 import i18n from './i18n/config';
@@ -42,7 +43,6 @@ vi.mock('./api/reminders', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./api/reminders')>();
   return {
     ...actual,
-    getUpcomingReminders: vi.fn(),
     completeReminder: vi.fn(),
     skipReminder: vi.fn(),
   };
@@ -91,7 +91,6 @@ function contactRecord(id: number, firstname: string, lastname: string): Contact
 }
 
 const getDashboardMock = vi.mocked(getDashboard);
-const getUpcomingRemindersMock = vi.mocked(getUpcomingReminders);
 const completeReminderMock = vi.mocked(completeReminder);
 const skipReminderMock = vi.mocked(skipReminder);
 const listCirclesMock = vi.mocked(listCircles);
@@ -121,12 +120,26 @@ function emptyDashboard(): DashboardResponse {
   };
 }
 
+function dashboardReminder(id: number, message: string, contactName = `Contact ${id}`) {
+  return {
+    ID: id,
+    message,
+    by_mail: false,
+    remind_at: '2026-08-12T00:00:00Z',
+    recurrence: 'once' as const,
+    reoccur_from_completion: true,
+    completed: false,
+    email_sent: false,
+    contact_id: 3,
+    contact_name: contactName,
+  };
+}
+
 beforeEach(() => {
   vi.mocked(getContacts).mockResolvedValue(contactsPage([]));
   vi.mocked(getContactRecord).mockReset();
   vi.mocked(getContactRecord).mockResolvedValue(contactRecord(4, 'Fay', 'Vorite'));
   getDashboardMock.mockReset();
-  getUpcomingRemindersMock.mockReset();
   completeReminderMock.mockReset();
   skipReminderMock.mockReset();
   listCirclesMock.mockReset();
@@ -147,11 +160,13 @@ function renderPage() {
   return render(
     <MemoryRouter initialEntries={['/dashboard']}>
       <DateFormatProvider>
-        <Routes>
-          <Route path="/dashboard" element={<DashboardPage />} />
-          <Route path="/contacts/:id" element={<div>CONTACT DETAIL PAGE</div>} />
-          <Route path="/entities/:id" element={<div>ENTITY DETAIL PAGE</div>} />
-        </Routes>
+        <SnackbarProvider>
+          <Routes>
+            <Route path="/dashboard" element={<DashboardPage />} />
+            <Route path="/contacts/:id" element={<div>CONTACT DETAIL PAGE</div>} />
+            <Route path="/entities/:id" element={<div>ENTITY DETAIL PAGE</div>} />
+          </Routes>
+        </SnackbarProvider>
       </DateFormatProvider>
     </MemoryRouter>,
   );
@@ -374,49 +389,221 @@ test("empty dashboard renders each column's empty state without crashing", async
   }
 });
 
-test('completing a reminder refetches via the plain upcoming-reminders endpoint and keeps the known contact name', async () => {
-  getDashboardMock.mockResolvedValue({
+test('completing a reminder refetches the dashboard and applies only reminder data', async () => {
+  const refreshed = {
     ...emptyDashboard(),
-    upcoming_reminders: [
-      {
-        ID: 9,
-        message: 'Call Nicky',
-        by_mail: false,
-        remind_at: '2026-08-12T00:00:00Z',
-        recurrence: 'once',
-        reoccur_from_completion: true,
-        completed: false,
-        email_sent: false,
-        contact_id: 3,
-        contact_name: 'Nicky Name',
-      },
-    ],
-  });
+    upcoming_reminders: [dashboardReminder(10, 'Call Someone Else', 'Refetched Name')],
+    upcoming_reminders_total: 4,
+    random_contacts: [{ ID: 5, firstname: 'New', lastname: 'Shuffle', archived: false }],
+  };
+  // Older servers may not send the summary counts; treat the missing due-week
+  // count as zero, matching the initial dashboard load.
+  delete (refreshed as Partial<DashboardResponse>).reminders_due_week_total;
+  getDashboardMock
+    .mockResolvedValueOnce({
+      ...emptyDashboard(),
+      upcoming_reminders: [dashboardReminder(9, 'Call Nicky', 'Nicky Name')],
+      upcoming_reminders_total: 1,
+      reminders_due_week_total: 1,
+      random_contacts: [{ ID: 2, firstname: 'Randy', lastname: 'Contact', archived: false }],
+    })
+    .mockResolvedValueOnce(refreshed as DashboardResponse);
   completeReminderMock.mockResolvedValue({ message: 'ok' });
-  getUpcomingRemindersMock.mockResolvedValue([
-    {
-      ID: 9,
-      message: 'Call Nicky',
-      by_mail: false,
-      remind_at: '2026-08-19T00:00:00Z',
-      recurrence: 'weekly',
-      reoccur_from_completion: true,
-      completed: false,
-      email_sent: false,
-      contact_id: 3,
-    },
-  ]);
 
   renderPage();
 
-  await waitFor(() => expect(screen.getByText('Call Nicky')).toBeInTheDocument());
+  expect(await screen.findByText('Call Nicky')).toBeInTheDocument();
+  expect(screen.getByTestId('dashboard-summary')).toHaveTextContent('1 reminder this week');
   fireEvent.click(screen.getByRole('button', { name: /^Complete\b/ }));
 
   await waitFor(() => expect(completeReminderMock).toHaveBeenCalledWith(9));
-  await waitFor(() => expect(getUpcomingRemindersMock).toHaveBeenCalledTimes(1));
-  // The refetched reminder carries no contact_name from the plain endpoint;
-  // the page must carry the previously-known name forward.
-  await waitFor(() => expect(screen.getByText('Nicky Name')).toBeInTheDocument());
+  expect(await screen.findByText('Call Someone Else')).toBeInTheDocument();
+  expect(screen.getByText('Refetched Name')).toBeInTheDocument();
+  expect(screen.getByText('Showing 1 of 4')).toBeInTheDocument();
+  expect(getDashboardMock).toHaveBeenCalledTimes(2);
+  expect(getDashboardMock).toHaveBeenLastCalledWith({ includePets: true });
+  // The composite response's other sections must not replace what is on screen.
+  expect(screen.getByText('Randy Contact')).toBeInTheDocument();
+  expect(screen.queryByText('New Shuffle')).not.toBeInTheDocument();
+  await waitFor(() => expect(screen.queryByTestId('dashboard-summary')).not.toBeInTheDocument());
+});
+
+test('skipping a due-this-week reminder uses the refetched due-week count and keeps suggested contacts', async () => {
+  vi.spyOn(window, 'confirm').mockReturnValue(true);
+  getDashboardMock
+    .mockResolvedValueOnce({
+      ...emptyDashboard(),
+      upcoming_reminders: [dashboardReminder(3, 'Follow up', 'Sam')],
+      upcoming_reminders_total: 1,
+      reminders_due_week_total: 2,
+      random_contacts: [{ ID: 7, firstname: 'Stay', lastname: 'Put', archived: false }],
+    })
+    .mockResolvedValueOnce({
+      ...emptyDashboard(),
+      upcoming_reminders: [],
+      upcoming_reminders_total: 0,
+      reminders_due_week_total: 1,
+      random_contacts: [{ ID: 8, firstname: 'Reshuffled', lastname: 'Away', archived: false }],
+    });
+  skipReminderMock.mockResolvedValue({ message: 'ok' });
+
+  renderPage();
+
+  expect(await screen.findByText('Follow up')).toBeInTheDocument();
+  expect(screen.getByTestId('dashboard-summary')).toHaveTextContent('2 reminders this week');
+  expect(screen.getByText('Stay Put')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: /^Skip\b/ }));
+
+  await waitFor(() => expect(skipReminderMock).toHaveBeenCalledWith(3));
+  await waitFor(() =>
+    expect(screen.getByTestId('dashboard-summary')).toHaveTextContent('1 reminder this week'),
+  );
+  expect(getDashboardMock).toHaveBeenCalledTimes(2);
+  expect(getDashboardMock).toHaveBeenLastCalledWith({ includePets: true });
+  expect(screen.getByText('Stay Put')).toBeInTheDocument();
+  expect(screen.queryByText('Reshuffled Away')).not.toBeInTheDocument();
+});
+
+test('a failed reminder refetch still removes the completed reminder and shows the error', async () => {
+  silenceAppConsoleErrors();
+  getDashboardMock
+    .mockResolvedValueOnce({
+      ...emptyDashboard(),
+      upcoming_reminders: [
+        dashboardReminder(1, 'First reminder'),
+        dashboardReminder(2, 'Keep this reminder'),
+      ],
+      upcoming_reminders_total: 2,
+    })
+    .mockRejectedValueOnce(new UserFacingError('Could not refresh reminders'));
+  completeReminderMock.mockResolvedValue({ message: 'ok' });
+
+  renderPage();
+
+  expect(await screen.findByText('First reminder')).toBeInTheDocument();
+  fireEvent.click(screen.getAllByRole('button', { name: /^Complete\b/ })[0]);
+
+  await waitFor(() => expect(screen.queryByText('First reminder')).not.toBeInTheDocument());
+  expect(screen.getByText('Keep this reminder')).toBeInTheDocument();
+  expect(await screen.findByRole('alert')).toHaveTextContent('Could not refresh reminders');
+});
+
+test('a stale reminder refetch response does not overwrite the latest action', async () => {
+  let resolveFirstRefresh!: (value: DashboardResponse) => void;
+  let resolveSecondRefresh!: (value: DashboardResponse) => void;
+  getDashboardMock
+    .mockResolvedValueOnce({
+      ...emptyDashboard(),
+      upcoming_reminders: [
+        dashboardReminder(1, 'First action'),
+        dashboardReminder(2, 'Second action'),
+      ],
+      upcoming_reminders_total: 2,
+      reminders_due_week_total: 2,
+    })
+    .mockImplementationOnce(
+      () =>
+        new Promise<DashboardResponse>((resolve) => {
+          resolveFirstRefresh = resolve;
+        }),
+    )
+    .mockImplementationOnce(
+      () =>
+        new Promise<DashboardResponse>((resolve) => {
+          resolveSecondRefresh = resolve;
+        }),
+    );
+  completeReminderMock.mockResolvedValue({ message: 'ok' });
+
+  renderPage();
+
+  expect(await screen.findByText('First action')).toBeInTheDocument();
+  fireEvent.click(screen.getAllByRole('button', { name: /^Complete\b/ })[0]);
+  await waitFor(() => expect(completeReminderMock).toHaveBeenCalledWith(1));
+  await waitFor(() => expect(getDashboardMock).toHaveBeenCalledTimes(2));
+
+  fireEvent.click(screen.getAllByRole('button', { name: /^Complete\b/ })[1]);
+  await waitFor(() => expect(completeReminderMock).toHaveBeenCalledWith(2));
+  await waitFor(() => expect(getDashboardMock).toHaveBeenCalledTimes(3));
+
+  await act(async () => {
+    resolveSecondRefresh({
+      ...emptyDashboard(),
+      upcoming_reminders: [dashboardReminder(3, 'Latest response')],
+      upcoming_reminders_total: 1,
+      reminders_due_week_total: 1,
+    });
+  });
+  expect(await screen.findByText('Latest response')).toBeInTheDocument();
+
+  await act(async () => {
+    resolveFirstRefresh({
+      ...emptyDashboard(),
+      upcoming_reminders: [dashboardReminder(4, 'Stale response')],
+      upcoming_reminders_total: 9,
+      reminders_due_week_total: 7,
+    });
+  });
+  expect(screen.getByText('Latest response')).toBeInTheDocument();
+  expect(screen.queryByText('Stale response')).not.toBeInTheDocument();
+  expect(screen.queryByText('Showing 1 of 9')).not.toBeInTheDocument();
+  expect(screen.getByTestId('dashboard-summary')).toHaveTextContent('1 reminder this week');
+});
+
+test('a stale reminder refetch failure is ignored', async () => {
+  let rejectFirstRefresh!: (reason?: unknown) => void;
+  let resolveSecondRefresh!: (value: DashboardResponse) => void;
+  getDashboardMock
+    .mockResolvedValueOnce({
+      ...emptyDashboard(),
+      upcoming_reminders: [
+        dashboardReminder(1, 'First action'),
+        dashboardReminder(2, 'Second action'),
+      ],
+      upcoming_reminders_total: 2,
+      reminders_due_week_total: 2,
+    })
+    .mockImplementationOnce(
+      () =>
+        new Promise<DashboardResponse>((_resolve, reject) => {
+          rejectFirstRefresh = reject;
+        }),
+    )
+    .mockImplementationOnce(
+      () =>
+        new Promise<DashboardResponse>((resolve) => {
+          resolveSecondRefresh = resolve;
+        }),
+    );
+  completeReminderMock.mockResolvedValue({ message: 'ok' });
+
+  renderPage();
+
+  expect(await screen.findByText('First action')).toBeInTheDocument();
+  fireEvent.click(screen.getAllByRole('button', { name: /^Complete\b/ })[0]);
+  await waitFor(() => expect(completeReminderMock).toHaveBeenCalledWith(1));
+  await waitFor(() => expect(getDashboardMock).toHaveBeenCalledTimes(2));
+
+  fireEvent.click(screen.getAllByRole('button', { name: /^Complete\b/ })[1]);
+  await waitFor(() => expect(completeReminderMock).toHaveBeenCalledWith(2));
+  await waitFor(() => expect(getDashboardMock).toHaveBeenCalledTimes(3));
+
+  await act(async () => {
+    resolveSecondRefresh({
+      ...emptyDashboard(),
+      upcoming_reminders: [dashboardReminder(3, 'Latest response')],
+      upcoming_reminders_total: 1,
+      reminders_due_week_total: 1,
+    });
+  });
+  expect(await screen.findByText('Latest response')).toBeInTheDocument();
+
+  await act(async () => {
+    rejectFirstRefresh(new UserFacingError('Stale failure'));
+  });
+  expect(screen.getByText('Latest response')).toBeInTheDocument();
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  expect(screen.getByTestId('dashboard-summary')).toHaveTextContent('1 reminder this week');
 });
 
 test('an occasion reminder on the dashboard uses the localized title (#2915)', async () => {
@@ -634,40 +821,48 @@ test('shows no truncation note when every row fits', async () => {
   expect(screen.queryByText(/^Showing \d+ of \d+$/)).not.toBeInTheDocument();
 });
 
-// Issue #1791: the complete/skip refetch reads the plain, UNCAPPED reminders
-// endpoint; the page must re-apply the section cap and refresh the total, or
-// one completed reminder on a large account swaps 25 rows for all of them.
-test('a reminder refetch after completion keeps the block capped and the total current', async () => {
-  const reminder = (id: number) => ({
-    ID: id,
-    message: `Reminder ${id}`,
-    by_mail: false,
-    remind_at: '2026-08-12T00:00:00Z',
-    recurrence: 'once' as const,
-    reoccur_from_completion: true,
-    completed: false,
-    email_sent: false,
-    contact_id: 3,
-  });
-  getDashboardMock.mockResolvedValue({
-    ...emptyDashboard(),
-    upcoming_reminders: Array.from({ length: 25 }, (_, i) => ({
-      ...reminder(i + 1),
-      contact_name: 'Nicky Name',
-    })),
-    upcoming_reminders_total: 60,
-  });
+// Issue #1791/#4146: the reminder refetch now re-reads the capped dashboard
+// composite, so it keeps the 25-row cap, refreshes the total, fills contact
+// names even for a row promoted from below the cap, and updates the summary.
+test('a reminder refetch after completion keeps the block capped, names a promoted row, and updates due-week summary', async () => {
+  const firstPage = Array.from({ length: 25 }, (_, i) =>
+    dashboardReminder(i + 1, `Reminder ${i + 1}`, i === 0 ? 'Nicky Name' : `Contact ${i + 1}`),
+  );
+  // Reminder 26 was behind the cap, so its name was never loaded before.
+  const secondPage = Array.from({ length: 25 }, (_, i) =>
+    dashboardReminder(
+      i + 2,
+      `Reminder ${i + 2}`,
+      i + 2 === 26 ? 'Twenty Six Contact' : `Contact ${i + 2}`,
+    ),
+  );
+  getDashboardMock
+    .mockResolvedValueOnce({
+      ...emptyDashboard(),
+      upcoming_reminders: firstPage,
+      upcoming_reminders_total: 60,
+      reminders_due_week_total: 1,
+    })
+    .mockResolvedValueOnce({
+      ...emptyDashboard(),
+      upcoming_reminders: secondPage,
+      upcoming_reminders_total: 59,
+      reminders_due_week_total: 0,
+    });
   completeReminderMock.mockResolvedValue({ message: 'ok' });
-  getUpcomingRemindersMock.mockResolvedValue(Array.from({ length: 59 }, (_, i) => reminder(i + 2)));
 
   renderPage();
 
-  await waitFor(() => expect(screen.getByText('Showing 25 of 60')).toBeInTheDocument());
+  expect(await screen.findByText('Showing 25 of 60')).toBeInTheDocument();
+  expect(screen.getByTestId('dashboard-summary')).toHaveTextContent('1 reminder this week');
   fireEvent.click(screen.getAllByRole('button', { name: /^Complete\b/ })[0]);
 
   await waitFor(() => expect(screen.getByText('Showing 25 of 59')).toBeInTheDocument());
   expect(screen.getAllByRole('button', { name: /^Complete\b/ })).toHaveLength(25);
   expect(screen.queryByText('Reminder 27')).not.toBeInTheDocument();
+  const promotedRow = screen.getByText('Reminder 26').closest('.MuiCard-root');
+  expect(within(promotedRow as HTMLElement).getByText('Twenty Six Contact')).toBeInTheDocument();
+  await waitFor(() => expect(screen.queryByTestId('dashboard-summary')).not.toBeInTheDocument());
 });
 
 test('dismissing a sync conflict decrements its block total', async () => {
