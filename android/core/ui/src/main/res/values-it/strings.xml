@@ -542,6 +542,7 @@
     <string name="contact_address_sensitivity_hint">Gli indirizzi privati e segreti sono esclusi da sincronizzazione, esportazioni e condivisioni.</string>
     <string name="contact_address_find_coordinates_sensitive">Questo indirizzo è contrassegnato come privato o segreto, quindi non viene mai inviato al geocoder. Inserisci le coordinate a mano.</string>
     <string name="contact_address_find_coordinates_loading">Ricerca delle coordinate…</string>
+    <string name="contact_address_find_coordinates_changed">L\'indirizzo è cambiato. Cerca di nuovo le coordinate.</string>
     <string name="contact_period_from">Da (anno)</string>
     <string name="contact_period_to">A (anno)</string>
     <string name="contact_create">Crea contatto</string>

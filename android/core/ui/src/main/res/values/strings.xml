@@ -534,6 +534,7 @@
     <string name="contact_address_sensitivity_hint">Private and secret addresses are withheld from sync, exports and shares.</string>
     <string name="contact_address_find_coordinates_sensitive">This address is marked private or secret, so it is never sent to the geocoder. Enter coordinates by hand instead.</string>
     <string name="contact_address_find_coordinates_loading">Looking up coordinates…</string>
+    <string name="contact_address_find_coordinates_changed">The address changed. Find coordinates again.</string>
     <string name="contact_period_from">From (year)</string>
     <string name="contact_period_to">To (year)</string>
     <string name="contact_create">Create contact</string>
