@@ -2690,6 +2690,18 @@
       "branches": 100,
       "branchesTotal": 6
     },
+    "src/test/mockApi/browser.ts": {
+      "lines": 100,
+      "linesTotal": 1,
+      "branches": 100,
+      "branchesTotal": 0
+    },
+    "src/test/mockApi/handlers.ts": {
+      "lines": 100,
+      "linesTotal": 29,
+      "branches": 100,
+      "branchesTotal": 0
+    },
     "src/test/mswServer.ts": {
       "lines": 100,
       "linesTotal": 37,
