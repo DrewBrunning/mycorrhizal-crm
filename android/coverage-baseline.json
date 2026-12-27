@@ -562,7 +562,7 @@
     "com/mycorrhizal/crm/feature/timelineentities/Comparisons.kt": 100,
     "com/mycorrhizal/crm/feature/timelineentities/EntityListScreens.kt": 87.64,
     "com/mycorrhizal/crm/feature/timelineentities/LazyDsl.kt": 100,
-    "com/mycorrhizal/crm/feature/timelineentities/TimelineEntitiesViewModel.kt": 78.33,
+    "com/mycorrhizal/crm/feature/timelineentities/TimelineEntitiesViewModel.kt": 82.15,
     "com/mycorrhizal/crm/feature/tracking/BirthdayCheckWorker_AssistedFactory.java": 100,
     "com/mycorrhizal/crm/feature/tracking/BootReceiver.kt": 100,
     "com/mycorrhizal/crm/feature/tracking/CadenceCheckWorker_AssistedFactory.java": 100,

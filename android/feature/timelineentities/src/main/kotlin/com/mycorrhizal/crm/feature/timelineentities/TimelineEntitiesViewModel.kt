@@ -94,6 +94,13 @@ data class EntityListUiState(
     val lastSyncedAt: String? = null
 )
 
+/**
+ * Issue #4206: a successful delete clears the in-flight flag and drops the row in one update,
+ * so it cannot be deleted again while the list reloads.
+ */
+private fun EntityListUiState.withoutDeleted(id: String): EntityListUiState =
+    copy(deletingId = null, items = items.filterNot { it.id == id })
+
 /** Which write a 412 rejected — picks the conflict dialog's wording. */
 enum class EntityConflict { EDIT, DELETE }
 
@@ -402,7 +409,10 @@ class LifeEventsViewModel @Inject constructor(
         viewModelScope.launch {
             _uiState.update { it.copy(deletingId = id) }
             lifeEventRepository.delete(id, findById(id)?.revision).foldApiError(
-                onSuccess = { load() },
+                onSuccess = {
+                    _uiState.update { it.withoutDeleted(id) }
+                    load()
+                },
                 onError = { e ->
                     _uiState.update {
                         if (e is ApiError.PreconditionFailed) {
@@ -606,7 +616,10 @@ class GiftsViewModel @Inject constructor(
         viewModelScope.launch {
             _uiState.update { it.copy(deletingId = id) }
             giftRepository.delete(id).foldApiError(
-                onSuccess = { load() },
+                onSuccess = {
+                    _uiState.update { it.withoutDeleted(id) }
+                    load()
+                },
                 onError = { e ->
                     _uiState.update {
                         it.copy(
@@ -911,7 +924,10 @@ class PreferencesViewModel @Inject constructor(
         viewModelScope.launch {
             _uiState.update { it.copy(deletingId = id) }
             preferenceRepository.delete(id).foldApiError(
-                onSuccess = { load() },
+                onSuccess = {
+                    _uiState.update { it.withoutDeleted(id) }
+                    load()
+                },
                 onError = { e ->
                     _uiState.update {
                         it.copy(
@@ -1125,9 +1141,11 @@ class ConversationAgendaViewModel @Inject constructor(
      * PATCH discuss with `{ activity_id }` (or an empty body when unlinked).
      */
     fun markDiscussed(id: String, activityId: Int?) {
-        if (_uiState.value.deletingId != null) return
+        // Issue #4213: one request at a time, flagged before launching so a second call in the
+        // same frame is rejected too. Only the running request clears the flag.
+        if (_discussingId.value != null) return
+        _discussingId.value = id
         viewModelScope.launch {
-            _discussingId.value = id
             agendaRepository.discuss(id, activityId).foldApiError(
                 onSuccess = {
                     _discussingId.value = null
@@ -1147,10 +1165,6 @@ class ConversationAgendaViewModel @Inject constructor(
         }
     }
 
-    fun clearDiscussing() {
-        _discussingId.value = null
-    }
-
     /** Opens the mark-discussed dialog for [id]. */
     fun openDiscuss(id: String) {
         savedState[PENDING_DISCUSS_KEY] = id
@@ -1158,7 +1172,6 @@ class ConversationAgendaViewModel @Inject constructor(
 
     /** Closes the mark-discussed dialog (Cancel / outside tap). */
     fun dismissDiscuss() {
-        clearDiscussing()
         savedState[PENDING_DISCUSS_KEY] = null
     }
 
@@ -1167,7 +1180,10 @@ class ConversationAgendaViewModel @Inject constructor(
         viewModelScope.launch {
             _uiState.update { it.copy(deletingId = id) }
             agendaRepository.delete(id).foldApiError(
-                onSuccess = { load() },
+                onSuccess = {
+                    _uiState.update { it.withoutDeleted(id) }
+                    load()
+                },
                 onError = { e ->
                     _uiState.update {
                         it.copy(
