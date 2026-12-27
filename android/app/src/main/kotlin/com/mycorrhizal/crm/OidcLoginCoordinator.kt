@@ -144,10 +144,12 @@ internal class OidcLoginCoordinator(
         val profile = authRepository.fetchCurrentUser()
         return profile.fold(
             onSuccess = { user ->
-                if (user.id != 0) {
+                // Issue #4283: the grant calls act on the session in use, so skip them once
+                // that is no longer the one this return established.
+                if (user.id != 0 && isStillSignedIn(generation, token)) {
                     deviceGrantRepository.clearIfOwnedByOtherUser(user.id)
                 }
-                sessionManager.setProfileIfCurrent(
+                val applied = sessionManager.setProfileIfCurrent(
                     ProfileUpdate(
                         userId = user.id.takeIf { it != 0 },
                         username = user.username,
@@ -156,17 +158,20 @@ internal class OidcLoginCoordinator(
                     generation
                 )
                 // Issue #4049: only after the owner check, as for a password sign-in.
-                if (user.id != 0) {
+                if (applied && user.id != 0) {
                     deviceGrantRepository.linkStoredGrantToCurrentSession()
                 }
                 OidcCallbackOutcome.Succeeded
             },
             onFailure = {
-                sessionManager.clearSession(retainOutbox = true)
+                sessionManager.clearSessionIfCurrent(generation, token, retainOutbox = true)
                 OidcCallbackOutcome.Failed
             }
         )
     }
+
+    private fun isStillSignedIn(generation: Long, token: String): Boolean =
+        sessionManager.sessionGeneration() == generation && sessionManager.bearerToken() == token
 
     private companion object {
         const val TAG = "OidcLoginCoordinator"

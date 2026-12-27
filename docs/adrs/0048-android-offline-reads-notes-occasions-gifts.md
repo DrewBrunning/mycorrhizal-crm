@@ -8,6 +8,9 @@
   ADR 0026 (occasions events), ADR 0028 (local-only Android mode and server profiles),
   ADR 0042 (standing shares), ADR 0043 (reusable entities), `android/core/data` Room mirror,
   `SavedDataBanner` (issue #2629), contact/circle offline reads (#2748, #2800).
+- **Amended:** 2026-12-27 by ADR 0052: creating a text note or an activity may be queued offline. The
+  caches themselves stay read-only, every other write stays online-only, and the fallback rule in §3
+  is unchanged.
 
 ## Context
 

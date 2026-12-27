@@ -4,7 +4,10 @@ import '../i18n/config';
 import type { ContactAddressSuggestion } from '../api/dataSuggestions';
 import ContactAddressSuggestions from './ContactAddressSuggestions';
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 const suggestion: ContactAddressSuggestion = {
   contact_vcard_uid: 'alice-uid',
@@ -24,38 +27,29 @@ const suggestion: ContactAddressSuggestion = {
   address_key: '123 main st|springfield|il|62704',
 };
 
-function stubFetch(
-  initial: ContactAddressSuggestion[],
-  applyCalls: { method: string; url: string }[] = [],
-) {
-  vi.stubGlobal(
-    'fetch',
-    vi.fn().mockImplementation((url: string, init?: RequestInit) => {
-      const method = init?.method || 'GET';
-      if (method === 'POST' && String(url).includes('/address-suggestions/apply')) {
-        applyCalls.push({ method, url: String(url) });
-        return Promise.resolve({ ok: true, json: async () => ({ message: 'ok' }) });
-      }
-      // The scan returns the full list on the first load, then (post-apply)
-      // the caller reloads the inbox; keep returning the same list so the
-      // test can assert the apply call rather than list mutation.
-      return Promise.resolve({
-        ok: true,
-        json: async () => ({ suggestions: initial, total: initial.length }),
-      });
-    }),
-  );
+function stubApply(applyCalls: { method: string; url: string; body?: string }[]) {
+  const fetchMock = vi.fn().mockImplementation((url: string, init?: RequestInit) => {
+    const method = init?.method || 'GET';
+    if (method === 'POST' && String(url).includes('/address-suggestions/apply')) {
+      applyCalls.push({ method, url: String(url), body: init?.body as string | undefined });
+      return Promise.resolve({ ok: true, json: async () => ({ message: 'ok' }) });
+    }
+    return Promise.reject(new Error(`unexpected fetch: ${method} ${url}`));
+  });
+  vi.stubGlobal('fetch', fetchMock);
+  return fetchMock;
 }
 
-test('renders contact, formatted address, and the reason for the suggestion', async () => {
-  stubFetch([suggestion]);
-  render(<ContactAddressSuggestions loadKey={0} />);
+test('renders contact, formatted address, and the reason for the suggestion without fetching', async () => {
+  const fetchMock = vi.fn();
+  vi.stubGlobal('fetch', fetchMock);
+  render(<ContactAddressSuggestions suggestions={[suggestion]} loading={false} />);
 
   expect(await screen.findByText('Alice Anderson')).toBeInTheDocument();
   expect(screen.getByText('123 Main St, Springfield, IL, 62704')).toBeInTheDocument();
   expect(screen.getByText('Shared with Bob Brown (Spouse)')).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Apply' })).toBeInTheDocument();
-  vi.unstubAllGlobals();
+  expect(fetchMock).not.toHaveBeenCalled();
 });
 
 test('renders a household reason', async () => {
@@ -66,11 +60,9 @@ test('renders a household reason', async () => {
     source_name: 'The Anderson Home',
     relation_type: undefined,
   };
-  stubFetch([householdSuggestion]);
-  render(<ContactAddressSuggestions loadKey={0} />);
+  render(<ContactAddressSuggestions suggestions={[householdSuggestion]} loading={false} />);
 
   expect(await screen.findByText('Household: The Anderson Home')).toBeInTheDocument();
-  vi.unstubAllGlobals();
 });
 
 // The backend serializes ContactAddressSuggestion.Address with
@@ -85,25 +77,28 @@ test('does not crash when a suggestion address has no components', async () => {
     address: {},
     address_key: 'a|b|c',
   };
-  stubFetch([bare]);
-  render(<ContactAddressSuggestions loadKey={0} />);
+  render(<ContactAddressSuggestions suggestions={[bare]} loading={false} />);
 
   expect(await screen.findByText('Alice Anderson')).toBeInTheDocument();
-  vi.unstubAllGlobals();
 });
 
 test('shows the empty state when there are no suggestions', async () => {
-  stubFetch([]);
-  render(<ContactAddressSuggestions loadKey={0} />);
+  render(<ContactAddressSuggestions suggestions={[]} loading={false} />);
 
   expect(await screen.findByText('No address suggestions right now.')).toBeInTheDocument();
-  vi.unstubAllGlobals();
 });
 
-test('apply posts the suggestion identity to the apply endpoint', async () => {
-  const applyCalls: { method: string; url: string }[] = [];
-  stubFetch([suggestion], applyCalls);
-  render(<ContactAddressSuggestions loadKey={0} />);
+test('shows the loading state while a scan is in flight', async () => {
+  render(<ContactAddressSuggestions suggestions={[]} loading={true} />);
+
+  expect(await screen.findByText('Loading…')).toBeInTheDocument();
+  expect(screen.queryByText('No address suggestions right now.')).not.toBeInTheDocument();
+});
+
+test('apply posts the suggestion identity and removes the applied row without scanning', async () => {
+  const applyCalls: { method: string; url: string; body?: string }[] = [];
+  const fetchMock = stubApply(applyCalls);
+  render(<ContactAddressSuggestions suggestions={[suggestion]} loading={false} />);
 
   const applyButton = await screen.findByRole('button', { name: 'Apply' });
   applyButton.click();
@@ -114,6 +109,46 @@ test('apply posts the suggestion identity to the apply endpoint', async () => {
   expect(applyCalls[0]).toEqual({
     method: 'POST',
     url: expect.stringContaining('/contacts/address-suggestions/apply'),
+    body: expect.stringContaining('"contact_vcard_uid":"alice-uid"'),
   });
-  vi.unstubAllGlobals();
+  expect(await screen.findByText('Address added')).toBeInTheDocument();
+  await waitFor(() => expect(screen.queryByText('Alice Anderson')).not.toBeInTheDocument());
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+});
+
+test('a failed apply leaves the suggestion in place', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn().mockResolvedValue({
+      ok: false,
+      status: 500,
+      statusText: 'Server Error',
+      json: async () => ({ error: { code: 'INTERNAL', message: 'apply failed' } }),
+    }),
+  );
+  render(<ContactAddressSuggestions suggestions={[suggestion]} loading={false} />);
+
+  screen.getByRole('button', { name: 'Apply' }).click();
+
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Apply' })).toBeEnabled());
+  expect(screen.getByText('Alice Anderson')).toBeInTheDocument();
+  expect(screen.queryByText('Address added')).not.toBeInTheDocument();
+});
+
+test('new suggestions from a later scan replace the previous list', async () => {
+  const replacement: ContactAddressSuggestion = {
+    ...suggestion,
+    contact_vcard_uid: 'charlie-uid',
+    contact_name: 'Charlie Clark',
+    address_key: '456 oak st|springfield|il|62704',
+  };
+  const { rerender } = render(
+    <ContactAddressSuggestions suggestions={[suggestion]} loading={false} />,
+  );
+  expect(await screen.findByText('Alice Anderson')).toBeInTheDocument();
+
+  rerender(<ContactAddressSuggestions suggestions={[replacement]} loading={false} />);
+
+  expect(await screen.findByText('Charlie Clark')).toBeInTheDocument();
+  expect(screen.queryByText('Alice Anderson')).not.toBeInTheDocument();
 });

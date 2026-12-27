@@ -108,4 +108,16 @@ class CallLogReaderTest {
         assertEquals("7", uri.captured.getQueryParameter(CallLog.Calls.LIMIT_PARAM_KEY))
         assertEquals(CallLog.Calls.CONTENT_URI.path, uri.captured.path)
     }
+
+    @Test
+    fun `without a limit the query carries no row cap`() {
+        val uri = slot<Uri>()
+        every {
+            contentResolver.query(capture(uri), fullProjection, any(), any(), any())
+        } returns null
+
+        reader.readSince(sinceMillis = 1L)
+
+        assertNull(uri.captured.getQueryParameter(CallLog.Calls.LIMIT_PARAM_KEY))
+    }
 }
