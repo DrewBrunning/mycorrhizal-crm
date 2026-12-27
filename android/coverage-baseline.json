@@ -275,7 +275,7 @@
     "com/mycorrhizal/crm/feature/auth/ForgotPasswordScreen.kt": 64.72,
     "com/mycorrhizal/crm/feature/auth/ForgotPasswordViewModel.kt": 74.9,
     "com/mycorrhizal/crm/feature/auth/LoginScreen.kt": 82.88,
-    "com/mycorrhizal/crm/feature/auth/LoginViewModel.kt": 98.29,
+    "com/mycorrhizal/crm/feature/auth/LoginViewModel.kt": 98.89,
     "com/mycorrhizal/crm/feature/auth/RegisterScreen.kt": 66.18,
     "com/mycorrhizal/crm/feature/auth/RegisterViewModel.kt": 89.35,
     "com/mycorrhizal/crm/feature/cadence/CadenceScreen.kt": 95.25,
