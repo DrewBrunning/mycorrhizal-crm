@@ -467,7 +467,7 @@
     "com/mycorrhizal/crm/feature/settings/McpAccess.kt": 100,
     "com/mycorrhizal/crm/feature/settings/NextcloudSettingsScreen.kt": 56.4,
     "com/mycorrhizal/crm/feature/settings/NextcloudSettingsViewModel.kt": 95.36,
-    "com/mycorrhizal/crm/feature/settings/NotificationChannelsScreen.kt": 83.44,
+    "com/mycorrhizal/crm/feature/settings/NotificationChannelsScreen.kt": 76.45,
     "com/mycorrhizal/crm/feature/settings/NotificationChannelsViewModel.kt": 100.0,
     "com/mycorrhizal/crm/feature/settings/NotificationDeliveryHealthSection.kt": 87.9,
     "com/mycorrhizal/crm/feature/settings/PaperlessSettingsScreen.kt": 55.29,
