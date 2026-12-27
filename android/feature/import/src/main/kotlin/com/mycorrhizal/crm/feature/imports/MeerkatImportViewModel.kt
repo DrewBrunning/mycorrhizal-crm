@@ -17,16 +17,12 @@ import com.mycorrhizal.crm.network.toApiError
 import com.mycorrhizal.crm.ui.R
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
-import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.DelicateCoroutinesApi
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 enum class MeerkatImportStep { CONNECT, WORKING, REVIEW, RESULT }
 
@@ -93,13 +89,9 @@ class MeerkatImportViewModel @Inject constructor(
     /** Poll budget per wait; overridable so tests need not run the real 10 minutes. */
     internal var maxPolls: Int = MAX_POLLS
 
-    /**
-     * True once the server accepted a confirm. From then on leaving the screen
-     * must not cancel: while `importing` a cancel rolls the confirmed import
-     * back, and during `importing_photos` it drops the session mid download.
-     * Mirrors the web wizard, which never cancels an in-flight import on close.
-     */
-    private var importConfirmed = false
+    private val session = ImportSessionLifecycle(viewModelScope) {
+        apiClient.cancelMeerkatImport(it)
+    }
 
     init {
         viewModelScope.launch {
@@ -147,7 +139,9 @@ class MeerkatImportViewModel @Inject constructor(
             )
         }
         viewModelScope.launch {
-            apiClient.connectMeerkat(request).fold(
+            val result = session.open({ it.sessionId }) { apiClient.connectMeerkat(request) }
+                ?: return@launch
+            result.fold(
                 onSuccess = { connected ->
                     _uiState.update {
                         // The server holds the credential now; drop it from the form state.
@@ -245,10 +239,10 @@ class MeerkatImportViewModel @Inject constructor(
             val actions = _uiState.value.rowActions.map { (index, action) ->
                 RowImportAction(index, action)
             }
-            apiClient.confirmMeerkatImport(ImportConfirmRequest(preview.sessionId, actions))
-                .exceptionOrNull()
-                ?.let { return@launch failToReview(it.toApiError()) }
-            importConfirmed = true
+            val confirmed = session.confirm(preview.sessionId) {
+                apiClient.confirmMeerkatImport(ImportConfirmRequest(preview.sessionId, actions))
+            } ?: return@launch
+            confirmed.exceptionOrNull()?.let { return@launch failToReview(it.toApiError()) }
             val polled = pollUntil(preview.sessionId, terminal = setOf(PHASE_DONE))
             val status = polled.terminal
             // The import commits before the profile-photo downloads finish, so a poll
@@ -262,7 +256,7 @@ class MeerkatImportViewModel @Inject constructor(
             } else {
                 // A reported failure means the import is no longer running; with no
                 // status (poll failed or timed out) it may still be, so stay confirmed.
-                if (status != null) importConfirmed = false
+                if (status != null) session.importFailed()
                 failToReview(error = status?.failureError(), text = status?.error)
             }
         }
@@ -275,32 +269,12 @@ class MeerkatImportViewModel @Inject constructor(
     }
 
     /**
-     * Drop the server session (and its stored credential). Called from [onCleared],
-     * so it runs however the screen is left: the app-bar back icon, the system
-     * back button or gesture, or any other pop of the destination. A no-op once
-     * the import has been confirmed ([importConfirmed]) or finished.
+     * Drop the server session (and its stored credential). Called from [onCleared], so it
+     * runs however the screen is left: the app-bar back icon, the system back button
+     * or gesture, or any other pop of the destination. A no-op once the import has
+     * been confirmed or finished.
      */
-    fun cancel() {
-        val state = _uiState.value
-        val sessionId = state.connected?.sessionId ?: return
-        if (state.step == MeerkatImportStep.RESULT || importConfirmed) return
-        cancelSession(sessionId)
-    }
-
-    /**
-     * Fire-and-forget cancel that outlives this ViewModel. By the time
-     * [onCleared] runs `viewModelScope` is already cancelled, which would abort
-     * the in-flight HTTP call; [NonCancellable] keeps it alive. (The codebase
-     * has no application-scoped `CoroutineScope` to inject.)
-     */
-    // ATOMIC (a delicate API) so the cancel still starts when the scope is already
-    // cancelled, e.g. from onCleared(); the call itself then runs NonCancellable.
-    @OptIn(DelicateCoroutinesApi::class)
-    private fun cancelSession(sessionId: String) {
-        viewModelScope.launch(start = CoroutineStart.ATOMIC) {
-            withContext(NonCancellable) { apiClient.cancelMeerkatImport(sessionId) }
-        }
-    }
+    fun cancel() = session.cancel(_uiState.value.connected?.sessionId)
 
     override fun onCleared() {
         cancel()
@@ -361,7 +335,7 @@ class MeerkatImportViewModel @Inject constructor(
                 errorText = text?.takeIf { m -> m.isNotBlank() && error == null }
             )
         }
-        abandoned?.let(::cancelSession)
+        abandoned?.let(session::discard)
     }
 
     private fun failToReview(error: ApiError? = null, text: String? = null) {
