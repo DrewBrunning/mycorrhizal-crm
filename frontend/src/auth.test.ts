@@ -18,6 +18,7 @@ import {
 } from './auth';
 import { getDateFormat, setDateFormatPreference } from './DateFormatProvider';
 import { getTimeFormat, setTimeFormat } from './timeFormat';
+import * as safeStorage from './utils/safeStorage';
 import { requestOptionsWire, stubWebAuthn, unstubWebAuthn } from './webauthnTestUtils';
 
 afterEach(() => {
@@ -1089,6 +1090,10 @@ describe('storage blocked', () => {
       getItem.mockRestore();
       setItem.mockRestore();
       removeItem.mockRestore();
+      // The blocked writes left a user in safeStorage's module-level memory
+      // fallback, which `localStorage.removeItem` cannot reach. Clear it so
+      // later tests (in shuffled order) start signed out.
+      safeStorage.removeItem(USER_INFO_KEY);
     }
   });
 });

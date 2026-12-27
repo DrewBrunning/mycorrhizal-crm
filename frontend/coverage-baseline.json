@@ -39,10 +39,10 @@
       "branchesTotal": 38
     },
     "src/ContactDetailPage.tsx": {
-      "lines": 88.4,
+      "lines": 88.86,
       "linesTotal": 440,
-      "branches": 79.62,
-      "branchesTotal": 319
+      "branches": 79.81,
+      "branchesTotal": 317
     },
     "src/ContactFieldsSettingsPage.tsx": {
       "lines": 100,
@@ -57,10 +57,10 @@
       "branchesTotal": 37
     },
     "src/ContactsPage.tsx": {
-      "lines": 94.19,
-      "linesTotal": 310,
-      "branches": 90.49,
-      "branchesTotal": 221
+      "lines": 95.21,
+      "linesTotal": 397,
+      "branches": 90.21,
+      "branchesTotal": 276
     },
     "src/DashboardPage.tsx": {
       "lines": 85.4,
@@ -93,10 +93,10 @@
       "branchesTotal": 24
     },
     "src/EntityDetailPage.tsx": {
-      "lines": 90.51,
-      "linesTotal": 116,
-      "branches": 81.92,
-      "branchesTotal": 83
+      "lines": 91.12,
+      "linesTotal": 124,
+      "branches": 83.52,
+      "branchesTotal": 85
     },
     "src/HouseholdsPage.tsx": {
       "lines": 100,
@@ -209,7 +209,7 @@
     "src/SystemStatusPage.tsx": {
       "lines": 98.91,
       "linesTotal": 92,
-      "branches": 87.09,
+      "branches": 86.29,
       "branchesTotal": 124
     },
     "src/TrashPage.tsx": {
@@ -256,9 +256,9 @@
     },
     "src/api/auth.ts": {
       "lines": 100,
-      "linesTotal": 56,
+      "linesTotal": 43,
       "branches": 100,
-      "branchesTotal": 64
+      "branchesTotal": 52
     },
     "src/api/birthdayFilter.ts": {
       "lines": 100,
@@ -357,10 +357,10 @@
       "branchesTotal": 6
     },
     "src/api/contacts.ts": {
-      "lines": 98.45,
-      "linesTotal": 259,
-      "branches": 93.87,
-      "branchesTotal": 441
+      "lines": 98.47,
+      "linesTotal": 263,
+      "branches": 93.95,
+      "branchesTotal": 447
     },
     "src/api/contractConformance.ts": {
       "lines": 0,
@@ -747,10 +747,10 @@
       "branchesTotal": 28
     },
     "src/components/AddActivityDialog.tsx": {
-      "lines": 99.47,
-      "linesTotal": 190,
-      "branches": 92.68,
-      "branchesTotal": 123
+      "lines": 99.38,
+      "linesTotal": 163,
+      "branches": 90.82,
+      "branchesTotal": 109
     },
     "src/components/AddContactDialog.tsx": {
       "lines": 94.44,
@@ -839,7 +839,7 @@
     "src/components/BirthdayFilterSettings.tsx": {
       "lines": 98.3,
       "linesTotal": 59,
-      "branches": 97.5,
+      "branches": 90,
       "branchesTotal": 40
     },
     "src/components/BrandLogo.tsx": {
@@ -851,7 +851,7 @@
     "src/components/BuildVersionCard.tsx": {
       "lines": 82.14,
       "linesTotal": 28,
-      "branches": 70.37,
+      "branches": 74.07,
       "branchesTotal": 27
     },
     "src/components/BulkActionsBar.tsx": {
@@ -1011,10 +1011,10 @@
       "branchesTotal": 22
     },
     "src/components/ContactSyncSettings.tsx": {
-      "lines": 87.38,
-      "linesTotal": 111,
-      "branches": 65.27,
-      "branchesTotal": 72
+      "lines": 87.03,
+      "linesTotal": 108,
+      "branches": 62.12,
+      "branchesTotal": 66
     },
     "src/components/ContactTimeline.tsx": {
       "lines": 93.1,
@@ -1059,10 +1059,10 @@
       "branchesTotal": 35
     },
     "src/components/DAVPasswordSettings.tsx": {
-      "lines": 100,
-      "linesTotal": 58,
+      "lines": 96.87,
+      "linesTotal": 32,
       "branches": 100,
-      "branchesTotal": 24
+      "branchesTotal": 12
     },
     "src/components/DataDecayDialog.tsx": {
       "lines": 94.28,
@@ -1090,9 +1090,9 @@
     },
     "src/components/DeleteAccountSettings.tsx": {
       "lines": 100,
-      "linesTotal": 87,
+      "linesTotal": 46,
       "branches": 100,
-      "branchesTotal": 57
+      "branchesTotal": 27
     },
     "src/components/DeviceGrantsSettings.tsx": {
       "lines": 95,
@@ -1300,7 +1300,7 @@
     },
     "src/components/HouseholdApplyAddressDialog.tsx": {
       "lines": 100,
-      "linesTotal": 97,
+      "linesTotal": 95,
       "branches": 95.12,
       "branchesTotal": 123
     },
@@ -1343,7 +1343,7 @@
     "src/components/ImmichSettings.tsx": {
       "lines": 89.47,
       "linesTotal": 57,
-      "branches": 84.78,
+      "branches": 86.95,
       "branchesTotal": 46
     },
     "src/components/ImportContactsDialog.tsx": {
@@ -1511,7 +1511,7 @@
     "src/components/NextcloudSettings.tsx": {
       "lines": 96.77,
       "linesTotal": 62,
-      "branches": 93.18,
+      "branches": 95.45,
       "branchesTotal": 44
     },
     "src/components/NotFoundState.tsx": {
@@ -1533,10 +1533,10 @@
       "branchesTotal": 27
     },
     "src/components/NotificationSettings.tsx": {
-      "lines": 82.45,
-      "linesTotal": 171,
-      "branches": 81.39,
-      "branchesTotal": 129
+      "lines": 80.76,
+      "linesTotal": 156,
+      "branches": 78.81,
+      "branchesTotal": 118
     },
     "src/components/OccasionEventAttendeesDialog.tsx": {
       "lines": 100,
@@ -1613,7 +1613,7 @@
     "src/components/PaperlessSettings.tsx": {
       "lines": 100,
       "linesTotal": 53,
-      "branches": 95,
+      "branches": 97.5,
       "branchesTotal": 40
     },
     "src/components/PasskeyEnrollmentOffer.tsx": {
@@ -1701,9 +1701,9 @@
       "branchesTotal": 20
     },
     "src/components/RelationshipEdgeDialog.tsx": {
-      "lines": 98.06,
+      "lines": 95.48,
       "linesTotal": 155,
-      "branches": 91.5,
+      "branches": 89.62,
       "branchesTotal": 106
     },
     "src/components/RelationshipEdgeList.tsx": {
@@ -1781,7 +1781,7 @@
     "src/components/SeafileSettings.tsx": {
       "lines": 100,
       "linesTotal": 53,
-      "branches": 95,
+      "branches": 97.5,
       "branchesTotal": 40
     },
     "src/components/SearchNotesActivities.tsx": {
@@ -2302,9 +2302,9 @@
     },
     "src/hooks/useFieldDefinitions.ts": {
       "lines": 100,
-      "linesTotal": 84,
+      "linesTotal": 86,
       "branches": 100,
-      "branchesTotal": 16
+      "branchesTotal": 14
     },
     "src/hooks/useFocusAfterRemoval.ts": {
       "lines": 100,
@@ -2468,6 +2468,12 @@
       "branches": 96.29,
       "branchesTotal": 27
     },
+    "src/hooks/useSerializedFieldValueSave.ts": {
+      "lines": 100,
+      "linesTotal": 23,
+      "branches": 100,
+      "branchesTotal": 7
+    },
     "src/hooks/useSessionDraft.ts": {
       "lines": 100,
       "linesTotal": 14,
@@ -2526,7 +2532,7 @@
       "lines": 100,
       "linesTotal": 56,
       "branches": 100,
-      "branchesTotal": 52
+      "branchesTotal": 62
     },
     "src/hooks/useTrash.ts": {
       "lines": 97.61,

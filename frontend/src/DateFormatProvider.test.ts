@@ -1,4 +1,4 @@
-import { act, renderHook } from '@testing-library/react';
+import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import {
   autoFormatBirthdayInputWithFormat,
@@ -20,6 +20,13 @@ import {
 // hook test needs the app's i18n instance registered before it renders.
 import i18n from './i18n/config';
 import { useTimeZone } from './testSupport/timeZone';
+
+// Auto-cleanup is off (no vitest globals). A provider left mounted can have a
+// render still queued when a later test stubs `window` away, or when the jsdom
+// environment is torn down ("window is not defined").
+afterEach(() => {
+  cleanup();
+});
 
 describe('formatDateWithFormat', () => {
   test('formats ISO dates in EU and US styles', () => {
