@@ -623,7 +623,7 @@
     <string name="settings_two_factor_regenerate_title">Regenerar códigos de recuperación</string>
     <string name="settings_two_factor_regenerate_description">Introduce un código actual de tu aplicación de autenticación. Los códigos de recuperación antiguos dejarán de funcionar de inmediato.</string>
     <string name="settings_two_factor_regenerate_proof_description">Introduce un código de recuperación o un código actual de tu aplicación de autenticación, o verifica con una clave de acceso. Los códigos de recuperación antiguos dejarán de funcionar de inmediato.</string>
-    <string name="settings_two_factor_code_prompt_label">Código de verificación</string>
+    <string name="settings_two_factor_code_prompt_label">Código de verificación o recuperación</string>
     <string name="settings_two_factor_confirm">Confirmar</string>
     <string name="settings_two_factor_submitting">Espere, por favor…</string>
     <string name="settings_two_factor_recovery_title">Códigos de recuperación</string>
@@ -660,7 +660,7 @@
     <string name="settings_passkeys_remove_cd">Eliminar la llave de acceso %1$s</string>
     <string name="settings_passkeys_remove_title">Eliminar llave de acceso</string>
     <string name="settings_passkeys_remove_description">Introduce un código actual de tu aplicación de autenticación o un código de recuperación para eliminar «%1$s».</string>
-    <string name="settings_passkeys_code_label">Código de verificación</string>
+    <string name="settings_passkeys_code_label">Código de verificación o recuperación</string>
     <string name="settings_passkeys_remove_confirm">Eliminar llave de acceso</string>
     <string name="settings_passkeys_remove_submitting">Espera…</string>
     <string name="settings_passkeys_use_another">Verificar con otra llave de acceso</string>
@@ -828,7 +828,7 @@
     <string name="biometric_reauth_body">Introduce tu contraseña para activar el inicio de sesión biométrico en este dispositivo.</string>
     <string name="biometric_reauth_body_code">Introduce tu contraseña y un código de tu app de autenticación (o un código de recuperación) para activar el inicio de sesión biométrico en este dispositivo.</string>
     <string name="biometric_reauth_password">Contraseña actual</string>
-    <string name="biometric_reauth_code">Código de verificación</string>
+    <string name="biometric_reauth_code">Código de autenticación o recuperación</string>
     <string name="biometric_reauth_confirm">Activar</string>
     <string name="biometric_reauth_error">No pudimos verificarlo. Revisa tu contraseña y el código e inténtalo de nuevo.</string>
     <string name="settings_biometric_signin_enabled">El inicio de sesión biométrico está activado en este dispositivo</string>
@@ -4420,8 +4420,8 @@
     <string name="settings_delete_account_title">Eliminar cuenta</string>
     <string name="settings_delete_account_description">Elimina permanentemente tu cuenta y todos tus datos: contactos, actividades, notas, recordatorios, todo. Esta acción no se puede deshacer.</string>
     <string name="settings_delete_account_current_password_label">Contraseña actual</string>
-    <string name="settings_delete_account_totp_code_label">Código de verificación</string>
-    <string name="settings_delete_account_totp_code_help">Código de 6 dígitos de tu aplicación de autenticación.</string>
+    <string name="settings_delete_account_totp_code_label">Código de verificación o recuperación</string>
+    <string name="settings_delete_account_totp_code_help">Código de 6 dígitos de tu aplicación de autenticación o un código de recuperación.</string>
     <string name="settings_delete_account_totp_code_again">Tu último código ya se ha utilizado. Introduce uno nuevo de tu aplicación de autenticación.</string>
     <string name="settings_delete_account_promotion_notice">Eres el único administrador de esta instancia y todavía existen otras cuentas. Elige quién será el nuevo administrador antes de poder eliminar tu cuenta.</string>
     <string name="settings_delete_account_promote_user_label">Ascender a administrador</string>

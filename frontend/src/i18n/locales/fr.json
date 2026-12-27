@@ -1125,7 +1125,8 @@
     "cancel": "Annuler",
     "save": "Enregistrer",
     "required": "Le contenu est requis",
-    "saveError": "Échec de l'enregistrement de la note"
+    "saveError": "Échec de l'enregistrement de la note",
+    "photosSaveFailed": "La note a été enregistrée, mais certaines photos n'ont pas pu être téléversées. Réessayez."
   },
   "shareTarget": {
     "missing": "Le texte partagé n'est plus disponible. Partagez-le à nouveau pour commencer une nouvelle note.",
@@ -1156,7 +1157,8 @@
     "existingLoadFailed": "Échec du chargement des activités",
     "existingSaveFailed": "Échec de l'ajout aux activités sélectionnées",
     "existingPartialFailure": "Mise à jour impossible : {{names}}",
-    "preselectedLoadFailed": "Impossible de charger le contact sélectionné."
+    "preselectedLoadFailed": "Impossible de charger le contact sélectionné.",
+    "photosSaveFailed": "L'activité a été enregistrée, mais certaines photos n'ont pas pu être téléversées. Réessayez."
   },
   "activities": {
     "title": "Activités",
@@ -3145,7 +3147,24 @@
     "refresh": "Actualiser",
     "countsPartial_one": "Impossible de charger le nombre de contacts de {{count}} cercle ; il affiche 0 jusqu’à une nouvelle tentative.",
     "countsPartial_other": "Impossible de charger le nombre de contacts de {{count}} cercles ; ils affichent 0 jusqu’à une nouvelle tentative.",
-    "countsPartial_many": "Impossible de charger le nombre de contacts de {{count}} cercles ; ils affichent 0 jusqu’à une nouvelle tentative."
+    "countsPartial_many": "Impossible de charger le nombre de contacts de {{count}} cercles ; ils affichent 0 jusqu’à une nouvelle tentative.",
+    "done": "Terminé",
+    "circleSummary_one": "{{count}} membre ajouté au cercle \"{{name}}\"",
+    "circleSummary_other": "{{count}} membres ajoutés au cercle \"{{name}}\"",
+    "circleSummary_many": "{{count}} membres ajoutés au cercle \"{{name}}\"",
+    "tagSummary_one": "{{count}} contact étiqueté avec \"{{name}}\"",
+    "tagSummary_other": "{{count}} contacts étiquetés avec \"{{name}}\"",
+    "tagSummary_many": "{{count}} contacts étiquetés avec \"{{name}}\"",
+    "alreadyInCircle_one": "{{count}} déjà dans le cercle",
+    "alreadyInCircle_other": "{{count}} déjà dans le cercle",
+    "alreadyInCircle_many": "{{count}} déjà dans le cercle",
+    "alreadyTagged_one": "{{count}} déjà étiqueté",
+    "alreadyTagged_other": "{{count}} déjà étiquetés",
+    "alreadyTagged_many": "{{count}} déjà étiquetés",
+    "failedContacts_one": "{{count}} échoué",
+    "failedContacts_other": "{{count}} échoués",
+    "failedContacts_many": "{{count}} échoués",
+    "memberSummaryWithDetails": "{{summary}} ({{details}})"
   },
   "customFields": {
     "addTitle": "Ajouter un champ personnalisé",

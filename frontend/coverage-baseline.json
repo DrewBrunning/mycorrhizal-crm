@@ -747,10 +747,10 @@
       "branchesTotal": 28
     },
     "src/components/AddActivityDialog.tsx": {
-      "lines": 99.38,
-      "linesTotal": 163,
-      "branches": 90.82,
-      "branchesTotal": 109
+      "lines": 99.49,
+      "linesTotal": 199,
+      "branches": 92.9,
+      "branchesTotal": 141
     },
     "src/components/AddContactDialog.tsx": {
       "lines": 94.44,
@@ -759,10 +759,10 @@
       "branchesTotal": 104
     },
     "src/components/AddNoteDialog.tsx": {
-      "lines": 89.41,
-      "linesTotal": 85,
-      "branches": 82.75,
-      "branchesTotal": 58
+      "lines": 89.88,
+      "linesTotal": 89,
+      "branches": 86.11,
+      "branchesTotal": 72
     },
     "src/components/AddressFields.tsx": {
       "lines": 100,
@@ -1085,8 +1085,8 @@
     "src/components/DateField.tsx": {
       "lines": 95.32,
       "linesTotal": 107,
-      "branches": 90.36,
-      "branchesTotal": 83
+      "branches": 90.47,
+      "branchesTotal": 84
     },
     "src/components/DeleteAccountSettings.tsx": {
       "lines": 100,
@@ -1533,10 +1533,10 @@
       "branchesTotal": 27
     },
     "src/components/NotificationSettings.tsx": {
-      "lines": 80.76,
-      "linesTotal": 156,
-      "branches": 78.81,
-      "branchesTotal": 118
+      "lines": 85.55,
+      "linesTotal": 180,
+      "branches": 84.28,
+      "branchesTotal": 140
     },
     "src/components/OccasionEventAttendeesDialog.tsx": {
       "lines": 100,
@@ -2669,7 +2669,7 @@
     "src/staleClient/detector.ts": {
       "lines": 100,
       "linesTotal": 100,
-      "branches": 94,
+      "branches": 96,
       "branchesTotal": 50
     },
     "src/staleClient/dirty.ts": {
