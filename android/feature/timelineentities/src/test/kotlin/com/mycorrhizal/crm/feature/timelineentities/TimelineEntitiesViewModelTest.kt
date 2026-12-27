@@ -30,6 +30,7 @@ import io.mockk.mockk
 import java.time.Instant
 import java.time.ZoneId
 import java.util.TimeZone
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -376,6 +377,39 @@ class LifeEventsViewModelTest {
         assertEquals("Moved to Madison", vm.findById("e1")?.description)
         assertNull(vm.findById("no-such-id"))
     }
+
+    @Test fun `a successful delete clears the deleting flag for a later delete`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            stubContact(contacts)
+            val reload = CompletableDeferred<Result<List<LifeEvent>>>()
+            var lists = 0
+            coEvery { repo.listForContact(UID) } coAnswers {
+                if (lists++ == 0) {
+                    Result.success(
+                        listOf(LifeEvent(id = "x1", entityId = UID, type = "moved", revision = 4))
+                    )
+                } else {
+                    reload.await()
+                }
+            }
+            coEvery { repo.delete("x1", any()) } returns Result.success(Unit)
+            val vm = vm()
+            advanceUntilIdle()
+
+            vm.delete("x1")
+            advanceUntilIdle()
+
+            // The reload is still on the wire: the flag is clear and the row already gone.
+            assertNull(vm.uiState.value.deletingId)
+            assertTrue(vm.uiState.value.items.isEmpty())
+
+            reload.complete(Result.success(emptyList()))
+            advanceUntilIdle()
+            vm.delete("x1")
+            advanceUntilIdle()
+
+            coVerify(exactly = 2) { repo.delete("x1", any()) }
+        }
 }
 
 class GiftsViewModelTest {
@@ -828,6 +862,62 @@ class GiftsViewModelTest {
         assertFalse(vm.uiState.value.showingSavedData)
         assertNull(vm.uiState.value.lastSyncedAt)
     }
+
+    @Test fun `a successful delete clears the deleting flag for a later delete`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            stubContact(contacts)
+            val reload = CompletableDeferred<Result<List<Gift>>>()
+            var lists = 0
+            coEvery { repo.listForContact(UID) } coAnswers {
+                if (lists++ == 0) {
+                    Result.success(
+                        listOf(Gift(id = "x1", entityId = UID, description = "Socks"))
+                    )
+                } else {
+                    reload.await()
+                }
+            }
+            coEvery { repo.delete("x1") } returns Result.success(Unit)
+            val vm = vm()
+            advanceUntilIdle()
+
+            vm.delete("x1")
+            advanceUntilIdle()
+
+            // The reload is still on the wire: the flag is clear and the row already gone.
+            assertNull(vm.uiState.value.deletingId)
+            assertTrue(vm.uiState.value.items.isEmpty())
+
+            reload.complete(Result.success(emptyList()))
+            advanceUntilIdle()
+            vm.delete("x1")
+            advanceUntilIdle()
+
+            coVerify(exactly = 2) { repo.delete("x1") }
+        }
+
+    @Test fun `a delete requested while one is in flight is ignored and a failure clears the flag`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            stubContact(contacts)
+            coEvery { repo.listForContact(UID) } returns
+                Result.success(listOf(Gift(id = "x1", entityId = UID, description = "Socks")))
+            val gate = CompletableDeferred<Result<Unit>>()
+            coEvery { repo.delete(any()) } coAnswers { gate.await() }
+            val vm = vm()
+            advanceUntilIdle()
+
+            vm.delete("x1")
+            advanceUntilIdle()
+            vm.delete("x2")
+            advanceUntilIdle()
+            coVerify(exactly = 0) { repo.delete("x2") }
+
+            gate.complete(Result.failure(ApiError.Server(500, "boom")))
+            advanceUntilIdle()
+            assertNull(vm.uiState.value.deletingId)
+            assertNotNull(vm.uiState.value.error)
+            assertEquals(1, vm.uiState.value.items.size)
+        }
 }
 
 class PreferencesViewModelTest {
@@ -1141,6 +1231,41 @@ class PreferencesViewModelTest {
         assertEquals("food", vm.findById("p1")?.category)
         assertNull(vm.findById("no-such-id"))
     }
+
+    @Test fun `a successful delete clears the deleting flag for a later delete`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            stubContact(contacts)
+            val reload = CompletableDeferred<Result<List<Preference>>>()
+            var lists = 0
+            coEvery { repo.listForContact(UID) } coAnswers {
+                if (lists++ == 0) {
+                    Result.success(
+                        listOf(
+                            Preference(id = "x1", entityId = UID, category = "food", value = "tea")
+                        )
+                    )
+                } else {
+                    reload.await()
+                }
+            }
+            coEvery { repo.delete("x1") } returns Result.success(Unit)
+            val vm = vm()
+            advanceUntilIdle()
+
+            vm.delete("x1")
+            advanceUntilIdle()
+
+            // The reload is still on the wire: the flag is clear and the row already gone.
+            assertNull(vm.uiState.value.deletingId)
+            assertTrue(vm.uiState.value.items.isEmpty())
+
+            reload.complete(Result.success(emptyList()))
+            advanceUntilIdle()
+            vm.delete("x1")
+            advanceUntilIdle()
+
+            coVerify(exactly = 2) { repo.delete("x1") }
+        }
 }
 
 class ConversationAgendaViewModelTest {
@@ -1308,6 +1433,112 @@ class ConversationAgendaViewModelTest {
         assertEquals("Ask about the move", vm.findById("a1")?.content)
         assertNull(vm.findById("no-such-id"))
     }
+
+    @Test fun `a successful delete clears the deleting flag for a later delete`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            stubContact(contacts)
+            val reload = CompletableDeferred<Result<List<ConversationAgenda>>>()
+            var lists = 0
+            coEvery { repo.listForContact(UID) } coAnswers {
+                if (lists++ == 0) {
+                    Result.success(
+                        listOf(ConversationAgenda(id = "x1", entityId = UID, content = "Ask"))
+                    )
+                } else {
+                    reload.await()
+                }
+            }
+            coEvery { repo.delete("x1") } returns Result.success(Unit)
+            val vm = vm()
+            advanceUntilIdle()
+
+            vm.delete("x1")
+            advanceUntilIdle()
+
+            // The reload is still on the wire: the flag is clear and the row already gone.
+            assertNull(vm.uiState.value.deletingId)
+            assertTrue(vm.uiState.value.items.isEmpty())
+
+            reload.complete(Result.success(emptyList()))
+            advanceUntilIdle()
+            vm.delete("x1")
+            advanceUntilIdle()
+
+            coVerify(exactly = 2) { repo.delete("x1") }
+        }
+
+    @Test fun `a second markDiscussed while one is in flight is ignored`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            stubContact(contacts)
+            coEvery { repo.listForContact(UID) } returns Result.success(emptyList())
+            val gate = CompletableDeferred<Result<ConversationAgenda>>()
+            coEvery { repo.discuss("a1", 7) } coAnswers { gate.await() }
+            coEvery { repo.discuss("a2", 8) } returns
+                Result.success(ConversationAgenda(id = "a2"))
+            val vm = vm()
+            advanceUntilIdle()
+
+            vm.markDiscussed("a1", 7)
+            // Before the launched request has even started, and again once it is on the wire.
+            vm.markDiscussed("a2", 8)
+            advanceUntilIdle()
+            vm.markDiscussed("a2", 8)
+            advanceUntilIdle()
+
+            coVerify(exactly = 0) { repo.discuss("a2", 8) }
+            assertEquals("a1", vm.discussingId.value)
+            gate.complete(Result.success(ConversationAgenda(id = "a1")))
+            advanceUntilIdle()
+            assertNull(vm.discussingId.value)
+        }
+
+    @Test fun `closing the form does not end the in-flight state and a failure does`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            stubContact(contacts)
+            coEvery { repo.listForContact(UID) } returns Result.success(emptyList())
+            val gate = CompletableDeferred<Result<ConversationAgenda>>()
+            coEvery { repo.discuss("a1", null) } coAnswers { gate.await() }
+            val vm = vm()
+            advanceUntilIdle()
+
+            vm.openDiscuss("a1")
+            vm.markDiscussed("a1", null)
+            advanceUntilIdle()
+            vm.dismissDiscuss()
+            advanceUntilIdle()
+
+            assertNull(vm.pendingDiscussId.value)
+            assertEquals("a1", vm.discussingId.value)
+            vm.markDiscussed("a2", null)
+            advanceUntilIdle()
+            coVerify(exactly = 0) { repo.discuss("a2", null) }
+
+            gate.complete(Result.failure(ApiError.Server(500, "boom")))
+            advanceUntilIdle()
+            assertNull(vm.discussingId.value)
+            assertNotNull(vm.uiState.value.error)
+        }
+
+    @Test fun `a running delete does not block marking another item`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            stubContact(contacts)
+            coEvery { repo.listForContact(UID) } returns Result.success(emptyList())
+            val gate = CompletableDeferred<Result<Unit>>()
+            coEvery { repo.delete("a1") } coAnswers { gate.await() }
+            coEvery { repo.discuss("a2", null) } returns
+                Result.success(ConversationAgenda(id = "a2"))
+            val vm = vm()
+            advanceUntilIdle()
+
+            vm.delete("a1")
+            advanceUntilIdle()
+            vm.markDiscussed("a2", null)
+            advanceUntilIdle()
+
+            coVerify(exactly = 1) { repo.discuss("a2", null) }
+            gate.complete(Result.success(Unit))
+            advanceUntilIdle()
+        }
 }
 
 // --- M18 pure helpers ---
