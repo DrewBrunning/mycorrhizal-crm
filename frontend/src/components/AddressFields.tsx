@@ -16,7 +16,7 @@ import {
   TextField,
   Typography,
 } from '@mui/material';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { AddressSensitivity, ContactAddress } from '../api/contacts';
 import { formatGeoUri, geocodeDraft, parseCoordinateInput, parseGeoUri } from '../api/map';
@@ -110,9 +110,14 @@ export default function AddressFields({ label, value, onChange, contactId }: Add
   const [coordDrafts, setCoordDrafts] = useState<Record<number, string>>({});
   const [geocoding, setGeocoding] = useState<Set<number>>(new Set());
   const [geocodeErrors, setGeocodeErrors] = useState<Record<number, string>>({});
+  // Latest controlled value, read by async work (geocoding) after its await so
+  // it patches the current list rather than the render-time snapshot.
+  const valueRef = useRef(value);
+  valueRef.current = value;
 
   const updateAddr = (index: number, patch: Partial<ContactAddress>) => {
-    onChange(value.map((a, i) => (i === index ? { ...a, ...patch } : a)));
+    const latest = valueRef.current;
+    onChange(latest.map((a, i) => (i === index ? { ...a, ...patch } : a)));
   };
 
   const removeAddr = (index: number) => {
@@ -136,24 +141,43 @@ export default function AddressFields({ label, value, onChange, contactId }: Add
   };
 
   const findCoordinates = async (
-    index: number,
     rowKey: number,
     contactId: number | string,
     addr: ContactAddress,
   ) => {
     setGeocodeErrors((prev) => omitKey(prev, rowKey));
     setGeocoding((prev) => new Set(prev).add(rowKey));
+    const sent = {
+      street: addr.street,
+      city: addr.city,
+      region: addr.region,
+      postal: addr.postal,
+      country: addr.country,
+    };
     try {
       const result = await geocodeDraft(contactId, {
-        street: addr.street,
-        city: addr.city,
-        region: addr.region,
-        postal: addr.postal,
-        country: addr.country,
+        ...sent,
         sensitivity: addr.sensitivity,
       });
+      const latest = valueRef.current;
+      const latestIndex = latest.findIndex((_, i) => rowKeys.keyAt(i) === rowKey);
+      if (latestIndex === -1) return;
+      const current = latest[latestIndex];
+      const changed =
+        current.street !== sent.street ||
+        current.city !== sent.city ||
+        current.region !== sent.region ||
+        current.postal !== sent.postal ||
+        current.country !== sent.country;
+      if (changed) {
+        setGeocodeErrors((prev) => ({
+          ...prev,
+          [rowKey]: t('contacts.addressFields.findCoordinatesAddressChanged'),
+        }));
+        return;
+      }
       setCoordDrafts((prev) => omitKey(prev, rowKey));
-      updateAddr(index, { coordinates: result.coordinates });
+      updateAddr(latestIndex, { coordinates: result.coordinates });
     } catch (err) {
       const message = err instanceof Error && err.message ? getErrorMessage(err) : '';
       setGeocodeErrors((prev) => ({
@@ -394,9 +418,7 @@ export default function AddressFields({ label, value, onChange, contactId }: Add
                     // inside an existing contact, so it is always present, and
                     // the address itself need not be saved (draft lookup).
                     disabled={contactId == null || findReason !== '' || geocoding.has(rowKey)}
-                    onClick={() =>
-                      void findCoordinates(index, rowKey, contactId as number | string, addr)
-                    }
+                    onClick={() => void findCoordinates(rowKey, contactId as number | string, addr)}
                     // flexShrink: 0 keeps the label (and its padding) intact;
                     // without it the flex row — a fullWidth coordinate field
                     // plus this button — shrinks the button below its content.
