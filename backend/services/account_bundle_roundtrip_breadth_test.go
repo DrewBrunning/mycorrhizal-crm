@@ -140,7 +140,10 @@ func TestAccountBundle_RoundTripEveryCoveredModel(t *testing.T) {
 	report, refToID, err := ExecuteSourceImportWithActions(t.Context(), targetDB, target.ID,
 		MapAccountBundle(exported), map[string]SourceContactAction{}, nil)
 	require.NoError(t, err)
-	require.Empty(t, report.Issues, "a clean round-trip import must report no issues")
+	require.Equal(t, []ImportIssue{{
+		Record: "Dr Ada Q BREADTH Jr", Field: "attachment", Category: ImportIssueCategoryUnsupported,
+		Message: `the file "breadth.pdf" is not part of the bundle and was not moved`,
+	}}, report.Issues, "a clean round-trip import reports only the attachment the bundle cannot carry")
 
 	// Gallery images land after the entity import, exactly as the real bundle
 	// session does (mycorrhizal_import_session.go runImport).

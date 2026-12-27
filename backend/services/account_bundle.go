@@ -45,6 +45,8 @@ type AccountBundleStats struct {
 	// left out of, the bundle (ADR 0040 decision 3).
 	ImagesEmbedded int
 	ImagesOmitted  int
+	// AttachmentsOmitted counts the attachments listed by metadata only.
+	AttachmentsOmitted int
 }
 
 // BuildAccountBundle assembles the full bundle for userID. photoDir is the
@@ -155,6 +157,7 @@ func BuildAccountBundleWithImages(db *gorm.DB, userID uint, photoDir string, ima
 		return nil, stats, err // # pragma: no cover — defensive: paired with the query-error guard above
 	}
 
+	stats.AttachmentsOmitted = len(bundle.Attachments)
 	bundle.Omitted.PhotosOmitted = stats.PhotosOmitted
 	if err := attachBundleImages(db, userID, bundle, images, &stats); err != nil {
 		return nil, stats, err // # pragma: no cover — defensive: a healthy migrated schema does not fail these queries
