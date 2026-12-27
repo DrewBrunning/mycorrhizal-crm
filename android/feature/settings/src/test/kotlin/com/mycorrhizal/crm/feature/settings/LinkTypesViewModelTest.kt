@@ -854,6 +854,155 @@ class LinkTypesViewModelTest {
         assertSame(gone, vm.state.error)
     }
 
+    // --- Guards (issue #4196) --------------------------------------------------------------------
+
+    private fun TestScope.assertDeleteAndMoveRefused(
+        vm: LinkTypesViewModel,
+        repository: FakeLinkFieldTypeRepository
+    ) {
+        val before = vm.state
+
+        vm.delete("b")
+        vm.move("a", 1)
+        advanceUntilIdle()
+
+        assertEquals(emptyList<String>(), repository.deleted)
+        assertEquals(emptyList<List<String>>(), repository.reordered)
+        assertEquals(before, vm.state)
+    }
+
+    @Test
+    fun `a read-only cached list refuses delete and move at the view model boundary`() = test {
+        val repository = FakeLinkFieldTypeRepository(abc).apply { offline = true }
+        val vm = loaded(repository)
+        assertTrue(vm.state.showingSavedData)
+
+        assertDeleteAndMoveRefused(vm, repository)
+    }
+
+    @Test
+    fun `delete and move are refused while a reload is in flight`() = test {
+        val repository = FakeLinkFieldTypeRepository(abc)
+        val vm = loaded(repository)
+        repository.listGate = CompletableDeferred()
+        vm.load()
+        advanceUntilIdle()
+        assertTrue(vm.state.isLoading)
+
+        assertDeleteAndMoveRefused(vm, repository)
+    }
+
+    @Test
+    fun `delete and move are refused after a failed load`() = test {
+        val repository = FakeLinkFieldTypeRepository(abc).apply {
+            listError = FakeLinkFieldTypeRepository.noConnection()
+        }
+        val vm = loaded(repository)
+
+        assertDeleteAndMoveRefused(vm, repository)
+    }
+
+    @Test
+    fun `a read-only list does not open the editor for an existing type`() = test {
+        val vm = loaded(FakeLinkFieldTypeRepository(abc).apply { offline = true })
+
+        vm.openEdit(abc[0])
+
+        assertNull(vm.state.editor)
+    }
+
+    @Test
+    fun `a delete is refused while a reorder is in flight and allowed after it`() = test {
+        val gate = CompletableDeferred<Unit>()
+        val repository = FakeLinkFieldTypeRepository(abc).apply { writeGate = gate }
+        val vm = loaded(repository)
+
+        vm.move("a", 1)
+        advanceUntilIdle()
+        vm.delete("c")
+        advanceUntilIdle()
+
+        assertEquals(emptyList<String>(), repository.deleted)
+        assertEquals(listOf("a", "b", "c"), vm.ids)
+
+        gate.complete(Unit)
+        advanceUntilIdle()
+        assertEquals(listOf("b", "a", "c"), vm.ids)
+
+        vm.delete("c")
+        advanceUntilIdle()
+        assertEquals(listOf("c"), repository.deleted)
+        assertEquals(listOf("b", "a"), vm.ids)
+    }
+
+    @Test
+    fun `a move is refused while a delete is in flight and allowed after it`() = test {
+        val gate = CompletableDeferred<Unit>()
+        val repository = FakeLinkFieldTypeRepository(abc).apply { writeGate = gate }
+        val vm = loaded(repository)
+
+        vm.delete("c")
+        advanceUntilIdle()
+        vm.move("a", 1)
+        advanceUntilIdle()
+
+        assertEquals(emptyList<List<String>>(), repository.reordered)
+        assertFalse(vm.state.isReordering)
+
+        gate.complete(Unit)
+        advanceUntilIdle()
+        vm.move("a", 1)
+        advanceUntilIdle()
+        assertEquals(listOf(listOf("b", "a")), repository.reordered)
+    }
+
+    @Test
+    fun `a failed reorder clears the busy flag and leaves the list usable`() = test {
+        val repository = FakeLinkFieldTypeRepository(abc).apply {
+            writeError = FakeLinkFieldTypeRepository.noConnection()
+        }
+        val vm = loaded(repository)
+
+        vm.move("a", 1)
+        advanceUntilIdle()
+        assertFalse(vm.state.isReordering)
+        assertNotNull(vm.state.error)
+
+        repository.writeError = null
+        vm.delete("c")
+        advanceUntilIdle()
+        assertEquals(listOf("a", "b"), vm.ids)
+    }
+
+    @Test
+    fun `a failed delete leaves the list usable`() = test {
+        val repository = FakeLinkFieldTypeRepository(abc).apply {
+            writeError = FakeLinkFieldTypeRepository.noConnection()
+        }
+        val vm = loaded(repository)
+
+        vm.delete("c")
+        advanceUntilIdle()
+        assertNotNull(vm.state.error)
+
+        repository.writeError = null
+        vm.move("a", 1)
+        advanceUntilIdle()
+        assertEquals(listOf("b", "a", "c"), vm.ids)
+    }
+
+    @Test
+    fun `a move in no direction sends nothing`() = test {
+        val repository = FakeLinkFieldTypeRepository(abc)
+        val vm = loaded(repository)
+
+        vm.move("b", 0)
+        advanceUntilIdle()
+
+        assertEquals(0, repository.writeCount)
+        assertFalse(vm.state.isReordering)
+    }
+
     // --- Delete ----------------------------------------------------------------------------------
 
     @Test

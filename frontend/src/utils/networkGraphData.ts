@@ -43,9 +43,8 @@ export function computeFilteredGraphData(
     const contactsInCircle = new Set(
       data.nodes
         .filter((n) => {
-          if (n.type !== 'contact' || !circleNamesByUid) return false;
-          const contactId = n.id.replace('c-', '');
-          return (circleNamesByUid.get(contactId) || []).includes(selectedCircle);
+          if (n.type !== 'contact' || !circleNamesByUid || !n.uid) return false;
+          return (circleNamesByUid.get(n.uid) || []).includes(selectedCircle);
         })
         .map((n) => n.id),
     );
@@ -99,8 +98,8 @@ export function computeFilteredGraphData(
     // Count contacts per circle
     const circleContactMap = new Map<string, string[]>();
     visibleContacts.forEach((contact) => {
-      const contactId = contact.id.replace('c-', '');
-      const names = circleNamesByUid.get(contactId) || [];
+      if (!contact.uid) return;
+      const names = circleNamesByUid.get(contact.uid) || [];
       names.forEach((circleName) => {
         const existing = circleContactMap.get(circleName) ?? [];
         existing.push(contact.id);

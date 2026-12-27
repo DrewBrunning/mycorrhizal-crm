@@ -8,36 +8,21 @@ import {
   useState,
 } from 'react';
 import { useTranslation } from 'react-i18next';
+import {
+  type DateFormat,
+  getDateFormat,
+  isRealCalendarDay,
+  setDateFormatPreference,
+  subscribeDateFormat,
+} from './dateFormat';
 
-// The supported date formats. Keys are persisted backend-side as the user's
-// `date_format` preference, so they are a stable contract shared with
-// backend/models/user.go, backend/controllers/user_controller.go and
-// backend/openapi.yaml — if you add a key here, add it in all three (and in
-// the reminder-service email formatters in backend/services/reminder_service.go).
-export type DateFormat =
-  | 'eu' // DD.MM.YYYY
-  | 'us' // MM/DD/YYYY
-  | 'iso' // YYYY-MM-DD
-  | 'ca' // DD/MM/YYYY
-  | 'eu-hyphen' // DD-MM-YYYY
-  | 'us-mmm' // MMM D, YYYY (en-US, abbreviated month)
-  | 'us-mmmm' // MMMM D, YYYY (en-US, full month)
-  | 'eu-mmm' // D MMM, YYYY
-  | 'eu-mmmm'; // DD MMMM, YYYY
-
-// Frontend enum mirrors of the backend `oneof` validator — keep in sync by
-// hand (see /CLAUDE.md frontend trap #4).
-const SUPPORTED_DATE_FORMATS: DateFormat[] = [
-  'eu',
-  'us',
-  'iso',
-  'ca',
-  'eu-hyphen',
-  'us-mmm',
-  'us-mmmm',
-  'eu-mmm',
-  'eu-mmmm',
-];
+export {
+  type DateFormat,
+  getDateFormat,
+  initializeDateFormatFromBackend,
+  setDateFormatPreference,
+  subscribeDateFormat,
+} from './dateFormat';
 
 // Month names for the month-name display formats. English by design: these
 // formats are the en-US-style "mmm/mmmm" tokens the user asked for, and they
@@ -87,75 +72,6 @@ interface DateFormatContextValue {
 }
 
 const DateFormatContext = createContext<DateFormatContextValue | undefined>(undefined);
-
-const DATE_FORMAT_STORAGE_KEY = 'dateFormat';
-
-const getStoredFormat = (): DateFormat => {
-  if (typeof window === 'undefined') {
-    return 'eu';
-  }
-
-  const storedValue = window.localStorage.getItem(DATE_FORMAT_STORAGE_KEY);
-  if (storedValue && SUPPORTED_DATE_FORMATS.includes(storedValue as DateFormat)) {
-    return storedValue as DateFormat;
-  }
-
-  return 'eu';
-};
-
-// The date preference is mirrored into a module-level store (like timeFormat)
-// so the plain, non-component formatters (`formatEventWhen`, `formatDateTime`)
-// can read it without threading React context through every helper. The
-// provider subscribes, so a component that shows the preference still
-// re-renders when it changes.
-let currentDateFormat: DateFormat = getStoredFormat();
-const dateFormatListeners = new Set<() => void>();
-
-/**
- * The current date-format preference (module-level read). Reads storage so a
- * value set by a login/tests is visible without a provider; an unavailable
- * storage falls back to the in-memory value (private mode).
- */
-export function getDateFormat(): DateFormat {
-  if (typeof window === 'undefined') return currentDateFormat;
-  try {
-    const stored = window.localStorage.getItem(DATE_FORMAT_STORAGE_KEY);
-    if (stored && SUPPORTED_DATE_FORMATS.includes(stored as DateFormat)) {
-      return stored as DateFormat;
-    }
-    return 'eu';
-  } catch {
-    return currentDateFormat;
-  }
-}
-
-export function subscribeDateFormat(listener: () => void): () => void {
-  dateFormatListeners.add(listener);
-  return () => {
-    dateFormatListeners.delete(listener);
-  };
-}
-
-/** Apply a preference, persist it, and notify subscribers. */
-export function setDateFormatPreference(dateFormat: DateFormat): void {
-  if (!SUPPORTED_DATE_FORMATS.includes(dateFormat)) return;
-  currentDateFormat = dateFormat;
-  if (typeof window !== 'undefined') {
-    try {
-      window.localStorage.setItem(DATE_FORMAT_STORAGE_KEY, dateFormat);
-    } catch {
-      // Storage unavailable (private mode): the in-memory value still applies.
-    }
-  }
-  for (const listener of dateFormatListeners) listener();
-}
-
-// Initialize date format from backend value (called on login)
-export function initializeDateFormatFromBackend(dateFormat: string | undefined): void {
-  if (dateFormat && SUPPORTED_DATE_FORMATS.includes(dateFormat as DateFormat)) {
-    setDateFormatPreference(dateFormat as DateFormat);
-  }
-}
 
 /**
  * Calculate age from a birthday string (YYYY-MM-DD or --MM-DD)
@@ -422,11 +338,13 @@ export function formatBirthdayForInputWithFormat(birthday: string, format: DateF
   return birthday;
 }
 
-// Shared month/day range validation for the numeric parsers.
-function isValidDateParts(monthStr: string, dayStr: string): boolean {
+// Shared calendar validation for the numeric parsers. Year-less values use a
+// leap year so 29.02. stays valid while 30.02. is rejected (issue #4134).
+function isValidDateParts(year: string | null, monthStr: string, dayStr: string): boolean {
   const monthNum = parseInt(monthStr, 10);
   const dayNum = parseInt(dayStr, 10);
-  return monthNum >= 1 && monthNum <= 12 && dayNum >= 1 && dayNum <= 31;
+  if (monthNum < 1 || monthNum > 12 || dayNum < 1 || dayNum > 31) return false;
+  return isRealCalendarDay(`${year ?? '2000'}-${monthStr}-${dayStr}`);
 }
 
 /**
@@ -441,8 +359,13 @@ export function parseDateInputWithFormat(input: string, format: DateFormat): str
   // Also accept ISO format directly (YYYY-MM-DD or --MM-DD)
   const isoFullDateRegex = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$/;
   const isoYearlessRegex = /^--(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$/;
-  if (isoFullDateRegex.test(trimmed) || isoYearlessRegex.test(trimmed)) {
-    return trimmed;
+  if (isoFullDateRegex.test(trimmed)) {
+    return isRealCalendarDay(trimmed) ? trimmed : null;
+  }
+  if (isoYearlessRegex.test(trimmed)) {
+    const month = trimmed.substring(2, 4);
+    const day = trimmed.substring(5, 7);
+    return isRealCalendarDay(`2000-${month}-${day}`) ? trimmed : null;
   }
 
   const isEuFamily = format === 'eu' || format === 'eu-mmm' || format === 'eu-mmmm';
@@ -457,7 +380,7 @@ export function parseDateInputWithFormat(input: string, format: DateFormat): str
       const day = euFullMatch[1].padStart(2, '0');
       const month = euFullMatch[2].padStart(2, '0');
       const year = euFullMatch[3];
-      if (!isValidDateParts(month, day)) return null;
+      if (!isValidDateParts(year, month, day)) return null;
       return `${year}-${month}-${day}`;
     }
 
@@ -466,7 +389,7 @@ export function parseDateInputWithFormat(input: string, format: DateFormat): str
     if (euYearlessMatch) {
       const day = euYearlessMatch[1].padStart(2, '0');
       const month = euYearlessMatch[2].padStart(2, '0');
-      if (!isValidDateParts(month, day)) return null;
+      if (!isValidDateParts(null, month, day)) return null;
       return `--${month}-${day}`;
     }
   } else if (isCa) {
@@ -476,7 +399,7 @@ export function parseDateInputWithFormat(input: string, format: DateFormat): str
       const day = caFullMatch[1].padStart(2, '0');
       const month = caFullMatch[2].padStart(2, '0');
       const year = caFullMatch[3];
-      if (!isValidDateParts(month, day)) return null;
+      if (!isValidDateParts(year, month, day)) return null;
       return `${year}-${month}-${day}`;
     }
 
@@ -484,7 +407,7 @@ export function parseDateInputWithFormat(input: string, format: DateFormat): str
     if (caYearlessMatch) {
       const day = caYearlessMatch[1].padStart(2, '0');
       const month = caYearlessMatch[2].padStart(2, '0');
-      if (!isValidDateParts(month, day)) return null;
+      if (!isValidDateParts(null, month, day)) return null;
       return `--${month}-${day}`;
     }
   } else if (isEuHyphen) {
@@ -494,7 +417,7 @@ export function parseDateInputWithFormat(input: string, format: DateFormat): str
       const day = ehFullMatch[1].padStart(2, '0');
       const month = ehFullMatch[2].padStart(2, '0');
       const year = ehFullMatch[3];
-      if (!isValidDateParts(month, day)) return null;
+      if (!isValidDateParts(year, month, day)) return null;
       return `${year}-${month}-${day}`;
     }
 
@@ -502,7 +425,7 @@ export function parseDateInputWithFormat(input: string, format: DateFormat): str
     if (ehYearlessMatch) {
       const day = ehYearlessMatch[1].padStart(2, '0');
       const month = ehYearlessMatch[2].padStart(2, '0');
-      if (!isValidDateParts(month, day)) return null;
+      if (!isValidDateParts(null, month, day)) return null;
       return `--${month}-${day}`;
     }
   } else {
@@ -513,7 +436,7 @@ export function parseDateInputWithFormat(input: string, format: DateFormat): str
       const month = usFullMatch[1].padStart(2, '0');
       const day = usFullMatch[2].padStart(2, '0');
       const year = usFullMatch[3];
-      if (!isValidDateParts(month, day)) return null;
+      if (!isValidDateParts(year, month, day)) return null;
       return `${year}-${month}-${day}`;
     }
 
@@ -522,7 +445,7 @@ export function parseDateInputWithFormat(input: string, format: DateFormat): str
     if (usYearlessMatch) {
       const month = usYearlessMatch[1].padStart(2, '0');
       const day = usYearlessMatch[2].padStart(2, '0');
-      if (!isValidDateParts(month, day)) return null;
+      if (!isValidDateParts(null, month, day)) return null;
       return `--${month}-${day}`;
     }
   }

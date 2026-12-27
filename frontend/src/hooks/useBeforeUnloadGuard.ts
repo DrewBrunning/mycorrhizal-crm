@@ -16,6 +16,19 @@ import { nextDirtyKey, reportDirty } from '../staleClient/dirty';
 // message instead), but both the assignment and the return are required for
 // the various engines that implement this event differently.
 //
+// Active beforeunload handlers, so the session-expiry gate can release dirty
+// dialogs before reloading as a different account without a browser prompt
+// (issue #4150).
+const activeBeforeUnloadHandlers = new Set<(event: BeforeUnloadEvent) => void>();
+
+/** Remove every mounted dirty-form beforeunload listener (account switch). */
+export function releaseBeforeUnloadGuards(): void {
+  for (const handler of activeBeforeUnloadHandlers) {
+    window.removeEventListener('beforeunload', handler);
+  }
+  activeBeforeUnloadHandlers.clear();
+}
+
 // While this hook is also this app's dirty-state choke point for the
 // stale-client forced reload (issue #475, WEB-01): every editing surface
 // funnels through useDiscardGuard → useBeforeUnloadGuard, so reporting each
@@ -35,8 +48,12 @@ export function useBeforeUnloadGuard(isDirty: boolean): void {
       return '';
     };
 
+    activeBeforeUnloadHandlers.add(handler);
     window.addEventListener('beforeunload', handler);
-    return () => window.removeEventListener('beforeunload', handler);
+    return () => {
+      activeBeforeUnloadHandlers.delete(handler);
+      window.removeEventListener('beforeunload', handler);
+    };
   }, [isDirty]);
 
   useEffect(() => {

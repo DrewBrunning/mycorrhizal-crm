@@ -1,0 +1,1 @@
+- **Deleting more than one entry on Android** ([#4206](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4206)): after deleting a gift, preference, life event or conversation topic, further deletes on that screen now work.

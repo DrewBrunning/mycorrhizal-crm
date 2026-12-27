@@ -2,6 +2,7 @@ package com.mycorrhizal.crm.feature.imports
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -11,6 +12,10 @@ import com.mycorrhizal.crm.model.network.SourceImportIssue
 import com.mycorrhizal.crm.model.network.SourceImportPreviewResponse
 import com.mycorrhizal.crm.model.network.SourceImportResult
 import com.mycorrhizal.crm.ui.theme.MycorrhizalTheme
+import io.mockk.every
+import io.mockk.mockk
+import io.mockk.verify
+import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -177,5 +182,23 @@ class BundleRestoreScreenTest {
         setContent(BundleRestoreUiState(errorText = "Restore failed"))
 
         composeTestRule.onNodeWithText("Restore failed").assertIsDisplayed()
+    }
+
+    // Issue #4211: onCleared() owns the cancel, however the screen is left, so it is sent once.
+    @Test
+    fun `the app-bar back button only navigates and leaves the cancel to the ViewModel`() {
+        val viewModel = mockk<BundleRestoreViewModel>(relaxed = true)
+        every { viewModel.uiState } returns MutableStateFlow(reviewState())
+        var backs = 0
+        composeTestRule.setContent {
+            MycorrhizalTheme {
+                BundleRestoreScreen(onBack = { backs++ }, onDone = {}, viewModel = viewModel)
+            }
+        }
+
+        composeTestRule.onNodeWithContentDescription("Back").performClick()
+
+        assertEquals(1, backs)
+        verify(exactly = 0) { viewModel.cancel() }
     }
 }
