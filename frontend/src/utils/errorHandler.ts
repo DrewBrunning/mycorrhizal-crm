@@ -100,6 +100,31 @@ export function getErrorMessageOr(error: unknown, fallback: string): string {
 }
 
 /**
+ * Whether the server rejected the request because [field] was missing
+ * (issue #4121). Works for API modules that throw ApiError directly
+ * (parseErrorResponse) and those that go through handleResponse.
+ */
+export function isMissingFieldError(error: unknown, field: string): boolean {
+  if (!(error instanceof Error)) return false;
+  const candidate = error as {
+    code?: unknown;
+    details?: unknown;
+    reasonCode?: unknown;
+    reasonParams?: unknown;
+  };
+  const details =
+    candidate.details && typeof candidate.details === 'object'
+      ? (candidate.details as Record<string, unknown>)
+      : undefined;
+  if (candidate.code === 'MISSING_FIELD' && details?.field === field) return true;
+  const params =
+    candidate.reasonParams && typeof candidate.reasonParams === 'object'
+      ? (candidate.reasonParams as Record<string, unknown>)
+      : undefined;
+  return candidate.reasonCode === 'validation_missing_field' && params?.field === field;
+}
+
+/**
  * Get the error code if available
  */
 function getErrorCode(error: unknown): string | undefined {

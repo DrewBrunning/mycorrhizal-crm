@@ -493,6 +493,8 @@ class AuthRepositoryImpl @Inject constructor(
             token = token,
             state = SessionState()
         )
+        // Issue #4283: the profile fetch can outlive this session.
+        val generation = sessionManager.sessionGeneration()
 
         val profileResult = apiClient.currentUser()
         val profile = profileResult.getOrElse { error ->
@@ -501,20 +503,32 @@ class AuthRepositoryImpl @Inject constructor(
             // UI despite this function reporting failure.
             // Issue #3453: this rollback is not a sign-out; a retained outbox waiting for
             // the same user's login must survive a transient profile-fetch failure.
-            sessionManager.clearSession(retainOutbox = true)
+            sessionManager.clearSessionIfCurrent(generation, token, retainOutbox = true)
             return Result.failure(error.toApiError())
         }
-        persistSession(token, profile, linkGrant)
+        persistSession(generation, token, profile, linkGrant)
         return Result.success(Unit)
     }
 
-    private suspend fun persistSession(token: String, profile: UserProfile, linkGrant: Boolean) {
+    /** Does nothing once the session is no longer the one [token] established (issue #4283). */
+    private suspend fun persistSession(
+        generation: Long,
+        token: String,
+        profile: UserProfile,
+        linkGrant: Boolean
+    ) {
+        if (sessionManager.sessionGeneration() != generation ||
+            sessionManager.bearerToken() != token
+        ) {
+            return
+        }
         if (profile.id != 0) {
             deviceGrantRepository.clearIfOwnedByOtherUser(profile.id)
         }
-        sessionManager.setSession(
+        val written = sessionManager.setSessionIfCurrent(
+            expectedGeneration = generation,
+            expectedBearer = token,
             serverUrl = sessionManager.serverUrl().orEmpty(),
-            token = token,
             state = SessionState(
                 userId = profile.id.takeIf { it != 0 },
                 username = profile.username,
@@ -526,7 +540,7 @@ class AuthRepositoryImpl @Inject constructor(
             )
         )
         // Issue #4049: only after the owner check, so another account's grant is never sent.
-        if (linkGrant && profile.id != 0) {
+        if (written && linkGrant && profile.id != 0) {
             deviceGrantRepository.linkStoredGrantToCurrentSession()
         }
     }

@@ -814,6 +814,26 @@ class DefaultSessionManagerTest {
         assertFalse(manager.observeSession().first().isLoggedIn)
     }
 
+    // Issue #4283: a sign-in's late profile answer may only write its own session.
+    @Test
+    fun `setSessionIfCurrent requires both the generation and the bearer`() = runTest {
+        val (manager, tokens) = managerPair()
+        val url = "https://crm.example.com"
+        manager.setSession(url, "jwt-1", SessionState())
+        val generation = manager.sessionGeneration()
+        val profile = SessionState(userId = 7, username = "alice")
+
+        assertFalse(manager.setSessionIfCurrent(generation - 1, "jwt-1", url, profile))
+        assertFalse(manager.setSessionIfCurrent(generation, "jwt-0", url, profile))
+        assertEquals("jwt-1", manager.bearerToken())
+        assertNull(manager.observeSession().first().username)
+
+        assertTrue(manager.setSessionIfCurrent(generation, "jwt-1", url, profile))
+        assertEquals("jwt-1", tokens.tokens[manager.activeProfileId()])
+        assertEquals("alice", manager.observeSession().first().username)
+        assertEquals(7, manager.observeSession().first().userId)
+    }
+
     @Test
     fun `a local re-mint from an ended session generation is rejected`() = runTest {
         val tokenStorage = FakeTokenStorage()

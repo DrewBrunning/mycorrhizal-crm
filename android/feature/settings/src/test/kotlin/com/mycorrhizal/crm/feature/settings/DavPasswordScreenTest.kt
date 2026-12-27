@@ -55,6 +55,7 @@ class DavPasswordScreenTest {
     val composeTestRule = createComposeRule()
 
     private val settings = mockk<SettingsViewModel> {
+        every { refreshHasPassword() } returns Unit
         every { uiState } returns MutableStateFlow(SettingsUiState())
         every { events } returns MutableStateFlow(null)
     }

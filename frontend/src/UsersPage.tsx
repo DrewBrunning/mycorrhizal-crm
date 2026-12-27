@@ -43,13 +43,14 @@ import {
   triggerReminders,
   updateUser,
 } from './api/admin';
-import { isAdmin } from './auth';
+import { fetchAndCacheUserInfo, getCachedUserId } from './auth';
 import AdminDeviceGrantsDialog from './components/AdminDeviceGrantsDialog';
 import AppDialog from './components/AppDialog';
 import LoadError from './components/LoadError';
 import PageHeader from './components/PageHeader';
 import { useSnackbar } from './context/SnackbarContext';
 import { useDocumentTitle } from './hooks/useDocumentTitle';
+import { useUserIsAdmin } from './hooks/useUserIsAdmin';
 import { formatLocalDate } from './timeFormat';
 import type { User, UserCreateInput, UserUpdateInput } from './types';
 import { getErrorMessageOr } from './utils/errorHandler';
@@ -107,12 +108,13 @@ export default function UsersPage() {
   const [resetTwoFactorLoading, setResetTwoFactorLoading] = useState(false);
   const [resetTwoFactorError, setResetTwoFactorError] = useState('');
 
-  // Check admin access
+  // Check admin access (same reactive source as App's nav/route guards)
+  const userIsAdmin = useUserIsAdmin();
   useEffect(() => {
-    if (!isAdmin()) {
+    if (!userIsAdmin) {
       void navigate('/');
     }
-  }, [navigate]);
+  }, [navigate, userIsAdmin]);
 
   // Fetch users for the current page. Also called directly (not just from
   // the effect below) after a create, so the new user renders wherever the
@@ -228,6 +230,11 @@ export default function UsersPage() {
 
       const updatedUser = await updateUser(editingUser.id, updateData);
       setUsers(users.map((u) => (u.id === updatedUser.id ? updatedUser : u)));
+      if (updatedUser.id === getCachedUserId()) {
+        // Refresh cached identity/admin state after editing the signed-in
+        // account; a read failure does not undo the successful edit (#4129).
+        await fetchAndCacheUserInfo().catch(() => null);
+      }
       handleEditClose();
     } catch (err) {
       const errorMessage = getErrorMessageOr(err, t('users.updateError'));
@@ -272,9 +279,15 @@ export default function UsersPage() {
 
     try {
       await deleteUser(deletingUser.id);
-      setUsers(users.filter((u) => u.id !== deletingUser.id));
-      setTotal(total - 1);
+      const wasOnlyRow = users.length === 1;
       handleDeleteClose();
+      // T39-style: refetch rather than splicing locally. Deleting the only row
+      // on a later page clamps to the previous page, which the effect loads.
+      if (wasOnlyRow && page > 0) {
+        setPage(page - 1);
+      } else {
+        await fetchUsers();
+      }
     } catch (err) {
       const errorMessage = getErrorMessageOr(err, t('users.deleteError'));
       setDeleteError(errorMessage);

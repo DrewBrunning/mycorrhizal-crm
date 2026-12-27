@@ -64,4 +64,24 @@ class AlertNotificationIdsTest {
             AlertNotificationIds.forReminder(42, "not-a-timestamp")
         )
     }
+
+    @Test
+    fun `cadence and birthday notification id ranges do not overlap`() {
+        val cadence = slots(AlertNotificationIds.CADENCE)
+        val birthdays = slots(AlertNotificationIds.BIRTHDAYS)
+
+        assertEquals(emptySet<Int>(), cadence intersect birthdays)
+    }
+
+    @Test
+    fun `channel slots avoid the reminder ids`() {
+        val slots = slots(AlertNotificationIds.CADENCE) + slots(AlertNotificationIds.BIRTHDAYS)
+        val hashed = AlertNotificationIds.forReminder(1, "2026-08-18T06:00:00Z")
+
+        assertTrue(AlertNotificationIds.REMINDERS !in slots)
+        assertTrue(hashed !in slots)
+        assertTrue(slots.none { it in 0x2D0000..0x2DFFFF })
+    }
+
+    private fun slots(base: Int): Set<Int> = (0 until 5).map { base + it }.toSet()
 }

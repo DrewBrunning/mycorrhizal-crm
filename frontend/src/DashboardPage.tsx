@@ -24,7 +24,7 @@ import {
   Typography,
 } from '@mui/material';
 import { alpha } from '@mui/material/styles';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router';
 import { createActivity } from './api/activities';
@@ -44,7 +44,7 @@ import {
 import type { OverdueDataDecayPolicy } from './api/dataDecayPolicies';
 import { getUpcomingOccasions, type UpcomingOccasion } from './api/occasionObligations';
 import { dismissReachOutSuggestion, type ReachOutSuggestion } from './api/reachOutSuggestions';
-import { completeReminder, getUpcomingReminders, skipReminder } from './api/reminders';
+import { completeReminder, skipReminder } from './api/reminders';
 import AddActivityDialog from './components/AddActivityDialog';
 import ContactAvatar from './components/ContactAvatar';
 import DataDecayOverdueList from './components/DataDecayOverdueList';
@@ -56,6 +56,7 @@ import ReachOutSuggestionsList from './components/ReachOutSuggestionsList';
 import { ReminderDueChip, ReminderGroups } from './components/ReminderGroups';
 import SyncConflictList from './components/SyncConflictList';
 import UpcomingOccasionsWidget from './components/UpcomingOccasionsWidget';
+import { useSnackbar } from './context/SnackbarContext';
 import { useDateFormat } from './DateFormatProvider';
 import { useCircles } from './hooks/useCircles';
 import { useDocumentTitle } from './hooks/useDocumentTitle';
@@ -67,11 +68,6 @@ import { itemLabel } from './utils/itemLabel';
 import { isBeforeLocalToday } from './utils/localDate';
 import { reminderTitle } from './utils/reminderTitle';
 import { UserFacingError } from './utils/userFacingError';
-
-// Mirrors backend controllers.DashboardSectionLimit (issue #1791) -- keep in
-// sync. Used only to re-cap a block the page refetches from an uncapped
-// per-entity endpoint (reminders after complete/skip).
-const DASHBOARD_SECTION_LIMIT = 25;
 
 // "Showing 25 of 112" under a block the server capped (issue #1791). Renders
 // nothing when the block was not truncated.
@@ -187,6 +183,10 @@ function DashboardPage() {
   useDocumentTitle(t('nav.dashboard'));
   const navigate = useNavigate();
   const { formatBirthday: formatBirthdayDate } = useDateFormat();
+  const { showError } = useSnackbar();
+  // Issue #4146: only the newest complete/skip refetch may write state; an
+  // older response arriving late must not replace newer reminders or totals.
+  const reminderRefetchSeq = useRef(0);
   const [birthdays, setBirthdays] = useState<Birthday[]>([]);
   const [randomContacts, setRandomContacts] = useState<DashboardRandomContact[]>([]);
   // Issue #173: the favorites quick-access block.
@@ -290,35 +290,36 @@ function DashboardPage() {
     };
   }, [occasionsDays]);
 
-  // attachKnownContactNames carries contact_name forward from the current
-  // dashboard state onto a plain Reminder[] refetch (getUpcomingReminders
-  // has no contact_name -- that's a dashboard-only enrichment, M3 design
-  // decision 2). This refetch is deliberately kept as the plain endpoint
-  // (interaction path, unrelated to the M3 composite) rather than
-  // re-fetching the whole dashboard for one completed/skipped reminder.
-  const attachKnownContactNames = (
-    prev: DashboardReminder[],
-    reminders: Awaited<ReturnType<typeof getUpcomingReminders>>,
-  ): DashboardReminder[] => {
-    const nameById = new Map(prev.map((r) => [r.ID, r.contact_name]));
-    return reminders.map((r) => ({ ...r, contact_name: nameById.get(r.ID) || '' }));
-  };
-
-  // The plain reminders endpoint is uncapped; re-apply the dashboard's
-  // section cap (issue #1791) so completing one reminder on an account with
-  // thousands does not swap the 25-row block for all of them.
-  const applyReminderRefetch = (reminders: Awaited<ReturnType<typeof getUpcomingReminders>>) => {
-    setUpcomingReminders((prev) =>
-      attachKnownContactNames(prev, reminders.slice(0, DASHBOARD_SECTION_LIMIT)),
-    );
-    setTotals((prev) => ({ ...prev, reminders: reminders.length }));
+  // Issue #4146: re-read the composite dashboard after complete/skip so the
+  // capped list arrives with every contact name already embedded, and so the
+  // due-week summary reflects the server's new count. Apply only the reminder
+  // fields -- other sections (notably random_contacts) must not reshuffle.
+  const applyReminderRefetch = async (handledReminderId: number) => {
+    const seq = ++reminderRefetchSeq.current;
+    try {
+      const dashboard = await getDashboard({ includePets: true });
+      if (seq !== reminderRefetchSeq.current) return;
+      setUpcomingReminders(dashboard.upcoming_reminders);
+      setTotals((prev) => ({ ...prev, reminders: dashboard.upcoming_reminders_total }));
+      setSummary((prev) => ({
+        ...prev,
+        dueWeek: dashboard.reminders_due_week_total ?? 0,
+      }));
+    } catch (err) {
+      if (seq !== reminderRefetchSeq.current) return;
+      // The complete/skip already succeeded server-side, so drop the handled
+      // row locally and keep the rest of the list on screen.
+      setUpcomingReminders((prev) => prev.filter((r) => r.ID !== handledReminderId));
+      setTotals((prev) => ({ ...prev, reminders: Math.max(prev.reminders - 1, 0) }));
+      handleError(err, { operation: 'refreshing dashboard reminders' }, { showError });
+    }
   };
 
   const handleCompleteReminder = async (reminderId: number) => {
     try {
       await completeReminder(reminderId);
       // Reload reminders after completion
-      applyReminderRefetch(await getUpcomingReminders());
+      await applyReminderRefetch(reminderId);
     } catch (err) {
       handleError(err, { operation: 'completing reminder' });
     }
@@ -331,7 +332,7 @@ function DashboardPage() {
     try {
       await skipReminder(reminderId);
       // Reload reminders after skipping
-      applyReminderRefetch(await getUpcomingReminders());
+      await applyReminderRefetch(reminderId);
     } catch (err) {
       handleError(err, { operation: 'skipping reminder' });
     }

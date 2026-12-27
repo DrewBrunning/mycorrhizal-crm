@@ -43,7 +43,6 @@ import { timelineMobileDateSx, timelinePhoneSx } from './components/timelineLayo
 import { useAnnouncer } from './context/AnnouncerContext';
 import { useDateFormat } from './DateFormatProvider';
 import { useActivities } from './hooks/useActivities';
-import { useDebouncedValue } from './hooks/useDebounce';
 import { useDocumentTitle } from './hooks/useDocumentTitle';
 import { useGeoPulse } from './hooks/useGeoPulse';
 import { useRecordConflict } from './hooks/useRecordConflict';
@@ -69,9 +68,30 @@ const ActivitiesPage: React.FC = () => {
     formatActivityDateRange(activity.date, activity.end_date, dateFormat);
 
   // #2174: the global search deep-links here with ?search=<query>.
-  const [initialParams] = useSearchParams();
-  const [searchInput, setSearchInput] = useState(initialParams.get('search') ?? '');
-  const debouncedSearch = useDebouncedValue(searchInput, 400);
+  const [searchParams] = useSearchParams();
+  const urlSearch = searchParams.get('search') ?? '';
+  const [searchInput, setSearchInput] = useState(urlSearch);
+  const [debouncedSearch, setDebouncedSearch] = useState(urlSearch);
+
+  // #4144: the URL drives the field whenever its search value changes (for
+  // example clicking the Activities nav link or moving between deep-links).
+  // Apply the new term immediately so the list never sends the previous URL's
+  // term while the typing debounce is pending.
+  useEffect(() => {
+    setSearchInput(urlSearch);
+    setDebouncedSearch(urlSearch);
+  }, [urlSearch]);
+
+  // Typing still debounces before the term reaches the list query; typing does
+  // not write the URL (#2174).
+  useEffect(() => {
+    const timeoutId = window.setTimeout(() => {
+      setDebouncedSearch(searchInput);
+    }, 400);
+    return () => {
+      window.clearTimeout(timeoutId);
+    };
+  }, [searchInput]);
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
   const ACTIVITIES_PER_PAGE = 25;

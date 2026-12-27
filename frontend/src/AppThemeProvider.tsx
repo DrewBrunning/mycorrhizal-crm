@@ -12,6 +12,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import { muiLocaleFor } from './i18n/muiLocale';
 import { buildThemeFor, DEFAULT_THEME_ID, highContrastThemeId, isThemeId } from './themes';
+import * as safeStorage from './utils/safeStorage';
 
 export type ThemePreference = 'system' | 'light' | 'dark';
 
@@ -37,7 +38,7 @@ const getStoredThemeId = (): string => {
     return DEFAULT_THEME_ID;
   }
 
-  const stored = window.localStorage.getItem(THEME_ID_STORAGE_KEY);
+  const stored = safeStorage.getItem(THEME_ID_STORAGE_KEY);
   if (stored !== null) {
     return isThemeId(stored) ? stored : DEFAULT_THEME_ID;
   }
@@ -59,7 +60,7 @@ const getStoredPreference = (): ThemePreference => {
     return 'system';
   }
 
-  const storedValue = window.localStorage.getItem(THEME_PREFERENCE_STORAGE_KEY);
+  const storedValue = safeStorage.getItem(THEME_PREFERENCE_STORAGE_KEY);
   if (storedValue === 'light' || storedValue === 'dark' || storedValue === 'system') {
     return storedValue;
   }
@@ -132,7 +133,7 @@ export function AppThemeProvider({
       return;
     }
 
-    window.localStorage.setItem(THEME_PREFERENCE_STORAGE_KEY, preference);
+    safeStorage.setItem(THEME_PREFERENCE_STORAGE_KEY, preference);
   }, [preference, forced]);
 
   // Only an explicit choice is persisted, so the prefers-contrast default above
@@ -144,11 +145,7 @@ export function AppThemeProvider({
       if (forced) {
         return;
       }
-      try {
-        window.localStorage.setItem(THEME_ID_STORAGE_KEY, id);
-      } catch {
-        // Storage can be blocked (private mode); the choice still applies for this session.
-      }
+      safeStorage.setItem(THEME_ID_STORAGE_KEY, id);
     },
     [forced],
   );
