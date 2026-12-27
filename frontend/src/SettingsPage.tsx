@@ -65,7 +65,7 @@ import {
 import { changePassword } from './api/auth';
 import { type Contact, getContacts, getContactsByUid } from './api/contacts';
 import { updateDateFormat, updateLanguage, updateSelfContact, updateTimeFormat } from './api/users';
-import { fetchAndCacheUserInfo } from './auth';
+import { fetchAndCacheUserInfo, USER_INFO_CHANGED_EVENT } from './auth';
 import AppDialog from './components/AppDialog';
 import AssistantActivitySettings from './components/AssistantActivitySettings';
 import BirthdayFilterSettings from './components/BirthdayFilterSettings';
@@ -100,8 +100,17 @@ import {
 } from './timeFormat';
 import { apiTokenScopeLabelKeys } from './utils/apiTokenScopeLabels';
 import { getErrorMessageOr } from './utils/errorHandler';
+import * as safeStorage from './utils/safeStorage';
 
 export type SettingsSection = 'account' | 'appearance' | 'privacy' | 'tracking' | 'integrations';
+
+function readCachedUsername(): string {
+  try {
+    return JSON.parse(safeStorage.getItem('user_info') || '{}').username || '';
+  } catch {
+    return '';
+  }
+}
 
 export default function SettingsPage({ section }: { section: SettingsSection }) {
   const { t, i18n } = useTranslation();
@@ -213,13 +222,19 @@ export default function SettingsPage({ section }: { section: SettingsSection }) 
     }
   };
 
-  const cachedUsername = (() => {
-    try {
-      return JSON.parse(localStorage.getItem('user_info') || '{}').username || '';
-    } catch {
-      return '';
-    }
-  })();
+  const [cachedUsername, setCachedUsername] = useState(() => readCachedUsername());
+  useEffect(() => {
+    const refresh = () => setCachedUsername(readCachedUsername());
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === 'user_info' || event.key === null) refresh();
+    };
+    window.addEventListener(USER_INFO_CHANGED_EVENT, refresh);
+    window.addEventListener('storage', onStorage);
+    return () => {
+      window.removeEventListener(USER_INFO_CHANGED_EVENT, refresh);
+      window.removeEventListener('storage', onStorage);
+    };
+  }, []);
   const serverOrigin = typeof window === 'undefined' ? '' : window.location.origin;
   const createdScopes: ApiTokenAccessScope[] =
     createdToken?.scopes && createdToken.scopes.length > 0

@@ -19,17 +19,12 @@ import com.mycorrhizal.crm.ui.R
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.net.URI
 import javax.inject.Inject
-import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.DelicateCoroutinesApi
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 enum class MonicaImportStep { CONNECT, WORKING, REVIEW, RESULT }
 
@@ -107,19 +102,9 @@ class MonicaImportViewModel @Inject constructor(
      */
     internal var maxPolls: Int = MAX_POLLS
 
-    /**
-     * True once the server accepted a confirm. From then on leaving the screen must
-     * not cancel: while `importing` a cancel rolls the confirmed import back, and
-     * during `importing_photos` it drops the session mid download.
-     */
-    private var importConfirmed = false
-
-    /**
-     * True while the confirm request is on the wire. The server may already have
-     * started the import by the time the user backs out, so [cancel] must not roll
-     * it back in that window ([importConfirmed] is only set once the call returns).
-     */
-    private var confirmInFlight = false
+    private val session = ImportSessionLifecycle(viewModelScope) {
+        apiClient.cancelMonicaImport(it)
+    }
 
     init {
         viewModelScope.launch {
@@ -159,14 +144,8 @@ class MonicaImportViewModel @Inject constructor(
             )
         }
         viewModelScope.launch {
-            // NonCancellable: leaving the screen must not abort the request mid-flight
-            // and leave a session (holding the Monica token) nobody knows about.
-            val result = withContext(NonCancellable) { apiClient.connectMonica(request) }
-            if (!isActive) {
-                // The screen was left while connecting; nobody will use this session.
-                result.getOrNull()?.let { cancelSession(it.sessionId) }
-                return@launch
-            }
+            val result = session.open({ it.sessionId }) { apiClient.connectMonica(request) }
+                ?: return@launch
             result.fold(
                 onSuccess = { connected ->
                     _uiState.update {
@@ -274,14 +253,10 @@ class MonicaImportViewModel @Inject constructor(
             val actions = _uiState.value.rowActions.map { (index, action) ->
                 RowImportAction(index, action)
             }
-            confirmInFlight = true
-            val confirmed = try {
+            val confirmed = session.confirm(preview.sessionId) {
                 apiClient.confirmMonicaImport(ImportConfirmRequest(preview.sessionId, actions))
-            } finally {
-                confirmInFlight = false
-            }
+            } ?: return@launch
             confirmed.exceptionOrNull()?.let { return@launch failToReview(it.toApiError()) }
-            importConfirmed = true
             val polled = pollUntil(preview.sessionId, terminal = setOf(PHASE_DONE))
             val status = polled.terminal
             // The import commits before the profile-photo downloads finish, so a poll
@@ -295,7 +270,7 @@ class MonicaImportViewModel @Inject constructor(
             } else {
                 // A reported failure means the import is no longer running; with no
                 // status (poll failed or timed out) it may still be, so stay confirmed.
-                if (status != null) importConfirmed = false
+                if (status != null) session.importFailed()
                 failToReview(text = status?.error)
             }
         }
@@ -311,28 +286,9 @@ class MonicaImportViewModel @Inject constructor(
      * Drop the server session (and its stored token). Called from [onCleared], so it
      * runs however the screen is left: the app-bar back icon, the system back button
      * or gesture, or any other pop of the destination. A no-op once the import has
-     * been confirmed ([importConfirmed]) or finished.
+     * been confirmed or finished.
      */
-    fun cancel() {
-        val state = _uiState.value
-        val sessionId = state.connected?.sessionId ?: return
-        if (state.step == MonicaImportStep.RESULT || importConfirmed || confirmInFlight) return
-        cancelSession(sessionId)
-    }
-
-    /**
-     * Fire-and-forget cancel that outlives this ViewModel: by the time [onCleared]
-     * runs `viewModelScope` is already cancelled, which would abort the in-flight
-     * HTTP call, so [NonCancellable] keeps it alive.
-     */
-    // ATOMIC (a delicate API) so the cancel still starts when the scope is already
-    // cancelled, e.g. from onCleared(); the call itself then runs NonCancellable.
-    @OptIn(DelicateCoroutinesApi::class)
-    private fun cancelSession(sessionId: String) {
-        viewModelScope.launch(start = CoroutineStart.ATOMIC) {
-            withContext(NonCancellable) { apiClient.cancelMonicaImport(sessionId) }
-        }
-    }
+    fun cancel() = session.cancel(_uiState.value.connected?.sessionId)
 
     override fun onCleared() {
         cancel()
@@ -384,7 +340,7 @@ class MonicaImportViewModel @Inject constructor(
                 errorText = text?.takeIf { m -> m.isNotBlank() }
             )
         }
-        abandoned?.let(::cancelSession)
+        abandoned?.let(session::discard)
     }
 
     private fun failToReview(error: ApiError? = null, text: String? = null) {

@@ -63,12 +63,15 @@ object NotificationBuilder {
         // Deep link into the app on tap. Without a deep link this opens the
         // contacts list by default; with one, the extra is carried so
         // MainActivity can route the NavHost to the linked contact.
+        // The request code follows the link: intents differing only in extras are
+        // one PendingIntent, and FLAG_UPDATE_CURRENT would rewrite earlier links.
         val launch = context.packageManager.getLaunchIntentForPackage(context.packageName)
+        val link = deepLink?.takeIf { it.isNotBlank() }
         val contentIntent = launch?.let {
-            if (!deepLink.isNullOrBlank()) it.putExtra(EXTRA_DEEP_LINK, deepLink)
+            if (link != null) it.putExtra(EXTRA_DEEP_LINK, link)
             PendingIntent.getActivity(
                 context,
-                0,
+                link?.hashCode() ?: 0,
                 it,
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
             )

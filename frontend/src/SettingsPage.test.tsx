@@ -16,7 +16,7 @@ import {
 import { changePassword } from './api/auth';
 import { type Contact, getContacts, getContactsByUid } from './api/contacts';
 import { updateDateFormat, updateLanguage, updateSelfContact, updateTimeFormat } from './api/users';
-import { fetchAndCacheUserInfo, isAdmin } from './auth';
+import { fetchAndCacheUserInfo, isAdmin, USER_INFO_CHANGED_EVENT } from './auth';
 import { SnackbarProvider } from './context/SnackbarContext';
 import { DateFormatProvider, setDateFormatPreference } from './DateFormatProvider';
 import i18n from './i18n/config';
@@ -1236,4 +1236,53 @@ test.each([
     await screen.findByText("Couldn't reach the server. Check your connection and try again."),
   ).toBeInTheDocument();
   expect(screen.queryByText('Failed to fetch')).not.toBeInTheDocument();
+});
+
+test('reads the cached username again when cached user info changes (#4129)', async () => {
+  localStorage.setItem(
+    'user_info',
+    JSON.stringify({ user_id: 1, username: 'old-name', is_admin: true }),
+  );
+  vi.mocked(createApiTokenWithScopes).mockResolvedValue({
+    ...apiToken({ id: 20, name: 'Sync' }),
+    token: 'mcrh_live_sync',
+    scope: 'carddav',
+    scopes: ['carddav'],
+  });
+  renderPage('account');
+  await waitFor(() => expect(screen.getByText(/no api tokens/i)).toBeInTheDocument());
+  fireEvent.click(screen.getByRole('button', { name: /create token/i }));
+  fireEvent.change(screen.getByLabelText(/description/i), { target: { value: 'Sync' } });
+  fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Access' }));
+  fireEvent.click(
+    within(screen.getByRole('listbox')).getByRole('option', {
+      name: 'Contacts sync (CardDAV)',
+    }),
+  );
+  fireEvent.click(screen.getByRole('button', { name: /^create$/i }));
+  await waitFor(() => expect(screen.getByDisplayValue('old-name')).toBeInTheDocument());
+
+  act(() => {
+    localStorage.setItem(
+      'user_info',
+      JSON.stringify({ user_id: 1, username: 'new-name', is_admin: true }),
+    );
+    window.dispatchEvent(new Event(USER_INFO_CHANGED_EVENT));
+  });
+
+  expect(await screen.findByDisplayValue('new-name')).toBeInTheDocument();
+  localStorage.removeItem('user_info');
+});
+
+test('a corrupt cached username and an unrelated storage event are tolerated (#4129)', async () => {
+  localStorage.setItem('user_info', '{not json');
+  renderPage('account');
+  await waitFor(() => expect(screen.getByText(/no api tokens/i)).toBeInTheDocument());
+  act(() => {
+    window.dispatchEvent(new StorageEvent('storage', { key: 'unrelated' }));
+    window.dispatchEvent(new StorageEvent('storage', { key: 'user_info' }));
+    window.dispatchEvent(new StorageEvent('storage', { key: null }));
+  });
+  expect(screen.getByRole('heading', { level: 1, name: 'Account' })).toBeInTheDocument();
+  localStorage.removeItem('user_info');
 });

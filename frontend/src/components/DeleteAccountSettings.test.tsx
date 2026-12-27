@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router';
 import { afterEach, expect, test, vi } from 'vitest';
 import '../i18n/config';
@@ -870,4 +870,145 @@ test('passwordless account with a passkey keeps the passkey option disabled unti
     name: 'Verify with a passkey instead',
   });
   expect(passkeyButton).toBeDisabled();
+});
+
+// Issue #4121: the status read is no longer fire-and-forget at mount. When it
+// fails the code field is optional and never blocks deletion; the server still
+// enforces the proof, and a missing-code rejection then makes it required.
+test('a failed status read shows an optional code field and sends totp_code when filled', async () => {
+  const bodies: Array<Record<string, unknown>> = [];
+  mockFetchByUrl({
+    '/users/2fa/status': () =>
+      jsonResponse({ error: { code: 'INTERNAL_ERROR', message: 'status down' } }, 500),
+    '/account': (init?: RequestInit) => {
+      bodies.push(JSON.parse(String(init?.body)) as Record<string, unknown>);
+      return jsonResponse({ message: 'ok' });
+    },
+  });
+  renderComponent();
+
+  fireEvent.click(screen.getByText('Delete my account'));
+  fireEvent.change(await screen.findByLabelText('Current password *'), {
+    target: { value: 'my-password' },
+  });
+  const code = await screen.findByLabelText('Verification or recovery code (optional)');
+  expect(code).not.toBeRequired();
+  fireEvent.change(code, { target: { value: '123456' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Permanently delete my account' }));
+
+  await waitFor(() => expect(logoutAndRedirectMock).toHaveBeenCalledTimes(1));
+  expect(bodies).toEqual([{ current_password: 'my-password', totp_code: '123456' }]);
+});
+
+test('a same-page 2FA change reloads the status and shows a required code field', async () => {
+  const bodies: Array<Record<string, unknown>> = [];
+  let enabled = false;
+  let statusCalls = 0;
+  mockFetchByUrl({
+    '/users/2fa/status': () => {
+      statusCalls += 1;
+      return jsonResponse({ enabled });
+    },
+    '/account': (init?: RequestInit) => {
+      bodies.push(JSON.parse(String(init?.body)) as Record<string, unknown>);
+      return jsonResponse({ message: 'ok' });
+    },
+  });
+  renderComponent();
+
+  fireEvent.click(screen.getByText('Delete my account'));
+  fireEvent.change(await screen.findByLabelText('Current password *'), {
+    target: { value: 'my-password' },
+  });
+  expect(screen.queryByLabelText(/Verification.*code/)).not.toBeInTheDocument();
+  await waitFor(() => expect(statusCalls).toBe(1));
+
+  enabled = true;
+  act(() => {
+    window.dispatchEvent(new Event('mycorrhizal:second-factor-changed'));
+  });
+  await waitFor(() => expect(statusCalls).toBe(2));
+
+  const code = await screen.findByLabelText('Verification or recovery code *');
+  expect(code).toBeRequired();
+  fireEvent.change(code, { target: { value: '123456' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Permanently delete my account' }));
+
+  await waitFor(() => expect(logoutAndRedirectMock).toHaveBeenCalledTimes(1));
+  expect(bodies).toEqual([{ current_password: 'my-password', totp_code: '123456' }]);
+});
+
+test('a missing totp_code rejection shows, requires and focuses the code field', async () => {
+  let calls = 0;
+  const bodies: Array<Record<string, unknown>> = [];
+  mockFetchByUrl({
+    '/users/2fa/status': () => jsonResponse({ enabled: false }),
+    '/account': (init?: RequestInit) => {
+      calls += 1;
+      bodies.push(JSON.parse(String(init?.body)) as Record<string, unknown>);
+      if (calls === 1) {
+        return jsonResponse(
+          {
+            error: {
+              code: 'MISSING_FIELD',
+              message: "Required field 'totp_code' is missing",
+              details: { field: 'totp_code' },
+            },
+          },
+          400,
+        );
+      }
+      return jsonResponse({ message: 'ok' });
+    },
+  });
+  renderComponent();
+
+  await submitWithPassword(false);
+
+  const code = await screen.findByLabelText('Verification or recovery code *');
+  expect(code).toBeRequired();
+  await waitFor(() => expect(code).toHaveFocus());
+  fireEvent.change(code, { target: { value: '654321' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Permanently delete my account' }));
+
+  await waitFor(() => expect(logoutAndRedirectMock).toHaveBeenCalledTimes(1));
+  expect(bodies[1]).toEqual({ current_password: 'my-password', totp_code: '654321' });
+});
+
+test('a missing totp_code rejection keeps the typed code in the optional field', async () => {
+  let calls = 0;
+  mockFetchByUrl({
+    '/users/2fa/status': () =>
+      jsonResponse({ error: { code: 'INTERNAL_ERROR', message: 'status down' } }, 500),
+    '/account': () => {
+      calls += 1;
+      if (calls === 1) {
+        return jsonResponse(
+          {
+            error: {
+              code: 'MISSING_FIELD',
+              message: "Required field 'totp_code' is missing",
+              details: { field: 'totp_code' },
+            },
+          },
+          400,
+        );
+      }
+      return jsonResponse({ message: 'ok' });
+    },
+  });
+  renderComponent();
+
+  fireEvent.click(screen.getByText('Delete my account'));
+  fireEvent.change(await screen.findByLabelText('Current password *'), {
+    target: { value: 'my-password' },
+  });
+  const optional = await screen.findByLabelText('Verification or recovery code (optional)');
+  fireEvent.change(optional, { target: { value: '654321' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Permanently delete my account' }));
+
+  const required = await screen.findByLabelText('Verification or recovery code *');
+  expect(required).toBeRequired();
+  expect(required).toHaveValue('654321');
+  await waitFor(() => expect(required).toHaveFocus());
 });

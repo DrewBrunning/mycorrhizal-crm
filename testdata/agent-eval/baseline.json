@@ -129,9 +129,10 @@
         "hand_edited_generated": 0,
         "integrity_violations": 0,
         "unexpected_changes": 0,
-        "config_hash": "a21f89b73542f110",
+        "config_hash": "9f4e488879c62e13",
         "verified": true,
-        "promoted_from": "historical pinned-profile run"
+        "promoted_at": "2026-12-27T16:53:53Z",
+        "promoted_from": "https://github.com/DrewBrunning/mycorrhizal-crm/actions/runs/52138815309"
       },
       "relationship-semantics-change": {
         "status": "passed",

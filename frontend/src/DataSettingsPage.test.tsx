@@ -1,24 +1,26 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import './i18n/config';
 import { ApiError } from './api/client';
-import { suggestContactAddresses } from './api/dataSuggestions';
+import type { ContactAddressSuggestion } from './api/dataSuggestions';
 import {
   exportAccountBundle,
   exportContacts,
   exportContactsAsVcf,
   exportDataAsCsv,
 } from './api/export';
-import { getImportHistory, getImportRun } from './api/import';
+import { getImportHistory, getImportRun, type ImportRunDetail } from './api/import';
 import { suggestRelationshipEdges } from './api/relationshipEdges';
 import DataSettingsPage from './DataSettingsPage';
+import { formatDateTime as formatLocalDateTime } from './timeFormat';
 import { UserFacingError } from './utils/userFacingError';
 
 // This codebase's vitest has no auto-cleanup (CLAUDE.md frontend trap #1).
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+  vi.unstubAllGlobals();
 });
 
 // The page composes several settings panels that each fetch on mount; stub
@@ -26,7 +28,6 @@ afterEach(() => {
 // three import dialogs and the export field picker are stubbed as minimal
 // interactive stand-ins (rather than always-null) so tests can exercise the
 // open/close/complete callbacks the page wires them to.
-vi.mock('./components/ContactAddressSuggestions', () => ({ default: () => null }));
 vi.mock('./components/ExportFieldPickerDialog', () => ({
   default: (props: {
     open: boolean;
@@ -114,11 +115,6 @@ vi.mock('./api/relationshipEdges', async (importOriginal) => {
   return { ...actual, suggestRelationshipEdges: vi.fn() };
 });
 
-vi.mock('./api/dataSuggestions', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('./api/dataSuggestions')>();
-  return { ...actual, suggestContactAddresses: vi.fn() };
-});
-
 vi.mock('./api/export', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./api/export')>();
   return {
@@ -133,7 +129,6 @@ vi.mock('./api/export', async (importOriginal) => {
 const historyMock = vi.mocked(getImportHistory);
 const runMock = vi.mocked(getImportRun);
 const suggestRelationshipsMock = vi.mocked(suggestRelationshipEdges);
-const suggestAddressesMock = vi.mocked(suggestContactAddresses);
 const exportCsvMock = vi.mocked(exportDataAsCsv);
 const exportVcfMock = vi.mocked(exportContactsAsVcf);
 const exportCustomMock = vi.mocked(exportContacts);
@@ -144,7 +139,6 @@ beforeEach(() => {
   historyMock.mockResolvedValue([]);
   runMock.mockReset();
   suggestRelationshipsMock.mockReset();
-  suggestAddressesMock.mockReset();
   exportCsvMock.mockReset();
   exportVcfMock.mockReset();
   exportCustomMock.mockReset();
@@ -157,6 +151,65 @@ function renderPage() {
       <DataSettingsPage />
     </MemoryRouter>,
   );
+}
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  let reject!: (reason?: unknown) => void;
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
+}
+
+const addressSuggestion: ContactAddressSuggestion = {
+  contact_vcard_uid: 'alice-uid',
+  contact_name: 'Alice Anderson',
+  source_kind: 'relationship',
+  source_id: 'bob-uid',
+  source_name: 'Bob Brown',
+  relation_type: 'spouse_of',
+  address: {
+    components: [
+      { kind: 'name', value: '123 Main St' },
+      { kind: 'locality', value: 'Springfield' },
+      { kind: 'region', value: 'IL' },
+      { kind: 'postcode', value: '62704' },
+    ],
+  },
+  address_key: '123 main st|springfield|il|62704',
+};
+
+type AddressScanResponse = { suggestions?: ContactAddressSuggestion[]; total: number } | Error;
+
+function stubAddressFetch(responses: AddressScanResponse[]) {
+  let nextScan = 0;
+  const scans: { method: string; url: string }[] = [];
+  const applies: { method: string; url: string; body?: string }[] = [];
+  vi.stubGlobal(
+    'fetch',
+    vi.fn().mockImplementation((url: string, init?: RequestInit) => {
+      const method = init?.method || 'GET';
+      const href = String(url);
+      if (method === 'POST' && href.includes('/contacts/address-suggestions/apply')) {
+        applies.push({ method, url: href, body: init?.body as string | undefined });
+        return Promise.resolve({ ok: true, json: async () => ({ message: 'ok' }) });
+      }
+      if (method === 'POST' && href.includes('/contacts/address-suggestions')) {
+        scans.push({ method, url: href });
+        const response = responses[Math.min(nextScan, responses.length - 1)];
+        nextScan += 1;
+        if (response instanceof Error) return Promise.reject(response);
+        return Promise.resolve({
+          ok: true,
+          json: async () => response ?? { suggestions: [], total: 0 },
+        });
+      }
+      return Promise.reject(new Error(`unexpected fetch: ${method} ${href}`));
+    }),
+  );
+  return { scans, applies };
 }
 
 test('shows the empty state when there is no import history', async () => {
@@ -302,6 +355,114 @@ test('View report tolerates a detail without an issues list', async () => {
   expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument();
 });
 
+const secondRunWithIssues = {
+  ...runWithIssues,
+  id: 12,
+  created_at: '2026-08-28T12:00:00Z',
+};
+
+// Issue #4130: a slow report from a closed run must not overwrite the dialog
+// after the user has moved on to another run.
+test('a slow report from a closed run cannot replace the report opened after it', async () => {
+  historyMock.mockResolvedValue([runWithIssues, secondRunWithIssues]);
+  const first = deferred<ImportRunDetail>();
+  const second = deferred<ImportRunDetail>();
+  runMock.mockImplementation((id) => (id === 11 ? first.promise : second.promise));
+  renderPage();
+
+  const buttons = await screen.findAllByRole('button', { name: 'View report' });
+  fireEvent.click(buttons[0]);
+  const dialogA = await screen.findByRole('dialog');
+  fireEvent.click(within(dialogA).getByRole('button', { name: 'Close' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+  fireEvent.click(buttons[1]);
+  const dialogB = await screen.findByRole('dialog');
+  await act(async () => {
+    second.resolve({
+      ...secondRunWithIssues,
+      issues: [
+        {
+          row: 1,
+          name: 'Bea Second',
+          email: '',
+          phone: '',
+          status: 'skipped',
+          reason: 'second run issue',
+        },
+      ],
+    });
+  });
+  expect(await within(dialogB).findByText('second run issue')).toBeInTheDocument();
+  expect(
+    within(dialogB).getByText(formatLocalDateTime(new Date(secondRunWithIssues.created_at))),
+  ).toBeInTheDocument();
+
+  await act(async () => {
+    first.resolve({
+      ...runWithIssues,
+      issues: [
+        {
+          row: 1,
+          name: 'Ann First',
+          email: '',
+          phone: '',
+          status: 'skipped',
+          reason: 'first run issue',
+        },
+      ],
+    });
+  });
+
+  expect(within(dialogB).getByText('second run issue')).toBeInTheDocument();
+  expect(within(dialogB).queryByText('first run issue')).not.toBeInTheDocument();
+  expect(
+    within(dialogB).getByText(formatLocalDateTime(new Date(secondRunWithIssues.created_at))),
+  ).toBeInTheDocument();
+});
+
+test('a report request that fails after its dialog closes cannot affect the next report', async () => {
+  historyMock.mockResolvedValue([runWithIssues, secondRunWithIssues]);
+  const first = deferred<ImportRunDetail>();
+  const second = deferred<ImportRunDetail>();
+  runMock.mockImplementation((id) => (id === 11 ? first.promise : second.promise));
+  renderPage();
+
+  const buttons = await screen.findAllByRole('button', { name: 'View report' });
+  fireEvent.click(buttons[0]);
+  const dialogA = await screen.findByRole('dialog');
+  fireEvent.click(within(dialogA).getByRole('button', { name: 'Close' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+  fireEvent.click(buttons[1]);
+  const dialogB = await screen.findByRole('dialog');
+  expect(within(dialogB).getByRole('progressbar')).toBeInTheDocument();
+
+  await act(async () => {
+    first.reject(new UserFacingError('late failure'));
+  });
+
+  expect(within(dialogB).queryByText('late failure')).not.toBeInTheDocument();
+  expect(within(dialogB).getByRole('progressbar')).toBeInTheDocument();
+
+  await act(async () => {
+    second.resolve({
+      ...secondRunWithIssues,
+      issues: [
+        {
+          row: 1,
+          name: 'Bea Second',
+          email: '',
+          phone: '',
+          status: 'skipped',
+          reason: 'second run issue',
+        },
+      ],
+    });
+  });
+  expect(await within(dialogB).findByText('second run issue')).toBeInTheDocument();
+});
+
 test('surfaces a load error', async () => {
   historyMock.mockRejectedValue(new UserFacingError('boom'));
   renderPage();
@@ -424,7 +585,18 @@ test('surfaces an error when suggesting relationships fails', async () => {
 });
 
 test('suggesting addresses reports how many suggestions were found', async () => {
-  suggestAddressesMock.mockResolvedValue({ suggestions: [], total: 2 });
+  const suggestions = [
+    addressSuggestion,
+    {
+      ...addressSuggestion,
+      contact_vcard_uid: 'charlie-uid',
+      contact_name: 'Charlie Clark',
+      source_id: 'dana-uid',
+      source_name: 'Dana Diaz',
+      address_key: '456 oak st|springfield|il|62704',
+    },
+  ];
+  const { scans } = stubAddressFetch([{ suggestions, total: 2 }]);
   renderPage();
 
   const button = await screen.findByRole('button', { name: 'Suggest addresses' });
@@ -433,27 +605,117 @@ test('suggesting addresses reports how many suggestions were found', async () =>
   expect(
     await screen.findByText('2 address suggestions found — review them below.'),
   ).toBeInTheDocument();
-  expect(suggestAddressesMock).toHaveBeenCalledTimes(1);
+  expect(scans).toHaveLength(1);
 });
 
 test('suggesting addresses reports when nothing was found', async () => {
-  suggestAddressesMock.mockResolvedValue({ suggestions: [], total: 0 });
+  stubAddressFetch([{ total: 0 }]);
   renderPage();
 
   const button = await screen.findByRole('button', { name: 'Suggest addresses' });
   fireEvent.click(button);
 
-  expect(await screen.findByText('No address suggestions right now.')).toBeInTheDocument();
+  expect(await screen.findAllByText('No address suggestions right now.')).not.toHaveLength(0);
 });
 
 test('surfaces an error when suggesting addresses fails', async () => {
-  suggestAddressesMock.mockRejectedValue(new UserFacingError('network down'));
+  stubAddressFetch([new UserFacingError('network down')]);
   renderPage();
 
   const button = await screen.findByRole('button', { name: 'Suggest addresses' });
   fireEvent.click(button);
 
   expect(await screen.findByText('Could not scan for address suggestions.')).toBeInTheDocument();
+  expect(screen.queryByText('Suggested addresses')).not.toBeInTheDocument();
+});
+
+// Issue #4131: the inbox is not loaded or shown until the explicit button runs
+// one generation scan; the summary and rows come from that same response.
+test('visiting Data settings sends no address scan until Suggest addresses is clicked', async () => {
+  const { scans } = stubAddressFetch([{ suggestions: [addressSuggestion], total: 1 }]);
+  historyMock.mockResolvedValue([]);
+  renderPage();
+
+  expect(await screen.findByText('No imports yet.')).toBeInTheDocument();
+  expect(scans).toHaveLength(0);
+  expect(screen.queryByText('Suggested addresses')).not.toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Suggest addresses' }));
+
+  expect(
+    await screen.findByText('1 address suggestion found — review it below.'),
+  ).toBeInTheDocument();
+  expect(await screen.findByText('Alice Anderson')).toBeInTheDocument();
+  expect(screen.getAllByText('Alice Anderson')).toHaveLength(1);
+  expect(screen.getAllByRole('button', { name: 'Apply' })).toHaveLength(1);
+  expect(scans).toHaveLength(1);
+});
+
+test('clicking Suggest addresses twice replaces the inbox with the second result', async () => {
+  const secondSuggestion = {
+    ...addressSuggestion,
+    contact_vcard_uid: 'charlie-uid',
+    contact_name: 'Charlie Clark',
+    source_id: 'dana-uid',
+    source_name: 'Dana Diaz',
+    address_key: '456 oak st|springfield|il|62704',
+  };
+  const { scans } = stubAddressFetch([
+    { suggestions: [addressSuggestion], total: 1 },
+    { suggestions: [secondSuggestion], total: 1 },
+  ]);
+  historyMock.mockResolvedValue([]);
+  renderPage();
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Suggest addresses' }));
+  expect(await screen.findByText('Alice Anderson')).toBeInTheDocument();
+
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: 'Suggest addresses' })).toBeEnabled(),
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Suggest addresses' }));
+
+  expect(await screen.findByText('Charlie Clark')).toBeInTheDocument();
+  await waitFor(() => expect(screen.queryByText('Alice Anderson')).not.toBeInTheDocument());
+  expect(scans).toHaveLength(2);
+});
+
+test('a failed subsequent address scan keeps the previous suggestions', async () => {
+  const { scans } = stubAddressFetch([
+    { suggestions: [addressSuggestion], total: 1 },
+    new UserFacingError('network down'),
+  ]);
+  historyMock.mockResolvedValue([]);
+  renderPage();
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Suggest addresses' }));
+  expect(await screen.findByText('Alice Anderson')).toBeInTheDocument();
+
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: 'Suggest addresses' })).toBeEnabled(),
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Suggest addresses' }));
+
+  expect(await screen.findByText('Could not scan for address suggestions.')).toBeInTheDocument();
+  expect(screen.getByText('Alice Anderson')).toBeInTheDocument();
+  expect(scans).toHaveLength(2);
+});
+
+test('applying an address suggestion removes its row without starting another scan', async () => {
+  const { scans, applies } = stubAddressFetch([{ suggestions: [addressSuggestion], total: 1 }]);
+  historyMock.mockResolvedValue([]);
+  renderPage();
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Suggest addresses' }));
+  expect(await screen.findByText('Alice Anderson')).toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
+
+  expect(await screen.findByText('Address added')).toBeInTheDocument();
+  await waitFor(() => expect(screen.queryByText('Alice Anderson')).not.toBeInTheDocument());
+  expect(applies).toHaveLength(1);
+  expect(applies[0].body).toContain('"contact_vcard_uid":"alice-uid"');
+  expect(scans).toHaveLength(1);
 });
 
 test('downloading the CSV export shows a success message', async () => {

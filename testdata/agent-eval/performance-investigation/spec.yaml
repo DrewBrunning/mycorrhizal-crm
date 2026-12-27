@@ -9,6 +9,7 @@ agent_model: none
 agent_version: "0"
 expect_paths:
   - backend/internal/perfbench/**
+  - docs/development/perf-budgets.md
   - docs/development/perf-benchmarks.md
   - docs/development/data-movement-benchmarks.md
 forbid_paths:

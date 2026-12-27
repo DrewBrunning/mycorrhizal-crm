@@ -15,7 +15,7 @@ import { useTranslation } from 'react-i18next';
 import type { Reminder, ReminderFormData } from '../api/reminders';
 import { useDirtyDialog } from '../hooks/useDirtyDialog';
 import { getErrorMessage } from '../utils/errorHandler';
-import { localISODate, todayLocalISODate } from '../utils/localDate';
+import { addMonthsClamped, localISODate, todayLocalISODate } from '../utils/localDate';
 import AppDialog from './AppDialog';
 import DateField from './DateField';
 
@@ -58,14 +58,11 @@ export default function ReminderDialog({
         d.setDate(d.getDate() + 7);
         break;
       case 'monthly':
-        d.setMonth(d.getMonth() + 1);
-        break;
+        return localISODate(addMonthsClamped(d, 1));
       case 'quarterly':
-        d.setMonth(d.getMonth() + 3);
-        break;
+        return localISODate(addMonthsClamped(d, 3));
       case 'six-months':
-        d.setMonth(d.getMonth() + 6);
-        break;
+        return localISODate(addMonthsClamped(d, 6));
       case 'yearly':
         d.setFullYear(d.getFullYear() + 1);
         break;

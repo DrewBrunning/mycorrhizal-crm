@@ -20756,6 +20756,11 @@
             "contact",
             "activity"
           ]
+        },
+        {
+          "name": "uid",
+          "type": "string",
+          "required": false
         }
       ]
     },

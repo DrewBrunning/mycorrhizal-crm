@@ -15,6 +15,7 @@ import {
 import { useId, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useDateFormat } from '../DateFormatProvider';
+import { isRealCalendarDay } from '../dateFormat';
 import { localISODate } from '../utils/localDate';
 
 interface DateFieldProps {
@@ -45,17 +46,6 @@ function parseISODate(value: string): Date | null {
   if (!match) return null;
   const date = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
   return Number.isNaN(date.getTime()) ? null : date;
-}
-
-const FULL_ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
-
-/** True for a real calendar day (rejects 31 February), in a 4-digit year. */
-function isRealCalendarDay(iso: string): boolean {
-  if (!FULL_ISO_DATE.test(iso)) return false;
-  const [year, month, day] = iso.split('-').map(Number);
-  const date = new Date(0);
-  date.setUTCFullYear(year, month - 1, day);
-  return date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
 }
 
 type TypedDate = { iso: string } | { error: 'invalid' | 'range' };

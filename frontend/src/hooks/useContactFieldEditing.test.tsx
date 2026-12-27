@@ -134,6 +134,31 @@ test('an invalid date is rejected before any request', async () => {
   expect(updateContactRecord).not.toHaveBeenCalled();
 });
 
+test('an impossible calendar date is rejected before any request (#4134)', async () => {
+  const { result } = setup();
+  act(() => result.current.handleEditStart('birthday', ''));
+  act(() => result.current.handleEditValueChange('31.02.1990'));
+  await act(() => result.current.handleEditSave('birthday'));
+  expect(result.current.validationError).toBe(
+    'Invalid date format. Check your date format setting.',
+  );
+  expect(updateContactRecord).not.toHaveBeenCalled();
+
+  act(() => result.current.handleEditValueChange('29.02.2025'));
+  await act(() => result.current.handleEditSave('birthday'));
+  expect(result.current.validationError).toBe(
+    'Invalid date format. Check your date format setting.',
+  );
+  expect(updateContactRecord).not.toHaveBeenCalled();
+
+  act(() => result.current.handleEditValueChange('29.02.2024'));
+  await act(() => result.current.handleEditSave('birthday'));
+  expect(updateContactRecord).toHaveBeenCalledTimes(1);
+  expect(vi.mocked(updateContactRecord).mock.calls[0][1].card.anniversaries).toEqual([
+    { kind: 'birth', date: { partial: { year: 2024, month: 2, day: 29 } } },
+  ]);
+});
+
 test('a failing life-event refresh after a save is swallowed', async () => {
   refreshLifeEvents.mockRejectedValue(new Error('x'));
   const { result } = setup();
