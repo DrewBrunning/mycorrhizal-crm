@@ -94,7 +94,7 @@ test('a passkey-only account can also prove with a recovery code', async () => {
   renderCard();
 
   fireEvent.click(await screen.findByText('Regenerate recovery codes'));
-  fireEvent.change(await screen.findByLabelText('Verification code *'), {
+  fireEvent.change(await screen.findByLabelText('Verification or recovery code *'), {
     target: { value: 'AAAAA-BBBBB-CCCCC' },
   });
   fireEvent.click(screen.getByText('Verify and continue'));
