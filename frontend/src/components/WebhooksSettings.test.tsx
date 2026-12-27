@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import '../i18n/config';
 import {
@@ -10,6 +10,7 @@ import {
   updateWebhook,
   type Webhook,
 } from '../api/webhooks';
+import { UserFacingError } from '../utils/userFacingError';
 import WebhooksSettings from './WebhooksSettings';
 
 // This codebase's vitest setup has no auto-cleanup and no globals: true.
@@ -425,4 +426,76 @@ test('a failed delete shows the translated network error (#2920)', async () => {
 
   expect(await screen.findByText(networkError)).toBeInTheDocument();
   expect(screen.getByText('To Delete')).toBeInTheDocument();
+});
+
+// Issue #4122: save errors in the add/edit dialog must render inside the open
+// modal, not only on the page-level alert hidden behind it.
+test('an add save failure renders the error inside the dialog and keeps it open (#4122)', async () => {
+  vi.mocked(getWebhooks).mockResolvedValue([]);
+  vi.mocked(createWebhook).mockRejectedValue(new UserFacingError('webhook save exploded'));
+
+  render(<WebhooksSettings />);
+  await waitFor(() => expect(screen.getByText('No webhooks configured yet.')).toBeInTheDocument());
+
+  fireEvent.click(screen.getByRole('button', { name: /add webhook/i }));
+  fireEvent.change(screen.getByLabelText('Name *'), { target: { value: 'Broken Hook' } });
+  fireEvent.change(screen.getByLabelText('URL *'), {
+    target: { value: 'https://example.com/broken' },
+  });
+  fireEvent.mouseDown(screen.getByLabelText(/events \*/i));
+  fireEvent.click(await screen.findByRole('option', { name: 'Contact Created' }));
+  fireEvent.click(screen.getByRole('button', { name: /^save$/i }));
+
+  const dialog = screen.getByRole('dialog');
+  expect(await within(dialog).findByRole('alert')).toHaveTextContent('webhook save exploded');
+  expect(screen.getByRole('dialog')).toBeInTheDocument();
+  expect((screen.getByLabelText('Name *') as HTMLInputElement).value).toBe('Broken Hook');
+  expect(screen.getAllByRole('alert')).toHaveLength(1);
+});
+
+test('an edit save failure renders the error inside the dialog and keeps it open (#4122)', async () => {
+  vi.mocked(getWebhooks).mockResolvedValue([webhook({ id: 4, name: 'Original' })]);
+  vi.mocked(updateWebhook).mockRejectedValue(new UserFacingError('webhook update failed'));
+
+  render(<WebhooksSettings />);
+  await waitFor(() => expect(screen.getByText('Original')).toBeInTheDocument());
+
+  fireEvent.click(screen.getByRole('button', { name: /^Edit\b/ }));
+  fireEvent.click(screen.getByRole('button', { name: /^save$/i }));
+
+  const dialog = screen.getByRole('dialog');
+  expect(await within(dialog).findByRole('alert')).toHaveTextContent('webhook update failed');
+  expect(screen.getByRole('dialog')).toBeInTheDocument();
+  expect(screen.getAllByRole('alert')).toHaveLength(1);
+});
+
+test('the dialog save error is cleared when closing, reopening, and saving again (#4122)', async () => {
+  vi.mocked(getWebhooks).mockResolvedValue([]);
+  vi.mocked(createWebhook)
+    .mockRejectedValueOnce(new UserFacingError('first failure'))
+    .mockImplementationOnce(() => new Promise(() => {}));
+
+  render(<WebhooksSettings />);
+  await waitFor(() => expect(screen.getByText('No webhooks configured yet.')).toBeInTheDocument());
+
+  fireEvent.click(screen.getByRole('button', { name: /add webhook/i }));
+  fireEvent.change(screen.getByLabelText('Name *'), { target: { value: 'Broken Hook' } });
+  fireEvent.change(screen.getByLabelText('URL *'), {
+    target: { value: 'https://example.com/broken' },
+  });
+  fireEvent.mouseDown(screen.getByLabelText(/events \*/i));
+  fireEvent.click(await screen.findByRole('option', { name: 'Contact Created' }));
+  fireEvent.click(screen.getByRole('button', { name: /^save$/i }));
+
+  let dialog = screen.getByRole('dialog');
+  expect(await within(dialog).findByRole('alert')).toHaveTextContent('first failure');
+
+  fireEvent.click(within(dialog).getByRole('button', { name: /^save$/i }));
+  await waitFor(() => expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument());
+
+  fireEvent.click(within(dialog).getByRole('button', { name: /cancel/i }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  fireEvent.click(screen.getByRole('button', { name: /add webhook/i }));
+  dialog = screen.getByRole('dialog');
+  expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument();
 });
