@@ -1,6 +1,7 @@
 package com.mycorrhizal.crm.data.repository
 
 import com.mycorrhizal.crm.data.local.CacheScopes
+import com.mycorrhizal.crm.data.local.CacheSessionGuard
 import com.mycorrhizal.crm.data.local.CacheSurfaces
 import com.mycorrhizal.crm.data.local.CachedNote
 import com.mycorrhizal.crm.data.local.CachedNoteDao
@@ -43,14 +44,16 @@ private const val SECONDS_PER_DAY = 86_400L
 class NoteRepositoryImpl @Inject constructor(
     private val apiClient: ApiClient,
     private val dao: CachedNoteDao,
-    private val clock: Clock
+    private val clock: Clock,
+    private val guard: CacheSessionGuard
 ) : NoteRepository {
 
     /**
      * One unfiltered pass over a list, from its first page. [nextCursor] is the only page that may
      * continue it; a new first page replaces it, so a late page of a superseded pass is ignored.
+     * A pass belongs to the session [epoch] it started in.
      */
-    private class Pass {
+    private class Pass(val epoch: Long) {
         var nextCursor: String? = null
         val cursors: MutableSet<String> = mutableSetOf()
         val seen: MutableSet<Int> = ConcurrentHashMap.newKeySet()
@@ -62,7 +65,8 @@ class NoteRepositoryImpl @Inject constructor(
     constructor(apiClient: ApiClient, dao: CachedNoteDao) : this(
         apiClient,
         dao,
-        Clock.systemUTC()
+        Clock.systemUTC(),
+        CacheSessionGuard()
     )
 
     override suspend fun listForContact(
@@ -77,7 +81,8 @@ class NoteRepositoryImpl @Inject constructor(
         val unfiltered = search.isNullOrBlank() &&
             fromDate.isNullOrBlank() &&
             toDate.isNullOrBlank()
-        val pass = if (unfiltered) passFor(scope, cursor) else null
+        val epoch = guard.epoch()
+        val pass = if (unfiltered) passFor(scope, cursor, epoch) else null
         val result = apiClient.listContactNotes(
             contactId,
             cursor,
@@ -89,9 +94,11 @@ class NoteRepositoryImpl @Inject constructor(
         )
         val response = result.getOrNull()
         if (response != null) {
-            dao.upsertAll(response.notes.map { it.toCached(defaultContactId = contactId) })
-            advance(scope, pass, response.notes, response.nextCursor) { seen ->
-                dao.retainForContact(contactId, seen)
+            guard.writeIfCurrent(epoch) {
+                dao.upsertAll(response.notes.map { it.toCached(defaultContactId = contactId) })
+                advance(scope, pass, response.notes, response.nextCursor) { seen ->
+                    dao.retainForContact(contactId, seen)
+                }
             }
             return Result.success(
                 ContactNotesPage(
@@ -102,24 +109,34 @@ class NoteRepositoryImpl @Inject constructor(
         }
         val error = result.exceptionOrNull().toApiErrorOrUnknown()
         if (cursor == null && error.canServeSavedData()) {
-            val saved = dao.getForContact(contactId)
-            if (saved.isNotEmpty()) {
-                recordAttempt(scope, "cached")
-                // An empty filtered view of a non-empty mirror is a real "no match".
-                return Result.success(
-                    ContactNotesPage(
-                        notes = saved.filtered(search, fromDate, toDate)
-                            .newestFirst()
-                            .map { it.toNote(servedFromCache = true) },
-                        nextCursor = null,
-                        servedFromCache = true,
-                        lastSyncedAt = dao.lastSyncedAt(CacheSurfaces.NOTES, scope, CacheScopes.ALL)
-                    )
-                )
+            val saved = guard.writeIfCurrent(epoch) {
+                savedContactNotes(contactId, scope, search, fromDate, toDate)
             }
+            if (saved != null) return Result.success(saved)
         }
-        recordAttempt(scope, "error")
+        guard.writeIfCurrent(epoch) { recordAttempt(scope, "error") }
         return Result.failure(error)
+    }
+
+    private suspend fun savedContactNotes(
+        contactId: Int,
+        scope: String,
+        search: String?,
+        fromDate: String?,
+        toDate: String?
+    ): ContactNotesPage? {
+        val saved = dao.getForContact(contactId)
+        if (saved.isEmpty()) return null
+        recordAttempt(scope, "cached")
+        // An empty filtered view of a non-empty mirror is a real "no match".
+        return ContactNotesPage(
+            notes = saved.filtered(search, fromDate, toDate)
+                .newestFirst()
+                .map { it.toNote(servedFromCache = true) },
+            nextCursor = null,
+            servedFromCache = true,
+            lastSyncedAt = dao.lastSyncedAt(CacheSurfaces.NOTES, scope, CacheScopes.ALL)
+        )
     }
 
     override suspend fun listNotes(
@@ -131,7 +148,8 @@ class NoteRepositoryImpl @Inject constructor(
             NotesScope.ALL -> CacheScopes.ALL
             NotesScope.UNFILED -> CacheScopes.UNFILED
         }
-        val pass = passFor(cacheScope, cursor)
+        val epoch = guard.epoch()
+        val pass = passFor(cacheScope, cursor, epoch)
         val result = when (scope) {
             NotesScope.ALL -> apiClient.listNotes(cursor, limit, "all", true, NOTES_SORT_DATE)
 
@@ -145,11 +163,13 @@ class NoteRepositoryImpl @Inject constructor(
         }
         val page = result.getOrNull()
         if (page != null) {
-            dao.upsertAll(page.notes.map { it.toCached() })
-            advance(cacheScope, pass, page.notes, page.nextCursor) { seen ->
-                when (scope) {
-                    NotesScope.ALL -> dao.retainAll(seen)
-                    NotesScope.UNFILED -> dao.retainUnassigned(seen)
+            guard.writeIfCurrent(epoch) {
+                dao.upsertAll(page.notes.map { it.toCached() })
+                advance(cacheScope, pass, page.notes, page.nextCursor) { seen ->
+                    when (scope) {
+                        NotesScope.ALL -> dao.retainAll(seen)
+                        NotesScope.UNFILED -> dao.retainUnassigned(seen)
+                    }
                 }
             }
             return Result.success(
@@ -162,36 +182,34 @@ class NoteRepositoryImpl @Inject constructor(
         }
         val error = result.exceptionOrNull().toApiErrorOrUnknown()
         if (cursor == null && error.canServeSavedData()) {
-            val saved = when (scope) {
-                NotesScope.ALL -> dao.getAll()
-                NotesScope.UNFILED -> dao.getUnassigned()
-            }
-            if (saved.isNotEmpty()) {
-                recordAttempt(cacheScope, "cached")
-                return Result.success(
-                    UnfiledNotesPage(
-                        notes = saved.newestFirst().map { it.toNote(servedFromCache = true) },
-                        nextCursor = null,
-                        total = saved.size,
-                        servedFromCache = true,
-                        lastSyncedAt = dao.lastSyncedAt(
-                            CacheSurfaces.NOTES,
-                            cacheScope,
-                            CacheScopes.ALL
-                        )
-                    )
-                )
-            }
+            val saved = guard.writeIfCurrent(epoch) { savedNotes(scope, cacheScope) }
+            if (saved != null) return Result.success(saved)
         }
-        recordAttempt(cacheScope, "error")
+        guard.writeIfCurrent(epoch) { recordAttempt(cacheScope, "error") }
         return Result.failure(error)
     }
 
+    private suspend fun savedNotes(scope: NotesScope, cacheScope: String): UnfiledNotesPage? {
+        val saved = when (scope) {
+            NotesScope.ALL -> dao.getAll()
+            NotesScope.UNFILED -> dao.getUnassigned()
+        }
+        if (saved.isEmpty()) return null
+        recordAttempt(cacheScope, "cached")
+        return UnfiledNotesPage(
+            notes = saved.newestFirst().map { it.toNote(servedFromCache = true) },
+            nextCursor = null,
+            total = saved.size,
+            servedFromCache = true,
+            lastSyncedAt = dao.lastSyncedAt(CacheSurfaces.NOTES, cacheScope, CacheScopes.ALL)
+        )
+    }
+
     /** The pass a request belongs to: a first page starts one, a later page must continue it. */
-    private fun passFor(scope: String, cursor: String?): Pass? = if (cursor == null) {
-        Pass().also { passes[scope] = it }
+    private fun passFor(scope: String, cursor: String?, epoch: Long): Pass? = if (cursor == null) {
+        Pass(epoch).also { passes[scope] = it }
     } else {
-        passes[scope]?.takeIf { it.nextCursor == cursor }
+        passes[scope]?.takeIf { it.epoch == epoch && it.nextCursor == cursor }
     }
 
     /** Record one fetched page; on the last one, prune with [prune] and stamp the scope. */
@@ -225,49 +243,56 @@ class NoteRepositoryImpl @Inject constructor(
     }
 
     /** Mirror one record; running passes must not prune a note written after their first page. */
-    private suspend fun mirror(note: CachedNote) {
-        passes.values.forEach { it.seen.add(note.id) }
-        dao.upsert(note)
+    private suspend fun mirror(note: CachedNote, epoch: Long) {
+        guard.writeIfCurrent(epoch) {
+            passes.values.forEach { it.seen.add(note.id) }
+            dao.upsert(note)
+        }
     }
 
     override suspend fun get(id: Int): Result<Note> {
+        val epoch = guard.epoch()
         val result = apiClient.getNote(id)
         result.getOrNull()?.let {
-            mirror(it.toCached())
+            mirror(it.toCached(), epoch)
             return Result.success(it)
         }
         val error = result.exceptionOrNull().toApiErrorOrUnknown()
         if (error.canServeSavedData()) {
-            val saved = dao.getById(id)
-            if (saved != null && !saved.deleted) {
-                recordAttempt(CacheScopes.ALL, "cached")
-                return Result.success(saved.toNote(servedFromCache = true))
+            val saved = guard.writeIfCurrent(epoch) {
+                dao.getById(id)?.takeUnless { it.deleted }
+                    ?.also { recordAttempt(CacheScopes.ALL, "cached") }
             }
+            if (saved != null) return Result.success(saved.toNote(servedFromCache = true))
         }
         return Result.failure(error)
     }
 
     override suspend fun create(contactId: Int, input: NoteInput): Result<Note> {
+        val epoch = guard.epoch()
         val result = apiClient.createNote(contactId, input)
-        result.getOrNull()?.let { mirror(it.toCached(defaultContactId = contactId)) }
+        result.getOrNull()?.let { mirror(it.toCached(defaultContactId = contactId), epoch) }
         return result
     }
 
     override suspend fun createUnassigned(input: NoteInput): Result<Note> {
+        val epoch = guard.epoch()
         val result = apiClient.createUnassignedNote(input)
-        result.getOrNull()?.let { mirror(it.toCached()) }
+        result.getOrNull()?.let { mirror(it.toCached(), epoch) }
         return result
     }
 
     override suspend fun update(id: Int, input: NoteInput, revision: Int?): Result<Note> {
+        val epoch = guard.epoch()
         val result = apiClient.updateNote(id, input, revision)
-        result.getOrNull()?.let { mirror(it.toCached()) }
+        result.getOrNull()?.let { mirror(it.toCached(), epoch) }
         return result
     }
 
     override suspend fun delete(id: Int, revision: Int?): Result<Unit> {
+        val epoch = guard.epoch()
         val result = apiClient.deleteNote(id, revision)
-        if (result.isSuccess) dao.deleteById(id)
+        if (result.isSuccess) guard.writeIfCurrent(epoch) { dao.deleteById(id) }
         return result
     }
 

@@ -530,26 +530,27 @@ func recordImmichSyncResult(db *gorm.DB, userID uint, ok bool, syncErr error) {
 // the existing job-lock pattern (acquireJobLock/releaseJobLock with a
 // minInterval) rather than a bare cron, so rapid restarts or multiple
 // instances never double-sync. Iterates every user with an enabled config.
-func SyncImmichWithRateLimit(db *gorm.DB, cfg config.Config) {
-	acquired, err := acquireJobLock(db, models.JobNameImmichSync, immichSyncMinInterval(cfg))
-	if err != nil {
-		logger.Error().Err(err).Msg("Immich sync: failed to check job lock")
-		return
+func SyncImmichWithRateLimit(db *gorm.DB, cfg config.Config) (err error) {
+	acquired, lockErr := acquireJobLock(db, models.JobNameImmichSync, immichSyncMinInterval(cfg))
+	if lockErr != nil {
+		logger.Error().Err(lockErr).Msg("Immich sync: failed to check job lock")
+		return lockErr
 	}
 	if !acquired {
 		logger.Info().Msg("Immich sync: skipping job - rate limited")
-		return
+		return ErrJobSkipped
 	}
 	defer func() {
-		if err := releaseJobLock(db, models.JobNameImmichSync, true); err != nil {
-			logger.Error().Err(err).Msg("Immich sync: failed to release job lock")
+		if relErr := releaseJobLock(db, models.JobNameImmichSync, err == nil); relErr != nil {
+			logger.Error().Err(relErr).Msg("Immich sync: failed to release job lock")
+			err = errors.Join(err, relErr)
 		}
 	}()
 
 	var configs []models.ImmichConfig
 	if err := db.Where("sync_enabled = ?", true).Find(&configs).Error; err != nil {
 		logger.Error().Err(err).Msg("Immich sync: failed to load enabled connections")
-		return
+		return fmt.Errorf("loading enabled Immich connections: %w", err)
 	}
 	// Scheduled work has no request context; the background context is the
 	// run-scoped context for the whole sweep.
@@ -559,6 +560,7 @@ func SyncImmichWithRateLimit(db *gorm.DB, cfg config.Config) {
 			logger.Warn().Err(err).Uint("user_id", ic.UserID).Msg("Immich sync: user sync failed")
 		}
 	}
+	return nil
 }
 
 // GetImmichIdentityForContact resolves a contact's Immich ExternalIdentity —

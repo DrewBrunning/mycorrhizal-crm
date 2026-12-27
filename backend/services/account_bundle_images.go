@@ -194,6 +194,10 @@ type BundleImageImportResult struct {
 	Created  int
 	Skipped  int
 	Rejected int
+	// Issues names choices the image pass could not restore faithfully, such
+	// as a main-image pointer pointing at a private or secret image (issue
+	// #4086). It is also appended to the session's ImportReport when supplied.
+	Issues []ImportIssue
 }
 
 // ImportBundleImages lands a bundle's images after the entity import. Every
@@ -205,7 +209,7 @@ type BundleImageImportResult struct {
 // source-ref map), notes and activities by their preserved uuid; an unresolved
 // owner skips the image. mainByContact (contact uid -> image uuid) is applied
 // after every image has landed.
-func ImportBundleImages(ctx context.Context, db *gorm.DB, opts BundleImageImport, userID uint, images []models.AccountBundleImage, mainByContact map[string]string, refToID map[string]uint) BundleImageImportResult {
+func ImportBundleImages(ctx context.Context, db *gorm.DB, opts BundleImageImport, userID uint, images []models.AccountBundleImage, mainByContact map[string]string, refToID map[string]uint, reports ...*ImportReport) BundleImageImportResult {
 	var res BundleImageImportResult
 	cfg := opts.Config
 	if cfg.ImagesDir == "" || len(images) == 0 {
@@ -285,11 +289,22 @@ func ImportBundleImages(ctx context.Context, db *gorm.DB, opts BundleImageImport
 		}
 	}
 
-	for uid, imgUUID := range mainByContact {
+	uids := make([]string, 0, len(mainByContact))
+	for uid := range mainByContact {
+		uids = append(uids, uid)
+	}
+	sort.Strings(uids)
+	for _, uid := range uids {
 		if ctx.Err() != nil {
 			break // # pragma: no cover — defensive: reached only by a cancelled context mid-loop or a row deleted between two reads
 		}
-		applyBundleMainImage(ctx, db, store, cfg, userID, refToID["contact/"+uid], landed[imgUUID])
+		issue := applyBundleMainImage(ctx, db, store, cfg, userID, refToID["contact/"+uid], landed[mainByContact[uid]], bundleContactRef(uid).String())
+		if issue != nil {
+			res.Issues = append(res.Issues, *issue)
+			if len(reports) > 0 && reports[0] != nil {
+				reports[0].appendIssue(*issue)
+			}
+		}
 	}
 	return res
 }
@@ -324,29 +339,47 @@ func existingImageForUser(ctx context.Context, db *gorm.DB, userID uint, uuid st
 	return nil
 }
 
-// applyBundleMainImage points the contact at its main image. The avatar is
-// derived from it only when the card carries no photo of its own (the bundle
-// already embedded that photo); otherwise only the pointer is set.
-func applyBundleMainImage(ctx context.Context, db *gorm.DB, store imaging.Store, cfg config.Config, userID, contactID, imageID uint) {
+// applyBundleMainImage points the contact at its main image when the image is
+// normal sensitivity. The avatar is derived from it only when the card carries
+// no photo of its own (the bundle already embedded that photo); otherwise only
+// the pointer is set. A private or secret image never becomes the main image
+// (the same guard SetContactMainImage applies); the choice is returned as a
+// named ImportIssue so the caller can report it instead of silently dropping
+// it (issue #4086).
+func applyBundleMainImage(ctx context.Context, db *gorm.DB, store imaging.Store, cfg config.Config, userID, contactID, imageID uint, record string) *ImportIssue {
 	if contactID == 0 || imageID == 0 {
-		return // # pragma: no cover — defensive: reached only by a cancelled context mid-loop or a row deleted between two reads
+		return nil // # pragma: no cover — defensive: reached only by a cancelled context mid-loop or a row deleted between two reads
 	}
 	var contact models.Contact
 	var image models.ContactImage
 	if db.WithContext(ctx).Where("user_id = ?", userID).First(&contact, contactID).Error != nil ||
 		db.WithContext(ctx).Where("user_id = ? AND contact_vcard_uid = ?", userID, contact.VCardUID).First(&image, imageID).Error != nil {
-		return // # pragma: no cover — defensive: reached only by a cancelled context mid-loop or a row deleted between two reads
+		return nil // # pragma: no cover — defensive: reached only by a cancelled context mid-loop or a row deleted between two reads
+	}
+	if image.Sensitivity != models.ImageSensitivityNormal {
+		logger.Ctx(ctx).Warn().
+			Str("contact_uid", contact.VCardUID).
+			Str("image_uuid", image.UUID).
+			Str("sensitivity", image.Sensitivity).
+			Msg("account bundle import: main-image choice not restored because the image is private or secret")
+		return &ImportIssue{
+			Record:   record,
+			Field:    "main_image",
+			Category: ImportIssueCategorySkipped,
+			Message:  "the main-image choice was not restored because the image is private or secret",
+		}
 	}
 	if contact.Photo == "" {
 		if _, err := SetContactMainImage(ctx, db, store, userID, &contact, &image, cfg.ProfilePhotoDir); err != nil {
 			logger.Ctx(ctx).Warn().Err(err).Msg("account bundle import: could not derive the avatar from the main image")
 		}
-		return
+		return nil
 	}
 	if err := db.WithContext(ctx).Model(&models.Contact{}).Where("id = ? AND user_id = ?", contact.ID, userID).
 		UpdateColumn("main_image_id", image.ID).Error; err != nil {
 		logger.Ctx(ctx).Warn().Err(err).Msg("account bundle import: could not set the main image pointer") // # pragma: no cover — defensive: reached only by a cancelled context mid-loop or a row deleted between two reads
 	}
+	return nil
 }
 
 // ImageRestoreMeta is the bundle metadata re-applied to a freshly processed

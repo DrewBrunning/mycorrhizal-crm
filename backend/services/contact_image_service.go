@@ -175,7 +175,7 @@ func PatchContactImage(ctx context.Context, db *gorm.DB, svc *ImageService[model
 // of a live gallery image returns that image (the bool reports it) before the
 // cap applies, and a new copy counts against the cap, the storage quota and
 // the free-disk preflight.
-func AdoptImageIntoContact(ctx context.Context, svc *ImageService[models.ContactImage, *models.ContactImage], userID uint, contact *models.Contact, kind string, sourceID uint, imageID uint) (*models.ContactImage, bool, error) {
+func AdoptImageIntoContact(ctx context.Context, svc *ImageService[models.ContactImage, *models.ContactImage], userID uint, contact *models.Contact, kind string, sourceID uint, imageID uint, photoDir ...string) (*models.ContactImage, bool, error) {
 	db, store := svc.DB, svc.Store
 	var src models.ImageFields
 	switch kind {
@@ -219,7 +219,11 @@ func AdoptImageIntoContact(ctx context.Context, svc *ImageService[models.Contact
 			return nil, false, err
 		}
 		if dup != nil {
-			return dup, true, nil
+			raised, err := raiseAdoptedDuplicateSensitivity(ctx, db, userID, contact, dup, src.Sensitivity, photoDir...)
+			if err != nil {
+				return nil, false, err
+			}
+			return raised, true, nil
 		}
 	}
 	if err := svc.checkLimit(ctx, db, userID, owner); err != nil {
@@ -261,6 +265,33 @@ func AdoptImageIntoContact(ctx context.Context, svc *ImageService[models.Contact
 	}
 	models.RecordAuditEvent(db, models.AuditEntityContact, contact.VCardUID, models.AuditOpCreate, userID)
 	return &row, false, nil
+}
+
+// raiseAdoptedDuplicateSensitivity raises an existing contact-gallery image's
+// sensitivity to the stricter of its stored tier and the adopted source's
+// (normal < private < secret), never lowering it. When the raised row is the
+// contact's main image and is no longer normal, the pointer and derived avatar
+// are cleared so the photo cannot keep leaving through CardDAV/vCard/shares
+// (issue #4085).
+func raiseAdoptedDuplicateSensitivity(ctx context.Context, db *gorm.DB, userID uint, contact *models.Contact, dup *models.ContactImage, incoming string, photoDir ...string) (*models.ContactImage, error) {
+	raised := maxImageSensitivity(dup.Sensitivity, incoming)
+	if raised != dup.Sensitivity {
+		if err := db.WithContext(ctx).Model(dup).Update("sensitivity", raised).Error; err != nil {
+			return nil, apperrors.ErrDatabase("Failed to update image sensitivity").WithError(err)
+		}
+		dup.Sensitivity = raised
+		models.RecordAuditEvent(db, models.AuditEntityContact, contact.VCardUID, models.AuditOpUpdate, userID)
+	}
+	if dup.Sensitivity != models.ImageSensitivityNormal && contact.MainImageID != nil && *contact.MainImageID == dup.ID {
+		dir := ""
+		if len(photoDir) > 0 {
+			dir = photoDir[0]
+		}
+		if _, err := ClearContactMainImage(ctx, db, userID, contact, dir); err != nil {
+			return nil, err
+		}
+	}
+	return dup, nil
 }
 
 func imageExtension(mime string) string {

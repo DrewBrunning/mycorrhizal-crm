@@ -488,24 +488,25 @@ func saveDelivery(db *gorm.DB, webhookID uint, eventType, payload string, status
 // ProcessWebhookRetries retries failed deliveries where NextRetryAt <= now and Attempts < maxDeliveryAttempts.
 // Guarded by a job lock (matching reminders/calendar sync) so multiple
 // instances don't double-process the same retry window.
-func ProcessWebhookRetries(db *gorm.DB, cfg config.Config) {
+func ProcessWebhookRetries(db *gorm.DB, cfg config.Config) (err error) {
 	ctx := logger.JobContext(models.JobNameWebhookRetries)
 	// Shorter than the 5-minute cron cadence (main.go) so the lock doesn't
 	// suppress every other tick, unlike reminders/calendar sync which run far
 	// less often.
 	const minInterval = 4 * time.Minute
-	acquired, err := acquireJobLock(db, models.JobNameWebhookRetries, minInterval)
-	if err != nil {
-		logger.Error().Err(err).Msg("Error checking webhook retry job lock")
-		return
+	acquired, lockErr := acquireJobLock(db, models.JobNameWebhookRetries, minInterval)
+	if lockErr != nil {
+		logger.Error().Err(lockErr).Msg("Error checking webhook retry job lock")
+		return lockErr
 	}
 	if !acquired {
 		logger.Info().Msg("Skipping webhook retry job - rate limited")
-		return
+		return ErrJobSkipped
 	}
 	defer func() {
-		if err := releaseJobLock(db, models.JobNameWebhookRetries, true); err != nil {
-			logger.Error().Err(err).Msg("Error releasing webhook retry job lock")
+		if relErr := releaseJobLock(db, models.JobNameWebhookRetries, err == nil); relErr != nil {
+			logger.Error().Err(relErr).Msg("Error releasing webhook retry job lock")
+			err = errors.Join(err, relErr)
 		}
 	}()
 
@@ -515,7 +516,7 @@ func ProcessWebhookRetries(db *gorm.DB, cfg config.Config) {
 	// excluded, but the explicit predicate documents the intent (INT-03 #466).
 	if err := db.Where("next_retry_at <= ? AND attempts < ? AND failed_permanently = ? AND deleted_at IS NULL", now, maxDeliveryAttempts, false).Find(&deliveries).Error; err != nil {
 		logger.Error().Err(err).Msg("Failed to load webhook deliveries for retry")
-		return
+		return fmt.Errorf("loading due webhook deliveries: %w", err)
 	}
 
 	for _, d := range deliveries {
@@ -544,4 +545,5 @@ func ProcessWebhookRetries(db *gorm.DB, cfg config.Config) {
 			deliverWebhook(ctx, db, cfg, wh, d.EventType, []byte(d.Payload), d.Attempts+1)
 		})
 	}
+	return nil
 }
