@@ -153,10 +153,10 @@
       "branchesTotal": 36
     },
     "src/SearchResultsPage.tsx": {
-      "lines": 98.55,
-      "linesTotal": 69,
-      "branches": 90.36,
-      "branchesTotal": 83
+      "lines": 98.57,
+      "linesTotal": 70,
+      "branches": 90.58,
+      "branchesTotal": 85
     },
     "src/SettingsAboutPage.tsx": {
       "lines": 100,

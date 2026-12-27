@@ -371,3 +371,86 @@ test('an entity row shows a custom-field match (#3158)', async () => {
   const row = await screen.findByRole('link', { name: /Burrow/ });
   expect(row).toHaveTextContent('Matched in Address note: near Ottery');
 });
+
+// issue #4147: while a new query loads, the previous query's hits and tab
+// counts must not remain on screen as if they belonged to the new query.
+test("the previous query's hits are hidden while a new query loads", async () => {
+  const joResult: SearchResult = {
+    ...data,
+    query: 'jo',
+    contacts: [{ id: 3, uid: 'u3', firstname: 'Joanna', lastname: 'Doe' }],
+    notes: [],
+    entities: [],
+  };
+  let resolveJohn!: (r: SearchResult) => void;
+  vi.mocked(searchAll)
+    .mockResolvedValueOnce(joResult)
+    .mockReturnValueOnce(new Promise<SearchResult>((r) => (resolveJohn = r)));
+  render(
+    <MemoryRouter initialEntries={['/search?q=jo']}>
+      <DateFormatProvider>
+        <Navigator to="/search?q=john" />
+        <SearchResultsPage />
+      </DateFormatProvider>
+    </MemoryRouter>,
+  );
+  expect(await screen.findByRole('link', { name: /Joanna Doe/ })).toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole('button', { name: 'go to /search?q=john' }));
+
+  await waitFor(() => expect(searchAll).toHaveBeenLastCalledWith('john', 50));
+  expect(screen.queryByRole('link', { name: /Joanna Doe/ })).not.toBeInTheDocument();
+  expect(screen.getByRole('tab', { name: 'Contacts' })).toBeInTheDocument();
+  expect(screen.queryByRole('tab', { name: /Contacts \(/ })).not.toBeInTheDocument();
+  expect(screen.getByRole('progressbar', { name: /^Loading/ })).toBeInTheDocument();
+
+  await act(async () => {
+    resolveJohn({ ...data, query: 'john', notes: [], entities: [] });
+  });
+  expect(await screen.findByRole('link', { name: /Alice Smith/ })).toBeInTheDocument();
+  expect(screen.getByRole('tab', { name: 'Contacts (1)' })).toBeInTheDocument();
+});
+
+// issue #4147: a slow response for the abandoned query must not appear even
+// when it settles after the current query's response.
+test('a late response for the previous query never renders under the new query', async () => {
+  let resolveJo!: (r: SearchResult) => void;
+  let resolveJohn!: (r: SearchResult) => void;
+  vi.mocked(searchAll)
+    .mockReturnValueOnce(new Promise<SearchResult>((r) => (resolveJo = r)))
+    .mockReturnValueOnce(new Promise<SearchResult>((r) => (resolveJohn = r)));
+  render(
+    <MemoryRouter initialEntries={['/search?q=jo']}>
+      <DateFormatProvider>
+        <Navigator to="/search?q=john" />
+        <SearchResultsPage />
+      </DateFormatProvider>
+    </MemoryRouter>,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'go to /search?q=john' }));
+  await waitFor(() => expect(searchAll).toHaveBeenLastCalledWith('john', 50));
+
+  await act(async () => {
+    resolveJohn({
+      ...data,
+      query: 'john',
+      contacts: [{ id: 2, uid: 'u2', firstname: 'John', lastname: 'Smith' }],
+      notes: [],
+      entities: [],
+    });
+  });
+  expect(await screen.findByRole('link', { name: /John Smith/ })).toBeInTheDocument();
+
+  await act(async () => {
+    resolveJo({
+      ...data,
+      query: 'jo',
+      contacts: [{ id: 3, uid: 'u3', firstname: 'Joanna', lastname: 'Doe' }],
+      notes: [],
+      entities: [],
+    });
+  });
+  expect(screen.queryByRole('link', { name: /Joanna Doe/ })).not.toBeInTheDocument();
+  expect(screen.getByRole('link', { name: /John Smith/ })).toBeInTheDocument();
+  expect(screen.getByRole('tab', { name: 'Contacts (1)' })).toBeInTheDocument();
+});
