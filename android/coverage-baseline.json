@@ -31,7 +31,7 @@
     "com/mycorrhizal/crm/data/attach/AttachToRemoteCoordinator.kt": 91.22,
     "com/mycorrhizal/crm/data/auth/AndroidLocalAuthCapabilities.kt": 0,
     "com/mycorrhizal/crm/data/auth/CurrentSessionRevoker.kt": 100,
-    "com/mycorrhizal/crm/data/auth/DeviceGrantManager.kt": 98.22,
+    "com/mycorrhizal/crm/data/auth/DeviceGrantManager.kt": 98.42,
     "com/mycorrhizal/crm/data/auth/LocalAuthPrompt.kt": 100,
     "com/mycorrhizal/crm/data/compat/DefaultServerCapabilitiesStore.kt": 100,
     "com/mycorrhizal/crm/data/compat/DefaultServerCapabilitiesStore_Factory.java": 0,

@@ -125,6 +125,12 @@ class DeviceGrantManager internal constructor(
     override suspend fun clearIfOwnedByOtherUser(currentUserId: Int) {
         val profileId = activeProfileId() ?: return
         if (storage.loadToken(profileId) == null) return
+        // Issue #4284: user ids are per server, so this one cannot be compared with the owner of a
+        // grant enrolled elsewhere. Keep that grant and only re-open the enrollment offer.
+        if (isEnrolledElsewhere(profileId, sessionManager.activeProfile()?.remoteUrl)) {
+            settings.setBiometricEnrollmentStatus(BiometricEnrollmentStatus.UNASKED)
+            return
+        }
 
         val ownerUserId = storage.loadOwnerUserId(profileId)
         if (ownerUserId == null) {

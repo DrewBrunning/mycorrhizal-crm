@@ -161,7 +161,8 @@ interface DeviceGrantRepository {
      * Drop the local grant when the account that just signed in is not the
      * account it was enrolled for. The next interactive login can then offer
      * enrollment again; a grant whose owner predates the recorded owner field
-     * is adopted by the signed-in user instead of being destroyed.
+     * is adopted by the signed-in user instead of being destroyed. A grant
+     * enrolled on another server is kept (issue #4284); only the offer re-opens.
      */
     suspend fun clearIfOwnedByOtherUser(currentUserId: Int)
 
