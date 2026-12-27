@@ -1185,10 +1185,36 @@ test('the drawer toggle is named, reports its expanded state and controls the dr
   visit('/');
   const toggle = await screen.findByRole('button', { name: 'Open navigation' });
   expect(toggle).toHaveAttribute('aria-expanded', 'false');
-  expect(toggle).toHaveAttribute('aria-controls', 'mobile-nav-drawer');
+  expect(toggle).not.toHaveAttribute('aria-controls');
   fireEvent.click(toggle);
   expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  expect(toggle).toHaveAttribute('aria-controls', 'mobile-nav-drawer');
   expect(document.getElementById('mobile-nav-drawer')).not.toBeNull();
+});
+
+test('the closed phone drawer toggle does not dangle aria-controls', async () => {
+  setPhoneViewport(true);
+  vi.mocked(isAdmin).mockReturnValue(false);
+  visit('/');
+
+  const toggle = await screen.findByRole('button', { name: 'Open navigation' });
+  expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  expectValidAriaReferences(document.body);
+  expect(toggle).not.toHaveAttribute('aria-controls');
+
+  fireEvent.click(toggle);
+  expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  const controls = toggle.getAttribute('aria-controls');
+  expect(controls).toBe('mobile-nav-drawer');
+  const drawer = document.getElementById(controls as string);
+  expect(drawer).not.toBeNull();
+  expectValidAriaReferences(document.body);
+
+  fireEvent.keyDown(drawer as HTMLElement, { key: 'Escape', code: 'Escape' });
+  await waitFor(() => expect(document.getElementById('mobile-nav-drawer')).toBeNull());
+  expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  expect(toggle).not.toHaveAttribute('aria-controls');
+  expectValidAriaReferences(document.body);
 });
 
 test('the drawer toggle name follows the UI language (#2712)', async () => {
