@@ -10,7 +10,9 @@ import com.mycorrhizal.crm.testing.MainDispatcherRule
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -141,5 +143,112 @@ class AddToActivitiesViewModelTest {
             assertFalse(viewModel.uiState.value.done)
             assertEquals(setOf(1), viewModel.uiState.value.selected)
             assertNull(viewModel.uiState.value.failedTitles.firstOrNull())
+        }
+
+    // --- #4191: an older search answering after a newer one ---
+
+    private fun ActivityRepository.gate(
+        search: String?
+    ): CompletableDeferred<Result<ActivitiesPage>> {
+        val gate = CompletableDeferred<Result<ActivitiesPage>>()
+        coEvery { listAll(any(), any(), search) } coAnswers { gate.await() }
+        return gate
+    }
+
+    private fun page(title: String) =
+        Result.success(ActivitiesPage(activitiesRaw = listOf(Activity(id = 9, title = title))))
+
+    private fun AddToActivitiesViewModel.titles() = uiState.value.activities.map { it.title }
+
+    @Test
+    fun `a slow search cannot replace a newer query's results`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val (viewModel, repository) = newViewModel()
+            val older = repository.gate("lun")
+            val newer = repository.gate("dinner")
+            advanceUntilIdle()
+            viewModel.onQueryChange("lun")
+            advanceUntilIdle()
+            viewModel.onQueryChange("dinner")
+            advanceUntilIdle()
+
+            newer.complete(page("Dinner"))
+            advanceUntilIdle()
+            older.complete(page("Lunch"))
+            advanceUntilIdle()
+
+            assertEquals(listOf("Dinner"), viewModel.titles())
+            assertFalse(viewModel.uiState.value.isLoading)
+        }
+
+    @Test
+    fun `an older search failure does not disturb the newer results`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val (viewModel, repository) = newViewModel()
+            val older = repository.gate("lun")
+            val newer = repository.gate("dinner")
+            advanceUntilIdle()
+            viewModel.onQueryChange("lun")
+            advanceUntilIdle()
+            viewModel.onQueryChange("dinner")
+            advanceUntilIdle()
+
+            newer.complete(page("Dinner"))
+            advanceUntilIdle()
+            older.complete(Result.failure(ApiError.Client(500, "boom")))
+            advanceUntilIdle()
+
+            assertNull(viewModel.uiState.value.error)
+            assertEquals(listOf("Dinner"), viewModel.titles())
+        }
+
+    @Test
+    fun `an old answer is ignored while the next query is still debouncing`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val (viewModel, repository) = newViewModel()
+            val older = repository.gate("lun")
+            advanceUntilIdle()
+            viewModel.onQueryChange("lun")
+            advanceUntilIdle()
+
+            viewModel.onQueryChange("dinner")
+            older.complete(page("Stale"))
+            runCurrent()
+
+            assertEquals(activities, viewModel.uiState.value.activities)
+            assertTrue(viewModel.uiState.value.isLoading)
+        }
+
+    @Test
+    fun `a late initial response cannot replace a typed query's results`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val repository = mockk<ActivityRepository>()
+            val initial = repository.gate(null)
+            val typed = repository.gate("lunch")
+            val viewModel = AddToActivitiesViewModel(repository)
+            advanceUntilIdle()
+            viewModel.onQueryChange("lunch")
+            advanceUntilIdle()
+
+            typed.complete(page("Lunch"))
+            advanceUntilIdle()
+            initial.complete(page("Recent"))
+            advanceUntilIdle()
+
+            assertEquals(listOf("Lunch"), viewModel.titles())
+        }
+
+    @Test
+    fun `only the final query of rapid typing is sent`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val (viewModel, repository) = newViewModel()
+            advanceUntilIdle()
+
+            listOf("d", "di", "din").forEach(viewModel::onQueryChange)
+            advanceUntilIdle()
+
+            coVerify(exactly = 1) { repository.listAll(null, any(), "din") }
+            coVerify(exactly = 0) { repository.listAll(null, any(), "d") }
+            coVerify(exactly = 0) { repository.listAll(null, any(), "di") }
         }
 }
