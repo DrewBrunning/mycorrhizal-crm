@@ -1,6 +1,7 @@
 package services
 
 import (
+	"fmt"
 	"strings"
 	"time"
 
@@ -22,6 +23,7 @@ func MapAccountBundle(bundle *models.AccountBundle) *ImportSourcePlan {
 	if bundle == nil {
 		return plan
 	}
+	appendBundleLossIssues(bundle, plan)
 
 	echoes := indexBundleProjectedEchoes(bundle)
 	for _, c := range bundle.Plan.Contacts {
@@ -322,6 +324,52 @@ func MapAccountBundle(bundle *models.AccountBundle) *ImportSourcePlan {
 	mapBundleEntities(bundle, plan)
 
 	return plan
+}
+
+// maxBundleAttachmentIssues bounds the files named one by one, so the review
+// stays readable for an account with thousands of them.
+const maxBundleAttachmentIssues = 200
+
+// appendBundleLossIssues names what the exporting server left out of the bundle
+// (ADR 0053 decision 2). It appends directly: appendIssue would merge two files
+// of the same name into one loss. Omitted.Attachments is set on every bundle,
+// so only the listed attachments count.
+func appendBundleLossIssues(bundle *models.AccountBundle, plan *ImportSourcePlan) {
+	lost := func(record, field, message string) {
+		plan.Report.Issues = append(plan.Report.Issues, ImportIssue{
+			Record: record, Field: field, Category: ImportIssueCategoryUnsupported, Message: message,
+		})
+	}
+
+	names := map[string]string{}
+	for _, c := range bundle.Plan.Contacts {
+		if c.Card.Name != nil {
+			names[c.UID] = c.Card.Name.Full
+		}
+	}
+	contactName := func(uid string) string {
+		if name := names[uid]; name != "" {
+			return name
+		}
+		return bundleContactRef(uid).String()
+	}
+
+	for i, a := range bundle.Attachments {
+		if i == maxBundleAttachmentIssues {
+			lost("attachment", "attachment", fmt.Sprintf("%d more files were not moved", len(bundle.Attachments)-i))
+			break
+		}
+		lost(contactName(a.ContactVCardUID), "attachment",
+			"the file \""+a.OriginalName+"\" is not part of the bundle and was not moved")
+	}
+	for _, c := range bundle.Plan.Contacts {
+		if c.PhotoOmitted {
+			lost(contactName(c.UID), "photo", "the profile photo is too large for the bundle and was not moved")
+		}
+	}
+	if n := bundle.Omitted.ImagesOmitted; n > 0 {
+		lost("images", "images", fmt.Sprintf("%d gallery images did not fit in the bundle and were not moved", n))
+	}
 }
 
 // bundleContactRef namespaces a contact reference by its stable vcard_uid.
