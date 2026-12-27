@@ -18,6 +18,7 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -67,7 +68,14 @@ class CallLogSyncWorkerTest {
                 selection: String?,
                 selectionArgs: Array<out String>?,
                 sortOrder: String?
-            ): Cursor = MatrixCursor(columns).apply { rows.forEach { addRow(it) } }
+            ): Cursor {
+                // Mirrors the real provider: newest first, capped by the URI's LIMIT.
+                val limit = uri.getQueryParameter(CallLog.Calls.LIMIT_PARAM_KEY)?.toInt()
+                val newestFirst = rows.sortedByDescending { it[2] as Long }
+                return MatrixCursor(columns).apply {
+                    newestFirst.take(limit ?: rows.size).forEach { addRow(it) }
+                }
+            }
             override fun getType(uri: Uri): String? = null
             override fun insert(uri: Uri, values: ContentValues?): Uri? = null
             override fun delete(
@@ -264,5 +272,97 @@ class CallLogSyncWorkerTest {
                 )
             )
         }
+    }
+
+    private fun sixtyCalls(): List<Array<Any?>> = (1..60).map {
+        arrayOf<Any?>("+15551234567", CallLog.Calls.INCOMING_TYPE, it * 1000L, 30L, null)
+    }
+
+    /** Runs the worker over sixty calls and returns the timestamps it recorded. */
+    private suspend fun recordedTimestamps(since: Long): List<Long> {
+        stubCallLog(sixtyCalls())
+        val recorded = mutableListOf<PendingInteraction>()
+        val pendingInteractions = mockk<PendingInteractionRepository>(relaxed = true)
+        coEvery { pendingInteractions.recordIfNew(capture(recorded)) } returns true
+        val contacts = mockk<ContactRepository>()
+        coEvery { contacts.findByPhone(any()) } returns ContactSummary(id = 9)
+        val settings = mockk<TrackingSettingsRepository>(relaxed = true)
+        coEvery { settings.callTrackingEnabled() } returns true
+        coEvery { settings.lastCallLogTimestamp() } returns since
+
+        CallLogSyncWorker(
+            appContext = context,
+            workerParams = mockk(relaxed = true),
+            pendingInteractionRepository = pendingInteractions,
+            contactRepository = contacts,
+            trackingSettings = settings
+        ).doWork()
+
+        coVerify(exactly = 1) { settings.setLastCallLogTimestamp(60_000L) }
+        return recorded.map { it.timestampMillis }.sorted()
+    }
+
+    @Test
+    fun `a backlog larger than one page does not skip the oldest calls`() = runTest {
+        assertEquals((1..60).map { it * 1000L }, recordedTimestamps(since = 1L))
+    }
+
+    @Test
+    fun `the first run records only the newest fifty calls`() = runTest {
+        assertEquals((11..60).map { it * 1000L }, recordedTimestamps(since = 0L))
+    }
+
+    @Test
+    fun `the watermark is not stored when processing throws`() = runTest {
+        stubCallLog(sixtyCalls())
+        val pendingInteractions = mockk<PendingInteractionRepository>(relaxed = true)
+        coEvery { pendingInteractions.recordIfNew(any()) } throws IllegalStateException("boom")
+        val contacts = mockk<ContactRepository>()
+        coEvery { contacts.findByPhone(any()) } returns ContactSummary(id = 9)
+        val settings = mockk<TrackingSettingsRepository>(relaxed = true)
+        coEvery { settings.callTrackingEnabled() } returns true
+        coEvery { settings.lastCallLogTimestamp() } returns 1L
+        val worker = CallLogSyncWorker(
+            appContext = context,
+            workerParams = mockk(relaxed = true),
+            pendingInteractionRepository = pendingInteractions,
+            contactRepository = contacts,
+            trackingSettings = settings
+        )
+
+        val failure = runCatching { worker.doWork() }.exceptionOrNull()
+
+        assertTrue(failure is IllegalStateException)
+        coVerify(exactly = 0) { settings.setLastCallLogTimestamp(any()) }
+    }
+
+    @Test
+    fun `a row without a number is skipped but still passes the watermark`() = runTest {
+        stubCallLog(
+            listOf(
+                arrayOf<Any?>(null, CallLog.Calls.INCOMING_TYPE, 9000L, 0L, null),
+                arrayOf<Any?>("+15551234567", CallLog.Calls.VOICEMAIL_TYPE, 8000L, 0L, null)
+            )
+        )
+        val pendingInteractions = mockk<PendingInteractionRepository>(relaxed = true)
+        val contacts = mockk<ContactRepository>()
+        coEvery { contacts.findByPhone(any()) } returns ContactSummary(id = 9)
+        val settings = mockk<TrackingSettingsRepository>(relaxed = true)
+        coEvery { settings.callTrackingEnabled() } returns true
+        coEvery { settings.lastCallLogTimestamp() } returns 1L
+
+        CallLogSyncWorker(
+            appContext = context,
+            workerParams = mockk(relaxed = true),
+            pendingInteractionRepository = pendingInteractions,
+            contactRepository = contacts,
+            trackingSettings = settings
+        ).doWork()
+
+        coVerify(exactly = 1) {
+            pendingInteractions.recordIfNew(match { it.direction == null })
+        }
+        coVerify(exactly = 1) { pendingInteractions.recordIfNew(any()) }
+        coVerify { settings.setLastCallLogTimestamp(9000L) }
     }
 }

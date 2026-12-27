@@ -73,6 +73,8 @@ fun AccountSettingsScreen(
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         selfContactViewModel.refresh(readProfile = gating.selfContactClearSupported)
     }
+    // Issue #4239: re-read on return too, since another server profile may be signed in by then.
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refreshHasPassword() }
     val davViewModel: DavPasswordViewModel?
     val davState: DavPasswordUiState
     if (gating.davPasswordPolicySupported) {
@@ -157,10 +159,13 @@ fun AccountSettingsContent(
         SettingsNavigationRow(stringResource(R.string.settings_servers_title), onClick = onServers)
 
         SettingsSectionHeader(stringResource(R.string.settings_security))
-        SettingsNavigationRow(
-            stringResource(R.string.settings_password_title),
-            onClick = onChangePassword
-        )
+        // Issue #4239: an OIDC-provisioned account has no local password to change.
+        if (state.hasPassword) {
+            SettingsNavigationRow(
+                stringResource(R.string.settings_password_title),
+                onClick = onChangePassword
+            )
+        }
         // N8 (issue #814): TOTP two-factor enrollment/management (web parity).
         // Issue #1263: absent on a deployment that does not offer 2FA.
         if (gating.twoFactorSupported) {

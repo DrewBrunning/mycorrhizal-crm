@@ -14,6 +14,7 @@ import com.mycorrhizal.crm.model.network.NoteInput
 import com.mycorrhizal.crm.model.util.DateFieldValue
 import com.mycorrhizal.crm.network.ApiError
 import com.mycorrhizal.crm.network.foldApiError
+import com.mycorrhizal.crm.network.toApiError
 import com.mycorrhizal.crm.ui.R
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -63,6 +64,11 @@ data class NoteFormState(
     val images: List<NoteImage> = emptyList(),
     /** Picked in create mode; uploaded after the note exists. */
     val pendingImages: List<PendingNoteImage> = emptyList(),
+    /**
+     * Create mode: the note exists but not all of its photos uploaded. While set, [pendingImages]
+     * is what is left, save() only uploads them, and the other fields are locked.
+     */
+    val createdId: Int? = null,
     val imagesLoading: Boolean = false,
     val imagesBusy: Boolean = false,
     /** #2369: the image whose last sensitivity change failed; its viewer shows the error. */
@@ -306,7 +312,7 @@ class NoteFormViewModel @Inject constructor(
             var failed: ApiError? = null
             for (image in picked) {
                 noteRepository.uploadImage(id, image.fileName, image.mimeType, image.bytes)
-                    .onFailure { failed = it as? ApiError }
+                    .onFailure { failed = it.toApiError() }
             }
             _uiState.update { it.copy(imagesBusy = false, error = failed) }
             loadImages()
@@ -377,6 +383,13 @@ class NoteFormViewModel @Inject constructor(
         val state = _uiState.value
         if (state.isSaving) return
 
+        // A retry after a partial save: the note exists, so only its photos are left.
+        state.createdId?.let { id ->
+            _uiState.update { it.copy(isSaving = true, errorRes = null, error = null) }
+            viewModelScope.launch { uploadPendingImages(id) }
+            return
+        }
+
         val problem = state.validate()
         if (problem != null) {
             _uiState.update { it.copy(errorRes = problem, error = null) }
@@ -405,26 +418,41 @@ class NoteFormViewModel @Inject constructor(
                 }
             )
             val id = savedId ?: return@launch
-            val pending = _uiState.value.pendingImages
-            var failed: ApiError? = null
-            if (state.noteId == null && pending.isNotEmpty()) {
-                for (image in pending) {
-                    noteRepository.uploadImage(
-                        id,
-                        image.fileName,
-                        image.mimeType,
-                        image.bytes
-                    ).onFailure { failed = it as? ApiError }
-                }
+            if (state.noteId == null && _uiState.value.pendingImages.isNotEmpty()) {
+                _uiState.update { it.copy(createdId = id) }
+                uploadPendingImages(id)
+            } else {
+                _uiState.update { it.copy(isSaving = false) }
+                _events.value = NoteFormEvent.Saved
             }
-            _uiState.update {
-                it.copy(
-                    isSaving = false,
-                    error = failed
-                )
-            }
-            _events.value = NoteFormEvent.Saved
         }
+    }
+
+    /**
+     * Upload the queued photos of the just-created note one after the other, dropping each as it
+     * succeeds. Saved is emitted only once none is left; a failed one stays queued for a retry.
+     */
+    private suspend fun uploadPendingImages(id: Int) {
+        val failed = mutableListOf<PendingNoteImage>()
+        var error: ApiError? = null
+        while (true) {
+            // Re-read each time: photos can be added while an upload is in flight.
+            val image = _uiState.value.pendingImages
+                .firstOrNull { pending -> failed.none { it === pending } } ?: break
+            noteRepository.uploadImage(id, image.fileName, image.mimeType, image.bytes).fold(
+                onSuccess = {
+                    _uiState.update { state ->
+                        state.copy(pendingImages = state.pendingImages.filterNot { it === image })
+                    }
+                },
+                onFailure = {
+                    failed += image
+                    error = it.toApiError()
+                }
+            )
+        }
+        _uiState.update { it.copy(isSaving = false, error = error) }
+        if (failed.isEmpty()) _events.value = NoteFormEvent.Saved
     }
 
     fun onSaveShown() {

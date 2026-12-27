@@ -1,0 +1,1 @@
+- **System events no longer claim there are no repeated errors while loading or after a failed request** ([#4127](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4127)): the errors-by-cause panel shows a loading indicator on its first load and the shared load error with Retry when the request fails, while results from an earlier load stay visible.

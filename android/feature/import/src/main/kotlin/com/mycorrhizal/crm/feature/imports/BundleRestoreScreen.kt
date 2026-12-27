@@ -61,10 +61,9 @@ fun BundleRestoreScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     BundleRestoreScreenContent(
         uiState = state,
-        onBack = {
-            viewModel.cancel()
-            onBack()
-        },
+        // The ViewModel cancels the server session in onCleared, so the app-bar
+        // back icon only navigates (the system back gesture takes the same path).
+        onBack = onBack,
         onDone = onDone,
         onFilePicked = viewModel::onFilePicked,
         onFileTooLarge = viewModel::onFileTooLarge,

@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter } from 'react-router';
+import { type ReactNode, useState } from 'react';
+import { MemoryRouter, useNavigate } from 'react-router';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import './i18n/config';
 import { AnnouncerProvider } from './context/AnnouncerContext';
@@ -70,17 +71,41 @@ const twoUnfiledNotesResponse = () => ({
   limit: 25,
 });
 
-function renderPage(url = '/') {
+function renderPage(url = '/', extra?: ReactNode) {
   return render(
     <MemoryRouter initialEntries={[url]}>
       <SnackbarProvider>
         <AnnouncerProvider>
           <DateFormatProvider>
             <NotesPage />
+            {extra}
           </DateFormatProvider>
         </AnnouncerProvider>
       </SnackbarProvider>
     </MemoryRouter>,
+  );
+}
+
+function NavControls() {
+  const navigate = useNavigate();
+  return (
+    <>
+      <button type="button" onClick={() => void navigate('/notes')}>
+        Navigate to notes
+      </button>
+      <button type="button" onClick={() => void navigate('/notes?search=tea')}>
+        Navigate to tea
+      </button>
+    </>
+  );
+}
+
+function RerenderControl() {
+  const [, setTick] = useState(0);
+  return (
+    <button type="button" onClick={() => setTick((value) => value + 1)}>
+      Rerender page
+    </button>
   );
 }
 
@@ -989,6 +1014,91 @@ test('the search query parameter prefills the search box and filters the list', 
 
   expect(await screen.findByDisplayValue('fair idea')).toBeDefined();
   await waitFor(() => expect(listUrl).toContain('search=fair+idea'));
+});
+
+function mockRecordedNotesFetch() {
+  const urls: string[] = [];
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string) => {
+      if (url.includes('/images')) {
+        return { ok: true, json: async () => ({ images: [], total: 0 }) };
+      }
+      if (!url.includes('/notes')) throw new Error(`unexpected fetch: ${url}`);
+      urls.push(url);
+      return { ok: true, json: async () => emptyNotesResponse() };
+    }),
+  );
+  return urls;
+}
+
+// #4144: the URL's search value drives the field and list query after mount.
+test('clearing the URL search clears the field and the next request omits search (#4144)', async () => {
+  const urls = mockRecordedNotesFetch();
+  renderPage('/notes?search=fair', <NavControls />);
+
+  expect(await screen.findByDisplayValue('fair')).toBeDefined();
+  await waitFor(() => expect(urls.some((url) => url.includes('search=fair'))).toBe(true));
+
+  const before = urls.length;
+  fireEvent.click(screen.getByRole('button', { name: 'Navigate to notes' }));
+
+  await waitFor(() => expect(screen.getByLabelText('Search...')).toHaveValue(''));
+  await waitFor(() => {
+    const latest = urls.at(-1);
+    expect(latest).toBeDefined();
+    expect(new URL(latest as string, 'http://x').searchParams.has('search')).toBe(false);
+  });
+  const after = urls.slice(before);
+  expect(after.length).toBeGreaterThan(0);
+  for (const url of after) {
+    expect(new URL(url, 'http://x').searchParams.get('search')).toBeNull();
+  }
+});
+
+test('changing the URL search between deep-links updates the field and request (#4144)', async () => {
+  const urls = mockRecordedNotesFetch();
+  renderPage('/notes?search=fair', <NavControls />);
+
+  expect(await screen.findByDisplayValue('fair')).toBeDefined();
+  await waitFor(() => expect(urls.some((url) => url.includes('search=fair'))).toBe(true));
+
+  const before = urls.length;
+  fireEvent.click(screen.getByRole('button', { name: 'Navigate to tea' }));
+
+  await waitFor(() => expect(screen.getByLabelText('Search...')).toHaveValue('tea'));
+  await waitFor(() => {
+    const latest = urls.at(-1);
+    expect(new URL(latest as string, 'http://x').searchParams.get('search')).toBe('tea');
+  });
+  const after = urls.slice(before);
+  expect(after.length).toBeGreaterThan(0);
+  for (const url of after) {
+    expect(new URL(url, 'http://x').searchParams.get('search')).toBe('tea');
+  }
+});
+
+test('typing still filters after the debounce and is not reset by a re-render (#4144)', async () => {
+  const urls = mockRecordedNotesFetch();
+  renderPage('/notes', <RerenderControl />);
+  await waitFor(() => expect(urls.length).toBeGreaterThan(0));
+
+  fireEvent.change(screen.getByLabelText('Search...'), { target: { value: 'Coffee' } });
+  expect(urls.some((url) => new URL(url, 'http://x').searchParams.get('search') === 'Coffee')).toBe(
+    false,
+  );
+
+  await waitFor(
+    () => {
+      expect(
+        urls.some((url) => new URL(url, 'http://x').searchParams.get('search') === 'Coffee'),
+      ).toBe(true);
+    },
+    { timeout: 2000 },
+  );
+
+  fireEvent.click(screen.getByRole('button', { name: 'Rerender page' }));
+  expect(screen.getByLabelText('Search...')).toHaveValue('Coffee');
 });
 
 // Issue #2704: a MUI Chip never wraps, so a long contact name made the note

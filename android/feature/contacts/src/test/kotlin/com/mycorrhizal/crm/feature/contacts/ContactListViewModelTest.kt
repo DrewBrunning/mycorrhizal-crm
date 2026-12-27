@@ -1477,6 +1477,199 @@ class ContactListViewModelTest {
         assertTrue(viewModel.uiState.value.contacts.isEmpty())
     }
 
+    // Issue #4166: the list reload fired by the search debounce (or ON_RESUME, or
+    // pull-to-refresh) can be served before the star's POST commits; its stale page
+    // must not undo the star.
+    @Test
+    fun `a reload answered while the star is still in flight does not undo it`() = runTest(
+        mainDispatcherRule.testDispatcher
+    ) {
+        val (viewModel, contactRepository) = newViewModel()
+        val alice = ContactSummary(id = 1, fn = "Alice", isFavorite = false)
+        coEvery {
+            contactRepository.listContacts(
+                cursor = null,
+                limit = 50,
+                search = null,
+                sort = "name",
+                order = "asc"
+            )
+        } returns Result.success(page(alice))
+        val post = CompletableDeferred<Result<Unit>>()
+        coEvery { contactRepository.favoriteContact(1) } coAnswers { post.await() }
+        advanceUntilIdle()
+
+        viewModel.toggleFavorite(alice)
+        runCurrent()
+        viewModel.loadContacts()
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.contacts.single().isFavorite)
+
+        post.complete(Result.success(Unit))
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.contacts.single().isFavorite)
+    }
+
+    @Test
+    fun `a stale page landing after the star settled does not undo it`() = runTest(
+        mainDispatcherRule.testDispatcher
+    ) {
+        val (viewModel, contactRepository) = newViewModel()
+        val alice = ContactSummary(id = 1, fn = "Alice", isFavorite = false)
+        val slow = CompletableDeferred<Result<ContactsPage>>()
+        var calls = 0
+        coEvery {
+            contactRepository.listContacts(
+                cursor = null,
+                limit = 50,
+                search = null,
+                sort = "name",
+                order = "asc"
+            )
+        } coAnswers { if (calls++ == 0) Result.success(page(alice)) else slow.await() }
+        coEvery { contactRepository.favoriteContact(1) } returns Result.success(Unit)
+        advanceUntilIdle()
+
+        viewModel.loadContacts(keepItems = true)
+        runCurrent()
+        viewModel.toggleFavorite(alice)
+        advanceUntilIdle()
+        slow.complete(Result.success(page(alice)))
+        advanceUntilIdle()
+
+        assertTrue(viewModel.uiState.value.contacts.single().isFavorite)
+    }
+
+    @Test
+    fun `a next page requested before the star settled does not undo it`() = runTest(
+        mainDispatcherRule.testDispatcher
+    ) {
+        val (viewModel, contactRepository) = newViewModel()
+        val bob = ContactSummary(id = 2, fn = "Bob", isFavorite = false)
+        val slow = CompletableDeferred<Result<ContactsPage>>()
+        coEvery {
+            contactRepository.listContacts(
+                cursor = null,
+                limit = 50,
+                search = null,
+                sort = "name",
+                order = "asc"
+            )
+        } returns Result.success(page(ContactSummary(id = 1, fn = "Alice"), nextCursor = "c1"))
+        coEvery {
+            contactRepository.listContacts(
+                cursor = "c1",
+                limit = 50,
+                search = null,
+                sort = "name",
+                order = "asc"
+            )
+        } coAnswers { slow.await() }
+        coEvery { contactRepository.favoriteContact(2) } returns Result.success(Unit)
+        advanceUntilIdle()
+
+        viewModel.loadNextPage()
+        runCurrent()
+        // Bob is starred from elsewhere in the UI (a search hit) while the page is in flight.
+        viewModel.toggleFavorite(bob)
+        advanceUntilIdle()
+        slow.complete(Result.success(page(bob)))
+        advanceUntilIdle()
+
+        assertTrue(viewModel.uiState.value.contacts.single { it.id == 2 }.isFavorite)
+    }
+
+    @Test
+    fun `a reload started after the star settled takes the server value`() = runTest(
+        mainDispatcherRule.testDispatcher
+    ) {
+        val (viewModel, contactRepository) = newViewModel()
+        val alice = ContactSummary(id = 1, fn = "Alice", isFavorite = false)
+        coEvery {
+            contactRepository.listContacts(
+                cursor = null,
+                limit = 50,
+                search = null,
+                sort = "name",
+                order = "asc"
+            )
+        } returns Result.success(page(alice))
+        coEvery { contactRepository.favoriteContact(1) } returns Result.success(Unit)
+        advanceUntilIdle()
+        viewModel.toggleFavorite(alice)
+        advanceUntilIdle()
+
+        // Un-starred on another client since.
+        viewModel.loadContacts()
+        advanceUntilIdle()
+
+        assertFalse(viewModel.uiState.value.contacts.single().isFavorite)
+    }
+
+    @Test
+    fun `a failed star is not re-applied to a reload that overlapped it`() = runTest(
+        mainDispatcherRule.testDispatcher
+    ) {
+        val (viewModel, contactRepository) = newViewModel()
+        val alice = ContactSummary(id = 1, fn = "Alice", isFavorite = false)
+        val slow = CompletableDeferred<Result<ContactsPage>>()
+        var calls = 0
+        coEvery {
+            contactRepository.listContacts(
+                cursor = null,
+                limit = 50,
+                search = null,
+                sort = "name",
+                order = "asc"
+            )
+        } coAnswers { if (calls++ == 0) Result.success(page(alice)) else slow.await() }
+        coEvery { contactRepository.favoriteContact(1) } returns Result.failure(
+            ApiError.Server(500, "boom")
+        )
+        advanceUntilIdle()
+
+        viewModel.loadContacts(keepItems = true)
+        runCurrent()
+        viewModel.toggleFavorite(alice)
+        advanceUntilIdle()
+        slow.complete(Result.success(page(alice)))
+        advanceUntilIdle()
+
+        assertFalse(viewModel.uiState.value.contacts.single().isFavorite)
+    }
+
+    @Test
+    fun `a stale favorites page does not bring back a row that was just unfavorited`() = runTest(
+        mainDispatcherRule.testDispatcher
+    ) {
+        val (viewModel, contactRepository) = newViewModel()
+        val alice = ContactSummary(id = 1, fn = "Alice", isFavorite = true)
+        val slow = CompletableDeferred<Result<ContactsPage>>()
+        var calls = 0
+        coEvery {
+            contactRepository.listContacts(
+                cursor = null,
+                limit = 50,
+                search = null,
+                favorites = true,
+                sort = "name",
+                order = "asc"
+            )
+        } coAnswers { if (calls++ == 0) Result.success(page(alice)) else slow.await() }
+        coEvery { contactRepository.unfavoriteContact(1) } returns Result.success(Unit)
+        viewModel.onIncludeFavoritesChange(true)
+        advanceUntilIdle()
+
+        viewModel.loadContacts(keepItems = true)
+        runCurrent()
+        viewModel.toggleFavorite(alice)
+        advanceUntilIdle()
+        slow.complete(Result.success(page(alice)))
+        advanceUntilIdle()
+
+        assertTrue(viewModel.uiState.value.contacts.isEmpty())
+    }
+
     // --- M23: selection is cleared when the visible set changes (test case 3) ---
 
     @Test

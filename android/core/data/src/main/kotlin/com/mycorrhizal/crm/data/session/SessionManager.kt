@@ -188,6 +188,20 @@ interface SessionManager :
     suspend fun setSession(serverUrl: String, token: String, state: SessionState)
 
     /**
+     * [setSession] for the second step of a sign-in (issue #4283): writes only
+     * while the session is still the one identified by [expectedGeneration] AND
+     * still holds [expectedBearer], so a late answer cannot replace a newer
+     * session. Checked and written under one lock. Returns false, writing
+     * nothing, otherwise.
+     */
+    suspend fun setSessionIfCurrent(
+        expectedGeneration: Long,
+        expectedBearer: String,
+        serverUrl: String,
+        state: SessionState
+    ): Boolean
+
+    /**
      * Suspends until the persisted session has been hydrated into memory
      * (the async [DefaultSessionManager.init] at startup). Callers that must
      * read [serverUrl] or write a session before any user interaction — the

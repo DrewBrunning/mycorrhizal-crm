@@ -34,7 +34,7 @@ class CallLogReader(private val contentResolver: ContentResolver) {
      * caller already gates on the grant; this catch is the belt-and-braces
      * turn of the reader into a logged no-op.
      */
-    fun readSince(sinceMillis: Long, limit: Int = 50): List<CallLogEntry> {
+    fun readSince(sinceMillis: Long, limit: Int? = null): List<CallLogEntry> {
         val out = mutableListOf<CallLogEntry>()
         val projection = arrayOf(
             CallLog.Calls.NUMBER,
@@ -47,7 +47,11 @@ class CallLogReader(private val contentResolver: ContentResolver) {
             contentResolver.query(
                 // Issue #4223: this provider rejects LIMIT inside the sort order.
                 CallLog.Calls.CONTENT_URI.buildUpon()
-                    .appendQueryParameter(CallLog.Calls.LIMIT_PARAM_KEY, limit.toString())
+                    .apply {
+                        if (limit != null) {
+                            appendQueryParameter(CallLog.Calls.LIMIT_PARAM_KEY, limit.toString())
+                        }
+                    }
                     .build(),
                 projection,
                 "${CallLog.Calls.DATE} > ?",
