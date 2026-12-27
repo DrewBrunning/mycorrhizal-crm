@@ -13,6 +13,7 @@ import com.mycorrhizal.crm.network.ApiClient
 import io.mockk.coEvery
 import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -207,5 +208,39 @@ class NotificationWorkersTest {
         worker.doWork()
 
         assertTrue(shadow.allNotifications.isEmpty())
+    }
+
+    @Test
+    fun `five cadence and five birthday notifications coexist across repeated runs`() = runTest {
+        val apiClient = mockk<ApiClient>()
+        coEvery { apiClient.listOverdueCadences() } returns Result.success(
+            OverdueCadencesResponse(
+                overdue = (1..5).map {
+                    OverdueCadence(contactId = it.toLong(), contactName = "C$it")
+                }
+            )
+        )
+        coEvery { apiClient.listUpcomingBirthdays() } returns Result.success(
+            BirthdaysResponse(
+                birthdays = (1..5).map { Birthday(contactId = it.toLong(), name = "B$it") }
+            )
+        )
+        val settings = mockk<TrackingSettingsRepository>()
+        coEvery { settings.notificationsEnabled() } returns true
+        val cadence = CadenceCheckWorker(context, mockk(relaxed = true), apiClient, settings)
+        val birthday = BirthdayCheckWorker(context, mockk(relaxed = true), apiClient, settings)
+
+        cadence.doWork()
+        birthday.doWork()
+        birthday.doWork()
+
+        val channels = shadow.allNotifications.groupingBy { it.channelId }.eachCount()
+        assertEquals(
+            mapOf(
+                MycorrhizalNotificationChannels.CADENCE to 5,
+                MycorrhizalNotificationChannels.BIRTHDAYS to 5
+            ),
+            channels
+        )
     }
 }

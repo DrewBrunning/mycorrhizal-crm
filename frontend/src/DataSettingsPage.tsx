@@ -21,10 +21,10 @@ import {
   TableRow,
   Typography,
 } from '@mui/material';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from './api/client';
-import { suggestContactAddresses } from './api/dataSuggestions';
+import { type ContactAddressSuggestion, suggestContactAddresses } from './api/dataSuggestions';
 import {
   type ExportFormat,
   type ExportSelection,
@@ -101,19 +101,35 @@ export default function DataSettingsPage() {
   const [reportIssues, setReportIssues] = useState<ImportRowIssue[]>([]);
   const [reportLoading, setReportLoading] = useState(false);
   const [reportError, setReportError] = useState('');
+  // Issue #4130: a slow report for a closed run must not overwrite or clear
+  // the dialog opened for a later run.
+  const reportRequestRef = useRef(0);
+
+  const closeReport = () => {
+    reportRequestRef.current += 1;
+    setReportRun(null);
+    setReportIssues([]);
+    setReportError('');
+    setReportLoading(false);
+  };
 
   const openReport = async (run: ImportRun) => {
+    const requestId = ++reportRequestRef.current;
     setReportRun(run);
     setReportIssues([]);
     setReportError('');
     setReportLoading(true);
     try {
       const detail = await getImportRun(run.id);
+      if (reportRequestRef.current !== requestId) return;
       setReportIssues(detail.issues ?? []);
     } catch (error) {
+      if (reportRequestRef.current !== requestId) return;
       setReportError(getErrorMessageOr(error, t('settings.data.import.history.reportLoadError')));
     } finally {
-      setReportLoading(false);
+      if (reportRequestRef.current === requestId) {
+        setReportLoading(false);
+      }
     }
   };
 
@@ -122,8 +138,9 @@ export default function DataSettingsPage() {
   }, [loadImportHistory]);
 
   // T104 + address suggestions: opt-in triggers for the inference engines,
-  // plus the message state for the last run. Bumping the load keys reloads
-  // the inboxes below.
+  // plus the message state for the last run. Bumping relationshipLoadKey
+  // reloads the relationship inbox below; an address scan stores its response
+  // and passes it straight to the presentational address inbox.
   const [suggestingRelationships, setSuggestingRelationships] = useState(false);
   const [relationshipSuggestMessage, setRelationshipSuggestMessage] = useState<string | null>(null);
   const [relationshipSuggestError, setRelationshipSuggestError] = useState<string | null>(null);
@@ -131,7 +148,11 @@ export default function DataSettingsPage() {
   const [suggestingAddresses, setSuggestingAddresses] = useState(false);
   const [addressSuggestMessage, setAddressSuggestMessage] = useState<string | null>(null);
   const [addressSuggestError, setAddressSuggestError] = useState<string | null>(null);
-  const [addressLoadKey, setAddressLoadKey] = useState(0);
+  // Issue #4131: nothing is listed until an explicit scan returns suggestions;
+  // a failed rescan keeps the previous result and only shows the error.
+  const [addressSuggestions, setAddressSuggestions] = useState<ContactAddressSuggestion[] | null>(
+    null,
+  );
 
   const handleSuggestRelationships = async () => {
     setRelationshipSuggestError('');
@@ -159,7 +180,7 @@ export default function DataSettingsPage() {
     setSuggestingAddresses(true);
     try {
       const result = await suggestContactAddresses();
-      setAddressLoadKey((n) => n + 1);
+      setAddressSuggestions(result.suggestions ?? []);
       setAddressSuggestMessage(
         result.total > 0
           ? t('settings.data.propose.addressesGenerated', { count: result.total })
@@ -323,7 +344,12 @@ export default function DataSettingsPage() {
           </Stack>
 
           <RelationshipSuggestionsInbox loadKey={relationshipLoadKey} />
-          <ContactAddressSuggestions loadKey={addressLoadKey} />
+          {addressSuggestions !== null && (
+            <ContactAddressSuggestions
+              suggestions={addressSuggestions}
+              loading={suggestingAddresses}
+            />
+          )}
         </CardContent>
       </Card>
 
@@ -445,12 +471,7 @@ export default function DataSettingsPage() {
         </CardContent>
       </Card>
 
-      <AppDialog
-        open={reportRun !== null}
-        onClose={() => setReportRun(null)}
-        maxWidth="md"
-        fullWidth
-      >
+      <AppDialog open={reportRun !== null} onClose={closeReport} maxWidth="md" fullWidth>
         <DialogTitle>{t('settings.data.import.history.reportTitle')}</DialogTitle>
         <DialogContent>
           {reportRun && (
@@ -471,7 +492,7 @@ export default function DataSettingsPage() {
           {!reportLoading && !reportError && <ImportIssuesReport issues={reportIssues} />}
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setReportRun(null)}>{t('common.close')}</Button>
+          <Button onClick={closeReport}>{t('common.close')}</Button>
         </DialogActions>
       </AppDialog>
 

@@ -2,7 +2,7 @@ import { cleanup, render } from '@testing-library/react';
 import { createElement } from 'react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { isAnythingDirty, resetDirtyTrackerForTest } from '../staleClient/dirty';
-import { useBeforeUnloadGuard } from './useBeforeUnloadGuard';
+import { releaseBeforeUnloadGuards, useBeforeUnloadGuard } from './useBeforeUnloadGuard';
 
 function Harness({ isDirty }: { isDirty: boolean }) {
   useBeforeUnloadGuard(isDirty);
@@ -40,6 +40,15 @@ describe('useBeforeUnloadGuard', () => {
     // as boolean false, not as the string itself -- the spec-compliant part
     // that matters (and that every real browser honors) is that it's falsy.
     expect(event.returnValue).toBeFalsy();
+  });
+
+  test('releaseBeforeUnloadGuards releases an already-mounted dirty guard', () => {
+    render(createElement(Harness, { isDirty: true }));
+    expect(fireBeforeUnload().defaultPrevented).toBe(true);
+
+    releaseBeforeUnloadGuards();
+
+    expect(fireBeforeUnload().defaultPrevented).toBe(false);
   });
 
   test('stops warning once isDirty flips back to false', () => {

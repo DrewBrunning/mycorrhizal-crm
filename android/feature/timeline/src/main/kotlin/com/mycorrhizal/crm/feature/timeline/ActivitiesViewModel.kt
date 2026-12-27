@@ -58,8 +58,19 @@ class ActivitiesViewModel @Inject constructor(
     private var reloadJob: Job? = null
     private var loadJob: Job? = null
 
+    /** True once a load has settled; keeps [onResumed] from doubling the init fetch. */
+    private var hasLoaded = false
+
     init {
         load()
+    }
+
+    /**
+     * ON_RESUME: this list stays on the back stack beneath the create/edit form, so reload on the
+     * way back or it keeps showing what it had before the save.
+     */
+    fun onResumed() {
+        if (hasLoaded && !_uiState.value.isLoading) load()
     }
 
     /**
@@ -96,9 +107,11 @@ class ActivitiesViewModel @Inject constructor(
         // A superseding load cancels the previous one so an older, slower
         // request can never land last and overwrite a newer filter's results.
         loadJob?.cancel()
+        // Set outside the coroutine, together with clearing isLoadingMore: the cancelled
+        // load-more never reaches its own success/error update (#4199).
+        _uiState.update { it.copy(isLoading = true, isLoadingMore = false, error = null) }
         val filters = _uiState.value
         loadJob = viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, error = null) }
             activityRepository.listForContact(
                 contactId,
                 search = filters.searchQuery.ifBlank { null },
@@ -106,6 +119,7 @@ class ActivitiesViewModel @Inject constructor(
                 toDate = filters.toDate.ifBlank { null }
             ).foldApiError(
                 onSuccess = { page ->
+                    hasLoaded = true
                     _uiState.update {
                         it.copy(
                             isLoading = false,
@@ -116,6 +130,7 @@ class ActivitiesViewModel @Inject constructor(
                     viewModelScope.launch { loadImagesFor(page.activities) }
                 },
                 onError = { error ->
+                    hasLoaded = true
                     _uiState.update { it.copy(isLoading = false, error = error) }
                 }
             )
@@ -126,8 +141,9 @@ class ActivitiesViewModel @Inject constructor(
         val state = _uiState.value
         if (state.nextCursor.isNullOrEmpty() || state.isLoadingMore || state.isLoading) return
         loadJob?.cancel()
+        // Outside the coroutine: a request cancelled before it starts must not set this later.
+        _uiState.update { it.copy(isLoadingMore = true, error = null) }
         loadJob = viewModelScope.launch {
-            _uiState.update { it.copy(isLoadingMore = true, error = null) }
             activityRepository.listForContact(
                 contactId,
                 cursor = state.nextCursor,

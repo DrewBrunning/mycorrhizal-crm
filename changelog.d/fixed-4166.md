@@ -1,0 +1,1 @@
+- **Starring a contact while the Android list is loading now keeps the star** ([#4166](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4166)): a list refresh or search that overlapped the tap could show the contact as unstarred although it had been saved.

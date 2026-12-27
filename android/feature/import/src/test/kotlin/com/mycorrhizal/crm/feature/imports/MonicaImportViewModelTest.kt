@@ -25,6 +25,7 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
 import io.mockk.slot
+import java.net.SocketTimeoutException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.TestScope
@@ -712,5 +713,70 @@ class MonicaImportViewModelTest {
             advanceUntilIdle()
 
             assertEquals(issues, vm.uiState.value.result?.issues)
+        }
+
+    @Test
+    fun `a confirm refused after the screen was left cancels the session once`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val vm = reviewVm()
+            val gate = CompletableDeferred<Unit>()
+            coEvery { apiClient.confirmMonicaImport(any()) } coAnswers {
+                gate.await()
+                Result.failure(ApiError.Client(409, "Already running"))
+            }
+            coEvery { apiClient.cancelMonicaImport("s1") } returns Result.success(Unit)
+
+            vm.confirm()
+            runCurrent()
+            vm.leaveScreen()
+            advanceUntilIdle()
+            coVerify(exactly = 0) { apiClient.cancelMonicaImport(any()) }
+            gate.complete(Unit)
+            advanceUntilIdle()
+
+            coVerify(exactly = 1) { apiClient.cancelMonicaImport("s1") }
+        }
+
+    @Test
+    fun `leaving while the confirm request is in flight lets the request finish`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val vm = reviewVm()
+            val gate = CompletableDeferred<Unit>()
+            var answered = false
+            coEvery { apiClient.confirmMonicaImport(any()) } coAnswers {
+                gate.await()
+                answered = true
+                Result.success(Unit)
+            }
+            coEvery { apiClient.cancelMonicaImport(any()) } returns Result.success(Unit)
+
+            vm.confirm()
+            runCurrent()
+            vm.leaveScreen()
+            gate.complete(Unit)
+            advanceUntilIdle()
+
+            assertTrue(answered)
+            coVerify(exactly = 0) { apiClient.cancelMonicaImport(any()) }
+        }
+
+    @Test
+    fun `a confirm whose answer was lost is not cancelled on leaving, even after a refused retry`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val vm = reviewVm()
+            coEvery { apiClient.confirmMonicaImport(any()) } returnsMany listOf(
+                Result.failure(ApiError.Timeout(SocketTimeoutException())),
+                Result.failure(ApiError.Client(409, "Already running"))
+            )
+            coEvery { apiClient.cancelMonicaImport(any()) } returns Result.success(Unit)
+
+            vm.confirm()
+            advanceUntilIdle()
+            vm.confirm()
+            advanceUntilIdle()
+            vm.leaveScreen()
+            advanceUntilIdle()
+
+            coVerify(exactly = 0) { apiClient.cancelMonicaImport(any()) }
         }
 }

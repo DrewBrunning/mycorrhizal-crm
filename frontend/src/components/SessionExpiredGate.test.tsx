@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import '../i18n/config';
 import { AppThemeProvider } from '../AppThemeProvider';
-import { notifySessionExpired } from '../api/sessionExpiry';
+import { notifySessionExpired, onSessionRestored } from '../api/sessionExpiry';
 import { login2FA, loginUser, logoutAndRedirect } from '../auth';
 import { useOIDCConfig } from '../hooks/useOIDCConfig';
 import { UserFacingError } from '../utils/userFacingError';
@@ -27,6 +27,12 @@ const logoutAndRedirectMock = vi.mocked(logoutAndRedirect);
 const useOIDCConfigMock = vi.mocked(useOIDCConfig);
 
 beforeEach(() => {
+  localStorage.clear();
+  sessionStorage.clear();
+  localStorage.setItem(
+    'user_info',
+    JSON.stringify({ user_id: 1, username: 'alice', is_admin: true }),
+  );
   loginUserMock.mockReset();
   login2FAMock.mockReset();
   logoutAndRedirectMock.mockReset();
@@ -39,6 +45,8 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  localStorage.clear();
+  sessionStorage.clear();
   vi.clearAllMocks();
 });
 
@@ -195,5 +203,142 @@ describe('SessionExpiredGate', () => {
     // Still open -- a later passive event must not silently close the modal
     // the user is already looking at.
     expect(screen.getByLabelText(/username or email/i)).toBeInTheDocument();
+  });
+
+  function mockLocation() {
+    const originalLocation = window.location;
+    const fakeLocation = { replace: vi.fn(), href: '' } as unknown as Location;
+    Object.defineProperty(window, 'location', { configurable: true, value: fakeLocation });
+    return {
+      fakeLocation,
+      restore: () =>
+        Object.defineProperty(window, 'location', { configurable: true, value: originalLocation }),
+    };
+  }
+
+  test('a different user reloads at /, drops drafts, and does not notify restored (#4150)', async () => {
+    sessionStorage.setItem('mycorrhizal:draft:note-dialog:unassigned', '{"content":"A draft"}');
+    loginUserMock.mockImplementation(async () => {
+      localStorage.setItem(
+        'user_info',
+        JSON.stringify({ user_id: 2, username: 'bob', is_admin: false }),
+      );
+      return {};
+    });
+    const restored = vi.fn();
+    const offRestored = onSessionRestored(restored);
+    const { fakeLocation, restore } = mockLocation();
+    try {
+      renderGate();
+      notifySessionExpired('blocking');
+      await waitFor(() => expect(screen.getByLabelText(/username or email/i)).toBeInTheDocument());
+      fireEvent.change(screen.getByLabelText(/username or email/i), { target: { value: 'bob' } });
+      fireEvent.change(screen.getByLabelText(/^password/i), { target: { value: 'secret123' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+
+      await waitFor(() => expect(fakeLocation.replace).toHaveBeenCalledWith('/'));
+      expect(sessionStorage.getItem('mycorrhizal:draft:note-dialog:unassigned')).toBeNull();
+      expect(restored).not.toHaveBeenCalled();
+    } finally {
+      offRestored();
+      restore();
+    }
+  });
+
+  test('the same user keeps the page, drafts and notifies restored (#4150)', async () => {
+    sessionStorage.setItem('mycorrhizal:draft:note-dialog:unassigned', '{"content":"A draft"}');
+    loginUserMock.mockImplementation(async () => {
+      localStorage.setItem(
+        'user_info',
+        JSON.stringify({ user_id: 1, username: 'alice', is_admin: true }),
+      );
+      return {};
+    });
+    const restored = vi.fn();
+    const offRestored = onSessionRestored(restored);
+    const { fakeLocation, restore } = mockLocation();
+    try {
+      render(
+        <AppThemeProvider>
+          <input aria-label="Page input" data-testid="page-input" defaultValue="kept" />
+          <SessionExpiredGate />
+        </AppThemeProvider>,
+      );
+      notifySessionExpired('blocking');
+      await waitFor(() => expect(screen.getByLabelText(/username or email/i)).toBeInTheDocument());
+      fireEvent.change(screen.getByLabelText(/username or email/i), { target: { value: 'alice' } });
+      fireEvent.change(screen.getByLabelText(/^password/i), { target: { value: 'secret123' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+
+      await waitFor(() => expect(restored).toHaveBeenCalledTimes(1));
+      expect(fakeLocation.replace).not.toHaveBeenCalled();
+      expect(screen.getByTestId('page-input')).toHaveValue('kept');
+      expect(sessionStorage.getItem('mycorrhizal:draft:note-dialog:unassigned')).not.toBeNull();
+    } finally {
+      offRestored();
+      restore();
+    }
+  });
+
+  test('two-factor re-auth as a different user also reloads and clears drafts (#4150)', async () => {
+    sessionStorage.setItem('mycorrhizal:draft:note-dialog:unassigned', '{"content":"A draft"}');
+    loginUserMock.mockResolvedValue({ two_factor_required: true });
+    login2FAMock.mockImplementation(async () => {
+      localStorage.setItem(
+        'user_info',
+        JSON.stringify({ user_id: 2, username: 'bob', is_admin: false }),
+      );
+      return {};
+    });
+    const restored = vi.fn();
+    const offRestored = onSessionRestored(restored);
+    const { fakeLocation, restore } = mockLocation();
+    try {
+      renderGate();
+      notifySessionExpired('blocking');
+      await waitFor(() => expect(screen.getByLabelText(/username or email/i)).toBeInTheDocument());
+      fireEvent.change(screen.getByLabelText(/username or email/i), { target: { value: 'bob' } });
+      fireEvent.change(screen.getByLabelText(/^password/i), { target: { value: 'secret123' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+      await waitFor(() => expect(screen.getByLabelText(/verification code/i)).toBeInTheDocument());
+      fireEvent.change(screen.getByLabelText(/verification code/i), {
+        target: { value: '123456' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Login' }));
+
+      await waitFor(() => expect(fakeLocation.replace).toHaveBeenCalledWith('/'));
+      expect(sessionStorage.getItem('mycorrhizal:draft:note-dialog:unassigned')).toBeNull();
+      expect(restored).not.toHaveBeenCalled();
+    } finally {
+      offRestored();
+      restore();
+    }
+  });
+
+  test('when /users/me fails after sign-in the cache is removed and /login is shown (#4150)', async () => {
+    sessionStorage.setItem('mycorrhizal:draft:note-dialog:unassigned', '{"content":"A draft"}');
+    loginUserMock.mockImplementation(async () => {
+      localStorage.removeItem('user_info');
+      return {};
+    });
+    const restored = vi.fn();
+    const offRestored = onSessionRestored(restored);
+    const { fakeLocation, restore } = mockLocation();
+    try {
+      renderGate();
+      notifySessionExpired('blocking');
+      await waitFor(() => expect(screen.getByLabelText(/username or email/i)).toBeInTheDocument());
+      fireEvent.change(screen.getByLabelText(/username or email/i), { target: { value: 'alice' } });
+      fireEvent.change(screen.getByLabelText(/^password/i), { target: { value: 'secret123' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+
+      await waitFor(() => expect(fakeLocation.replace).toHaveBeenCalledWith('/login'));
+      expect(localStorage.getItem('user_info')).toBeNull();
+      expect(sessionStorage.getItem('mycorrhizal:draft:note-dialog:unassigned')).toBeNull();
+      expect(restored).not.toHaveBeenCalled();
+    } finally {
+      offRestored();
+      restore();
+    }
   });
 });

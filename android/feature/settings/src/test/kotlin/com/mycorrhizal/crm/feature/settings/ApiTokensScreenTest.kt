@@ -2,7 +2,9 @@ package com.mycorrhizal.crm.feature.settings
 
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -584,5 +586,54 @@ class ApiTokensScreenTest {
 
         composeTestRule.onNodeWithText("\u201cDeploy token\u201d may have been", substring = true)
             .assertIsDisplayed()
+    }
+
+    @Test
+    fun `top-level screen shows an action error when the token list is empty`() {
+        val repository = mockk<ApiTokenRepository>()
+        coEvery { repository.list() } returns Result.success(emptyList())
+        coEvery { repository.create(any()) } returns Result.failure(ApiError.Client(400, "no"))
+        val viewModel = ApiTokensViewModel(repository)
+        setScreen(viewModel)
+
+        composeTestRule.runOnIdle { viewModel.create("New", scope = "full") }
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("no").assertIsDisplayed()
+        composeTestRule.onNodeWithText("No API tokens yet").assertIsDisplayed()
+
+        composeTestRule.runOnIdle { viewModel.onErrorShown() }
+        composeTestRule.onNodeWithText("no").assertDoesNotExist()
+    }
+
+    @Test
+    fun `a failed first load shows its message once`() {
+        val repository = mockk<ApiTokenRepository>()
+        coEvery { repository.list() } returns Result.failure(ApiError.Server(500, "boom"))
+
+        setScreen(ApiTokensViewModel(repository))
+
+        composeTestRule.onAllNodesWithText("Server error (500)").assertCountEquals(1)
+        composeTestRule.onNodeWithText("Retry").assertIsDisplayed()
+    }
+
+    @Test
+    fun `rotate and create are disabled while a rotation is in flight`() {
+        val repository = mockk<ApiTokenRepository>()
+        coEvery { repository.list() } returns Result.success(
+            listOf(token(1, name = "One"), token(2, name = "Two"))
+        )
+        coEvery { repository.rotate(1) } coAnswers { awaitCancellation() }
+        val viewModel = ApiTokensViewModel(repository)
+        setScreen(viewModel)
+        composeTestRule.onNodeWithContentDescription("Rotate Two").assertIsEnabled()
+
+        composeTestRule.runOnIdle { viewModel.rotate(token(1, name = "One")) }
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithContentDescription("Rotate Two").assertIsNotEnabled()
+        composeTestRule.onNodeWithContentDescription("Create token").performClick()
+        composeTestRule.onNodeWithText("Token name").performTextInput("New token")
+        composeTestRule.onNodeWithText("Create token").assertIsNotEnabled()
     }
 }

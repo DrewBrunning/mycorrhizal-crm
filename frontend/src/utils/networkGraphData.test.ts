@@ -6,8 +6,8 @@ import {
   type NetworkGraphFilters,
 } from './networkGraphData';
 
-function contact(id: string, label = id): GraphNode {
-  return { id, type: 'contact', label };
+function contact(id: string, label = id, uid?: string): GraphNode {
+  return { id, type: 'contact', label, ...(uid ? { uid } : {}) };
 }
 
 function activity(id: string, label = id): GraphNode {
@@ -30,9 +30,9 @@ function actEdge(source: string, target: string): GraphEdge {
 
 const base: GraphData = {
   nodes: [
-    contact('c-1', 'Ada'),
-    contact('c-2', 'Grace'),
-    contact('c-3', 'Alan'),
+    contact('c-1', 'Ada', 'uid-1'),
+    contact('c-2', 'Grace', 'uid-2'),
+    contact('c-3', 'Alan', 'uid-3'),
     activity('a-1', 'Coffee'),
   ],
   edges: [rel('c-1', 'c-2'), actEdge('a-1', 'c-1'), actEdge('a-1', 'c-2')],
@@ -81,8 +81,8 @@ test('edges whose endpoints were filtered out are dropped too', () => {
 
 test('selectedCircle keeps contacts in the circle', () => {
   const circleNamesByUid = new Map<string, string[]>([
-    ['1', ['Family']],
-    ['2', ['Family']],
+    ['uid-1', ['Family']],
+    ['uid-2', ['Family']],
   ]);
   const out = computeFilteredGraphData(base, {
     ...noFilters,
@@ -93,7 +93,7 @@ test('selectedCircle keeps contacts in the circle', () => {
 });
 
 test('selectedCircle keeps an activity only when it connects 2+ circle contacts', () => {
-  const circleNamesByUid = new Map<string, string[]>([['1', ['Family']]]);
+  const circleNamesByUid = new Map<string, string[]>([['uid-1', ['Family']]]);
   // a-1 connects c-1 and c-2; only c-1 is in the circle, so the activity must
   // be excluded.
   const out = computeFilteredGraphData(base, {
@@ -117,8 +117,8 @@ test('selectedCircle requires circleNamesByUid to make any contact eligible', ()
 
 test('synthesizes circle nodes for circles with 2+ visible contacts', () => {
   const circleNamesByUid = new Map<string, string[]>([
-    ['1', ['Family']],
-    ['2', ['Family']],
+    ['uid-1', ['Family']],
+    ['uid-2', ['Family']],
   ]);
   const out = computeFilteredGraphData(base, {
     ...noFilters,
@@ -138,7 +138,7 @@ test('synthesizes circle nodes for circles with 2+ visible contacts', () => {
 });
 
 test('does not synthesize a circle node for a single-member circle', () => {
-  const circleNamesByUid = new Map<string, string[]>([['1', ['Solo']]]);
+  const circleNamesByUid = new Map<string, string[]>([['uid-1', ['Solo']]]);
   const out = computeFilteredGraphData(base, {
     ...noFilters,
     showCircles: true,
@@ -152,8 +152,8 @@ test('circle synthesis only counts visible contacts', () => {
   // activity (it connects just one circle contact), leaving a single visible
   // circle contact — so no circle node may be synthesized from it.
   const circleNamesByUid = new Map<string, string[]>([
-    ['1', ['Family']],
-    ['2', ['Work']],
+    ['uid-1', ['Family']],
+    ['uid-2', ['Work']],
   ]);
   const out = computeFilteredGraphData(base, {
     ...noFilters,
@@ -162,6 +162,95 @@ test('circle synthesis only counts visible contacts', () => {
     circleNamesByUid,
   });
   expect(out.nodes.filter((n) => n.type === 'circle')).toHaveLength(0);
+});
+
+// Issue #4142: real circle data is keyed by VCardUID while contact nodes use
+// c-<numeric id>; selection and synthesis must join on node.uid, not the
+// numeric id embedded in node.id.
+test('production-shaped circle filter matches by VCardUID and keeps the matching node', () => {
+  const data: GraphData = {
+    nodes: [
+      contact('c-1', 'Ada', 'uid-1'),
+      contact('c-2', 'Grace', 'uid-2'),
+      activity('a-1', 'Coffee'),
+    ],
+    edges: [rel('c-1', 'c-2'), actEdge('a-1', 'c-1'), actEdge('a-1', 'c-2')],
+  };
+  const circleNamesByUid = new Map<string, string[]>([
+    ['uid-1', ['Family']],
+    ['uid-2', ['Family']],
+  ]);
+  const out = computeFilteredGraphData(data, {
+    ...noFilters,
+    selectedCircle: 'Family',
+    circleNamesByUid,
+  });
+  expect(ids(out.nodes)).toEqual(['c-1', 'c-2', 'a-1']);
+});
+
+test('production-shaped circle filter excludes contacts outside the selected circle', () => {
+  const data: GraphData = {
+    nodes: [
+      contact('c-1', 'Ada', 'uid-1'),
+      contact('c-2', 'Grace', 'uid-2'),
+      contact('c-3', 'Alan', 'uid-3'),
+    ],
+    edges: [],
+  };
+  const circleNamesByUid = new Map<string, string[]>([
+    ['uid-1', ['Family']],
+    ['uid-2', ['Family']],
+    ['uid-3', ['Work']],
+  ]);
+  const out = computeFilteredGraphData(data, {
+    ...noFilters,
+    selectedCircle: 'Family',
+    circleNamesByUid,
+  });
+  expect(ids(out.nodes)).toEqual(['c-1', 'c-2']);
+});
+
+test('production-shaped circle synthesis joins on VCardUID, not the numeric node id', () => {
+  const data: GraphData = {
+    nodes: [contact('c-1', 'Ada', 'uid-1'), contact('c-2', 'Grace', 'uid-2')],
+    edges: [],
+  };
+  const circleNamesByUid = new Map<string, string[]>([
+    ['uid-1', ['Family']],
+    ['uid-2', ['Family']],
+  ]);
+  const out = computeFilteredGraphData(data, {
+    ...noFilters,
+    showCircles: true,
+    circleNamesByUid,
+  });
+  const circleNode = out.nodes.find((n) => n.type === 'circle');
+  expect(circleNode).toMatchObject({ id: 'circle-Family', label: 'Family' });
+  expect(out.links.filter((l) => l.type === 'circle')).toHaveLength(2);
+});
+
+test('a contact without a uid belongs to no circle', () => {
+  const data: GraphData = {
+    nodes: [contact('c-1', 'Ada'), contact('c-2', 'Grace', 'uid-2')],
+    edges: [],
+  };
+  const circleNamesByUid = new Map<string, string[]>([
+    ['1', ['Family']],
+    ['uid-2', ['Family']],
+  ]);
+  const filtered = computeFilteredGraphData(data, {
+    ...noFilters,
+    selectedCircle: 'Family',
+    circleNamesByUid,
+  });
+  expect(ids(filtered.nodes)).toEqual(['c-2']);
+
+  const synthesized = computeFilteredGraphData(data, {
+    ...noFilters,
+    showCircles: true,
+    circleNamesByUid,
+  });
+  expect(synthesized.nodes.filter((n) => n.type === 'circle')).toHaveLength(0);
 });
 
 // --- centered node ---
@@ -227,7 +316,7 @@ test('a circle filter keeps only entities linked to a remaining contact', () => 
     showRelationships: true,
     showActivities: true,
     showCircles: false,
-    circleNamesByUid: new Map([['1', ['Family']]]),
+    circleNamesByUid: new Map([['uid-1', ['Family']]]),
   });
   expect(out.nodes.map((n) => n.id)).toContain('e-1');
   expect(out.nodes.map((n) => n.id)).not.toContain('e-2');
