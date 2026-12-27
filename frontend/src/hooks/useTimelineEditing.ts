@@ -13,6 +13,9 @@ export function useTimelineEditing(
   // Called instead of the generic error notice when a save/delete is rejected
   // with 412 (the item changed elsewhere; ADR 0008).
   onConflict?: () => void,
+  // The page's contact name, shown in the note editor's Assign contact picker
+  // for a note currently assigned to this contact (issue #4143).
+  contactName?: string,
 ) {
   const [editingTimelineItem, setEditingTimelineItem] = useState<{
     type: 'note' | 'activity';
@@ -23,6 +26,8 @@ export function useTimelineEditing(
   const [editTimelineValues, setEditTimelineValues] = useState<{
     noteContent?: string;
     noteDate?: string;
+    noteContactId?: number;
+    noteContactName?: string;
     activityTitle?: string;
     activityDescription?: string;
     activityLocation?: string;
@@ -43,10 +48,14 @@ export function useTimelineEditing(
 
     if (type === 'note') {
       const note = item as Note;
+      const noteContactId =
+        note.contact_id === undefined ? contactId : (note.contact_id ?? undefined);
       setEditTimelineValues({
         noteContent: note.content || '',
         // Stored value (saved at 00:00Z), so UTC date is right here; unlike the "today" defaults, see utils/localDate.ts (#1727).
         noteDate: note.date ? new Date(note.date).toISOString().split('T')[0] : '',
+        noteContactId,
+        ...(noteContactId != null && contactName ? { noteContactName: contactName } : {}),
       });
     } else {
       const activity = item as Activity;
@@ -79,17 +88,17 @@ export function useTimelineEditing(
   };
 
   const handleUpdateNote = async (noteId: number) => {
-    if (!editTimelineValues.noteContent?.trim()) return;
-
     try {
       await updateNote(
         noteId,
         {
-          content: editTimelineValues.noteContent,
+          // Empty content is valid for an image-only note; the server rejects
+          // it otherwise and the error handler below shows its message.
+          content: editTimelineValues.noteContent ?? '',
           date: editTimelineValues.noteDate
             ? new Date(editTimelineValues.noteDate).toISOString()
             : new Date().toISOString(),
-          contact_id: contactId,
+          contact_id: editTimelineValues.noteContactId ?? null,
         },
         editingTimelineItem?.revision,
       );

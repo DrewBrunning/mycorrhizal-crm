@@ -28,6 +28,8 @@ interface DateFieldProps {
   size?: 'small' | 'medium';
   /** Marks the field as required (MUI appends " *" to the label). */
   required?: boolean;
+  /** Disables typing and the calendar picker. */
+  disabled?: boolean;
   /**
    * An error the caller wants shown on this field (e.g. a server field error);
    * the field's own typed-text errors take precedence while they are showing.
@@ -118,6 +120,7 @@ export default function DateField({
   max,
   size = 'small',
   required = false,
+  disabled = false,
   errorText,
   sx,
 }: DateFieldProps) {
@@ -183,14 +186,14 @@ export default function DateField({
     setView((current) => new Date(current.getFullYear(), current.getMonth() + delta, 1));
   };
 
-  const disabled = (iso: string) => (min != null && iso < min) || (max != null && iso > max);
+  const isOutOfRange = (iso: string) => (min != null && iso < min) || (max != null && iso > max);
 
   // Typed text must be a complete, real calendar day in the user's Date
   // format. A year-less entry ("15.01.") is not a valid value for this field.
   const parseTyped = (text: string): TypedDate => {
     const parsed = parseDateInput(text);
     if (parsed === null || !isRealCalendarDay(parsed)) return { error: 'invalid' };
-    return disabled(parsed) ? { error: 'range' } : { iso: parsed };
+    return isOutOfRange(parsed) ? { error: 'range' } : { iso: parsed };
   };
 
   const handleTyping = (text: string) => {
@@ -242,6 +245,7 @@ export default function DateField({
         size={size}
         fullWidth
         required={required}
+        disabled={disabled}
         error={error !== null || Boolean(errorText)}
         helperText={helperText}
         onChange={(event) => handleTyping(event.target.value)}
@@ -272,6 +276,7 @@ export default function DateField({
                   aria-describedby={`${fieldId}-label`}
                   aria-haspopup="dialog"
                   onClick={openPicker}
+                  disabled={disabled}
                 >
                   <CalendarMonthIcon fontSize="small" />
                 </IconButton>
@@ -352,7 +357,7 @@ export default function DateField({
                   data-cell=""
                   aria-label={formatDate(iso)}
                   aria-pressed={value === iso}
-                  disabled={disabled(iso)}
+                  disabled={isOutOfRange(iso)}
                   onClick={() => choose(iso)}
                   sx={{
                     border: iso === today ? 1 : 0,

@@ -1,0 +1,1 @@
+- **Writing a second note in a row now saves both notes** ([#4111](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4111)): previously only the first note was kept in the same session, and queued photos could upload to the earlier note or vanish without warning.

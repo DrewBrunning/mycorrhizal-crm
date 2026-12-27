@@ -24,12 +24,13 @@ import {
 } from '@mui/material';
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router';
 import { addCircleMember, type Circle, createCircle, listCircles } from './api/circles';
-import { getContactsByLegacyCircle, getLegacyCircles } from './api/contacts';
+import { type Contact, getContactsByLegacyCircle, getLegacyCircles } from './api/contacts';
 import { addContactTag, createTag, listTags, type Tag } from './api/tags';
 import LoadError from './components/LoadError';
 import { useDocumentTitle } from './hooks/useDocumentTitle';
-import { handleFetchError } from './utils/errorHandler';
+import { getErrorMessage, handleFetchError } from './utils/errorHandler';
 
 type Classification = 'circle' | 'tag' | 'skip';
 
@@ -38,6 +39,18 @@ interface TriagedItem {
   name: string;
   classification: Classification;
   contactCount: number;
+}
+
+function isAlreadyExistsError(err: unknown): boolean {
+  const e = err as
+    | { status?: number; code?: string | number; response?: { status?: number } }
+    | null
+    | undefined;
+  return e?.status === 409 || e?.code === 409 || e?.response?.status === 409;
+}
+
+function contactName(contact: Contact): string {
+  return [contact.firstname, contact.lastname].filter(Boolean).join(' ') || contact.uid || '';
 }
 
 export default function CircleTagTriagePage() {
@@ -65,6 +78,9 @@ export default function CircleTagTriagePage() {
     setLoading(true);
     setError(null);
     setCountFailures(0);
+    // Issue #4117: results persist across Back and repeated actions; only a
+    // fresh collect (initial load, Retry, Refresh) clears them.
+    setApplyResult([]);
     try {
       const allCircles = await getLegacyCircles();
       const distinct = Array.isArray(allCircles) ? allCircles : [];
@@ -134,7 +150,6 @@ export default function CircleTagTriagePage() {
   const handleApply = async () => {
     setApplying(true);
     setApplyProgress({ current: 0, total: circles.length + tags.length });
-    setApplyResult([]);
 
     const results: string[] = [];
 
@@ -169,7 +184,7 @@ export default function CircleTagTriagePage() {
       setApplyProgress((p) => ({ ...p, current: p.current + 1 }));
     }
 
-    setApplyResult(results);
+    setApplyResult((prev) => [...prev, ...results]);
     setApplying(false);
   };
 
@@ -187,11 +202,19 @@ export default function CircleTagTriagePage() {
       allCircles = cr.circles || [];
       allTags = tr.tags || [];
     } catch (err) {
-      results.push(`Failed to fetch circles/tags: ${err}`);
-      setApplyResult(results);
+      results.push(`Failed to fetch circles/tags: ${getErrorMessage(err)}`);
+      setApplyResult((prev) => [...prev, ...results]);
       setApplying(false);
       return;
     }
+
+    const summarize = (summary: string, details: string[]) =>
+      details.length > 0
+        ? t('triage.memberSummaryWithDetails', {
+            summary,
+            details: details.join(', '),
+          })
+        : summary;
 
     for (const item of items.filter((i) => i.classification === 'circle')) {
       const entity = allCircles.find((c) => c.name === item.name);
@@ -204,22 +227,33 @@ export default function CircleTagTriagePage() {
       try {
         const resp = await getContactsByLegacyCircle(item.original);
         const contacts = resp.contacts || [];
+        let added = 0;
+        let already = 0;
+        let failed = 0;
         for (const c of contacts) {
           if (!c.uid) continue;
           try {
             await addCircleMember(entity.id, c.uid);
-          } catch (e: any) {
-            if (e?.status === 409 || e?.response?.status === 409) continue;
+            added += 1;
+          } catch (e: unknown) {
+            if (isAlreadyExistsError(e)) {
+              already += 1;
+              continue;
+            }
+            failed += 1;
             results.push(
-              `Failed to add ${c.firstname} ${c.lastname} to circle "${item.name}": ${e}`,
+              `Failed to add ${contactName(c)} to circle "${item.name}": ${getErrorMessage(e)}`,
             );
           }
         }
+        const details: string[] = [];
+        if (already > 0) details.push(t('triage.alreadyInCircle', { count: already }));
+        if (failed > 0) details.push(t('triage.failedContacts', { count: failed }));
         results.push(
-          `Added ${contacts.filter((c) => c.uid).length} members to Circle "${item.name}"`,
+          summarize(t('triage.circleSummary', { count: added, name: item.name }), details),
         );
       } catch (err) {
-        results.push(`Failed to query contacts for circle "${item.name}": ${err}`);
+        results.push(`Failed to query contacts for circle "${item.name}": ${getErrorMessage(err)}`);
       }
       setApplyProgress((p) => ({ ...p, current: p.current + 1 }));
     }
@@ -235,17 +269,31 @@ export default function CircleTagTriagePage() {
       try {
         const resp = await getContactsByLegacyCircle(item.original);
         const contacts = resp.contacts || [];
+        let added = 0;
+        let already = 0;
+        let failed = 0;
         for (const c of contacts) {
           if (!c.uid) continue;
           try {
             await addContactTag(entity.id, c.uid);
-          } catch {
-            // 409 = already tagged, OK
+            added += 1;
+          } catch (e: unknown) {
+            if (isAlreadyExistsError(e)) {
+              already += 1;
+              continue;
+            }
+            failed += 1;
+            results.push(
+              `Failed to add ${contactName(c)} to tag "${item.name}": ${getErrorMessage(e)}`,
+            );
           }
         }
-        results.push(`Tagged ${contacts.filter((c) => c.uid).length} contacts with "${item.name}"`);
+        const details: string[] = [];
+        if (already > 0) details.push(t('triage.alreadyTagged', { count: already }));
+        if (failed > 0) details.push(t('triage.failedContacts', { count: failed }));
+        results.push(summarize(t('triage.tagSummary', { count: added, name: item.name }), details));
       } catch (err) {
-        results.push(`Failed to query contacts for tag "${item.name}": ${err}`);
+        results.push(`Failed to query contacts for tag "${item.name}": ${getErrorMessage(err)}`);
       }
       setApplyProgress((p) => ({ ...p, current: p.current + 1 }));
     }
@@ -555,32 +603,34 @@ export default function CircleTagTriagePage() {
             </Box>
           )}
 
-          {!applying && applyResult.length === 0 && (
+          <Box
+            sx={{
+              textAlign: 'center',
+              py: 3,
+            }}
+          >
+            <Typography sx={{ marginBottom: '16px', color: 'text.secondary' }}>
+              {t('triage.applyDescription')}
+            </Typography>
             <Box
               sx={{
-                textAlign: 'center',
-                py: 3,
+                display: 'flex',
+                gap: 2,
+                justifyContent: 'center',
               }}
             >
-              <Typography sx={{ marginBottom: '16px', color: 'text.secondary' }}>
-                {t('triage.applyDescription')}
-              </Typography>
-              <Box
-                sx={{
-                  display: 'flex',
-                  gap: 2,
-                  justifyContent: 'center',
-                }}
+              <Button variant="contained" onClick={() => void handleApply()} disabled={applying}>
+                {t('triage.createEntities')}
+              </Button>
+              <Button
+                variant="contained"
+                onClick={() => void handleAddMembers()}
+                disabled={applying}
               >
-                <Button variant="contained" onClick={() => void handleApply()}>
-                  {t('triage.createEntities')}
-                </Button>
-                <Button variant="contained" onClick={() => void handleAddMembers()}>
-                  {t('triage.addMembers')}
-                </Button>
-              </Box>
+                {t('triage.addMembers')}
+              </Button>
             </Box>
-          )}
+          </Box>
 
           {applyResult.length > 0 && (
             <Paper variant="outlined" sx={{ p: 1.5, maxHeight: 300, overflow: 'auto' }}>
@@ -596,6 +646,21 @@ export default function CircleTagTriagePage() {
               ))}
             </Paper>
           )}
+
+          <Box
+            sx={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              mt: 2,
+            }}
+          >
+            <Button onClick={() => setActiveStep(1)} disabled={applying}>
+              {t('triage.back')}
+            </Button>
+            <Button component={Link} to="/circles" disabled={applying}>
+              {t('triage.done')}
+            </Button>
+          </Box>
         </Paper>
       )}
     </Box>
