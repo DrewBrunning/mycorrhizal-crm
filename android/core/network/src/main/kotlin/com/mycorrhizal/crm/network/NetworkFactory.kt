@@ -10,7 +10,7 @@ import okhttp3.OkHttpClient
  * BaseUrl → Auth → Retry, with HTTP logging appended for debug builds.
  *
  * OkHttp runs interceptors in registration order. BaseUrl must run before
- * Auth: Auth's host check compares the request URL against the configured
+ * Auth: Auth's origin check compares the request URL against the configured
  * server, so it has to see the rewritten URL (requests are built against a
  * placeholder origin) rather than the placeholder.
  */
@@ -39,7 +39,7 @@ object NetworkFactory {
         builder
             .addInterceptor(BaseUrlInterceptor(baseUrlProvider))
             // Issue #692: the version header must see the rewritten URL (its
-            // host check compares against the configured server), so it runs
+            // origin check compares against the configured server), so it runs
             // after BaseUrl and before Auth, exactly like AuthInterceptor.
             .addInterceptor(
                 ClientVersionInterceptor(
