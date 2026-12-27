@@ -1,0 +1,1 @@
+- **Android contact field settings no longer overwrite your choices after a failed load** ([#4181](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4181)): the screen now shows the error with Retry instead of switches set to defaults.

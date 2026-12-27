@@ -2,6 +2,7 @@ package controllers
 
 import (
 	stdcontext "context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -1142,9 +1143,10 @@ func ChangePassword(context *gin.Context, cfg *config.Config) {
 // is only consulted when soleAdminPromotionCandidates finds it's needed —
 // omitting it otherwise is fine.
 type deleteOwnAccountInput struct {
-	CurrentPassword string `json:"current_password"`
-	TOTPCode        string `json:"totp_code"`
-	PromoteUserID   *uint  `json:"promote_user_id"`
+	CurrentPassword string          `json:"current_password"`
+	TOTPCode        string          `json:"totp_code"`
+	Assertion       json.RawMessage `json:"assertion"`
+	PromoteUserID   *uint           `json:"promote_user_id"`
 	// Issue #4028, password-less accounts only. A web client sends neither:
 	// its proof is the oidc_reauth_proof cookie.
 	OIDCReauthProof        string `json:"oidc_reauth_proof"`
@@ -1273,12 +1275,27 @@ func DeleteOwnAccount(c *gin.Context, cfg *config.Config) {
 		}
 	}
 
-	if user.TOTPEnabled {
-		if input.TOTPCode == "" {
+	methods, err := services.SecondFactorMethods(db, user)
+	if err != nil {
+		log.Error().Err(err).Uint("user_id", userID).Msg("Failed to load second factors for self-deletion")
+		apperrors.AbortWithError(c, apperrors.ErrDatabase("query second factors").WithError(err))
+		return
+	}
+	if len(methods) > 0 {
+		if input.TOTPCode == "" && len(input.Assertion) == 0 {
 			apperrors.AbortWithError(c, apperrors.ErrMissingField("totp_code"))
 			return
 		}
-		if !requireSecondFactorProof(c, db, cfg, &user, nil, secondFactorProofInput{Code: input.TOTPCode}, proofOptions{field: "totp_code"}) {
+		waUser, _, err := services.LoadWebAuthnUser(db, user)
+		if err != nil {
+			log.Error().Err(err).Uint("user_id", userID).Msg("Failed to load passkeys for self-deletion")
+			apperrors.AbortWithError(c, apperrors.ErrDatabase("query passkeys").WithError(err))
+			return
+		}
+		if !requireSecondFactorProof(c, db, cfg, &user, waUser, secondFactorProofInput{
+			Code:      input.TOTPCode,
+			Assertion: input.Assertion,
+		}, proofOptions{field: "totp_code"}) {
 			return
 		}
 	}

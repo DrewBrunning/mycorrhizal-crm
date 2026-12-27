@@ -12,6 +12,7 @@ import com.mycorrhizal.crm.network.foldApiError
 import com.mycorrhizal.crm.network.toApiError
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -57,6 +58,9 @@ class ContactSharesViewModel @Inject constructor(
 
     private val _uiState = MutableStateFlow(ContactSharesUiState())
     val uiState: StateFlow<ContactSharesUiState> = _uiState.asStateFlow()
+
+    /** The open accept flow's preview request; cancelled when the flow is closed or replaced. */
+    private var acceptJob: Job? = null
 
     init {
         load()
@@ -173,11 +177,12 @@ class ContactSharesViewModel @Inject constructor(
                 confirming = false
             )
         }
-        viewModelScope.launch {
+        acceptJob?.cancel()
+        acceptJob = viewModelScope.launch {
             contactShareRepository.accept(share.id).foldApiError(
                 onSuccess = { preview ->
                     val row = preview.rows.firstOrNull()
-                    _uiState.update {
+                    updateIfAccepting(share.id) {
                         it.copy(
                             previewLoading = false,
                             preview = preview,
@@ -188,7 +193,7 @@ class ContactSharesViewModel @Inject constructor(
                     }
                 },
                 onError = { error ->
-                    _uiState.update {
+                    updateIfAccepting(share.id) {
                         it.copy(
                             previewLoading = false,
                             previewError = error
@@ -197,6 +202,14 @@ class ContactSharesViewModel @Inject constructor(
                 }
             )
         }
+    }
+
+    /** A request can finish just as it is cancelled, so check whose dialog is open too. */
+    private fun updateIfAccepting(
+        shareId: String,
+        change: (ContactSharesUiState) -> ContactSharesUiState
+    ) {
+        _uiState.update { if (it.acceptingShare?.id == shareId) change(it) else it }
     }
 
     fun setConfirmAction(action: String) {
@@ -243,6 +256,7 @@ class ContactSharesViewModel @Inject constructor(
 
     fun closeAccept() {
         if (_uiState.value.confirming) return
+        acceptJob?.cancel()
         _uiState.update {
             it.copy(
                 acceptingShare = null,
