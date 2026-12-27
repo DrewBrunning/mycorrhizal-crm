@@ -1,4 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { useState } from 'react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import '../i18n/config';
@@ -391,4 +392,175 @@ test('refuses a note with neither text nor photos', async () => {
 
   expect(await screen.findByText('Note content is required')).toBeDefined();
   expect(onSave).not.toHaveBeenCalled();
+});
+
+function renderControlledDialog(props: Partial<React.ComponentProps<typeof AddNoteDialog>> = {}) {
+  const onClose = vi.fn();
+  const merged: React.ComponentProps<typeof AddNoteDialog> = {
+    open: true,
+    onClose: vi.fn(),
+    onSave: vi.fn().mockResolvedValue(undefined),
+    ...props,
+  };
+  let changeOpen: (open: boolean) => void = () => {};
+  function Wrapper() {
+    const [open, setOpen] = useState(true);
+    changeOpen = setOpen;
+    return (
+      <SnackbarProvider>
+        <DateFormatProvider>
+          <AddNoteDialog
+            {...merged}
+            open={open}
+            onClose={() => {
+              onClose();
+              setOpen(false);
+            }}
+          />
+        </DateFormatProvider>
+      </SnackbarProvider>
+    );
+  }
+  render(<Wrapper />);
+  return {
+    onClose,
+    setOpen: (open: boolean) => act(() => changeOpen(open)),
+  };
+}
+
+function mockNoteImageUploads(options: { failOn?: number } = {}) {
+  const uploads: string[] = [];
+  let attempts = 0;
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, init?: { method?: string }) => {
+      if (url.includes('/contacts?')) return { ok: true, json: async () => contactsResponse() };
+      if (url.includes('/notes/9/images') && init?.method === 'POST') {
+        uploads.push(url);
+        attempts += 1;
+        if (options.failOn === attempts) {
+          return {
+            ok: false,
+            status: 500,
+            statusText: 'Internal Server Error',
+            json: async () => ({ error: { message: 'upload failed', code: 'INTERNAL_ERROR' } }),
+          };
+        }
+        return { ok: true, json: async () => ({ image: { id: attempts, note_id: 9 } }) };
+      }
+      throw new Error(`unexpected fetch: ${url}`);
+    }),
+  );
+  return uploads;
+}
+
+// Issue #4111: a mounted dialog must start a fresh note session after closing,
+// even when the parent keeps the same component instance.
+test('reopening creates a fresh note', async () => {
+  const uploads = mockNoteImageUploads();
+  const onSave = vi.fn().mockResolvedValue({ ID: 9 });
+  const { onClose, setOpen } = renderControlledDialog({ onSave });
+  await waitFor(() => expect(screen.getByLabelText('Content *')).toBeInTheDocument());
+
+  const firstPhoto = new File(['x'], 'first.jpg', { type: 'image/jpeg' });
+  fireEvent.change(screen.getByLabelText('Add photos'), { target: { files: [firstPhoto] } });
+  fireEvent.change(screen.getByLabelText('Content *'), { target: { value: 'First note' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+  await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
+  await waitFor(() => expect(uploads).toHaveLength(1));
+  await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+  setOpen(true);
+  await waitFor(() => expect(screen.getByLabelText('Content *')).toHaveValue(''));
+  fireEvent.change(screen.getByLabelText('Content *'), { target: { value: 'Second note' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+  await waitFor(() => expect(onSave).toHaveBeenCalledTimes(2));
+  expect(onSave.mock.calls[1][0]).toBe('Second note');
+  // The first note's photo is not queued again or uploaded to the old note.
+  expect(uploads).toHaveLength(1);
+});
+
+// Issue #4111: a photo-only note is dirty even without text, and a successful
+// save clears the queued photo for the next open.
+test('image-only note is dirty and closes cleared after save', async () => {
+  const uploads = mockNoteImageUploads();
+  const onSave = vi.fn().mockResolvedValue({ ID: 9 });
+  const { onClose, setOpen } = renderControlledDialog({ onSave });
+  await waitFor(() => expect(screen.getByLabelText('Content *')).toBeInTheDocument());
+
+  const photo = new File(['x'], 'photo.jpg', { type: 'image/jpeg' });
+  fireEvent.change(screen.getByLabelText('Add photos'), { target: { files: [photo] } });
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+
+  expect(screen.getByText('Discard unsaved changes?')).toBeInTheDocument();
+  expect(onClose).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Keep editing' }));
+  await waitFor(() =>
+    expect(screen.queryByText('Discard unsaved changes?')).not.toBeInTheDocument(),
+  );
+
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(onSave).toHaveBeenCalledWith('', expect.any(String), undefined, true));
+  await waitFor(() => expect(uploads).toHaveLength(1));
+  await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+  setOpen(true);
+  await waitFor(() => expect(screen.getByLabelText('Content *')).toBeInTheDocument());
+  expect(screen.queryByText(/photo selected/i)).not.toBeInTheDocument();
+});
+
+// Issue #4111: a partly failed upload remembers the created note, locks the
+// saved fields, and retries only the photo that failed.
+test('two queued photos with the second failing once upload only the failed photo on retry', async () => {
+  const uploads = mockNoteImageUploads({ failOn: 2 });
+  const onSave = vi.fn().mockResolvedValue({ ID: 9 });
+  const { onClose } = renderControlledDialog({ onSave });
+  await waitFor(() => expect(screen.getByLabelText('Content *')).toBeInTheDocument());
+
+  const first = new File(['x'], 'first.jpg', { type: 'image/jpeg' });
+  const second = new File(['x'], 'second.jpg', { type: 'image/jpeg' });
+  fireEvent.change(screen.getByLabelText('Add photos'), { target: { files: [first, second] } });
+  fireEvent.change(screen.getByLabelText('Content *'), { target: { value: 'Two photos' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+  const photosError = await screen.findByText(
+    'The note was saved, but some photos could not be uploaded. Try saving again.',
+  );
+  expect(photosError).toBeInTheDocument();
+  expect(screen.getByLabelText('Content *')).toBeDisabled();
+  expect(screen.getByLabelText('Date')).toBeDisabled();
+  expect(screen.getByLabelText('Assign to contact')).toBeDisabled();
+  expect(uploads).toHaveLength(2);
+  expect(onSave).toHaveBeenCalledTimes(1);
+
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+  expect(uploads).toHaveLength(3);
+  expect(onSave).toHaveBeenCalledTimes(1);
+});
+
+// Issue #4111: after the note exists only the remaining photos are unsaved, so
+// closing asks about those and not about the already-saved text.
+test('closing after a partial save only prompts for remaining photos', async () => {
+  mockNoteImageUploads({ failOn: 1 });
+  const onSave = vi.fn().mockResolvedValue({ ID: 9 });
+  const { onClose } = renderControlledDialog({ onSave });
+  await waitFor(() => expect(screen.getByLabelText('Content *')).toBeInTheDocument());
+
+  const photo = new File(['x'], 'photo.jpg', { type: 'image/jpeg' });
+  fireEvent.change(screen.getByLabelText('Add photos'), { target: { files: [photo] } });
+  fireEvent.change(screen.getByLabelText('Content *'), { target: { value: 'Saved text' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  await screen.findByText(
+    'The note was saved, but some photos could not be uploaded. Try saving again.',
+  );
+
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+  expect(screen.getByText('Discard unsaved changes?')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
+  expect(onClose).toHaveBeenCalledTimes(1);
 });

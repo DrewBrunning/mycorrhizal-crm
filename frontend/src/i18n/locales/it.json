@@ -1125,7 +1125,8 @@
     "cancel": "Annulla",
     "save": "Salva",
     "required": "Il contenuto è obbligatorio",
-    "saveError": "Impossibile salvare la nota"
+    "saveError": "Impossibile salvare la nota",
+    "photosSaveFailed": "La nota è stata salvata, ma non è stato possibile caricare alcune foto. Riprova."
   },
   "shareTarget": {
     "missing": "Il testo condiviso non è più disponibile. Condividilo di nuovo per iniziare una nuova nota.",
@@ -1156,7 +1157,8 @@
     "existingLoadFailed": "Impossibile caricare le attività",
     "existingSaveFailed": "Impossibile aggiungere alle attività selezionate",
     "existingPartialFailure": "Impossibile aggiornare: {{names}}",
-    "preselectedLoadFailed": "Impossibile caricare il contatto selezionato."
+    "preselectedLoadFailed": "Impossibile caricare il contatto selezionato.",
+    "photosSaveFailed": "L'attività è stata salvata, ma non è stato possibile caricare alcune foto. Riprova."
   },
   "activities": {
     "title": "Attività",

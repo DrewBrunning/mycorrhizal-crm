@@ -747,10 +747,10 @@
       "branchesTotal": 28
     },
     "src/components/AddActivityDialog.tsx": {
-      "lines": 99.38,
-      "linesTotal": 163,
-      "branches": 90.82,
-      "branchesTotal": 109
+      "lines": 99.49,
+      "linesTotal": 199,
+      "branches": 92.9,
+      "branchesTotal": 141
     },
     "src/components/AddContactDialog.tsx": {
       "lines": 94.44,
@@ -759,10 +759,10 @@
       "branchesTotal": 104
     },
     "src/components/AddNoteDialog.tsx": {
-      "lines": 89.41,
-      "linesTotal": 85,
-      "branches": 82.75,
-      "branchesTotal": 58
+      "lines": 89.88,
+      "linesTotal": 89,
+      "branches": 86.11,
+      "branchesTotal": 72
     },
     "src/components/AddressFields.tsx": {
       "lines": 100,
@@ -1457,7 +1457,7 @@
     "src/components/MergeContactsDialog.tsx": {
       "lines": 95.34,
       "linesTotal": 86,
-      "branches": 90.62,
+      "branches": 91.4,
       "branchesTotal": 128
     },
     "src/components/MigrateFieldDialog.tsx": {
@@ -2182,9 +2182,9 @@
     },
     "src/hooks/useContactMerge.ts": {
       "lines": 100,
-      "linesTotal": 33,
+      "linesTotal": 42,
       "branches": 100,
-      "branchesTotal": 18
+      "branchesTotal": 24
     },
     "src/hooks/useContactProfileEditing.ts": {
       "lines": 100,

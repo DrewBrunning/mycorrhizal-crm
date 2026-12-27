@@ -1094,7 +1094,8 @@
     "cancel": "Abbrechen",
     "save": "Speichern",
     "required": "Inhalt ist erforderlich",
-    "saveError": "Notiz konnte nicht gespeichert werden"
+    "saveError": "Notiz konnte nicht gespeichert werden",
+    "photosSaveFailed": "Die Notiz wurde gespeichert, aber einige Fotos konnten nicht hochgeladen werden. Versuchen Sie es erneut."
   },
   "shareTarget": {
     "missing": "Der geteilte Text ist nicht mehr verfügbar. Teilen Sie ihn erneut, um eine neue Notiz zu beginnen.",
@@ -1125,7 +1126,8 @@
     "existingLoadFailed": "Aktivitäten konnten nicht geladen werden",
     "existingSaveFailed": "Hinzufügen zu den ausgewählten Aktivitäten fehlgeschlagen",
     "existingPartialFailure": "Konnte nicht aktualisiert werden: {{names}}",
-    "preselectedLoadFailed": "Der ausgewählte Kontakt konnte nicht geladen werden."
+    "preselectedLoadFailed": "Der ausgewählte Kontakt konnte nicht geladen werden.",
+    "photosSaveFailed": "Die Aktivität wurde gespeichert, aber einige Fotos konnten nicht hochgeladen werden. Versuchen Sie es erneut."
   },
   "activities": {
     "title": "Aktivitäten",

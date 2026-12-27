@@ -13,8 +13,13 @@ import com.mycorrhizal.crm.testing.MainDispatcherRule
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -373,4 +378,103 @@ class ContactSharesViewModelTest {
 
         assertNull(vm.uiState.value.loadMoreError)
     }
+
+    // --- #4188: a preview answered after its dialog was closed ---
+
+    private fun previewOf(sessionId: String, suggested: String = "add") = ImportPreviewResponse(
+        sessionId = sessionId,
+        rows = listOf(ImportRowPreview(rowIndex = 0, suggestedAction = suggested)),
+        totalRows = 1,
+        validRows = 1,
+        duplicateCount = 0,
+        errorCount = 0
+    )
+
+    /** Opens s1, closes it, opens s2 (answered at once), then lets s1's [late] answer land. */
+    private fun TestScope.lateAnswerAfterReopen(
+        late: Result<ImportPreviewResponse>
+    ): ContactSharesViewModel {
+        stubLists(incoming = listOf(incomingShare("s1"), incomingShare("s2")))
+        val gate = CompletableDeferred<Result<ImportPreviewResponse>>()
+        // NonCancellable: a request can finish just as it is cancelled.
+        coEvery { repository.accept("s1") } coAnswers {
+            withContext(NonCancellable) { gate.await() }
+        }
+        coEvery { repository.accept("s2") } returns Result.success(previewOf("import-2"))
+        val vm = ContactSharesViewModel(repository)
+        advanceUntilIdle()
+
+        vm.openAccept(incomingShare("s1"))
+        advanceUntilIdle()
+        vm.closeAccept()
+        vm.openAccept(incomingShare("s2"))
+        advanceUntilIdle()
+        gate.complete(late)
+        advanceUntilIdle()
+        return vm
+    }
+
+    @Test
+    fun `a late preview from a closed share does not replace another share's preview`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val vm = lateAnswerAfterReopen(Result.success(previewOf("import-1", "update")))
+
+            assertEquals("s2", vm.uiState.value.acceptingShare?.id)
+            assertEquals("import-2", vm.uiState.value.preview?.sessionId)
+            assertEquals("add", vm.uiState.value.confirmAction)
+            assertNull(vm.uiState.value.previewError)
+        }
+
+    @Test
+    fun `confirmAccept after a late preview posts the open share with its own session`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            coEvery { repository.confirm(any(), any(), any()) } returns
+                Result.success(ImportResult(totalProcessed = 1, created = 1))
+            val vm = lateAnswerAfterReopen(Result.success(previewOf("import-1", "update")))
+
+            vm.confirmAccept()
+            advanceUntilIdle()
+
+            coVerify(exactly = 1) {
+                repository.confirm("s2", "import-2", listOf(RowImportAction(0, "add")))
+            }
+        }
+
+    @Test
+    fun `a late preview failure from a closed share does not reach the open one`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val vm = lateAnswerAfterReopen(Result.failure(ApiError.Client(500, "boom")))
+
+            assertEquals("s2", vm.uiState.value.acceptingShare?.id)
+            assertEquals("import-2", vm.uiState.value.preview?.sessionId)
+            assertNull(vm.uiState.value.previewError)
+        }
+
+    @Test
+    fun `closing the accept dialog cancels its preview request`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            stubLists(incoming = listOf(incomingShare()))
+            val gate = CompletableDeferred<Result<ImportPreviewResponse>>()
+            var cancelled = false
+            coEvery { repository.accept("s1") } coAnswers {
+                try {
+                    gate.await()
+                } catch (e: CancellationException) {
+                    cancelled = true
+                    throw e
+                }
+            }
+            val vm = ContactSharesViewModel(repository)
+            advanceUntilIdle()
+            vm.openAccept(incomingShare())
+            advanceUntilIdle()
+
+            vm.closeAccept()
+            advanceUntilIdle()
+
+            assertTrue(cancelled)
+            assertNull(vm.uiState.value.preview)
+            assertNull(vm.uiState.value.previewError)
+            assertFalse(vm.uiState.value.previewLoading)
+        }
 }
