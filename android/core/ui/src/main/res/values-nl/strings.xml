@@ -475,6 +475,7 @@
     <string name="contact_address_sensitivity_hint">Privé- en geheime adressen worden niet meegenomen bij synchronisatie, exports en delingen.</string>
     <string name="contact_address_find_coordinates_sensitive">Dit adres is als privé of geheim gemarkeerd en wordt daarom nooit naar de geocoder gestuurd. Voer de coördinaten in plaats daarvan handmatig in.</string>
     <string name="contact_address_find_coordinates_loading">Coördinaten opzoeken…</string>
+    <string name="contact_address_find_coordinates_changed">Het adres is gewijzigd. Zoek de coördinaten opnieuw op.</string>
     <string name="contact_period_from">Van (jaar)</string>
     <string name="contact_period_to">Tot (jaar)</string>
     <string name="contact_create">Contact aanmaken</string>
@@ -868,6 +869,11 @@
     <string name="settings_webhooks_event_activity_deleted">Activiteit verwijderd</string>
     <string name="settings_webhooks_event_reminder_triggered">Herinnering geactiveerd</string>
     <string name="settings_webhooks_event_birthday_occurred">Verjaardag</string>
+    <string name="settings_webhooks_event_reach_out_suggested">Contact opnemen voorgesteld</string>
+    <string name="settings_webhooks_event_db_integrity_check_failed">Integriteitscontrole van database mislukt</string>
+    <string name="settings_webhooks_event_db_restore_drill_failed">Hersteloefening mislukt</string>
+    <string name="settings_webhooks_event_alert_raised">Waarschuwing geactiveerd</string>
+    <string name="settings_webhooks_event_alert_cleared">Waarschuwing opgeheven</string>
     <!-- Settings: CardDAV/CalDAV account-password policy (issue #3895) -->
     <string name="settings_dav_password_description">Sta toe dat je accountwachtwoord wordt gebruikt om in te loggen bij CardDAV- en CalDAV-clients als er geen tweede factor is ingesteld. App-wachtwoorden zijn veiliger en worden aanbevolen.</string>
     <string name="settings_dav_password_toggle">Accountwachtwoord toestaan voor CardDAV/CalDAV</string>

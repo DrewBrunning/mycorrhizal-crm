@@ -1,14 +1,14 @@
 import { Alert, Box, Button, Stack, TextField, Typography } from '@mui/material';
-import { type FormEvent, useEffect, useState } from 'react';
+import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
 import { type DeviceAuthPending, decideDeviceAuth, verifyDeviceAuth } from './api/deviceAuth';
-import { getTwoFactorStatus } from './api/users';
-import { listPasskeys, proveWithAnyPasskey } from './api/webauthn';
+import { proveWithAnyPasskey } from './api/webauthn';
 import Surface from './components/Surface';
 import { useDocumentTitle } from './hooks/useDocumentTitle';
+import { useSecondFactorStatus } from './hooks/useSecondFactorStatus';
 import { apiTokenScopeLabelKeys } from './utils/apiTokenScopeLabels';
-import { getErrorMessage } from './utils/errorHandler';
+import { getErrorMessage, isMissingFieldError } from './utils/errorHandler';
 import { isCeremonyCancelled, isWebAuthnSupported } from './webauthnCeremony';
 
 type Outcome = 'approved' | 'denied';
@@ -35,30 +35,26 @@ export default function DeviceAuthPage() {
   const [pending, setPending] = useState<DeviceAuthPending | null>(null);
   const [password, setPassword] = useState('');
   const [otp, setOtp] = useState('');
-  const [twoFactor, setTwoFactor] = useState(false);
-  const [hasPasskey, setHasPasskey] = useState(false);
+  const { state: secondFactorState, totpEnabled, hasPasskey } = useSecondFactorStatus();
+  const [codeRequired, setCodeRequired] = useState(false);
   const [outcome, setOutcome] = useState<{ status: Outcome; name: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const otpRef = useRef<HTMLInputElement>(null);
+  const focusOtpRef = useRef(false);
 
   useEffect(() => {
-    let live = true;
-    getTwoFactorStatus()
-      .then((s) => {
-        if (live) setTwoFactor(s.enabled);
-      })
-      // The server still demands the code when it is needed; a failed status
-      // read only means the field is not offered up front.
-      .catch(() => undefined);
-    listPasskeys()
-      .then((passkeys) => {
-        if (live) setHasPasskey(passkeys.length > 0);
-      })
-      .catch(() => undefined);
-    return () => {
-      live = false;
-    };
-  }, []);
+    if (!busy && focusOtpRef.current) {
+      focusOtpRef.current = false;
+      otpRef.current?.focus();
+    }
+  }, [busy, codeRequired]);
+
+  const statusKnown = secondFactorState === 'ready';
+  const showOtp =
+    codeRequired || secondFactorState === 'error' || (statusKnown && (totpEnabled || hasPasskey));
+  const requireOtp = codeRequired || (statusKnown && (totpEnabled || hasPasskey));
+  const canUsePasskey = hasPasskey && isWebAuthnSupported();
 
   const lookUp = async (e: FormEvent) => {
     e.preventDefault();
@@ -91,6 +87,10 @@ export default function DeviceAuthPage() {
       setPassword('');
       setOtp('');
     } catch (err) {
+      if (isMissingFieldError(err, 'code')) {
+        setCodeRequired(true);
+        focusOtpRef.current = true;
+      }
       setError(getErrorMessage(err));
     } finally {
       setBusy(false);
@@ -108,9 +108,6 @@ export default function DeviceAuthPage() {
       setBusy(false);
     }
   };
-
-  const needsSecondFactor = twoFactor || hasPasskey;
-  const canUsePasskey = hasPasskey && isWebAuthnSupported();
 
   return (
     <Box sx={{ maxWidth: 520, mx: 'auto' }}>
@@ -156,11 +153,18 @@ export default function DeviceAuthPage() {
               onChange={(e) => setPassword(e.target.value)}
               helperText={t('deviceAuth.passwordHelp')}
             />
-            {needsSecondFactor && (
+            {showOtp && (
               <TextField
-                label={t('deviceAuth.authenticatorCode')}
+                label={
+                  requireOtp
+                    ? t('deviceAuth.authenticatorCode')
+                    : t('deviceAuth.authenticatorCodeOptional')
+                }
                 autoComplete="one-time-code"
+                inputMode="numeric"
                 value={otp}
+                inputRef={otpRef}
+                required={requireOtp}
                 onChange={(e) => setOtp(e.target.value)}
               />
             )}

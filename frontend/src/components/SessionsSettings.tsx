@@ -19,6 +19,7 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { getDeviceGrants } from '../api/deviceGrants';
 import { getSessions, revokeOtherSessions, revokeSession, type Session } from '../api/sessions';
+import { logoutAndRedirect } from '../auth';
 import { useSnackbar } from '../context/SnackbarContext';
 import { formatDateTime as formatLocalDateTime } from '../timeFormat';
 import { getErrorMessageOr } from '../utils/errorHandler';
@@ -87,9 +88,13 @@ export default function SessionsSettings() {
     setBusyId(session.id);
     try {
       await revokeSession(session.id);
-      showSuccess(
-        session.current ? t('sessions.revokeCurrentSuccess') : t('sessions.revokeSuccess'),
-      );
+      if (session.current) {
+        // Revoking the current session is equivalent to logout: clear local
+        // state and follow the provider's logout URL (#4149).
+        await logoutAndRedirect();
+        return;
+      }
+      showSuccess(t('sessions.revokeSuccess'));
       await refresh();
     } catch (err) {
       showError(getErrorMessageOr(err, t('sessions.revokeError')));

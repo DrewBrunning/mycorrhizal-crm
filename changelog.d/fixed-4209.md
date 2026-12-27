@@ -1,0 +1,1 @@
+- **Action errors on empty lists** ([#4209](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4209)): on Android, errors from API token and webhook actions are now shown when the list is empty.

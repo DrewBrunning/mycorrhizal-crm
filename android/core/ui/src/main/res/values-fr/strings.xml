@@ -542,6 +542,7 @@
     <string name="contact_address_sensitivity_hint">Les adresses privées et secrètes sont exclues de la synchronisation, des exports et des partages.</string>
     <string name="contact_address_find_coordinates_sensitive">Cette adresse est marquée comme privée ou secrète ; elle n\'est donc jamais envoyée au géocodeur. Saisissez les coordonnées à la main.</string>
     <string name="contact_address_find_coordinates_loading">Recherche des coordonnées…</string>
+    <string name="contact_address_find_coordinates_changed">L\'adresse a changé. Recherchez à nouveau les coordonnées.</string>
     <string name="contact_period_from">De (année)</string>
     <string name="contact_period_to">À (année)</string>
     <string name="contact_create">Créer le contact</string>
@@ -901,6 +902,11 @@
     <string name="settings_webhooks_event_activity_deleted">Activité supprimée</string>
     <string name="settings_webhooks_event_reminder_triggered">Rappel déclenché</string>
     <string name="settings_webhooks_event_birthday_occurred">Anniversaire</string>
+    <string name="settings_webhooks_event_reach_out_suggested">Prise de contact suggérée</string>
+    <string name="settings_webhooks_event_db_integrity_check_failed">Échec du contrôle d\'intégrité de la base de données</string>
+    <string name="settings_webhooks_event_db_restore_drill_failed">Échec du test de restauration</string>
+    <string name="settings_webhooks_event_alert_raised">Alerte déclenchée</string>
+    <string name="settings_webhooks_event_alert_cleared">Alerte levée</string>
 
     <!-- Settings: CardDAV/CalDAV account-password policy (issue #3895) -->
     <string name="settings_dav_password_description">Autorisez votre mot de passe de compte à se connecter aux clients CardDAV et CalDAV lorsqu\'aucun second facteur n\'est inscrit. Les mots de passe d\'application sont plus sûrs et recommandés.</string>
