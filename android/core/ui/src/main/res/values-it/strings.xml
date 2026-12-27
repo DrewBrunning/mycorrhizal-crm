@@ -3013,6 +3013,7 @@
 
     <string name="settings_delete_local_data_title">Eliminare i dati locali?</string>
     <string name="settings_delete_local_data_body">Questa operazione elimina definitivamente tutto ciò che è memorizzato su questo dispositivo per «%1$s». Non esiste una copia sul server né un backup.</string>
+    <string name="settings_delete_local_data_body_archived">Questa operazione elimina definitivamente la copia archiviata di «%1$s» su questo dispositivo. Ciò che hai spostato sul server resta lì.</string>
     <string name="settings_delete_local_data_hint">Digita %1$s per confermare</string>
     <string name="settings_delete_local_data_confirm">Elimina dati locali</string>
     <string name="settings_servers_switch_title">Attività non inviata</string>
@@ -3027,7 +3028,7 @@
 
     <!-- Issue #1265: attach-to-remote migration wizard (ADR 0028 Decision 3) -->
     <string name="attach_title">Sposta i dati su un server</string>
-    <string name="attach_intro">Copia tutto ciò che è su questo dispositivo su un server a tua scelta. I tuoi dati qui restano intatti finché lo spostamento non è concluso e poi diventano un archivio di sola lettura.</string>
+    <string name="attach_intro">Copia i tuoi contatti e tutto ciò che è registrato su di loro su un server a tua scelta. Gli allegati non vengono copiati. I tuoi dati qui restano intatti finché lo spostamento non è concluso e poi diventano un archivio di sola lettura.</string>
     <string name="attach_server_heading">Server</string>
     <string name="attach_server_new">Aggiungi un nuovo server</string>
     <string name="attach_identifier">Nome utente o email</string>
@@ -3051,6 +3052,26 @@
         <item quantity="many">%1$d campi non possono essere trasferiti esattamente.</item>
         <item quantity="other">%1$d campi non possono essere trasferiti esattamente.</item>
     </plurals>
+    <plurals name="left_behind_attachments">
+        <item quantity="one">%1$d allegato</item>
+        <item quantity="many">%1$d allegati</item>
+        <item quantity="other">%1$d allegati</item>
+    </plurals>
+    <plurals name="left_behind_photos">
+        <item quantity="one">%1$d foto del profilo</item>
+        <item quantity="many">%1$d foto del profilo</item>
+        <item quantity="other">%1$d foto del profilo</item>
+    </plurals>
+    <plurals name="left_behind_images">
+        <item quantity="one">%1$d immagine</item>
+        <item quantity="many">%1$d immagini</item>
+        <item quantity="other">%1$d immagini</item>
+    </plurals>
+    <string name="attach_left_behind">Non spostati: %1$s</string>
+    <string name="attach_left_behind_done">Non spostati: %1$s. Restano solo su questo dispositivo.</string>
+    <string name="attach_attachments_not_moved">Gli allegati non vengono spostati. Quelli che hai aggiunto restano solo su questo dispositivo.</string>
+    <string name="delete_left_behind">Solo su questo dispositivo: %1$s. L\'eliminazione li rimuove definitivamente.</string>
+    <string name="delete_attachments_not_moved">Gli allegati non sono stati spostati sul server. Se ne hai aggiunti, esistono solo su questo dispositivo.</string>
     <string name="attach_prepare_failed">Non è stato possibile preparare lo spostamento. Nulla è stato modificato su questo dispositivo.</string>
     <string name="attach_retry">Riprova</string>
     <string name="attach_done_title">Dati spostati</string>
@@ -3086,7 +3107,7 @@
     <string name="attach_archived_badge">Archivio di sola lettura</string>
     <string name="attach_archived_hint">Questa copia è stata spostata su un server. Puoi consultarla, ma non modificarla.</string>
     <string name="attach_archived_delete">Elimina i dati locali archiviati</string>
-    <string name="data_export_bundle">Pacchetto account (backup completo)</string>
+    <string name="data_export_bundle">Pacchetto account (backup senza allegati)</string>
     <string name="data_restore_bundle">Ripristina da pacchetto</string>
     <string name="data_bundle_exported">Pacchetto account salvato</string>
     <string name="data_bundle_write_failed">Impossibile salvare il pacchetto account in quella posizione</string>
@@ -3195,7 +3216,7 @@
     <string name="monica_import_error_failed">L\'importazione non è stata completata. Non è stato modificato nulla.</string>
     <string name="monica_import_unreachable">Impossibile raggiungere Monica all’indirizzo %1$s</string>
     <string name="dashboard_backup_reminder_title">Fai il backup dei tuoi dati</string>
-    <string name="dashboard_backup_reminder_body">I tuoi dati esistono solo su questo dispositivo. Salva un pacchetto account per poterli ripristinare se il dispositivo va perso o viene reimpostato.</string>
+    <string name="dashboard_backup_reminder_body">I tuoi dati esistono solo su questo dispositivo. Salva un pacchetto account per poterli ripristinare se il dispositivo va perso o viene reimpostato. Gli allegati non sono inclusi.</string>
     <string name="dashboard_backup_reminder_action">Esegui backup</string>
     <string name="dashboard_backup_reminder_dismiss">Nascondi</string>
     <!-- ADR 0029 §6 (issue #1271): share-to-CRM -->

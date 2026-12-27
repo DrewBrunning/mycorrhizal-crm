@@ -1,6 +1,7 @@
 package com.mycorrhizal.crm.feature.settings
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -19,6 +20,7 @@ import com.mycorrhizal.crm.data.attach.AttachToRemoteCoordinator
 import com.mycorrhizal.crm.data.session.SessionManager
 import com.mycorrhizal.crm.domain.profile.ServerProfile
 import com.mycorrhizal.crm.domain.profile.ServerProfileKind
+import com.mycorrhizal.crm.model.LeftBehind
 import com.mycorrhizal.crm.model.network.ImportRowPreview
 import com.mycorrhizal.crm.model.network.MycorrhizalBundleCounts
 import com.mycorrhizal.crm.model.network.SourceImportIssue
@@ -356,4 +358,98 @@ class AttachToRemoteScreenTest {
 
     private fun androidx.compose.ui.test.junit4.ComposeContentTestRule.onNodeWithContentDescriptionBack() =
         onNodeWithContentDescription("Back")
+
+    // --- Issue #4339: the wizard names what it leaves behind ---
+
+    private fun reachReviewWith(leftBehind: LeftBehind, issues: List<SourceImportIssue>) {
+        coEvery { coordinator.signIn(any(), any(), any(), any(), any()) } returns
+            Result.success(AttachSignInResult.SignedIn)
+        coEvery { coordinator.prepare(any()) } returns Result.success(
+            preview.copy(
+                preview = preview.preview.copy(lossReport = issues),
+                leftBehind = leftBehind
+            )
+        )
+        coEvery { coordinator.confirm(any(), any()) } returns
+            Result.success(SourceImportResult(created = 1))
+        coEvery { coordinator.finish(false) } returns AttachFinishResult.Done
+        show()
+        composeTestRule.onNodeWithTag("attach-identifier").performTextInput("alice")
+        composeTestRule.onNodeWithTag("attach-password").performTextInput("pw")
+        composeTestRule.onNodeWithTag("attach-sign-in").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+    }
+
+    private fun finishFromReview() {
+        composeTestRule.onNodeWithText("Apply decisions (1)").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("Data moved").assertIsDisplayed()
+    }
+
+    @Test
+    fun `the intro says that attachments are not copied`() {
+        show()
+
+        composeTestRule.onNodeWithText("File attachments are not copied.", substring = true)
+            .assertExists()
+        composeTestRule.onNodeWithText("copies everything", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun `review and done name the counts that stay on the device`() {
+        reachReviewWith(LeftBehind(attachments = 12, photos = 0, images = 3), emptyList())
+
+        composeTestRule.onNodeWithTag("attach-left-behind").assertIsDisplayed()
+            .assertTextContains("Not moved: 12 attachments and 3 images")
+
+        finishFromReview()
+        composeTestRule.onNodeWithTag("attach-left-behind").assertIsDisplayed()
+            .assertTextContains("12 attachments and 3 images", substring = true)
+            .assertTextContains("only on this device", substring = true)
+    }
+
+    @Test
+    fun `one of each uses the singular`() {
+        reachReviewWith(LeftBehind(attachments = 1, photos = 1, images = 1), emptyList())
+
+        composeTestRule.onNodeWithTag("attach-left-behind")
+            .assertTextContains("1 attachment, 1 profile photo, and 1 image", substring = true)
+    }
+
+    @Test
+    fun `nothing left behind shows no line`() {
+        reachReviewWith(LeftBehind(0, 0, 0), emptyList())
+
+        composeTestRule.onNodeWithTag("attach-left-behind").assertDoesNotExist()
+        finishFromReview()
+        composeTestRule.onNodeWithTag("attach-left-behind").assertDoesNotExist()
+    }
+
+    @Test
+    fun `an unknown attachment count warns instead of staying silent`() {
+        reachReviewWith(LeftBehind(), emptyList())
+
+        composeTestRule.onNodeWithTag("attach-left-behind")
+            .assertTextContains("Attachments are not moved", substring = true)
+    }
+
+    @Test
+    fun `the loss report lists each entry, not only how many there are`() {
+        reachReviewWith(
+            LeftBehind(1, 0, 0),
+            listOf(
+                SourceImportIssue(
+                    record = "Dana Scully",
+                    field = "attachment",
+                    category = "unsupported",
+                    message = "the file will.pdf was not moved"
+                )
+            )
+        )
+
+        composeTestRule.onNodeWithTag("attach-loss").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("attach-loss-group-unsupported").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("attach-loss-item-unsupported-0").assertExists()
+    }
 }

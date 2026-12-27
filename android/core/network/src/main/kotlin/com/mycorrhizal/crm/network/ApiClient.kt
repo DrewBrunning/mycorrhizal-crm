@@ -1,7 +1,9 @@
 package com.mycorrhizal.crm.network
 
+import com.mycorrhizal.crm.model.LeftBehind
 import com.mycorrhizal.crm.model.network.AcceptHouseholdSuggestionInput
 import com.mycorrhizal.crm.model.network.AcceptHouseholdSuggestionResponse
+import com.mycorrhizal.crm.model.network.AccountBundleExport
 import com.mycorrhizal.crm.model.network.ActivitiesPage
 import com.mycorrhizal.crm.model.network.Activity
 import com.mycorrhizal.crm.model.network.ActivityImage
@@ -3837,8 +3839,21 @@ class ApiClient(
      * bundle (every sensitivity level, no opt-in). Returns the raw JSON bytes,
      * written verbatim to the user's chosen file.
      */
-    suspend fun exportAccountBundle(): Result<ByteArray> =
-        executeGetBytes("$PLACEHOLDER_ORIGIN$EXPORT_PATH/account")
+    suspend fun exportAccountBundle(): Result<AccountBundleExport> =
+        executeGetBytesWithHeaders("$PLACEHOLDER_ORIGIN$EXPORT_PATH/account").map { (bytes, headers) ->
+            AccountBundleExport(
+                bytes,
+                LeftBehind(
+                    attachments = headers.omittedCount("Attachments"),
+                    photos = headers.omittedCount("Photos"),
+                    images = headers.omittedCount("Images")
+                )
+            )
+        }
+
+    // A missing or unreadable header stays null: "not said" must never read as "nothing left out".
+    private fun okhttp3.Headers.omittedCount(kind: String): Int? =
+        get("X-Mycorrhizal-Bundle-$kind-Omitted")?.toIntOrNull()?.takeIf { it >= 0 }
 
     /** POST /api/v1/import/mycorrhizal/upload — stages a bundle and opens an import session. */
     suspend fun uploadMycorrhizalBundle(

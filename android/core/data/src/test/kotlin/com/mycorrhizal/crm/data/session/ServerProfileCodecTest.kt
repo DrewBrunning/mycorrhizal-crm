@@ -2,6 +2,7 @@ package com.mycorrhizal.crm.data.session
 
 import com.mycorrhizal.crm.domain.profile.ServerProfile
 import com.mycorrhizal.crm.domain.profile.ServerProfileKind
+import com.mycorrhizal.crm.model.LeftBehind
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -144,5 +145,56 @@ class ServerProfileCodecTest {
         assertEquals(snapshot, decoded)
         assertEquals(listOf<Int?>(7, 9, null), decoded.profiles.map { it.lastUserId })
         assertEquals(false, decoded.profiles[0].archived)
+    }
+
+    // --- Issue #4339: what a move left behind (seventh column) ---
+
+    private fun moved(leftBehind: LeftBehind?, lastUserId: Int? = null) = ServerProfile(
+        "p2",
+        ServerProfileKind.Local,
+        "Local",
+        archived = true,
+        lastUserId = lastUserId,
+        leftBehind = leftBehind
+    )
+
+    @Test
+    fun `leftBehind round-trips, keeping unknown apart from zero`() {
+        listOf(
+            moved(LeftBehind(12, 0, 3)),
+            moved(LeftBehind(0, 0, 0)),
+            moved(LeftBehind(null, 1, null), lastUserId = 9),
+            moved(LeftBehind(null, null, null)),
+            moved(null, lastUserId = 9)
+        ).forEach { profile ->
+            val snapshot = ProfilesSnapshot(listOf(profile), activeProfileId = "p2")
+            assertEquals(
+                snapshot,
+                ServerProfileCodec.decode(ServerProfileCodec.encode(snapshot), "p2")
+            )
+        }
+    }
+
+    @Test
+    fun `rows without the leftBehind column still decode`() {
+        listOf(
+            "p2\tlocal\t\tLocal",
+            "p2\tlocal\t\tLocal\t1",
+            "p2\tlocal\t\tLocal\t1\t9"
+        ).forEach { row ->
+            val profile = ServerProfileCodec.decode(row, "p2").profiles.single()
+            assertNull(row, profile.leftBehind)
+        }
+    }
+
+    @Test
+    fun `a damaged leftBehind column loses only the counts, never the profile`() {
+        listOf("x", "1,2", "1,2,3,4", "a,b,c", "-1,0,0", "").forEach { column ->
+            val profile = ServerProfileCodec
+                .decode("p2\tlocal\t\tLocal\t1\t9\t$column", "p2").profiles.single()
+            assertTrue(column, profile.archived)
+            assertEquals(column, 9, profile.lastUserId)
+            assertNull(column, profile.leftBehind)
+        }
     }
 }

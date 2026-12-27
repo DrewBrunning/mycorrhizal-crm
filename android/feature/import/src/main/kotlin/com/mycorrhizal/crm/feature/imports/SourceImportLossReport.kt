@@ -77,7 +77,7 @@ private fun lossCategoryLabel(category: String): String = stringResource(
  * height-capped and scrolls so an expanded report cannot push the review rows off screen.
  */
 @Composable
-internal fun SourceImportLossReport(
+fun SourceImportLossReport(
     issues: List<SourceImportIssue>,
     headerText: String,
     tagPrefix: String,

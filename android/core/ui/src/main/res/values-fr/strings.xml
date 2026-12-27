@@ -3013,6 +3013,7 @@
 
     <string name="settings_delete_local_data_title">Supprimer les données locales ?</string>
     <string name="settings_delete_local_data_body">Cela supprime définitivement tout ce qui est stocké sur cet appareil pour « %1$s ». Il n’y a ni copie sur le serveur ni sauvegarde.</string>
+    <string name="settings_delete_local_data_body_archived">Cela supprime définitivement la copie archivée de « %1$s » sur cet appareil. Ce que vous avez transféré vers le serveur y reste.</string>
     <string name="settings_delete_local_data_hint">Saisissez %1$s pour confirmer</string>
     <string name="settings_delete_local_data_confirm">Supprimer les données locales</string>
     <string name="settings_servers_switch_title">Activité non envoyée</string>
@@ -3027,7 +3028,7 @@
 
     <!-- Issue #1265: attach-to-remote migration wizard (ADR 0028 Decision 3) -->
     <string name="attach_title">Déplacer les données vers un serveur</string>
-    <string name="attach_intro">Cela copie tout ce qui se trouve sur cet appareil vers un serveur de votre choix. Vos données ici restent intactes jusqu\'à la fin du transfert, puis deviennent une archive en lecture seule.</string>
+    <string name="attach_intro">Cela copie vos contacts et tout ce qui est enregistré à leur sujet vers un serveur de votre choix. Les pièces jointes ne sont pas copiées. Vos données ici restent intactes jusqu\'à la fin du transfert, puis deviennent une archive en lecture seule.</string>
     <string name="attach_server_heading">Serveur</string>
     <string name="attach_server_new">Ajouter un nouveau serveur</string>
     <string name="attach_identifier">Nom d\'utilisateur ou e-mail</string>
@@ -3051,6 +3052,26 @@
         <item quantity="many">%1$d champs ne peuvent pas être repris exactement.</item>
         <item quantity="other">%1$d champs ne peuvent pas être repris exactement.</item>
     </plurals>
+    <plurals name="left_behind_attachments">
+        <item quantity="one">%1$d pièce jointe</item>
+        <item quantity="many">%1$d pièces jointes</item>
+        <item quantity="other">%1$d pièces jointes</item>
+    </plurals>
+    <plurals name="left_behind_photos">
+        <item quantity="one">%1$d photo de profil</item>
+        <item quantity="many">%1$d photos de profil</item>
+        <item quantity="other">%1$d photos de profil</item>
+    </plurals>
+    <plurals name="left_behind_images">
+        <item quantity="one">%1$d image</item>
+        <item quantity="many">%1$d images</item>
+        <item quantity="other">%1$d images</item>
+    </plurals>
+    <string name="attach_left_behind">Non transféré : %1$s</string>
+    <string name="attach_left_behind_done">Non transféré : %1$s. Ces éléments restent uniquement sur cet appareil.</string>
+    <string name="attach_attachments_not_moved">Les pièces jointes ne sont pas transférées. Celles que vous avez ajoutées restent uniquement sur cet appareil.</string>
+    <string name="delete_left_behind">Uniquement sur cet appareil : %1$s. La suppression les efface définitivement.</string>
+    <string name="delete_attachments_not_moved">Les pièces jointes n’ont pas été transférées vers le serveur. Si vous en avez ajouté, elles n’existent que sur cet appareil.</string>
     <string name="attach_prepare_failed">Le transfert n\'a pas pu être préparé. Rien n\'a été modifié sur cet appareil.</string>
     <string name="attach_retry">Réessayer</string>
     <string name="attach_done_title">Données déplacées</string>
@@ -3086,7 +3107,7 @@
     <string name="attach_archived_badge">Archive en lecture seule</string>
     <string name="attach_archived_hint">Cette copie a été déplacée vers un serveur. Vous pouvez la consulter, mais pas la modifier.</string>
     <string name="attach_archived_delete">Supprimer les données locales archivées</string>
-    <string name="data_export_bundle">Archive de compte (sauvegarde complète)</string>
+    <string name="data_export_bundle">Archive de compte (sauvegarde sans pièces jointes)</string>
     <string name="data_restore_bundle">Restaurer depuis une archive</string>
     <string name="data_bundle_exported">Archive de compte enregistrée</string>
     <string name="data_bundle_write_failed">Impossible d\'enregistrer l\'archive de compte à cet emplacement</string>
@@ -3195,7 +3216,7 @@
     <string name="monica_import_error_failed">L\'import n\'a pas abouti. Rien n\'a été modifié.</string>
     <string name="monica_import_unreachable">Impossible de joindre Monica à l’adresse %1$s</string>
     <string name="dashboard_backup_reminder_title">Sauvegardez vos données</string>
-    <string name="dashboard_backup_reminder_body">Vos données n\'existent que sur cet appareil. Enregistrez une archive de compte pour pouvoir les restaurer si l\'appareil est perdu ou réinitialisé.</string>
+    <string name="dashboard_backup_reminder_body">Vos données n\'existent que sur cet appareil. Enregistrez une archive de compte pour pouvoir les restaurer si l\'appareil est perdu ou réinitialisé. Les pièces jointes ne sont pas incluses.</string>
     <string name="dashboard_backup_reminder_action">Sauvegarder</string>
     <string name="dashboard_backup_reminder_dismiss">Ignorer</string>
     <!-- ADR 0029 §6 (issue #1271): share-to-CRM -->

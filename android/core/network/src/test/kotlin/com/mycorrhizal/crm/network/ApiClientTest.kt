@@ -1,5 +1,6 @@
 package com.mycorrhizal.crm.network
 
+import com.mycorrhizal.crm.model.LeftBehind
 import com.mycorrhizal.crm.model.network.ActivityInput
 import com.mycorrhizal.crm.model.network.AddToActivityStatus
 import com.mycorrhizal.crm.model.network.CRMEnvelope
@@ -6730,7 +6731,7 @@ class ApiClientTest {
 
         val result = client.exportAccountBundle()
 
-        assertEquals(json, result.getOrThrow().decodeToString())
+        assertEquals(json, result.getOrThrow().bytes.decodeToString())
         val request = server.takeRequest()
         assertEquals("GET", request.method)
         assertEquals("/api/v1/export/account", request.path)
@@ -7035,7 +7036,7 @@ class ApiClientTest {
 
         val result = client.exportAccountBundle()
 
-        assertEquals(bundle, String(result.getOrThrow()))
+        assertEquals(bundle, String(result.getOrThrow().bytes))
         val recorded = server.takeRequest()
         assertEquals("GET", recorded.method)
         assertEquals("/api/v1/export/account", recorded.path)
@@ -7932,4 +7933,32 @@ class ApiClientTest {
 
             assertEquals(listOf(true, false, false), sessions.map { it.deviceGrantLinked })
         }
+
+    // --- Issue #4339: what the export left out ---
+
+    private fun leftBehindFor(vararg headers: Pair<String, String>): LeftBehind = runBlocking {
+        val response = MockResponse().setResponseCode(200).setBody("{}")
+        headers.forEach { (name, value) ->
+            response.setHeader("X-Mycorrhizal-Bundle-$name-Omitted", value)
+        }
+        server.enqueue(response)
+        client.exportAccountBundle().getOrThrow().leftBehind
+    }
+
+    @Test
+    fun `exportAccountBundle reads what the server left out of the bundle`() {
+        assertEquals(
+            LeftBehind(attachments = 12, photos = 0, images = 3),
+            leftBehindFor("Attachments" to "12", "Photos" to "0", "Images" to "3")
+        )
+    }
+
+    @Test
+    fun `a missing or unreadable count is unknown, never zero`() {
+        assertEquals(LeftBehind(null, null, null), leftBehindFor())
+        assertEquals(
+            LeftBehind(null, null, 3),
+            leftBehindFor("Attachments" to "many", "Photos" to "-1", "Images" to "3")
+        )
+    }
 }

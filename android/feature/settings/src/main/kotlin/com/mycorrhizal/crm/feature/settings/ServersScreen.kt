@@ -9,12 +9,15 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -197,6 +200,17 @@ fun ServersScreen(
             // "remove" becomes an explicit, typed-confirmation delete.
             DeleteLocalDataDialog(
                 label = profile.label,
+                archived = profile.archived,
+                // Only a moved (archived) profile can have files the server lacks.
+                warning = if (profile.archived) {
+                    leftBehindText(
+                        profile.leftBehind,
+                        R.string.delete_left_behind,
+                        R.string.delete_attachments_not_moved
+                    )
+                } else {
+                    null
+                },
                 onConfirm = {
                     viewModel.deleteLocalData(profile.id)
                     removing = null
@@ -472,14 +486,44 @@ internal fun RenameServerDialog(
  * typed word must equal the profile label, so the action cannot be a stray tap.
  */
 @Composable
-internal fun DeleteLocalDataDialog(label: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+internal fun DeleteLocalDataDialog(
+    label: String,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+    archived: Boolean = false,
+    warning: String? = null
+) {
     var typed by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.settings_delete_local_data_title)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(stringResource(R.string.settings_delete_local_data_body, label))
+            // Scrolls so large fonts cannot push the typed confirmation out of reach.
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                // A moved profile does have a server copy, so it must not claim there is none.
+                val body = if (archived) {
+                    R.string.settings_delete_local_data_body_archived
+                } else {
+                    R.string.settings_delete_local_data_body
+                }
+                Text(stringResource(body, label))
+                if (warning != null) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Icon(
+                            Icons.Outlined.Warning,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.error
+                        )
+                        Text(
+                            text = warning,
+                            color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.testTag("delete-left-behind")
+                        )
+                    }
+                }
                 ThemedOutlinedTextField(
                     value = typed,
                     onValueChange = { typed = it },

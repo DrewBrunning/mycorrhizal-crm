@@ -2,6 +2,7 @@ package com.mycorrhizal.crm.feature.settings
 
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -13,6 +14,7 @@ import com.mycorrhizal.crm.data.session.SessionManager
 import com.mycorrhizal.crm.data.session.SwitchProfileResult
 import com.mycorrhizal.crm.domain.profile.ServerProfile
 import com.mycorrhizal.crm.domain.profile.ServerProfileKind
+import com.mycorrhizal.crm.model.LeftBehind
 import com.mycorrhizal.crm.ui.theme.MycorrhizalTheme
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -250,5 +252,90 @@ class ServersScreenTest {
 
         coVerify { host.deleteLocalData() }
         coVerify { session.removeProfile("loc") }
+    }
+
+    // --- Issue #4339: deleting an archive says what exists only there ---
+
+    private fun openDelete(local: ServerProfile, tag: String) {
+        profiles.value = listOf(local, profile("p1", "Home"))
+        active.value = if (local.archived) profile("p1", "Home") else local
+        setScreen()
+        composeTestRule.onNodeWithTag(tag).performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("Delete local data?").assertIsDisplayed()
+    }
+
+    private val deleteWarning get() = composeTestRule.onNodeWithTag("delete-left-behind")
+
+    @Test
+    fun `deleting an archive names what was left behind`() {
+        openDelete(
+            localProfile(archived = true).copy(leftBehind = LeftBehind(12, 0, 3)),
+            "server-delete-archive-loc"
+        )
+
+        deleteWarning.assertIsDisplayed().assertTextContains(
+            "Only on this device: 12 attachments and 3 images. Deleting removes them for good."
+        )
+        composeTestRule.onNodeWithTag("delete-local-data-confirm").assertExists()
+    }
+
+    @Test
+    fun `an archive with unknown counts still warns about attachments`() {
+        openDelete(localProfile(archived = true), "server-delete-archive-loc")
+
+        deleteWarning.assertTextContains(
+            "Attachments were not moved to the server. " +
+                "If you added any, they exist only on this device."
+        )
+    }
+
+    @Test
+    fun `an unknown attachment count keeps the warning next to the known ones`() {
+        openDelete(
+            localProfile(archived = true).copy(leftBehind = LeftBehind(null, 0, 3)),
+            "server-delete-archive-loc"
+        )
+
+        deleteWarning.assertTextContains("3 images", substring = true)
+        deleteWarning.assertTextContains("Attachments were not moved", substring = true)
+    }
+
+    @Test
+    fun `an archive that left nothing behind has no warning`() {
+        openDelete(
+            localProfile(archived = true).copy(leftBehind = LeftBehind(0, 0, 0)),
+            "server-delete-archive-loc"
+        )
+
+        deleteWarning.assertDoesNotExist()
+    }
+
+    @Test
+    fun `deleting an archive does not claim there is no server copy`() {
+        openDelete(
+            localProfile(archived = true).copy(leftBehind = LeftBehind(0, 0, 0)),
+            "server-delete-archive-loc"
+        )
+
+        composeTestRule.onNodeWithText("There is no server copy", substring = true)
+            .assertDoesNotExist()
+        composeTestRule.onNodeWithText(
+            "This permanently deletes the archived copy of “On this device” on this device. " +
+                "What you moved to the server stays there."
+        ).assertIsDisplayed()
+    }
+
+    @Test
+    fun `deleting a profile that was never moved still says there is no other copy`() {
+        profiles.value = listOf(localProfile())
+        active.value = localProfile()
+        setScreen()
+        composeTestRule.onNodeWithContentDescription("Remove On this device").performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("There is no server copy and no backup.", substring = true)
+            .assertIsDisplayed()
+        deleteWarning.assertDoesNotExist()
     }
 }
