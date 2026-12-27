@@ -1,0 +1,1 @@
+- **Web crash screen now speaks your language** ([#4140](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4140)): the error fallback's title, message and buttons are translated into German, Spanish, French, Italian and Dutch instead of always showing English.

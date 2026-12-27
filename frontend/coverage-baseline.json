@@ -57,10 +57,10 @@
       "branchesTotal": 37
     },
     "src/ContactsPage.tsx": {
-      "lines": 95.21,
-      "linesTotal": 397,
-      "branches": 90.21,
-      "branchesTotal": 276
+      "lines": 95.49,
+      "linesTotal": 311,
+      "branches": 90.49,
+      "branchesTotal": 221
     },
     "src/DashboardPage.tsx": {
       "lines": 89,
@@ -153,10 +153,10 @@
       "branchesTotal": 36
     },
     "src/SearchResultsPage.tsx": {
-      "lines": 98.55,
-      "linesTotal": 69,
-      "branches": 90.36,
-      "branchesTotal": 83
+      "lines": 98.57,
+      "linesTotal": 70,
+      "branches": 90.58,
+      "branchesTotal": 85
     },
     "src/SettingsAboutPage.tsx": {
       "lines": 100,
@@ -1177,12 +1177,6 @@
       "linesTotal": 20,
       "branches": 100,
       "branchesTotal": 13
-    },
-    "src/components/ErrorFallback.tsx": {
-      "lines": 100,
-      "linesTotal": 7,
-      "branches": 78.12,
-      "branchesTotal": 32
     },
     "src/components/ExportFieldPickerDialog.tsx": {
       "lines": 94.59,

@@ -85,6 +85,7 @@ internal fun Project.configureAndroidCommon(
     }
 
     configureLint(extension.lint, checkDependencies)
+    configureLintSourceOrdering()
     configureKotlinWarnings()
     configureAndroidTestCommon()
     configureJacoco()
@@ -213,6 +214,26 @@ internal fun Project.configureLint(lint: Lint, checkDependencies: Boolean) {
         "ClickableViewAccessibility",
         "GetContentDescriptionOverride",
     )
+}
+
+private val TEST_LINT_ANALYSIS_TASK = Regex("lintAnalyze.*(UnitTest|AndroidTest)")
+private val JAVA_GENERATING_TASK =
+    Regex("ksp.*Kotlin|hiltJavaCompile.*|hiltAggregateDeps.*|generate.*BuildConfig|compile.*JavaWithJavac")
+
+/**
+ * Issue #4285: a test-source lint analysis gets a lint model with an empty main
+ * source set (`<sourceProviders>`), so lint indexes the whole module directory
+ * as a Java source root, including every variant's generated `.java` files
+ * under `build/`. KSP or Hilt rewriting those files during the analysis crashes
+ * it with "Unexpected failure during lint analysis" (a FIR resolve error). The
+ * analyses therefore run after the module's Java-generating tasks when both are
+ * in the task graph. `mustRunAfter` only orders; it adds no task to a build.
+ */
+internal fun Project.configureLintSourceOrdering() {
+    val generators = tasks.named { JAVA_GENERATING_TASK.matches(it) }
+    tasks.named { TEST_LINT_ANALYSIS_TASK.matches(it) }.configureEach {
+        mustRunAfter(generators)
+    }
 }
 
 internal fun Project.configureAndroidTestCommon() {

@@ -329,6 +329,76 @@ class DeviceGrantManagerTest {
         }
     }
 
+    // Issue #4284: user ids are per server, so a different id on another server says nothing
+    // about the owner of a grant enrolled elsewhere.
+    @Test
+    fun `another server's grant survives a sign-in by a different user id`() = runTest {
+        val h = grantEnrolledOn("https://a.example.com", owner = 7)
+        h.profileAt("https://b.example.com")
+
+        h.manager.clearIfOwnedByOtherUser(8)
+
+        coVerify(exactly = 0) { h.storage.clear(any()) }
+        coVerify(exactly = 0) { h.storage.loadOwnerUserId(any()) }
+        coVerify(exactly = 0) { h.storage.saveOwnerUserId(any(), any()) }
+        coVerify(exactly = 1) {
+            h.settings.setBiometricEnrollmentStatus(BiometricEnrollmentStatus.UNASKED)
+        }
+    }
+
+    @Test
+    fun `an ownerless grant from another server is not adopted`() = runTest {
+        val h = grantEnrolledOn("https://a.example.com", owner = null)
+        h.profileAt("https://b.example.com")
+
+        h.manager.clearIfOwnedByOtherUser(8)
+
+        coVerify(exactly = 0) { h.storage.saveOwnerUserId(any(), any()) }
+        coVerify(exactly = 0) { h.storage.clear(any()) }
+        coVerify(exactly = 1) {
+            h.settings.setBiometricEnrollmentStatus(BiometricEnrollmentStatus.UNASKED)
+        }
+    }
+
+    @Test
+    fun `the enrolling server still clears another user's grant`() = runTest {
+        val h = grantEnrolledOn("https://a.example.com", owner = 7)
+        h.profileAt("https://a.example.com/")
+
+        h.manager.clearIfOwnedByOtherUser(8)
+
+        coVerify(exactly = 1) { h.storage.clear("profile-1") }
+    }
+
+    @Test
+    fun `a grant with no recorded server is still cleared for another user`() = runTest {
+        val h = grantEnrolledOn(server = null, owner = 7)
+        h.profileAt("https://b.example.com")
+
+        h.manager.clearIfOwnedByOtherUser(8)
+
+        coVerify(exactly = 1) { h.storage.clear("profile-1") }
+    }
+
+    @Test
+    fun `a grant with a recorded server is kept when no profile url can be read`() = runTest {
+        val h = grantEnrolledOn("https://a.example.com", owner = 7)
+        coEvery { h.sessionManager.activeProfile() } returns null
+
+        h.manager.clearIfOwnedByOtherUser(8)
+
+        coVerify(exactly = 0) { h.storage.clear(any()) }
+    }
+
+    private fun grantEnrolledOn(server: String?, owner: Int?) = Harness().also { h ->
+        coEvery { h.storage.loadToken("profile-1") } returns "grant-token"
+        coEvery { h.storage.loadServerUrl("profile-1") } returns server
+        coEvery { h.storage.loadOwnerUserId("profile-1") } returns owner
+        coEvery { h.storage.saveOwnerUserId(any(), any()) } returns Unit
+        coEvery { h.storage.clear("profile-1") } returns Unit
+        coEvery { h.settings.setBiometricEnrollmentStatus(any()) } returns Unit
+    }
+
     @Test
     fun `a deleted account clears its stored grant and re-opens enrollment`() = runTest {
         val h = Harness()
