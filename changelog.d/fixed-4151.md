@@ -1,0 +1,1 @@
+- **Account deletion and registration errors are shown in your language** ([#4151](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4151)): account lockout and missing-field messages no longer fall back to generic text or raw field names, and registration shows the translated reason for a rejected password.

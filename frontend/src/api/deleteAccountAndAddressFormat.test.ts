@@ -58,19 +58,23 @@ describe('deleteOwnAccount error mapping', () => {
     expect(err.message).toBe('conflict');
   });
 
-  test('details.reason beats the envelope message', async () => {
-    mockApi('delete', url, errorEnvelope(400, 'BAD', 'generic', { reason: 'wrong password' }));
+  test('INVALID_INPUT details.reason beats the envelope message', async () => {
+    mockApi(
+      'delete',
+      url,
+      errorEnvelope(400, 'INVALID_INPUT', 'generic', { reason: 'wrong password' }),
+    );
     await expect(deleteOwnAccount('pw')).rejects.toThrow('wrong password');
   });
 
-  test('a plain-text error body becomes the message', async () => {
-    mockApi('delete', url, new Response('  boom  ', { status: 500 }));
-    await expect(deleteOwnAccount('pw')).rejects.toThrow('boom');
+  test('a non-JSON error body falls back to the status text', async () => {
+    mockApi('delete', url, new Response('  boom  ', { status: 502, statusText: 'Bad Gateway' }));
+    await expect(deleteOwnAccount('pw')).rejects.toThrow('Bad Gateway');
   });
 
-  test('an empty error body falls back to the default message', async () => {
-    mockApi('delete', url, new Response('', { status: 500 }));
-    await expect(deleteOwnAccount('pw')).rejects.toThrow('Unable to delete account.');
+  test('an empty error body falls back to the status text', async () => {
+    mockApi('delete', url, new Response('', { status: 500, statusText: 'Internal Server Error' }));
+    await expect(deleteOwnAccount('pw')).rejects.toThrow('Internal Server Error');
   });
 
   test('an error envelope with a blank message falls back to the default message', async () => {
@@ -79,7 +83,9 @@ describe('deleteOwnAccount error mapping', () => {
       url,
       new Response(JSON.stringify({ error: { message: '   ' } }), { status: 400 }),
     );
-    await expect(deleteOwnAccount('pw')).rejects.toThrow('Unable to delete account.');
+    await expect(deleteOwnAccount('pw')).rejects.toThrow(
+      "We couldn't delete your account. Please try again.",
+    );
   });
 });
 

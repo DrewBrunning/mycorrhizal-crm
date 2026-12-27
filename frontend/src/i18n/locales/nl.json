@@ -1937,6 +1937,8 @@
       "confirmButton": "Mijn account permanent verwijderen",
       "deleting": "Verwijderen...",
       "error": "We konden je account niet verwijderen. Probeer het opnieuw.",
+      "deleted": "Je account en al je gegevens zijn verwijderd.",
+      "promotionRequired": "Kies een andere gebruiker om tot beheerder te promoveren voordat je je account verwijdert.",
       "reauthNotice": "Dit account meldt zich aan met {{provider}} en heeft geen wachtwoord. Meld je opnieuw aan om te bevestigen dat jij het bent voordat je het verwijdert.",
       "reauthButton": "Opnieuw aanmelden met {{provider}}",
       "reauthDone": "Je identiteit is bevestigd. Je kunt je account nu verwijderen. Deze bevestiging verloopt na 5 minuten.",
