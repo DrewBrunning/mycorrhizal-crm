@@ -147,10 +147,10 @@
       "branchesTotal": 86
     },
     "src/RegisterPage.tsx": {
-      "lines": 91.83,
-      "linesTotal": 49,
-      "branches": 69.44,
-      "branchesTotal": 36
+      "lines": 97.43,
+      "linesTotal": 39,
+      "branches": 83.33,
+      "branchesTotal": 24
     },
     "src/SearchResultsPage.tsx": {
       "lines": 98.57,
@@ -256,9 +256,9 @@
     },
     "src/api/auth.ts": {
       "lines": 100,
-      "linesTotal": 43,
+      "linesTotal": 47,
       "branches": 100,
-      "branchesTotal": 52
+      "branchesTotal": 46
     },
     "src/api/birthdayFilter.ts": {
       "lines": 100,
@@ -304,9 +304,9 @@
     },
     "src/api/client.ts": {
       "lines": 100,
-      "linesTotal": 63,
+      "linesTotal": 67,
       "branches": 100,
-      "branchesTotal": 53
+      "branchesTotal": 60
     },
     "src/api/contactDetail.ts": {
       "lines": 100,
@@ -427,6 +427,12 @@
       "linesTotal": 4,
       "branches": 100,
       "branchesTotal": 3
+    },
+    "src/api/errorBody.ts": {
+      "lines": 100,
+      "linesTotal": 26,
+      "branches": 98.03,
+      "branchesTotal": 51
     },
     "src/api/errorHandling.ts": {
       "lines": 100,
@@ -730,9 +736,9 @@
     },
     "src/auth.ts": {
       "lines": 100,
-      "linesTotal": 161,
+      "linesTotal": 151,
       "branches": 100,
-      "branchesTotal": 114
+      "branchesTotal": 90
     },
     "src/components/Abbr.tsx": {
       "lines": 100,
@@ -2938,9 +2944,9 @@
     },
     "src/utils/errorHandler.ts": {
       "lines": 100,
-      "linesTotal": 32,
+      "linesTotal": 38,
       "branches": 100,
-      "branchesTotal": 34
+      "branchesTotal": 52
     },
     "src/utils/graphBudget.ts": {
       "lines": 100,

@@ -1927,6 +1927,8 @@
       "confirmButton": "Elimina definitivamente il mio account",
       "deleting": "Eliminazione in corso...",
       "error": "Non è stato possibile eliminare il tuo account. Riprova.",
+      "deleted": "Il tuo account e tutti i suoi dati sono stati eliminati.",
+      "promotionRequired": "Scegli un altro utente da promuovere ad amministratore prima di eliminare il tuo account.",
       "reauthNotice": "Questo account accede con {{provider}} e non ha una password. Per eliminarlo, accedi di nuovo per confermare che sei tu.",
       "reauthButton": "Accedi di nuovo con {{provider}}",
       "reauthDone": "La tua identità è confermata. Ora puoi eliminare l'account. La conferma scade dopo 5 minuti.",

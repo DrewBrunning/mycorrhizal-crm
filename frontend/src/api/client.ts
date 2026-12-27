@@ -4,6 +4,7 @@ import { API_BASE_URL } from '../auth';
 import i18n from '../i18n/config';
 import { localizeReason } from '../i18n/reason';
 import { UserFacingError } from '../utils/userFacingError';
+import { type FieldReasonResponse, parseErrorBody } from './errorBody';
 import { notifySessionExpired } from './sessionExpiry';
 
 export { API_BASE_URL };
@@ -34,10 +35,7 @@ export interface BackendErrorResponse {
   timestamp?: string;
 }
 
-export interface FieldReasonResponse {
-  reason_code: string;
-  reason_params?: Record<string, string | number>;
-}
+export type { FieldReasonResponse } from './errorBody';
 
 // Custom API error class with detailed information
 export class ApiError extends Error {
@@ -182,17 +180,18 @@ export function getConditionalHeaders(revision?: number): HeadersInit {
 // Parse error response from backend
 export async function parseErrorResponse(response: Response): Promise<ApiError> {
   try {
-    const data: BackendErrorResponse = await response.json();
-    if (data.error) {
+    const data: unknown = await response.json();
+    const parsed = parseErrorBody(data);
+    if (parsed?.hasError) {
       return new ApiError(
-        data.error.message,
-        data.error.code,
+        parsed.message ?? parsed.errorText ?? '',
+        parsed.code ?? 'UNKNOWN_ERROR',
         response.status,
-        data.error.details,
-        data.request_id,
-        data.error.reason_code,
-        data.error.reason_params,
-        data.error.field_reasons,
+        parsed.details,
+        parsed.requestId,
+        parsed.reasonCode,
+        parsed.reasonParams,
+        parsed.fieldReasons,
       );
     }
   } catch {

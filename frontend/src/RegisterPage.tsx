@@ -2,6 +2,7 @@ import { Alert, Box, Button, Paper, Stack, TextField, Typography } from '@mui/ma
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router';
+import { parseErrorResponse } from './api/client';
 import { API_BASE_URL, isAuthenticated, loginUser } from './auth';
 import BrandLogo from './components/BrandLogo';
 import { initializeDateFormatFromBackend } from './DateFormatProvider';
@@ -11,7 +12,6 @@ import { useOIDCConfig } from './hooks/useOIDCConfig';
 import i18n from './i18n/config';
 import { initializeTimeFormatFromBackend } from './timeFormat';
 import { getErrorMessageOr } from './utils/errorHandler';
-import { UserFacingError } from './utils/userFacingError';
 
 type RegisterPageProps = {
   setToken?: (token: string | null) => void;
@@ -45,26 +45,7 @@ export default function RegisterPage({ setToken }: RegisterPageProps) {
         body: JSON.stringify({ email, password, username }),
       });
       if (!response.ok) {
-        const data = await response.json();
-        const apiError = data.error;
-        if (apiError) {
-          const baseMessage = apiError.message || '';
-          let detailMessages = '';
-
-          if (apiError.details && Object.keys(apiError.details).length > 0) {
-            // Flatten detail values into a human-readable string.
-            detailMessages = Object.values(apiError.details)
-              .flatMap((value) => (Array.isArray(value) ? value : [value]))
-              .filter(Boolean)
-              .join('. ');
-          }
-
-          const combinedMessage = [baseMessage, detailMessages].filter(Boolean).join(': ');
-
-          throw new UserFacingError(combinedMessage || t('register.registrationFailed'));
-        }
-
-        throw new UserFacingError(t('register.registrationFailed'));
+        throw await parseErrorResponse(response);
       }
       // Issue #1793: registration used to dump the user back on the Login
       // form to retype the credentials they had just chosen. Sign them in
