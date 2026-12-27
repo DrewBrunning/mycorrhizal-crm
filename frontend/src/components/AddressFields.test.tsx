@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import '../i18n/config';
@@ -181,11 +181,19 @@ function renderWithContact(
     );
   }
   render(<H />);
-  return { last: () => onChange.mock.calls.at(-1)?.[0] };
+  return { last: () => onChange.mock.calls.at(-1)?.[0], onChange };
 }
 
 const findButton = () => screen.getByRole('button', { name: 'Find coordinates' });
 const coordField = () => screen.getByLabelText('Coordinates (latitude, longitude)');
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((r) => {
+    resolve = r;
+  });
+  return { promise, resolve };
+}
 
 test('shows stored coordinates as a readable "lat, lng" pair', () => {
   renderWithContact([addr({ id: 'a', coordinates: 'geo:51.5007,-0.1246' })]);
@@ -400,4 +408,117 @@ test('a network failure shows the localized network message, not "Failed to fetc
     "Couldn't reach the server. Check your connection and try again.",
   );
   expect(screen.queryByText(/Failed to fetch/)).not.toBeInTheDocument();
+});
+
+// --- Issue #4113: geocode responses must not apply a stale snapshot/index ---
+
+test('geocode response preserves edits made while it was in flight', async () => {
+  const pending = deferred<{ coordinates: string; cached: boolean }>();
+  geocodeMock.mockReturnValueOnce(pending.promise);
+  const { last } = renderWithContact([addr({ id: 'a', street: 'Old St' })]);
+  fireEvent.click(findButton());
+  await waitFor(() => expect(geocodeMock).toHaveBeenCalled());
+
+  fireEvent.change(screen.getByLabelText('Street'), { target: { value: 'New St' } });
+  pending.resolve({ coordinates: 'geo:1,2', cached: false });
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'The address changed. Find coordinates again.',
+  );
+  expect(screen.getByLabelText('Street')).toHaveValue('New St');
+  expect(last()?.[0].coordinates).toBeUndefined();
+  expect(coordField()).toHaveValue('');
+});
+
+test.each([
+  ['City', 'city'],
+  ['State / Region', 'region'],
+  ['Postal Code', 'postal'],
+  ['Country', 'country'],
+] as const)('geocode response is dropped when %s changes while in flight', async (label, field) => {
+  const pending = deferred<{ coordinates: string; cached: boolean }>();
+  geocodeMock.mockReturnValueOnce(pending.promise);
+  const { last } = renderWithContact([addr({ id: 'a', [field]: 'Old' })]);
+  fireEvent.click(findButton());
+  await waitFor(() => expect(geocodeMock).toHaveBeenCalled());
+
+  fireEvent.change(screen.getByLabelText(label), { target: { value: 'New' } });
+  pending.resolve({ coordinates: 'geo:1,2', cached: false });
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'The address changed. Find coordinates again.',
+  );
+  expect(screen.getAllByLabelText(label)[0]).toHaveValue('New');
+  expect(last()?.[0].coordinates).toBeUndefined();
+});
+
+test('geocode response preserves a type-only edit made while it was in flight', async () => {
+  const pending = deferred<{ coordinates: string; cached: boolean }>();
+  geocodeMock.mockReturnValueOnce(pending.promise);
+  const { last } = renderWithContact([addr({ id: 'a', street: '1 Rue', type: 'home' })]);
+  fireEvent.click(findButton());
+  await waitFor(() => expect(geocodeMock).toHaveBeenCalled());
+
+  fireEvent.change(screen.getByLabelText('Type'), { target: { value: 'Cabin' } });
+  pending.resolve({ coordinates: 'geo:48.85,2.35', cached: false });
+  await waitFor(() => expect(last()?.[0].coordinates).toBe('geo:48.85,2.35'));
+  expect(last()?.[0].type).toBe('Cabin');
+  expect(screen.getByLabelText('Type')).toHaveValue('Cabin');
+  expect(coordField()).toHaveValue('48.85, 2.35');
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+});
+
+test('geocode response preserves edits to another row made while it was in flight', async () => {
+  const pending = deferred<{ coordinates: string; cached: boolean }>();
+  geocodeMock.mockReturnValueOnce(pending.promise);
+  const { last } = renderWithContact([
+    addr({ id: 'a', street: 'First St' }),
+    addr({ id: 'b', street: 'Second St' }),
+  ]);
+  fireEvent.click(screen.getAllByRole('button', { name: 'Find coordinates' })[1]);
+  await waitFor(() => expect(geocodeMock).toHaveBeenCalled());
+
+  fireEvent.change(screen.getAllByLabelText('Street')[0], { target: { value: 'First Edited' } });
+  pending.resolve({ coordinates: 'geo:2,3', cached: false });
+  await waitFor(() => expect(last()?.[1].coordinates).toBe('geo:2,3'));
+  expect(last()?.[0].street).toBe('First Edited');
+  expect(screen.getAllByLabelText('Street')[0]).toHaveValue('First Edited');
+  expect(screen.getAllByLabelText('Street')[1]).toHaveValue('Second St');
+  expect(screen.getAllByLabelText('Coordinates (latitude, longitude)')[0]).toHaveValue('');
+  expect(screen.getAllByLabelText('Coordinates (latitude, longitude)')[1]).toHaveValue('2, 3');
+});
+
+test('geocode response does not target a shifted/removed row', async () => {
+  const pending = deferred<{ coordinates: string; cached: boolean }>();
+  geocodeMock.mockReturnValueOnce(pending.promise);
+  const { last } = renderWithContact([
+    addr({ id: 'a', street: 'First St' }),
+    addr({ id: 'b', street: 'Second St' }),
+  ]);
+  fireEvent.click(screen.getAllByRole('button', { name: 'Find coordinates' })[1]);
+  await waitFor(() => expect(geocodeMock).toHaveBeenCalled());
+
+  fireEvent.click(screen.getAllByRole('button', { name: /^Delete\b/ })[0]);
+  pending.resolve({ coordinates: 'geo:2,3', cached: false });
+  await waitFor(() => expect(last()?.[0].coordinates).toBe('geo:2,3'));
+  expect(last()).toHaveLength(1);
+  expect(last()?.[0].street).toBe('Second St');
+  expect(screen.getByLabelText('Street')).toHaveValue('Second St');
+  expect(coordField()).toHaveValue('2, 3');
+});
+
+test('removing the row while its geocode request is pending drops the response', async () => {
+  const pending = deferred<{ coordinates: string; cached: boolean }>();
+  geocodeMock.mockReturnValueOnce(pending.promise);
+  const { onChange } = renderWithContact([addr({ id: 'a', street: 'Only St' })]);
+  fireEvent.click(findButton());
+  await waitFor(() => expect(geocodeMock).toHaveBeenCalled());
+
+  fireEvent.click(screen.getByRole('button', { name: /^Delete\b/ }));
+  expect(onChange).toHaveBeenCalledTimes(1);
+  await act(async () => {
+    pending.resolve({ coordinates: 'geo:1,2', cached: false });
+    await pending.promise;
+  });
+  expect(onChange).toHaveBeenCalledTimes(1);
+  expect(screen.queryByLabelText('Street')).not.toBeInTheDocument();
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
 });

@@ -99,9 +99,11 @@ class NotesViewModel @Inject constructor(
         // A superseding load cancels the previous one so an older, slower
         // request can never land last and overwrite a newer filter's results.
         loadJob?.cancel()
+        // Set outside the coroutine, together with clearing isLoadingMore: the cancelled
+        // load-more never reaches its own success/error update (#4199).
+        _uiState.update { it.copy(isLoading = true, isLoadingMore = false, error = null) }
         val filters = _uiState.value
         loadJob = viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, error = null) }
             noteRepository.listForContact(
                 contactId,
                 search = filters.searchQuery.ifBlank { null },
@@ -131,8 +133,9 @@ class NotesViewModel @Inject constructor(
         val state = _uiState.value
         if (state.nextCursor.isNullOrEmpty() || state.isLoadingMore || state.isLoading) return
         loadJob?.cancel()
+        // Outside the coroutine: a request cancelled before it starts must not set this later.
+        _uiState.update { it.copy(isLoadingMore = true, error = null) }
         loadJob = viewModelScope.launch {
-            _uiState.update { it.copy(isLoadingMore = true, error = null) }
             noteRepository.listForContact(
                 contactId,
                 cursor = state.nextCursor,

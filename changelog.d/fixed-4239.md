@@ -1,0 +1,1 @@
+- **Single sign-on accounts no longer see a Change password row on Android** ([#4239](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4239)): account settings hide it when the account has no local password.
