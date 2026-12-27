@@ -777,6 +777,15 @@ func DeleteUser(c *gin.Context) {
 		return
 	}
 
+	// Capture contact profile-photo names too (issue #4084), including trashed
+	// contacts; the files are removed after the transaction commits.
+	userPhotoNames, err := services.CollectUserContactPhotoFiles(db, uint(id))
+	if err != nil {
+		log.Error().Err(err).Uint64("user_id", id).Msg("Failed to load contact profile photos for deletion")
+		apperrors.AbortWithError(c, apperrors.ErrDatabase("load user profile photos").WithError(err))
+		return
+	}
+
 	// Delete user's data in a transaction. The cascade itself is shared with
 	// the self-service DeleteOwnAccount (user_delete_cascade.go) — only the
 	// guards above and the audit/response handling below differ per caller.
@@ -796,6 +805,7 @@ func DeleteUser(c *gin.Context) {
 	// the config; the deleted user's files are addressed by stored name.
 	deleteUserAttachmentFiles(c, userAttachmentNames)
 	deleteUserImageFiles(c, uint(id), userImageNames)
+	services.RemovePurgedFiles(currentConfig(c), services.PurgedFiles{Photos: userPhotoNames})
 
 	// T18 audit: admin deleted an account (issue #381). Recorded after the
 	// transaction so the event itself (UserID = acting admin) survives the

@@ -336,6 +336,24 @@ func PurgeDeletedRows(db *gorm.DB, cfg config.Config) (err error) {
 	)
 }
 
+// CollectUserContactPhotoFiles names the on-disk profile-photo files of every
+// contact owned by userID, including soft-deleted (trashed) contacts. Account
+// deletion calls it before its transaction removes the rows, then removes the
+// files only after the transaction commits via RemovePurgedFiles (missing
+// files are ignored, other failures are logged as a leak).
+func CollectUserContactPhotoFiles(db *gorm.DB, userID uint) ([]string, error) {
+	var rows []struct{ Photo, PhotoThumbnail string }
+	if err := db.Unscoped().Model(&models.Contact{}).Select("photo", "photo_thumbnail").
+		Where("user_id = ?", userID).Scan(&rows).Error; err != nil {
+		return nil, err
+	}
+	var photos []string
+	for _, r := range rows {
+		photos = appendPhotoFiles(photos, r.Photo, r.PhotoThumbnail)
+	}
+	return photos, nil
+}
+
 // collectPurgeFiles names the photo and attachment files of every soft-deleted
 // contact past the cutoff. A lookup failure is logged and yields no files (an
 // orphan file is recoverable; a failed purge is not worth the file).

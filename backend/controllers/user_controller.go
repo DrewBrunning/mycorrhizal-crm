@@ -1325,6 +1325,15 @@ func DeleteOwnAccount(c *gin.Context, cfg *config.Config) {
 		return
 	}
 
+	// Capture contact profile-photo names too (issue #4084), including trashed
+	// contacts; the files are removed after the transaction commits.
+	userPhotoNames, err := services.CollectUserContactPhotoFiles(db, userID)
+	if err != nil {
+		log.Error().Err(err).Uint("user_id", userID).Msg("Failed to load contact profile photos for self-deletion")
+		apperrors.AbortWithError(c, apperrors.ErrDatabase("load user profile photos").WithError(err))
+		return
+	}
+
 	// Single use: a concurrent request holding the same proof loses here.
 	if passwordless && !services.DefaultOIDCReauths.ConsumeProof(proof, userID, sessionID, input.OIDCReauthCodeVerifier) {
 		apperrors.AbortWithError(c, apperrors.ErrMissingField("oidc_reauth_proof")) // # pragma: no cover — needs a concurrent spend or expiry between the check and here
@@ -1350,6 +1359,7 @@ func DeleteOwnAccount(c *gin.Context, cfg *config.Config) {
 	// (file deletion can't be rolled back) — mirrors DeleteUser.
 	deleteUserAttachmentFiles(c, userAttachmentNames)
 	deleteUserImageFiles(c, userID, userImageNames)
+	services.RemovePurgedFiles(currentConfig(c), services.PurgedFiles{Photos: userPhotoNames})
 
 	// Issue #972 decision 3: audit_events.user_id is NOT NULL with an
 	// ON DELETE CASCADE FK to users.id, and actor == target here, so no
