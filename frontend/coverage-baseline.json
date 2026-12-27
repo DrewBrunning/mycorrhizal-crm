@@ -2853,10 +2853,10 @@
       "branchesTotal": 5
     },
     "src/utils/clipboard.ts": {
-      "lines": 94.44,
-      "linesTotal": 18,
+      "lines": 100,
+      "linesTotal": 20,
       "branches": 100,
-      "branchesTotal": 4
+      "branchesTotal": 8
     },
     "src/utils/contactDetailPayloads.ts": {
       "lines": 100,

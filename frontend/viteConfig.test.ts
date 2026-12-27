@@ -11,6 +11,7 @@
 // that belong to the tsconfig.node.json project, not the DOM project.
 import browserslistToEsbuild from 'browserslist-to-esbuild';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import { DEV_PROXY_PATHS } from './devProxy';
 import viteConfig from './vite.config';
 
 afterEach(() => {
@@ -35,11 +36,7 @@ describe('Vite configuration (T48)', () => {
   });
 
   test('disables the dev proxy in mock mode and leaves it unchanged otherwise', async () => {
-    expect(Object.keys(viteConfig.server?.proxy ?? {}).sort()).toEqual([
-      '/.well-known',
-      '/api',
-      '/health',
-    ]);
+    expect(Object.keys(viteConfig.server?.proxy ?? {}).sort()).toEqual([...DEV_PROXY_PATHS]);
 
     vi.stubEnv('VITE_MOCK_API', '1');
     vi.resetModules();
