@@ -1094,7 +1094,8 @@
     "cancel": "Annuleren",
     "save": "Opslaan",
     "required": "Inhoud is verplicht",
-    "saveError": "De notitie kon niet worden opgeslagen"
+    "saveError": "De notitie kon niet worden opgeslagen",
+    "photosSaveFailed": "De notitie is opgeslagen, maar sommige foto's konden niet worden geüpload. Probeer het opnieuw."
   },
   "shareTarget": {
     "missing": "Deze gedeelde tekst is niet meer beschikbaar. Deel de tekst opnieuw om een nieuwe notitie te beginnen.",
@@ -1125,7 +1126,8 @@
     "existingLoadFailed": "De activiteiten konden niet worden geladen",
     "existingSaveFailed": "Toevoegen aan de geselecteerde activiteiten is mislukt",
     "existingPartialFailure": "Kon niet worden bijgewerkt: {{names}}",
-    "preselectedLoadFailed": "Het geselecteerde contact kon niet worden geladen."
+    "preselectedLoadFailed": "Het geselecteerde contact kon niet worden geladen.",
+    "photosSaveFailed": "De activiteit is opgeslagen, maar sommige foto's konden niet worden geüpload. Probeer het opnieuw."
   },
   "activities": {
     "title": "Activiteiten",
