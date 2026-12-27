@@ -1,0 +1,1 @@
+- **Clicking a circle chip on a contact card resets the list to page one** ([#4120](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4120)): filtering by that circle from a later page no longer lands on an empty or mid-list page.

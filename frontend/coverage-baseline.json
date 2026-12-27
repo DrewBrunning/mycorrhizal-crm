@@ -57,10 +57,10 @@
       "branchesTotal": 37
     },
     "src/ContactsPage.tsx": {
-      "lines": 95.21,
-      "linesTotal": 397,
-      "branches": 90.21,
-      "branchesTotal": 276
+      "lines": 95.49,
+      "linesTotal": 311,
+      "branches": 90.49,
+      "branchesTotal": 221
     },
     "src/DashboardPage.tsx": {
       "lines": 85.4,
