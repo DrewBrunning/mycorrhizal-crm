@@ -5,6 +5,7 @@ import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
+import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
 
 const val QUEUE_DB_VERSION = 1
 
@@ -34,12 +35,15 @@ abstract class QueueDatabase : RoomDatabase() {
         /**
          * Builds the SQLCipher database under the cache's [passphrase]. There was never a plaintext
          * version, so nothing is converted. Opening is Room's usual lazy open.
+         *
+         * SQLCipher's default corruption handler leaves an encrypted file alone, which this
+         * database depends on; `QueueDatabaseEncryptionTest` fails if that ever changes.
          */
         @Suppress("SpreadOperator") // Room's addMigrations is vararg-only.
         fun build(context: Context, passphrase: String, name: String = NAME): QueueDatabase {
             System.loadLibrary("sqlcipher")
             return Room.databaseBuilder(context, QueueDatabase::class.java, name)
-                .openHelperFactory(KeepFileOpenHelperFactory(passphrase.toByteArray()))
+                .openHelperFactory(SupportOpenHelperFactory(passphrase.toByteArray()))
                 .addMigrations(*QUEUE_MIGRATIONS.toTypedArray())
                 .build()
         }
