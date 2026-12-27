@@ -733,6 +733,7 @@
       "findCoordinates": "Trova coordinate",
       "findCoordinatesSensitive": "Questo indirizzo è contrassegnato come privato o segreto, quindi non viene mai inviato al geocoder. Inserisci le coordinate a mano.",
       "findCoordinatesFailed": "Impossibile trovare le coordinate per questo indirizzo.",
+      "findCoordinatesAddressChanged": "L'indirizzo è cambiato. Cerca di nuovo le coordinate.",
       "sensitivity": "Riservatezza",
       "sensitivityNormal": "Normale",
       "sensitivityPrivate": "Privato",

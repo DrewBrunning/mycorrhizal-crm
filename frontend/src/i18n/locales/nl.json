@@ -806,6 +806,7 @@
       "findCoordinates": "Coördinaten opzoeken",
       "findCoordinatesSensitive": "Dit adres is als privé of geheim gemarkeerd en wordt daarom nooit naar de geocoder gestuurd. Voer de coördinaten in plaats daarvan handmatig in.",
       "findCoordinatesFailed": "Er konden geen coördinaten voor dit adres worden gevonden.",
+      "findCoordinatesAddressChanged": "Het adres is gewijzigd. Zoek de coördinaten opnieuw.",
       "sensitivity": "Gevoeligheid",
       "sensitivityNormal": "Normaal",
       "sensitivityPrivate": "Privé",
