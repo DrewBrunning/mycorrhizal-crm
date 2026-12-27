@@ -703,6 +703,7 @@
       "findCoordinates": "Koordinaten suchen",
       "findCoordinatesSensitive": "Diese Adresse ist als privat oder geheim markiert und wird daher nie an den Geocoder gesendet. Geben Sie die Koordinaten stattdessen von Hand ein.",
       "findCoordinatesFailed": "Für diese Adresse konnten keine Koordinaten gefunden werden.",
+      "findCoordinatesAddressChanged": "Die Adresse hat sich geändert. Suchen Sie die Koordinaten erneut.",
       "sensitivity": "Vertraulichkeit",
       "sensitivityNormal": "Normal",
       "sensitivityPrivate": "Privat",

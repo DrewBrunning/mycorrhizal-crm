@@ -806,6 +806,7 @@
       "findCoordinates": "Find coordinates",
       "findCoordinatesSensitive": "This address is marked private or secret, so it is never sent to the geocoder. Enter coordinates by hand instead.",
       "findCoordinatesFailed": "Could not find coordinates for this address.",
+      "findCoordinatesAddressChanged": "The address changed. Find coordinates again.",
       "sensitivity": "Sensitivity",
       "sensitivityNormal": "Normal",
       "sensitivityPrivate": "Private",

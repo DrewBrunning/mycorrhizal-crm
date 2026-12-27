@@ -733,6 +733,7 @@
       "findCoordinates": "Buscar coordenadas",
       "findCoordinatesSensitive": "Esta dirección está marcada como privada o secreta, por lo que nunca se envía al geocodificador. Introduce las coordenadas a mano.",
       "findCoordinatesFailed": "No se pudieron encontrar coordenadas para esta dirección.",
+      "findCoordinatesAddressChanged": "La dirección ha cambiado. Vuelve a buscar las coordenadas.",
       "sensitivity": "Confidencialidad",
       "sensitivityNormal": "Normal",
       "sensitivityPrivate": "Privada",
