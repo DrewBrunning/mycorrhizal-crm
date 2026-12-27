@@ -1,0 +1,1 @@
+- **Finished background jobs no longer log a false "lock renewal failed" warning** ([#4307](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4307)).
