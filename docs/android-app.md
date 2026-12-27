@@ -147,22 +147,29 @@ for good. The wizard:
 
 1. asks you to add or pick a *Remote* server and sign in to it (2FA supported) —
    without switching to it, so the local profile stays active and writable;
-2. exports the account bundle from the on-device server, **in memory** (nothing
+2. saves the calls and texts still waiting on the phone to the on-device data,
+   then pauses syncing until you finish or leave the wizard, or switch servers. If some cannot be
+   saved, it says how many; choose **Try again** or **Continue without them**;
+3. exports the account bundle from the on-device server, **in memory** (nothing
    is written to disk);
-3. uploads it to the remote's `mycorrhizal` import source under an
+4. uploads it to the remote's `mycorrhizal` import source under an
    `Idempotency-Key`;
-4. shows the remote's preview with per-contact add / merge / skip — the same
+5. shows the remote's preview with per-contact add / merge / skip — the same
    review screen the VCF import uses — plus how many attachments, profile photos
    and images are not moved, and a list of anything that can't be carried over
    exactly;
-5. on confirm, applies it (and drops the remote's finished import session, which
+6. on confirm, applies it (and drops the remote's finished import session, which
    would otherwise count against its per-user cap), then **switches to the remote
    profile**;
-6. marks the local profile a **read-only archive**: still browsable, every write
+7. marks the local profile a **read-only archive**: still browsable, every write
    is refused before it leaves the app (with a "read-only archive" message), and
    a persistent **Delete archived local data** action stays on its row. Its
    confirmation says what exists only on the device. Nothing is deleted
    automatically.
+
+Calls and texts captured during the move are not moved. Before switching, the app
+says how many are waiting and asks whether to discard them. If you leave the
+wizard instead, they are saved to the on-device data at the next sync.
 
 **Size limit.** The bundle is one JSON document held in memory, and the import
 accepts at most **64 MiB**. The export enforces the same limit: if the account

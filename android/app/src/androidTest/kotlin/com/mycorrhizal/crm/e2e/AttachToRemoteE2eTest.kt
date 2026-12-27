@@ -5,6 +5,7 @@ import com.mycorrhizal.crm.data.attach.AttachFinishResult
 import com.mycorrhizal.crm.data.attach.AttachToRemoteCoordinator
 import com.mycorrhizal.crm.data.attach.DefaultAttachRemoteApiFactory
 import com.mycorrhizal.crm.data.session.DefaultSessionManager
+import com.mycorrhizal.crm.data.session.OutboxHold
 import com.mycorrhizal.crm.data.session.ProfilesSnapshot
 import com.mycorrhizal.crm.data.session.SessionPrefsStorage
 import com.mycorrhizal.crm.data.session.TokenStorage
@@ -124,7 +125,8 @@ class AttachToRemoteE2eTest {
         return AttachToRemoteCoordinator(
             sessionManager = manager,
             localApi = factory.create(E2eConfig.serverUrl, TokenProvider { localToken }),
-            remoteApiFactory = factory
+            remoteApiFactory = factory,
+            outboxHold = OutboxHold()
         )
     }
 

@@ -3074,6 +3074,12 @@
     <string name="delete_attachments_not_moved">Gli allegati non sono stati spostati sul server. Se ne hai aggiunti, esistono solo su questo dispositivo.</string>
     <string name="attach_prepare_failed">Non è stato possibile preparare lo spostamento. Nulla è stato modificato su questo dispositivo.</string>
     <string name="attach_retry">Riprova</string>
+    <plurals name="attach_unsent_body">
+        <item quantity="one">Non è stato ancora possibile salvare %1$d chiamata o SMS nei dati di questo dispositivo, quindi non sarà incluso nello spostamento.</item>
+        <item quantity="many">Non è stato ancora possibile salvare %1$d chiamate e SMS nei dati di questo dispositivo, quindi non saranno inclusi nello spostamento.</item>
+        <item quantity="other">Non è stato ancora possibile salvare %1$d chiamate e SMS nei dati di questo dispositivo, quindi non saranno inclusi nello spostamento.</item>
+    </plurals>
+    <string name="attach_unsent_continue">Continua senza di essi</string>
     <string name="attach_done_title">Dati spostati</string>
     <plurals name="attach_done_result">
         <item quantity="one">%1$d creato, %2$d uniti, %3$d saltati.</item>

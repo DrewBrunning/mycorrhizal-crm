@@ -25,6 +25,7 @@ import com.mycorrhizal.crm.testing.MainDispatcherRule
 import com.mycorrhizal.crm.ui.R
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.coVerifyOrder
 import io.mockk.mockk
 import io.mockk.verify
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -760,4 +761,104 @@ class AttachToRemoteViewModelTest {
 
         coVerify(exactly = 1) { coordinator.signIn(any(), any(), any(), any(), any()) }
     }
+
+    // --- Issue #4340: calls and texts that could not be sent before the export ---
+
+    private fun kotlinx.coroutines.test.TestScope.signedIn(): AttachToRemoteViewModel {
+        val vm = viewModel()
+        advanceUntilIdle()
+        vm.signIn("r1", "", "", "alice", "pw")
+        advanceUntilIdle()
+        return vm
+    }
+
+    @Test
+    fun `waiting calls are sent before anything is exported`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            stubPrepareOk()
+            coEvery { coordinator.sendUnsent() } returns 0
+
+            assertEquals(AttachStep.Review, signedIn().uiState.value.step)
+
+            coVerifyOrder {
+                coordinator.sendUnsent()
+                coordinator.prepare(any())
+            }
+        }
+
+    @Test
+    fun `unsent calls stop the move until the user decides`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            stubPrepareOk()
+            coEvery { coordinator.sendUnsent() } returnsMany listOf(3, 2, 0)
+
+            val vm = signedIn()
+            assertEquals(AttachStep.UnsentItems, vm.uiState.value.step)
+            assertEquals(3, vm.uiState.value.unsentCount)
+            coVerify(exactly = 0) { coordinator.prepare(any()) }
+
+            vm.retryUnsent()
+            advanceUntilIdle()
+            assertEquals(AttachStep.UnsentItems, vm.uiState.value.step)
+            assertEquals(2, vm.uiState.value.unsentCount)
+
+            vm.retryUnsent()
+            advanceUntilIdle()
+            assertEquals(AttachStep.Review, vm.uiState.value.step)
+        }
+
+    @Test
+    fun `continuing without them is remembered when a later step is retried`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            coEvery { coordinator.signIn(any(), any(), any(), any(), any()) } returns
+                Result.success(AttachSignInResult.SignedIn)
+            coEvery { coordinator.sendUnsent() } returns 3
+            coEvery { coordinator.prepare(any()) } returnsMany listOf(
+                Result.failure(AttachException(AttachFailure.NotSignedIn)),
+                Result.success(preview)
+            )
+            val vm = signedIn()
+
+            vm.continueWithoutUnsent()
+            advanceUntilIdle()
+            assertEquals(AttachStep.PrepareFailed, vm.uiState.value.step)
+
+            vm.retryPrepare()
+            advanceUntilIdle()
+            assertEquals("not asked twice", AttachStep.Review, vm.uiState.value.step)
+        }
+
+    @Test
+    fun `a failure while sending the waiting calls offers a retry`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            stubPrepareOk()
+            coEvery { coordinator.sendUnsent() } throws IllegalStateException("boom") andThen 0
+
+            val vm = signedIn()
+            assertEquals(AttachStep.PrepareFailed, vm.uiState.value.step)
+            coVerify(exactly = 0) { coordinator.prepare(any()) }
+
+            vm.retryPrepare()
+            advanceUntilIdle()
+            assertEquals(AttachStep.Review, vm.uiState.value.step)
+        }
+
+    @Test
+    fun `the unsent choices act once, and only on their own step`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            stubPrepareOk()
+            coEvery { coordinator.sendUnsent() } returns 3
+            val vm = signedIn()
+
+            vm.continueWithoutUnsent()
+            vm.continueWithoutUnsent()
+            vm.retryUnsent()
+            advanceUntilIdle()
+            vm.retryUnsent()
+            advanceUntilIdle()
+
+            assertEquals(AttachStep.Review, vm.uiState.value.step)
+            coVerify(exactly = 2) { coordinator.sendUnsent() }
+            coVerify(exactly = 1) { coordinator.prepare(any()) }
+        }
 }

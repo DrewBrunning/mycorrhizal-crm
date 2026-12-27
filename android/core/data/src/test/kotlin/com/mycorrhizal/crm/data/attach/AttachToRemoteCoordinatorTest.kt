@@ -1,8 +1,13 @@
 package com.mycorrhizal.crm.data.attach
 
+import com.mycorrhizal.crm.data.repository.PendingInteractionFlusher
 import com.mycorrhizal.crm.data.session.DefaultSessionManager
 import com.mycorrhizal.crm.data.session.FakeSessionPrefsStorage
 import com.mycorrhizal.crm.data.session.FakeTokenStorage
+import com.mycorrhizal.crm.data.session.NoopOutboxDrainer
+import com.mycorrhizal.crm.data.session.OutboxDrainer
+import com.mycorrhizal.crm.data.session.OutboxHold
+import com.mycorrhizal.crm.data.session.SessionTransitionGate
 import com.mycorrhizal.crm.domain.profile.ServerProfileKind
 import com.mycorrhizal.crm.domain.repository.PendingInteraction
 import com.mycorrhizal.crm.domain.repository.PendingInteractionRepository
@@ -68,6 +73,9 @@ class AttachToRemoteCoordinatorTest {
     private var exportHeaders = emptyMap<String, String>()
 
     private var pending: PendingInteractionRepository? = null
+    private var drainer: OutboxDrainer = NoopOutboxDrainer
+    private var acceptActivities = false
+    private val hold = OutboxHold()
 
     @Before
     fun setUp() = runTest {
@@ -79,8 +87,10 @@ class AttachToRemoteCoordinatorTest {
                             exportStatus
                         ).setBody(exportBody ?: if (exportStatus == 200) bundleJson else "{}")
                             .apply { exportHeaders.forEach { (n, v) -> setHeader(n, v) } }
+                    } else if (acceptActivities && request.path == "/api/v1/activities") {
+                        MockResponse().setResponseCode(201).setBody("""{"activity":{"ID":9}}""")
                     } else {
-                        // The Local server must ONLY ever be asked to export.
+                        // Apart from waiting calls (#4340), Local is ONLY ever asked to export.
                         MockResponse().setResponseCode(599)
                     }
             }
@@ -196,6 +206,7 @@ class AttachToRemoteCoordinatorTest {
             tokenStorage = tokens,
             prefsStorage = FakeSessionPrefsStorage(),
             pendingInteractions = pending,
+            outboxDrainer = drainer,
             newProfileId = { "profile-${++n}" }
         )
     }
@@ -218,7 +229,8 @@ class AttachToRemoteCoordinatorTest {
         return AttachToRemoteCoordinator(
             sessionManager = manager,
             localApi = apiFor(local),
-            remoteApiFactory = AttachRemoteApiFactory { _, tp -> apiFor(remote, tp) }
+            remoteApiFactory = AttachRemoteApiFactory { _, tp -> apiFor(remote, tp) },
+            outboxHold = hold
         ).apply {
             pollIntervalMs = 0
             maxPolls = 5
@@ -907,5 +919,115 @@ class AttachToRemoteCoordinatorTest {
         c.finish()
 
         assertEquals(LeftBehind(), manager.profiles().single { it.id == localId }.leftBehind)
+    }
+
+    // --- Issue #4340: calls and texts captured around the move ---
+
+    /** An outbox the real flusher drains into the "local" server. */
+    private inner class Outbox(vararg ids: Long) {
+        val waiting = ids.map { captured(it) }.toMutableList()
+        val repository = mockk<PendingInteractionRepository>(relaxed = true) {
+            coEvery { unsynced() } answers { waiting.toList() }
+            coEvery { markSynced(any(), any()) } answers {
+                val id = firstArg<Long>()
+                waiting.removeAll { it.id == id }
+            }
+        }
+        val flusher = PendingInteractionFlusher(
+            repository,
+            apiFor(local),
+            SessionTransitionGate(),
+            hold
+        )
+
+        fun captured(id: Long) = PendingInteraction(
+            id = id,
+            timestampMillis = 1_700_000_000_000,
+            kind = "call",
+            direction = "incoming",
+            phoneNumber = "+15550100",
+            matchedContactId = 7,
+            idempotencyKey = "key-$id"
+        )
+    }
+
+    private suspend fun startWith(outbox: Outbox): AttachToRemoteCoordinator {
+        pending = outbox.repository
+        drainer = outbox.flusher
+        manager = newManager().also {
+            it.init()
+            it.activateLocalProfile("LOCAL-JWT")
+        }
+        return coordinator().also {
+            it.begin().getOrThrow()
+            it.signInNew().getOrThrow()
+        }
+    }
+
+    private fun localPaths(): List<String> = generateSequence {
+        local.takeRequest(0, java.util.concurrent.TimeUnit.MILLISECONDS)
+    }.map { "${it.method} ${it.path}" }.toList()
+
+    @Test
+    fun `waiting calls are sent to the source before the export`() = runTest {
+        acceptActivities = true
+        val c = startWith(Outbox(1, 2))
+
+        assertEquals(0, c.sendUnsent())
+        c.prepare().getOrThrow()
+
+        assertEquals(
+            listOf(
+                "POST /api/v1/activities",
+                "POST /api/v1/activities",
+                "GET /api/v1/export/account"
+            ),
+            localPaths()
+        )
+    }
+
+    @Test
+    fun `calls the source refuses are counted`() = runTest {
+        val c = startWith(Outbox(1, 2))
+
+        assertEquals(2, c.sendUnsent())
+    }
+
+    @Test
+    fun `a call captured after the export is never sent to the source and is asked about`() =
+        runTest {
+            acceptActivities = true
+            val outbox = Outbox()
+            val c = startWith(outbox)
+            c.sendUnsent()
+            c.prepare().getOrThrow()
+            localPaths()
+
+            outbox.waiting += outbox.captured(3)
+            assertEquals("the periodic sync is paused", 1, outbox.flusher.flush())
+            assertEquals("a retry does not send it either", 0, c.sendUnsent())
+            c.prepare().getOrThrow()
+            c.confirm(listOf(RowImportAction(0, "add"))).getOrThrow()
+            assertEquals(AttachFinishResult.NeedsConfirmation(1), c.finish())
+            assertEquals(AttachFinishResult.Done, c.finish(discardPending = true))
+
+            assertTrue(localPaths().isEmpty())
+            assertFalse("the pause ends with the move", hold.isHeld)
+        }
+
+    @Test
+    fun `leaving the wizard resumes the periodic sync`() = runTest {
+        acceptActivities = true
+        val outbox = Outbox()
+        val c = startWith(outbox)
+        c.sendUnsent()
+        outbox.waiting += outbox.captured(3)
+        assertTrue(hold.isHeld)
+
+        c.cancel()
+
+        assertFalse(hold.isHeld)
+        assertEquals(0, outbox.flusher.flush())
+        assertEquals(listOf("POST /api/v1/activities"), localPaths())
     }
 }

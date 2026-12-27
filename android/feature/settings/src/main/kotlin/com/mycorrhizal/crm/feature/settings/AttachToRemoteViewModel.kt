@@ -28,6 +28,7 @@ import com.mycorrhizal.crm.network.toApiError
 import com.mycorrhizal.crm.ui.R
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -41,6 +42,9 @@ enum class AttachStep {
     SignIn,
     TwoFactor,
     Working,
+
+    /** Issue #4340: some calls and texts could not be sent to the source before the export. */
+    UnsentItems,
 
     /** Export/upload/preview failed after sign-in; offers a resumable retry. */
     PrepareFailed,
@@ -61,6 +65,8 @@ data class AttachUiState(
     val importApplied: Boolean = false,
     /** Unsynced Local interactions the final switch would drop; non-null shows the confirm dialog. */
     val pendingDiscardCount: Int? = null,
+    /** Issue #4340: how many calls and texts the move will not include; set on [AttachStep.UnsentItems]. */
+    val unsentCount: Int = 0,
     /** Issue #1293: how the 2FA step presents itself (code field always; passkey action when the gate is open). */
     val twoFactorPrompt: SecondFactorPrompt = SecondFactorPrompt.STANDARD,
     /** Set when a passkey attempt dropped the step to code-only at runtime, so the copy can say why. */
@@ -86,6 +92,9 @@ class AttachToRemoteViewModel @Inject constructor(
 
     private val _uiState = MutableStateFlow(AttachUiState())
     val uiState: StateFlow<AttachUiState> = _uiState.asStateFlow()
+
+    /** Issue #4340: remembered for the whole run, so a later retry does not ask again. */
+    private var unsentAccepted = false
 
     init {
         viewModelScope.launch {
@@ -262,6 +271,20 @@ class AttachToRemoteViewModel @Inject constructor(
         }
     }
 
+    /** Issue #4340: try to send the waiting calls and texts again, then go on. */
+    fun retryUnsent() = resumeFromUnsent(accept = false)
+
+    /** Issue #4340: the user accepts that the waiting calls and texts are not moved. */
+    fun continueWithoutUnsent() = resumeFromUnsent(accept = true)
+
+    private fun resumeFromUnsent(accept: Boolean) {
+        if (_uiState.value.step != AttachStep.UnsentItems) return
+        if (accept) unsentAccepted = true
+        // Leave the step before launching, so a second tap is ignored.
+        _uiState.update { it.copy(step = AttachStep.Working) }
+        viewModelScope.launch { prepare() }
+    }
+
     /** Re-run the export/upload/preview steps after a failure; resumes where it stopped. */
     fun retryPrepare() {
         viewModelScope.launch { prepare() }
@@ -377,6 +400,15 @@ class AttachToRemoteViewModel @Inject constructor(
                 error = null,
                 progress = null
             )
+        }
+        val unsent = runCatching { coordinator.sendUnsent() }.getOrElse { failure ->
+            if (failure is CancellationException) throw failure
+            fail(AttachStep.PrepareFailed, failure)
+            return
+        }
+        if (unsent > 0 && !unsentAccepted) {
+            _uiState.update { it.copy(step = AttachStep.UnsentItems, unsentCount = unsent) }
+            return
         }
         coordinator.prepare { progress -> _uiState.update { it.copy(progress = progress) } }.fold(
             onSuccess = { attachPreview ->

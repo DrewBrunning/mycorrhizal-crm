@@ -52,6 +52,8 @@ class DefaultSessionManager(
     // Issue #2065: held across every identity transition so the outbox flusher
     // cannot run between a switch's drain and its wipe.
     private val transitionGate: SessionTransitionGate = SessionTransitionGate(),
+    // Issue #4340: an account move's pause belongs to the profile it started on.
+    private val outboxHold: OutboxHold = OutboxHold(),
     // Deterministic injection points for tests.
     private val newProfileId: () -> String = { UUID.randomUUID().toString() },
     private val labelForUrl: (String) -> String = ::defaultProfileLabel
@@ -93,8 +95,18 @@ class DefaultSessionManager(
 
     // Issue #2065: transitions take the outbox gate first, then stateMutex (the
     // flusher only ever takes the gate, so the order cannot deadlock).
-    private suspend fun <T> transition(block: suspend () -> T): T =
-        transitionGate.mutex.withLock { stateMutex.withLock { block() } }
+    private suspend fun <T> transition(block: suspend () -> T): T = transitionGate.mutex.withLock {
+        stateMutex.withLock {
+            val activeBefore = cachedActiveProfileId
+            try {
+                block()
+            } finally {
+                // Issue #4340: a move's pause must not follow the user to another
+                // profile, even when the transition throws after the change.
+                if (cachedActiveProfileId != activeBefore) outboxHold.release()
+            }
+        }
+    }
 
     /** Load the profile list, migrate a legacy install if needed, surface initial state. */
     suspend fun init() {
@@ -647,51 +659,62 @@ class DefaultSessionManager(
 
     override suspend fun pendingInteractionCount(): Int = pendingInteractions?.unsynced()?.size ?: 0
 
-    override suspend fun switchProfile(id: String, discardPending: Boolean): SwitchProfileResult =
-        transition {
-            val target = cachedProfiles.find { it.id == id }
-                ?: return@transition SwitchProfileResult.Switched
-            if (id == cachedActiveProfileId) return@transition SwitchProfileResult.Switched
-            requireNoPendingWipe()
+    override suspend fun drainOutbox(): Int = transition { drainBestEffort() }
 
-            // 1. Best-effort drain (ADR 0028 Decision 1). A no-op drainer leaves
-            //    the rows in place and routes to the confirmation below.
-            if (pendingInteractionCount() > 0) {
-                runCatching { outboxDrainer.drain() }
-                val remaining = pendingInteractionCount()
-                if (remaining > 0 && !discardPending) {
-                    return@transition SwitchProfileResult.NeedsConfirmation(remaining)
-                }
-            }
+    /** Sends what it can to the active profile and returns how many rows are left. */
+    private suspend fun drainBestEffort(): Int {
+        if (pendingInteractionCount() == 0) return 0
+        runCatching { outboxDrainer.drain() }
+        return pendingInteractionCount()
+    }
 
-            releaseActiveProfile()
+    override suspend fun switchProfile(
+        id: String,
+        discardPending: Boolean,
+        drainFirst: Boolean
+    ): SwitchProfileResult = transition {
+        val target = cachedProfiles.find { it.id == id }
+            ?: return@transition SwitchProfileResult.Switched
+        if (id == cachedActiveProfileId) return@transition SwitchProfileResult.Switched
+        requireNoPendingWipe()
 
-            // 2. The Room mirror is a cache owned by the profile being left.
-            localDataCleaner.clear()
-
-            // 3. Load the target token BEFORE changing the origin, then swap the
-            //    pair with the old bearer cleared first. Issue #2050: a request
-            //    racing this swap can see no bearer, but never the new origin
-            //    paired with the previous profile's token.
-            val newToken = tokenStorage.load(id)
-            cachedToken = null
-            cachedActiveProfileId = id
-            // Issue #2051: a refresh that started for the previous profile must
-            // not write its token into the newly active one.
-            sessionEpoch.incrementAndGet()
-            cachedToken = newToken
-            persistProfiles()
-            refreshProfiles()
-
-            // 4. Re-emit the session: MainViewModel re-runs the compatibility gate
-            //    because the server URL changed.
-            sessionState.value = SessionState(
-                serverUrl = profileBaseUrl(target),
-                isLoggedIn = !newToken.isNullOrBlank(),
-                isApiToken = isApiTokenToken(newToken)
-            )
-            SwitchProfileResult.Switched
+        // 1. Best-effort drain (ADR 0028 Decision 1). A no-op drainer leaves
+        //    the rows in place and routes to the confirmation below.
+        //    Issue #4340: a caller that has already exported passes drainFirst
+        //    = false, so nothing more reaches the profile being left.
+        val remaining = if (drainFirst) drainBestEffort() else pendingInteractionCount()
+        if (remaining > 0 && !discardPending) {
+            return@transition SwitchProfileResult.NeedsConfirmation(remaining)
         }
+
+        releaseActiveProfile()
+
+        // 2. The Room mirror is a cache owned by the profile being left.
+        localDataCleaner.clear()
+
+        // 3. Load the target token BEFORE changing the origin, then swap the
+        //    pair with the old bearer cleared first. Issue #2050: a request
+        //    racing this swap can see no bearer, but never the new origin
+        //    paired with the previous profile's token.
+        val newToken = tokenStorage.load(id)
+        cachedToken = null
+        cachedActiveProfileId = id
+        // Issue #2051: a refresh that started for the previous profile must
+        // not write its token into the newly active one.
+        sessionEpoch.incrementAndGet()
+        cachedToken = newToken
+        persistProfiles()
+        refreshProfiles()
+
+        // 4. Re-emit the session: MainViewModel re-runs the compatibility gate
+        //    because the server URL changed.
+        sessionState.value = SessionState(
+            serverUrl = profileBaseUrl(target),
+            isLoggedIn = !newToken.isNullOrBlank(),
+            isApiToken = isApiTokenToken(newToken)
+        )
+        SwitchProfileResult.Switched
+    }
 
     override suspend fun saveProfileToken(id: String, token: String) {
         stateMutex.withLock {
