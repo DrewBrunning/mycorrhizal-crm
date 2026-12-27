@@ -318,6 +318,7 @@ const (
 	ReasonBundleSize                   ReasonCode = "bundle_size"
 	ReasonBundleUploadUnreadable       ReasonCode = "bundle_upload_unreadable"
 	ReasonBundleNotBundle              ReasonCode = "bundle_not_bundle"
+	ReasonBundleVersionUnsupported     ReasonCode = "bundle_version_unsupported"
 	ReasonBundleTooManyContacts        ReasonCode = "bundle_too_many_contacts"
 	ReasonBundleTooManyRecords         ReasonCode = "bundle_too_many_records"
 	ReasonBundleImportInProgress       ReasonCode = "bundle_import_in_progress"
@@ -835,6 +836,7 @@ var reasonRegistry = map[ReasonCode]reasonSpec{
 	ReasonBundleSize:                   {Template: "The bundle is empty or larger than the 64 MiB limit"},
 	ReasonBundleUploadUnreadable:       {Template: "The upload could not be read"},
 	ReasonBundleNotBundle:              {Template: "That file is not a Mycorrhizal account bundle"},
+	ReasonBundleVersionUnsupported:     {Template: "This account bundle was made by an unsupported version"},
 	ReasonBundleTooManyContacts:        {Template: "This bundle has more contacts than the import supports"},
 	ReasonBundleTooManyRecords:         {Template: "This bundle has more records than the import supports"},
 	ReasonBundleImportInProgress:       {Template: "This import is already being prepared"},

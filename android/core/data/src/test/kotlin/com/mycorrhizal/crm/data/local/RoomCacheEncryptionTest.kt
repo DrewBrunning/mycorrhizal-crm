@@ -192,6 +192,29 @@ class RoomCacheEncryptionTest {
     }
 
     @Test
+    fun `runReencryption keeps the plaintext when a failed export left a partial encrypted file`() {
+        val original = "plaintext-content".toByteArray()
+        val dbFile = dbFileNamed("partial-export.db", original)
+
+        try {
+            RoomCacheEncryption.runReencryption(
+                dbFile = dbFile,
+                export = { encrypted ->
+                    encrypted.writeText("partial")
+                    throw IOException("disk full")
+                },
+                rebuildFts = {}
+            )
+            fail("a failed export must not swap in its partial encrypted file")
+        } catch (expected: IllegalStateException) {
+            assertEquals("disk full", expected.cause?.message)
+        }
+
+        assertArrayEquals(original, dbFile.readBytes())
+        assertFalse(encryptedSiblingOf(dbFile).exists())
+    }
+
+    @Test
     fun `runReencryption leaves the plaintext file untouched when export fails`() {
         val original = "plaintext-content".toByteArray()
         val dbFile = dbFileNamed("export-fails.db", original)

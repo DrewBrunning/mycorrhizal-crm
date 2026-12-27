@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	"mycorrhizal/contactmodel"
 	apperrors "mycorrhizal/errors"
@@ -108,6 +109,69 @@ func TestDiscoverCustomFieldCandidates(t *testing.T) {
 	// A contact with no X-* props yields no candidates.
 	assert.Nil(t, DiscoverCustomFieldCandidates(db, user.ID, &models.Contact{}))
 	assert.Nil(t, DiscoverCustomFieldCandidates(db, user.ID, nil))
+}
+
+// Issue #4096: projection matching for candidates must use the same active,
+// contact-target definition set as buildImportFieldPlan, so the wizard never
+// suggests a mapping that ConfirmVCF rejects with a 400.
+func TestDiscoverCustomFieldCandidates_IgnoresRetiredAndNonContactDefinitions(t *testing.T) {
+	db := dbtest.New(t)
+	user := createImportFieldMapTestUser(t, db)
+	active := models.FieldDefinition{
+		UserID: user.ID, Label: "Active", Key: "active_field", Target: models.FieldDefinitionTargetContact,
+		Type: models.FieldTypeText, Projection: "vcard:X-ACTIVE", Sensitivity: models.RelationshipSensitivityNormal,
+	}
+	retired := models.FieldDefinition{
+		UserID: user.ID, Label: "Legacy", Key: "legacy_field", Target: models.FieldDefinitionTargetContact,
+		Type: models.FieldTypeText, Projection: "vcard:X-LEGACY", Sensitivity: models.RelationshipSensitivityNormal,
+	}
+	entityTarget := models.FieldDefinition{
+		UserID: user.ID, Label: "Entity", Key: "entity_field", Target: models.FieldDefinitionTargetOrganisation,
+		Type: models.FieldTypeText, Projection: "vcard:X-ENT", Sensitivity: models.RelationshipSensitivityNormal,
+	}
+	require.NoError(t, db.Create(&active).Error)
+	require.NoError(t, db.Create(&retired).Error)
+	require.NoError(t, db.Create(&entityTarget).Error)
+	require.NoError(t, db.Model(&models.FieldDefinition{}).Where("id = ?", retired.ID).
+		Update("retired_at", time.Now().UTC()).Error)
+
+	contact := &models.Contact{
+		UserID: user.ID, Firstname: "Casey",
+		Passthrough: contactmodel.Passthrough{VCard: []contactmodel.JCardProp{
+			{Name: "X-ACTIVE", Type: "text", Value: json.RawMessage(`"a"`)},
+			{Name: "X-LEGACY", Type: "text", Value: json.RawMessage(`"l"`)},
+			{Name: "X-ENT", Type: "text", Value: json.RawMessage(`"e"`)},
+		}},
+	}
+	candidates := DiscoverCustomFieldCandidates(db, user.ID, contact)
+	require.Len(t, candidates, 3)
+	byName := map[string]models.DiscoveredProperty{}
+	for _, c := range candidates {
+		byName[strings.ToLower(c.Name)] = c
+	}
+	assert.Equal(t, active.ID, byName["x-active"].MatchedDefinitionID)
+	assert.Empty(t, byName["x-legacy"].MatchedDefinitionID, "a retired definition must not be suggested")
+	assert.Empty(t, byName["x-legacy"].MatchedDefinitionLabel)
+	assert.Empty(t, byName["x-ent"].MatchedDefinitionID, "a non-contact definition must not be suggested")
+	assert.Empty(t, byName["x-ent"].MatchedDefinitionLabel)
+
+	// Submit the wizard's suggested map mappings: only the active match should
+	// be mapped, and buildImportFieldPlan must not return a 400 mapping error.
+	var mappings []models.ImportFieldMapping
+	for _, c := range candidates {
+		if c.MatchedDefinitionID != "" {
+			mappings = append(mappings, models.ImportFieldMapping{
+				PropertyName: c.Name, Action: "map", FieldDefinitionID: c.MatchedDefinitionID,
+			})
+		}
+	}
+	plan, err := buildImportFieldPlan(db, user.ID, mappings)
+	require.NoError(t, err, "submitting the suggested mapping must not return a mapping error")
+	assert.Equal(t, active.ID, plan["x-active"].ID)
+	_, legacyMapped := plan["x-legacy"]
+	assert.False(t, legacyMapped)
+	_, entMapped := plan["x-ent"]
+	assert.False(t, entMapped)
 }
 
 func TestDiscoverCustomFieldCandidates_NonStringValueRendersRaw(t *testing.T) {

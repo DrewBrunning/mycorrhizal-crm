@@ -1,6 +1,7 @@
 package services
 
 import (
+	"strings"
 	"time"
 
 	"mycorrhizal/contactmodel"
@@ -22,14 +23,17 @@ func MapAccountBundle(bundle *models.AccountBundle) *ImportSourcePlan {
 		return plan
 	}
 
+	echoes := indexBundleProjectedEchoes(bundle)
 	for _, c := range bundle.Plan.Contacts {
 		card := c.Card
 		if card.UID == "" {
 			card.UID = c.UID
 		}
+		passthrough := c.Passthrough
+		stripBundleProjectedEchoes(echoes, c.UID, &card, &passthrough, c.CRM.PersonalInfoMeta)
 		plan.Contacts = append(plan.Contacts, MappedContact{
 			Ref:      bundleContactRef(c.UID),
-			Record:   &contactmodel.Record{UID: c.UID, Card: card, Envelope: c.CRM, Passthrough: c.Passthrough},
+			Record:   &contactmodel.Record{UID: c.UID, Card: card, Envelope: c.CRM, Passthrough: passthrough},
 			Archived: c.Archived,
 			Favorite: c.IsFavorite,
 
@@ -367,4 +371,105 @@ func bundleTargetCloseness(v *string) *string {
 		}
 	}
 	return nil
+}
+
+// bundleProjectedEchoIndex holds, per contact vCard UID, the exact values a
+// read-time projection would have baked into the contact's stored Card or
+// Passthrough in bundles exported before #4089. MapAccountBundle strips those
+// copies on import; the restored dedicated section projects them again, while
+// a contact's own differing value is left alone.
+type bundleProjectedEchoIndex struct {
+	confirmedEdges []models.RelationshipEdge
+	tagNames       map[string]map[string]bool
+	hobbyValues    map[string]map[string]bool
+	customFields   map[string]map[[2]string]bool
+}
+
+func indexBundleProjectedEchoes(bundle *models.AccountBundle) bundleProjectedEchoIndex {
+	idx := bundleProjectedEchoIndex{
+		tagNames:     map[string]map[string]bool{},
+		hobbyValues:  map[string]map[string]bool{},
+		customFields: map[string]map[[2]string]bool{},
+	}
+	if bundle == nil {
+		return idx
+	}
+	for _, r := range bundle.Plan.Relationships {
+		status := r.Status
+		if status == "" {
+			status = models.RelationshipStatusConfirmed
+		}
+		if status != models.RelationshipStatusConfirmed {
+			continue // only confirmed edges ever project
+		}
+		idx.confirmedEdges = append(idx.confirmedEdges, models.RelationshipEdge{
+			SourceID: r.SourceID,
+			TargetID: r.TargetID,
+			Type:     r.Type,
+		})
+	}
+	for _, t := range bundle.Plan.Tags {
+		if t.Name == "" {
+			continue
+		}
+		for _, uid := range t.ContactUIDs {
+			if idx.tagNames[uid] == nil {
+				idx.tagNames[uid] = map[string]bool{}
+			}
+			idx.tagNames[uid][t.Name] = true
+		}
+	}
+	for _, p := range bundle.Plan.Preferences {
+		if p.Category != models.PreferenceCategoryHobby || p.Key == models.PreferenceKeyDislike || p.Value == "" {
+			continue
+		}
+		if idx.hobbyValues[p.EntityID] == nil {
+			idx.hobbyValues[p.EntityID] = map[string]bool{}
+		}
+		idx.hobbyValues[p.EntityID][p.Value] = true
+	}
+	defNames := map[string]string{}
+	for _, d := range bundle.Plan.CustomFieldDefinitions {
+		if !strings.HasPrefix(d.Projection, "vcard:") {
+			continue
+		}
+		if name := strings.TrimPrefix(d.Projection, "vcard:"); name != "" {
+			defNames[d.ID] = name
+		}
+	}
+	for _, v := range bundle.Plan.CustomFieldValues {
+		name, ok := defNames[v.FieldDefinitionID]
+		if !ok {
+			continue
+		}
+		if idx.customFields[v.EntityID] == nil {
+			idx.customFields[v.EntityID] = map[[2]string]bool{}
+		}
+		idx.customFields[v.EntityID][models.CustomFieldKey(name, v.Value)] = true
+	}
+	return idx
+}
+
+func stripBundleProjectedEchoes(idx bundleProjectedEchoIndex, uid string, card *contactmodel.Card, passthrough *contactmodel.Passthrough, meta map[string]contactmodel.PersonalInfoMeta) {
+	if card == nil || passthrough == nil {
+		return
+	}
+	if names := idx.tagNames[uid]; len(names) > 0 {
+		kept := make([]string, 0, len(card.Keywords))
+		for _, kw := range card.Keywords {
+			if !names[kw] {
+				kept = append(kept, kw)
+			}
+		}
+		card.Keywords = kept
+	}
+	if projected := models.ProjectedRelationKeys(idx.confirmedEdges, uid); len(projected) > 0 {
+		card.RelatedTo, _ = models.DropProjectedRelations(card.RelatedTo, projected)
+	}
+	if hobbies := idx.hobbyValues[uid]; len(hobbies) > 0 {
+		card.PersonalInfo, _ = models.DropProjectedHobbies(card.PersonalInfo, hobbies, meta)
+	}
+	if fields := idx.customFields[uid]; len(fields) > 0 {
+		passthrough.VCard, _ = models.DropProjectedCustomFields(passthrough.VCard, fields)
+	}
 }

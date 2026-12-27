@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"time"
 
 	"mycorrhizal/config"
 	apperrors "mycorrhizal/errors"
@@ -424,6 +425,17 @@ func RequestPasswordReset(context *gin.Context, cfg *config.Config) {
 		return
 	}
 
+	// Issue #4065: an account with no local password (OIDC-provisioned) must
+	// not acquire one through email reset, which would bypass the IdP's MFA,
+	// disablement and linking policy. Answer exactly like an unknown email
+	// right here so the request still does one SELECT before responding (no
+	// timing oracle, #1554/#1569); issue no token and send no email.
+	if user.Password == "" {
+		log.Info().Uint("user_id", user.ID).Msg("Password reset request refused: account has no local password")
+		context.JSON(http.StatusOK, gin.H{"message": resetAccepted})
+		return
+	}
+
 	now := clock.FromContext(context).Now()
 
 	// Issue #1569: at most one reset email per account per cooldown. The
@@ -454,7 +466,20 @@ func RequestPasswordReset(context *gin.Context, cfg *config.Config) {
 	// recorded under context.Background(). Persist and send failures are
 	// logged at ERROR and recorded as a system_event so the operator still
 	// sees them (#1473).
-	userID := user.ID
+	//
+	// Issue #4066: gin.Context is reused after the handler returns, so capture
+	// everything the background closure needs as locals before launching it,
+	// and give the outbound email its own timeout-bounded context instead of
+	// the request context (which net/http cancels as soon as the response is
+	// written).
+	runUserID := user.ID
+	runNow := now
+	runToken := token
+	runHash := hash
+	runExpires := expires
+	runLog := log
+	runDB := db
+	runCfg := cfg
 	fireandforget.Run(func() {
 		var (
 			claimed             bool
@@ -463,39 +488,41 @@ func RequestPasswordReset(context *gin.Context, cfg *config.Config) {
 		// _txlock=immediate makes BEGIN take the write lock, so concurrent
 		// requests for one account serialize here: the second re-reads the
 		// first's password_reset_requested_at and is throttled.
-		err := db.Transaction(func(tx *gorm.DB) error {
+		err := runDB.Transaction(func(tx *gorm.DB) error {
 			var u models.User
-			if err := tx.First(&u, userID).Error; err != nil {
+			if err := tx.First(&u, runUserID).Error; err != nil {
 				return err
 			}
-			if services.PasswordResetThrottled(u.PasswordResetRequestedAt, now) {
+			if services.PasswordResetThrottled(u.PasswordResetRequestedAt, runNow) {
 				return nil
 			}
 			if err := tx.Model(&u).UpdateColumns(map[string]any{
-				"password_reset_token_hash":   hash,
-				"password_reset_expires_at":   expires,
-				"password_reset_requested_at": now,
+				"password_reset_token_hash":   runHash,
+				"password_reset_expires_at":   runExpires,
+				"password_reset_requested_at": runNow,
 			}).Error; err != nil {
 				return err
 			}
 			// T18/issue #411 audit: reset requested for a known account
 			// (operator-only, never part of the response).
-			models.RecordAuditEvent(tx, models.AuditEntityUser, fmt.Sprintf("%d", userID), models.AuditOpPasswordResetRequested, userID)
+			models.RecordAuditEvent(tx, models.AuditEntityUser, fmt.Sprintf("%d", runUserID), models.AuditOpPasswordResetRequested, runUserID)
 			claimed, userEmail, userLang = true, u.Email, u.Language
 			return nil
 		})
 		if err != nil {
-			log.Error().Err(err).Uint("user_id", userID).Msg("Failed to persist password reset token")
-			recordPasswordResetFailure(stdcontext.Background(), db, userID, "persist_token", err)
+			runLog.Error().Err(err).Uint("user_id", runUserID).Msg("Failed to persist password reset token")
+			recordPasswordResetFailure(stdcontext.Background(), runDB, runUserID, "persist_token", err)
 			return
 		}
 		if !claimed {
-			log.Info().Uint("user_id", userID).Msg("Password reset request throttled by the per-account cooldown")
+			runLog.Info().Uint("user_id", runUserID).Msg("Password reset request throttled by the per-account cooldown")
 			return
 		}
-		if err := services.SendPasswordResetEmail(context.Request.Context(), userEmail, token, userLang, cfg); err != nil {
-			log.Error().Err(err).Uint("user_id", userID).Msg("Failed to send password reset email")
-			recordPasswordResetFailure(stdcontext.Background(), db, userID, "send_email", err)
+		sendCtx, cancel := stdcontext.WithTimeout(stdcontext.Background(), 30*time.Second)
+		defer cancel()
+		if err := services.SendPasswordResetEmail(sendCtx, userEmail, runToken, userLang, runCfg); err != nil {
+			runLog.Error().Err(err).Uint("user_id", runUserID).Msg("Failed to send password reset email")
+			recordPasswordResetFailure(stdcontext.Background(), runDB, runUserID, "send_email", err)
 		}
 	})
 
@@ -557,6 +584,16 @@ func ConfirmPasswordReset(context *gin.Context, cfg *config.Config) {
 		return
 	}
 
+	// Issue #4065: an OIDC-only account has no local password and must never
+	// gain one through reset, including tokens issued before the request-side
+	// refusal landed. Refuse with the same invalid-token error as any other
+	// unusable token, before hashing or writing anything.
+	if user.Password == "" {
+		log.Info().Uint("user_id", user.ID).Msg("Password reset confirmation refused: account has no local password")
+		apperrors.AbortWithError(context, apperrors.ErrInvalidInput("token", "Password reset token is invalid or expired").WithReason(apperrors.ReasonAuthResetTokenInvalid, nil))
+		return
+	}
+
 	now := clock.FromContext(context).Now()
 	if user.PasswordResetExpiresAt == nil || now.After(*user.PasswordResetExpiresAt) {
 		// Clear conditionally on the same hash: an expired confirmation racing
@@ -600,61 +637,85 @@ func ConfirmPasswordReset(context *gin.Context, cfg *config.Config) {
 	// gets RowsAffected == 0 and the same invalid/expired-token 4xx rather
 	// than a second success (issue #2059). token_version is incremented in the
 	// same statement, so every old session dies exactly once.
-	result := db.Model(&models.User{}).
-		Where("id = ? AND password_reset_token_hash = ? AND password_reset_expires_at IS NOT NULL AND password_reset_expires_at >= ?",
-			user.ID, tokenHash, now).
-		Updates(map[string]any{
-			"password":                    hashedPassword,
-			"password_reset_token_hash":   nil,
-			"password_reset_expires_at":   nil,
-			"password_reset_requested_at": nil,
-			"token_version":               gorm.Expr("token_version + 1"),
-		})
-	if result.Error != nil {
-		log.Error().Err(result.Error).Uint("user_id", user.ID).Msg("Failed to persist password reset")
-		apperrors.AbortWithError(context, apperrors.ErrDatabase("update user").WithError(result.Error))
-		return
-	}
-	if result.RowsAffected != 1 {
-		// Another confirmation consumed or rotated the token between the load
-		// above and this write. Same generic response as an invalid token.
-		apperrors.AbortWithError(context, apperrors.ErrInvalidInput("token", "Password reset token is invalid or expired").WithReason(apperrors.ReasonAuthResetTokenInvalid, nil))
+	//
+	// Issue #4067: the recovery-path revocations (API tokens, feeds, device
+	// grants, sessions) share this transaction with the password write. A
+	// revocation failure rolls the password/token write back and answers 500,
+	// so a changed password never sits beside a live standing credential.
+	errResetTokenConsumed := errors.New("password reset token consumed or rotated")
+	txErr := db.Transaction(func(tx *gorm.DB) error {
+		result := tx.Model(&models.User{}).
+			Where("id = ? AND password_reset_token_hash = ? AND password_reset_expires_at IS NOT NULL AND password_reset_expires_at >= ?",
+				user.ID, tokenHash, now).
+			Updates(map[string]any{
+				"password":                    hashedPassword,
+				"password_reset_token_hash":   nil,
+				"password_reset_expires_at":   nil,
+				"password_reset_requested_at": nil,
+				"token_version":               gorm.Expr("token_version + 1"),
+			})
+		if result.Error != nil {
+			log.Error().Err(result.Error).Uint("user_id", user.ID).Msg("Failed to persist password reset")
+			return apperrors.ErrDatabase("update user").WithError(result.Error)
+		}
+		if result.RowsAffected != 1 {
+			return errResetTokenConsumed
+		}
+
+		// Issue #411: a reset is the recovery path for a suspected compromise,
+		// so standing API tokens must not survive it either -- TokenVersion
+		// above only covers JWTs, which carry no version of their own (see
+		// ChangePassword's comment on why *that* self-service path leaves them
+		// alone; here the threat model is different). Issue #413 extracted
+		// this into services.RevokeAllAPITokens, now shared with UpdateUser's
+		// admin password reset and the self-service revoke-all endpoint.
+		if _, err := services.RevokeAllAPITokens(tx, user.ID); err != nil {
+			log.Error().Err(err).Uint("user_id", user.ID).Msg("Failed to revoke API tokens after password reset")
+			return apperrors.ErrDatabase("revoke API tokens").WithError(err)
+		}
+		// Issue #382 (ADR 0030 decision 6): a feed URL grants read access to
+		// the same data a leaked API token would, so the compromise response
+		// ends both.
+		if _, err := services.RevokeAllFeeds(tx, user.ID); err != nil {
+			log.Error().Err(err).Uint("user_id", user.ID).Msg("Failed to revoke feeds after password reset")
+			return apperrors.ErrDatabase("revoke feeds").WithError(err)
+		}
+		// Issue #722: the same compromise logic applies to device grants — a
+		// "forgot my password" reset must not leave a remembered device able to
+		// mint fresh sessions.
+		if _, err := services.RevokeAllDeviceGrants(tx, user.ID); err != nil {
+			log.Error().Err(err).Uint("user_id", user.ID).Msg("Failed to revoke device grants after password reset")
+			return apperrors.ErrDatabase("revoke device grants").WithError(err)
+		}
+		// Issue #866: mark the server-side session rows revoked too. The
+		// TokenVersion bump above already stops every JWT; this leaves the
+		// rows in a revoked state (for the /sessions timeline) instead of
+		// lingering until the idle/expiry purge.
+		if _, err := services.RevokeAllSessions(tx, user.ID); err != nil {
+			log.Error().Err(err).Uint("user_id", user.ID).Msg("Failed to revoke sessions after password reset")
+			return apperrors.ErrDatabase("revoke sessions").WithError(err)
+		}
+		return nil
+	})
+	if txErr != nil {
+		if errors.Is(txErr, errResetTokenConsumed) {
+			// Another confirmation consumed or rotated the token between the
+			// load above and this write. Same generic response as an invalid
+			// token.
+			apperrors.AbortWithError(context, apperrors.ErrInvalidInput("token", "Password reset token is invalid or expired").WithReason(apperrors.ReasonAuthResetTokenInvalid, nil))
+			return
+		}
+		var appErr *apperrors.AppError
+		if errors.As(txErr, &appErr) {
+			apperrors.AbortWithError(context, appErr)
+		} else {
+			apperrors.AbortWithError(context, apperrors.ErrDatabase("reset password").WithError(txErr))
+		}
 		return
 	}
 
 	// T18 audit: password changed via the recovery path (issue #381).
 	models.RecordAuditEvent(db, models.AuditEntityUser, fmt.Sprintf("%d", user.ID), models.AuditOpPasswordReset, user.ID)
-
-	// Issue #411: a reset is the recovery path for a suspected compromise, so
-	// standing API tokens must not survive it either -- TokenVersion above
-	// only covers JWTs, which carry no version of their own (see
-	// ChangePassword's comment on why *that* self-service path leaves them
-	// alone; here the threat model is different). Issue #413 extracted this
-	// into services.RevokeAllAPITokens, now shared with UpdateUser's admin
-	// password reset and the self-service revoke-all endpoint.
-	if _, err := services.RevokeAllAPITokens(db, user.ID); err != nil {
-		// The password change already succeeded; a failure here would be
-		// misleading to report as a reset failure. Logged so it isn't silent.
-		log.Error().Err(err).Uint("user_id", user.ID).Msg("Failed to revoke API tokens after password reset")
-	}
-	// Issue #382 (ADR 0030 decision 6): a feed URL grants read access to the
-	// same data a leaked API token would, so the compromise response ends both.
-	if _, err := services.RevokeAllFeeds(db, user.ID); err != nil {
-		log.Error().Err(err).Uint("user_id", user.ID).Msg("Failed to revoke feeds after password reset") // # pragma: no cover — best-effort post-success revocation; only a failing store trips this
-	}
-	// Issue #722: the same compromise logic applies to device grants — a
-	// "forgot my password" reset must not leave a remembered device able to
-	// mint fresh sessions.
-	if _, err := services.RevokeAllDeviceGrants(db, user.ID); err != nil {
-		log.Error().Err(err).Uint("user_id", user.ID).Msg("Failed to revoke device grants after password reset") // # pragma: no cover — best-effort post-success revocation; only a failing store trips this
-	}
-	// Issue #866: mark the server-side session rows revoked too. The
-	// TokenVersion bump above already stops every JWT; this leaves the rows in
-	// a revoked state (for the /sessions timeline) instead of lingering until
-	// the idle/expiry purge.
-	if _, err := services.RevokeAllSessions(db, user.ID); err != nil {
-		log.Error().Err(err).Uint("user_id", user.ID).Msg("Failed to revoke sessions after password reset") // # pragma: no cover — best-effort post-success revocation; only a failing store trips this
-	}
 
 	// Issue #411 / ASVS 2.2.3: let the account owner know a reset happened,
 	// so they notice if it wasn't them. Best-effort -- the password is
@@ -1264,6 +1325,15 @@ func DeleteOwnAccount(c *gin.Context, cfg *config.Config) {
 		return
 	}
 
+	// Capture contact profile-photo names too (issue #4084), including trashed
+	// contacts; the files are removed after the transaction commits.
+	userPhotoNames, err := services.CollectUserContactPhotoFiles(db, userID)
+	if err != nil {
+		log.Error().Err(err).Uint("user_id", userID).Msg("Failed to load contact profile photos for self-deletion")
+		apperrors.AbortWithError(c, apperrors.ErrDatabase("load user profile photos").WithError(err))
+		return
+	}
+
 	// Single use: a concurrent request holding the same proof loses here.
 	if passwordless && !services.DefaultOIDCReauths.ConsumeProof(proof, userID, sessionID, input.OIDCReauthCodeVerifier) {
 		apperrors.AbortWithError(c, apperrors.ErrMissingField("oidc_reauth_proof")) // # pragma: no cover — needs a concurrent spend or expiry between the check and here
@@ -1289,6 +1359,7 @@ func DeleteOwnAccount(c *gin.Context, cfg *config.Config) {
 	// (file deletion can't be rolled back) — mirrors DeleteUser.
 	deleteUserAttachmentFiles(c, userAttachmentNames)
 	deleteUserImageFiles(c, userID, userImageNames)
+	services.RemovePurgedFiles(currentConfig(c), services.PurgedFiles{Photos: userPhotoNames})
 
 	// Issue #972 decision 3: audit_events.user_id is NOT NULL with an
 	// ON DELETE CASCADE FK to users.id, and actor == target here, so no

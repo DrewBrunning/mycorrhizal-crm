@@ -120,6 +120,14 @@ func customFieldKey(name string, raw json.RawMessage) [2]string {
 	return [2]string{strings.ToUpper(strings.TrimSpace(name)), value}
 }
 
+// CustomFieldKey is the exported identity of one projected X- property: its
+// name, case-folded, and its value as text (a JSON string's contents, otherwise
+// compact JSON). Used by the account-bundle import cleanup to match legacy
+// projected field values against Passthrough.VCard.
+func CustomFieldKey(name string, raw json.RawMessage) [2]string {
+	return customFieldKey(name, raw)
+}
+
 // DropProjectedHobbies returns entries without the hobby entries whose value is
 // in projected, and how many it removed. An entry that has CRM metadata in meta
 // (keyed by entry ID) is the contact's own and always kept. entries itself is

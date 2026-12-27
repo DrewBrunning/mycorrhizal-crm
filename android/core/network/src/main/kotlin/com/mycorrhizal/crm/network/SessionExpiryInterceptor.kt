@@ -14,7 +14,7 @@ import okhttp3.Response
  * silently half-rendered with no session.
  *
  * The signal only fires for a 401 from the configured server origin — the same
- * host check [AuthInterceptor] uses before attaching the token. The app's
+ * origin check [AuthInterceptor] uses before attaching the token. The app's
  * OkHttp client is also Coil's photo client, so an off-server request (an
  * external avatar, a foreign image URL) returning 401 must not clear a valid
  * session.
@@ -32,7 +32,7 @@ class SessionExpiryInterceptor(
         val request = chain.request()
         val response = chain.proceed(request)
         val base = baseUrlProvider.baseUrl().toHttpUrlOrNull()
-        if (response.code == 401 && base != null && request.url.host == base.host) {
+        if (response.code == 401 && base != null && request.url.isSameOrigin(base)) {
             // response.request is the request as finally sent (after every
             // inner interceptor, incl. the Local wake re-stamp), so this is the
             // token the server actually rejected (issue #1353).

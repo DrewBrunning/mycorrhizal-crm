@@ -105,6 +105,11 @@ func ComputeContactMergeResolution(keeper, loser *models.Contact) *models.Contac
 	res.OtherOnlineServices, addedOther = unionOnlineServices(keeper.Card.OtherOnlineServices, loser.Card.OtherOnlineServices, usedIDs)
 	res.AddedOnlineServices = append(addedSocial, addedOther...)
 	res.Circles = unionCircles(keeper.Circles, loser.Circles)
+	// Card-only members use the shared merge function; running it on a copy
+	// here makes the preview and commit compute the same not_carried list and
+	// never mutates either contact during preview.
+	previewKeeper := *keeper
+	res.NotCarried = MergeCardOnlyMembers(&previewKeeper, loser)
 	return res
 }
 
@@ -1370,6 +1375,12 @@ func BuildContactMergeNoteContent(
 			labels = append(labels, formatOnlineServiceForMergeNote(row))
 		}
 		fmt.Fprintf(&b, "\nAdded from the merged contact: %s\n", strings.Join(labels, ", "))
+	}
+	if len(res.NotCarried) > 0 {
+		b.WriteString("\nNot carried over from the merged contact (kept this record's conflicting value):\n")
+		for _, item := range res.NotCarried {
+			fmt.Fprintf(&b, "- %s: %q\n", item.Field, item.Value)
+		}
 	}
 
 	b.WriteString("\nRe-pointed: ")

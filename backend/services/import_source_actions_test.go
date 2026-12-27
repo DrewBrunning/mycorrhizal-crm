@@ -224,11 +224,51 @@ func TestImportGraphKindsMatchesPass2(t *testing.T) {
 	assert.Equal(t, 1+importGraphKinds, maxTotal)
 }
 
-func TestMergeSourceContact_NeutralOnlyContentIsNamedLossy(t *testing.T) {
+func TestMergeSourceContact_NeutralOnlyContentIsCarriedNotBlanketLossy(t *testing.T) {
 	db := setupSourceImportTestDB(t)
 	user := createSourceImportUser(t, db)
 
 	existing := models.Contact{UserID: user.ID, Firstname: "Ada", Lastname: "L"}
+	require.NoError(t, db.Create(&existing).Error)
+
+	rec := minimalRecord("Ada", "Lovelace")
+	rec.Card.SpeakToAs = &contactmodel.SpeakToAs{
+		Pronouns: []contactmodel.Pronouns{{Pronouns: "she/her"}},
+	}
+	rec.Card.Notes = []contactmodel.Note{{Note: "a source note"}}
+	plan := &ImportSourcePlan{System: "monica", Contacts: []MappedContact{
+		{Ref: ref("contact/1"), Record: rec},
+	}}
+	actions := map[string]SourceContactAction{
+		"contact/1": {Action: SourceActionMerge, MergeTargetUID: existing.VCardUID},
+	}
+	report, _, err := ExecuteSourceImportWithActions(context.Background(), db, user.ID, plan, actions, nil)
+	require.NoError(t, err)
+	assert.Equal(t, 1, report.ContactsUpdated)
+	for _, iss := range report.Issues {
+		assert.NotEqual(t, ImportIssueCategoryLossy, iss.Category, "content that was carried must not be reported as a blanket loss: %+v", report.Issues)
+	}
+
+	var stored models.Contact
+	require.NoError(t, db.First(&stored, existing.ID).Error)
+	require.NotNil(t, stored.Card.SpeakToAs)
+	require.Len(t, stored.Card.SpeakToAs.Pronouns, 1)
+	assert.Equal(t, "she/her", stored.Card.SpeakToAs.Pronouns[0].Pronouns)
+	require.Len(t, stored.Card.Notes, 1)
+	assert.Equal(t, "a source note", stored.Card.Notes[0].Note)
+}
+
+func TestMergeSourceContact_NotCarriedValueIsReportedLossy(t *testing.T) {
+	db := setupSourceImportTestDB(t)
+	user := createSourceImportUser(t, db)
+
+	existing := models.Contact{UserID: user.ID}
+	models.ApplyRecordToContact(&existing, &contactmodel.Record{
+		Card: contactmodel.Card{
+			Name:      &contactmodel.Name{Components: []contactmodel.NameComponent{{Kind: "given", Value: "Ada"}, {Kind: "surname", Value: "L"}}},
+			SpeakToAs: &contactmodel.SpeakToAs{Pronouns: []contactmodel.Pronouns{{Pronouns: "they/them"}}},
+		},
+	}, "")
 	require.NoError(t, db.Create(&existing).Error)
 
 	rec := minimalRecord("Ada", "Lovelace")
@@ -247,9 +287,14 @@ func TestMergeSourceContact_NeutralOnlyContentIsNamedLossy(t *testing.T) {
 
 	var lossy bool
 	for _, iss := range report.Issues {
-		if iss.Category == ImportIssueCategoryLossy && strings.Contains(iss.Message, "pronouns") {
+		if iss.Category == ImportIssueCategoryLossy && strings.Contains(iss.Message, "she/her") {
 			lossy = true
 		}
 	}
-	assert.True(t, lossy, "merging a record with neutral-only content names the loss: %+v", report.Issues)
+	assert.True(t, lossy, "a conflicting pronouns value must be named as lossy: %+v", report.Issues)
+	var stored models.Contact
+	require.NoError(t, db.First(&stored, existing.ID).Error)
+	require.NotNil(t, stored.Card.SpeakToAs)
+	require.Len(t, stored.Card.SpeakToAs.Pronouns, 1)
+	assert.Equal(t, "they/them", stored.Card.SpeakToAs.Pronouns[0].Pronouns)
 }

@@ -1,5 +1,6 @@
 package com.mycorrhizal.crm.data.repository
 
+import com.mycorrhizal.crm.data.local.CacheSessionGuard
 import com.mycorrhizal.crm.data.local.CachedActivity
 import com.mycorrhizal.crm.data.local.CachedActivityDao
 import com.mycorrhizal.crm.domain.repository.ActivityRepository
@@ -21,7 +22,8 @@ import javax.inject.Inject
  */
 class ActivityRepositoryImpl @Inject constructor(
     private val apiClient: ApiClient,
-    private val dao: CachedActivityDao
+    private val dao: CachedActivityDao,
+    private val guard: CacheSessionGuard
 ) : ActivityRepository {
 
     override suspend fun listForContact(
@@ -32,6 +34,7 @@ class ActivityRepositoryImpl @Inject constructor(
         fromDate: String?,
         toDate: String?
     ): Result<ContactActivitiesPage> {
+        val epoch = guard.epoch()
         val result = apiClient.listContactActivities(
             contactId,
             cursor,
@@ -42,7 +45,9 @@ class ActivityRepositoryImpl @Inject constructor(
         )
         val response = result.getOrNull()
         if (response != null) {
-            dao.upsertAll(response.activities.map { it.toCached() })
+            guard.writeIfCurrent(epoch) {
+                dao.upsertAll(response.activities.map { it.toCached() })
+            }
         }
         return result.map { response ->
             ContactActivitiesPage(
@@ -57,6 +62,7 @@ class ActivityRepositoryImpl @Inject constructor(
         limit: Int?,
         search: String?
     ): Result<ActivitiesPage> {
+        val epoch = guard.epoch()
         val result = apiClient.listActivities(
             cursor = cursor,
             limit = limit,
@@ -64,27 +70,32 @@ class ActivityRepositoryImpl @Inject constructor(
             search = search,
             sortByDate = true
         )
-        result.getOrNull()?.let { page -> dao.upsertAll(page.activities.map { it.toCached() }) }
+        result.getOrNull()?.let { page ->
+            guard.writeIfCurrent(epoch) { dao.upsertAll(page.activities.map { it.toCached() }) }
+        }
         return result
     }
 
     override suspend fun get(id: Int): Result<Activity> = apiClient.getActivity(id)
 
     override suspend fun create(input: ActivityInput): Result<Activity> {
+        val epoch = guard.epoch()
         val result = apiClient.createActivity(input)
-        result.getOrNull()?.let { dao.upsert(it.toCached()) }
+        result.getOrNull()?.let { guard.writeIfCurrent(epoch) { dao.upsert(it.toCached()) } }
         return result
     }
 
     override suspend fun update(id: Int, input: ActivityInput, revision: Int?): Result<Activity> {
+        val epoch = guard.epoch()
         val result = apiClient.updateActivity(id, input, revision)
-        result.getOrNull()?.let { dao.upsert(it.toCached()) }
+        result.getOrNull()?.let { guard.writeIfCurrent(epoch) { dao.upsert(it.toCached()) } }
         return result
     }
 
     override suspend fun delete(id: Int, revision: Int?): Result<Unit> {
+        val epoch = guard.epoch()
         val result = apiClient.deleteActivity(id, revision)
-        if (result.isSuccess) dao.deleteById(id)
+        if (result.isSuccess) guard.writeIfCurrent(epoch) { dao.deleteById(id) }
         return result
     }
 
@@ -92,10 +103,13 @@ class ActivityRepositoryImpl @Inject constructor(
         contactId: Int,
         activityIds: List<Int>
     ): Result<AddContactToActivitiesResponse> {
+        val epoch = guard.epoch()
         val result = apiClient.addContactToActivities(contactId, activityIds)
         result.getOrNull()?.results
             ?.filter { it.outcome == AddToActivityStatus.ADDED }
-            ?.forEach { dao.deleteById(it.activityId) }
+            ?.let { added ->
+                guard.writeIfCurrent(epoch) { added.forEach { dao.deleteById(it.activityId) } }
+            }
         return result
     }
 

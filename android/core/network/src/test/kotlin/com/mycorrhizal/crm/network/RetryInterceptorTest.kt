@@ -7,13 +7,16 @@ import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
 import okhttp3.Request
+import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
+import okio.BufferedSink
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Assert.fail
 import org.junit.Before
 import org.junit.Test
@@ -347,4 +350,49 @@ class RetryInterceptorTest {
         assertEquals(600, response.code)
         assertEquals(1, attempts.get())
     }
+
+    @Test
+    fun `does not retry a one-shot DELETE request on a network error`() {
+        val attempts = AtomicInteger()
+        val client = OkHttpClient.Builder()
+            .addInterceptor(RetryInterceptor(maxRetries = 3, baseDelayMs = 1))
+            .addInterceptor(
+                Interceptor {
+                    attempts.incrementAndGet()
+                    throw IOException("dropped")
+                }
+            )
+            .build()
+
+        assertThrows(IOException::class.java) { client.newCall(oneShotDelete()).execute() }
+
+        assertEquals(1, attempts.get())
+    }
+
+    @Test
+    fun `does not retry a one-shot DELETE request answered with 502`() {
+        val client = OkHttpClient.Builder()
+            .addInterceptor(RetryInterceptor(maxRetries = 3, baseDelayMs = 1))
+            .build()
+        server.enqueue(MockResponse().setResponseCode(502))
+        server.enqueue(MockResponse().setResponseCode(200))
+
+        val response = client.newCall(oneShotDelete()).execute()
+
+        assertEquals(502, response.code)
+        assertEquals(1, server.requestCount)
+    }
+
+    private fun oneShotDelete(): Request = Request.Builder()
+        .url(server.url("/x"))
+        .delete(
+            object : RequestBody() {
+                override fun contentType() = null
+                override fun writeTo(sink: BufferedSink) {
+                    sink.writeUtf8("{}")
+                }
+                override fun isOneShot() = true
+            }
+        )
+        .build()
 }

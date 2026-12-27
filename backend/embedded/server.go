@@ -146,6 +146,9 @@ func Start(ctx context.Context, cfg *config.Config, opts Options) (*Server, erro
 	// Issue #2298: the owner's calendar day (reminder zone, ADR 0015) decides
 	// whether a primary entity link is current when it is projected into a Card.
 	models.InstallEntityProjectionClock(services.Now, cfg.GetReminderLocation())
+	// Issue #4074: share-grant reconfirmation markers have no request context,
+	// so the model hook reads the services-layer clock.
+	models.InstallShareGrantClock(services.Now)
 
 	// Issue #954 / #951: advisory boot warnings (advisory, never fatal).
 	for _, warning := range bootWarnings(cfg) {
@@ -536,6 +539,44 @@ func (s *Server) provisionLocalUser() error {
 	return nil
 }
 
+// corsHeaderLists builds the CORS request/response header allowlists in one
+// place (issue #4100). It uses the middleware package's exported header
+// constants where they exist so a header rename cannot leave CORS behind.
+func corsHeaderLists() (allowHeaders, exposeHeaders []string) {
+	allowHeaders = []string{
+		"Origin",
+		"Content-Type",
+		"Authorization",
+		"Depth",
+		"If-Match",
+		"If-None-Match",
+		middleware.IdempotencyKeyHeader,
+		middleware.ClientVersionHeader,
+		"X-Request-ID",
+	}
+	exposeHeaders = []string{
+		"Content-Length",
+		"Content-Disposition",
+		"ETag",
+		"Retry-After",
+		"X-Request-ID",
+		"X-Mycorrhizal-Auth-Error",
+		"X-Mycorrhizal-Export-Loss-Report",
+		"X-Mycorrhizal-Bundle-Version",
+		"X-Mycorrhizal-Bundle-Contacts",
+		"X-Mycorrhizal-Bundle-Photos",
+		"X-Mycorrhizal-Bundle-Photos-Omitted",
+		"X-Mycorrhizal-Bundle-Images",
+		"X-Mycorrhizal-Bundle-Images-Omitted",
+		"X-Mycorrhizal-Bundle-Max-Bytes",
+		"Idempotency-Replayed",
+		"Deprecation",
+		"Sunset",
+		"Link",
+	}
+	return allowHeaders, exposeHeaders
+}
+
 // buildRouter constructs the gin engine exactly as main() did: no default
 // logger (the redaction-aware middleware replaces it), the security/body/rate
 // limiters, the db/cfg injector, the optional OIDC provider, and the route
@@ -554,10 +595,11 @@ func buildRouter(cfg *config.Config, db *gorm.DB) (*gin.Engine, *services.OIDCPr
 	router.MaxMultipartMemory = 10 << 20 // 10 MB
 
 	if !cfg.IsEmbedded() {
+		allowHeaders, exposeHeaders := corsHeaderLists()
 		corsConfig := cors.Config{
 			AllowMethods:     []string{"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "PROPFIND", "REPORT", "MKCOL", "COPY", "MOVE"},
-			AllowHeaders:     []string{"Origin", "Content-Type", "Authorization", "Depth", "If-Match", "If-None-Match"},
-			ExposeHeaders:    []string{"Content-Length", "ETag"},
+			AllowHeaders:     allowHeaders,
+			ExposeHeaders:    exposeHeaders,
 			AllowCredentials: true,
 			MaxAge:           12 * time.Hour,
 		}
