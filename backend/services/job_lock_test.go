@@ -383,3 +383,23 @@ func TestJobLock_StopWaitsForInFlightRenewal(t *testing.T) {
 		<-exited
 	}
 }
+
+// Starting a renewer for a job that already has one stops the old one first.
+func TestJobLock_RestartStopsPreviousRenewer(t *testing.T) {
+	db := dbtest.New(t)
+	const job = "test_lock_restart"
+	first := startJobLockRenewal(db, job)
+	second := startJobLockRenewal(db, job)
+	defer stopJobLockRenewal(job)
+
+	select {
+	case <-first:
+	default:
+		t.Fatal("the previous renewer is still running")
+	}
+	select {
+	case <-second:
+		t.Fatal("the new renewer stopped")
+	default:
+	}
+}
