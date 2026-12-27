@@ -1,8 +1,8 @@
 import { ThemeProvider } from '@mui/material';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import '../i18n/config';
 import { type ErrorBucket, getErrorAggregation } from '../api/errorAggregation';
+import i18n from '../i18n/config';
 import { lightTheme } from '../theme';
 import ErrorAggregationPanel from './ErrorAggregationPanel';
 
@@ -90,6 +90,60 @@ test('shows the empty state when there are no buckets', async () => {
   await waitFor(() =>
     expect(screen.getByText(/No repeated errors in the last 24h\./)).toBeInTheDocument(),
   );
+});
+
+// Issue #4127: the empty copy is only true once a load has succeeded with no
+// buckets — not while the first request is pending or after it fails.
+test('shows a labelled loading indicator, not the empty state, while the request is pending', () => {
+  vi.mocked(getErrorAggregation).mockReturnValue(new Promise<never>(() => {}));
+
+  render(<ErrorAggregationPanel onViewEvents={vi.fn()} />);
+
+  expect(screen.getByRole('progressbar', { name: i18n.t('common.loading') })).toBeInTheDocument();
+  expect(screen.queryByText(/No repeated errors in the last 24h\./)).not.toBeInTheDocument();
+});
+
+test('a failed load shows the shared error with Retry and not the empty state', async () => {
+  vi.mocked(getErrorAggregation).mockRejectedValue(new Error('boom'));
+
+  render(<ErrorAggregationPanel onViewEvents={vi.fn()} />);
+
+  const retry = await screen.findByRole('button', { name: i18n.t('common.retry') });
+  expect(screen.getByRole('alert')).toHaveTextContent(i18n.t('common.loadFailed'));
+  expect(screen.queryByText(/No repeated errors in the last 24h\./)).not.toBeInTheDocument();
+
+  fireEvent.click(retry);
+  await waitFor(() => expect(getErrorAggregation).toHaveBeenCalledTimes(2));
+});
+
+test('a failed refresh keeps earlier buckets visible below the shared error', async () => {
+  vi.mocked(getErrorAggregation)
+    .mockResolvedValueOnce(resp([bucket()]))
+    .mockRejectedValueOnce(new Error('boom'));
+
+  render(<ErrorAggregationPanel onViewEvents={vi.fn()} />);
+  await screen.findByText('CardDAV authentication failed (HTTP 401)');
+
+  fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+
+  expect(await screen.findByRole('button', { name: i18n.t('common.retry') })).toBeInTheDocument();
+  expect(screen.getByRole('alert')).toHaveTextContent(i18n.t('common.loadFailed'));
+  expect(screen.getByText('CardDAV authentication failed (HTTP 401)')).toBeInTheDocument();
+});
+
+test('a refresh with earlier buckets on screen keeps them visible while pending', async () => {
+  vi.mocked(getErrorAggregation)
+    .mockResolvedValueOnce(resp([bucket()]))
+    .mockReturnValueOnce(new Promise<never>(() => {}));
+
+  render(<ErrorAggregationPanel onViewEvents={vi.fn()} />);
+  await screen.findByText('CardDAV authentication failed (HTTP 401)');
+
+  fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+  await waitFor(() => expect(getErrorAggregation).toHaveBeenCalledTimes(2));
+
+  expect(screen.getByText('CardDAV authentication failed (HTTP 401)')).toBeInTheDocument();
+  expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
 });
 
 // Issue #1481: error text on a hovered row sits on a darker tint, where

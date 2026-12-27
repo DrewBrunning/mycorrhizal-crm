@@ -1168,9 +1168,9 @@
     },
     "src/components/ErrorAggregationPanel.tsx": {
       "lines": 100,
-      "linesTotal": 22,
-      "branches": 66.66,
-      "branchesTotal": 24
+      "linesTotal": 23,
+      "branches": 74.19,
+      "branchesTotal": 31
     },
     "src/components/ErrorBoundary.tsx": {
       "lines": 100,
