@@ -27,8 +27,8 @@ import org.junit.runner.RunWith
 
 /**
  * ADR 0052: the unsent-items database against real SQLCipher, whose native library does not load in
- * the Robolectric JVM. The important case is a wrong key: SQLCipher's default corruption handler
- * deletes a file it cannot read, which for this database would destroy typed text.
+ * the Robolectric JVM. However the file is unreadable, it has to stay: it holds typed text that
+ * exists nowhere else.
  */
 @RunWith(AndroidJUnit4::class)
 class QueueDatabaseEncryptionTest {
@@ -110,6 +110,27 @@ class QueueDatabaseEncryptionTest {
         assertEquals("""{"content":"$plantedText"}""", holder(file).body())
     }
 
+    /**
+     * The case SQLCipher's default handler deletes the file in: `SQLITE_CORRUPT`, here from every
+     * page after the first failing its authentication check. A wrong key is a different error.
+     */
+    @Test
+    fun aCorruptFileIsKept() = runBlocking {
+        val file = databaseFile("queue-corrupt-test.db")
+        writeRow(file)
+        val damaged = file.readBytes()
+        assertTrue("expected more than one page", damaged.size > PAGE_SIZE)
+        for (index in PAGE_SIZE until damaged.size) damaged[index] = 0x5a
+        file.writeBytes(damaged)
+        val holder = holder(file)
+
+        assertNull(holder.body())
+
+        assertEquals(QueueAvailability.UNAVAILABLE, holder.availability.value)
+        assertTrue("the file was deleted", file.exists())
+        assertArrayEquals(damaged, file.readBytes())
+    }
+
     @Test
     fun deleteUnreadableReplacesAFileUnderAnotherKey() = runBlocking {
         val file = databaseFile("queue-delete-test.db")
@@ -138,5 +159,9 @@ class QueueDatabaseEncryptionTest {
         }.close()
 
         assertEquals("""{"content":"$plantedText"}""", holder(file).body())
+    }
+
+    private companion object {
+        const val PAGE_SIZE = 4096
     }
 }
