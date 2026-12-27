@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.mycorrhizal.crm.data.local.AppDatabase
+import com.mycorrhizal.crm.data.local.CacheSessionGuard
 import com.mycorrhizal.crm.data.local.CachedLinkFieldType
 import com.mycorrhizal.crm.data.local.CachedLinkFieldTypeDao
 import com.mycorrhizal.crm.model.network.LinkFieldType
@@ -46,7 +47,11 @@ class LinkFieldTypeRepositoryImplTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
         db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).build()
         apiClient = mockk()
-        repository = LinkFieldTypeRepositoryImpl(apiClient, db.cachedLinkFieldTypeDao())
+        repository = LinkFieldTypeRepositoryImpl(
+            apiClient,
+            db.cachedLinkFieldTypeDao(),
+            CacheSessionGuard()
+        )
     }
 
     @After
@@ -163,7 +168,8 @@ class LinkFieldTypeRepositoryImplTest {
         )
         val cancelledRepository = LinkFieldTypeRepositoryImpl(
             apiClient,
-            CancelledAfterDeleteDao(realDao)
+            CancelledAfterDeleteDao(realDao),
+            CacheSessionGuard()
         )
 
         runCatching { cancelledRepository.list() }

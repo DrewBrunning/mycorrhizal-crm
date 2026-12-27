@@ -719,7 +719,12 @@ func TestDeleteCascadeCoverage_DeleteOwnAccountSweepsEveryDeclaredUserTable(t *t
 	router.DELETE("/account", func(c *gin.Context) {
 		DeleteOwnAccount(c, &config.Config{})
 	})
-	req := sessionRequest("DELETE", "/account", map[string]string{"current_password": strongPassword}, "")
+	// The fixture seeds a passkey, so self-deletion needs a live second-factor
+	// proof (issue #4069): spend the seeded recovery code.
+	req := sessionRequest("DELETE", "/account", map[string]string{
+		"current_password": strongPassword,
+		"totp_code":        sweepRecoveryCode,
+	}, "")
 	w := httptest.NewRecorder()
 	router.ServeHTTP(w, req)
 	require.Equal(t, http.StatusOK, w.Code, "DeleteOwnAccount: %s", w.Body.String())
@@ -735,6 +740,8 @@ func TestDeleteCascadeCoverage_DeleteOwnAccountSweepsEveryDeclaredUserTable(t *t
 
 	assertEmptied(t, db, seeded, "after DeleteOwnAccount")
 }
+
+const sweepRecoveryCode = "AAAAA-BBBBB-CCCCC"
 
 // seedUserCascadeFixtures seeds one row in every table DeleteUser/
 // DeleteOwnAccount must sweep for target (plus a ContactShare naming admin as
@@ -789,7 +796,7 @@ func seedUserCascadeFixtures(t *testing.T, db *gorm.DB, admin, target models.Use
 	require.NoError(t, db.Create(&models.MCPToolCall{UserID: target.ID, CredentialKind: models.MCPCredentialSession, Tool: "search_contacts", Result: models.MCPCallSucceeded, CreatedAt: time.Now().UTC()}).Error)
 	require.NoError(t, db.Create(&models.NotificationChannelState{UserID: target.ID, Channel: "ntfy", ConsecutiveFailures: 2}).Error)
 	require.NoError(t, db.Create(&models.ReachOutCursor{UserID: target.ID, LastAuditEventID: 1}).Error)
-	require.NoError(t, db.Create(&models.RecoveryCode{UserID: target.ID, CodeHash: "h-" + suffix}).Error)
+	require.NoError(t, db.Create(&models.RecoveryCode{UserID: target.ID, CodeHash: services.HashRecoveryCode(sweepRecoveryCode)}).Error)
 	require.NoError(t, db.Create(&models.WebAuthnCredential{UserID: target.ID, CredentialID: []byte("cred"), PublicKey: []byte("pk"), Name: "YubiKey"}).Error)
 	require.NoError(t, db.Create(&models.SeafileConfig{UserID: target.ID, BaseURL: "https://seafile.example"}).Error)
 	require.NoError(t, db.Create(&models.WebDAVConfig{UserID: target.ID, BaseURL: "https://nc.example", Username: "u"}).Error)

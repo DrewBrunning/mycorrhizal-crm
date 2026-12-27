@@ -422,4 +422,28 @@ class TwoFactorScreenTest {
         composeTestRule.onNodeWithText("old codes may no longer work", substring = true)
             .assertDoesNotExist()
     }
+
+    @Test
+    fun `a lost disable says two-factor may already be off`() {
+        val auth = mockk<AuthRepository>()
+        val passkeys = mockk<PasskeyRepository>()
+        coEvery { auth.getTwoFactorStatus() } returns
+            Result.success(TwoFactorStatusResponse(enabled = true))
+        coEvery { passkeys.listPasskeys() } returns Result.success(emptyList())
+        coEvery { auth.disableTwoFactor(any()) } returns
+            Result.failure(ApiError.Network(IOException("reset")))
+        val viewModel = TwoFactorViewModel(auth, passkeys, FakePasskeyClient()) { true }
+        composeTestRule.setContent {
+            MycorrhizalTheme { TwoFactorScreen(onBack = {}, viewModel = viewModel) }
+        }
+        composeTestRule.waitForIdle()
+
+        composeTestRule.runOnIdle {
+            viewModel.requestDisable()
+            viewModel.submitPromptCode("123456")
+        }
+
+        composeTestRule.onNodeWithText("may already be off", substring = true)
+            .assertIsDisplayed()
+    }
 }

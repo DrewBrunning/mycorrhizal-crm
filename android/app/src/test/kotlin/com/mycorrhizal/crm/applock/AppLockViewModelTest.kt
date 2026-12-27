@@ -73,7 +73,7 @@ class AppLockViewModelTest {
 
     // Verify #1: a successful local check clears the gate.
     @Test
-    fun `a successful local auth unlocks the session`() = runTest(
+    fun `a successful local auth unlocks the session and clears the unlocking flag`() = runTest(
         mainDispatcherRule.testDispatcher
     ) {
         val h = harness()
@@ -83,6 +83,23 @@ class AppLockViewModelTest {
         h.viewModel.onAuthResult(AppLockAuthOutcome.Success)
 
         verify { h.controller.onUserAuthenticated() }
+        assertFalse(h.viewModel.uiState.value.isUnlocking)
+        assertNull(h.viewModel.uiState.value.errorRes)
+    }
+
+    // Issue #4202: the view model outlives the lock screen, so a stale flag
+    // would refuse Log out on the next lock.
+    @Test
+    fun `logout works after a successful unlock`() = runTest(mainDispatcherRule.testDispatcher) {
+        val h = harness()
+        advanceUntilIdle()
+
+        h.viewModel.onAuthStarted()
+        h.viewModel.onAuthResult(AppLockAuthOutcome.Success)
+        h.viewModel.onLogout()
+        advanceUntilIdle()
+
+        coVerify(exactly = 1) { h.authRepository.logout() }
     }
 
     // Verify #1: cancelling the prompt leaves the app locked (no unlock, no error).
