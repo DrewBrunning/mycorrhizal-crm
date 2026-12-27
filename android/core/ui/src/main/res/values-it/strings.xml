@@ -902,6 +902,11 @@
     <string name="settings_webhooks_event_activity_deleted">Attività eliminata</string>
     <string name="settings_webhooks_event_reminder_triggered">Promemoria attivato</string>
     <string name="settings_webhooks_event_birthday_occurred">Compleanno</string>
+    <string name="settings_webhooks_event_reach_out_suggested">Contatto suggerito</string>
+    <string name="settings_webhooks_event_db_integrity_check_failed">Controllo di integrità del database non riuscito</string>
+    <string name="settings_webhooks_event_db_restore_drill_failed">Test di ripristino non riuscito</string>
+    <string name="settings_webhooks_event_alert_raised">Avviso attivato</string>
+    <string name="settings_webhooks_event_alert_cleared">Avviso risolto</string>
 
     <!-- Settings: CardDAV/CalDAV account-password policy (issue #3895) -->
     <string name="settings_dav_password_description">Consenti alla password dell\'account di accedere ai client CardDAV e CalDAV quando non è registrato un secondo fattore. Le password delle app sono più sicure e consigliate.</string>

@@ -964,6 +964,11 @@
     <string name="settings_webhooks_event_activity_deleted">Activity deleted</string>
     <string name="settings_webhooks_event_reminder_triggered">Reminder triggered</string>
     <string name="settings_webhooks_event_birthday_occurred">Birthday</string>
+    <string name="settings_webhooks_event_reach_out_suggested">Reach-out suggested</string>
+    <string name="settings_webhooks_event_db_integrity_check_failed">Database integrity check failed</string>
+    <string name="settings_webhooks_event_db_restore_drill_failed">Restore drill failed</string>
+    <string name="settings_webhooks_event_alert_raised">Alert raised</string>
+    <string name="settings_webhooks_event_alert_cleared">Alert cleared</string>
 
     <!-- Settings: CardDAV/CalDAV account-password policy (issue #3895) -->
     <string name="settings_dav_password_description">Allow your account password to sign in to CardDAV and CalDAV clients when no second factor is enrolled. App passwords are safer and recommended.</string>
