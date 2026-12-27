@@ -1,0 +1,1 @@
+- **Android keeps your biometric sign-in for a server after you change the server address** ([#4284](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4284)): signing in on the new server no longer removes it, so changing the address back makes it available again unless you set up biometric sign-in on the new server.

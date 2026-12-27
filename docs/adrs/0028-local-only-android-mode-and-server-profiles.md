@@ -249,6 +249,8 @@ to the other ABIs:
 ### 3. Attaching to a remote server is a one-time migration, not a sync
 
 A `Local` user who later wants a server **moves** their data; the two stores are never kept in sync.
+ADR 0053 records the gaps found in this flow and extends it to moves between two remote
+servers.
 
 - **A native account bundle.** `GET /api/v1/export/account` returns a versioned JSON document shaped
   like `ImportSourcePlan`: every entity the plan covers, with stable IDs (contact `vcard_uid`, entity

@@ -97,6 +97,70 @@ describe('system status data integrity facet (#3990)', () => {
   );
 });
 
+// #4140: the ErrorBoundary fallback UI is translated in every locale instead
+// of rendering hardcoded English text.
+describe('error boundary fallback copy (#4140)', () => {
+  const copy: Record<string, Record<string, string>> = {
+    en: {
+      title: 'Oops! Something went wrong',
+      description:
+        'We encountered an unexpected error. Please try refreshing the page or return to the home page.',
+      tryAgain: 'Try Again',
+      reloadPage: 'Reload Page',
+      goHome: 'Go Home',
+    },
+    de: {
+      title: 'Hoppla! Etwas ist schiefgelaufen',
+      description:
+        'Es ist ein unerwarteter Fehler aufgetreten. Bitte laden Sie die Seite neu oder kehren Sie zur Startseite zurück.',
+      tryAgain: 'Erneut versuchen',
+      reloadPage: 'Seite neu laden',
+      goHome: 'Zur Startseite',
+    },
+    es: {
+      title: '¡Vaya! Algo salió mal',
+      description:
+        'Se ha producido un error inesperado. Intenta recargar la página o volver a la página de inicio.',
+      tryAgain: 'Intentar de nuevo',
+      reloadPage: 'Recargar página',
+      goHome: 'Ir al inicio',
+    },
+    fr: {
+      title: "Oups ! Une erreur s'est produite",
+      description:
+        "Une erreur inattendue s'est produite. Essayez d'actualiser la page ou de revenir à la page d'accueil.",
+      tryAgain: 'Réessayer',
+      reloadPage: 'Actualiser la page',
+      goHome: "Retour à l'accueil",
+    },
+    it: {
+      title: 'Ops! Qualcosa è andato storto',
+      description:
+        'Si è verificato un errore imprevisto. Prova ad aggiornare la pagina o a tornare alla pagina iniziale.',
+      tryAgain: 'Riprova',
+      reloadPage: 'Ricarica pagina',
+      goHome: 'Torna alla home',
+    },
+    nl: {
+      title: 'Oeps! Er is iets misgegaan',
+      description:
+        'Er is een onverwachte fout opgetreden. Probeer de pagina te vernieuwen of terug te keren naar de startpagina.',
+      tryAgain: 'Opnieuw proberen',
+      reloadPage: 'Pagina vernieuwen',
+      goHome: 'Naar startpagina',
+    },
+  };
+
+  test.each(Object.entries(allLocales))('%s has translated errorBoundary keys', (code, locale) => {
+    const keys = flatten(locale);
+    const expected = copy[code];
+    expect(expected, `missing expected copy for ${code}`).toBeDefined();
+    for (const [key, value] of Object.entries(expected)) {
+      expect(keys.get(`errorBoundary.${key}`)).toBe(value);
+    }
+  });
+});
+
 // CLDR's "many" category only exists for these three of the app's languages;
 // German and English use one/other. i18next resolves a missing many form by
 // falling back, but that means a translator's carefully written "many" form

@@ -1648,6 +1648,70 @@ class AuthRepositoryImplTest {
         assertEquals(listOf("email"), state.enabledContactFields)
     }
 
+    // --- Issue #4283: a sign-in's late profile fetch belongs only to that sign-in ---
+
+    private fun stubLateProfile(
+        h: Harness,
+        gate: CompletableDeferred<Unit>,
+        answer: Result<UserProfile>
+    ) {
+        coEvery { h.apiClient.login(any(), any()) } returns Result.success(
+            LoginResult(token = "jwt-late", language = "en", dateFormat = "eu")
+        )
+        coEvery { h.apiClient.currentUser() } coAnswers {
+            gate.await()
+            answer
+        }
+    }
+
+    @Test
+    fun `a late failed profile fetch keeps the session that replaced the sign-in`() = runTest {
+        val (h, result) = lateResponse(
+            stub = { h, gate ->
+                stubLateProfile(h, gate, Result.failure(ApiError.Client(500, "boom")))
+            },
+            disrupt = ::signInAsAnotherUser,
+            call = { it.repository.login("alice", "secret") }
+        )
+
+        assertTrue(result.isFailure)
+        assertSecondSessionUntouched(h)
+    }
+
+    @Test
+    fun `a late successful profile fetch writes nothing`() = runTest {
+        val (h, result) = lateResponse(
+            stub = { h, gate ->
+                stubLateProfile(h, gate, Result.success(UserProfile(id = 1, username = "alice")))
+            },
+            disrupt = ::switchToSecondProfile,
+            call = { it.repository.login("alice", "secret") }
+        )
+
+        assertTrue(result.isSuccess)
+        assertSecondSessionUntouched(h)
+        coVerify(exactly = 0) { h.deviceGrants.clearIfOwnedByOtherUser(any()) }
+        coVerify(exactly = 0) { h.deviceGrants.linkStoredGrantToCurrentSession() }
+    }
+
+    @Test
+    fun `a session replaced during the grant owner check is not overwritten`() = runTest {
+        val h = Harness()
+        h.sessionManager.setServerUrl("https://one.example.com")
+        stubLateProfile(
+            h,
+            CompletableDeferred(Unit),
+            Result.success(UserProfile(id = 1, username = "alice"))
+        )
+        coEvery { h.deviceGrants.clearIfOwnedByOtherUser(1) } coAnswers { signInAsAnotherUser(h) }
+
+        val result = h.repository.login("alice", "secret")
+
+        assertTrue(result.isSuccess)
+        assertSecondSessionUntouched(h)
+        coVerify(exactly = 0) { h.deviceGrants.linkStoredGrantToCurrentSession() }
+    }
+
     private fun reissued() = Result.success(
         ReissuedTokenResult(TwoFactorConfirmResponse(recoveryCodes = emptyList()), "stale-jwt")
     )

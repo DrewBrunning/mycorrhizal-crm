@@ -1379,6 +1379,13 @@
     "mergeDone_other": "{{count}} contacts fusionnés avec {{name}}",
     "mergeDone_many": "{{count}} contacts fusionnés avec {{name}}"
   },
+  "errorBoundary": {
+    "title": "Oups ! Une erreur s'est produite",
+    "description": "Une erreur inattendue s'est produite. Essayez d'actualiser la page ou de revenir à la page d'accueil.",
+    "tryAgain": "Réessayer",
+    "reloadPage": "Actualiser la page",
+    "goHome": "Retour à l'accueil"
+  },
   "common": {
     "save": "Enregistrer",
     "saving": "Enregistrement en cours…",

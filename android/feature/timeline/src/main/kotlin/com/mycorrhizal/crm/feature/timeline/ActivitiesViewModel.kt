@@ -58,8 +58,19 @@ class ActivitiesViewModel @Inject constructor(
     private var reloadJob: Job? = null
     private var loadJob: Job? = null
 
+    /** True once a load has settled; keeps [onResumed] from doubling the init fetch. */
+    private var hasLoaded = false
+
     init {
         load()
+    }
+
+    /**
+     * ON_RESUME: this list stays on the back stack beneath the create/edit form, so reload on the
+     * way back or it keeps showing what it had before the save.
+     */
+    fun onResumed() {
+        if (hasLoaded && !_uiState.value.isLoading) load()
     }
 
     /**
@@ -108,6 +119,7 @@ class ActivitiesViewModel @Inject constructor(
                 toDate = filters.toDate.ifBlank { null }
             ).foldApiError(
                 onSuccess = { page ->
+                    hasLoaded = true
                     _uiState.update {
                         it.copy(
                             isLoading = false,
@@ -118,6 +130,7 @@ class ActivitiesViewModel @Inject constructor(
                     viewModelScope.launch { loadImagesFor(page.activities) }
                 },
                 onError = { error ->
+                    hasLoaded = true
                     _uiState.update { it.copy(isLoading = false, error = error) }
                 }
             )
