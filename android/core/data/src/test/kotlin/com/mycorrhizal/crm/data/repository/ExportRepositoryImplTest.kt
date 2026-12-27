@@ -1,5 +1,7 @@
 package com.mycorrhizal.crm.data.repository
 
+import com.mycorrhizal.crm.model.LeftBehind
+import com.mycorrhizal.crm.model.network.AccountBundleExport
 import com.mycorrhizal.crm.model.network.ExportLossPreflightResponse
 import com.mycorrhizal.crm.network.ApiClient
 import com.mycorrhizal.crm.network.ApiError
@@ -65,5 +67,14 @@ class ExportRepositoryImplTest {
 
         assertTrue(result.isFailure)
         assertEquals(failure, result.exceptionOrNull())
+    }
+
+    @Test
+    fun `exportAccountBundle returns the bundle bytes`() = runTest {
+        val bytes = byteArrayOf(4, 5)
+        coEvery { apiClient.exportAccountBundle() } returns
+            Result.success(AccountBundleExport(bytes, LeftBehind()))
+
+        assertArrayEquals(bytes, repository.exportAccountBundle().getOrThrow())
     }
 }

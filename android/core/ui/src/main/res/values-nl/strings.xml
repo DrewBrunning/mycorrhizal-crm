@@ -2711,6 +2711,7 @@
     <string name="settings_servers_local_kind">Op dit apparaat</string>
     <string name="settings_delete_local_data_title">Lokale gegevens verwijderen?</string>
     <string name="settings_delete_local_data_body">Dit verwijdert permanent alles wat op dit apparaat is opgeslagen voor “%1$s”. Er is geen kopie op een server en geen back-up.</string>
+    <string name="settings_delete_local_data_body_archived">Dit verwijdert permanent de gearchiveerde kopie van “%1$s” op dit apparaat. Wat je naar de server hebt verplaatst, blijft daar staan.</string>
     <string name="settings_delete_local_data_hint">Typ %1$s om te bevestigen</string>
     <string name="settings_delete_local_data_confirm">Lokale gegevens verwijderen</string>
     <string name="settings_servers_switch_title">Niet verzonden activiteit</string>
@@ -2722,7 +2723,7 @@
     <string name="servers_add_invalid_url">Voer een geldige server-URL in, bijvoorbeeld https://crm.example.com.</string>
     <string name="login_use_local_only">Alleen op dit apparaat gebruiken</string>
     <string name="attach_title">Gegevens naar een server verplaatsen</string>
-    <string name="attach_intro">Dit kopieert alles op dit apparaat naar een server die je kiest. Je gegevens hier blijven ongewijzigd tot de verplaatsing klaar is en worden daarna een alleen-lezen archief.</string>
+    <string name="attach_intro">Dit kopieert je contacten en alles wat over hen is vastgelegd naar een server die je kiest. Bestandsbijlagen worden niet gekopieerd. Je gegevens hier blijven ongewijzigd tot de verplaatsing klaar is en worden daarna een alleen-lezen archief.</string>
     <string name="attach_server_heading">Server</string>
     <string name="attach_server_new">Nieuwe server toevoegen</string>
     <string name="attach_identifier">Gebruikersnaam of e-mailadres</string>
@@ -2744,6 +2745,23 @@
         <item quantity="one">%1$d veld kan niet exact worden overgenomen.</item>
         <item quantity="other">%1$d velden kunnen niet exact worden overgenomen.</item>
     </plurals>
+    <plurals name="left_behind_attachments">
+        <item quantity="one">%1$d bijlage</item>
+        <item quantity="other">%1$d bijlagen</item>
+    </plurals>
+    <plurals name="left_behind_photos">
+        <item quantity="one">%1$d profielfoto</item>
+        <item quantity="other">%1$d profielfoto\'s</item>
+    </plurals>
+    <plurals name="left_behind_images">
+        <item quantity="one">%1$d afbeelding</item>
+        <item quantity="other">%1$d afbeeldingen</item>
+    </plurals>
+    <string name="attach_left_behind">Niet verplaatst: %1$s</string>
+    <string name="attach_left_behind_done">Niet verplaatst: %1$s. Dit blijft alleen op dit apparaat.</string>
+    <string name="attach_attachments_not_moved">Bijlagen worden niet verplaatst. Bijlagen die je hebt toegevoegd blijven alleen op dit apparaat.</string>
+    <string name="delete_left_behind">Alleen op dit apparaat: %1$s. Bij verwijderen ben je dit definitief kwijt.</string>
+    <string name="delete_attachments_not_moved">Bijlagen zijn niet naar de server verplaatst. Als je er hebt toegevoegd, staan ze alleen op dit apparaat.</string>
     <string name="attach_prepare_failed">De verplaatsing kon niet worden voorbereid. Er is niets gewijzigd op dit apparaat.</string>
     <string name="attach_retry">Opnieuw proberen</string>
     <string name="attach_done_title">Gegevens verplaatst</string>
@@ -2777,7 +2795,7 @@
     <string name="attach_archived_badge">Alleen-lezen archief</string>
     <string name="attach_archived_hint">Deze kopie is naar een server verplaatst. Je kunt haar bekijken, maar niet wijzigen.</string>
     <string name="attach_archived_delete">Gearchiveerde lokale gegevens verwijderen</string>
-    <string name="data_export_bundle">Accountbundel (volledige back-up)</string>
+    <string name="data_export_bundle">Accountbundel (back-up zonder bijlagen)</string>
     <string name="data_restore_bundle">Herstellen uit bundel</string>
     <string name="data_bundle_exported">Accountbundel opgeslagen</string>
     <string name="data_bundle_write_failed">Kon de accountbundel niet opslaan op die locatie</string>
@@ -2876,7 +2894,7 @@
     <string name="monica_import_error_failed">De import is niet voltooid. Er is niets gewijzigd.</string>
     <string name="monica_import_unreachable">Monica\'s server op %1$s is niet bereikbaar</string>
     <string name="dashboard_backup_reminder_title">Maak een back-up van je gegevens</string>
-    <string name="dashboard_backup_reminder_body">Je gegevens staan alleen op dit apparaat. Sla een accountbundel op, zodat je ze kunt herstellen als dit apparaat kwijtraakt of wordt gereset.</string>
+    <string name="dashboard_backup_reminder_body">Je gegevens staan alleen op dit apparaat. Sla een accountbundel op, zodat je ze kunt herstellen als dit apparaat kwijtraakt of wordt gereset. Bijlagen zijn niet inbegrepen.</string>
     <string name="dashboard_backup_reminder_action">Nu back-uppen</string>
     <string name="dashboard_backup_reminder_dismiss">Sluiten</string>
     <string name="share_intent_label">Notitie toevoegen in Mycorrhizal</string>

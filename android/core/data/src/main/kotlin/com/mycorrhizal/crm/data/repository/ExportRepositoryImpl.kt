@@ -29,5 +29,6 @@ class ExportRepositoryImpl @Inject constructor(private val apiClient: ApiClient)
     ): Result<ExportLossPreflightResponse> =
         apiClient.exportPreflight(format, sections, includeSensitive)
 
-    override suspend fun exportAccountBundle(): Result<ByteArray> = apiClient.exportAccountBundle()
+    override suspend fun exportAccountBundle(): Result<ByteArray> =
+        apiClient.exportAccountBundle().map { it.bytes }
 }

@@ -6,6 +6,8 @@ import com.mycorrhizal.crm.domain.compat.ServerCapability
 import com.mycorrhizal.crm.domain.compat.toCapabilitiesInfo
 import com.mycorrhizal.crm.domain.profile.ServerProfile
 import com.mycorrhizal.crm.domain.profile.ServerProfileKind
+import com.mycorrhizal.crm.model.LeftBehind
+import com.mycorrhizal.crm.model.network.AccountBundleExport
 import com.mycorrhizal.crm.model.network.ImportConfirmRequest
 import com.mycorrhizal.crm.model.network.MycorrhizalBundleCounts
 import com.mycorrhizal.crm.model.network.RowImportAction
@@ -65,7 +67,9 @@ data class AttachProgress(val stage: AttachStage, val done: Int = 0, val total: 
 /** What [AttachToRemoteCoordinator.prepare] hands the review step. */
 data class AttachPreview(
     val totals: MycorrhizalBundleCounts,
-    val preview: SourceImportPreviewResponse
+    val preview: SourceImportPreviewResponse,
+    /** Issue #4339: what stays only at the source, as the source itself reported it. */
+    val leftBehind: LeftBehind = LeftBehind()
 )
 
 /** Outcome of [AttachToRemoteCoordinator.finish]. */
@@ -137,7 +141,7 @@ class AttachToRemoteCoordinator @Inject constructor(
     private var pendingLabel: String = ""
 
     // Resumable step memo — cleared by close() or when the remote session dies.
-    private var bundle: ByteArray? = null
+    private var bundle: AccountBundleExport? = null
     private var uploadKey: String? = null
     private var sessionId: String? = null
     private var totals: MycorrhizalBundleCounts? = null
@@ -242,7 +246,7 @@ class AttachToRemoteCoordinator @Inject constructor(
     ): Result<AttachPreview> = attempt {
         val api = remoteApi ?: throw AttachException(AttachFailure.NotSignedIn)
 
-        val bytes = bundle ?: run {
+        val export = bundle ?: run {
             onProgress(AttachProgress(AttachStage.Exporting))
             localApi.exportAccountBundle().getOrThrow().also { bundle = it }
         }
@@ -251,7 +255,7 @@ class AttachToRemoteCoordinator @Inject constructor(
             onProgress(AttachProgress(AttachStage.Uploading))
             val key = uploadKey ?: newKey().also { uploadKey = it }
             val uploaded = api.uploadMycorrhizalBundle(
-                bytes,
+                export.bytes,
                 "account-bundle.json",
                 key
             ).getOrThrow()
@@ -267,7 +271,7 @@ class AttachToRemoteCoordinator @Inject constructor(
         pollUntil(api, session, AttachStage.Preparing, onProgress) { it.isReady }
 
         val preview = api.getMycorrhizalImportPreview(session).getOrThrow()
-        AttachPreview(totals ?: MycorrhizalBundleCounts(), preview)
+        AttachPreview(totals ?: MycorrhizalBundleCounts(), preview, export.leftBehind)
     }
 
     /** Step 5a: apply the reviewed per-contact decisions on the remote and wait for it to finish. */
@@ -304,7 +308,7 @@ class AttachToRemoteCoordinator @Inject constructor(
             )
 
             SwitchProfileResult.Switched -> {
-                sessionManager.setProfileArchived(localId, true)
+                sessionManager.setProfileArchived(localId, true, bundle?.leftBehind)
                 close()
                 AttachFinishResult.Done
             }

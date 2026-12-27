@@ -2,6 +2,7 @@ package com.mycorrhizal.crm.data.session
 
 import com.mycorrhizal.crm.domain.profile.ServerProfile
 import com.mycorrhizal.crm.domain.repository.SessionState
+import com.mycorrhizal.crm.model.LeftBehind
 import com.mycorrhizal.crm.network.ArchivedProfileProvider
 import com.mycorrhizal.crm.network.BaseUrlProvider
 import com.mycorrhizal.crm.network.TokenProvider
@@ -162,6 +163,9 @@ data class ProfileUpdate(
  * from an in-memory cache so the synchronous OkHttp interceptors never touch
  * disk. The cache is hydrated at startup (see AppSessionManager).
  */
+// Everything is compiled together, so no `DefaultImpls` compatibility stubs: they are
+// dead bytecode for each defaulted parameter and count as uncovered.
+@JvmDefaultWithoutCompatibility
 interface SessionManager :
     TokenProvider,
     BaseUrlProvider,
@@ -378,7 +382,7 @@ interface SessionManager :
      * profile can be archived. Takes effect on the very next request: the
      * network layer's write-blocking interceptor reads [isActiveProfileArchived].
      */
-    suspend fun setProfileArchived(id: String, archived: Boolean)
+    suspend fun setProfileArchived(id: String, archived: Boolean, leftBehind: LeftBehind? = null)
 }
 
 /**

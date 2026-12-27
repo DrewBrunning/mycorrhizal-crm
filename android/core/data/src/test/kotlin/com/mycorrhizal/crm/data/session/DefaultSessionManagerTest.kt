@@ -7,6 +7,7 @@ import com.mycorrhizal.crm.domain.repository.OutboxOwnership
 import com.mycorrhizal.crm.domain.repository.PendingInteraction
 import com.mycorrhizal.crm.domain.repository.PendingInteractionRepository
 import com.mycorrhizal.crm.domain.repository.SessionState
+import com.mycorrhizal.crm.model.LeftBehind
 import com.mycorrhizal.crm.network.LOCAL_SERVER_SENTINEL_URL
 import java.io.IOException
 import kotlin.coroutines.cancellation.CancellationException
@@ -1983,4 +1984,22 @@ class DefaultSessionManagerTest {
         assertEquals(listOf("full"), cleaner.calls)
         assertNull(manager.bearerToken())
     }
+
+    @Test
+    fun `archiving a moved profile records what it left behind, and clearing forgets it`() =
+        runTest {
+            val prefs = FakeSessionPrefsStorage()
+            val manager = manager(prefsStorage = prefs)
+            manager.init()
+            val local = manager.activateLocalProfile("t")
+            val left = LeftBehind(attachments = 12, photos = 0, images = 3)
+
+            manager.setProfileArchived(local.id, true, left)
+
+            assertEquals(left, manager.activeProfile()?.leftBehind)
+            assertEquals("persisted", left, prefs.snapshot.profiles.single().leftBehind)
+
+            manager.setProfileArchived(local.id, false)
+            assertNull(manager.activeProfile()?.leftBehind)
+        }
 }

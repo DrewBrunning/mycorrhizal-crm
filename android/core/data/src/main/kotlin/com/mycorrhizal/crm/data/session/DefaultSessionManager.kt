@@ -7,6 +7,7 @@ import com.mycorrhizal.crm.domain.profile.defaultProfileLabel
 import com.mycorrhizal.crm.domain.repository.OutboxOwnership
 import com.mycorrhizal.crm.domain.repository.PendingInteractionRepository
 import com.mycorrhizal.crm.domain.repository.SessionState
+import com.mycorrhizal.crm.model.LeftBehind
 import com.mycorrhizal.crm.network.LOCAL_SERVER_SENTINEL_URL
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
@@ -688,7 +689,11 @@ class DefaultSessionManager(
         }
     }
 
-    override suspend fun setProfileArchived(id: String, archived: Boolean) {
+    override suspend fun setProfileArchived(
+        id: String,
+        archived: Boolean,
+        leftBehind: LeftBehind?
+    ) {
         val current = cachedProfiles.find { it.id == id } ?: return
         // Only the on-device store has data that can be "moved"; a Remote
         // profile is never a read-only archive.
@@ -697,7 +702,8 @@ class DefaultSessionManager(
         cachedProfiles = cachedProfiles.map {
             if (it.id == id) {
                 it.copy(
-                    archived = archived
+                    archived = archived,
+                    leftBehind = leftBehind.takeIf { archived }
                 )
             } else {
                 it

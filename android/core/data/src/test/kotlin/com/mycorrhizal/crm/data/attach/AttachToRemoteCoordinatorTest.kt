@@ -6,6 +6,7 @@ import com.mycorrhizal.crm.data.session.FakeTokenStorage
 import com.mycorrhizal.crm.domain.profile.ServerProfileKind
 import com.mycorrhizal.crm.domain.repository.PendingInteraction
 import com.mycorrhizal.crm.domain.repository.PendingInteractionRepository
+import com.mycorrhizal.crm.model.LeftBehind
 import com.mycorrhizal.crm.model.network.RowImportAction
 import com.mycorrhizal.crm.network.ApiClient
 import com.mycorrhizal.crm.network.ApiError
@@ -64,6 +65,7 @@ class AttachToRemoteCoordinatorTest {
     private val uploadCount = AtomicInteger()
     private var exportStatus = 200
     private var exportBody: String? = null
+    private var exportHeaders = emptyMap<String, String>()
 
     private var pending: PendingInteractionRepository? = null
 
@@ -76,6 +78,7 @@ class AttachToRemoteCoordinatorTest {
                         MockResponse().setResponseCode(
                             exportStatus
                         ).setBody(exportBody ?: if (exportStatus == 200) bundleJson else "{}")
+                            .apply { exportHeaders.forEach { (n, v) -> setHeader(n, v) } }
                     } else {
                         // The Local server must ONLY ever be asked to export.
                         MockResponse().setResponseCode(599)
@@ -867,5 +870,42 @@ class AttachToRemoteCoordinatorTest {
         assertNotNull(
             manager.profiles().single { it.kind is ServerProfileKind.Local }.takeIf { it.archived }
         )
+    }
+
+    // --- Issue #4339: what the move leaves behind ---
+
+    @Test
+    fun `what the source left out reaches the review and stays with the archive`() = runTest {
+        exportHeaders = mapOf(
+            "X-Mycorrhizal-Bundle-Attachments-Omitted" to "12",
+            "X-Mycorrhizal-Bundle-Photos-Omitted" to "0",
+            "X-Mycorrhizal-Bundle-Images-Omitted" to "3"
+        )
+        val c = coordinator()
+        val localId = c.begin().getOrThrow().id
+        c.signInNew().getOrThrow()
+
+        val left = LeftBehind(attachments = 12, photos = 0, images = 3)
+        assertEquals(left, c.prepare().getOrThrow().leftBehind)
+        // A retry resumes from the bundle in memory; the counts must survive it.
+        assertEquals(left, c.prepare().getOrThrow().leftBehind)
+        c.confirm(listOf(RowImportAction(0, "add"))).getOrThrow()
+        assertEquals(AttachFinishResult.Done, c.finish())
+
+        val archived = manager.profiles().single { it.id == localId }
+        assertTrue(archived.archived)
+        assertEquals(left, archived.leftBehind)
+    }
+
+    @Test
+    fun `a source that does not say leaves the counts unknown`() = runTest {
+        val c = coordinator()
+        val localId = c.begin().getOrThrow().id
+        c.signInNew().getOrThrow()
+        c.prepare().getOrThrow()
+        c.confirm(listOf(RowImportAction(0, "add"))).getOrThrow()
+        c.finish()
+
+        assertEquals(LeftBehind(), manager.profiles().single { it.id == localId }.leftBehind)
     }
 }
