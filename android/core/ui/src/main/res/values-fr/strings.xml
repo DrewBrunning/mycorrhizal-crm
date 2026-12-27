@@ -4426,8 +4426,8 @@
     <string name="settings_delete_account_title">Supprimer le compte</string>
     <string name="settings_delete_account_description">Supprime définitivement votre compte et toutes vos données : contacts, activités, notes, rappels, tout. Cette action est irréversible.</string>
     <string name="settings_delete_account_current_password_label">Mot de passe actuel</string>
-    <string name="settings_delete_account_totp_code_label">Code de vérification</string>
-    <string name="settings_delete_account_totp_code_help">Code à 6 chiffres de votre application d\'authentification.</string>
+    <string name="settings_delete_account_totp_code_label">Code de vérification ou de récupération</string>
+    <string name="settings_delete_account_totp_code_help">Code à 6 chiffres de votre application d\'authentification ou code de récupération.</string>
     <string name="settings_delete_account_totp_code_again">Votre dernier code a déjà été utilisé. Saisissez-en un nouveau depuis votre application d\'authentification.</string>
     <string name="settings_delete_account_promotion_notice">Vous êtes le seul administrateur de cette instance et d\'autres comptes existent encore. Choisissez qui deviendra le nouvel administrateur avant que votre compte puisse être supprimé.</string>
     <string name="settings_delete_account_promote_user_label">Promouvoir en administrateur</string>
