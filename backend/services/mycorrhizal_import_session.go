@@ -247,7 +247,8 @@ func (m *MycorrhizalImportManager) Upload(userID uint, header *multipart.FileHea
 	}
 	if bundle.Version != models.AccountBundleVersion {
 		return nil, apperrors.NewError(apperrors.ErrCodeInvalidInput,
-			"Unsupported account bundle version", http.StatusUnprocessableEntity)
+			"Unsupported account bundle version", http.StatusUnprocessableEntity).
+			WithReason(apperrors.ReasonBundleVersionUnsupported, nil)
 	}
 	if len(bundle.Plan.Contacts) > MaxMycorrhizalContacts { // # pragma: no cover — requires a >20k-contact document; the cap is enforced by the constant and the route's body limit bounds memory first
 		return nil, apperrors.ErrInvalidInput("file", "This bundle has more contacts than the import supports").WithReason(apperrors.ReasonBundleTooManyContacts, nil) // # pragma: no cover — requires a >20k-contact document
@@ -455,19 +456,24 @@ func (m *MycorrhizalImportManager) runImport(ctx context.Context, db *gorm.DB, s
 		return
 	}
 
-	result := sourceImportResultFromReport(report, totalRows)
 	// Gallery images land after the entity import commits (ADR 0040 decision
 	// 3): each is re-validated through the upload pipeline, and a failure is
-	// counted, never fatal to the rest of the import.
-	if s.bundle != nil && len(s.bundle.Images) > 0 {
+	// counted, never fatal to the rest of the import. The image pass reports
+	// any un-restorable main-image choice into the same import report.
+	var imgResult BundleImageImportResult
+	hasImages := s.bundle != nil && len(s.bundle.Images) > 0
+	if hasImages {
 		mains := map[string]string{}
 		for _, c := range s.bundle.Plan.Contacts {
 			if c.MainImage != "" {
 				mains[c.UID] = c.MainImage
 			}
 		}
-		img := ImportBundleImages(ctx, db, BundleImageImport{Config: cfg}, s.userID, s.bundle.Images, mains, refToID)
-		result.ImagesCreated, result.ImagesRejected = img.Created, img.Rejected
+		imgResult = ImportBundleImages(ctx, db, BundleImageImport{Config: cfg}, s.userID, s.bundle.Images, mains, refToID, report)
+	}
+	result := sourceImportResultFromReport(report, totalRows)
+	if hasImages {
+		result.ImagesCreated, result.ImagesRejected = imgResult.Created, imgResult.Rejected
 	}
 	models.RecordImportRun(context.Background(), db, models.ImportRun{
 		UserID:         s.userID,

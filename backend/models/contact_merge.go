@@ -17,6 +17,15 @@ import "mycorrhizal/contactmodel"
 // specifically so the frontend's existing generic conflict UI renders it
 // with no changes -- Field's value, not which slice it's in, is what
 // actually distinguishes a CadencePolicy conflict from a scalar one.
+// ContactMergeNotCarried is one value from the merged-away contact that the
+// merge could not carry onto the keeper because the keeper already holds a
+// conflicting value. Field is the stable field key (for example
+// "pronouns" or "passthrough.vcard.X-CLUB"); Value is the loser's value.
+type ContactMergeNotCarried struct {
+	Field string `json:"field"`
+	Value string `json:"value"`
+}
+
 type ContactMergeFieldConflict struct {
 	Field       string `json:"field"`
 	Label       string `json:"label"`
@@ -73,6 +82,12 @@ type ContactMergeResolution struct {
 	// services.ComputeFieldValueConflicts since it requires a DB read, unlike
 	// every other part of this struct.
 	FieldValueConflicts []ContactMergeFieldConflict `json:"field_value_conflicts"`
+
+	// NotCarried lists Card-only loser values that could not be merged because
+	// the keeper holds a conflicting value (issue #4091). Surfaced as the
+	// top-level not_carried array on the preview and merge responses so the
+	// preview response's resolution object stays unchanged.
+	NotCarried []ContactMergeNotCarried `json:"-"`
 }
 
 // NormalizeNilSlices replaces every nil list with an empty one so the wire form
@@ -103,6 +118,9 @@ func (r *ContactMergeResolution) NormalizeNilSlices() {
 	}
 	if r.FieldValueConflicts == nil {
 		r.FieldValueConflicts = []ContactMergeFieldConflict{}
+	}
+	if r.NotCarried == nil {
+		r.NotCarried = []ContactMergeNotCarried{}
 	}
 }
 
@@ -169,4 +187,7 @@ type ContactMergePreviewResponse struct {
 	MergeID           uint                          `json:"merge_id"`
 	Resolution        ContactMergeResolution        `json:"resolution"`
 	AssociationCounts ContactMergeAssociationCounts `json:"association_counts"`
+	// NotCarried is the additive array of Card-only loser values that could not
+	// be merged (issue #4091). Always an array, never null.
+	NotCarried []ContactMergeNotCarried `json:"not_carried"`
 }

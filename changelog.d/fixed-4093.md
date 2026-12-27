@@ -1,0 +1,1 @@
+- **Retired custom fields no longer appear in CardDAV listings** ([#4093](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4093)): listing and querying cards now omits retired custom-field properties, matching single-card responses.

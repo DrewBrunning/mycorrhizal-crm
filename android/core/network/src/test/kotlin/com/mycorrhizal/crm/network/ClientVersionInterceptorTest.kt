@@ -217,4 +217,34 @@ class ClientVersionInterceptorTest {
         val userAgent = server.takeRequest().getHeader("User-Agent").orEmpty()
         assertTrue(userAgent, userAgent.startsWith("Mycorrhizal/1.10.0 (Android"))
     }
+
+    @Test
+    fun `adds no headers to the same host on another port`() {
+        val otherPort = server.url("/").newBuilder().port(server.port + 1).build()
+        assertNoHeadersWhenConfiguredAs(otherPort.toString())
+    }
+
+    @Test
+    fun `adds no headers to the same host on another scheme`() {
+        val otherScheme = server.url("/").newBuilder().scheme("https").port(server.port).build()
+        assertNoHeadersWhenConfiguredAs(otherScheme.toString())
+    }
+
+    private fun assertNoHeadersWhenConfiguredAs(baseUrl: String) {
+        val client = OkHttpClient.Builder()
+            .addInterceptor(
+                ClientVersionInterceptor(
+                    versionProvider = ClientVersionProvider { "0.6.10" },
+                    baseUrlProvider = BaseUrlProvider { baseUrl }
+                )
+            )
+            .build()
+        server.enqueue(MockResponse().setResponseCode(200))
+
+        client.newCall(Request.Builder().url(server.url("/test")).build()).execute()
+
+        val recorded = server.takeRequest()
+        assertNull(recorded.getHeader(ClientVersionInterceptor.CLIENT_VERSION_HEADER))
+        assertEquals("okhttp/${OkHttp.VERSION}", recorded.getHeader("User-Agent"))
+    }
 }

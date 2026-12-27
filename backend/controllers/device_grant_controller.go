@@ -141,14 +141,34 @@ func CreateDeviceGrant(c *gin.Context) {
 		return
 	}
 	// A grant is a passwordless sign-in credential: minting one needs
-	// re-authentication (password, plus TOTP when it is on) or the post-login
-	// window. OIDC-provisioned accounts hold no local password to re-prove, so
-	// they keep the session-only bar for now.
+	// re-authentication (password, plus a live TOTP/recovery code or passkey
+	// assertion when any second factor is enrolled) or the post-login window.
+	// OIDC-provisioned accounts hold no local password to re-prove, so they
+	// keep the session-only bar for now.
 	if !isOIDCUser(user) {
 		cfg := currentConfig(c)
-		confirmedTOTP := user.TOTPEnabled && user.TOTPSecretEncrypted != nil && *user.TOTPSecretEncrypted != ""
-		in := reauthInput{CurrentPassword: input.CurrentPassword, secondFactorProofInput: secondFactorProofInput{Code: input.Code}}
-		if !requireReauthentication(c, db, &cfg, &user, nil, in, confirmedTOTP, services.FreshLoginEnrolment) {
+		methods, err := services.SecondFactorMethods(db, user)
+		if err != nil {
+			apperrors.AbortWithError(c, apperrors.ErrDatabase("query second factors").WithError(err))
+			return
+		}
+		needFactor := len(methods) > 0
+		var waUser *services.WebAuthnUser
+		if needFactor {
+			waUser, _, err = services.LoadWebAuthnUser(db, user)
+			if err != nil {
+				apperrors.AbortWithError(c, apperrors.ErrDatabase("query passkeys").WithError(err))
+				return
+			}
+		}
+		in := reauthInput{
+			CurrentPassword: input.CurrentPassword,
+			secondFactorProofInput: secondFactorProofInput{
+				Code:      input.Code,
+				Assertion: input.Assertion,
+			},
+		}
+		if !requireReauthentication(c, db, &cfg, &user, waUser, in, needFactor, services.FreshLoginEnrolment) {
 			return
 		}
 	}

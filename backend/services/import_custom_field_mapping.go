@@ -91,7 +91,7 @@ func DiscoverCustomFieldCandidates(db *gorm.DB, userID uint, contact *models.Con
 	projectionByName := map[string]models.FieldDefinition{}
 	if db != nil && userID != 0 {
 		var defs []models.FieldDefinition
-		if err := db.Where("user_id = ? AND projection LIKE ?", userID, "vcard:%").Find(&defs).Error; err == nil {
+		if err := db.Where("user_id = ? AND projection LIKE ? AND "+contactTargetSQL+" AND retired_at IS NULL", userID, "vcard:%").Find(&defs).Error; err == nil {
 			for _, d := range defs {
 				if name := strings.TrimPrefix(d.Projection, "vcard:"); name != "" {
 					projectionByName[strings.ToLower(name)] = d

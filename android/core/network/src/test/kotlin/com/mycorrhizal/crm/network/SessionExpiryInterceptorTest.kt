@@ -215,4 +215,26 @@ class SessionExpiryInterceptorTest {
 
         assertEquals(listOf<String?>("restamped"), seen)
     }
+
+    @Test
+    fun `a 401 from the same host on another port does not signal session expiry`() {
+        val (notifier, signals) = notifier()
+        server.enqueue(MockResponse().setResponseCode(401))
+        val otherPort = server.url("/").newBuilder().port(server.port + 1).build()
+
+        get(client(notifier, baseUrl = otherPort.toString()))
+
+        assertEquals(0, signals.get())
+    }
+
+    @Test
+    fun `a 401 from the same host on another scheme does not signal session expiry`() {
+        val (notifier, signals) = notifier()
+        server.enqueue(MockResponse().setResponseCode(401))
+        val otherScheme = server.url("/").newBuilder().scheme("https").port(server.port).build()
+
+        get(client(notifier, baseUrl = otherScheme.toString()))
+
+        assertEquals(0, signals.get())
+    }
 }

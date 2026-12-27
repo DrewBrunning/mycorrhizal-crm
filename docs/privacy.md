@@ -104,10 +104,12 @@ contact, deleting them means editing that note — search will find every mentio
 - **The CSV export is the exception, deliberately**: `Data → Download CSV` is your own
   full backup, so it contains everything — including your `private` and `secret` items, and
   relationships still marked as unconfirmed suggestions. Each row carries its own `Sensitivity` and
-  `Status` column so you can tell them apart. A backup that silently dropped your most sensitive
-  data would not be a backup. Treat that file accordingly: if you are handing a copy of your data
-  to someone else, export vCard or JSContact instead, which withhold sensitive fields unless you
-  explicitly opt in.
+  `Status` column so you can tell them apart, and the contacts section carries every canonical
+  contact field, including structured name parts, organisation/title details, anniversary,
+  archived/favorite flags, and every email, phone, URL and instant-messaging handle as compact JSON
+  columns. A backup that silently dropped your most sensitive data would not be a backup. Treat
+  that file accordingly: if you are handing a copy of your data to someone else, export vCard or
+  JSContact instead, which withhold sensitive fields unless you explicitly opt in.
 
 ## For operators
 

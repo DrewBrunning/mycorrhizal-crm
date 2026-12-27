@@ -94,6 +94,84 @@ describe('handleResponse', () => {
     await expect(handleResponse(response, 'fallback')).rejects.toThrow('Email already registered');
   });
 
+  test('prefers translated field_reasons over the English details (issue #4101)', async () => {
+    const response = jsonResponse(
+      {
+        error: {
+          code: 'VALIDATION_ERROR',
+          message: 'Request validation failed',
+          details: { Name: 'server English detail' },
+          reason_code: 'validation_request_failed',
+          field_reasons: {
+            Name: { reason_code: 'validation_required', reason_params: { field: 'Name' } },
+          },
+        },
+      },
+      400,
+    );
+    await expect(handleResponse(response, 'fallback')).rejects.toThrow('Name is required');
+  });
+
+  test('falls back to details when a field reason cannot be translated (#4101)', async () => {
+    const response = jsonResponse(
+      {
+        error: {
+          code: 'VALIDATION_ERROR',
+          message: 'Request validation failed',
+          details: { Name: 'Name is required' },
+          field_reasons: {
+            Name: { reason_code: 'not_a_real_code', reason_params: { field: 'Name' } },
+          },
+        },
+      },
+      400,
+    );
+    await expect(handleResponse(response, 'fallback')).rejects.toThrow('Name is required');
+  });
+
+  test('uses a param-free field reason when present', async () => {
+    const response = jsonResponse(
+      {
+        error: {
+          code: 'VALIDATION_ERROR',
+          message: 'Request validation failed',
+          details: { Bundle: 'Unsupported account bundle version' },
+          field_reasons: { Bundle: { reason_code: 'bundle_version_unsupported' } },
+        },
+      },
+      400,
+    );
+    await expect(handleResponse(response, 'fallback')).rejects.toThrow(
+      'This account bundle was made by an unsupported version',
+    );
+  });
+
+  test('falls back to details for malformed field_reasons', async () => {
+    const shapes: unknown[] = [
+      undefined,
+      'oops',
+      {},
+      { Name: null },
+      { Name: 'oops' },
+      { Name: { reason_code: 7 } },
+      { Name: { reason_code: 'validation_required', reason_params: 'oops' } },
+    ];
+    for (const field_reasons of shapes) {
+      const response = jsonResponse(
+        {
+          error: {
+            code: 'VALIDATION_ERROR',
+            message: 'Request validation failed',
+            details: { Name: 'Name is required' },
+            field_reasons,
+          },
+        },
+        400,
+      );
+      await expect(handleResponse(response, 'fallback')).rejects.toThrow('Name is required');
+    }
+  });
+
   test('falls back to the error message when there are no details', async () => {
     const response = jsonResponse(
       { error: { code: 'NOT_FOUND', message: 'Contact not found' } },

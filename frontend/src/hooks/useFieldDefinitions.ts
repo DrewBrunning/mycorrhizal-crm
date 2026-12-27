@@ -15,6 +15,7 @@ import {
   updateFieldDefinition,
 } from '../api/fieldDefinitions';
 import { type ErrorNotifier, handleError, handleFetchError } from '../utils/errorHandler';
+import { useSerializedFieldValueSave } from './useSerializedFieldValueSave';
 
 export interface UseFieldDefinitionsOptions {
   // Only the Settings manager sets this (ADR 0046 decision 6): it also needs
@@ -187,6 +188,23 @@ export function useContactFieldValues(
   const notifierRef = useRef(notifier);
   notifierRef.current = notifier;
 
+  // Shared with EntityDetailPage: full-replace saves are serialised and each
+  // payload is built when its request starts from the last server-confirmed
+  // values, not from a render-time map (issue #4116).
+  const replaceValues = useCallback(async (id: string | number, fieldValues: FieldValueInput[]) => {
+    try {
+      return await replaceContactFieldValues(id, fieldValues);
+    } catch (err) {
+      handleError(err, { operation: 'saving custom field values' }, notifierRef.current);
+      throw err;
+    }
+  }, []);
+  const { saveValue: save, syncValues } = useSerializedFieldValueSave(
+    contactId,
+    replaceValues,
+    setValues,
+  );
+
   // Accepts an optional override id so the very first load (before the
   // caller's record is resolved via state) can pass the freshly-fetched id
   // directly -- the same pattern refreshRelationshipEdges uses for its
@@ -198,7 +216,9 @@ export function useContactFieldValues(
       setLoading(true);
       setError(null);
       try {
-        setValues(await getContactFieldValues(id));
+        const loaded = await getContactFieldValues(id);
+        syncValues(loaded, id);
+        setValues(loaded);
       } catch (err) {
         const msg = handleFetchError(err, 'fetching custom field values');
         setError(msg);
@@ -207,7 +227,7 @@ export function useContactFieldValues(
         setLoading(false);
       }
     },
-    [contactId],
+    [contactId, syncValues],
   );
 
   const valuesByDefinition = useMemo(() => {
@@ -215,19 +235,6 @@ export function useContactFieldValues(
     for (const v of values) map.set(v.field_definition_id, v.value);
     return map;
   }, [values]);
-
-  const save = useCallback(
-    async (fieldValues: FieldValueInput[]) => {
-      if (contactId === undefined) return;
-      try {
-        setValues(await replaceContactFieldValues(contactId, fieldValues));
-      } catch (err) {
-        handleError(err, { operation: 'saving custom field values' }, notifierRef.current);
-        throw err;
-      }
-    },
-    [contactId],
-  );
 
   return {
     values,
