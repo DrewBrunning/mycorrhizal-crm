@@ -19,9 +19,8 @@ import {
   TextField,
   Typography,
 } from '@mui/material';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { getTwoFactorStatus } from '../api/users';
 import {
   type Passkey,
   type PasskeyEnrollmentProof,
@@ -31,9 +30,10 @@ import {
   type SecondFactorProof,
 } from '../api/webauthn';
 import { useSnackbar } from '../context/SnackbarContext';
+import { useSecondFactorStatus } from '../hooks/useSecondFactorStatus';
 import { useWebAuthn } from '../hooks/useWebAuthn';
 import { formatLocalDate } from '../timeFormat';
-import { getErrorMessage } from '../utils/errorHandler';
+import { getErrorMessage, isMissingFieldError } from '../utils/errorHandler';
 import { isCeremonyCancelled, isWebAuthnSupported } from '../webauthnCeremony';
 import AppDialog from './AppDialog';
 import LoadError from './LoadError';
@@ -53,6 +53,7 @@ export default function PasskeySettings() {
   const { t } = useTranslation();
   const { showSuccess } = useSnackbar();
   const { passkeys, loading, error: loadError, register, remove, refresh } = useWebAuthn();
+  const { state: secondFactorState, totpEnabled, hasPasskey } = useSecondFactorStatus();
   const supported = isWebAuthnSupported();
 
   const [name, setName] = useState('');
@@ -61,8 +62,10 @@ export default function PasskeySettings() {
   const [copied, setCopied] = useState(false);
 
   // Enrollment proof (issue #1337): required once the account already holds a
-  // second factor — a passkey, or a confirmed authenticator app.
-  const [totpEnabled, setTotpEnabled] = useState(false);
+  // second factor — a passkey, or a confirmed authenticator app. If the status
+  // read fails, or the server reports a missing code, keep the field available
+  // and let the server decide (issues #4121).
+  const [serverNeedsCode, setServerNeedsCode] = useState(false);
   const [proofOpen, setProofOpen] = useState(false);
   const [proofBusy, setProofBusy] = useState(false);
   const [proofError, setProofError] = useState('');
@@ -78,15 +81,6 @@ export default function PasskeySettings() {
   const [renameName, setRenameName] = useState('');
   const [renameBusy, setRenameBusy] = useState(false);
   const [renameError, setRenameError] = useState('');
-
-  useEffect(() => {
-    getTwoFactorStatus()
-      .then((status) => setTotpEnabled(status.enabled))
-      .catch(() => {
-        // Non-critical: without it the backend still enforces the proof and
-        // its rejection is surfaced below.
-      });
-  }, []);
 
   const formatDate = (iso?: string | null) => (iso ? formatLocalDate(iso) : '');
 
@@ -109,8 +103,15 @@ export default function PasskeySettings() {
   };
 
   const needsProof = passkeys.length > 0 || totpEnabled;
+  const statusUnknown = secondFactorState === 'error';
+  const codeVisible =
+    serverNeedsCode ||
+    statusUnknown ||
+    (secondFactorState === 'ready' && (totpEnabled || hasPasskey));
+  const codeOptional = statusUnknown && !serverNeedsCode;
 
   const startAdd = () => {
+    setServerNeedsCode(false);
     setProofError('');
     setProofOpen(true);
   };
@@ -128,6 +129,7 @@ export default function PasskeySettings() {
       await runAdd({ current_password: password, ...(await getProof()) });
       setProofOpen(false);
     } catch (err) {
+      if (isMissingFieldError(err, 'code')) setServerNeedsCode(true);
       setProofError(
         isCeremonyCancelled(err)
           ? t('settings.passkeys.cancelled')
@@ -341,15 +343,16 @@ export default function PasskeySettings() {
         error={proofError}
         canUsePasskey={passkeys.length > 0 && supported}
         requirePassword
-        requireCode={needsProof}
+        requireCode={codeVisible}
+        codeOptional={codeOptional}
         title={t('settings.passkeys.reauth.title')}
         description={
-          needsProof
+          codeVisible
             ? t('settings.passkeys.reauth.descriptionWithFactor')
             : t('settings.passkeys.reauth.description')
         }
         onSubmitCode={(code, password) =>
-          void submitProof(password, async () => (needsProof ? { code } : {}))
+          void submitProof(password, async () => (codeVisible && code.length > 0 ? { code } : {}))
         }
         onUsePasskey={(password) => void submitProof(password, proveWithAnyPasskey)}
         onClose={() => setProofOpen(false)}

@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import '../i18n/config';
 import { SnackbarProvider } from '../context/SnackbarContext';
@@ -29,9 +29,16 @@ type Handler = (init?: RequestInit) => unknown;
 
 // Routes by "METHOD /path-fragment"; each handler may return `{ ok: false, body }`.
 function mockFetch(handlers: Record<string, Handler>) {
+  const entries = Object.entries(handlers);
+  if (!entries.some(([pattern]) => pattern.endsWith('/users/2fa/status'))) {
+    entries.push(['GET /users/2fa/status', () => ({ enabled: false })]);
+  }
+  if (!entries.some(([pattern]) => pattern.includes('/webauthn/credentials'))) {
+    entries.push(['GET /webauthn/credentials', () => ({ credentials: [] })]);
+  }
   const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
     const key = `${init?.method ?? 'GET'} ${url}`;
-    for (const [pattern, respond] of Object.entries(handlers)) {
+    for (const [pattern, respond] of entries) {
       const [method, fragment] = pattern.split(' ');
       if (key.startsWith(method) && url.includes(fragment)) {
         const result = respond(init);
@@ -524,6 +531,123 @@ test('a network failure during enrollment shows the localized network message', 
     await screen.findByText("Couldn't reach the server. Check your connection and try again."),
   ).toBeInTheDocument();
   expect(screen.queryByText(/Failed to fetch/)).not.toBeInTheDocument();
+});
+
+test('reloads the second-factor status on mycorrhizal:second-factor-changed and requires a code', async () => {
+  stubWebAuthn();
+  let enabled = false;
+  const fetchMock = mockFetch({
+    'GET /webauthn/credentials': () => ({ credentials: [] }),
+    'GET /users/2fa/status': () => ({ enabled }),
+    'POST /webauthn/register/begin': () => creationOptionsWire,
+    'POST /webauthn/register/finish': () => ({
+      id: 'p1',
+      name: 'Laptop',
+      created_at: 'x',
+      recovery_codes: [],
+    }),
+  });
+  const statusCalls = () =>
+    fetchMock.mock.calls.filter(([url]) => String(url).includes('/users/2fa/status')).length;
+  renderCard();
+  await screen.findByText('No passkeys yet.');
+  await waitFor(() => expect(statusCalls()).toBe(1));
+
+  enabled = true;
+  act(() => {
+    window.dispatchEvent(new Event('mycorrhizal:second-factor-changed'));
+  });
+  await waitFor(() => expect(statusCalls()).toBe(2));
+
+  fireEvent.click(screen.getByRole('button', { name: 'Add a passkey' }));
+  const dialog = await screen.findByRole('dialog');
+  fireEvent.change(within(dialog).getByLabelText('Current password *'), {
+    target: { value: 'hunter22' },
+  });
+  const code = within(dialog).getByLabelText('Verification code *');
+  fireEvent.change(code, { target: { value: '123456' } });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Verify and continue' }));
+
+  expect(await screen.findByText('Passkey added.')).toBeInTheDocument();
+  const begin = fetchMock.mock.calls.find(([url]) => String(url).includes('register/begin'));
+  expect(JSON.parse(String(begin?.[1]?.body))).toEqual({
+    current_password: 'hunter22',
+    code: '123456',
+  });
+});
+
+test('a failed status read keeps the passkey list and offers an optional code when adding', async () => {
+  stubWebAuthn();
+  mockFetch({
+    'GET /webauthn/credentials': () => ({ credentials: [laptop] }),
+    'GET /users/2fa/status': () => ({
+      ok: false,
+      body: { error: { code: 'INTERNAL_ERROR', message: 'status down' } },
+    }),
+  });
+  renderCard();
+
+  expect(await screen.findByText('Laptop')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Add a passkey' }));
+  const dialog = await screen.findByRole('dialog');
+  const code = await within(dialog).findByLabelText('Verification code (optional)');
+  expect(code).not.toBeRequired();
+  expect(within(dialog).getByLabelText('Current password *')).toBeInTheDocument();
+});
+
+test('a missing-code response reveals a required, focused code field and keeps the typed code', async () => {
+  stubWebAuthn();
+  let attempts = 0;
+  const fetchMock = mockFetch({
+    'GET /webauthn/credentials': () => ({ credentials: [] }),
+    'GET /users/2fa/status': () => ({
+      ok: false,
+      body: { error: { code: 'INTERNAL_ERROR', message: 'status down' } },
+    }),
+    'POST /webauthn/register/begin': () => {
+      attempts += 1;
+      if (attempts === 1) {
+        return {
+          ok: false,
+          body: {
+            error: {
+              code: 'MISSING_FIELD',
+              message: "Required field 'code' is missing",
+              details: { field: 'code' },
+            },
+          },
+        };
+      }
+      return creationOptionsWire;
+    },
+    'POST /webauthn/register/finish': () => ({
+      id: 'p1',
+      name: 'Laptop',
+      created_at: 'x',
+      recovery_codes: [],
+    }),
+  });
+  renderCard();
+  await screen.findByText('No passkeys yet.');
+
+  fireEvent.click(screen.getByRole('button', { name: 'Add a passkey' }));
+  const dialog = await screen.findByRole('dialog');
+  fireEvent.change(within(dialog).getByLabelText('Current password *'), {
+    target: { value: 'hunter22' },
+  });
+  const optional = await within(dialog).findByLabelText('Verification code (optional)');
+  fireEvent.change(optional, { target: { value: '654321' } });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Verify and continue' }));
+
+  const required = await within(dialog).findByLabelText('Verification code *');
+  expect(required).toBeRequired();
+  expect(required).toHaveValue('654321');
+  await waitFor(() => expect(required).toHaveFocus());
+
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Verify and continue' }));
+  expect(await screen.findByText('Passkey added.')).toBeInTheDocument();
+  const begins = fetchMock.mock.calls.filter(([url]) => String(url).includes('register/begin'));
+  expect(JSON.parse(String(begins[1]?.[1]?.body))).toMatchObject({ code: '654321' });
 });
 
 test('while the device prompt is open, Add is disabled and says it is waiting', async () => {

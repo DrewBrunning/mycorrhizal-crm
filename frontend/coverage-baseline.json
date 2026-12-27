@@ -2462,6 +2462,12 @@
       "branches": 96.29,
       "branchesTotal": 27
     },
+    "src/hooks/useSecondFactorStatus.ts": {
+      "lines": 100,
+      "linesTotal": 26,
+      "branches": 100,
+      "branchesTotal": 4
+    },
     "src/hooks/useSessionDraft.ts": {
       "lines": 100,
       "linesTotal": 14,

@@ -26,9 +26,9 @@ import {
   deleteOwnAccount,
   startOIDCReauth,
 } from '../api/auth';
-import { getTwoFactorStatus } from '../api/users';
 import { logoutAndRedirect } from '../auth';
 import { useOIDCConfig } from '../hooks/useOIDCConfig';
+import { useSecondFactorStatus } from '../hooks/useSecondFactorStatus';
 import { getErrorMessageOr } from '../utils/errorHandler';
 import AppDialog from './AppDialog';
 
@@ -48,7 +48,7 @@ import AppDialog from './AppDialog';
 export default function DeleteAccountSettings() {
   const { t } = useTranslation();
 
-  const [totpEnabled, setTotpEnabled] = useState(false);
+  const { state: secondFactorState, totpEnabled } = useSecondFactorStatus();
   const { provider_name: providerName } = useOIDCConfig();
   const [searchParams, setSearchParams] = useSearchParams();
   const [returned] = useState(() => searchParams.get('oidc_reauth'));
@@ -57,6 +57,7 @@ export default function DeleteAccountSettings() {
   const [open, setOpen] = useState(returned !== null);
   const [password, setPassword] = useState('');
   const [totpCode, setTotpCode] = useState('');
+  const [totpRequired, setTotpRequired] = useState(false);
   const [totpCodeUsed, setTotpCodeUsed] = useState(false);
   const [candidates, setCandidates] = useState<AccountDeletionCandidate[] | null>(null);
   const [promoteUserId, setPromoteUserId] = useState<number | ''>('');
@@ -80,15 +81,6 @@ export default function DeleteAccountSettings() {
     focusNextRef.current.current?.focus();
     focusNextRef.current = null;
   }, [busy]);
-
-  useEffect(() => {
-    getTwoFactorStatus()
-      .then((status) => setTotpEnabled(status.enabled))
-      .catch(() => {
-        // Non-critical here: worst case the TOTP field is hidden and the
-        // backend's own 400 (missing totp_code) surfaces the same info.
-      });
-  }, []);
 
   useEffect(() => {
     getCurrentUser()
@@ -122,20 +114,27 @@ export default function DeleteAccountSettings() {
     setOpen(false);
     setPassword('');
     setTotpCode('');
+    setTotpRequired(false);
     setTotpCodeUsed(false);
     setCandidates(null);
     setPromoteUserId('');
     setError('');
   };
 
+  const statusKnown = secondFactorState === 'ready';
+  const showTotpCode =
+    totpRequired || secondFactorState === 'error' || (statusKnown && totpEnabled);
+  const requireTotpCode = totpRequired || (statusKnown && totpEnabled);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true);
     setError('');
+    const totpCodeSent = showTotpCode && totpCode.trim().length > 0;
     try {
       await deleteOwnAccount(
         passwordless ? undefined : password,
-        totpEnabled ? totpCode.trim() : undefined,
+        totpCodeSent ? totpCode.trim() : undefined,
         promoteUserId === '' ? undefined : promoteUserId,
       );
       await logoutAndRedirect();
@@ -147,12 +146,12 @@ export default function DeleteAccountSettings() {
         setPromoteUserId((id) => (err.candidates.some((c) => c.id === id) ? id : ''));
         // Issue #3989: the 409 consumed this one-time code. Clear it so the
         // next submit cannot reuse it, and say why in the field's help text.
-        if (totpEnabled) {
+        if (totpCodeSent) {
           setTotpCode('');
           setTotpCodeUsed(true);
         }
         // With two-factor on, the cleared code field reads out why.
-        focusNextRef.current = totpEnabled ? totpInputRef : promoteRef;
+        focusNextRef.current = totpCodeSent ? totpInputRef : promoteRef;
         setError('');
       } else if (err instanceof AccountDeletionRequiresReauthError) {
         setConfirmed(false);
@@ -161,12 +160,12 @@ export default function DeleteAccountSettings() {
       } else {
         setError(getErrorMessageOr(err, t('settings.deleteAccount.error')));
         const field = err instanceof AccountDeletionRejectedError ? err.field : undefined;
-        focusNextRef.current =
-          field === 'current_password'
-            ? passwordRef
-            : field === 'totp_code'
-              ? totpInputRef
-              : submitRef;
+        if (field === 'totp_code') {
+          setTotpRequired(true);
+          focusNextRef.current = totpInputRef;
+        } else {
+          focusNextRef.current = field === 'current_password' ? passwordRef : submitRef;
+        }
       }
     } finally {
       setBusy(false);
@@ -176,7 +175,7 @@ export default function DeleteAccountSettings() {
   const needsPromotion = candidates !== null;
   const canSubmit =
     (passwordless ? confirmed : password.length > 0) &&
-    (!totpEnabled || totpCode.trim().length > 0) &&
+    (!requireTotpCode || totpCode.trim().length > 0) &&
     (!needsPromotion || promoteUserId !== '');
 
   return (
@@ -249,15 +248,19 @@ export default function DeleteAccountSettings() {
                   </Button>
                 </>
               )}
-              {totpEnabled && (
+              {showTotpCode && (
                 <TextField
-                  label={t('settings.deleteAccount.totpCodeLabel')}
+                  label={
+                    requireTotpCode
+                      ? t('settings.deleteAccount.totpCodeLabel')
+                      : t('settings.deleteAccount.totpCodeOptionalLabel')
+                  }
                   type="text"
                   inputMode="numeric"
                   value={totpCode}
                   inputRef={totpInputRef}
                   onChange={(e) => setTotpCode(e.target.value)}
-                  required
+                  required={requireTotpCode}
                   fullWidth
                   size="small"
                   helperText={

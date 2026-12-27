@@ -1,12 +1,16 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { HttpResponse } from 'msw';
+import { HttpResponse, http } from 'msw';
 import { MemoryRouter } from 'react-router';
-import { afterEach, expect, test } from 'vitest';
+import { afterEach, beforeEach, expect, test } from 'vitest';
 import './i18n/config';
+import { API_BASE_URL } from './api/client';
 import DeviceAuthPage, { formatUserCode } from './DeviceAuthPage';
-import { mockApi, setupMswServer } from './test/mswServer';
+import { mockApi, server, setupMswServer } from './test/mswServer';
 
 setupMswServer();
+beforeEach(() => {
+  mockApi('get', '/webauthn/credentials', { credentials: [] });
+});
 afterEach(cleanup);
 
 // Issue #3440: the web approval screen for RFC 8628 device authorization.
@@ -53,6 +57,33 @@ test('shows which device is asking before the user decides, and approves with th
     decision: 'approve',
     current_password: 'pw',
   });
+});
+
+test('a rejected approval shows the error without adding a code field', async () => {
+  mockApi('get', '/users/2fa/status', { enabled: false });
+  mockApi('post', '/device-auth/verify', pending);
+  mockApi(
+    'post',
+    '/device-auth/approve',
+    HttpResponse.json(
+      {
+        error: {
+          code: 'INVALID_INPUT',
+          message: 'Wrong password',
+          details: { field: 'current_password', reason: 'Wrong password' },
+        },
+      },
+      { status: 400 },
+    ),
+  );
+  renderPage();
+
+  await lookUp();
+  fireEvent.change(screen.getByLabelText(/^Current password/), { target: { value: 'pw' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
+
+  expect(await screen.findByText('Wrong password')).toBeInTheDocument();
+  expect(screen.queryByLabelText(/Authenticator code/)).toBeNull();
 });
 
 test('asks for an authenticator code when two-factor authentication is on', async () => {
@@ -172,4 +203,59 @@ test('formatUserCode normalises a typed code to the device format', () => {
   expect(formatUserCode('wdjb mjht')).toBe('WDJB-MJHT');
   expect(formatUserCode('WDJB-MJHT')).toBe('WDJB-MJHT');
   expect(formatUserCode('wdj')).toBe('WDJ');
+});
+
+// Issue #4121: a failed status read must not hide the code field forever, and
+// a missing-code rejection must leave the user something actionable.
+test('after a failed status read, a missing-code rejection shows, requires and focuses the code field', async () => {
+  mockApi(
+    'get',
+    '/users/2fa/status',
+    HttpResponse.json(
+      { error: { code: 'INTERNAL_ERROR', message: 'status down' } },
+      { status: 500 },
+    ),
+  );
+  mockApi('post', '/device-auth/verify', pending);
+  const bodies: Array<Record<string, unknown>> = [];
+  server.use(
+    http.post(`${API_BASE_URL}/device-auth/approve`, async ({ request }) => {
+      const body = (await request.json()) as Record<string, unknown>;
+      bodies.push(body);
+      if (bodies.length === 1) {
+        return HttpResponse.json(
+          {
+            error: {
+              code: 'MISSING_FIELD',
+              message: "Required field 'code' is missing",
+              details: { field: 'code' },
+              reason_code: 'validation_missing_field',
+              reason_params: { field: 'code' },
+            },
+          },
+          { status: 400 },
+        );
+      }
+      return HttpResponse.json({ status: 'approved', name: 'Pixel 8a' });
+    }),
+  );
+  renderPage();
+
+  await lookUp();
+  const optional = await screen.findByLabelText('Authenticator code (optional)');
+  expect(optional).not.toBeRequired();
+  fireEvent.change(screen.getByLabelText(/^Current password/), { target: { value: 'pw' } });
+  fireEvent.change(optional, { target: { value: '123456' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
+
+  expect(await screen.findByText("Required field 'code' is missing")).toBeInTheDocument();
+  const required = await screen.findByLabelText('Authenticator code *');
+  expect(required).toBeRequired();
+  expect(required).toHaveValue('123456');
+  await waitFor(() => expect(required).toHaveFocus());
+  expect(bodies[0]).toMatchObject({ code: '123456' });
+
+  fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
+  expect(await screen.findByText(/Pixel 8a is signed in/)).toBeInTheDocument();
+  expect(bodies[1]).toMatchObject({ code: '123456' });
 });
