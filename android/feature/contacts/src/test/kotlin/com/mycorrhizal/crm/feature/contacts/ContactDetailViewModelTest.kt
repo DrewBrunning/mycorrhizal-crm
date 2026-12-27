@@ -3350,6 +3350,310 @@ class ContactDetailViewModelTest {
             assertEquals("Latte", vm.uiState.value.fieldValuesByDefinitionId["d1"])
         }
 
+    // --- Issue #4207: no full-replace PUT before the existing values are known ---
+
+    private fun value(id: String, value: String) = FieldValue(fieldDefinitionId = id, value = value)
+
+    private fun stubDana() {
+        coEvery { contactRepository.getContact(5) } returns Result.success(
+            ContactRecordResponse(id = 5, card = Card(name = Name(full = "Dana White")))
+        )
+        coEvery { fieldDefinitionRepository.replaceContactValues(5, any()) } returns
+            Result.success(emptyList())
+    }
+
+    @Test
+    fun `saveFieldValue is refused when the existing values failed to load`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            stubDana()
+            val vm = viewModel(5)
+            coEvery { fieldDefinitionRepository.contactValues(5) } returns
+                Result.failure(ApiError.Server(500, "boom"))
+            advanceUntilIdle()
+
+            vm.saveFieldValue("d1", "Latte")
+            advanceUntilIdle()
+
+            coVerify(exactly = 0) { fieldDefinitionRepository.replaceContactValues(any(), any()) }
+            assertNull(vm.uiState.value.savingFieldDefinitionId)
+        }
+
+    @Test
+    fun `saveFieldValue sends no request while the values are still loading`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            stubDana()
+            val vm = viewModel(5)
+            val pending = CompletableDeferred<Result<List<FieldValue>>>()
+            coEvery { fieldDefinitionRepository.contactValues(5) } coAnswers { pending.await() }
+            advanceUntilIdle()
+
+            vm.saveFieldValue("d1", "Latte")
+            advanceUntilIdle()
+
+            coVerify(exactly = 0) { fieldDefinitionRepository.replaceContactValues(any(), any()) }
+        }
+
+    @Test
+    fun `a values answer requested before a save does not roll the save back`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            stubDana()
+            val vm = viewModel(5)
+            val late = CompletableDeferred<Result<List<FieldValue>>>()
+            var calls = 0
+            coEvery { fieldDefinitionRepository.contactValues(5) } coAnswers {
+                if (calls++ == 0) Result.success(listOf(value("d1", "Latte"))) else late.await()
+            }
+            coEvery { fieldDefinitionRepository.replaceContactValues(5, any()) } returns
+                Result.success(listOf(value("d1", "Mocha")))
+            advanceUntilIdle()
+            vm.load() // second values request, parked
+            advanceUntilIdle()
+            vm.saveFieldValue("d1", "Mocha")
+            advanceUntilIdle()
+
+            late.complete(Result.success(listOf(value("d1", "Latte"))))
+            advanceUntilIdle()
+
+            assertEquals("Mocha", vm.uiState.value.fieldValuesByDefinitionId["d1"])
+        }
+
+    @Test
+    fun `retrying a failed values load repeats only that request and allows saving`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            stubDana()
+            val vm = viewModel(5)
+            coEvery { fieldDefinitionRepository.contactValues(5) } returnsMany listOf(
+                Result.failure(ApiError.Server(500, "boom")),
+                Result.success(listOf(value("d1", "Latte")))
+            )
+            advanceUntilIdle()
+            assertFalse(vm.uiState.value.fieldValuesLoaded)
+            assertEquals("boom", vm.uiState.value.fieldValuesError?.message)
+
+            vm.loadFieldValues()
+            advanceUntilIdle()
+
+            assertTrue(vm.uiState.value.fieldValuesLoaded)
+            assertNull(vm.uiState.value.fieldValuesError)
+            assertEquals("Latte", vm.uiState.value.fieldValuesByDefinitionId["d1"])
+            coVerify(exactly = 1) { contactRepository.getContact(5) }
+            coVerify(exactly = 1) { fieldDefinitionRepository.list() }
+        }
+
+    @Test
+    fun `a failed values reload keeps the loaded set usable`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            stubDana()
+            val vm = viewModel(5)
+            coEvery { fieldDefinitionRepository.contactValues(5) } returnsMany listOf(
+                Result.success(listOf(value("d1", "Latte"))),
+                Result.failure(ApiError.Server(500, "boom"))
+            )
+            advanceUntilIdle()
+            vm.load()
+            advanceUntilIdle()
+
+            assertTrue(vm.uiState.value.fieldValuesLoaded)
+            assertNull(vm.uiState.value.fieldValuesError)
+            assertEquals("Latte", vm.uiState.value.fieldValuesByDefinitionId["d1"])
+        }
+
+    // --- Issue #4208: field visibility load and save ordering ---
+
+    private fun visibilityWith(state: String) =
+        ContactFieldVisibility(overrides = mapOf("emails" to state))
+
+    @Test
+    fun `saving field visibility is refused when loading the overrides failed`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            stubDana()
+            coEvery { contactFieldVisibilityRepository.put(5, any()) } returns
+                Result.success(ContactFieldVisibility())
+            val vm = viewModel(5)
+            coEvery { contactFieldVisibilityRepository.get(5) } returns
+                Result.failure(ApiError.Server(500, "boom"))
+            advanceUntilIdle()
+
+            vm.saveFieldVisibility(ContactFieldVisibilityInput())
+            advanceUntilIdle()
+
+            coVerify(exactly = 0) { contactFieldVisibilityRepository.put(any(), any()) }
+        }
+
+    @Test
+    fun `resetting field visibility is refused when loading the overrides failed`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            stubDana()
+            coEvery { contactFieldVisibilityRepository.reset(5) } returns
+                Result.success(ContactFieldVisibility())
+            val vm = viewModel(5)
+            coEvery { contactFieldVisibilityRepository.get(5) } returns
+                Result.failure(ApiError.Server(500, "boom"))
+            advanceUntilIdle()
+
+            vm.resetFieldVisibility()
+            advanceUntilIdle()
+
+            coVerify(exactly = 0) { contactFieldVisibilityRepository.reset(any()) }
+        }
+
+    @Test
+    fun `a late field visibility load does not overwrite a save`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            stubDana()
+            val vm = viewModel(5)
+            val late = CompletableDeferred<Result<ContactFieldVisibility>>()
+            var calls = 0
+            coEvery { contactFieldVisibilityRepository.get(5) } coAnswers {
+                if (calls++ == 0) Result.success(visibilityWith("hide")) else late.await()
+            }
+            coEvery { contactFieldVisibilityRepository.put(5, any()) } returns
+                Result.success(visibilityWith("show"))
+            advanceUntilIdle()
+            vm.load() // second GET, parked
+            advanceUntilIdle()
+            vm.saveFieldVisibility(
+                ContactFieldVisibilityInput(overrides = mapOf("emails" to "show"))
+            )
+            advanceUntilIdle()
+
+            late.complete(Result.success(visibilityWith("hide")))
+            advanceUntilIdle()
+
+            assertEquals("show", vm.uiState.value.fieldVisibility?.overrides?.get("emails"))
+        }
+
+    @Test
+    fun `a field visibility load that throws is reported and can be retried`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            stubDana()
+            val vm = viewModel(5)
+            var calls = 0
+            coEvery { contactFieldVisibilityRepository.get(5) } coAnswers {
+                if (calls++ == 0) error("socket closed") else Result.success(visibilityWith("show"))
+            }
+            advanceUntilIdle()
+            assertNull(vm.uiState.value.fieldVisibility)
+            assertTrue(vm.uiState.value.fieldVisibilityLoadError != null)
+
+            vm.loadFieldVisibility()
+            advanceUntilIdle()
+
+            assertNull(vm.uiState.value.fieldVisibilityLoadError)
+            assertEquals("show", vm.uiState.value.fieldVisibility?.overrides?.get("emails"))
+        }
+
+    // --- Issue #4186: a stale contact load must not roll back newer state ---
+
+    private fun revised(revision: Int?, name: String = "Dana White") = ContactRecordResponse(
+        id = 5,
+        uid = "u5",
+        revision = revision,
+        card = Card(name = Name(full = name)),
+        isFavorite = true
+    )
+
+    @Test
+    fun `a stale load response landing after a favorite toggle does not restore an old revision`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val slow = CompletableDeferred<Result<ContactRecordResponse>>()
+            var calls = 0
+            coEvery { contactRepository.getContact(5) } coAnswers {
+                when (calls++) {
+                    0 -> Result.success(revised(3))
+                    1 -> slow.await()
+                    else -> Result.success(revised(4).copy(isFavorite = false))
+                }
+            }
+            coEvery { contactRepository.unfavoriteContact(5) } returns Result.success(Unit)
+            val vm = viewModel(5)
+            advanceUntilIdle()
+            vm.load()
+            advanceUntilIdle()
+            vm.toggleFavorite()
+            advanceUntilIdle()
+
+            slow.complete(Result.success(revised(3)))
+            advanceUntilIdle()
+
+            assertEquals(4, vm.uiState.value.contact?.revision)
+            assertFalse(vm.uiState.value.contact?.isFavorite!!)
+            assertFalse(vm.uiState.value.isLoading)
+        }
+
+    @Test
+    fun `a stale load after toggleMe keeps the newer revision`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val slow = CompletableDeferred<Result<ContactRecordResponse>>()
+            var calls = 0
+            coEvery { contactRepository.getContact(5) } coAnswers {
+                when (calls++) {
+                    0 -> Result.success(revised(3))
+                    1 -> slow.await()
+                    else -> Result.success(revised(4))
+                }
+            }
+            coEvery { authRepository.updateSelfContact("u5") } returns Result.success(Unit)
+            val vm = viewModel(5)
+            advanceUntilIdle()
+            vm.load()
+            advanceUntilIdle()
+            vm.toggleMe()
+            advanceUntilIdle()
+
+            slow.complete(Result.success(revised(3, name = "Old Name")))
+            advanceUntilIdle()
+
+            assertEquals(4, vm.uiState.value.contact?.revision)
+            assertEquals("Dana White", vm.uiState.value.contact?.card?.name?.full)
+        }
+
+    @Test
+    fun `a stale load landing between the closeness write and the revision re-read keeps the new closeness`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val slow = CompletableDeferred<Result<ContactRecordResponse>>()
+            val refresh = CompletableDeferred<Result<ContactRecordResponse>>()
+            var calls = 0
+            coEvery { contactRepository.getContact(5) } coAnswers {
+                when (calls++) {
+                    0 -> Result.success(revised(3))
+                    1 -> slow.await()
+                    else -> refresh.await()
+                }
+            }
+            coEvery { contactRepository.setTargetCloseness(5, "close") } returns
+                Result.success(ContactTargetClosenessResponse(targetCloseness = "close"))
+            val vm = viewModel(5)
+            advanceUntilIdle()
+            vm.load()
+            advanceUntilIdle()
+            vm.setTargetCloseness("close")
+            advanceUntilIdle()
+
+            slow.complete(Result.success(revised(3)))
+            advanceUntilIdle()
+
+            assertEquals("close", vm.uiState.value.contact?.crm?.targetCloseness)
+            refresh.complete(Result.success(revised(4)))
+            advanceUntilIdle()
+            assertEquals(4, vm.uiState.value.contact?.revision)
+        }
+
+    @Test
+    fun `a load with a null revision is still applied`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            coEvery { contactRepository.getContact(5) } returnsMany listOf(
+                Result.success(revised(3)),
+                Result.success(revised(null, name = "Older Server"))
+            )
+            val vm = viewModel(5)
+            advanceUntilIdle()
+            vm.load()
+            advanceUntilIdle()
+
+            assertEquals("Older Server", vm.uiState.value.contact?.card?.name?.full)
+        }
+
     // --- Issue #383 (ADR-0023): relationship health score ---
 
     @Test

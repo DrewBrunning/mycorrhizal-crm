@@ -9,6 +9,7 @@ import com.mycorrhizal.crm.model.network.ImageCrop
 import com.mycorrhizal.crm.model.network.PhotoSource
 import com.mycorrhizal.crm.network.ApiError
 import com.mycorrhizal.crm.network.foldApiError
+import com.mycorrhizal.crm.network.toApiError
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -42,9 +43,10 @@ class ContactGalleryViewModel @Inject constructor(
         }
     }
 
-    fun load() {
+    /** [keepError] is for the refresh after an upload, so the upload's failure stays visible. */
+    fun load(keepError: Boolean = false) {
         if (contactId == 0 || _uiState.value.isLoading) return
-        _uiState.update { it.copy(isLoading = true, error = null) }
+        _uiState.update { it.copy(isLoading = true, error = it.error.takeIf { _ -> keepError }) }
         viewModelScope.launch {
             // The pointer is advisory for badges and writes; a failure there must not hide photos.
             contactImageRepository.mainImage(contactId).onSuccess(::applyMain)
@@ -53,7 +55,8 @@ class ContactGalleryViewModel @Inject constructor(
                     _uiState.update { it.copy(isLoading = false, photos = photos) }
                 },
                 onError = { error ->
-                    _uiState.update { it.copy(isLoading = false, error = error) }
+                    // An error already there was caused by the user's write; it outranks this one.
+                    _uiState.update { it.copy(isLoading = false, error = it.error ?: error) }
                 }
             )
         }
@@ -70,10 +73,10 @@ class ContactGalleryViewModel @Inject constructor(
                     image.fileName,
                     image.mimeType,
                     image.bytes
-                ).onFailure { failed = it as? ApiError }
+                ).onFailure { failed = it.toApiError() }
             }
             _uiState.update { it.copy(isUploading = false, error = failed) }
-            load()
+            load(keepError = true)
         }
     }
 

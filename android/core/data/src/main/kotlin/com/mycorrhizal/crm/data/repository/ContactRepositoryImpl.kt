@@ -264,7 +264,9 @@ class ContactRepositoryImpl @Inject constructor(
                 if (!error.toApiErrorOrUnknown().canServeSavedData()) {
                     return@fold Result.failure(error)
                 }
-                val cached = dao.getById(id)
+                // Issue #4175: null after a session switch, so another profile's row
+                // is never served.
+                val cached = guard.writeIfCurrent(epoch) { dao.getById(id) }
                 val fromCache = cached?.let { it.toRecord() }
                 if (fromCache != null) {
                     // #2629: tell the screen this is saved data, not a fresh read.

@@ -2,6 +2,7 @@ package services
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"path/filepath"
 	"time"
@@ -334,24 +335,25 @@ func persistStorageThreshold(ctx context.Context, db *gorm.DB, tier string) {
 // #652): job-lock guarded so a multi-instance deploy writes exactly one
 // storage_samples row per day, then prunes rows past the retention window and
 // emits one system_events row for the operational timeline.
-func RecordStorageSampleScheduled(db *gorm.DB, cfg config.Config) {
+func RecordStorageSampleScheduled(db *gorm.DB, cfg config.Config) (err error) {
 	ctx := logger.JobContext(models.JobNameStorageSample)
 
-	acquired, err := acquireJobLock(db, models.JobNameStorageSample, storageSampleMinInterval)
-	if err != nil {
-		logger.Ctx(ctx).Error().Err(err).Msg("storage sampler: failed to check job lock")
-		return
+	acquired, lockErr := acquireJobLock(db, models.JobNameStorageSample, storageSampleMinInterval)
+	if lockErr != nil {
+		logger.Ctx(ctx).Error().Err(lockErr).Msg("storage sampler: failed to check job lock")
+		return lockErr
 	}
 	if !acquired {
-		return
+		return ErrJobSkipped
 	}
 	defer func() {
-		if err := releaseJobLock(db, models.JobNameStorageSample, true); err != nil {
-			logger.Ctx(ctx).Error().Err(err).Msg("storage sampler: failed to release job lock")
+		if relErr := releaseJobLock(db, models.JobNameStorageSample, err == nil); relErr != nil {
+			logger.Ctx(ctx).Error().Err(relErr).Msg("storage sampler: failed to release job lock")
+			err = errors.Join(err, relErr)
 		}
 	}()
 
-	RecordStorageSample(ctx, db, cfg)
+	return RecordStorageSample(ctx, db, cfg)
 }
 
 // RecordStorageSample is the lock-free core of the sampler: measure the current
@@ -359,7 +361,9 @@ func RecordStorageSampleScheduled(db *gorm.DB, cfg config.Config) {
 // retention window. Split out so tests can drive it directly without the job
 // lock. Reuses the same sizing helpers as the point-in-time block (issue #388):
 // metrics.DatabaseBytes / metrics.FilesystemBytes / services.StorageUsage.
-func RecordStorageSample(ctx context.Context, db *gorm.DB, cfg config.Config) {
+// It returns an error only when the sample row could not be inserted; a failed
+// prune is logged, not a failed run.
+func RecordStorageSample(ctx context.Context, db *gorm.DB, cfg config.Config) error {
 	now := Now().UTC()
 
 	used, total := int64(0), int64(0)
@@ -380,7 +384,7 @@ func RecordStorageSample(ctx context.Context, db *gorm.DB, cfg config.Config) {
 	}
 	if err := db.WithContext(ctx).Create(&sample).Error; err != nil {
 		logger.Ctx(ctx).Error().Err(err).Msg("storage sampler: failed to insert storage sample")
-		return
+		return fmt.Errorf("inserting storage sample: %w", err)
 	}
 
 	pruneStorageSamples(ctx, db, cfg)
@@ -396,6 +400,7 @@ func RecordStorageSample(ctx context.Context, db *gorm.DB, cfg config.Config) {
 		Result:    models.SysResult(logger.ResultSuccess),
 		Detail:    detail,
 	})
+	return nil
 }
 
 // storageDirBytes walks the two configured storage directories, reusing the

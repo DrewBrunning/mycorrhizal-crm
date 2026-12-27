@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.mycorrhizal.crm.data.local.AppDatabase
+import com.mycorrhizal.crm.data.local.CacheSessionGuard
 import com.mycorrhizal.crm.data.local.CachedContactTag
 import com.mycorrhizal.crm.data.local.CachedTag
 import com.mycorrhizal.crm.model.network.ContactTag
@@ -42,7 +43,12 @@ class TagRepositoryImplTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
         db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).build()
         apiClient = mockk()
-        repository = TagRepositoryImpl(apiClient, db.cachedTagDao(), db.cachedContactTagDao())
+        repository = TagRepositoryImpl(
+            apiClient,
+            db.cachedTagDao(),
+            db.cachedContactTagDao(),
+            CacheSessionGuard()
+        )
     }
 
     @After

@@ -3,6 +3,7 @@ package com.mycorrhizal.crm.feature.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.mycorrhizal.crm.domain.repository.NotificationSettingsRepository
+import com.mycorrhizal.crm.model.network.NotificationConfig
 import com.mycorrhizal.crm.model.network.NotificationConfigInput
 import com.mycorrhizal.crm.model.network.NotificationHealth
 import com.mycorrhizal.crm.model.network.NotificationReasonParams
@@ -21,6 +22,11 @@ import kotlinx.coroutines.launch
 data class NotificationChannelsUiState(
     val isLoading: Boolean = true,
     val isSaving: Boolean = false,
+    /**
+     * True once a config load has succeeded. Until then the editable fields are blank defaults,
+     * and saving them (a full-config PUT) would clear what the server has stored (#4178).
+     */
+    val configLoaded: Boolean = false,
     val loadError: ApiError? = null,
     val saveError: ApiError? = null,
     /** Last test outcome keyed by channel ("ntfy"/"gotify"); null = not tested since last change. */
@@ -84,6 +90,9 @@ class NotificationChannelsViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(NotificationChannelsUiState())
     val uiState: StateFlow<NotificationChannelsUiState> = _uiState.asStateFlow()
 
+    /** Only the newest delivery-health request may apply its answer (#4180). */
+    private var healthRequest = 0
+
     init {
         load()
         loadHealth()
@@ -91,8 +100,11 @@ class NotificationChannelsViewModel @Inject constructor(
 
     /** Refresh delivery health. A failure (older server: 404) leaves the section hidden. */
     fun loadHealth() {
+        val request = ++healthRequest
         viewModelScope.launch {
-            repository.health().onSuccess { h -> _uiState.update { it.copy(health = h) } }
+            repository.health().onSuccess { h ->
+                if (request == healthRequest) _uiState.update { it.copy(health = h) }
+            }
         }
     }
 
@@ -107,6 +119,8 @@ class NotificationChannelsViewModel @Inject constructor(
             _uiState.update { it.copy(reenablingKey = key, reenableOutcome = null) }
             repository.reenable(NotificationReenableRequest(channel, deviceKind, deviceId))
                 .onSuccess { r ->
+                    // This snapshot is newer than any health read still in flight.
+                    if (r.health != null) healthRequest++
                     _uiState.update {
                         it.copy(
                             reenablingKey = null,
@@ -136,20 +150,8 @@ class NotificationChannelsViewModel @Inject constructor(
             _uiState.update { it.copy(isLoading = true, loadError = null) }
             repository.config()
                 .onSuccess { config ->
-                    _uiState.update {
-                        it.copy(
-                            isLoading = false,
-                            ntfyUrl = config.ntfyUrl,
-                            ntfySavedUrl = config.ntfyUrl,
-                            ntfyTopic = config.ntfyTopic,
-                            ntfyHasToken = config.ntfyHasToken,
-                            notifyNtfy = config.notifyNtfy,
-                            gotifyUrl = config.gotifyUrl,
-                            gotifySavedUrl = config.gotifyUrl,
-                            gotifyHasToken = config.gotifyHasToken,
-                            notifyGotify = config.notifyGotify
-                        )
-                    }
+                    applySavedConfig(config)
+                    _uiState.update { it.copy(isLoading = false, configLoaded = true) }
                 }
                 .onFailure { e ->
                     _uiState.update { it.copy(isLoading = false, loadError = e.toApiError()) }
@@ -210,42 +212,14 @@ class NotificationChannelsViewModel @Inject constructor(
 
     /** Save the current ntfy/gotify config (URLs + toggles). An empty gotify token keeps the stored one. */
     fun save() {
-        if (_uiState.value.isSaving) return
+        if (!canWrite()) return
+        val input = _uiState.value.toInput()
+        _uiState.update { it.copy(isSaving = true, saveError = null) }
         viewModelScope.launch {
-            _uiState.update { it.copy(isSaving = true, saveError = null) }
-            val s = _uiState.value
-            repository.save(
-                NotificationConfigInput(
-                    ntfyUrl = s.ntfyUrl.trim().ifBlank { null },
-                    ntfyTopic = s.ntfyTopic.trim().ifBlank { null },
-                    ntfyToken = if (s.clearNtfyToken) null else s.ntfyToken.trim().ifBlank { null },
-                    clearNtfyToken = if (s.clearNtfyToken) true else null,
-                    gotifyUrl = s.gotifyUrl.trim().ifBlank { null },
-                    gotifyToken = s.gotifyToken.trim().ifBlank { null },
-                    notifyNtfy = s.notifyNtfy,
-                    notifyGotify = s.notifyGotify
-                )
-            )
+            repository.save(input)
                 .onSuccess { config ->
-                    _uiState.update {
-                        it.copy(
-                            isSaving = false,
-                            ntfyUrl = config.ntfyUrl,
-                            ntfySavedUrl = config.ntfyUrl,
-                            ntfyTopic = config.ntfyTopic,
-                            ntfyHasToken = config.ntfyHasToken,
-                            notifyNtfy = config.notifyNtfy,
-                            gotifyUrl = config.gotifyUrl,
-                            gotifySavedUrl = config.gotifyUrl,
-                            gotifyHasToken = config.gotifyHasToken,
-                            notifyGotify = config.notifyGotify,
-                            // The token is write-only — clear what the user typed
-                            // so it never lingers in state (mirrors web).
-                            gotifyToken = "",
-                            ntfyToken = "",
-                            clearNtfyToken = false
-                        )
-                    }
+                    applySavedConfig(config)
+                    _uiState.update { it.copy(isSaving = false) }
                     // A changed URL/token clears that channel's failure state
                     // server-side (#3411); reload health so the card shows it.
                     loadHealth()
@@ -256,6 +230,43 @@ class NotificationChannelsViewModel @Inject constructor(
         }
     }
 
+    /** Save and Test both PUT the full config: never before it is loaded, never two at once. */
+    private fun canWrite(): Boolean {
+        val s = _uiState.value
+        return s.configLoaded && !s.isSaving && s.testingChannel == null
+    }
+
+    private fun NotificationChannelsUiState.toInput() = NotificationConfigInput(
+        ntfyUrl = ntfyUrl.trim().ifBlank { null },
+        ntfyTopic = ntfyTopic.trim().ifBlank { null },
+        ntfyToken = if (clearNtfyToken) null else ntfyToken.trim().ifBlank { null },
+        clearNtfyToken = if (clearNtfyToken) true else null,
+        gotifyUrl = gotifyUrl.trim().ifBlank { null },
+        gotifyToken = gotifyToken.trim().ifBlank { null },
+        notifyNtfy = notifyNtfy,
+        notifyGotify = notifyGotify
+    )
+
+    /** Show what the server now has, and drop the write-only token input. */
+    private fun applySavedConfig(config: NotificationConfig) = _uiState.update {
+        it.copy(
+            ntfyUrl = config.ntfyUrl,
+            ntfySavedUrl = config.ntfyUrl,
+            ntfyTopic = config.ntfyTopic,
+            ntfyHasToken = config.ntfyHasToken,
+            notifyNtfy = config.notifyNtfy,
+            gotifyUrl = config.gotifyUrl,
+            gotifySavedUrl = config.gotifyUrl,
+            gotifyHasToken = config.gotifyHasToken,
+            notifyGotify = config.notifyGotify,
+            // The token is write-only — clear what the user typed
+            // so it never lingers in state (mirrors web).
+            gotifyToken = "",
+            ntfyToken = "",
+            clearNtfyToken = false
+        )
+    }
+
     /**
      * Test a channel. The web saves before testing so the test uses what the
      * user is looking at (not stale stored config); mirror that. If the save
@@ -263,22 +274,11 @@ class NotificationChannelsViewModel @Inject constructor(
      * stored config would report a misleading success.
      */
     fun test(channel: String) {
-        if (_uiState.value.testingChannel != null) return
+        if (!canWrite()) return
+        val input = _uiState.value.toInput()
+        _uiState.update { it.copy(testingChannel = channel, saveError = null) }
         viewModelScope.launch {
-            _uiState.update { it.copy(testingChannel = channel, saveError = null) }
-            val s = _uiState.value
-            val saved = repository.save(
-                NotificationConfigInput(
-                    ntfyUrl = s.ntfyUrl.trim().ifBlank { null },
-                    ntfyTopic = s.ntfyTopic.trim().ifBlank { null },
-                    ntfyToken = if (s.clearNtfyToken) null else s.ntfyToken.trim().ifBlank { null },
-                    clearNtfyToken = if (s.clearNtfyToken) true else null,
-                    gotifyUrl = s.gotifyUrl.trim().ifBlank { null },
-                    gotifyToken = s.gotifyToken.trim().ifBlank { null },
-                    notifyNtfy = s.notifyNtfy,
-                    notifyGotify = s.notifyGotify
-                )
-            )
+            val saved = repository.save(input)
             if (saved.isFailure) {
                 _uiState.update {
                     it.copy(
@@ -293,13 +293,9 @@ class NotificationChannelsViewModel @Inject constructor(
                 }
                 return@launch
             }
-            saved.onSuccess { cfg ->
-                _uiState.update {
-                    it.copy(
-                        ntfySavedUrl = cfg.ntfyUrl,
-                        gotifySavedUrl = cfg.gotifyUrl
-                    )
-                }
+            saved.onSuccess { config ->
+                applySavedConfig(config)
+                loadHealth()
             }
             repository.test(channel)
                 .onSuccess { result ->
@@ -333,6 +329,9 @@ class NotificationChannelsViewModel @Inject constructor(
     }
 
     fun onSaveErrorShown() {
-        _uiState.update { it.copy(saveError = null, loadError = null) }
+        // With no config loaded the load error is what offers Retry, so it stays.
+        _uiState.update {
+            it.copy(saveError = null, loadError = it.loadError.takeUnless { _ -> it.configLoaded })
+        }
     }
 }

@@ -18,6 +18,8 @@ import kotlinx.coroutines.launch
 
 data class ContactFieldSettingsUiState(
     val isLoading: Boolean = true,
+    /** Issue #4181: true once both reads succeeded; nothing may be saved before that. */
+    val loaded: Boolean = false,
     val enabled: Set<ContactFieldKey> = DEFAULT_ENABLED_CONTACT_FIELDS,
     /** The one row whose switch is disabled while its own PATCH is in flight. */
     val savingKey: ContactFieldKey? = null,
@@ -51,24 +53,24 @@ class ContactFieldSettingsViewModel @Inject constructor(
     fun load() {
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, loadError = null) }
+            // Issue #4181: either read failing is a load failure, so that a
+            // toggle can never PATCH placeholder defaults over stored settings.
             authRepository.getEnabledContactFields()
-                .onSuccess { stored ->
+                .mapCatching { stored ->
+                    stored to authRepository.getHideEmptyFields().getOrThrow()
+                }
+                .onSuccess { (stored, hideEmpty) ->
                     _uiState.update {
                         it.copy(
                             isLoading = false,
-                            enabled = resolveEnabledFields(stored)
+                            loaded = true,
+                            enabled = resolveEnabledFields(stored),
+                            hideEmpty = hideEmpty
                         )
                     }
                 }
                 .onFailure { e ->
                     _uiState.update { it.copy(isLoading = false, loadError = e.toApiError()) }
-                }
-            // Issue #1997: the hide-empty default is additive on the same GET;
-            // a failure leaves the switch off rather than failing the screen.
-            runCatching { authRepository.getHideEmptyFields() }
-                .getOrNull()
-                ?.onSuccess { hideEmpty ->
-                    _uiState.update { it.copy(hideEmpty = hideEmpty) }
                 }
         }
     }
@@ -79,7 +81,7 @@ class ContactFieldSettingsViewModel @Inject constructor(
      * `handleToggle`.
      */
     fun onToggle(key: ContactFieldKey) {
-        if (_uiState.value.savingKey != null) return
+        if (!_uiState.value.loaded || _uiState.value.savingKey != null) return
         val previous = _uiState.value.enabled
         val next = if (key in previous) previous - key else previous + key
         _uiState.update { it.copy(enabled = next, savingKey = key, saveError = null) }
@@ -105,7 +107,7 @@ class ContactFieldSettingsViewModel @Inject constructor(
      * PATCH it. On failure, revert and surface the inline error.
      */
     fun onToggleHideEmpty() {
-        if (_uiState.value.savingHideEmpty) return
+        if (!_uiState.value.loaded || _uiState.value.savingHideEmpty) return
         val previous = _uiState.value.hideEmpty
         val next = !previous
         _uiState.update {

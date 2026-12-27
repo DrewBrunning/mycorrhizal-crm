@@ -2,6 +2,7 @@ package services
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -157,41 +158,46 @@ func checkDBIntegrity(db *gorm.DB) (ok bool, detail string, err error) {
 // (the T19 pattern) so a multi-instance deploy or a rapid restart doesn't re-run
 // it back to back. All four passes run under the one lock, on the one schedule
 // and config gate, but record and alert distinctly.
-func CheckDBIntegrityScheduled(db *gorm.DB, cfg config.Config) {
-	ctx := logger.JobContext(models.JobNameDBIntegrityCheck)
+func CheckDBIntegrityScheduled(db *gorm.DB, cfg config.Config) (err error) {
 	if !cfg.DBIntegrityCheckEnabled {
-		return
+		return nil
 	}
 
-	acquired, err := acquireJobLock(db, models.JobNameDBIntegrityCheck, dbIntegrityCheckMinInterval(cfg))
-	if err != nil {
-		logger.Error().Err(err).Msg("db integrity check: failed to check job lock")
-		return
+	ctx := logger.JobContext(models.JobNameDBIntegrityCheck)
+	acquired, lockErr := acquireJobLock(db, models.JobNameDBIntegrityCheck, dbIntegrityCheckMinInterval(cfg))
+	if lockErr != nil {
+		logger.Error().Err(lockErr).Msg("db integrity check: failed to check job lock")
+		return lockErr
 	}
 	if !acquired {
-		return
+		return ErrJobSkipped
 	}
 	defer func() {
-		if err := releaseJobLock(db, models.JobNameDBIntegrityCheck, true); err != nil {
-			logger.Error().Err(err).Msg("db integrity check: failed to release job lock")
+		if relErr := releaseJobLock(db, models.JobNameDBIntegrityCheck, err == nil); relErr != nil {
+			logger.Error().Err(relErr).Msg("db integrity check: failed to release job lock")
+			err = errors.Join(err, relErr)
 		}
 	}()
 
-	runStorageIntegrityPass(ctx, db, cfg)
-	runDataIntegrityPass(ctx, db, cfg)
-	runAuditChainPass(ctx, db, cfg)
-
-	// SEARCH-02 (issue #462): the derived FTS index gets its own consistency
-	// pass, folded into this job rather than a third schedule. It is a meaning
-	// check, not a corruption check — the storage can be fine while search is
-	// degraded — so it records its own result and fires a warning-level
-	// webhook, independently of the two passes above.
-	checkSearchIndexConsistencyScheduled(ctx, db, cfg)
+	// The four passes all run under the one lock; any pass that could not run
+	// is joined into the job error, while a pass that ran and found a problem
+	// succeeds (the problem has its own result record and webhook).
+	return errors.Join(
+		runStorageIntegrityPass(ctx, db, cfg),
+		runDataIntegrityPass(ctx, db, cfg),
+		runAuditChainPass(ctx, db, cfg),
+		// SEARCH-02 (issue #462): the derived FTS index gets its own consistency
+		// pass, folded into this job rather than a third schedule. It is a meaning
+		// check, not a corruption check — the storage can be fine while search is
+		// degraded — so it records its own result and fires a warning-level
+		// webhook, independently of the two passes above.
+		checkSearchIndexConsistencyScheduled(ctx, db, cfg),
+	)
 }
 
 // runStorageIntegrityPass is the PRAGMA pass: records its outcome under
 // models.JobNameDBIntegrityCheck and fires the webhook with kind "storage".
-func runStorageIntegrityPass(ctx context.Context, db *gorm.DB, cfg config.Config) {
+func runStorageIntegrityPass(ctx context.Context, db *gorm.DB, cfg config.Config) error {
 	report, err := RunStorageIntegrityChecks(db)
 	if err != nil {
 		logger.Error().Err(err).Msg("db integrity check: failed to run storage pragmas")
@@ -200,7 +206,7 @@ func runStorageIntegrityPass(ctx context.Context, db *gorm.DB, cfg config.Config
 			"kind":  "storage",
 			"error": err.Error(),
 		})
-		return
+		return fmt.Errorf("storage integrity check could not run: %w", err)
 	}
 	if !report.OK {
 		detail := report.Detail()
@@ -210,17 +216,18 @@ func runStorageIntegrityPass(ctx context.Context, db *gorm.DB, cfg config.Config
 			"kind":   "storage",
 			"detail": detail,
 		})
-		return
+		return nil
 	}
 	RecordOperationalCheckResult(db, models.JobNameDBIntegrityCheck, models.OpCheckStatusOK, "")
 	logger.Info().Msg("db integrity check: storage ok")
+	return nil
 }
 
 // runDataIntegrityPass is the application-invariant pass (issue #460): records
 // its outcome under models.CheckNameDataIntegrity and fires the webhook with
 // kind "data". Only real violations (not info findings) flip the result to
 // failed.
-func runDataIntegrityPass(ctx context.Context, db *gorm.DB, cfg config.Config) {
+func runDataIntegrityPass(ctx context.Context, db *gorm.DB, cfg config.Config) error {
 	report, err := RunDataIntegrityChecks(ctx, db, cfg)
 	if err != nil {
 		logger.Error().Err(err).Msg("db integrity check: data-invariant pass could not complete")
@@ -229,7 +236,7 @@ func runDataIntegrityPass(ctx context.Context, db *gorm.DB, cfg config.Config) {
 			"kind":  "data",
 			"error": err.Error(),
 		})
-		return
+		return fmt.Errorf("data integrity checks could not run: %w", err)
 	}
 	if !report.OK {
 		detail := summarizeIntegrityFindings(report.Findings)
@@ -240,10 +247,11 @@ func runDataIntegrityPass(ctx context.Context, db *gorm.DB, cfg config.Config) {
 			"findings": report.violationCount(),
 			"detail":   detail,
 		})
-		return
+		return nil
 	}
 	RecordOperationalCheckResult(db, models.CheckNameDataIntegrity, models.OpCheckStatusOK, "")
 	logger.Info().Msg("db integrity check: data invariants ok")
+	return nil
 }
 
 // summarizeIntegrityFindings folds violation findings into one secret-free
@@ -270,7 +278,7 @@ func summarizeIntegrityFindings(findings []IntegrityFinding) string {
 // and message; the alert evaluator's "Database integrity" condition reads the
 // recorded result too, so a subscriber that only watches alert.raised still
 // pages.
-func runAuditChainPass(ctx context.Context, db *gorm.DB, cfg config.Config) {
+func runAuditChainPass(ctx context.Context, db *gorm.DB, cfg config.Config) error {
 	gaps, err := models.VerifyAuditChain(db)
 	if err != nil {
 		logger.Ctx(ctx).Error().Err(err).Msg("audit chain check: verification could not run")
@@ -279,7 +287,7 @@ func runAuditChainPass(ctx context.Context, db *gorm.DB, cfg config.Config) {
 			"kind":  "audit_chain",
 			"error": err.Error(),
 		})
-		return
+		return fmt.Errorf("audit chain verification could not run: %w", err)
 	}
 	if len(gaps) > 0 {
 		// VerifyAuditChain returns only the first gap: the chain is invalid from
@@ -294,10 +302,11 @@ func runAuditChainPass(ctx context.Context, db *gorm.DB, cfg config.Config) {
 			"event_id": gap.EventID,
 			"detail":   detail,
 		})
-		return
+		return nil
 	}
 	RecordOperationalCheckResult(db, models.CheckNameAuditChain, models.OpCheckStatusOK, "")
 	logger.Ctx(ctx).Info().Msg("audit chain check: hash chain intact")
+	return nil
 }
 
 // OpCheckSearchIndexConsistency is the operational-check-result name for the
@@ -311,7 +320,7 @@ const OpCheckSearchIndexConsistency = "search_index_consistency"
 // integrity_check itself is unaffected and its own OK result still stands.
 const EventSearchIndexInconsistent = EventDBIntegrityCheckFailed
 
-func checkSearchIndexConsistencyScheduled(ctx context.Context, db *gorm.DB, cfg config.Config) {
+func checkSearchIndexConsistencyScheduled(ctx context.Context, db *gorm.DB, cfg config.Config) error {
 	res, err := CheckSearchIndexConsistency(db)
 	if err != nil {
 		logger.Error().Err(err).Msg("search index consistency: check failed to run")
@@ -325,7 +334,7 @@ func checkSearchIndexConsistencyScheduled(ctx context.Context, db *gorm.DB, cfg 
 			"check": OpCheckSearchIndexConsistency,
 			"error": err.Error(),
 		})
-		return
+		return fmt.Errorf("search index consistency check could not run: %w", err)
 	}
 	if !res.Clean() {
 		summary := res.Summary()
@@ -336,8 +345,9 @@ func checkSearchIndexConsistencyScheduled(ctx context.Context, db *gorm.DB, cfg 
 			"check":  OpCheckSearchIndexConsistency,
 			"detail": summary,
 		})
-		return
+		return nil
 	}
 	RecordOperationalCheckResult(db, OpCheckSearchIndexConsistency, models.OpCheckStatusOK, "")
 	logger.Info().Msg("search index consistency: ok")
+	return nil
 }

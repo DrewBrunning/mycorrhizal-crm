@@ -1,0 +1,1 @@
+- **No more false edit conflicts on Android** ([#4186](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4186)): a slow contact load no longer rolls the contact back after you star it, mark it as Me or set target closeness.

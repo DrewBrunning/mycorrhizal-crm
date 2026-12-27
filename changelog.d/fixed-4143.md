@@ -1,0 +1,1 @@
+- **Timeline note editing saves contact reassignment and image-only notes** ([#4143](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4143)): the note editor shows the current contact, saves a changed or cleared assignment, and no longer blocks empty-content saves the server accepts for image notes.
