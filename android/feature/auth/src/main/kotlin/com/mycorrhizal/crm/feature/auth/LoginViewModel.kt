@@ -14,6 +14,7 @@ import com.mycorrhizal.crm.data.passkey.PasskeyResult
 import com.mycorrhizal.crm.data.passkey.SecondFactorPrompt
 import com.mycorrhizal.crm.data.passkey.offersPasskey
 import com.mycorrhizal.crm.data.passkey.secondFactorPrompt
+import com.mycorrhizal.crm.data.session.PendingWipeException
 import com.mycorrhizal.crm.data.session.SessionManager
 import com.mycorrhizal.crm.domain.profile.ServerProfile
 import com.mycorrhizal.crm.domain.profile.ServerProfileKind
@@ -270,9 +271,7 @@ class LoginViewModel @Inject constructor(
     fun onSelectServer(id: String) {
         val target = _uiState.value.servers.firstOrNull { it.id == id } ?: return
         persistInOrder {
-            // Signed out, so there is no unsynced outbox to protect.
-            sessionManager.switchProfile(id, discardPending = true)
-            setUrlFromAction(target.url)
+            if (switchSignedOut(id)) setUrlFromAction(target.url)
         }
     }
 
@@ -320,7 +319,11 @@ class LoginViewModel @Inject constructor(
             _uiState.update { it.copy(addingServer = false) }
             persistInOrder {
                 val profile = sessionManager.addRemoteProfile("", trimmed)
-                sessionManager.switchProfile(profile.id, discardPending = true)
+                if (!switchSignedOut(profile.id)) {
+                    // Drop it again, so later keystrokes don't re-point the old server.
+                    sessionManager.removeProfile(profile.id)
+                    _uiState.update { it.copy(addingServer = true) }
+                }
             }
             refreshPasskeyAvailability(debounce = true)
             refreshBiometricAvailability(debounce = true)
@@ -334,6 +337,18 @@ class LoginViewModel @Inject constructor(
         refreshPasskeyAvailability(debounce = true)
         refreshBiometricAvailability(debounce = true)
         refreshSsoAvailability(debounce = true)
+    }
+
+    /**
+     * Switches server while signed out, so there is no unsynced outbox to protect.
+     * False, with the error shown, while a cache wipe is still owed (issue #4177).
+     */
+    private suspend fun switchSignedOut(id: String): Boolean = try {
+        sessionManager.switchProfile(id, discardPending = true)
+        true
+    } catch (e: PendingWipeException) {
+        _uiState.update { it.copy(errorRes = null, error = e.toApiError()) }
+        false
     }
 
     fun onModeChange(mode: LoginMode) {

@@ -131,8 +131,14 @@ func GenerateContactAddressSuggestions(db *gorm.DB, userID uint) ([]ContactAddre
 			continue
 		}
 		// Propose the target's addresses to the source; the stored type
-		// already reads "what the source is to the target".
+		// already reads "what the source is to the target". An address with
+		// no normalized key (for example a PO-box-only address) cannot be
+		// named or applied, so it is never offered as a suggestion.
 		for _, a := range dst.Addresses {
+			key := AddressNormalizedKey(a)
+			if key == "" {
+				continue
+			}
 			candidates = append(candidates, ContactAddressSuggestion{
 				ContactVCardUID: src.VCardUID,
 				ContactName:     displayContactName(src),
@@ -141,12 +147,16 @@ func GenerateContactAddressSuggestions(db *gorm.DB, userID uint) ([]ContactAddre
 				SourceName:      displayContactName(dst),
 				RelationType:    e.Type,
 				Address:         models.AddressFromContactAddress(a),
-				AddressKey:      AddressNormalizedKey(a),
+				AddressKey:      key,
 			})
 		}
 		// And the source's addresses to the target — the relation token
 		// inverted, because it must read "what the target is to the source".
 		for _, a := range src.Addresses {
+			key := AddressNormalizedKey(a)
+			if key == "" {
+				continue
+			}
 			candidates = append(candidates, ContactAddressSuggestion{
 				ContactVCardUID: dst.VCardUID,
 				ContactName:     displayContactName(dst),
@@ -155,7 +165,7 @@ func GenerateContactAddressSuggestions(db *gorm.DB, userID uint) ([]ContactAddre
 				SourceName:      displayContactName(src),
 				RelationType:    models.InverseRelationType(e.Type),
 				Address:         models.AddressFromContactAddress(a),
-				AddressKey:      AddressNormalizedKey(a),
+				AddressKey:      key,
 			})
 		}
 	}
@@ -344,9 +354,15 @@ func suggestedAddressFor(db *gorm.DB, userID uint, input *models.ApplyContactAdd
 // including its T91 Contexts->Type translation so the applied address keeps
 // its home/work type -- duplicated here rather than exported there because the
 // models package's variant is deliberately unexported and this service must
-// not reach into model internals.
+// not reach into model internals. Coordinates and Sensitivity are carried too:
+// dropping them would downgrade a private/secret address to normal and lose
+// its geo URI (issue #4076). ID stays empty so the save mints a fresh
+// per-contact ID (ensureAddressIDs) rather than copying the source's.
 func contactAddressFromNeutralProjection(a contactmodel.Address) models.ContactAddress {
-	var out models.ContactAddress
+	out := models.ContactAddress{
+		Coordinates: a.Coordinates,
+		Sensitivity: a.Sensitivity,
+	}
 	for _, comp := range a.Components {
 		switch comp.Kind {
 		case "name":

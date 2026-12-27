@@ -2,6 +2,7 @@ package com.mycorrhizal.crm.data.repository
 
 import com.mycorrhizal.crm.data.compat.DefaultServerCapabilitiesStore
 import com.mycorrhizal.crm.data.local.CacheScopes
+import com.mycorrhizal.crm.data.local.CacheSessionGuard
 import com.mycorrhizal.crm.data.local.CacheSurfaces
 import com.mycorrhizal.crm.data.local.CachedOccasionEvent
 import com.mycorrhizal.crm.data.local.CachedOccasionEventAttendee
@@ -37,7 +38,8 @@ class OccasionEventRepositoryImpl @Inject constructor(
     private val apiClient: ApiClient,
     private val dao: CachedOccasionEventDao,
     private val capabilitiesStore: ServerCapabilitiesStore,
-    private val clock: Clock
+    private val clock: Clock,
+    private val guard: CacheSessionGuard
 ) : OccasionEventRepository {
 
     /** Test/simple construction: fail-open capabilities and the system clock. */
@@ -45,7 +47,8 @@ class OccasionEventRepositoryImpl @Inject constructor(
         apiClient,
         dao,
         DefaultServerCapabilitiesStore(),
-        Clock.systemUTC()
+        Clock.systemUTC(),
+        CacheSessionGuard()
     )
 
     private fun attendeesSupported(): Boolean = ServerCapabilities.isSupported(
@@ -54,6 +57,7 @@ class OccasionEventRepositoryImpl @Inject constructor(
     )
 
     override suspend fun list(): Result<List<OccasionEvent>> {
+        val epoch = guard.epoch()
         val includesAttendees = attendeesSupported()
         val fetched = mutableListOf<OccasionEvent>()
         val cursors = mutableSetOf<String>()
@@ -78,36 +82,40 @@ class OccasionEventRepositoryImpl @Inject constructor(
         } while (failure == null && cursor != null)
 
         val events = fetched.distinctBy { it.id }
-        cacheList(events.filterNot { it.deleted }, complete = failure == null)
-        if (failure == null) {
-            dao.recordSuccess(
-                CacheSurfaces.OCCASION_EVENTS,
-                CacheScopes.ALL,
-                Instant.now(clock),
-                dao.count(),
-                dao.approxBytes()
-            )
-            return Result.success(events)
-        }
-        val error = failure.toApiErrorOrUnknown()
-        if (error.canServeSavedData()) {
-            val saved = dao.getAll()
-            if (saved.isNotEmpty()) {
-                recordAttempt("cached")
-                val lastSyncedAt = listSyncedAt()
-                return Result.success(
-                    saved.newestFirst().map { cached ->
-                        cached.toEvent(
-                            servedFromCache = true,
-                            lastSyncedAt = lastSyncedAt,
-                            attendees = rosterOf(cached)
-                        )
-                    }
+        guard.writeIfCurrent(epoch) {
+            cacheList(events.filterNot { it.deleted }, complete = failure == null)
+            if (failure == null) {
+                dao.recordSuccess(
+                    CacheSurfaces.OCCASION_EVENTS,
+                    CacheScopes.ALL,
+                    Instant.now(clock),
+                    dao.count(),
+                    dao.approxBytes()
                 )
             }
         }
-        recordAttempt("error")
+        if (failure == null) return Result.success(events)
+        val error = failure.toApiErrorOrUnknown()
+        if (error.canServeSavedData()) {
+            val saved = guard.writeIfCurrent(epoch) { savedEvents() }
+            if (!saved.isNullOrEmpty()) return Result.success(saved)
+        }
+        guard.writeIfCurrent(epoch) { recordAttempt("error") }
         return Result.failure(error)
+    }
+
+    private suspend fun savedEvents(): List<OccasionEvent> {
+        val saved = dao.getAll()
+        if (saved.isEmpty()) return emptyList()
+        recordAttempt("cached")
+        val lastSyncedAt = listSyncedAt()
+        return saved.newestFirst().map { cached ->
+            cached.toEvent(
+                servedFromCache = true,
+                lastSyncedAt = lastSyncedAt,
+                attendees = rosterOf(cached)
+            )
+        }
     }
 
     private suspend fun cacheList(live: List<OccasionEvent>, complete: Boolean) {
@@ -125,44 +133,48 @@ class OccasionEventRepositoryImpl @Inject constructor(
     }
 
     override suspend fun get(id: String): Result<OccasionEventDetail> {
+        val epoch = guard.epoch()
         val result = apiClient.getOccasionEvent(id)
         val detail = result.getOrNull()
         if (detail != null) {
             // The detail always carries the roster, whatever the server's list supports.
             detail.occasionEvent?.let { event ->
-                dao.replaceEventWithAttendees(
-                    event.toCached(),
-                    detail.attendees.map { it.toCached(id) },
-                    Instant.now(clock).toString()
-                )
+                guard.writeIfCurrent(epoch) {
+                    dao.replaceEventWithAttendees(
+                        event.toCached(),
+                        detail.attendees.map { it.toCached(id) },
+                        Instant.now(clock).toString()
+                    )
+                }
             }
             return Result.success(detail)
         }
         val error = result.exceptionOrNull().toApiErrorOrUnknown()
         if (error.canServeSavedData()) {
-            val saved = dao.getById(id)
-            if (saved != null && !saved.deleted) {
-                recordAttempt("cached")
-                val roster = rosterOf(saved)
-                // The roster is the oldest part shown; without one, only the list time applies.
-                val lastSyncedAt = saved.rosterSyncedAt ?: listSyncedAt()
-                return Result.success(
-                    OccasionEventDetail(
-                        occasionEvent = saved.toEvent(
-                            servedFromCache = true,
-                            lastSyncedAt = lastSyncedAt,
-                            attendees = roster
-                        ),
-                        attendees = roster.orEmpty(),
-                        servedFromCache = true,
-                        lastSyncedAt = lastSyncedAt,
-                        attendeesUnavailableOffline = roster == null
-                    )
-                )
-            }
+            val saved = guard.writeIfCurrent(epoch) { savedDetail(id) }
+            if (saved != null) return Result.success(saved)
         }
-        recordAttempt("error")
+        guard.writeIfCurrent(epoch) { recordAttempt("error") }
         return Result.failure(error)
+    }
+
+    private suspend fun savedDetail(id: String): OccasionEventDetail? {
+        val saved = dao.getById(id)?.takeUnless { it.deleted } ?: return null
+        recordAttempt("cached")
+        val roster = rosterOf(saved)
+        // The roster is the oldest part shown; without one, only the list time applies.
+        val lastSyncedAt = saved.rosterSyncedAt ?: listSyncedAt()
+        return OccasionEventDetail(
+            occasionEvent = saved.toEvent(
+                servedFromCache = true,
+                lastSyncedAt = lastSyncedAt,
+                attendees = roster
+            ),
+            attendees = roster.orEmpty(),
+            servedFromCache = true,
+            lastSyncedAt = lastSyncedAt,
+            attendeesUnavailableOffline = roster == null
+        )
     }
 
     /** The saved roster, or null when it is unknown (as opposed to empty). */
@@ -179,20 +191,23 @@ class OccasionEventRepositoryImpl @Inject constructor(
     )
 
     override suspend fun create(input: OccasionEventInput): Result<OccasionEvent> {
+        val epoch = guard.epoch()
         val result = apiClient.createOccasionEvent(input)
-        result.getOrNull()?.let { dao.upsert(it.toCached()) }
+        result.getOrNull()?.let { guard.writeIfCurrent(epoch) { dao.upsert(it.toCached()) } }
         return result
     }
 
     override suspend fun update(id: String, input: OccasionEventInput): Result<OccasionEvent> {
+        val epoch = guard.epoch()
         val result = apiClient.updateOccasionEvent(id, input)
-        result.getOrNull()?.let { dao.upsert(it.toCached()) }
+        result.getOrNull()?.let { guard.writeIfCurrent(epoch) { dao.upsert(it.toCached()) } }
         return result
     }
 
     override suspend fun delete(id: String): Result<Unit> {
+        val epoch = guard.epoch()
         val result = apiClient.deleteOccasionEvent(id)
-        if (result.isSuccess) dao.deleteById(id)
+        if (result.isSuccess) guard.writeIfCurrent(epoch) { dao.deleteById(id) }
         return result
     }
 
@@ -202,9 +217,10 @@ class OccasionEventRepositoryImpl @Inject constructor(
         eventId: String,
         input: OccasionEventAttendeeInput
     ): Result<OccasionEventAttendee> {
+        val epoch = guard.epoch()
         val result = apiClient.addOccasionEventAttendee(eventId, input)
         // The response has no contact name, so the row cannot be mirrored.
-        if (result.isSuccess) dao.markRosterUnknown(eventId)
+        if (result.isSuccess) guard.writeIfCurrent(epoch) { dao.markRosterUnknown(eventId) }
         return result
     }
 
@@ -213,14 +229,18 @@ class OccasionEventRepositoryImpl @Inject constructor(
         vcardUid: String,
         rsvp: String
     ): Result<OccasionEventAttendee> {
+        val epoch = guard.epoch()
         val result = apiClient.updateOccasionEventAttendee(eventId, vcardUid, rsvp)
-        if (result.isSuccess) dao.updateRsvp(eventId, vcardUid, rsvp)
+        if (result.isSuccess) {
+            guard.writeIfCurrent(epoch) { dao.updateRsvp(eventId, vcardUid, rsvp) }
+        }
         return result
     }
 
     override suspend fun removeAttendee(eventId: String, vcardUid: String): Result<Unit> {
+        val epoch = guard.epoch()
         val result = apiClient.removeOccasionEventAttendee(eventId, vcardUid)
-        if (result.isSuccess) dao.deleteAttendee(eventId, vcardUid)
+        if (result.isSuccess) guard.writeIfCurrent(epoch) { dao.deleteAttendee(eventId, vcardUid) }
         return result
     }
 

@@ -581,6 +581,14 @@ func (b *Backend) PutAddressObject(ctx context.Context, urlPath string, card vca
 	}
 	applyGeoCoordinates(record, coordsByAdr, coordsByID, coordsOrdered)
 
+	// Contact.VCardUID is immutable: UID-keyed graph rows reference it, so a
+	// PUT whose card body changes the UID must not overwrite it and orphan that
+	// data (issue #4088). RFC 6352 §6.3.2.1 defines no-uid-conflict for exactly
+	// this case; a card with no UID is accepted and keeps the stored UID.
+	if !isNew && record.Card.UID != "" && record.Card.UID != contact.VCardUID {
+		return nil, carddav.NewPreconditionError(carddav.PreconditionNoUIDConflict)
+	}
+
 	// A WebDAV PUT replaces the whole resource, but contactToAddressObject
 	// withholds above-normal addresses (RecordForContactForSync), so the
 	// client never received them. Re-attach every such address the server

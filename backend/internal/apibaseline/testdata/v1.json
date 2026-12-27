@@ -15715,6 +15715,21 @@
       ]
     },
     {
+      "name": "ContactMergeNotCarried",
+      "properties": [
+        {
+          "name": "field",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "value",
+          "type": "string",
+          "required": true
+        }
+      ]
+    },
+    {
       "name": "ContactMergePreviewResponse",
       "properties": [
         {
@@ -15730,6 +15745,11 @@
         {
           "name": "merge_id",
           "type": "integer",
+          "required": true
+        },
+        {
+          "name": "not_carried",
+          "type": "array\u003cobject\u003e",
           "required": true
         },
         {

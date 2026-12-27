@@ -3,6 +3,7 @@ package models
 import (
 	"database/sql"
 	"encoding/json"
+	"sync/atomic"
 	"time"
 
 	"mycorrhizal/logger"
@@ -41,6 +42,37 @@ import (
 // the sender's "pending" so it is treated the same.
 var liveShareGrantStatuses = ShareGrantLiveStatuses
 
+// shareGrantNow is the process-level clock for share-grant model hooks that
+// have no request context (issue #4074, ADR 0015, backend trap #10). It
+// defaults to the wall clock; embedded/server.go installs services.Now at
+// start-up so tests and callers that pin the services clock govern the
+// persistence hook too.
+var shareGrantNow atomic.Value // func() time.Time
+
+// InstallShareGrantClock installs the model-layer clock used by
+// markShareGrantReconfirm and returns a function restoring the previous one.
+func InstallShareGrantClock(now func() time.Time) (restore func()) {
+	if now == nil {
+		now = time.Now
+	}
+	prev, _ := shareGrantNow.Load().(func() time.Time)
+	shareGrantNow.Store(now)
+	return func() {
+		if prev == nil {
+			shareGrantNow.Store(time.Now)
+			return
+		}
+		shareGrantNow.Store(prev)
+	}
+}
+
+func shareGrantClockNow() time.Time {
+	if fn, ok := shareGrantNow.Load().(func() time.Time); ok && fn != nil {
+		return fn().UTC()
+	}
+	return time.Now().UTC() // models layer has no request clock; see shareGrantNow
+}
+
 // markShareGrantReconfirm adds section to reconfirm_sections on every live
 // contact grant of ownerID that grants section. vcardUID == "" marks every
 // such grant of the owner (a field definition applies to all their contacts).
@@ -61,7 +93,7 @@ func markShareGrantReconfirm(tx *gorm.DB, ownerID uint, vcardUID, section string
 	if err := q.Find(&grants).Error; err != nil {
 		return err
 	}
-	now := time.Now().UTC()
+	now := shareGrantClockNow()
 	for _, g := range grants {
 		if !containsString(g.Sections, section) || containsString(g.ReconfirmSections, section) {
 			continue

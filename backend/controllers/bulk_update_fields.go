@@ -112,8 +112,17 @@ func buildBulkFieldUpdate(db *gorm.DB, userID uint, photoDir string, in models.B
 // contact.updated webhook, issue #2311), once per successfully updated
 // contact and never for a contact whose transaction rolled back.
 func (u *bulkFieldUpdate) apply(ctx context.Context, db *gorm.DB, cfg config.Config, userID uint, contact models.Contact) error {
+	customOnly := len(u.set) == 0 && len(u.clear) == 0
 	if err := db.Transaction(func(tx *gorm.DB) error {
-		if len(u.set) > 0 || len(u.clear) > 0 {
+		var contactSnap *models.FieldDefinitionProjectionSnapshot
+		if customOnly {
+			snap, err := models.SnapshotContactFieldProjection(tx, userID, []string{contact.VCardUID})
+			if err != nil {
+				return apperrors.ErrDatabase("Failed to snapshot contact field projection").WithError(err)
+			}
+			contactSnap = snap
+		}
+		if !customOnly {
 			record := models.RecordForContact(&contact, u.photoDir, tx)
 			u.editRecord(record)
 			// The read above carries the projected RELATED; never store it
@@ -164,6 +173,18 @@ func (u *bulkFieldUpdate) apply(ctx context.Context, db *gorm.DB, cfg config.Con
 				return err
 			}
 		}
+		if contactSnap != nil {
+			if _, err := contactSnap.BumpChanged(tx); err != nil {
+				return apperrors.ErrDatabase("Failed to bump contact revisions for changed field projection").WithError(err)
+			}
+		}
+		// Reload so the post-commit tail (and its webhook payload) carries the
+		// freshly bumped revision/ETag/updated_at from raw-SQL bumps.
+		var refreshed models.Contact
+		if err := tx.Where("id = ? AND user_id = ?", contact.ID, userID).First(&refreshed).Error; err != nil {
+			return err
+		}
+		contact = refreshed
 		return nil
 	}); err != nil {
 		return err

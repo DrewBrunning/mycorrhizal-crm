@@ -111,9 +111,13 @@ object RoomCacheEncryption {
     ) {
         val encrypted = File(dbFile.parentFile, dbFile.name + ".encrypted")
         encrypted.delete()
+        // Set only once [export] returns: ATTACH creates the .encrypted file early, so
+        // its existence alone does not mean the copy is complete (issue #4176).
+        var exported = false
         var swapped = false
         try {
             export(encrypted)
+            exported = true
 
             // Overwrite the plaintext pages with random bytes before unlinking so
             // they are not recoverable from freed blocks (the "stolen device"
@@ -135,7 +139,7 @@ object RoomCacheEncryption {
             if (swapped) {
                 // A post-swap step failed (sidecar deletion); the encrypted DB is live.
                 Log.e(TAG, "Encryption completed but a post-swap step failed", e)
-            } else if (encrypted.exists()) {
+            } else if (exported && encrypted.exists()) {
                 // The export succeeded but the swap didn't (a secure-erase IO
                 // failure can leave the plaintext corrupt mid-overwrite).
                 // Recover by completing the swap — the encrypted copy is ready.
@@ -156,7 +160,9 @@ object RoomCacheEncryption {
                     )
                 }
             } else {
-                // The export itself failed; the plaintext DB is untouched.
+                // The export itself failed; the plaintext DB is untouched. Drop any
+                // partial encrypted copy it left behind.
+                encrypted.delete()
                 throw IllegalStateException(
                     "Failed to encrypt ${dbFile.name}; cache left untouched",
                     e

@@ -1373,11 +1373,11 @@ func marshalSyncRunStats(stats interface{}) string {
 // against a remote that will not recover on its own is a self-inflicted DoS and
 // buries the real signal. The user clears it by fixing and re-triggering the
 // sync, or by editing the subscription.
-func SyncAllCalendars(db *gorm.DB, cfg config.Config) {
+func SyncAllCalendars(db *gorm.DB, cfg config.Config) error {
 	var subscriptions []models.CalendarSubscription
 	if err := db.Where("sync_enabled = ? AND terminal_failure_at IS NULL", true).Find(&subscriptions).Error; err != nil {
 		logger.Error().Err(err).Msg("Failed to load calendar subscriptions for scheduled sync")
-		return
+		return fmt.Errorf("loading calendar subscriptions: %w", err)
 	}
 
 	var terminalCount int64
@@ -1388,7 +1388,7 @@ func SyncAllCalendars(db *gorm.DB, cfg config.Config) {
 	}
 
 	if len(subscriptions) == 0 {
-		return
+		return nil
 	}
 
 	service := NewCalendarSyncService(cfg.CalDAVBlockPrivateURLs)
@@ -1406,27 +1406,30 @@ func SyncAllCalendars(db *gorm.DB, cfg config.Config) {
 			Int("created", stats.Created).Int("updated", stats.Updated).Int("skipped", stats.Skipped).
 			Msg("Scheduled calendar sync completed")
 	}
+	return nil
 }
 
 // SyncCalendarsWithRateLimit wraps SyncAllCalendars with the shared job lock so
 // rapid restarts or multiple instances don't sync repeatedly.
-func SyncCalendarsWithRateLimit(db *gorm.DB, cfg config.Config) {
+func SyncCalendarsWithRateLimit(db *gorm.DB, cfg config.Config) (err error) {
 	// De-dup window derived from the configured cadence (issue #526, ADR 0011).
 	minInterval := JobCatchupWindow(time.Duration(cfg.CalDAVSyncIntervalHours) * time.Hour)
 
-	acquired, err := acquireJobLock(db, models.JobNameCalendarSync, minInterval)
-	if err != nil {
-		logger.Error().Err(err).Msg("Error checking calendar sync job lock")
-		return
+	acquired, lockErr := acquireJobLock(db, models.JobNameCalendarSync, minInterval)
+	if lockErr != nil {
+		logger.Error().Err(lockErr).Msg("Error checking calendar sync job lock")
+		return lockErr
 	}
 	if !acquired {
 		logger.Info().Msg("Skipping calendar sync job - rate limited")
-		return
+		return ErrJobSkipped
 	}
+	defer func() {
+		if relErr := releaseJobLock(db, models.JobNameCalendarSync, err == nil); relErr != nil {
+			logger.Error().Err(relErr).Msg("Error releasing calendar sync job lock")
+			err = errors.Join(err, relErr)
+		}
+	}()
 
-	SyncAllCalendars(db, cfg)
-
-	if err := releaseJobLock(db, models.JobNameCalendarSync, true); err != nil {
-		logger.Error().Err(err).Msg("Error releasing calendar sync job lock")
-	}
+	return SyncAllCalendars(db, cfg)
 }

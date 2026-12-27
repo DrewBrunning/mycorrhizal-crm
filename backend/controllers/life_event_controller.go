@@ -445,6 +445,9 @@ func DeleteLifeEvent(c *gin.Context) {
 	}
 
 	err := db.Transaction(func(tx *gorm.DB) error {
+		if err := services.CheckDeletePrecondition(tx, c.GetHeader("If-Match"), "Life event", "life_events", event.ID, userID); err != nil {
+			return err
+		}
 		// N9: clear this event's reminder delivery state alongside its
 		// machine-synthesized reminders.
 		if err := tx.Where("reminder_id IN (SELECT id FROM reminders WHERE life_event_id = ? AND user_id = ?)", event.ID, userID).Delete(&models.NotificationDelivery{}).Error; err != nil {
@@ -456,7 +459,7 @@ func DeleteLifeEvent(c *gin.Context) {
 		return tx.Delete(&event).Error
 	})
 	if err != nil {
-		apperrors.AbortWithError(c, apperrors.ErrDatabase("Failed to delete life event").WithError(err))
+		abortDeleteTransactionError(c, err, "Failed to delete life event")
 		return
 	}
 

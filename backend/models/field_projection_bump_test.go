@@ -92,6 +92,45 @@ func TestFieldDefinitionProjectionSnapshot_Errors(t *testing.T) {
 	})
 }
 
+func TestSnapshotContactFieldProjection_DetectsFirstValue(t *testing.T) {
+	t.Parallel()
+	db := dbtest.New(t)
+	user, _, def, _ := seedFieldProjectionFixture(t, db, "vcard:X-CLUB")
+	// A second contact with no value still gets snapshotted, so adding its
+	// first value is detected.
+	fresh := Contact{UserID: user.ID, Firstname: "Fresh"}
+	require.NoError(t, db.Create(&fresh).Error)
+	snap, err := SnapshotContactFieldProjection(db, user.ID, []string{fresh.VCardUID})
+	require.NoError(t, err)
+	require.NoError(t, db.Create(&FieldValue{
+		FieldDefinitionID: def.ID, UserID: user.ID, EntityID: fresh.VCardUID, Value: json.RawMessage(`"Chess"`),
+	}).Error)
+	n, err := snap.BumpChanged(db)
+	require.NoError(t, err)
+	assert.Equal(t, 1, n)
+}
+
+func TestSnapshotContactFieldProjection_Errors(t *testing.T) {
+	t.Parallel()
+	subtests := []struct {
+		name  string
+		table string
+	}{
+		{name: "contact lookup", table: "contacts"},
+		{name: "definition lookup", table: "field_definitions"},
+	}
+	for _, tc := range subtests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			db := dbtest.New(t)
+			user, contact, _, _ := seedFieldProjectionFixture(t, db, "vcard:X-CLUB")
+			dbtest.HideTable(t, db, tc.table)
+			_, err := SnapshotContactFieldProjection(db, user.ID, []string{contact.VCardUID})
+			require.Error(t, err)
+		})
+	}
+}
+
 func TestProjectedCustomFieldAdditions_EmptyInputs(t *testing.T) {
 	t.Parallel()
 	assert.Nil(t, projectedCustomFieldAdditions(nil, nil, true))

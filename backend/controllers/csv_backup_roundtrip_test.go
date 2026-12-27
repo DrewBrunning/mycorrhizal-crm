@@ -24,6 +24,7 @@ import (
 	"strings"
 	"testing"
 
+	"mycorrhizal/contactmodel"
 	"mycorrhizal/internal/canonicalfixture"
 	"mycorrhizal/internal/dbtest"
 	"mycorrhizal/models"
@@ -51,6 +52,44 @@ var csvRoundTripLossAllowlist = map[string]string{
 	"email-phone-labels":   "imported multi-value entries get the default home/cell type; Card.Emails[].Label and per-entry metadata are not in the CSV",
 	"address-without-text": "a country-code-only address has no formatted text for the flat Address column, so the CSV cannot carry it",
 	"year-only-birthdays":  "the canonical fixture's year-only birthday (1935) has no valid CSV import shape (YYYY-MM-DD or --MM-DD) and is dropped with a warning",
+	// Issue #4097: exported CRM-only columns that the CSV wizard deliberately
+	// does not import; the account bundle is the full restore path.
+	"periods":          "the CSV export carries a Periods column but SuggestColumnMappings leaves it unmapped; the account bundle restores CRM.Envelope.Periods",
+	"ambient":          "the CSV export carries an Ambient column but SuggestColumnMappings leaves it unmapped; the account bundle restores the flat Ambient flag",
+	"target-closeness": "the CSV export carries a Target Closeness column but SuggestColumnMappings leaves it unmapped; the account bundle restores the TargetCloseness tier",
+	// Issue #4090/#4097: new canonical columns whose re-import is out of scope
+	// for the CSV wizard (the account bundle is the restore path).
+	"archived": "issue #4090 adds an Archived column; re-importing the archived flag is out of scope for the CSV wizard",
+	"favorite": "issue #4090 adds a Favorite column; re-importing the favorite flag is out of scope for the CSV wizard",
+	"urls":     "issue #4090 adds a URLs JSON column; re-importing the URL array is out of scope for the CSV wizard",
+	"impps":    "issue #4090 adds an IMPPs JSON column; re-importing the IMPP array is out of scope for the CSV wizard",
+}
+
+// csvUnmappedFixedHeaderLoss accounts for every fixed CONTACTS column that
+// SuggestColumnMappings cannot map (issue #4097's header-coverage scenario).
+// A column with a loss key must name an entry in csvRoundTripLossAllowlist; a
+// metadata column (ID/timestamps) carries a written reason instead because it
+// is server bookkeeping rather than user-authored data loss.
+var csvUnmappedFixedHeaderLoss = map[string]struct {
+	loss   string
+	reason string
+}{
+	"ID":                    {reason: "row primary key; the importer mints a fresh row id"},
+	"Created At":            {reason: "server-minted row timestamp; re-import stamps the destination row"},
+	"Updated At":            {reason: "server-minted row timestamp; re-import stamps the destination row"},
+	"Food Preference":       {loss: "food-preferences"},
+	"Periods":               {loss: "periods"},
+	"Ambient":               {loss: "ambient"},
+	"Addresses":             {loss: "extra-addresses"},
+	"Address Sensitivities": {loss: "address-structure"},
+	"Address Coordinates":   {loss: "address-structure"},
+	"Target Closeness":      {loss: "target-closeness"},
+	"Archived":              {loss: "archived"},
+	"Favorite":              {loss: "favorite"},
+	"Emails JSON":           {loss: "secondary-emails"},
+	"Phones JSON":           {loss: "secondary-phones"},
+	"URLs JSON":             {loss: "urls"},
+	"IMPPs JSON":            {loss: "impps"},
 }
 
 var birthDateRe = regexp.MustCompile(`^(--|\d{4}-)\d{2}-\d{2}$`)
@@ -182,6 +221,50 @@ func TestCSVBackupRoundTrip(t *testing.T) {
 	ds, err := canonicalfixture.Populate(db, manifest)
 	require.NoError(t, err)
 
+	// Issue #4090/#4097: the canonical fixture already exercises periods
+	// (Nadia), favorite (Nadia/Theo), IMPPs (Ada/Bob) and WorkInformation
+	// (Ada/Bob), but not the Archived flag, Ambient, a TargetCloseness tier or
+	// URLs. Seed one extra contact with those populated through the real write
+	// path so every new allowlist entry is observed rather than vacuously
+	// asserted.
+	closeness := "close"
+	ambient := true
+	weddingYear, weddingMonth, weddingDay := 1840, 5, 1
+	extraContact := models.Contact{UserID: ds.User.ID}
+	models.ApplyRecordToContact(&extraContact, &contactmodel.Record{
+		Card: contactmodel.Card{
+			Name: &contactmodel.Name{Components: []contactmodel.NameComponent{
+				{Kind: "title", Value: "Dr."},
+				{Kind: "given", Value: "Extra"},
+				{Kind: "given2", Value: "Field"},
+				{Kind: "surname", Value: "Verified"},
+				{Kind: "credential", Value: "Jr."},
+			}},
+			Organizations: []contactmodel.Organization{{Name: "Analytical Engine Co.", Units: []contactmodel.OrgUnit{{Name: "Research"}}}},
+			Titles: []contactmodel.Title{
+				{Name: "Mathematician", Kind: "title"},
+				{Name: "Author", Kind: "role"},
+			},
+			Links:         []contactmodel.Resource{{URI: "https://extra.example/work", Label: "work"}},
+			ImppAddresses: []contactmodel.OnlineService{{Service: "matrix", URI: "https://matrix.to/#/@extra:example.org"}},
+			Anniversaries: []contactmodel.Anniversary{{
+				Kind: "wedding",
+				Date: contactmodel.AnniversaryDate{Partial: &contactmodel.PartialDate{
+					Year: &weddingYear, Month: &weddingMonth, Day: &weddingDay,
+				}},
+			}},
+		},
+		Envelope: contactmodel.CRMEnvelope{
+			WorkInformation: "Analytical work",
+			Ambient:         &ambient,
+		},
+	}, "")
+	extraContact.Archived = true
+	extraContact.IsFavorite = true
+	extraContact.TargetCloseness = &closeness
+	require.NoError(t, db.Create(&extraContact).Error)
+	require.NoError(t, db.First(&extraContact, extraContact.ID).Error)
+
 	// The canonical fixture's whole-user export, exactly as the user downloads
 	// it. A minimal router mirrors the production handler's dependencies.
 	gin.SetMode(gin.ReleaseMode)
@@ -249,10 +332,11 @@ func TestCSVBackupRoundTrip(t *testing.T) {
 	require.NoError(t, db.Where("user_id = ?", recipient.ID).Find(&importedContacts).Error)
 	require.Len(t, importedContacts, len(exported))
 
-	originalByID := make(map[uint]models.Contact, len(ds.Contacts))
+	originalByID := make(map[uint]models.Contact, len(ds.Contacts)+1)
 	for _, c := range ds.Contacts {
 		originalByID[c.ID] = c
 	}
+	originalByID[extraContact.ID] = extraContact
 	importedByKey := make(map[string]models.Contact, len(importedContacts))
 	for _, c := range importedContacts {
 		importedByKey[csvContactNames(c)] = c
@@ -351,6 +435,84 @@ func TestCSVBackupRoundTrip(t *testing.T) {
 		assert.Equal(t, csvCircleNames(t, db, ds.User.ID, original.VCardUID),
 			csvCircleNames(t, db, recipient.ID, imported.VCardUID), "circles for %q", name)
 
+		// Issue #4090/#4097: every exported scalar column that the wizard maps
+		// survives export and re-import (including Work Information, which
+		// #4097's mapping fix restores), and the newly exported scalar columns
+		// are present in the export row.
+		for _, check := range []struct {
+			header   string
+			original string
+			imported string
+		}{
+			{"Nickname", original.Nickname, imported.Nickname},
+			{"How We Met", original.HowWeMet, imported.HowWeMet},
+			{"Work Information", original.WorkInformation, imported.WorkInformation},
+			{"Contact Information", original.ContactInformation, imported.ContactInformation},
+			{"Prefix", original.Prefix, imported.Prefix},
+			{"Middle Name", original.MiddleName, imported.MiddleName},
+			{"Suffix", original.Suffix, imported.Suffix},
+			{"Organization", original.Organization, imported.Organization},
+			{"Department", original.Department, imported.Department},
+			{"Job Title", original.JobTitle, imported.JobTitle},
+			{"Role", original.Role, imported.Role},
+		} {
+			assert.Equalf(t, check.original, csvUnneutralize(rec.fields[check.header]),
+				"%s export for %q", check.header, name)
+			assert.Equalf(t, check.original, check.imported,
+				"%s must survive CSV re-import for %q", check.header, name)
+		}
+		assert.Equal(t, original.Anniversary, csvUnneutralize(rec.fields["Anniversary"]),
+			"Anniversary export for %q", name)
+		assert.Equal(t, services.NormalizeBirthday(original.Anniversary), imported.Anniversary,
+			"Anniversary must survive CSV re-import for %q", name)
+		assert.Equal(t, services.NormalizeGender(original.Gender), imported.Gender,
+			"Gender must survive CSV re-import for %q", name)
+
+		// Issue #4097: Archived/Favorite/Ambient/TargetCloseness/Periods and
+		// the JSON arrays are exported but deliberately left unmapped.
+		if original.Archived {
+			observedLosses["archived"] = true
+			assert.False(t, imported.Archived, "Archived is an allowlisted CSV loss for %q", name)
+		} else {
+			assert.False(t, imported.Archived, "Archived for %q", name)
+		}
+		if original.IsFavorite {
+			observedLosses["favorite"] = true
+			assert.False(t, imported.IsFavorite, "Favorite is an allowlisted CSV loss for %q", name)
+		} else {
+			assert.False(t, imported.IsFavorite, "Favorite for %q", name)
+		}
+		if original.Ambient {
+			observedLosses["ambient"] = true
+			assert.False(t, imported.Ambient, "Ambient is an allowlisted CSV loss for %q", name)
+		} else {
+			assert.False(t, imported.Ambient, "Ambient for %q", name)
+		}
+		if original.TargetCloseness != nil {
+			observedLosses["target-closeness"] = true
+			assert.Nil(t, imported.TargetCloseness, "Target Closeness is an allowlisted CSV loss for %q", name)
+		} else {
+			assert.Nil(t, imported.TargetCloseness, "Target Closeness for %q", name)
+		}
+		if len(original.CRM.Periods) > 0 {
+			observedLosses["periods"] = true
+			assert.Empty(t, imported.CRM.Periods, "Periods are an allowlisted CSV loss for %q", name)
+		} else {
+			assert.Empty(t, imported.CRM.Periods, "Periods for %q", name)
+		}
+		if len(original.URLs) > 0 {
+			observedLosses["urls"] = true
+			assert.Empty(t, imported.URLs, "URLs JSON is an allowlisted CSV loss for %q", name)
+		} else {
+			assert.Empty(t, imported.URLs, "URLs for %q", name)
+		}
+		if len(original.IMPPs) > 0 {
+			observedLosses["impps"] = true
+			assert.Empty(t, imported.IMPPs, "IMPPs JSON is an allowlisted CSV loss for %q", name)
+		} else {
+			assert.Empty(t, imported.IMPPs, "IMPPs for %q", name)
+		}
+
 		// Custom fields have no CSV import target. Pin both halves: the source
 		// had values and the recipient has none, so the allowlist entry is
 		// describing a real, observable loss.
@@ -372,5 +534,61 @@ func TestCSVBackupRoundTrip(t *testing.T) {
 	}
 	for loss, reason := range csvRoundTripLossAllowlist {
 		assert.Truef(t, observedLosses[loss], "allowlist entry %q (%s) no longer describes an observed loss", loss, reason)
+	}
+}
+
+// TestCSVExportHeaderCoverage_EveryFixedColumnMappedOrNamedLoss is issue
+// #4097's header-coverage scenario: every fixed CONTACTS header produced by
+// GET /export is either mapped by SuggestColumnMappings or accounted for in
+// csvUnmappedFixedHeaderLoss (and, when a real loss, named in
+// csvRoundTripLossAllowlist). A new exported column that forgets its mapping
+// or allowlist entry fails here instead of silently dropping on re-import.
+func TestCSVExportHeaderCoverage_EveryFixedColumnMappedOrNamedLoss(t *testing.T) {
+	f := seedCSVFullFidelity(t)
+	body := csvFidelityGet(t, f.router, "/export")
+	headers, _ := parseCSVContactSection(t, body)
+	mappings := services.SuggestColumnMappings(headers)
+	mappedField := make(map[string]string, len(mappings))
+	for _, m := range mappings {
+		mappedField[m.CSVColumn] = m.ContactField
+	}
+
+	var definitions []models.FieldDefinition
+	require.NoError(t, f.db.Where("user_id = ?", f.user.ID).Find(&definitions).Error)
+	customLabels := make(map[string]bool, len(definitions))
+	for _, def := range definitions {
+		customLabels[def.Label] = true
+	}
+
+	headerSet := make(map[string]bool, len(headers))
+	for _, header := range headers {
+		headerSet[header] = true
+		if mappedField[header] != "" {
+			continue
+		}
+		if entry, ok := csvUnmappedFixedHeaderLoss[header]; ok {
+			if entry.loss != "" {
+				_, named := csvRoundTripLossAllowlist[entry.loss]
+				assert.Truef(t, named,
+					"unmapped fixed header %q names loss %q, which is not in csvRoundTripLossAllowlist", header, entry.loss)
+			} else {
+				assert.NotEmptyf(t, entry.reason,
+					"unmapped fixed metadata header %q must carry a written reason", header)
+			}
+			continue
+		}
+		if customLabels[header] {
+			assert.Contains(t, csvRoundTripLossAllowlist, "custom-fields",
+				"custom-field header %q must be covered by the custom-fields allowlist entry", header)
+			continue
+		}
+		assert.Failf(t, "unmapped exported column",
+			"header %q is neither mapped by SuggestColumnMappings nor accounted for as a named loss or custom field", header)
+	}
+
+	// No stale exemptions: each accounted fixed header must still be exported.
+	for header := range csvUnmappedFixedHeaderLoss {
+		assert.Truef(t, headerSet[header],
+			"csvUnmappedFixedHeaderLoss accounts for %q, which GET /export no longer emits", header)
 	}
 }

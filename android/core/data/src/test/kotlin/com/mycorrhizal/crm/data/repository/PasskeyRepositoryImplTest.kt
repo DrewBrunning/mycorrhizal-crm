@@ -4,6 +4,7 @@ import com.mycorrhizal.crm.data.session.DefaultSessionManager
 import com.mycorrhizal.crm.data.session.FakeSessionPrefsStorage
 import com.mycorrhizal.crm.data.session.FakeTokenStorage
 import com.mycorrhizal.crm.domain.repository.SecondFactorProof
+import com.mycorrhizal.crm.domain.repository.SessionState
 import com.mycorrhizal.crm.model.network.MessageResponse
 import com.mycorrhizal.crm.model.network.WebAuthnCredential
 import com.mycorrhizal.crm.model.network.WebAuthnCredentialListResponse
@@ -14,6 +15,12 @@ import com.mycorrhizal.crm.network.ReissuedTokenResult
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -84,7 +91,7 @@ class PasskeyRepositoryImplTest {
         h.sessionManager.setSession(
             "https://crm.example.com",
             "jwt-old",
-            com.mycorrhizal.crm.domain.repository.SessionState()
+            SessionState()
         )
         val body = WebAuthnRegisterResponse(
             "id",
@@ -110,7 +117,7 @@ class PasskeyRepositoryImplTest {
         h.sessionManager.setSession(
             "https://crm.example.com",
             "jwt-old",
-            com.mycorrhizal.crm.domain.repository.SessionState()
+            SessionState()
         )
         val body = WebAuthnRegisterResponse("id", "Phone", "2026-09-01T10:00:00Z", emptyList())
         coEvery {
@@ -168,7 +175,7 @@ class PasskeyRepositoryImplTest {
         h.sessionManager.setSession(
             "https://crm.example.com",
             "jwt-old",
-            com.mycorrhizal.crm.domain.repository.SessionState()
+            SessionState()
         )
         coEvery { h.apiClient.deleteWebAuthnCredential("a", "1") } returns
             Result.success(ReissuedTokenResult(MessageResponse("ok"), "jwt-new"))
@@ -183,7 +190,7 @@ class PasskeyRepositoryImplTest {
         h.sessionManager.setSession(
             "https://crm.example.com",
             "jwt-old",
-            com.mycorrhizal.crm.domain.repository.SessionState()
+            SessionState()
         )
         coEvery { h.apiClient.deleteWebAuthnCredentialWithAssertion("a", "{}") } returns
             Result.success(ReissuedTokenResult(MessageResponse("ok"), "jwt-new"))
@@ -198,7 +205,7 @@ class PasskeyRepositoryImplTest {
         h.sessionManager.setSession(
             "https://crm.example.com",
             "jwt-old",
-            com.mycorrhizal.crm.domain.repository.SessionState()
+            SessionState()
         )
         coEvery { h.apiClient.deleteWebAuthnCredential("a", "1") } returns
             Result.success(ReissuedTokenResult(MessageResponse("ok"), null))
@@ -295,5 +302,88 @@ class PasskeyRepositoryImplTest {
         assertEquals("""{"publicKey":{}}""", h.repository.beginProof().getOrThrow())
 
         coVerify { h.apiClient.webauthnProofBegin(null) }
+    }
+
+    // --- issue #4170: a late reissue must not write into a newer session ---
+
+    private enum class Disruption { NEW_LOGIN, PROFILE_SWITCH }
+
+    private suspend fun Harness.disrupt(disruption: Disruption) {
+        when (disruption) {
+            Disruption.NEW_LOGIN -> {
+                sessionManager.clearSession()
+                sessionManager.setSession("https://crm.example.com", "jwt-two", SessionState())
+            }
+
+            Disruption.PROFILE_SWITCH -> {
+                val two = sessionManager.addRemoteProfile("Two", "https://two.example.com").id
+                tokenStorage.tokens[two] = "jwt-two"
+                sessionManager.switchProfile(two)
+            }
+        }
+    }
+
+    private fun TestScope.assertStaleReissueIsDropped(
+        stub: (Harness, CompletableDeferred<Unit>) -> Unit,
+        call: suspend (Harness) -> Result<Any>
+    ) = Disruption.entries.forEach { disruption ->
+        val h = Harness()
+        val gate = CompletableDeferred<Unit>()
+        launch {
+            h.sessionManager.setSession("https://crm.example.com", "jwt-one", SessionState())
+            stub(h, gate)
+            val pending = async { call(h) }
+            runCurrent()
+            h.disrupt(disruption)
+            gate.complete(Unit)
+
+            assertTrue(pending.await().isSuccess)
+            assertEquals("$disruption", "jwt-two", h.sessionManager.bearerToken())
+            assertEquals(
+                "$disruption",
+                "jwt-two",
+                h.tokenStorage.tokens[h.sessionManager.activeProfileId()]
+            )
+        }
+        advanceUntilIdle()
+    }
+
+    private fun stale() = Result.success(ReissuedTokenResult(MessageResponse("ok"), "stale-jwt"))
+
+    @Test
+    fun `a registration reissue cannot overwrite a newer session`() = runTest {
+        val body = WebAuthnRegisterResponse("id", "Phone", "2026-09-01T10:00:00Z", emptyList())
+        assertStaleReissueIsDropped(
+            { h, gate ->
+                coEvery { h.apiClient.webauthnRegisterFinish("{att}") } coAnswers {
+                    gate.await()
+                    Result.success(ReissuedTokenResult(body, "stale-jwt"))
+                }
+            }
+        ) { it.repository.finishRegistration("{att}") }
+    }
+
+    @Test
+    fun `a removal by code reissue cannot overwrite a newer session`() = runTest {
+        assertStaleReissueIsDropped(
+            { h, gate ->
+                coEvery { h.apiClient.deleteWebAuthnCredential("a", "1") } coAnswers {
+                    gate.await()
+                    stale()
+                }
+            }
+        ) { it.repository.removeWithCode("a", "1") }
+    }
+
+    @Test
+    fun `a removal by assertion reissue cannot overwrite a newer session`() = runTest {
+        assertStaleReissueIsDropped(
+            { h, gate ->
+                coEvery { h.apiClient.deleteWebAuthnCredentialWithAssertion("a", "{}") } coAnswers {
+                    gate.await()
+                    stale()
+                }
+            }
+        ) { it.repository.removeWithAssertion("a", "{}") }
     }
 }

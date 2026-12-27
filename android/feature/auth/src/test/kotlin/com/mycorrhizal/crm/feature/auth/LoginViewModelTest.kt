@@ -9,6 +9,7 @@ import com.mycorrhizal.crm.data.passkey.PasskeyIssue
 import com.mycorrhizal.crm.data.passkey.PasskeyResult
 import com.mycorrhizal.crm.data.passkey.SecondFactorPrompt
 import com.mycorrhizal.crm.data.session.DefaultSessionManager
+import com.mycorrhizal.crm.data.session.PendingWipeException
 import com.mycorrhizal.crm.data.session.ProfilesSnapshot
 import com.mycorrhizal.crm.data.session.SessionManager
 import com.mycorrhizal.crm.data.session.SessionPrefsStorage
@@ -2008,5 +2009,45 @@ class LoginViewModelTest {
         val state = h.viewModel.uiState.value
         assertEquals("https://b.example.com/api", state.serverUrl)
         assertEquals(revisionBefore + 1, state.serverUrlRevision)
+    }
+
+    // Issue #4177: a refused switch shows an error instead of crashing.
+    @Test
+    fun `selecting a server while a cache wipe is owed shows an error`() = runTest {
+        val h = harness(
+            storedServerUrl = "https://a.example.com",
+            profiles = MutableStateFlow(listOf(alpha, beta)),
+            activeProfile = MutableStateFlow(alpha)
+        )
+        advanceUntilIdle()
+        coEvery { h.sessionManager.switchProfile(any(), any()) } throws
+            PendingWipeException(IllegalStateException("disk"))
+
+        h.viewModel.onSelectServer("b")
+        advanceUntilIdle()
+
+        assertTrue(h.viewModel.uiState.value.error is ApiError.Unknown)
+        assertEquals("https://a.example.com", h.viewModel.uiState.value.serverUrl)
+    }
+
+    @Test
+    fun `a new server that cannot be switched to is dropped and stays being added`() = runTest {
+        val h = harness(
+            storedServerUrl = "https://a.example.com",
+            profiles = MutableStateFlow(listOf(alpha)),
+            activeProfile = MutableStateFlow(alpha)
+        )
+        advanceUntilIdle()
+        coEvery { h.sessionManager.switchProfile(any(), any()) } throws
+            PendingWipeException(IllegalStateException("disk"))
+        coEvery { h.sessionManager.removeProfile(any()) } returns Unit
+        h.viewModel.onAddServer()
+
+        h.viewModel.onServerUrlChange("https://c.example.com")
+        advanceUntilIdle()
+
+        coVerify { h.sessionManager.removeProfile("new") }
+        assertTrue(h.viewModel.uiState.value.addingServer)
+        assertTrue(h.viewModel.uiState.value.error is ApiError.Unknown)
     }
 }

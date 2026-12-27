@@ -139,8 +139,8 @@ func TestSchedulerContention_ManyUsersOneWriter(t *testing.T) {
 	}{
 		{"ProcessOverdueCadences", func() error { _, err := ProcessOverdueCadences(db, cfg); return err }},
 		{"DetectReachOutSuggestions", func() error { _, err := DetectReachOutSuggestions(db, cfg); return err }},
-		{"ProcessWebhookRetries", func() error { ProcessWebhookRetries(db, cfg); return nil }},
-		{"RecordStorageSampleScheduled", func() error { RecordStorageSampleScheduled(db, cfg); return nil }},
+		{"ProcessWebhookRetries", func() error { return ProcessWebhookRetries(db, cfg) }},
+		{"RecordStorageSampleScheduled", func() error { return RecordStorageSampleScheduled(db, cfg) }},
 		{"PurgeDeletedRows", func() error { PurgeDeletedRows(db, cfg); return nil }},
 		{"SendRemindersWithRateLimit", func() error { _, err := SendRemindersWithRateLimit(db, cfg); return err }},
 	}

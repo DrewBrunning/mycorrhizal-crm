@@ -156,7 +156,19 @@ func MigrateHobbyPreferencesToPersonalInfo(db *gorm.DB) (*HobbyPreferenceBackfil
 				return nil
 			}
 			models.ApplyRecordToContact(&contact, record, "")
-			if err := tx.Unscoped().Save(&contact).Error; err != nil {
+			if contact.DeletedAt.Valid {
+				// A trashed contact cannot go through Save: its revision CAS
+				// refuses soft-deleted rows by design (ADR 0018). Rewrite just
+				// the card and CRM columns through the model so the at-rest
+				// serializer still applies; leave deleted_at, updated_at,
+				// revision and etag untouched.
+				card, crm := contact.Card, contact.CRM
+				if err := tx.Unscoped().Model(&models.Contact{}).Where("id = ?", contact.ID).
+					Select("card", "crm").
+					UpdateColumns(&models.Contact{Card: card, CRM: crm}).Error; err != nil {
+					return fmt.Errorf("hobby preference backfill (save contact id=%d): %w", contact.ID, err)
+				}
+			} else if err := tx.Save(&contact).Error; err != nil {
 				return fmt.Errorf("hobby preference backfill (save contact id=%d): %w", contact.ID, err)
 			}
 			stats.ContactsUpdated++
