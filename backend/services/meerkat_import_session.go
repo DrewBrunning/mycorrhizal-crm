@@ -544,7 +544,7 @@ func (m *MeerkatImportManager) runImport(ctx context.Context, db *gorm.DB, s *me
 		Issues:         result.Issues,
 	})
 
-	tasks := m.photoTasks(db, s, plan, refToID, log)
+	tasks := m.photoTasks(db, s, plan, report.createdOrMerged(refToID), log)
 	result.PhotosQueued = len(tasks)
 
 	s.mu.Lock()
