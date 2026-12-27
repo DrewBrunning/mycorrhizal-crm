@@ -1,5 +1,6 @@
 package com.mycorrhizal.crm.data.repository
 
+import com.mycorrhizal.crm.data.local.CacheSessionGuard
 import com.mycorrhizal.crm.data.local.CachedLinkFieldType
 import com.mycorrhizal.crm.data.local.CachedLinkFieldTypeDao
 import com.mycorrhizal.crm.domain.repository.LinkFieldTypeRepository
@@ -23,20 +24,22 @@ import kotlinx.coroutines.flow.map
  */
 class LinkFieldTypeRepositoryImpl @Inject constructor(
     private val apiClient: ApiClient,
-    private val dao: CachedLinkFieldTypeDao
+    private val dao: CachedLinkFieldTypeDao,
+    private val guard: CacheSessionGuard
 ) : LinkFieldTypeRepository {
 
     override suspend fun list(): Result<List<LinkFieldType>> {
+        val epoch = guard.epoch()
         val result = apiClient.listLinkFieldTypes()
         val response = result.getOrNull()
         if (response != null) {
-            replaceCache(response.linkFieldTypes)
+            replaceCache(response.linkFieldTypes, epoch)
             return Result.success(response.linkFieldTypes)
         }
         val error = result.exceptionOrNull().toApiErrorOrUnknown()
         if (error.canServeSavedData()) {
-            val cached = dao.getAll()
-            if (cached.isNotEmpty()) {
+            val cached = guard.writeIfCurrent(epoch) { dao.getAll() }
+            if (!cached.isNullOrEmpty()) {
                 return Result.success(cached.map { it.toModel().copy(servedFromCache = true) })
             }
         }
@@ -47,34 +50,38 @@ class LinkFieldTypeRepositoryImpl @Inject constructor(
         dao.observeAll().map { rows -> rows.map { it.toModel() } }
 
     override suspend fun create(input: LinkFieldTypeInput): Result<LinkFieldType> {
+        val epoch = guard.epoch()
         val result = apiClient.createLinkFieldType(input)
-        result.getOrNull()?.let { dao.upsert(it.toCached()) }
+        result.getOrNull()?.let { guard.writeIfCurrent(epoch) { dao.upsert(it.toCached()) } }
         return result
     }
 
     override suspend fun update(id: String, input: LinkFieldTypeInput): Result<LinkFieldType> {
+        val epoch = guard.epoch()
         val result = apiClient.updateLinkFieldType(id, input)
-        result.getOrNull()?.let { dao.upsert(it.toCached()) }
+        result.getOrNull()?.let { guard.writeIfCurrent(epoch) { dao.upsert(it.toCached()) } }
         return result
     }
 
     override suspend fun delete(id: String): Result<Unit> {
+        val epoch = guard.epoch()
         val result = apiClient.deleteLinkFieldType(id)
-        if (result.isSuccess) dao.deleteById(id)
+        if (result.isSuccess) guard.writeIfCurrent(epoch) { dao.deleteById(id) }
         return result
     }
 
     override suspend fun reorder(ids: List<String>): Result<List<LinkFieldType>> {
+        val epoch = guard.epoch()
         val result = apiClient.reorderLinkFieldTypes(ids)
         val response = result.getOrNull()
         if (response != null) {
-            replaceCache(response.linkFieldTypes)
+            replaceCache(response.linkFieldTypes, epoch)
         }
         return result.map { it.linkFieldTypes }
     }
 
-    private suspend fun replaceCache(types: List<LinkFieldType>) {
-        dao.replaceAll(types.map { it.toCached() })
+    private suspend fun replaceCache(types: List<LinkFieldType>, epoch: Long) {
+        guard.writeIfCurrent(epoch) { dao.replaceAll(types.map { it.toCached() }) }
     }
 
     private fun LinkFieldType.toCached(): CachedLinkFieldType = CachedLinkFieldType(
