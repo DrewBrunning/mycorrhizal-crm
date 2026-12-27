@@ -6,6 +6,8 @@
   (idempotency keys), ADR 0014 (app lock), ADR 0019 (SMS capture and its outbox), ADR 0028
   (server profiles), ADR 0048 (read-only offline caches). If accepted, this ADR amends ADR 0048's
   "read-only" rule for creating notes and activities, and its fallback-only cache rule in phase 2.
+  It also amends ADR 0014: signing out would no longer keep biometric sign-in, and Lock takes over
+  that role.
 
 ## Context
 
@@ -174,24 +176,54 @@ user, not an application log: no content goes to logcat, crash reports or diagno
 
 Privacy wipes still win:
 
-- **Explicit sign-out, profile switch, forgetting a server and account deletion** erase the list
-  with everything else. The confirmation counts its entries as well as unsent items.
+- **Sign out, profile switch, forgetting a server and account deletion** erase the list with
+  everything else, after the confirmation below.
 - **A different user signing in after an expiry** erases the previous owner's content. The app keeps
   only an owner key, a count and a date, outside the wiped database, and tells that owner on their
   next sign-in that items were removed. The content cannot be recovered.
 
-It cannot cover losing the database itself (uninstall, "clear data", a lost Keystore key, a lost
-phone).
+**Accepted gap: losing the app's data.** Uninstalling, "clear data", a lost Keystore key or a lost
+phone removes unsent items and the recovery list with no copy elsewhere. This is not planned to be
+fixed. The implementation says so in the user help and the retention document: an item that is
+"Waiting to send" exists only on this phone.
+
+**Lock and Sign out are two different actions.** Today the only manual action is "Log out", which
+wipes the app's data but keeps biometric sign-in (ADR 0014). The app lock engages only after time in
+the background. Phase 1 replaces this with two clearly named actions:
+
+| | **Lock** | **Sign out and require a new sign-in** |
+|---|---|---|
+| What the user is told | "Keep my data on this phone. Unlock with biometrics or device PIN." | "Remove my data and saved sign-in from this phone." |
+| Session and cached data | Kept | Removed |
+| Unsent items and Possible losses | Kept | Deleted, after confirmation |
+| Biometric sign-in (device grant) | Kept | Removed |
+| To get back in | Biometrics or device PIN, offline | Password, passkey, OIDC or API token, online |
+
+- **Lock** is available immediately from Settings, whether or not the automatic app lock is on. It
+  survives process death. On a device with no secure screen lock it is disabled with the reason, as
+  in ADR 0014. While locked, no personal content is shown, including in notifications. Queued items
+  may still be sent. If the session expired meanwhile, unlocking follows the existing grant exchange
+  and then the sign-in screen, and unsent items are kept.
+- **Sign out** removes the device grant locally even when offline, and revokes it on the server when
+  it can be reached. A passkey is the user's own credential and stays valid; using it is a new
+  sign-in.
+- **Confirmation.** If there are unsent items, unsent interactions or recovery entries, Sign out
+  shows how many of each and says they will be permanently lost. It offers "Send now" (when online),
+  "Lock instead", and a destructive action that the user must choose after ticking that they
+  understand. With nothing at risk, a plain confirmation is enough. The read cache is not counted:
+  the server can rebuild it. Signing out this device from the Sessions screen, or from the lock
+  screen, goes through the same confirmation, which shows counts and no content.
 
 **Session, profile and sign-out.**
 
 - Only rows whose `owner_key` matches the live session are shown or sent. Ownership is checked in
   the query, not in the UI.
 - **Session expiry** keeps unsent rows, as for the interaction outbox. They return when the same
-  user signs in to the same profile; a different user's sign-in to that profile deletes them.
-- **Explicit sign-out, profile switch, forgetting a server and account deletion** wipe them. Where
-  the user initiates it and unsent rows exist, the app first offers to send, then asks for
-  confirmation naming the count (ADR 0028's rule for the outbox, applied to sign-out as well).
+  user signs in to the same profile; a different user's sign-in to that profile deletes them. This
+  is accepted as the cost of expiry.
+- **Sign out, profile switch, forgetting a server and account deletion** wipe them. Where the user
+  initiates it, the confirmation above applies (ADR 0028's rule for the outbox, extended). Lock
+  wipes nothing.
 - A response that arrives after the session changed is dropped, not mirrored
   (`CacheSessionGuard`).
 - The Room migration is hand-written and tested; unsent rows must survive an app upgrade, and
@@ -243,7 +275,9 @@ Deferred until phase 1 has been used. The shape, to be confirmed then:
 - Some ambiguous items need a human decision. This is preferred to a silent duplicate or loss.
 - A small additive server change (the advertised retention) is required, with OpenAPI coverage.
   Older servers keep today's behaviour.
-- Sign-out gains a confirmation when work is unsent or the recovery list is not empty.
+- "Log out" becomes Lock and Sign out. Someone who used Log out to keep biometric sign-in now uses
+  Lock, which also keeps their data on the phone.
+- Sign-out gains an explicit confirmation when work is unsent or the recovery list is not empty.
 - Discarded text stays on the device until the user removes it from Possible losses.
 - A device whose session is revoked remotely takes the expiry path, so unsent text stays on it,
   encrypted and hidden, until another user signs in or the app's data is cleared. The interaction
@@ -275,6 +309,15 @@ Deferred until phase 1 has been used. The shape, to be confirmed then:
 - **A content-free loss log.** It says that something was lost but not what, so the user cannot
   check for it or restore it.
 - **Keep the recovery list across sign-out.** It would leave one user's text on a handed-over device.
+- **Keep each user's cache per server across another user's sign-in.** The device would hold several
+  people's data, separated only by the app's own owner checks: they share one database key, and
+  Android biometrics identify the phone's enrolled fingers, not which person. Data would also stay
+  after a remote session revocation or a server-side account deletion until that user returned. The
+  read cache is rebuildable, so retaining it prevents no loss. If erasing unsent items on another
+  user's sign-in proves to be a real problem, the narrower option is to retain only unsent and
+  recovery rows, encrypted under a per-owner key, after its own security review.
+- **A third action that signs out but keeps biometric sign-in.** Lock covers the reason to want it,
+  and three choices bring back the ambiguity.
 - **Retry old ambiguous items anyway.** A silent duplicate is the thing ADR 0010 exists to prevent.
 - **A general sync engine or local-first store.** A second source of truth, already rejected for
   remote profiles by ADR 0028.
@@ -290,6 +333,8 @@ OkHttp's own retry ending in a connection error, leaving it set; a clean failure
 earlier doubtful attempt; process death mid-call leaving it set; a never-sent row sent after the
 window; both sides of the retention window with an injected clock; a matching server entry not
 removing a Needs review row; every recording event writing its recovery entry atomically with the
-removal; Save again; removing one and all entries; owner isolation and wipes of the recovery list; owner isolation across
+removal; Save again; removing one and all entries; owner isolation and wipes of the recovery list;
+Lock keeping every row and the device grant across process death; Sign out removing the grant
+offline; the confirmation on each sign-out entry point, with and without data at risk; owner isolation across
 expiry, a different user and a profile switch; wipe on sign-out; no queued text in logs or worker
 data; the Room migration; and the three visible states in all locales with TalkBack labels.
