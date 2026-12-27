@@ -4020,6 +4020,8 @@
     <string name="activity_images_alt">Photo de l’activité</string>
     <string name="activity_images_delete">Supprimer la photo</string>
     <string name="activity_images_pending">Photos à téléverser : %1$d</string>
+    <string name="activity_discard_photos_body">L’activité est enregistrée. Si vous quittez maintenant, les photos non téléversées seront abandonnées.</string>
+    <string name="activity_photos_not_uploaded">L’activité a été enregistrée, mais certaines photos n’ont pas été téléversées. Enregistrez à nouveau pour les envoyer.</string>
     <string name="contact_field_visibility_customize">Personnaliser les champs</string>
     <string name="contact_field_visibility_add_field">Ajouter un champ</string>
     <string name="contact_field_visibility_title">Personnaliser les champs de ce contact</string>
@@ -4045,6 +4047,8 @@
     <string name="note_images_alt">Photo de la note</string>
     <string name="note_images_delete">Supprimer la photo</string>
     <string name="note_images_pending">Photos à téléverser : %1$d</string>
+    <string name="note_discard_photos_body">La note est enregistrée. Si vous quittez maintenant, les photos non téléversées seront abandonnées.</string>
+    <string name="note_photos_not_uploaded">La note a été enregistrée, mais certaines photos n’ont pas été téléversées. Enregistrez à nouveau pour les envoyer.</string>
     <string name="contact_images_title">Photos</string>
     <string name="contact_images_add">Ajouter des photos</string>
     <string name="contact_images_empty">Aucune photo pour le moment</string>

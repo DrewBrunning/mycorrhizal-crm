@@ -3678,6 +3678,8 @@
     <string name="activity_images_alt">Activiteitsfoto</string>
     <string name="activity_images_delete">Foto verwijderen</string>
     <string name="activity_images_pending">Te uploaden foto’s: %1$d</string>
+    <string name="activity_discard_photos_body">De activiteit is opgeslagen. Als je nu weggaat, worden de niet-geüploade foto’s verworpen.</string>
+    <string name="activity_photos_not_uploaded">De activiteit is opgeslagen, maar sommige foto’s zijn niet geüpload. Sla opnieuw op om ze te uploaden.</string>
     <string name="contact_field_visibility_customize">Velden aanpassen</string>
     <string name="contact_field_visibility_add_field">Veld toevoegen</string>
     <string name="contact_field_visibility_title">Velden voor dit contact aanpassen</string>
@@ -3703,6 +3705,8 @@
     <string name="note_images_alt">Notitiefoto</string>
     <string name="note_images_delete">Foto verwijderen</string>
     <string name="note_images_pending">Te uploaden foto’s: %1$d</string>
+    <string name="note_discard_photos_body">De notitie is opgeslagen. Als je nu weggaat, worden de niet-geüploade foto’s verworpen.</string>
+    <string name="note_photos_not_uploaded">De notitie is opgeslagen, maar sommige foto’s zijn niet geüpload. Sla opnieuw op om ze te uploaden.</string>
     <string name="contact_images_title">Foto’s</string>
     <string name="contact_images_add">Foto’s toevoegen</string>
     <string name="contact_images_empty">Nog geen foto’s</string>

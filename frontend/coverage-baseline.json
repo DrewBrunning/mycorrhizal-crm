@@ -70,9 +70,9 @@
     },
     "src/DataSettingsPage.tsx": {
       "lines": 100,
-      "linesTotal": 143,
+      "linesTotal": 152,
       "branches": 100,
-      "branchesTotal": 69
+      "branchesTotal": 79
     },
     "src/DateFormatProvider.tsx": {
       "lines": 96.57,
@@ -897,8 +897,8 @@
       "branchesTotal": 81
     },
     "src/components/CardDAVSyncScopeSettings.tsx": {
-      "lines": 93.27,
-      "linesTotal": 119,
+      "lines": 93.65,
+      "linesTotal": 126,
       "branches": 73.45,
       "branchesTotal": 113
     },
@@ -939,10 +939,10 @@
       "branchesTotal": 36
     },
     "src/components/ContactAddressSuggestions.tsx": {
-      "lines": 95.45,
-      "linesTotal": 44,
-      "branches": 76.92,
-      "branchesTotal": 26
+      "lines": 96.15,
+      "linesTotal": 26,
+      "branches": 92.85,
+      "branchesTotal": 14
     },
     "src/components/ContactAvatar.tsx": {
       "lines": 100,

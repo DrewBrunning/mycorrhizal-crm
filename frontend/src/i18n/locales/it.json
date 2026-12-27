@@ -2231,7 +2231,6 @@
         "loadingSuggestions": "Caricamento…",
         "refreshSuggestions": "Aggiorna",
         "addressSuggestionsTitle": "Indirizzi suggeriti",
-        "addressScanError": "Impossibile cercare suggerimenti di indirizzi.",
         "addressReasonRelationship": "Condiviso con {{name}} ({{relation}})",
         "addressReasonHousehold": "Nucleo familiare: {{name}}",
         "applyAddress": "Applica",

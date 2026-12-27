@@ -4018,6 +4018,8 @@
     <string name="activity_images_alt">Foto de la actividad</string>
     <string name="activity_images_delete">Eliminar foto</string>
     <string name="activity_images_pending">Fotos para subir: %1$d</string>
+    <string name="activity_discard_photos_body">La actividad está guardada. Si sales ahora, se descartarán las fotos que no se han subido.</string>
+    <string name="activity_photos_not_uploaded">La actividad se ha guardado, pero algunas fotos no se han subido. Vuelve a guardar para subirlas.</string>
     <string name="contact_field_visibility_customize">Personalizar campos</string>
     <string name="contact_field_visibility_add_field">Añadir un campo</string>
     <string name="contact_field_visibility_title">Personalizar los campos de este contacto</string>
@@ -4043,6 +4045,8 @@
     <string name="note_images_alt">Foto de la nota</string>
     <string name="note_images_delete">Eliminar foto</string>
     <string name="note_images_pending">Fotos para subir: %1$d</string>
+    <string name="note_discard_photos_body">La nota está guardada. Si sales ahora, se descartarán las fotos que no se han subido.</string>
+    <string name="note_photos_not_uploaded">La nota se ha guardado, pero algunas fotos no se han subido. Vuelve a guardar para subirlas.</string>
     <string name="contact_images_title">Fotos</string>
     <string name="contact_images_add">Añadir fotos</string>
     <string name="contact_images_empty">Aún no hay fotos</string>

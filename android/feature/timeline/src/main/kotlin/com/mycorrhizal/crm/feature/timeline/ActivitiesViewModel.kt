@@ -107,10 +107,11 @@ class ActivitiesViewModel @Inject constructor(
         // A superseding load cancels the previous one so an older, slower
         // request can never land last and overwrite a newer filter's results.
         loadJob?.cancel()
+        // Set outside the coroutine, together with clearing isLoadingMore: the cancelled
+        // load-more never reaches its own success/error update (#4199).
+        _uiState.update { it.copy(isLoading = true, isLoadingMore = false, error = null) }
         val filters = _uiState.value
         loadJob = viewModelScope.launch {
-            // This cancels a running "load more" too, so clear its flag.
-            _uiState.update { it.copy(isLoading = true, isLoadingMore = false, error = null) }
             activityRepository.listForContact(
                 contactId,
                 search = filters.searchQuery.ifBlank { null },
@@ -140,8 +141,9 @@ class ActivitiesViewModel @Inject constructor(
         val state = _uiState.value
         if (state.nextCursor.isNullOrEmpty() || state.isLoadingMore || state.isLoading) return
         loadJob?.cancel()
+        // Outside the coroutine: a request cancelled before it starts must not set this later.
+        _uiState.update { it.copy(isLoadingMore = true, error = null) }
         loadJob = viewModelScope.launch {
-            _uiState.update { it.copy(isLoadingMore = true, error = null) }
             activityRepository.listForContact(
                 contactId,
                 cursor = state.nextCursor,

@@ -185,4 +185,43 @@ class ContactListsReloadOnResumeTest {
         assertFalse(notesViewModel.uiState.value.isLoadingMore)
         assertFalse(activitiesViewModel.uiState.value.isLoadingMore)
     }
+
+    @Test
+    fun `resuming while a reload is in flight does not fetch again`() {
+        val notes = mockk<NoteRepository>()
+        val activities = mockk<ActivityRepository>()
+        coEvery { notes.listImages(any()) } returns Result.success(emptyList())
+        coEvery { activities.listImages(any()) } returns Result.success(emptyList())
+        coEvery {
+            notes.listForContact(5, null, null, null, null, null)
+        } returns Result.success(ContactNotesPage(notes = emptyList(), nextCursor = null))
+        coEvery {
+            activities.listForContact(5, null, null, null, null, null)
+        } returns Result.success(
+            ContactActivitiesPage(activities = emptyList(), nextCursor = null)
+        )
+        val handle = SavedStateHandle(mapOf("contactId" to 5))
+        val (notesViewModel, activitiesViewModel) = composeTestRule.runOnUiThread {
+            NotesViewModel(notes, handle) to ActivitiesViewModel(activities, handle)
+        }
+        composeTestRule.waitForIdle()
+
+        coEvery {
+            notes.listForContact(5, null, null, null, null, null)
+        } coAnswers { awaitCancellation() }
+        coEvery {
+            activities.listForContact(5, null, null, null, null, null)
+        } coAnswers { awaitCancellation() }
+        composeTestRule.runOnUiThread {
+            notesViewModel.load()
+            activitiesViewModel.load()
+            notesViewModel.onResumed()
+            activitiesViewModel.onResumed()
+        }
+        composeTestRule.waitForIdle()
+
+        // The initial load plus the hanging reload; the resume added nothing.
+        coVerify(exactly = 2) { notes.listForContact(5, null, null, null, null, null) }
+        coVerify(exactly = 2) { activities.listForContact(5, null, null, null, null, null) }
+    }
 }
