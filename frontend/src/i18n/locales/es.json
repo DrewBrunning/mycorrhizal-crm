@@ -2877,7 +2877,6 @@
     "description": "Dispositivos con sesión iniciada en su cuenta. Revoque los que no reconozca; una sesión revocada deja de funcionar de inmediato, y el inicio de sesión biométrico de ese dispositivo se desactiva cuando el servidor lo conoce.",
     "loadError": "No se pudieron cargar las sesiones",
     "revokeSuccess": "Sesión revocada",
-    "revokeCurrentSuccess": "Sesión cerrada en este dispositivo",
     "revokeError": "No se pudo revocar la sesión",
     "revokeOthersSuccess_one": "{{count}} otra sesión revocada",
     "revokeOthersSuccess_other": "{{count}} otras sesiones revocadas",

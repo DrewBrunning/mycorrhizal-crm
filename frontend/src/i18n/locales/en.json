@@ -2840,7 +2840,6 @@
     "description": "Devices currently signed in to your account. Revoke any you don't recognise; a revoked session stops working immediately, and biometric sign-in on that device is turned off when the server knows about it.",
     "loadError": "Failed to load sessions",
     "revokeSuccess": "Session revoked",
-    "revokeCurrentSuccess": "Signed out on this device",
     "revokeError": "Failed to revoke session",
     "revokeOthersSuccess_one": "{{count}} other session revoked",
     "revokeOthersSuccess_other": "{{count}} other sessions revoked",
