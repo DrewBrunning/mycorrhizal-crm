@@ -2225,7 +2225,6 @@
         "loadingSuggestions": "Cargando…",
         "refreshSuggestions": "Actualizar",
         "addressSuggestionsTitle": "Direcciones sugeridas",
-        "addressScanError": "No se pudieron buscar sugerencias de direcciones.",
         "addressReasonRelationship": "Compartida con {{name}} ({{relation}})",
         "addressReasonHousehold": "Hogar: {{name}}",
         "applyAddress": "Aplicar",

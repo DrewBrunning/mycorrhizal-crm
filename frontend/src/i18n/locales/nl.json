@@ -2217,7 +2217,6 @@
         "loadingSuggestions": "Laden…",
         "refreshSuggestions": "Vernieuwen",
         "addressSuggestionsTitle": "Voorgestelde adressen",
-        "addressScanError": "Zoeken naar adressuggesties is mislukt.",
         "addressReasonRelationship": "Gedeeld met {{name}} ({{relation}})",
         "addressReasonHousehold": "Huishouden: {{name}}",
         "applyAddress": "Toepassen",

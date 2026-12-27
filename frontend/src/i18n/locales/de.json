@@ -2177,7 +2177,6 @@
         "loadingSuggestions": "Wird geladen…",
         "refreshSuggestions": "Aktualisieren",
         "addressSuggestionsTitle": "Vorgeschlagene Adressen",
-        "addressScanError": "Adressvorschläge konnten nicht gesucht werden.",
         "addressReasonRelationship": "Geteilt mit {{name}} ({{relation}})",
         "addressReasonHousehold": "Haushalt: {{name}}",
         "applyAddress": "Übernehmen",

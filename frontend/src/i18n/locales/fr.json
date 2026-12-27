@@ -2225,7 +2225,6 @@
         "loadingSuggestions": "Chargement…",
         "refreshSuggestions": "Actualiser",
         "addressSuggestionsTitle": "Adresses suggérées",
-        "addressScanError": "Impossible de rechercher des suggestions d'adresses.",
         "addressReasonRelationship": "Partagée avec {{name}} ({{relation}})",
         "addressReasonHousehold": "Foyer : {{name}}",
         "applyAddress": "Appliquer",
