@@ -10,7 +10,7 @@ import {
   TextField,
   Typography,
 } from '@mui/material';
-import { type FormEvent, useEffect, useState } from 'react';
+import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   notifySessionRestored,
@@ -18,10 +18,19 @@ import {
   onSessionSignInRequest,
   type SessionExpiryMode,
 } from '../api/sessionExpiry';
-import { login2FA, loginUser, logoutAndRedirect, startOidcLogin } from '../auth';
+import {
+  clearCachedUserInfo,
+  getCachedUserId,
+  login2FA,
+  loginUser,
+  logoutAndRedirect,
+  startOidcLogin,
+} from '../auth';
+import { releaseBeforeUnloadGuards } from '../hooks/useBeforeUnloadGuard';
 import { useErrorAlertFocus } from '../hooks/useErrorAlertFocus';
 import { useOIDCConfig } from '../hooks/useOIDCConfig';
 import { getErrorMessageOr } from '../utils/errorHandler';
+import { clearAllSessionDrafts } from '../utils/sessionDraftStorage';
 import AppDialog from './AppDialog';
 
 type ReauthStep = 'credentials' | 'twoFactor';
@@ -50,6 +59,7 @@ export default function SessionExpiredGate() {
   const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
   const [loading, setLoading] = useState(false);
+  const previousUserIdRef = useRef<number | null>(null);
   const { error, setError, errorRef } = useErrorAlertFocus();
 
   useEffect(() => {
@@ -75,9 +85,29 @@ export default function SessionExpiredGate() {
   };
 
   const handleAuthenticated = () => {
+    const previousUserId = previousUserIdRef.current;
+    const newUserId = getCachedUserId();
     setDialogOpen(false);
     resetForm();
-    notifySessionRestored();
+    if (newUserId === null) {
+      // Sign-in succeeded but /users/me failed: identity is unknown. Drop the
+      // previous account's cache and go to the login page (#4150).
+      clearCachedUserInfo();
+      clearAllSessionDrafts();
+      releaseBeforeUnloadGuards();
+      window.location.replace('/login');
+      return;
+    }
+    if (previousUserId !== null && previousUserId === newUserId) {
+      notifySessionRestored();
+      return;
+    }
+    // A different account (or an unknown previous one): discard the first
+    // user's drafts and reload the whole app so no page state, module store or
+    // in-flight request survives for the new user.
+    clearAllSessionDrafts();
+    releaseBeforeUnloadGuards();
+    window.location.replace('/');
   };
 
   // "Not now": close the modal without signing in. The 401 that triggered it
@@ -95,6 +125,7 @@ export default function SessionExpiredGate() {
     setLoading(true);
     setError('');
     try {
+      previousUserIdRef.current = getCachedUserId();
       const result = await loginUser(identifier, password);
       if (result.two_factor_required) {
         setStep('twoFactor');

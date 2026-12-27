@@ -1,0 +1,1 @@
+- **Saving several custom fields at once no longer erases earlier ones** ([#4116](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4116)): field saves on a contact or entity page now run in order and carry the latest saved values, so clearing one field no longer drops another.

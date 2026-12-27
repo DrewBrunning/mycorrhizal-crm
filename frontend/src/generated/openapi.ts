@@ -1250,6 +1250,7 @@ export type DataIntegrityReport = {
 };
 
 export type DeleteAccountInput = {
+  assertion?: Record<string, unknown>;
   current_password?: string;
   oidc_reauth_code_verifier?: string;
   oidc_reauth_proof?: string;
@@ -1258,6 +1259,7 @@ export type DeleteAccountInput = {
 };
 
 export type DeviceAuthApproveInput = {
+  assertion?: Record<string, unknown>;
   code?: string;
   current_password?: string;
   decision: 'approve' | 'deny';
@@ -1325,6 +1327,7 @@ export type DeviceGrantCreateResponse = DeviceGrantResponse & {
 };
 
 export type DeviceGrantInput = {
+  assertion?: Record<string, unknown>;
   code?: string;
   current_password?: string;
   label?: string;
@@ -1984,6 +1987,7 @@ export type GraphNode = {
   label?: string;
   photo_thumbnail?: string;
   type?: 'contact' | 'activity';
+  uid?: string;
 };
 
 export type GraphResponse = {

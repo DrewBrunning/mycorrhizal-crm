@@ -247,10 +247,12 @@ test('reset clears the preview, resolutions and error', async () => {
 
 function deferred<T>() {
   let resolve!: (v: T) => void;
-  const promise = new Promise<T>((res) => {
+  let reject!: (reason?: unknown) => void;
+  const promise = new Promise<T>((res, rej) => {
     resolve = res;
+    reject = rej;
   });
-  return { promise, resolve };
+  return { promise, resolve, reject };
 }
 
 test('starts with no preview, no resolutions, and nothing in flight', () => {
@@ -352,4 +354,123 @@ test('a failed preview after a successful one clears the stale preview', async (
   });
   expect(result.current.preview).toBeNull();
   expect(result.current.error).toBe('gone');
+});
+
+// --- issue #4114: stale previews across overlapping requests ---
+
+test('loadPreview clears the previous preview and resolutions before the next request resolves', async () => {
+  vi.mocked(previewContactMerge).mockResolvedValueOnce(fullPreview());
+  const { result } = renderHook(() => useContactMerge());
+  await act(async () => {
+    await result.current.loadPreview(1, 2);
+  });
+  await act(async () => {
+    result.current.setResolution('name', 'a');
+  });
+  expect(result.current.preview).not.toBeNull();
+  expect(result.current.resolutions).toEqual({ name: 'a' });
+
+  const pending = deferred<ContactMergePreviewResponse>();
+  vi.mocked(previewContactMerge).mockReturnValueOnce(pending.promise);
+  let load!: Promise<void>;
+  act(() => {
+    load = result.current.loadPreview(1, 3);
+  });
+  expect(result.current.preview).toBeNull();
+  expect(result.current.resolutions).toEqual({});
+  expect(result.current.loading).toBe(true);
+
+  await act(async () => {
+    pending.resolve({ ...fullPreview(), keep_id: 1, merge_id: 3 });
+    await load;
+  });
+  expect(result.current.preview?.merge_id).toBe(3);
+  expect(result.current.loading).toBe(false);
+});
+
+test('a late preview response does not overwrite a newer one', async () => {
+  const first = deferred<ContactMergePreviewResponse>();
+  const second = deferred<ContactMergePreviewResponse>();
+  vi.mocked(previewContactMerge)
+    .mockReturnValueOnce(first.promise)
+    .mockReturnValueOnce(second.promise);
+  const { result } = renderHook(() => useContactMerge());
+  let firstLoad!: Promise<void>;
+  let secondLoad!: Promise<void>;
+  act(() => {
+    firstLoad = result.current.loadPreview(1, 2);
+  });
+  act(() => {
+    secondLoad = result.current.loadPreview(1, 3);
+  });
+
+  await act(async () => {
+    second.resolve({ ...fullPreview(), keep_id: 1, merge_id: 3 });
+    await secondLoad;
+  });
+  expect(result.current.preview?.merge_id).toBe(3);
+  await act(async () => {
+    first.resolve({ ...fullPreview(), keep_id: 1, merge_id: 2 });
+    await firstLoad;
+  });
+  expect(result.current.preview?.merge_id).toBe(3);
+  expect(result.current.loading).toBe(false);
+});
+
+test('a late error and loading reset from an older preview request are ignored', async () => {
+  const first = deferred<ContactMergePreviewResponse>();
+  const second = deferred<ContactMergePreviewResponse>();
+  vi.mocked(previewContactMerge)
+    .mockReturnValueOnce(first.promise)
+    .mockReturnValueOnce(second.promise);
+  const { result } = renderHook(() => useContactMerge());
+  let firstLoad!: Promise<void>;
+  let secondLoad!: Promise<void>;
+  act(() => {
+    firstLoad = result.current.loadPreview(1, 2);
+  });
+  act(() => {
+    secondLoad = result.current.loadPreview(1, 3);
+  });
+
+  await act(async () => {
+    first.reject(new UserFacingError('stale failure'));
+    await firstLoad;
+  });
+  expect(result.current.error).toBeNull();
+  expect(result.current.loading).toBe(true);
+
+  await act(async () => {
+    second.resolve({ ...fullPreview(), keep_id: 1, merge_id: 3 });
+    await secondLoad;
+  });
+  expect(result.current.preview?.merge_id).toBe(3);
+  expect(result.current.error).toBeNull();
+  expect(result.current.loading).toBe(false);
+});
+
+test('reset invalidates an in-flight preview so it cannot populate the dialog', async () => {
+  const pending = deferred<ContactMergePreviewResponse>();
+  vi.mocked(previewContactMerge).mockReturnValueOnce(pending.promise);
+  const { result } = renderHook(() => useContactMerge());
+  let load!: Promise<void>;
+  act(() => {
+    load = result.current.loadPreview(1, 2);
+  });
+  expect(result.current.loading).toBe(true);
+
+  act(() => {
+    result.current.reset();
+  });
+  expect(result.current.preview).toBeNull();
+  expect(result.current.loading).toBe(false);
+
+  await act(async () => {
+    pending.resolve(fullPreview());
+    await load;
+  });
+  expect(result.current.preview).toBeNull();
+  expect(result.current.resolutions).toEqual({});
+  expect(result.current.error).toBeNull();
+  expect(result.current.loading).toBe(false);
 });

@@ -149,6 +149,21 @@ func TestGetGraph_ContactsRelationshipsAndActivities(t *testing.T) {
 	var resp models.GraphResponse
 	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &resp))
 
+	// Issue #4142: contact nodes carry the contact's VCardUID so the web app
+	// can join graph nodes to Circle memberships (keyed by member_vcard_uid);
+	// activity nodes have no uid key at all.
+	var raw struct {
+		Nodes []map[string]any `json:"nodes"`
+	}
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &raw))
+	rawByID := make(map[string]map[string]any, len(raw.Nodes))
+	for _, node := range raw.Nodes {
+		rawByID[node["id"].(string)] = node
+	}
+	require.Equal(t, contactA.VCardUID, rawByID["c-1"]["uid"])
+	require.Equal(t, contactB.VCardUID, rawByID["c-2"]["uid"])
+	require.NotContains(t, rawByID["a-1"], "uid", "activity nodes must not carry a uid")
+
 	// Nodes: contactA, contactB, and the multi-contact activity. contactC
 	// (archived) and soloActivity (only 1 contact) must be absent.
 	assert.Len(t, resp.Nodes, 3)
@@ -157,6 +172,7 @@ func TestGetGraph_ContactsRelationshipsAndActivities(t *testing.T) {
 	require.NotNil(t, nodeA)
 	assert.Equal(t, "contact", nodeA.Type)
 	assert.Equal(t, "Alice Anderson", nodeA.Label)
+	assert.Equal(t, contactA.VCardUID, nodeA.UID)
 	// GraphNode no longer carries a Circles field: it served the legacy flat
 	// Contact.Circles column, while NetworkGraph.tsx groups nodes from the real
 	// Circle entities and the frontend's GraphNode type never declared
@@ -165,6 +181,7 @@ func TestGetGraph_ContactsRelationshipsAndActivities(t *testing.T) {
 	nodeB := findGraphNode(resp.Nodes, "c-2")
 	require.NotNil(t, nodeB)
 	assert.Equal(t, "Bob Brown", nodeB.Label)
+	assert.Equal(t, contactB.VCardUID, nodeB.UID)
 
 	// Issue #383: every contact node gets a health score/band.
 	require.NotNil(t, nodeA.HealthScore)
@@ -183,6 +200,7 @@ func TestGetGraph_ContactsRelationshipsAndActivities(t *testing.T) {
 	require.NotNil(t, activityNode, "multi-contact activity must produce a node")
 	assert.Equal(t, "activity", activityNode.Type)
 	assert.Equal(t, "Team Meeting", activityNode.Label)
+	assert.Empty(t, activityNode.UID, "activity nodes must not carry a uid")
 	// Issue #383: only contact nodes carry a health score.
 	assert.Nil(t, activityNode.HealthScore, "activity nodes must never carry a health score")
 	assert.Empty(t, activityNode.HealthBand)

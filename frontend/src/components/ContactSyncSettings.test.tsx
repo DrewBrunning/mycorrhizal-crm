@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import '../i18n/config';
 import {
@@ -358,4 +358,80 @@ test('a failed load shows the shared load error, no empty state, and retries', a
   fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
   expect(await screen.findByText('Recovered')).toBeInTheDocument();
   expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+});
+
+// Issue #4122: save errors in the add/edit dialog must render inside the open
+// modal, not only on the page-level alert hidden behind it.
+test('an add save failure renders the error inside the dialog and keeps it open (#4122)', async () => {
+  vi.mocked(getContactSubscriptions).mockResolvedValue([]);
+  vi.mocked(createContactSubscription).mockRejectedValue(
+    new UserFacingError('contact save exploded'),
+  );
+
+  render(<ContactSyncSettings />);
+  await waitFor(() =>
+    expect(screen.getByText('No address books connected yet.')).toBeInTheDocument(),
+  );
+
+  fireEvent.click(screen.getByRole('button', { name: /add address book/i }));
+  fireEvent.change(screen.getByLabelText('Name *'), { target: { value: 'Broken' } });
+  fireEvent.change(screen.getByLabelText(/address book url/i), {
+    target: { value: 'https://dav.example.com/ab/broken/' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: /^save$/i }));
+
+  const dialog = screen.getByRole('dialog');
+  expect(await within(dialog).findByRole('alert')).toHaveTextContent('contact save exploded');
+  expect(screen.getByRole('dialog')).toBeInTheDocument();
+  expect((screen.getByLabelText('Name *') as HTMLInputElement).value).toBe('Broken');
+  expect(screen.getAllByRole('alert')).toHaveLength(1);
+});
+
+test('an edit save failure renders the error inside the dialog and keeps it open (#4122)', async () => {
+  vi.mocked(getContactSubscriptions).mockResolvedValue([sub({ id: 7, name: 'Personal' })]);
+  vi.mocked(updateContactSubscription).mockRejectedValue(
+    new UserFacingError('contact update failed'),
+  );
+
+  render(<ContactSyncSettings />);
+  await waitFor(() => expect(screen.getByText('Personal')).toBeInTheDocument());
+
+  fireEvent.click(screen.getByRole('button', { name: /edit/i }));
+  fireEvent.click(screen.getByRole('button', { name: /^save$/i }));
+
+  const dialog = screen.getByRole('dialog');
+  expect(await within(dialog).findByRole('alert')).toHaveTextContent('contact update failed');
+  expect(screen.getByRole('dialog')).toBeInTheDocument();
+  expect(screen.getAllByRole('alert')).toHaveLength(1);
+});
+
+test('the dialog save error is cleared when closing, reopening, and saving again (#4122)', async () => {
+  vi.mocked(getContactSubscriptions).mockResolvedValue([]);
+  vi.mocked(createContactSubscription)
+    .mockRejectedValueOnce(new UserFacingError('first failure'))
+    .mockImplementationOnce(() => new Promise(() => {}));
+
+  render(<ContactSyncSettings />);
+  await waitFor(() =>
+    expect(screen.getByText('No address books connected yet.')).toBeInTheDocument(),
+  );
+
+  fireEvent.click(screen.getByRole('button', { name: /add address book/i }));
+  fireEvent.change(screen.getByLabelText('Name *'), { target: { value: 'Broken' } });
+  fireEvent.change(screen.getByLabelText(/address book url/i), {
+    target: { value: 'https://dav.example.com/ab/broken/' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: /^save$/i }));
+
+  let dialog = screen.getByRole('dialog');
+  expect(await within(dialog).findByRole('alert')).toHaveTextContent('first failure');
+
+  fireEvent.click(within(dialog).getByRole('button', { name: /^save$/i }));
+  await waitFor(() => expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument());
+
+  fireEvent.click(within(dialog).getByRole('button', { name: /cancel/i }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  fireEvent.click(screen.getByRole('button', { name: /add address book/i }));
+  dialog = screen.getByRole('dialog');
+  expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument();
 });

@@ -436,6 +436,16 @@ class AddressEditorTest {
     }
 
     @Test
+    fun `a result dropped because the address changed says so under the row`() {
+        setEditor(
+            listOf(Address(id = "a1")),
+            geocode = AddressGeocodeState(canGeocode = true, addressChanged = setOf("a1"))
+        )
+
+        composeTestRule.onNodeWithText("The address changed. Find coordinates again.").assertExists()
+    }
+
+    @Test
     fun `editing the street keeps coordinates and sensitivity`() {
         val current = setEditor(
             listOf(Address(id = "a", sensitivity = "secret", coordinates = "geo:1,2"))
