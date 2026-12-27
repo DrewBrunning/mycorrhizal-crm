@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.mycorrhizal.crm.data.local.LocalServerHost
 import com.mycorrhizal.crm.data.session.AppLockController
 import com.mycorrhizal.crm.data.session.AppLockState
+import com.mycorrhizal.crm.data.session.PendingWipeException
 import com.mycorrhizal.crm.data.session.SessionManager
 import com.mycorrhizal.crm.domain.compat.Compatibility
 import com.mycorrhizal.crm.domain.compat.CompatibilityResolver
@@ -254,7 +255,7 @@ class MainViewModel @Inject constructor(
     fun useLocalOnly() {
         viewModelScope.launch {
             localServerHost.ensureStarted()
-                .onSuccess { sessionManager.activateLocalProfile(it.sessionToken) }
+                .onSuccess { activateLocal(it.sessionToken) }
                 .onFailure { error ->
                     Log.w(
                         "MainViewModel",
@@ -313,8 +314,17 @@ class MainViewModel @Inject constructor(
         // never ages out across app starts.
         if (sessionManager.activeProfile()?.kind is ServerProfileKind.Local) {
             localServerHost.sessionTokenIfRunning()?.let { token ->
-                sessionManager.activateLocalProfile(token)
+                activateLocal(token)
             }
+        }
+    }
+
+    /** Issue #4177: refused, leaving the app signed out, while a cache wipe is still owed. */
+    private suspend fun activateLocal(token: String) {
+        try {
+            sessionManager.activateLocalProfile(token)
+        } catch (e: PendingWipeException) {
+            Log.w("MainViewModel", "local profile not activated", e)
         }
     }
 }

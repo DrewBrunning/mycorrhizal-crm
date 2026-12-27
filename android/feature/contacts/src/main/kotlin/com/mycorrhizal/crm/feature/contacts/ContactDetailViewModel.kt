@@ -113,12 +113,20 @@ data class ContactDetailUiState(
      * `FieldDefinition.id`. Fetched separately from the contact and from each other — a value's
      * definition may no longer exist (deleted since the value was set); such values are silently
      * skipped at render time rather than crashing, since the two lists are never fetched
-     * atomically. A fetch failure for either just leaves it empty; this is an optional
-     * enhancement to the contact record, not core data, so it never blocks or errors the screen.
+     * atomically. This is an optional enhancement to the contact record, not core data, so a
+     * fetch failure never blocks or errors the screen; a failed values fetch is reported in the
+     * custom-fields section only (see [fieldValuesError]).
      * T84 shipped this read-only; issue #830 added [saveFieldValue] as the write path.
      */
     val fieldDefinitions: List<FieldDefinition> = emptyList(),
     val fieldValuesByDefinitionId: Map<String, Any?> = emptyMap(),
+    /**
+     * Issue #4207: true once one values fetch has answered, so [fieldValuesByDefinitionId] is
+     * the full set a full-replace save can be built from. Stays true if a later reload fails.
+     */
+    val fieldValuesLoaded: Boolean = false,
+    /** Why the values are not loaded; null while loading and once [fieldValuesLoaded]. */
+    val fieldValuesError: ApiError? = null,
     /** The one `FieldDefinition.id` currently being saved, or null — guards against a second
      *  concurrent [ContactDetailViewModel.saveFieldValue] call racing the first (each save is a
      *  full-replace PUT of the whole value set). */
@@ -245,6 +253,8 @@ data class ContactDetailUiState(
      * view falls back to the account default in [enabledFields].
      */
     val fieldVisibility: ContactFieldVisibility? = null,
+    /** Issue #4208: why [fieldVisibility] could not be loaded, shown by the dialog. */
+    val fieldVisibilityLoadError: ApiError? = null,
     val fieldVisibilitySaving: Boolean = false,
     val fieldVisibilityError: ApiError? = null,
     /** Issue #3875: the link-field-type registry used by the online-service rows. */
@@ -391,13 +401,19 @@ class ContactDetailViewModel @Inject constructor(
         }
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, error = null) }
-            // Issue #1567: a fetch that began before a star toggle carries the
-            // pre-toggle flag; remember the epoch so it can't undo the toggle.
-            val epochAtStart = favoriteEpoch
+            // Issue #1567: a fetch that began before a star toggle or closeness write carries
+            // the pre-write value; remember the epoch so it can't undo the write.
+            val epochAtStart = writeEpoch
             val lookupKey = contactRepository.getDeviceLookupKey(contactId)
             contactRepository.getContact(contactId).foldApiError(
                 onSuccess = { fetched ->
-                    val contact = fetched.withFavoriteFrom(_uiState.value.contact, epochAtStart)
+                    val current = _uiState.value.contact
+                    // Issue #4186: revisions only go up, so a lower one is an older copy.
+                    if (fetched.isOlderThan(current)) {
+                        _uiState.update { it.copy(isLoading = false) }
+                        return@foldApiError
+                    }
+                    val contact = fetched.withWritesFrom(current, epochAtStart)
                     _uiState.update {
                         it.copy(isLoading = false, contact = contact, deviceLookupKey = lookupKey)
                     }
@@ -438,31 +454,47 @@ class ContactDetailViewModel @Inject constructor(
     }
 
     /**
+     * Issue #4208: bumped when a visibility save or reset starts and when it succeeds; a load
+     * requested before that carries the old overrides and is ignored.
+     */
+    private var fieldVisibilityEpoch = 0
+
+    /**
      * Issue #1997: fetch the per-contact visibility overrides. Fails soft —
      * the page keeps rendering the account default it already has, so a
-     * transient error never blanks a contact's fields.
+     * transient error never blanks a contact's fields. The dialog shows the
+     * error with Retry, which calls this again.
      */
-    private fun loadFieldVisibility() {
+    fun loadFieldVisibility() {
         if (contactId == 0) return
         viewModelScope.launch {
-            runCatching { contactFieldVisibilityRepository.get(contactId) }
-                .getOrNull()
-                ?.foldApiError(
-                    onSuccess = { visibility ->
-                        _uiState.update { it.copy(fieldVisibility = visibility) }
-                    },
-                    onError = {}
-                )
+            val epochAtStart = fieldVisibilityEpoch
+            _uiState.update { it.copy(fieldVisibilityLoadError = null) }
+            val result = runCatching { contactFieldVisibilityRepository.get(contactId) }
+                .getOrElse { Result.failure(it) }
+            if (epochAtStart != fieldVisibilityEpoch) return@launch
+            result.foldApiError(
+                onSuccess = { visibility ->
+                    _uiState.update { it.copy(fieldVisibility = visibility) }
+                },
+                onError = { error ->
+                    _uiState.update { it.copy(fieldVisibilityLoadError = error) }
+                }
+            )
         }
     }
 
     /** Replace this contact's overrides and hide-empty choice (full replace). */
     fun saveFieldVisibility(input: ContactFieldVisibilityInput) {
-        if (contactId == 0 || _uiState.value.fieldVisibilitySaving) return
+        val state = _uiState.value
+        // Issue #4208: a full replace must not be built from overrides that never loaded.
+        if (contactId == 0 || state.fieldVisibility == null || state.fieldVisibilitySaving) return
+        fieldVisibilityEpoch++
         viewModelScope.launch {
             _uiState.update { it.copy(fieldVisibilitySaving = true, fieldVisibilityError = null) }
             contactFieldVisibilityRepository.put(contactId, input).foldApiError(
                 onSuccess = { visibility ->
+                    fieldVisibilityEpoch++
                     _uiState.update {
                         it.copy(fieldVisibility = visibility, fieldVisibilitySaving = false)
                     }
@@ -479,11 +511,15 @@ class ContactDetailViewModel @Inject constructor(
 
     /** Remove every override so the contact inherits the account defaults again. */
     fun resetFieldVisibility() {
-        if (contactId == 0 || _uiState.value.fieldVisibilitySaving) return
+        val state = _uiState.value
+        // Issue #4208: a full replace must not be built from overrides that never loaded.
+        if (contactId == 0 || state.fieldVisibility == null || state.fieldVisibilitySaving) return
+        fieldVisibilityEpoch++
         viewModelScope.launch {
             _uiState.update { it.copy(fieldVisibilitySaving = true, fieldVisibilityError = null) }
             contactFieldVisibilityRepository.reset(contactId).foldApiError(
                 onSuccess = { visibility ->
+                    fieldVisibilityEpoch++
                     _uiState.update {
                         it.copy(fieldVisibility = visibility, fieldVisibilitySaving = false)
                     }
@@ -576,13 +612,38 @@ class ContactDetailViewModel @Inject constructor(
                 onError = {}
             )
         }
+        loadFieldValues()
+    }
+
+    /**
+     * Issue #4207: bumped when [saveFieldValue] starts and when it succeeds; a values answer
+     * requested before that is older than the saved set and is ignored.
+     */
+    private var fieldValuesEpoch = 0
+
+    /** Fetch this contact's custom-field values; also the section's Retry. */
+    fun loadFieldValues() {
         viewModelScope.launch {
-            fieldDefinitionRepository.contactValues(contactId).foldApiError(
+            val epochAtStart = fieldValuesEpoch
+            _uiState.update { it.copy(fieldValuesError = null) }
+            val result = fieldDefinitionRepository.contactValues(contactId)
+            if (epochAtStart != fieldValuesEpoch) return@launch
+            result.foldApiError(
                 onSuccess = { values ->
                     val byDefinitionId = values.associate { it.fieldDefinitionId to it.value }
-                    _uiState.update { it.copy(fieldValuesByDefinitionId = byDefinitionId) }
+                    _uiState.update {
+                        it.copy(
+                            fieldValuesByDefinitionId = byDefinitionId,
+                            fieldValuesLoaded = true,
+                            fieldValuesError = null
+                        )
+                    }
                 },
-                onError = {}
+                onError = { error ->
+                    _uiState.update {
+                        if (it.fieldValuesLoaded) it else it.copy(fieldValuesError = error)
+                    }
+                }
             )
         }
     }
@@ -596,9 +657,12 @@ class ContactDetailViewModel @Inject constructor(
      * OMITTED from the payload rather than sent as JSON null: `FieldValueInput.value` is
      * `validate:"required"` server-side, so "remove" must mean "absent," matching web's
      * `CustomFieldValueRow`'s own "null signals remove this definition's value" contract.
+     * Refused (not queued) until the existing values have loaded (issue #4207).
      */
     fun saveFieldValue(definitionId: String, newValue: Any?) {
-        if (_uiState.value.savingFieldDefinitionId != null) return
+        val state = _uiState.value
+        if (!state.fieldValuesLoaded || state.savingFieldDefinitionId != null) return
+        fieldValuesEpoch++
         viewModelScope.launch {
             _uiState.update { it.copy(savingFieldDefinitionId = definitionId, error = null) }
             val current = _uiState.value.fieldValuesByDefinitionId
@@ -619,6 +683,7 @@ class ContactDetailViewModel @Inject constructor(
             )
             fieldDefinitionRepository.replaceContactValues(contactId, input).foldApiError(
                 onSuccess = { values ->
+                    fieldValuesEpoch++
                     _uiState.update {
                         it.copy(
                             savingFieldDefinitionId = null,
@@ -1460,23 +1525,30 @@ class ContactDetailViewModel @Inject constructor(
     // --- Issue #212: favorite toggle (web #173) ---
 
     /**
-     * Bumped when a star toggle starts and again when it settles. A [load]
-     * that started under an older epoch fetched the flag before (or during)
-     * the toggle, so its copy of `isFavorite` is stale and must not overwrite
-     * the toggle's state (issue #1567: the E2E saw the star snap back to
-     * filled after a successful un-star).
+     * Bumped when a star toggle or a target-closeness write starts and again when it settles. A
+     * [load] that started under an older epoch fetched those values before (or during) the
+     * write, so its copies are stale and must not overwrite the write's state (issue #1567: the
+     * E2E saw the star snap back to filled after a successful un-star; issue #4186).
      */
-    private var favoriteEpoch = 0
+    private var writeEpoch = 0
 
-    private fun ContactRecordResponse.withFavoriteFrom(
+    private fun ContactRecordResponse.withWritesFrom(
         current: ContactRecordResponse?,
         epochAtStart: Int
-    ) = if (current != null && epochAtStart != favoriteEpoch) {
-        copy(
-            isFavorite = current.isFavorite
+    ): ContactRecordResponse {
+        if (current == null || epochAtStart == writeEpoch) return this
+        val envelope = crm ?: CRMEnvelope()
+        return copy(
+            isFavorite = current.isFavorite,
+            crm = envelope.copy(targetCloseness = current.crm?.targetCloseness)
         )
-    } else {
-        this
+    }
+
+    /** False when either revision is unknown (older server). */
+    private fun ContactRecordResponse.isOlderThan(current: ContactRecordResponse?): Boolean {
+        val fetched = revision ?: return false
+        val shown = current?.revision ?: return false
+        return fetched < shown
     }
 
     /**
@@ -1489,7 +1561,7 @@ class ContactDetailViewModel @Inject constructor(
     fun toggleFavorite() {
         val contact = _uiState.value.contact ?: return
         val wasFavorite = contact.isFavorite
-        favoriteEpoch++
+        writeEpoch++
         viewModelScope.launch {
             _uiState.update { it.copy(contact = it.contact?.copy(isFavorite = !wasFavorite)) }
             val result = if (wasFavorite) {
@@ -1497,7 +1569,7 @@ class ContactDetailViewModel @Inject constructor(
             } else {
                 contactRepository.favoriteContact(contactId)
             }
-            favoriteEpoch++
+            writeEpoch++
             if (result.isSuccess) refreshRevision()
             result.foldApiError(
                 onSuccess = {},
@@ -1526,12 +1598,14 @@ class ContactDetailViewModel @Inject constructor(
      */
     fun setTargetCloseness(tier: String?) {
         if (contactId == 0) return
+        writeEpoch++
         viewModelScope.launch {
             val result = if (tier == null) {
                 contactRepository.clearTargetCloseness(contactId)
             } else {
                 contactRepository.setTargetCloseness(contactId, tier)
             }
+            writeEpoch++
             result.foldApiError(
                 onSuccess = { response ->
                     _uiState.update { state ->

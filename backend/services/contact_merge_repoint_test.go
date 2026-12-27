@@ -719,3 +719,20 @@ func TestRepointContactAssociations_BumpsEntityLinkRevisionOnRepointAndDemote(t 
 	untouched := get(keeperPrimary.ID)
 	assert.Equal(t, keeperPrimary.Revision, untouched.Revision, "the keeper's own link is not bumped")
 }
+
+func TestBuildContactMergeNoteContent_ListsNotCarriedValues(t *testing.T) {
+	loser := &models.Contact{Firstname: "Bob"}
+	loser.ID = 7
+	res := &models.ContactMergeResolution{
+		NotCarried: []models.ContactMergeNotCarried{
+			{Field: "pronouns", Value: "she/her"},
+			{Field: "passthrough.vcard.X-CLUB", Value: "gold"},
+		},
+	}
+	content := BuildContactMergeNoteContent(loser, res, map[string]string{}, models.ContactMergeAssociationCounts{}, 0)
+	assert.Contains(t, content, "Not carried over")
+	assert.Contains(t, content, "pronouns")
+	assert.Contains(t, content, "she/her")
+	assert.Contains(t, content, "X-CLUB")
+	assert.Contains(t, content, "gold")
+}

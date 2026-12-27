@@ -1,5 +1,6 @@
 package com.mycorrhizal.crm.data.repository
 
+import com.mycorrhizal.crm.data.local.CacheSessionGuard
 import com.mycorrhizal.crm.data.local.CachedRelationshipEdge
 import com.mycorrhizal.crm.data.local.CachedRelationshipEdgeDao
 import com.mycorrhizal.crm.domain.repository.RelationshipEdgeRepository
@@ -16,7 +17,8 @@ import javax.inject.Inject
  */
 class RelationshipEdgeRepositoryImpl @Inject constructor(
     private val apiClient: ApiClient,
-    private val dao: CachedRelationshipEdgeDao
+    private val dao: CachedRelationshipEdgeDao,
+    private val guard: CacheSessionGuard
 ) : RelationshipEdgeRepository {
 
     override suspend fun listForContact(
@@ -24,6 +26,7 @@ class RelationshipEdgeRepositoryImpl @Inject constructor(
         status: String?,
         cursor: String?
     ): Result<List<RelationshipEdge>> {
+        val epoch = guard.epoch()
         val result = apiClient.listRelationshipEdges(
             contactId = contactId,
             status = status,
@@ -33,17 +36,22 @@ class RelationshipEdgeRepositoryImpl @Inject constructor(
         if (page != null) {
             // Full-resync: wipe the cached edges touching this contact, then
             // write the fresh set (avoids stale rows surviving an unfollow).
-            dao.getForContact(contactId).forEach { dao.deleteById(it.id) }
-            dao.upsertAll(
-                page.relationshipEdges.filterNot { it.status == "suggested" }.map { it.toCached() }
-            )
+            guard.writeIfCurrent(epoch) {
+                dao.getForContact(contactId).forEach { dao.deleteById(it.id) }
+                dao.upsertAll(
+                    page.relationshipEdges
+                        .filterNot { it.status == "suggested" }
+                        .map { it.toCached() }
+                )
+            }
         }
         return result.map { page -> page.relationshipEdges }
     }
 
     override suspend fun create(input: RelationshipEdgeInput): Result<RelationshipEdge> {
+        val epoch = guard.epoch()
         val result = apiClient.createRelationshipEdge(input)
-        result.getOrNull()?.let { dao.upsert(it.toCached()) }
+        result.getOrNull()?.let { guard.writeIfCurrent(epoch) { dao.upsert(it.toCached()) } }
         return result
     }
 
@@ -51,21 +59,24 @@ class RelationshipEdgeRepositoryImpl @Inject constructor(
         id: String,
         input: RelationshipEdgeInput
     ): Result<RelationshipEdge> {
+        val epoch = guard.epoch()
         val result = apiClient.updateRelationshipEdge(id, input)
-        result.getOrNull()?.let { dao.upsert(it.toCached()) }
+        result.getOrNull()?.let { guard.writeIfCurrent(epoch) { dao.upsert(it.toCached()) } }
         return result
     }
 
     override suspend fun accept(id: String): Result<RelationshipEdge> {
+        val epoch = guard.epoch()
         val result = apiClient.acceptRelationshipEdge(id)
-        result.getOrNull()?.let { dao.upsert(it.toCached()) }
+        result.getOrNull()?.let { guard.writeIfCurrent(epoch) { dao.upsert(it.toCached()) } }
         return result
     }
 
     override suspend fun delete(id: String): Result<Unit> {
+        val epoch = guard.epoch()
         val result = apiClient.deleteRelationshipEdge(id)
         if (result.isSuccess) {
-            dao.deleteById(id)
+            guard.writeIfCurrent(epoch) { dao.deleteById(id) }
         }
         return result
     }

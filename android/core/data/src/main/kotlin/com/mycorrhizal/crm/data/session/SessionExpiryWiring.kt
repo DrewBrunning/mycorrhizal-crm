@@ -86,13 +86,17 @@ class SessionExpiryWiring(
                     }
                     val refreshed = reminted ?: refresher(generation)
                     // Only clear if this is still the session the 401 belonged
-                    // to. If a login/switch/logout replaced it meanwhile, the
-                    // ended session is already gone and clearing would log out
+                    // to. If a login/switch/logout replaced it meanwhile, or its
+                    // token was re-issued (issue #4171), clearing would log out
                     // the newer one.
-                    if (!refreshed && sessionManager.sessionGeneration() == generation) {
+                    if (!refreshed) {
                         // Issue #3453: an expiry is not a hand-over of the device — keep
                         // the owner-tagged outbox for the same user's next login.
-                        sessionManager.clearSession(retainOutbox = true)
+                        sessionManager.clearSessionIfCurrent(
+                            generation,
+                            currentBearer,
+                            retainOutbox = true
+                        )
                     }
                 } finally {
                     refreshInFlight.set(false)

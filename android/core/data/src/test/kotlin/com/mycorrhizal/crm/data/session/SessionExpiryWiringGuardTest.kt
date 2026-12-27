@@ -85,7 +85,8 @@ class SessionExpiryWiringGuardTest {
         )
         assertTrue(
             "the registered listener must clear the session",
-            wiringSource.contains("sessionManager.clearSession(retainOutbox = true)")
+            wiringSource.contains("sessionManager.clearSessionIfCurrent(") &&
+                wiringSource.contains("retainOutbox = true")
         )
         // Issue #957/#967: the two guards found by the same review pass --
         // re-entrancy (a 401 from clearSession's own teardown call must not
@@ -104,7 +105,7 @@ class SessionExpiryWiringGuardTest {
     @Test
     fun `the app's OkHttp chain carries the session-expiry interceptor`() {
         assertTrue(
-            "AppNetworkModule must build a SessionExpiryInterceptor with the base-url host check",
+            "AppNetworkModule must build a SessionExpiryInterceptor with the base-url origin check",
             appNetworkModuleSource.contains(
                 "SessionExpiryInterceptor(sessionExpiryNotifier, baseUrlProvider)"
             )

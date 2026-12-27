@@ -4519,6 +4519,7 @@
       "bundle_size": "Het bundelbestand is leeg of groter dan de limiet van 64 MiB",
       "bundle_upload_unreadable": "De upload kon niet worden gelezen",
       "bundle_not_bundle": "Dat bestand is geen Mycorrhizal-accountbundel",
+      "bundle_version_unsupported": "Deze accountbundel is gemaakt met een niet-ondersteunde versie",
       "bundle_too_many_contacts": "Deze bundel bevat meer contacten dan de import ondersteunt",
       "bundle_too_many_records": "Deze bundel bevat meer records dan de import ondersteunt",
       "bundle_import_in_progress": "Deze import wordt al voorbereid",

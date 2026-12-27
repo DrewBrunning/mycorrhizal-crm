@@ -1,8 +1,12 @@
 package services
 
 import (
+	"mycorrhizal/config"
 	"mycorrhizal/internal/dbtest"
 	"mycorrhizal/internal/logtest"
+	"net/http"
+	"net/http/httptest"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -550,6 +554,128 @@ func TestContactRelationships_PropagatesQueryFailures(t *testing.T) {
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "loading last qualifying interactions")
 	})
+}
+
+// TestReviewArchivedContactsExcludedFromCadence pins issue #4081 for the
+// cadence surfaces: archived contacts are "out of rotation", so they must not
+// appear in the overdue list or trigger cadence.overdue webhooks. The filter is
+// read-time only (archiving leaves the policy and its timeline untouched), and
+// unarchiving restores visibility.
+func TestReviewArchivedContactsExcludedFromCadence(t *testing.T) {
+	now := time.Date(2026, 1, 31, 12, 0, 0, 0, time.UTC)
+
+	seedOverdueContact := func(t *testing.T, db *gorm.DB, user models.User, first string, archived bool) models.Contact {
+		t.Helper()
+		c := models.Contact{UserID: user.ID, Firstname: first, Archived: archived}
+		require.NoError(t, db.Create(&c).Error)
+		seedActivity(t, db, user, c, models.InteractionTypeCall,
+			time.Date(2025, 12, 15, 10, 0, 0, 0, time.UTC))
+		require.NoError(t, db.Create(&models.CadencePolicy{
+			UserID: user.ID, EntityID: c.VCardUID, TargetIntervalDays: 30,
+		}).Error)
+		return c
+	}
+
+	t.Run("overdue list excludes archived contact and unarchiving restores visibility", func(t *testing.T) {
+		db, user, _ := setupCadenceServiceTestDB(t)
+		active := seedOverdueContact(t, db, user, "Active", false)
+		archived := seedOverdueContact(t, db, user, "Archived", true)
+
+		overdue, err := ListOverdueCadences(db, user.ID, now)
+		require.NoError(t, err)
+		require.Len(t, overdue, 1, "only the unarchived contact may be listed as overdue")
+		assert.Equal(t, active.VCardUID, overdue[0].Policy.EntityID)
+		assert.Equal(t, active.ID, overdue[0].ContactID)
+
+		// Read-time filter: archiving must never delete the policy or timeline.
+		var policyCount int64
+		require.NoError(t, db.Model(&models.CadencePolicy{}).
+			Where("entity_id = ?", archived.VCardUID).Count(&policyCount).Error)
+		assert.EqualValues(t, 1, policyCount, "archiving must not delete the cadence policy")
+
+		require.NoError(t, db.Model(&models.Contact{}).
+			Where("id = ?", archived.ID).Update("archived", false).Error)
+
+		overdue, err = ListOverdueCadences(db, user.ID, now)
+		require.NoError(t, err)
+		require.Len(t, overdue, 2, "unarchiving must restore the contact to the overdue list")
+		listed := map[string]bool{}
+		for _, o := range overdue {
+			listed[o.Policy.EntityID] = true
+		}
+		assert.True(t, listed[active.VCardUID])
+		assert.True(t, listed[archived.VCardUID])
+	})
+
+	t.Run("scheduled webhook is suppressed for archived contact", func(t *testing.T) {
+		db := setupCadenceJobTestDB(t)
+		t.Cleanup(WaitForWebhookGoroutines)
+		cfg := config.Config{}
+
+		user := models.User{Username: "archived-webhook", Password: "x", Email: "archived-webhook@example.com"}
+		require.NoError(t, db.Create(&user).Error)
+		archived := models.Contact{UserID: user.ID, Firstname: "Archived", Archived: true}
+		require.NoError(t, db.Create(&archived).Error)
+		seedOverduePolicy(t, db, user, archived)
+
+		var hits int32
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			atomic.AddInt32(&hits, 1)
+			w.WriteHeader(http.StatusOK)
+		}))
+		defer server.Close()
+		require.NoError(t, db.Create(&models.Webhook{
+			UserID: user.ID, Name: "vikunja", URL: server.URL,
+			Events: []string{"cadence.overdue"}, Secret: "s", IsActive: true,
+		}).Error)
+
+		emitted, err := ProcessOverdueCadences(db, cfg)
+		require.NoError(t, err)
+		WaitForWebhookGoroutines()
+
+		assert.Zero(t, emitted, "an archived contact's overdue policy must not emit a webhook")
+		assert.Zero(t, atomic.LoadInt32(&hits))
+		var deliveries int64
+		require.NoError(t, db.Model(&models.WebhookDelivery{}).Count(&deliveries).Error)
+		assert.Zero(t, deliveries)
+		var policyCount int64
+		require.NoError(t, db.Model(&models.CadencePolicy{}).
+			Where("entity_id = ?", archived.VCardUID).Count(&policyCount).Error)
+		assert.EqualValues(t, 1, policyCount, "the archived policy must remain in the database")
+	})
+
+	t.Run("scheduled webhook is emitted after unarchiving", func(t *testing.T) {
+		db := setupCadenceJobTestDB(t)
+		t.Cleanup(WaitForWebhookGoroutines)
+		cfg := config.Config{}
+
+		user := models.User{Username: "unarchived-webhook", Password: "x", Email: "unarchived-webhook@example.com"}
+		require.NoError(t, db.Create(&user).Error)
+		contact := models.Contact{UserID: user.ID, Firstname: "Restored", Archived: true}
+		require.NoError(t, db.Create(&contact).Error)
+		seedOverduePolicy(t, db, user, contact)
+		require.NoError(t, db.Model(&models.Contact{}).
+			Where("id = ?", contact.ID).Update("archived", false).Error)
+
+		var hits int32
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			atomic.AddInt32(&hits, 1)
+			w.WriteHeader(http.StatusOK)
+		}))
+		defer server.Close()
+		require.NoError(t, db.Create(&models.Webhook{
+			UserID: user.ID, Name: "vikunja", URL: server.URL,
+			Events: []string{"cadence.overdue"}, Secret: "s", IsActive: true,
+		}).Error)
+
+		emitted, err := ProcessOverdueCadences(db, cfg)
+		require.NoError(t, err)
+		WaitForWebhookGoroutines()
+
+		assert.Equal(t, 1, emitted, "unarchiving must restore cadence.overdue webhook emission")
+		assert.Equal(t, int32(1), atomic.LoadInt32(&hits))
+	})
+
 }
 
 // TestListOverdueCadences_ExcludesSelfContact is the issue #1793 regression:

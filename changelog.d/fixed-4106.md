@@ -1,0 +1,1 @@
+- **Unsupported account bundle versions show a clear explanation** ([#4106](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4106)): uploading a bundle made by a newer unsupported version now shows a translated message instead of an unlocalized error.

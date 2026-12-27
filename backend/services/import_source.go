@@ -769,13 +769,14 @@ func validateMappedContact(contact *models.Contact) []string {
 }
 
 // mergeSourceContact applies a mapped source contact onto an existing local
-// contact (the assistant's "update" action). It reuses the same flat merge
-// machinery every file-based import "update" runs (MergeImportedContact +
-// CreateMergeNote, see import_session.go), so a source import merges the way
-// the rest of the app does. Neutral-only content on the mapped record
-// (SpeakToAs, PersonalInfo) has no flat home and is not carried onto the
-// existing contact — the same limitation the CSV/VCF merge path has; it is
-// named on the report when present rather than dropped silently.
+// contact (the assistant's "update" action). It reuses the same flat and
+// Card-only merge machinery every file-based import "update" runs
+// (MergeImportedContact / MergeCardOnlyMembers + CreateMergeNote, see
+// import_session.go), so a source import merges the way the rest of the app
+// does: Card-only content (PersonalInfo + metadata, notes, keywords,
+// anniversaries, pronouns, media, passthrough) is carried by the shared
+// function, and only values it could not carry are reported as lossy
+// (issues #4091, #4092, #4095).
 //
 // Returns the existing contact's VCardUID and local ID on success so pass 2
 // resolves graph entities onto it; returns "" (with a named issue, no error)
@@ -804,21 +805,13 @@ func mergeSourceContact(tx *gorm.DB, userID uint, system string, mc *MappedConta
 		return "", 0, nil //nolint:nilerr // a missing target is a row-level import issue, not a fatal transaction error
 	}
 
+	var notCarried []models.ContactMergeNotCarried
 	if self {
-		// The bundle's "Me" is the user's own full-fidelity record, so its
-		// neutral-only members (no flat home) come along where the
-		// destination has none of its own, and no audit note is written for
-		// what is a restore rather than a dedupe decision.
-		carrySelfNeutralMembers(&existing, incoming)
-	}
-
-	if !self && mc.Record != nil && (mc.Record.Card.SpeakToAs != nil || len(mc.Record.Card.PersonalInfo) > 0) {
-		report.appendIssue(ImportIssue{
-			Record:   mc.Ref.String(),
-			Field:    "contact",
-			Category: ImportIssueCategoryLossy,
-			Message:  "merged into an existing contact — pronouns and personal-info entries were not carried over",
-		})
+		// The bundle's "Me" is the user's own full-fidelity record. Its
+		// Card-only members merge through the shared function (once; the flat
+		// merge below does not call it again), and no audit note is written
+		// for what is a restore rather than a dedupe decision.
+		notCarried = carrySelfNeutralMembers(&existing, incoming)
 	}
 
 	label := system
@@ -843,10 +836,24 @@ func mergeSourceContact(tx *gorm.DB, userID uint, system string, mc *MappedConta
 		existing.TargetCloseness = mc.TargetCloseness
 	}
 
-	MergeImportedContact(&existing, incoming)
+	if self {
+		// Card-only merge already ran above via carrySelfNeutralMembers; only
+		// the flat merge remains so the shared function runs exactly once.
+		mergeImportedFlatFields(&existing, incoming)
+	} else {
+		notCarried = MergeImportedContact(&existing, incoming)
+	}
 	if err := tx.Save(&existing).Error; err != nil { // # pragma: no cover — defensive: the row was just loaded from a healthy migrated schema
 		report.appendIssue(writeFailureIssue(mc.Ref.String(), "contact", err))
 		return "", 0, nil
+	}
+	for _, item := range notCarried {
+		report.appendIssue(ImportIssue{
+			Record:   mc.Ref.String(),
+			Field:    item.Field,
+			Category: ImportIssueCategoryLossy,
+			Message:  item.Field + " not carried over: " + item.Value,
+		})
 	}
 
 	if err := recordSourceLink(tx, userID, system, mc.Ref.ExternalID,
@@ -872,20 +879,20 @@ func loadDestinationSelfContact(tx *gorm.DB, userID uint) *models.Contact {
 	return &contact
 }
 
-// carrySelfNeutralMembers copies the card members MergeImportedContact cannot
-// (pronouns, personal info — no flat home) and the profile photo from the bundle's self contact onto
-// the destination's, only where the destination has none of its own, so a
-// restore never overwrites what the destination's "Me" already holds.
-func carrySelfNeutralMembers(existing, incoming *models.Contact) {
-	if existing.Card.SpeakToAs == nil {
-		existing.Card.SpeakToAs = incoming.Card.SpeakToAs
-	}
-	if len(existing.Card.PersonalInfo) == 0 {
-		existing.Card.PersonalInfo = incoming.Card.PersonalInfo
-	}
+// carrySelfNeutralMembers merges the bundle self contact's Card-only members
+// onto the destination's "Me" through the shared Card-only merge (issues #4091,
+// #4095), so PersonalInfo metadata (sensitivity/favorite/notes/provenance),
+// notes, keywords, anniversaries, pronouns, media and passthrough travel with
+// their entries and nothing the destination holds is overwritten. It also
+// keeps the existing profile-photo rule: adopt the bundle's photo only when
+// the destination has none. Returns the conflicting values not carried so the
+// caller can report them as lossy.
+func carrySelfNeutralMembers(existing, incoming *models.Contact) []models.ContactMergeNotCarried {
+	notCarried := MergeCardOnlyMembers(existing, incoming)
 	if existing.Photo == "" && incoming.Photo != "" {
 		existing.Photo, existing.PhotoThumbnail = incoming.Photo, incoming.PhotoThumbnail
 	}
+	return notCarried
 }
 
 // persistEmbeddedPhoto lands a plan contact's embedded (`data:` URI) profile

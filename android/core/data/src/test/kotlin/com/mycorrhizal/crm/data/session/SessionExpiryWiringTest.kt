@@ -145,7 +145,7 @@ class SessionExpiryWiringTest {
 
         SessionExpiryWiring(notifier, manager, refresher = {
             refreshTried = true
-            manager.setToken("jwt-2")
+            manager.setTokenIfCurrent("jwt-2", manager.sessionGeneration())
             true
         }).start(this)
 
@@ -174,6 +174,35 @@ class SessionExpiryWiringTest {
         assertNull(manager.bearerToken())
         assertFalse(manager.observeSession().first().isLoggedIn)
     }
+
+    // Issue #4171: a 2FA/passkey reissue does not advance the generation, so the
+    // bearer must be compared too before an older failed refresh clears anything.
+    @Test
+    fun `a failed grant refresh does not clear a session whose token was reissued meanwhile`() =
+        runTest {
+            val notifier = SessionExpiryNotifier()
+            val tokenStorage = FakeTokenStorage()
+            var revoked = 0
+            val manager = DefaultSessionManager(
+                tokenStorage,
+                FakeSessionPrefsStorage(),
+                sessionTeardown = { revoked++ }
+            )
+            manager.setSession("https://crm.example.com", "jwt-1", SessionState(userId = 7))
+            val release = CompletableDeferred<Boolean>()
+            SessionExpiryWiring(notifier, manager, refresher = { release.await() }).start(this)
+
+            notifier.onSessionExpired("jwt-1")
+            advanceUntilIdle()
+            assertTrue(manager.setTokenIfCurrent("jwt-2", manager.sessionGeneration()))
+            release.complete(false)
+            advanceUntilIdle()
+
+            assertEquals("jwt-2", manager.bearerToken())
+            assertEquals("jwt-2", tokenStorage.stored)
+            assertTrue(manager.observeSession().first().isLoggedIn)
+            assertEquals("the new token must not be revoked", 0, revoked)
+        }
 
     @Test
     fun `a signal is handled asynchronously after the wiring registers`() = runTest {
@@ -417,7 +446,7 @@ class SessionExpiryWiringTest {
             // failing.
             SessionExpiryWiring(notifier, manager, refresher = {
                 grantExchangeCalled = true
-                manager.setToken("resurrected-jwt")
+                manager.setTokenIfCurrent("resurrected-jwt", manager.sessionGeneration())
                 true
             }).start(this)
 

@@ -396,6 +396,14 @@ func (s *CustomFieldService) ReplaceFieldValues(ctx context.Context, userID uint
 	}
 
 	txErr := db.Transaction(func(tx *gorm.DB) error {
+		var contactSnap *models.FieldDefinitionProjectionSnapshot
+		if target == models.FieldDefinitionTargetContact {
+			snap, err := models.SnapshotContactFieldProjection(tx, userID, []string{entityID})
+			if err != nil {
+				return apperrors.ErrDatabase("Failed to snapshot contact field projection").WithError(err)
+			}
+			contactSnap = snap
+		}
 		// Scope the delete to active definitions of this target. Retired
 		// definitions are never in this set, so their values survive even
 		// when the client (which renders active fields only) omits them.
@@ -433,6 +441,9 @@ func (s *CustomFieldService) ReplaceFieldValues(ctx context.Context, userID uint
 			default:
 				return err
 			}
+		}
+		if bumpErr := bumpFieldProjection(tx, contactSnap); bumpErr != nil {
+			return bumpErr
 		}
 		return nil
 	})

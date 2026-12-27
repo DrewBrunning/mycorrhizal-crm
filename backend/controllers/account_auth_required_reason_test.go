@@ -11,9 +11,9 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// Issue #2102: every "Authentication required" arm of the preference and
-// password handlers (no username, an empty username, a username that no longer
-// exists) carries auth_required.
+// Issue #2102/#4070: every "Authentication required" arm of the preference and
+// password handlers (missing userID or a non-userID context value) carries
+// auth_required; identity no longer comes from the JWT username claim.
 func TestAccountReasonCodes_AuthRequiredArms(t *testing.T) {
 	_, router := setupRouter(t)
 	handlers := map[string]gin.HandlerFunc{
@@ -30,13 +30,22 @@ func TestAccountReasonCodes_AuthRequiredArms(t *testing.T) {
 		"password": `{}`,
 	}
 	n := 0
+	states := []struct {
+		name  string
+		value any
+	}{
+		{name: "absent", value: nil},
+		{name: "non-uint", value: "ghost-user"},
+	}
 	for name, h := range handlers {
-		for _, username := range []any{nil, "", "ghost-user"} {
+		for _, state := range states {
 			n++
 			path := "/" + name + "/" + strconv.Itoa(n)
 			router.POST(path, func(c *gin.Context) {
-				if username != nil {
-					c.Set("username", username)
+				if state.value == nil {
+					delete(c.Keys, "userID")
+				} else {
+					c.Set("userID", state.value)
 				}
 				h(c)
 			})

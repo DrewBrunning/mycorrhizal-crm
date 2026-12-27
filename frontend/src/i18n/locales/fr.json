@@ -4656,6 +4656,7 @@
       "bundle_size": "Le paquet est vide ou dépasse la limite de 64 Mio",
       "bundle_upload_unreadable": "Le fichier envoyé n’a pas pu être lu",
       "bundle_not_bundle": "Ce fichier n’est pas un paquet de compte Mycorrhizal",
+      "bundle_version_unsupported": "Ce paquet de compte a été créé avec une version non prise en charge",
       "bundle_too_many_contacts": "Ce paquet contient plus de contacts que l’import n’en prend en charge",
       "bundle_too_many_records": "Ce paquet contient plus d’enregistrements que l’import n’en prend en charge",
       "bundle_import_in_progress": "Cet import est déjà en cours de préparation",

@@ -94,12 +94,12 @@ decided in one place.
 |---|---|---|---|---|---|---|---|---|
 | [CardDAV contact sync](#carddav) | optional | bidirectional | interactive | shared | silent-staleness | 60s | guarded-when-enabled | No in-call retry. |
 | [CalDAV calendar sync](#caldav) | optional | bidirectional | scheduled | shared | silent-staleness | 60s | guarded-when-enabled | No in-call retry. |
-| [Immich photo enrichment](#immich) | optional | outbound | scheduled | enrichment | degraded-feature | 30s | guarded-always | No in-call retry. |
+| [Immich photo enrichment](#immich) | optional | outbound | scheduled | enrichment | degraded-feature | 30s | guarded-when-enabled | No in-call retry. |
 | [Address geocoding (contact map)](#geocoder) | optional | outbound | interactive | enrichment | blocked-workflow | 15s | guarded-always | No in-call retry — the lookup is inline in a user request. |
-| [Paperless-ngx document links](#paperless) | optional | outbound | interactive | remote-authoritative | blocked-workflow | 30s | guarded-always | No retry — the call is inline in a user request. |
+| [Paperless-ngx document links](#paperless) | optional | outbound | interactive | remote-authoritative | blocked-workflow | 30s | guarded-when-enabled | No retry — the call is inline in a user request. |
 | [GeoPulse location history](#geopulse) | optional | outbound | interactive | remote-authoritative | blocked-workflow | 30s | guarded-when-enabled | No retry — every call is synchronous and user-initiated. |
-| [Seafile file storage](#seafile) | optional | outbound | interactive | remote-authoritative | blocked-workflow | 30s | guarded-always | No retry — inline in a user request; the request fails with a mapped error and the user retries. |
-| [Generic WebDAV storage](#webdav) | optional | outbound | interactive | remote-authoritative | blocked-workflow | 30s | guarded-always | No retry — inline in a user request; fails with a mapped error and the user retries. |
+| [Seafile file storage](#seafile) | optional | outbound | interactive | remote-authoritative | blocked-workflow | 30s | guarded-when-enabled | No retry — inline in a user request; the request fails with a mapped error and the user retries. |
+| [Generic WebDAV storage](#webdav) | optional | outbound | interactive | remote-authoritative | blocked-workflow | 30s | guarded-when-enabled | No retry — inline in a user request; fails with a mapped error and the user retries. |
 | [Outbound webhook delivery](#webhooks) | optional | outbound | event-driven | none | degraded-feature | 15s | guarded-when-enabled | webhookRetryPolicy: maxDeliveryAttempts = 3, exponential backoff base 5m ×3 with ±20% jitter capped at 6h (integrations. |
 | [ntfy push notifications](#ntfy) | optional | outbound | scheduled | none | degraded-feature | 15s | guarded-when-enabled | No in-call retry. |
 | [Gotify push notifications](#gotify) | optional | outbound | scheduled | none | degraded-feature | 15s | guarded-when-enabled | No in-call retry. |
@@ -123,8 +123,8 @@ claiming a guarded posture actually references `SafeDialContext` in its source.
 
 | Posture | Meaning | Integrations |
 |---|---|---|
-| `guarded-always` | every connection through `SafeDialContext`, unconditionally | `immich`, `geocoder`, `paperless`, `seafile`, `webdav`, `update-check` |
-| `guarded-when-enabled` | guarded only when the operator opts in (`*_BLOCK_PRIVATE_URLS`) | `carddav`, `caldav`, `geopulse`, `webhooks`, `ntfy`, `gotify`, `webpush`, `oidc`, `meerkat-api`, `monica` |
+| `guarded-always` | every connection through `SafeDialContext`, unconditionally | `geocoder`, `update-check` |
+| `guarded-when-enabled` | guarded only when the operator opts in (`*_BLOCK_PRIVATE_URLS`) | `carddav`, `caldav`, `immich`, `paperless`, `geopulse`, `seafile`, `webdav`, `webhooks`, `ntfy`, `gotify`, `webpush`, `oidc`, `meerkat-api`, `monica` |
 | `fixed-endpoint` | no user-supplied URL — compiled-in vendor/operator host, no SSRF surface | `email-resend`, `email-smtp`, `hibp` |
 
 `fixed-endpoint` rows (Resend, SMTP, HIBP) are recorded rather than omitted: they
@@ -222,7 +222,7 @@ Matches contacts to Immich people and pulls a face thumbnail as a profile photo.
 - **Failure impact** — degraded-feature. New matches stop appearing and thumbnails stop refreshing; existing data is unaffected.
 - **Timeout** — 30s. services.immichRequestTimeout on the shared http.Client (also IdleConnTimeout 30s / TLSHandshakeTimeout 10s / ResponseHeaderTimeout 15s on the transport).
 - **Retry budget** — No in-call retry. A person that fails to sync is skipped and retried on the next scheduled run; nothing is deleted.
-- **SSRF** — guarded-always. immichPrivateBlockingDialContext → httputil.SafeDialContext on the shared transport; every connection is re-resolved and pinned to a public address. Redirects are never followed (the x-api-key header would be forwarded cross-host): a 3xx is a mapped 'check the base URL' error. Changing the base URL to a different origin requires re-entering the API key.
+- **SSRF** — guarded-when-enabled. IMMICH_BLOCK_PRIVATE_URLS (default off) switches on immichPrivateBlockingDialContext → httputil.SafeDialContext on the shared transport; when enabled, every connection is re-resolved and pinned to a public address. Redirects are never followed (the x-api-key header would be forwarded cross-host): a 3xx is a mapped 'check the base URL' error. Changing the base URL to a different origin requires re-entering the API key.
 - **Source** — `backend/services/immich_client.go`, `backend/services/immich_service.go`
 - **Failure behavior verified by** — #465 (INT-02); immich_fault_injection_test.go; immich_fake_test.go.
 
@@ -276,7 +276,7 @@ Links contacts to documents in a Paperless-ngx instance and fetches titles/previ
 - **Failure impact** — blocked-workflow. The user tries to open or attach a document and cannot; already-stored links remain but do not resolve.
 - **Timeout** — 30s. services.paperlessRequestTimeout on the http.Client; transport IdleConnTimeout 30s / TLSHandshakeTimeout 10s / ResponseHeaderTimeout 15s.
 - **Retry budget** — No retry — the call is inline in a user request. The request fails with a mapped error and the user retries.
-- **SSRF** — guarded-always. paperlessPrivateBlockingDialContext → httputil.SafeDialContext, unconditionally. Redirects are never followed (the token would follow the redirect): a 3xx is a mapped 'check the base URL' error. Changing the base URL to a different origin requires re-entering the API token.
+- **SSRF** — guarded-when-enabled. PAPERLESS_BLOCK_PRIVATE_URLS (default off) switches on paperlessPrivateBlockingDialContext → httputil.SafeDialContext; when enabled, connections to private/loopback/link-local addresses are refused. Redirects are never followed (the token would follow the redirect): a 3xx is a mapped 'check the base URL' error. Changing the base URL to a different origin requires re-entering the API token.
 - **Source** — `backend/services/paperless_client.go`, `backend/services/paperless_service.go`
 - **Failure behavior verified by** — #465 (INT-02); paperless_fake_test.go; controllers/paperless_real_db_test.go.
 
@@ -330,7 +330,7 @@ Stores and retrieves contact attachments in a Seafile library via its Web API.
 - **Failure impact** — blocked-workflow. Upload or download of a Seafile-backed attachment fails; references remain but do not resolve.
 - **Timeout** — 30s. services.seafileRequestTimeout on the http.Client; transport IdleConnTimeout 30s / TLSHandshakeTimeout 10s / ResponseHeaderTimeout 15s.
 - **Retry budget** — No retry — inline in a user request; the request fails with a mapped error and the user retries.
-- **SSRF** — guarded-always. seafilePrivateBlockingDialContext → httputil.SafeDialContext, unconditionally. Redirects are never followed (the token would follow the redirect): a 3xx is a mapped 'check the base URL' error. Changing the base URL to a different origin requires re-entering the API token.
+- **SSRF** — guarded-when-enabled. SEAFILE_BLOCK_PRIVATE_URLS (default off) switches on seafilePrivateBlockingDialContext → httputil.SafeDialContext; when enabled, connections to private/loopback/link-local addresses are refused. Redirects are never followed (the token would follow the redirect): a 3xx is a mapped 'check the base URL' error. Changing the base URL to a different origin requires re-entering the API token.
 - **Source** — `backend/services/seafile_client.go`, `backend/services/seafile_service.go`
 - **Failure behavior verified by** — #465 (INT-02); seafile_fake_test.go; controllers/seafile_real_db_test.go.
 
@@ -357,7 +357,7 @@ Stores and retrieves contact attachments on any RFC 4918 WebDAV server.
 - **Failure impact** — blocked-workflow. Upload or download of a WebDAV-backed attachment fails; references remain but do not resolve.
 - **Timeout** — 30s. services.webdavRequestTimeout on the http.Client; transport IdleConnTimeout 30s / TLSHandshakeTimeout 10s / ResponseHeaderTimeout 15s. XXE is blocked in the PROPFIND parser (webdav_client_xxe_test.go).
 - **Retry budget** — No retry — inline in a user request; fails with a mapped error and the user retries.
-- **SSRF** — guarded-always. webdavPrivateBlockingDialContext → httputil.SafeDialContext, unconditionally. Redirects are never followed (the Basic credentials would follow the redirect): a 3xx is a mapped 'check the base URL' error. Changing the base URL to a different origin requires re-entering the app password.
+- **SSRF** — guarded-when-enabled. WEBDAV_BLOCK_PRIVATE_URLS (default off) switches on webdavPrivateBlockingDialContext → httputil.SafeDialContext; when enabled, connections to private/loopback/link-local addresses are refused. Redirects are never followed (the Basic credentials would follow the redirect): a 3xx is a mapped 'check the base URL' error. Changing the base URL to a different origin requires re-entering the app password.
 - **Source** — `backend/services/webdav_client.go`, `backend/services/webdav_service.go`
 - **Failure behavior verified by** — #465 (INT-02); webdav_fake_test.go; webdav_client_xxe_test.go.
 

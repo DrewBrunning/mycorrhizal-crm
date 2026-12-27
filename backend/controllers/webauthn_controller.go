@@ -221,7 +221,21 @@ func WebAuthnRegisterFinish(c *gin.Context) {
 			return err
 		}
 		if firstFactor {
-			return tx.Model(&user).Update("token_version", gorm.Expr("token_version + 1")).Error
+			if err := tx.Model(&user).Update("token_version", gorm.Expr("token_version + 1")).Error; err != nil {
+				return err // # pragma: no cover — transaction-body failures are DB/disk faults only
+			}
+			// Issue #4067: first-passkey enrollment is a posture change, so the
+			// standing device grants and sessions it invalidates are revoked in
+			// the same transaction as the credential/token-version write. A
+			// revocation failure rolls the enrollment back and answers 500
+			// instead of leaving a grant able to mint sessions beside the new
+			// factor.
+			if _, err := services.RevokeAllDeviceGrants(tx, user.ID); err != nil {
+				return err
+			}
+			if _, err := services.RevokeAllSessions(tx, user.ID); err != nil {
+				return err
+			}
 		}
 		return nil
 	})
@@ -248,20 +262,16 @@ func WebAuthnRegisterFinish(c *gin.Context) {
 	})
 }
 
-// endOtherSessions is the posture-change tail shared with ConfirmTwoFactor: a
-// first second factor invalidates every other session and device grant (issue
-// #722/#866) and re-mints the caller's own session from a reloaded row.
+// endOtherSessions is the post-commit tail of a posture change that revoked
+// every other session and device grant and bumped token_version in its
+// transaction (issues #722/#866, fail-closed since #4067). It reloads the
+// updated user row (the token_version bump was a SQL expression, so the local
+// struct is stale) and re-mints the caller's own session.
 func endOtherSessions(c *gin.Context, db *gorm.DB, userID uint) {
 	var user models.User
 	if err := db.First(&user, userID).Error; err != nil {
-		logger.FromContext(c).Error().Err(err).Uint("user_id", userID).Msg("Failed to reload user after 2FA posture change") // # pragma: no cover — best-effort post-success tail; only a failing store trips this
+		logger.FromContext(c).Error().Err(err).Uint("user_id", userID).Msg("Failed to reload user after 2FA posture change") // # pragma: no cover — only a failing store trips this
 		return
-	}
-	if _, err := services.RevokeAllDeviceGrants(db, userID); err != nil {
-		logger.FromContext(c).Error().Err(err).Uint("user_id", userID).Msg("Failed to revoke device grants") // # pragma: no cover — best-effort post-success revocation; only a failing store trips this
-	}
-	if _, err := services.RevokeAllSessions(db, userID); err != nil {
-		logger.FromContext(c).Error().Err(err).Uint("user_id", userID).Msg("Failed to revoke sessions") // # pragma: no cover — best-effort post-success revocation; only a failing store trips this
 	}
 	reissueSessionToken(c, user)
 }
@@ -718,7 +728,18 @@ func DeleteWebAuthnCredential(c *gin.Context) {
 			if err := tx.Where("user_id = ?", user.ID).Delete(&models.RecoveryCode{}).Error; err != nil {
 				return err // # pragma: no cover — transaction-body failures are DB/disk faults only (schema/FK integrity is proven elsewhere)
 			}
-			return tx.Model(&user).Update("token_version", gorm.Expr("token_version + 1")).Error
+			if err := tx.Model(&user).Update("token_version", gorm.Expr("token_version + 1")).Error; err != nil {
+				return err // # pragma: no cover — transaction-body failures are DB/disk faults only
+			}
+			// Issue #4067: removing the last factor revokes the standing device
+			// grants and sessions in the same transaction as the credential
+			// change instead of fail-open after commit.
+			if _, err := services.RevokeAllDeviceGrants(tx, user.ID); err != nil {
+				return err
+			}
+			if _, err := services.RevokeAllSessions(tx, user.ID); err != nil {
+				return err
+			}
 		}
 		return nil
 	})

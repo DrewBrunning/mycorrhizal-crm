@@ -6,7 +6,9 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -14,11 +16,12 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
  * Issue #1826: an authenticated 403 re-reads the user's role once per debounce
- * window, applies a changed `isAdmin` through `SessionManager.setProfile`, and
+ * window, applies a changed `isAdmin` through `SessionManager.setProfileIfCurrent`, and
  * announces a demotion; a 403 that leaves the role unchanged touches nothing.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -30,20 +33,17 @@ class RoleRefresherTest {
         loggedIn: Boolean = true,
         private val serverAdmin: Boolean? = false,
         throwOnFetch: Boolean = false,
-        profileIdAfterFetch: String = "p1"
+        writeApplies: Boolean = true
     ) {
         val notifier = ForbiddenNotifier()
         var fetches = 0
         var now = 1_000L
         val demotions = mutableListOf<Unit>()
-        private var profileReads = 0
         val manager = mockk<SessionManager>(relaxed = true) {
             every { observeSession() } returns flowOf(
                 SessionState(isLoggedIn = loggedIn, isAdmin = sessionAdmin)
             )
-            // First read is before the fetch, the second after it.
-            coEvery { activeProfileId() } answers
-                { if (profileReads++ == 0) "p1" else profileIdAfterFetch }
+            coEvery { setProfileIfCurrent(any(), any()) } returns writeApplies
         }
         val refresher = RoleRefresher(
             forbiddenNotifier = notifier,
@@ -98,7 +98,7 @@ class RoleRefresherTest {
         h.notifier.onForbidden()
         advanceUntilIdle()
 
-        coVerify(exactly = 1) { h.manager.setProfile(ProfileUpdate(isAdmin = false)) }
+        coVerify(exactly = 1) { h.manager.setProfileIfCurrent(ProfileUpdate(isAdmin = false), any()) }
         assertEquals(1, h.demotions.size)
     }
 
@@ -110,7 +110,7 @@ class RoleRefresherTest {
         advanceUntilIdle()
 
         assertEquals(1, h.fetches)
-        coVerify(exactly = 0) { h.manager.setProfile(any()) }
+        coVerify(exactly = 0) { h.manager.setProfileIfCurrent(any(), any()) }
         assertEquals(0, h.demotions.size)
     }
 
@@ -121,7 +121,7 @@ class RoleRefresherTest {
         h.notifier.onForbidden()
         advanceUntilIdle()
 
-        coVerify(exactly = 1) { h.manager.setProfile(ProfileUpdate(isAdmin = true)) }
+        coVerify(exactly = 1) { h.manager.setProfileIfCurrent(ProfileUpdate(isAdmin = true), any()) }
         assertEquals(0, h.demotions.size)
     }
 
@@ -133,7 +133,7 @@ class RoleRefresherTest {
         advanceUntilIdle()
 
         assertEquals(0, h.fetches)
-        coVerify(exactly = 0) { h.manager.setProfile(any()) }
+        coVerify(exactly = 0) { h.manager.setProfileIfCurrent(any(), any()) }
     }
 
     @Test
@@ -144,7 +144,7 @@ class RoleRefresherTest {
         advanceUntilIdle()
 
         assertEquals(1, h.fetches)
-        coVerify(exactly = 0) { h.manager.setProfile(any()) }
+        coVerify(exactly = 0) { h.manager.setProfileIfCurrent(any(), any()) }
         assertEquals(0, h.demotions.size)
     }
 
@@ -157,17 +157,16 @@ class RoleRefresherTest {
         advanceUntilIdle()
 
         assertEquals(1, h.fetches)
-        coVerify(exactly = 0) { h.manager.setProfile(any()) }
+        coVerify(exactly = 0) { h.manager.setProfileIfCurrent(any(), any()) }
     }
 
     @Test
-    fun `a result for a profile that is no longer active is dropped`() = runTest {
-        val h = Harness(this, sessionAdmin = true, serverAdmin = false, profileIdAfterFetch = "p2")
+    fun `a refused write announces nothing`() = runTest {
+        val h = Harness(this, sessionAdmin = true, serverAdmin = false, writeApplies = false)
 
         h.notifier.onForbidden()
         advanceUntilIdle()
 
-        coVerify(exactly = 0) { h.manager.setProfile(any()) }
         assertEquals(0, h.demotions.size)
     }
 
@@ -190,6 +189,61 @@ class RoleRefresherTest {
         notifier.onForbidden()
         advanceUntilIdle()
 
-        coVerify(exactly = 0) { manager.setProfile(any()) }
+        coVerify(exactly = 0) { manager.setProfileIfCurrent(any(), any()) }
+    }
+
+    // --- Issue #4172: a late re-read must not write into a newer session ---
+
+    private suspend fun TestScope.demotionsAfterLateFetch(
+        disrupt: suspend (DefaultSessionManager, FakeTokenStorage) -> Unit
+    ): Pair<DefaultSessionManager, Int> {
+        val tokens = FakeTokenStorage()
+        val manager = DefaultSessionManager(tokens, FakeSessionPrefsStorage())
+        manager.setSession("https://one.example.com", "jwt-one", SessionState(isAdmin = true))
+        val notifier = ForbiddenNotifier()
+        val gate = CompletableDeferred<Unit>()
+        val refresher = RoleRefresher(
+            notifier,
+            manager,
+            fetchIsAdmin = {
+                gate.await()
+                false
+            }
+        )
+        val demotions = mutableListOf<Unit>()
+        refresher.start(this)
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            refresher.demotions.collect { demotions += it }
+        }
+        notifier.onForbidden()
+        advanceUntilIdle()
+        disrupt(manager, tokens)
+        gate.complete(Unit)
+        advanceUntilIdle()
+        return manager to demotions.size
+    }
+
+    @Test
+    fun `a re-read after a profile switch leaves the new profile alone`() = runTest {
+        val (manager, demotions) = demotionsAfterLateFetch { m, tokens ->
+            val two = m.addRemoteProfile("Two", "https://two.example.com").id
+            tokens.tokens[two] = "jwt-two"
+            m.switchProfile(two)
+            m.setSession("https://two.example.com", "jwt-two", SessionState(isAdmin = true))
+        }
+
+        assertTrue(manager.observeSession().first().isAdmin)
+        assertEquals(0, demotions)
+    }
+
+    @Test
+    fun `a re-read after a new login leaves the new session alone`() = runTest {
+        val (manager, demotions) = demotionsAfterLateFetch { m, _ ->
+            m.clearSession()
+            m.setSession("https://one.example.com", "jwt-two", SessionState(isAdmin = true))
+        }
+
+        assertTrue(manager.observeSession().first().isAdmin)
+        assertEquals(0, demotions)
     }
 }

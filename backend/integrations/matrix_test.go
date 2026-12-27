@@ -320,9 +320,17 @@ func TestClaimedSourceFilesDoNotOverlap(t *testing.T) {
 
 // --- (5) SSRF claims trace to the source -----------------------------------
 
+// privateURLFlagSignal matches the config/env name, Config field, and
+// constructor parameter of the opt-in SSRF-guard family:
+// *_BLOCK_PRIVATE_URLS / XBlockPrivateURLs / blockPrivateURLs.
+var privateURLFlagSignal = regexp.MustCompile(`(?i)block_?private_?urls`)
+
 // TestSSRFClaimsMatchSource checks issue #464 point 5: a row claiming a guarded
 // posture must actually route through httputil.SafeDialContext in at least one
-// of its source files. Unguarded / fixed-endpoint rows make no such claim.
+// of its source files. It also checks issue #4104: a guarded-always row must
+// not be operator-configurable — if any of its source files depends on a
+// *_BLOCK_PRIVATE_URLS flag, the honest posture is guarded-when-enabled.
+// Unguarded / fixed-endpoint rows make no such claim.
 func TestSSRFClaimsMatchSource(t *testing.T) {
 	reg := Registry()
 	require.NotEmpty(t, reg)
@@ -332,6 +340,7 @@ func TestSSRFClaimsMatchSource(t *testing.T) {
 			continue
 		}
 		found := false
+		var flagFiles []string
 		for _, f := range in.SourceFiles {
 			body, err := os.ReadFile(filepath.Join("..", f))
 			if err != nil {
@@ -345,9 +354,16 @@ func TestSSRFClaimsMatchSource(t *testing.T) {
 			if strings.Contains(src, "SafeDialContext") || strings.Contains(src, "clientFor(") {
 				found = true
 			}
+			if in.SSRF == SSRFGuardedAlways && privateURLFlagSignal.MatchString(src) {
+				flagFiles = append(flagFiles, f)
+			}
 		}
 		if !found {
 			t.Errorf("%s claims SSRF posture %q but no source file wires SafeDialContext or uses clientFor()", in.ID, in.SSRF)
+		}
+		if len(flagFiles) > 0 {
+			t.Errorf("%s claims SSRF posture %q but source files %v depend on a *_BLOCK_PRIVATE_URLS flag; use %q when the guard is operator-configurable",
+				in.ID, in.SSRF, flagFiles, SSRFGuardedWhenEnabled)
 		}
 	}
 }

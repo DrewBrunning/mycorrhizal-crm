@@ -20,7 +20,8 @@ internal object AccountDeletionRequestTag
  * 412 conflict on the user's own write. The account deletion (issue #3898) is
  * tagged [AccountDeletionRequestTag] and never retried either: a replay after a
  * committed delete would answer 401, and with 2FA the first code is already used
- * up. A cancelled call and an interrupted thread stop immediately, and 429 is
+ * up. A request whose body is one-shot carries a single-use code or proof and is never retried
+ * (issue #4182). A cancelled call and an interrupted thread stop immediately, and 429 is
  * never retried (it is not a 5xx; the caller decides how to back off).
  */
 class RetryInterceptor(private val maxRetries: Int = 3, private val baseDelayMs: Long = 500) :
@@ -32,6 +33,7 @@ class RetryInterceptor(private val maxRetries: Int = 3, private val baseDelayMs:
             val request = chain.request()
             val idempotent = request.method in IDEMPOTENT_METHODS &&
                 request.header("If-Match") == null &&
+                request.body?.isOneShot() != true &&
                 request.tag(AccountDeletionRequestTag::class.java) == null
 
             try {

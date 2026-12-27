@@ -363,7 +363,10 @@ class MainViewModelProfileHydrationTest {
         mainDispatcherRule.testDispatcher
     ) {
         val manager = restoredManager()
-        manager.setProfile(ProfileUpdate(username = "alice", isAdmin = true))
+        manager.setProfileIfCurrent(
+            ProfileUpdate(username = "alice", isAdmin = true),
+            manager.sessionGeneration()
+        )
         val api = mockk<ApiClient>()
 
         vm(manager, api)

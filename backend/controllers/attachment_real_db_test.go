@@ -95,6 +95,11 @@ func reloadAttachment(t *testing.T, db *gorm.DB, id uint) models.Attachment {
 	return att
 }
 
+func TestAttachmentUploadBodyLimit(t *testing.T) {
+	assert.Equal(t, int64(maxAttachmentSize+(1<<20)), AttachmentUploadBodyLimit(),
+		"the route cap adds 1 MB of multipart overhead to the 25 MB file cap")
+}
+
 func TestAttachmentRoundTrip(t *testing.T) {
 	db, router, user, dir := setupAttachmentRouter(t)
 	contact := models.Contact{UserID: user.ID, Firstname: "Ada"}

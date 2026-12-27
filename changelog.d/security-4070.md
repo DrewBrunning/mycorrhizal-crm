@@ -1,0 +1,1 @@
+- **Account settings now identify you by your account rather than your old username** ([#4070](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4070)): API tokens can update language and date format again, tokens still cannot change your password, and renaming an account no longer redirects an existing session to another account holding the old username.

@@ -143,4 +143,26 @@ class ForbiddenInterceptorTest {
 
         assertEquals(1, signals.get())
     }
+
+    @Test
+    fun `a 403 from the same host on another port does not signal`() {
+        val (notifier, signals) = counted()
+        server.enqueue(MockResponse().setResponseCode(403))
+        val otherPort = server.url("/").newBuilder().port(server.port + 1).build()
+
+        get(client(notifier, baseUrl = otherPort.toString()))
+
+        assertEquals(0, signals.get())
+    }
+
+    @Test
+    fun `a 403 from the same host on another scheme does not signal`() {
+        val (notifier, signals) = counted()
+        server.enqueue(MockResponse().setResponseCode(403))
+        val otherScheme = server.url("/").newBuilder().scheme("https").port(server.port).build()
+
+        get(client(notifier, baseUrl = otherScheme.toString()))
+
+        assertEquals(0, signals.get())
+    }
 }
