@@ -69,7 +69,7 @@ import org.junit.runner.RunWith
  */
 @RunWith(AndroidJUnit4::class)
 @OnDemandA11yScan
-class AccessibilitySweepTest : E2eBaseTest() {
+class AccessibilitySweepTest : OfflineQueueE2eBase() {
 
     private val findings = linkedMapOf<String, MutableList<String>>()
     private val notRun = linkedMapOf<String, Int>()
@@ -81,7 +81,7 @@ class AccessibilitySweepTest : E2eBaseTest() {
         // E2E setup normally skips past.
         clearSession()
         scan("login")
-        loginViaUi()
+        signIn()
 
         waitForText("Dashboard")
         scan("dashboard")
@@ -108,6 +108,26 @@ class AccessibilitySweepTest : E2eBaseTest() {
         navigateViaDrawer("Settings")
         waitForText("Account")
         scan("settings")
+
+        reportFindings()
+    }
+
+    /** ADR 0052 (issue #4331): a list with unsent rows, and the Unsent items screen. */
+    @Test
+    fun scanUnsentScreens() {
+        val given = uniqueName("A11y")
+        createTestContact(given, "Unsent")
+        openContactDetail(given, "$given Unsent")
+        openEntries("Notes")
+        goOffline()
+        saveNote("First unsent note")
+        saveNote("Second unsent note")
+        waitFor(unsentRow("Second unsent note"))
+        scan("notes-with-unsent-rows")
+
+        openUnsentScreen()
+        waitFor(unsentRow("First unsent note"))
+        scan("unsent-items")
 
         reportFindings()
     }
