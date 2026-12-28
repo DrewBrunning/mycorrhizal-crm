@@ -279,10 +279,7 @@ class NoteRepositoryImpl @Inject constructor(
         return result
     }
 
-    override suspend fun createUnassigned(
-        input: NoteInput,
-        idempotencyKey: String?
-    ): Result<Note> {
+    override suspend fun createUnassigned(input: NoteInput, idempotencyKey: String?): Result<Note> {
         val epoch = guard.epoch()
         val result = apiClient.createUnassignedNote(input, idempotencyKey)
         result.getOrNull()?.let { mirrorCreated(it, null, epoch) }

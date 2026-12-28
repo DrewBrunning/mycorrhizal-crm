@@ -37,7 +37,10 @@ class PendingWriteSenderTest {
         serverErrors = 1
     )
 
-    private fun send(start: PendingWrite, outcome: QueuedCreateOutcome): Pair<SendResult, PendingWrite?> {
+    private fun send(
+        start: PendingWrite,
+        outcome: QueuedCreateOutcome
+    ): Pair<SendResult, PendingWrite?> {
         var result: SendResult = SendResult.Kept()
         var row: PendingWrite? = null
         h.run {
@@ -72,11 +75,7 @@ class PendingWriteSenderTest {
         assertEquals(1, oldRow.serverErrors)
     }
 
-    private fun assertKept(
-        outcome: QueuedCreateOutcome,
-        state: String,
-        result: SendResult
-    ) {
+    private fun assertKept(outcome: QueuedCreateOutcome, state: String, result: SendResult) {
         val (fresh, freshRow) = send(pendingWrite(), outcome)
         assertEquals(result, fresh)
         assertEquals(state, freshRow!!.state)
@@ -112,32 +111,49 @@ class PendingWriteSenderTest {
         assertEquals(9, (result as SendResult.SavedActivity).activity.id)
         assertNull(row)
         coVerify { h.activities.mirrorCreated(any<Activity>(), any()) }
-        coVerify { h.apiClient.sendQueuedCreate(QueuedCreateKind.ACTIVITY, start.path, start.body, start.idempotencyKey) }
+        coVerify {
+            h.apiClient.sendQueuedCreate(
+                QueuedCreateKind.ACTIVITY,
+                start.path,
+                start.body,
+                start.idempotencyKey
+            )
+        }
     }
 
     @Test
     fun `not transmitted stays pending and ends the pass`() = assertClearedOnlyIfFirst(
-        QueuedCreateOutcome.NotTransmitted, PendingWriteState.PENDING, SendResult.Kept(endsPass = true)
+        QueuedCreateOutcome.NotTransmitted,
+        PendingWriteState.PENDING,
+        SendResult.Kept(endsPass = true)
     )
 
     @Test
     fun `retry later stays pending and ends the pass`() = assertClearedOnlyIfFirst(
-        QueuedCreateOutcome.RetryLater, PendingWriteState.PENDING, SendResult.Kept(endsPass = true)
+        QueuedCreateOutcome.RetryLater,
+        PendingWriteState.PENDING,
+        SendResult.Kept(endsPass = true)
     )
 
     @Test
     fun `unauthorized stays pending and ends the pass`() = assertClearedOnlyIfFirst(
-        QueuedCreateOutcome.Unauthorized, PendingWriteState.PENDING, SendResult.Kept(endsPass = true)
+        QueuedCreateOutcome.Unauthorized,
+        PendingWriteState.PENDING,
+        SendResult.Kept(endsPass = true)
     )
 
     @Test
     fun `an uncertain answer keeps the doubt`() = assertKept(
-        QueuedCreateOutcome.Uncertain(serverError = false), PendingWriteState.PENDING, SendResult.Kept()
+        QueuedCreateOutcome.Uncertain(serverError = false),
+        PendingWriteState.PENDING,
+        SendResult.Kept()
     )
 
     @Test
     fun `an attempt still running on the server keeps the doubt`() = assertKept(
-        QueuedCreateOutcome.InProgress, PendingWriteState.PENDING, SendResult.Kept()
+        QueuedCreateOutcome.InProgress,
+        PendingWriteState.PENDING,
+        SendResult.Kept()
     )
 
     @Test
@@ -166,7 +182,9 @@ class PendingWriteSenderTest {
 
     @Test
     fun `an unavailable result needs review`() = assertKept(
-        QueuedCreateOutcome.ResultUnavailable, PendingWriteState.NEEDS_REVIEW, SendResult.Kept()
+        QueuedCreateOutcome.ResultUnavailable,
+        PendingWriteState.NEEDS_REVIEW,
+        SendResult.Kept()
     )
 
     @Test
@@ -271,7 +289,12 @@ class PendingWriteSenderTest {
     @Test
     fun `a row past its window needs review instead of being sent`() = h.run {
         h.signIn()
-        h.insert(maybeSent().copy(firstSentAt = now() - Duration.ofHours(23).toMillis(), keyWindowHours = 24))
+        h.insert(
+            maybeSent().copy(
+                firstSentAt = now() - Duration.ofHours(23).toMillis(),
+                keyWindowHours = 24
+            )
+        )
 
         h.sender.sendNow("w1")
 
@@ -324,7 +347,9 @@ class PendingWriteSenderTest {
     fun `a refusal a pass recorded first still reaches the saving form`() = h.run {
         h.signIn()
         val error = ApiError.Client(400, "bad", errorCode = "VALIDATION_ERROR")
-        h.insert(pendingWrite(state = PendingWriteState.FAILED).copy(failure = h.codec.failure(error)))
+        h.insert(
+            pendingWrite(state = PendingWriteState.FAILED).copy(failure = h.codec.failure(error))
+        )
 
         val result = h.sender.sendNow("w1") as SendResult.Refused
 

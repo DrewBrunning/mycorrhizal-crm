@@ -64,7 +64,9 @@ class QueueRowCodec @Inject constructor(moshi: Moshi) {
         val stored = json?.let { runCatching { failureAdapter.fromJson(it) }.getOrNull() }
             ?: return null
         val reason = stored.reason?.let { ErrorReason(it, stored.params.orEmpty()) }
-        val status = stored.status ?: return ApiError.Unknown(IllegalStateException())
+        val status = stored.status ?: return ApiError.Unknown(
+            IllegalStateException("A stored refusal without a status")
+        )
         if (status == HTTP_PRECONDITION_FAILED) {
             return ApiError.PreconditionFailed(REFUSED, reason)
         }
