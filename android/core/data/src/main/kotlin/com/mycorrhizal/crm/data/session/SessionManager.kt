@@ -43,13 +43,19 @@ data class ProfilesSnapshot(
     val pendingWipe: PendingWipe? = null
 )
 
-/** Which [SessionDataCleaner] wipe is still owed; a retry must be of the same kind. */
+/**
+ * Which [SessionDataCleaner] wipe is still owed; a retry must be of the same kind.
+ * Declared weakest first: each kind covers the ones before it.
+ */
 enum class PendingWipe {
-    /** [SessionDataCleaner.clear]. Covers [KEEP_OUTBOX] too. */
-    FULL,
-
     /** [SessionDataCleaner.clearKeepingOutbox]. */
-    KEEP_OUTBOX
+    KEEP_OUTBOX,
+
+    /** [SessionDataCleaner.clearKeepingQueue]. */
+    KEEP_QUEUE,
+
+    /** [SessionDataCleaner.clear]. */
+    FULL
 }
 
 /**
@@ -85,6 +91,13 @@ interface SessionDataCleaner {
      * expiry-driven session end.
      */
     suspend fun clearKeepingOutbox()
+
+    /**
+     * ADR 0052, issue #4321: wipes the whole cache, including the interaction outbox,
+     * and keeps only the queue of unsent notes and activities, whose rows carry their
+     * own owner. For an expiry whose outbox rows could not be tagged.
+     */
+    suspend fun clearKeepingQueue()
 }
 
 /**
@@ -98,6 +111,7 @@ class PendingWipeException(cause: Throwable) :
 object NoopSessionDataCleaner : SessionDataCleaner {
     override suspend fun clear() = Unit
     override suspend fun clearKeepingOutbox() = Unit
+    override suspend fun clearKeepingQueue() = Unit
 }
 
 /**
@@ -158,6 +172,34 @@ data class ProfileUpdate(
     val dateFormat: String? = null,
     val enabledContactFields: List<String>? = null
 )
+
+/** ADR 0052: who the queue of unsent notes and activities currently belongs to. */
+data class QueueOwner(
+    /** `<profileId>:<userId>`. */
+    val ownerKey: String,
+    /** The profile's address, as [com.mycorrhizal.crm.domain.profile.normalizedServerUrl]. */
+    val serverUrl: String,
+    /** How many hours the server keeps an idempotency key; null = not advertised. */
+    val retentionHours: Int?
+)
+
+/**
+ * What a sign-in does to the queue of other owners. A seam so [DefaultSessionManager]
+ * stays a plain JVM object.
+ */
+interface QueueOwnerCleanup {
+    /** Deletes every queue row not owned by [ownerKey], leaving each such owner a notice. */
+    suspend fun removeOtherOwners(ownerKey: String)
+
+    /** Drops the notices kept for a removed profile. */
+    suspend fun forgetProfile(profileId: String)
+}
+
+/** [QueueOwnerCleanup] that does nothing — the unit-test default. */
+object NoopQueueOwnerCleanup : QueueOwnerCleanup {
+    override suspend fun removeOtherOwners(ownerKey: String) = Unit
+    override suspend fun forgetProfile(profileId: String) = Unit
+}
 
 /**
  * Central session holder. Implements [TokenProvider] and [BaseUrlProvider]
@@ -366,6 +408,13 @@ interface SessionManager :
      * is left logged out with no active profile.
      */
     suspend fun removeProfile(id: String)
+
+    /**
+     * ADR 0052: null unless signed in on a Remote, non-archived profile with a known
+     * user id. Takes the session lock, so it must not be called from inside a session
+     * transition (a [SessionTeardown] step or an [OutboxDrainer]).
+     */
+    suspend fun queueOwner(): QueueOwner?
 
     /** Unsent interactions in the outbox — named in the switch confirmation. */
     suspend fun pendingInteractionCount(): Int

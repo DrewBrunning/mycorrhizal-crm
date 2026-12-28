@@ -46,7 +46,8 @@ class DefaultSessionManagerTest {
         pending: PendingInteractionRepository? = null,
         ownership: OutboxOwnership? = null,
         drainer: OutboxDrainer = NoopOutboxDrainer,
-        secrets: ProfileSecretStorage = NoopProfileSecretStorage
+        secrets: ProfileSecretStorage = NoopProfileSecretStorage,
+        queueCleanup: QueueOwnerCleanup = NoopQueueOwnerCleanup
     ): DefaultSessionManager {
         val ids = Ids()
         return DefaultSessionManager(
@@ -58,6 +59,7 @@ class DefaultSessionManagerTest {
             outboxOwnership = ownership,
             outboxDrainer = drainer,
             profileSecretStorage = secrets,
+            queueCleanup = queueCleanup,
             newProfileId = ids::new
         )
     }
@@ -344,6 +346,9 @@ class DefaultSessionManagerTest {
         }
 
         override suspend fun clearKeepingOutbox() {
+            clearCount++
+        }
+        override suspend fun clearKeepingQueue() {
             clearCount++
         }
     }
@@ -1239,6 +1244,9 @@ class DefaultSessionManagerTest {
                     override suspend fun clearKeepingOutbox() {
                         cleared += "clear"
                     }
+                    override suspend fun clearKeepingQueue() {
+                        cleared += "clear"
+                    }
                 },
                 transitionGate = gate
             )
@@ -1425,6 +1433,7 @@ class DefaultSessionManagerTest {
     private class ThrowingCleaner : SessionDataCleaner {
         override suspend fun clear(): Unit = throw IOException("disk")
         override suspend fun clearKeepingOutbox(): Unit = throw IOException("disk")
+        override suspend fun clearKeepingQueue(): Unit = throw IOException("disk")
     }
 
     @Test
@@ -1542,6 +1551,9 @@ class DefaultSessionManagerTest {
         override suspend fun clear() = outbox.owners.clear()
         override suspend fun clearKeepingOutbox() {
             keepingCalls++
+        }
+        override suspend fun clearKeepingQueue() {
+            outbox.owners.clear()
         }
     }
 
@@ -1792,6 +1804,7 @@ class DefaultSessionManagerTest {
         var onCall: () -> Unit = {}
         override suspend fun clear() = run("full")
         override suspend fun clearKeepingOutbox() = run("keep")
+        override suspend fun clearKeepingQueue() = run("keep queue")
         private fun run(kind: String) {
             calls += kind
             onCall()
@@ -2044,7 +2057,7 @@ class DefaultSessionManagerTest {
 
         manager.clearSession(retainOutbox = true)
 
-        assertEquals(listOf("full"), cleaner.calls)
+        assertEquals(listOf("keep queue"), cleaner.calls)
         assertNull(manager.bearerToken())
     }
 
@@ -2503,5 +2516,213 @@ class DefaultSessionManagerTest {
         manager.clearSession(retainOutbox = true)
 
         assertNull(manager.observeHeldInteractions().first())
+    }
+
+    // --- ADR 0052, issue #4321: the queue of unsent notes and activities -------
+
+    private class RecordingQueueCleanup(var failing: Boolean = false) : QueueOwnerCleanup {
+        val owners = mutableListOf<String>()
+        val forgotten = mutableListOf<String>()
+        override suspend fun removeOtherOwners(ownerKey: String) {
+            if (failing) throw IOException("db")
+            owners += ownerKey
+        }
+
+        override suspend fun forgetProfile(profileId: String) {
+            if (failing) throw IOException("db")
+            forgotten += profileId
+        }
+    }
+
+    private fun remoteSnapshot(
+        lastUserId: Int? = 7,
+        archived: Boolean = false,
+        pendingWipe: PendingWipe? = null
+    ) = ProfilesSnapshot(
+        profiles = listOf(
+            ServerProfile(
+                id = "p1",
+                kind = ServerProfileKind.Remote("HTTPS://A.Example/"),
+                label = "a",
+                lastUserId = lastUserId,
+                archived = archived,
+                idempotencyRetentionHours = 24
+            )
+        ),
+        activeProfileId = "p1",
+        pendingWipe = pendingWipe
+    )
+
+    private suspend fun hydrated(
+        snapshot: ProfilesSnapshot,
+        token: String? = "jwt",
+        cleaner: SessionDataCleaner = NoopSessionDataCleaner,
+        prefs: FakeSessionPrefsStorage = FakeSessionPrefsStorage()
+    ): DefaultSessionManager {
+        prefs.snapshot = snapshot
+        val tokens = FakeTokenStorage()
+        token?.let { tokens.tokens["p1"] = it }
+        return manager(tokenStorage = tokens, prefsStorage = prefs, cleaner = cleaner)
+            .also { it.init() }
+    }
+
+    private suspend fun signedIn(cleaner: SessionDataCleaner): DefaultSessionManager {
+        val manager = manager(cleaner = cleaner)
+        manager.init()
+        manager.setSession("https://crm.example.com", "jwt-1", SessionState(userId = 7))
+        return manager
+    }
+
+    @Test
+    fun `a sign-out wipes everything`() = runTest {
+        val cleaner = FlakyCleaner(failing = false)
+
+        signedIn(cleaner).clearSession()
+
+        assertEquals(listOf("full"), cleaner.calls)
+    }
+
+    @Test
+    fun `forgetting the server wipes everything even for an expiry`() = runTest {
+        val cleaner = FlakyCleaner(failing = false)
+
+        signedIn(cleaner).clearSession(keepServerUrl = false, retainOutbox = true)
+
+        assertEquals(listOf("full"), cleaner.calls)
+    }
+
+    @Test
+    fun `an expiry with a tagged outbox keeps the outbox`() = runTest {
+        val cleaner = FlakyCleaner(failing = false)
+
+        signedIn(cleaner).clearSession(retainOutbox = true)
+
+        assertEquals(listOf("keep"), cleaner.calls)
+    }
+
+    @Test
+    fun `an expiry with an unknown owner keeps only the queue`() = runTest {
+        val cleaner = FlakyCleaner(failing = false)
+        val manager = manager(cleaner = cleaner)
+        manager.init()
+        manager.setSession("https://crm.example.com", "jwt-1", SessionState())
+
+        manager.clearSession(retainOutbox = true)
+
+        assertEquals(listOf("keep queue"), cleaner.calls)
+    }
+
+    @Test
+    fun `an owed full wipe then an expiry wipes everything`() = runTest {
+        val cleaner = FlakyCleaner()
+        val manager = signedIn(cleaner)
+        manager.clearSession()
+        cleaner.calls.clear()
+
+        manager.clearSession(retainOutbox = true)
+
+        assertEquals(listOf("full"), cleaner.calls)
+    }
+
+    @Test
+    fun `an owed wipe keeping the queue wins over one keeping the outbox`() = runTest {
+        val cleaner = FlakyCleaner()
+        val prefs = FakeSessionPrefsStorage()
+        val manager = hydrated(
+            remoteSnapshot(pendingWipe = PendingWipe.KEEP_QUEUE),
+            cleaner = cleaner,
+            prefs = prefs
+        )
+        cleaner.calls.clear()
+
+        manager.clearSession(retainOutbox = true)
+
+        assertEquals(listOf("keep queue"), cleaner.calls)
+        assertEquals(PendingWipe.KEEP_QUEUE, prefs.snapshot.pendingWipe)
+
+        cleaner.failing = false
+        manager.clearSession(retainOutbox = true)
+        assertNull(prefs.snapshot.pendingWipe)
+    }
+
+    @Test
+    fun `queueOwner names the user of a signed-in Remote profile`() = runTest {
+        val manager = hydrated(remoteSnapshot())
+
+        // After a restart only lastUserId is known.
+        assertEquals(QueueOwner("p1:7", "https://a.example", 24), manager.queueOwner())
+    }
+
+    @Test
+    fun `queueOwner is null without a session, a user, or a live Remote profile`() = runTest {
+        assertNull(manager().also { it.init() }.queueOwner())
+        assertNull(hydrated(remoteSnapshot(), token = null).queueOwner())
+        assertNull(hydrated(remoteSnapshot(lastUserId = null)).queueOwner())
+        assertNull(hydrated(remoteSnapshot(archived = true)).queueOwner())
+        val local = manager()
+        local.init()
+        local.activateLocalProfile("jwt-local")
+        local.setProfileIfCurrent(ProfileUpdate(userId = 1), local.sessionGeneration())
+        assertNull(local.queueOwner())
+    }
+
+    @Test
+    fun `a sign-in owns nothing until its user is known, even across a restart`() = runTest {
+        val tokens = FakeTokenStorage()
+        val prefs = FakeSessionPrefsStorage()
+        val first = manager(tokenStorage = tokens, prefsStorage = prefs)
+        first.init()
+        first.setSession("https://a.example", "jwt-7", SessionState(userId = 7))
+        first.clearSession(retainOutbox = true)
+
+        // The first step of another account's sign-in.
+        first.setSession("https://a.example", "jwt-8", SessionState())
+        assertNull(first.queueOwner())
+
+        val restarted = manager(tokenStorage = tokens, prefsStorage = prefs)
+        restarted.init()
+        assertNull(restarted.queueOwner())
+
+        restarted.setProfileIfCurrent(ProfileUpdate(userId = 8), restarted.sessionGeneration())
+        assertEquals("profile-1:8", restarted.queueOwner()?.ownerKey)
+    }
+
+    @Test
+    fun `a sign-in removes other owners' queue rows once its user is known`() = runTest {
+        val cleanup = RecordingQueueCleanup()
+        val manager = manager(queueCleanup = cleanup)
+        manager.init()
+
+        manager.setSession("https://a.example", "jwt-1", SessionState())
+        assertEquals(emptyList<String>(), cleanup.owners)
+        manager.setProfileIfCurrent(ProfileUpdate(userId = 7), manager.sessionGeneration())
+
+        assertEquals(listOf("profile-1:7"), cleanup.owners)
+    }
+
+    @Test
+    fun `a queue that cannot be cleaned does not break the sign-in or a removal`() = runTest {
+        val manager = manager(queueCleanup = RecordingQueueCleanup(failing = true))
+        manager.init()
+
+        manager.setSession("https://a.example", "jwt-1", SessionState(userId = 7))
+        assertEquals("jwt-1", manager.token())
+
+        manager.removeProfile(manager.activeProfileId()!!)
+        assertTrue(manager.profiles().isEmpty())
+    }
+
+    @Test
+    fun `removing a profile or forgetting its server drops its notices`() = runTest {
+        val cleanup = RecordingQueueCleanup()
+        val manager = manager(queueCleanup = cleanup)
+        manager.init()
+        manager.setSession("https://a.example", "jwt-1", SessionState(userId = 7))
+        val other = manager.addRemoteProfile("b", "https://b.example")
+
+        manager.removeProfile(other.id)
+        manager.clearSession(keepServerUrl = false)
+
+        assertEquals(listOf(other.id, "profile-1"), cleanup.forgotten)
     }
 }

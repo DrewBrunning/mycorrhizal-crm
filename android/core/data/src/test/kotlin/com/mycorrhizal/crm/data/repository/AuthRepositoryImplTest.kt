@@ -1944,6 +1944,9 @@ class AuthRepositoryImplTest {
                 override suspend fun clearKeepingOutbox() {
                     wipes++
                 }
+                override suspend fun clearKeepingQueue() {
+                    wipes++
+                }
             },
             sessionTeardown = { teardowns++ }
         )
@@ -1970,6 +1973,7 @@ class AuthRepositoryImplTest {
             localDataCleaner = object : SessionDataCleaner {
                 override suspend fun clear(): Unit = throw IllegalStateException("disk")
                 override suspend fun clearKeepingOutbox(): Unit = throw IllegalStateException()
+                override suspend fun clearKeepingQueue(): Unit = throw IllegalStateException()
             }
         )
         val repository = AuthRepositoryImpl(apiClient, session, mockk(relaxed = true))

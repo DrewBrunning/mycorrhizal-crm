@@ -12,11 +12,12 @@ import java.net.URLEncoder
  * (with URL-encoded URL/label fields) rather than a general JSON binding: the
  * shape is fixed and the parser must be trivially unit-testable on the JVM.
  *
- * A row is `id \t kind \t encodedUrl \t encodedLabel [\t archived [\t lastUserId [\t leftBehind [\t retentionHours]]]]`.
+ * A row is `id \t kind \t encodedUrl \t encodedLabel [\t archived [\t lastUserId [\t leftBehind [\t retentionHours [\t awaitingUser]]]]]`.
  * Trailing unset columns are omitted and unset ones before a set one are empty. The fifth
  * column (`1` = read-only archive, issue #1265), the sixth (issue #3453) and the seventh
  * (issue #4339, `attachments,photos,images` with an empty count for unknown) and the eighth
- * (ADR 0052, the server's idempotency key retention in hours) are absent on rows written
+ * (ADR 0052, the server's idempotency key retention in hours) and the ninth (issue #4321,
+ * `1` = the sign-in has not said who it is) are absent on rows written
  * before they existed. A damaged seventh or eighth drops only that value. Malformed rows are
  * dropped rather than throwing — a corrupt prefs entry must not brick startup
  * (ADR-0002: degrade, don't crash); at worst the user re-adds a profile.
@@ -25,7 +26,7 @@ internal object ServerProfileCodec {
 
     private const val KIND_REMOTE = "remote"
     private const val KIND_LOCAL = "local"
-    private const val ARCHIVED_FLAG = "1"
+    private const val SET_FLAG = "1"
 
     fun encode(snapshot: ProfilesSnapshot): String =
         snapshot.profiles.joinToString("\n") { profile ->
@@ -36,10 +37,11 @@ internal object ServerProfileCodec {
             val url = profile.remoteUrl.orEmpty()
             val columns = listOf(profile.id, kind, enc(url), enc(profile.label))
             val optional = listOf(
-                if (profile.archived) ARCHIVED_FLAG else "",
+                if (profile.archived) SET_FLAG else "",
                 profile.lastUserId?.toString().orEmpty(),
                 profile.leftBehind?.let { encodeCounts(it) }.orEmpty(),
-                profile.idempotencyRetentionHours?.toString().orEmpty()
+                profile.idempotencyRetentionHours?.toString().orEmpty(),
+                if (profile.awaitingUser) SET_FLAG else ""
             ).dropLastWhile { it.isEmpty() }
             (columns + optional).joinToString("\t")
         }
@@ -58,7 +60,7 @@ internal object ServerProfileCodec {
     private fun decodeRow(row: String): ServerProfile? {
         if (row.isBlank()) return null
         val parts = row.split('\t')
-        if (parts.size !in 4..8) return null
+        if (parts.size !in 4..9) return null
         val id = parts[0].takeIf { it.isNotBlank() } ?: return null
         val label = dec(parts[3])
         val kind = when (parts[1]) {
@@ -70,10 +72,11 @@ internal object ServerProfileCodec {
             id = id,
             kind = kind,
             label = label,
-            archived = parts.getOrNull(4) == ARCHIVED_FLAG,
+            archived = parts.getOrNull(4) == SET_FLAG,
             lastUserId = parts.getOrNull(5)?.toIntOrNull(),
             leftBehind = parts.getOrNull(6)?.let { decodeCounts(it) },
-            idempotencyRetentionHours = parts.getOrNull(7)?.toIntOrNull()?.takeIf { it >= 0 }
+            idempotencyRetentionHours = parts.getOrNull(7)?.toIntOrNull()?.takeIf { it >= 0 },
+            awaitingUser = parts.getOrNull(8) == SET_FLAG
         )
     }
 

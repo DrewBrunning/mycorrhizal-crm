@@ -648,6 +648,23 @@ logout story.
 - **Backups**: none — both are device-local (Android Auto Backup does not cover them); nothing here
   reaches any server backup (§10).
 
+### Unsent notes and activities queue (ADR 0052, issues #4319 and #4321)
+
+Storage and session wiring for the offline write queue. Nothing writes to it yet (issue #4328 switches
+it on).
+
+- **Where / who**: a second SQLCipher database, `mycorrhizal-queue.db`, under the same Keystore-held
+  passphrase as §8 (`android/core/data/src/main/kotlin/com/mycorrhizal/crm/data/queue/QueueDatabase.kt`).
+  Its rows hold what the user typed and linked contact names, each owned by `<profileId>:<userId>`.
+- **Retention**: rows are never expired by age.
+- **Deletion / propagation**: every full wipe (`LocalDataCleaner.clear()`: sign-out, account removal,
+  profile switch, forgetting a server) erases it, and a wipe that fails stays owed and blocks the next
+  sign-in until it succeeds. A session *expiry* leaves it in place. A different user's sign-in deletes
+  the previous owner's rows and keeps, in the `queue_removed_notices` DataStore, only the owner key, a
+  count and a date; that notice survives wipes and is deleted once shown to its owner or when its
+  profile is removed.
+- **Backups**: none (`allowBackup=false`).
+
 ### Device-detected call/SMS staging (`pending_interactions`) (issue #721)
 
 The on-device staging rows for automatic call/SMS tracking. Distinct from the mirror above: the mirror

@@ -53,6 +53,9 @@ class DeleteAccountRepositoryTest {
                 override suspend fun clearKeepingOutbox() {
                     events += "wipe, keeping the outbox"
                 }
+                override suspend fun clearKeepingQueue() {
+                    events += "wipe, keeping the queue"
+                }
             },
             sessionTeardown = SessionTeardown { events += "teardown" }
         )

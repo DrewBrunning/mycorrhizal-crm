@@ -83,6 +83,9 @@ class SessionExpiryWiringTest {
         override suspend fun clearKeepingOutbox() {
             keepingCount++
         }
+        override suspend fun clearKeepingQueue() {
+            keepingCount++
+        }
     }
 
     @Test
@@ -382,6 +385,9 @@ class SessionExpiryWiringTest {
         }
 
         override suspend fun clearKeepingOutbox() {
+            clearCount++
+        }
+        override suspend fun clearKeepingQueue() {
             clearCount++
         }
     }
