@@ -1,5 +1,7 @@
 package com.mycorrhizal.crm
 
+import androidx.compose.runtime.Composable
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.navigation.NamedNavArgument
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
@@ -11,6 +13,8 @@ import com.mycorrhizal.crm.domain.repository.LostKind
 import com.mycorrhizal.crm.domain.repository.UnsentItem
 import com.mycorrhizal.crm.domain.repository.UnsentKind
 import com.mycorrhizal.crm.feature.timeline.UnsentScreen
+import com.mycorrhizal.crm.feature.timeline.UnsentSheetViewModel
+import com.mycorrhizal.crm.feature.timeline.UnsentViewModel
 
 /** The note or activity form for an unsent item (ADR 0052). Contact 0 is no contact. */
 internal fun unsentEditRoute(item: UnsentItem): String {
@@ -32,9 +36,15 @@ internal fun recoveryRoute(item: LostItem): String {
 internal const val UNSENT_ROUTE = "data/unsent"
 
 /** Unsent items and Possible losses, opened from the Data destination. */
-internal fun NavGraphBuilder.unsentDestination(navController: NavController) {
+internal fun NavGraphBuilder.unsentDestination(
+    navController: NavController,
+    model: @Composable () -> UnsentViewModel = { hiltViewModel() },
+    sheetModel: @Composable () -> UnsentSheetViewModel = { hiltViewModel() }
+) {
     composable(UNSENT_ROUTE) {
         UnsentScreen(
+            viewModel = model(),
+            sheetModel = sheetModel,
             onBack = { navController.popBackStack() },
             onEditUnsent = { navController.navigate(unsentEditRoute(it)) },
             onOpenContact = { navController.navigate("contacts/$it") },

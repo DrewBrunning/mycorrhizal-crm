@@ -199,4 +199,38 @@ class RecoveryRepositoryImplTest {
         assertEquals("[]", moved.getValue("who").contacts)
         assertEquals(false, moved.getValue("who").mayHaveBeenSent)
     }
+
+    @Test
+    fun `a database that cannot be opened is reported and kept until asked to delete`() = h.run {
+        h.signIn()
+        val file = File.createTempFile("queue", ".db").apply { writeText("not a database") }
+        var broken = true
+        val holder = QueueDatabaseHolder(
+            dbFile = file,
+            opener = { if (broken) error("wrong key") else h.db },
+            dispatcher = h.dispatcher
+        )
+        val unopened = RecoveryRepositoryImpl(
+            h.manager,
+            holder,
+            h.repository,
+            RecoveryEntryDecoder(NetworkFactory.moshi(), h.codec)
+        )
+
+        assertEquals(
+            UnsentSummary(available = false),
+            unopened.observeSummary().first { it?.available == false }
+        )
+        assertEquals(0, unopened.observeLosses().first().entries.size)
+        unopened.retryOpen()
+        assertNull(unopened.get("any"))
+        assertTrue(file.exists())
+
+        unopened.deleteUnreadable()
+
+        assertEquals(false, file.exists())
+        broken = false
+        unopened.retryOpen()
+        assertEquals(true, unopened.observeSummary().first()?.available)
+    }
 }
