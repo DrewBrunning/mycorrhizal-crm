@@ -29,7 +29,7 @@ import org.junit.runner.RunWith
  * kept on the phone and sent later, once. The server's state is checked through its API.
  *
  * "Offline" is the [FaultProxy] going away, and for the no-network scenarios the device's wifi and
- * data going off as well. An instrumentation test runs inside the app's process and cannot kill
+ * data going off as well (see [setDeviceNetwork] for where that applies). An instrumentation test runs inside the app's process and cannot kill
  * it, so the "app killed" scenario reopens what a new process would read: the queue file, through
  * a second connection, and a recreated activity.
  */

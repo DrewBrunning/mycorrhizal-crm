@@ -3,6 +3,7 @@ package com.mycorrhizal.crm.e2e
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import android.os.Build
 import android.os.ParcelFileDescriptor
 import androidx.test.platform.app.InstrumentationRegistry
 
@@ -11,8 +12,13 @@ internal fun shell(command: String): ByteArray = ParcelFileDescriptor.AutoCloseI
     InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand(command)
 ).use { it.readBytes() }
 
-/** Turns wifi and mobile data off or on and waits until the app can see the change. */
+/**
+ * Turns wifi and mobile data off or on and waits until the app can see the change. Does nothing
+ * below Android 10: `svc wifi disable` crashes on the API 26 emulator image CI's minimum-SDK leg
+ * runs, so there the unreachable [FaultProxy] alone stands for "offline".
+ */
 internal fun setDeviceNetwork(enabled: Boolean) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
     val verb = if (enabled) "enable" else "disable"
     shell("svc wifi $verb")
     shell("svc data $verb")
