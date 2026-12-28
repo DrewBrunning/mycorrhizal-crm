@@ -5,9 +5,6 @@ import androidx.room.Room
 import androidx.room.withTransaction
 import androidx.test.core.app.ApplicationProvider
 import com.mycorrhizal.crm.data.local.AppDatabase
-import com.mycorrhizal.crm.domain.repository.HeldRows
-import com.mycorrhizal.crm.domain.repository.OUTBOX_UNSYNCED_CAP
-import com.mycorrhizal.crm.domain.repository.PendingInteraction
 import com.mycorrhizal.crm.data.local.CachedContact
 import com.mycorrhizal.crm.data.local.PendingInteraction as Row
 import com.mycorrhizal.crm.data.local.PendingInteractionDao
@@ -20,6 +17,9 @@ import com.mycorrhizal.crm.data.queue.RecoveryReason
 import com.mycorrhizal.crm.data.queue.RecoverySource
 import com.mycorrhizal.crm.data.session.QueueOwner
 import com.mycorrhizal.crm.data.session.SessionManager
+import com.mycorrhizal.crm.domain.repository.HeldRows
+import com.mycorrhizal.crm.domain.repository.OUTBOX_UNSYNCED_CAP
+import com.mycorrhizal.crm.domain.repository.PendingInteraction
 import com.mycorrhizal.crm.network.NetworkFactory
 import io.mockk.coEvery
 import io.mockk.mockk
@@ -28,12 +28,12 @@ import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
 import kotlinx.coroutines.flow.first
-import org.junit.Assert.assertFalse
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestCoroutineScheduler
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
