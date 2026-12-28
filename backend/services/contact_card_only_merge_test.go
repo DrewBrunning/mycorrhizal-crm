@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"mycorrhizal/contactmodel"
+	"mycorrhizal/internal/dbtest"
 	"mycorrhizal/models"
 
 	"github.com/stretchr/testify/assert"
@@ -556,4 +557,87 @@ func TestCardOnlyMergeHelpers_EdgeCases(t *testing.T) {
 	var res cardOnlyMergeResult
 	res.add("x", "")
 	assert.Empty(t, res.Added)
+}
+
+func vcardPropValues(c *models.Contact, name string) []string {
+	var out []string
+	for _, p := range c.Passthrough.VCard {
+		if strings.EqualFold(p.Name, name) {
+			var v string
+			_ = json.Unmarshal(p.Value, &v)
+			out = append(out, v)
+		}
+	}
+	return out
+}
+
+// A vCard may repeat a property. Merging into a contact that has none of them
+// must keep every instance (#4374).
+func TestMergeImportedContact_RepeatedVCardPropertyKeepsEveryInstance(t *testing.T) {
+	db := dbtest.New(t)
+	vcf := "BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Ann Lee\r\nN:Lee;Ann;;;\r\nX-CLUB:chess\r\nX-CLUB:golf\r\nEND:VCARD\r\n"
+	parsed, _, _, err := ParseVCF(strings.NewReader(vcf), db, 1)
+	require.NoError(t, err)
+	incoming := parsed[0].Contact
+	require.Equal(t, []string{"chess", "golf"}, vcardPropValues(incoming, "X-CLUB"), "the parser keeps both")
+
+	existing := &models.Contact{Firstname: "Ann", Lastname: "Lee"}
+	notCarried := MergeImportedContact(existing, incoming)
+	assert.Equal(t, []string{"chess", "golf"}, vcardPropValues(existing, "X-CLUB"))
+	assert.Empty(t, notCarried, "the existing contact held no conflicting value")
+}
+
+func TestMergeCardOnlyMembers_RepeatedVCardProperty(t *testing.T) {
+	prop := func(name, value string, params map[string]any) contactmodel.JCardProp {
+		return contactmodel.JCardProp{Name: name, Params: params, Type: "text", Value: json.RawMessage(`"` + value + `"`)}
+	}
+	contact := func(props ...contactmodel.JCardProp) *models.Contact {
+		return cardOnlyTestContact(contactmodel.Card{}, nil, contactmodel.Passthrough{VCard: props})
+	}
+
+	t.Run("identical_on_both_is_not_a_conflict", func(t *testing.T) {
+		dst := contact(prop("X-CLUB", "chess", nil), prop("X-CLUB", "golf", nil))
+		src := contact(prop("x-club", "chess", nil), prop("X-CLUB", "golf", nil))
+
+		nc := MergeCardOnlyMembers(dst, src)
+
+		assert.Empty(t, nc)
+		assert.Equal(t, []string{"chess", "golf"}, vcardPropValues(dst, "X-CLUB"))
+	})
+
+	t.Run("conflict_with_the_kept_value_is_reported", func(t *testing.T) {
+		dst := contact(prop("X-CLUB", "chess", nil))
+		src := contact(prop("X-CLUB", "golf", nil))
+
+		nc := MergeCardOnlyMembers(dst, src)
+
+		assert.Equal(t, []string{"chess"}, vcardPropValues(dst, "X-CLUB"))
+		require.Len(t, nc, 1)
+		assert.True(t, notCarriedHas(nc, "passthrough.vcard.X-CLUB", "golf"))
+	})
+
+	t.Run("same_value_with_different_params_is_kept_twice", func(t *testing.T) {
+		dst := contact()
+		src := contact(
+			prop("X-ABLabel", "Home", map[string]any{"group": "item1"}),
+			prop("X-ABLabel", "Home", map[string]any{"group": "item2"}),
+		)
+
+		nc := MergeCardOnlyMembers(dst, src)
+
+		assert.Empty(t, nc)
+		require.Len(t, dst.Passthrough.VCard, 2)
+		assert.Equal(t, "item1", dst.Passthrough.VCard[0].Params["group"])
+		assert.Equal(t, "item2", dst.Passthrough.VCard[1].Params["group"])
+	})
+
+	t.Run("exact_repeat_in_the_source_is_added_once", func(t *testing.T) {
+		dst := contact()
+		src := contact(prop("X-CLUB", "chess", nil), prop("x-club", "chess", map[string]any{}))
+
+		nc := MergeCardOnlyMembers(dst, src)
+
+		assert.Empty(t, nc)
+		assert.Equal(t, []string{"chess"}, vcardPropValues(dst, "X-CLUB"))
+	})
 }
