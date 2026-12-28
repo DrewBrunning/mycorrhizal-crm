@@ -5,7 +5,11 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.mycorrhizal.crm.domain.repository.ContactTimelineRepository
 import com.mycorrhizal.crm.domain.repository.ReminderRepository
+import com.mycorrhizal.crm.domain.repository.UnsentItem
+import com.mycorrhizal.crm.domain.repository.UnsentKind
+import com.mycorrhizal.crm.domain.repository.UnsentRepository
 import com.mycorrhizal.crm.model.network.TimelineBuckets
+import com.mycorrhizal.crm.model.network.TimelineTypes
 import com.mycorrhizal.crm.network.ApiError
 import com.mycorrhizal.crm.network.foldApiError
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -27,8 +31,24 @@ data class TimelineExplorerUiState(
     val bucket: String = TimelineBuckets.ALL,
     val isLoading: Boolean = false,
     val isLoadingMore: Boolean = false,
-    val error: ApiError? = null
-)
+    val error: ApiError? = null,
+    /** ADR 0052: the queued items for this screen, before its filters. */
+    val unsent: List<UnsentItem> = emptyList()
+) {
+    /** The queued items the filters allow: none under a time bucket, which the server applies. */
+    val visibleUnsent: List<UnsentItem>
+        get() = if (bucket != TimelineBuckets.ALL) {
+            emptyList()
+        } else {
+            unsent.filter {
+                val type = when (it.kind) {
+                    UnsentKind.NOTE -> TimelineTypes.NOTE
+                    UnsentKind.ACTIVITY -> TimelineTypes.ACTIVITY
+                }
+                types.isEmpty() || type in types
+            }
+        }
+}
 
 /**
  * Issue #1401 (web T78 `useTimeline` parity): the full, paginated version of a contact's merged
@@ -40,6 +60,7 @@ data class TimelineExplorerUiState(
 class TimelineExplorerViewModel @Inject constructor(
     private val timelineRepository: ContactTimelineRepository,
     private val reminderRepository: ReminderRepository,
+    private val unsentRepository: UnsentRepository,
     savedStateHandle: SavedStateHandle
 ) : ViewModel() {
 
@@ -52,6 +73,15 @@ class TimelineExplorerViewModel @Inject constructor(
     val uiState: StateFlow<TimelineExplorerUiState> = _uiState.asStateFlow()
 
     private var loadJob: Job? = null
+
+    init {
+        observeUnsent(
+            unsentRepository,
+            keep = { item -> item.contacts.any { it.id == contactId } },
+            onChange = { items -> _uiState.update { it.copy(unsent = items) } },
+            onItemLeft = ::refresh
+        )
+    }
 
     /**
      * Fetch a fresh first page with the current filters. Called on first show and on every

@@ -49,6 +49,7 @@ import com.mycorrhizal.crm.model.network.TimelineBuckets
 import com.mycorrhizal.crm.model.network.TimelineTypes
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.EmptyState
+import com.mycorrhizal.crm.ui.components.ErrorState
 import com.mycorrhizal.crm.ui.components.LoadingSkeleton
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
 import com.mycorrhizal.crm.ui.components.buttonFocusRing
@@ -149,7 +150,16 @@ fun TimelineExplorerContent(
                 onBucketChange = onBucketChange
             )
             Box(modifier = Modifier.fillMaxSize()) {
+                val unsent = state.visibleUnsent
                 when {
+                    state.items.isEmpty() && unsent.isNotEmpty() -> UnsentOnlyList(
+                        unsent,
+                        onItemClick = {},
+                        isLoading = state.isLoading,
+                        error = state.error,
+                        onRetry = onRetry
+                    )
+
                     state.isLoading && state.items.isEmpty() -> LoadingSkeleton()
 
                     state.items.isEmpty() && state.error != null -> Column(
@@ -170,6 +180,7 @@ fun TimelineExplorerContent(
                     else -> LazyColumn(
                         modifier = Modifier.fillMaxSize().testTag("timeline-explorer-list")
                     ) {
+                        unsentGroup(unsent, onItemClick = {})
                         // Each event is its own lazy item — rows outside the viewport are never composed.
                         items(state.items, key = { it.key }) { item ->
                             TimelineItemRow(

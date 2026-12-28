@@ -4662,4 +4662,10 @@
         <item quantity="other">Il %1$s un altro account ha effettuato l’accesso su questo telefono, quindi %2$d elementi non inviati sono stati eliminati. Non possono essere recuperati.</item>
     </plurals>
     <string name="queue_removed_ok">OK</string>
+    <string name="unsent_heading">Non ancora inviati</string>
+    <string name="unsent_waiting">In attesa di invio</string>
+    <string name="unsent_server_failing">Il server continua a dare errori. Nuovi tentativi in corso.</string>
+    <string name="unsent_not_saved">Non salvato: %1$s</string>
+    <string name="unsent_needs_review">Forse è già stato salvato. Controlla.</string>
+    <string name="unsent_show_all">Mostra tutti i non inviati (%1$d)</string>
 </resources>

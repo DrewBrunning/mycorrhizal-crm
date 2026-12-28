@@ -4664,4 +4664,10 @@
         <item quantity="other">Un autre compte s’est connecté sur ce téléphone le %1$s : %2$d éléments non envoyés ont donc été supprimés. Ils ne peuvent pas être récupérés.</item>
     </plurals>
     <string name="queue_removed_ok">OK</string>
+    <string name="unsent_heading">Pas encore envoyé</string>
+    <string name="unsent_waiting">En attente d’envoi</string>
+    <string name="unsent_server_failing">Le serveur échoue toujours. Nouvelles tentatives en cours.</string>
+    <string name="unsent_not_saved">Non enregistré : %1$s</string>
+    <string name="unsent_needs_review">Peut-être déjà enregistré. Veuillez vérifier.</string>
+    <string name="unsent_show_all">Voir tous les éléments non envoyés (%1$d)</string>
 </resources>

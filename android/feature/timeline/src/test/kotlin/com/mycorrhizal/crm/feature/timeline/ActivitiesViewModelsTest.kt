@@ -39,8 +39,11 @@ class ActivitiesViewModelTest {
         coEvery { activityRepository.listImages(any()) } returns Result.success(emptyList())
     }
 
-    private fun viewModel(contactId: Int = 5): ActivitiesViewModel =
-        ActivitiesViewModel(activityRepository, SavedStateHandle(mapOf("contactId" to contactId)))
+    private fun viewModel(contactId: Int = 5): ActivitiesViewModel = ActivitiesViewModel(
+        activityRepository,
+        FakeUnsentRepository(),
+        SavedStateHandle(mapOf("contactId" to contactId))
+    )
 
     @Test
     fun `loads the contact's activities on init`() = runTest(mainDispatcherRule.testDispatcher) {

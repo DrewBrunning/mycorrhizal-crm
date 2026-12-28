@@ -33,9 +33,12 @@ class TimelineExplorerViewModelTest {
     private val timelineRepository = mockk<ContactTimelineRepository>()
     private val reminderRepository = mockk<ReminderRepository>()
 
+    private val unsentRepository = FakeUnsentRepository()
+
     private fun viewModel(contactId: Int = 5) = TimelineExplorerViewModel(
         timelineRepository,
         reminderRepository,
+        unsentRepository,
         SavedStateHandle(mapOf("contactId" to contactId))
     )
 

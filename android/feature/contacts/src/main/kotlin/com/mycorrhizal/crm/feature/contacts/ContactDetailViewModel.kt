@@ -30,6 +30,9 @@ import com.mycorrhizal.crm.domain.repository.RelationshipEdgeRepository
 import com.mycorrhizal.crm.domain.repository.ReminderRepository
 import com.mycorrhizal.crm.domain.repository.SeafileRepository
 import com.mycorrhizal.crm.domain.repository.TagRepository
+import com.mycorrhizal.crm.domain.repository.UnsentItem
+import com.mycorrhizal.crm.domain.repository.UnsentRepository
+import com.mycorrhizal.crm.feature.timeline.observeUnsent
 import com.mycorrhizal.crm.model.network.CRMEnvelope
 import com.mycorrhizal.crm.model.network.CadencePolicyInput
 import com.mycorrhizal.crm.model.network.Circle
@@ -148,6 +151,8 @@ data class ContactDetailUiState(
      * silently leaves it empty; the timeline simply lacks completion rows.
      */
     val completions: List<ReminderCompletion> = emptyList(),
+    /** ADR 0052: this contact's notes and activities that exist only on this phone. */
+    val unsent: List<UnsentItem> = emptyList(),
     // Issue #220: the External Links panel (ExternalIdentity substrate). Loaded
     // once the contact's VCardUID is known; failures silently leave the section
     // empty (like the circle/tag editors) — never errors the screen. The Immich
@@ -324,6 +329,7 @@ class ContactDetailViewModel @Inject constructor(
     // Issue #836: the ExternalActivity substrate feeding the contact timeline
     // (Immich sync-now events, e.g. photo-appearance).
     private val externalActivityRepository: ExternalActivityRepository,
+    private val unsentRepository: UnsentRepository,
     // Issue #236: the Paperless/Seafile/Nextcloud create/link pickers.
     private val paperlessRepository: PaperlessRepository,
     private val seafileRepository: SeafileRepository,
@@ -375,6 +381,12 @@ class ContactDetailViewModel @Inject constructor(
     init {
         load()
         loadLinkFieldTypes()
+        observeUnsent(
+            unsentRepository,
+            keep = { item -> item.contacts.any { it.id == contactId } },
+            onChange = { items -> _uiState.update { it.copy(unsent = items) } },
+            onItemLeft = ::load
+        )
         viewModelScope.launch {
             authRepository.observeSession().collect { session ->
                 _uiState.update {

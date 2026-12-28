@@ -52,6 +52,7 @@ import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.AccessibleIconButton
 import com.mycorrhizal.crm.ui.components.BrandFab
 import com.mycorrhizal.crm.ui.components.EmptyState
+import com.mycorrhizal.crm.ui.components.ErrorState
 import com.mycorrhizal.crm.ui.components.FabListContentPadding
 import com.mycorrhizal.crm.ui.components.FocusRingPlacement
 import com.mycorrhizal.crm.ui.components.LoadingSkeleton
@@ -188,6 +189,16 @@ fun ActivitiesInboxScreenContent(
                 modifier = Modifier.fillMaxWidth().weight(1f)
             ) {
                 when {
+                    state.activities.isEmpty() && state.unsent.isNotEmpty() -> UnsentOnlyList(
+                        state.unsent,
+                        onItemClick = {},
+                        showContacts = true,
+                        contentPadding = FabListContentPadding,
+                        isLoading = state.isLoading,
+                        error = state.error,
+                        onRetry = onRefresh
+                    )
+
                     state.isLoading && state.activities.isEmpty() ->
                         LoadingSkeleton(modifier = Modifier.testTag("activities-inbox-loading"))
 
@@ -206,6 +217,7 @@ fun ActivitiesInboxScreenContent(
                             modifier = Modifier.fillMaxSize().testTag("activities-inbox-list"),
                             contentPadding = FabListContentPadding
                         ) {
+                            unsentGroup(state.unsent, onItemClick = {}, showContacts = true)
                             items(state.activities, key = { it.id }) { activity ->
                                 InboxActivityRow(
                                     activity = activity,

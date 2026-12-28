@@ -4504,4 +4504,10 @@
         <item quantity="other">Am %1$s hat sich ein anderes Konto auf diesem Telefon angemeldet, deshalb wurden %2$d nicht gesendete Einträge gelöscht. Sie können nicht wiederhergestellt werden.</item>
     </plurals>
     <string name="queue_removed_ok">OK</string>
+    <string name="unsent_heading">Noch nicht gesendet</string>
+    <string name="unsent_waiting">Wartet auf den Versand</string>
+    <string name="unsent_server_failing">Der Server meldet weiterhin Fehler. Wird weiter versucht.</string>
+    <string name="unsent_not_saved">Nicht gespeichert: %1$s</string>
+    <string name="unsent_needs_review">Vielleicht bereits gespeichert. Bitte prüfen.</string>
+    <string name="unsent_show_all">Alle nicht gesendeten anzeigen (%1$d)</string>
 </resources>

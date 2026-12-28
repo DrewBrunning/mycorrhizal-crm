@@ -262,4 +262,51 @@ class TimelineSectionTest {
         composeTestRule.onNodeWithText("note 2").assertIsDisplayed()
         composeTestRule.onNodeWithText("note 3").assertDoesNotExist()
     }
+
+    @Test
+    fun `shows three unsent items and then a row that opens the rest`() {
+        var opened = 0
+        val unsent = (1..5).map { unsentNote("$it", text = "queued $it", createdAt = it.toLong()) }
+        composeTestRule.setContent {
+            MycorrhizalTheme {
+                TimelineSection(
+                    items = emptyList(),
+                    onEditActivity = {},
+                    onEditNote = {},
+                    onEditReminder = {},
+                    onCompleteReminder = {},
+                    unsent = unsent,
+                    onShowAllUnsent = { opened++ }
+                )
+            }
+        }
+
+        listOf("queued 5", "queued 4", "queued 3").forEach {
+            composeTestRule.onNodeWithContentDescription(it, substring = true).assertIsDisplayed()
+        }
+        composeTestRule.onNodeWithContentDescription("queued 2", substring = true)
+            .assertDoesNotExist()
+        composeTestRule.onNodeWithText("No timeline entries yet").assertDoesNotExist()
+        composeTestRule.onNodeWithText("Show all unsent (5)").performClick()
+        assertEquals(1, opened)
+    }
+
+    @Test
+    fun `three unsent items need no show all row`() {
+        composeTestRule.setContent {
+            MycorrhizalTheme {
+                TimelineSection(
+                    items = emptyList(),
+                    onEditActivity = {},
+                    onEditNote = {},
+                    onEditReminder = {},
+                    onCompleteReminder = {},
+                    unsent = (1..3).map { unsentNote("$it") }
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithText("Not sent yet").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Show all unsent", substring = true).assertDoesNotExist()
+    }
 }

@@ -5,6 +5,9 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.mycorrhizal.crm.domain.repository.NoteRepository
+import com.mycorrhizal.crm.domain.repository.UnsentItem
+import com.mycorrhizal.crm.domain.repository.UnsentKind
+import com.mycorrhizal.crm.domain.repository.UnsentRepository
 import com.mycorrhizal.crm.model.network.Note
 import com.mycorrhizal.crm.model.network.NoteImage
 import com.mycorrhizal.crm.network.ApiError
@@ -41,12 +44,23 @@ data class NotesUiState(
     val conflict: Boolean = false,
     /** ADR 0048: rows came from the offline mirror; shows SavedDataBanner. */
     val showingSavedData: Boolean = false,
-    val lastSyncedAt: String? = null
-)
+    val lastSyncedAt: String? = null,
+    /** ADR 0052: the queued items for this screen, before its filters. */
+    val unsent: List<UnsentItem> = emptyList()
+) {
+    /** The server filters its rows, so a filtered list cannot include queued ones. */
+    val visibleUnsent: List<UnsentItem>
+        get() = if (searchQuery.isBlank() && fromDate.isBlank() && toDate.isBlank()) {
+            unsent
+        } else {
+            emptyList()
+        }
+}
 
 @HiltViewModel
 class NotesViewModel @Inject constructor(
     private val noteRepository: NoteRepository,
+    private val unsentRepository: UnsentRepository,
     savedStateHandle: SavedStateHandle
 ) : ViewModel() {
 
@@ -66,6 +80,14 @@ class NotesViewModel @Inject constructor(
 
     init {
         load()
+        observeUnsent(
+            unsentRepository,
+            keep = { item ->
+                item.kind == UnsentKind.NOTE && item.contacts.any { it.id == contactId }
+            },
+            onChange = { items -> _uiState.update { it.copy(unsent = items) } },
+            onItemLeft = ::load
+        )
     }
 
     /**
