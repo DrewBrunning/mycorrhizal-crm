@@ -361,7 +361,7 @@ class UnsentScreenTest {
         shows("Includes 2 calls or texts")
         tap("Discard all")
         shows("Discard all held items?")
-        shows("Calls and texts are deleted for good.")
+        shows("Calls and texts are removed from the queue and stay under Possible losses.")
         tap("Cancel")
         assertEquals(emptyList<String>(), held.calls)
 

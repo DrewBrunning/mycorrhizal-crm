@@ -556,7 +556,8 @@ class PendingInteractionRepositoryImplTest {
         repository.assignOwner("p1:7", "https://other.example")
 
         db.withTransaction { repository.releaseHeld("p1:7", SERVER) }
-        db.withTransaction { repository.deleteHeld("p1:7", "https://other.example") }
+        // Not nested: recording the discard moves to the queue database (issue #4329).
+        repository.deleteHeld("p1:7", "https://other.example")
 
         assertEquals(listOf(1000L), repository.unsynced().map { it.timestampMillis })
         assertEquals(0, repository.retainedCount())
@@ -656,7 +657,9 @@ class PendingInteractionRepositoryImplTest {
             override suspend fun deleteByIds(ids: List<Long>): Unit = error("killed here")
         }
 
-        repository(failingDelete).record(interaction(9000L))
+        val killed = runCatching { repository(failingDelete).record(interaction(9000L)) }
+
+        assertTrue(killed.isFailure)
 
         assertEquals("k0", losses().single().sourceId)
         assertEquals(OUTBOX_UNSYNCED_CAP + 1, outbox().size)
