@@ -6,9 +6,11 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.mycorrhizal.crm.data.share.ShareDraftHolder
 import com.mycorrhizal.crm.domain.repository.ContactRepository
+import com.mycorrhizal.crm.domain.repository.FormKey
 import com.mycorrhizal.crm.domain.repository.LostContent
 import com.mycorrhizal.crm.domain.repository.NoteRepository
 import com.mycorrhizal.crm.domain.repository.RecoveryRepository
+import com.mycorrhizal.crm.domain.repository.SaveOutcome
 import com.mycorrhizal.crm.domain.repository.UnsentContact
 import com.mycorrhizal.crm.domain.repository.UnsentRepository
 import com.mycorrhizal.crm.model.network.ContactSummary
@@ -22,6 +24,7 @@ import com.mycorrhizal.crm.network.toApiError
 import com.mycorrhizal.crm.ui.R
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -64,6 +67,8 @@ data class NoteFormState(
     val isSaving: Boolean = false,
     @StringRes val errorRes: Int? = null,
     val error: ApiError? = null,
+    /** ADR 0052: a create with photos found no connection; they cannot wait on the phone. */
+    val photosNeedConnection: Boolean = false,
     /** ADR 0008: the `revision` the record had when this edit began; sent as `If-Match` on save. */
     val revision: Int? = null,
     /** ADR 0008: the save was rejected with 412 — the record changed elsewhere since it loaded. */
@@ -86,6 +91,10 @@ data class NoteFormState(
 ) {
     val isEdit: Boolean get() = noteId != null
 
+    /** A save without photos is on its way to the queue, which cannot take any. */
+    val queuedSaveRunning: Boolean
+        get() = isSaving && !isEdit && createdId == null && pendingImages.isEmpty()
+
     /** Something that already exists, on the server or on this phone, is being changed. */
     val isExisting: Boolean get() = isEdit || queuedId != null
     val hasContent: Boolean get() = content.isNotBlank()
@@ -101,6 +110,7 @@ data class NoteFormState(
         isSaving = false,
         errorRes = null,
         error = null,
+        photosNeedConnection = false,
         conflict = false,
         images = emptyList(),
         pendingImages = emptyList(),
@@ -140,6 +150,9 @@ data class NoteFormState(
 
 sealed interface NoteFormEvent {
     data object Saved : NoteFormEvent
+
+    /** Kept on the phone; it is sent when the server can be reached. */
+    data object Queued : NoteFormEvent
 
     /** The unsent item left the queue before its form could open. */
     data object Gone : NoteFormEvent
@@ -194,6 +207,8 @@ class NoteFormViewModel @Inject constructor(
     val events: StateFlow<NoteFormEvent?> = _events
 
     private var searchJob: Job? = null
+
+    private val formKey = FormKey()
 
     init {
         if (noteId != null) {
@@ -316,7 +331,9 @@ class NoteFormViewModel @Inject constructor(
 
     fun onContentChange(value: String) = _uiState.update { it.copy(content = value) }
     fun onDateChange(value: String) = _uiState.update { it.copy(date = value) }
-    fun onErrorShown() = _uiState.update { it.copy(errorRes = null, error = null) }
+    fun onErrorShown() = _uiState.update {
+        it.copy(errorRes = null, error = null, photosNeedConnection = false)
+    }
 
     /** Conflict dialog "Keep editing": leave the form as typed (nothing was saved). */
     fun onConflictKeepEditing() = _uiState.update { it.copy(conflict = false) }
@@ -385,6 +402,7 @@ class NoteFormViewModel @Inject constructor(
         if (picked.isEmpty()) return
         val id = noteId
         if (id == null) {
+            if (_uiState.value.queuedSaveRunning) return
             _uiState.update { it.copy(pendingImages = it.pendingImages + picked) }
             return
         }
@@ -478,45 +496,99 @@ class NoteFormViewModel @Inject constructor(
         }
 
         val input = state.toInput()
-        _uiState.update { it.copy(isSaving = true, errorRes = null, error = null) }
+        _uiState.update {
+            it.copy(isSaving = true, errorRes = null, error = null, photosNeedConnection = false)
+        }
         if (queuedId != null) {
             saveQueued(queuedId, state, input)
             return
         }
-        viewModelScope.launch {
-            val result = when {
-                state.noteId != null -> noteRepository.update(state.noteId, input, state.revision)
-                state.targetContactId != null -> noteRepository.create(state.targetContactId, input)
-                else -> noteRepository.createUnassigned(input)
-            }
-            var savedId: Int? = null
-            result.foldApiError(
-                onSuccess = { saved -> savedId = saved.id },
-                onError = { error ->
-                    _uiState.update {
-                        if (error is ApiError.PreconditionFailed) {
-                            it.copy(isSaving = false, conflict = true)
-                        } else {
-                            it.copy(isSaving = false, error = error)
-                        }
-                    }
-                }
-            )
-            val id = savedId ?: return@launch
-            if (state.noteId == null && _uiState.value.pendingImages.isNotEmpty()) {
-                _uiState.update { it.copy(createdId = id) }
-                uploadPendingImages(id)
+        val id = state.noteId
+        if (id != null) {
+            viewModelScope.launch { update(id, input, state.revision) }
+            return
+        }
+        // Undispatched: the write reaches the repository before the screen can be left.
+        viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
+            val key = formKey.forInput(input)
+            if (state.pendingImages.isEmpty()) {
+                createThroughQueue(state.contactToQueue(), input, key)
             } else {
-                _uiState.update { it.copy(isSaving = false) }
-                _events.value = NoteFormEvent.Saved
+                createWithPhotos(state.targetContactId, input, key)
             }
         }
     }
 
-    private fun saveQueued(localId: String, state: NoteFormState, input: NoteInput) {
-        val contact = state.targetContactId?.let { id ->
-            UnsentContact(id, state.targetContactName?.takeUnless { it == "#$id" })
+    private suspend fun update(id: Int, input: NoteInput, revision: Int?) {
+        noteRepository.update(id, input, revision).foldApiError(
+            onSuccess = {
+                _uiState.update { it.copy(isSaving = false) }
+                _events.value = NoteFormEvent.Saved
+            },
+            onError = { error ->
+                _uiState.update {
+                    if (error is ApiError.PreconditionFailed) {
+                        it.copy(isSaving = false, conflict = true)
+                    } else {
+                        it.copy(isSaving = false, error = error)
+                    }
+                }
+            }
+        )
+    }
+
+    private suspend fun createThroughQueue(contact: UnsentContact?, input: NoteInput, key: String) {
+        val outcome = unsentRepository.createNote(contact, input, key)
+        _uiState.update {
+            when (outcome) {
+                is SaveOutcome.Refused -> it.copy(isSaving = false, error = outcome.error)
+
+                SaveOutcome.QueueFull ->
+                    it.copy(isSaving = false, errorRes = R.string.unsent_queue_full)
+
+                else -> it.copy(isSaving = false)
+            }
         }
+        when (outcome) {
+            is SaveOutcome.Saved -> _events.value = NoteFormEvent.Saved
+            is SaveOutcome.Queued -> _events.value = NoteFormEvent.Queued
+            else -> Unit
+        }
+    }
+
+    /** Photos need the note's id, so the note goes straight to the server (ADR 0052). */
+    private suspend fun createWithPhotos(contactId: Int?, input: NoteInput, key: String) {
+        val result = if (contactId != null) {
+            noteRepository.create(contactId, input, key)
+        } else {
+            noteRepository.createUnassigned(input, key)
+        }
+        var createdId: Int? = null
+        result.foldApiError(
+            onSuccess = { saved ->
+                createdId = saved.id
+                _uiState.update { it.copy(createdId = saved.id) }
+            },
+            onError = { error ->
+                _uiState.update {
+                    it.copy(
+                        isSaving = false,
+                        error = error,
+                        photosNeedConnection = error is ApiError.Network
+                    )
+                }
+            }
+        )
+        createdId?.let { uploadPendingImages(it) }
+    }
+
+    /** The contact as the queue labels it; the "#id" stand-in is not a name. */
+    private fun NoteFormState.contactToQueue(): UnsentContact? = targetContactId?.let { id ->
+        UnsentContact(id, targetContactName?.takeUnless { it == "#$id" })
+    }
+
+    private fun saveQueued(localId: String, state: NoteFormState, input: NoteInput) {
+        val contact = state.contactToQueue()
         viewModelScope.launch {
             if (!unsentRepository.saveEdit(localId, listOfNotNull(contact), input, null)) {
                 _uiState.update {

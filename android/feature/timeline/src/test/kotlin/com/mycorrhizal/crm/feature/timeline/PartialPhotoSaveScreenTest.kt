@@ -46,7 +46,7 @@ class PartialPhotoSaveScreenTest {
 
     private fun showPartiallySavedNote() {
         val repository = mockk<NoteRepository> {
-            coEvery { create(any(), any()) } returns Result.success(Note(id = 12))
+            coEvery { create(any(), any(), any()) } returns Result.success(Note(id = 12))
             coEvery { uploadImage(any(), any(), any(), any()) } returns
                 Result.failure(ApiError.Client(400, "bad image"))
         }
@@ -54,7 +54,7 @@ class PartialPhotoSaveScreenTest {
             repository,
             contactRepository,
             ShareDraftHolder(),
-            FakeUnsentRepository(),
+            FakeUnsentRepository(notes = repository),
             FakeRecoveryRepository(),
             SavedStateHandle(mapOf("contactId" to 5))
         )
@@ -78,14 +78,14 @@ class PartialPhotoSaveScreenTest {
 
     private fun showPartiallySavedActivity() {
         val repository = mockk<ActivityRepository> {
-            coEvery { create(any()) } returns Result.success(Activity(id = 12))
+            coEvery { create(any(), any()) } returns Result.success(Activity(id = 12))
             coEvery { uploadImage(any(), any(), any(), any()) } returns
                 Result.failure(ApiError.Client(400, "bad image"))
         }
         val viewModel = ActivityFormViewModel(
             repository,
             contactRepository,
-            FakeUnsentRepository(),
+            FakeUnsentRepository(activities = repository),
             FakeRecoveryRepository(),
             SavedStateHandle(mapOf("contactId" to 5))
         )

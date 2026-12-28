@@ -4,10 +4,10 @@ import com.mycorrhizal.crm.data.session.SessionManager
 import com.mycorrhizal.crm.domain.backup.BundleBackupStatus
 import com.mycorrhizal.crm.domain.profile.ServerProfile
 import com.mycorrhizal.crm.domain.profile.ServerProfileKind
-import com.mycorrhizal.crm.domain.repository.ActivityRepository
 import com.mycorrhizal.crm.domain.repository.AuthRepository
 import com.mycorrhizal.crm.domain.repository.BundleBackupRepository
 import com.mycorrhizal.crm.domain.repository.SessionState
+import com.mycorrhizal.crm.domain.repository.UnsentRepository
 import com.mycorrhizal.crm.model.network.Birthday
 import com.mycorrhizal.crm.model.network.CadenceHealth
 import com.mycorrhizal.crm.model.network.CadencePolicy
@@ -50,7 +50,7 @@ class DashboardViewModelTest {
     @get:Rule
     val mainDispatcherRule = MainDispatcherRule()
 
-    private val activityRepository = mockk<ActivityRepository>(relaxed = true)
+    private val unsentRepository = mockk<UnsentRepository>(relaxed = true)
     private val backupStatus = MutableStateFlow(BundleBackupStatus())
     private val bundleBackupRepository = mockk<BundleBackupRepository> {
         every { observeStatus() } returns backupStatus
@@ -69,7 +69,7 @@ class DashboardViewModelTest {
             apiClient,
             authRepository,
             bundleBackupRepository,
-            activityRepository,
+            unsentRepository,
             sessionManager
         )
         vm.nowMillis = { NOW }
@@ -681,7 +681,7 @@ class DashboardViewModelTest {
                 apiClient,
                 authRepository,
                 bundleBackupRepository,
-                activityRepository,
+                unsentRepository,
                 sessionManager
             )
             advanceUntilIdle()
@@ -724,7 +724,7 @@ class DashboardViewModelTest {
                 apiClient,
                 authRepository,
                 bundleBackupRepository,
-                activityRepository,
+                unsentRepository,
                 sessionManager
             )
             advanceUntilIdle()
@@ -789,7 +789,7 @@ class DashboardViewModelTest {
                 apiClient,
                 authRepository,
                 bundleBackupRepository,
-                activityRepository,
+                unsentRepository,
                 sessionManager
             )
             advanceUntilIdle()

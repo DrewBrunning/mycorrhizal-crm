@@ -156,7 +156,8 @@ class ActivityFormGeoPulsePrefillTest {
             val input = slot<ActivityInput>()
             coEvery {
                 activityRepository.create(
-                    capture(input)
+                    capture(input),
+                    any()
                 )
             } returns Result.success(Activity(id = 1))
             val handle = SavedStateHandle(
@@ -170,7 +171,7 @@ class ActivityFormGeoPulsePrefillTest {
             val vm = ActivityFormViewModel(
                 activityRepository,
                 contactRepository,
-                FakeUnsentRepository(),
+                FakeUnsentRepository(activities = activityRepository),
                 FakeRecoveryRepository(),
                 handle
             )
@@ -194,7 +195,7 @@ class ActivityFormGeoPulsePrefillTest {
         val plain = ActivityFormViewModel(
             activityRepository,
             contactRepository,
-            FakeUnsentRepository(),
+            FakeUnsentRepository(activities = activityRepository),
             FakeRecoveryRepository(),
             SavedStateHandle(mapOf("contactId" to 0))
         )
@@ -205,7 +206,7 @@ class ActivityFormGeoPulsePrefillTest {
         val edit = ActivityFormViewModel(
             activityRepository,
             contactRepository,
-            FakeUnsentRepository(),
+            FakeUnsentRepository(activities = activityRepository),
             FakeRecoveryRepository(),
             SavedStateHandle(
                 mapOf("contactId" to 0, "activityId" to 7, "externalRef" to "geopulse:stay:1")

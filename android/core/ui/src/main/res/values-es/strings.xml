@@ -4680,6 +4680,9 @@
     <string name="unsent_match_unknown">No se pudo comprobar. Conéctate al servidor e inténtalo de nuevo.</string>
     <string name="unsent_just_updated">Este elemento acaba de actualizarse.</string>
     <string name="unsent_sent_while_editing">Este elemento se envió mientras lo editabas. Copia tus cambios si aún los necesitas.</string>
+    <string name="unsent_saved_on_phone">Guardado en este teléfono. Se enviará cuando se pueda acceder al servidor.</string>
+    <string name="unsent_queue_full">Ya hay 200 elementos esperando para enviarse. Conéctate al servidor o elimina algunos en Datos.</string>
+    <string name="unsent_photos_need_connection">Las entradas con fotos necesitan conexión. Quita las fotos para guardarla en este teléfono.</string>
     <string name="unsent_title">Elementos sin enviar</string>
     <string name="unsent_none">No hay notas ni actividades sin enviar</string>
     <plurals name="unsent_waiting_count">

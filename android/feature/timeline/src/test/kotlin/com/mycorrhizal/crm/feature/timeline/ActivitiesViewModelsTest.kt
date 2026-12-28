@@ -460,7 +460,7 @@ class ActivityFormViewModelTest {
         return ActivityFormViewModel(
             activityRepository,
             contactRepository,
-            FakeUnsentRepository(),
+            FakeUnsentRepository(activities = activityRepository),
             FakeRecoveryRepository(),
             handle
         )
@@ -483,7 +483,7 @@ class ActivityFormViewModelTest {
         advanceUntilIdle()
 
         assertEquals(R.string.activity_error_title, vm.uiState.value.errorRes)
-        coVerify(exactly = 0) { activityRepository.create(any()) }
+        coVerify(exactly = 0) { activityRepository.create(any(), any()) }
     }
 
     @Test
@@ -494,7 +494,7 @@ class ActivityFormViewModelTest {
         advanceUntilIdle()
 
         assertEquals(R.string.activity_error_date_required, vm.uiState.value.errorRes)
-        coVerify(exactly = 0) { activityRepository.create(any()) }
+        coVerify(exactly = 0) { activityRepository.create(any(), any()) }
     }
 
     @Test
@@ -502,7 +502,7 @@ class ActivityFormViewModelTest {
         mainDispatcherRule.testDispatcher
     ) {
         val created = Activity(id = 7, title = "Lunch", type = "meal")
-        coEvery { activityRepository.create(any()) } returns Result.success(created)
+        coEvery { activityRepository.create(any(), any()) } returns Result.success(created)
 
         val vm = createViewModel()
         vm.onTitleChange("Lunch")
@@ -518,7 +518,8 @@ class ActivityFormViewModelTest {
                         input.type == "meal" &&
                         input.date == "2026-08-10T14:00:00Z" &&
                         input.contactIds == listOf(5)
-                }
+                },
+                any()
             )
         }
         assertEquals(ActivityFormEvent.Saved, vm.events.value)
@@ -658,7 +659,7 @@ class ActivityFormViewModelTest {
     fun `adding participants sends both on save and reloads with both`() = runTest(
         mainDispatcherRule.testDispatcher
     ) {
-        coEvery { activityRepository.create(any()) } returns Result.success(
+        coEvery { activityRepository.create(any(), any()) } returns Result.success(
             Activity(
                 id = 7,
                 title = "Lunch",
@@ -678,7 +679,8 @@ class ActivityFormViewModelTest {
 
         coVerify {
             activityRepository.create(
-                match<ActivityInput> { input -> input.contactIds == listOf(5, 9) }
+                match<ActivityInput> { input -> input.contactIds == listOf(5, 9) },
+                any()
             )
         }
         // The count is the point: one participant cannot detect the discard.
@@ -690,7 +692,7 @@ class ActivityFormViewModelTest {
     fun `removing a participant drops it from the payload`() = runTest(
         mainDispatcherRule.testDispatcher
     ) {
-        coEvery { activityRepository.create(any()) } returns Result.success(
+        coEvery { activityRepository.create(any(), any()) } returns Result.success(
             Activity(id = 7, title = "Lunch", contacts = listOf(ContactFlat(id = 5)))
         )
 
@@ -707,7 +709,8 @@ class ActivityFormViewModelTest {
 
         coVerify {
             activityRepository.create(
-                match<ActivityInput> { input -> input.contactIds == listOf(5) }
+                match<ActivityInput> { input -> input.contactIds == listOf(5) },
+                any()
             )
         }
     }
@@ -759,6 +762,7 @@ class ActivityFormViewModelTest {
         // so the form normalises it to the exact UTC-midnight instant.
         coEvery {
             activityRepository.create(
+                any(),
                 any()
             )
         } returns Result.success(Activity(id = 7, title = "Lunch"))
@@ -769,7 +773,7 @@ class ActivityFormViewModelTest {
         vm.save()
         advanceUntilIdle()
 
-        coVerify { activityRepository.create(match { it.date == "2026-08-10T00:00:00Z" }) }
+        coVerify { activityRepository.create(match { it.date == "2026-08-10T00:00:00Z" }, any()) }
     }
 
     @Test
@@ -777,7 +781,7 @@ class ActivityFormViewModelTest {
         mainDispatcherRule.testDispatcher
     ) {
         val created = Activity(id = 7, title = "Lunch")
-        coEvery { activityRepository.create(any()) } returns Result.success(created)
+        coEvery { activityRepository.create(any(), any()) } returns Result.success(created)
 
         val vm = createViewModel()
         vm.onTitleChange("Lunch")
@@ -785,13 +789,13 @@ class ActivityFormViewModelTest {
         vm.save()
         advanceUntilIdle()
 
-        coVerify { activityRepository.create(match { it.date == "2026-08-10T14:00:00Z" }) }
+        coVerify { activityRepository.create(match { it.date == "2026-08-10T14:00:00Z" }, any()) }
         assertEquals(ActivityFormEvent.Saved, vm.events.value)
     }
 
     @Test
     fun `failed save surfaces the error and stays`() = runTest(mainDispatcherRule.testDispatcher) {
-        coEvery { activityRepository.create(any()) } returns Result.failure(
+        coEvery { activityRepository.create(any(), any()) } returns Result.failure(
             ApiError.Client(409, "duplicate")
         )
 
@@ -854,7 +858,7 @@ class ActivityFormViewModelTest {
         mainDispatcherRule.testDispatcher
     ) {
         coEvery {
-            activityRepository.create(any())
+            activityRepository.create(any(), any())
         } returns Result.success(Activity(id = 42, title = "Trip"))
         coEvery {
             activityRepository.uploadImage(42, any(), any(), any())
@@ -1002,7 +1006,7 @@ class ActivityFormViewModelTest {
         mainDispatcherRule.testDispatcher
     ) {
         val gate = CompletableDeferred<Unit>()
-        coEvery { activityRepository.create(any()) } returns Result.success(
+        coEvery { activityRepository.create(any(), any()) } returns Result.success(
             Activity(id = 12, title = "Trip")
         )
         coEvery { activityRepository.uploadImage(12, any(), any(), any()) } coAnswers {
@@ -1026,7 +1030,7 @@ class ActivityFormViewModelTest {
     fun `a failed pending image upload is surfaced and does not report saved`() = runTest(
         mainDispatcherRule.testDispatcher
     ) {
-        coEvery { activityRepository.create(any()) } returns Result.success(
+        coEvery { activityRepository.create(any(), any()) } returns Result.success(
             Activity(id = 12, title = "Trip")
         )
         coEvery { activityRepository.uploadImage(12, any(), any(), any()) } returns
@@ -1045,7 +1049,7 @@ class ActivityFormViewModelTest {
     fun `an upload failing with a non-ApiError exception also blocks saved`() = runTest(
         mainDispatcherRule.testDispatcher
     ) {
-        coEvery { activityRepository.create(any()) } returns Result.success(
+        coEvery { activityRepository.create(any(), any()) } returns Result.success(
             Activity(id = 12, title = "Trip")
         )
         coEvery { activityRepository.uploadImage(12, any(), any(), any()) } returns
@@ -1063,7 +1067,7 @@ class ActivityFormViewModelTest {
     fun `retrying after a failed upload does not create again`() = runTest(
         mainDispatcherRule.testDispatcher
     ) {
-        coEvery { activityRepository.create(any()) } returns Result.success(
+        coEvery { activityRepository.create(any(), any()) } returns Result.success(
             Activity(id = 12, title = "Trip")
         )
         coEvery { activityRepository.uploadImage(12, "a.jpg", any(), any()) } returns
@@ -1082,7 +1086,7 @@ class ActivityFormViewModelTest {
         vm.save()
         advanceUntilIdle()
 
-        coVerify(exactly = 1) { activityRepository.create(any()) }
+        coVerify(exactly = 1) { activityRepository.create(any(), any()) }
         coVerify(exactly = 3) { activityRepository.uploadImage(12, any(), any(), any()) }
         assertEquals(ActivityFormEvent.Saved, vm.events.value)
         assertTrue(vm.uiState.value.pendingImages.isEmpty())
@@ -1092,7 +1096,7 @@ class ActivityFormViewModelTest {
     fun `one failing photo does not block the others and photos added mid-upload upload too`() =
         runTest(mainDispatcherRule.testDispatcher) {
             val gate = CompletableDeferred<Unit>()
-            coEvery { activityRepository.create(any()) } returns Result.success(
+            coEvery { activityRepository.create(any(), any()) } returns Result.success(
                 Activity(id = 12, title = "Trip")
             )
             coEvery { activityRepository.uploadImage(12, "a.jpg", any(), any()) } coAnswers {

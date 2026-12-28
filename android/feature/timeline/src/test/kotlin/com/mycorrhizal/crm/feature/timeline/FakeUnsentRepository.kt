@@ -1,7 +1,9 @@
 package com.mycorrhizal.crm.feature.timeline
 
+import com.mycorrhizal.crm.domain.repository.ActivityRepository
 import com.mycorrhizal.crm.domain.repository.HeldItems
 import com.mycorrhizal.crm.domain.repository.MatchResult
+import com.mycorrhizal.crm.domain.repository.NoteRepository
 import com.mycorrhizal.crm.domain.repository.SaveOutcome
 import com.mycorrhizal.crm.domain.repository.UnsentContact
 import com.mycorrhizal.crm.domain.repository.UnsentItem
@@ -13,11 +15,20 @@ import com.mycorrhizal.crm.model.network.ActivityInput
 import com.mycorrhizal.crm.model.network.Note
 import com.mycorrhizal.crm.model.network.NoteInput
 import com.mycorrhizal.crm.network.ApiError
+import com.mycorrhizal.crm.network.toApiError
 import java.time.Instant
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 
-class FakeUnsentRepository(vararg initial: UnsentItem) : UnsentRepository {
+/**
+ * With [notes] or [activities] a create goes straight to that repository under the form key, as
+ * the real one does when nothing can be queued; otherwise [noteOutcome]/[activityOutcome] answer.
+ */
+class FakeUnsentRepository(
+    vararg initial: UnsentItem,
+    private val notes: NoteRepository? = null,
+    private val activities: ActivityRepository? = null
+) : UnsentRepository {
     val items = MutableStateFlow(initial.toList())
 
     /** Every action called, as `name:localId`. */
@@ -78,18 +89,50 @@ class FakeUnsentRepository(vararg initial: UnsentItem) : UnsentRepository {
         return match
     }
 
+    /** Every create, in order. */
+    val noteCreates = mutableListOf<NoteCreate>()
+    val activityCreates = mutableListOf<ActivityCreate>()
+
+    var noteOutcome: suspend () -> SaveOutcome<Note> = { error("not used") }
+    var activityOutcome: suspend () -> SaveOutcome<Activity> = { error("not used") }
+
     override suspend fun createNote(
         contact: UnsentContact?,
         input: NoteInput,
         formKey: String
-    ): SaveOutcome<Note> = error("not used")
+    ): SaveOutcome<Note> {
+        noteCreates += NoteCreate(contact, input, formKey)
+        val direct = notes ?: return noteOutcome()
+        return if (contact == null) {
+            direct.createUnassigned(input, formKey)
+        } else {
+            direct.create(contact.id, input, formKey)
+        }.outcome()
+    }
 
     override suspend fun createActivity(
         contacts: List<UnsentContact>,
         input: ActivityInput,
         formKey: String
-    ): SaveOutcome<Activity> = error("not used")
+    ): SaveOutcome<Activity> {
+        activityCreates += ActivityCreate(contacts, input, formKey)
+        val direct = activities ?: return activityOutcome()
+        return direct.create(input, formKey).outcome()
+    }
+
+    private fun <T> Result<T>.outcome(): SaveOutcome<T> = fold(
+        onSuccess = { SaveOutcome.Saved(it) },
+        onFailure = { SaveOutcome.Refused(it.toApiError()) }
+    )
 }
+
+data class NoteCreate(val contact: UnsentContact?, val input: NoteInput, val formKey: String)
+
+data class ActivityCreate(
+    val contacts: List<UnsentContact>,
+    val input: ActivityInput,
+    val formKey: String
+)
 
 data class SavedEdit(
     val contacts: List<UnsentContact>,

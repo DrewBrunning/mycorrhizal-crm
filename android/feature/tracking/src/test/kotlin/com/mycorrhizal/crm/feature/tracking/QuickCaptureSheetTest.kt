@@ -7,7 +7,8 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import com.mycorrhizal.crm.domain.repository.ActivityRepository
+import com.mycorrhizal.crm.domain.repository.SaveOutcome
+import com.mycorrhizal.crm.domain.repository.UnsentRepository
 import com.mycorrhizal.crm.model.network.Activity
 import com.mycorrhizal.crm.ui.theme.MycorrhizalTheme
 import io.mockk.coEvery
@@ -23,6 +24,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowToast
 
 /**
  * Issue #207: a failed save used to report its reason as a loose Text below
@@ -38,12 +40,14 @@ class QuickCaptureSheetTest {
     @get:Rule
     val composeTestRule = createComposeRule()
 
+    private var dismissals = 0
+
     @Test
     fun `a blank-title error is linked to the title field, not a loose Text`() = runTest {
-        val repo = mockk<ActivityRepository>(relaxed = true)
+        val repo = mockk<UnsentRepository>(relaxed = true)
         val scope = CoroutineScope(StandardTestDispatcher(testScheduler))
         val state = QuickCaptureFormState(
-            activityRepository = repo,
+            unsentRepository = repo,
             scope = scope,
             prefill = QuickCapturePrefillFactory.forCall(null, "2026-08-18T12:00:00Z"),
             blankTitleMessage = "Title is required"
@@ -72,14 +76,14 @@ class QuickCaptureSheetTest {
 
     @Test
     fun `save button announces saving via stateDescription`() = runTest {
-        val repo = mockk<ActivityRepository>()
-        coEvery { repo.create(any()) } coAnswers {
+        val repo = mockk<UnsentRepository>()
+        coEvery { repo.createActivity(any(), any(), any()) } coAnswers {
             kotlinx.coroutines.delay(1_000)
-            Result.success(Activity(id = 1, title = "Call"))
+            SaveOutcome.Saved(Activity(id = 1, title = "Call"))
         }
         val scope = CoroutineScope(StandardTestDispatcher(testScheduler))
         val state = QuickCaptureFormState(
-            activityRepository = repo,
+            unsentRepository = repo,
             scope = scope,
             prefill = QuickCapturePrefillFactory.forCall(null, "2026-08-18T12:00:00Z")
         )
@@ -104,10 +108,10 @@ class QuickCaptureSheetTest {
         // auto-dismiss timer. The form state here carries no onFirstInteraction
         // so only the sheet's focus path can have fired it.
         var interactions = 0
-        val repo = mockk<ActivityRepository>(relaxed = true)
+        val repo = mockk<UnsentRepository>(relaxed = true)
         val scope = CoroutineScope(StandardTestDispatcher(testScheduler))
         val state = QuickCaptureFormState(
-            activityRepository = repo,
+            unsentRepository = repo,
             scope = scope,
             prefill = QuickCapturePrefillFactory.forCall(null, "2026-08-18T12:00:00Z")
         )
@@ -129,10 +133,10 @@ class QuickCaptureSheetTest {
 
     @Test
     fun `a manual capture labels itself as having no contact, not an unknown number`() = runTest {
-        val repo = mockk<ActivityRepository>(relaxed = true)
+        val repo = mockk<UnsentRepository>(relaxed = true)
         val scope = CoroutineScope(StandardTestDispatcher(testScheduler))
         val state = QuickCaptureFormState(
-            activityRepository = repo,
+            unsentRepository = repo,
             scope = scope,
             prefill = QuickCapturePrefillFactory.forManual("2026-08-18T12:00:00Z"),
             blankTitleMessage = "Title is required"
@@ -145,5 +149,49 @@ class QuickCaptureSheetTest {
 
         composeTestRule.onNodeWithText("No contact").assertIsDisplayed()
         composeTestRule.onNodeWithText("Unknown number").assertDoesNotExist()
+    }
+
+    private fun sheetAnswering(outcome: SaveOutcome<Activity>, scope: CoroutineScope) {
+        val repo = mockk<UnsentRepository> {
+            coEvery { createActivity(any(), any(), any()) } returns outcome
+        }
+        val state = QuickCaptureFormState(
+            unsentRepository = repo,
+            scope = scope,
+            prefill = QuickCapturePrefillFactory.forCall(null, "2026-08-18T12:00:00Z")
+        )
+        composeTestRule.setContent {
+            MycorrhizalTheme {
+                QuickCaptureSheet(state = state, onDismiss = { dismissals++ })
+            }
+        }
+        composeTestRule.onNodeWithText("Save").performClick()
+    }
+
+    @Test
+    fun `a queued save toasts and dismisses`() = runTest {
+        sheetAnswering(
+            SaveOutcome.Queued("q1"),
+            CoroutineScope(StandardTestDispatcher(testScheduler))
+        )
+        advanceUntilIdle()
+        composeTestRule.waitForIdle()
+
+        assertEquals(1, dismissals)
+        assertEquals(
+            "Saved on this phone. It will be sent when the server can be reached.",
+            ShadowToast.getTextOfLatestToast()
+        )
+    }
+
+    @Test
+    fun `a full queue is explained on the sheet`() = runTest {
+        sheetAnswering(SaveOutcome.QueueFull, CoroutineScope(StandardTestDispatcher(testScheduler)))
+        advanceUntilIdle()
+        composeTestRule.waitForIdle()
+
+        assertEquals(0, dismissals)
+        composeTestRule.onNodeWithText("200 items are already waiting", substring = true)
+            .assertExists()
     }
 }

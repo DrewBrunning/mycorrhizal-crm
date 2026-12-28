@@ -4551,6 +4551,9 @@
     <string name="unsent_match_unknown">Could not check. Connect to the server and try again.</string>
     <string name="unsent_just_updated">This item was just updated.</string>
     <string name="unsent_sent_while_editing">This item was sent while you were editing. Copy your changes if you still need them.</string>
+    <string name="unsent_saved_on_phone">Saved on this phone. It will be sent when the server can be reached.</string>
+    <string name="unsent_queue_full">200 items are already waiting to be sent. Connect to the server or remove some under Data.</string>
+    <string name="unsent_photos_need_connection">Entries with photos need a connection. Remove the photos to save it on this phone.</string>
     <string name="unsent_title">Unsent items</string>
     <string name="unsent_none">No unsent notes or activities</string>
     <plurals name="unsent_waiting_count">

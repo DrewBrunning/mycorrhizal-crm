@@ -72,7 +72,7 @@ class CallDetectionServiceTest {
                 coEvery { findByPhone(any()) } returns contact
             }
         }
-        service.activityRepository = mockk(relaxed = true)
+        service.unsentRepository = mockk(relaxed = true)
         service.trackingSettings = mockk {
             coEvery { includeUnknownNumbers() } returns includeUnknown
         }

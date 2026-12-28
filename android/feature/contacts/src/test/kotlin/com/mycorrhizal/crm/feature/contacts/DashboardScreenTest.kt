@@ -715,7 +715,7 @@ class DashboardScreenTest {
                     com.mycorrhizal.crm.domain.backup.BundleBackupStatus()
                 )
             },
-            mockk<com.mycorrhizal.crm.domain.repository.ActivityRepository>(relaxed = true),
+            mockk<com.mycorrhizal.crm.domain.repository.UnsentRepository>(relaxed = true),
             sessionManager
         )
 
