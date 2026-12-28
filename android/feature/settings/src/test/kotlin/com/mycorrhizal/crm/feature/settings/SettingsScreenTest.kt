@@ -1008,7 +1008,9 @@ class SettingsScreenTest {
     @Test
     fun `the failed outbox count is shown when nonzero (issue 3454)`() {
         show { TrackingSettingsContent(state = SettingsUiState(failedOutboxCount = 3)) }
-        composeTestRule.onNodeWithText("3 calls or texts could not be synced or may already be saved.")
+        composeTestRule.onNodeWithText(
+            "3 calls or texts could not be synced or may already be saved."
+        )
             .assertIsDisplayed()
     }
 

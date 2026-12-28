@@ -188,7 +188,12 @@ class InteractionSyncWorkerLogicTest {
         // The key on the wire must be the row's stored key — exactly-once retry depends on a
         // stable per-row key (ANDROID-02/issue #479, CON-04/ADR-0010).
         coEvery {
-            apiClient.sendQueuedCreate(any(), any(), input { it.externalRef == "device:4" }, "row-uuid-4")
+            apiClient.sendQueuedCreate(
+                any(),
+                any(),
+                input { it.externalRef == "device:4" },
+                "row-uuid-4"
+            )
         } returns saved(200)
         coEvery { pendingRepo.markSynced(4, any()) } returns Unit
         coEvery { pendingRepo.deleteSynced() } returns Unit
@@ -196,7 +201,12 @@ class InteractionSyncWorkerLogicTest {
         worker().doWork()
 
         coVerify(exactly = 1) {
-            apiClient.sendQueuedCreate(any(), any(), input { it.externalRef == "device:4" }, "row-uuid-4")
+            apiClient.sendQueuedCreate(
+                any(),
+                any(),
+                input { it.externalRef == "device:4" },
+                "row-uuid-4"
+            )
         }
         coVerify { pendingRepo.markSynced(4, any()) }
     }
@@ -365,10 +375,20 @@ class InteractionSyncWorkerLogicTest {
             )
         )
         coEvery {
-            apiClient.sendQueuedCreate(any(), any(), input { it.externalRef == "device:10" }, "key-10")
+            apiClient.sendQueuedCreate(
+                any(),
+                any(),
+                input { it.externalRef == "device:10" },
+                "key-10"
+            )
         } returns saved(200)
         coEvery {
-            apiClient.sendQueuedCreate(any(), any(), input { it.externalRef == "device:11" }, "key-11")
+            apiClient.sendQueuedCreate(
+                any(),
+                any(),
+                input { it.externalRef == "device:11" },
+                "key-11"
+            )
         } returns QueuedCreateOutcome.NotTransmitted
         coEvery { pendingRepo.markSynced(10, any()) } returns Unit
         coEvery { pendingRepo.deleteSynced() } returns Unit
