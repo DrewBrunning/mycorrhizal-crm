@@ -1,0 +1,1 @@
+- **A password reset is no longer undone by another change saved at the same moment** ([#4375](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4375)): an admin's account edit, your own password change or linking single sign-on can no longer bring back the old password.

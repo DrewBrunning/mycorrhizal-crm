@@ -475,9 +475,12 @@ func FindOrProvisionUser(db *gorm.DB, claims *OIDCClaims, cfg *config.Config) (*
 			if len(methods) > 0 {
 				return nil, ErrOIDCLinkRequiresSignIn
 			}
-			user.OIDCSubject = &claims.Subject
-			user.OIDCProvider = &claims.Provider
-			if saveErr := db.Save(&user).Error; saveErr != nil {
+			// Issue #4375: write only the two link columns; saving the whole row
+			// would revert a concurrent password reset.
+			if saveErr := db.Model(&user).Updates(map[string]any{
+				"oidc_subject":  claims.Subject,
+				"oidc_provider": claims.Provider,
+			}).Error; saveErr != nil {
 				return nil, fmt.Errorf("failed to link OIDC identity to existing account: %w", saveErr)
 			}
 			return &user, nil
