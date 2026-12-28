@@ -39,6 +39,12 @@ export default defineConfig({
       '@shared': join(repoRoot, 'shared'),
     },
   },
+  // Only src/index.tsx imports these, so Vite discovers them after the tests
+  // have started and, on a cold cache (every CI run), reloads the page mid-test.
+  // Pre-bundling them up front avoids that reload.
+  optimizeDeps: {
+    include: ['react-dom/client', 'web-vitals'],
+  },
   test: {
     include: ['src/**/*.browser.test.tsx'],
     setupFiles: './src/setupTests.ts',
