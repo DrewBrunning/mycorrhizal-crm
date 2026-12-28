@@ -627,7 +627,10 @@
     <string name="settings_notifications">Meldingen tonen</string>
     <string name="settings_include_unknown_numbers">Ook onbekende nummers vastleggen</string>
     <string name="settings_filtered_unknown_count">Onbekende nummers gefilterd: %1$d</string>
-    <string name="settings_failed_outbox_count">Interacties die niet konden synchroniseren: %1$d</string>
+    <plurals name="settings_failed_outbox_count">
+        <item quantity="one">%1$d oproep of sms kon niet worden gesynchroniseerd of is mogelijk al opgeslagen.</item>
+        <item quantity="other">%1$d oproepen of sms’jes konden niet worden gesynchroniseerd of zijn mogelijk al opgeslagen.</item>
+    </plurals>
     <string name="settings_call_sms_unavailable">Het vastleggen van gesprekken en berichten is niet beschikbaar in deze build.</string>
     <string name="settings_permission_rationale_title">Toestemming nodig</string>
     <string name="settings_call_permission_rationale">Gespreksregistratie legt gesprekken vast als activiteiten, en daarvoor is toegang tot je gespreksgeschiedenis en telefoonstatus nodig. Geef de toestemming om het in te schakelen.</string>

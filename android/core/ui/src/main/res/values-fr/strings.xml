@@ -1234,7 +1234,11 @@
     <!-- Issue #1029: known-contacts-only capture filter + its local diagnostics counter. -->
     <string name="settings_include_unknown_numbers">Journaliser aussi les numéros inconnus</string>
     <string name="settings_filtered_unknown_count">Numéros inconnus filtrés : %1$d</string>
-    <string name="settings_failed_outbox_count">Interactions qui n’ont pas pu être synchronisées : %1$d</string>
+    <plurals name="settings_failed_outbox_count">
+        <item quantity="one">%1$d appel ou SMS n’a pas pu être synchronisé ou est peut-être déjà enregistré.</item>
+        <item quantity="many">%1$d appels ou SMS n’ont pas pu être synchronisés ou sont peut-être déjà enregistrés.</item>
+        <item quantity="other">%1$d appels ou SMS n’ont pas pu être synchronisés ou sont peut-être déjà enregistrés.</item>
+    </plurals>
     <string name="settings_call_sms_unavailable">La journalisation des appels et des messages n\'est pas disponible dans cette version.</string>
     <!-- Issue #721: runtime-permission flow for the tracking toggles. -->
     <string name="settings_permission_rationale_title">Autorisation requise</string>

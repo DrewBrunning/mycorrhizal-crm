@@ -1,21 +1,28 @@
 package com.mycorrhizal.crm.data.repository
 
+import com.mycorrhizal.crm.data.queue.QueuePaths
+import com.mycorrhizal.crm.data.queue.RetryWindow
 import com.mycorrhizal.crm.data.session.OutboxDrainer
 import com.mycorrhizal.crm.data.session.OutboxHold
 import com.mycorrhizal.crm.data.session.SessionTransitionGate
 import com.mycorrhizal.crm.domain.repository.OUTBOX_MAX_ATTEMPTS
 import com.mycorrhizal.crm.domain.repository.PendingInteraction
 import com.mycorrhizal.crm.domain.repository.PendingInteractionRepository
-import com.mycorrhizal.crm.model.network.Activity
 import com.mycorrhizal.crm.model.network.ActivityInput
 import com.mycorrhizal.crm.network.ApiClient
 import com.mycorrhizal.crm.network.ApiError
+import com.mycorrhizal.crm.network.QueuedCreateKind
+import com.mycorrhizal.crm.network.QueuedCreateOutcome
+import com.squareup.moshi.Moshi
+import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.UUID
 import javax.inject.Inject
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 /**
  * The outbox→server mapping, extracted from `InteractionSyncWorker` so the
@@ -23,17 +30,22 @@ import kotlinx.coroutines.sync.withLock
  * show a confirmation naming the count to discard") can reuse the exact same
  * behavior the periodic worker uses, rather than a second copy.
  *
- * ANDROID-02 (issue #479) semantics are preserved verbatim: every attempt
- * sends the row's idempotency key, a 404 on a matched contact drops the stale
- * link and retries unassociated (ADR-0009), and a connectivity failure leaves the
- * row for the next run, and (issue #3454) a 400/422 or a 20th failed 5xx attempt parks it.
+ * ANDROID-02 (issue #479): every attempt sends the row's idempotency key, and a 404 on a
+ * matched contact drops the stale link and retries unassociated (ADR-0009). Issue #3454: a
+ * 400/422 or a 20th server error parks the row. Issue #4330 (ADR 0052): a row that may have
+ * reached the server is only repeated while the server still remembers its key; after that it
+ * is parked, never deleted, since calls and texts have no review screen.
  */
 class PendingInteractionFlusher @Inject constructor(
     private val pendingInteractionRepository: PendingInteractionRepository,
     private val apiClient: ApiClient,
     private val transitionGate: SessionTransitionGate,
-    private val outboxHold: OutboxHold
+    private val outboxHold: OutboxHold,
+    moshi: Moshi,
+    private val clock: Clock
 ) : OutboxDrainer {
+
+    private val inputs = moshi.adapter(ActivityInput::class.java)
 
     /**
      * [OutboxDrainer]: true when the outbox is empty after the attempt. Called
@@ -57,12 +69,15 @@ class PendingInteractionFlusher @Inject constructor(
         val pending = pendingInteractionRepository.unsynced()
         if (pending.isEmpty()) return 0
 
-        for (interaction in pending) {
-            // Only the two tracked kinds ever sync; anything else (a legacy or
-            // corrupt row) is ignored, matching the worker's pre-ANDROID-02
-            // `else -> continue`.
-            if (!isSyncableKind(interaction.kind)) continue
-            syncInteraction(interaction)
+        // Only the two tracked kinds ever sync; anything else (a legacy or corrupt row) is
+        // ignored, matching the worker's pre-ANDROID-02 `else -> continue`.
+        val syncable = pending.filter { isSyncableKind(it.kind) }
+        if (syncable.isNotEmpty()) {
+            // Without the server's retention nothing can be judged, so nothing is changed.
+            val health = apiClient.getHealth().getOrNull() ?: return pending.size
+            val retentionHours = health.idempotencyRetentionHours?.takeIf { it >= 0 }
+                ?: DEFAULT_RETENTION_HOURS
+            syncable.forEach { syncInteraction(it, retentionHours) }
         }
 
         // deleteSynced() only removes rows already marked synced=1, so it is
@@ -73,48 +88,88 @@ class PendingInteractionFlusher @Inject constructor(
         return pendingInteractionRepository.unsynced().size
     }
 
-    /** Syncs a single pending row, resolving a stale-contact link first. */
-    private suspend fun syncInteraction(interaction: PendingInteraction): Boolean {
-        var current = interaction
-        var result = createFor(current)
-
-        if (result.isFailure && shouldDropStaleContactLink(current, result.exceptionOrNull())) {
-            pendingInteractionRepository.clearMatchedContact(current.id)
-            current = current.copy(matchedContactId = null)
-            result = createFor(current)
+    /** Syncs a single pending row, unless a repeat could now save it twice. */
+    private suspend fun syncInteraction(row: PendingInteraction, retentionHours: Int) {
+        val firstSentAt = row.firstSentAt
+        if (firstSentAt != null &&
+            RetryWindow.isPast(firstSentAt, row.keyWindowHours, retentionHours, clock.millis())
+        ) {
+            pendingInteractionRepository.markFailedPermanently(row.id)
+            return
         }
+        // Once the request may have left, its answer is recorded even if the caller is cancelled.
+        withContext(NonCancellable) { send(row, retentionHours) }
+    }
 
-        return if (result.isSuccess) {
-            pendingInteractionRepository.markSynced(interaction.id, Instant.now().toString())
-            true
-        } else {
-            recordFailure(interaction.id, result.exceptionOrNull())
-            false
+    /** Sends one row and applies the outcome table. */
+    private suspend fun send(row: PendingInteraction, retentionHours: Int) {
+        val key = row.idempotencyKey ?: generateAndPersistKey(row.id)
+        // Stored before the request leaves, so a crash mid-send cannot lose the doubt.
+        if (row.firstSentAt == null) {
+            pendingInteractionRepository.markFirstSent(row.id, clock.millis(), retentionHours)
+        }
+        val outcome = apiClient.sendQueuedCreate(
+            QueuedCreateKind.ACTIVITY,
+            QueuePaths.ACTIVITIES,
+            inputs.toJson(activityInput(row)),
+            key
+        )
+        when (outcome) {
+            is QueuedCreateOutcome.SavedActivity -> pendingInteractionRepository.markSynced(
+                row.id,
+                Instant.ofEpochMilli(clock.millis()).toString()
+            )
+
+            QueuedCreateOutcome.NotTransmitted,
+            QueuedCreateOutcome.RetryLater,
+            QueuedCreateOutcome.Unauthorized -> forgetThisAttempt(row)
+
+            is QueuedCreateOutcome.Uncertain -> if (outcome.serverError) countServerError(row.id)
+
+            // SavedNote cannot answer an activity; were it to, nothing is known about this row.
+            QueuedCreateOutcome.InProgress, is QueuedCreateOutcome.SavedNote -> Unit
+
+            QueuedCreateOutcome.ResultUnavailable ->
+                pendingInteractionRepository.markFailedPermanently(row.id)
+
+            is QueuedCreateOutcome.Refused -> refused(row, retentionHours, outcome.error)
         }
     }
 
-    /**
-     * Issue #3454: a 400/422 means the server will never accept this row, so it is parked; a 5xx
-     * counts as an attempt and parks the row at [OUTBOX_MAX_ATTEMPTS]. Everything else
-     * (connectivity, 401, 429, ...) says nothing about the row and leaves it for the next run.
-     */
-    private suspend fun recordFailure(id: Long, error: Throwable?) {
-        when {
-            error is ApiError.Client && error.code in PERMANENT_CLIENT_CODES ->
-                pendingInteractionRepository.markFailedPermanently(id)
-
-            error is ApiError.Server -> {
-                val attempts = pendingInteractionRepository.recordFailedAttempt(id)
-                if (attempts >= OUTBOX_MAX_ATTEMPTS) {
-                    pendingInteractionRepository.markFailedPermanently(id)
-                }
-            }
+    /** The server rejected the request, so it saved nothing. */
+    private suspend fun refused(row: PendingInteraction, retentionHours: Int, error: ApiError) {
+        val code = (error as? ApiError.Client)?.code
+        if (code == NOT_FOUND && row.matchedContactId != null) {
+            // The contact is gone: a different body, so a new key.
+            val newKey = UUID.randomUUID().toString()
+            pendingInteractionRepository.clearMatchedContact(row.id, newKey)
+            send(
+                row.copy(
+                    matchedContactId = null,
+                    idempotencyKey = newKey,
+                    firstSentAt = null,
+                    keyWindowHours = null
+                ),
+                retentionHours
+            )
+            return
+        }
+        forgetThisAttempt(row)
+        if (code in PERMANENT_CLIENT_CODES) {
+            pendingInteractionRepository.markFailedPermanently(row.id)
         }
     }
 
-    private suspend fun createFor(interaction: PendingInteraction): kotlin.Result<Activity> {
-        val key = interaction.idempotencyKey ?: generateAndPersistKey(interaction.id)
-        return apiClient.createActivity(activityInput(interaction), key)
+    /** This attempt saved nothing; a doubt left by an earlier one stays. */
+    private suspend fun forgetThisAttempt(row: PendingInteraction) {
+        if (row.firstSentAt == null) pendingInteractionRepository.clearFirstSent(row.id)
+    }
+
+    /** Issue #3454: a 5xx counts as an attempt and parks the row at [OUTBOX_MAX_ATTEMPTS]. */
+    private suspend fun countServerError(id: Long) {
+        if (pendingInteractionRepository.recordFailedAttempt(id) >= OUTBOX_MAX_ATTEMPTS) {
+            pendingInteractionRepository.markFailedPermanently(id)
+        }
     }
 
     /** Backfills a key on the rare row that predates the v17 column/backfill. */
@@ -122,15 +177,6 @@ class PendingInteractionFlusher @Inject constructor(
         val key = UUID.randomUUID().toString()
         pendingInteractionRepository.setIdempotencyKey(id, key)
         return key
-    }
-
-    /** A 404 on a create with a contact link means the referenced contact is gone. */
-    private fun shouldDropStaleContactLink(
-        interaction: PendingInteraction,
-        error: Throwable?
-    ): Boolean {
-        if (interaction.matchedContactId == null) return false
-        return error is ApiError.Client && error.code == 404
     }
 
     private fun isSyncableKind(kind: String): Boolean = kind == KIND_CALL || kind == KIND_MESSAGE
@@ -148,6 +194,10 @@ class PendingInteractionFlusher @Inject constructor(
         const val KIND_MESSAGE = "message"
         const val DIR_MISSED = "missed"
         private val PERMANENT_CLIENT_CODES = setOf(400, 422)
+        private const val NOT_FOUND = 404
+
+        /** The server's own default, for a server that does not advertise its retention. */
+        private const val DEFAULT_RETENTION_HOURS = 24
 
         /** The activity a detected call or text is saved as; "Save again" prefills it too. */
         fun activityFor(

@@ -144,8 +144,16 @@ class PendingInteractionRepositoryImpl @Inject constructor(
         dao.setIdempotencyKey(id, key)
     }
 
-    override suspend fun clearMatchedContact(id: Long) {
-        dao.clearMatchedContact(id)
+    override suspend fun clearMatchedContact(id: Long, newKey: String) {
+        dao.clearMatchedContact(id, newKey)
+    }
+
+    override suspend fun markFirstSent(id: Long, firstSentAt: Long, keyWindowHours: Int) {
+        dao.setFirstSent(id, firstSentAt, keyWindowHours)
+    }
+
+    override suspend fun clearFirstSent(id: Long) {
+        dao.setFirstSent(id, null, null)
     }
 
     override suspend fun recordFailedAttempt(id: Long): Int = database.withTransaction {
@@ -176,7 +184,9 @@ private fun com.mycorrhizal.crm.data.local.PendingInteraction.toDomain(): Domain
         syncedAt = syncedAt,
         idempotencyKey = idempotencyKey,
         attempts = attempts,
-        failedPermanently = failedPermanently
+        failedPermanently = failedPermanently,
+        firstSentAt = firstSentAt,
+        keyWindowHours = keyWindowHours
     )
 
 private fun DomainPendingInteraction.toEntity(): com.mycorrhizal.crm.data.local.PendingInteraction =
@@ -191,5 +201,7 @@ private fun DomainPendingInteraction.toEntity(): com.mycorrhizal.crm.data.local.
         syncedAt = syncedAt,
         idempotencyKey = idempotencyKey ?: UUID.randomUUID().toString(),
         attempts = attempts,
-        failedPermanently = failedPermanently
+        failedPermanently = failedPermanently,
+        firstSentAt = firstSentAt,
+        keyWindowHours = keyWindowHours
     )

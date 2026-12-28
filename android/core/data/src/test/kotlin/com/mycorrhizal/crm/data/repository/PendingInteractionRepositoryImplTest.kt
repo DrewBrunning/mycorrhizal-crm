@@ -220,12 +220,12 @@ class PendingInteractionRepositoryImplTest {
         val id = repository.unsynced().single().id
         assertEquals(7, repository.unsynced().single().matchedContactId)
 
-        repository.clearMatchedContact(id)
+        repository.clearMatchedContact(id, "k-new")
 
         val after = repository.unsynced().single()
         assertEquals(null, after.matchedContactId)
         assertEquals("+15551234567", after.phoneNumber)
-        assertNotNull("clearing the link must not clear the retry key", after.idempotencyKey)
+        assertEquals("k-new", after.idempotencyKey)
     }
 
     @Test
@@ -301,7 +301,7 @@ class PendingInteractionRepositoryImplTest {
 
             db.withTransaction {
                 repository.setIdempotencyKey(id, "in-tx-key")
-                repository.clearMatchedContact(id)
+                repository.clearMatchedContact(id, "in-tx-key")
             }
             val row = repository.unsynced().single()
             assertEquals("in-tx-key", row.idempotencyKey)
@@ -434,6 +434,43 @@ class PendingInteractionRepositoryImplTest {
             db.withTransaction { repository.adoptOwner("p1:7", SERVER) }
             assertEquals(1, repository.unsynced().size)
         }
+
+    @Test
+    fun `the first send is stored and can be cleared again`() = runRepoTest {
+        repository.record(PendingInteraction(timestampMillis = 1, kind = "call", phoneNumber = "1"))
+        val id = repository.unsynced().single().id
+        assertNull(repository.unsynced().single().firstSentAt)
+
+        repository.markFirstSent(id, 500, 48)
+        assertEquals(500L, repository.unsynced().single().firstSentAt)
+        assertEquals(48, repository.unsynced().single().keyWindowHours)
+
+        repository.clearFirstSent(id)
+        assertNull(repository.unsynced().single().firstSentAt)
+        assertNull(repository.unsynced().single().keyWindowHours)
+    }
+
+    @Test
+    fun `dropping a contact link sets the new key and forgets the first send`() = runRepoTest {
+        repository.record(
+            PendingInteraction(
+                timestampMillis = 1,
+                kind = "call",
+                matchedContactId = 7,
+                idempotencyKey = "old"
+            )
+        )
+        val id = repository.unsynced().single().id
+        repository.markFirstSent(id, 500, 48)
+
+        repository.clearMatchedContact(id, "new")
+
+        val row = repository.unsynced().single()
+        assertNull(row.matchedContactId)
+        assertEquals("new", row.idempotencyKey)
+        assertNull(row.firstSentAt)
+        assertNull(row.keyWindowHours)
+    }
 
     @Test
     fun `recordFailedAttempt counts each failure and returns the running total`() = runRepoTest {
@@ -605,7 +642,7 @@ class PendingInteractionRepositoryImplTest {
             entry.content
         )
         assertEquals(NOW, entry.lostAt)
-        assertTrue(entry.mayHaveBeenSent)
+        assertFalse("never attempted", entry.mayHaveBeenSent)
         assertFalse(entry.seen)
         assertEquals(OUTBOX_UNSYNCED_CAP, outbox().size)
         assertEquals(1001L, outbox().first().timestampMillis)
@@ -759,7 +796,8 @@ class PendingInteractionRepositoryImplTest {
             row.copy(
                 ownerKey = "p1:7",
                 ownerServerUrl = if (i == 2) OTHER else SERVER,
-                failedPermanently = i == 1
+                failedPermanently = i == 1,
+                firstSentAt = if (i == 0) 500 else null
             )
         }
 
@@ -768,7 +806,9 @@ class PendingInteractionRepositoryImplTest {
         val entries = losses()
         assertEquals(listOf("k0", "k1"), entries.map { it.sourceId }.sorted())
         assertTrue(entries.all { it.reason == RecoveryReason.DISCARDED && it.seen })
-        assertTrue(entries.all { it.serverUrl == SERVER && it.mayHaveBeenSent })
+        assertTrue(entries.all { it.serverUrl == SERVER })
+        // Only the row that had been attempted.
+        assertEquals(listOf("k0"), entries.filter { it.mayHaveBeenSent }.map { it.sourceId })
         assertEquals(listOf("k2"), outbox().map { it.idempotencyKey })
     }
 

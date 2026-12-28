@@ -75,8 +75,7 @@ class OutboxLossRecorder @Inject constructor(
                                 )
                             ),
                             lostAt = lostAt,
-                            // The outbox does not record whether a row was attempted.
-                            mayHaveBeenSent = true,
+                            mayHaveBeenSent = row.firstSentAt != null,
                             seen = !evicted
                         )
                     )

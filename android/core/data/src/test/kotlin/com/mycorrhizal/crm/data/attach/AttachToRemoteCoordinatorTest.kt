@@ -88,6 +88,9 @@ class AttachToRemoteCoordinatorTest {
                             exportStatus
                         ).setBody(exportBody ?: if (exportStatus == 200) bundleJson else "{}")
                             .apply { exportHeaders.forEach { (n, v) -> setHeader(n, v) } }
+                    } else if (request.path == "/health") {
+                        // The outbox asks how long keys are kept before it sends (#4330).
+                        MockResponse().setResponseCode(200).setBody("""{"version":"1.3.0"}""")
                     } else if (acceptActivities && request.path == "/api/v1/activities") {
                         MockResponse().setResponseCode(201).setBody("""{"activity":{"ID":9}}""")
                     } else {
@@ -938,7 +941,9 @@ class AttachToRemoteCoordinatorTest {
             repository,
             apiFor(local),
             SessionTransitionGate(),
-            hold
+            hold,
+            com.squareup.moshi.Moshi.Builder().build(),
+            java.time.Clock.systemUTC()
         )
 
         fun captured(id: Long) = PendingInteraction(
@@ -979,6 +984,7 @@ class AttachToRemoteCoordinatorTest {
 
         assertEquals(
             listOf(
+                "GET /health",
                 "POST /api/v1/activities",
                 "POST /api/v1/activities",
                 "GET /api/v1/export/account"
@@ -1029,6 +1035,9 @@ class AttachToRemoteCoordinatorTest {
 
         assertFalse(hold.isHeld)
         assertEquals(0, outbox.flusher.flush())
-        assertEquals(listOf("POST /api/v1/activities"), localPaths())
+        assertEquals(
+            listOf("GET /health", "POST /api/v1/activities"),
+            localPaths()
+        )
     }
 }

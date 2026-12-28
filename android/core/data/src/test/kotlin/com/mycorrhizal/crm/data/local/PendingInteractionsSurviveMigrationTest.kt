@@ -98,6 +98,8 @@ class PendingInteractionsSurviveMigrationTest {
             assertEquals(3, db.pendingInteractionDao().countUnsynced())
             val unsynced = db.pendingInteractionDao().getUnsynced()
             assertEquals(3, unsynced.size)
+            // Issue #4330: rows from before the upgrade count as never sent.
+            assertTrue(unsynced.all { it.firstSentAt == null && it.keyWindowHours == null })
 
             val incoming = unsynced.single { it.phoneNumber == "5559999" }
             assertEquals("call", incoming.kind)

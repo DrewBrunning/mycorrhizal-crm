@@ -274,11 +274,22 @@ val MIGRATION_24_25: Migration = object : Migration(startVersion = 24, endVersio
 }
 
 /**
+ * Issue #4330: the outbox records the first send that may have reached the server. Existing
+ * rows keep both columns null, so they count as never sent.
+ */
+val MIGRATION_25_26: Migration = object : Migration(startVersion = 25, endVersion = 26) {
+    override fun migrate(connection: SQLiteConnection) {
+        connection.execSQL("ALTER TABLE `pending_interactions` ADD COLUMN `firstSentAt` INTEGER")
+        connection.execSQL("ALTER TABLE `pending_interactions` ADD COLUMN `keyWindowHours` INTEGER")
+    }
+}
+
+/**
  * The [AppDatabase] schema version. A `const val` (rather than a bare `18` in the `@Database`
  * annotation) so [MigrationVersionCoverageTest] can read the exact same value the annotation
  * compiles with, instead of a second, independently-maintained copy of the number.
  */
-const val CURRENT_VERSION: Int = 25
+const val CURRENT_VERSION: Int = 26
 
 /**
  * Issue #480: the lowest [AppDatabase] version this repo has any evidence of shipping.
@@ -308,7 +319,8 @@ val REGISTERED_MIGRATIONS: List<Migration> = listOf(
     MIGRATION_21_22,
     MIGRATION_22_23,
     MIGRATION_23_24,
-    MIGRATION_24_25
+    MIGRATION_24_25,
+    MIGRATION_25_26
 )
 
 /**
