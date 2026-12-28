@@ -4498,4 +4498,10 @@
     <string name="settings_passkeys_lost_add">Der Passkey wurde möglicherweise hinzugefügt. Prüfen Sie die Liste.</string>
     <string name="settings_passkeys_lost_first">Der Passkey wurde möglicherweise hinzugefügt, mit Wiederherstellungscodes, die Sie nicht gesehen haben. Falls er in der Liste steht, erzeugen Sie unter Zwei-Faktor-Authentifizierung neue Wiederherstellungscodes. Eventuell müssen Sie sich erneut anmelden.</string>
     <string name="biometric_enroll_lost">Keine Antwort vom Server, daher ist die biometrische Anmeldung nicht aktiv. Unter den registrierten Geräten steht möglicherweise ein ungenutzter Eintrag; entfernen Sie ihn dort und versuchen Sie es erneut.</string>
+    <string name="queue_removed_title">Nicht gesendete Einträge wurden entfernt</string>
+    <plurals name="queue_removed_body">
+        <item quantity="one">Am %1$s hat sich ein anderes Konto auf diesem Telefon angemeldet, deshalb wurde %2$d nicht gesendeter Eintrag gelöscht. Er kann nicht wiederhergestellt werden.</item>
+        <item quantity="other">Am %1$s hat sich ein anderes Konto auf diesem Telefon angemeldet, deshalb wurden %2$d nicht gesendete Einträge gelöscht. Sie können nicht wiederhergestellt werden.</item>
+    </plurals>
+    <string name="queue_removed_ok">OK</string>
 </resources>

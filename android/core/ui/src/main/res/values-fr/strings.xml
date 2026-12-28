@@ -4657,4 +4657,11 @@
     <string name="settings_passkeys_lost_add">La clé d’accès a peut-être été ajoutée. Vérifiez la liste.</string>
     <string name="settings_passkeys_lost_first">La clé d’accès a peut-être été ajoutée, avec des codes de récupération que vous n’avez pas vus. Si elle figure dans la liste, régénérez les codes dans Authentification à deux facteurs. Il se peut que l’on vous demande de vous reconnecter.</string>
     <string name="biometric_enroll_lost">Aucune réponse du serveur : la connexion biométrique n’est pas activée. Une entrée inutilisée figure peut-être dans Appareils enregistrés ; supprimez-la à cet endroit, puis réessayez.</string>
+    <string name="queue_removed_title">Des éléments non envoyés ont été supprimés</string>
+    <plurals name="queue_removed_body">
+        <item quantity="one">Un autre compte s’est connecté sur ce téléphone le %1$s : %2$d élément non envoyé a donc été supprimé. Il ne peut pas être récupéré.</item>
+        <item quantity="many">Un autre compte s’est connecté sur ce téléphone le %1$s : %2$d éléments non envoyés ont donc été supprimés. Ils ne peuvent pas être récupérés.</item>
+        <item quantity="other">Un autre compte s’est connecté sur ce téléphone le %1$s : %2$d éléments non envoyés ont donc été supprimés. Ils ne peuvent pas être récupérés.</item>
+    </plurals>
+    <string name="queue_removed_ok">OK</string>
 </resources>

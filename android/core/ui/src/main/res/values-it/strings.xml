@@ -4655,4 +4655,11 @@
     <string name="settings_passkeys_lost_add">La passkey potrebbe essere stata aggiunta. Controlla l’elenco.</string>
     <string name="settings_passkeys_lost_first">La passkey potrebbe essere stata aggiunta, con codici di recupero che non hai visto. Se è nell’elenco, rigenera i codici in Autenticazione a due fattori. Potrebbe esserti chiesto di accedere di nuovo.</string>
     <string name="biometric_enroll_lost">Nessuna risposta dal server, quindi l’accesso biometrico non è attivo. In Dispositivi registrati potrebbe esserci una voce inutilizzata; rimuovila da lì e riprova.</string>
+    <string name="queue_removed_title">Gli elementi non inviati sono stati rimossi</string>
+    <plurals name="queue_removed_body">
+        <item quantity="one">Il %1$s un altro account ha effettuato l’accesso su questo telefono, quindi %2$d elemento non inviato è stato eliminato. Non può essere recuperato.</item>
+        <item quantity="many">Il %1$s un altro account ha effettuato l’accesso su questo telefono, quindi %2$d elementi non inviati sono stati eliminati. Non possono essere recuperati.</item>
+        <item quantity="other">Il %1$s un altro account ha effettuato l’accesso su questo telefono, quindi %2$d elementi non inviati sono stati eliminati. Non possono essere recuperati.</item>
+    </plurals>
+    <string name="queue_removed_ok">OK</string>
 </resources>

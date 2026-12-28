@@ -131,6 +131,13 @@ class DataStoreSessionPrefsStorageTest {
     }
 
     @Test
+    fun `an owed wipe that keeps the queue round-trips`() = runTest {
+        storage.saveProfiles(ProfilesSnapshot(pendingWipe = PendingWipe.KEEP_QUEUE))
+
+        assertEquals(PendingWipe.KEEP_QUEUE, storage.loadProfiles().pendingWipe)
+    }
+
+    @Test
     fun `clear removes an owed wipe`() = runTest {
         storage.saveProfiles(ProfilesSnapshot(pendingWipe = PendingWipe.FULL))
 

@@ -4288,4 +4288,10 @@
     <string name="settings_passkeys_lost_add">De passkey is mogelijk toegevoegd. Controleer de lijst.</string>
     <string name="settings_passkeys_lost_first">De passkey is mogelijk toegevoegd, met herstelcodes die je niet hebt gezien. Staat hij in de lijst, genereer dan nieuwe herstelcodes onder Tweestapsverificatie. Mogelijk moet je opnieuw inloggen.</string>
     <string name="biometric_enroll_lost">Geen antwoord van de server, dus biometrisch inloggen staat niet aan. Onder Geregistreerde apparaten staat mogelijk een ongebruikte vermelding; verwijder die daar en probeer het opnieuw.</string>
+    <string name="queue_removed_title">Niet-verzonden items zijn verwijderd</string>
+    <plurals name="queue_removed_body">
+        <item quantity="one">Op %1$s heeft een ander account op deze telefoon ingelogd. Daarom is %2$d niet-verzonden item verwijderd. Het kan niet worden hersteld.</item>
+        <item quantity="other">Op %1$s heeft een ander account op deze telefoon ingelogd. Daarom zijn %2$d niet-verzonden items verwijderd. Ze kunnen niet worden hersteld.</item>
+    </plurals>
+    <string name="queue_removed_ok">OK</string>
 </resources>

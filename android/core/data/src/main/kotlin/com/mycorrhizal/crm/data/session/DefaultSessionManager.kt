@@ -56,6 +56,8 @@ class DefaultSessionManager(
     private val transitionGate: SessionTransitionGate = SessionTransitionGate(),
     // Issue #4340: an account move's pause belongs to the profile it started on.
     private val outboxHold: OutboxHold = OutboxHold(),
+    // ADR 0052: the queue's rows of other owners, on a sign-in.
+    private val queueCleanup: QueueOwnerCleanup = NoopQueueOwnerCleanup,
     // Deterministic injection points for tests.
     private val newProfileId: () -> String = { UUID.randomUUID().toString() },
     private val labelForUrl: (String) -> String = ::defaultProfileLabel
@@ -293,6 +295,12 @@ class DefaultSessionManager(
         // refresh that started before it cannot overwrite its token.
         sessionEpoch.incrementAndGet()
         cachedToken = token
+        // ADR 0052: stored before the token, so a process killed here cannot leave the
+        // new token beside the previous user's ownership of the queue.
+        if (state.userId == null) {
+            updateProfile(activeId) { it.copy(awaitingUser = true) }
+            persistProfiles()
+        }
         tokenStorage.save(activeId, token)
         forgetHeld()
         heldDismissed = false
@@ -312,13 +320,32 @@ class DefaultSessionManager(
      * other user's are deleted. Caller holds [stateMutex]; persisting is the caller's.
      */
     private suspend fun adoptSignedInUser(profileId: String, userId: Int) {
-        cachedProfiles = cachedProfiles.map {
-            if (it.id == profileId) it.copy(lastUserId = userId) else it
-        }
+        updateProfile(profileId) { it.copy(lastUserId = userId, awaitingUser = false) }
         val ownerKey = outboxOwnerKey(profileId, userId)
         outboxOwnership?.adoptOwner(ownerKey, liveServerAddress())
+        // Rows left behind are invisible to this user anyway: every queue read is by owner.
+        bestEffort("Could not remove another user's unsent items") {
+            queueCleanup.removeOtherOwners(ownerKey)
+        }
         publishHeld(ownerKey)
     }
+
+    private fun updateProfile(id: String, change: (ServerProfile) -> ServerProfile) {
+        cachedProfiles = cachedProfiles.map { if (it.id == id) change(it) else it }
+    }
+
+    /** Logs and swallows a failure that must not break the session transition around it. */
+    private suspend fun bestEffort(warning: String, block: suspend () -> Unit) {
+        runCatching { block() }.onFailure {
+            if (it is CancellationException) throw it
+            logger.log(Level.WARNING, warning, it)
+        }
+    }
+
+    private suspend fun forgetQueueNotices(profileId: String) =
+        bestEffort("Could not remove a profile's notices") {
+            queueCleanup.forgetProfile(profileId)
+        }
 
     private fun liveServerAddress() =
         normalizedServerUrl(profileBaseUrl(activeProfileSync()).orEmpty())
@@ -481,7 +508,10 @@ class DefaultSessionManager(
                 val removedId = cachedActiveProfileId
                 cachedProfiles = cachedProfiles.filterNot { it.id == removedId }
                 cachedActiveProfileId = cachedProfiles.firstOrNull()?.id
-                if (removedId != null) profileSecretStorage.clear(removedId)
+                if (removedId != null) {
+                    profileSecretStorage.clear(removedId)
+                    forgetQueueNotices(removedId)
+                }
             }
             // Issue #4177: signed out, persisted and published BEFORE the wipe, so a
             // wipe that throws cannot leave the session looking live.
@@ -490,9 +520,14 @@ class DefaultSessionManager(
             refreshState()
             // Issue #385: purge the offline PII mirror + image cache on logout /
             // account removal so a dropped session leaves no contact data on disk.
-            val wiped = wipeCache(
-                if (ownerKey != null) PendingWipe.KEEP_OUTBOX else PendingWipe.FULL
-            ) == null
+            // ADR 0052: only a sign-out or a forgotten server erases the queue. An owed
+            // wipe that covers more than this one needs wins.
+            val needed = when {
+                !retainOutbox || !keepServerUrl -> PendingWipe.FULL
+                ownerKey != null -> PendingWipe.KEEP_OUTBOX
+                else -> PendingWipe.KEEP_QUEUE
+            }
+            val wiped = wipeCache(maxOf(needed, pendingWipe ?: needed)) == null
             // Issue #2065: forgetting the server promotes another profile; load
             // its credential rather than leaving it active but token-less.
             if (!keepServerUrl && wiped) loadActiveToken()
@@ -504,12 +539,12 @@ class DefaultSessionManager(
     /**
      * Issue #3453: an expired session keeps its unsynced outbox, tagged with the
      * owner. Returns null, retaining nothing, when the owner is unknown, the rows
-     * cannot be tagged (issue #4177), or a full wipe is still owed (the rows on
-     * disk may be another account's). Caller holds the transition, before the
+     * cannot be tagged (issue #4177), or a wipe that removes them is still owed (the
+     * rows on disk may be another account's). Caller holds the transition, before the
      * session state is replaced.
      */
     private suspend fun tagOutboxWithOwner(): String? {
-        if (pendingWipe == PendingWipe.FULL) return null
+        if (pendingWipe == PendingWipe.FULL || pendingWipe == PendingWipe.KEEP_QUEUE) return null
         val profile = activeProfileSync() ?: return null
         val userId = sessionState.value.userId ?: profile.lastUserId ?: return null
         val ownerKey = outboxOwnerKey(profile.id, userId)
@@ -530,15 +565,12 @@ class DefaultSessionManager(
         val failure = runCatching {
             when (kind) {
                 PendingWipe.FULL -> localDataCleaner.clear()
+                PendingWipe.KEEP_QUEUE -> localDataCleaner.clearKeepingQueue()
                 PendingWipe.KEEP_OUTBOX -> localDataCleaner.clearKeepingOutbox()
             }
         }.exceptionOrNull()
         if (failure is CancellationException) throw failure
-        val owed = when {
-            failure == null -> null
-            pendingWipe == PendingWipe.FULL -> PendingWipe.FULL
-            else -> kind
-        }
+        val owed = if (failure == null) null else maxOf(kind, pendingWipe ?: kind)
         if (failure != null) {
             logger.log(Level.WARNING, "Could not wipe the cached data; will retry", failure)
         }
@@ -677,6 +709,7 @@ class DefaultSessionManager(
 
                 tokenStorage.clear(id)
                 profileSecretStorage.clear(id)
+                forgetQueueNotices(id)
                 cachedProfiles = cachedProfiles.filterNot { it.id == id }
                 if (wasActive) {
                     // Issue #2051: ending the active session advances the epoch so a
@@ -698,6 +731,19 @@ class DefaultSessionManager(
                 }
             }
         }
+    }
+
+    override suspend fun queueOwner(): QueueOwner? = stateMutex.withLock {
+        val profile = activeProfileSync()?.takeIf { cachedToken != null && !it.archived }
+        val remote = profile?.kind as? ServerProfileKind.Remote ?: return@withLock null
+        val userId = sessionState.value.userId
+            ?: profile.lastUserId.takeUnless { profile.awaitingUser }
+            ?: return@withLock null
+        QueueOwner(
+            ownerKey = outboxOwnerKey(profile.id, userId),
+            serverUrl = normalizedServerUrl(remote.url),
+            retentionHours = profile.idempotencyRetentionHours
+        )
     }
 
     override suspend fun pendingInteractionCount(): Int = pendingInteractions?.unsynced()?.size ?: 0

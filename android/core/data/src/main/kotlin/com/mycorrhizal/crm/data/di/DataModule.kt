@@ -1,5 +1,6 @@
 package com.mycorrhizal.crm.data.di
 
+import androidx.datastore.preferences.preferencesDataStore
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
@@ -31,6 +32,9 @@ import com.mycorrhizal.crm.data.local.LocalDataCleaner
 import com.mycorrhizal.crm.data.local.PendingInteractionDao
 import com.mycorrhizal.crm.data.local.RoomCacheEncryption
 import com.mycorrhizal.crm.data.local.RoomPassphraseStore
+import com.mycorrhizal.crm.data.queue.DataStoreQueueRemovedNoticeStore
+import com.mycorrhizal.crm.data.queue.QueueRemovalRecorder
+import com.mycorrhizal.crm.data.queue.QueueRemovedNoticeStore
 import com.mycorrhizal.crm.data.repository.ActivityRepositoryImpl
 import com.mycorrhizal.crm.data.repository.ApiTokenRepositoryImpl
 import com.mycorrhizal.crm.data.repository.AppSettingsRepositoryImpl
@@ -97,6 +101,7 @@ import com.mycorrhizal.crm.data.session.AppLockController
 import com.mycorrhizal.crm.data.session.DefaultAppLockController
 import com.mycorrhizal.crm.data.session.DefaultSessionManager
 import com.mycorrhizal.crm.data.session.LazySessionTeardown
+import com.mycorrhizal.crm.data.session.QueueOwnerCleanup
 import com.mycorrhizal.crm.data.session.SessionDataCleaner
 import com.mycorrhizal.crm.data.session.SessionExpiryWiring
 import com.mycorrhizal.crm.data.session.SessionManager
@@ -188,6 +193,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
+
+private val android.content.Context.queueRemovedNotices by preferencesDataStore(
+    name = "queue_removed_notices"
+)
 
 /**
  * Core dependency graph. Binding at the lowest scope that covers each
@@ -282,8 +291,9 @@ object DataModule {
     fun provideSessionDataCleaner(
         @ApplicationContext context: android.content.Context,
         database: AppDatabase,
+        queue: com.mycorrhizal.crm.data.queue.QueueDatabaseHolder,
         guard: com.mycorrhizal.crm.data.local.CacheSessionGuard
-    ): SessionDataCleaner = LocalDataCleaner(context, database, guard)
+    ): SessionDataCleaner = LocalDataCleaner(context, database, queue, guard)
 
     @Provides
     fun provideCachedContactDao(db: AppDatabase): CachedContactDao = db.cachedContactDao()
@@ -390,6 +400,20 @@ object DataModule {
 
     @Provides
     @Singleton
+    fun provideQueueRemovedNoticeStore(
+        @ApplicationContext context: android.content.Context
+    ): QueueRemovedNoticeStore = DataStoreQueueRemovedNoticeStore(context.queueRemovedNotices)
+
+    @Provides
+    @Singleton
+    fun provideQueueOwnerCleanup(
+        queue: com.mycorrhizal.crm.data.queue.QueueDatabaseHolder,
+        notices: QueueRemovedNoticeStore,
+        clock: Clock
+    ): QueueOwnerCleanup = QueueRemovalRecorder(queue, notices, clock)
+
+    @Provides
+    @Singleton
     fun provideSessionManager(
         tokenStorage: TokenStorage,
         prefsStorage: SessionPrefsStorage,
@@ -426,6 +450,7 @@ object DataModule {
         profileSecretStorage: com.mycorrhizal.crm.data.session.ProfileSecretStorage,
         transitionGate: com.mycorrhizal.crm.data.session.SessionTransitionGate,
         outboxHold: com.mycorrhizal.crm.data.session.OutboxHold,
+        queueCleanup: QueueOwnerCleanup,
         // Issue #1312: a Provider for the same cycle-avoidance reason as above.
         localServerHost: javax.inject.Provider<com.mycorrhizal.crm.data.local.LocalServerHost>
     ): DefaultSessionManager {
@@ -441,7 +466,8 @@ object DataModule {
             },
             profileSecretStorage = profileSecretStorage,
             transitionGate = transitionGate,
-            outboxHold = outboxHold
+            outboxHold = outboxHold,
+            queueCleanup = queueCleanup
         )
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         // Issue #678: a 401 on any API call must clear the session so the app

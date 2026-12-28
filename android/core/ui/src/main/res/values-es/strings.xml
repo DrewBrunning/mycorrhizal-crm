@@ -4655,4 +4655,11 @@
     <string name="settings_passkeys_lost_add">Es posible que la passkey se haya añadido. Revisa la lista.</string>
     <string name="settings_passkeys_lost_first">Es posible que la passkey se haya añadido, con códigos de recuperación que no has visto. Si está en la lista, vuelve a generar los códigos en Autenticación en dos pasos. Puede que se te pida iniciar sesión de nuevo.</string>
     <string name="biometric_enroll_lost">El servidor no respondió, así que el inicio de sesión biométrico no está activado. Puede que haya una entrada sin usar en Dispositivos registrados; elimínala allí e inténtalo de nuevo.</string>
+    <string name="queue_removed_title">Se eliminaron elementos sin enviar</string>
+    <plurals name="queue_removed_body">
+        <item quantity="one">Otra cuenta inició sesión en este teléfono el %1$s, por lo que se eliminó %2$d elemento sin enviar. No se puede recuperar.</item>
+        <item quantity="many">Otra cuenta inició sesión en este teléfono el %1$s, por lo que se eliminaron %2$d elementos sin enviar. No se pueden recuperar.</item>
+        <item quantity="other">Otra cuenta inició sesión en este teléfono el %1$s, por lo que se eliminaron %2$d elementos sin enviar. No se pueden recuperar.</item>
+    </plurals>
+    <string name="queue_removed_ok">Aceptar</string>
 </resources>
