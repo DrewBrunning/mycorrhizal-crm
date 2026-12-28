@@ -155,17 +155,9 @@ fun TimelineExplorerContent(
                     state.items.isEmpty() && unsent.isNotEmpty() -> UnsentOnlyList(
                         unsent,
                         onItemClick = {},
-                        below = when {
-                            state.isLoading -> ({ LoadingSkeleton() })
-
-                            state.error != null -> (
-                                {
-                                    ErrorState(error = state.error, onRetry = onRetry)
-                                }
-                                )
-
-                            else -> null
-                        }
+                        isLoading = state.isLoading,
+                        error = state.error,
+                        onRetry = onRetry
                     )
 
                     state.isLoading && state.items.isEmpty() -> LoadingSkeleton()

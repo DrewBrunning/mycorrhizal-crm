@@ -188,23 +188,9 @@ fun ActivitiesScreenContent(
                             unsent,
                             onItemClick = {},
                             contentPadding = FabListContentPadding,
-                            below = when {
-                                state.isLoading -> ({ LoadingSkeleton() })
-
-                                state.errorRes != null -> (
-                                    {
-                                        EmptyState(stringResource(state.errorRes))
-                                    }
-                                    )
-
-                                state.error != null -> (
-                                    {
-                                        ErrorState(error = state.error, onRetry = onRefresh)
-                                    }
-                                    )
-
-                                else -> null
-                            }
+                            isLoading = state.isLoading,
+                            error = state.error,
+                            onRetry = onRefresh
                         )
 
                         state.isLoading && state.activities.isEmpty() -> LoadingSkeleton()
