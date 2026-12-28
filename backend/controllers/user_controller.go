@@ -1054,14 +1054,6 @@ func ChangePassword(context *gin.Context, cfg *config.Config) {
 		return
 	}
 
-	user.Password = hashedPassword
-	user.PasswordResetTokenHash = nil
-	user.PasswordResetExpiresAt = nil
-	user.PasswordResetRequestedAt = nil
-	// Invalidate every JWT issued before this change, including any held by
-	// someone who learned the old password.
-	user.TokenVersion++
-
 	// Issue #1476: the password write and the two revocations are one unit.
 	// The DB-fault sweep found that a failing revocation was logged and
 	// swallowed — the request returned 200 "Password updated" with the new
@@ -1070,10 +1062,33 @@ func ChangePassword(context *gin.Context, cfg *config.Config) {
 	// revocation failure rolls the password change back and surfaces as a 500,
 	// so a changed password always means the old credentials are gone.
 	txErr := db.Transaction(func(tx *gorm.DB) error {
-		if err := tx.Save(&user).Error; err != nil {
-			log.Error().Err(err).Uint("user_id", user.ID).Msg("Failed to persist password change")
-			return apperrors.ErrDatabase("update user").WithError(err)
+		// Issue #4375: match the hash verified above, so a password reset that
+		// committed meanwhile wins. The token_version bump invalidates every JWT
+		// issued before this change, including any held by someone who learned
+		// the old password.
+		result := tx.Model(&models.User{}).
+			Where("id = ? AND password = ?", user.ID, user.Password).
+			Updates(map[string]any{
+				"password":                    hashedPassword,
+				"password_reset_token_hash":   nil,
+				"password_reset_expires_at":   nil,
+				"password_reset_requested_at": nil,
+				"token_version":               gorm.Expr("token_version + 1"),
+			})
+		if result.Error != nil {
+			log.Error().Err(result.Error).Uint("user_id", user.ID).Msg("Failed to persist password change")
+			return apperrors.ErrDatabase("update user").WithError(result.Error)
 		}
+		if result.RowsAffected != 1 {
+			return apperrors.ErrInvalidInput("current_password", "Current password is incorrect").WithReason(apperrors.ReasonAccountCurrentPasswordIncorrect, nil)
+		}
+		// The session re-issued below must carry the stored token_version.
+		var stored models.User
+		if err := tx.First(&stored, user.ID).Error; err != nil {
+			log.Error().Err(err).Uint("user_id", user.ID).Msg("Failed to re-read user after password change")
+			return apperrors.ErrDatabase("query user").WithError(err)
+		}
+		user = stored
 
 		// Issue #722: a self-service password change also revokes every device
 		// grant. Unlike API tokens (deliberately left standing here — see the

@@ -481,12 +481,14 @@ func UpdateUser(c *gin.Context) {
 		}
 	}
 
-	// Apply updates
+	// Issue #4375: write only the columns this request set. Saving the whole row
+	// read above would revert a concurrent password reset.
+	updates := map[string]any{}
 	if input.Username != nil {
-		user.Username = strings.ToLower(*input.Username)
+		updates["username"] = strings.ToLower(*input.Username)
 	}
 	if input.Email != nil {
-		user.Email = strings.ToLower(*input.Email)
+		updates["email"] = strings.ToLower(*input.Email)
 	}
 	if input.Password != nil {
 		hashedPassword, err := services.HashPassword(*input.Password)
@@ -499,19 +501,19 @@ func UpdateUser(c *gin.Context) {
 			}
 			return
 		}
-		user.Password = hashedPassword
+		updates["password"] = hashedPassword
 		// An admin resetting someone's password must end that user's existing
 		// sessions, otherwise the reset does not actually lock anyone out.
-		user.TokenVersion++
+		updates["token_version"] = gorm.Expr("token_version + 1")
 		// Issue #4068: an admin password reset also invalidates any pending
 		// password-reset token, so an older reset link cannot overwrite the
 		// operator-set password.
-		user.PasswordResetTokenHash = nil
-		user.PasswordResetExpiresAt = nil
-		user.PasswordResetRequestedAt = nil
+		updates["password_reset_token_hash"] = nil
+		updates["password_reset_expires_at"] = nil
+		updates["password_reset_requested_at"] = nil
 	}
 	if input.IsAdmin != nil {
-		user.IsAdmin = *input.IsAdmin
+		updates["is_admin"] = *input.IsAdmin
 	}
 
 	// Issue #4067: the user write and every standing-credential revocation
@@ -519,10 +521,19 @@ func UpdateUser(c *gin.Context) {
 	// and answers 500 instead of leaving a changed password beside live API
 	// tokens, feeds, device grants or sessions.
 	err = db.Transaction(func(tx *gorm.DB) error {
-		if err := tx.Save(&user).Error; err != nil {
+		if err := tx.Model(&models.User{}).Where("id = ?", user.ID).Updates(updates).Error; err != nil {
 			log.Error().Err(err).Uint("user_id", user.ID).Msg("Failed to update user")
 			return err
 		}
+		var stored models.User
+		if err := tx.First(&stored, user.ID).Error; err != nil {
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				return apperrors.ErrNotFound("User")
+			}
+			log.Error().Err(err).Uint("user_id", user.ID).Msg("Failed to re-read updated user")
+			return apperrors.ErrDatabase("get user").WithError(err)
+		}
+		user = stored
 		if input.Password == nil {
 			return nil
 		}
