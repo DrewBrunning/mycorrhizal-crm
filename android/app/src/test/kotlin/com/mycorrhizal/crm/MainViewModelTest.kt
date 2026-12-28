@@ -22,6 +22,7 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkStatic
 import io.mockk.unmockkStatic
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -56,6 +57,9 @@ class MainViewModelTest {
             // resolveCompatibility consults the active profile to refresh a
             // Local profile's token; Remote/no-profile is the test default.
             coEvery { activeProfile() } returns null
+            // #4318: asked for only once there is a profile.
+            coEvery { serverUrl() } returns null
+            coEvery { recordIdempotencyRetention(any(), any(), any()) } returns Unit
         }
 
     private fun loggedInState(): SessionState = SessionState(
@@ -563,5 +567,85 @@ class MainViewModelTest {
         advanceUntilIdle()
 
         coVerify { sessionManager.activateLocalProfile("fresh") }
+    }
+
+    // ADR 0052 / issue #4318: the advertised key retention is saved with the profile
+    // the request was made for.
+
+    private fun retentionSessionManager(profile: ServerProfile): SessionManager {
+        val sessionManager = sessionManager(
+            MutableStateFlow(SessionState(serverUrl = "https://a.example"))
+        )
+        coEvery { sessionManager.activeProfile() } returns profile
+        coEvery { sessionManager.serverUrl() } returns "https://a.example"
+        coEvery { sessionManager.recordIdempotencyRetention(any(), any(), any()) } returns Unit
+        return sessionManager
+    }
+
+    private val remoteProfile =
+        ServerProfile("p1", ServerProfileKind.Remote("https://a.example"), "a")
+
+    @Test
+    fun `an advertised retention is recorded`() = runTest(mainDispatcherRule.testDispatcher) {
+        val sessionManager = retentionSessionManager(remoteProfile)
+
+        vm(
+            sessionManager,
+            compatibilityRepository(Result.success(ServerHealth(idempotencyRetentionHours = 24)))
+        )
+        advanceUntilIdle()
+
+        coVerify(exactly = 1) {
+            sessionManager.recordIdempotencyRetention("p1", "https://a.example", 24)
+        }
+    }
+
+    @Test
+    fun `a successful check without the field records null`() = runTest(
+        mainDispatcherRule.testDispatcher
+    ) {
+        val sessionManager = retentionSessionManager(remoteProfile)
+
+        vm(sessionManager, compatibilityRepository(Result.success(ServerHealth())))
+        advanceUntilIdle()
+
+        coVerify(exactly = 1) {
+            sessionManager.recordIdempotencyRetention("p1", "https://a.example", null)
+        }
+    }
+
+    @Test
+    fun `a failed check records nothing`() = runTest(mainDispatcherRule.testDispatcher) {
+        val sessionManager = retentionSessionManager(remoteProfile)
+
+        vm(sessionManager, compatibilityRepository(Result.failure(RuntimeException("offline"))))
+        advanceUntilIdle()
+
+        coVerify(exactly = 0) {
+            sessionManager.recordIdempotencyRetention(any(), any(), any())
+        }
+    }
+
+    @Test
+    fun `the retention is recorded for the profile active when the request started`() = runTest(
+        mainDispatcherRule.testDispatcher
+    ) {
+        val sessionManager = retentionSessionManager(remoteProfile)
+        val answer = CompletableDeferred<Result<ServerHealth>>()
+        val repo = mockk<ServerCompatibilityRepository> {
+            coEvery { getServerHealth() } coAnswers { answer.await() }
+        }
+
+        vm(sessionManager, repo)
+        advanceUntilIdle()
+        coEvery { sessionManager.activeProfile() } returns
+            ServerProfile("p2", ServerProfileKind.Remote("https://b.example"), "b")
+        coEvery { sessionManager.serverUrl() } returns "https://b.example"
+        answer.complete(Result.success(ServerHealth(idempotencyRetentionHours = 24)))
+        advanceUntilIdle()
+
+        coVerify(exactly = 1) {
+            sessionManager.recordIdempotencyRetention("p1", "https://a.example", 24)
+        }
     }
 }

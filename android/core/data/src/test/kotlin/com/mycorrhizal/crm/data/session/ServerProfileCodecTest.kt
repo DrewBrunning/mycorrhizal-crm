@@ -197,4 +197,74 @@ class ServerProfileCodecTest {
             assertNull(column, profile.leftBehind)
         }
     }
+
+    // --- ADR 0052 / issue #4318: idempotency key retention (eighth column) ---
+
+    @Test
+    fun `retention round-trips with and without the earlier optional columns`() {
+        listOf<Int?>(null, 0, 24).forEach { hours ->
+            listOf(
+                remote("p2", "https://one.example.com", "One"),
+                remote("p2", "https://one.example.com", "One").copy(lastUserId = 7),
+                moved(null),
+                moved(null, lastUserId = 9)
+            ).forEach { base ->
+                val profile = base.copy(idempotencyRetentionHours = hours)
+                val snapshot = ProfilesSnapshot(listOf(profile), activeProfileId = "p2")
+                assertEquals(
+                    snapshot,
+                    ServerProfileCodec.decode(ServerProfileCodec.encode(snapshot), "p2")
+                )
+            }
+        }
+    }
+
+    @Test
+    fun `leftBehind survives next to the retention`() {
+        val profile = moved(LeftBehind(12, null, 3), lastUserId = 9)
+            .copy(idempotencyRetentionHours = 24)
+        val snapshot = ProfilesSnapshot(listOf(profile), activeProfileId = "p2")
+
+        assertEquals(snapshot, ServerProfileCodec.decode(ServerProfileCodec.encode(snapshot), "p2"))
+    }
+
+    @Test
+    fun `a set retention writes the earlier unset columns empty`() {
+        val profile = remote("p1", "https://one.example.com", "One")
+            .copy(idempotencyRetentionHours = 24)
+
+        val encoded = ServerProfileCodec.encode(ProfilesSnapshot(listOf(profile), "p1"))
+
+        assertTrue(encoded, encoded.endsWith("\tOne\t\t\t\t24"))
+    }
+
+    @Test
+    fun `rows of four to seven columns decode with no retention`() {
+        listOf(
+            "p2\tlocal\t\tLocal",
+            "p2\tlocal\t\tLocal\t1",
+            "p2\tlocal\t\tLocal\t1\t9",
+            "p2\tlocal\t\tLocal\t1\t9\t1,2,3"
+        ).forEach { row ->
+            val profile = ServerProfileCodec.decode(row, "p2").profiles.single()
+            assertNull(row, profile.idempotencyRetentionHours)
+        }
+    }
+
+    @Test
+    fun `a damaged retention column loses only the value, never the profile`() {
+        listOf("x", "-1", "").forEach { column ->
+            val profile = ServerProfileCodec
+                .decode("p2\tlocal\t\tLocal\t1\t9\t1,2,3\t$column", "p2").profiles.single()
+            assertEquals(column, LeftBehind(1, 2, 3), profile.leftBehind)
+            assertNull(column, profile.idempotencyRetentionHours)
+        }
+    }
+
+    @Test
+    fun `a row with more columns than are known is dropped`() {
+        val raw = "p2\tlocal\t\tLocal\t1\t9\t1,2,3\t24\textra"
+
+        assertTrue(ServerProfileCodec.decode(raw, "p2").profiles.isEmpty())
+    }
 }

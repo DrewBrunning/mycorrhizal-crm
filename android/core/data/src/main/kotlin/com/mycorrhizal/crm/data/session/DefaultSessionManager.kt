@@ -231,7 +231,9 @@ class DefaultSessionManager(
                     if (profile.id == active.id) {
                         profile.copy(
                             kind = ServerProfileKind.Remote(trimmed),
-                            label = if (labelIsDerived) labelForUrl(trimmed) else profile.label
+                            label = if (labelIsDerived) labelForUrl(trimmed) else profile.label,
+                            // ADR 0052: the new address has not advertised anything yet.
+                            idempotencyRetentionHours = null
                         )
                     } else {
                         profile
@@ -824,6 +826,27 @@ class DefaultSessionManager(
         }
         persistProfiles()
         refreshProfiles()
+    }
+
+    override suspend fun recordIdempotencyRetention(
+        profileId: String,
+        serverUrl: String,
+        hours: Int?
+    ) {
+        stateMutex.withLock {
+            val profile = cachedProfiles.find { it.id == profileId } ?: return@withLock
+            if (profileBaseUrl(profile) != serverUrl) return@withLock
+            val known = hours?.takeIf { it >= 0 }
+            if (profile.idempotencyRetentionHours == known) return@withLock
+            // A cancelled caller must not leave the in-memory list ahead of the stored one.
+            withContext(NonCancellable) {
+                cachedProfiles = cachedProfiles.map {
+                    if (it.id == profileId) it.copy(idempotencyRetentionHours = known) else it
+                }
+                persistProfiles()
+                refreshProfiles()
+            }
+        }
     }
 
     override fun isActiveProfileArchived(): Boolean = activeProfileSync()?.archived == true

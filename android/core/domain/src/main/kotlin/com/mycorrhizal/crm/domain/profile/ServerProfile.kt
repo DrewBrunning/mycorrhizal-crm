@@ -47,7 +47,13 @@ data class ServerProfile(
      * therefore exists only here. Null when it was never moved, or was moved by an
      * app version that did not record it.
      */
-    val leftBehind: LeftBehind? = null
+    val leftBehind: LeftBehind? = null,
+    /**
+     * ADR 0052, issue #4318: how many hours this server keeps an idempotency key,
+     * as its last successful `/health` said. 0 = never purged; null = it does not
+     * advertise it, or was never asked at this address.
+     */
+    val idempotencyRetentionHours: Int? = null
 ) {
     /** The remote origin, or null for a [ServerProfileKind.Local] profile. */
     val remoteUrl: String? get() = (kind as? ServerProfileKind.Remote)?.url

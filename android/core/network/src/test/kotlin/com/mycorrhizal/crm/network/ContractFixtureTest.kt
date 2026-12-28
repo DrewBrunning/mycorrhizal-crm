@@ -384,6 +384,7 @@ class ContractFixtureTest {
         assertTrue("expected success, got $result", result.isSuccess)
         val health = result.getOrThrow()
         assertEquals("server", health.deployment)
+        assertEquals(24, health.idempotencyRetentionHours)
         val capabilities = checkNotNull(health.capabilities) { "capabilities must parse" }
         assertTrue(capabilities.contains("contacts"))
         assertTrue(capabilities.contains("registration"))
@@ -401,6 +402,7 @@ class ContractFixtureTest {
         assertTrue("expected success, got $result", result.isSuccess)
         val health = result.getOrThrow()
         assertEquals("embedded", health.deployment)
+        assertEquals(24, health.idempotencyRetentionHours)
         val capabilities = checkNotNull(health.capabilities) { "capabilities must parse" }
         // Core product surfaces survive; the network-only ones are absent.
         assertTrue(capabilities.contains("contacts"))

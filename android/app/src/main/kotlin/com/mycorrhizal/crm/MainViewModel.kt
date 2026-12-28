@@ -296,6 +296,10 @@ class MainViewModel @Inject constructor(
      * never strand the user on a stale blocking screen.
      */
     private suspend fun resolveCompatibility() {
+        // ADR 0052: read before the request, so a late answer is filed under the profile
+        // and address it was asked of, not whatever is active when it lands.
+        val asked = sessionManager.activeProfile()
+        val askedUrl = asked?.let { sessionManager.serverUrl() }
         val server = serverCompatibilityRepository.getServerHealth().getOrNull()
         val outcome = resolveCompatibilityOutcome(BuildConfig.VERSION_NAME, server)
         _compatibilityGate.value = outcome.gate
@@ -307,6 +311,15 @@ class MainViewModel @Inject constructor(
         // Issue #1263: the push/lifecycle consumers outside the Compose tree
         // (DeviceRegistrationManager) read the same resolved set.
         serverCapabilitiesStore.record(capabilities)
+
+        // A failed check keeps the saved retention; only an answer replaces it.
+        if (server != null && asked != null && askedUrl != null) {
+            sessionManager.recordIdempotencyRetention(
+                asked.id,
+                askedUrl,
+                server.idempotencyRetentionHours
+            )
+        }
 
         // Issue #1262: the request above is what lazily woke the embedded server
         // (the transport interceptor starts it for the sentinel host). Adopt the

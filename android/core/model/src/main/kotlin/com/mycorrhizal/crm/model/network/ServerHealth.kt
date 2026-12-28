@@ -24,6 +24,8 @@ import com.squareup.moshi.JsonClass
  *  - [capabilities] is the surface-token list the deployment exposes. Absent on
  *    an older server, which the client treats as "every capability present"
  *    (fail open).
+ *  - [idempotencyRetentionHours] is how long the server keeps an idempotency
+ *    key (ADR 0052, issue #4318); 0 = never purged, absent on an older server.
  *
  * Fail-open contract: a fetch that errors, or a body where [version] /
  * [minClientVersion] are absent or unparseable, resolves to "compatible"
@@ -37,5 +39,6 @@ data class ServerHealth(
     @Json(name = "api_contract_version") val apiContractVersion: String? = null,
     @Json(name = "min_client_version") val minClientVersion: String? = null,
     val deployment: String? = null,
-    val capabilities: List<String>? = null
+    val capabilities: List<String>? = null,
+    @Json(name = "idempotency_retention_hours") val idempotencyRetentionHours: Int? = null
 )
