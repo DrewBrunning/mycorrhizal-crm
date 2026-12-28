@@ -58,7 +58,9 @@ data class ServerProfile(
      * ADR 0052, issue #4321: a sign-in stored its token without saying which user it
      * is, so [lastUserId] may still name the previous one. It owns nothing until then.
      */
-    val awaitingUser: Boolean = false
+    val awaitingUser: Boolean = false,
+    /** Issue #4327: the user answered "Not the same" since signing in on this profile. */
+    val heldQuestionDismissed: Boolean = false
 ) {
     /** The remote origin, or null for a [ServerProfileKind.Local] profile. */
     val remoteUrl: String? get() = (kind as? ServerProfileKind.Remote)?.url

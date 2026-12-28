@@ -15,6 +15,25 @@ import org.junit.Test
  */
 class ServerProfileCodecTest {
 
+    @Test
+    fun `an answered held question is remembered, and absent from older rows`() {
+        val profile = ServerProfile(
+            id = "p1",
+            kind = ServerProfileKind.Remote("https://a.example"),
+            label = "a",
+            heldQuestionDismissed = true
+        )
+
+        val decoded = ServerProfileCodec.decode(
+            ServerProfileCodec.encode(ProfilesSnapshot(listOf(profile), "p1")),
+            "p1"
+        )
+
+        assertEquals(true, decoded.profiles.single().heldQuestionDismissed)
+        val old = ServerProfileCodec.decode("p1\tremote\thttps%3A%2F%2Fa.example\ta", "p1")
+        assertEquals(false, old.profiles.single().heldQuestionDismissed)
+    }
+
     private fun remote(id: String, url: String, label: String) =
         ServerProfile(id, ServerProfileKind.Remote(url), label)
 
@@ -263,7 +282,7 @@ class ServerProfileCodecTest {
 
     @Test
     fun `a row with more columns than are known is dropped`() {
-        val raw = "p2\tlocal\t\tLocal\t1\t9\t1,2,3\t24\t1\textra"
+        val raw = "p2\tlocal\t\tLocal\t1\t9\t1,2,3\t24\t1\t1\textra"
 
         assertTrue(ServerProfileCodec.decode(raw, "p2").profiles.isEmpty())
     }

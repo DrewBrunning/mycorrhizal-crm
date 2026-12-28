@@ -2447,17 +2447,38 @@ class DefaultSessionManagerTest {
         manager.setServerUrl("https://b.example")
         manager.setSession("https://b.example", "jwt-2", SessionState(userId = 7))
 
-        manager.dismissHeldInteractions()
-        assertNull(manager.observeHeldInteractions().first())
+        manager.dismissHeldQuestion()
+        // Issue #4327: the question is off, the rows stay observable for the Unsent screen.
+        assertTrue(manager.observeHeldQuestionDismissed().first())
+        assertEquals(2, manager.observeHeldInteractions().first()?.count)
         // The profile is fetched again during the session: not a sign-in.
         manager.setProfileIfCurrent(ProfileUpdate(userId = 7), manager.sessionGeneration())
-        assertNull(manager.observeHeldInteractions().first())
+        assertTrue(manager.observeHeldQuestionDismissed().first())
         assertEquals(2, manager.unsentInteractionCount())
         assertEquals(0, manager.pendingInteractionCount())
 
         manager.clearSession(retainOutbox = true)
         manager.setSession("https://b.example", "jwt-3", SessionState(userId = 7))
         assertEquals(2, manager.observeHeldInteractions().first()?.count)
+        assertFalse(manager.observeHeldQuestionDismissed().first())
+    }
+
+    @Test
+    fun `an answer of not the same survives the app being reopened`() = runTest {
+        val prefs = FakeSessionPrefsStorage()
+        val tokens = FakeTokenStorage()
+        val first = DefaultSessionManager(tokens, prefs)
+        first.init()
+        first.setSession("https://a.example", "jwt", SessionState(userId = 7))
+        first.dismissHeldQuestion()
+
+        val reopened = DefaultSessionManager(tokens, prefs)
+        reopened.init()
+
+        assertTrue(reopened.observeHeldQuestionDismissed().first())
+        reopened.clearSession()
+        reopened.setSession("https://a.example", "jwt-2", SessionState(userId = 7))
+        assertFalse(reopened.observeHeldQuestionDismissed().first())
     }
 
     @Test

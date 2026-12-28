@@ -24,7 +24,7 @@ class UnsentViewModelTest {
     private fun test(body: suspend kotlinx.coroutines.test.TestScope.() -> Unit) =
         runTest(mainDispatcherRule.testDispatcher) { body() }
 
-    private fun model() = UnsentViewModel(unsent, recovery)
+    private fun model() = UnsentViewModel(unsent, recovery, FakeHeldRepository())
 
     private suspend fun UnsentViewModel.loaded() = state.filterNotNull().first()
 

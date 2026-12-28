@@ -85,11 +85,10 @@ class DefaultSessionManager(
     // Issue #4177: the wipe still owed after one that threw; persisted with the profiles.
     private var pendingWipe: PendingWipe? = null
 
-    // Issue #4316: the question about kept rows recorded for another address, whose
-    // rows they are, and whether the user put it off since the last sign-in.
+    // Issue #4316: the question about kept rows recorded for another address, and whose
+    // rows they are. Whether it was answered "Not the same" lives on the profile.
     private val heldState = MutableStateFlow<HeldInteractions?>(null)
     private var heldOwnerKey: String? = null
-    private var heldDismissed = false
 
     private val sessionState = MutableStateFlow(SessionState())
     private val profilesState = MutableStateFlow<List<ServerProfile>>(emptyList())
@@ -308,7 +307,8 @@ class DefaultSessionManager(
         }
         tokenStorage.save(activeId, token)
         forgetHeld()
-        heldDismissed = false
+        // Issue #4327: a sign-in asks about held items again.
+        updateProfile(activeId) { it.copy(heldQuestionDismissed = false) }
         state.userId?.let { adoptSignedInUser(activeId, it) }
         persistProfiles()
         refreshProfiles()
@@ -355,9 +355,8 @@ class DefaultSessionManager(
     private fun liveServerAddress() =
         normalizedServerUrl(profileBaseUrl(activeProfileSync()).orEmpty())
 
-    /** Publishes the next group kept for [ownerKey], unless the user put the question off. */
+    /** Publishes the next group kept for [ownerKey]. */
     private suspend fun publishHeld(ownerKey: String) {
-        if (heldDismissed) return
         // Issue #4316: failing to read the held rows must not break sign-in.
         val rows = runCatching { outboxOwnership?.held(ownerKey) }
             .onFailure {
@@ -793,10 +792,15 @@ class DefaultSessionManager(
         }
     }
 
-    override suspend fun dismissHeldInteractions() {
+    override fun observeHeldQuestionDismissed(): Flow<Boolean> =
+        activeProfileState.map { it?.heldQuestionDismissed == true }
+
+    override suspend fun dismissHeldQuestion() {
         stateMutex.withLock {
-            heldDismissed = true
-            forgetHeld()
+            val activeId = cachedActiveProfileId ?: return@withLock
+            updateProfile(activeId) { it.copy(heldQuestionDismissed = true) }
+            persistProfiles()
+            refreshProfiles()
         }
     }
 

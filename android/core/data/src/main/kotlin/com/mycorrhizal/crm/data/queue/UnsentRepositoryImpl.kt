@@ -3,6 +3,7 @@ package com.mycorrhizal.crm.data.queue
 import com.mycorrhizal.crm.data.local.CacheSessionGuard
 import com.mycorrhizal.crm.data.session.SessionManager
 import com.mycorrhizal.crm.domain.repository.ActivityRepository
+import com.mycorrhizal.crm.domain.repository.HeldItems
 import com.mycorrhizal.crm.domain.repository.MatchResult
 import com.mycorrhizal.crm.domain.repository.NoteRepository
 import com.mycorrhizal.crm.domain.repository.SaveOutcome
@@ -68,6 +69,35 @@ class UnsentRepositoryImpl @Inject constructor(
             )
         }
         if (opened == null) emit(emptyList())
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    override fun observeHeld(): Flow<HeldItems?> =
+        sessionManager.observeQueueKey(queue).flatMapLatest { key ->
+            if (key == null) flowOf(null) else held(key.ownerKey, key.serverUrl)
+        }
+
+    /** The oldest held row names the group offered first. */
+    private fun held(ownerKey: String, serverUrl: String): Flow<HeldItems?> = flow {
+        val opened = queue.use { db ->
+            emitAll(
+                db.pendingWriteDao().observeByOwner(ownerKey)
+                    .onEach { rows -> db.moveUnreadable(rows, codec, clock) }
+                    .map { rows ->
+                        val others =
+                            rows.filter { it.serverUrl != serverUrl && codec.isReadable(it) }
+                        others.firstOrNull()?.let { oldest ->
+                            HeldItems(
+                                oldServerUrl = oldest.serverUrl,
+                                newServerUrl = serverUrl,
+                                items = others.filter { it.serverUrl == oldest.serverUrl }
+                                    .mapNotNull(codec::item)
+                            )
+                        }
+                    }
+            )
+        }
+        if (opened == null) emit(null)
     }
 
     override suspend fun createNote(
@@ -233,6 +263,11 @@ class UnsentRepositoryImpl @Inject constructor(
     override suspend fun discard(localId: String): Boolean = actions.discard(localId)
 
     override suspend fun findMatch(localId: String): MatchResult = actions.findMatch(localId)
+
+    override suspend fun releaseHeld(oldServerUrl: String, newServerUrl: String) =
+        actions.releaseHeld(oldServerUrl, newServerUrl)
+
+    override suspend fun discardHeld(localId: String): Boolean = actions.discardHeld(localId)
 
     private companion object {
         const val MAX_ROWS = 200

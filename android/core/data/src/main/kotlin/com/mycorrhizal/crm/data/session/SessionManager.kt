@@ -426,14 +426,20 @@ interface SessionManager :
      */
     suspend fun unsentInteractionCount(): Int
 
-    /** Issue #4316: kept items waiting for the user to confirm the server address; null = none. */
+    /**
+     * Issue #4316: kept items waiting for the user to confirm the server address; null = none.
+     * Answering "Not the same" does not clear it (issue #4327): see [observeHeldQuestionDismissed].
+     */
     fun observeHeldInteractions(): Flow<HeldInteractions?>
 
     /** Issue #4316: true sends the held items to this server, false deletes them. */
     suspend fun resolveHeldInteractions(sameServer: Boolean)
 
-    /** Issue #4316: keep the items held and stop asking until the next sign-in or app start. */
-    suspend fun dismissHeldInteractions()
+    /** Issue #4327: true once the user answered "Not the same" since signing in. */
+    fun observeHeldQuestionDismissed(): Flow<Boolean>
+
+    /** Issue #4327: keep the items held and stop asking until the next sign-in. */
+    suspend fun dismissHeldQuestion()
 
     /**
      * ADR 0052: what a wipe would delete, counted for every owner on this phone, rows kept
