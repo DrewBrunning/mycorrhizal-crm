@@ -41,9 +41,11 @@ class UnsentScreensTest {
     private fun queuedRow(text: String) =
         composeTestRule.onNodeWithContentDescription(text, substring = true)
 
-    private fun assertAbsent(text: String) = composeTestRule.onNodeWithText(text).assertDoesNotExist()
+    private fun assertAbsent(text: String) =
+        composeTestRule.onNodeWithText(text).assertDoesNotExist()
 
-    private fun assertPresent(text: String) = composeTestRule.onNodeWithText(text).assertIsDisplayed()
+    private fun assertPresent(text: String) =
+        composeTestRule.onNodeWithText(text).assertIsDisplayed()
 
     @Test
     fun `notes with only a queued note show it and no empty state`() {
@@ -243,4 +245,3 @@ class UnsentScreensTest {
         val unsent: List<UnsentItem> = emptyList()
     )
 }
-

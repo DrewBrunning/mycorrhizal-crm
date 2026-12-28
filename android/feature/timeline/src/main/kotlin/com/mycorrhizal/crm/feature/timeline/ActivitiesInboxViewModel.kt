@@ -12,13 +12,13 @@ import com.mycorrhizal.crm.model.network.ActivityImage
 import com.mycorrhizal.crm.network.ApiError
 import com.mycorrhizal.crm.network.foldApiError
 import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import javax.inject.Inject
 
 /**
  * M9: the "Activities" drawer entry — every activity across every contact (`GET
@@ -45,7 +45,7 @@ data class ActivitiesInboxUiState(
      */
     val geoPulseConfigured: Boolean = false,
     /** ADR 0052: the queued items for this screen, before its filters. */
-    val unsent: List<UnsentItem> = emptyList(),
+    val unsent: List<UnsentItem> = emptyList()
 )
 
 @HiltViewModel

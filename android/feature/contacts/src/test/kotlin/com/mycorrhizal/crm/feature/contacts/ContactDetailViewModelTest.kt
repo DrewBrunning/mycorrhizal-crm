@@ -77,6 +77,7 @@ import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
+import java.time.Instant
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -90,7 +91,6 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
-import java.time.Instant
 
 class ContactDetailViewModelTest {
 
@@ -4017,4 +4017,3 @@ private class FakeLinkFieldTypeRepository : LinkFieldTypeRepository {
     override suspend fun reorder(ids: List<String>): Result<List<LinkFieldType>> =
         error("the contact page never reorders link field types")
 }
-

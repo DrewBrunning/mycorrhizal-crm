@@ -219,11 +219,11 @@ import com.mycorrhizal.crm.ui.theme.MycorrhizalFonts
 import com.mycorrhizal.crm.ui.util.statusBarBackdrop
 import com.mycorrhizal.crm.ui.util.systemBarNeedsDarkIcons
 import com.yalantis.ucrop.UCrop
+import java.io.File
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.File
-import kotlin.math.roundToInt
 
 /**
  * The scroll window over which the contact name cross-fades out of the content

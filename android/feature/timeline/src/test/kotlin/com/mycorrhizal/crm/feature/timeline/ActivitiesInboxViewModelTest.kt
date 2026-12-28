@@ -50,7 +50,11 @@ class ActivitiesInboxViewModelTest {
             )
         )
 
-        val vm = ActivitiesInboxViewModel(activityRepository, geoPulseRepository, FakeUnsentRepository())
+        val vm = ActivitiesInboxViewModel(
+            activityRepository,
+            geoPulseRepository,
+            FakeUnsentRepository()
+        )
         advanceUntilIdle()
 
         val state = vm.uiState.value
@@ -65,7 +69,11 @@ class ActivitiesInboxViewModelTest {
             ApiError.Client(500, "server error")
         )
 
-        val vm = ActivitiesInboxViewModel(activityRepository, geoPulseRepository, FakeUnsentRepository())
+        val vm = ActivitiesInboxViewModel(
+            activityRepository,
+            geoPulseRepository,
+            FakeUnsentRepository()
+        )
         advanceUntilIdle()
 
         assertEquals("server error", vm.uiState.value.error?.message)
@@ -91,7 +99,11 @@ class ActivitiesInboxViewModelTest {
             )
         )
 
-        val vm = ActivitiesInboxViewModel(activityRepository, geoPulseRepository, FakeUnsentRepository())
+        val vm = ActivitiesInboxViewModel(
+            activityRepository,
+            geoPulseRepository,
+            FakeUnsentRepository()
+        )
         advanceUntilIdle()
         vm.loadMore()
         advanceUntilIdle()
@@ -111,7 +123,11 @@ class ActivitiesInboxViewModelTest {
             )
         )
 
-        val vm = ActivitiesInboxViewModel(activityRepository, geoPulseRepository, FakeUnsentRepository())
+        val vm = ActivitiesInboxViewModel(
+            activityRepository,
+            geoPulseRepository,
+            FakeUnsentRepository()
+        )
         advanceUntilIdle()
         vm.loadMore()
         advanceUntilIdle()
@@ -135,7 +151,11 @@ class ActivitiesInboxViewModelTest {
         )
         coEvery { activityRepository.delete(1, any()) } returns Result.success(Unit)
 
-        val vm = ActivitiesInboxViewModel(activityRepository, geoPulseRepository, FakeUnsentRepository())
+        val vm = ActivitiesInboxViewModel(
+            activityRepository,
+            geoPulseRepository,
+            FakeUnsentRepository()
+        )
         advanceUntilIdle()
         vm.delete(1)
         advanceUntilIdle()
@@ -162,7 +182,11 @@ class ActivitiesInboxViewModelTest {
             )
         } returns Result.failure(ApiError.Client(500, "delete failed"))
 
-        val vm = ActivitiesInboxViewModel(activityRepository, geoPulseRepository, FakeUnsentRepository())
+        val vm = ActivitiesInboxViewModel(
+            activityRepository,
+            geoPulseRepository,
+            FakeUnsentRepository()
+        )
         advanceUntilIdle()
         vm.delete(1)
         advanceUntilIdle()
@@ -178,7 +202,11 @@ class ActivitiesInboxViewModelTest {
         coEvery { activityRepository.listAll() } returns Result.success(
             ActivitiesPage(activitiesRaw = emptyList(), nextCursor = null)
         )
-        return ActivitiesInboxViewModel(activityRepository, geoPulseWith(config), FakeUnsentRepository())
+        return ActivitiesInboxViewModel(
+            activityRepository,
+            geoPulseWith(config),
+            FakeUnsentRepository()
+        )
     }
 
     @Test
@@ -238,7 +266,11 @@ class ActivitiesInboxViewModelTest {
         coEvery { activityRepository.listImages(3) } returns
             Result.success(listOf(ActivityImage(id = 11, activityId = 3)))
 
-        val vm = ActivitiesInboxViewModel(activityRepository, geoPulseRepository, FakeUnsentRepository())
+        val vm = ActivitiesInboxViewModel(
+            activityRepository,
+            geoPulseRepository,
+            FakeUnsentRepository()
+        )
         advanceUntilIdle()
 
         assertEquals(listOf(9), vm.uiState.value.imagesByActivity[1]?.map { it.id })
@@ -264,7 +296,11 @@ class ActivitiesInboxViewModelTest {
             Result.success(listOf(ActivityImage(id = 9, activityId = 1)))
         coEvery { activityRepository.delete(1, any()) } returns Result.success(Unit)
 
-        val vm = ActivitiesInboxViewModel(activityRepository, geoPulseRepository, FakeUnsentRepository())
+        val vm = ActivitiesInboxViewModel(
+            activityRepository,
+            geoPulseRepository,
+            FakeUnsentRepository()
+        )
         advanceUntilIdle()
         vm.delete(1)
         advanceUntilIdle()

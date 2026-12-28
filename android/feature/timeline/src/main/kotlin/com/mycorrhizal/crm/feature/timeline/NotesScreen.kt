@@ -187,13 +187,17 @@ fun NotesScreenContent(
                             below = when {
                                 state.isLoading -> ({ LoadingSkeleton() })
 
-                                state.errorRes != null -> ({
-                                    EmptyState(stringResource(state.errorRes))
-                                })
+                                state.errorRes != null -> (
+                                    {
+                                        EmptyState(stringResource(state.errorRes))
+                                    }
+                                    )
 
-                                state.error != null -> ({
-                                    ErrorState(error = state.error, onRetry = onRefresh)
-                                })
+                                state.error != null -> (
+                                    {
+                                        ErrorState(error = state.error, onRetry = onRefresh)
+                                    }
+                                    )
 
                                 else -> null
                             }

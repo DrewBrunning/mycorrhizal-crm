@@ -14,6 +14,7 @@ import com.mycorrhizal.crm.network.ApiError
 import com.mycorrhizal.crm.network.foldApiError
 import com.mycorrhizal.crm.ui.R
 import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -21,7 +22,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import javax.inject.Inject
 
 data class NotesUiState(
     val contactId: Int = 0,
@@ -46,7 +46,7 @@ data class NotesUiState(
     val showingSavedData: Boolean = false,
     val lastSyncedAt: String? = null,
     /** ADR 0052: the queued items for this screen, before its filters. */
-    val unsent: List<UnsentItem> = emptyList(),
+    val unsent: List<UnsentItem> = emptyList()
 ) {
     /** The server filters its rows, so a filtered list cannot include queued ones. */
     val visibleUnsent: List<UnsentItem>

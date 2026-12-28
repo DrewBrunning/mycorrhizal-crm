@@ -13,13 +13,13 @@ import com.mycorrhizal.crm.model.network.TimelineTypes
 import com.mycorrhizal.crm.network.ApiError
 import com.mycorrhizal.crm.network.foldApiError
 import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import javax.inject.Inject
 
 data class TimelineExplorerUiState(
     val contactId: Int = 0,
@@ -33,7 +33,7 @@ data class TimelineExplorerUiState(
     val isLoadingMore: Boolean = false,
     val error: ApiError? = null,
     /** ADR 0052: the queued items for this screen, before its filters. */
-    val unsent: List<UnsentItem> = emptyList(),
+    val unsent: List<UnsentItem> = emptyList()
 ) {
     /** The queued items the filters allow: none under a time bucket, which the server applies. */
     val visibleUnsent: List<UnsentItem>
