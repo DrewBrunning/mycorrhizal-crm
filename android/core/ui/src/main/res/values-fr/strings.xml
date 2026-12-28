@@ -4725,14 +4725,17 @@
     <string name="data_loss_body">Ces éléments n\'existent que sur ce téléphone et seront définitivement supprimés :</string>
     <plurals name="data_loss_unsent_items">
         <item quantity="one">%1$d note ou activité non envoyée</item>
+        <item quantity="many">%1$d notes et activités non envoyées</item>
         <item quantity="other">%1$d notes et activités non envoyées</item>
     </plurals>
     <plurals name="data_loss_interactions">
         <item quantity="one">%1$d appel ou SMS non synchronisé</item>
+        <item quantity="many">%1$d appels et SMS non synchronisés</item>
         <item quantity="other">%1$d appels et SMS non synchronisés</item>
     </plurals>
     <plurals name="data_loss_possible_losses">
         <item quantity="one">%1$d perte possible</item>
+        <item quantity="many">%1$d pertes possibles</item>
         <item quantity="other">%1$d pertes possibles</item>
     </plurals>
     <string name="data_loss_unreadable">Éléments non envoyés impossibles à ouvrir</string>

@@ -4723,14 +4723,17 @@
     <string name="data_loss_body">Esto solo existe en este teléfono y se eliminará de forma permanente:</string>
     <plurals name="data_loss_unsent_items">
         <item quantity="one">%1$d nota o actividad sin enviar</item>
+        <item quantity="many">%1$d notas y actividades sin enviar</item>
         <item quantity="other">%1$d notas y actividades sin enviar</item>
     </plurals>
     <plurals name="data_loss_interactions">
         <item quantity="one">%1$d llamada o SMS sin sincronizar</item>
+        <item quantity="many">%1$d llamadas y SMS sin sincronizar</item>
         <item quantity="other">%1$d llamadas y SMS sin sincronizar</item>
     </plurals>
     <plurals name="data_loss_possible_losses">
         <item quantity="one">%1$d posible pérdida</item>
+        <item quantity="many">%1$d posibles pérdidas</item>
         <item quantity="other">%1$d posibles pérdidas</item>
     </plurals>
     <string name="data_loss_unreadable">Elementos sin enviar que no se pueden abrir</string>
