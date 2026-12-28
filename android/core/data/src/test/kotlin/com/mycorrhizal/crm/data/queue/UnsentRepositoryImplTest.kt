@@ -15,7 +15,9 @@ import io.mockk.coVerify
 import java.io.IOException
 import java.net.SocketTimeoutException
 import java.time.Duration
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceTimeBy
@@ -183,6 +185,38 @@ class UnsentRepositoryImplTest {
         advanceUntilIdle()
 
         assertEquals(PendingWriteState.FAILED, rows().single().state)
+    }
+
+    // Issue #4328: leaving the screen must not lose the write, wherever the save has got to.
+    @Test
+    fun `leaving before the row is stored still stores and sends it`() = h.run {
+        h.signIn()
+        var caller: Job? = null
+        h.clock.onRead = { caller?.cancel() }
+
+        caller = launch { save() }
+        advanceUntilIdle()
+
+        assertEquals(1, h.sent.size)
+    }
+
+    @Test
+    fun `leaving does not cancel a direct save`() = h.run {
+        h.signIn(retentionHours = null)
+        var finished = false
+        coEvery { h.notes.create(any(), any(), any()) } coAnswers {
+            delay(1_000)
+            finished = true
+            Result.success(Note(id = 5))
+        }
+
+        val caller = launch { save() }
+        advanceTimeBy(100)
+        runCurrent()
+        caller.cancel()
+        advanceUntilIdle()
+
+        assertTrue(finished)
     }
 
     @Test

@@ -316,4 +316,9 @@ object LocalDatabaseSchemaFixtures {
                 "PRIMARY KEY(`surface`, `scope`))"
         ).forEach(db::execSQL)
     }
+
+    fun createV25Tables(db: SQLiteDatabase) {
+        createV24Tables(db)
+        db.execSQL("ALTER TABLE `pending_interactions` ADD COLUMN `ownerServerUrl` TEXT")
+    }
 }

@@ -629,7 +629,10 @@
     <string name="settings_notifications">Meldingen tonen</string>
     <string name="settings_include_unknown_numbers">Ook onbekende nummers vastleggen</string>
     <string name="settings_filtered_unknown_count">Onbekende nummers gefilterd: %1$d</string>
-    <string name="settings_failed_outbox_count">Interacties die niet konden synchroniseren: %1$d</string>
+    <plurals name="settings_failed_outbox_count">
+        <item quantity="one">%1$d oproep of sms kon niet worden gesynchroniseerd of is mogelijk al opgeslagen.</item>
+        <item quantity="other">%1$d oproepen of sms’jes konden niet worden gesynchroniseerd of zijn mogelijk al opgeslagen.</item>
+    </plurals>
     <string name="settings_call_sms_unavailable">Het vastleggen van gesprekken en berichten is niet beschikbaar in deze build.</string>
     <string name="settings_permission_rationale_title">Toestemming nodig</string>
     <string name="settings_call_permission_rationale">Gespreksregistratie legt gesprekken vast als activiteiten, en daarvoor is toegang tot je gespreksgeschiedenis en telefoonstatus nodig. Geef de toestemming om het in te schakelen.</string>
@@ -2746,7 +2749,7 @@
     <string name="held_items_discard_all">Alles verwijderen</string>
     <string name="held_items_discard_all_title">Alle vastgehouden items verwijderen?</string>
     <string name="held_items_discard_all_notes">Notities en activiteiten blijven onder Mogelijk verloren.</string>
-    <string name="held_items_discard_all_calls">Oproepen en berichten worden definitief verwijderd.</string>
+    <string name="held_items_discard_all_calls">Oproepen en berichten worden uit de wachtrij gehaald en blijven onder Mogelijk verloren.</string>
     <string name="servers_add_invalid_url">Voer een geldige server-URL in, bijvoorbeeld https://crm.example.com.</string>
     <string name="login_use_local_only">Alleen op dit apparaat gebruiken</string>
     <string name="attach_title">Gegevens naar een server verplaatsen</string>
@@ -4328,6 +4331,9 @@
     <string name="unsent_match_unknown">Controleren is niet gelukt. Maak verbinding met de server en probeer het opnieuw.</string>
     <string name="unsent_just_updated">Dit item is zojuist bijgewerkt.</string>
     <string name="unsent_sent_while_editing">Dit item is verzonden terwijl je het bewerkte. Kopieer je wijzigingen als je ze nog nodig hebt.</string>
+    <string name="unsent_saved_on_phone">Opgeslagen op deze telefoon. Het wordt verzonden zodra de server bereikbaar is.</string>
+    <string name="unsent_queue_full">Er wachten al 200 items om te worden verzonden. Maak verbinding met de server of verwijder er enkele onder Gegevens.</string>
+    <string name="unsent_photos_need_connection">Items met foto\'s hebben een verbinding nodig. Verwijder de foto\'s om het op deze telefoon op te slaan.</string>
     <string name="unsent_title">Niet-verzonden items</string>
     <string name="unsent_none">Geen niet-verzonden notities of activiteiten</string>
     <plurals name="unsent_waiting_count">

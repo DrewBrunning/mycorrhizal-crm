@@ -256,6 +256,9 @@ Fully enumerated in `data-retention-lifecycle.md`; summarized here with the mini
 | Attachments & profile photos on disk | Files a user uploaded against a contact | `necessary`; file deleted immediately on contact/attachment delete (not window-delayed) | lifecycle §5 |
 | Operator backups (`VACUUM INTO` snapshot + photo `rsync`) | **A complete copy at full sensitivity** — `private`/`secret` fields, email/hashes, audit trail, still-in-window soft-deleted rows, FTS plaintext | `deliberate, documented` — retention and deletion are **entirely operator-owned** (the app deliberately cannot expire backups, issue [#505](https://github.com/DrewBrunning/mycorrhizal-crm/issues/505)); restoring one resurrects soft-deleted data | lifecycle §10, `deployment.md` "Backup confidentiality & retention" |
 | Android offline mirror (Room, SQLCipher) | Cached contact list + FTS for offline read | `necessary`; encrypted end to end (issue [#385](https://github.com/DrewBrunning/mycorrhizal-crm/issues/385)); wiped on logout; rows drop on next sync disagreement | lifecycle §8 |
+| Android unsent queue (`pending_writes`, `mycorrhizal-queue.db`, SQLCipher) | Note and activity text typed on the phone and not yet confirmed by the server, linked contact ids and names, the server address | `necessary` (the only copy of what the user wrote offline); encrypted; never expired by age, at most 200 per owner; removed when sent or discarded, on every full wipe and on a different user's sign-in; kept across a session expiry; no backup | lifecycle §8, "Unsent notes and activities queue" |
+| Android possible losses (`recovery_entries`, `recovery_dropped`, same database) | Text of discarded or unreadable notes and activities; phone number, time, direction and contact name of discarded or evicted calls and texts | `necessary` (undo for what left a queue unconfirmed); encrypted; typed entries stay until the user removes them, call and text entries capped at 500 per owner; same wipes as the queue; no backup | lifecycle §8, "Possible losses" |
+| Android removed-items notice (`queue_removed_notices` DataStore) | Owner key, count, date | `necessary` (tells an owner their unsent items were removed); no names or content; deleted once shown or with the server profile; no backup | lifecycle §8, "Removed-items notice" |
 | Browser `localStorage` | `user_info` (id/username/admin flag/self-contact UID) + UI prefs — **no auth token, no contact PII** | `necessary`; pinned by the #419 Playwright regression | lifecycle §9 |
 | Browser `sessionStorage` drafts | In-progress add-note/add-activity form values (free text, selected contact brief, calendar day) under `mycorrhizal:draft:*` | `necessary`; tab-scoped, best-effort, removed on save/discard/logout, never read by the service worker | lifecycle §9 |
 | Exports (CSV / vCard3 / vCard4 / jSContact / audit CSV) | Whatever the user requests; sensitivity-filtered before it leaves the server | `necessary`; streamed, never written to disk server-side; no artifact outlives the request | lifecycle §11 |
@@ -310,10 +313,12 @@ the sentinel values; `DELETE` it; then inspect each store the inventory lists.
 | `webhook_deliveries.payload` | **retained** if a webhook fired on this contact — a plaintext copy of the deleted contact | hard-deleted at `WEBHOOK_DELIVERY_RETENTION_DAYS` (30), i.e. ~30 days after the delivery attempt; successful (2xx) deliveries no longer hold the entity body at all (only the event envelope) |
 | Operator backups | **retained** in every snapshot predating the delete; a restore resurrects the (soft-deleted, not yet purged) contact | ages out of *new* snapshots after the purge; survives in old snapshots until the operator deletes them |
 | Android Room mirror | dropped on the next `?since=` change-feed sync (T17 tombstone) or on logout wipe | — |
+| Android unsent queue and possible losses | **retained**: a server-side delete does not reach text waiting on a phone; a queued note for the deleted contact is refused and shown as not saved, with its text | kept until the user discards or removes it (or a wipe) |
 | CardDAV/CalDAV clients | contact stops appearing in the next full listing (no delta protocol; `data-retention-lifecycle.md` §7) | — |
 
-Deliberate retention: **audit snapshots** and **backups** only. Both documented. Everything else
-is gone at or before the 30-day mark.
+Deliberate retention: **audit snapshots** and **backups**, plus text still waiting on an Android
+phone, which is the user's own unsent writing. All documented. Everything else is gone at or before
+the 30-day mark.
 
 ---
 
@@ -375,6 +380,7 @@ Everything not listed here was walked and judged `necessary`.
 
 | Date | Change |
 |---|---|
+| 2026-12-28 | Android offline write queue (ADR 0052, issue #4331): §5 rows added for the unsent queue, possible losses and the removed-items notice; §8 records that a server delete does not reach text waiting on a phone. |
 | 2026-11-22 | Webhook `include_sensitive` (issue #2888): contact events now omit private/secret addresses and their coordinates when the webhook sets it to `false`; `NULL` keeps the v1.x full-fidelity default, which is deprecated in v1.7.0 and flips to filtered in v2.0.0 (#2071). The `webhook_deliveries.payload` row now names the address list explicitly. |
 | 2026-10-30 | Per-contact field visibility (issue #1997, migration 000084): row added for `contact_field_overrides` (cosmetic per-contact show/hide overrides, UID + field key only, outside the neutral Card) and the `users.hide_empty_fields` account default. |
 | 2026-10-04 | v1.4.0 contact-map review (issue #1118): §1 records precise address coordinates (`ContactAddress.Coordinates`, a `geo:` URI) as a PII category that follows its address's `sensitivity` on every copy out, and the opt-in geocode egress (one address's text to the configured provider, in-memory cache only, `data-retention-lifecycle.md` §26). |

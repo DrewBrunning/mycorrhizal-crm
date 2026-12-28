@@ -31,8 +31,11 @@ class QueueSendLauncher @VisibleForTesting constructor(
      * The answer, or null when there is none yet: with no network nothing is attempted, and
      * after five seconds the attempt goes on without the caller.
      */
-    suspend fun sendAndWait(localId: String): SendResult? {
-        val attempt = send(localId) ?: return null
+    suspend fun sendAndWait(localId: String): SendResult? = await(send(localId))
+
+    /** [sendAndWait] for an attempt already started by [send]. */
+    suspend fun await(attempt: Deferred<SendResult>?): SendResult? {
+        if (attempt == null) return null
         val result = withTimeoutOrNull(SEND_WAIT_MILLIS) { attempt.await() }
         // Still running: ask now, in case the process does not live to see it end.
         if (result == null) scheduler.scheduleSend()

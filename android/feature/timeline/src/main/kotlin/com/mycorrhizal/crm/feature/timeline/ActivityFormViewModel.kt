@@ -6,8 +6,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.mycorrhizal.crm.domain.repository.ActivityRepository
 import com.mycorrhizal.crm.domain.repository.ContactRepository
+import com.mycorrhizal.crm.domain.repository.FormKey
 import com.mycorrhizal.crm.domain.repository.LostContent
 import com.mycorrhizal.crm.domain.repository.RecoveryRepository
+import com.mycorrhizal.crm.domain.repository.SaveOutcome
 import com.mycorrhizal.crm.domain.repository.UnsentContact
 import com.mycorrhizal.crm.domain.repository.UnsentRepository
 import com.mycorrhizal.crm.model.network.Activity
@@ -24,6 +26,7 @@ import com.mycorrhizal.crm.network.toApiError
 import com.mycorrhizal.crm.ui.R
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -86,6 +89,8 @@ data class ActivityFormState(
     val isSaving: Boolean = false,
     @StringRes val errorRes: Int? = null,
     val error: ApiError? = null,
+    /** ADR 0052: a create with photos found no connection; they cannot wait on the phone. */
+    val photosNeedConnection: Boolean = false,
     /** ADR 0008: the `revision` the record had when this edit began; sent as `If-Match` on save. */
     val revision: Int? = null,
     /** ADR 0008: the save was rejected with 412 — the record changed elsewhere since it loaded. */
@@ -97,6 +102,10 @@ data class ActivityFormState(
     val baseline: ActivityFormState? = null
 ) {
     val isEdit: Boolean get() = activityId != null
+
+    /** A save without photos is on its way to the queue, which cannot take any. */
+    val queuedSaveRunning: Boolean
+        get() = isSaving && !isEdit && createdId == null && pendingImages.isEmpty()
 
     /** Something that already exists, on the server or on this phone, is being changed. */
     val isExisting: Boolean get() = isEdit || queuedId != null
@@ -121,6 +130,7 @@ data class ActivityFormState(
         isSaving = false,
         errorRes = null,
         error = null,
+        photosNeedConnection = false,
         endDateRejected = false,
         conflict = false,
         images = emptyList(),
@@ -184,6 +194,9 @@ data class ActivityFormState(
 sealed interface ActivityFormEvent {
     data object Saved : ActivityFormEvent
 
+    /** Kept on the phone; it is sent when the server can be reached. */
+    data object Queued : ActivityFormEvent
+
     /** The unsent item left the queue before its form could open. */
     data object Gone : ActivityFormEvent
 }
@@ -241,6 +254,8 @@ class ActivityFormViewModel @Inject constructor(
     val events: StateFlow<ActivityFormEvent?> = _events
 
     private var searchJob: Job? = null
+
+    private val formKey = FormKey()
 
     init {
         if (activityId != null) {
@@ -373,7 +388,9 @@ class ActivityFormViewModel @Inject constructor(
         _uiState.update { it.copy(endDate = value, endDateRejected = false) }
     fun onDescriptionChange(value: String) = _uiState.update { it.copy(description = value) }
     fun onLocationChange(value: String) = _uiState.update { it.copy(location = value) }
-    fun onErrorShown() = _uiState.update { it.copy(errorRes = null, error = null) }
+    fun onErrorShown() = _uiState.update {
+        it.copy(errorRes = null, error = null, photosNeedConnection = false)
+    }
 
     /** Conflict dialog "Keep editing": leave the form as typed (nothing was saved). */
     fun onConflictKeepEditing() = _uiState.update { it.copy(conflict = false) }
@@ -463,6 +480,7 @@ class ActivityFormViewModel @Inject constructor(
         if (picked.isEmpty()) return
         val id = activityId
         if (id == null) {
+            if (_uiState.value.queuedSaveRunning) return
             _uiState.update { it.copy(pendingImages = it.pendingImages + picked) }
             return
         }
@@ -544,50 +562,102 @@ class ActivityFormViewModel @Inject constructor(
         }
 
         val input = state.toInput()
-        _uiState.update { it.copy(isSaving = true, errorRes = null, error = null) }
+        _uiState.update {
+            it.copy(isSaving = true, errorRes = null, error = null, photosNeedConnection = false)
+        }
         if (queuedId != null) {
             saveQueued(queuedId, state, input)
             return
         }
-        viewModelScope.launch {
-            val result = if (state.activityId != null) {
-                activityRepository.update(state.activityId, input, state.revision)
+        val id = state.activityId
+        if (id != null) {
+            viewModelScope.launch { update(id, input, state.revision) }
+            return
+        }
+        // Undispatched: the write reaches the repository before the screen can be left.
+        viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
+            val key = formKey.forInput(input)
+            if (state.pendingImages.isEmpty()) {
+                createThroughQueue(state.contactsToQueue(input), input, key)
             } else {
-                activityRepository.create(input)
+                createWithPhotos(input, key)
             }
-            var createdId: Int? = null
-            result.foldApiError(
-                onSuccess = { saved ->
-                    if (state.activityId == null && _uiState.value.pendingImages.isNotEmpty()) {
-                        createdId = saved.id
-                        _uiState.update { it.copy(createdId = saved.id) }
-                    } else {
-                        _uiState.update { it.copy(isSaving = false) }
-                        _events.value = ActivityFormEvent.Saved
-                    }
-                },
-                onError = { error ->
-                    _uiState.update {
-                        if (error is ApiError.PreconditionFailed) {
-                            it.copy(isSaving = false, conflict = true)
-                        } else if (error.isEndBeforeStart()) {
-                            // Shown on the end field itself, not as a generic snackbar.
-                            it.copy(isSaving = false, endDateRejected = true)
-                        } else {
-                            it.copy(isSaving = false, error = error)
-                        }
-                    }
-                }
-            )
-            createdId?.let { uploadPendingImages(it) }
         }
     }
 
-    private fun saveQueued(localId: String, state: ActivityFormState, input: ActivityInput) {
-        val contacts = input.contactIds.orEmpty().map { id ->
-            val name = state.participants.firstOrNull { it.id == id }?.displayName
+    private suspend fun update(id: Int, input: ActivityInput, revision: Int?) {
+        activityRepository.update(id, input, revision).foldApiError(
+            onSuccess = {
+                _uiState.update { it.copy(isSaving = false) }
+                _events.value = ActivityFormEvent.Saved
+            },
+            onError = { error ->
+                if (error is ApiError.PreconditionFailed) {
+                    _uiState.update { it.copy(isSaving = false, conflict = true) }
+                } else {
+                    showRefusal(error)
+                }
+            }
+        )
+    }
+
+    private fun showRefusal(error: ApiError?) = _uiState.update {
+        // A refused end date is shown on its own field, not as a generic snackbar.
+        if (error?.isEndBeforeStart() == true) {
+            it.copy(isSaving = false, endDateRejected = true)
+        } else {
+            it.copy(isSaving = false, error = error)
+        }
+    }
+
+    private suspend fun createThroughQueue(
+        contacts: List<UnsentContact>,
+        input: ActivityInput,
+        key: String
+    ) {
+        when (val outcome = unsentRepository.createActivity(contacts, input, key)) {
+            is SaveOutcome.Saved -> finish(ActivityFormEvent.Saved)
+
+            is SaveOutcome.Queued -> finish(ActivityFormEvent.Queued)
+
+            is SaveOutcome.Refused -> showRefusal(outcome.error)
+
+            SaveOutcome.QueueFull -> _uiState.update {
+                it.copy(isSaving = false, errorRes = R.string.unsent_queue_full)
+            }
+        }
+    }
+
+    private fun finish(event: ActivityFormEvent) {
+        _uiState.update { it.copy(isSaving = false) }
+        _events.value = event
+    }
+
+    /** Photos need the activity's id, so it goes straight to the server (ADR 0052). */
+    private suspend fun createWithPhotos(input: ActivityInput, key: String) {
+        var createdId: Int? = null
+        activityRepository.create(input, key).foldApiError(
+            onSuccess = { saved ->
+                createdId = saved.id
+                _uiState.update { it.copy(createdId = saved.id) }
+            },
+            onError = { error ->
+                showRefusal(error)
+                _uiState.update { it.copy(photosNeedConnection = error is ApiError.Network) }
+            }
+        )
+        createdId?.let { uploadPendingImages(it) }
+    }
+
+    /** The participants as the queue labels them; the "#id" stand-in is not a name. */
+    private fun ActivityFormState.contactsToQueue(input: ActivityInput): List<UnsentContact> =
+        input.contactIds.orEmpty().map { id ->
+            val name = participants.firstOrNull { it.id == id }?.displayName
             UnsentContact(id, name?.takeUnless { it.isBlank() || it == "#$id" })
         }
+
+    private fun saveQueued(localId: String, state: ActivityFormState, input: ActivityInput) {
+        val contacts = state.contactsToQueue(input)
         viewModelScope.launch {
             if (!unsentRepository.saveEdit(localId, contacts, null, input)) {
                 _uiState.update {
@@ -596,13 +666,7 @@ class ActivityFormViewModel @Inject constructor(
                 return@launch
             }
             val refusal = unsentRepository.refusalOf(localId)
-            _uiState.update {
-                if (refusal?.isEndBeforeStart() == true) {
-                    it.copy(isSaving = false, endDateRejected = true)
-                } else {
-                    it.copy(isSaving = false, error = refusal)
-                }
-            }
+            showRefusal(refusal)
             if (refusal == null) _events.value = ActivityFormEvent.Saved
         }
     }

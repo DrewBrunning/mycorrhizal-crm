@@ -3,11 +3,14 @@ package com.mycorrhizal.crm.feature.tracking
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import com.mycorrhizal.crm.domain.repository.ActivityRepository
+import com.mycorrhizal.crm.domain.repository.FormKey
+import com.mycorrhizal.crm.domain.repository.SaveOutcome
+import com.mycorrhizal.crm.domain.repository.UnsentContact
+import com.mycorrhizal.crm.domain.repository.UnsentRepository
 import com.mycorrhizal.crm.model.network.ActivityInput
 import com.mycorrhizal.crm.network.ApiError
-import com.mycorrhizal.crm.network.toApiError
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
 
 /**
@@ -15,8 +18,8 @@ import kotlinx.coroutines.launch
  * kept OUTSIDE the composable so the save path is unit-testable without
  * Compose (the overlay window has no ViewModelStoreOwner, so a ViewModel is
  * unavailable). The sheet binds its fields to this; the Save button calls
- * [save], which writes the interaction straight to the server so it can be
- * logged without leaving the call screen.
+ * [save], which saves the interaction through the offline queue (ADR 0052) so
+ * it can be logged without leaving the call screen, connected or not.
  *
  * [onFirstInteraction] is #201 (WCAG 2.2.1 Timing Adjustable): the overlay
  * auto-dismisses after [QuickCaptureAutoDismiss]'s window so an ignored sheet
@@ -27,7 +30,7 @@ import kotlinx.coroutines.launch
  * switch-access user who navigates to a field without typing also engages.
  */
 class QuickCaptureFormState(
-    private val activityRepository: ActivityRepository,
+    private val unsentRepository: UnsentRepository,
     private val scope: CoroutineScope,
     val prefill: QuickCapturePrefill,
     private val blankTitleMessage: String = "Title is required",
@@ -46,31 +49,37 @@ class QuickCaptureFormState(
     var error by mutableStateOf<ApiError?>(null)
         private set
 
+    /** The save is on this phone only, so far (ADR 0052). */
+    var queued by mutableStateOf(false)
+        private set
+
+    /** Nothing was saved: too many items are waiting on this phone. */
+    var queueFull by mutableStateOf(false)
+        private set
+
     /** The localized "title is required" message; a validation error, not a request failure. */
     var titleError by mutableStateOf<String?>(null)
         private set
 
-    val hasError: Boolean get() = error != null || titleError != null
+    val hasError: Boolean get() = error != null || titleError != null || queueFull
     private var interactionNotified = false
+    private val formKey = FormKey()
 
     fun onTitleChange(value: String) {
         title = value
-        error = null
-        titleError = null
+        clearErrors()
         notifyFirstInteraction()
     }
 
     fun onTypeChange(value: String) {
         type = value
-        error = null
-        titleError = null
+        clearErrors()
         notifyFirstInteraction()
     }
 
     fun onDescriptionChange(value: String) {
         description = value
-        error = null
-        titleError = null
+        clearErrors()
         notifyFirstInteraction()
     }
 
@@ -84,30 +93,49 @@ class QuickCaptureFormState(
         if (isSaving || saved) return
         val trimmedTitle = title.trim()
         if (trimmedTitle.isBlank()) {
-            error = null
-            titleError = null
+            clearErrors()
             titleError = blankTitleMessage
             return
         }
         isSaving = true
-        error = null
-        titleError = null
-        scope.launch {
-            activityRepository.create(
-                ActivityInput(
-                    title = trimmedTitle,
-                    type = type.trim().ifBlank { prefill.type },
-                    date = prefill.date,
-                    description = description.trim().ifBlank { null },
-                    contactIds = prefill.participants.map { it.id }.ifEmpty { null }
-                )
-            ).fold(
-                onSuccess = { saved = true },
-                onFailure = { e ->
-                    error = e.toApiError()
+        clearErrors()
+        val input = ActivityInput(
+            title = trimmedTitle,
+            type = type.trim().ifBlank { prefill.type },
+            date = prefill.date,
+            description = description.trim().ifBlank { null },
+            contactIds = prefill.participants.map { it.id }.ifEmpty { null }
+        )
+        val contacts = prefill.participants.map { participant ->
+            UnsentContact(participant.id, participant.displayName.takeUnless { it.isBlank() })
+        }
+        // Undispatched: the write reaches the repository before the sheet can be dismissed.
+        scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            val key = formKey.forInput(input)
+            when (val outcome = unsentRepository.createActivity(contacts, input, key)) {
+                is SaveOutcome.Saved -> saved = true
+
+                is SaveOutcome.Queued -> {
+                    queued = true
+                    saved = true
+                }
+
+                is SaveOutcome.Refused -> {
+                    error = outcome.error
                     isSaving = false
                 }
-            )
+
+                SaveOutcome.QueueFull -> {
+                    queueFull = true
+                    isSaving = false
+                }
+            }
         }
+    }
+
+    private fun clearErrors() {
+        error = null
+        titleError = null
+        queueFull = false
     }
 }

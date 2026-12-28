@@ -58,6 +58,9 @@ class E2eBackend(private val serverUrl: String = E2eConfig.serverUrl) {
         false
     }
 
+    /** Closes pooled connections, which do not survive the device's network going off and on. */
+    fun dropConnections() = client.connectionPool.evictAll()
+
     /** Registers the seed account. 409 (already exists from a prior run) is
      *  treated as success. */
     fun registerSeedUser(
@@ -568,6 +571,27 @@ class E2eBackend(private val serverUrl: String = E2eConfig.serverUrl) {
             ).optJSONArray("notes") ?: JSONArray()
             (0 until notes.length()).map { notes.getJSONObject(it).optString("content") }
         }
+
+    /** Every note on [contactId] with its date, for the offline queue suite (issue #4331). */
+    fun notes(contactId: Long): List<JSONObject> =
+        get("/contacts/$contactId/notes?limit=100", authenticated = true).use { response ->
+            check(response.code == 200) {
+                "note list failed: ${response.code} ${response.body.string().orEmpty()}"
+            }
+            val notes = JSONObject(
+                response.body.string().orEmpty()
+            ).optJSONArray("notes") ?: JSONArray()
+            (0 until notes.length()).map { notes.getJSONObject(it) }
+        }
+
+    /** Brings a contact back from the trash, so what it holds can be read again. */
+    fun restoreContact(id: Long) {
+        post("/trash/contacts/$id/restore", "", authenticated = true).use {
+            check(it.code == 200) {
+                "restore contact failed: ${it.code} ${it.body.string().orEmpty()}"
+            }
+        }
+    }
 
     /** Deletes an activity by server id (used to clean up after an outbox test). */
     fun deleteActivity(id: Long) {

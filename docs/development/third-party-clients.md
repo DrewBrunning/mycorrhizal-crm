@@ -84,6 +84,15 @@ deletes itself with a fresh re-authentication instead of `current_password` (iss
   after an ambiguous failure (lost response, backgrounded app) replays the stored response instead
   of duplicating it. Keys are scoped per user; a reused key with a different body is refused
   ([ADR 0010](../adrs/0010-idempotency-keys.md)).
+- **How long a key lasts.** `GET /health` reports `idempotency_retention_hours`: how long a used key
+  is kept (`IDEMPOTENCY_KEY_RETENTION_HOURS`), with `0` meaning it is never purged. A retry after
+  that can create a second row. A server without the field gives no window to rely on.
+- **Offline queues.** Tell "certainly never sent" (no connection was made) from "may have been saved"
+  (the request left and no answer came; a `5xx`; a crash mid-send), and treat any doubt as the
+  second. The first may be edited, and sent whenever you like. The second is retried only with the
+  same key and the same bytes, and only inside the window above, counted from the first send with
+  some margin; past it, ask the user before sending again
+  ([ADR 0052](../adrs/0052-android-optimistic-display-and-offline-write-queue.md)).
 - **Sync.** Use ETags/revisions from list and detail responses as the change signal; CardDAV/CalDAV
   writes are full-overwrite by design (`backend/AGENTS.md`).
 

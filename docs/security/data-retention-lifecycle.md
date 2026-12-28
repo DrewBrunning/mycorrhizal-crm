@@ -648,32 +648,30 @@ logout story.
 - **Backups**: none — both are device-local (Android Auto Backup does not cover them); nothing here
   reaches any server backup (§10).
 
-### Unsent notes and activities queue (ADR 0052, issues #4319 and #4321)
+### Unsent notes and activities queue (ADR 0052, issues #4319, #4321 and #4328): `pending_writes`
 
-Storage and session wiring for the offline write queue. Nothing writes to it yet (issue #4328 switches
-it on).
-
-- **Where / who**: a second SQLCipher database, `mycorrhizal-queue.db`, under the same Keystore-held
-  passphrase as §8 (`android/core/data/src/main/kotlin/com/mycorrhizal/crm/data/queue/QueueDatabase.kt`).
-  Its rows hold what the user typed and linked contact names, each owned by `<profileId>:<userId>`.
-- **Retention**: rows are never expired by age.
-- **Another server address** (#4327): a row whose `serverUrl` differs from the live one is held: not
-  sent, not shown on any contact. "Same server, new address" rewrites the address of one owner's rows
-  for one old address; discarding records them as possible losses. Addresses are shown on screen and
-  never logged.
-- **Deletion / propagation**: every full wipe (`LocalDataCleaner.clear()`: sign-out, account removal,
-  profile switch, forgetting a server) erases it, and a wipe that fails stays owed and blocks the next
-  sign-in until it succeeds. A session *expiry* leaves it in place. A different user's sign-in deletes
-  the previous owner's rows and keeps, in the `queue_removed_notices` DataStore, only the owner key, a
-  count and a date; that notice survives wipes and is deleted once shown to its owner or when its
-  profile is removed.
-- **Possible losses** (#4324): `recovery_entries` keeps a copy of what left a queue without the
-  server being known to have it, for the same owner. Typed entries stay until the user removes them;
-  entries from the call and text outbox are capped at 500 per owner, and only the number dropped is
-  kept. A row an app update can no longer read is moved here with its raw text. The user can copy an
-  entry (marked sensitive on the clipboard), remove one or all, or, when the database cannot be
-  opened, delete the file after a confirmation.
+- **Contents**: a new note or activity (no photos) that the server has not confirmed: the request body as typed, the linked contacts' ids and names, the request path, the idempotency key, the server address, the send history and the stored refusal reason. Each row is owned by `<profileId>:<userId>`.
+- **Where / encryption**: a second SQLCipher database, `mycorrhizal-queue.db`, under the same Keystore-held passphrase as §8 (`android/core/data/src/main/kotlin/com/mycorrhizal/crm/data/queue/QueueDatabase.kt`). Nothing typed is put in WorkManager's database, a notification or a log; `OfflineQueueE2eTest` searches logcat and the app's files for planted text.
+- **Retention**: rows are never expired by age. A row is removed when the server confirms it, or moves to `recovery_entries` (below). At most 200 rows per owner.
+- **Another server address** (#4327): a row whose `serverUrl` differs from the live one is held: not sent, not shown on any contact. "Same server, new address" rewrites the address of one owner's rows for one old address; discarding records them as possible losses. Addresses are shown on screen and never logged.
+- **Deletion paths**: confirmation by the server; the user's **Discard** (the row moves to `recovery_entries`); a refusal shown in the still-open form, which keeps the text itself; a row an app update cannot read (moved to `recovery_entries`); every full wipe (`LocalDataCleaner.clear()`: sign-out, account removal, profile switch, forgetting a server), where a wipe that fails stays owed and blocks the next sign-in until it succeeds; a different user's sign-in; **Delete unsent items** when the database cannot be opened; uninstalling or clearing app data. Actions that would delete rows ask first (#4326). A session *expiry* leaves them in place.
 - **Backups**: none (`allowBackup=false`).
+
+### Possible losses (ADR 0052, issues #4324 and #4329): `recovery_entries`
+
+- **Contents**: a copy of what left a queue without the server being known to have it: a note or activity body with linked contacts, or a call or text's metadata (phone number, direction, time, contact name, never an SMS body). The same owner and server address as the source row. `recovery_dropped` holds only an owner key and a count.
+- **Where / encryption**: the same encrypted `mycorrhizal-queue.db`.
+- **Retention**: typed entries stay until the user removes them. Entries from the call and text outbox are capped at 500 per owner, and only the number dropped is kept. **Save again** does not remove an entry.
+- **Deletion paths**: **Remove** and **Remove all** (both confirmed); every full wipe listed above; a different user's sign-in; **Delete unsent items** when the database cannot be opened; uninstalling or clearing app data. A session expiry leaves them.
+- **Clipboard**: **Copy text** marks the clip sensitive, so Android hides it in previews.
+- **Backups**: none.
+
+### Removed-items notice (ADR 0052, issue #4321): `queue_removed_notices`
+
+- **Contents**: an owner key, a count and a date. No names and no content.
+- **Where / encryption**: the `queue_removed_notices` DataStore, app-private and not encrypted by the app. It is written when a different user's sign-in deletes the previous owner's unsent items and possible losses.
+- **Retention and deletion paths**: deleted once shown to its owner, when its server profile is removed, or on uninstall or clearing app data. Wipes leave it, so the owner can still be told.
+- **Backups**: none.
 
 ### Device-detected call/SMS staging (`pending_interactions`) (issue #721)
 
@@ -700,9 +698,15 @@ design is ADR-0010 / CON-04, issue #479).
   is never synced or included in any backup.
 - **Retention**: rows persist until they sync, then are deleted. `InteractionSyncWorker` marks a row
   synced once the server Activity create succeeds and `deleteSynced()` removes synced rows every run,
-  so a healthy row lives roughly one sync cadence (15-min periodic). Offline rows are bounded at 500
-  newest (`OUTBOX_UNSYNCED_CAP`, `record()`/`recordIfNew()` evict the oldest past the cap), so an
-  outbox can never grow without limit while the device is offline.
+  so a healthy row lives roughly one sync cadence (15-min periodic). A row the server refuses for
+  good, that fails 20 times, or that may already be saved and is older than the server's idempotency
+  retention (issue #4330) is parked: it is not sent again and is never deleted for its age. Offline
+  rows are bounded at 500
+  newest (`OUTBOX_UNSYNCED_CAP`, `record()`/`recordIfNew()` evict the oldest past the cap). Each
+  evicted row is first copied to Possible losses (`recovery_entries` above, issue #4329) with its kind, direction, number,
+  time and contact name. If that copy cannot be written the row stays, up to 1000 rows, past which
+  the oldest is dropped unrecorded, so an outbox can never grow without limit while the device is
+  offline. A row with no owner (Local profile or signed out) is dropped without a copy.
 - **Deletion / propagation**: capture stops (and the stored opt-in flag is reconciled to off) when the
   user turns a tracking toggle off or revokes the matching runtime permission in system settings
   (`SettingsViewModel.refreshPermissionState`, issue #721) — a revoked permission also makes the
@@ -713,7 +717,8 @@ design is ADR-0010 / CON-04, issue #479).
   from the sync path, and released only when that same user signs back in at that address; a
   different user's login deletes them. At another address, or with no recorded address (kept by an
   older app), they stay held until the user answers: confirming sends them, **Discard all** on the
-  Unsent items screen deletes them, and **Not the same** keeps them (issue #4327). Held rows are also deleted by logout, a profile switch or removal, and
+  Unsent Items screen moves them to Possible losses (issue #4329; if it cannot be written they stay
+  held), and **Not the same** keeps them (issue #4327). Held rows are also deleted by logout, a profile switch or removal, and
   the 500-row cap. Moving to another server from the login screen asks before discarding them. The
   retained rows never leave the encrypted DB unconfirmed and are never logged. Deleting the matching server
   contact does not cascade to the outbox; instead the queued interaction syncs unassociated per

@@ -41,12 +41,12 @@ interface PendingInteractionDao {
     )
     suspend fun releaseOwned(ownerKey: String, serverUrl: String?)
 
-    /** Issue #4316: the user discarded one address's retained rows. */
+    /** Issue #4316: one address's retained rows, which the user is discarding. */
     @Query(
-        "DELETE FROM pending_interactions " +
+        "SELECT * FROM pending_interactions " +
             "WHERE synced = 0 AND ownerKey = :ownerKey AND ownerServerUrl IS :serverUrl"
     )
-    suspend fun deleteOwned(ownerKey: String, serverUrl: String?)
+    suspend fun owned(ownerKey: String, serverUrl: String?): List<PendingInteraction>
 
     /** Issue #4316: every unsynced row retained for some owner, parked ones included. */
     @Query("SELECT COUNT(*) FROM pending_interactions WHERE synced = 0 AND ownerKey IS NOT NULL")
@@ -99,15 +99,35 @@ interface PendingInteractionDao {
     @Query("UPDATE pending_interactions SET idempotencyKey = :key WHERE id = :id")
     suspend fun setIdempotencyKey(id: Long, key: String)
 
-    /** ANDROID-02 (issue #479): drops a stale contact link on reconnect (ADR-0009). */
-    @Query("UPDATE pending_interactions SET matchedContactId = NULL WHERE id = :id")
-    suspend fun clearMatchedContact(id: Long)
+    /**
+     * ANDROID-02 (issue #479): drops a stale contact link on reconnect (ADR-0009). The body
+     * changes, so the row gets a new key and counts as never sent (#4330), in one statement.
+     */
+    @Query(
+        "UPDATE pending_interactions SET matchedContactId = NULL, idempotencyKey = :newKey, " +
+            "firstSentAt = NULL, keyWindowHours = NULL WHERE id = :id"
+    )
+    suspend fun clearMatchedContact(id: Long, newKey: String)
+
+    /** Issue #4330: stores, or with nulls forgets, the first send that may have arrived. */
+    @Query(
+        "UPDATE pending_interactions SET firstSentAt = :firstSentAt, " +
+            "keyWindowHours = :keyWindowHours WHERE id = :id"
+    )
+    suspend fun setFirstSent(id: Long, firstSentAt: Long?, keyWindowHours: Int?)
+
+    /** Issue #4329: the unsynced rows past the newest [keep], oldest first. */
+    @Query(
+        "SELECT * FROM (SELECT * FROM pending_interactions WHERE synced = 0 " +
+            "ORDER BY timestampMillis DESC, id DESC LIMIT -1 OFFSET :keep) " +
+            "ORDER BY timestampMillis ASC, id ASC"
+    )
+    suspend fun pastCap(keep: Int): List<PendingInteraction>
 
     /**
      * ANDROID-02 (issue #479) recommended action 7: evicts the oldest unsynced
-     * rows so the queue stays bounded at [keep]. Called after every insert, in
-     * the same transaction — the outbox never grows past the cap no matter how
-     * long a device is offline.
+     * rows without recording them, so the queue stays bounded at [keep] even when
+     * Possible losses cannot be written (issue #4329).
      */
     @Query(
         "DELETE FROM pending_interactions WHERE synced = 0 AND id NOT IN " +
@@ -115,6 +135,10 @@ interface PendingInteractionDao {
             "ORDER BY timestampMillis DESC, id DESC LIMIT :keep)"
     )
     suspend fun trimUnsynced(keep: Int)
+
+    /** Issue #4329: deletes rows that have been recorded as losses. */
+    @Query("DELETE FROM pending_interactions WHERE id IN (:ids)")
+    suspend fun deleteByIds(ids: List<Long>)
 
     /**
      * Issue #721: exact-match dedupe for [PendingInteractionRepository.recordIfNew]

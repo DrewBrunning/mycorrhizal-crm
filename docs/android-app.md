@@ -44,8 +44,9 @@ Play App Signing for Play). Android therefore treats them as different apps for 
 to publishing one application through multiple stores; it is not a bug.
 
 Your contacts and history live on your server, so a reinstall re-downloads them after you sign in.
-Only the app's on-device settings and offline mirror are local; the app is safe to uninstall if you
-can sign in again.
+Only the app's on-device settings, offline mirror and [unsent items](#writing-while-offline) are
+local. Before uninstalling, check **Data > Unsent Items**: what is listed there is lost with the app.
+With nothing listed, the app is safe to uninstall if you can sign in again.
 
 ## Signing in
 
@@ -91,9 +92,9 @@ Manage them under **Settings → Account → Servers**:
   profile has no saved session, so the app lands on the sign-in screen for it.
 - **Switch** — tap a profile. This is a full switch: the offline mirror is a
   per-profile cache and is wiped, so one server's cached data never appears
-  under another. If the call/SMS outbox holds interactions that have not synced
-  yet, the app names the count and asks before discarding them. This includes
-  items kept after a session expired.
+  under another. If there are [unsent items](#writing-while-offline), calls or
+  texts that have not synced, or possible losses, the app names the counts and
+  asks before deleting them. This includes items kept after a session expired.
 - **Rename** — change a profile's label.
 - **Remove** — revoke the profile's saved sign-in and forget it on this device.
 
@@ -298,8 +299,30 @@ The app is online-first, with a saved copy for reading when the server cannot be
 
 - **Contacts and circles** are kept in an encrypted offline mirror on the phone. When a load fails because there is no connection, the list and a contact's details come from that copy, marked **Showing saved data**, with **Retry** to fetch fresh data. A server error such as "not found" never falls back to the saved copy. The mirror is wiped when you log out or switch server profile.
 - **Notes, occasions and gifts** keep a full saved copy in the same encrypted mirror ([ADR 0048](adrs/0048-android-offline-reads-notes-occasions-gifts.md)). Their lists and an event's attendees show **Showing saved data**, the last successful update time and **Retry** when the connection is unavailable; a not-found or permission error never falls back. Searching and date filters also work on the saved notes. Against a server older than `v1.10.0`, the attendees of an event are available offline only after you have opened that event while connected. The last update time is for the list on screen. **Settings > About** shows how many of each are saved and when they were last updated. The mirror keeps the full result set (soft budget: 10,000 notes, 2,000 events, 5,000 gifts) with no silent truncation or eviction.
-- **Calls and texts you log** wait in an offline queue and sync as new activities when the server is reachable. They stay queued if your session expires and sync once the same user signs back in to the same server address. If the address has changed (or an older app version kept them without one), the app asks once per sign-in: **Same server, new address** sends them, and **Not the same** keeps them unsent; the card at the top of **Data > Unsent items** then offers the same answer or **Discard all**. Unsent notes and activities written for another address are covered by the same question, and each can also be copied or discarded there. A different user signing in, or logging out yourself, clears them. An entry the server refuses for good, or that fails 20 times, stops blocking the queue, and **Settings → Tracking & Notifications** shows how many could not sync.
-- Edits, deletes and everything else are online-only.
+- **Calls and texts you log** wait in an offline queue and sync as new activities when the server is reachable. They stay queued if your session expires and sync once the same user signs back in to the same server address. If the address has changed (or an older app version kept them without one), the app asks once per sign-in: **Same server, new address** sends them, and **Not the same** keeps them unsent; the card at the top of **Data > Unsent Items** then offers the same answer or **Discard all**. Unsent notes and activities written for another address are covered by the same question, and each can also be copied or discarded there. A different user signing in, or logging out yourself, clears them. An entry the server refuses for good, that fails 20 times, or that may already have been saved and is too old to send again safely stops blocking the queue, and **Settings → Tracking & Notifications** shows how many could not sync or may already be saved.
+- **Notes and activities you write** can be saved without a connection (from `v1.10.0`); see [Writing while offline](#writing-while-offline). Edits and deletes of entries that are already saved, entries with photos, and everything else need a connection.
+
+### Writing while offline
+
+A new note, a new activity or a quick capture without photos that cannot reach the server is kept on the phone and sent later. The form closes and says **Saved on this phone. It will be sent when the server can be reached.** (This message can also appear for an entry that was in fact sent a moment later.) The server must be `v1.10.0` or newer: against an older one the save fails and the form stays open. A [local profile](#local-on-device-profiles) saves on the device as it always has.
+
+**An item that is "Waiting to send" exists only on this phone. Uninstalling the app, clearing its data or losing the phone loses it.** It is kept encrypted and is not part of any backup.
+
+The app sends what is waiting when the network returns, when you open the app, after you sign in, and every 15 minutes while there is a network. After server errors it waits longer between attempts, from 15 minutes up to 4 hours. It keeps at most 200 unsent items.
+
+Unsent entries are listed under **Not sent yet** at the top of the contact's page, timeline, notes and activities, and of the Activities and Unassigned Notes screens. Each is in one of three states; tap it to see what you can do:
+
+| State | Meaning | You can |
+|---|---|---|
+| **Waiting to send** (or **The server keeps failing. Still trying.**) | Not confirmed by the server yet | **Edit** it if it was never sent, **Try again** if it was, or **Discard** it |
+| **Not saved**, with the reason | The server refused it, for example because the contact was deleted elsewhere | **Edit**, **Try again** (for some reasons) or **Discard** |
+| **May already be saved. Please check.** | It was sent, no answer came, and it is too old to repeat safely. The app looks for a matching entry on the server | **Discard**, or **Send again**, which can create a duplicate |
+
+**Data > Unsent Items** lists everything that is waiting, and **Possible losses**: what left the queue without the server being known to have it. That is entries you discarded, entries an app update could no longer read, and calls and texts that were discarded or removed because too many were waiting. From there you can copy an entry, open the contact, **Save again** (notes, activities, calls and texts that can still be read) or remove it. Typed entries stay until you remove them; at most 500 calls and texts are kept.
+
+**Sign-out and other deletions ask first.** When logging out, switching or removing a server profile, or deleting the account would delete unsent items or possible losses, the app lists what would be lost and the button stays disabled until you tick **I understand that this cannot be undone**; **Send now** is offered when the items can be sent. A session that expires keeps them, and they are sent after the same user signs in again. Changing your password keeps them. If a different user signs in, they are deleted, and their owner is told the number the next time they sign in.
+
+If saving an entry **with photos** fails without an answer, save it again with the same photos. Removing the photos and saving again can create a second copy, because the first may have reached the server.
 
 ## Markdown export, birthdays and assistants
 

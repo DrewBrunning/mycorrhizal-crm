@@ -25,7 +25,11 @@ data class PendingInteraction(
     /** Issue #3454: failed 5xx sync attempts so far (connectivity failures do not count). */
     val attempts: Int = 0,
     /** Issue #3454: the server will never accept this row; it no longer retries. */
-    val failedPermanently: Boolean = false
+    val failedPermanently: Boolean = false,
+    /** Issue #4330: the first send that may have reached the server; null if none did. */
+    val firstSentAt: Long? = null,
+    /** Issue #4330: the server's key retention in hours at [firstSentAt]. */
+    val keyWindowHours: Int? = null
 )
 
 /**
@@ -92,8 +96,20 @@ interface PendingInteractionRepository {
      * syncs unmatched numbers as unassociated Activities), so the resolution
      * is to drop the stale link and sync unassociated rather than leave the
      * row stuck in the queue forever.
+     *
+     * The request body changes with it, so the row also takes [newKey] and counts as never sent
+     * (issue #4330).
      */
-    suspend fun clearMatchedContact(id: Long)
+    suspend fun clearMatchedContact(id: Long, newKey: String)
+
+    /**
+     * Issue #4330: the row is about to be sent for the first time, at [firstSentAt], to a server
+     * that keeps idempotency keys for [keyWindowHours] (0 = for ever).
+     */
+    suspend fun markFirstSent(id: Long, firstSentAt: Long, keyWindowHours: Int)
+
+    /** Issue #4330: the attempt certainly saved nothing, so the row counts as never sent. */
+    suspend fun clearFirstSent(id: Long)
 
     /** Issue #3454: counts one more failed 5xx attempt and returns the row's new total. */
     suspend fun recordFailedAttempt(id: Long): Int

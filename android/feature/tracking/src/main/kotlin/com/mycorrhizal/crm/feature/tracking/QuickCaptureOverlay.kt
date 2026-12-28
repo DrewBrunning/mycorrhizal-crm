@@ -17,8 +17,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.res.stringResource
-import com.mycorrhizal.crm.domain.repository.ActivityRepository
 import com.mycorrhizal.crm.domain.repository.ContactRepository
+import com.mycorrhizal.crm.domain.repository.UnsentRepository
 import com.mycorrhizal.crm.model.network.ContactSummary
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.theme.MycorrhizalTheme
@@ -51,7 +51,7 @@ import java.time.format.DateTimeFormatter
  */
 class QuickCaptureOverlay(
     private val contactRepository: ContactRepository,
-    private val activityRepository: ActivityRepository
+    private val unsentRepository: UnsentRepository
 ) {
 
     private var composeView: ComposeView? = null
@@ -70,7 +70,7 @@ class QuickCaptureOverlay(
                         QuickCaptureSheetHost(
                             phoneNumber = phoneNumber,
                             contactRepository = contactRepository,
-                            activityRepository = activityRepository,
+                            unsentRepository = unsentRepository,
                             onDismiss = { dismiss() },
                             onFirstInteraction = autoDismiss::cancel
                         )
@@ -123,7 +123,7 @@ class QuickCaptureOverlay(
 private fun QuickCaptureSheetHost(
     phoneNumber: String?,
     contactRepository: ContactRepository,
-    activityRepository: ActivityRepository,
+    unsentRepository: UnsentRepository,
     onDismiss: () -> Unit,
     onFirstInteraction: () -> Unit
 ) {
@@ -144,7 +144,7 @@ private fun QuickCaptureSheetHost(
     val blankTitleMessage = stringResource(R.string.quick_capture_title_required)
     val formState = remember(contact, resolved, blankTitleMessage) {
         QuickCaptureFormState(
-            activityRepository = activityRepository,
+            unsentRepository = unsentRepository,
             scope = scope,
             prefill = QuickCapturePrefillFactory.forCall(
                 contact = contact,

@@ -4,9 +4,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.mycorrhizal.crm.data.session.SessionManager
 import com.mycorrhizal.crm.domain.backup.BundleBackupReminder
-import com.mycorrhizal.crm.domain.repository.ActivityRepository
 import com.mycorrhizal.crm.domain.repository.AuthRepository
 import com.mycorrhizal.crm.domain.repository.BundleBackupRepository
+import com.mycorrhizal.crm.domain.repository.UnsentRepository
 import com.mycorrhizal.crm.feature.tracking.QuickCaptureFormState
 import com.mycorrhizal.crm.feature.tracking.QuickCapturePrefillFactory
 import com.mycorrhizal.crm.model.network.Birthday
@@ -144,7 +144,7 @@ class DashboardViewModel @Inject constructor(
     private val apiClient: ApiClient,
     private val authRepository: AuthRepository,
     private val bundleBackupRepository: BundleBackupRepository,
-    private val activityRepository: ActivityRepository,
+    private val unsentRepository: UnsentRepository,
     private val sessionManager: SessionManager
 ) : ViewModel() {
 
@@ -423,14 +423,14 @@ class DashboardViewModel @Inject constructor(
      * Issue #1761: the dashboard's quick-capture FAB logs an interaction
      * through the existing [QuickCaptureSheet]. The sheet needs a scope that
      * outlives recomposition, so use the caller's [scope] (the screen's
-     * rememberCoroutineScope) and share the injected ActivityRepository.
+     * rememberCoroutineScope) and share the injected UnsentRepository.
      */
     fun newQuickCaptureState(
         scope: CoroutineScope,
         blankTitleMessage: String,
         now: OffsetDateTime = OffsetDateTime.now()
     ): QuickCaptureFormState = QuickCaptureFormState(
-        activityRepository = activityRepository,
+        unsentRepository = unsentRepository,
         scope = scope,
         prefill = QuickCapturePrefillFactory.forManual(now.toString()),
         blankTitleMessage = blankTitleMessage

@@ -60,5 +60,12 @@ data class PendingInteraction(
      * Issue #4316 (v25): the normalized server address a retained row was recorded for, set
      * and cleared together with [ownerKey]. Null on a retained row means an older app kept it.
      */
-    val ownerServerUrl: String? = null
+    val ownerServerUrl: String? = null,
+    /**
+     * Issue #4330 (v26): when the row was first sent in a way that may have reached the server;
+     * null while it certainly never did. Rows from before v26 are null.
+     */
+    val firstSentAt: Long? = null,
+    /** Issue #4330 (v26): the server's idempotency retention, in hours, at that first send. */
+    val keyWindowHours: Int? = null
 )

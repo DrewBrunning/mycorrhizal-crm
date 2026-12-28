@@ -1,5 +1,6 @@
 package com.mycorrhizal.crm.feature.timeline
 
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -89,6 +90,17 @@ fun ActivityFormScreen(
                 currentOnSaved.value()
             }
 
+            ActivityFormEvent.Queued -> {
+                viewModel.onSaveShown()
+                // The application context: the toast outlives the closing form.
+                Toast.makeText(
+                    context.applicationContext,
+                    R.string.unsent_saved_on_phone,
+                    Toast.LENGTH_LONG
+                ).show()
+                currentOnSaved.value()
+            }
+
             ActivityFormEvent.Gone -> {
                 viewModel.onSaveShown()
                 currentOnBack.value()
@@ -158,7 +170,11 @@ fun ActivityFormScreen(
         )
     }
 
-    val errorMessage = state.errorRes?.let { stringResource(it) } ?: state.error?.localizedMessage()
+    val requestError = state.errorRes?.let { stringResource(it) } ?: state.error?.localizedMessage()
+    val photosHint = stringResource(R.string.unsent_photos_need_connection)
+    val errorMessage = requestError?.let {
+        if (state.photosNeedConnection) "$it $photosHint" else it
+    }
     errorMessage?.let { message ->
         LaunchedEffect(message) {
             snackbarHostState.showErrorSnackbar(message)
@@ -318,7 +334,7 @@ fun ActivityFormContent(
                 images = state.images,
                 pendingCount = state.pendingImages.size,
                 loading = state.imagesLoading,
-                busy = state.imagesBusy,
+                busy = state.imagesBusy || state.queuedSaveRunning,
                 onAdd = onAddImages,
                 onDelete = onDeleteImage,
                 onSetSensitivity = onSetImageSensitivity,

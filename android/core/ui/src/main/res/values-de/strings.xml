@@ -1205,7 +1205,10 @@
     <!-- Issue #1029: known-contacts-only capture filter + its local diagnostics counter. -->
     <string name="settings_include_unknown_numbers">Auch unbekannte Nummern protokollieren</string>
     <string name="settings_filtered_unknown_count">Unbekannte Nummern gefiltert: %1$d</string>
-    <string name="settings_failed_outbox_count">Interaktionen, die nicht synchronisiert werden konnten: %1$d</string>
+    <plurals name="settings_failed_outbox_count">
+        <item quantity="one">%1$d Anruf oder SMS konnte nicht synchronisiert werden oder ist möglicherweise bereits gespeichert.</item>
+        <item quantity="other">%1$d Anrufe oder SMS konnten nicht synchronisiert werden oder sind möglicherweise bereits gespeichert.</item>
+    </plurals>
     <string name="settings_call_sms_unavailable">Anruf- und Nachrichtenprotokollierung ist in dieser Version nicht verfügbar.</string>
     <!-- Issue #721: runtime-permission flow for the tracking toggles. -->
     <string name="settings_permission_rationale_title">Berechtigung erforderlich</string>
@@ -2942,7 +2945,7 @@
     <string name="held_items_discard_all">Alle verwerfen</string>
     <string name="held_items_discard_all_title">Alle zurückgehaltenen Einträge verwerfen?</string>
     <string name="held_items_discard_all_notes">Notizen und Aktivitäten bleiben unter „Mögliche Verluste“.</string>
-    <string name="held_items_discard_all_calls">Anrufe und Nachrichten werden endgültig gelöscht.</string>
+    <string name="held_items_discard_all_calls">Anrufe und Nachrichten werden aus der Warteschlange entfernt und bleiben unter „Mögliche Verluste“.</string>
     <string name="servers_add_invalid_url">Geben Sie eine gültige Server-URL ein, zum Beispiel https://crm.example.com.</string>
     <string name="login_use_local_only">Nur auf diesem Gerät verwenden</string>
 
@@ -4538,6 +4541,9 @@
     <string name="unsent_match_unknown">Prüfen nicht möglich. Mit dem Server verbinden und erneut versuchen.</string>
     <string name="unsent_just_updated">Dieser Eintrag wurde gerade aktualisiert.</string>
     <string name="unsent_sent_while_editing">Dieser Eintrag wurde während der Bearbeitung gesendet. Kopieren Sie Ihre Änderungen, falls Sie sie noch brauchen.</string>
+    <string name="unsent_saved_on_phone">Auf diesem Telefon gespeichert. Wird gesendet, sobald der Server erreichbar ist.</string>
+    <string name="unsent_queue_full">200 Einträge warten bereits auf den Versand. Verbinden Sie sich mit dem Server oder entfernen Sie einige unter Daten.</string>
+    <string name="unsent_photos_need_connection">Einträge mit Fotos brauchen eine Verbindung. Entfernen Sie die Fotos, um den Eintrag auf diesem Telefon zu speichern.</string>
     <string name="unsent_title">Nicht gesendete Einträge</string>
     <string name="unsent_none">Keine nicht gesendeten Notizen oder Aktivitäten</string>
     <plurals name="unsent_waiting_count">

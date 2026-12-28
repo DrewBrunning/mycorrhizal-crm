@@ -39,7 +39,7 @@ function renderSearch() {
 }
 
 async function type(value: string) {
-  const box = screen.getByPlaceholderText('Search contacts, notes, activities, places…');
+  const box = screen.getByPlaceholderText('Search…');
   fireEvent.focus(box);
   fireEvent.change(box, { target: { value } });
   await act(async () => {

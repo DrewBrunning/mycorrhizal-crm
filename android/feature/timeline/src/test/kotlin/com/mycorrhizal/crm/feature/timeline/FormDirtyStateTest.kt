@@ -48,7 +48,7 @@ class FormDirtyStateTest {
             noteRepository,
             contactRepository,
             shareDrafts,
-            FakeUnsentRepository(),
+            FakeUnsentRepository(notes = noteRepository),
             FakeRecoveryRepository(),
             handle
         )
@@ -119,7 +119,7 @@ class FormDirtyStateTest {
         return ActivityFormViewModel(
             activityRepository,
             contactRepository,
-            FakeUnsentRepository(),
+            FakeUnsentRepository(activities = activityRepository),
             FakeRecoveryRepository(),
             handle
         )

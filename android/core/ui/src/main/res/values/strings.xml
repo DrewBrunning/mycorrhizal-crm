@@ -697,7 +697,10 @@
     <!-- Issue #1029: known-contacts-only capture filter + its local diagnostics counter. -->
     <string name="settings_include_unknown_numbers">Log unknown numbers too</string>
     <string name="settings_filtered_unknown_count">Unknown numbers filtered: %1$d</string>
-    <string name="settings_failed_outbox_count">Interactions that could not sync: %1$d</string>
+    <plurals name="settings_failed_outbox_count">
+        <item quantity="one">%1$d call or text could not be synced or may already be saved.</item>
+        <item quantity="other">%1$d calls or texts could not be synced or may already be saved.</item>
+    </plurals>
     <!-- Issue #1200: shown instead of the call/SMS toggles in distribution builds that omit them. -->
     <string name="settings_call_sms_unavailable">Call and message logging is not available in this build.</string>
     <!-- Issue #721: runtime-permission flow for the tracking toggles. -->
@@ -2969,7 +2972,7 @@
     <string name="held_items_discard_all">Discard all</string>
     <string name="held_items_discard_all_title">Discard all held items?</string>
     <string name="held_items_discard_all_notes">Notes and activities stay under Possible losses.</string>
-    <string name="held_items_discard_all_calls">Calls and texts are deleted for good.</string>
+    <string name="held_items_discard_all_calls">Calls and texts are removed from the queue and stay under Possible losses.</string>
     <string name="servers_add_invalid_url">Enter a valid server URL, for example https://crm.example.com.</string>
     <string name="login_use_local_only">Use on this device only</string>
 
@@ -4567,6 +4570,9 @@
     <string name="unsent_match_unknown">Could not check. Connect to the server and try again.</string>
     <string name="unsent_just_updated">This item was just updated.</string>
     <string name="unsent_sent_while_editing">This item was sent while you were editing. Copy your changes if you still need them.</string>
+    <string name="unsent_saved_on_phone">Saved on this phone. It will be sent when the server can be reached.</string>
+    <string name="unsent_queue_full">200 items are already waiting to be sent. Connect to the server or remove some under Data.</string>
+    <string name="unsent_photos_need_connection">Entries with photos need a connection. Remove the photos to save it on this phone.</string>
     <string name="unsent_title">Unsent Items</string>
     <string name="unsent_none">No unsent notes or activities</string>
     <plurals name="unsent_waiting_count">
