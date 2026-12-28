@@ -54,7 +54,7 @@ class NoteIfMatchTest {
             noteRepository,
             contactRepository,
             ShareDraftHolder(),
-            FakeUnsentRepository(),
+            FakeUnsentRepository(notes = noteRepository),
             FakeRecoveryRepository(),
             SavedStateHandle(mapOf("contactId" to 5, "noteId" to 3))
         )
@@ -197,7 +197,7 @@ class ActivityIfMatchTest {
     private fun form() = ActivityFormViewModel(
         activityRepository,
         contactRepository,
-        FakeUnsentRepository(),
+        FakeUnsentRepository(activities = activityRepository),
         FakeRecoveryRepository(),
         SavedStateHandle(mapOf("contactId" to 5, "activityId" to 7))
     )

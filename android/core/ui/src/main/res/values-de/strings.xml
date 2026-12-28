@@ -4522,6 +4522,9 @@
     <string name="unsent_match_unknown">Prüfen nicht möglich. Mit dem Server verbinden und erneut versuchen.</string>
     <string name="unsent_just_updated">Dieser Eintrag wurde gerade aktualisiert.</string>
     <string name="unsent_sent_while_editing">Dieser Eintrag wurde während der Bearbeitung gesendet. Kopieren Sie Ihre Änderungen, falls Sie sie noch brauchen.</string>
+    <string name="unsent_saved_on_phone">Auf diesem Telefon gespeichert. Wird gesendet, sobald der Server erreichbar ist.</string>
+    <string name="unsent_queue_full">200 Einträge warten bereits auf den Versand. Verbinden Sie sich mit dem Server oder entfernen Sie einige unter Daten.</string>
+    <string name="unsent_photos_need_connection">Einträge mit Fotos brauchen eine Verbindung. Entfernen Sie die Fotos, um den Eintrag auf diesem Telefon zu speichern.</string>
     <string name="unsent_title">Nicht gesendete Einträge</string>
     <string name="unsent_none">Keine nicht gesendeten Notizen oder Aktivitäten</string>
     <plurals name="unsent_waiting_count">

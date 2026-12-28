@@ -205,10 +205,10 @@ class DataScreenTest {
     }
 
     @Test
-    fun `with nothing to list the row is hidden`() {
+    fun `with nothing waiting a server profile still has the row`() {
         unsentRow(UnsentSummary())
 
-        composeTestRule.onNodeWithTag("unsent-items").assertDoesNotExist()
+        says("Unsent items", "No unsent notes or activities")
     }
 
     @Test

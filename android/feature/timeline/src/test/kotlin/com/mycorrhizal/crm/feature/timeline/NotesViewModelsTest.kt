@@ -576,7 +576,7 @@ class NoteFormViewModelTest {
             noteRepository,
             contactRepository,
             shareDrafts,
-            FakeUnsentRepository(),
+            FakeUnsentRepository(notes = noteRepository),
             FakeRecoveryRepository(),
             handle
         )
@@ -594,8 +594,8 @@ class NoteFormViewModelTest {
     @Test
     fun `prefill does not save anything by itself`() {
         createViewModel(prefill = shareDrafts.put("shared snippet"))
-        coVerify(exactly = 0) { noteRepository.create(any(), any()) }
-        coVerify(exactly = 0) { noteRepository.createUnassigned(any()) }
+        coVerify(exactly = 0) { noteRepository.create(any(), any(), any()) }
+        coVerify(exactly = 0) { noteRepository.createUnassigned(any(), any()) }
     }
 
     @Test
@@ -631,7 +631,7 @@ class NoteFormViewModelTest {
         advanceUntilIdle()
 
         assertEquals(R.string.note_error_content, vm.uiState.value.errorRes)
-        coVerify(exactly = 0) { noteRepository.create(any(), any()) }
+        coVerify(exactly = 0) { noteRepository.create(any(), any(), any()) }
     }
 
     @Test
@@ -642,7 +642,7 @@ class NoteFormViewModelTest {
         advanceUntilIdle()
 
         assertEquals(R.string.note_error_date_required, vm.uiState.value.errorRes)
-        coVerify(exactly = 0) { noteRepository.create(any(), any()) }
+        coVerify(exactly = 0) { noteRepository.create(any(), any(), any()) }
     }
 
     @Test
@@ -652,6 +652,7 @@ class NoteFormViewModelTest {
         coEvery {
             noteRepository.create(
                 5,
+                any(),
                 any()
             )
         } returns Result.success(Note(id = 3, content = "Loves climbing"))
@@ -669,7 +670,8 @@ class NoteFormViewModelTest {
                     input.content == "Loves climbing" &&
                         input.date == "2026-08-10T14:00:00Z" &&
                         input.contactId == 5
-                }
+                },
+                any()
             )
         }
         assertEquals(NoteFormEvent.Saved, vm.events.value)
@@ -738,6 +740,7 @@ class NoteFormViewModelTest {
         coEvery {
             noteRepository.create(
                 5,
+                any(),
                 any()
             )
         } returns Result.success(Note(id = 3, content = "Loves climbing"))
@@ -749,13 +752,13 @@ class NoteFormViewModelTest {
         advanceUntilIdle()
 
         coVerify {
-            noteRepository.create(5, match { it.date == "2026-08-10T00:00:00Z" })
+            noteRepository.create(5, match { it.date == "2026-08-10T00:00:00Z" }, any())
         }
     }
 
     @Test
     fun `failed save surfaces the error and stays`() = runTest(mainDispatcherRule.testDispatcher) {
-        coEvery { noteRepository.create(any(), any()) } returns Result.failure(
+        coEvery { noteRepository.create(any(), any(), any()) } returns Result.failure(
             ApiError.Client(409, "duplicate")
         )
 
@@ -778,6 +781,7 @@ class NoteFormViewModelTest {
         coEvery {
             noteRepository.create(
                 9,
+                any(),
                 any()
             )
         } returns Result.success(Note(id = 3, content = "Loves climbing"))
@@ -795,7 +799,8 @@ class NoteFormViewModelTest {
         coVerify {
             noteRepository.create(
                 9,
-                match<NoteInput> { input -> input.contactId == 9 }
+                match<NoteInput> { input -> input.contactId == 9 },
+                any()
             )
         }
     }
@@ -806,6 +811,7 @@ class NoteFormViewModelTest {
     ) {
         coEvery {
             noteRepository.createUnassigned(
+                any(),
                 any()
             )
         } returns Result.success(Note(id = 3, content = "Loves climbing"))
@@ -821,7 +827,8 @@ class NoteFormViewModelTest {
 
         coVerify {
             noteRepository.createUnassigned(
-                match<NoteInput> { input -> input.contactId == null }
+                match<NoteInput> { input -> input.contactId == null },
+                any()
             )
         }
         assertEquals(NoteFormEvent.Saved, vm.events.value)
@@ -1003,7 +1010,7 @@ class NoteFormViewModelTest {
     fun `create mode uploads queued images after the note is created`() = runTest(
         mainDispatcherRule.testDispatcher
     ) {
-        coEvery { noteRepository.createUnassigned(any()) } returns Result.success(
+        coEvery { noteRepository.createUnassigned(any(), any()) } returns Result.success(
             Note(id = 12, content = "Loves climbing")
         )
         coEvery {
@@ -1028,7 +1035,7 @@ class NoteFormViewModelTest {
         runTest(
             mainDispatcherRule.testDispatcher
         ) {
-            coEvery { noteRepository.createUnassigned(any()) } returns
+            coEvery { noteRepository.createUnassigned(any(), any()) } returns
                 Result.success(Note(id = 12, content = ""))
             coEvery {
                 noteRepository.uploadImage(12, "a.jpg", "image/jpeg", any())
@@ -1042,7 +1049,8 @@ class NoteFormViewModelTest {
 
             coVerify {
                 noteRepository.createUnassigned(
-                    match<NoteInput> { it.content == "" && it.awaitingImages == true }
+                    match<NoteInput> { it.content == "" && it.awaitingImages == true },
+                    any()
                 )
             }
             coVerify { noteRepository.uploadImage(12, "a.jpg", "image/jpeg", any()) }
@@ -1053,7 +1061,7 @@ class NoteFormViewModelTest {
     fun `a note with text never sends awaiting_images`() = runTest(
         mainDispatcherRule.testDispatcher
     ) {
-        coEvery { noteRepository.createUnassigned(any()) } returns
+        coEvery { noteRepository.createUnassigned(any(), any()) } returns
             Result.success(Note(id = 12, content = "hi"))
         coEvery { noteRepository.uploadImage(any(), any(), any(), any()) } returns
             Result.success(NoteImage(id = 1, noteId = 12))
@@ -1065,7 +1073,7 @@ class NoteFormViewModelTest {
         vm.save()
         advanceUntilIdle()
 
-        coVerify { noteRepository.createUnassigned(match<NoteInput> { it.awaitingImages == null }) }
+        coVerify { noteRepository.createUnassigned(match<NoteInput> { it.awaitingImages == null }, any()) }
     }
 
     // #2369 Android parity: the editable lightbox PATCHes an image's sensitivity.
@@ -1218,7 +1226,7 @@ class NoteFormViewModelTest {
         mainDispatcherRule.testDispatcher
     ) {
         val gate = CompletableDeferred<Unit>()
-        coEvery { noteRepository.createUnassigned(any()) } returns Result.success(
+        coEvery { noteRepository.createUnassigned(any(), any()) } returns Result.success(
             Note(id = 12, content = "Text")
         )
         coEvery { noteRepository.uploadImage(12, any(), any(), any()) } coAnswers {
@@ -1242,7 +1250,7 @@ class NoteFormViewModelTest {
     fun `a failed pending image upload is surfaced and does not report saved`() = runTest(
         mainDispatcherRule.testDispatcher
     ) {
-        coEvery { noteRepository.createUnassigned(any()) } returns Result.success(
+        coEvery { noteRepository.createUnassigned(any(), any()) } returns Result.success(
             Note(id = 12, content = "Text")
         )
         coEvery { noteRepository.uploadImage(12, any(), any(), any()) } returns
@@ -1261,7 +1269,7 @@ class NoteFormViewModelTest {
     fun `an upload failing with a non-ApiError exception also blocks saved`() = runTest(
         mainDispatcherRule.testDispatcher
     ) {
-        coEvery { noteRepository.createUnassigned(any()) } returns Result.success(
+        coEvery { noteRepository.createUnassigned(any(), any()) } returns Result.success(
             Note(id = 12, content = "Text")
         )
         coEvery { noteRepository.uploadImage(12, any(), any(), any()) } returns
@@ -1279,7 +1287,7 @@ class NoteFormViewModelTest {
     fun `retrying after a failed upload does not create again`() = runTest(
         mainDispatcherRule.testDispatcher
     ) {
-        coEvery { noteRepository.createUnassigned(any()) } returns Result.success(
+        coEvery { noteRepository.createUnassigned(any(), any()) } returns Result.success(
             Note(id = 12, content = "Text")
         )
         coEvery { noteRepository.uploadImage(12, "a.jpg", any(), any()) } returns
@@ -1298,7 +1306,7 @@ class NoteFormViewModelTest {
         vm.save()
         advanceUntilIdle()
 
-        coVerify(exactly = 1) { noteRepository.createUnassigned(any()) }
+        coVerify(exactly = 1) { noteRepository.createUnassigned(any(), any()) }
         coVerify(exactly = 3) { noteRepository.uploadImage(12, any(), any(), any()) }
         assertEquals(NoteFormEvent.Saved, vm.events.value)
         assertTrue(vm.uiState.value.pendingImages.isEmpty())
@@ -1308,7 +1316,7 @@ class NoteFormViewModelTest {
     fun `one failing photo does not block the others and photos added mid-upload upload too`() =
         runTest(mainDispatcherRule.testDispatcher) {
             val gate = CompletableDeferred<Unit>()
-            coEvery { noteRepository.createUnassigned(any()) } returns Result.success(
+            coEvery { noteRepository.createUnassigned(any(), any()) } returns Result.success(
                 Note(id = 12, content = "Text")
             )
             coEvery { noteRepository.uploadImage(12, "a.jpg", any(), any()) } coAnswers {

@@ -11,9 +11,9 @@ import android.os.Looper
 import android.telephony.TelephonyCallback
 import android.telephony.TelephonyManager
 import androidx.core.content.ContextCompat
-import com.mycorrhizal.crm.domain.repository.ActivityRepository
 import com.mycorrhizal.crm.domain.repository.ContactRepository
 import com.mycorrhizal.crm.domain.repository.TrackingSettingsRepository
+import com.mycorrhizal.crm.domain.repository.UnsentRepository
 import com.mycorrhizal.crm.ui.R
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
@@ -42,7 +42,7 @@ class CallDetectionService : Service() {
     lateinit var contactRepository: ContactRepository
 
     @Inject
-    lateinit var activityRepository: ActivityRepository
+    lateinit var unsentRepository: UnsentRepository
 
     @Inject
     lateinit var trackingSettings: TrackingSettingsRepository
@@ -119,7 +119,7 @@ class CallDetectionService : Service() {
                     (
                         quickCaptureOverlay ?: QuickCaptureOverlay(
                             contactRepository = contactRepository,
-                            activityRepository = activityRepository
+                            unsentRepository = unsentRepository
                         ).also { quickCaptureOverlay = it }
                         )
                         .show(this@CallDetectionService, phoneNumber)

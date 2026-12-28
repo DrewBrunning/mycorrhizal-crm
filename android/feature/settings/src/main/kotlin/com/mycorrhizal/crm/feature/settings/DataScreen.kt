@@ -133,7 +133,7 @@ fun DataScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             // ADR 0052: only while there is something to show (#4328 makes it permanent).
-            state.unsent?.takeIf { it.hasSomethingToList || !it.available }?.let { summary ->
+            state.unsent?.let { summary ->
                 UnsentItemsRow(summary, onClick = onUnsentItems)
                 HorizontalDivider()
             }

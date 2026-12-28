@@ -4312,6 +4312,9 @@
     <string name="unsent_match_unknown">Controleren is niet gelukt. Maak verbinding met de server en probeer het opnieuw.</string>
     <string name="unsent_just_updated">Dit item is zojuist bijgewerkt.</string>
     <string name="unsent_sent_while_editing">Dit item is verzonden terwijl je het bewerkte. Kopieer je wijzigingen als je ze nog nodig hebt.</string>
+    <string name="unsent_saved_on_phone">Opgeslagen op deze telefoon. Het wordt verzonden zodra de server bereikbaar is.</string>
+    <string name="unsent_queue_full">Er wachten al 200 items om te worden verzonden. Maak verbinding met de server of verwijder er enkele onder Gegevens.</string>
+    <string name="unsent_photos_need_connection">Items met foto\'s hebben een verbinding nodig. Verwijder de foto\'s om het op deze telefoon op te slaan.</string>
     <string name="unsent_title">Niet-verzonden items</string>
     <string name="unsent_none">Geen niet-verzonden notities of activiteiten</string>
     <plurals name="unsent_waiting_count">

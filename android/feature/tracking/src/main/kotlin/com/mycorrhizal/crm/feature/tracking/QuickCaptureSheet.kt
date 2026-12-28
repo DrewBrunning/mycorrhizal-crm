@@ -1,5 +1,6 @@
 package com.mycorrhizal.crm.feature.tracking
 
+import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -23,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.semantics
@@ -38,9 +40,9 @@ import com.mycorrhizal.crm.ui.components.localizedMessage
 /**
  * M5 §6.5 (issue #151): the in-overlay quick-capture form. Rendered inside the
  * SYSTEM_ALERT_WINDOW overlay (no ViewModelStoreOwner, no Scaffold), so it is
- * a plain Card bound to a [QuickCaptureFormState]. Saving writes the activity
- * straight to the server — an interaction is logged without leaving the call
- * screen. [resolving] is true while the caller's number is being matched to a
+ * a plain Card bound to a [QuickCaptureFormState]. Saving goes through the
+ * offline queue (ADR 0052): an interaction is logged without leaving the call
+ * screen, and kept on the phone when the server cannot be reached. [resolving] is true while the caller's number is being matched to a
  * contact.
  *
  * [onFirstInteraction] is #201 (WCAG 2.2.1 Timing Adjustable): the overlay
@@ -61,7 +63,15 @@ fun QuickCaptureSheet(
 ) {
     val currentOnDismiss = rememberUpdatedState(onDismiss)
     if (state.saved) {
-        LaunchedEffect(Unit) { currentOnDismiss.value() }
+        // The application context: the toast outlives the dismissed sheet.
+        val appContext = LocalContext.current.applicationContext
+        val queuedMessage = stringResource(R.string.unsent_saved_on_phone)
+        LaunchedEffect(Unit) {
+            if (state.queued) {
+                Toast.makeText(appContext, queuedMessage, Toast.LENGTH_LONG).show()
+            }
+            currentOnDismiss.value()
+        }
     }
 
     // #207: a failed save previously reported its reason as a loose Text
@@ -71,8 +81,11 @@ fun QuickCaptureSheet(
     // overlay auto-dismisses after 30s (tracked separately, #201), so making
     // the user hunt for the problem is expensive.
     val titleFocusRequester = remember { FocusRequester() }
-    val errorMessage = state.titleError ?: state.error?.localizedMessage()
-    LaunchedEffect(state.error, state.titleError) {
+    val queueFullMessage = stringResource(R.string.unsent_queue_full)
+    val errorMessage = state.titleError
+        ?: queueFullMessage.takeIf { state.queueFull }
+        ?: state.error?.localizedMessage()
+    LaunchedEffect(state.error, state.titleError, state.queueFull) {
         if (state.hasError) titleFocusRequester.requestFocus()
     }
 

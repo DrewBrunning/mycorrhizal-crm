@@ -58,7 +58,7 @@ class ActivityEndDateFormViewModelTest {
         return ActivityFormViewModel(
             activityRepository,
             contactRepository,
-            FakeUnsentRepository(),
+            FakeUnsentRepository(activities = activityRepository),
             FakeRecoveryRepository(),
             handle
         )
@@ -74,7 +74,7 @@ class ActivityEndDateFormViewModelTest {
     fun `create with an end date sends it as the UTC-midnight instant`() =
         runTest(mainDispatcherRule.testDispatcher) {
             val captured = slot<ActivityInput>()
-            coEvery { activityRepository.create(capture(captured)) } returns
+            coEvery { activityRepository.create(capture(captured), any()) } returns
                 Result.success(Activity(id = 1))
             val vm = createViewModel()
             vm.onTitleChange("Trip")
@@ -89,7 +89,7 @@ class ActivityEndDateFormViewModelTest {
     @Test
     fun `create without an end date sends null`() = runTest(mainDispatcherRule.testDispatcher) {
         val captured = slot<ActivityInput>()
-        coEvery { activityRepository.create(capture(captured)) } returns
+        coEvery { activityRepository.create(capture(captured), any()) } returns
             Result.success(Activity(id = 1))
         val vm = createViewModel()
         vm.onTitleChange("Lunch")
@@ -163,7 +163,7 @@ class ActivityEndDateFormViewModelTest {
             vm.save()
             advanceUntilIdle()
 
-            coVerify(exactly = 0) { activityRepository.create(any()) }
+            coVerify(exactly = 0) { activityRepository.create(any(), any()) }
             assertTrue(vm.uiState.value.endDateError)
             assertNull(vm.uiState.value.errorRes)
             assertNull(vm.uiState.value.error)
@@ -171,7 +171,7 @@ class ActivityEndDateFormViewModelTest {
 
     @Test
     fun `an end on the start day is allowed`() = runTest(mainDispatcherRule.testDispatcher) {
-        coEvery { activityRepository.create(any()) } returns Result.success(Activity(id = 1))
+        coEvery { activityRepository.create(any(), any()) } returns Result.success(Activity(id = 1))
         val vm = createViewModel()
         vm.onTitleChange("Day trip")
         vm.onDateChange("2026-08-10T00:00:00Z")
@@ -180,13 +180,13 @@ class ActivityEndDateFormViewModelTest {
         vm.save()
         advanceUntilIdle()
 
-        coVerify(exactly = 1) { activityRepository.create(any()) }
+        coVerify(exactly = 1) { activityRepository.create(any(), any()) }
     }
 
     @Test
     fun `the server end-before-start refusal lands on the end field`() =
         runTest(mainDispatcherRule.testDispatcher) {
-            coEvery { activityRepository.create(any()) } returns Result.failure(clientRefusal())
+            coEvery { activityRepository.create(any(), any()) } returns Result.failure(clientRefusal())
             val vm = createViewModel()
             vm.onTitleChange("Trip")
             // A start with a time-of-day: the client passes it, the server disagrees.
@@ -209,7 +209,7 @@ class ActivityEndDateFormViewModelTest {
     @Test
     fun `any other server refusal still surfaces as the generic error`() =
         runTest(mainDispatcherRule.testDispatcher) {
-            coEvery { activityRepository.create(any()) } returns
+            coEvery { activityRepository.create(any(), any()) } returns
                 Result.failure(ApiError.Client(400, "Bad title"))
             val vm = createViewModel()
             vm.onTitleChange("Trip")

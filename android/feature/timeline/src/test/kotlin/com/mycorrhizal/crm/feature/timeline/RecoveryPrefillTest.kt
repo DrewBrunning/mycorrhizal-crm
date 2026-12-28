@@ -47,7 +47,7 @@ class RecoveryPrefillTest {
         notes,
         contacts,
         ShareDraftHolder(),
-        FakeUnsentRepository(),
+        FakeUnsentRepository(notes = notes),
         recovery,
         handle(id, contactId)
     )
@@ -55,7 +55,7 @@ class RecoveryPrefillTest {
     private fun activityForm(id: String, contactId: Int = 5) = ActivityFormViewModel(
         activities,
         contacts,
-        FakeUnsentRepository(),
+        FakeUnsentRepository(activities = activities),
         recovery,
         handle(id, contactId)
     )
@@ -78,7 +78,7 @@ class RecoveryPrefillTest {
 
     @Test
     fun `saving it creates a note and keeps the entry`() = test {
-        coEvery { notes.create(5, any()) } returns Result.success(Note(id = 1))
+        coEvery { notes.create(5, any(), any()) } returns Result.success(Note(id = 1))
         val model = noteForm("n")
         advanceUntilIdle()
 
@@ -92,7 +92,7 @@ class RecoveryPrefillTest {
     @Test
     fun `a lost activity fills its fields and participants, without the external ref`() = test {
         val sent = slot<ActivityInput>()
-        coEvery { activities.create(capture(sent)) } returns Result.success(Activity(id = 1))
+        coEvery { activities.create(capture(sent), any()) } returns Result.success(Activity(id = 1))
         val model = activityForm("a")
         advanceUntilIdle()
 

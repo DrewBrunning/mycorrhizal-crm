@@ -4682,6 +4682,9 @@
     <string name="unsent_match_unknown">Vérification impossible. Connectez-vous au serveur et réessayez.</string>
     <string name="unsent_just_updated">Cet élément vient d’être mis à jour.</string>
     <string name="unsent_sent_while_editing">Cet élément a été envoyé pendant que vous le modifiiez. Copiez vos modifications si vous en avez encore besoin.</string>
+    <string name="unsent_saved_on_phone">Enregistré sur ce téléphone. L’envoi aura lieu dès que le serveur sera joignable.</string>
+    <string name="unsent_queue_full">200 éléments attendent déjà d’être envoyés. Connectez-vous au serveur ou supprimez-en sous Données.</string>
+    <string name="unsent_photos_need_connection">Les entrées avec photos nécessitent une connexion. Retirez les photos pour enregistrer sur ce téléphone.</string>
     <string name="unsent_title">Éléments non envoyés</string>
     <string name="unsent_none">Aucune note ni activité non envoyée</string>
     <plurals name="unsent_waiting_count">
