@@ -136,6 +136,46 @@ class UnsentScreenTest {
     }
 
     @Test
+    fun `an evicted call says who it was with and why it is here`() {
+        show(lostCall("c", ann))
+
+        shows("Missed call")
+        shows("+4912345")
+        shows("Ann")
+        shows("Removed on 05.11.2026 because too many were waiting")
+        shows("It may already be on the server.")
+    }
+
+    @Test
+    fun `an evicted call without a contact shows its number`() {
+        show(lostCall("c"))
+
+        shows("Missed call")
+        shows("+4912345")
+        hidden("Ann")
+        shows("Removed on 05.11.2026 because too many were waiting")
+    }
+
+    @Test
+    fun `an evicted message says who it was with and why it is here`() {
+        show(lostMessage("m", ann))
+
+        shows("Message")
+        shows("+4967890")
+        shows("Ann")
+        shows("Removed on 05.11.2026 because too many were waiting")
+    }
+
+    @Test
+    fun `an evicted message without a contact shows its number`() {
+        show(lostMessage("m"))
+
+        shows("+4967890")
+        hidden("Ann")
+        shows("Removed on 05.11.2026 because too many were waiting")
+    }
+
+    @Test
     fun `opening the screen marks the losses seen`() {
         show(lostNote("n", seen = false))
 
@@ -321,7 +361,7 @@ class UnsentScreenTest {
         shows("Includes 2 calls or texts")
         tap("Discard all")
         shows("Discard all held items?")
-        shows("Calls and texts are deleted for good.")
+        shows("Calls and texts are removed from the queue and stay under Possible losses.")
         tap("Cancel")
         assertEquals(emptyList<String>(), held.calls)
 

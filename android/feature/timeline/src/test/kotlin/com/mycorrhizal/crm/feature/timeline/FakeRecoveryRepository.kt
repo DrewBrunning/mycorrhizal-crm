@@ -133,6 +133,24 @@ fun lostCall(id: String, vararg contacts: UnsentContact) = lost(
     mayHaveBeenSent = true
 )
 
+fun lostMessage(id: String, vararg contacts: UnsentContact) = lost(
+    id,
+    LostKind.MESSAGE,
+    LostContent.Interaction(
+        phoneNumber = "+4967890",
+        missed = false,
+        saveAs = ActivityInput(
+            title = "Message",
+            type = "message",
+            date = "2026-03-04T10:15:00Z",
+            contactIds = contacts.map { it.id }.takeIf { it.isNotEmpty() }
+        )
+    ),
+    *contacts,
+    reason = LossReason.EVICTED,
+    mayHaveBeenSent = true
+)
+
 fun unreadable(id: String) = lost(
     id,
     LostKind.NOTE,

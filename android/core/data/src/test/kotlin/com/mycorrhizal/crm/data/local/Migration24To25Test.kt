@@ -6,6 +6,7 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.mycorrhizal.crm.data.repository.PendingInteractionRepositoryImpl
 import com.mycorrhizal.crm.domain.repository.HeldRows
+import io.mockk.mockk
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -57,7 +58,12 @@ class Migration24To25Test {
         val db = Room.databaseBuilder(context, AppDatabase::class.java, dbFile.absolutePath)
             .addMigrations(*REGISTERED_MIGRATIONS.toTypedArray())
             .build()
-        val repository = PendingInteractionRepositoryImpl(db.pendingInteractionDao(), db)
+        val repository = PendingInteractionRepositoryImpl(
+            db.pendingInteractionDao(),
+            db,
+            mockk(),
+            { mockk() }
+        )
 
         assertEquals(
             listOf("k1", "k2", "k3"),

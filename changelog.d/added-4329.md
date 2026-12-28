@@ -1,0 +1,1 @@
+- **Dropped calls and texts are kept** ([#4329](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4329)): on Android, a call or text pushed out of a full send queue, or discarded from the held items, is now listed under Possible losses instead of disappearing.

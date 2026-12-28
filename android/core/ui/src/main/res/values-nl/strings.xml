@@ -2733,7 +2733,7 @@
     <string name="held_items_discard_all">Alles verwijderen</string>
     <string name="held_items_discard_all_title">Alle vastgehouden items verwijderen?</string>
     <string name="held_items_discard_all_notes">Notities en activiteiten blijven onder Mogelijk verloren.</string>
-    <string name="held_items_discard_all_calls">Oproepen en berichten worden definitief verwijderd.</string>
+    <string name="held_items_discard_all_calls">Oproepen en berichten worden uit de wachtrij gehaald en blijven onder Mogelijk verloren.</string>
     <string name="servers_add_invalid_url">Voer een geldige server-URL in, bijvoorbeeld https://crm.example.com.</string>
     <string name="login_use_local_only">Alleen op dit apparaat gebruiken</string>
     <string name="attach_title">Gegevens naar een server verplaatsen</string>

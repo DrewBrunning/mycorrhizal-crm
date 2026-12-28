@@ -3,13 +3,18 @@ package com.mycorrhizal.crm.data.repository
 import androidx.room.withTransaction
 import com.mycorrhizal.crm.data.local.AppDatabase
 import com.mycorrhizal.crm.data.local.PendingInteractionDao
+import com.mycorrhizal.crm.data.queue.OutboxLossRecorder
+import com.mycorrhizal.crm.data.session.SessionManager
 import com.mycorrhizal.crm.domain.repository.HeldRows
 import com.mycorrhizal.crm.domain.repository.OUTBOX_UNSYNCED_CAP
 import com.mycorrhizal.crm.domain.repository.OutboxOwnership
 import com.mycorrhizal.crm.domain.repository.PendingInteraction as DomainPendingInteraction
 import com.mycorrhizal.crm.domain.repository.PendingInteractionRepository
 import java.util.UUID
+import java.util.logging.Logger
 import javax.inject.Inject
+import javax.inject.Provider
+import kotlin.coroutines.cancellation.CancellationException
 
 /**
  * Room-backed [PendingInteractionRepository].
@@ -26,8 +31,8 @@ import javax.inject.Inject
  *    life and unique across a user's devices (each device has its own UUIDs).
  *
  *  - The unsynced queue is bounded at [OUTBOX_UNSYNCED_CAP]: after every
- *    insert, the oldest unsynced rows past the cap are evicted in the same
- *    transaction. The cap is a deliberate decision (issue #479 recommended
+ *    insert, the oldest unsynced rows past the cap are evicted, each one first
+ *    copied to Possible losses (issue #4329; see [trimToCap]). The cap is a deliberate decision (issue #479 recommended
  *    action 7) — an outbox that grows without limit while offline is a storage
  *    problem and eventually a crash, and keeping the *newest* interactions (a
  *    user is likeliest to care about the call they just made) while dropping
@@ -37,14 +42,14 @@ import javax.inject.Inject
  */
 class PendingInteractionRepositoryImpl @Inject constructor(
     private val dao: PendingInteractionDao,
-    private val database: AppDatabase
+    private val database: AppDatabase,
+    private val losses: OutboxLossRecorder,
+    private val sessionManager: Provider<SessionManager>
 ) : PendingInteractionRepository,
     OutboxOwnership {
     override suspend fun record(interaction: DomainPendingInteraction) {
-        database.withTransaction {
-            dao.insert(interaction.toEntity())
-            dao.trimUnsynced(OUTBOX_UNSYNCED_CAP)
-        }
+        dao.insert(interaction.toEntity())
+        trimToCap()
     }
 
     override suspend fun unsynced(): List<DomainPendingInteraction> =
@@ -60,16 +65,53 @@ class PendingInteractionRepositoryImpl @Inject constructor(
 
     override suspend fun recordIfNew(interaction: DomainPendingInteraction): Boolean {
         val phoneNumber = interaction.phoneNumber
-        return database.withTransaction {
+        val inserted = database.withTransaction {
             if (phoneNumber != null &&
                 dao.countExact(interaction.kind, phoneNumber, interaction.timestampMillis) > 0
             ) {
                 false
             } else {
                 dao.insert(interaction.toEntity())
-                dao.trimUnsynced(OUTBOX_UNSYNCED_CAP)
                 true
             }
+        }
+        if (inserted) trimToCap()
+        return inserted
+    }
+
+    /**
+     * Issue #4329: drops the rows past the cap. The recovery list is another database, so the
+     * entry is written first and the row deleted second: a crash in between records it, and the
+     * next trim deletes it without a second entry. A row that cannot be recorded stays, up to
+     * twice the cap.
+     */
+    // detekt(TooGenericExceptionCaught): whatever stops the copy, the row must not be deleted,
+    // and the capture that triggered the trim is already stored.
+    @Suppress("TooGenericExceptionCaught")
+    private suspend fun trimToCap() {
+        val past = dao.pastCap(OUTBOX_UNSYNCED_CAP)
+        if (past.isEmpty()) return
+        val recorded = try {
+            val liveOwner = if (past.all { it.ownerKey != null }) {
+                null
+            } else {
+                // A capture can start the process: without this there is no owner yet.
+                val session = sessionManager.get()
+                session.awaitHydrated()
+                session.queueOwner()
+            }
+            losses.record(past, evicted = true, liveOwner = liveOwner)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // The type only: nothing that could carry what was captured reaches the log.
+            logger.warning("Could not record the calls and texts past the cap: ${e.javaClass.name}")
+            false
+        }
+        if (recorded) {
+            dao.deleteByIds(past.map { it.id })
+        } else {
+            dao.trimUnsynced(OUTBOX_UNSYNCED_CAP * 2)
         }
     }
 
@@ -91,8 +133,12 @@ class PendingInteractionRepositoryImpl @Inject constructor(
     override suspend fun releaseHeld(ownerKey: String, serverUrl: String?) =
         dao.releaseOwned(ownerKey, serverUrl)
 
-    override suspend fun deleteHeld(ownerKey: String, serverUrl: String?) =
-        dao.deleteOwned(ownerKey, serverUrl)
+    override suspend fun deleteHeld(ownerKey: String, serverUrl: String?) {
+        val rows = dao.owned(ownerKey, serverUrl)
+        // Throwing leaves them held, and the next sign-in asks again.
+        check(losses.record(rows, evicted = false)) { "Possible losses cannot be opened" }
+        dao.deleteByIds(rows.map { it.id })
+    }
 
     override suspend fun setIdempotencyKey(id: Long, key: String) {
         dao.setIdempotencyKey(id, key)
@@ -112,6 +158,10 @@ class PendingInteractionRepositoryImpl @Inject constructor(
     }
 
     override suspend fun failedPermanentlyCount(): Int = dao.countFailedPermanently()
+
+    private companion object {
+        val logger: Logger = Logger.getLogger("PendingInteractionRepository")
+    }
 }
 
 private fun com.mycorrhizal.crm.data.local.PendingInteraction.toDomain(): DomainPendingInteraction =

@@ -5,14 +5,36 @@ import androidx.room.Room
 import androidx.room.withTransaction
 import androidx.test.core.app.ApplicationProvider
 import com.mycorrhizal.crm.data.local.AppDatabase
+import com.mycorrhizal.crm.data.local.CachedContact
+import com.mycorrhizal.crm.data.local.PendingInteraction as Row
+import com.mycorrhizal.crm.data.local.PendingInteractionDao
+import com.mycorrhizal.crm.data.queue.OutboxLossRecorder
+import com.mycorrhizal.crm.data.queue.QueueDatabase
+import com.mycorrhizal.crm.data.queue.QueueDatabaseHolder
+import com.mycorrhizal.crm.data.queue.QueueKind
+import com.mycorrhizal.crm.data.queue.QueueRowCodec
+import com.mycorrhizal.crm.data.queue.RecoveryReason
+import com.mycorrhizal.crm.data.queue.RecoverySource
+import com.mycorrhizal.crm.data.session.QueueOwner
+import com.mycorrhizal.crm.data.session.SessionManager
 import com.mycorrhizal.crm.domain.repository.HeldRows
 import com.mycorrhizal.crm.domain.repository.OUTBOX_UNSYNCED_CAP
 import com.mycorrhizal.crm.domain.repository.PendingInteraction
+import com.mycorrhizal.crm.network.NetworkFactory
+import io.mockk.coEvery
+import io.mockk.mockk
+import java.io.File
+import java.time.Clock
+import java.time.Instant
+import java.time.ZoneOffset
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestCoroutineScheduler
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -42,6 +64,11 @@ class PendingInteractionRepositoryImplTest {
 
     private lateinit var db: AppDatabase
     private lateinit var repository: PendingInteractionRepositoryImpl
+    private lateinit var queueDb: QueueDatabase
+    private val session: SessionManager = mockk()
+    private var owner: QueueOwner? = QueueOwner("p1:7", SERVER, 24)
+    private var hydrated = false
+    private var queueUnavailable = false
 
     private fun runRepoTest(body: suspend () -> Unit) =
         runTest(StandardTestDispatcher(scheduler)) { body() }
@@ -54,12 +81,40 @@ class PendingInteractionRepositoryImplTest {
             // The test dispatcher runs on Robolectric's main (test) thread.
             .allowMainThreadQueries()
             .build()
-        repository = PendingInteractionRepositoryImpl(db.pendingInteractionDao(), db)
+        queueDb = Room.inMemoryDatabaseBuilder(context, QueueDatabase::class.java)
+            .setQueryCoroutineContext(roomDispatcher)
+            .allowMainThreadQueries()
+            .build()
+        coEvery { session.queueOwner() } answers { owner.takeIf { hydrated } }
+        coEvery { session.awaitHydrated() } answers { hydrated = true }
+        repository = repository()
     }
+
+    private fun repository(dao: PendingInteractionDao = db.pendingInteractionDao()) =
+        PendingInteractionRepositoryImpl(
+            dao,
+            db,
+            OutboxLossRecorder(
+                QueueDatabaseHolder(
+                    File(
+                        ApplicationProvider.getApplicationContext<Context>().filesDir,
+                        "outbox-loss-test.db"
+                    ),
+                    { if (queueUnavailable) error("not a database") else queueDb },
+                    roomDispatcher
+                ),
+                db.cachedContactDao(),
+                QueueRowCodec(NetworkFactory.moshi()),
+                NetworkFactory.moshi(),
+                Clock.fixed(Instant.ofEpochMilli(NOW), ZoneOffset.UTC)
+            ),
+            { session }
+        )
 
     @After
     fun teardown() {
         db.close()
+        queueDb.close()
     }
 
     private fun interaction(
@@ -502,13 +557,235 @@ class PendingInteractionRepositoryImplTest {
         repository.assignOwner("p1:7", "https://other.example")
 
         db.withTransaction { repository.releaseHeld("p1:7", SERVER) }
-        db.withTransaction { repository.deleteHeld("p1:7", "https://other.example") }
+        // Not nested: recording the discard moves to the queue database (issue #4329).
+        repository.deleteHeld("p1:7", "https://other.example")
 
         assertEquals(listOf(1000L), repository.unsynced().map { it.timestampMillis })
         assertEquals(0, repository.retainedCount())
     }
 
+    // --- Issue #4329: what leaves the outbox unsynced is recorded ------------
+
+    /** Fills the outbox below the repository: rows 1000.. with keys k0.. */
+    private suspend fun fill(count: Int, change: (Int, Row) -> Row = { _, row -> row }) {
+        db.withTransaction {
+            repeat(count) { i ->
+                val row = Row(
+                    timestampMillis = 1000L + i,
+                    kind = "call",
+                    direction = "missed",
+                    phoneNumber = "+15551234567",
+                    idempotencyKey = "k$i"
+                )
+                db.pendingInteractionDao().insert(change(i, row))
+            }
+        }
+    }
+
+    private suspend fun losses(ownerKey: String = "p1:7") =
+        queueDb.recoveryDao().observeByOwner(ownerKey).first()
+
+    private suspend fun outbox() = db.pendingInteractionDao().getAllUnsynced()
+
+    @Test
+    fun `the 501st interaction moves the oldest to possible losses`() = runRepoTest {
+        fill(OUTBOX_UNSYNCED_CAP)
+
+        repository.record(interaction(9000L))
+
+        val entry = losses().single()
+        assertEquals(RecoverySource.INTERACTION, entry.source)
+        assertEquals("k0", entry.sourceId)
+        assertEquals(RecoveryReason.EVICTED, entry.reason)
+        assertEquals(QueueKind.CALL, entry.kind)
+        assertEquals(SERVER, entry.serverUrl)
+        assertEquals("[]", entry.contacts)
+        assertEquals(
+            """{"timestampMillis":1000,"direction":"missed","phoneNumber":"+15551234567"}""",
+            entry.content
+        )
+        assertEquals(NOW, entry.lostAt)
+        assertTrue(entry.mayHaveBeenSent)
+        assertFalse(entry.seen)
+        assertEquals(OUTBOX_UNSYNCED_CAP, outbox().size)
+        assertEquals(1001L, outbox().first().timestampMillis)
+    }
+
+    @Test
+    fun `recordIfNew records what it evicts`() = runRepoTest {
+        fill(OUTBOX_UNSYNCED_CAP)
+
+        assertTrue(repository.recordIfNew(interaction(9000L)))
+
+        assertEquals("k0", losses().single().sourceId)
+        assertEquals(OUTBOX_UNSYNCED_CAP, outbox().size)
+    }
+
+    @Test
+    fun `an evicted message keeps its contact and the cached name`() = runRepoTest {
+        db.cachedContactDao().upsert(CachedContact(id = 7, fn = "Ann Example"))
+        fill(OUTBOX_UNSYNCED_CAP + 1) { i, row ->
+            when (i) {
+                0 -> row.copy(kind = "message", matchedContactId = 7)
+                1 -> row.copy(matchedContactId = 8)
+                else -> row
+            }
+        }
+
+        repository.record(interaction(9000L))
+
+        val byKey = losses().associateBy { it.sourceId }
+        assertEquals(QueueKind.MESSAGE, byKey.getValue("k0").kind)
+        assertEquals("""[{"id":7,"name":"Ann Example"}]""", byKey.getValue("k0").contacts)
+        assertEquals("""[{"id":8}]""", byKey.getValue("k1").contacts)
+    }
+
+    @Test
+    fun `a row without a key is identified by its id and time`() = runRepoTest {
+        fill(OUTBOX_UNSYNCED_CAP) { _, row -> row.copy(idempotencyKey = null) }
+        val oldest = outbox().first().id
+
+        repository.record(interaction(9000L))
+
+        assertEquals("id:$oldest:1000", losses().single().sourceId)
+    }
+
+    @Test
+    fun `a row is recorded before it is deleted, and only once`() = runRepoTest {
+        fill(OUTBOX_UNSYNCED_CAP)
+        val dao = db.pendingInteractionDao()
+        val failingDelete = object : PendingInteractionDao by dao {
+            override suspend fun deleteByIds(ids: List<Long>): Unit = error("killed here")
+        }
+
+        val killed = runCatching { repository(failingDelete).record(interaction(9000L)) }
+
+        assertTrue(killed.isFailure)
+
+        assertEquals("k0", losses().single().sourceId)
+        assertEquals(OUTBOX_UNSYNCED_CAP + 1, outbox().size)
+
+        repository.record(interaction(9001L))
+
+        assertEquals(listOf("k0", "k1"), losses().map { it.sourceId }.sorted())
+        assertEquals(OUTBOX_UNSYNCED_CAP, outbox().size)
+    }
+
+    @Test
+    fun `a row whose entry cannot be written is not deleted`() = runRepoTest {
+        fill(OUTBOX_UNSYNCED_CAP)
+        queueDb.openHelper.writableDatabase.execSQL(
+            "CREATE TRIGGER no_insert BEFORE INSERT ON recovery_entries " +
+                "BEGIN SELECT RAISE(ABORT, 'disk full'); END"
+        )
+
+        repository.record(interaction(9000L))
+
+        assertEquals(OUTBOX_UNSYNCED_CAP + 1, outbox().size)
+        assertTrue(losses().isEmpty())
+    }
+
+    @Test
+    fun `an unopenable queue database keeps the rows past the cap`() = runRepoTest {
+        queueUnavailable = true
+        fill(OUTBOX_UNSYNCED_CAP)
+
+        repository.record(interaction(9000L))
+
+        assertEquals(OUTBOX_UNSYNCED_CAP + 1, outbox().size)
+    }
+
+    @Test
+    fun `a cancelled capture is not taken for a failed recording`() = runRepoTest {
+        coEvery { session.queueOwner() } throws CancellationException("stopped")
+        fill(OUTBOX_UNSYNCED_CAP * 2)
+
+        val failure = runCatching { repository.record(interaction(9000L)) }.exceptionOrNull()
+
+        assertTrue(failure is CancellationException)
+        assertEquals(OUTBOX_UNSYNCED_CAP * 2 + 1, outbox().size)
+    }
+
+    @Test
+    fun `storage stays bounded at twice the cap`() = runRepoTest {
+        queueUnavailable = true
+        fill(OUTBOX_UNSYNCED_CAP * 2)
+
+        repository.record(interaction(9000L))
+
+        assertEquals(OUTBOX_UNSYNCED_CAP * 2, outbox().size)
+        assertEquals(1001L, outbox().first().timestampMillis)
+    }
+
+    @Test
+    fun `without an owner the oldest row is deleted and nothing is recorded`() = runRepoTest {
+        owner = null
+        fill(OUTBOX_UNSYNCED_CAP)
+
+        repository.record(interaction(9000L))
+
+        assertEquals(OUTBOX_UNSYNCED_CAP, outbox().size)
+        assertEquals(1001L, outbox().first().timestampMillis)
+        assertTrue(queueDb.recoveryDao().countsByOwner().isEmpty())
+    }
+
+    @Test
+    fun `a tagged row is recorded for its own owner`() = runRepoTest {
+        owner = null
+        fill(OUTBOX_UNSYNCED_CAP) { i, row ->
+            if (i == 0) row.copy(ownerKey = "p9:3", ownerServerUrl = OTHER) else row
+        }
+
+        repository.record(interaction(9000L))
+
+        val entry = losses("p9:3").single()
+        assertEquals(OTHER, entry.serverUrl)
+        assertEquals(OUTBOX_UNSYNCED_CAP, outbox().size)
+    }
+
+    @Test
+    fun `a parked row evicted past the cap is recorded too`() = runRepoTest {
+        fill(OUTBOX_UNSYNCED_CAP) { i, row -> row.copy(failedPermanently = i == 0) }
+
+        repository.record(interaction(9000L))
+
+        assertEquals("k0", losses().single().sourceId)
+    }
+
+    @Test
+    fun `discarded held rows are recorded as seen before they are deleted`() = runRepoTest {
+        owner = null
+        fill(3) { i, row ->
+            row.copy(
+                ownerKey = "p1:7",
+                ownerServerUrl = if (i == 2) OTHER else SERVER,
+                failedPermanently = i == 1
+            )
+        }
+
+        repository.deleteHeld("p1:7", SERVER)
+
+        val entries = losses()
+        assertEquals(listOf("k0", "k1"), entries.map { it.sourceId }.sorted())
+        assertTrue(entries.all { it.reason == RecoveryReason.DISCARDED && it.seen })
+        assertTrue(entries.all { it.serverUrl == SERVER && it.mayHaveBeenSent })
+        assertEquals(listOf("k2"), outbox().map { it.idempotencyKey })
+    }
+
+    @Test
+    fun `held rows are kept when a discard cannot be recorded`() = runRepoTest {
+        queueUnavailable = true
+        fill(2) { _, row -> row.copy(ownerKey = "p1:7", ownerServerUrl = SERVER) }
+
+        val failure = runCatching { repository.deleteHeld("p1:7", SERVER) }.exceptionOrNull()
+
+        assertNotNull(failure)
+        assertEquals(2, outbox().size)
+    }
+
     private companion object {
         const val SERVER = "https://crm.example"
+        const val OTHER = "https://other.example"
+        const val NOW = 5_000_000L
     }
 }

@@ -3038,7 +3038,7 @@
     <string name="held_items_discard_all">Descartar todo</string>
     <string name="held_items_discard_all_title">¿Descartar todos los elementos retenidos?</string>
     <string name="held_items_discard_all_notes">Las notas y actividades quedan en Posibles pérdidas.</string>
-    <string name="held_items_discard_all_calls">Las llamadas y los mensajes se eliminan definitivamente.</string>
+    <string name="held_items_discard_all_calls">Las llamadas y los mensajes se quitan de la cola y quedan en Posibles pérdidas.</string>
     <string name="servers_add_invalid_url">Introduce una URL de servidor válida, por ejemplo https://crm.example.com.</string>
     <string name="login_use_local_only">Usar solo en este dispositivo</string>
 
