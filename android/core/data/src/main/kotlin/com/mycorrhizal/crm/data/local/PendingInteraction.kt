@@ -55,5 +55,10 @@ data class PendingInteraction(
      * Independent of [ownerKey]: a parked row retained across a session expiry stays parked when
      * its owner signs back in.
      */
-    @ColumnInfo(defaultValue = "0") val failedPermanently: Boolean = false
+    @ColumnInfo(defaultValue = "0") val failedPermanently: Boolean = false,
+    /**
+     * Issue #4316 (v25): the normalized server address a retained row was recorded for, set
+     * and cleared together with [ownerKey]. Null on a retained row means an older app kept it.
+     */
+    val ownerServerUrl: String? = null
 )

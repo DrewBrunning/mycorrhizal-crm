@@ -3,6 +3,7 @@ package com.mycorrhizal.crm.data.repository
 import androidx.room.withTransaction
 import com.mycorrhizal.crm.data.local.AppDatabase
 import com.mycorrhizal.crm.data.local.PendingInteractionDao
+import com.mycorrhizal.crm.domain.repository.HeldRows
 import com.mycorrhizal.crm.domain.repository.OUTBOX_UNSYNCED_CAP
 import com.mycorrhizal.crm.domain.repository.OutboxOwnership
 import com.mycorrhizal.crm.domain.repository.PendingInteraction as DomainPendingInteraction
@@ -72,16 +73,26 @@ class PendingInteractionRepositoryImpl @Inject constructor(
         }
     }
 
-    override suspend fun assignOwner(ownerKey: String) {
-        dao.assignOwner(ownerKey)
+    override suspend fun assignOwner(ownerKey: String, serverUrl: String) {
+        dao.assignOwner(ownerKey, serverUrl)
     }
 
-    override suspend fun adoptOwner(ownerKey: String) {
+    override suspend fun adoptOwner(ownerKey: String, serverUrl: String) {
         database.withTransaction {
             dao.deleteOwnedByOthers(ownerKey)
-            dao.releaseOwned(ownerKey)
+            dao.releaseOwned(ownerKey, serverUrl)
         }
     }
+
+    override suspend fun retainedCount(): Int = dao.countRetained()
+
+    override suspend fun held(ownerKey: String): HeldRows? = dao.firstRetainedGroup(ownerKey)
+
+    override suspend fun releaseHeld(ownerKey: String, serverUrl: String?) =
+        dao.releaseOwned(ownerKey, serverUrl)
+
+    override suspend fun deleteHeld(ownerKey: String, serverUrl: String?) =
+        dao.deleteOwned(ownerKey, serverUrl)
 
     override suspend fun setIdempotencyKey(id: Long, key: String) {
         dao.setIdempotencyKey(id, key)

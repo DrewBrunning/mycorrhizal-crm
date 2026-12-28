@@ -682,9 +682,13 @@ design is ADR-0010 / CON-04, issue #479).
   capture workers no-op rather than crash. On an explicit logout or profile switch, `LocalDataCleaner`
   wipes the whole Room DB (`clearAllTables()`), the outbox included. A session that *expires*
   (failed 401 refresh, issue #3453) wipes everything except the unsynced outbox rows, which are
-  tagged with `<profileId>:<userId>`, hidden from the sync path, and flushed only when that same
-  user signs back in; a different user's login deletes them. The retained rows never leave the
-  encrypted DB and are never logged. Deleting the matching server
+  tagged with `<profileId>:<userId>` and the server address (`ownerServerUrl`, issue #4316), hidden
+  from the sync path, and released only when that same user signs back in at that address; a
+  different user's login deletes them. At another address, or with no recorded address (kept by an
+  older app), they stay held until the user answers: confirming sends them, discarding deletes them,
+  and dismissing keeps them. Held rows are also deleted by logout, a profile switch or removal, and
+  the 500-row cap. Moving to another server from the login screen asks before discarding them. The
+  retained rows never leave the encrypted DB unconfirmed and are never logged. Deleting the matching server
   contact does not cascade to the outbox; instead the queued interaction syncs unassociated per
   ADR-0009 (its stale link is dropped on the next sync).
 - **Backups**: none — device-local, deleted with the DB; nothing here is in any server backup (§10).
