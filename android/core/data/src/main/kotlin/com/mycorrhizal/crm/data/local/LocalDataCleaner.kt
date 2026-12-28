@@ -30,13 +30,20 @@ class LocalDataCleaner(
     private val guard: CacheSessionGuard = CacheSessionGuard()
 ) : SessionDataCleaner {
 
-    override suspend fun clear() = wipe {
-        wipeCache()
-        // ADR 0052: throws when the data could not be removed, so the wipe stays owed.
-        queue.wipe()
+    override suspend fun clear() {
+        withContext(Dispatchers.IO) {
+            // Issue #2065: quiesce cache writers — see CacheSessionGuard.
+            guard.wipe {
+                wipeCache()
+                // ADR 0052: throws when the data could not be removed, so the wipe stays owed.
+                queue.wipe()
+            }
+        }
     }
 
-    override suspend fun clearKeepingQueue() = wipe { wipeCache() }
+    override suspend fun clearKeepingQueue() {
+        withContext(Dispatchers.IO) { guard.wipe { wipeCache() } }
+    }
 
     /**
      * Issue #3453: an EXPIRED session keeps the owner-tagged unsynced outbox
@@ -46,16 +53,15 @@ class LocalDataCleaner(
      * external ref and the idempotency key stay stable and a later flush cannot
      * duplicate a server activity.
      */
-    override suspend fun clearKeepingOutbox() = wipe {
-        val retained = database.pendingInteractionDao().getAllUnsynced()
-        database.clearAllTables()
-        retained.forEach { database.pendingInteractionDao().insert(it) }
-        context.cacheDir.deleteRecursively()
-    }
-
-    /** Issue #2065: quiesces cache writers, see [CacheSessionGuard]. */
-    private suspend fun wipe(block: suspend () -> Unit) {
-        withContext(Dispatchers.IO) { guard.wipe(block) }
+    override suspend fun clearKeepingOutbox() {
+        withContext(Dispatchers.IO) {
+            guard.wipe {
+                val retained = database.pendingInteractionDao().getAllUnsynced()
+                database.clearAllTables()
+                retained.forEach { database.pendingInteractionDao().insert(it) }
+                context.cacheDir.deleteRecursively()
+            }
+        }
     }
 
     private fun wipeCache() {
