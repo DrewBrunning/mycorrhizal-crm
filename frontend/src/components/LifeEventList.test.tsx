@@ -31,12 +31,12 @@ test('shows the empty state when there are no events', () => {
 
 // T36: a backfilled event's category renders as a chip alongside its type
 // label — the visible confirmation that a pre-migration `type: married` row
-// now shows under Family & relationships after the migration's backfill.
+// now shows under Family & Relationships after the migration's backfill.
 test('renders a category chip for a categorized event', () => {
   renderList([baseEvent({ category: 'family_relationships' })]);
 
   expect(screen.getByText('Married')).toBeInTheDocument();
-  expect(screen.getByText('Family & relationships')).toBeInTheDocument();
+  expect(screen.getByText('Family & Relationships')).toBeInTheDocument();
 });
 
 // The Edit/Delete IconButtons had no aria-label (unlike RelationshipEdgeList's
@@ -64,8 +64,8 @@ test('omits the category chip for an uncategorized (pre-T36) event', () => {
   expect(screen.getByText('started a podcast')).toBeInTheDocument();
   // None of the five real category labels, nor the pseudo "uncategorized"
   // label, should render — there is simply no chip for a missing category.
-  expect(screen.queryByText('Family & relationships')).not.toBeInTheDocument();
-  expect(screen.queryByText('Other / uncategorised')).not.toBeInTheDocument();
+  expect(screen.queryByText('Family & Relationships')).not.toBeInTheDocument();
+  expect(screen.queryByText('Other / Uncategorised')).not.toBeInTheDocument();
 });
 
 // Issue #2681: the date chip showed the stored ISO date to a user who picked

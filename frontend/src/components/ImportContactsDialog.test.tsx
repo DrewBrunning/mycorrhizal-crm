@@ -95,7 +95,7 @@ function renderDialog(props: Partial<React.ComponentProps<typeof ImportContactsD
 // Issue #3239: the stepper must expose the full list and exactly one current
 // step to assistive technology, not just the visual label.
 function expectStepperStep(total: number, currentIndex: number) {
-  const list = screen.getByRole('list', { name: 'Import contacts' });
+  const list = screen.getByRole('list', { name: 'Import Contacts' });
   const items = within(list).getAllByRole('listitem');
   expect(items).toHaveLength(total);
   const current = items.filter((item) => item.getAttribute('aria-current') === 'step');
@@ -184,7 +184,7 @@ test('rejects an unsupported file extension before calling the API', async () =>
 test('the upload heading is an h3 under the dialog title', () => {
   renderDialog();
 
-  const title = screen.getByRole('heading', { level: 2, name: 'Import contacts' });
+  const title = screen.getByRole('heading', { level: 2, name: 'Import Contacts' });
   const heading = uploadHeading();
   expect(title.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 });
@@ -569,7 +569,7 @@ test('a duplicate row defaults to Merge, shows the match, and renders the diff',
   expect(screen.getByText(/\+ new phone: \+15559998888/)).toBeInTheDocument();
   expect(screen.getByText('Job Title: Engineer → Staff Engineer')).toBeInTheDocument();
 
-  // The row defaults to Merge, and Apply decisions reports one decision.
+  // The row defaults to Merge, and Apply Decisions reports one decision.
   expect(screen.getByRole('button', { name: /apply decision \(1\)/i })).toBeInTheDocument();
   expect(screen.getByText('1 to update')).toBeInTheDocument();
 });
@@ -608,7 +608,7 @@ test('resolving every conflict zeroes the remaining count', async () => {
       merge_diff: { updated: [{ field: 'job', label: 'Job', old: 'A', new: 'B' }], added: [] },
     }),
   ]);
-  expect(screen.getByText('Resolve conflict (1 remaining)')).toBeInTheDocument();
+  expect(screen.getByText('Resolve Conflict (1 remaining)')).toBeInTheDocument();
 
   // Explicitly choose Discard New: the conflict is now resolved.
   fireEvent.click(screen.getByRole('button', { name: /discard new/i }));
@@ -748,7 +748,7 @@ test('a plain new row with no match renders the no-conflicts copy, not a conflic
   expect(
     screen.getByText('No duplicate matches — everything below will be added as new.'),
   ).toBeInTheDocument();
-  expect(screen.queryByText(/Resolve conflicts/)).not.toBeInTheDocument();
+  expect(screen.queryByText(/Resolve Conflicts/)).not.toBeInTheDocument();
   expect(screen.queryByText(/all conflicts resolved/i)).not.toBeInTheDocument();
 });
 
@@ -1462,7 +1462,7 @@ async function loadMapping() {
   return view;
 }
 
-test('every "Maps to" select is named after its CSV column', async () => {
+test('every "Maps To" select is named after its CSV column', async () => {
   await loadMapping();
   expect(screen.getByRole('combobox', { name: 'Map column First Name to' })).toBeInTheDocument();
   expect(screen.getByRole('combobox', { name: 'Map column Email to' })).toBeInTheDocument();
@@ -1775,7 +1775,7 @@ test('a no-op match is not counted as an update or a remaining conflict', async 
 
   expect(screen.getByText('1 to update')).toBeInTheDocument();
   expect(screen.getByText('1 to skip')).toBeInTheDocument();
-  expect(screen.getByText('Resolve conflict (1 remaining)')).toBeInTheDocument();
+  expect(screen.getByText('Resolve Conflict (1 remaining)')).toBeInTheDocument();
   // The update filter agrees with its chip.
   fireEvent.click(screen.getByText('1 to update'));
   expect(screen.getByRole('group', { name: 'Cy Jones' })).toBeInTheDocument();
@@ -1792,7 +1792,7 @@ test('a lone no-op match leaves nothing to resolve', async () => {
     }),
   ]);
   expect(screen.getByText('0 to update')).toBeInTheDocument();
-  expect(screen.queryByText(/Resolve conflict/)).not.toBeInTheDocument();
+  expect(screen.queryByText(/Resolve Conflict/)).not.toBeInTheDocument();
   expect(screen.getByText(/all conflicts resolved/i)).toBeInTheDocument();
 });
 

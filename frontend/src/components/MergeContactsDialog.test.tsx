@@ -106,7 +106,7 @@ afterEach(() => {
 test('renders the title and target-contact picker', async () => {
   renderDialog();
 
-  expect(screen.getByText('Merge contacts')).toBeInTheDocument();
+  expect(screen.getByText('Merge Contacts')).toBeInTheDocument();
   await waitFor(() => expect(fetch).toHaveBeenCalled());
 });
 
@@ -235,7 +235,7 @@ test('a failed merge leaves the dialog open with the selection intact', async ()
 
   await waitFor(() => expect(onMerged).not.toHaveBeenCalled());
   expect(onClose).not.toHaveBeenCalled();
-  expect(screen.getByText('Merge contacts')).toBeInTheDocument();
+  expect(screen.getByText('Merge Contacts')).toBeInTheDocument();
 });
 
 test('a scalar conflict keeps merge disabled until resolved', async () => {

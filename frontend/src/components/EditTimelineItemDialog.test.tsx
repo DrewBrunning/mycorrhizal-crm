@@ -198,7 +198,7 @@ test('activity mode renders the activity fields and Save calls onSave', () => {
 
   expect(screen.getByDisplayValue('Coffee')).toBeDefined();
   expect(screen.getByDisplayValue('Cafe')).toBeDefined();
-  expect(screen.getByText('Edit activity')).toBeDefined();
+  expect(screen.getByText('Edit Activity')).toBeDefined();
 
   fireEvent.click(screen.getByRole('button', { name: 'Save' }));
   expect(onSave).toHaveBeenCalledTimes(1);

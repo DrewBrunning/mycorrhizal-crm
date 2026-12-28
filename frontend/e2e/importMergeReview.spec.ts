@@ -55,7 +55,7 @@ test.describe('Import merge review', () => {
 
       // The review step shows the match, the diff, and the conflict heading.
       await expect(dialog.getByText(/Matches: .*Jane Smith/)).toBeVisible();
-      await expect(dialog.getByText('Resolve conflict (1 remaining)')).toBeVisible();
+      await expect(dialog.getByText('Resolve Conflict (1 remaining)')).toBeVisible();
       await expect(dialog.getByText(/\+ new phone: \+15559998888/)).toBeVisible();
       await expect(dialog.getByText(/Job Title: .*Staff Engineer/)).toBeVisible();
 
@@ -126,7 +126,7 @@ test.describe('Import merge review', () => {
         buffer: Buffer.from(vcf),
       });
 
-      await expect(dialog.getByText('Resolve conflict (1 remaining)')).toBeVisible();
+      await expect(dialog.getByText('Resolve Conflict (1 remaining)')).toBeVisible();
 
       // Switch the decision to Keep Both (add), then apply.
       await dialog.getByRole('button', { name: 'Keep Both' }).click();
@@ -188,7 +188,7 @@ test.describe('Import merge review', () => {
         buffer: Buffer.from(vcf),
       });
 
-      await expect(dialog.getByText('Resolve conflict (1 remaining)')).toBeVisible();
+      await expect(dialog.getByText('Resolve Conflict (1 remaining)')).toBeVisible();
 
       await dialog.getByRole('button', { name: 'Discard New' }).click();
       // The heading switches to the all-resolved copy — not the "no matches"
@@ -245,12 +245,12 @@ test.describe('Import merge review', () => {
       });
 
       // Mapping step → accept the suggested mappings.
-      await expect(dialog.getByText('Map columns')).toBeVisible();
+      await expect(dialog.getByText('Map Columns')).toBeVisible();
       await dialog.getByRole('button', { name: /continue/i }).click();
 
       // Review step: the CSV row matched by email, defaults to Merge, and the
       // diff shows the new phone the merge will add.
-      await expect(dialog.getByText('Resolve conflict (1 remaining)')).toBeVisible();
+      await expect(dialog.getByText('Resolve Conflict (1 remaining)')).toBeVisible();
       await expect(dialog.getByText(/\+ new phone: \+15554443333/)).toBeVisible();
       await expect(dialog.getByText('1 to update')).toBeVisible();
 

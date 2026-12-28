@@ -207,7 +207,7 @@ test('Card metadata content is collapsed by default (v0.4.1)', () => {
   expect(screen.getByText('Card metadata')).toBeInTheDocument();
   // The expand affordance is present, the heavy content is not visible.
   expect(screen.getByLabelText('Expand card metadata')).toBeInTheDocument();
-  expect(screen.queryByText('Imported resources')).not.toBeVisible();
+  expect(screen.queryByText('Imported Resources')).not.toBeVisible();
   expect(screen.queryByText('https://example.com/photo.jpg')).not.toBeVisible();
 });
 
@@ -217,7 +217,7 @@ test('clicking the Card metadata heading expands the section (v0.4.1)', () => {
   const toggle = screen.getByLabelText('Expand card metadata');
   fireEvent.click(toggle);
 
-  expect(screen.getByText('Imported resources')).toBeInTheDocument();
+  expect(screen.getByText('Imported Resources')).toBeInTheDocument();
   expect(screen.getByText('https://example.com/photo.jpg')).toBeInTheDocument();
   expect(screen.getByLabelText('Collapse card metadata')).toBeInTheDocument();
 });
@@ -380,10 +380,10 @@ test('a social profile with no resolvable link renders as text with a copy actio
     {},
     { enabledFields: new Set<ContactFieldKey>(['socialProfiles']) },
   );
-  const row = fieldRow('Social profiles');
+  const row = fieldRow('Social Profiles');
   const text = within(row).getByText(/SomeUnknownService: alice/);
   expect(text.closest('a')).toBeNull();
-  expect(within(row).getByLabelText(/^Copy Social profiles /)).toBeInTheDocument();
+  expect(within(row).getByLabelText(/^Copy Social Profiles /)).toBeInTheDocument();
 });
 
 // The "happy path" the registry exists for at all: a handle actually
@@ -409,7 +409,7 @@ test('a social profile resolves through the LinkFieldType registry to a working 
     { enabledFields: new Set<ContactFieldKey>(['socialProfiles']) },
   );
   expect(getLinkFieldTypes).toHaveBeenCalled();
-  const row = fieldRow('Social profiles');
+  const row = fieldRow('Social Profiles');
   await waitFor(() => {
     const link = within(row).getByText(/WhatsApp: 15551234567/);
     expect(link.closest('a')).toHaveAttribute('href', 'https://wa.me/15551234567');
@@ -435,7 +435,7 @@ test('a Twitter/alice row renders as an x.com link with the registry icon', asyn
     {},
     { enabledFields: new Set<ContactFieldKey>(['socialProfiles']) },
   );
-  const row = fieldRow('Social profiles');
+  const row = fieldRow('Social Profiles');
   await waitFor(() => {
     const link = within(row)
       .getByText(/Twitter: alice/)
@@ -467,7 +467,7 @@ test('a social profile with a shared-set icon renders its generated path', async
     {},
     { enabledFields: new Set<ContactFieldKey>(['socialProfiles']) },
   );
-  const row = fieldRow('Social profiles');
+  const row = fieldRow('Social Profiles');
   await waitFor(() => {
     const link = within(row)
       .getByText(/Mastodon: alice/)
@@ -500,7 +500,7 @@ test.each(['mdiTumblr', 'junk', '', undefined])(
       {},
       { enabledFields: new Set<ContactFieldKey>(['socialProfiles']) },
     );
-    const row = fieldRow('Social profiles');
+    const row = fieldRow('Social Profiles');
     await waitFor(() => {
       const link = within(row)
         .getByText(/X: alice/)
@@ -670,9 +670,9 @@ test('a legacy IMPP handle stored in uri still resolves to a link', async () => 
   });
 });
 
-// The Social profiles editor receives the registry: its service Autocomplete
+// The Social Profiles editor receives the registry: its service Autocomplete
 // offers the user's registry entries (with icons) once the fetch lands.
-test('the Social profiles editor offers the registry as service Autocomplete options with icons', async () => {
+test('the Social Profiles editor offers the registry as service Autocomplete options with icons', async () => {
   vi.mocked(getLinkFieldTypes).mockResolvedValue([
     {
       id: 'instagram-id',
@@ -691,7 +691,7 @@ test('the Social profiles editor offers the registry as service Autocomplete opt
     {},
     { enabledFields: new Set<ContactFieldKey>(['socialProfiles']) },
   );
-  const row = fieldRow('Social profiles');
+  const row = fieldRow('Social Profiles');
   fireEvent.click(within(row).getByLabelText(/^Edit\b/));
 
   const serviceInput = screen.getByRole('combobox', { name: 'Service' });
@@ -792,7 +792,7 @@ test('EditableField value boxes shrink below content min-width (T74 trap)', () =
   expect(allStyles()).toContain('min-width:0');
 });
 
-// --- T88: full-span holes around pronouns, How we met, Additional Info ---
+// --- T88: full-span holes around pronouns, How We Met, Additional Info ---
 //
 // The coarse "does the document contain grid-column:1/-1 anywhere" checks
 // above can't tell one field's span from another's -- section headings and
@@ -831,7 +831,7 @@ test('pronouns is full-span only while editing, not in read mode (T88)', () => {
   // Enter edit mode first so emotion has injected the full-span rule. If the
   // class set were empty, both assertions below would be vacuous (the
   // shuffled-order failure #2829 was the positive half of this).
-  fireEvent.click(within(fieldRow('Pronouns & grammatical gender')).getByLabelText(/^Edit\b/));
+  fireEvent.click(within(fieldRow('Pronouns & Grammatical Gender')).getByLabelText(/^Edit\b/));
   const classes = fullSpanClassNames(allStyles());
   expect(classes.size).toBeGreaterThan(0);
 
@@ -839,25 +839,25 @@ test('pronouns is full-span only while editing, not in read mode (T88)', () => {
   expect(hasFullSpanAncestor(cancelButton, classes)).toBe(true);
 
   fireEvent.click(cancelButton);
-  const readLabel = screen.getByText('Pronouns & grammatical gender');
+  const readLabel = screen.getByText('Pronouns & Grammatical Gender');
   expect(hasFullSpanAncestor(readLabel, classes)).toBe(false);
 });
 
 test('entering edit mode on pronouns does not reorder the fields above it (T88)', () => {
   renderInformation({ speakToAs: { pronouns: [{ pronouns: 'she/her' }], grammaticalGenders: [] } });
   const genderLabelBefore = screen.getByText('Gender');
-  fireEvent.click(within(fieldRow('Pronouns & grammatical gender')).getByLabelText(/^Edit\b/));
+  fireEvent.click(within(fieldRow('Pronouns & Grammatical Gender')).getByLabelText(/^Edit\b/));
   // Gender is unrelated to pronouns' own editing state -- still present,
   // same node, not reflowed elsewhere.
   expect(screen.getByText('Gender')).toBe(genderLabelBefore);
 });
 
-test('How we met and Additional information are not full-span -- they sit side by side (T88)', () => {
+test('How We Met and Additional Information are not full-span -- they sit side by side (T88)', () => {
   renderInformation({}, { how_we_met: 'At a conference', contact_information: 'Prefers email' });
   const classes = fullSpanClassNames(allStyles());
 
-  expect(hasFullSpanAncestor(screen.getByText('How we met'), classes)).toBe(false);
-  expect(hasFullSpanAncestor(screen.getByText('Additional information'), classes)).toBe(false);
+  expect(hasFullSpanAncestor(screen.getByText('How We Met'), classes)).toBe(false);
+  expect(hasFullSpanAncestor(screen.getByText('Additional Information'), classes)).toBe(false);
 });
 
 test('card notes stay full-span (T88)', () => {
@@ -992,7 +992,7 @@ test('an online service context is shown as its label, not the raw token', () =>
     {},
     { enabledFields: new Set<ContactFieldKey>(['socialProfiles']) },
   );
-  const row = fieldRow('Social profiles');
+  const row = fieldRow('Social Profiles');
   expect(within(row).getByText(/\(Private\)/)).toBeInTheDocument();
   expect(within(row).queryByText(/\(private\)/)).toBeNull();
 });

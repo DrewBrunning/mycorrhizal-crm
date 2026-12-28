@@ -120,7 +120,7 @@ test('deleting a reminder asks for confirmation before calling onDelete', async 
   fireEvent.click(screen.getByLabelText(/^Delete\b/));
 
   const dialog = screen.getByRole('dialog');
-  expect(within(dialog).getByText('Delete reminder')).toBeInTheDocument();
+  expect(within(dialog).getByText('Delete Reminder')).toBeInTheDocument();
 
   fireEvent.click(within(dialog).getByRole('button', { name: /^Delete\b/ }));
 

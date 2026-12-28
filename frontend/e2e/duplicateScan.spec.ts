@@ -167,7 +167,7 @@ test.describe('Duplicate scan', () => {
       // conflicts, so the Merge button enables as soon as the preview lands.
       // Scope to the merge dialog: the review dialog's own row-Merge buttons
       // are still in the DOM behind it.
-      const mergeDialog = page.getByRole('dialog').filter({ hasText: 'Merge contacts' });
+      const mergeDialog = page.getByRole('dialog').filter({ hasText: 'Merge Contacts' });
       await expect(mergeDialog).toBeVisible({ timeout: 10000 });
       const mergeButton = mergeDialog.getByRole('button', { name: /^Merge$/ });
       await expect(mergeButton).toBeEnabled({ timeout: 10000 });

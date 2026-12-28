@@ -143,7 +143,7 @@ test.describe('Concurrent note / reminder edit conflict', () => {
 
       // The favorite write bumped the revision; the next save must carry it.
       await stableClick(page.locator('.edit-icon').first());
-      await page.getByLabel('Last name', { exact: true }).fill('AfterFavorite');
+      await page.getByLabel('Last Name', { exact: true }).fill('AfterFavorite');
       await page.getByRole('button', { name: 'Save' }).click();
       await expect(
         page.getByRole('heading', { name: `${contact.firstname} AfterFavorite` }),

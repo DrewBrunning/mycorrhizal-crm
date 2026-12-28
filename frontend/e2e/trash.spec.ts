@@ -44,7 +44,7 @@ test.describe('Contact trash', () => {
 
       // Delete is the last item in the header's More menu at the default desktop width.
       await page.getByRole('button', { name: 'More' }).click();
-      await page.getByRole('menuitem', { name: 'Delete contact' }).click();
+      await page.getByRole('menuitem', { name: 'Delete Contact' }).click();
 
       // The backend soft-deletes it into the trash.
       await expect

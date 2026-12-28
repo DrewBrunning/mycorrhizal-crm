@@ -10,22 +10,22 @@ import {
 import { API_BASE_URL, E2E_CONTACT_PREFIX } from './global-setup';
 
 /**
- * Finds a specific event's card within the Life events panel specifically --
+ * Finds a specific event's card within the Life Events panel specifically --
  * not just `page.locator('text=...')`, which is ambiguous here.
  * ContactTimeline renders the same life event a second time in its own
  * combined feed (a separate PanelCard titled "Timeline", above this one),
  * so `text=Married` alone matches multiple elements and `.first()` isn't
- * guaranteed to land on the Life events entry -- confirmed directly: for a
+ * guaranteed to land on the Life Events entry -- confirmed directly: for a
  * "married" event it consistently picked the ContactTimeline occurrence
  * instead, which renders no Edit button at all for life-event items
  * (ContactTimeline only gives note/activity items one), so the derived card
  * had zero matches and every downstream wait/click hung until the test's
- * own timeout. Scoping to the "Life events" PanelCard's CardContent first
+ * own timeout. Scoping to the "Life Events" PanelCard's CardContent first
  * makes this unambiguous regardless of what ContactTimeline also renders.
  */
 function lifeEventCard(page: Page, typeText: string) {
   const panel = page
-    .getByRole('heading', { name: 'Life events', exact: true })
+    .getByRole('heading', { name: 'Life Events', exact: true })
     .locator('..')
     .locator('..');
   return panel.locator('.MuiPaper-root').filter({ hasText: typeText });
@@ -206,8 +206,8 @@ test.describe('Life events', () => {
       await expect(dialog).toBeVisible({ timeout: 10000 });
 
       await stableClick(dialog.getByLabel('Category *'));
-      await stableClick(page.getByRole('option', { name: 'Family & relationships', exact: true }));
-      await stableClick(dialog.getByLabel('Event type *'));
+      await stableClick(page.getByRole('option', { name: 'Family & Relationships', exact: true }));
+      await stableClick(dialog.getByLabel('Event Type *'));
       await stableClick(page.getByRole('option', { name: 'Started a relationship', exact: true }));
 
       const autocomplete = dialog.getByRole('combobox', { name: /related to/i });
@@ -239,7 +239,7 @@ test.describe('Life events', () => {
 
   // T36: the
   // cascading category -> type picker, its per-category custom-type
-  // affordance, and the "Other / uncategorised" bucket for a pre-existing
+  // affordance, and the "Other / Uncategorised" bucket for a pre-existing
   // event with no category.
   test.describe('T36 category picker', () => {
     test('creates a life event via the cascading category -> type picker', async ({
@@ -260,16 +260,16 @@ test.describe('Life events', () => {
         await expect(dialog).toBeVisible({ timeout: 10000 });
 
         await stableClick(dialog.getByLabel('Category *'));
-        await stableClick(page.getByRole('option', { name: 'Home & living', exact: true }));
+        await stableClick(page.getByRole('option', { name: 'Home & Living', exact: true }));
 
-        await stableClick(dialog.getByLabel('Event type *'));
+        await stableClick(dialog.getByLabel('Event Type *'));
         await stableClick(page.getByRole('option', { name: 'Bought a home', exact: true }));
 
         await dialog.getByRole('button', { name: /^save$/i }).click();
         await expect(dialog).toBeHidden({ timeout: 10000 });
 
         await expect(page.getByText('Bought a home')).toBeVisible();
-        await expect(page.getByText('Home & living')).toBeVisible();
+        await expect(page.getByText('Home & Living')).toBeVisible();
       } finally {
         await deleteTestContact(request, contact.ID);
       }
@@ -293,9 +293,9 @@ test.describe('Life events', () => {
         await expect(dialog).toBeVisible({ timeout: 10000 });
 
         await stableClick(dialog.getByLabel('Category *'));
-        await stableClick(page.getByRole('option', { name: 'Health & wellness', exact: true }));
+        await stableClick(page.getByRole('option', { name: 'Health & Wellness', exact: true }));
 
-        await stableClick(dialog.getByLabel('Event type *'));
+        await stableClick(dialog.getByLabel('Event Type *'));
         await stableClick(
           page.getByRole('option', { name: 'Add a new life event type', exact: true }),
         );
@@ -305,7 +305,7 @@ test.describe('Life events', () => {
         await expect(dialog).toBeHidden({ timeout: 10000 });
 
         await expect(page.getByText('Ran a marathon')).toBeVisible();
-        await expect(page.getByText('Health & wellness')).toBeVisible();
+        await expect(page.getByText('Health & Wellness')).toBeVisible();
       } finally {
         await deleteTestContact(request, contact.ID);
       }
@@ -346,8 +346,8 @@ test.describe('Life events', () => {
         const dialog = page.getByRole('dialog');
         await expect(dialog).toBeVisible({ timeout: 10000 });
         // Pre-filled from the existing event before any change is made.
-        await expect(dialog.getByLabel('Category *')).toHaveText('Family & relationships');
-        await expect(dialog.getByLabel('Event type *')).toHaveText('Married');
+        await expect(dialog.getByLabel('Category *')).toHaveText('Family & Relationships');
+        await expect(dialog.getByLabel('Event Type *')).toHaveText('Married');
 
         // stableClick, not a plain .click(): the dialog's content is already
         // correct by this point (confirmed above), but MUI's Dialog Grow
@@ -356,8 +356,8 @@ test.describe('Life events', () => {
         // dropdown at a stale position, so the *next* click (selecting the
         // option) landed back on the still-open previous dropdown instead.
         await stableClick(dialog.getByLabel('Category *'));
-        await stableClick(page.getByRole('option', { name: 'Travel & experiences', exact: true }));
-        await stableClick(dialog.getByLabel('Event type *'));
+        await stableClick(page.getByRole('option', { name: 'Travel & Experiences', exact: true }));
+        await stableClick(dialog.getByLabel('Event Type *'));
         await stableClick(page.getByRole('option', { name: 'Travelled', exact: true }));
 
         await dialog.getByRole('button', { name: /^save$/i }).click();
@@ -368,7 +368,7 @@ test.describe('Life events', () => {
         // "Travelled" legitimately appears twice now, same as "Married" did
         // before the edit.
         await expect(page.getByText('Travelled').first()).toBeVisible();
-        await expect(page.getByText('Travel & experiences')).toBeVisible();
+        await expect(page.getByText('Travel & Experiences')).toBeVisible();
         await expect(page.getByText('Married')).toBeHidden();
       } finally {
         await deleteTestContact(request, contact.ID);
@@ -408,17 +408,17 @@ test.describe('Life events', () => {
         await expect(page.getByText('started a podcast').first()).toBeVisible({ timeout: 10000 });
 
         // See lifeEventCard's own doc comment for why this must be scoped
-        // to the Life events panel rather than a bare text= locator.
+        // to the Life Events panel rather than a bare text= locator.
         const card = lifeEventCard(page, 'started a podcast');
         await card.hover();
         await card.getByLabel('Edit').click();
 
         const dialog = page.getByRole('dialog');
         await expect(dialog).toBeVisible({ timeout: 10000 });
-        await expect(dialog.getByLabel('Category *')).toHaveText('Other / uncategorised');
+        await expect(dialog.getByLabel('Category *')).toHaveText('Other / Uncategorised');
         // Uncategorized renders Type as a plain free-text field showing the
         // raw stored value, not a picker with nothing selected.
-        await expect(dialog.getByLabel('Event type *')).toHaveValue('started a podcast');
+        await expect(dialog.getByLabel('Event Type *')).toHaveValue('started a podcast');
 
         await dialog.getByRole('button', { name: /^cancel$/i }).click();
         await expect(dialog).toBeHidden({ timeout: 10000 });

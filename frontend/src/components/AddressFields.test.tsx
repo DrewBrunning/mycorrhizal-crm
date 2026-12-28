@@ -69,8 +69,8 @@ test('editing each field patches only that address', () => {
   const [first] = screen.getAllByLabelText('Street');
   fireEvent.change(first, { target: { value: '1 Main St' } });
   fireEvent.change(screen.getAllByLabelText('City')[0], { target: { value: 'Springfield' } });
-  fireEvent.change(screen.getAllByLabelText('State / region')[0], { target: { value: 'IL' } });
-  fireEvent.change(screen.getAllByLabelText('Postal code')[0], { target: { value: '62701' } });
+  fireEvent.change(screen.getAllByLabelText('State / Region')[0], { target: { value: 'IL' } });
+  fireEvent.change(screen.getAllByLabelText('Postal Code')[0], { target: { value: '62701' } });
   fireEvent.change(screen.getAllByLabelText('Country')[0], { target: { value: 'US' } });
   fireEvent.change(screen.getAllByLabelText('Lived here from (year)')[0], {
     target: { value: '2019' },
@@ -93,11 +93,11 @@ test('editing each field patches only that address', () => {
 
 test('PO box / apartment / floor are hidden until revealed, then editable', () => {
   const { last } = renderFields([addr()]);
-  expect(screen.queryByLabelText('PO box')).not.toBeInTheDocument();
+  expect(screen.queryByLabelText('PO Box')).not.toBeInTheDocument();
 
   fireEvent.click(screen.getByRole('button', { name: 'Additional fields' }));
-  fireEvent.change(screen.getByLabelText('PO box'), { target: { value: '12' } });
-  fireEvent.change(screen.getByLabelText('Apartment / suite'), { target: { value: '4B' } });
+  fireEvent.change(screen.getByLabelText('PO Box'), { target: { value: '12' } });
+  fireEvent.change(screen.getByLabelText('Apartment / Suite'), { target: { value: '4B' } });
   fireEvent.change(screen.getByLabelText('Floor'), { target: { value: '3' } });
 
   expect(last()).toEqual([addr({ pobox: '12', apartment: '4B', floor: '3' })]);
@@ -106,7 +106,7 @@ test('PO box / apartment / floor are hidden until revealed, then editable', () =
 
 test('an imported address that already carries an additional part shows them without a toggle (T80)', () => {
   renderFields([addr({ apartment: 'Suite 9' }), addr()]);
-  expect(screen.getByLabelText('Apartment / suite')).toHaveValue('Suite 9');
+  expect(screen.getByLabelText('Apartment / Suite')).toHaveValue('Suite 9');
   // Only the second (empty) address still offers the toggle.
   expect(screen.getAllByRole('button', { name: 'Additional fields' })).toHaveLength(1);
 });
@@ -120,13 +120,13 @@ test('the revealed state follows the row, not the index, when an earlier row is 
   const { last } = renderFields([addr({ street: 'A' }), addr({ street: 'B' })]);
   // Reveal the second row's additional fields.
   fireEvent.click(screen.getAllByRole('button', { name: 'Additional fields' })[1]);
-  expect(screen.getAllByLabelText('PO box')).toHaveLength(1);
+  expect(screen.getAllByLabelText('PO Box')).toHaveLength(1);
 
   // Remove the first row: the remaining row (B) keeps its revealed state.
   fireEvent.click(screen.getAllByRole('button', { name: /^Delete\b/ })[0]);
   expect(last()).toEqual([addr({ street: 'B' })]);
   expect(screen.getByLabelText('Street')).toHaveValue('B');
-  expect(screen.getByLabelText('PO box')).toBeInTheDocument();
+  expect(screen.getByLabelText('PO Box')).toBeInTheDocument();
 });
 
 test('removing a row that was never revealed leaves the other row collapsed', () => {
@@ -134,7 +134,7 @@ test('removing a row that was never revealed leaves the other row collapsed', ()
   fireEvent.click(screen.getAllByRole('button', { name: 'Additional fields' })[0]);
   fireEvent.click(screen.getAllByRole('button', { name: /^Delete\b/ })[0]);
   expect(screen.getByLabelText('Street')).toHaveValue('B');
-  expect(screen.queryByLabelText('PO box')).not.toBeInTheDocument();
+  expect(screen.queryByLabelText('PO Box')).not.toBeInTheDocument();
 });
 
 test('typing a custom type label stores it verbatim; picking a standard one trims', () => {
@@ -431,8 +431,8 @@ test('geocode response preserves edits made while it was in flight', async () =>
 
 test.each([
   ['City', 'city'],
-  ['State / region', 'region'],
-  ['Postal code', 'postal'],
+  ['State / Region', 'region'],
+  ['Postal Code', 'postal'],
   ['Country', 'country'],
 ] as const)('geocode response is dropped when %s changes while in flight', async (label, field) => {
   const pending = deferred<{ coordinates: string; cached: boolean }>();

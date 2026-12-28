@@ -73,7 +73,7 @@ test('remove member calls onRemoveMember with the household and vcard uid', () =
   expect(onRemoveMember).toHaveBeenCalledWith('h1', 'alice-uid');
 });
 
-test('Add member reveals the contact search autocomplete', () => {
+test('Add Member reveals the contact search autocomplete', () => {
   vi.stubGlobal(
     'fetch',
     vi.fn().mockResolvedValue({
@@ -83,7 +83,7 @@ test('Add member reveals the contact search autocomplete', () => {
   );
 
   renderList();
-  fireEvent.click(screen.getByRole('button', { name: 'Add member' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Add Member' }));
 
   expect(screen.getByPlaceholderText('Search contacts…')).toBeInTheDocument();
 
@@ -102,7 +102,7 @@ test('shows a loading spinner in the member search while contacts are being fetc
   );
 
   renderList();
-  fireEvent.click(screen.getByRole('button', { name: 'Add member' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Add Member' }));
 
   const searchBox = screen.getByPlaceholderText('Search contacts…');
   fireEvent.change(searchBox, { target: { value: 'ali' } });

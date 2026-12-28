@@ -417,7 +417,7 @@ test('deleting the activity confirms, calls deleteActivity, and closes the dialo
 test('handleCircleChange updates the selected circle passed down to the graph', async () => {
   await renderPage();
 
-  fireEvent.mouseDown(screen.getByLabelText('Filter by circle'));
+  fireEvent.mouseDown(screen.getByLabelText('Filter by Circle'));
   fireEvent.click(screen.getByRole('option', { name: 'Family' }));
 
   await waitFor(() => {
@@ -445,7 +445,7 @@ test('production-shaped circle filter keeps matching contacts and synthesizes th
 
   await renderPage();
 
-  fireEvent.mouseDown(screen.getByLabelText('Filter by circle'));
+  fireEvent.mouseDown(screen.getByLabelText('Filter by Circle'));
   fireEvent.click(screen.getByRole('option', { name: 'Family' }));
 
   await waitFor(() => {
@@ -505,7 +505,7 @@ test('the selected circle is restored from localStorage on load', async () => {
 test('choosing a circle persists it to localStorage', async () => {
   await renderPage();
 
-  fireEvent.mouseDown(screen.getByLabelText('Filter by circle'));
+  fireEvent.mouseDown(screen.getByLabelText('Filter by Circle'));
   fireEvent.click(screen.getByRole('option', { name: 'Family' }));
 
   await waitFor(() => {

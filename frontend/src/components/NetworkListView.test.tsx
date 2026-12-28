@@ -113,7 +113,7 @@ test('shows a non-color text indicator of the health band alongside each contact
   );
 
   expect(screen.getByText('(Healthy)')).toBeInTheDocument();
-  expect(screen.getByText('(Needs attention)')).toBeInTheDocument();
+  expect(screen.getByText('(Needs Attention)')).toBeInTheDocument();
   expect(screen.getByText('(Neglected)')).toBeInTheDocument();
   // Dave has no health_band -- no band text at all, not a default label, and
   // the button's accessible name stays exactly "Dave" (no stray "(undefined)").

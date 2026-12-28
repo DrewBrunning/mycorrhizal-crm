@@ -32,6 +32,17 @@ class SentenceCaseStringsTest {
         "contact_open_in_contacts" to "names the Contacts app",
         // Maintainer-requested Title Case dialog title (issue #2166); English only.
         "settings_api_tokens_create_title" to "approved Title Case exception (#2166)",
+        // Web feeds.* parity (issue #3902): FeedsStringsTest requires the web English
+        // texts word for word, including its Title Case action and dialog labels.
+        "settings_feeds_create_button" to "web feeds parity (#3902)",
+        "settings_feeds_revoke_all_button" to "web feeds parity (#3902)",
+        "settings_feeds_rotate_dialog_title" to "web feeds parity (#3902)",
+        "settings_feeds_revoke_dialog_title" to "web feeds parity (#3902)",
+        "settings_feeds_revoke_all_dialog_title" to "web feeds parity (#3902)",
+        "settings_feeds_revoke_all_dialog_confirm" to "web feeds parity (#3902)",
+        "settings_feeds_created_dialog_title" to "web feeds parity (#3902)",
+        "settings_feeds_rotated_dialog_title" to "web feeds parity (#3902)",
+        "settings_feeds_create_dialog_title" to "web feeds parity (#3902)",
         // Names the HTTP Authorization header and the Bearer scheme (issue #2102).
         "error_reason_auth_authorization_header_not_bearer" to "names the HTTP header and scheme",
         // Theme names are proper names and are Title Case by maintainer decision;

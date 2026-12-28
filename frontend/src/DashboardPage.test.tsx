@@ -790,7 +790,7 @@ test('an all-clear data decay block is not rendered at all', async () => {
   // block is absent both before and after load, so a call-count wait would
   // pass even if the page never rendered its data.
   await screen.findByText(NO_BIRTHDAYS);
-  expect(screen.queryByText('Info needs a check')).not.toBeInTheDocument();
+  expect(screen.queryByText('Info Needs a Check')).not.toBeInTheDocument();
 });
 
 // Issue #1791: the server caps every list block and reports the uncapped size,
@@ -894,10 +894,10 @@ test('dismissing a sync conflict decrements its block total', async () => {
   await waitFor(() => expect(screen.getByText('Showing 1 of 29')).toBeInTheDocument());
 });
 
-// Issue #1761: every Stay in touch card explains why the contact is there,
+// Issue #1761: every Stay in Touch card explains why the contact is there,
 // from the server's relationship day counts (the same cadence computation the
 // cadence view uses).
-test('Stay in touch cards render a reason subtitle for each relationship shape', async () => {
+test('Stay in Touch cards render a reason subtitle for each relationship shape', async () => {
   getDashboardMock.mockResolvedValue({
     ...emptyDashboard(),
     random_contacts: [
@@ -951,7 +951,7 @@ test('Stay in touch cards render a reason subtitle for each relationship shape',
   expect(screen.getByText('Last talked 3 days ago')).toBeInTheDocument();
 });
 
-test('Stay in touch pluralizes the last-talked and due-in lines', async () => {
+test('Stay in Touch pluralizes the last-talked and due-in lines', async () => {
   getDashboardMock.mockResolvedValue({
     ...emptyDashboard(),
     random_contacts: [
@@ -970,7 +970,7 @@ test('Stay in touch pluralizes the last-talked and due-in lines', async () => {
   expect(screen.getByText('Due in 1 day')).toBeInTheDocument();
 });
 
-test('Stay in touch falls back to a generic reason on an older server', async () => {
+test('Stay in Touch falls back to a generic reason on an older server', async () => {
   getDashboardMock.mockResolvedValue({
     ...emptyDashboard(),
     random_contacts: [{ ID: 1, firstname: 'Legacy', lastname: 'Lena' }],

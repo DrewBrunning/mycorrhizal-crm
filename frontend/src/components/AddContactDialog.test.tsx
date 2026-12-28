@@ -74,7 +74,7 @@ test('defaults the Kind selection to human', async () => {
   });
   renderDialog();
 
-  fireEvent.change(screen.getByLabelText('First name *'), { target: { value: 'Marie' } });
+  fireEvent.change(screen.getByLabelText('First Name *'), { target: { value: 'Marie' } });
   fireEvent.click(screen.getByRole('button', { name: 'Create' }));
 
   await waitFor(() => expect(mocked).toHaveBeenCalled());
@@ -118,7 +118,7 @@ test('submits crm.kind = animal when Animal is selected (T27)', async () => {
   });
   renderDialog();
 
-  fireEvent.change(screen.getByLabelText('First name *'), { target: { value: 'Smaug' } });
+  fireEvent.change(screen.getByLabelText('First Name *'), { target: { value: 'Smaug' } });
   fireEvent.mouseDown(screen.getByLabelText('Kind'));
   fireEvent.click(await screen.findByText('Animal'));
   fireEvent.click(screen.getByRole('button', { name: 'Create' }));
@@ -151,7 +151,7 @@ test('submits card.language when set', async () => {
     </DateFormatProvider>,
   );
 
-  fireEvent.change(screen.getByLabelText('First name *'), { target: { value: 'Orchestra' } });
+  fireEvent.change(screen.getByLabelText('First Name *'), { target: { value: 'Orchestra' } });
   const langInput = screen.getByLabelText('Language');
   fireEvent.change(langInput, { target: { value: 'de' } });
   fireEvent.keyDown(langInput, { key: 'Enter' });
@@ -209,7 +209,7 @@ test('an empty first name on submit is announced via role=alert and wires aria-i
   const alert = await screen.findByRole('alert');
   expect(alert).toHaveTextContent('First name and last name are required');
 
-  const firstNameField = screen.getByLabelText('First name *');
+  const firstNameField = screen.getByLabelText('First Name *');
   expect(firstNameField).toHaveAttribute('aria-invalid', 'true');
   expect(firstNameField).toHaveAccessibleDescription('First name is required');
 });
@@ -234,11 +234,11 @@ test('the first-name error clears once the user starts typing a value', async ()
 
   fireEvent.click(screen.getByRole('button', { name: 'Create' }));
   await screen.findByRole('alert');
-  expect(screen.getByLabelText('First name *')).toHaveAttribute('aria-invalid', 'true');
+  expect(screen.getByLabelText('First Name *')).toHaveAttribute('aria-invalid', 'true');
 
-  fireEvent.change(screen.getByLabelText('First name *'), { target: { value: 'Ada' } });
+  fireEvent.change(screen.getByLabelText('First Name *'), { target: { value: 'Ada' } });
 
-  expect(screen.getByLabelText('First name *')).toHaveAttribute('aria-invalid', 'false');
+  expect(screen.getByLabelText('First Name *')).toHaveAttribute('aria-invalid', 'false');
 });
 
 // #244: under 1.4.12 text-spacing overrides, the Circles section (the last
@@ -265,7 +265,7 @@ test('submits with just first name', async () => {
   });
   renderDialog();
 
-  fireEvent.change(screen.getByLabelText('First name *'), { target: { value: 'Test' } });
+  fireEvent.change(screen.getByLabelText('First Name *'), { target: { value: 'Test' } });
   fireEvent.click(screen.getByRole('button', { name: 'Create' }));
 
   await waitFor(() => expect(mocked).toHaveBeenCalled());
@@ -380,7 +380,7 @@ test('creating a contact with a new circle and an existing tag wires up both mem
 
   renderDialog({ availableTags: [{ id: 't1', created_at: '', updated_at: '', name: 'Client' }] });
 
-  fireEvent.change(screen.getByLabelText('First name *'), { target: { value: 'Rio' } });
+  fireEvent.change(screen.getByLabelText('First Name *'), { target: { value: 'Rio' } });
   fireEvent.change(within(circlesSection()).getByLabelText('Or create new...'), {
     target: { value: 'Book Club' },
   });
@@ -421,7 +421,7 @@ test('a failed circle-membership call is swallowed -- the contact was already cr
     </DateFormatProvider>,
   );
 
-  fireEvent.change(screen.getByLabelText('First name *'), { target: { value: 'Sam' } });
+  fireEvent.change(screen.getByLabelText('First Name *'), { target: { value: 'Sam' } });
   fireEvent.change(within(circlesSection()).getByLabelText('Or create new...'), {
     target: { value: 'Broken Circle' },
   });
@@ -451,7 +451,7 @@ test('shows an error and does not call onContactAdded when contact creation itse
     </DateFormatProvider>,
   );
 
-  fireEvent.change(screen.getByLabelText('First name *'), { target: { value: 'Fails' } });
+  fireEvent.change(screen.getByLabelText('First Name *'), { target: { value: 'Fails' } });
   fireEvent.click(screen.getByRole('button', { name: 'Create' }));
 
   // May render both as the inline form error and as a snackbar toast.
@@ -481,18 +481,18 @@ test('a server VALIDATION_ERROR on card.name lands on the first-name field, keep
     </DateFormatProvider>,
   );
 
-  fireEvent.change(screen.getByLabelText('First name *'), { target: { value: 'Rejected' } });
-  fireEvent.change(screen.getByLabelText('Last name'), { target: { value: 'ByServer' } });
+  fireEvent.change(screen.getByLabelText('First Name *'), { target: { value: 'Rejected' } });
+  fireEvent.change(screen.getByLabelText('Last Name'), { target: { value: 'ByServer' } });
   fireEvent.click(screen.getByRole('button', { name: 'Create' }));
 
-  const field = screen.getByLabelText('First name *');
+  const field = screen.getByLabelText('First Name *');
   await waitFor(() => expect(field).toHaveAttribute('aria-invalid', 'true'));
   // The message is the field's helper text, and the dialog's banner is not
   // used for it (the snackbar toast is the only other place it may appear).
   expect(screen.getByText('Name is not acceptable', { selector: 'p' })).toBeInTheDocument();
   expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   expect(field).toHaveValue('Rejected');
-  expect(screen.getByLabelText('Last name')).toHaveValue('ByServer');
+  expect(screen.getByLabelText('Last Name')).toHaveValue('ByServer');
   expect(onContactAdded).not.toHaveBeenCalled();
 
   fireEvent.change(field, { target: { value: 'Rejected again' } });
@@ -501,9 +501,9 @@ test('a server VALIDATION_ERROR on card.name lands on the first-name field, keep
 
 // Issue #1780: opening the dialog should put the caret in the first field, so
 // a new contact can be typed immediately.
-test('focuses the First name field on open', () => {
+test('focuses the First Name field on open', () => {
   renderDialog();
-  expect(screen.getByLabelText('First name *')).toHaveFocus();
+  expect(screen.getByLabelText('First Name *')).toHaveFocus();
 });
 
 // Issue #1781: below the `sm` breakpoint the long create-contact form takes the
@@ -615,7 +615,7 @@ test('navigates to the created contact even though the form was dirty', async ()
     </DateFormatProvider>,
   );
 
-  fireEvent.change(screen.getByLabelText('First name *'), { target: { value: 'Grace' } });
+  fireEvent.change(screen.getByLabelText('First Name *'), { target: { value: 'Grace' } });
   fireEvent.click(screen.getByRole('button', { name: 'Create' }));
 
   await waitFor(() => expect(router.state.location.pathname).toBe('/contacts/42'));

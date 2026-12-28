@@ -59,7 +59,7 @@ test('renders the connect form when nothing is configured', async () => {
   });
   // #2536: the example URL placeholder is a literal, not copy.
   expect(screen.getByLabelText('Base URL')).toHaveAttribute('translate', 'no');
-  expect(screen.getByLabelText('API token')).toBeInTheDocument();
+  expect(screen.getByLabelText('API Token')).toBeInTheDocument();
 });
 
 test('saving posts the base URL and API token, and the token never comes back', async () => {
@@ -88,13 +88,13 @@ test('saving posts the base URL and API token, and the token never comes back', 
   fireEvent.change(screen.getByLabelText('Base URL'), {
     target: { value: 'http://paperless:8000' },
   });
-  fireEvent.change(screen.getByLabelText('API token'), { target: { value: 'sekret-token' } });
+  fireEvent.change(screen.getByLabelText('API Token'), { target: { value: 'sekret-token' } });
   fireEvent.click(screen.getByRole('button', { name: 'Save connection' }));
 
   await waitFor(() => expect(putBody).not.toBeNull());
   expect(putBody).toMatchObject({ base_url: 'http://paperless:8000', api_token: 'sekret-token' });
 
-  await waitFor(() => expect(screen.getByLabelText('API token')).toHaveValue(''));
+  await waitFor(() => expect(screen.getByLabelText('API Token')).toHaveValue(''));
 });
 
 test('an empty base URL is rejected client-side without sending a request', async () => {
@@ -144,7 +144,7 @@ test('a non-http(s) base URL is rejected client-side without sending a request (
   fireEvent.change(screen.getByLabelText('Base URL'), {
     target: { value: 'paperless.example.com' },
   });
-  fireEvent.change(screen.getByLabelText('API token'), { target: { value: 'sekret-token' } });
+  fireEvent.change(screen.getByLabelText('API Token'), { target: { value: 'sekret-token' } });
   fireEvent.click(screen.getByRole('button', { name: 'Save connection' }));
 
   await waitFor(() => expect(screen.getByText(/http:\/\/ or https:\/\//i)).toBeInTheDocument());
@@ -334,14 +334,14 @@ test('moving a stored connection to a different origin makes the secret required
     target: { value: 'http://svc.example:8080/sub' },
   });
   expect(screen.queryByText(originHint)).not.toBeInTheDocument();
-  expect(screen.getByLabelText('API token')).not.toBeRequired();
+  expect(screen.getByLabelText('API Token')).not.toBeRequired();
 
   // Different host: required + explanatory helper text, and no request is sent.
   fireEvent.change(screen.getByLabelText('Base URL'), {
     target: { value: 'https://elsewhere.example' },
   });
   expect(screen.getByText(originHint)).toBeInTheDocument();
-  expect(screen.getByLabelText('API token *')).toBeRequired();
+  expect(screen.getByLabelText('API Token *')).toBeRequired();
   fireEvent.click(screen.getByRole('button', { name: 'Save connection' }));
   await waitFor(() => expect(screen.getAllByText(originHint).length).toBeGreaterThan(1));
   expect(putSeen).toBe(false);
@@ -367,7 +367,7 @@ test('a different origin saves once the secret is re-entered', async () => {
   fireEvent.change(screen.getByLabelText('Base URL'), {
     target: { value: 'https://elsewhere.example' },
   });
-  fireEvent.change(screen.getByLabelText('API token *'), { target: { value: 'new-secret' } });
+  fireEvent.change(screen.getByLabelText('API Token *'), { target: { value: 'new-secret' } });
   fireEvent.click(screen.getByRole('button', { name: 'Save connection' }));
 
   await waitFor(() => expect(putBody).not.toBeNull());

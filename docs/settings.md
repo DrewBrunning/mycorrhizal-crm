@@ -13,12 +13,12 @@ The interface is available in **English**, **Deutsch** (German), **Italiano** (I
 Your language preference is also used by the backend for notifications — reminder emails, and the messages sent to ntfy, Gotify and browser push. Backend messages (especially errors) always stay in English.
 
 
-## Date format
+## Date Format
 
 Choose how dates are written: European (DD.MM.YYYY or DD-MM-YYYY), US (MM/DD/YYYY), ISO (YYYY-MM-DD), Canadian (DD/MM/YYYY), or with the month spelled out (for example "Oct 22, 2026" or "22 October, 2026"). This affects all date displays, including the date half of timestamps such as the audit log, and the expected input format when entering dates like birthdays.
 
 
-## Time format
+## Time Format
 
 Choose whether times of day are shown in **12-hour** (3:30 PM) or **24-hour** (15:30) form. **Automatic** follows the usual style for your language in the browser; on Android it follows the device's 12/24-hour setting. The choice is saved to your account, so it follows you to other browsers and the Android app.
 
@@ -63,9 +63,9 @@ The Android app offers the same **Migrate to a new field** flow from a refused e
 Give related fields the same optional **Group** (for example "Travel profile") and the contact page shows them together under that heading; on Android each group is its own drill-down. A group is only a shared label: renaming or clearing it moves no data, and fields with no group appear under "Custom fields".
 
 
-## Contact fields and hide empty fields
+## Contact Fields and Hide Empty Fields
 
-**Contact fields** (web) chooses which extended fields the contact form and contact page offer by default. **Hide empty fields** is an account-wide switch beside it: on a contact's page, fields that have no value yet are not shown, and an **Add a field** menu lists them so you can still fill one in.
+**Contact Fields** (web) chooses which extended fields the contact form and contact page offer by default. **Hide empty fields** is an account-wide switch beside it: on a contact's page, fields that have no value yet are not shown, and an **Add a field** menu lists them so you can still fill one in.
 
 Both can be overridden for a single contact with **Customize fields** on that contact's page. For each field you pick **Default**, **Show** or **Hide**, and you can force empty fields hidden or shown on that contact. The most specific choice wins: this contact's override, then your account setting, then the built-in default set. **Reset to default** removes the contact's overrides.
 
@@ -96,7 +96,7 @@ See [Notifications](notifications.html) for what each channel needs, how they di
 - **Only selected circles**: pick the **Included circles**;
 - **All contacts except selected circles**: pick the **Excluded circles**, for example to leave out a large work circle.
 
-Choose **Save birthday filter**. The filter applies to the dashboard's **Upcoming birthdays**, the daily reminder email and the `birthday.occurred` webhook. It also applies to the Android app's dashboard and birthday notifications, which come from the server; on servers from `v1.9.0` (and on the on-device server) change it in **Settings → Tracking & notifications → Birthday reminders**. Contacts that are left out keep their birthday and age on their card; they are only not listed or reminded about.
+Choose **Save birthday filter**. The filter applies to the dashboard's **Upcoming Birthdays**, the daily reminder email and the `birthday.occurred` webhook. It also applies to the Android app's dashboard and birthday notifications, which come from the server; on servers from `v1.9.0` (and on the on-device server) change it in **Settings → Tracking & notifications → Birthday reminders**. Contacts that are left out keep their birthday and age on their card; they are only not listed or reminded about.
 
 ## CardDAV sync scope
 
@@ -110,7 +110,7 @@ The screen previews how many contacts will sync. Saving a narrower scope asks fi
 
 ## Contact subscriptions
 
-**Settings → Integrations → Contact sync** (on Android, the **Contact sync** section of **Settings → Integrations → Calendar sync**) adds and manages remote CardDAV address books: name, direct collection URL, optional username and password, and whether future automatic syncs include the address book. A new subscription starts its first sync immediately, and **Sync now** reports how many contacts were created, updated, archived and unchanged.
+**Settings → Integrations → Contact Sync** (on Android, the **Contact sync** section of **Settings → Integrations → Calendar sync**) adds and manages remote CardDAV address books: name, direct collection URL, optional username and password, and whether future automatic syncs include the address book. A new subscription starts its first sync immediately, and **Sync now** reports how many contacts were created, updated, archived and unchanged.
 
 The stored password is write-only. The row says **Password set** when one is stored; leaving the password field empty keeps it, **Clear password** removes it, and clearing the username on a protected address book also clears it. A new password is never sent together with **Clear password**, and moving the address book to a different server asks for the password again. Deleting a subscription keeps contacts already imported. On the on-device server the row is hidden because outbound integrations are unavailable.
 
@@ -155,7 +155,7 @@ can turn a day of location history into activity suggestions
 
 1. In GeoPulse, create an API token (**Profile → Security**).
 2. In **Settings → Integrations → GeoPulse**, enter the **Base URL** of your GeoPulse server (an `http://` or `https://` URL,
-   for example `http://geopulse:8080`) and paste the **API token**, then **Save connection**. The token is stored
+   for example `http://geopulse:8080`) and paste the **API Token**, then **Save connection**. The token is stored
    encrypted and never shown again; leave the field empty on later saves to keep the stored one.
 3. **Test connection** (shown once a token is stored) checks that the server is reachable and the token is
    accepted. **Remove connection** deletes the stored URL and token; activities you already logged are kept.
@@ -220,7 +220,7 @@ enrolled, the recovery codes and the passkeys stay; if not, the recovery codes a
 ### If you lose every factor
 
 A user with no working authenticator, passkey or recovery code cannot sign in on their own. An
-instance admin can clear the account's second factors from **User management** using the
+instance admin can clear the account's second factors from **User Management** using the
 **Reset 2FA** action: it disables the authenticator app, removes every registered passkey, deletes
 the recovery codes and ends the user's sessions. The user can then sign in with just their password
 and enroll again. Use it only for a genuinely locked-out user; it is a no-op for an account with no
@@ -296,7 +296,7 @@ Android passkeys are an operator opt-in and only work on publicly reachable HTTP
 feeds so a feed reader can follow the timelines of your contacts. Design details are in
 [ADR 0030](adrs/0030-feeds-atom-emission.md).
 
-- **Create feed:** give it a name, then choose **Feed of** — **One contact** (that contact's merged
+- **Create Feed:** give it a name, then choose **Feed of** — **One contact** (that contact's merged
   timeline) or **All contacts** (the aggregate across your non-archived contacts) — and a **Detail**
   level. **Headlines** carries entry titles and dates only; **Full** also copies note text, activity
   details and gift descriptions into the feed. By design, items above normal sensitivity are never
@@ -321,13 +321,13 @@ involved, which is how feed readers work. Treat it like a password:
 - **Rotate** revokes the feed's URL immediately and issues a new one with the same settings; the new
   URL is shown once.
 - **Revoke** stops one feed's URL working immediately. It cannot be undone; create a new feed instead.
-- **Revoke all** revokes every active feed you have.
+- **Revoke All** revokes every active feed you have.
 
 Each account can have at most **50 active feeds**. Creating a 51st fails with "feed limit reached
 (maximum 50 active feeds)"; revoke one you no longer use. Rotating does not count against the cap.
 
 On Android, **Settings → Integrations → Feeds** lists the account's feeds and can create an
-aggregate feed, rotate one, revoke one or **Revoke all**. Per-contact creation stays on the web,
+aggregate feed, rotate one, revoke one or **Revoke All**. Per-contact creation stays on the web,
 but contact feeds created there are listed and can be rotated or revoked on Android. The row
 appears on servers from `v1.3.0` and is hidden on the on-device server. The one-time URL dialog
 closes only with **Done, I saved it** (Back and a tap outside do nothing); **Copy** marks the
@@ -342,7 +342,7 @@ The **account bundle** is a single JSON file holding a complete, re-importable c
 is served by `GET /api/v1/export/account` (see the [API reference](api-reference.html)) and is what the
 [Android app](android-app.html) writes with **Export account bundle to file** and uses to move a
 local-only profile to a server. In the web app, **Data → Export account bundle** (in the
-**Export data** card) downloads one after a confirmation that it includes everything you marked
+**Export Data** card) downloads one after a confirmation that it includes everything you marked
 private or secret; **Data → Import account bundle** takes a bundle exported from another
 Mycorrhizal instance or from a local-only Android profile. File attachments are not part of the
 bundle.

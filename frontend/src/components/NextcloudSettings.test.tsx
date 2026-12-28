@@ -61,7 +61,7 @@ test('renders the connect form when nothing is configured', async () => {
   // #2536: the example URL placeholder is a literal, not copy.
   expect(screen.getByLabelText('Server URL')).toHaveAttribute('translate', 'no');
   expect(screen.getByLabelText('Username')).toBeInTheDocument();
-  expect(screen.getByLabelText('App password')).toBeInTheDocument();
+  expect(screen.getByLabelText('App Password')).toBeInTheDocument();
 });
 
 test('saving posts the base URL, username and app password, and the password never comes back', async () => {
@@ -92,7 +92,7 @@ test('saving posts the base URL, username and app password, and the password nev
     target: { value: 'https://nextcloud.example.com' },
   });
   fireEvent.change(screen.getByLabelText('Username'), { target: { value: 'alice' } });
-  fireEvent.change(screen.getByLabelText('App password'), { target: { value: 'sekret-app-pw' } });
+  fireEvent.change(screen.getByLabelText('App Password'), { target: { value: 'sekret-app-pw' } });
   fireEvent.click(screen.getByRole('button', { name: 'Save connection' }));
 
   await waitFor(() => expect(putBody).not.toBeNull());
@@ -102,7 +102,7 @@ test('saving posts the base URL, username and app password, and the password nev
     app_password: 'sekret-app-pw',
   });
 
-  await waitFor(() => expect(screen.getByLabelText('App password')).toHaveValue(''));
+  await waitFor(() => expect(screen.getByLabelText('App Password')).toHaveValue(''));
 });
 
 test('an empty username is rejected client-side without sending a request', async () => {
@@ -357,14 +357,14 @@ test('moving a stored connection to a different origin makes the secret required
     target: { value: 'http://svc.example:8080/sub' },
   });
   expect(screen.queryByText(originHint)).not.toBeInTheDocument();
-  expect(screen.getByLabelText('App password')).not.toBeRequired();
+  expect(screen.getByLabelText('App Password')).not.toBeRequired();
 
   // Different host: required + explanatory helper text, and no request is sent.
   fireEvent.change(screen.getByLabelText('Server URL'), {
     target: { value: 'https://elsewhere.example' },
   });
   expect(screen.getByText(originHint)).toBeInTheDocument();
-  expect(screen.getByLabelText('App password *')).toBeRequired();
+  expect(screen.getByLabelText('App Password *')).toBeRequired();
   fireEvent.click(screen.getByRole('button', { name: 'Save connection' }));
   await waitFor(() => expect(screen.getAllByText(originHint).length).toBeGreaterThan(1));
   expect(putSeen).toBe(false);
@@ -390,7 +390,7 @@ test('a different origin saves once the secret is re-entered', async () => {
   fireEvent.change(screen.getByLabelText('Server URL'), {
     target: { value: 'https://elsewhere.example' },
   });
-  fireEvent.change(screen.getByLabelText('App password *'), { target: { value: 'new-secret' } });
+  fireEvent.change(screen.getByLabelText('App Password *'), { target: { value: 'new-secret' } });
   fireEvent.click(screen.getByRole('button', { name: 'Save connection' }));
 
   await waitFor(() => expect(putBody).not.toBeNull());

@@ -13,7 +13,7 @@ test.describe('Concurrent contact edit conflict', () => {
 
     async function saveLastName(p: typeof page, lastName: string) {
       await p.locator('.edit-icon').first().click();
-      await p.getByLabel('Last name', { exact: true }).fill(lastName);
+      await p.getByLabel('Last Name', { exact: true }).fill(lastName);
       await p.getByRole('button', { name: 'Save' }).click();
     }
 

@@ -705,7 +705,7 @@
     "department": "Département",
     "jobTitle": "Poste",
     "role": "Rôle",
-    "titles": "Poste / rôle",
+    "titles": "Poste / Rôle",
     "anniversary": "Anniversaire de mariage",
     "fieldType": "Type",
     "types": {
@@ -718,11 +718,11 @@
     "addressFields": {
       "street": "Rue",
       "city": "Ville",
-      "region": "État / région",
+      "region": "État / Région",
       "postal": "Code postal",
       "country": "Pays",
       "pobox": "Boîte postale",
-      "apartment": "Appartement / suite",
+      "apartment": "Appartement / Suite",
       "floor": "Étage",
       "periodFrom": "A vécu ici à partir de (année)",
       "periodTo": "Jusqu'en (année)",
@@ -1198,7 +1198,7 @@
     "assignedTo": "Assigné à"
   },
   "lifeEvent": {
-    "title": "Événements de vie",
+    "title": "Événements de Vie",
     "add": "Ajouter un événement",
     "editTitle": "Modifier l'événement",
     "createTitle": "Ajouter un événement",
@@ -1234,18 +1234,18 @@
     "empty": "Aucun événement de vie pour le moment",
     "confirmDelete": "Supprimer cet événement ?",
     "categories": {
-      "home_living": "Maison & vie quotidienne",
+      "home_living": "Maison & Vie quotidienne",
       "health_wellness": "Santé & Bien-être",
       "work_education": "Travail & études",
-      "travel_experiences": "Voyages & expériences",
-      "family_relationships": "Famille & relations",
+      "travel_experiences": "Voyages & Expériences",
+      "family_relationships": "Famille & Relations",
       "uncategorized": "Autre / non classé"
     },
     "types": {
       "married": "Marié",
       "graduated": "Diplômé",
       "job_change": "A commencé un nouvel emploi",
-      "had_child": "A eu un enfant",
+      "had_child": "A eu un Enfant",
       "adopted_pet": "A eu un animal",
       "retired": "À la retraite",
       "moved": "Déménagé",

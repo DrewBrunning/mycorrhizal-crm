@@ -112,7 +112,7 @@ test('renders the dialog title', async () => {
   );
 
   await waitFor(() => {
-    expect(screen.getByText('Add note')).toBeDefined();
+    expect(screen.getByText('Add Note')).toBeDefined();
   });
 });
 

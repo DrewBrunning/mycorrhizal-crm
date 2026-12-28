@@ -282,13 +282,13 @@
   },
   "dashboard": {
     "title": "Panel",
-    "upcomingBirthdays": "Próximos cumpleaños",
-    "randomContacts": "Mantente en contacto",
+    "upcomingBirthdays": "Próximos Cumpleaños",
+    "randomContacts": "Mantente en Contacto",
     "favorites": "Favoritos",
     "favoritesInfo": "Tus contactos marcados como favoritos: una lista de acceso rápido junto a la sugerencia aleatoria.",
     "addActivityFor": "Añadir actividad para {{name}}",
     "noFavorites": "Aún no hay favoritos. Los favoritos dejan a un clic a las personas con las que más hablas: marca a alguien con una estrella en Contactos o en su página.",
-    "upcomingReminders": "Próximos recordatorios",
+    "upcomingReminders": "Próximos Recordatorios",
     "noBirthdays": "No hay cumpleaños en las próximas dos semanas. Los cumpleaños salen de tus contactos: añade uno en la página de un contacto para verlo aquí cuando se acerque.",
     "noContacts": "No hay contactos disponibles",
     "noReminders": "No hay nada pendiente ahora. Los recordatorios te devuelven un seguimiento el día que elijas: crea uno desde la página de un contacto.",
@@ -362,7 +362,7 @@
     "ssoButton": "Iniciar sesión con {{provider}}"
   },
   "passwordReset": {
-    "title": "Restablecer contraseña",
+    "title": "Restablecer Contraseña",
     "description": "Ingresa el correo electrónico asociado con tu cuenta y te enviaremos un token de restablecimiento.",
     "email": "Correo electrónico",
     "requestButton": "Enviar correo de restablecimiento",
@@ -406,7 +406,7 @@
   "notFound": {
     "title": "Página no encontrada",
     "description": "Esta página no existe. Puede que se haya movido o que el enlace sea incorrecto.",
-    "goToContacts": "Ir a contactos",
+    "goToContacts": "Ir a Contactos",
     "goToDashboard": "Ir al panel"
   },
   "contacts": {
@@ -432,8 +432,8 @@
     "searchActivitiesGroup": "Interacciones",
     "searchUnfiled": "Sin asignar",
     "searchResolvedRelation": "Relación coincidente: {{relation}}",
-    "filterByCircle": "Filtrar por círculo",
-    "allCircles": "Todos los círculos",
+    "filterByCircle": "Filtrar por Círculo",
+    "allCircles": "Todos los Círculos",
     "sortBy": "Ordenar",
     "sortNameAsc": "Nombre (A–Z)",
     "sortNameDesc": "Nombre (Z–A)",
@@ -473,8 +473,8 @@
     },
     "address": "Dirección",
     "howWeMet": "Cómo nos conocimos",
-    "workInformation": "Información laboral",
-    "contactInformation": "Información de contacto adicional",
+    "workInformation": "Información Laboral",
+    "contactInformation": "Información de Contacto Adicional",
     "circles": "Círculos",
     "addCircleNamed": "Añadir círculo",
     "selectCircle": "Seleccionar círculo existente...",
@@ -529,7 +529,7 @@
     "archived": "Archivado",
     "import": {
       "button": "Importar",
-      "title": "Importar contactos",
+      "title": "Importar Contactos",
       "upload": {
         "dragDrop": "Arrastra y suelta un archivo CSV o VCF aquí, o haz clic para seleccionar",
         "chooseFile": "Elegir archivo",
@@ -562,7 +562,7 @@
       },
       "steps": {
         "upload": "Subir",
-        "mapColumns": "Mapear columnas",
+        "mapColumns": "Mapear Columnas",
         "customFields": "Campos personalizados",
         "review": "Revisar",
         "done": "Listo"
@@ -648,7 +648,7 @@
         "cannotFixHere": "Este error no se puede corregir aquí: omite la fila o edita el contacto después de importar"
       },
       "result": {
-        "title": "Importación completa",
+        "title": "Importación Completa",
         "success": "Importación completada: {{created}} creados, {{updated}} actualizados",
         "created_one": "{{count}} contacto creado",
         "created_other": "{{count}} contactos creados",
@@ -696,16 +696,16 @@
         "encoding": "Este archivo no está en UTF-8, así que se leyó como Windows-1252. Comprueba que los acentos se vean bien antes de importar."
       }
     },
-    "urls": "Sitios web",
+    "urls": "Sitios Web",
     "impps": "Mensajería instantánea",
     "prefix": "Prefijo",
-    "middleName": "Segundo nombre",
+    "middleName": "Segundo Nombre",
     "suffix": "Sufijo",
     "organization": "Organización",
     "department": "Departamento",
     "jobTitle": "Cargo",
     "role": "Rol",
-    "titles": "Cargo / rol",
+    "titles": "Cargo / Rol",
     "anniversary": "Aniversario",
     "fieldType": "Tipo",
     "types": {
@@ -719,10 +719,10 @@
       "street": "Calle",
       "city": "Ciudad",
       "region": "Provincia / región",
-      "postal": "Código postal",
+      "postal": "Código Postal",
       "country": "País",
       "pobox": "Apartado postal",
-      "apartment": "Apartamento / suite",
+      "apartment": "Apartamento / Suite",
       "floor": "Piso",
       "periodFrom": "Vivió aquí desde (año)",
       "periodTo": "Hasta (año)",
@@ -864,7 +864,7 @@
     }
   },
   "timeline": {
-    "reminderCompleted": "Recordatorio completado",
+    "reminderCompleted": "Recordatorio Completado",
     "deleteCompletionConfirm": "¿Estás seguro de que quieres eliminar este recordatorio completado de la línea de tiempo?",
     "gift": {
       "given": "Regalo entregado",
@@ -874,7 +874,7 @@
     "editNoteFrom": "Editar la nota del {{date}}",
     "editActivityFrom": "Editar la actividad del {{date}}",
     "deleteCompletionFrom": "Eliminar la finalización del {{date}}",
-    "explorerTitle": "Línea de tiempo",
+    "explorerTitle": "Línea de Tiempo",
     "filterType": "Tipo de evento",
     "filterBucket": "Hace cuánto tiempo",
     "allTypes": "Todos los tipos",
@@ -882,7 +882,7 @@
     "types": {
       "note": "Nota",
       "activity": "Actividad",
-      "completion": "Recordatorio completado",
+      "completion": "Recordatorio Completado",
       "life_event": "Acontecimiento vital",
       "external_activity": "Actividad externa",
       "gift": "Regalo"
@@ -930,7 +930,7 @@
     "birthday": "Cumpleaños",
     "birthdayError": "Formato de fecha inválido. Verifica tu configuración de formato de fecha.",
     "address": "Dirección",
-    "workInfo": "Información laboral",
+    "workInfo": "Información Laboral",
     "period": {
       "from": "Desde (año)",
       "to": "Hasta (año)",
@@ -938,8 +938,8 @@
       "until": "Hasta {{year}}"
     },
     "howWeMet": "Cómo nos conocimos",
-    "additionalInfo": "Información adicional",
-    "timeline": "Línea de tiempo",
+    "additionalInfo": "Información Adicional",
+    "timeline": "Línea de Tiempo",
     "noActivity": "Aún no hay notas ni actividades",
     "note": "Nota",
     "addNote": "Añadir nota",
@@ -950,9 +950,9 @@
     "cancel": "Cancelar",
     "delete": "Eliminar",
     "confirmDelete": "¿Estás seguro de que quieres eliminar este elemento?",
-    "editNote": "Editar nota",
+    "editNote": "Editar Nota",
     "editNoteNamed": "Editar la nota {{name}}",
-    "editActivity": "Editar actividad",
+    "editActivity": "Editar Actividad",
     "editActivityNamed": "Editar la actividad {{name}}",
     "circles": "Círculos",
     "newCircle": "Nombre del nuevo círculo...",
@@ -963,7 +963,7 @@
     "kind": "Tipo",
     "human": "Humano",
     "animal": "Animal",
-    "deleteContact": "Eliminar contacto",
+    "deleteContact": "Eliminar Contacto",
     "confirmDeleteContact": "¿Eliminar a {{name}}? Se mueve a la Papelera, donde puedes restaurarlo hasta que se elimine permanentemente. Sus notas y recordatorios se mueven con él.",
     "deleteContactError": "Error al eliminar el contacto. Inténtalo de nuevo.",
     "exportContactError": "Error al exportar el contacto. Inténtalo de nuevo.",
@@ -973,7 +973,7 @@
     "markdownDownloaded": "Markdown descargado.",
     "updateError": "Error al actualizar el contacto. Verifica tu entrada e inténtalo de nuevo.",
     "firstNameRequired": "El nombre es obligatorio",
-    "stayInTouch": "Mantente en contacto",
+    "stayInTouch": "Mantente en Contacto",
     "catchUpWith": "Ponerse al día con {{name}}",
     "archive": "Archivar",
     "unarchive": "Desarchivar",
@@ -1198,12 +1198,12 @@
     "assignedTo": "Asignado a"
   },
   "lifeEvent": {
-    "title": "Eventos de vida",
-    "add": "Añadir evento",
+    "title": "Eventos de Vida",
+    "add": "Añadir Evento",
     "editTitle": "Editar acontecimiento",
-    "createTitle": "Añadir evento",
+    "createTitle": "Añadir Evento",
     "category": "Categoría",
-    "type": "Tipo de evento",
+    "type": "Tipo de Evento",
     "addCustomType": "Añadir un nuevo tipo de evento",
     "customTypeLabel": "Nombre del evento personalizado",
     "selectCategoryFirst": "Selecciona primero una categoría",
@@ -1235,17 +1235,17 @@
     "confirmDelete": "¿Eliminar este evento?",
     "categories": {
       "home_living": "Hogar y vivienda",
-      "health_wellness": "Salud y bienestar",
-      "work_education": "Trabajo y educación",
-      "travel_experiences": "Viajes y experiencias",
-      "family_relationships": "Familia y relaciones",
+      "health_wellness": "Salud y Bienestar",
+      "work_education": "Trabajo y Educación",
+      "travel_experiences": "Viajes y Experiencias",
+      "family_relationships": "Familia y Relaciones",
       "uncategorized": "Otros / sin categoría"
     },
     "types": {
       "married": "Casado",
       "graduated": "Graduado",
       "job_change": "Empezó un nuevo trabajo",
-      "had_child": "Tuvo un hijo",
+      "had_child": "Tuvo un Hijo",
       "adopted_pet": "Consiguió una mascota",
       "retired": "Jubilado",
       "moved": "Mudado",
@@ -1301,7 +1301,7 @@
     "occasionTitle": "Ocasión — {{title}}",
     "add": "Añadir recordatorio",
     "addReminder": "Añadir recordatorio",
-    "editReminder": "Editar recordatorio",
+    "editReminder": "Editar Recordatorio",
     "message": "Mensaje",
     "messagePlaceholder": "Mensaje del recordatorio...",
     "date": "Fecha",
@@ -1314,7 +1314,7 @@
     "noReminders": "Aún no hay recordatorios",
     "messageRequired": "El mensaje es obligatorio",
     "dateRequired": "La fecha es obligatoria",
-    "deleteConfirm": "Eliminar recordatorio",
+    "deleteConfirm": "Eliminar Recordatorio",
     "deleteMessage": "¿Estás seguro de que quieres eliminar este recordatorio?",
     "email": "Correo electrónico",
     "flexible": "Flexible",
@@ -1666,7 +1666,7 @@
     }
   },
   "profilePicture": {
-    "title": "Subir foto de perfil",
+    "title": "Subir Foto de Perfil",
     "selectImage": "Seleccionar una imagen",
     "dragOrClick": "Haz clic para explorar o arrastra y suelta",
     "pasteHint": "También puedes pegar una imagen desde el portapapeles",
@@ -1725,8 +1725,8 @@
       "description": "Elige tu idioma preferido para la interfaz de la aplicación."
     },
     "dateFormat": {
-      "title": "Formato de fecha",
-      "label": "Formato de fecha",
+      "title": "Formato de Fecha",
+      "label": "Formato de Fecha",
       "description": "Elige cómo se muestran las fechas en toda la aplicación.",
       "options": {
         "eu": "Europeo (DD.MM.AAAA)",
@@ -1741,8 +1741,8 @@
       }
     },
     "timeFormat": {
-      "title": "Formato de hora",
-      "label": "Formato de hora",
+      "title": "Formato de Hora",
+      "label": "Formato de Hora",
       "description": "Elige si las horas se muestran en formato de 12 o de 24 horas. «Automático» usa el estilo habitual del idioma de tu navegador.",
       "options": {
         "auto": "Automático (según el idioma)",
@@ -1802,7 +1802,7 @@
       "saveError": "No se pudo actualizar tu contacto."
     },
     "password": {
-      "title": "Cambiar contraseña",
+      "title": "Cambiar Contraseña",
       "description": "Usa una contraseña segura que no hayas usado en otro lugar.",
       "current": "Contraseña actual",
       "new": "Nueva contraseña",
@@ -1936,7 +1936,7 @@
       "reauthExpired": "Tu confirmación ha caducado. Vuelve a iniciar sesión para continuar."
     },
     "export": {
-      "title": "Exportar datos",
+      "title": "Exportar Datos",
       "description": "Descarga todos tus datos como archivo CSV. Incluye contactos, actividades, notas, recordatorios y relaciones. Las fotos de perfil no están incluidas.",
       "sensitivityNotice": "Es una copia de seguridad completa, por lo que también incluye los elementos que marcaste como privados o secretos y las relaciones que aún esperan tu confirmación, cada uno identificado en el archivo. Para entregar una copia a otra persona, usa la exportación vCard o JSContact, que omite los campos sensibles salvo que lo autorices expresamente.",
       "bundleDescription": "Descarga una copia completa y reimportable de tu cuenta como un archivo JSON, para trasladarla a otro servidor de Mycorrhizal o conservarla como copia de seguridad.",
@@ -1953,7 +1953,7 @@
       "error": "Error al exportar los datos. Inténtalo de nuevo."
     },
     "exportVcf": {
-      "title": "Exportar contactos como VCF",
+      "title": "Exportar Contactos como VCF",
       "description": "Descarga todos tus contactos como archivo VCF (vCard). Este formato es compatible con la mayoría de las aplicaciones de contactos e incluye fotos de perfil.",
       "downloadButton": "Descargar VCF",
       "exporting": "Exportando...",
@@ -2065,7 +2065,7 @@
       "description": "Recibe notificaciones HTTP POST cuando ocurren eventos en tu CRM.",
       "add": "Añadir webhook",
       "addTitle": "Añadir webhook",
-      "editTitle": "Editar webhook",
+      "editTitle": "Editar Webhook",
       "noWebhooks": "No hay webhooks configurados aún.",
       "loading": "Cargando webhooks...",
       "name": "Nombre",
@@ -2084,7 +2084,7 @@
       "testFailed": "Prueba fallida: {{error}}",
       "testFailedStatus": "Prueba fallida: la URL del webhook respondió con el estado {{statusCode}}",
       "testFailedNoResponse": "Prueba fallida: la URL del webhook no respondió",
-      "deliveries": "Entregas recientes",
+      "deliveries": "Entregas Recientes",
       "loadingDeliveries": "Cargando entregas...",
       "noDeliveries": "Aún no hay entregas.",
       "edit": "Editar",
@@ -2098,29 +2098,29 @@
       "willNotRetry": "No se reintentará",
       "deliveryFailingPermanently": "Las entregas fallan de forma permanente — corrige el receptor o la URL.",
       "eventLabels": {
-        "contact.created": "Contacto creado",
-        "contact.updated": "Contacto actualizado",
-        "contact.deleted": "Contacto eliminado",
+        "contact.created": "Contacto Creado",
+        "contact.updated": "Contacto Actualizado",
+        "contact.deleted": "Contacto Eliminado",
         "contact.restored": "Contacto restaurado",
-        "note.created": "Nota creada",
-        "note.updated": "Nota actualizada",
-        "note.deleted": "Nota eliminada",
-        "activity.created": "Actividad creada",
-        "activity.updated": "Actividad actualizada",
-        "activity.deleted": "Actividad eliminada",
-        "reminder.triggered": "Recordatorio activado",
+        "note.created": "Nota Creada",
+        "note.updated": "Nota Actualizada",
+        "note.deleted": "Nota Eliminada",
+        "activity.created": "Actividad Creada",
+        "activity.updated": "Actividad Actualizada",
+        "activity.deleted": "Actividad Eliminada",
+        "reminder.triggered": "Recordatorio Activado",
         "birthday.occurred": "Cumpleaños",
-        "reach_out_suggested": "Contacto sugerido",
+        "reach_out_suggested": "Contacto Sugerido",
         "db.integrity_check_failed": "Comprobación de Integridad de la Base de Datos Fallida",
-        "db.restore_drill_failed": "Prueba de restauración fallida",
-        "alert.raised": "Alerta activada",
-        "alert.cleared": "Alerta resuelta"
+        "db.restore_drill_failed": "Prueba de Restauración Fallida",
+        "alert.raised": "Alerta Activada",
+        "alert.cleared": "Alerta Resuelta"
       },
       "secretDialog": {
-        "title": "Secreto del webhook"
+        "title": "Secreto del Webhook"
       },
       "deleteDialog": {
-        "title": "Eliminar webhook",
+        "title": "Eliminar Webhook",
         "message": "¿Eliminar \"{{name}}\"? Se detendrán todas las entregas futuras.",
         "confirm": "Eliminar",
         "cancel": "Cancelar"
@@ -2129,7 +2129,7 @@
       "deliveryErrorChip": "Error"
     },
     "customFields": {
-      "title": "Campos personalizados",
+      "title": "Campos Personalizados",
       "description": "Define campos personalizados que aparecen en todos tus contactos. Los campos se muestran en el orden indicado a continuación.",
       "loading": "Cargando campos personalizados...",
       "noFields": "Aún no hay campos personalizados definidos.",
@@ -2162,7 +2162,7 @@
       }
     },
     "contactFields": {
-      "title": "Campos de contacto",
+      "title": "Campos de Contacto",
       "description": "Elige qué campos extendidos aparecen en el formulario de contacto. Los campos desactivados se ocultan, pero sus datos se conservan y se siguen sincronizando.",
       "loading": "Cargando…",
       "loadError": "No se pudo cargar la configuración de los campos de contacto.",
@@ -2529,23 +2529,23 @@
     }
   },
   "network": {
-    "title": "Red de contactos",
-    "filterByCircle": "Filtrar por círculo",
-    "allCircles": "Todos los círculos",
+    "title": "Red de Contactos",
+    "filterByCircle": "Filtrar por Círculo",
+    "allCircles": "Todos los Círculos",
     "showRelationships": "Relaciones",
     "showActivities": "Actividades",
     "noData": "No hay contactos para mostrar. Añade algunos contactos primero.",
     "legend": {
       "relationships": "Relación",
-      "activities": "Actividad compartida",
+      "activities": "Actividad Compartida",
       "contact": "Contacto",
       "activity": "Actividad",
       "circle": "Círculo",
-      "circleEdge": "Membresía de círculo",
+      "circleEdge": "Membresía de Círculo",
       "entity": "Organización, lugar o mascota",
       "entityEdge": "Vinculado a"
     },
-    "filterByContact": "Centrar en contacto",
+    "filterByContact": "Centrar en Contacto",
     "showCircles": "Círculos",
     "graphSummary": "Diagrama de red: {{contacts}}, {{activities}}, {{circles}}, {{connections}}. La misma información está disponible en la vista de lista de abajo.",
     "graphSummaryContacts_one": "{{count}} contacto",
@@ -2659,10 +2659,10 @@
   "relationships": {
     "title": "Relaciones",
     "addRelationship": "Añadir relación",
-    "editRelationship": "Editar relación",
+    "editRelationship": "Editar Relación",
     "noRelationships": "Aún no hay relaciones",
     "name": "Nombre",
-    "type": "Tipo de relación",
+    "type": "Tipo de Relación",
     "entryMode": "¿Cómo quieres añadir esta relación?",
     "enterManually": "Ingresar detalles manualmente",
     "linkToContact": "Vincular a contacto existente",
@@ -2674,7 +2674,7 @@
     "typeRequired": "El tipo de relación es obligatorio",
     "contactRequired": "Selecciona un contacto",
     "deleteMessage": "¿Estás seguro de que quieres eliminar esta relación?",
-    "suggestedRelationships": "Relaciones sugeridas",
+    "suggestedRelationships": "Relaciones Sugeridas",
     "suggested": "Sugerida",
     "acceptNamed": "Aceptar {{name}}",
     "rejectNamed": "Rechazar {{name}}",
@@ -2713,7 +2713,7 @@
   },
   "apiTokens": {
     "title": "Contraseñas de aplicación y tokens de API",
-    "createButton": "Crear token",
+    "createButton": "Crear Token",
     "neverUsed": "Nunca",
     "active": "Activo",
     "revoked": "Revocado",
@@ -2733,7 +2733,7 @@
       "name": "Nombre",
       "scope": "Acceso",
       "created": "Creado",
-      "lastUsed": "Último uso",
+      "lastUsed": "Último Uso",
       "status": "Estado",
       "actions": "Acciones",
       "expires": "Caduca"
@@ -2768,7 +2768,7 @@
       "neverExpiresHelp": "Solo disponible para contraseñas de aplicación de solo CardDAV/CalDAV. Los tokens de API y MCP deben caducar."
     },
     "createdDialog": {
-      "title": "Token creado",
+      "title": "Token Creado",
       "warning": "Este token no se mostrará de nuevo. Cópialo ahora y guárdalo de forma segura.",
       "copy": "Copiar",
       "copied": "¡Copiado!",
@@ -2780,7 +2780,7 @@
       "secretLabel": "Contraseña de aplicación"
     },
     "revokeDialog": {
-      "title": "Revocar token",
+      "title": "Revocar Token",
       "message": "¿Estás seguro de que quieres revocar \"{{name}}\"? Esto no se puede deshacer.",
       "confirm": "Revocar"
     },
@@ -3001,10 +3001,10 @@
     "revokeAllError": "No se pudieron revocar los dispositivos registrados"
   },
   "users": {
-    "title": "Gestión de usuarios",
+    "title": "Gestión de Usuarios",
     "loadError": "Error al cargar los usuarios",
     "noUsers": "No se encontraron usuarios",
-    "addUser": "Añadir usuario",
+    "addUser": "Añadir Usuario",
     "columns": {
       "id": "ID",
       "username": "Nombre de usuario",
@@ -3018,29 +3018,29 @@
       "user": "Usuario"
     },
     "editDialog": {
-      "title": "Editar usuario",
+      "title": "Editar Usuario",
       "username": "Nombre de usuario",
       "email": "Correo electrónico",
-      "password": "Nueva contraseña",
+      "password": "Nueva Contraseña",
       "passwordHint": "Dejar vacío para mantener la contraseña actual",
       "isAdmin": "Administrador"
     },
     "createDialog": {
-      "title": "Añadir usuario",
+      "title": "Añadir Usuario",
       "username": "Nombre de usuario",
       "email": "Correo electrónico",
       "password": "Contraseña",
       "isAdmin": "Administrador"
     },
     "deleteDialog": {
-      "title": "Eliminar usuario",
+      "title": "Eliminar Usuario",
       "message": "¿Estás seguro de que quieres eliminar al usuario \"{{username}}\"?",
       "warning": "Esto eliminará permanentemente al usuario y todos sus datos, incluyendo contactos, actividades, notas y recordatorios."
     },
     "resetTwoFactor": "Restablecer 2FA",
     "resetTwoFactorNamed": "Restablecer 2FA de {{name}}",
     "resetTwoFactorDialog": {
-      "title": "Restablecer autenticación de dos factores",
+      "title": "Restablecer Autenticación de Dos Factores",
       "message": "¿Estás seguro de que quieres restablecer la autenticación de dos factores de \"{{username}}\"?",
       "warning": "Esto desactiva su aplicación de autenticación, elimina las llaves de acceso (passkeys) registradas, elimina sus códigos de recuperación y finaliza sus sesiones actuales. Úsalo solo cuando un usuario esté bloqueado y no pueda verificarse con su 2FA existente."
     },

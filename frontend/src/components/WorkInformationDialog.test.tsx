@@ -18,13 +18,13 @@ function renderDialog(props: Partial<React.ComponentProps<typeof WorkInformation
 test('create mode starts empty and names itself add', () => {
   renderDialog();
   expect(screen.getByRole('heading', { name: 'Add work information' })).toBeInTheDocument();
-  expect(screen.getByLabelText('Work information')).toHaveValue('');
+  expect(screen.getByLabelText('Work Information')).toHaveValue('');
 });
 
 test('edit mode pre-fills the existing value', () => {
   renderDialog({ value: 'Remote, PST hours' });
   expect(screen.getByRole('heading', { name: 'Edit work information' })).toBeInTheDocument();
-  expect(screen.getByLabelText('Work information')).toHaveValue('Remote, PST hours');
+  expect(screen.getByLabelText('Work Information')).toHaveValue('Remote, PST hours');
 });
 
 test('saves the trimmed text and closes', async () => {
@@ -32,7 +32,7 @@ test('saves the trimmed text and closes', async () => {
   const onClose = vi.fn();
   renderDialog({ onSave, onClose });
 
-  fireEvent.change(screen.getByLabelText('Work information'), {
+  fireEvent.change(screen.getByLabelText('Work Information'), {
     target: { value: '  Remote, PST hours  ' },
   });
   fireEvent.click(screen.getByRole('button', { name: 'Save' }));
@@ -45,7 +45,7 @@ test('clearing the text saves an empty string so the backend clears the field', 
   const onSave = vi.fn().mockResolvedValue(undefined);
   renderDialog({ onSave, value: 'Remote' });
 
-  fireEvent.change(screen.getByLabelText('Work information'), { target: { value: '' } });
+  fireEvent.change(screen.getByLabelText('Work Information'), { target: { value: '' } });
   fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
   await vi.waitFor(() => expect(onSave).toHaveBeenCalledWith(''));

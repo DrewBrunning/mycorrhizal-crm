@@ -69,7 +69,7 @@ test('renders the connect form when nothing is configured', async () => {
   // #2536: the example URL placeholder is a literal, not copy -- the standard
   // translate="no" marker keeps translation tooling (and the qps scan) off it.
   expect(screen.getByLabelText('Base URL')).toHaveAttribute('translate', 'no');
-  expect(screen.getByLabelText('API key')).toBeInTheDocument();
+  expect(screen.getByLabelText('API Key')).toBeInTheDocument();
 });
 
 test('saving posts the base URL and API key, and the key never comes back', async () => {
@@ -105,14 +105,14 @@ test('saving posts the base URL and API key, and the key never comes back', asyn
   await waitFor(() => expect(screen.getByLabelText('Base URL')).toBeInTheDocument());
   await settle();
   fireEvent.change(screen.getByLabelText('Base URL'), { target: { value: 'http://immich:2283' } });
-  fireEvent.change(screen.getByLabelText('API key'), { target: { value: 'sekret-key' } });
+  fireEvent.change(screen.getByLabelText('API Key'), { target: { value: 'sekret-key' } });
   fireEvent.click(screen.getByRole('button', { name: 'Save connection' }));
 
   await waitFor(() => expect(putBody).not.toBeNull());
   expect(putBody).toMatchObject({ base_url: 'http://immich:2283', api_key: 'sekret-key' });
 
   // After save the API key field is cleared (the backend never returns it).
-  await waitFor(() => expect(screen.getByLabelText('API key')).toHaveValue(''));
+  await waitFor(() => expect(screen.getByLabelText('API Key')).toHaveValue(''));
 });
 
 test('a non-http(s) base URL is rejected client-side without sending a request (T41)', async () => {
@@ -143,7 +143,7 @@ test('a non-http(s) base URL is rejected client-side without sending a request (
   // Scheme-less is rejected deliberately — unlike GiftDialog there is no
   // scheme-less→https default, because the backend cannot guess http vs https.
   fireEvent.change(screen.getByLabelText('Base URL'), { target: { value: 'immich.example.com' } });
-  fireEvent.change(screen.getByLabelText('API key'), { target: { value: 'sekret-key' } });
+  fireEvent.change(screen.getByLabelText('API Key'), { target: { value: 'sekret-key' } });
   fireEvent.click(screen.getByRole('button', { name: 'Save connection' }));
 
   await waitFor(() => expect(screen.getByText(/http:\/\/ or https:\/\//i)).toBeInTheDocument());
@@ -275,14 +275,14 @@ test('moving a stored connection to a different origin makes the secret required
     target: { value: 'http://svc.example:8080/sub' },
   });
   expect(screen.queryByText(originHint)).not.toBeInTheDocument();
-  expect(screen.getByLabelText('API key')).not.toBeRequired();
+  expect(screen.getByLabelText('API Key')).not.toBeRequired();
 
   // Different host: required + explanatory helper text, and no request is sent.
   fireEvent.change(screen.getByLabelText('Base URL'), {
     target: { value: 'https://elsewhere.example' },
   });
   expect(screen.getByText(originHint)).toBeInTheDocument();
-  expect(screen.getByLabelText('API key *')).toBeRequired();
+  expect(screen.getByLabelText('API Key *')).toBeRequired();
   fireEvent.click(screen.getByRole('button', { name: 'Save connection' }));
   await waitFor(() => expect(screen.getAllByText(originHint).length).toBeGreaterThan(1));
   expect(putSeen).toBe(false);
@@ -308,7 +308,7 @@ test('a different origin saves once the secret is re-entered', async () => {
   fireEvent.change(screen.getByLabelText('Base URL'), {
     target: { value: 'https://elsewhere.example' },
   });
-  fireEvent.change(screen.getByLabelText('API key *'), { target: { value: 'new-secret' } });
+  fireEvent.change(screen.getByLabelText('API Key *'), { target: { value: 'new-secret' } });
   fireEvent.click(screen.getByRole('button', { name: 'Save connection' }));
 
   await waitFor(() => expect(putBody).not.toBeNull());

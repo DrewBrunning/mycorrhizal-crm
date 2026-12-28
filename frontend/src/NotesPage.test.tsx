@@ -259,8 +259,8 @@ test('renders Load more and appends the next cursor page', async () => {
   expect(screen.getByText('2')).toBeDefined();
 });
 
-// T8: The Add note button is present and clickable.
-test('renders the Add note button', async () => {
+// T8: The Add Note button is present and clickable.
+test('renders the Add Note button', async () => {
   mockFetchByUrl({ '/notes?': emptyNotesResponse });
   renderPage();
 
@@ -268,7 +268,7 @@ test('renders the Add note button', async () => {
     expect(screen.getByText('Notes')).toBeDefined();
   });
 
-  expect(screen.getAllByText('Add note')[0]).toBeDefined();
+  expect(screen.getAllByText('Add Note')[0]).toBeDefined();
 });
 
 // T9: The filter/search bar is rendered.
@@ -419,7 +419,7 @@ test('a failed note creation shows an inline error and keeps the dialog open', a
   renderPage();
   await waitFor(() => expect(screen.getByText(NO_NOTES)).toBeDefined());
 
-  fireEvent.click(screen.getAllByText('Add note')[0]);
+  fireEvent.click(screen.getAllByText('Add Note')[0]);
   await waitFor(() => expect(screen.getByRole('dialog')).toBeDefined());
 
   fireEvent.change(screen.getByLabelText('Content *'), { target: { value: 'draft note' } });
@@ -859,7 +859,7 @@ test('an image-only note is created with awaiting_images and its photo uploads',
   renderPage();
   await waitFor(() => expect(screen.getByText(NO_NOTES)).toBeDefined());
 
-  fireEvent.click(screen.getAllByText('Add note')[0]);
+  fireEvent.click(screen.getAllByText('Add Note')[0]);
   await waitFor(() => expect(screen.getByRole('dialog')).toBeDefined());
   const file = new File(['x'], 'photo.jpg', { type: 'image/jpeg' });
   fireEvent.change(screen.getByLabelText('Add photos'), { target: { files: [file] } });
@@ -904,14 +904,14 @@ test('saving a second note in the same page session posts it', async () => {
   renderPage();
   await waitFor(() => expect(screen.getByText(NO_NOTES)).toBeDefined());
 
-  fireEvent.click(screen.getAllByText('Add note')[0]);
+  fireEvent.click(screen.getAllByText('Add Note')[0]);
   await waitFor(() => expect(screen.getByRole('dialog')).toBeDefined());
   fireEvent.change(screen.getByLabelText('Content *'), { target: { value: 'First note' } });
   fireEvent.click(screen.getByRole('button', { name: 'Save' }));
   await waitFor(() => expect(createdBodies).toHaveLength(1));
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
 
-  fireEvent.click(screen.getAllByText('Add note')[0]);
+  fireEvent.click(screen.getAllByText('Add Note')[0]);
   await waitFor(() => expect(screen.getByRole('dialog')).toBeDefined());
   expect(screen.getByLabelText('Content *')).toHaveValue('');
   fireEvent.change(screen.getByLabelText('Content *'), { target: { value: 'Second note' } });

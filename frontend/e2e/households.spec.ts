@@ -65,7 +65,7 @@ async function addMemberThroughUi(
   householdId: string,
 ) {
   const card = householdCard(page, name);
-  await card.getByRole('button', { name: 'Add member', exact: true }).click();
+  await card.getByRole('button', { name: 'Add Member', exact: true }).click();
   const search = card.getByPlaceholder(/Search contacts/);
   await search.fill(contact.lastname);
   const option = page.getByRole('option', {
@@ -108,9 +108,9 @@ test.describe('Households', () => {
       // every API assertion below.
       await page.goto('/households');
       await waitForLoading(page);
-      await page.getByRole('button', { name: 'Add household', exact: true }).click();
+      await page.getByRole('button', { name: 'Add Household', exact: true }).click();
       const createDialog = page.getByRole('dialog');
-      await expect(createDialog).toContainText('Create household');
+      await expect(createDialog).toContainText('Create Household');
       await createDialog.getByLabel('Name *').fill(name);
       const [createResponse] = await Promise.all([
         page.waitForResponse(
@@ -178,7 +178,7 @@ test.describe('Households', () => {
         .getByRole('button', { name: `Edit ${name}`, exact: true })
         .click();
       const editDialog = page.getByRole('dialog');
-      await expect(editDialog).toContainText('Edit household');
+      await expect(editDialog).toContainText('Edit Household');
       await editDialog.getByLabel('Name *').fill(renamed);
       await editDialog.getByRole('combobox', { name: 'Type', exact: true }).click();
       await page.getByRole('option', { name: 'Roommates', exact: true }).click();
@@ -301,7 +301,7 @@ test.describe('Households', () => {
       await waitForLoading(page);
       const card = householdCard(page, name);
       await expect(card).toBeVisible();
-      await card.getByRole('button', { name: 'Add member', exact: true }).click();
+      await card.getByRole('button', { name: 'Add Member', exact: true }).click();
 
       // Start the UI add, then insert the same member behind the page's back.
       // The stale autocomplete still offers the contact, so selecting it sends

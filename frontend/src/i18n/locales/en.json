@@ -99,7 +99,7 @@
     "map": "Map",
     "occasions": "Occasions",
     "households": "Households",
-    "circlesTags": "Circles & tags",
+    "circlesTags": "Circles & Tags",
     "profile": "Settings",
     "sharing": "Sharing",
     "subpages": "{{name}} sub-pages",
@@ -135,9 +135,9 @@
   "household": {
     "title": "Households",
     "description": "Households group the people and pets who share a home. They power shared-address suggestions and a combined card and gift list, and their members count as ambient contacts for cadence. Unlike a circle, a household is about living together, not a social group.",
-    "newHousehold": "Add household",
-    "createHousehold": "Create household",
-    "editHousehold": "Edit household",
+    "newHousehold": "Add Household",
+    "createHousehold": "Create Household",
+    "editHousehold": "Edit Household",
     "name": "Name",
     "type": "Type",
     "types": {
@@ -148,7 +148,7 @@
     "members_one": "{{count}} member",
     "members_other": "{{count}} members",
     "noMembers": "No members yet",
-    "addMember": "Add member",
+    "addMember": "Add Member",
     "removeMemberNamed": "Remove {{name}} from household",
     "memberSearch": "Search contacts…",
     "noContactsFound": "No contacts found",
@@ -174,7 +174,7 @@
     "created": "Household created",
     "updated": "Household updated",
     "deleted": "Household deleted",
-    "suggestAddresses": "Suggest households",
+    "suggestAddresses": "Suggest Households",
     "scanning": "Scanning…",
     "scanFailed": "Couldn't scan shared addresses",
     "addressSuggestions": "Shared-address suggestions",
@@ -222,7 +222,7 @@
     }
   },
   "circlesTags": {
-    "title": "Circles & tags",
+    "title": "Circles & Tags",
     "description": "Manage the circles and tags used to group contacts. Renaming or deleting one here applies everywhere it's used.",
     "newCirclePlaceholder": "New circle name…",
     "newTagPlaceholder": "New tag name…",
@@ -275,13 +275,13 @@
   },
   "dashboard": {
     "title": "Dashboard",
-    "upcomingBirthdays": "Upcoming birthdays",
-    "randomContacts": "Stay in touch",
+    "upcomingBirthdays": "Upcoming Birthdays",
+    "randomContacts": "Stay in Touch",
     "favorites": "Favourites",
     "favoritesInfo": "Your favourite-marked contacts — a quick-access list beside the random suggestion.",
     "addActivityFor": "Add activity for {{name}}",
     "noFavorites": "No favourites yet. Favourites keep the people you check in with most one click away — star someone in Contacts or on their page.",
-    "upcomingReminders": "Upcoming reminders",
+    "upcomingReminders": "Upcoming Reminders",
     "noBirthdays": "No birthdays in the next two weeks. Birthdays come from your contacts — add one on a contact's page to see it here as it comes up.",
     "noContacts": "No contacts available",
     "noReminders": "Nothing due right now. Reminders bring a follow-up back to you on the day you choose — set one from a contact's page.",
@@ -309,7 +309,7 @@
   },
   "login": {
     "title": "Login",
-    "identifier": "Username or email",
+    "identifier": "Username or Email",
     "password": "Password",
     "loginButton": "Login",
     "loggingIn": "Logging in...",
@@ -350,7 +350,7 @@
     "ssoButton": "Sign in with {{provider}}"
   },
   "passwordReset": {
-    "title": "Reset password",
+    "title": "Reset Password",
     "description": "Enter the email associated with your account and we'll send you a reset token.",
     "email": "Email",
     "requestButton": "Send reset email",
@@ -394,8 +394,8 @@
   "notFound": {
     "title": "Page not found",
     "description": "This page doesn't exist. It may have moved, or the link may be wrong.",
-    "goToContacts": "Go to contacts",
-    "goToDashboard": "Go to dashboard"
+    "goToContacts": "Go to Contacts",
+    "goToDashboard": "Go to Dashboard"
   },
   "contacts": {
     "title": "Contacts",
@@ -419,15 +419,15 @@
     "searchActivitiesGroup": "Interactions",
     "searchUnfiled": "Unfiled",
     "searchResolvedRelation": "Matched relationship: {{relation}}",
-    "filterByCircle": "Filter by circle",
-    "allCircles": "All circles",
+    "filterByCircle": "Filter by Circle",
+    "allCircles": "All Circles",
     "sortBy": "Sort",
     "sortNameAsc": "Name (A–Z)",
     "sortNameDesc": "Name (Z–A)",
     "sortUpdatedDesc": "Recently edited (newest first)",
     "sortUpdatedAsc": "Recently edited (oldest first)",
-    "firstname": "First name",
-    "lastname": "Last name",
+    "firstname": "First Name",
+    "lastname": "Last Name",
     "nickname": "Nickname",
     "gender": "Gender",
     "selectGender": "Select gender...",
@@ -459,9 +459,9 @@
       "pronounsHint": "e.g. they/them, she/her"
     },
     "address": "Address",
-    "howWeMet": "How we met",
-    "workInformation": "Work information",
-    "contactInformation": "Additional contact information",
+    "howWeMet": "How We Met",
+    "workInformation": "Work Information",
+    "contactInformation": "Additional Contact Information",
     "circles": "Circles",
     "addCircleNamed": "Add circle",
     "selectCircle": "Select existing circle...",
@@ -472,9 +472,9 @@
     "newTag": "Or create new...",
     "addTag": "Add tag",
     "add": {
-      "button": "Add contact",
+      "button": "Add Contact",
       "addFirstContact": "Add your first contact",
-      "title": "Add new contact",
+      "title": "Add New Contact",
       "create": "Create",
       "addCircle": "Add",
       "requiredFields": "First name and last name are required",
@@ -511,7 +511,7 @@
     "archived": "Archived",
     "import": {
       "button": "Import",
-      "title": "Import contacts",
+      "title": "Import Contacts",
       "upload": {
         "dragDrop": "Drag and drop a CSV or VCF file here, or click to select",
         "chooseFile": "Choose file",
@@ -526,8 +526,8 @@
       },
       "mapping": {
         "description": "Match your CSV columns to contact fields. Columns marked 'Ignore' will not be imported.",
-        "csvColumn": "CSV column",
-        "mapsTo": "Maps to",
+        "csvColumn": "CSV Column",
+        "mapsTo": "Maps To",
         "mapsToFor": "Map column {{column}} to",
         "sampleData": "Sample",
         "ignore": "-- Ignore --",
@@ -544,16 +544,16 @@
       },
       "steps": {
         "upload": "Upload",
-        "mapColumns": "Map columns",
-        "customFields": "Custom fields",
+        "mapColumns": "Map Columns",
+        "customFields": "Custom Fields",
         "review": "Review",
         "done": "Done"
       },
       "customFields": {
         "description": "This file contains custom X- properties your app doesn't know yet. Turn them into searchable custom fields, or keep them as-is (\"passthrough\"): kept properties are saved untouched with the contact and exported again later, but cannot be searched or edited here.",
         "property": "Property",
-        "sampleValue": "Sample value",
-        "promoteTo": "Promote to",
+        "sampleValue": "Sample Value",
+        "promoteTo": "Promote To",
         "keepAsPassthrough": "Keep as passthrough",
         "mapToExisting": "Map to existing field",
         "createNew": "Create new field",
@@ -580,11 +580,11 @@
         "skipAll": "Skip all",
         "importing": "Importing…",
         "resolveAllAsMerged": "Resolve all as merged",
-        "resolveConflicts_one": "Resolve conflict ({{count}} remaining)",
-        "resolveConflicts_other": "Resolve conflicts ({{count}} remaining)",
+        "resolveConflicts_one": "Resolve Conflict ({{count}} remaining)",
+        "resolveConflicts_other": "Resolve Conflicts ({{count}} remaining)",
         "noConflicts": "No duplicate matches — everything below will be added as new.",
-        "applyDecisions_one": "Apply decision ({{count}})",
-        "applyDecisions_other": "Apply decisions ({{count}})",
+        "applyDecisions_one": "Apply Decision ({{count}})",
+        "applyDecisions_other": "Apply Decisions ({{count}})",
         "actionMerge": "Merge",
         "actionKeepBoth": "Keep both",
         "actionDiscard": "Discard new",
@@ -624,7 +624,7 @@
         "cannotFixHere": "This error can't be fixed here — skip the row or edit the contact after import"
       },
       "result": {
-        "title": "Import complete",
+        "title": "Import Complete",
         "success": "Import completed: {{created}} created, {{updated}} updated",
         "created_one": "{{count}} contact created",
         "created_other": "{{count}} contacts created",
@@ -669,19 +669,19 @@
     "urls": "Websites",
     "impps": "Instant messaging",
     "prefix": "Prefix",
-    "middleName": "Middle name",
+    "middleName": "Middle Name",
     "suffix": "Suffix",
     "organization": "Organisation",
     "department": "Department",
-    "jobTitle": "Job title",
+    "jobTitle": "Job Title",
     "role": "Role",
-    "titles": "Job title / role",
+    "titles": "Job Title / Role",
     "anniversary": "Anniversary",
     "anniversaries": "Anniversaries",
-    "socialProfiles": "Social profiles",
-    "otherOnlineServices": "Other online services",
-    "speakToAsLabel": "Pronouns & grammatical gender",
-    "personalInfoLabel": "Personal info (expertise / hobbies / interests)",
+    "socialProfiles": "Social Profiles",
+    "otherOnlineServices": "Other Online Services",
+    "speakToAsLabel": "Pronouns & Grammatical Gender",
+    "personalInfoLabel": "Personal Info (Expertise / Hobbies / Interests)",
     "keywordsLabel": "Keywords",
     "cardNotesLabel": "Notes (vCard)",
     "preferredLanguagesLabel": "Preferred languages",
@@ -717,7 +717,7 @@
     "speakToAs": {
       "pronouns": "Pronouns",
       "contexts": "Contexts",
-      "grammaticalGender": "Grammatical gender",
+      "grammaticalGender": "Grammatical Gender",
       "language": "Language",
       "gramGender": {
         "animate": "Animate",
@@ -766,12 +766,12 @@
       "device": "Device"
     },
     "importedResources": {
-      "title": "Imported resources",
+      "title": "Imported Resources",
       "media": "Media",
       "calendars": "Calendars (CALURI)",
-      "freeBusyUrls": "Free / busy URLs (FBURL)",
-      "schedulingAddresses": "Scheduling addresses (CALADRURI)",
-      "cryptoKeys": "Crypto keys (KEY)",
+      "freeBusyUrls": "Free / Busy URLs (FBURL)",
+      "schedulingAddresses": "Scheduling Addresses (CALADRURI)",
+      "cryptoKeys": "Crypto Keys (KEY)",
       "directories": "Directories",
       "contactUris": "Contact URIs"
     },
@@ -791,11 +791,11 @@
     "addressFields": {
       "street": "Street",
       "city": "City",
-      "region": "State / region",
-      "postal": "Postal code",
+      "region": "State / Region",
+      "postal": "Postal Code",
       "country": "Country",
-      "pobox": "PO box",
-      "apartment": "Apartment / suite",
+      "pobox": "PO Box",
+      "apartment": "Apartment / Suite",
       "floor": "Floor",
       "periodFrom": "Lived here from (year)",
       "periodTo": "Until (year)",
@@ -834,7 +834,7 @@
     }
   },
   "timeline": {
-    "reminderCompleted": "Reminder completed",
+    "reminderCompleted": "Reminder Completed",
     "deleteCompletionConfirm": "Are you sure you want to remove this completed reminder from the timeline?",
     "gift": {
       "given": "Gift given",
@@ -876,7 +876,7 @@
       "metadata": "Card metadata",
       "about": "About",
       "contact": "Contact",
-      "genderAndPronouns": "Gender & pronouns",
+      "genderAndPronouns": "Gender & Pronouns",
       "notes": "Notes",
       "overview": "Overview",
       "people": "People",
@@ -899,40 +899,40 @@
     "birthday": "Birthday",
     "birthdayError": "Invalid date format. Check your date format setting.",
     "address": "Address",
-    "workInfo": "Work information",
+    "workInfo": "Work Information",
     "period": {
       "from": "From (year)",
       "to": "To (year)",
       "since": "Since {{year}}",
       "until": "Until {{year}}"
     },
-    "howWeMet": "How we met",
-    "additionalInfo": "Additional information",
+    "howWeMet": "How We Met",
+    "additionalInfo": "Additional Information",
     "timeline": "Timeline",
     "noActivity": "No notes or activities yet",
     "note": "Note",
-    "addNote": "Add note",
-    "addActivity": "Add activity",
+    "addNote": "Add Note",
+    "addActivity": "Add Activity",
     "addActivityQuick": "Quick add activity",
     "edit": "Edit",
     "save": "Save",
     "cancel": "Cancel",
     "delete": "Delete",
     "confirmDelete": "Are you sure you want to delete this item?",
-    "editNote": "Edit note",
+    "editNote": "Edit Note",
     "editNoteNamed": "Edit note {{name}}",
-    "editActivity": "Edit activity",
+    "editActivity": "Edit Activity",
     "editActivityNamed": "Edit activity {{name}}",
     "circles": "Circles",
     "newCircle": "New circle name...",
     "noCircles": "No circles yet",
-    "firstname": "First name",
-    "lastname": "Last name",
+    "firstname": "First Name",
+    "lastname": "Last Name",
     "nickname": "Nickname",
     "kind": "Kind",
     "human": "Human",
     "animal": "Animal",
-    "deleteContact": "Delete contact",
+    "deleteContact": "Delete Contact",
     "confirmDeleteContact": "Delete {{name}}? It moves to the Trash, where you can restore it until it is permanently deleted. Its notes and reminders move with it.",
     "deleteContactError": "Failed to delete contact. Please try again.",
     "exportContactError": "Failed to export contact. Please try again.",
@@ -942,7 +942,7 @@
     "markdownDownloaded": "Markdown downloaded.",
     "updateError": "Failed to update contact. Please check your input and try again.",
     "firstNameRequired": "First name is required",
-    "stayInTouch": "Stay in touch",
+    "stayInTouch": "Stay in Touch",
     "catchUpWith": "Catch-up with {{name}}",
     "archive": "Archive",
     "unarchive": "Unarchive",
@@ -1088,7 +1088,7 @@
     }
   },
   "noteDialog": {
-    "title": "Add note",
+    "title": "Add Note",
     "content": "Content",
     "contentPlaceholder": "Write your note here...",
     "date": "Date",
@@ -1103,7 +1103,7 @@
     "backHome": "Back to dashboard"
   },
   "activityDialog": {
-    "title": "Add activity",
+    "title": "Add Activity",
     "activityTitle": "Title",
     "titlePlaceholder": "Activity title...",
     "description": "Description",
@@ -1133,7 +1133,7 @@
   "activities": {
     "title": "Activities",
     "search": "Search activities...",
-    "addActivity": "Add activity",
+    "addActivity": "Add Activity",
     "addFirstActivity": "Log your first activity",
     "noActivities": "No activities yet. Activities log the time you spend with people — a call, a visit, a meal — so you can see when you last caught up.",
     "noResults": "No activities match your filters",
@@ -1148,7 +1148,7 @@
   },
   "notes": {
     "title": "Notes",
-    "addNote": "Add note",
+    "addNote": "Add Note",
     "addFirstNote": "Write your first note",
     "search": "Search...",
     "noNotes": "No unfiled notes",
@@ -1167,12 +1167,12 @@
     "assignedTo": "Assigned to"
   },
   "lifeEvent": {
-    "title": "Life events",
-    "add": "Add life event",
-    "editTitle": "Edit life event",
-    "createTitle": "Add life event",
+    "title": "Life Events",
+    "add": "Add Life Event",
+    "editTitle": "Edit Life Event",
+    "createTitle": "Add Life Event",
     "category": "Category",
-    "type": "Event type",
+    "type": "Event Type",
     "addCustomType": "Add a new life event type",
     "customTypeLabel": "Custom event name",
     "selectCategoryFirst": "Select a category first",
@@ -1203,18 +1203,18 @@
     "empty": "No life events yet",
     "confirmDelete": "Delete this life event?",
     "categories": {
-      "home_living": "Home & living",
-      "health_wellness": "Health & wellness",
-      "work_education": "Work & education",
-      "travel_experiences": "Travel & experiences",
-      "family_relationships": "Family & relationships",
-      "uncategorized": "Other / uncategorised"
+      "home_living": "Home & Living",
+      "health_wellness": "Health & Wellness",
+      "work_education": "Work & Education",
+      "travel_experiences": "Travel & Experiences",
+      "family_relationships": "Family & Relationships",
+      "uncategorized": "Other / Uncategorised"
     },
     "types": {
       "married": "Married",
       "graduated": "Graduated",
       "job_change": "Started a new job",
-      "had_child": "Had a child",
+      "had_child": "Had a Child",
       "adopted_pet": "Got a pet",
       "retired": "Retired",
       "moved": "Moved",
@@ -1297,14 +1297,14 @@
     "applyTitle": "Apply",
     "applyDescription": "Create organisations and places and add memberships. This is idempotent — you can run it multiple times safely.",
     "createEntities": "Create organisations and places",
-    "addMembers": "Add members",
+    "addMembers": "Add Members",
     "noLegacyCircles": "No legacy circles found. You may not need this migration.",
     "refresh": "Refresh",
     "countsPartial_one": "Couldn't load the contact count for {{count}} circle; it shows 0 until you retry.",
     "countsPartial_other": "Couldn't load the contact count for {{count}} circles; they show 0 until you retry.",
     "done": "Done",
-    "circleSummary_one": "Added {{count}} member to circle \"{{name}}\"",
-    "circleSummary_other": "Added {{count}} members to circle \"{{name}}\"",
+    "circleSummary_one": "Added {{count}} member to Circle \"{{name}}\"",
+    "circleSummary_other": "Added {{count}} members to Circle \"{{name}}\"",
     "tagSummary_one": "Tagged {{count}} contact with \"{{name}}\"",
     "tagSummary_other": "Tagged {{count}} contacts with \"{{name}}\"",
     "alreadyInCircle_one": "{{count}} already in the circle",
@@ -1320,9 +1320,9 @@
     "groupUpcoming": "Upcoming",
     "title": "Reminders",
     "occasionTitle": "Occasion — {{title}}",
-    "add": "Add reminder",
-    "addReminder": "Add reminder",
-    "editReminder": "Edit reminder",
+    "add": "Add Reminder",
+    "addReminder": "Add Reminder",
+    "editReminder": "Edit Reminder",
     "message": "Message",
     "messagePlaceholder": "Reminder message...",
     "date": "Date",
@@ -1335,7 +1335,7 @@
     "noReminders": "No reminders yet",
     "messageRequired": "Message is required",
     "dateRequired": "Date is required",
-    "deleteConfirm": "Delete reminder",
+    "deleteConfirm": "Delete Reminder",
     "deleteMessage": "Are you sure you want to delete this reminder?",
     "email": "Email",
     "flexible": "Flexible",
@@ -1399,9 +1399,9 @@
   "errorBoundary": {
     "title": "Oops! Something went wrong",
     "description": "We encountered an unexpected error. Please try refreshing the page or return to the home page.",
-    "tryAgain": "Try again",
-    "reloadPage": "Reload page",
-    "goHome": "Go home"
+    "tryAgain": "Try Again",
+    "reloadPage": "Reload Page",
+    "goHome": "Go Home"
   },
   "common": {
     "save": "Save",
@@ -1458,7 +1458,7 @@
     }
   },
   "externalLinks": {
-    "title": "External links",
+    "title": "External Links",
     "otherLinks": "Other integrations",
     "activity": {
       "photoAppearance": "Photo appearance",
@@ -1485,7 +1485,7 @@
       "title": "Immich",
       "description": "Connect a self-hosted Immich instance to link contacts to their recognised people and surface photo appearances on their timeline. The API key is stored encrypted and is only used to read from your own server.",
       "baseUrl": "Base URL",
-      "apiKey": "API key",
+      "apiKey": "API Key",
       "apiKeyHintNew": "Paste the Immich API key from your account settings (Admin → API Keys).",
       "apiKeyHintExisting": "A key is already stored. Leave the field empty to keep it.",
       "apiKeyRequiredOriginChange": "The server address changed, so re-enter the API key. The stored key is never sent to a different server.",
@@ -1549,7 +1549,7 @@
       "title": "Paperless-ngx",
       "description": "Connect a self-hosted Paperless-ngx instance to link contacts to documents (contracts, scans, forms). The API token is stored encrypted and is only used to read from your own server.",
       "baseUrl": "Base URL",
-      "apiToken": "API token",
+      "apiToken": "API Token",
       "apiTokenHintNew": "Paste the API token from your Paperless instance (Settings → API token).",
       "apiTokenHintExisting": "A token is already stored. Leave the field empty to keep it.",
       "apiTokenRequiredOriginChange": "The server address changed, so re-enter the API token. The stored token is never sent to a different server.",
@@ -1577,7 +1577,7 @@
       "title": "GeoPulse",
       "description": "Connect a self-hosted GeoPulse instance so you can turn a day of location history into activity suggestions. Nothing is imported automatically: you pick a date, review the places, and choose who you were with. The API token is stored encrypted and only used to read from your own server.",
       "baseUrl": "Base URL",
-      "apiKey": "API token",
+      "apiKey": "API Token",
       "apiKeyHintNew": "Create a token in GeoPulse (Profile → Security) and paste it here.",
       "apiKeyHintExisting": "A token is already stored. Leave the field empty to keep it.",
       "apiKeyRequiredOriginChange": "The server address changed, so re-enter the API token. The stored token is never sent to a different server.",
@@ -1622,7 +1622,7 @@
       "title": "Seafile",
       "description": "Connect a self-hosted Seafile server to link contacts to files and folders in your libraries. The API token is stored encrypted and is only used to read from your own server.",
       "baseUrl": "Server URL",
-      "apiToken": "API token",
+      "apiToken": "API Token",
       "apiTokenHintNew": "Paste the API token from your Seafile account (Avatar → Settings → API Token).",
       "apiTokenHintExisting": "A token is already stored. Leave the field empty to keep it.",
       "apiTokenRequiredOriginChange": "The server address changed, so re-enter the API token. The stored token is never sent to a different server.",
@@ -1652,7 +1652,7 @@
       "description": "Connect a self-hosted Nextcloud or ownCloud instance (over WebDAV) to link contacts to files and folders. The app password is stored encrypted and is only used to read from your own server. Only an app password is accepted — never your account password.",
       "baseUrl": "Server URL",
       "username": "Username",
-      "appPassword": "App password",
+      "appPassword": "App Password",
       "appPasswordHintNew": "Create an app password in your instance (Personal settings → Security → App passwords) and paste it here.",
       "appPasswordHintExisting": "An app password is already stored. Leave the field empty to keep it.",
       "appPasswordRequiredOriginChange": "The server address changed, so re-enter the app password. The stored password is never sent to a different server.",
@@ -1676,7 +1676,7 @@
     }
   },
   "profilePicture": {
-    "title": "Upload profile picture",
+    "title": "Upload Profile Picture",
     "selectImage": "Select an image",
     "dragOrClick": "Click to browse or drag and drop",
     "pasteHint": "You can also paste an image from the clipboard",
@@ -1735,8 +1735,8 @@
       "description": "Choose your preferred language for the application interface."
     },
     "dateFormat": {
-      "title": "Date format",
-      "label": "Date format",
+      "title": "Date Format",
+      "label": "Date Format",
       "description": "Choose how dates are displayed throughout the application.",
       "options": {
         "eu": "European (DD.MM.YYYY)",
@@ -1751,8 +1751,8 @@
       }
     },
     "timeFormat": {
-      "title": "Time format",
-      "label": "Time format",
+      "title": "Time Format",
+      "label": "Time Format",
       "description": "Choose whether times are shown in 12-hour or 24-hour form. Automatic uses the usual style for your browser language.",
       "options": {
         "auto": "Automatic (follows your language)",
@@ -1812,7 +1812,7 @@
       "saveError": "Couldn't update your self contact."
     },
     "password": {
-      "title": "Change password",
+      "title": "Change Password",
       "description": "Use a strong password that you haven't used elsewhere.",
       "current": "Current password",
       "new": "New password",
@@ -1946,7 +1946,7 @@
       "reauthExpired": "Your confirmation has expired. Sign in again to continue."
     },
     "export": {
-      "title": "Export data",
+      "title": "Export Data",
       "description": "Download all your data as a CSV file. This includes contacts, activities, notes, reminders, and relationships. Profile photos are not included.",
       "sensitivityNotice": "This is a complete backup, so it also includes items you marked private or secret, and relationships still awaiting your confirmation — each labelled in the file. To hand a copy to someone else, use the vCard or JSContact export instead, which leaves sensitive fields out unless you opt in.",
       "bundleDescription": "Download a complete, re-importable copy of your account as one JSON file, to move to another Mycorrhizal server or keep as a backup.",
@@ -1963,7 +1963,7 @@
       "error": "Failed to export data. Please try again."
     },
     "exportVcf": {
-      "title": "Export contacts as VCF",
+      "title": "Export Contacts as VCF",
       "description": "Download all your contacts as a VCF (vCard) file. This format is compatible with most contact apps and includes profile photos.",
       "downloadButton": "Download VCF",
       "exporting": "Exporting...",
@@ -1971,7 +1971,7 @@
       "error": "Failed to export contacts. Please try again."
     },
     "calendarSync": {
-      "title": "Calendar sync",
+      "title": "Calendar Sync",
       "description": "Import events from CalDAV or iCalendar (.ics) calendars as activities. Attendees whose email addresses match your contacts are linked automatically.",
       "dialogInfo": "Events are matched to your contacts via the attendees' email addresses. Calendars sync automatically every 6 hours (default); you can also sync manually at any time. Note: if an upcoming event is changed in your calendar, it may occasionally be imported again as a duplicate activity.",
       "add": "Add calendar",
@@ -2010,7 +2010,7 @@
       "deleteConfirm": "Remove “{{name}}”? Activities that were already imported will be kept."
     },
     "contactSync": {
-      "title": "Contact sync",
+      "title": "Contact Sync",
       "description": "Import contacts from a CardDAV address book. Synced contacts become normal, editable contacts; a later sync updates or archives them.",
       "dialogInfo": "Enter the direct URL of a CardDAV address book collection. Contacts are pulled in; remote changes overwrite local edits on the fields the server sends. Sync runs when you trigger it here.",
       "add": "Add address book",
@@ -2069,9 +2069,9 @@
     "webhooks": {
       "title": "Webhooks",
       "description": "Receive HTTP POST notifications when events occur in your CRM.",
-      "add": "Add webhook",
-      "addTitle": "Add webhook",
-      "editTitle": "Edit webhook",
+      "add": "Add Webhook",
+      "addTitle": "Add Webhook",
+      "editTitle": "Edit Webhook",
       "noWebhooks": "No webhooks configured yet.",
       "loading": "Loading webhooks...",
       "name": "Name",
@@ -2090,7 +2090,7 @@
       "testFailed": "Test failed: {{error}}",
       "testFailedStatus": "Test failed: the webhook URL answered with status {{statusCode}}",
       "testFailedNoResponse": "Test failed: the webhook URL did not answer",
-      "deliveries": "Recent deliveries",
+      "deliveries": "Recent Deliveries",
       "loadingDeliveries": "Loading deliveries...",
       "noDeliveries": "No deliveries yet.",
       "edit": "Edit",
@@ -2104,29 +2104,29 @@
       "willNotRetry": "Will not retry",
       "deliveryFailingPermanently": "Deliveries are failing permanently — fix the receiver or the URL.",
       "eventLabels": {
-        "contact.created": "Contact created",
-        "contact.updated": "Contact updated",
-        "contact.deleted": "Contact deleted",
-        "contact.restored": "Contact restored",
-        "note.created": "Note created",
-        "note.updated": "Note updated",
-        "note.deleted": "Note deleted",
-        "activity.created": "Activity created",
-        "activity.updated": "Activity updated",
-        "activity.deleted": "Activity deleted",
-        "reminder.triggered": "Reminder triggered",
+        "contact.created": "Contact Created",
+        "contact.updated": "Contact Updated",
+        "contact.deleted": "Contact Deleted",
+        "contact.restored": "Contact Restored",
+        "note.created": "Note Created",
+        "note.updated": "Note Updated",
+        "note.deleted": "Note Deleted",
+        "activity.created": "Activity Created",
+        "activity.updated": "Activity Updated",
+        "activity.deleted": "Activity Deleted",
+        "reminder.triggered": "Reminder Triggered",
         "birthday.occurred": "Birthday",
-        "reach_out_suggested": "Reach-out suggested",
-        "db.integrity_check_failed": "Database integrity check failed",
-        "db.restore_drill_failed": "Restore drill failed",
-        "alert.raised": "Alert raised",
-        "alert.cleared": "Alert cleared"
+        "reach_out_suggested": "Reach-Out Suggested",
+        "db.integrity_check_failed": "Database Integrity Check Failed",
+        "db.restore_drill_failed": "Restore Drill Failed",
+        "alert.raised": "Alert Raised",
+        "alert.cleared": "Alert Cleared"
       },
       "secretDialog": {
-        "title": "Webhook secret"
+        "title": "Webhook Secret"
       },
       "deleteDialog": {
-        "title": "Delete webhook",
+        "title": "Delete Webhook",
         "message": "Delete \"{{name}}\"? This will stop all future deliveries.",
         "confirm": "Delete",
         "cancel": "Cancel"
@@ -2135,7 +2135,7 @@
       "deliveryErrorChip": "Error"
     },
     "customFields": {
-      "title": "Custom fields",
+      "title": "Custom Fields",
       "description": "Define custom fields that appear on all your contacts. Fields are displayed in the order shown below.",
       "loading": "Loading custom fields...",
       "noFields": "No custom fields defined yet.",
@@ -2168,7 +2168,7 @@
       }
     },
     "contactFields": {
-      "title": "Contact fields",
+      "title": "Contact Fields",
       "description": "Choose which extended fields appear on the contact form. Disabled fields are hidden but their data is kept and still syncs.",
       "loading": "Loading…",
       "loadError": "Unable to load contact field settings.",
@@ -2194,9 +2194,9 @@
     "data": {
       "title": "Data",
       "import": {
-        "title": "Import contacts",
+        "title": "Import Contacts",
         "description": "Bring in a full address book — a Google Takeout export, another contacts app's CSV or VCF export, or a JSContact JSON file. The same review flow as the Contacts page is used, with bulk controls for large files.",
-        "importButton": "Import contacts",
+        "importButton": "Import Contacts",
         "history": {
           "title": "Import history",
           "empty": "No imports yet.",
@@ -2251,7 +2251,7 @@
       }
     },
     "exportFieldPicker": {
-      "title": "Export contacts — choose fields",
+      "title": "Export Contacts — Choose Fields",
       "description": "Choose which fields to include. Name and UID are always exported.",
       "format": "Format",
       "formats": {
@@ -2297,7 +2297,7 @@
       "addTitle": "Add link type",
       "editTitle": "Edit link type",
       "name": "Name",
-      "protocol": "Link template",
+      "protocol": "Link Template",
       "protocolHelp": "A URL with {value} in place of the handle, e.g. https://example.com/{value}. Leave blank if there's no working link yet.",
       "preview": "Example: {{url}}",
       "missingPlaceholder": "Add {value} where the username goes, or this type will never link.",
@@ -2512,23 +2512,23 @@
     }
   },
   "network": {
-    "title": "Contact network",
-    "filterByCircle": "Filter by circle",
-    "allCircles": "All circles",
+    "title": "Contact Network",
+    "filterByCircle": "Filter by Circle",
+    "allCircles": "All Circles",
     "showRelationships": "Relationships",
     "showActivities": "Activities",
     "noData": "No contacts to display. Add some contacts first.",
     "legend": {
       "relationships": "Relationship",
-      "activities": "Shared activity",
+      "activities": "Shared Activity",
       "contact": "Contact",
       "activity": "Activity",
       "circle": "Circle",
-      "circleEdge": "Circle membership",
+      "circleEdge": "Circle Membership",
       "entity": "Organisation, place or pet",
       "entityEdge": "Linked to"
     },
-    "filterByContact": "Centre on contact",
+    "filterByContact": "Centre on Contact",
     "showCircles": "Circles",
     "graphSummary": "Network diagram: {{contacts}}, {{activities}}, {{circles}}, {{connections}}. The same information is available in the list view below.",
     "graphSummaryContacts_one": "{{count}} contact",
@@ -2588,7 +2588,7 @@
   "contactScore": {
     "badge": {
       "moss": "Healthy",
-      "chanterelle": "Needs attention",
+      "chanterelle": "Needs Attention",
       "russula": "Neglected"
     },
     "popoverTitle": "Relationship health breakdown",
@@ -2626,11 +2626,11 @@
   },
   "relationships": {
     "title": "Relationships",
-    "addRelationship": "Add relationship",
-    "editRelationship": "Edit relationship",
+    "addRelationship": "Add Relationship",
+    "editRelationship": "Edit Relationship",
     "noRelationships": "No relationships yet",
     "name": "Name",
-    "type": "Relationship type",
+    "type": "Relationship Type",
     "entryMode": "How would you like to add this relationship?",
     "enterManually": "Enter details manually",
     "linkToContact": "Link to existing contact",
@@ -2642,7 +2642,7 @@
     "typeRequired": "Relationship type is required",
     "contactRequired": "Please select a contact",
     "deleteMessage": "Are you sure you want to delete this relationship?",
-    "suggestedRelationships": "Suggested relationships",
+    "suggestedRelationships": "Suggested Relationships",
     "suggested": "Suggested",
     "acceptNamed": "Accept {{name}}",
     "rejectNamed": "Reject {{name}}",
@@ -2681,7 +2681,7 @@
   },
   "apiTokens": {
     "title": "App passwords & API tokens",
-    "createButton": "Create token",
+    "createButton": "Create Token",
     "neverUsed": "Never",
     "active": "Active",
     "revoked": "Revoked",
@@ -2690,7 +2690,7 @@
     "createError": "Failed to create API token",
     "revokeError": "Failed to revoke API token",
     "revokeSuccess": "Token revoked successfully",
-    "revokeAllButton": "Revoke all",
+    "revokeAllButton": "Revoke All",
     "revokeAllError": "Failed to revoke all API tokens",
     "revokeAllSuccess_one": "{{count}} token revoked",
     "revokeAllSuccess_other": "{{count}} tokens revoked",
@@ -2700,7 +2700,7 @@
       "name": "Name",
       "scope": "Scope",
       "created": "Created",
-      "lastUsed": "Last used",
+      "lastUsed": "Last Used",
       "status": "Status",
       "actions": "Actions",
       "expires": "Expires"
@@ -2734,7 +2734,7 @@
       "neverExpiresHelp": "Only available for CardDAV/CalDAV-only app passwords. API and MCP tokens must expire."
     },
     "createdDialog": {
-      "title": "Token created",
+      "title": "Token Created",
       "warning": "This token will not be shown again. Copy it now and store it securely.",
       "copy": "Copy",
       "copied": "Copied!",
@@ -2746,23 +2746,23 @@
       "secretLabel": "App password"
     },
     "revokeDialog": {
-      "title": "Revoke token",
+      "title": "Revoke Token",
       "message": "Are you sure you want to revoke \"{{name}}\"? This cannot be undone.",
       "confirm": "Revoke"
     },
     "revokeAllDialog": {
-      "title": "Revoke all tokens",
+      "title": "Revoke All Tokens",
       "message_one": "Are you sure you want to revoke {{count}} active API token? This cannot be undone and will immediately break anything using it.",
       "message_other": "Are you sure you want to revoke all {{count}} active API tokens? This cannot be undone and will immediately break anything using them.",
-      "confirm": "Revoke all"
+      "confirm": "Revoke All"
     },
     "rotateDialog": {
-      "title": "Rotate token",
+      "title": "Rotate Token",
       "message": "Rotating \"{{name}}\" immediately revokes it and issues a new token with the same name and scope. The new token will only be shown once.",
       "confirm": "Rotate"
     },
     "rotatedDialog": {
-      "title": "Token rotated",
+      "title": "Token Rotated",
       "warning": "The old token is now revoked. This new token will not be shown again — copy it now and store it securely."
     },
     "expired": "Expired",
@@ -2771,7 +2771,7 @@
   "feeds": {
     "title": "Feeds",
     "description": "Private Atom feeds let a feed reader follow your contacts' timelines. Anyone with a feed's URL can read it until you revoke it.",
-    "createButton": "Create feed",
+    "createButton": "Create Feed",
     "loadError": "Failed to load feeds",
     "noFeeds": "No feeds yet",
     "never": "Never",
@@ -2799,37 +2799,37 @@
       "lastAccessed": "Last accessed",
       "actions": "Actions"
     },
-    "revokeAllButton": "Revoke all",
+    "revokeAllButton": "Revoke All",
     "revokeSuccess": "Feed revoked",
     "revokeAllSuccess_one": "{{count}} feed revoked",
     "revokeAllSuccess_other": "{{count}} feeds revoked",
     "rotateAria": "Rotate feed {{name}}",
     "revokeAria": "Revoke feed {{name}}",
     "rotateDialog": {
-      "title": "Rotate feed",
+      "title": "Rotate Feed",
       "message": "Rotating \"{{name}}\" immediately revokes its URL and issues a new one with the same settings. The new URL will only be shown once.",
       "confirm": "Rotate"
     },
     "revokeDialog": {
-      "title": "Revoke feed",
+      "title": "Revoke Feed",
       "message": "Are you sure you want to revoke \"{{name}}\"? Its URL stops working immediately. This cannot be undone.",
       "confirm": "Revoke"
     },
     "revokeAllDialog": {
-      "title": "Revoke all feeds",
+      "title": "Revoke All Feeds",
       "message_one": "Are you sure you want to revoke {{count}} feed? Its URL stops working immediately. This cannot be undone.",
       "message_other": "Are you sure you want to revoke all {{count}} feeds? Their URLs stop working immediately. This cannot be undone.",
-      "confirm": "Revoke all"
+      "confirm": "Revoke All"
     },
     "rotatedDialog": {
-      "title": "Feed rotated"
+      "title": "Feed Rotated"
     },
     "createdDialog": {
-      "title": "Feed created",
+      "title": "Feed Created",
       "done": "Done, I saved it"
     },
     "createDialog": {
-      "title": "Create feed",
+      "title": "Create Feed",
       "description": "Creates a private URL that a feed reader can subscribe to.",
       "nameLabel": "Feed name",
       "kindLabel": "Feed of",
@@ -2961,10 +2961,10 @@
     "revokeAllError": "Failed to revoke enrolled devices"
   },
   "users": {
-    "title": "User management",
+    "title": "User Management",
     "loadError": "Failed to load users",
     "noUsers": "No users found",
-    "addUser": "Add user",
+    "addUser": "Add User",
     "columns": {
       "id": "ID",
       "username": "Username",
@@ -2978,15 +2978,15 @@
       "user": "User"
     },
     "editDialog": {
-      "title": "Edit user",
+      "title": "Edit User",
       "username": "Username",
       "email": "Email",
-      "password": "New password",
+      "password": "New Password",
       "passwordHint": "Leave empty to keep current password",
       "isAdmin": "Administrator"
     },
     "createDialog": {
-      "title": "Add user",
+      "title": "Add User",
       "username": "Username",
       "email": "Email",
       "password": "Password",
@@ -3000,7 +3000,7 @@
     "resetTwoFactor": "Reset 2FA",
     "resetTwoFactorNamed": "Reset 2FA for {{name}}",
     "resetTwoFactorDialog": {
-      "title": "Reset two-factor authentication",
+      "title": "Reset Two-Factor Authentication",
       "message": "Are you sure you want to reset two-factor authentication for \"{{username}}\"?",
       "warning": "This disables their authenticator app, removes any registered passkeys, deletes their recovery codes, and ends their current sessions. Use this only when a user is locked out and cannot verify with their existing 2FA."
     },
@@ -3009,7 +3009,7 @@
     "deleteError": "Failed to delete user",
     "resetTwoFactorSuccess": "Two-factor authentication reset for \"{{username}}\"",
     "resetTwoFactorError": "Failed to reset two-factor authentication",
-    "triggerReminders": "Send reminder emails",
+    "triggerReminders": "Send Reminder Emails",
     "triggerRemindersSuccess": "Reminder emails sent successfully",
     "triggerRemindersError": "Failed to send reminder emails",
     "deviceGrants": {
@@ -3037,7 +3037,7 @@
     }
   },
   "contactMerge": {
-    "title": "Merge contacts",
+    "title": "Merge Contacts",
     "description": "Merge {{name}} into another contact. {{name}} will be removed and its data combined into the contact you choose below.",
     "selectTarget": "Merge into",
     "searchContacts": "Type to search for a contact...",
@@ -3066,8 +3066,8 @@
     "hiddenMatchesHidden_other": "{{count}} matched on other fields"
   },
   "customFields": {
-    "addTitle": "Add custom field",
-    "editTitle": "Edit custom field",
+    "addTitle": "Add Custom Field",
+    "editTitle": "Edit Custom Field",
     "label": "Label",
     "labelHint": "The human-readable name shown on contact pages.",
     "labelRequired": "Label is required.",
@@ -3175,9 +3175,9 @@
   },
   "preference": {
     "title": "Preferences",
-    "add": "Add preference",
-    "createTitle": "Add preference",
-    "editTitle": "Edit preference",
+    "add": "Add Preference",
+    "createTitle": "Add Preference",
+    "editTitle": "Edit Preference",
     "category": "Category",
     "categories": {
       "food": "Food",
@@ -3234,14 +3234,14 @@
       "socks": "Socks"
     },
     "sections": {
-      "foodDrink": "Food & drink preferences",
-      "media": "Media preferences",
-      "hobby": "Activities & hobbies",
+      "foodDrink": "Food & Drink Preferences",
+      "media": "Media Preferences",
+      "hobby": "Activities & Hobbies",
       "dislikes": "Dislikes",
-      "jewelry": "Jewelry & style",
-      "giftPreferences": "Gift preferences",
-      "giftAvoid": "Gift avoid",
-      "other": "Other preferences"
+      "jewelry": "Jewelry & Style",
+      "giftPreferences": "Gift Preferences",
+      "giftAvoid": "Gift Avoid",
+      "other": "Other Preferences"
     },
     "value": "Value",
     "level": "Proficiency",
@@ -3277,9 +3277,9 @@
   },
   "cadence": {
     "title": "Cadence",
-    "add": "Add cadence",
-    "createTitle": "Add cadence",
-    "editTitle": "Edit cadence",
+    "add": "Add Cadence",
+    "createTitle": "Add Cadence",
+    "editTitle": "Edit Cadence",
     "interval": "Stay in touch",
     "intervalValue_one": "every {{count}} day",
     "intervalValue_other": "every {{count}} days",
@@ -3308,7 +3308,7 @@
     "dueOn": "Due on {{date}}",
     "confirmDelete": "Remove this cadence policy?",
     "loading": "Loading cadence...",
-    "overdueTitle": "Overdue relationships",
+    "overdueTitle": "Overdue Relationships",
     "noOverdue": "Nothing overdue. You're all caught up.",
     "unknownContact": "Unknown contact"
   },
@@ -3335,7 +3335,7 @@
     "confirmCurrent": "Confirm still current",
     "confirmDelete": "Remove this verification schedule?",
     "loading": "Loading verification status...",
-    "overdueTitle": "Info needs a check",
+    "overdueTitle": "Info Needs a Check",
     "noOverdue": "Nothing needs a check. You're all caught up.",
     "unknownContact": "Unknown contact",
     "dueOn": "Due on {{date}}"
@@ -3364,7 +3364,7 @@
     }
   },
   "reachOut": {
-    "title": "Reasons to reach out",
+    "title": "Reasons to Reach Out",
     "empty": "No reach-out suggestions right now.",
     "changedFromTo": "{{old}} → {{new}}",
     "changedTo": "Now: {{new}}",
@@ -3379,7 +3379,7 @@
     "behindTarget": "Behind your {{tier}} target · last contact {{date}}"
   },
   "syncConflicts": {
-    "title": "Sync conflicts",
+    "title": "Sync Conflicts",
     "empty": "No sync conflicts right now.",
     "overwritten": "{{field}}: {{local}} → {{remote}}",
     "restore": "Restore local value",
@@ -3412,7 +3412,7 @@
     }
   },
   "conversationAgenda": {
-    "title": "Conversation agenda",
+    "title": "Conversation Agenda",
     "placeholder": "Things to bring up next time…",
     "add": "Add",
     "markDiscussed": "Mark as discussed",
@@ -3423,7 +3423,7 @@
     "deleteMessage": "Delete this agenda item?",
     "cancel": "Cancel",
     "save": "Save",
-    "editTitle": "Edit agenda item",
+    "editTitle": "Edit Agenda Item",
     "content": "What to bring up",
     "referenceUrl": "Link (optional)",
     "referenceUrlHint": "Optional link to whatever this is about.",
@@ -3465,7 +3465,7 @@
     "receivedSection": "Received",
     "clothingSizes": "Clothing sizes",
     "clothingType": "Type",
-    "preferencesHeading": "Gift preferences",
+    "preferencesHeading": "Gift Preferences",
     "clothingSizePlaceholder": "Add a size, e.g. M, 42, S/M…",
     "empty": "No gift ideas or records yet. Add one when you notice something they'd like.",
     "deleteMessage": "Delete this gift?",
@@ -3508,7 +3508,7 @@
   },
   "occasions": {
     "widget": {
-      "title": "Upcoming occasions",
+      "title": "Upcoming Occasions",
       "windowLabel": "Time window",
       "days30": "30 days",
       "days90": "90 days",
@@ -3579,7 +3579,7 @@
       "dialogHint": "A standing rule, like a yearly card or gift. An active occasion creates its own reminder at the lead time."
     },
     "cardList": {
-      "title": "Card list",
+      "title": "Card List",
       "description": "Download a CSV of contacts with an active card occasion: one row per active obligation, with the contact name, their normal-sensitivity address, and the occasion. Private and secret addresses are left out.",
       "download": "Download CSV",
       "downloadFailed": "Failed to download the card list.",
@@ -3594,7 +3594,7 @@
       "noObligations": "No active card occasions yet. Add one from a contact's page."
     },
     "giftShoppingList": {
-      "title": "Gift shopping list",
+      "title": "Gift Shopping List",
       "empty": "No gifts needed in this window.",
       "status": {
         "needed": "Needed",
@@ -3690,13 +3690,13 @@
     "entryTooltip": "Recent history, open agenda, and upcoming dates — everything to remember before you see them."
   },
   "contactShares": {
-    "title": "Contact shares",
+    "title": "Contact Shares",
     "tabs": {
       "incoming": "Incoming",
       "outgoing": "Outgoing"
     },
     "shareDialog": {
-      "title": "Share contact",
+      "title": "Share Contact",
       "description": "Send a filtered, one-time copy of this contact to another user on this instance. They choose whether to accept it.",
       "frozenNotice": "This can't be recalled once sent — the recipient sees a snapshot from right now, and any edits you make to this contact afterward won't reach a pending or already-accepted share.",
       "recipient": "Recipient",

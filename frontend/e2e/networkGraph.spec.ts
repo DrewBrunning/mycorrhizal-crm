@@ -23,7 +23,7 @@ import { API_BASE_URL } from './global-setup';
  *     display label and links to the other contact (and back again).
  *
  * The issue text says "open /network?from=<A uid>". NetworkPage does not read
- * a `from` URL parameter today (it persists a "Centre on contact" filter in
+ * a `from` URL parameter today (it persists a "Centre on Contact" filter in
  * localStorage); the journey therefore uses the supported UI equivalent --
  * "Show entire network" + the Center on Contact filter -- rather than a URL
  * that the frontend would ignore. The API side of `?from=` is asserted
@@ -112,7 +112,7 @@ function networkListView(page: import('@playwright/test').Page) {
 
 /**
  * A contact's list-view row button. Its accessible name also carries the
- * health-band suffix ("Alice (Needs attention)"), which depends on the score,
+ * health-band suffix ("Alice (Needs Attention)"), which depends on the score,
  * so match on the unique name rather than an exact string.
  */
 function contactButton(list: Locator, name: string) {
@@ -199,7 +199,7 @@ test.describe('Network graph journey', () => {
       // Center on Alice: the supported contact filter narrows the rendered
       // graph (canvas summary + list) to Alice and her direct connection.
       const centerOn = page.getByRole('combobox', {
-        name: 'Centre on contact',
+        name: 'Centre on Contact',
       });
       await centerOn.click();
       await centerOn.fill(aliceName);

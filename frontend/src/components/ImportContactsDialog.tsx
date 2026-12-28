@@ -736,9 +736,9 @@ export default function ImportContactsDialog({
           <Table stickyHeader size="small">
             <TableHead>
               <TableRow>
-                <TableCell>{t('contacts.import.mapping.csvColumn', 'CSV column')}</TableCell>
+                <TableCell>{t('contacts.import.mapping.csvColumn', 'CSV Column')}</TableCell>
                 <TableCell>{t('contacts.import.mapping.sampleData', 'Sample')}</TableCell>
-                <TableCell>{t('contacts.import.mapping.mapsTo', 'Maps to')}</TableCell>
+                <TableCell>{t('contacts.import.mapping.mapsTo', 'Maps To')}</TableCell>
               </TableRow>
             </TableHead>
             <TableBody>
@@ -843,9 +843,9 @@ export default function ImportContactsDialog({
               <TableRow>
                 <TableCell>{t('contacts.import.customFields.property', 'Property')}</TableCell>
                 <TableCell>
-                  {t('contacts.import.customFields.sampleValue', 'Sample value')}
+                  {t('contacts.import.customFields.sampleValue', 'Sample Value')}
                 </TableCell>
-                <TableCell>{t('contacts.import.customFields.promoteTo', 'Promote to')}</TableCell>
+                <TableCell>{t('contacts.import.customFields.promoteTo', 'Promote To')}</TableCell>
               </TableRow>
             </TableHead>
             <TableBody>
@@ -1021,7 +1021,7 @@ export default function ImportContactsDialog({
 
     // T96: how many duplicate/within-batch rows still sit on their seeded
     // default action, i.e. how many conflicts remain to be consciously
-    // resolved ("Resolve conflicts (N remaining)").
+    // resolved ("Resolve Conflicts (N remaining)").
     const conflictRows = previewResponse.rows.filter(
       (r) => r.validation_errors.length === 0 && isConflictRow(r),
     );
@@ -1140,7 +1140,7 @@ export default function ImportContactsDialog({
           <Typography variant="subtitle2" component="h3" sx={{ mb: 1 }}>
             {t(
               'contacts.import.preview.resolveConflicts',
-              'Resolve conflicts ({{count}} remaining)',
+              'Resolve Conflicts ({{count}} remaining)',
               {
                 count: conflictsRemaining,
               },
@@ -1215,7 +1215,7 @@ export default function ImportContactsDialog({
     return (
       <Box sx={{ py: 2 }}>
         <Alert severity="success" sx={{ mb: 2 }}>
-          {t('contacts.import.result.title', 'Import complete')}
+          {t('contacts.import.result.title', 'Import Complete')}
         </Alert>
 
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
@@ -1335,7 +1335,7 @@ export default function ImportContactsDialog({
             >
               {loading
                 ? t('contacts.import.preview.importing', 'Importing…')
-                : t('contacts.import.preview.applyDecisions', 'Apply decisions ({{count}})', {
+                : t('contacts.import.preview.applyDecisions', 'Apply Decisions ({{count}})', {
                     count:
                       previewResponse?.rows.filter(
                         (r) => r.validation_errors.length === 0 || rowEdits.has(r.row_index),
@@ -1361,7 +1361,7 @@ export default function ImportContactsDialog({
       <ConfirmDiscardDialog {...confirmDialogProps} />
       <DialogTitle>
         <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-          {t('contacts.import.title', 'Import contacts')}
+          {t('contacts.import.title', 'Import Contacts')}
           <IconButton onClick={requestClose} size="small" aria-label={t('common.close')}>
             <CloseIcon />
           </IconButton>
@@ -1376,7 +1376,7 @@ export default function ImportContactsDialog({
           alternativeLabel={phone}
           sx={{ mb: 3 }}
           role="list"
-          aria-label={t('contacts.import.title', 'Import contacts')}
+          aria-label={t('contacts.import.title', 'Import Contacts')}
         >
           {(importType === 'vcf'
             ? customFieldCandidates.length > 0

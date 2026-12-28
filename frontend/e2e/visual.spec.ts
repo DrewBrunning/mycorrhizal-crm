@@ -41,7 +41,7 @@
 //    dialog's default date) is pinned with page.clock.setFixedTime so a
 //    baseline can never expire on a different day or year.
 //  * Data: the dashboard and the contacts list are intercepted with fixed
-//    wire responses. The dashboard's "Stay in touch" column is picked
+//    wire responses. The dashboard's "Stay in Touch" column is picked
 //    randomly server-side on every load, and the list's rows can be
 //    transiently altered by any other spec running under fullyParallel —
 //    shared test-user state must never be allowed to move a baseline. The

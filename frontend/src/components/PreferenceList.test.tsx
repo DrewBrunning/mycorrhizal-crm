@@ -33,8 +33,8 @@ test('renders preferences grouped into Food & Drink and Media sections', () => {
 
   expect(screen.getByText('Vegetarian')).toBeInTheDocument();
   expect(screen.getByText('Severance')).toBeInTheDocument();
-  expect(screen.getByText('Food & drink preferences')).toBeInTheDocument();
-  expect(screen.getByText('Media preferences')).toBeInTheDocument();
+  expect(screen.getByText('Food & Drink Preferences')).toBeInTheDocument();
+  expect(screen.getByText('Media Preferences')).toBeInTheDocument();
   expect(screen.getByText('Favourite')).toBeInTheDocument();
 });
 
@@ -63,11 +63,11 @@ test('jewelry and gift-preference categories land in their own sections', () => 
     />,
   );
 
-  expect(screen.getByText('Jewelry & style')).toBeInTheDocument();
+  expect(screen.getByText('Jewelry & Style')).toBeInTheDocument();
   expect(screen.getByText('Nickel')).toBeInTheDocument();
-  expect(screen.getByText('Gift preferences')).toBeInTheDocument();
+  expect(screen.getByText('Gift Preferences')).toBeInTheDocument();
   expect(screen.getByText('Peonies')).toBeInTheDocument();
-  expect(screen.getByText('Gift avoid')).toBeInTheDocument();
+  expect(screen.getByText('Gift Avoid')).toBeInTheDocument();
   expect(screen.getByText('Candles')).toBeInTheDocument();
 });
 
@@ -95,10 +95,10 @@ test('an unrecognized category falls through to the Other section', () => {
     />,
   );
 
-  expect(screen.getByText('Other preferences')).toBeInTheDocument();
+  expect(screen.getByText('Other Preferences')).toBeInTheDocument();
   expect(screen.getByText('Legacy data')).toBeInTheDocument();
-  expect(screen.queryByText('Food & drink preferences')).not.toBeInTheDocument();
-  expect(screen.queryByText('Media preferences')).not.toBeInTheDocument();
+  expect(screen.queryByText('Food & Drink Preferences')).not.toBeInTheDocument();
+  expect(screen.queryByText('Media Preferences')).not.toBeInTheDocument();
 });
 
 // Issue #246: a recorded proficiency level renders as a chip on the hobby.

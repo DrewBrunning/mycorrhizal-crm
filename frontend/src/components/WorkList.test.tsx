@@ -56,7 +56,7 @@ test('shows an empty hint and add affordance for every enabled subsection', () =
 
   const org = within(screen.getByRole('region', { name: 'Organisations' }));
   const title = within(screen.getByRole('region', { name: 'Titles & roles' }));
-  const info = within(screen.getByRole('region', { name: 'Work information' }));
+  const info = within(screen.getByRole('region', { name: 'Work Information' }));
 
   expect(org.getByText('No organisations yet.')).toBeInTheDocument();
   expect(title.getByText('No titles or roles yet.')).toBeInTheDocument();
@@ -82,7 +82,7 @@ test('renders organizations with department and period, and titles by kind with 
   const title = within(screen.getByRole('region', { name: 'Titles & roles' }));
   expect(title.getByText('Engineer')).toBeInTheDocument();
   expect(title.getByText('Mentor')).toBeInTheDocument();
-  expect(title.getByText('Job title')).toBeInTheDocument();
+  expect(title.getByText('Job Title')).toBeInTheDocument();
   expect(title.getByText('Role')).toBeInTheDocument();
   expect(title.getByText('Since 2020')).toBeInTheDocument();
 });
@@ -105,7 +105,7 @@ test('each subsection follows its own visibility switch', () => {
 
   expect(screen.queryByRole('region', { name: 'Organisations' })).not.toBeInTheDocument();
   expect(screen.queryByRole('region', { name: 'Titles & roles' })).not.toBeInTheDocument();
-  expect(screen.getByRole('region', { name: 'Work information' })).toBeInTheDocument();
+  expect(screen.getByRole('region', { name: 'Work Information' })).toBeInTheDocument();
 });
 
 test('edit and delete call back with the exact entry', () => {

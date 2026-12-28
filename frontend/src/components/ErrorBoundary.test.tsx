@@ -114,9 +114,9 @@ test('falls back to the English default text when a translation is missing', asy
       'We encountered an unexpected error. Please try refreshing the page or return to the home page.',
     ),
   ).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'Reload page' })).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'Go home' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Try Again' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Reload Page' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Go Home' })).toBeInTheDocument();
   expect(screen.queryByText('errorBoundary.title')).not.toBeInTheDocument();
 });
 
@@ -156,7 +156,7 @@ test('shows the error details when showDetails is enabled', () => {
   expect(screen.getByText('Failed to load the prep view')).toBeInTheDocument();
 });
 
-test('Try again resets the boundary and re-renders children that stopped throwing', () => {
+test('Try Again resets the boundary and re-renders children that stopped throwing', () => {
   const { rerender } = render(
     <ErrorBoundary name="PrepView">
       <Bomb shouldThrow />
@@ -172,7 +172,7 @@ test('Try again resets the boundary and re-renders children that stopped throwin
   );
   expect(screen.getByText('Oops! Something went wrong')).toBeInTheDocument();
 
-  fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Try Again' }));
   expect(screen.getByText('healthy content')).toBeInTheDocument();
   expect(screen.queryByText('Oops! Something went wrong')).not.toBeInTheDocument();
 });
@@ -195,7 +195,7 @@ test('remounting the boundary with a fresh key restores normal rendering without
   expect(screen.queryByText('Oops! Something went wrong')).not.toBeInTheDocument();
 });
 
-test('Reload page reloads the page and Go home navigates to the root', () => {
+test('Reload Page reloads the page and Go Home navigates to the root', () => {
   const location = stubLocation();
 
   render(
@@ -204,9 +204,9 @@ test('Reload page reloads the page and Go home navigates to the root', () => {
     </ErrorBoundary>,
   );
 
-  fireEvent.click(screen.getByRole('button', { name: 'Reload page' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Reload Page' }));
   expect(location.reload).toHaveBeenCalledTimes(1);
 
-  fireEvent.click(screen.getByRole('button', { name: 'Go home' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Go Home' }));
   expect(location.href).toBe('/');
 });

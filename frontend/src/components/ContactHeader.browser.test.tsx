@@ -100,7 +100,7 @@ test('collapses the header actions into the overflow menu at a 375px viewport (T
   expect(window.matchMedia(COMPACT_QUERY).matches).toBe(true);
 
   expect(screen.getByLabelText('Actions')).toBeInTheDocument();
-  expect(screen.queryByRole('button', { name: 'Stay in touch' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Stay in Touch' })).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'More' })).not.toBeInTheDocument();
 });
 
@@ -112,7 +112,7 @@ test('renders the inline action buttons at a 1280px viewport (T28)', async () =>
 
   // Issue #1782: the three primary actions are inline at wide widths; the
   // rest live behind "More". The compact icon-only trigger is gone.
-  expect(screen.getByRole('button', { name: 'Stay in touch' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Stay in Touch' })).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'More' })).toBeInTheDocument();
   expect(screen.queryByLabelText('Actions')).not.toBeInTheDocument();
 });
@@ -130,7 +130,7 @@ test('the two layouts put the actions in measurably different places', async () 
   await page.viewport(DESKTOP.width, DESKTOP.height);
   renderHeader();
   const desktopActions = screen
-    .getByRole('button', { name: 'Stay in touch' })
+    .getByRole('button', { name: 'Stay in Touch' })
     .getBoundingClientRect();
 
   // A real layout gives the wide-layout action row real width; the compact

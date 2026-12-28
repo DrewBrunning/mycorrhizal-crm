@@ -15,7 +15,7 @@ import { expectFocusNotLost } from './focusOrder';
 // them: the contact detail page mounts every panel eagerly and a section above
 // Reminders (ConnectionsPanel) can defer its own fetch behind an
 // IntersectionObserver, shifting the page mid-click. Without them the click on
-// "Add reminder" intermittently lands on the wrong element under parallel load.
+// "Add Reminder" intermittently lands on the wrong element under parallel load.
 test.describe('Reminders', () => {
   test('should create a reminder from a contact detail page', async ({ page }) => {
     const contact = await createTestContact(page.request);
@@ -67,17 +67,17 @@ test.describe('Reminders', () => {
 
       await stableClick(page.getByRole('button', { name: /add.*reminder/i }));
       await expect(page.getByRole('dialog')).toBeVisible();
-      await page.getByRole('textbox', { name: /message/i }).fill('E2E Delete reminder');
+      await page.getByRole('textbox', { name: /message/i }).fill('E2E Delete Reminder');
       await page.getByRole('button', { name: /save|create/i }).click();
       await expect(page.getByRole('dialog')).toBeHidden();
-      await expect(page.getByText('E2E Delete reminder')).toBeVisible();
+      await expect(page.getByText('E2E Delete Reminder')).toBeVisible();
 
-      await page.getByRole('button', { name: 'Delete E2E Delete reminder' }).click();
+      await page.getByRole('button', { name: 'Delete E2E Delete Reminder' }).click();
       const confirm = page.getByRole('dialog');
       await expect(confirm).toBeVisible();
       await confirm.getByRole('button', { name: /^Delete$/ }).click();
       await expect(confirm).toBeHidden();
-      await expect(page.getByText('E2E Delete reminder')).toHaveCount(0);
+      await expect(page.getByText('E2E Delete Reminder')).toHaveCount(0);
 
       // #2920 item 7: the reminder card and its Delete button are gone; focus
       // must not fall to <body> (#2918).

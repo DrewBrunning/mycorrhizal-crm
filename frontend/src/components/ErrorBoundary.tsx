@@ -160,13 +160,13 @@ class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
 
               <Box sx={{ mt: 3, display: 'flex', gap: 2, justifyContent: 'center' }}>
                 <Button variant="contained" startIcon={<RefreshIcon />} onClick={this.handleReset}>
-                  {i18n.t('errorBoundary.tryAgain', { defaultValue: 'Try again' })}
+                  {i18n.t('errorBoundary.tryAgain', { defaultValue: 'Try Again' })}
                 </Button>
                 <Button variant="outlined" startIcon={<RefreshIcon />} onClick={this.handleReload}>
-                  {i18n.t('errorBoundary.reloadPage', { defaultValue: 'Reload page' })}
+                  {i18n.t('errorBoundary.reloadPage', { defaultValue: 'Reload Page' })}
                 </Button>
                 <Button variant="outlined" startIcon={<HomeIcon />} onClick={this.handleGoHome}>
-                  {i18n.t('errorBoundary.goHome', { defaultValue: 'Go home' })}
+                  {i18n.t('errorBoundary.goHome', { defaultValue: 'Go Home' })}
                 </Button>
               </Box>
 

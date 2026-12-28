@@ -12,7 +12,7 @@ import { API_BASE_URL } from './global-setup';
 // share_target as a multipart `POST /share` (public/manifest.json); the worker
 // reads the form, parks the sanitised draft in the Cache API under a random
 // single-use key and 303-redirects to /share?key=…, where the SPA prefills the
-// Add note dialog. The text must never appear in the URL.
+// Add Note dialog. The text must never appear in the URL.
 //
 // The assertions deliberately go through the API: the point is that what the
 // user shared is what was persisted, not merely that a dialog rendered.
@@ -100,7 +100,7 @@ test.describe('Web Share Target through the service worker', () => {
       // in a URL (and therefore never in a server log or Referer).
       expect(page.url()).not.toContain(token);
 
-      const dialog = page.getByRole('dialog', { name: 'Add note' });
+      const dialog = page.getByRole('dialog', { name: 'Add Note' });
       await expect(dialog).toBeVisible({ timeout: 15000 });
       await expect(dialog.getByLabel(/^Content/)).toHaveValue(expectedDraft);
 
@@ -113,7 +113,7 @@ test.describe('Web Share Target through the service worker', () => {
       // page. The dialog's own discard guard used to suspend that navigation,
       // leaving the user on /share with an empty dialog.
       await page.waitForURL((target) => target.pathname === '/notes', { timeout: 15000 });
-      await expect(page.getByRole('dialog', { name: 'Add note' })).toHaveCount(0);
+      await expect(page.getByRole('dialog', { name: 'Add Note' })).toHaveCount(0);
 
       // And the shared payload persisted exactly once on the chosen contact.
       // Retry the API probe: the save request may still be settling.

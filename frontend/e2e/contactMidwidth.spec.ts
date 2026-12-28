@@ -94,7 +94,7 @@ for (const width of WIDTHS) {
         }
         const items = menu.getByRole('menuitem');
         // Issue #2192: "This is me" sits at the very bottom, after Delete.
-        await expect(items.nth(-2)).toHaveText('Delete contact');
+        await expect(items.nth(-2)).toHaveText('Delete Contact');
         await expect(items.last()).toHaveText('This is me');
 
         // The last item is inside the viewport, i.e. not clipped off-screen.

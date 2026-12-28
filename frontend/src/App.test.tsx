@@ -314,7 +314,7 @@ test('the sidebar groups destinations under section labels in the existing order
   expect(outline).toEqual([
     ['Daily', 'Dashboard', 'Contacts', 'Activities', 'Notes'],
     ['Explore', 'Network', 'Map'],
-    ['Plan & groups', 'Occasions', 'Households', 'Circles & tags', 'Organisations, places & pets'],
+    ['Plan & groups', 'Occasions', 'Households', 'Circles & Tags', 'Organisations, places & pets'],
     ['Manage', 'Sharing', 'Audit log', 'Data', 'Trash', 'Settings'],
   ]);
 });
@@ -345,8 +345,8 @@ test('an unknown URL renders the not-found page instead of silently landing on t
   renderApp();
 
   expect(screen.getByRole('heading', { level: 1, name: 'Page not found' })).toBeInTheDocument();
-  expect(screen.getByRole('link', { name: 'Go to contacts' })).toHaveAttribute('href', '/contacts');
-  expect(screen.getByRole('link', { name: 'Go to dashboard' })).toHaveAttribute('href', '/');
+  expect(screen.getByRole('link', { name: 'Go to Contacts' })).toHaveAttribute('href', '/contacts');
+  expect(screen.getByRole('link', { name: 'Go to Dashboard' })).toHaveAttribute('href', '/');
   expect(document.title).toBe('Page not found · Mycorrhizal CRM');
 });
 

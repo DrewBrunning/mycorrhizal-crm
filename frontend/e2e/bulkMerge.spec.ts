@@ -121,7 +121,7 @@ test.describe('Bulk merge from the contacts list', () => {
       await expect(selectedText(page, '2 selected')).toBeVisible();
       await expect(bulkMergeButton).toBeEnabled();
 
-      const mergeDialog = page.getByRole('dialog').filter({ hasText: 'Merge contacts' });
+      const mergeDialog = page.getByRole('dialog').filter({ hasText: 'Merge Contacts' });
       await stableClick(bulkMergeButton);
       await expect(mergeDialog).toBeVisible({ timeout: 10000 });
       // Pair mode: neither selected row is privileged — both are offered as

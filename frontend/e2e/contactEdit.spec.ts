@@ -280,7 +280,7 @@ test.describe('Contact edit journey (#3512)', () => {
 
       // --- Name: the profile pencil in the header --------------------------
       await stableClick(page.locator('.edit-icon').first());
-      await page.getByLabel('Last name', { exact: true }).fill(journey.newLastname);
+      await page.getByLabel('Last Name', { exact: true }).fill(journey.newLastname);
       await clickAndAwait(
         contactPut(page, contact.ID),
         () => page.getByRole('button', { name: 'Save', exact: true }).click(),

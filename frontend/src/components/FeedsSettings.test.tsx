@@ -91,7 +91,7 @@ test('creating a feed refreshes the list and shows the one-time URL', async () =
   renderSettings();
   await screen.findByText('Everyone');
 
-  fireEvent.click(screen.getByRole('button', { name: 'Create feed' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Create Feed' }));
   const dialog = await screen.findByRole('dialog');
   fireEvent.click(within(dialog).getByRole('button', { name: 'Create' }));
 
@@ -110,7 +110,7 @@ test('rotating shows the replacement URL once', async () => {
   const field = await screen.findByLabelText('Feed URL');
   expect(field).toHaveValue(`${window.location.origin}/api/v1/feeds/atom?token=NEW`);
   expect(rotateFeed).toHaveBeenCalledWith('f1');
-  expect(screen.getByRole('heading', { name: 'Feed rotated' })).toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: 'Feed Rotated' })).toBeInTheDocument();
 
   fireEvent.click(screen.getByRole('button', { name: /Done/ }));
   await waitFor(() => expect(screen.queryByLabelText('Feed URL')).not.toBeInTheDocument());
@@ -147,9 +147,9 @@ test('revoke all confirms, calls the API and toasts the count', async () => {
   renderSettings();
   await screen.findByText('Everyone');
 
-  fireEvent.click(screen.getByRole('button', { name: 'Revoke all' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Revoke All' }));
   expect(revokeAllFeeds).not.toHaveBeenCalled();
-  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Revoke all' }));
+  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Revoke All' }));
 
   await waitFor(() => expect(revokeAllFeeds).toHaveBeenCalledTimes(1));
   expect(await screen.findByText('1 feed revoked')).toBeInTheDocument();

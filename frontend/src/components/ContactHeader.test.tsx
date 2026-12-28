@@ -208,11 +208,11 @@ test('collapses the action buttons into an overflow menu below the md breakpoint
   renderHeader({ onStayInTouch: vi.fn(), onMergeContact: vi.fn(), onArchiveContact: vi.fn() });
 
   expect(screen.getByLabelText('Actions')).toBeInTheDocument();
-  expect(screen.queryByText('Stay in touch')).not.toBeInTheDocument();
+  expect(screen.queryByText('Stay in Touch')).not.toBeInTheDocument();
   expect(screen.queryByText('Export vCard')).not.toBeInTheDocument();
 
   fireEvent.click(screen.getByLabelText('Actions'));
-  expect(screen.getByText('Stay in touch')).toBeInTheDocument();
+  expect(screen.getByText('Stay in Touch')).toBeInTheDocument();
   expect(screen.getByText('Merge')).toBeInTheDocument();
   expect(screen.getByText('Archive')).toBeInTheDocument();
   expect(screen.getByText('Export as vCard 4.0')).toBeInTheDocument();
@@ -224,7 +224,7 @@ test('renders the standalone action buttons at md and above (T28)', () => {
 
   expect(screen.queryByLabelText('Actions')).not.toBeInTheDocument();
   // Issue #1782: three primary actions inline, the rest behind "More".
-  expect(screen.getByText('Stay in touch')).toBeInTheDocument();
+  expect(screen.getByText('Stay in Touch')).toBeInTheDocument();
   expect(screen.queryByText('Export vCard')).not.toBeInTheDocument();
   expect(screen.queryByText('Merge')).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Archive' })).not.toBeInTheDocument();
@@ -233,7 +233,7 @@ test('renders the standalone action buttons at md and above (T28)', () => {
   expect(screen.getByRole('menuitem', { name: 'Merge' })).toBeInTheDocument();
   expect(screen.getByRole('menuitem', { name: 'Archive' })).toBeInTheDocument();
   // Stay in touch is inline, so it is not duplicated in the menu.
-  expect(screen.queryByRole('menuitem', { name: 'Stay in touch' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('menuitem', { name: 'Stay in Touch' })).not.toBeInTheDocument();
 });
 
 test('the More menu lists Delete last, after a separator (#1782)', () => {
@@ -242,7 +242,7 @@ test('the More menu lists Delete last, after a separator (#1782)', () => {
 
   fireEvent.click(screen.getByRole('button', { name: 'More' }));
   const items = screen.getAllByRole('menuitem');
-  expect(items[items.length - 1]).toHaveTextContent('Delete contact');
+  expect(items[items.length - 1]).toHaveTextContent('Delete Contact');
   expect(screen.getByRole('separator')).toBeInTheDocument();
 });
 
@@ -267,7 +267,7 @@ test('compact menu items run their action and close the menu (#1782)', async () 
   renderHeader({ onStayInTouch, onExportContact });
 
   fireEvent.click(screen.getByLabelText('Actions'));
-  fireEvent.click(screen.getByRole('menuitem', { name: 'Stay in touch' }));
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Stay in Touch' }));
   expect(onStayInTouch).toHaveBeenCalledTimes(1);
   await waitFor(() => expect(screen.queryByRole('menu')).not.toBeInTheDocument());
 
@@ -308,7 +308,7 @@ test('the compact menu also lists Delete last, after a separator (#1782)', () =>
 
   fireEvent.click(screen.getByLabelText('Actions'));
   const items = screen.getAllByRole('menuitem');
-  expect(items[items.length - 1]).toHaveTextContent('Delete contact');
+  expect(items[items.length - 1]).toHaveTextContent('Delete Contact');
   expect(screen.getByRole('separator')).toBeInTheDocument();
 });
 
@@ -331,7 +331,7 @@ test('the compact overflow menu lists "This is me" last (#2192)', () => {
   fireEvent.click(screen.getByLabelText('Actions'));
   const items = screen.getAllByRole('menuitem');
   expect(items[items.length - 1]).toHaveTextContent('This is me');
-  expect(items[items.length - 2]).toHaveTextContent('Delete contact');
+  expect(items[items.length - 2]).toHaveTextContent('Delete Contact');
 });
 
 test('the wide More menu lists "This isn\'t me" last (#2192)', () => {
@@ -582,7 +582,7 @@ test('wide layout: a non-archived contact shows Archive and Delete, not Unarchiv
 
   fireEvent.click(screen.getByRole('button', { name: 'More' }));
   expect(screen.getByRole('menuitem', { name: 'Archive' })).toBeInTheDocument();
-  expect(screen.getByRole('menuitem', { name: 'Delete contact' })).toBeInTheDocument();
+  expect(screen.getByRole('menuitem', { name: 'Delete Contact' })).toBeInTheDocument();
   expect(screen.queryByRole('menuitem', { name: 'Unarchive' })).not.toBeInTheDocument();
 });
 
@@ -599,7 +599,7 @@ test("compact layout: an archived contact's overflow menu offers only Unarchive"
   fireEvent.click(screen.getByLabelText('Actions'));
   expect(screen.getByText('Unarchive')).toBeInTheDocument();
   expect(screen.queryByText('Archive')).not.toBeInTheDocument();
-  expect(screen.queryByText('Delete contact')).not.toBeInTheDocument();
+  expect(screen.queryByText('Delete Contact')).not.toBeInTheDocument();
 
   fireEvent.click(screen.getByText('Unarchive'));
   expect(onUnarchiveContact).toHaveBeenCalledTimes(1);
@@ -658,7 +658,7 @@ test('renders no health badge when no score has loaded', () => {
   renderHeader();
 
   expect(screen.queryByText('Healthy')).not.toBeInTheDocument();
-  expect(screen.queryByText('Needs attention')).not.toBeInTheDocument();
+  expect(screen.queryByText('Needs Attention')).not.toBeInTheDocument();
   expect(screen.queryByText('Neglected')).not.toBeInTheDocument();
 });
 
@@ -670,12 +670,12 @@ test('wide layout: shows a "Healthy" badge for the moss band', () => {
   expect(screen.getByText('Healthy')).toBeInTheDocument();
 });
 
-test('wide layout: shows a "Needs attention" badge for the chanterelle band', () => {
+test('wide layout: shows a "Needs Attention" badge for the chanterelle band', () => {
   mockMatchMedia(false);
   mockScore(scoreFixture('chanterelle'));
   renderHeader();
 
-  expect(screen.getByText('Needs attention')).toBeInTheDocument();
+  expect(screen.getByText('Needs Attention')).toBeInTheDocument();
 });
 
 test('wide layout: shows a "Neglected" badge for the russula band', () => {
@@ -902,7 +902,7 @@ test('compact overflow menu reports the Share and export clicks', () => {
   renderHeader({ onShareContact, onExportContact });
 
   fireEvent.click(screen.getByLabelText('Actions'));
-  fireEvent.click(screen.getByText('Share contact'));
+  fireEvent.click(screen.getByText('Share Contact'));
   expect(onShareContact).toHaveBeenCalledTimes(1);
 
   fireEvent.click(screen.getByLabelText('Actions'));

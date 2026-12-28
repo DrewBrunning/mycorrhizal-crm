@@ -26,7 +26,7 @@ test.describe('RelationshipEdges', () => {
       // Manual entry is the default mode.
       await dialog.getByRole('textbox', { name: /^name/i }).fill(relName);
 
-      // The Relationship type Select is the first combobox in this dialog
+      // The Relationship Type Select is the first combobox in this dialog
       // (Gender is second, manual-mode only; Sensitivity is third).
       await dialog.getByRole('combobox').first().click();
       await page.getByRole('option', { name: 'Friend', exact: true }).click();
@@ -67,7 +67,7 @@ test.describe('RelationshipEdges', () => {
       await page.getByRole('option', { name: new RegExp(bob.lastname) }).click();
 
       // In linked mode the DOM order is: Autocomplete (combobox #0), then
-      // the Relationship type Select (combobox #1) -- no Gender field shown.
+      // the Relationship Type Select (combobox #1) -- no Gender field shown.
       await dialog.getByRole('combobox').nth(1).click();
       await page.getByRole('option', { name: 'Parent', exact: true }).click();
 

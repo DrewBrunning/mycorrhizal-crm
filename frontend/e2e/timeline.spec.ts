@@ -6,7 +6,7 @@ import { createTestContact, deleteTestContact, expect, test, waitForLoading } fr
 // parallel, so waitForLoading ensures the page is fully settled before
 // interacting, and the dialog assertions get extra headroom.
 //
-// Add note/Add activity use a plain click: ConnectionsPanel reserves its final
+// Add Note/Add Activity use a plain click: ConnectionsPanel reserves its final
 // height before its deferred fetch lands (issue #3455), so nothing shifts under
 // the cursor. e2e/contactDetailLayoutShift.spec.ts pins that.
 test.describe('Timeline', () => {
@@ -44,7 +44,7 @@ test.describe('Timeline', () => {
       await page.goto(`/contacts/${contact.ID}`);
       await waitForLoading(page);
 
-      await page.getByRole('button', { name: 'Add activity', exact: true }).click();
+      await page.getByRole('button', { name: 'Add Activity', exact: true }).click();
       const dialog = page.getByRole('dialog');
       await expect(dialog).toBeVisible({ timeout: 10000 });
 

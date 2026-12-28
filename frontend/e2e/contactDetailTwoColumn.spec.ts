@@ -257,7 +257,7 @@ test.describe('T74 section cards — Level 2, 2-up PanelCards', () => {
     }
   });
 
-  test('Life events and Conversation agenda sit side by side at lg+ (timeline)', async ({
+  test('Life Events and Conversation Agenda sit side by side at lg+ (timeline)', async ({
     page,
   }) => {
     const contact = await createTestContact(page.request);
@@ -267,7 +267,7 @@ test.describe('T74 section cards — Level 2, 2-up PanelCards', () => {
       await page.goto(`/contacts/${contact.ID}`);
       await waitForLoading(page);
 
-      await expectSideBySide(page, 'Life events', 'Conversation agenda');
+      await expectSideBySide(page, 'Life Events', 'Conversation Agenda');
     } finally {
       await deleteTestContact(page.request, contact.ID);
     }
@@ -287,7 +287,7 @@ test.describe('T74 section cards — Level 2, 2-up PanelCards', () => {
     }
   });
 
-  test('single-card sections (External links) still span full width', async ({ page }) => {
+  test('single-card sections (External Links) still span full width', async ({ page }) => {
     const contact = await createTestContact(page.request);
 
     try {
@@ -295,7 +295,7 @@ test.describe('T74 section cards — Level 2, 2-up PanelCards', () => {
       await page.goto(`/contacts/${contact.ID}`);
       await waitForLoading(page);
 
-      const externalLinks = page.getByRole('heading', { name: 'External links', exact: true });
+      const externalLinks = page.getByRole('heading', { name: 'External Links', exact: true });
       await expect(externalLinks).toBeVisible();
       const pageWidth = await page.evaluate(() => window.innerWidth);
       // The heading only spans its own text; measure the PanelCard's Card

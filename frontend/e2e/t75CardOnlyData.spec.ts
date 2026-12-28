@@ -213,7 +213,7 @@ test.describe('T75: plain saves no longer destroy Card-only data', () => {
       });
 
       // CSV goes through the mapping step — accept the suggested mappings.
-      await expect(dialog.getByText('Map columns')).toBeVisible();
+      await expect(dialog.getByText('Map Columns')).toBeVisible();
       await dialog.getByRole('button', { name: /continue/i }).click();
 
       // The row is detected as a duplicate of the seeded contact: the preview

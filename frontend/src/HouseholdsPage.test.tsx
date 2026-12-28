@@ -195,7 +195,7 @@ test('creating a household calls createHousehold with the entered name and type,
   renderPage();
   await screen.findByText(/No households yet/);
 
-  fireEvent.click(screen.getByRole('button', { name: 'Add household' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Add Household' }));
   fireEvent.change(screen.getByLabelText('Name *'), { target: { value: 'New Household' } });
   fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
@@ -229,7 +229,7 @@ test('a successful create that finds address suggestions nudges the user to revi
   renderPage();
   await screen.findByText(/No households yet/);
 
-  fireEvent.click(screen.getByRole('button', { name: 'Add household' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Add Household' }));
   fireEvent.change(screen.getByLabelText('Name *'), { target: { value: 'New Household' } });
   fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
@@ -246,7 +246,7 @@ test('a failing best-effort address-suggestion nudge after create does not break
   renderPage();
   await screen.findByText(/No households yet/);
 
-  fireEvent.click(screen.getByRole('button', { name: 'Add household' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Add Household' }));
   fireEvent.change(screen.getByLabelText('Name *'), { target: { value: 'New Household' } });
   fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
@@ -464,7 +464,7 @@ test('adding a member via the contact search calls addHouseholdMember with the s
   renderPage();
   await screen.findByText('Smith Family');
 
-  fireEvent.click(screen.getByRole('button', { name: 'Add member' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Add Member' }));
   const searchBox = screen.getByPlaceholderText('Search contacts…');
   fireEvent.change(searchBox, { target: { value: 'carol' } });
 
@@ -496,7 +496,7 @@ test('scanning for address suggestions renders the returned suggestions', async 
   renderPage();
   await screen.findByText('Smith Family');
 
-  fireEvent.click(screen.getByRole('button', { name: 'Suggest households' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Suggest Households' }));
 
   expect(await screen.findByText('123 Main St')).toBeInTheDocument();
   expect(screen.getByText('Shared-address suggestions')).toBeInTheDocument();
@@ -513,7 +513,7 @@ test('a null suggestions payload from the backend normalizes to the empty state 
   renderPage();
   await screen.findByText('Smith Family');
 
-  fireEvent.click(screen.getByRole('button', { name: 'Suggest households' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Suggest Households' }));
 
   expect(
     await screen.findByText(
@@ -529,7 +529,7 @@ test('a scan failure surfaces the scanFailed error message', async () => {
   renderPage();
   await screen.findByText('Smith Family');
 
-  fireEvent.click(screen.getByRole('button', { name: 'Suggest households' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Suggest Households' }));
 
   expect(await screen.findByText("Couldn't scan shared addresses")).toBeInTheDocument();
 });
@@ -551,7 +551,7 @@ test('accepting an address suggestion calls acceptAddressHouseholdSuggestion, re
 
   renderPage();
   await screen.findByText('Smith Family');
-  fireEvent.click(screen.getByRole('button', { name: 'Suggest households' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Suggest Households' }));
   await screen.findByText('123 Main St');
 
   fireEvent.click(screen.getByRole('button', { name: /^Accept\b/ }));
@@ -582,7 +582,7 @@ test('a failed accept re-scans instead of leaving a stale suggestion displayed',
 
   renderPage();
   await screen.findByText('Smith Family');
-  fireEvent.click(screen.getByRole('button', { name: 'Suggest households' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Suggest Households' }));
   await screen.findByText('123 Main St');
 
   fireEvent.click(screen.getByRole('button', { name: /^Accept\b/ }));
@@ -612,7 +612,7 @@ test('dismissing an address suggestion calls dismissAddressHouseholdSuggestion a
 
   renderPage();
   await screen.findByText('Smith Family');
-  fireEvent.click(screen.getByRole('button', { name: 'Suggest households' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Suggest Households' }));
   await screen.findByText('123 Main St');
 
   fireEvent.click(screen.getByRole('button', { name: /^Dismiss\b/ }));
@@ -641,7 +641,7 @@ test('a failed dismiss surfaces the fetch error but leaves the page usable', asy
 
   renderPage();
   await screen.findByText('Smith Family');
-  fireEvent.click(screen.getByRole('button', { name: 'Suggest households' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Suggest Households' }));
   await screen.findByText('123 Main St');
 
   fireEvent.click(screen.getByRole('button', { name: /^Dismiss\b/ }));

@@ -39,7 +39,7 @@ const onChange = vi.fn();
 function renderEditor(props: Partial<React.ComponentProps<typeof OnlineServiceEditor>> = {}) {
   onChange.mockReset();
   const defaults: React.ComponentProps<typeof OnlineServiceEditor> = {
-    label: 'Social profiles',
+    label: 'Social Profiles',
     value: [],
     onChange,
   };

@@ -117,7 +117,7 @@ test('creating a link field type posts the form', async () => {
 
   fireEvent.click(screen.getByRole('button', { name: /add link type/i }));
   fireEvent.change(screen.getByLabelText('Name *'), { target: { value: 'Custom Chat' } });
-  fireEvent.change(screen.getByLabelText('Link template'), {
+  fireEvent.change(screen.getByLabelText('Link Template'), {
     target: { value: 'https://example.com/{value}' },
   });
 
@@ -146,7 +146,7 @@ test('editing a link field type prefills the form and saves via update, preservi
   await waitFor(() => expect(screen.getByText('Discord')).toBeInTheDocument());
 
   fireEvent.click(screen.getByLabelText('Edit Discord'));
-  const protocolInput = screen.getByLabelText('Link template') as HTMLInputElement;
+  const protocolInput = screen.getByLabelText('Link Template') as HTMLInputElement;
   expect(protocolInput.value).toBe('');
 
   fireEvent.change(protocolInput, { target: { value: 'https://discord.com/users/{value}' } });
@@ -239,7 +239,7 @@ test('shows a live preview for a template containing {value}', async () => {
 
   fireEvent.click(screen.getByRole('button', { name: /add link type/i }));
   fireEvent.change(screen.getByLabelText('Name *'), { target: { value: 'X' } });
-  const protocolField = screen.getByLabelText('Link template');
+  const protocolField = screen.getByLabelText('Link Template');
 
   fireEvent.change(protocolField, { target: { value: 'https://x.com/{value}' } });
   expect(screen.getByText('Example: https://x.com/alice')).toBeInTheDocument();
@@ -258,14 +258,14 @@ test('warns and disables Save when adding a template without {value}', async () 
 
   fireEvent.click(screen.getByRole('button', { name: /add link type/i }));
   fireEvent.change(screen.getByLabelText('Name *'), { target: { value: 'Broken' } });
-  fireEvent.change(screen.getByLabelText('Link template'), {
+  fireEvent.change(screen.getByLabelText('Link Template'), {
     target: { value: 'https://x.com/' },
   });
 
   expect(
     screen.getByText('Add {value} where the username goes, or this type will never link.'),
   ).toBeInTheDocument();
-  expect(screen.getByLabelText('Link template')).toHaveAttribute('aria-invalid', 'true');
+  expect(screen.getByLabelText('Link Template')).toHaveAttribute('aria-invalid', 'true');
   expect(screen.getByRole('button', { name: /^save$/i })).toBeDisabled();
 });
 
@@ -279,7 +279,7 @@ test('warns and disables Save when an edit changes a valid template to one witho
   fireEvent.click(screen.getByLabelText('Edit Valid'));
   expect(screen.getByText('Example: https://x.com/alice')).toBeInTheDocument();
 
-  fireEvent.change(screen.getByLabelText('Link template'), {
+  fireEvent.change(screen.getByLabelText('Link Template'), {
     target: { value: 'https://x.com/' },
   });
   expect(
@@ -336,7 +336,7 @@ test('changing a stored template without {value} to another invalid template dis
   fireEvent.click(screen.getByLabelText('Edit Legacy'));
   expect(screen.getByRole('button', { name: /^save$/i })).toBeEnabled();
 
-  fireEvent.change(screen.getByLabelText('Link template'), {
+  fireEvent.change(screen.getByLabelText('Link Template'), {
     target: { value: 'https://x.com/u/' },
   });
   expect(
@@ -352,12 +352,12 @@ test('shows an unsafe-template error and disables Save for a dangerous scheme', 
 
   fireEvent.click(screen.getByRole('button', { name: /add link type/i }));
   fireEvent.change(screen.getByLabelText('Name *'), { target: { value: 'Unsafe' } });
-  fireEvent.change(screen.getByLabelText('Link template'), {
+  fireEvent.change(screen.getByLabelText('Link Template'), {
     target: { value: 'javascript:alert(1)//{value}' },
   });
 
   expect(screen.getByText("This link template isn't allowed.")).toBeInTheDocument();
-  expect(screen.getByLabelText('Link template')).toHaveAttribute('aria-invalid', 'true');
+  expect(screen.getByLabelText('Link Template')).toHaveAttribute('aria-invalid', 'true');
   expect(screen.getByRole('button', { name: /^save$/i })).toBeDisabled();
 });
 
@@ -370,11 +370,11 @@ test('an empty template shows the existing help without error and still allows S
   fireEvent.change(screen.getByLabelText('Name *'), { target: { value: 'Later' } });
 
   expect(screen.getByText(/A URL with \{value\} in place of the handle/)).toBeInTheDocument();
-  expect(screen.getByLabelText('Link template')).not.toHaveAttribute('aria-invalid', 'true');
+  expect(screen.getByLabelText('Link Template')).not.toHaveAttribute('aria-invalid', 'true');
   expect(screen.getByRole('button', { name: /^save$/i })).toBeEnabled();
 
   // Clearing a template that was briefly invalid returns to the clean state.
-  const protocolField = screen.getByLabelText('Link template');
+  const protocolField = screen.getByLabelText('Link Template');
   fireEvent.change(protocolField, { target: { value: 'https://x.com/' } });
   expect(screen.getByRole('button', { name: /^save$/i })).toBeDisabled();
   fireEvent.change(protocolField, { target: { value: '' } });

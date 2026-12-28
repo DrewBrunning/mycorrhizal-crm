@@ -315,12 +315,12 @@ test('handleAddMembers resolves entities, tolerates 409 on membership, and repor
   await waitFor(() => expect(screen.getByRole('button', { name: 'Apply' })).toBeDefined());
   fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
 
-  await waitFor(() => expect(screen.getByText('Add members')).toBeDefined());
-  fireEvent.click(screen.getByRole('button', { name: 'Add members' }));
+  await waitFor(() => expect(screen.getByText('Add Members')).toBeDefined());
+  fireEvent.click(screen.getByRole('button', { name: 'Add Members' }));
 
   await waitFor(() => {
     expect(
-      screen.getByText('Added 1 member to circle "Family" (1 already in the circle)'),
+      screen.getByText('Added 1 member to Circle "Family" (1 already in the circle)'),
     ).toBeDefined();
   });
   // "Ghost" was classified as a circle but never created, so no matching
@@ -389,8 +389,8 @@ test('handleAddMembers reports a tag failure and counts it in the summary', asyn
   fireEvent.click(screen.getByRole('button', { name: 'Next' }));
   await waitFor(() => expect(screen.getByRole('button', { name: 'Apply' })).toBeDefined());
   fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
-  await waitFor(() => expect(screen.getByRole('button', { name: 'Add members' })).toBeDefined());
-  fireEvent.click(screen.getByRole('button', { name: 'Add members' }));
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Add Members' })).toBeDefined());
+  fireEvent.click(screen.getByRole('button', { name: 'Add Members' }));
 
   await waitFor(() => {
     expect(screen.getByText('Tagged 1 contact with "Work" (1 failed)')).toBeDefined();
@@ -442,8 +442,8 @@ test('handleAddMembers treats a 409 tag membership as already tagged', async () 
   fireEvent.click(screen.getByRole('button', { name: 'Next' }));
   await waitFor(() => expect(screen.getByRole('button', { name: 'Apply' })).toBeDefined());
   fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
-  await waitFor(() => expect(screen.getByRole('button', { name: 'Add members' })).toBeDefined());
-  fireEvent.click(screen.getByRole('button', { name: 'Add members' }));
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Add Members' })).toBeDefined());
+  fireEvent.click(screen.getByRole('button', { name: 'Add Members' }));
 
   await waitFor(() => {
     expect(screen.getByText('Tagged 0 contacts with "Work" (1 already tagged)')).toBeDefined();
@@ -506,11 +506,11 @@ test('handleAddMembers reports a partial circle failure', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Next' }));
   await waitFor(() => expect(screen.getByRole('button', { name: 'Apply' })).toBeDefined());
   fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
-  await waitFor(() => expect(screen.getByRole('button', { name: 'Add members' })).toBeDefined());
-  fireEvent.click(screen.getByRole('button', { name: 'Add members' }));
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Add Members' })).toBeDefined());
+  fireEvent.click(screen.getByRole('button', { name: 'Add Members' }));
 
   await waitFor(() => {
-    expect(screen.getByText('Added 1 member to circle "Family" (1 failed)')).toBeDefined();
+    expect(screen.getByText('Added 1 member to Circle "Family" (1 failed)')).toBeDefined();
   });
   const failures = screen.getAllByText(/Failed to add/);
   expect(failures).toHaveLength(1);
@@ -572,11 +572,11 @@ test('handleAddMembers adds every contact from a paginated legacy circle', async
   fireEvent.click(screen.getByRole('button', { name: 'Next' }));
   await waitFor(() => expect(screen.getByRole('button', { name: 'Apply' })).toBeDefined());
   fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
-  await waitFor(() => expect(screen.getByRole('button', { name: 'Add members' })).toBeDefined());
-  fireEvent.click(screen.getByRole('button', { name: 'Add members' }));
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Add Members' })).toBeDefined());
+  fireEvent.click(screen.getByRole('button', { name: 'Add Members' }));
 
   await waitFor(() => {
-    expect(screen.getByText('Added 150 members to circle "Big"')).toBeDefined();
+    expect(screen.getByText('Added 150 members to Circle "Big"')).toBeDefined();
   });
   const memberPosts = fetchMock.mock.calls.filter(([url]) =>
     String(url).includes('/circles/circle-1/members'),
@@ -642,8 +642,8 @@ test('handleAddMembers adds nobody when a later contacts page fails', async () =
   fireEvent.click(screen.getByRole('button', { name: 'Next' }));
   await waitFor(() => expect(screen.getByRole('button', { name: 'Apply' })).toBeDefined());
   fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
-  await waitFor(() => expect(screen.getByRole('button', { name: 'Add members' })).toBeDefined());
-  fireEvent.click(screen.getByRole('button', { name: 'Add members' }));
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Add Members' })).toBeDefined());
+  fireEvent.click(screen.getByRole('button', { name: 'Add Members' }));
 
   await waitFor(() => {
     expect(
@@ -659,7 +659,7 @@ test('handleAddMembers adds nobody when a later contacts page fails', async () =
 
 // Issue #4117: Step 2 must stay usable after one action, keeping prior results
 // and appending new ones.
-test('Step 2 keeps Add members available after Create entities and appends results', async () => {
+test('Step 2 keeps Add Members available after Create entities and appends results', async () => {
   mockFetchRoutes([
     { pattern: '/contacts/circles?legacy=true', handler: { body: ['Family'] } },
     { pattern: 'circle_legacy=Family', handler: { body: { contacts: [], total: 0 } } },
@@ -695,17 +695,17 @@ test('Step 2 keeps Add members available after Create entities and appends resul
   fireEvent.click(screen.getByRole('button', { name: 'Next' }));
   await waitFor(() => expect(screen.getByRole('button', { name: 'Apply' })).toBeDefined());
   fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
-  await waitFor(() => expect(screen.getByText('Add members')).toBeDefined());
+  await waitFor(() => expect(screen.getByText('Add Members')).toBeDefined());
 
   fireEvent.click(screen.getByRole('button', { name: 'Create organisations and places' }));
   await waitFor(() => expect(screen.getByText('Created Circle: Family')).toBeDefined());
 
-  const addMembers = screen.getByRole('button', { name: 'Add members' });
+  const addMembers = screen.getByRole('button', { name: 'Add Members' });
   expect(addMembers).toBeEnabled();
   fireEvent.click(addMembers);
 
   await waitFor(() => {
-    expect(screen.getByText('Added 0 members to circle "Family"')).toBeDefined();
+    expect(screen.getByText('Added 0 members to Circle "Family"')).toBeDefined();
   });
   expect(screen.getByText('Created Circle: Family')).toBeDefined();
 });
@@ -737,9 +737,9 @@ test('Step 2 Back preserves edits and Done navigates to /circles', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Next' }));
   await waitFor(() => expect(screen.getByText('1 Tag will be created:')).toBeDefined());
   fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
-  await waitFor(() => expect(screen.getByText('Add members')).toBeDefined());
+  await waitFor(() => expect(screen.getByText('Add Members')).toBeDefined());
 
-  fireEvent.click(screen.getByRole('button', { name: 'Add members' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Add Members' }));
   await waitFor(() => {
     expect(screen.getByText('Tagged 0 contacts with "Edited"')).toBeDefined();
   });
@@ -749,7 +749,7 @@ test('Step 2 Back preserves edits and Done navigates to /circles', async () => {
   expect(screen.getByText('Edited (0)')).toBeDefined();
 
   fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
-  await waitFor(() => expect(screen.getByText('Add members')).toBeDefined());
+  await waitFor(() => expect(screen.getByText('Add Members')).toBeDefined());
   expect(screen.getByText('Tagged 0 contacts with "Edited"')).toBeDefined();
 
   fireEvent.click(screen.getByRole('link', { name: 'Done' }));
@@ -783,7 +783,7 @@ test('running Create entities twice appends both sets of results', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Next' }));
   await waitFor(() => expect(screen.getByRole('button', { name: 'Apply' })).toBeDefined());
   fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
-  await waitFor(() => expect(screen.getByText('Add members')).toBeDefined());
+  await waitFor(() => expect(screen.getByText('Add Members')).toBeDefined());
 
   fireEvent.click(screen.getByRole('button', { name: 'Create organisations and places' }));
   await waitFor(() => expect(screen.getByText(/Failed to create circle "Family"/)).toBeDefined());
@@ -826,21 +826,21 @@ test('all Step 2 controls are disabled while applying', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Next' }));
   await waitFor(() => expect(screen.getByRole('button', { name: 'Apply' })).toBeDefined());
   fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
-  await waitFor(() => expect(screen.getByText('Add members')).toBeDefined());
+  await waitFor(() => expect(screen.getByText('Add Members')).toBeDefined());
 
   fireEvent.click(screen.getByRole('button', { name: 'Create organisations and places' }));
 
   await waitFor(() => {
     expect(screen.getByRole('button', { name: 'Create organisations and places' })).toBeDisabled();
   });
-  expect(screen.getByRole('button', { name: 'Add members' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Add Members' })).toBeDisabled();
   expect(screen.getByRole('button', { name: 'Back' })).toBeDisabled();
   expect(screen.getByRole('link', { name: 'Done' })).toHaveAttribute('aria-disabled', 'true');
 
   releaseCreate?.();
   await waitFor(() => expect(screen.getByText('Created Circle: Family')).toBeDefined());
   expect(screen.getByRole('button', { name: 'Create organisations and places' })).toBeEnabled();
-  expect(screen.getByRole('button', { name: 'Add members' })).toBeEnabled();
+  expect(screen.getByRole('button', { name: 'Add Members' })).toBeEnabled();
   expect(screen.getByRole('button', { name: 'Back' })).toBeEnabled();
   expect(screen.getByRole('link', { name: 'Done' })).not.toHaveAttribute('aria-disabled', 'true');
 });
@@ -873,8 +873,8 @@ test('handleAddMembers reports a failure resolving circles/tags and stops before
   await waitFor(() => expect(screen.getByRole('button', { name: 'Apply' })).toBeDefined());
   fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
 
-  await waitFor(() => expect(screen.getByText('Add members')).toBeDefined());
-  fireEvent.click(screen.getByRole('button', { name: 'Add members' }));
+  await waitFor(() => expect(screen.getByText('Add Members')).toBeDefined());
+  fireEvent.click(screen.getByRole('button', { name: 'Add Members' }));
 
   await waitFor(() => {
     expect(screen.getByText(/Failed to fetch circles\/tags/)).toBeDefined();

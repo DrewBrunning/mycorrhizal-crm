@@ -58,10 +58,10 @@ test('shows kind (contact name for a contact feed) and detail', () => {
   expect(within(c).getByText('Headlines')).toBeInTheDocument();
 });
 
-test('an empty list shows the empty state and disables Revoke all', () => {
+test('an empty list shows the empty state and disables Revoke All', () => {
   renderList([]);
   expect(screen.getByText('No feeds yet')).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'Revoke all' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Revoke All' })).toBeDisabled();
 });
 
 test('Revoke calls the API only after confirmation', async () => {
@@ -84,13 +84,13 @@ test('cancelling the Revoke confirmation never calls the API', async () => {
   expect(onRevoke).not.toHaveBeenCalled();
 });
 
-test('Revoke all calls the API only after confirmation', async () => {
+test('Revoke All calls the API only after confirmation', async () => {
   const { onRevokeAll } = renderList([feed({ id: 'a' }), feed({ id: 'b', name: 'Two' })]);
-  fireEvent.click(screen.getByRole('button', { name: 'Revoke all' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Revoke All' }));
   expect(onRevokeAll).not.toHaveBeenCalled();
   expect(screen.getByText(/revoke all 2 feeds/)).toBeInTheDocument();
 
-  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Revoke all' }));
+  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Revoke All' }));
   await waitFor(() => expect(onRevokeAll).toHaveBeenCalledTimes(1));
 });
 

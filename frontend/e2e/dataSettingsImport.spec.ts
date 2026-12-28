@@ -31,7 +31,7 @@ test.describe('Bulk contacts import in Data Settings', () => {
       });
 
       // CSV goes through the mapping step — accept the suggested mappings.
-      await expect(dialog.getByText('Map columns')).toBeVisible();
+      await expect(dialog.getByText('Map Columns')).toBeVisible();
       await dialog.getByRole('button', { name: /continue/i }).click();
 
       // Preview: bulk-accept both rows, then import.

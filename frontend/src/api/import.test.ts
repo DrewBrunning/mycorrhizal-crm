@@ -333,8 +333,8 @@ describe('import constants', () => {
   });
 
   test('CONTACT_FIELD_LABELS provides a human label for the name fields', () => {
-    expect(CONTACT_FIELD_LABELS.firstname).toBe('First name');
-    expect(CONTACT_FIELD_LABELS.lastname).toBe('Last name');
+    expect(CONTACT_FIELD_LABELS.firstname).toBe('First Name');
+    expect(CONTACT_FIELD_LABELS.lastname).toBe('Last Name');
     expect(CONTACT_FIELD_LABELS.circles).toBe('Circles');
   });
 });

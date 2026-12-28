@@ -203,7 +203,7 @@ test.each([
       </Box>
     </ThemeProvider>,
   );
-  await userEvent.click(screen.getByRole('button', { name: 'Add member' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Add Member' }));
 
   const search = screen.getByPlaceholderText('Search contacts…');
   const card = search.closest('.MuiPaper-root') as HTMLElement;

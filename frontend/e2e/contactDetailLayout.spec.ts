@@ -22,7 +22,7 @@ test.describe('Contact detail layout (T31)', () => {
         'Timeline',
         'Cadence & follow-up',
         'Gifts',
-        'External links',
+        'External Links',
       ]) {
         await expect(nav.getByRole('link', { name: label, exact: true })).toBeVisible();
       }
@@ -31,9 +31,9 @@ test.describe('Contact detail layout (T31)', () => {
       // freshly-created contact.
       await expect(page.getByText('Preferences', { exact: true }).first()).toBeVisible();
       await expect(page.getByText('Relationships', { exact: true }).first()).toBeVisible();
-      await expect(page.getByText('Life events', { exact: true }).first()).toBeVisible();
+      await expect(page.getByText('Life Events', { exact: true }).first()).toBeVisible();
       await expect(page.getByText(/no gift ideas or records yet/i)).toBeVisible();
-      await expect(page.getByText('External links', { exact: true }).first()).toBeVisible();
+      await expect(page.getByText('External Links', { exact: true }).first()).toBeVisible();
     } finally {
       await deleteTestContact(page.request, contact.ID);
     }
@@ -226,11 +226,11 @@ test.describe('Contact header action overflow (v0.4.1)', () => {
       // The overflow menu button is present; the standalone text buttons are not.
       await expect(page.getByLabel('Actions')).toBeVisible();
       await expect(page.getByText('Export vCard')).not.toBeVisible();
-      await expect(page.getByText('Stay in touch')).not.toBeVisible();
+      await expect(page.getByText('Stay in Touch')).not.toBeVisible();
 
       // Opening the menu exposes the actions.
       await page.getByLabel('Actions').click();
-      await expect(page.getByText('Stay in touch')).toBeVisible();
+      await expect(page.getByText('Stay in Touch')).toBeVisible();
       await expect(page.getByText('Export as vCard 4.0')).toBeVisible();
     } finally {
       await deleteTestContact(page.request, contact.ID);
@@ -248,9 +248,9 @@ test.describe('Contact header actions at desktop', () => {
       await page.goto(`/contacts/${contact.ID}`);
       await waitForLoading(page);
 
-      await expect(page.getByText('Stay in touch')).toBeVisible();
+      await expect(page.getByText('Stay in Touch')).toBeVisible();
       await expect(page.getByText('Prep view')).toBeVisible();
-      await expect(page.getByText('Share contact')).toBeVisible();
+      await expect(page.getByText('Share Contact')).toBeVisible();
       await expect(page.getByRole('button', { name: 'More' })).toBeVisible();
       // Export now lives in the More menu, not as a standalone button, and the
       // narrow-layout icon trigger is not mounted at this width.
@@ -264,7 +264,7 @@ test.describe('Contact header actions at desktop', () => {
       await expect(menu.getByRole('menuitem', { name: 'Merge' })).toBeVisible();
       // Issue #2192: "This is me" sits at the very bottom, after Delete.
       const items = menu.getByRole('menuitem');
-      await expect(items.nth(-2)).toHaveText('Delete contact');
+      await expect(items.nth(-2)).toHaveText('Delete Contact');
       await expect(items.last()).toHaveText('This is me');
     } finally {
       await deleteTestContact(page.request, contact.ID);
