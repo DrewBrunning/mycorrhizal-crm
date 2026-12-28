@@ -2610,7 +2610,11 @@ class ApiClient(
         contactId: Int,
         input: NoteInput,
         idempotencyKey: String? = null
-    ): Result<Note> = executePost("$CONTACTS_PATH/$contactId/notes", input) { _, body ->
+    ): Result<Note> = executePost(
+        "$CONTACTS_PATH/$contactId/notes",
+        input,
+        idempotencyKey = idempotencyKey
+    ) { _, body ->
         moshi.adapter(CreateNoteResponse::class.java).fromJson(body)?.note
     }
 
@@ -2618,7 +2622,7 @@ class ApiClient(
     suspend fun createUnassignedNote(
         input: NoteInput,
         idempotencyKey: String? = null
-    ): Result<Note> = executePost(NOTES_PATH, input) { _, body ->
+    ): Result<Note> = executePost(NOTES_PATH, input, idempotencyKey = idempotencyKey) { _, body ->
         moshi.adapter(CreateNoteResponse::class.java).fromJson(body)?.note
     }
 
