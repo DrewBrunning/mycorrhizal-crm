@@ -63,7 +63,8 @@ function displayMessageOf(error: unknown): string | undefined {
   }
 
   if (error instanceof ApiError) {
-    return error.getDisplayMessage();
+    // A blank display message carries nothing to show; let the fallback speak.
+    return error.getDisplayMessage() || undefined;
   }
 
   if (error instanceof UserFacingError) {
