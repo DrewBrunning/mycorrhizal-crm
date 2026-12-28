@@ -131,6 +131,11 @@ The at-rest layer (`backend/atrest`) is the issue #380 implementation. Three wri
    values remain plaintext. Migration `000106_secret_field_values_atrest` records that data-format
    boundary: older binaries refuse the ahead schema on startup, and its down migration refuses to roll
    back while encrypted custom-field values exist (rollback is restore-from-pre-upgrade-backup).
+   Merge notes are plaintext, searchable `notes.content`, so they never carry a protected value
+   (issue #4373): `services/contact_merge_service.go#BuildContactMergeNoteContent` names a
+   `private`/`secret` custom-field conflict without its values (an unfindable definition counts as
+   `secret`), and `services/import_service.go#CreateMergeNote` only counts added `private`/`secret`
+   personal-info entries and addresses.
 2. **Single wrapped DEK, not per-row keys.** The issue recommends "envelope-encrypt per-row data
    keys so rotation doesn't require re-writing the whole DB". A single deployment DEK wrapped by the
    master key achieves the same rotation property strictly more cheaply: rotating the master key is

@@ -31,6 +31,10 @@ type ContactMergeFieldConflict struct {
 	Label       string `json:"label"`
 	KeeperValue string `json:"keeper_value"`
 	LoserValue  string `json:"loser_value"`
+	// Sensitivity is the custom field definition's tier (FieldValue conflicts
+	// only; empty means normal). It keeps protected values out of the merge
+	// note (issue #4373) and is not part of the wire shape.
+	Sensitivity string `json:"-"`
 }
 
 // ContactMergeResolution is the pure (no DB access, beyond FieldValueConflicts

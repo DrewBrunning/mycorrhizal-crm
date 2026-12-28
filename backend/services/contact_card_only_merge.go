@@ -102,6 +102,7 @@ func mergeCardOnlyMembers(dst, src *models.Contact) cardOnlyMergeResult {
 			usedPI[pi.ID] = true
 		}
 	}
+	var addedPI []contactmodel.PersonalInfo
 	for _, srcPI := range src.Card.PersonalInfo {
 		if srcPI.Kind == "" && srcPI.Value == "" {
 			continue
@@ -141,7 +142,12 @@ func mergeCardOnlyMembers(dst, src *models.Contact) cardOnlyMergeResult {
 			}
 			dstMeta[entry.ID] = meta
 		}
-		res.add("personal_info", formatPersonalInfo(entry))
+		addedPI = append(addedPI, entry)
+	}
+	// Recorded after the loop: a later source duplicate can raise the tier of
+	// an entry added above.
+	for _, entry := range addedPI {
+		res.addWithSensitivity("personal_info", formatPersonalInfo(entry), dstMeta[entry.ID].Sensitivity)
 	}
 
 	// Notes: trimmed-text identity.
@@ -362,10 +368,14 @@ func mergeCardOnlyMembers(dst, src *models.Contact) cardOnlyMergeResult {
 }
 
 func (r *cardOnlyMergeResult) add(kind, value string) {
+	r.addWithSensitivity(kind, value, "")
+}
+
+func (r *cardOnlyMergeResult) addWithSensitivity(kind, value, sensitivity string) {
 	if value == "" {
 		return
 	}
-	r.Added = append(r.Added, models.ImportAddedValue{Kind: kind, Value: value})
+	r.Added = append(r.Added, models.ImportAddedValue{Kind: kind, Value: value, Sensitivity: sensitivity})
 }
 
 func (r *cardOnlyMergeResult) notCarried(field, value string) {
