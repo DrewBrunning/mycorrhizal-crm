@@ -12,7 +12,7 @@ import {
   Stack,
   Typography,
 } from '@mui/material';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { ApiError } from './api/client';
@@ -88,6 +88,12 @@ export default function EntityDetailPage() {
   const [contactsError, setContactsError] = useState(false);
   const [definitions, setDefinitions] = useState<FieldDefinition[]>([]);
   const [values, setValues] = useState<FieldValue[]>([]);
+  // The entity `values` belong to. Until it is the displayed one there is
+  // nothing to show and nothing may be edited (#4372).
+  const [valuesLoadedId, setValuesLoadedId] = useState<string>();
+  const [valuesError, setValuesError] = useState('');
+  const idRef = useRef(id);
+  idRef.current = id;
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [notFound, setNotFound] = useState(false);
@@ -110,11 +116,31 @@ export default function EntityDetailPage() {
     setValues,
   );
 
+  const applyValues = useCallback(
+    (forId: string, result: PromiseSettledResult<FieldValue[]>) => {
+      if (result.status === 'fulfilled') syncValues(result.value, forId);
+      if (idRef.current !== forId) return;
+      if (result.status === 'fulfilled') {
+        setValues(result.value);
+        setValuesLoadedId(forId);
+      } else {
+        setValuesError(getErrorMessage(result.reason));
+      }
+    },
+    [syncValues],
+  );
+  const retryValues = async () => {
+    setValuesError('');
+    const [result] = await Promise.allSettled([listEntityFieldValues(id)]);
+    applyValues(id, result);
+  };
+
   const load = useCallback(async () => {
     setLoading(true);
     setError('');
     setNotFound(false);
     setPeopleLoaded(false);
+    setValuesError('');
     try {
       const e = await getEntity(id);
       setEntity(e);
@@ -128,12 +154,7 @@ export default function EntityDetailPage() {
       setPeopleLoaded(people.status === 'fulfilled');
       setContacts(people.status === 'fulfilled' ? people.value : []);
       setDefinitions(defs.status === 'fulfilled' ? defs.value.field_definitions || [] : []);
-      if (vals.status === 'fulfilled') {
-        syncValues(vals.value, id);
-        setValues(vals.value);
-      } else {
-        setValues([]);
-      }
+      applyValues(id, vals);
     } catch (err) {
       setEntity(null);
       if (err instanceof ApiError && err.status === 404) {
@@ -151,7 +172,7 @@ export default function EntityDetailPage() {
     } finally {
       setLoading(false);
     }
-  }, [id, t, syncValues]);
+  }, [id, t, applyValues]);
 
   useEffect(() => {
     void load();
@@ -161,9 +182,10 @@ export default function EntityDetailPage() {
     () => (entity ? definitions.filter((d) => d.target === entity.kind) : []),
     [definitions, entity],
   );
+  const valuesLoaded = valuesLoadedId === id;
   const valuesByDefinition = useMemo(
-    () => new Map(values.map((v) => [v.field_definition_id, v.value])),
-    [values],
+    () => new Map((valuesLoaded ? values : []).map((v) => [v.field_definition_id, v.value])),
+    [values, valuesLoaded],
   );
 
   const saveFieldValue = async (definitionId: string, value: unknown) => {
@@ -368,11 +390,21 @@ export default function EntityDetailPage() {
           {kindDefinitions.length === 0 ? (
             <Typography color="text.secondary">{t('entities.detail.noCustomFields')}</Typography>
           ) : (
-            <CustomFieldGroups
-              definitions={kindDefinitions}
-              valuesByDefinition={valuesByDefinition}
-              onSave={saveFieldValue}
-            />
+            <>
+              {valuesError && !valuesLoaded && (
+                <LoadError
+                  message={valuesError}
+                  onRetry={() => void retryValues()}
+                  sx={{ mb: 2 }}
+                />
+              )}
+              <CustomFieldGroups
+                definitions={kindDefinitions}
+                valuesByDefinition={valuesByDefinition}
+                onSave={saveFieldValue}
+                readOnly={!valuesLoaded}
+              />
+            </>
           )}
         </CardContent>
       </Card>

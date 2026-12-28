@@ -10,6 +10,7 @@ interface CustomFieldGroupsProps {
   definitions: FieldDefinition[];
   valuesByDefinition?: Map<string, unknown>;
   onSave: (definitionId: string, value: unknown) => Promise<void>;
+  readOnly?: boolean;
 }
 
 // Renders a contact's custom fields (issue #1732). With no grouped definition
@@ -22,6 +23,7 @@ export default function CustomFieldGroups({
   definitions,
   valuesByDefinition,
   onSave,
+  readOnly,
 }: CustomFieldGroupsProps) {
   const { t, i18n } = useTranslation();
   // Expansion is controlled rather than `defaultExpanded`: definitions and
@@ -37,6 +39,7 @@ export default function CustomFieldGroups({
         definition={definition}
         value={valuesByDefinition?.get(definition.id)}
         onSave={onSave}
+        readOnly={readOnly}
       />
     ));
 

@@ -11,7 +11,10 @@ export type FieldValueSaveScope = string | number | undefined;
 // - a successful response replaces that record's confirmed values and updates
 //   the owning page only when it is still the displayed record;
 // - a failed save leaves the confirmed values untouched so the next save still
-//   carries every previously saved value, and the failed row keeps its draft.
+//   carries every previously saved value, and the failed row keeps its draft;
+// - with no confirmed values for the record, the save rejects: the request is a
+//   full replace, so a payload built from nothing would delete the stored
+//   values (issue #4372).
 export function useSerializedFieldValueSave<Scope extends FieldValueSaveScope>(
   scope: Scope,
   replaceValues: (
@@ -41,8 +44,8 @@ export function useSerializedFieldValueSave<Scope extends FieldValueSaveScope>(
       const run = async () => {
         if (targetScope === undefined) return;
         const scopedTarget = targetScope as Exclude<Scope, undefined>;
-        const confirmed =
-          confirmedByScopeRef.current.get(targetScope) ?? new Map<string, unknown>();
+        const confirmed = confirmedByScopeRef.current.get(targetScope);
+        if (!confirmed) throw new Error('custom field values are not loaded');
         const values = await replaceValues(
           scopedTarget,
           fieldValueInputsWith(confirmed, definitionId, value),

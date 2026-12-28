@@ -1,5 +1,5 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { Link, MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import './i18n/config';
 import { ApiError } from './api/client';
@@ -642,4 +642,134 @@ test('if the trash lookup fails the page falls back to not-found (#2708)', async
   trashMock.mockRejectedValue(new Error('boom'));
   renderPage();
   expect(await screen.findByText("This doesn't exist or was deleted.")).toBeInTheDocument();
+});
+
+const orgField = (id: string, label: string): FieldDefinition => ({
+  id,
+  label,
+  key: id,
+  target: 'organisation',
+  type: 'string',
+  projection: 'internal-only',
+  sensitivity: 'normal',
+  position: 0,
+  group: '',
+  created_at: '',
+  updated_at: '',
+});
+
+const storedValue = {
+  id: 1,
+  field_definition_id: 'd1',
+  entity_id: 'e1',
+  value: 'A-1',
+  created_at: '',
+  updated_at: '',
+};
+
+function seedOrgFields() {
+  defsMock.mockResolvedValue({
+    field_definitions: [orgField('d1', 'Account number'), orgField('d2', 'Registration')],
+    total: 2,
+    next_cursor: '',
+    limit: 100,
+  });
+}
+
+test('a custom-field edit after the values failed to load does not drop the stored values', async () => {
+  seedOrgFields();
+  valuesMock.mockRejectedValue(new Error('values down'));
+  renderPage();
+
+  const region = await screen.findByRole('region', { name: 'Custom fields' });
+  const alert = await within(region).findByRole('alert');
+  // Names stay visible; nothing offers an edit, so no full-replace PUT can happen.
+  expect(within(region).getByText('Registration')).toBeInTheDocument();
+  expect(screen.queryByLabelText('Edit Account number')).not.toBeInTheDocument();
+  expect(screen.queryByLabelText('Edit Registration')).not.toBeInTheDocument();
+  expect(replaceMock).not.toHaveBeenCalled();
+
+  // Retry repeats only the values request and restores values and controls.
+  valuesMock.mockResolvedValue([storedValue]);
+  getMock.mockClear();
+  contactsMock.mockClear();
+  defsMock.mockClear();
+  fireEvent.click(within(alert).getByRole('button', { name: 'Retry' }));
+  expect(await screen.findByLabelText('Edit Registration')).toBeInTheDocument();
+  expect(within(region).getByText('A-1')).toBeInTheDocument();
+  expect(within(region).queryByRole('alert')).not.toBeInTheDocument();
+  expect(getMock).not.toHaveBeenCalled();
+  expect(contactsMock).not.toHaveBeenCalled();
+  expect(defsMock).not.toHaveBeenCalled();
+});
+
+test('a Retry that fails again keeps the error and no edit control', async () => {
+  seedOrgFields();
+  valuesMock.mockRejectedValue(new Error('values down'));
+  renderPage();
+  const region = await screen.findByRole('region', { name: 'Custom fields' });
+  fireEvent.click(within(await within(region).findByRole('alert')).getByRole('button'));
+  await waitFor(() => expect(valuesMock).toHaveBeenCalledTimes(2));
+  expect(await within(region).findByRole('alert')).toBeInTheDocument();
+  expect(screen.queryByLabelText('Edit Registration')).not.toBeInTheDocument();
+});
+
+test('a failed reload keeps the loaded values and edit controls', async () => {
+  seedOrgFields();
+  valuesMock.mockResolvedValueOnce([storedValue]).mockRejectedValue(new Error('values down'));
+  deleteMock.mockResolvedValue(undefined as never);
+  restoreMock.mockResolvedValue({ entity: acme, same_name_live: false } as never);
+  replaceMock.mockResolvedValue([storedValue]);
+  renderPage();
+  await screen.findByLabelText('Edit Registration');
+
+  // Delete then restore reloads the same entity in place.
+  fireEvent.click(screen.getByRole('button', { name: /^Delete\b/ }));
+  const dialog = await screen.findByRole('dialog', { name: 'Delete Acme?' });
+  fireEvent.click(within(dialog).getByRole('button', { name: /^Delete\b/ }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Restore' }));
+  await waitFor(() => expect(valuesMock).toHaveBeenCalledTimes(2));
+
+  const region = await screen.findByRole('region', { name: 'Custom fields' });
+  await within(region).findByText('A-1');
+  expect(within(region).queryByRole('alert')).not.toBeInTheDocument();
+  fireEvent.click(within(region).getByLabelText('Edit Registration'));
+  fireEvent.change(within(region).getByRole('textbox'), { target: { value: 'R-2' } });
+  fireEvent.click(within(region).getByRole('button', { name: 'Save' }));
+  await waitFor(() =>
+    expect(replaceMock).toHaveBeenCalledWith('e1', [
+      { field_definition_id: 'd1', value: 'A-1' },
+      { field_definition_id: 'd2', value: 'R-2' },
+    ]),
+  );
+});
+
+test('a Retry answered after moving to another entity is not applied to it (#4372)', async () => {
+  seedOrgFields();
+  getMock.mockImplementation(async (id) => ({ ...acme, id }));
+  let answer!: (v: (typeof storedValue)[]) => void;
+  valuesMock
+    .mockRejectedValueOnce(new Error('values down'))
+    .mockReturnValueOnce(new Promise((resolve) => (answer = resolve)))
+    .mockResolvedValue([{ ...storedValue, entity_id: 'e2', value: 'B-2' }]);
+  render(
+    <SnackbarProvider>
+      <DateFormatProvider>
+        <MemoryRouter initialEntries={['/entities/e1']}>
+          <Link to="/entities/e2">other entity</Link>
+          <Routes>
+            <Route path="/entities/:id" element={<EntityDetailPage />} />
+          </Routes>
+        </MemoryRouter>
+      </DateFormatProvider>
+    </SnackbarProvider>,
+  );
+  const region = await screen.findByRole('region', { name: 'Custom fields' });
+  fireEvent.click(within(await within(region).findByRole('alert')).getByRole('button'));
+  fireEvent.click(screen.getByRole('link', { name: 'other entity' }));
+  await screen.findByText('B-2');
+  await act(async () => answer([storedValue]));
+  expect(screen.getByText('B-2')).toBeInTheDocument();
+  expect(screen.queryByText('A-1')).not.toBeInTheDocument();
+  expect(screen.getByLabelText('Edit Registration')).toBeInTheDocument();
 });
