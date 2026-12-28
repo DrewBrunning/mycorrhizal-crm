@@ -43,7 +43,9 @@ import com.mycorrhizal.crm.model.util.DateFormat
 import com.mycorrhizal.crm.network.ApiError
 import com.mycorrhizal.crm.ui.LocalDateFormat
 import com.mycorrhizal.crm.ui.R
+import com.mycorrhizal.crm.ui.components.ErrorState
 import com.mycorrhizal.crm.ui.components.FocusRingPlacement
+import com.mycorrhizal.crm.ui.components.LoadingSkeleton
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 import com.mycorrhizal.crm.ui.markdown.MarkdownText
@@ -93,23 +95,31 @@ internal fun LazyListScope.unsentGroup(
 }
 
 /**
- * A screen with queued items and no server rows: the group, then [below] (loading or an error)
- * instead of the "nothing here" state.
+ * A screen with queued items and no server rows: the group, then the loading skeleton or the error
+ * with Retry, and never the "nothing here" state.
  */
 @Composable
 internal fun UnsentOnlyList(
     items: List<UnsentItem>,
     onItemClick: (UnsentItem) -> Unit,
+    isLoading: Boolean,
+    error: ApiError?,
+    onRetry: () -> Unit,
     modifier: Modifier = Modifier,
     showContacts: Boolean = false,
-    contentPadding: PaddingValues = PaddingValues(),
-    below: (@Composable () -> Unit)? = null
+    contentPadding: PaddingValues = PaddingValues()
 ) {
     LazyColumn(modifier = modifier.fillMaxSize(), contentPadding = contentPadding) {
         unsentGroup(items, onItemClick, showContacts)
-        if (below != null) {
+        if (isLoading || error != null) {
             item(key = "below-unsent") {
-                Box(modifier = Modifier.fillParentMaxHeight(BELOW_FRACTION)) { below() }
+                Box(modifier = Modifier.fillParentMaxHeight(BELOW_FRACTION)) {
+                    if (isLoading) {
+                        LoadingSkeleton()
+                    } else if (error != null) {
+                        ErrorState(error = error, onRetry = onRetry)
+                    }
+                }
             }
         }
     }

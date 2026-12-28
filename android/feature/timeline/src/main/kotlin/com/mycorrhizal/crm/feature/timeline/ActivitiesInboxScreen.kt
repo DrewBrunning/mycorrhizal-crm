@@ -194,17 +194,9 @@ fun ActivitiesInboxScreenContent(
                         onItemClick = {},
                         showContacts = true,
                         contentPadding = FabListContentPadding,
-                        below = when {
-                            state.isLoading -> ({ LoadingSkeleton() })
-
-                            state.error != null -> (
-                                {
-                                    ErrorState(error = state.error, onRetry = onRefresh)
-                                }
-                                )
-
-                            else -> null
-                        }
+                        isLoading = state.isLoading,
+                        error = state.error,
+                        onRetry = onRefresh
                     )
 
                     state.isLoading && state.activities.isEmpty() ->
