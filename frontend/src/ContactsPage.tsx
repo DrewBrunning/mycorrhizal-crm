@@ -1240,7 +1240,7 @@ export default function ContactsPage() {
                           setSelectedCircle(name);
                           resetPage();
                         }}
-                        sx={{ height: 20, fontSize: '0.75rem' }}
+                        sx={{ height: 24, fontSize: '0.75rem' }}
                       />
                     ))}
                     {/* Tags (md+ only, like the email/phone line): plain labels,
@@ -1251,7 +1251,7 @@ export default function ContactsPage() {
                         label={name}
                         size="small"
                         sx={{
-                          height: 20,
+                          height: 24,
                           fontSize: '0.75rem',
                           display: { xs: 'none', md: 'inline-flex' },
                         }}

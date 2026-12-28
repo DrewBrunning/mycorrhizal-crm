@@ -2272,3 +2272,11 @@ test('clicking elsewhere on the card still opens the contact (#4383)', async () 
 
   expect(await screen.findByText('CONTACT DETAIL PAGE')).toBeInTheDocument();
 });
+
+test('circle chips on a contact card meet the 24 px target size (WCAG 2.5.8, #4384)', async () => {
+  mockOneContactWithCircle();
+  renderPage();
+
+  const chip = await screen.findByRole('button', { name: 'Friends' });
+  expect(Number.parseFloat(getComputedStyle(chip).height)).toBeGreaterThanOrEqual(24);
+});
