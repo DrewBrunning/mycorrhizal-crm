@@ -79,6 +79,12 @@ type HealthResponse struct {
 	// omits the surfaces it does not register, so a client gates on token
 	// presence rather than branching on the deployment word.
 	Capabilities []string `json:"capabilities"`
+	// IdempotencyRetentionHours is how long a used Idempotency-Key is kept
+	// (IDEMPOTENCY_KEY_RETENTION_HOURS); 0 means never purged. An offline
+	// client may only retry an uncertain save inside this window (ADR 0052,
+	// issue #4317). Deliberately not omitempty: a client must be able to tell
+	// "never purged" from a server that predates the field.
+	IdempotencyRetentionHours int `json:"idempotency_retention_hours"`
 }
 
 // DatabaseHealth represents the database health status
@@ -244,6 +250,8 @@ func HealthCheck(c *gin.Context) {
 		APIContractVersion: apiContractVersion,
 		Deployment:         deployment,
 		Capabilities:       cfg.Capabilities(),
+		// Every value <= 0 disables the purge; report them all as 0.
+		IdempotencyRetentionHours: max(cfg.IdempotencyKeyRetentionHours, 0),
 	})
 }
 

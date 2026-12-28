@@ -94,7 +94,8 @@ seconds to minutes. `PurgeExpiredIdempotencyKeys` hard-deletes rows past
 `IDEMPOTENCY_KEY_RETENTION_HOURS` (default 24; `<= 0` disables), on a 6-hour cron with a job lock —
 the same shape as `webhook_delivery_purge` (#622). `response_body` can hold a copy of the created
 entity, so the window also bounds that copy. User-scoped, hard-delete, swept by `DeleteUser`'s manual
-cascade (backend/AGENTS.md trap #6) and pinned by `delete_cascade_coverage_test.go`.
+cascade (backend/AGENTS.md trap #6) and pinned by `delete_cascade_coverage_test.go`. The window is
+advertised on `GET /health` as `idempotency_retention_hours` (0 means never purged; ADR 0052).
 
 ### Documentation & drift
 

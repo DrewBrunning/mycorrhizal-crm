@@ -353,6 +353,7 @@ paths:
                     commit: "abc1234"
                     api_contract_version: "v1"
                     deployment: "server"
+                    idempotency_retention_hours: 24
                     capabilities:
                       - contacts
                       - dashboard
@@ -393,6 +394,7 @@ paths:
                     version: "1.2.0"
                     api_contract_version: "v1"
                     deployment: "embedded"
+                    idempotency_retention_hours: 24
                     capabilities:
                       - contacts
                       - dashboard
@@ -19228,6 +19230,13 @@ components:
             is compatible. Present only when a breaking API change (MAINT-02,
             issue #491) has deliberately stranded older clients.
           example: "0.6.0"
+        idempotency_retention_hours:
+          type: integer
+          minimum: 0
+          description: >
+            Hours a used Idempotency-Key is kept (ADR 0052); 0 means never
+            purged. Absent on servers older than this release.
+          example: 24
         deployment:
           type: string
           enum: [server, embedded]

@@ -33,6 +33,7 @@
     "status": "healthy"
   },
   "deployment": "server",
+  "idempotency_retention_hours": 24,
   "status": "healthy",
   "timestamp": "2026-09-28T12:00:00Z",
   "version": "1.2.0"

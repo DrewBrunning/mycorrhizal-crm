@@ -2015,6 +2015,7 @@ export type HealthResponse = {
     status?: 'healthy' | 'unhealthy';
   };
   deployment?: 'server' | 'embedded';
+  idempotency_retention_hours?: number;
   min_client_version?: string;
   status?: 'healthy' | 'degraded' | 'unhealthy';
   timestamp?: string;
