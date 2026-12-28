@@ -857,9 +857,30 @@ function DashboardPage() {
                     <CardContent sx={{ py: 1.5 }}>
                       <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1 }}>
                         <Box sx={{ flexGrow: 1 }}>
-                          <Typography variant="body2" data-user-content sx={{ fontWeight: 500 }}>
-                            {title}
-                          </Typography>
+                          {/* The keyboard route into the contact (WCAG 2.1.1,
+                              #4383). The Box keeps the name caption below. */}
+                          <Box>
+                            <Typography
+                              variant="body2"
+                              data-user-content
+                              component={Link}
+                              to={`/contacts/${reminder.contact_id}`}
+                              // Without this the card navigates too, which also
+                              // moves the current tab on Ctrl/Cmd+click.
+                              onClick={(e) => e.stopPropagation()}
+                              sx={{
+                                fontWeight: 500,
+                                color: 'inherit',
+                                textDecoration: 'none',
+                                '&:hover, &:focus-visible': { textDecoration: 'underline' },
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                minHeight: 24,
+                              }}
+                            >
+                              {title}
+                            </Typography>
+                          </Box>
                           {reminder.contact_name && (
                             <Typography
                               variant="caption"

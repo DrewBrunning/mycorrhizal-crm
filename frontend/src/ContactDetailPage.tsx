@@ -1,6 +1,8 @@
 import { mdiCalendarPlus, mdiNotePlusOutline } from '@mdi/js';
 import AddIcon from '@mui/icons-material/Add';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
+import ChevronLeftIcon from '@mui/icons-material/ChevronLeft';
+import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import ListIcon from '@mui/icons-material/List';
 import NotificationsActiveIcon from '@mui/icons-material/NotificationsActive';
 import {
@@ -10,6 +12,7 @@ import {
   Card,
   CardContent,
   Divider,
+  IconButton,
   SvgIcon,
   Typography,
   useMediaQuery,
@@ -347,29 +350,118 @@ function ContactJumpNav({
         position: 'sticky',
         top: APP_BAR_HEIGHT,
         zIndex: 10,
-        display: 'flex',
-        gap: 0.5,
-        overflowX: 'auto',
-        px: 1,
-        py: 0.5,
+        px: 0.5,
         mb: 2,
       }}
     >
-      {sections.map((s) => (
-        <Button
-          key={s.id}
-          component="a"
-          href={`#${s.id}`}
-          size="small"
-          color="inherit"
-          // Issue #1782: flexShrink 0 -- the default shrink squeezed the
-          // nowrap labels into each other instead of scrolling the strip.
-          sx={{ whiteSpace: 'nowrap', textTransform: 'none', flexShrink: 0 }}
-        >
-          {labelOf(s)}
-        </Button>
-      ))}
+      <JumpNavStrip reduceMotion={reduceMotion}>
+        {sections.map((s) => (
+          <Button
+            key={s.id}
+            component="a"
+            href={`#${s.id}`}
+            size="small"
+            color="inherit"
+            // Issue #1782: flexShrink 0 -- the default shrink squeezed the
+            // nowrap labels into each other instead of scrolling the strip.
+            sx={{ whiteSpace: 'nowrap', textTransform: 'none', flexShrink: 0 }}
+          >
+            {labelOf(s)}
+          </Button>
+        ))}
+      </JumpNavStrip>
     </Surface>
+  );
+}
+
+// The theme's focus ring is a 3px outline offset by 2px; the strip pads by
+// that much so its scroll clipping never cuts the ring off.
+const JUMP_NAV_FOCUS_ROOM_PX = 5;
+
+// #4386: the wide jump nav's links scroll sideways with the scrollbar hidden,
+// between two arrow buttons that appear only when the links overflow. The
+// buttons are a mouse affordance, hidden from keyboard and screen readers as in
+// MUI's scrollable Tabs: Tab already reaches every link and scrolls it in view.
+function JumpNavStrip({ reduceMotion, children }: { reduceMotion: boolean; children: ReactNode }) {
+  const outerRef = useRef<HTMLDivElement>(null);
+  const scrollerRef = useRef<HTMLDivElement>(null);
+  const [edges, setEdges] = useState({ overflow: false, atStart: true, atEnd: true });
+
+  const measure = useCallback(() => {
+    const outer = outerRef.current;
+    const scroller = scrollerRef.current;
+    if (!outer || !scroller) return;
+    const next = {
+      // Against the whole strip, not the scroller: the buttons narrow the
+      // scroller, which would otherwise keep them shown once they appeared.
+      overflow: scroller.scrollWidth > outer.clientWidth + 1,
+      atStart: scroller.scrollLeft <= 1,
+      atEnd: scroller.scrollLeft + scroller.clientWidth >= scroller.scrollWidth - 1,
+    };
+    setEdges((prev) =>
+      prev.overflow === next.overflow && prev.atStart === next.atStart && prev.atEnd === next.atEnd
+        ? prev
+        : next,
+    );
+  }, []);
+
+  // Every render, because a late-arriving section or count changes the width of
+  // the links without resizing anything observed below.
+  useEffect(measure);
+
+  useEffect(() => {
+    const scroller = scrollerRef.current;
+    if (!scroller || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(scroller);
+    return () => observer.disconnect();
+  }, [measure]);
+
+  const scrollByPage = (direction: -1 | 1) => {
+    const scroller = scrollerRef.current;
+    scroller?.scrollBy({
+      left: direction * scroller.clientWidth,
+      behavior: reduceMotion ? 'auto' : 'smooth',
+    });
+  };
+
+  const arrow = (direction: -1 | 1, testId: string, disabled: boolean, icon: ReactNode) => (
+    <IconButton
+      size="small"
+      aria-hidden
+      tabIndex={-1}
+      data-testid={testId}
+      disabled={disabled}
+      onClick={() => scrollByPage(direction)}
+    >
+      {icon}
+    </IconButton>
+  );
+
+  return (
+    <Box ref={outerRef} sx={{ display: 'flex', alignItems: 'center' }}>
+      {edges.overflow &&
+        arrow(-1, 'jump-nav-previous', edges.atStart, <ChevronLeftIcon fontSize="small" />)}
+      <Box
+        ref={scrollerRef}
+        onScroll={measure}
+        sx={{
+          display: 'flex',
+          flex: 1,
+          minWidth: 0,
+          gap: 0.5,
+          overflowX: 'auto',
+          p: `${JUMP_NAV_FOCUS_ROOM_PX}px`,
+          scrollPaddingInline: `${JUMP_NAV_FOCUS_ROOM_PX}px`,
+          scrollbarWidth: 'none',
+          '&::-webkit-scrollbar': { display: 'none' },
+        }}
+      >
+        {children}
+      </Box>
+      {edges.overflow &&
+        arrow(1, 'jump-nav-next', edges.atEnd, <ChevronRightIcon fontSize="small" />)}
+    </Box>
   );
 }
 

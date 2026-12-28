@@ -18,6 +18,7 @@ import { DateFormatProvider } from './DateFormatProvider';
 // frontend/AGENTS.md trap 1: explicit cleanup, no globals.
 afterEach(() => {
   cleanup();
+  document.body.style.paddingLeft = '';
   vi.unstubAllGlobals();
 });
 
@@ -226,4 +227,73 @@ test('clicking a jump-nav section really scrolls it under the header', async () 
   expect(top).toBeGreaterThanOrEqual(0);
   expect(Math.abs(top - clearance)).toBeLessThanOrEqual(2);
   expect(top).toBeLessThan(document.documentElement.clientHeight / 2);
+});
+
+// #4386: the section bar hides its scrollbar and offers arrow buttons instead.
+// jsdom has no layout, so overflow and scroll-into-view are proven here.
+function inView(link: HTMLElement): boolean {
+  const scroller = link.parentElement as HTMLElement;
+  const a = link.getBoundingClientRect();
+  const b = scroller.getBoundingClientRect();
+  return a.left >= b.left - 1 && a.right <= b.right + 1;
+}
+
+async function renderOverflowingJumpNav() {
+  await page.viewport(1141, 800);
+  // The app's sidebar (drawerWidth 320) is not part of this harness; without
+  // its width taken away the links would fit.
+  document.body.style.paddingLeft = '320px';
+  stubFetch();
+  renderPage();
+  await screen.findByRole('heading', { name: 'Alice Wonder' });
+  const next = await screen.findByTestId('jump-nav-next');
+  const links = Array.from(
+    screen.getByRole('navigation', { name: 'Jump to section' }).querySelectorAll('a'),
+  );
+  return { next, last: links[links.length - 1], first: links[0] };
+}
+
+test('the next button brings the last section link into view', async () => {
+  const { next, last, first } = await renderOverflowingJumpNav();
+  expect(inView(last)).toBe(false);
+  expect(screen.getByTestId('jump-nav-previous')).toBeDisabled();
+
+  for (let i = 0; i < 5 && !next.hasAttribute('disabled'); i++) {
+    const scroller = last.parentElement as HTMLElement;
+    const before = scroller.scrollLeft;
+    await userEvent.click(next);
+    await vi.waitFor(() => expect(scroller.scrollLeft).toBeGreaterThan(before));
+    // Let the smooth scroll finish before reading the disabled state.
+    let settled = -1;
+    await vi.waitFor(
+      () => {
+        const now = scroller.scrollLeft;
+        const same = now === settled;
+        settled = now;
+        expect(same).toBe(true);
+      },
+      { interval: 100 },
+    );
+  }
+
+  expect(next).toBeDisabled();
+  expect(inView(last)).toBe(true);
+  expect(inView(first)).toBe(false);
+  expect(screen.getByTestId('jump-nav-previous')).toBeEnabled();
+  // The bar stays within the height the scroll offset allows for (48px).
+  const nav = screen.getByRole('navigation', { name: 'Jump to section' });
+  expect(nav.getBoundingClientRect().height).toBeLessThanOrEqual(48);
+});
+
+test('tabbing to the last section link scrolls it into view', async () => {
+  const { last, first } = await renderOverflowingJumpNav();
+  expect(inView(last)).toBe(false);
+
+  first.focus();
+  for (let i = 0; i < 20 && document.activeElement !== last; i++) {
+    await userEvent.tab();
+  }
+
+  expect(last).toHaveFocus();
+  await vi.waitFor(() => expect(inView(last)).toBe(true));
 });

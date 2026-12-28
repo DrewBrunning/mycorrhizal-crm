@@ -3158,7 +3158,8 @@ test('wide jump-nav tabs never shrink, so labels scroll instead of overlapping (
   for (const link of links) {
     expect(getComputedStyle(link).flexShrink).toBe('0');
   }
-  expect(getComputedStyle(nav).overflowX).toBe('auto');
+  // #4386: the links scroll inside the nav, between its arrow buttons.
+  expect(getComputedStyle(links[0].parentElement as HTMLElement).overflowX).toBe('auto');
 });
 
 // --- Per-contact field visibility and hide-empty (issue #1997) -----------------
@@ -3621,6 +3622,102 @@ test('a contact in no household has no "Lives at" block (#3163)', async () => {
     name: 'Bob Builder',
   });
   expect(screen.queryByText('Lives at')).not.toBeInTheDocument();
+});
+
+// #4386: jsdom has no layout, so the strip's widths are stubbed here to drive
+// the arrow buttons; ContactDetailPage.browser.test.tsx proves the real layout.
+async function renderStubbedJumpNav(reduceMotion: boolean) {
+  vi.stubGlobal(
+    'matchMedia',
+    vi.fn((query: string) => ({
+      matches: query.includes('prefers-reduced-motion') && reduceMotion,
+      media: query,
+      onchange: null,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    })),
+  );
+  const observed: Array<() => void> = [];
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      constructor(callback: () => void) {
+        observed.push(callback);
+      }
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+  mockFetch();
+  await renderLoaded();
+
+  const nav = screen.getByRole('navigation', { name: 'Jump to section' });
+  const scroller = nav.querySelector('a')?.parentElement as HTMLElement;
+  const outer = scroller.parentElement as HTMLElement;
+  const scrollBy = vi.fn();
+  Object.defineProperties(scroller, {
+    scrollWidth: { configurable: true, value: 1000 },
+    clientWidth: { configurable: true, value: 400 },
+    scrollBy: { configurable: true, value: scrollBy },
+  });
+  Object.defineProperty(outer, 'clientWidth', { configurable: true, value: 460 });
+  const resize = () =>
+    act(() => {
+      for (const callback of observed) callback();
+    });
+  return { scroller, outer, scrollBy, resize };
+}
+
+test('the jump nav shows arrow buttons only while its links overflow', async () => {
+  const { outer, resize } = await renderStubbedJumpNav(false);
+  expect(screen.queryByTestId('jump-nav-next')).not.toBeInTheDocument();
+
+  resize();
+  for (const id of ['jump-nav-previous', 'jump-nav-next']) {
+    expect(screen.getByTestId(id)).toHaveAttribute('aria-hidden', 'true');
+    expect(screen.getByTestId(id)).toHaveAttribute('tabindex', '-1');
+  }
+
+  // Wide enough for the links again.
+  Object.defineProperty(outer, 'clientWidth', { configurable: true, value: 1200 });
+  resize();
+  expect(screen.queryByTestId('jump-nav-next')).not.toBeInTheDocument();
+
+  // A resize notification that arrives after unmount is ignored.
+  cleanup();
+  expect(resize).not.toThrow();
+});
+
+test('each jump nav arrow scrolls one visible width and is disabled at its end', async () => {
+  const { scroller, scrollBy, resize } = await renderStubbedJumpNav(false);
+  resize();
+  const previous = screen.getByTestId('jump-nav-previous');
+  const next = screen.getByTestId('jump-nav-next');
+  expect(previous).toBeDisabled();
+  expect(next).toBeEnabled();
+
+  fireEvent.click(next);
+  expect(scrollBy).toHaveBeenLastCalledWith({ left: 400, behavior: 'smooth' });
+
+  scroller.scrollLeft = 600;
+  fireEvent.scroll(scroller);
+  expect(previous).toBeEnabled();
+  expect(next).toBeDisabled();
+
+  fireEvent.click(previous);
+  expect(scrollBy).toHaveBeenLastCalledWith({ left: -400, behavior: 'smooth' });
+});
+
+test('the jump nav arrows do not animate for reduced motion', async () => {
+  const { scrollBy, resize } = await renderStubbedJumpNav(true);
+  resize();
+
+  fireEvent.click(screen.getByTestId('jump-nav-next'));
+  expect(scrollBy).toHaveBeenLastCalledWith({ left: 400, behavior: 'auto' });
 });
 
 const customField = (id: string, label: string, position: number): FieldDefinition => ({

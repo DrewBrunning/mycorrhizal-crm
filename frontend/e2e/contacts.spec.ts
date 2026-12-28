@@ -4,6 +4,7 @@ import {
   expect,
   expectLiveAnnouncement,
   searchContact,
+  tabTo,
   test,
   waitForLoading,
 } from './fixtures';
@@ -46,6 +47,25 @@ test.describe('Contacts', { tag: '@prod-defaults' }, () => {
 
     await expect(page).toHaveURL(/\/contacts\/\d+/);
     await expect(page.getByText('alice@example.com')).toBeVisible();
+  });
+
+  // #4383: the contact name is a real link, so the list works without a mouse.
+  test('should open a contact from the list with the keyboard', async ({ page }) => {
+    const contact = await createTestContact(page.request);
+
+    try {
+      await page.goto('/contacts');
+      await waitForLoading(page);
+      await searchContact(page, contact.firstname);
+
+      const link = page.getByRole('link', { name: `${contact.firstname} ${contact.lastname}` });
+      await tabTo(page, link);
+      await page.keyboard.press('Enter');
+
+      await expect(page).toHaveURL(new RegExp(`/contacts/${contact.ID}$`));
+    } finally {
+      await deleteTestContact(page.request, contact.ID);
+    }
   });
 
   test('should create a new contact', async ({ page }) => {

@@ -2222,3 +2222,74 @@ test('the saved views bar has no axe violations', async () => {
   await screen.findByRole('button', { name: 'Alpha' });
   await expectNoA11yViolations(screen.getByRole('region', { name: 'Saved views' }));
 });
+
+function mockOneContactWithCircle() {
+  mockTwoPages();
+  vi.mocked(listCircles).mockResolvedValue({
+    circles: [circle('Friends')],
+    members: [{ id: 1, circle_id: 'circle-Friends', member_vcard_uid: 'uid-1' }],
+    total: 1,
+    next_cursor: '',
+    limit: 100,
+  });
+}
+
+test('the contact name on a card is a link to the contact, with no controls nested in it (WCAG 2.1.1, #4383)', async () => {
+  mockOneContactWithCircle();
+  renderPage();
+
+  const link = await screen.findByRole('link', { name: 'Alice' });
+  expect(link).toHaveAttribute('href', '/contacts/1');
+  expect(link.querySelector('input, button, [role="button"], .MuiChip-root')).toBeNull();
+});
+
+test('a modified click on the contact link leaves the current page alone (#4383)', async () => {
+  mockTwoPages();
+  renderPage();
+
+  // The browser opens a new tab for Ctrl/Cmd+click; the card underneath must
+  // not navigate the current one too.
+  fireEvent.click(await screen.findByRole('link', { name: 'Alice' }), { ctrlKey: true });
+
+  expect(screen.queryByText('CONTACT DETAIL PAGE')).not.toBeInTheDocument();
+});
+
+test('clicking the contact link opens the contact (#4383)', async () => {
+  mockTwoPages();
+  renderPage();
+
+  fireEvent.click(await screen.findByRole('link', { name: 'Alice' }));
+
+  expect(await screen.findByText('CONTACT DETAIL PAGE')).toBeInTheDocument();
+});
+
+test('clicking elsewhere on the card still opens the contact (#4383)', async () => {
+  mockTwoPages();
+  renderPage();
+  await screen.findByRole('link', { name: 'Alice' });
+
+  fireEvent.click(screen.getAllByTestId('contact-card')[0]);
+
+  expect(await screen.findByText('CONTACT DETAIL PAGE')).toBeInTheDocument();
+});
+
+test('circle chips on a contact card meet the 24 px target size (WCAG 2.5.8, #4384)', async () => {
+  mockOneContactWithCircle();
+  renderPage();
+
+  const chip = await screen.findByRole('button', { name: 'Friends' });
+  expect(Number.parseFloat(getComputedStyle(chip).height)).toBeGreaterThanOrEqual(24);
+});
+
+// An outlined field with a start adornment always shrinks its label into the
+// border notch, so the search field uses a placeholder instead (#4386).
+test('the search field is named by a placeholder and aria-label, with no floating label', async () => {
+  mockTwoPages();
+  renderPage();
+  await screen.findByLabelText('Select Alice');
+
+  const field = screen.getByRole('textbox', { name: 'Search contacts…' });
+  expect(field).toHaveAttribute('placeholder', 'Search contacts…');
+  expect(field).toHaveAttribute('aria-label', 'Search contacts…');
+  expect((field as HTMLInputElement).labels).toHaveLength(0);
+});

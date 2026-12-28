@@ -1,0 +1,1 @@
+- **Easier contact lists and pages** ([#4383](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4383), [#4384](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4384), [#4386](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4386)): names open contacts from the keyboard, circle chips are larger, search boxes read cleanly and the section bar has arrows.
