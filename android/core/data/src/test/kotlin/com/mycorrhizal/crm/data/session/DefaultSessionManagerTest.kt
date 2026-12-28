@@ -3,6 +3,7 @@ package com.mycorrhizal.crm.data.session
 import app.cash.turbine.test
 import com.mycorrhizal.crm.domain.profile.ServerProfile
 import com.mycorrhizal.crm.domain.profile.ServerProfileKind
+import com.mycorrhizal.crm.domain.repository.DataAtRisk
 import com.mycorrhizal.crm.domain.repository.HeldInteractions
 import com.mycorrhizal.crm.domain.repository.HeldRows
 import com.mycorrhizal.crm.domain.repository.OutboxOwnership
@@ -1062,7 +1063,7 @@ class DefaultSessionManagerTest {
         // A no-op drainer cannot empty the outbox, so the confirmation is raised
         // and — crucially — nothing is switched or wiped yet.
         val result = manager.switchProfile(two)
-        assertEquals(SwitchProfileResult.NeedsConfirmation(3), result)
+        assertEquals(SwitchProfileResult.NeedsConfirmation(DataAtRisk(0, 3, 0)), result)
         assertEquals(one, manager.activeProfileId())
         assertEquals(0, cleaner.clearCount)
 
@@ -2135,7 +2136,7 @@ class DefaultSessionManagerTest {
         val remote = manager.addRemoteProfile("Home", "https://home.example")
 
         assertEquals(
-            SwitchProfileResult.NeedsConfirmation(2),
+            SwitchProfileResult.NeedsConfirmation(DataAtRisk(0, 2, 0)),
             manager.switchProfile(remote.id, drainFirst = false)
         )
         assertEquals(
@@ -2366,7 +2367,7 @@ class DefaultSessionManagerTest {
             assertEquals(2, manager.unsentInteractionCount())
 
             assertEquals(
-                SwitchProfileResult.NeedsConfirmation(2),
+                SwitchProfileResult.NeedsConfirmation(DataAtRisk(0, 2, 0)),
                 manager.switchProfile(other.id, drainFirst = false)
             )
             assertEquals(before, manager.activeProfileId())

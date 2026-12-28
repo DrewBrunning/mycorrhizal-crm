@@ -30,6 +30,9 @@ import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.RobolectricDeviceQualifiers
 import com.mycorrhizal.crm.data.passkey.PasskeyIssue
 import com.mycorrhizal.crm.data.passkey.SecondFactorPrompt
+import com.mycorrhizal.crm.domain.repository.DataAtRisk
+import com.mycorrhizal.crm.domain.repository.DataLossChoice
+import com.mycorrhizal.crm.domain.repository.DataLossPrompt
 import com.mycorrhizal.crm.network.ApiError
 import com.mycorrhizal.crm.testing.a11y.assertAccessibleSemantics
 import com.mycorrhizal.crm.ui.R
@@ -1147,28 +1150,26 @@ class LoginScreenTest {
     // --- Issue #4316 ---
 
     @Test
-    fun `losing unsent calls and texts must be confirmed`() {
-        var confirmed = 0
-        var cancelled = 0
+    fun `losing unsent data must be confirmed`() {
+        val choices = mutableListOf<DataLossChoice>()
         composeTestRule.setContent {
             MycorrhizalTheme {
                 LoginScreenContent(
-                    uiState = LoginUiState(pendingDiscard = PendingDiscard(2, "Work")),
+                    uiState = LoginUiState(),
                     onServerUrlChange = {},
                     onModeChange = {},
                     onSubmit = { _, _, _, _ -> },
-                    onConfirmDiscardUnsent = { confirmed++ },
-                    onCancelDiscardUnsent = { cancelled++ }
+                    dataLoss = DataLossPrompt(DataAtRisk(0, 2, 0)),
+                    onDataLoss = { choices += it }
                 )
             }
         }
 
-        composeTestRule.onNodeWithText(
-            "2 captured interactions have not been sent yet. Switching to Work will discard them."
-        ).assertIsDisplayed()
+        composeTestRule.onNodeWithText("2 calls and texts not synced").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Switch server").assertIsNotEnabled()
         composeTestRule.onNodeWithText("Cancel").performClick()
-        assertEquals(0 to 1, confirmed to cancelled)
-        composeTestRule.onNodeWithText("Discard and switch").performClick()
-        assertEquals(1 to 1, confirmed to cancelled)
+        composeTestRule.onNodeWithText("I understand that this cannot be undone").performClick()
+        composeTestRule.onNodeWithText("Switch server").performClick()
+        assertEquals(listOf(DataLossChoice.Cancel, DataLossChoice.Confirm), choices)
     }
 }

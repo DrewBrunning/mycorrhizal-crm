@@ -1,9 +1,12 @@
 package com.mycorrhizal.crm.feature.settings
 
+import com.mycorrhizal.crm.data.queue.NetworkStatus
+import com.mycorrhizal.crm.data.session.DataLossGate
 import com.mycorrhizal.crm.data.session.SessionManager
 import com.mycorrhizal.crm.domain.profile.ServerProfile
 import com.mycorrhizal.crm.domain.profile.ServerProfileKind
 import com.mycorrhizal.crm.domain.repository.AuthRepository
+import com.mycorrhizal.crm.domain.repository.DataAtRisk
 import com.mycorrhizal.crm.model.network.AuthConfig
 import com.mycorrhizal.crm.model.network.ErrorReason
 import com.mycorrhizal.crm.model.network.ErrorReasonCode
@@ -119,7 +122,12 @@ internal class FakeAccountServer(
     /** The server profile the app is using; [switchServer] is Account > Servers. */
     val activeProfile = MutableStateFlow(profile("profile-a"))
 
+    /** What deleting the account would take with it from this phone. */
+    var risk = DataAtRisk(0, 0, 0)
+
     private val sessionManager = mockk<SessionManager> {
+        coEvery { dataAtRisk() } answers { risk }
+        coEvery { token() } returns null
         every { observeActiveProfile() } returns activeProfile
         coEvery { activeProfileId() } answers { activeProfile.value.id }
         coEvery { clearDeletedAccountSession(any()) } coAnswers {
@@ -139,7 +147,12 @@ internal class FakeAccountServer(
     fun profile(id: String, label: String = id) =
         ServerProfile(id, ServerProfileKind.Remote("https://$id.example.com"), label)
 
-    fun viewModel() = DeleteAccountViewModel(authRepository, sessionManager, reauth)
+    fun viewModel() = DeleteAccountViewModel(
+        authRepository,
+        sessionManager,
+        reauth,
+        DataLossGate(sessionManager, NetworkStatus { false })
+    )
 
     fun count(call: String) = calls.count { it == call }
 

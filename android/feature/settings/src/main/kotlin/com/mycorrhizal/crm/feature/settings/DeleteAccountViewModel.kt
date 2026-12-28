@@ -2,8 +2,11 @@ package com.mycorrhizal.crm.feature.settings
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.mycorrhizal.crm.data.session.DataLossGate
 import com.mycorrhizal.crm.data.session.SessionManager
 import com.mycorrhizal.crm.domain.repository.AuthRepository
+import com.mycorrhizal.crm.domain.repository.DataLossChoice
+import com.mycorrhizal.crm.domain.repository.DataLossPrompt
 import com.mycorrhizal.crm.domain.repository.OidcReauthProof
 import com.mycorrhizal.crm.domain.repository.OidcReauthRepository
 import com.mycorrhizal.crm.domain.repository.OidcReauthStatus
@@ -71,7 +74,8 @@ data class DeleteAccountUiState(
 class DeleteAccountViewModel @Inject constructor(
     private val authRepository: AuthRepository,
     private val sessionManager: SessionManager,
-    private val oidcReauth: OidcReauthRepository
+    private val oidcReauth: OidcReauthRepository,
+    private val dataLossGate: DataLossGate
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(DeleteAccountUiState())
@@ -106,6 +110,7 @@ class DeleteAccountViewModel @Inject constructor(
                         val old = previousProfileId
                         previousProfileId = profileId
                         reauthProof = null
+                        dataLossGate.cancel()
                         if (old != null) oidcReauth.clear(old)
                         _uiState.value = DeleteAccountUiState(
                             isLoading = false,
@@ -274,41 +279,61 @@ class DeleteAccountViewModel @Inject constructor(
         if (current.needsCode && code.trim().isEmpty()) return
         if (current.candidates.isNotEmpty() && current.newAdmin == null) return
 
-        deleting = true
-        _uiState.update { it.copy(isDeleting = true, error = null) }
         val totpCode = code.trim().takeIf { current.needsCode }
         val promoteUserId = current.newAdmin.takeIf { current.candidates.isNotEmpty() }
         val proof = if (current.passwordless) reauthProof else null
         val currentPassword = if (current.passwordless) null else password
 
+        // ADR 0052: asked before the request, which cannot be undone once sent.
         viewModelScope.launch {
-            withContext(NonCancellable) {
-                try {
-                    val profileId = sessionManager.activeProfileId()
-                    val result = authRepository.deleteAccount(
-                        currentPassword = currentPassword,
-                        totpCode = totpCode,
-                        promoteUserId = promoteUserId,
-                        oidcReauthProof = proof?.proof,
-                        oidcReauthCodeVerifier = proof?.codeVerifier
-                    )
-                    val failure = result.exceptionOrNull()
-                    if (failure == null) {
-                        deleted = true
-                        reauthProof = null
-                        oidcReauth.clear(profileId)
-                        // After a switch, logging out would end the other server's session.
-                        if (sessionManager.clearDeletedAccountSession(profileId)) {
-                            _events.value = SettingsEvent.LoggedOut
-                        }
-                    } else {
-                        onDeleteFailed(failure.toApiError())
+            dataLossGate.request {
+                send(currentPassword, totpCode, promoteUserId, proof)
+            }
+        }
+    }
+
+    /** ADR 0052: the confirmation before deleting would also delete unsent data, or null. */
+    val dataLoss: StateFlow<DataLossPrompt?> = dataLossGate.prompt
+
+    fun onDataLoss(choice: DataLossChoice) {
+        viewModelScope.launch { dataLossGate.answer(choice) }
+    }
+
+    private suspend fun send(
+        currentPassword: String?,
+        totpCode: String?,
+        promoteUserId: Long?,
+        proof: OidcReauthProof?
+    ) {
+        if (deleting || deleted || _uiState.value.accountChanged) return
+        deleting = true
+        _uiState.update { it.copy(isDeleting = true, error = null) }
+        withContext(NonCancellable) {
+            try {
+                val profileId = sessionManager.activeProfileId()
+                val result = authRepository.deleteAccount(
+                    currentPassword = currentPassword,
+                    totpCode = totpCode,
+                    promoteUserId = promoteUserId,
+                    oidcReauthProof = proof?.proof,
+                    oidcReauthCodeVerifier = proof?.codeVerifier
+                )
+                val failure = result.exceptionOrNull()
+                if (failure == null) {
+                    deleted = true
+                    reauthProof = null
+                    oidcReauth.clear(profileId)
+                    // After a switch, logging out would end the other server's session.
+                    if (sessionManager.clearDeletedAccountSession(profileId)) {
+                        _events.value = SettingsEvent.LoggedOut
                     }
-                } finally {
-                    deleting = false
-                    if (_uiState.value.isDeleting) {
-                        _uiState.update { it.copy(isDeleting = false) }
-                    }
+                } else {
+                    onDeleteFailed(failure.toApiError())
+                }
+            } finally {
+                deleting = false
+                if (_uiState.value.isDeleting) {
+                    _uiState.update { it.copy(isDeleting = false) }
                 }
             }
         }

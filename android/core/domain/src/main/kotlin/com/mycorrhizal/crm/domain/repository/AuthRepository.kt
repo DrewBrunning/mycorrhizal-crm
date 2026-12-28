@@ -310,6 +310,12 @@ interface AuthRepository {
     /** Clear the stored session (token + cached prefs). */
     suspend fun logout()
 
+    /**
+     * ADR 0052: ends a session whose token the server no longer accepts (a password change) the
+     * way an expiry does, so unsent data stays for the same user's next sign-in.
+     */
+    suspend fun endSessionKeepingUnsent()
+
     /** Current session state. */
     fun observeSession(): Flow<SessionState>
 }

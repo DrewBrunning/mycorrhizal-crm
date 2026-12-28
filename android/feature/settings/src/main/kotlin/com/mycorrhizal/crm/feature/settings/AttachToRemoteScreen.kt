@@ -55,6 +55,7 @@ import com.mycorrhizal.crm.feature.imports.ImportReviewStep
 import com.mycorrhizal.crm.feature.imports.SourceImportLossReport
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.AccessibleIconButton
+import com.mycorrhizal.crm.ui.components.DataLossDialog
 import com.mycorrhizal.crm.ui.components.FocusRingPlacement
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
@@ -73,6 +74,7 @@ import com.mycorrhizal.crm.ui.components.localizedMessage
 @Composable
 fun AttachToRemoteScreen(onBack: () -> Unit, viewModel: AttachToRemoteViewModel = hiltViewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val dataLoss by viewModel.dataLoss.collectAsStateWithLifecycle()
     // Issue #1293: Activity context for the passkey provider UI (handed over per call, not retained).
     val context = LocalContext.current
     val leave = {
@@ -159,25 +161,12 @@ fun AttachToRemoteScreen(onBack: () -> Unit, viewModel: AttachToRemoteViewModel 
         }
     }
 
-    state.pendingDiscardCount?.let { count ->
-        AlertDialog(
-            onDismissRequest = viewModel::dismissDiscard,
-            title = { Text(stringResource(R.string.attach_discard_title)) },
-            text = { Text(pluralStringResource(R.plurals.attach_discard_body, count, count)) },
-            confirmButton = {
-                TextButton(
-                    onClick = viewModel::confirmDiscardAndFinish,
-                    modifier = Modifier.buttonFocusRing()
-                ) {
-                    Text(stringResource(R.string.attach_discard_confirm))
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = viewModel::dismissDiscard,
-                    modifier = Modifier.buttonFocusRing()
-                ) { Text(stringResource(R.string.settings_cancel)) }
-            }
+    dataLoss?.let {
+        DataLossDialog(
+            prompt = it,
+            confirmLabel = stringResource(R.string.data_loss_switch_server),
+            plainTitle = stringResource(R.string.data_loss_switch_server_title),
+            onChoice = viewModel::onDataLoss
         )
     }
 }

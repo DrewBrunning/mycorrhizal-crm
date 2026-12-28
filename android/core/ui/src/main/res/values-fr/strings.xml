@@ -3016,13 +3016,6 @@
     <string name="settings_delete_local_data_body_archived">Cela supprime définitivement la copie archivée de « %1$s » sur cet appareil. Ce que vous avez transféré vers le serveur y reste.</string>
     <string name="settings_delete_local_data_hint">Saisissez %1$s pour confirmer</string>
     <string name="settings_delete_local_data_confirm">Supprimer les données locales</string>
-    <string name="settings_servers_switch_title">Activité non envoyée</string>
-    <plurals name="settings_servers_switch_body">
-        <item quantity="one">%1$d interaction capturée n\'a pas encore été envoyée. Passer à %2$s la supprimera.</item>
-        <item quantity="many">%1$d interactions capturées n\'ont pas encore été envoyées. Passer à %2$s les supprimera.</item>
-        <item quantity="other">%1$d interactions capturées n\'ont pas encore été envoyées. Passer à %2$s les supprimera.</item>
-    </plurals>
-    <string name="settings_servers_switch_confirm">Supprimer et changer</string>
     <!-- Issue #4316: kept calls and texts recorded for another server address -->
     <string name="held_interactions_title">Est-ce le même serveur ?</string>
     <plurals name="held_interactions_body">
@@ -3103,13 +3096,6 @@
     </plurals>
     <string name="attach_done_archive_note">La copie de cet appareil est maintenant une archive en lecture seule. Vous pouvez la consulter, mais pas la modifier, jusqu\'à ce que vous la supprimiez dans Paramètres → Serveurs.</string>
     <string name="attach_done_button">Terminé</string>
-    <string name="attach_discard_title">Activité non envoyée</string>
-    <plurals name="attach_discard_body">
-        <item quantity="one">%1$d interaction saisie sur cet appareil n\'a pas été envoyée et ne fait pas partie du transfert. L\'abandonner et terminer ?</item>
-        <item quantity="many">%1$d interactions saisies sur cet appareil n\'ont pas été envoyées et ne font pas partie du transfert. Les abandonner et terminer ?</item>
-        <item quantity="other">%1$d interactions saisies sur cet appareil n\'ont pas été envoyées et ne font pas partie du transfert. Les abandonner et terminer ?</item>
-    </plurals>
-    <string name="attach_discard_confirm">Abandonner et terminer</string>
     <string name="attach_error_not_local">Seul le profil sur l\'appareil peut être déplacé vers un serveur.</string>
     <string name="attach_error_credentials">Saisissez votre nom d\'utilisateur ou e-mail et votre mot de passe.</string>
     <string name="attach_error_bad_credentials">Nom d\'utilisateur ou mot de passe incorrect.</string>
@@ -4734,4 +4720,25 @@
     <string name="unsent_delete_all">Supprimer les éléments non envoyés</string>
     <string name="unsent_delete_all_message">Ils seront définitivement supprimés. Cette action est irréversible.</string>
     <string name="recovery_duplicate_warning">C’est peut-être déjà enregistré. Enregistrer à nouveau peut créer un doublon.</string>
+    <!-- Issue #4326: confirm before unsent data is deleted -->
+    <string name="data_loss_title">Supprimer les données non envoyées ?</string>
+    <string name="data_loss_body">Ces éléments n\'existent que sur ce téléphone et seront définitivement supprimés :</string>
+    <plurals name="data_loss_unsent_items">
+        <item quantity="one">%1$d note ou activité non envoyée</item>
+        <item quantity="other">%1$d notes et activités non envoyées</item>
+    </plurals>
+    <plurals name="data_loss_interactions">
+        <item quantity="one">%1$d appel ou SMS non synchronisé</item>
+        <item quantity="other">%1$d appels et SMS non synchronisés</item>
+    </plurals>
+    <plurals name="data_loss_possible_losses">
+        <item quantity="one">%1$d perte possible</item>
+        <item quantity="other">%1$d pertes possibles</item>
+    </plurals>
+    <string name="data_loss_unreadable">Éléments non envoyés impossibles à ouvrir</string>
+    <string name="data_loss_understand">Je comprends que cette action est irréversible</string>
+    <string name="data_loss_send_now">Envoyer maintenant</string>
+    <string name="data_loss_sending">Envoi en cours</string>
+    <string name="data_loss_switch_server">Changer de serveur</string>
+    <string name="data_loss_switch_server_title">Changer de serveur ?</string>
 </resources>

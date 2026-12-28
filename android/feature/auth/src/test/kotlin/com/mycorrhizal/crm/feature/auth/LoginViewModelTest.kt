@@ -8,6 +8,8 @@ import com.mycorrhizal.crm.data.passkey.PasskeyAvailability
 import com.mycorrhizal.crm.data.passkey.PasskeyIssue
 import com.mycorrhizal.crm.data.passkey.PasskeyResult
 import com.mycorrhizal.crm.data.passkey.SecondFactorPrompt
+import com.mycorrhizal.crm.data.queue.NetworkStatus
+import com.mycorrhizal.crm.data.session.DataLossGate
 import com.mycorrhizal.crm.data.session.DefaultSessionManager
 import com.mycorrhizal.crm.data.session.PendingWipeException
 import com.mycorrhizal.crm.data.session.ProfilesSnapshot
@@ -19,6 +21,8 @@ import com.mycorrhizal.crm.domain.profile.ServerProfile
 import com.mycorrhizal.crm.domain.profile.ServerProfileKind
 import com.mycorrhizal.crm.domain.repository.AuthRepository
 import com.mycorrhizal.crm.domain.repository.BiometricEnrollmentStatus
+import com.mycorrhizal.crm.domain.repository.DataAtRisk
+import com.mycorrhizal.crm.domain.repository.DataLossChoice
 import com.mycorrhizal.crm.domain.repository.DeviceGrantRepository
 import com.mycorrhizal.crm.domain.repository.LocalAuthCapabilities
 import com.mycorrhizal.crm.domain.repository.LocalAuthSettingsRepository
@@ -113,7 +117,9 @@ class LoginViewModelTest {
         every { sessionManager.observeActiveProfile() } returns activeProfile
         coEvery { sessionManager.switchProfile(any(), any(), any()) } returns
             SwitchProfileResult.Switched
-        coEvery { sessionManager.unsentInteractionCount() } returns 0
+        coEvery { sessionManager.dataAtRisk() } returns DataAtRisk(0, 0, 0)
+        coEvery { sessionManager.token() } returns null
+        coEvery { sessionManager.activeProfileId() } answers { activeProfile.value?.id }
         coEvery { sessionManager.addRemoteProfile(any(), any()) } answers {
             ServerProfile(
                 "new",
@@ -134,6 +140,7 @@ class LoginViewModelTest {
             loginUseCase = LoginUseCase(authRepository),
             loginWithApiTokenUseCase = LoginWithApiTokenUseCase(authRepository),
             sessionManager = sessionManager,
+            dataLossGate = DataLossGate(sessionManager, NetworkStatus { false }),
             authRepository = authRepository,
             passkeyAvailability = PasskeyAvailability {
                 passkeyAvailableProvider?.invoke()
@@ -349,6 +356,7 @@ class LoginViewModelTest {
                 loginUseCase = LoginUseCase(authRepository),
                 loginWithApiTokenUseCase = LoginWithApiTokenUseCase(authRepository),
                 sessionManager = manager,
+                dataLossGate = DataLossGate(manager, NetworkStatus { false }),
                 authRepository = authRepository,
                 passkeyAvailability = PasskeyAvailability { false },
                 passkeyClient = FakePasskeyClient(),
@@ -386,6 +394,7 @@ class LoginViewModelTest {
                 loginUseCase = LoginUseCase(authRepository),
                 loginWithApiTokenUseCase = LoginWithApiTokenUseCase(authRepository),
                 sessionManager = manager,
+                dataLossGate = DataLossGate(manager, NetworkStatus { false }),
                 authRepository = authRepository,
                 passkeyAvailability = PasskeyAvailability { false },
                 passkeyClient = FakePasskeyClient(),
@@ -2060,9 +2069,9 @@ class LoginViewModelTest {
         profiles = MutableStateFlow(listOf(alpha, beta)),
         activeProfile = MutableStateFlow(alpha)
     ).also { h ->
-        coEvery { h.sessionManager.unsentInteractionCount() } returns count
+        coEvery { h.sessionManager.dataAtRisk() } returns DataAtRisk(0, count, 0)
         coEvery { h.sessionManager.switchProfile(any(), false, any()) } returns
-            SwitchProfileResult.NeedsConfirmation(count)
+            SwitchProfileResult.NeedsConfirmation(DataAtRisk(0, count, 0))
         coEvery { h.sessionManager.switchProfile(any(), true, any()) } returns
             SwitchProfileResult.Switched
     }
@@ -2076,12 +2085,12 @@ class LoginViewModelTest {
         advanceUntilIdle()
 
         val asked = h.viewModel.uiState.value
-        assertEquals(PendingDiscard(2, beta.label), asked.pendingDiscard)
+        assertEquals(DataAtRisk(0, 2, 0), h.viewModel.dataLoss.value?.risk)
         assertEquals("https://a.example.com", asked.serverUrl)
 
-        h.viewModel.cancelDiscardUnsent()
+        h.viewModel.onDataLoss(DataLossChoice.Cancel)
         advanceUntilIdle()
-        assertNull(h.viewModel.uiState.value.pendingDiscard)
+        assertNull(h.viewModel.dataLoss.value)
         assertEquals("https://a.example.com", h.viewModel.uiState.value.serverUrl)
         coVerify(exactly = 0) { h.sessionManager.switchProfile(any(), true, any()) }
     }
@@ -2093,12 +2102,12 @@ class LoginViewModelTest {
         h.viewModel.onSelectServer("b")
         advanceUntilIdle()
 
-        h.viewModel.confirmDiscardUnsent()
-        h.viewModel.confirmDiscardUnsent()
+        h.viewModel.onDataLoss(DataLossChoice.Confirm)
+        h.viewModel.onDataLoss(DataLossChoice.Confirm)
         advanceUntilIdle()
 
         coVerify(exactly = 1) { h.sessionManager.switchProfile("b", true, false) }
-        assertNull(h.viewModel.uiState.value.pendingDiscard)
+        assertNull(h.viewModel.dataLoss.value)
         assertEquals("https://b.example.com/api", h.viewModel.uiState.value.serverUrl)
     }
 
@@ -2111,13 +2120,10 @@ class LoginViewModelTest {
         h.viewModel.onServerUrlChange("https://c.example.com")
         advanceUntilIdle()
 
-        assertEquals(
-            PendingDiscard(2, "c.example.com"),
-            h.viewModel.uiState.value.pendingDiscard
-        )
+        assertEquals(DataAtRisk(0, 2, 0), h.viewModel.dataLoss.value?.risk)
         coVerify(exactly = 0) { h.sessionManager.addRemoteProfile(any(), any()) }
 
-        h.viewModel.confirmDiscardUnsent()
+        h.viewModel.onDataLoss(DataLossChoice.Confirm)
         advanceUntilIdle()
         coVerifyOrder {
             h.sessionManager.addRemoteProfile("", "https://c.example.com")
@@ -2135,13 +2141,13 @@ class LoginViewModelTest {
         h.viewModel.onServerUrlChange("https://c.example.com")
         advanceUntilIdle()
 
-        h.viewModel.cancelDiscardUnsent()
+        h.viewModel.onDataLoss(DataLossChoice.Cancel)
         advanceUntilIdle()
 
         val state = h.viewModel.uiState.value
         assertEquals("https://a.example.com", state.serverUrl)
         assertFalse(state.addingServer)
-        assertNull(state.pendingDiscard)
+        assertNull(h.viewModel.dataLoss.value)
         coVerify(exactly = 0) { h.sessionManager.addRemoteProfile(any(), any()) }
         coVerify(exactly = 0) { h.sessionManager.setServerUrl(any()) }
     }
@@ -2149,14 +2155,14 @@ class LoginViewModelTest {
     @Test
     fun `an item captured between the check and the switch still asks`() = runTest {
         val h = signedOutWithUnsent(1)
-        coEvery { h.sessionManager.unsentInteractionCount() } returns 0
+        coEvery { h.sessionManager.dataAtRisk() } returns DataAtRisk(0, 0, 0)
         advanceUntilIdle()
         h.viewModel.onAddServer()
 
         h.viewModel.onServerUrlChange("https://c.example.com")
         advanceUntilIdle()
 
-        assertEquals(1, h.viewModel.uiState.value.pendingDiscard?.count)
+        assertEquals(1, h.viewModel.dataLoss.value?.risk?.interactions)
         coVerify { h.sessionManager.removeProfile("new") }
     }
 
@@ -2169,10 +2175,38 @@ class LoginViewModelTest {
         h.viewModel.onServerUrlChange("ht")
         advanceUntilIdle()
 
-        assertEquals(PendingDiscard(2, "ht"), h.viewModel.uiState.value.pendingDiscard)
+        assertEquals(DataAtRisk(0, 2, 0), h.viewModel.dataLoss.value?.risk)
         coVerify(exactly = 0) { h.sessionManager.setServerUrl(any()) }
-        h.viewModel.confirmDiscardUnsent()
+        h.viewModel.onDataLoss(DataLossChoice.Confirm)
         advanceUntilIdle()
         coVerify { h.sessionManager.addRemoteProfile("", "ht") }
+    }
+
+    @Test
+    fun `forgetting the active server with data at risk waits for the dialog`() = runTest {
+        val h = signedOutWithUnsent(1)
+        advanceUntilIdle()
+
+        h.viewModel.onForgetServer("a")
+        advanceUntilIdle()
+
+        assertEquals(LoginDataLoss.Forget, h.viewModel.uiState.value.dataLossAction)
+        assertEquals(1, h.viewModel.dataLoss.value?.risk?.interactions)
+        coVerify(exactly = 0) { h.sessionManager.removeProfile(any()) }
+        h.viewModel.onDataLoss(DataLossChoice.Confirm)
+        advanceUntilIdle()
+        coVerify(exactly = 1) { h.sessionManager.removeProfile("a") }
+    }
+
+    @Test
+    fun `forgetting an inactive server adds no question`() = runTest {
+        val h = signedOutWithUnsent(1)
+        advanceUntilIdle()
+
+        h.viewModel.onForgetServer("b")
+        advanceUntilIdle()
+
+        assertNull(h.viewModel.dataLoss.value)
+        coVerify(exactly = 1) { h.sessionManager.removeProfile("b") }
     }
 }

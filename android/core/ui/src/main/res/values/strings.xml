@@ -2937,12 +2937,6 @@
     <string name="settings_delete_local_data_body_archived">This permanently deletes the archived copy of “%1$s” on this device. What you moved to the server stays there.</string>
     <string name="settings_delete_local_data_hint">Type %1$s to confirm</string>
     <string name="settings_delete_local_data_confirm">Delete local data</string>
-    <string name="settings_servers_switch_title">Unsent activity</string>
-    <plurals name="settings_servers_switch_body">
-        <item quantity="one">%1$d captured interaction has not been sent yet. Switching to %2$s will discard it.</item>
-        <item quantity="other">%1$d captured interactions have not been sent yet. Switching to %2$s will discard them.</item>
-    </plurals>
-    <string name="settings_servers_switch_confirm">Discard and switch</string>
     <!-- Issue #4316: kept calls and texts recorded for another server address -->
     <string name="held_interactions_title">Is this the same server?</string>
     <plurals name="held_interactions_body">
@@ -3014,12 +3008,6 @@
     </plurals>
     <string name="attach_done_archive_note">This device\'s copy is now a read-only archive. You can browse it, but not change it, until you delete it under Settings → Servers.</string>
     <string name="attach_done_button">Done</string>
-    <string name="attach_discard_title">Unsent activity</string>
-    <plurals name="attach_discard_body">
-        <item quantity="one">%1$d captured interaction on this device was not sent and is not part of the move. Discard it and finish?</item>
-        <item quantity="other">%1$d captured interactions on this device were not sent and are not part of the move. Discard them and finish?</item>
-    </plurals>
-    <string name="attach_discard_confirm">Discard and finish</string>
     <string name="attach_error_not_local">Only the on-device profile can be moved to a server.</string>
     <string name="attach_error_credentials">Enter your username or email and password.</string>
     <string name="attach_error_bad_credentials">Wrong username or password.</string>
@@ -4598,4 +4586,25 @@
     <string name="unsent_delete_all">Delete unsent items</string>
     <string name="unsent_delete_all_message">They will be permanently deleted. This cannot be undone.</string>
     <string name="recovery_duplicate_warning">This may already be saved. Saving again can create a duplicate.</string>
+    <!-- Issue #4326: confirm before unsent data is deleted -->
+    <string name="data_loss_title">Delete unsent data?</string>
+    <string name="data_loss_body">These exist only on this phone and will be permanently deleted:</string>
+    <plurals name="data_loss_unsent_items">
+        <item quantity="one">%1$d unsent note or activity</item>
+        <item quantity="other">%1$d unsent notes and activities</item>
+    </plurals>
+    <plurals name="data_loss_interactions">
+        <item quantity="one">%1$d call or text not synced</item>
+        <item quantity="other">%1$d calls and texts not synced</item>
+    </plurals>
+    <plurals name="data_loss_possible_losses">
+        <item quantity="one">%1$d possible loss</item>
+        <item quantity="other">%1$d possible losses</item>
+    </plurals>
+    <string name="data_loss_unreadable">Unsent items that cannot be opened</string>
+    <string name="data_loss_understand">I understand that this cannot be undone</string>
+    <string name="data_loss_send_now">Send now</string>
+    <string name="data_loss_sending">Sending</string>
+    <string name="data_loss_switch_server">Switch server</string>
+    <string name="data_loss_switch_server_title">Switch server?</string>
 </resources>

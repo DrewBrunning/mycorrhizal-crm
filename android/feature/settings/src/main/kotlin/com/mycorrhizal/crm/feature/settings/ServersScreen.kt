@@ -36,7 +36,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -46,9 +45,12 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mycorrhizal.crm.domain.profile.ServerProfile
 import com.mycorrhizal.crm.domain.profile.ServerProfileKind
+import com.mycorrhizal.crm.domain.repository.DataLossChoice
+import com.mycorrhizal.crm.domain.repository.DataLossPrompt
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.AccessibleIconButton
 import com.mycorrhizal.crm.ui.components.BrandFab
+import com.mycorrhizal.crm.ui.components.DataLossDialog
 import com.mycorrhizal.crm.ui.components.EmptyState
 import com.mycorrhizal.crm.ui.components.FabListContentPadding
 import com.mycorrhizal.crm.ui.components.FocusRingPlacement
@@ -76,6 +78,7 @@ fun ServersScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val currentOnBack = rememberUpdatedState(onBack)
+    val dataLoss by viewModel.dataLoss.collectAsStateWithLifecycle()
     var addOpen by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf<ServerProfile?>(null) }
     var removing by remember { mutableStateOf<ServerProfile?>(null) }
@@ -244,39 +247,30 @@ fun ServersScreen(
         }
     }
 
-    state.pendingSwitch?.let { pending ->
-        val label = state.profiles.find { it.id == pending.profileId }?.label.orEmpty()
-        AlertDialog(
-            onDismissRequest = viewModel::dismissPendingSwitch,
-            title = { Text(stringResource(R.string.settings_servers_switch_title)) },
-            text = {
-                Text(
-                    pluralStringResource(
-                        R.plurals.settings_servers_switch_body,
-                        pending.count,
-                        pending.count,
-                        label
-                    )
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = viewModel::confirmDiscard,
-                    modifier = Modifier.buttonFocusRing()
-                ) {
-                    Text(stringResource(R.string.settings_servers_switch_confirm))
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = viewModel::dismissPendingSwitch,
-                    modifier = Modifier.buttonFocusRing()
-                ) {
-                    Text(stringResource(R.string.settings_cancel))
-                }
-            }
-        )
+    dataLoss?.let {
+        ServersDataLossDialog(it, state.dataLossAction, viewModel::onDataLoss)
     }
+}
+
+@Composable
+private fun ServersDataLossDialog(
+    prompt: DataLossPrompt,
+    action: ServerDataLoss,
+    onChoice: (DataLossChoice) -> Unit
+) {
+    DataLossDialog(
+        prompt = prompt,
+        confirmLabel = stringResource(
+            when (action) {
+                ServerDataLoss.Switch -> R.string.data_loss_switch_server
+                ServerDataLoss.Remove -> R.string.settings_servers_remove
+                ServerDataLoss.DeleteLocalData -> R.string.settings_delete_local_data_confirm
+            }
+        ),
+        // Only a switch can turn into the plain confirmation here.
+        plainTitle = stringResource(R.string.data_loss_switch_server_title),
+        onChoice = onChoice
+    )
 }
 
 @Composable

@@ -14,6 +14,7 @@ import com.mycorrhizal.crm.data.passkey.PasskeyResult
 import com.mycorrhizal.crm.data.passkey.SecondFactorPrompt
 import com.mycorrhizal.crm.data.passkey.offersPasskey
 import com.mycorrhizal.crm.data.passkey.secondFactorPrompt
+import com.mycorrhizal.crm.data.session.DataLossGate
 import com.mycorrhizal.crm.data.session.PendingWipeException
 import com.mycorrhizal.crm.data.session.SessionManager
 import com.mycorrhizal.crm.data.session.SwitchProfileResult
@@ -21,6 +22,9 @@ import com.mycorrhizal.crm.domain.profile.ServerProfile
 import com.mycorrhizal.crm.domain.profile.ServerProfileKind
 import com.mycorrhizal.crm.domain.profile.defaultProfileLabel
 import com.mycorrhizal.crm.domain.repository.AuthRepository
+import com.mycorrhizal.crm.domain.repository.DataAtRisk
+import com.mycorrhizal.crm.domain.repository.DataLossChoice
+import com.mycorrhizal.crm.domain.repository.DataLossPrompt
 import com.mycorrhizal.crm.domain.repository.DeviceGrantRepository
 import com.mycorrhizal.crm.domain.repository.LocalAuthCapabilities
 import com.mycorrhizal.crm.domain.repository.LocalAuthSettingsRepository
@@ -97,12 +101,12 @@ data class LoginUiState(
     // GET /auth/oidc/config. Only true after a successful check confirms
     // `enabled=true`, so a server without SSO never opens the 404 login route.
     val ssoEnabled: Boolean = false,
-    // Issue #4316: choosing another server would delete kept calls and texts; ask first.
-    val pendingDiscard: PendingDiscard? = null
+    // ADR 0052: which action the data-loss dialog is asking about.
+    val dataLossAction: LoginDataLoss = LoginDataLoss.Switch
 )
 
-/** Issue #4316: how many unsent calls and texts moving to [serverLabel] would delete. */
-data class PendingDiscard(val count: Int, val serverLabel: String)
+/** Which destructive action the data-loss dialog is asking about. */
+enum class LoginDataLoss { Switch, Forget }
 
 /**
  * A rejected credential (401) has no reason code yet, so it gets its own copy
@@ -125,17 +129,12 @@ sealed interface LoginEvent {
     data object ServerUrlUpdated : LoginEvent
 }
 
-private sealed interface PendingSwitch {
-    data class Select(val server: RememberedServer) : PendingSwitch
-
-    data class Add(val url: String) : PendingSwitch
-}
-
 @HiltViewModel
 class LoginViewModel @Inject constructor(
     private val loginUseCase: LoginUseCase,
     private val loginWithApiTokenUseCase: LoginWithApiTokenUseCase,
     private val sessionManager: SessionManager,
+    private val dataLossGate: DataLossGate,
     // N8 (#814): the 2FA code step. It talks to the repository directly (not a
     // use case) because the HTTP status it must distinguish — 400 invalid
     // code vs 401 expired challenge vs 429 lockout — is an ApiError concept
@@ -279,8 +278,16 @@ class LoginViewModel @Inject constructor(
         }
     }
 
-    // Issue #4316: the move waiting for the user to agree to lose the unsent items.
-    private var pendingSwitch: PendingSwitch? = null
+    // Issue #4316: the new server waiting for the user to agree to lose the unsent data.
+    private var pendingAddUrl: String? = null
+
+    /** ADR 0052: the confirmation before unsent data is deleted, or null. */
+    val dataLoss: StateFlow<DataLossPrompt?> = dataLossGate.prompt
+
+    fun onDataLoss(choice: DataLossChoice) {
+        if (choice == DataLossChoice.Cancel) cancelPendingAdd()
+        viewModelScope.launch { dataLossGate.answer(choice) }
+    }
 
     /** Issue #3148: one tap on a remembered server activates it and fills the field. */
     fun onSelectServer(id: String) {
@@ -292,31 +299,40 @@ class LoginViewModel @Inject constructor(
         when (val result = switchSignedOut(target.id, discard)) {
             SwitchProfileResult.Switched -> setUrlFromAction(target.url)
 
-            is SwitchProfileResult.NeedsConfirmation ->
-                askToDiscard(result.pendingCount, target.label, PendingSwitch.Select(target))
+            is SwitchProfileResult.NeedsConfirmation -> {
+                _uiState.update { it.copy(dataLossAction = LoginDataLoss.Switch) }
+                dataLossGate.show(result.risk) { agreed ->
+                    persistInOrder { select(target, agreed) }
+                }
+            }
 
             null -> Unit
         }
     }
 
-    private fun askToDiscard(count: Int, serverLabel: String, switch: PendingSwitch) {
-        pendingSwitch = switch
-        _uiState.update { it.copy(pendingDiscard = PendingDiscard(count, serverLabel)) }
+    private suspend fun askToAdd(risk: DataAtRisk, url: String) {
+        pendingAddUrl = url
+        _uiState.update { it.copy(dataLossAction = LoginDataLoss.Switch) }
+        dataLossGate.show(risk) { agreed ->
+            val latest = pendingAddUrl ?: url
+            pendingAddUrl = null
+            persistInOrder { addAndSwitch(latest, discard = agreed, asked = true) }
+        }
     }
 
     /** Adds the server at [url] and moves to it; on any refusal no profile is left behind. */
-    private suspend fun addAndSwitch(url: String, discard: Boolean) {
+    private suspend fun addAndSwitch(url: String, discard: Boolean, asked: Boolean = false) {
         val profile = sessionManager.addRemoteProfile("", url)
         val result = switchSignedOut(profile.id, discard)
         if (result == SwitchProfileResult.Switched) {
             // The availability checks ran against the server being left.
-            if (discard) setUrlFromAction(url)
+            if (asked) setUrlFromAction(url)
             return
         }
         // Drop it again, so later keystrokes don't re-point the old server.
         sessionManager.removeProfile(profile.id)
         if (result is SwitchProfileResult.NeedsConfirmation) {
-            askToDiscard(result.pendingCount, defaultProfileLabel(url), PendingSwitch.Add(url))
+            askToAdd(result.risk, url)
         } else {
             _uiState.update { it.copy(addingServer = true) }
         }
@@ -331,34 +347,26 @@ class LoginViewModel @Inject constructor(
     /** Issue #3148: explicit, confirmed removal of a remembered server. */
     fun onForgetServer(id: String) {
         persistInOrder {
-            sessionManager.removeProfile(id)
-            setUrlFromAction(sessionManager.serverUrl().orEmpty())
-        }
-    }
-
-    /** Issue #4316: the user agreed to lose the unsent calls and texts. */
-    fun confirmDiscardUnsent() {
-        val switch = takePendingSwitch() ?: return
-        persistInOrder {
-            when (switch) {
-                is PendingSwitch.Select -> select(switch.server, discard = true)
-                is PendingSwitch.Add -> addAndSwitch(switch.url, discard = true)
+            val forget: suspend () -> Unit = {
+                sessionManager.removeProfile(id)
+                setUrlFromAction(sessionManager.serverUrl().orEmpty())
+            }
+            // Only forgetting the active server wipes the phone.
+            if (id != sessionManager.activeProfileId()) {
+                forget()
+            } else {
+                _uiState.update { it.copy(dataLossAction = LoginDataLoss.Forget) }
+                dataLossGate.request { persistInOrder { forget() } }
             }
         }
     }
 
     /** Issue #4316: stay on the current server; nothing is deleted. */
-    fun cancelDiscardUnsent() {
-        if (takePendingSwitch() !is PendingSwitch.Add) return
+    private fun cancelPendingAdd() {
+        if (pendingAddUrl == null) return
+        pendingAddUrl = null
         _uiState.update { it.copy(addingServer = false) }
         persistInOrder { setUrlFromAction(sessionManager.serverUrl().orEmpty()) }
-    }
-
-    private fun takePendingSwitch(): PendingSwitch? {
-        val switch = pendingSwitch
-        pendingSwitch = null
-        _uiState.update { it.copy(pendingDiscard = null) }
-        return switch
     }
 
     private fun setUrlFromAction(url: String) {
@@ -391,9 +399,9 @@ class LoginViewModel @Inject constructor(
             _uiState.update { it.copy(addingServer = false) }
             persistInOrder {
                 // Issue #4316: ask before the new profile exists.
-                val unsent = sessionManager.unsentInteractionCount()
-                if (unsent > 0) {
-                    askToDiscard(unsent, defaultProfileLabel(trimmed), PendingSwitch.Add(trimmed))
+                val risk = sessionManager.dataAtRisk()
+                if (risk.any) {
+                    askToAdd(risk, trimmed)
                 } else {
                     addAndSwitch(trimmed, discard = false)
                 }
@@ -409,10 +417,8 @@ class LoginViewModel @Inject constructor(
         persistInOrder {
             // Issue #4316: while a new server waits for an answer, typing edits that
             // server, not the one the kept items belong to.
-            val waiting = pendingSwitch
-            if (waiting is PendingSwitch.Add && trimmed.isNotEmpty()) {
-                val count = _uiState.value.pendingDiscard?.count ?: 0
-                askToDiscard(count, defaultProfileLabel(trimmed), PendingSwitch.Add(trimmed))
+            if (pendingAddUrl != null && trimmed.isNotEmpty()) {
+                pendingAddUrl = trimmed
             } else {
                 sessionManager.setServerUrl(trimmed)
             }

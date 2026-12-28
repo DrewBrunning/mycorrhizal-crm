@@ -11,9 +11,13 @@ import com.mycorrhizal.crm.data.attach.AttachToRemoteCoordinator
 import com.mycorrhizal.crm.data.passkey.PasskeyIssue
 import com.mycorrhizal.crm.data.passkey.PasskeyResult
 import com.mycorrhizal.crm.data.passkey.SecondFactorPrompt
+import com.mycorrhizal.crm.data.queue.NetworkStatus
+import com.mycorrhizal.crm.data.session.DataLossGate
 import com.mycorrhizal.crm.data.session.SessionManager
 import com.mycorrhizal.crm.domain.profile.ServerProfile
 import com.mycorrhizal.crm.domain.profile.ServerProfileKind
+import com.mycorrhizal.crm.domain.repository.DataAtRisk
+import com.mycorrhizal.crm.domain.repository.DataLossChoice
 import com.mycorrhizal.crm.model.network.ImportRowPreview
 import com.mycorrhizal.crm.model.network.MycorrhizalBundleCounts
 import com.mycorrhizal.crm.model.network.RowImportAction
@@ -75,7 +79,12 @@ class AttachToRemoteViewModelTest {
                 Result.failure(AttachException(AttachFailure.NotSignedIn))
             }
         coEvery { session.profiles() } returns listOf(local, remoteProfile)
-        return AttachToRemoteViewModel(coordinator, session, passkeyClient)
+        return AttachToRemoteViewModel(
+            coordinator,
+            session,
+            passkeyClient,
+            DataLossGate(session, NetworkStatus { false })
+        )
     }
 
     private fun stubPrepareOk() {
@@ -655,21 +664,25 @@ class AttachToRemoteViewModelTest {
                     any()
                 )
             } returns Result.success(SourceImportResult())
-            coEvery { coordinator.finish(false) } returns AttachFinishResult.NeedsConfirmation(3)
+            coEvery { coordinator.finish(false) } returns AttachFinishResult.NeedsConfirmation(
+                DataAtRisk(0, 3, 0)
+            )
             coEvery { coordinator.finish(true) } returns AttachFinishResult.Done
+            coEvery { session.dataAtRisk() } returns DataAtRisk(0, 3, 0)
+            coEvery { session.token() } returns null
             val vm = viewModel()
             toReview(vm)
 
             vm.confirm()
             advanceUntilIdle()
-            assertEquals(3, vm.uiState.value.pendingDiscardCount)
+            assertEquals(3, vm.dataLoss.value?.risk?.interactions)
             assertEquals(AttachStep.Review, vm.uiState.value.step)
 
-            vm.confirmDiscardAndFinish()
+            vm.onDataLoss(DataLossChoice.Confirm)
             advanceUntilIdle()
 
             assertEquals(AttachStep.Done, vm.uiState.value.step)
-            assertNull(vm.uiState.value.pendingDiscardCount)
+            assertNull(vm.dataLoss.value)
         }
 
     @Test
@@ -683,14 +696,18 @@ class AttachToRemoteViewModelTest {
                 )
             } returns Result.success(SourceImportResult())
             coEvery { coordinator.finish(false) } returnsMany
-                listOf(AttachFinishResult.NeedsConfirmation(1), AttachFinishResult.Done)
+                listOf(
+                    AttachFinishResult.NeedsConfirmation(DataAtRisk(0, 1, 0)),
+                    AttachFinishResult.Done
+                )
             val vm = viewModel()
             toReview(vm)
             vm.confirm()
             advanceUntilIdle()
 
-            vm.dismissDiscard()
-            assertNull(vm.uiState.value.pendingDiscardCount)
+            vm.onDataLoss(DataLossChoice.Cancel)
+            advanceUntilIdle()
+            assertNull(vm.dataLoss.value)
             assertTrue(vm.uiState.value.importApplied)
             vm.confirm()
             advanceUntilIdle()

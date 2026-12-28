@@ -2,11 +2,15 @@ package com.mycorrhizal.crm.feature.settings
 
 import androidx.lifecycle.viewModelScope
 import com.mycorrhizal.crm.data.local.LocalServerHost
+import com.mycorrhizal.crm.data.queue.NetworkStatus
+import com.mycorrhizal.crm.data.session.DataLossGate
 import com.mycorrhizal.crm.data.session.SessionManager
 import com.mycorrhizal.crm.data.session.SwitchProfileResult
 import com.mycorrhizal.crm.domain.profile.ServerProfile
 import com.mycorrhizal.crm.domain.profile.ServerProfileKind
 import com.mycorrhizal.crm.domain.repository.BundleBackupRepository
+import com.mycorrhizal.crm.domain.repository.DataAtRisk
+import com.mycorrhizal.crm.domain.repository.DataLossChoice
 import com.mycorrhizal.crm.testing.MainDispatcherRule
 import com.mycorrhizal.crm.ui.R
 import io.mockk.coEvery
@@ -37,6 +41,8 @@ class ServersViewModelTest {
     private val session = mockk<SessionManager>(relaxed = true) {
         every { observeProfiles() } returns profiles
         every { observeActiveProfile() } returns active
+        coEvery { dataAtRisk() } returns DataAtRisk(0, 0, 0)
+        coEvery { token() } returns null
     }
 
     private fun profile(id: String, label: String, url: String = "https://$id.example") =
@@ -46,7 +52,12 @@ class ServersViewModelTest {
     fun `profiles and the active id are surfaced`() = runTest(mainDispatcherRule.testDispatcher) {
         profiles.value = listOf(profile("p1", "One"), profile("p2", "Two"))
         active.value = profile("p2", "Two")
-        val vm = ServersViewModel(session, mockk(relaxed = true), mockk(relaxed = true))
+        val vm = ServersViewModel(
+            session,
+            mockk(relaxed = true),
+            mockk(relaxed = true),
+            DataLossGate(session, NetworkStatus { false })
+        )
         advanceUntilIdle()
 
         assertEquals(2, vm.uiState.value.profiles.size)
@@ -56,13 +67,18 @@ class ServersViewModelTest {
     @Test
     fun `select switches and emits Switched`() = runTest(mainDispatcherRule.testDispatcher) {
         coEvery { session.switchProfile("p2", false) } returns SwitchProfileResult.Switched
-        val vm = ServersViewModel(session, mockk(relaxed = true), mockk(relaxed = true))
+        val vm = ServersViewModel(
+            session,
+            mockk(relaxed = true),
+            mockk(relaxed = true),
+            DataLossGate(session, NetworkStatus { false })
+        )
 
         vm.select("p2")
         advanceUntilIdle()
 
         assertEquals(ServersEvent.Switched, vm.events.first())
-        assertNull(vm.uiState.value.pendingSwitch)
+        assertNull(vm.dataLoss.value)
     }
 
     @Test
@@ -73,7 +89,12 @@ class ServersViewModelTest {
             )
             val host = mockk<LocalServerHost>(relaxed = true)
             val backup = mockk<BundleBackupRepository>(relaxed = true)
-            val vm = ServersViewModel(session, host, backup)
+            val vm = ServersViewModel(
+                session,
+                host,
+                backup,
+                DataLossGate(session, NetworkStatus { false })
+            )
 
             vm.deleteLocalData("loc")
             advanceUntilIdle()
@@ -99,7 +120,12 @@ class ServersViewModelTest {
                     forgotten = true
                 }
             }
-            val vm = ServersViewModel(session, mockk(relaxed = true), backup)
+            val vm = ServersViewModel(
+                session,
+                mockk(relaxed = true),
+                backup,
+                DataLossGate(session, NetworkStatus { false })
+            )
 
             vm.remove("p1")
             advanceUntilIdle()
@@ -118,7 +144,12 @@ class ServersViewModelTest {
                 coEvery { deleteLocalData() } coAnswers { gate.await() }
             }
             val backup = mockk<BundleBackupRepository>(relaxed = true)
-            val vm = ServersViewModel(session, host, backup)
+            val vm = ServersViewModel(
+                session,
+                host,
+                backup,
+                DataLossGate(session, NetworkStatus { false })
+            )
 
             vm.deleteLocalData("loc")
             advanceUntilIdle()
@@ -142,7 +173,12 @@ class ServersViewModelTest {
             gate.await()
             SwitchProfileResult.Switched
         }
-        val vm = ServersViewModel(session, mockk(relaxed = true), mockk(relaxed = true))
+        val vm = ServersViewModel(
+            session,
+            mockk(relaxed = true),
+            mockk(relaxed = true),
+            DataLossGate(session, NetworkStatus { false })
+        )
 
         vm.select("p2")
         advanceUntilIdle()
@@ -168,13 +204,18 @@ class ServersViewModelTest {
                     "p2",
                     false
                 )
-            } returns SwitchProfileResult.NeedsConfirmation(4)
-            val vm = ServersViewModel(session, mockk(relaxed = true), mockk(relaxed = true))
+            } returns SwitchProfileResult.NeedsConfirmation(DataAtRisk(0, 4, 0))
+            val vm = ServersViewModel(
+                session,
+                mockk(relaxed = true),
+                mockk(relaxed = true),
+                DataLossGate(session, NetworkStatus { false })
+            )
 
             vm.select("p2")
             advanceUntilIdle()
 
-            assertEquals(PendingSwitch("p2", 4), vm.uiState.value.pendingSwitch)
+            assertEquals(DataAtRisk(0, 4, 0), vm.dataLoss.value?.risk)
             coVerify(exactly = 0) { session.switchProfile("p2", true) }
         }
 
@@ -183,22 +224,28 @@ class ServersViewModelTest {
         mainDispatcherRule.testDispatcher
     ) {
         profiles.value = listOf(profile("p1", "One"), profile("p2", "Two"))
+        coEvery { session.dataAtRisk() } returns DataAtRisk(0, 4, 0)
         coEvery {
             session.switchProfile(
                 "p2",
                 false
             )
-        } returns SwitchProfileResult.NeedsConfirmation(4)
+        } returns SwitchProfileResult.NeedsConfirmation(DataAtRisk(0, 4, 0))
         coEvery { session.switchProfile("p2", true) } returns SwitchProfileResult.Switched
-        val vm = ServersViewModel(session, mockk(relaxed = true), mockk(relaxed = true))
+        val vm = ServersViewModel(
+            session,
+            mockk(relaxed = true),
+            mockk(relaxed = true),
+            DataLossGate(session, NetworkStatus { false })
+        )
 
         vm.select("p2")
         advanceUntilIdle()
-        vm.confirmDiscard()
+        vm.onDataLoss(DataLossChoice.Confirm)
         advanceUntilIdle()
 
         coVerify { session.switchProfile("p2", true) }
-        assertNull(vm.uiState.value.pendingSwitch)
+        assertNull(vm.dataLoss.value)
     }
 
     @Test
@@ -211,20 +258,31 @@ class ServersViewModelTest {
                 "p2",
                 false
             )
-        } returns SwitchProfileResult.NeedsConfirmation(4)
-        val vm = ServersViewModel(session, mockk(relaxed = true), mockk(relaxed = true))
+        } returns SwitchProfileResult.NeedsConfirmation(DataAtRisk(0, 4, 0))
+        val vm = ServersViewModel(
+            session,
+            mockk(relaxed = true),
+            mockk(relaxed = true),
+            DataLossGate(session, NetworkStatus { false })
+        )
 
         vm.select("p2")
         advanceUntilIdle()
-        vm.dismissPendingSwitch()
+        vm.onDataLoss(DataLossChoice.Cancel)
+        advanceUntilIdle()
 
-        assertNull(vm.uiState.value.pendingSwitch)
+        assertNull(vm.dataLoss.value)
         coVerify(exactly = 0) { session.switchProfile("p2", true) }
     }
 
     @Test
     fun `addRemote rejects an invalid url`() = runTest(mainDispatcherRule.testDispatcher) {
-        val vm = ServersViewModel(session, mockk(relaxed = true), mockk(relaxed = true))
+        val vm = ServersViewModel(
+            session,
+            mockk(relaxed = true),
+            mockk(relaxed = true),
+            DataLossGate(session, NetworkStatus { false })
+        )
 
         vm.addRemote("Bad", "not a url")
         advanceUntilIdle()
@@ -240,7 +298,12 @@ class ServersViewModelTest {
         coEvery { session.addRemoteProfile("Work", "https://work.example.com") } returns
             profile("p9", "Work", "https://work.example.com")
         coEvery { session.switchProfile("p9", false) } returns SwitchProfileResult.Switched
-        val vm = ServersViewModel(session, mockk(relaxed = true), mockk(relaxed = true))
+        val vm = ServersViewModel(
+            session,
+            mockk(relaxed = true),
+            mockk(relaxed = true),
+            DataLossGate(session, NetworkStatus { false })
+        )
 
         vm.addRemote("Work", "https://work.example.com/")
         advanceUntilIdle()
@@ -252,7 +315,12 @@ class ServersViewModelTest {
 
     @Test
     fun `rename delegates the trimmed label`() = runTest(mainDispatcherRule.testDispatcher) {
-        val vm = ServersViewModel(session, mockk(relaxed = true), mockk(relaxed = true))
+        val vm = ServersViewModel(
+            session,
+            mockk(relaxed = true),
+            mockk(relaxed = true),
+            DataLossGate(session, NetworkStatus { false })
+        )
 
         vm.rename("p1", "  Home  ")
         advanceUntilIdle()
@@ -262,7 +330,12 @@ class ServersViewModelTest {
 
     @Test
     fun `remove delegates and emits Removed`() = runTest(mainDispatcherRule.testDispatcher) {
-        val vm = ServersViewModel(session, mockk(relaxed = true), mockk(relaxed = true))
+        val vm = ServersViewModel(
+            session,
+            mockk(relaxed = true),
+            mockk(relaxed = true),
+            DataLossGate(session, NetworkStatus { false })
+        )
 
         vm.remove("p1")
         advanceUntilIdle()
@@ -276,11 +349,73 @@ class ServersViewModelTest {
         mainDispatcherRule.testDispatcher
     ) {
         val backup = mockk<BundleBackupRepository>(relaxed = true)
-        val vm = ServersViewModel(session, mockk(relaxed = true), backup)
+        val vm = ServersViewModel(
+            session,
+            mockk(relaxed = true),
+            backup,
+            DataLossGate(session, NetworkStatus { false })
+        )
 
         vm.remove("p1")
         advanceUntilIdle()
 
         coVerify { backup.forget("p1") }
+    }
+
+    @Test
+    fun `removing the active server with data at risk waits for the dialog`() = runTest(
+        mainDispatcherRule.testDispatcher
+    ) {
+        coEvery { session.activeProfileId() } returns "p1"
+        coEvery { session.dataAtRisk() } returns DataAtRisk(1, 0, 0)
+        val host = mockk<LocalServerHost>(relaxed = true)
+        val vm = ServersViewModel(
+            session,
+            host,
+            mockk(relaxed = true),
+            DataLossGate(session, NetworkStatus { false })
+        )
+
+        vm.remove("p1")
+        advanceUntilIdle()
+        assertEquals(ServerDataLoss.Remove, vm.uiState.value.dataLossAction)
+        coVerify(exactly = 0) { session.removeProfile(any()) }
+        vm.onDataLoss(DataLossChoice.Cancel)
+        advanceUntilIdle()
+
+        vm.deleteLocalData("p1")
+        advanceUntilIdle()
+        assertEquals(ServerDataLoss.DeleteLocalData, vm.uiState.value.dataLossAction)
+        coVerify(exactly = 0) { host.deleteLocalData() }
+        coVerify(exactly = 0) { session.removeProfile(any()) }
+
+        vm.onDataLoss(DataLossChoice.Confirm)
+        advanceUntilIdle()
+        coVerify(exactly = 1) { host.deleteLocalData() }
+        coVerify(exactly = 1) { session.removeProfile("p1") }
+    }
+
+    @Test
+    fun `removing an inactive server or one with nothing at risk adds no question`() = runTest(
+        mainDispatcherRule.testDispatcher
+    ) {
+        coEvery { session.activeProfileId() } returns "p1"
+        coEvery { session.dataAtRisk() } returns DataAtRisk(1, 0, 0)
+        val vm = ServersViewModel(
+            session,
+            mockk(relaxed = true),
+            mockk(relaxed = true),
+            DataLossGate(session, NetworkStatus { false })
+        )
+
+        vm.remove("p2")
+        advanceUntilIdle()
+        coEvery { session.dataAtRisk() } returns DataAtRisk(0, 0, 0)
+        vm.remove("p1")
+        advanceUntilIdle()
+
+        assertNull(vm.dataLoss.value)
+        coVerify(exactly = 1) { session.removeProfile("p2") }
+        coVerify(exactly = 1) { session.removeProfile("p1") }
     }
 }

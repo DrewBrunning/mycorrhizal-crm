@@ -3,14 +3,18 @@ package com.mycorrhizal.crm
 import android.util.Log
 import com.mycorrhizal.crm.data.compat.DefaultServerCapabilitiesStore
 import com.mycorrhizal.crm.data.local.LocalServerHost
+import com.mycorrhizal.crm.data.queue.NetworkStatus
 import com.mycorrhizal.crm.data.session.AppLockController
 import com.mycorrhizal.crm.data.session.AppLockState
+import com.mycorrhizal.crm.data.session.DataLossGate
 import com.mycorrhizal.crm.data.session.PendingWipeException
 import com.mycorrhizal.crm.data.session.SessionManager
 import com.mycorrhizal.crm.domain.compat.ServerCapabilitiesStore
 import com.mycorrhizal.crm.domain.profile.ServerProfile
 import com.mycorrhizal.crm.domain.profile.ServerProfileKind
 import com.mycorrhizal.crm.domain.repository.AuthRepository
+import com.mycorrhizal.crm.domain.repository.DataAtRisk
+import com.mycorrhizal.crm.domain.repository.DataLossChoice
 import com.mycorrhizal.crm.domain.repository.ServerCompatibilityRepository
 import com.mycorrhizal.crm.domain.repository.SessionState
 import com.mycorrhizal.crm.model.AppVersion
@@ -60,6 +64,8 @@ class MainViewModelTest {
             // #4318: asked for only once there is a profile.
             coEvery { serverUrl() } returns null
             coEvery { recordIdempotencyRetention(any(), any(), any()) } returns Unit
+            coEvery { dataAtRisk() } returns DataAtRisk(0, 0, 0)
+            coEvery { token() } returns null
         }
 
     private fun loggedInState(): SessionState = SessionState(
@@ -81,7 +87,9 @@ class MainViewModelTest {
         repo,
         authRepository,
         capabilitiesStore,
-        localServerHost
+        localServerHost,
+        DataLossGate(sessionManager, NetworkStatus { false }),
+        DataLossGate(sessionManager, NetworkStatus { false })
     )
 
     @Test
@@ -135,7 +143,9 @@ class MainViewModelTest {
             compatibilityRepository(Result.success(ServerHealth())),
             mockk(),
             DefaultServerCapabilitiesStore(),
-            mockk(relaxed = true)
+            mockk(relaxed = true),
+            DataLossGate(sessionManager, NetworkStatus { false }),
+            DataLossGate(sessionManager, NetworkStatus { false })
         )
         advanceUntilIdle()
         assertEquals(AppLockState.Resolving, viewModel.appLockState.value)
@@ -516,6 +526,9 @@ class MainViewModelTest {
 
         viewModel.logout()
         advanceUntilIdle()
+        coVerify(exactly = 0) { authRepository.logout() }
+        viewModel.onSignOutDataLoss(DataLossChoice.Confirm)
+        advanceUntilIdle()
         coVerify(exactly = 1) { authRepository.logout() }
     }
 
@@ -647,5 +660,46 @@ class MainViewModelTest {
         coVerify(exactly = 1) {
             sessionManager.recordIdempotencyRetention("p1", "https://a.example", 24)
         }
+    }
+
+    @Test
+    fun `use on this device only waits for the user when data is at risk`() = runTest(
+        mainDispatcherRule.testDispatcher
+    ) {
+        val sessionManager = sessionManager(MutableStateFlow(SessionState()))
+        coEvery { sessionManager.dataAtRisk() } returns DataAtRisk(0, 2, 0)
+        val host = mockk<LocalServerHost>(relaxed = true)
+        val viewModel = vm(
+            sessionManager,
+            compatibilityRepository(Result.success(ServerHealth())),
+            localServerHost = host
+        )
+
+        viewModel.useLocalOnly()
+        advanceUntilIdle()
+
+        assertEquals(DataAtRisk(0, 2, 0), viewModel.localOnlyPrompt.value?.risk)
+        viewModel.onLocalOnlyDataLoss(DataLossChoice.Cancel)
+        advanceUntilIdle()
+        coVerify(exactly = 0) { host.ensureStarted() }
+        coVerify(exactly = 0) { sessionManager.activateLocalProfile(any()) }
+    }
+
+    @Test
+    fun `logging out asks even with nothing at risk`() = runTest(
+        mainDispatcherRule.testDispatcher
+    ) {
+        val authRepository = mockk<AuthRepository>()
+        val viewModel = vm(
+            sessionManager(MutableStateFlow(loggedInState())),
+            compatibilityRepository(Result.success(ServerHealth())),
+            authRepository
+        )
+
+        viewModel.logout()
+        advanceUntilIdle()
+
+        assertEquals(DataAtRisk(0, 0, 0), viewModel.signOutPrompt.value?.risk)
+        coVerify(exactly = 0) { authRepository.logout() }
     }
 }

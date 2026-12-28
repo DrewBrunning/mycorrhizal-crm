@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import androidx.fragment.app.FragmentActivity
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.mycorrhizal.crm.SignOutDataLossDialog
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.BiometricActionIcons
 import com.mycorrhizal.crm.ui.components.BrandLogo
@@ -108,6 +109,9 @@ fun AppLockScreen(
         onLogout = viewModel::onLogout,
         onErrorShown = viewModel::onErrorShown
     )
+
+    val dataLoss by viewModel.dataLoss.collectAsStateWithLifecycle()
+    dataLoss?.let { SignOutDataLossDialog(it, viewModel::onDataLoss) }
 }
 
 /**

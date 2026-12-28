@@ -1,5 +1,7 @@
 package com.mycorrhizal.crm.feature.settings
 
+import com.mycorrhizal.crm.data.queue.NetworkStatus
+import com.mycorrhizal.crm.data.session.DataLossGate
 import com.mycorrhizal.crm.data.session.DefaultSessionManager
 import com.mycorrhizal.crm.data.session.OutboxDrainer
 import com.mycorrhizal.crm.data.session.ProfilesSnapshot
@@ -7,6 +9,7 @@ import com.mycorrhizal.crm.data.session.SessionPrefsStorage
 import com.mycorrhizal.crm.data.session.SessionTeardown
 import com.mycorrhizal.crm.data.session.TokenStorage
 import com.mycorrhizal.crm.domain.repository.AuthRepository
+import com.mycorrhizal.crm.domain.repository.DataLossChoice
 import com.mycorrhizal.crm.domain.repository.PendingInteractionRepository
 import com.mycorrhizal.crm.domain.repository.SessionState
 import com.mycorrhizal.crm.model.network.TwoFactorStatusResponse
@@ -95,11 +98,13 @@ class DeleteAccountSessionTest {
             coEvery { fetchCurrentUser() } returns
                 Result.success(UserProfile(id = 7, hasPassword = true))
             coEvery { deleteAccount(any(), any(), any(), any(), any()) } coAnswers {
+                deleteRequests++
                 deleteGate.await()
                 Result.success(Unit)
             }
         }
 
+        var deleteRequests = 0
         lateinit var deleted: String
         lateinit var other: String
 
@@ -112,7 +117,12 @@ class DeleteAccountSessionTest {
 
         val reauth = FakeOidcReauthRepository()
 
-        fun viewModel() = DeleteAccountViewModel(authRepository, session, reauth)
+        fun viewModel() = DeleteAccountViewModel(
+            authRepository,
+            session,
+            reauth,
+            DataLossGate(session, NetworkStatus { false })
+        )
     }
 
     private fun test(body: suspend TestScope.(Phone) -> Unit) =
@@ -126,6 +136,9 @@ class DeleteAccountSessionTest {
         val vm = phone.viewModel()
         advanceUntilIdle()
         vm.delete("fake-password", "")
+        advanceUntilIdle()
+        // ADR 0052: the phone holds an unsent row, so the deletion is confirmed first.
+        vm.onDataLoss(DataLossChoice.Confirm)
         advanceUntilIdle()
         return vm
     }
@@ -187,5 +200,22 @@ class DeleteAccountSessionTest {
         // The account, its sessions and its devices are already gone.
         assertEquals(emptyList<String?>(), phone.teardowns)
         assertEquals(SettingsEvent.LoggedOut, vm.events.value)
+    }
+
+    @Test
+    fun `no request is sent before the loss of unsent data is confirmed`() = test { phone ->
+        val vm = phone.viewModel()
+        advanceUntilIdle()
+
+        vm.delete("fake-password", "")
+        advanceUntilIdle()
+
+        assertEquals(1, vm.dataLoss.value?.risk?.interactions)
+        assertEquals(false, vm.uiState.value.isDeleting)
+        assertEquals(0, phone.deleteRequests)
+        vm.onDataLoss(DataLossChoice.Cancel)
+        advanceUntilIdle()
+        assertEquals(0, phone.deleteRequests)
+        assertEquals("jwt-a", phone.session.bearerToken())
     }
 }

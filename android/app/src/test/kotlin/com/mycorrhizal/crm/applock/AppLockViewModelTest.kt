@@ -1,8 +1,12 @@
 package com.mycorrhizal.crm.applock
 
+import com.mycorrhizal.crm.data.queue.NetworkStatus
 import com.mycorrhizal.crm.data.session.AppLockController
+import com.mycorrhizal.crm.data.session.DataLossGate
 import com.mycorrhizal.crm.data.session.SessionManager
 import com.mycorrhizal.crm.domain.repository.AuthRepository
+import com.mycorrhizal.crm.domain.repository.DataAtRisk
+import com.mycorrhizal.crm.domain.repository.DataLossChoice
 import com.mycorrhizal.crm.domain.repository.LocalAuthCapabilities
 import com.mycorrhizal.crm.domain.repository.SessionState
 import com.mycorrhizal.crm.testing.MainDispatcherRule
@@ -45,8 +49,16 @@ class AppLockViewModelTest {
         }
         val sessionManager = mockk<SessionManager> {
             every { observeSession() } returns MutableStateFlow(session)
+            coEvery { dataAtRisk() } returns DataAtRisk(0, 0, 0)
+            coEvery { token() } returns null
         }
-        val viewModel = AppLockViewModel(controller, authRepository, capabilities, sessionManager)
+        val viewModel = AppLockViewModel(
+            controller,
+            authRepository,
+            capabilities,
+            sessionManager,
+            DataLossGate(sessionManager, NetworkStatus { false })
+        )
         return Harness(viewModel, controller, authRepository)
     }
 
@@ -97,6 +109,7 @@ class AppLockViewModelTest {
         h.viewModel.onAuthStarted()
         h.viewModel.onAuthResult(AppLockAuthOutcome.Success)
         h.viewModel.onLogout()
+        h.viewModel.onDataLoss(DataLossChoice.Confirm)
         advanceUntilIdle()
 
         coVerify(exactly = 1) { h.authRepository.logout() }
@@ -179,6 +192,7 @@ class AppLockViewModelTest {
         advanceUntilIdle()
 
         h.viewModel.onLogout()
+        h.viewModel.onDataLoss(DataLossChoice.Confirm)
         advanceUntilIdle()
 
         coVerify { h.authRepository.logout() }
@@ -192,7 +206,21 @@ class AppLockViewModelTest {
 
         h.viewModel.onAuthStarted()
         h.viewModel.onLogout()
+        h.viewModel.onDataLoss(DataLossChoice.Confirm)
 
+        coVerify(exactly = 0) { h.authRepository.logout() }
+    }
+
+    @Test
+    fun `logging out waits for the dialog`() = runTest(mainDispatcherRule.testDispatcher) {
+        val h = harness()
+
+        h.viewModel.onLogout()
+        advanceUntilIdle()
+
+        assertEquals(DataAtRisk(0, 0, 0), h.viewModel.dataLoss.value?.risk)
+        h.viewModel.onDataLoss(DataLossChoice.Cancel)
+        advanceUntilIdle()
         coVerify(exactly = 0) { h.authRepository.logout() }
     }
 }

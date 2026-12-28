@@ -1,5 +1,7 @@
 package com.mycorrhizal.crm.feature.settings
 
+import com.mycorrhizal.crm.domain.repository.DataAtRisk
+import com.mycorrhizal.crm.domain.repository.DataLossChoice
 import com.mycorrhizal.crm.feature.settings.FakeSessionsServer.Companion.desktop
 import com.mycorrhizal.crm.feature.settings.FakeSessionsServer.Companion.laptop
 import com.mycorrhizal.crm.feature.settings.FakeSessionsServer.Companion.thisDevice
@@ -36,6 +38,11 @@ class SessionsViewModelTest {
 
     private fun TestScope.revoke(vm: SessionsViewModel, session: SessionInfo) {
         vm.revoke(session)
+        // ADR 0052: signing out this device is confirmed in the data-loss dialog.
+        if (session.current) {
+            advanceUntilIdle()
+            vm.onDataLoss(DataLossChoice.Confirm)
+        }
         advanceUntilIdle()
     }
 
@@ -406,6 +413,9 @@ class SessionsViewModelTest {
         vm.revoke(thisDevice)
         vm.revoke(thisDevice)
         advanceUntilIdle()
+        vm.onDataLoss(DataLossChoice.Confirm)
+        vm.onDataLoss(DataLossChoice.Confirm)
+        advanceUntilIdle()
         // The server has answered, but the local sign-out is still running.
         revoke(vm, thisDevice)
         gate.complete(Unit)
@@ -413,5 +423,19 @@ class SessionsViewModelTest {
 
         assertEquals(listOf("list", "logout"), server.calls)
         assertEquals(SettingsEvent.LoggedOut, vm.events.value)
+    }
+
+    @Test
+    fun `signing out this device waits for the dialog when data is at risk`() = test {
+        val server = FakeSessionsServer(thisDevice).apply { risk = DataAtRisk(1, 0, 0) }
+        val vm = loaded(server)
+
+        vm.revoke(thisDevice)
+        advanceUntilIdle()
+
+        assertEquals(DataAtRisk(1, 0, 0), vm.dataLoss.value?.risk)
+        vm.onDataLoss(DataLossChoice.Cancel)
+        advanceUntilIdle()
+        assertEquals(listOf("list"), server.calls)
     }
 }

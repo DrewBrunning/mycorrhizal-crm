@@ -1,6 +1,7 @@
 package com.mycorrhizal.crm.feature.settings
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -17,9 +18,12 @@ import com.mycorrhizal.crm.data.attach.AttachProgress
 import com.mycorrhizal.crm.data.attach.AttachSignInResult
 import com.mycorrhizal.crm.data.attach.AttachStage
 import com.mycorrhizal.crm.data.attach.AttachToRemoteCoordinator
+import com.mycorrhizal.crm.data.queue.NetworkStatus
+import com.mycorrhizal.crm.data.session.DataLossGate
 import com.mycorrhizal.crm.data.session.SessionManager
 import com.mycorrhizal.crm.domain.profile.ServerProfile
 import com.mycorrhizal.crm.domain.profile.ServerProfileKind
+import com.mycorrhizal.crm.domain.repository.DataAtRisk
 import com.mycorrhizal.crm.model.LeftBehind
 import com.mycorrhizal.crm.model.network.ImportRowPreview
 import com.mycorrhizal.crm.model.network.MycorrhizalBundleCounts
@@ -77,7 +81,12 @@ class AttachToRemoteScreenTest {
                 Result.failure(AttachException(AttachFailure.NotSignedIn))
             }
         coEvery { session.profiles() } returns listOf(local) + remotes
-        val vm = AttachToRemoteViewModel(coordinator, session, FakePasskeyClient())
+        val vm = AttachToRemoteViewModel(
+            coordinator,
+            session,
+            FakePasskeyClient(),
+            DataLossGate(session, NetworkStatus { false })
+        )
         composeTestRule.setContent {
             MycorrhizalTheme { AttachToRemoteScreen(onBack = { backCount++ }, viewModel = vm) }
         }
@@ -331,14 +340,20 @@ class AttachToRemoteScreenTest {
     @Test
     fun `unsent local activity prompts before finishing and can be discarded`() {
         coEvery { coordinator.confirm(any(), any()) } returns Result.success(SourceImportResult())
-        coEvery { coordinator.finish(false) } returns AttachFinishResult.NeedsConfirmation(2)
+        coEvery { coordinator.finish(false) } returns AttachFinishResult.NeedsConfirmation(
+            DataAtRisk(0, 2, 0)
+        )
         coEvery { coordinator.finish(true) } returns AttachFinishResult.Done
+        coEvery { session.dataAtRisk() } returns DataAtRisk(0, 2, 0)
+        coEvery { session.token() } returns null
         reachReview()
 
         composeTestRule.onNodeWithText("Apply decisions (1)").performClick()
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithText("Unsent activity").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Discard and finish").performClick()
+        composeTestRule.onNodeWithText("2 calls and texts not synced").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Switch server").assertIsNotEnabled()
+        composeTestRule.onNodeWithText("I understand that this cannot be undone").performClick()
+        composeTestRule.onNodeWithText("Switch server").performClick()
         composeTestRule.waitForIdle()
 
         coVerify { coordinator.finish(true) }

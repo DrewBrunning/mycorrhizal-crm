@@ -4,8 +4,11 @@ import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.mycorrhizal.crm.data.session.AppLockController
+import com.mycorrhizal.crm.data.session.DataLossGate
 import com.mycorrhizal.crm.data.session.SessionManager
 import com.mycorrhizal.crm.domain.repository.AuthRepository
+import com.mycorrhizal.crm.domain.repository.DataLossChoice
+import com.mycorrhizal.crm.domain.repository.DataLossPrompt
 import com.mycorrhizal.crm.domain.repository.LocalAuthCapabilities
 import com.mycorrhizal.crm.ui.R
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -53,7 +56,8 @@ class AppLockViewModel @Inject constructor(
     private val appLockController: AppLockController,
     private val authRepository: AuthRepository,
     private val localAuthCapabilities: LocalAuthCapabilities,
-    sessionManager: SessionManager
+    sessionManager: SessionManager,
+    private val dataLossGate: DataLossGate
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(AppLockUiState())
@@ -102,7 +106,16 @@ class AppLockViewModel @Inject constructor(
     /** The user chose "Log out" — end the session (the preference itself is kept). */
     fun onLogout() {
         if (_uiState.value.isUnlocking) return
-        viewModelScope.launch { authRepository.logout() }
+        viewModelScope.launch {
+            dataLossGate.request(confirmWhenClean = true) { authRepository.logout() }
+        }
+    }
+
+    /** ADR 0052: the log-out confirmation, or null. */
+    val dataLoss: StateFlow<DataLossPrompt?> = dataLossGate.prompt
+
+    fun onDataLoss(choice: DataLossChoice) {
+        viewModelScope.launch { dataLossGate.answer(choice) }
     }
 
     /** The error message was shown — drop it so it doesn't linger past the attempt. */

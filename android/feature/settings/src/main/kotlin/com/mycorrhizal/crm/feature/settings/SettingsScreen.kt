@@ -36,10 +36,13 @@ import com.mycorrhizal.crm.domain.compat.ServerCapabilities
 import com.mycorrhizal.crm.domain.compat.ServerCapability
 import com.mycorrhizal.crm.domain.compat.ServerFeature
 import com.mycorrhizal.crm.domain.repository.AutoLockDelay
+import com.mycorrhizal.crm.domain.repository.DataLossChoice
+import com.mycorrhizal.crm.domain.repository.DataLossPrompt
 import com.mycorrhizal.crm.model.util.DateFormat
 import com.mycorrhizal.crm.ui.LocalServerCapabilities
 import com.mycorrhizal.crm.ui.LocalServerVersion
 import com.mycorrhizal.crm.ui.R
+import com.mycorrhizal.crm.ui.components.DataLossDialog
 import com.mycorrhizal.crm.ui.components.buttonFocusRing
 
 /**
@@ -182,6 +185,7 @@ fun SettingsScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val events by viewModel.events.collectAsStateWithLifecycle()
+    val dataLoss by viewModel.dataLoss.collectAsStateWithLifecycle()
     val currentOnLoggedOut = rememberUpdatedState(onLoggedOut)
 
     LaunchedEffect(events) {
@@ -203,7 +207,9 @@ fun SettingsScreen(
             state = state,
             onNavigate = onNavigate,
             onLogout = viewModel::logout,
-            modifier = padding
+            modifier = padding,
+            dataLoss = dataLoss,
+            onDataLoss = viewModel::onDataLoss
         )
     }
 }
@@ -213,9 +219,10 @@ fun SettingsRootContent(
     state: SettingsUiState,
     onLogout: () -> Unit,
     modifier: Modifier = Modifier,
-    onNavigate: (String) -> Unit = {}
+    onNavigate: (String) -> Unit = {},
+    dataLoss: DataLossPrompt? = null,
+    onDataLoss: (DataLossChoice) -> Unit = {}
 ) {
-    var confirmLogout by remember { mutableStateOf(false) }
     val gating = rememberSettingsGating()
 
     SettingsColumn(modifier = modifier) {
@@ -293,7 +300,7 @@ fun SettingsRootContent(
             icon = Icons.AutoMirrored.Outlined.Logout,
             destructive = true,
             showChevron = false,
-            onClick = { if (!state.isLoggingOut) confirmLogout = true },
+            onClick = { if (!state.isLoggingOut) onLogout() },
             modifier = Modifier
                 .testTag("settings-log-out")
                 .semantics { if (state.isLoggingOut) stateDescription = loggingOutLabel }
@@ -303,30 +310,13 @@ fun SettingsRootContent(
         }
     }
 
-    if (confirmLogout) {
-        AlertDialog(
-            onDismissRequest = { confirmLogout = false },
-            title = { Text(stringResource(R.string.settings_log_out_title)) },
-            text = { Text(stringResource(R.string.settings_log_out_body)) },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        confirmLogout = false
-                        onLogout()
-                    },
-                    modifier = Modifier.buttonFocusRing()
-                ) {
-                    Text(stringResource(R.string.settings_log_out))
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = { confirmLogout = false },
-                    modifier = Modifier.buttonFocusRing()
-                ) {
-                    Text(stringResource(R.string.settings_cancel))
-                }
-            }
+    dataLoss?.let {
+        DataLossDialog(
+            prompt = it,
+            confirmLabel = stringResource(R.string.settings_log_out),
+            plainTitle = stringResource(R.string.settings_log_out_title),
+            onChoice = onDataLoss,
+            plainBody = stringResource(R.string.settings_log_out_body)
         )
     }
 }

@@ -2,7 +2,10 @@ package com.mycorrhizal.crm.feature.settings
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.mycorrhizal.crm.data.session.DataLossGate
 import com.mycorrhizal.crm.domain.repository.AuthRepository
+import com.mycorrhizal.crm.domain.repository.DataLossChoice
+import com.mycorrhizal.crm.domain.repository.DataLossPrompt
 import com.mycorrhizal.crm.domain.repository.SessionsRepository
 import com.mycorrhizal.crm.model.network.SessionInfo
 import com.mycorrhizal.crm.network.ApiError
@@ -44,7 +47,8 @@ data class SessionsUiState(
 @HiltViewModel
 class SessionsViewModel @Inject constructor(
     private val repository: SessionsRepository,
-    private val authRepository: AuthRepository
+    private val authRepository: AuthRepository,
+    private val dataLossGate: DataLossGate
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(SessionsUiState())
@@ -137,24 +141,29 @@ class SessionsViewModel @Inject constructor(
         }
     }
 
+    /** ADR 0052: always asks first, listing anything that signing out would delete. */
     private fun logoutThisDevice(session: SessionInfo) {
         if (loggingOut) return
-        loggingOut = true
-        _uiState.update {
-            it.copy(
-                error = null,
-                messageRes = null,
-                busyIds = it.busyIds + session.id
-            )
-        }
         viewModelScope.launch {
-            try {
-                authRepository.logout()
-                _events.value = SettingsEvent.LoggedOut
-            } finally {
-                loggingOut = false
+            dataLossGate.request(confirmWhenClean = true) {
+                loggingOut = true
+                _uiState.update {
+                    it.copy(error = null, messageRes = null, busyIds = it.busyIds + session.id)
+                }
+                try {
+                    authRepository.logout()
+                    _events.value = SettingsEvent.LoggedOut
+                } finally {
+                    loggingOut = false
+                }
             }
         }
+    }
+
+    val dataLoss: StateFlow<DataLossPrompt?> = dataLossGate.prompt
+
+    fun onDataLoss(choice: DataLossChoice) {
+        viewModelScope.launch { dataLossGate.answer(choice) }
     }
 
     fun revokeOthers() {

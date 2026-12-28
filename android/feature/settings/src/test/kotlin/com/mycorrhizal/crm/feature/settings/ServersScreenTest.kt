@@ -2,6 +2,7 @@ package com.mycorrhizal.crm.feature.settings
 
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -10,10 +11,13 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import com.mycorrhizal.crm.data.queue.NetworkStatus
+import com.mycorrhizal.crm.data.session.DataLossGate
 import com.mycorrhizal.crm.data.session.SessionManager
 import com.mycorrhizal.crm.data.session.SwitchProfileResult
 import com.mycorrhizal.crm.domain.profile.ServerProfile
 import com.mycorrhizal.crm.domain.profile.ServerProfileKind
+import com.mycorrhizal.crm.domain.repository.DataAtRisk
 import com.mycorrhizal.crm.model.LeftBehind
 import com.mycorrhizal.crm.ui.theme.MycorrhizalTheme
 import io.mockk.coEvery
@@ -40,6 +44,8 @@ class ServersScreenTest {
     private val profiles = MutableStateFlow<List<ServerProfile>>(emptyList())
     private val active = MutableStateFlow<ServerProfile?>(null)
     private val session = mockk<SessionManager>(relaxed = true) {
+        coEvery { dataAtRisk() } returns DataAtRisk(0, 0, 0)
+        coEvery { token() } returns null
         every { observeProfiles() } returns profiles
         every { observeActiveProfile() } returns active
     }
@@ -52,7 +58,12 @@ class ServersScreenTest {
     private var localOnlyClicks = 0
 
     private fun setScreen(localModeEnabled: Boolean = false) {
-        val viewModel = ServersViewModel(session, mockk(relaxed = true), mockk(relaxed = true))
+        val viewModel = ServersViewModel(
+            session,
+            mockk(relaxed = true),
+            mockk(relaxed = true),
+            DataLossGate(session, NetworkStatus { false })
+        )
         composeTestRule.setContent {
             MycorrhizalTheme {
                 ServersScreen(
@@ -105,14 +116,14 @@ class ServersScreenTest {
                 "p2",
                 false
             )
-        } returns SwitchProfileResult.NeedsConfirmation(5)
+        } returns SwitchProfileResult.NeedsConfirmation(DataAtRisk(0, 5, 0))
         setScreen()
 
         composeTestRule.onNodeWithTag("server-row-p2").performClick()
         composeTestRule.waitForIdle()
 
-        composeTestRule.onNodeWithText("Unsent activity").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Discard and switch").assertIsDisplayed()
+        composeTestRule.onNodeWithText("5 calls and texts not synced").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Switch server").assertIsNotEnabled()
     }
 
     @Test
@@ -235,7 +246,12 @@ class ServersScreenTest {
         profiles.value = listOf(localProfile(archived = true), profile("p1", "Home"))
         active.value = profile("p1", "Home")
         val host = mockk<com.mycorrhizal.crm.data.local.LocalServerHost>(relaxed = true)
-        val viewModel = ServersViewModel(session, host, mockk(relaxed = true))
+        val viewModel = ServersViewModel(
+            session,
+            host,
+            mockk(relaxed = true),
+            DataLossGate(session, NetworkStatus { false })
+        )
         composeTestRule.setContent {
             MycorrhizalTheme { ServersScreen(onBack = {}, viewModel = viewModel) }
         }

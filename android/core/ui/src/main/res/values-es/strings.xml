@@ -3016,13 +3016,6 @@
     <string name="settings_delete_local_data_body_archived">Esto elimina permanentemente la copia archivada de «%1$s» en este dispositivo. Lo que trasladaste al servidor permanece allí.</string>
     <string name="settings_delete_local_data_hint">Escribe %1$s para confirmar</string>
     <string name="settings_delete_local_data_confirm">Eliminar datos locales</string>
-    <string name="settings_servers_switch_title">Actividad sin enviar</string>
-    <plurals name="settings_servers_switch_body">
-        <item quantity="one">%1$d interacción capturada aún no se ha enviado. Cambiar a %2$s la descartará.</item>
-        <item quantity="many">%1$d interacciones capturadas aún no se han enviado. Cambiar a %2$s las descartará.</item>
-        <item quantity="other">%1$d interacciones capturadas aún no se han enviado. Cambiar a %2$s las descartará.</item>
-    </plurals>
-    <string name="settings_servers_switch_confirm">Descartar y cambiar</string>
     <!-- Issue #4316: kept calls and texts recorded for another server address -->
     <string name="held_interactions_title">¿Es el mismo servidor?</string>
     <plurals name="held_interactions_body">
@@ -3103,13 +3096,6 @@
     </plurals>
     <string name="attach_done_archive_note">La copia de este dispositivo es ahora un archivo de solo lectura. Puedes consultarla, pero no modificarla, hasta que la elimines en Ajustes → Servidores.</string>
     <string name="attach_done_button">Listo</string>
-    <string name="attach_discard_title">Actividad sin enviar</string>
-    <plurals name="attach_discard_body">
-        <item quantity="one">%1$d interacción capturada en este dispositivo no se envió y no forma parte del traslado. ¿Descartarla y terminar?</item>
-        <item quantity="many">%1$d interacciones capturadas en este dispositivo no se enviaron y no forman parte del traslado. ¿Descartarlas y terminar?</item>
-        <item quantity="other">%1$d interacciones capturadas en este dispositivo no se enviaron y no forman parte del traslado. ¿Descartarlas y terminar?</item>
-    </plurals>
-    <string name="attach_discard_confirm">Descartar y terminar</string>
     <string name="attach_error_not_local">Solo el perfil del dispositivo se puede mover a un servidor.</string>
     <string name="attach_error_credentials">Introduce tu usuario o correo y la contraseña.</string>
     <string name="attach_error_bad_credentials">Usuario o contraseña incorrectos.</string>
@@ -4732,4 +4718,25 @@
     <string name="unsent_delete_all">Eliminar elementos sin enviar</string>
     <string name="unsent_delete_all_message">Se eliminarán de forma permanente. No se puede deshacer.</string>
     <string name="recovery_duplicate_warning">Puede que ya esté guardado. Guardarlo de nuevo puede crear un duplicado.</string>
+    <!-- Issue #4326: confirm before unsent data is deleted -->
+    <string name="data_loss_title">¿Eliminar datos sin enviar?</string>
+    <string name="data_loss_body">Esto solo existe en este teléfono y se eliminará de forma permanente:</string>
+    <plurals name="data_loss_unsent_items">
+        <item quantity="one">%1$d nota o actividad sin enviar</item>
+        <item quantity="other">%1$d notas y actividades sin enviar</item>
+    </plurals>
+    <plurals name="data_loss_interactions">
+        <item quantity="one">%1$d llamada o SMS sin sincronizar</item>
+        <item quantity="other">%1$d llamadas y SMS sin sincronizar</item>
+    </plurals>
+    <plurals name="data_loss_possible_losses">
+        <item quantity="one">%1$d posible pérdida</item>
+        <item quantity="other">%1$d posibles pérdidas</item>
+    </plurals>
+    <string name="data_loss_unreadable">Elementos sin enviar que no se pueden abrir</string>
+    <string name="data_loss_understand">Entiendo que esto no se puede deshacer</string>
+    <string name="data_loss_send_now">Enviar ahora</string>
+    <string name="data_loss_sending">Enviando</string>
+    <string name="data_loss_switch_server">Cambiar de servidor</string>
+    <string name="data_loss_switch_server_title">¿Cambiar de servidor?</string>
 </resources>

@@ -449,6 +449,10 @@ class AuthRepositoryImpl @Inject constructor(
         return result
     }
 
+    override suspend fun endSessionKeepingUnsent() {
+        sessionManager.clearSession(retainOutbox = true)
+    }
+
     override suspend fun logout() {
         sessionManager.clearSession()
     }

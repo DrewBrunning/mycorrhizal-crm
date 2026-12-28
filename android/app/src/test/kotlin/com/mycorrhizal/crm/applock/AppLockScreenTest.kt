@@ -9,15 +9,20 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import com.mycorrhizal.crm.data.queue.NetworkStatus
 import com.mycorrhizal.crm.data.session.AppLockController
+import com.mycorrhizal.crm.data.session.DataLossGate
 import com.mycorrhizal.crm.data.session.SessionManager
 import com.mycorrhizal.crm.domain.repository.AuthRepository
+import com.mycorrhizal.crm.domain.repository.DataAtRisk
 import com.mycorrhizal.crm.domain.repository.LocalAuthCapabilities
 import com.mycorrhizal.crm.domain.repository.SessionState
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.theme.MycorrhizalTheme
+import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
@@ -177,8 +182,16 @@ class AppLockScreenTest {
             every { observeSession() } returns MutableStateFlow(
                 SessionState(isLoggedIn = true, username = "alice")
             )
+            coEvery { dataAtRisk() } returns DataAtRisk(0, 0, 0)
+            coEvery { token() } returns null
         }
-        return AppLockViewModel(controller, authRepository, capabilities, sessionManager)
+        return AppLockViewModel(
+            controller,
+            authRepository,
+            capabilities,
+            sessionManager,
+            DataLossGate(sessionManager, NetworkStatus { false })
+        )
     }
 
     // The host auto-prompts once on first display and hands a success to the
@@ -256,6 +269,10 @@ class AppLockScreenTest {
         composeTestRule.waitForIdle()
         assertEquals(3, prompter.requests)
         composeTestRule.onNodeWithText("Log out").performClick()
+        composeTestRule.waitForIdle()
+        coVerify(exactly = 0) { authRepository.logout() }
+        composeTestRule.onNodeWithText("Log out?").assertIsDisplayed()
+        composeTestRule.onAllNodesWithText("Log out")[1].performClick()
         composeTestRule.waitForIdle()
         coVerify(exactly = 1) { authRepository.logout() }
     }

@@ -1,6 +1,7 @@
 package com.mycorrhizal.crm.data.session
 
 import com.mycorrhizal.crm.domain.profile.ServerProfile
+import com.mycorrhizal.crm.domain.repository.DataAtRisk
 import com.mycorrhizal.crm.domain.repository.HeldInteractions
 import com.mycorrhizal.crm.domain.repository.SessionState
 import com.mycorrhizal.crm.model.LeftBehind
@@ -435,10 +436,16 @@ interface SessionManager :
     suspend fun dismissHeldInteractions()
 
     /**
+     * ADR 0052: what a wipe would delete, counted for every owner on this phone, rows kept
+     * after an expiry included. Takes no session lock.
+     */
+    suspend fun dataAtRisk(): DataAtRisk
+
+    /**
      * Switch the active profile (ADR 0028 Decision 1):
      *  1. attempt a best-effort outbox drain;
-     *  2. if unsynced interactions remain and [discardPending] is false, return
-     *     [SwitchProfileResult.NeedsConfirmation] naming the count WITHOUT
+     *  2. if anything is still at risk ([dataAtRisk]) and [discardPending] is false,
+     *     return [SwitchProfileResult.NeedsConfirmation] with the counts WITHOUT
      *     switching;
      *  3. otherwise clear the Room mirror ([SessionDataCleaner]), set the new
      *     profile active, and load its token — the session flow re-emits, which
@@ -478,13 +485,12 @@ interface SessionManager :
 }
 
 /**
- * The outcome of [SessionManager.switchProfile]. [NeedsConfirmation] carries the
- * number of unsynced interactions the user must agree to discard before the
- * switch (and the cache wipe) proceeds.
+ * The outcome of [SessionManager.switchProfile]. [NeedsConfirmation] carries what
+ * the user must agree to delete before the switch (and the wipe) proceeds.
  */
 sealed interface SwitchProfileResult {
     data object Switched : SwitchProfileResult
-    data class NeedsConfirmation(val pendingCount: Int) : SwitchProfileResult
+    data class NeedsConfirmation(val risk: DataAtRisk) : SwitchProfileResult
 }
 
 /**

@@ -39,6 +39,7 @@ import com.mycorrhizal.crm.domain.compat.ServerFeature
 import com.mycorrhizal.crm.model.network.SessionInfo
 import com.mycorrhizal.crm.ui.LocalServerVersion
 import com.mycorrhizal.crm.ui.R
+import com.mycorrhizal.crm.ui.components.DataLossDialog
 import com.mycorrhizal.crm.ui.components.ErrorState
 import com.mycorrhizal.crm.ui.components.buttonFocusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
@@ -59,6 +60,7 @@ fun SessionsScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val events by viewModel.events.collectAsStateWithLifecycle()
     val currentOnLoggedOut = rememberUpdatedState(onLoggedOut)
+    val dataLoss by viewModel.dataLoss.collectAsStateWithLifecycle()
     var pendingRevoke by remember { mutableStateOf<SessionInfo?>(null) }
     var confirmRevokeOthers by remember { mutableStateOf(false) }
 
@@ -145,7 +147,13 @@ fun SessionsScreen(
                             expires = formatInstant(session.expiresAt),
                             actionLabel = actionLabels[session.id],
                             busy = session.id in state.busyIds,
-                            onRevoke = { pendingRevoke = session }
+                            onRevoke = {
+                                if (session.current) {
+                                    viewModel.revoke(session)
+                                } else {
+                                    pendingRevoke = session
+                                }
+                            }
                         )
                     }
                     if (otherCount > 0) {
@@ -166,34 +174,19 @@ fun SessionsScreen(
     }
 
     pendingRevoke?.let { session ->
-        val current = session.current
         AlertDialog(
             onDismissRequest = { pendingRevoke = null },
-            title = {
-                Text(
-                    stringResource(
-                        if (current) {
-                            R.string.settings_sessions_revoke_current_dialog_title
-                        } else {
-                            R.string.settings_sessions_revoke_dialog_title
-                        }
-                    )
-                )
-            },
+            title = { Text(stringResource(R.string.settings_sessions_revoke_dialog_title)) },
             text = {
                 Text(
-                    if (current) {
-                        stringResource(R.string.settings_sessions_revoke_current_dialog_body)
-                    } else {
-                        stringResource(
-                            if (session.deviceGrantLinked) {
-                                R.string.settings_sessions_revoke_dialog_body_linked
-                            } else {
-                                R.string.settings_sessions_revoke_dialog_body_unlinked
-                            },
-                            deviceClientLabel(session.userAgent)
-                        )
-                    }
+                    stringResource(
+                        if (session.deviceGrantLinked) {
+                            R.string.settings_sessions_revoke_dialog_body_linked
+                        } else {
+                            R.string.settings_sessions_revoke_dialog_body_unlinked
+                        },
+                        deviceClientLabel(session.userAgent)
+                    )
                 )
             },
             confirmButton = {
@@ -204,15 +197,7 @@ fun SessionsScreen(
                     },
                     modifier = Modifier.buttonFocusRing()
                 ) {
-                    Text(
-                        stringResource(
-                            if (current) {
-                                R.string.settings_sessions_revoke_current
-                            } else {
-                                R.string.settings_sessions_revoke
-                            }
-                        )
-                    )
+                    Text(stringResource(R.string.settings_sessions_revoke))
                 }
             },
             dismissButton = {
@@ -223,6 +208,16 @@ fun SessionsScreen(
                     Text(stringResource(R.string.settings_cancel))
                 }
             }
+        )
+    }
+
+    dataLoss?.let {
+        DataLossDialog(
+            prompt = it,
+            confirmLabel = stringResource(R.string.settings_sessions_revoke_current),
+            plainTitle = stringResource(R.string.settings_sessions_revoke_current_dialog_title),
+            onChoice = viewModel::onDataLoss,
+            plainBody = stringResource(R.string.settings_sessions_revoke_current_dialog_body)
         )
     }
 
