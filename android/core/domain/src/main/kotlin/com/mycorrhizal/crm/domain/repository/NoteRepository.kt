@@ -61,10 +61,21 @@ interface NoteRepository {
     suspend fun get(id: Int): Result<Note>
 
     /** Create a note on a contact; returns the created note. */
-    suspend fun create(contactId: Int, input: NoteInput): Result<Note>
+    suspend fun create(
+        contactId: Int,
+        input: NoteInput,
+        idempotencyKey: String? = null
+    ): Result<Note>
 
     /** Create an unassigned note (`POST /notes`); returns the created note. */
-    suspend fun createUnassigned(input: NoteInput): Result<Note>
+    suspend fun createUnassigned(input: NoteInput, idempotencyKey: String? = null): Result<Note>
+
+    /**
+     * Adds a note the server has just created to the saved copy, so that a list pass already
+     * running does not remove it. [contactId] is used when the note does not name one. [epoch] is
+     * the session epoch from before the request: nothing is written if the session ended since.
+     */
+    suspend fun mirrorCreated(note: Note, contactId: Int?, epoch: Long)
 
     /** Update a note; returns the updated note. */
     suspend fun update(id: Int, input: NoteInput, revision: Int?): Result<Note>

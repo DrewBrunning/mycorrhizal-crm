@@ -268,18 +268,29 @@ class NoteRepositoryImpl @Inject constructor(
         return Result.failure(error)
     }
 
-    override suspend fun create(contactId: Int, input: NoteInput): Result<Note> {
+    override suspend fun create(
+        contactId: Int,
+        input: NoteInput,
+        idempotencyKey: String?
+    ): Result<Note> {
         val epoch = guard.epoch()
-        val result = apiClient.createNote(contactId, input)
-        result.getOrNull()?.let { mirror(it.toCached(defaultContactId = contactId), epoch) }
+        val result = apiClient.createNote(contactId, input, idempotencyKey)
+        result.getOrNull()?.let { mirrorCreated(it, contactId, epoch) }
         return result
     }
 
-    override suspend fun createUnassigned(input: NoteInput): Result<Note> {
+    override suspend fun createUnassigned(
+        input: NoteInput,
+        idempotencyKey: String?
+    ): Result<Note> {
         val epoch = guard.epoch()
-        val result = apiClient.createUnassignedNote(input)
-        result.getOrNull()?.let { mirror(it.toCached(), epoch) }
+        val result = apiClient.createUnassignedNote(input, idempotencyKey)
+        result.getOrNull()?.let { mirrorCreated(it, null, epoch) }
         return result
+    }
+
+    override suspend fun mirrorCreated(note: Note, contactId: Int?, epoch: Long) {
+        mirror(note.toCached(defaultContactId = contactId), epoch)
     }
 
     override suspend fun update(id: Int, input: NoteInput, revision: Int?): Result<Note> {

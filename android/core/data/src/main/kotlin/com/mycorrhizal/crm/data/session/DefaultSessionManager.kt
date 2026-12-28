@@ -58,6 +58,8 @@ class DefaultSessionManager(
     private val outboxHold: OutboxHold = OutboxHold(),
     // ADR 0052: the queue's rows of other owners, on a sign-in.
     private val queueCleanup: QueueOwnerCleanup = NoopQueueOwnerCleanup,
+    // ADR 0052: sends the queued notes and activities before a switch.
+    private val queueDrainer: QueueDrainer = NoopQueueDrainer,
     // Deterministic injection points for tests.
     private val newProfileId: () -> String = { UUID.randomUUID().toString() },
     private val labelForUrl: (String) -> String = ::defaultProfileLabel
@@ -733,17 +735,28 @@ class DefaultSessionManager(
         }
     }
 
-    override suspend fun queueOwner(): QueueOwner? = stateMutex.withLock {
+    override suspend fun queueOwner(): QueueOwner? = stateMutex.withLock { queueOwnerLocked() }
+
+    /** Caller holds [stateMutex]. */
+    private fun queueOwnerLocked(): QueueOwner? {
         val profile = activeProfileSync()?.takeIf { cachedToken != null && !it.archived }
-        val remote = profile?.kind as? ServerProfileKind.Remote ?: return@withLock null
+        val remote = profile?.kind as? ServerProfileKind.Remote ?: return null
         val userId = sessionState.value.userId
             ?: profile.lastUserId.takeUnless { profile.awaitingUser }
-            ?: return@withLock null
-        QueueOwner(
+            ?: return null
+        return QueueOwner(
             ownerKey = outboxOwnerKey(profile.id, userId),
             serverUrl = normalizedServerUrl(remote.url),
             retentionHours = profile.idempotencyRetentionHours
         )
+    }
+
+    /** ADR 0052: the queue's view of the session for a transition that holds [stateMutex]. */
+    private val lockedQueueSession = object : QueueSession {
+        override suspend fun owner(): QueueOwner? = queueOwnerLocked()
+
+        override suspend fun recordRetention(profileId: String, serverUrl: String, hours: Int?) =
+            recordRetentionLocked(profileId, serverUrl, hours)
     }
 
     override suspend fun pendingInteractionCount(): Int = pendingInteractions?.unsynced()?.size ?: 0
@@ -789,6 +802,9 @@ class DefaultSessionManager(
     /** Sends what it can to the active profile and returns how many rows are left. */
     private suspend fun drainBestEffort(): Int {
         if (pendingInteractionCount() > 0) runCatching { outboxDrainer.drain() }
+        bestEffort("Could not send the unsent notes and activities") {
+            queueDrainer.drain(lockedQueueSession)
+        }
         return unsentInteractionCount()
     }
 
@@ -879,19 +895,22 @@ class DefaultSessionManager(
         serverUrl: String,
         hours: Int?
     ) {
-        stateMutex.withLock {
-            val profile = cachedProfiles.find { it.id == profileId } ?: return@withLock
-            if (profileBaseUrl(profile) != serverUrl) return@withLock
-            val known = hours?.takeIf { it >= 0 }
-            if (profile.idempotencyRetentionHours == known) return@withLock
-            // A cancelled caller must not leave the in-memory list ahead of the stored one.
-            withContext(NonCancellable) {
-                cachedProfiles = cachedProfiles.map {
-                    if (it.id == profileId) it.copy(idempotencyRetentionHours = known) else it
-                }
-                persistProfiles()
-                refreshProfiles()
+        stateMutex.withLock { recordRetentionLocked(profileId, serverUrl, hours) }
+    }
+
+    /** Caller holds [stateMutex]. */
+    private suspend fun recordRetentionLocked(profileId: String, serverUrl: String, hours: Int?) {
+        val profile = cachedProfiles.find { it.id == profileId } ?: return
+        if (profileBaseUrl(profile) != serverUrl) return
+        val known = hours?.takeIf { it >= 0 }
+        if (profile.idempotencyRetentionHours == known) return
+        // A cancelled caller must not leave the in-memory list ahead of the stored one.
+        withContext(NonCancellable) {
+            cachedProfiles = cachedProfiles.map {
+                if (it.id == profileId) it.copy(idempotencyRetentionHours = known) else it
             }
+            persistProfiles()
+            refreshProfiles()
         }
     }
 

@@ -51,6 +51,13 @@ class ActivityRepositoryImplTest {
     }
 
     @Test
+    fun `create sends the caller's idempotency key`() = runTest {
+        coEvery { apiClient.createActivity(any(), "k1") } returns Result.success(Activity(id = 1))
+
+        assertTrue(repository.create(ActivityInput(title = "a"), "k1").isSuccess)
+    }
+
+    @Test
     fun `listForContact caches activities and returns them`() = runTest {
         coEvery {
             apiClient.listContactActivities(

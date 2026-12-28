@@ -1,5 +1,6 @@
 package com.mycorrhizal.crm.feature.tracking
 
+import com.mycorrhizal.crm.data.queue.PendingWriteScheduler
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -32,6 +33,12 @@ abstract class TrackingModule {
     abstract fun bindTrackingCatchUpScheduler(
         impl: TrackingCatchUpSchedulerImpl
     ): TrackingCatchUpScheduler
+
+    // ADR 0052: core:data asks for a send; WorkManager lives here.
+    @Binds
+    abstract fun bindPendingWriteScheduler(
+        impl: TrackingPendingWriteScheduler
+    ): PendingWriteScheduler
 
     // Issue #1200: the distribution capability that gates the call/SMS capture
     // feature (false in the play flavor). A resource read in production, a

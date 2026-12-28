@@ -66,6 +66,41 @@ class NoteRepositoryImplTest {
     }
 
     @Test
+    fun `creates send the caller's idempotency key`() = runTest {
+        coEvery { apiClient.createNote(5, any(), "k1") } returns Result.success(Note(id = 1))
+        coEvery { apiClient.createUnassignedNote(any(), "k2") } returns Result.success(Note(id = 2))
+
+        assertTrue(repository.create(5, NoteInput(content = "a"), "k1").isSuccess)
+        assertTrue(repository.createUnassigned(NoteInput(content = "b"), "k2").isSuccess)
+    }
+
+    @Test
+    fun `a note mirrored during a list pass is not pruned`() = runTest {
+        coEvery { apiClient.listNotes(null, any(), any(), any(), any()) } returns
+            Result.success(NotesPage(notesRaw = listOf(Note(id = 1)), nextCursor = "n", total = 2))
+        coEvery { apiClient.listNotes("n", any(), any(), any(), any()) } returns
+            Result.success(NotesPage(notesRaw = listOf(Note(id = 2)), nextCursor = null, total = 2))
+
+        repository.listNotes(NotesScope.ALL)
+        repository.mirrorCreated(Note(id = 99, content = "queued"), 42, guard.epoch())
+        repository.listNotes(NotesScope.ALL, cursor = "n")
+
+        val cached = db.cachedNoteDao().getAll()
+        assertEquals(setOf(1, 2, 99), cached.map { it.id }.toSet())
+        assertEquals(42, cached.first { it.id == 99 }.contactId)
+    }
+
+    @Test
+    fun `a note created in an ended session is not mirrored`() = runTest {
+        val epoch = guard.epoch()
+        guard.advance()
+
+        repository.mirrorCreated(Note(id = 99), null, epoch)
+
+        assertEquals(emptyList<CachedNote>(), db.cachedNoteDao().getAll())
+    }
+
+    @Test
     fun `listForContact caches notes and returns them`() = runTest {
         coEvery {
             apiClient.listContactNotes(
