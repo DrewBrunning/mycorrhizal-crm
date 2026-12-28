@@ -404,6 +404,8 @@ import okio.BufferedSink
 class ApiClient(
     private val okHttpClient: OkHttpClient,
     private val moshi: Moshi,
+    /** The deadline for one [sendQueuedCreate] call. Injected so tests can shorten it. */
+    private val queuedCreateTimeoutMillis: Long = QUEUED_CREATE_TIMEOUT_MILLIS,
     /**
      * The device's IANA zone id, read on every request (the user can cross zones). Injected so
      * tests can pin it; the default is the JVM's current default zone.
@@ -2253,6 +2255,46 @@ class ApiClient(
             moshi.adapter(CreateActivityResponse::class.java).fromJson(body)?.activity
         }
 
+    /**
+     * Sends a create stored by the offline queue (ADR 0052) and reports what is known about the
+     * result. [bodyJson] goes out as stored: the server fingerprints the bytes and refuses a key
+     * reused with different ones. Redirects are not followed, so a sign-in page elsewhere is not
+     * read as an answer. Failures are outcomes, never exceptions.
+     */
+    @Suppress("TooGenericExceptionCaught", "SwallowedException")
+    suspend fun sendQueuedCreate(
+        kind: QueuedCreateKind,
+        path: String,
+        bodyJson: String,
+        idempotencyKey: String
+    ): QueuedCreateOutcome = withContext(Dispatchers.IO) {
+        val listener = TransmissionListener()
+        try {
+            val request = Request.Builder()
+                .url("$PLACEHOLDER_ORIGIN$path".toHttpUrl())
+                .post(bodyJson.toByteArray(Charsets.UTF_8).toRequestBody(jsonMediaType))
+                .addHeader(IDEMPOTENCY_KEY_HEADER, idempotencyKey)
+                .build()
+            val callClient = okHttpClient.newBuilder()
+                .followRedirects(false)
+                .followSslRedirects(false)
+                .callTimeout(queuedCreateTimeoutMillis, TimeUnit.MILLISECONDS)
+                .eventListener(listener)
+                .build()
+            callClient.newCall(request).execute().use { response ->
+                // A body cut off mid-way reads as empty, so the status still counts.
+                val body = runCatching { response.body.string() }.getOrDefault("")
+                moshi.queuedCreateOutcome(kind, response.code, body, ::parseError)
+            }
+        } catch (e: Exception) {
+            if (listener.transmitted) {
+                QueuedCreateOutcome.Uncertain(serverError = false)
+            } else {
+                QueuedCreateOutcome.NotTransmitted
+            }
+        }
+    }
+
     /** PUT /api/v1/activities/{id} — raw Activity response. */
     suspend fun updateActivity(
         id: Int,
@@ -2564,16 +2606,21 @@ class ApiClient(
         executeDelete("$PLACEHOLDER_ORIGIN$NOTES_PATH/$id", ifMatchRevision)
 
     /** POST /api/v1/contacts/{id}/notes — wrapped `{ message, note }`, unwrapped here. */
-    suspend fun createNote(contactId: Int, input: NoteInput): Result<Note> =
-        executePost("$CONTACTS_PATH/$contactId/notes", input) { _, body ->
-            moshi.adapter(CreateNoteResponse::class.java).fromJson(body)?.note
-        }
+    suspend fun createNote(
+        contactId: Int,
+        input: NoteInput,
+        idempotencyKey: String? = null
+    ): Result<Note> = executePost("$CONTACTS_PATH/$contactId/notes", input) { _, body ->
+        moshi.adapter(CreateNoteResponse::class.java).fromJson(body)?.note
+    }
 
     /** POST /api/v1/notes — create an unassigned note (contact_id honored, unlike the nested route). */
-    suspend fun createUnassignedNote(input: NoteInput): Result<Note> =
-        executePost(NOTES_PATH, input) { _, body ->
-            moshi.adapter(CreateNoteResponse::class.java).fromJson(body)?.note
-        }
+    suspend fun createUnassignedNote(
+        input: NoteInput,
+        idempotencyKey: String? = null
+    ): Result<Note> = executePost(NOTES_PATH, input) { _, body ->
+        moshi.adapter(CreateNoteResponse::class.java).fromJson(body)?.note
+    }
 
     /** PUT /api/v1/notes/{id} — wrapped `{ message, note }`, unwrapped here. */
     suspend fun updateNote(id: Int, input: NoteInput, ifMatchRevision: Int? = null): Result<Note> =
@@ -5223,6 +5270,7 @@ class ApiClient(
 
         /** ADR 0008 (issue #1665): the optimistic-concurrency precondition header. */
         const val IF_MATCH_HEADER = "If-Match"
+        private const val QUEUED_CREATE_TIMEOUT_MILLIS = 30_000L
         private const val HTTP_PRECONDITION_FAILED = 412
         private const val HTTP_CONFLICT = 409
         private const val MAX_BOUNDARY_KEY_CHARS = 48
