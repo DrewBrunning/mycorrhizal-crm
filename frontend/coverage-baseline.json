@@ -39,10 +39,10 @@
       "branchesTotal": 38
     },
     "src/ContactDetailPage.tsx": {
-      "lines": 88.86,
-      "linesTotal": 440,
-      "branches": 79.81,
-      "branchesTotal": 317
+      "lines": 88.88,
+      "linesTotal": 441,
+      "branches": 79.93,
+      "branchesTotal": 319
     },
     "src/ContactFieldsSettingsPage.tsx": {
       "lines": 100,
@@ -93,10 +93,10 @@
       "branchesTotal": 24
     },
     "src/EntityDetailPage.tsx": {
-      "lines": 91.12,
-      "linesTotal": 124,
-      "branches": 83.52,
-      "branchesTotal": 85
+      "lines": 92.08,
+      "linesTotal": 139,
+      "branches": 85.1,
+      "branchesTotal": 94
     },
     "src/HouseholdsPage.tsx": {
       "lines": 100,
@@ -1007,8 +1007,8 @@
     "src/components/ContactInformation.tsx": {
       "lines": 77.62,
       "linesTotal": 143,
-      "branches": 76.62,
-      "branchesTotal": 231
+      "branches": 77.02,
+      "branchesTotal": 235
     },
     "src/components/ContactMap.tsx": {
       "lines": 100,
@@ -1054,9 +1054,9 @@
     },
     "src/components/CustomFieldValueRow.tsx": {
       "lines": 100,
-      "linesTotal": 22,
+      "linesTotal": 23,
       "branches": 100,
-      "branchesTotal": 16
+      "branchesTotal": 22
     },
     "src/components/CustomFieldsSettings.tsx": {
       "lines": 100,
@@ -2302,9 +2302,9 @@
     },
     "src/hooks/useFieldDefinitions.ts": {
       "lines": 100,
-      "linesTotal": 86,
+      "linesTotal": 93,
       "branches": 100,
-      "branchesTotal": 14
+      "branchesTotal": 20
     },
     "src/hooks/useFocusAfterRemoval.ts": {
       "lines": 100,
@@ -2476,7 +2476,7 @@
     },
     "src/hooks/useSerializedFieldValueSave.ts": {
       "lines": 100,
-      "linesTotal": 23,
+      "linesTotal": 24,
       "branches": 100,
       "branchesTotal": 7
     },

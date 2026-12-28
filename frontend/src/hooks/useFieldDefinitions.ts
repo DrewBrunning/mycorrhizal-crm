@@ -163,12 +163,18 @@ export function useFieldDefinitions(
 // useContactFieldValues loads and (full-)replaces one contact's FieldValues.
 // contactId is the numeric contact ID the nested /contacts/:id/field-values
 // routes use; a value for a definition the contact has none of is absent from
-// valuesByDefinition rather than present with a null value.
+// valuesByDefinition rather than present with a null value. `loaded` is true
+// once a GET for the current contact has succeeded; until then there are no
+// values and the caller must not offer editing (issue #4372).
 export function useContactFieldValues(
   contactId: string | number | undefined,
   notifier?: ErrorNotifier,
 ) {
-  const [values, setValues] = useState<FieldValue[]>([]);
+  const [storedValues, setValues] = useState<FieldValue[]>([]);
+  // The contact storedValues belong to, kept as a string so a numeric and a
+  // string id compare equal.
+  const [loadedId, setLoadedId] = useState<string>();
+  const latestRequestRef = useRef(0);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -213,12 +219,16 @@ export function useContactFieldValues(
     async (overrideId?: string | number) => {
       const id = overrideId ?? contactId;
       if (id === undefined) return;
+      const request = ++latestRequestRef.current;
       setLoading(true);
       setError(null);
       try {
-        const loaded = await getContactFieldValues(id);
-        syncValues(loaded, id);
-        setValues(loaded);
+        const fetched = await getContactFieldValues(id);
+        syncValues(fetched, id);
+        // A slow response for an earlier contact must not replace the current one.
+        if (request !== latestRequestRef.current) return;
+        setValues(fetched);
+        setLoadedId(String(id));
       } catch (err) {
         const msg = handleFetchError(err, 'fetching custom field values');
         setError(msg);
@@ -230,6 +240,9 @@ export function useContactFieldValues(
     [contactId, syncValues],
   );
 
+  const loaded = contactId !== undefined && loadedId === String(contactId);
+  const values = useMemo(() => (loaded ? storedValues : []), [loaded, storedValues]);
+
   const valuesByDefinition = useMemo(() => {
     const map = new Map<string, unknown>();
     for (const v of values) map.set(v.field_definition_id, v.value);
@@ -239,6 +252,7 @@ export function useContactFieldValues(
   return {
     values,
     valuesByDefinition,
+    loaded,
     loading,
     error,
     refresh,

@@ -1,0 +1,1 @@
+- **Editing a custom field after its values failed to load no longer deletes the others** ([#4372](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4372)): on web, contact and organisation, place and pet pages now hide the edit controls until the values have loaded, and offer a Retry if loading fails.

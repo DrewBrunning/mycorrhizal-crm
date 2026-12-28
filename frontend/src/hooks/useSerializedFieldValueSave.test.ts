@@ -146,3 +146,22 @@ test('saving with no record scope is a no-op', async () => {
   });
   expect(replace).not.toHaveBeenCalled();
 });
+
+test('saving before any values were confirmed rejects without a request', async () => {
+  const replace = vi.fn(async (_scope: number, inputs: FieldValueInput[]) => valuesFrom(inputs));
+  const { result } = renderHook(() => useSerializedFieldValueSave(1, replace, vi.fn()));
+
+  await act(async () => {
+    await expect(result.current.saveValue('a', 'x')).rejects.toThrow();
+  });
+  expect(replace).not.toHaveBeenCalled();
+
+  // A confirmed empty list is a valid starting point.
+  act(() => {
+    result.current.syncValues([]);
+  });
+  await act(async () => {
+    await result.current.saveValue('a', 'x');
+  });
+  expect(replace).toHaveBeenCalledWith(1, [{ field_definition_id: 'a', value: 'x' }]);
+});

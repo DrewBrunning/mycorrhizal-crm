@@ -1793,8 +1793,23 @@ func CreateMergeNote(db *gorm.DB, userID uint, contactID uint, original *models.
 	_, addedPhones := mergeContactValues(original.Phones, incoming.Phones, contactPhoneBlank, contactPhoneKey)
 	addAdded("Phones", displayValues(addedPhones, contactPhoneDisplay))
 
+	// The note has no sensitivity tier and is indexed for search, so private
+	// and secret entries are counted, never written (issue #4373).
+	addHidden := func(label string, hidden int) {
+		if hidden > 0 {
+			changes = append(changes, fmt.Sprintf("- %s: added %d not shown (private or secret)", label, hidden))
+		}
+	}
+
 	_, addedAddresses := mergeContactValues(original.Addresses, incoming.Addresses, contactAddressBlank, contactAddressKey)
-	addAdded("Addresses", displayValues(addedAddresses, contactAddressDisplay))
+	var shownAddresses []models.ContactAddress
+	for _, a := range addedAddresses {
+		if !models.IsSensitiveSensitivity(a.Sensitivity) {
+			shownAddresses = append(shownAddresses, a)
+		}
+	}
+	addAdded("Addresses", displayValues(shownAddresses, contactAddressDisplay))
+	addHidden("Addresses", len(addedAddresses)-len(shownAddresses))
 
 	_, addedURLs := mergeContactValues(original.URLs, incoming.URLs, contactURLBlank, contactURLKey)
 	addAdded("URLs", displayValues(addedURLs, contactURLDisplay))
@@ -1842,7 +1857,12 @@ func CreateMergeNote(db *gorm.DB, userID uint, contactID uint, original *models.
 	originalCopy := *original
 	cardMerge := mergeCardOnlyMembers(&originalCopy, incoming)
 	addedByKind := map[string][]string{}
+	hiddenByKind := map[string]int{}
 	for _, a := range cardMerge.Added {
+		if models.IsSensitiveSensitivity(a.Sensitivity) {
+			hiddenByKind[a.Kind]++
+			continue
+		}
 		addedByKind[a.Kind] = append(addedByKind[a.Kind], a.Value)
 	}
 	for _, group := range []struct{ kind, label string }{
@@ -1867,6 +1887,7 @@ func CreateMergeNote(db *gorm.DB, userID uint, contactID uint, original *models.
 		{"card_metadata", "Card metadata"},
 	} {
 		addAdded(group.label, addedByKind[group.kind])
+		addHidden(group.label, hiddenByKind[group.kind])
 	}
 	if len(cardMerge.NotCarried) > 0 {
 		parts := make([]string, 0, len(cardMerge.NotCarried))

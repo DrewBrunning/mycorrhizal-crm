@@ -1,0 +1,1 @@
+- **Merging or importing contacts no longer drops repeated vCard properties** ([#4374](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4374)): every copy of a repeated extra property, such as an Apple label, is now kept, and matching copies are no longer reported as conflicts.

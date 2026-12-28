@@ -3719,3 +3719,77 @@ test('the jump nav arrows do not animate for reduced motion', async () => {
   fireEvent.click(screen.getByTestId('jump-nav-next'));
   expect(scrollBy).toHaveBeenLastCalledWith({ left: 400, behavior: 'auto' });
 });
+
+const customField = (id: string, label: string, position: number): FieldDefinition => ({
+  id,
+  label,
+  key: id,
+  target: 'contact',
+  type: 'string',
+  projection: 'internal-only',
+  sensitivity: 'normal',
+  position,
+  group: '',
+  created_at: '',
+  updated_at: '',
+});
+
+test('a custom-field edit after the values failed to load does not drop the stored values', async () => {
+  const failGet: ('fieldValues' | 'record')[] = ['fieldValues'];
+  const calls = mockFetch({
+    failGet,
+    fieldDefinitions: [customField('def-alpha', 'Alpha', 0), customField('def-beta', 'Beta', 1)],
+    fieldValues: [
+      {
+        id: 1,
+        field_definition_id: 'def-alpha',
+        entity_id: 'uid-1',
+        value: 'keep me',
+        created_at: '',
+        updated_at: '',
+      },
+    ],
+  });
+  await renderLoaded();
+
+  // Names stay visible; nothing offers an edit, so no full-replace PUT can happen.
+  const title = await screen.findByText("Couldn't load this data");
+  expect(screen.getByText('Beta')).toBeInTheDocument();
+  expect(screen.queryByLabelText('Edit Alpha')).not.toBeInTheDocument();
+  expect(screen.queryByLabelText('Edit Beta')).not.toBeInTheDocument();
+  expect(calls.filter((c) => c.method === 'PUT' && c.url.includes('field-values'))).toEqual([]);
+
+  // Retry repeats only the values request and restores values and controls.
+  failGet.length = 0;
+  const before = calls.length;
+  const retry = within(title.closest('[role="alert"]') as HTMLElement).getByRole('button', {
+    name: 'Retry',
+  });
+  fireEvent.click(retry);
+  expect(await screen.findByLabelText('Edit Beta')).toBeInTheDocument();
+  expect(screen.getByText('keep me')).toBeInTheDocument();
+  expect(screen.queryByText("Couldn't load this data")).not.toBeInTheDocument();
+  expect(calls.slice(before).map((c) => c.url)).toEqual([
+    expect.stringContaining('/contacts/1/field-values'),
+  ]);
+});
+
+test('a Retry still in flight shows neither an edit control nor the error (#4372)', async () => {
+  mockFetch({ failGet: ['fieldValues'], fieldDefinitions: [customField('def-alpha', 'Alpha', 0)] });
+  await renderLoaded();
+  const title = await screen.findByText("Couldn't load this data");
+  const routed = globalThis.fetch;
+  vi.stubGlobal('fetch', (input: string, options?: RequestInit) =>
+    String(input).includes('/contacts/1/field-values')
+      ? new Promise<Response>(() => {})
+      : routed(input, options),
+  );
+  fireEvent.click(
+    within(title.closest('[role="alert"]') as HTMLElement).getByRole('button', { name: 'Retry' }),
+  );
+  await waitFor(() =>
+    expect(screen.queryByText("Couldn't load this data")).not.toBeInTheDocument(),
+  );
+  expect(screen.getByText('Alpha')).toBeInTheDocument();
+  expect(screen.queryByLabelText('Edit Alpha')).not.toBeInTheDocument();
+});

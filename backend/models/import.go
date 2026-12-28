@@ -109,6 +109,10 @@ type ImportScalarChange struct {
 type ImportAddedValue struct {
 	Kind  string `json:"kind"`
 	Value string `json:"value"`
+	// Sensitivity is the added personal-info entry's tier (empty means
+	// normal). It keeps protected values out of the merge note (issue #4373)
+	// and is not part of the wire shape.
+	Sensitivity string `json:"-"`
 }
 
 // ImportMergeDiff describes, per duplicate row, exactly what the "Merge"
