@@ -44,17 +44,23 @@ fun UnsentSheetHost(
             modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding()
         )
     }
-    UnsentSheet(selected, snackbar, onClose = { selected = null }, onEdit, model)
+    UnsentSheet(
+        item = selected,
+        showMessage = { snackbar.showSnackbar(it) },
+        onClose = { selected = null },
+        onEdit = onEdit,
+        model = model
+    )
 }
 
 /**
- * The sheet for [item], nothing when it is null, for a screen with its own [snackbar]. The view
- * model is only asked for once there is an item.
+ * The sheet for [item], nothing when it is null, for a screen with its own snackbar, which
+ * [showMessage] writes to. The view model is only asked for once there is an item.
  */
 @Composable
 fun UnsentSheet(
     item: UnsentItem?,
-    snackbar: SnackbarHostState,
+    showMessage: suspend (String) -> Unit,
     onClose: () -> Unit,
     onEdit: (UnsentItem) -> Unit,
     model: @Composable () -> UnsentSheetViewModel = { hiltViewModel() }
@@ -70,7 +76,7 @@ fun UnsentSheet(
             onClose()
             when (result) {
                 UnsentSheetResult.EDIT -> onEdit(item)
-                UnsentSheetResult.CHANGED -> scope.launch { snackbar.showSnackbar(justUpdated) }
+                UnsentSheetResult.CHANGED -> scope.launch { showMessage(justUpdated) }
                 UnsentSheetResult.DONE -> Unit
             }
         }

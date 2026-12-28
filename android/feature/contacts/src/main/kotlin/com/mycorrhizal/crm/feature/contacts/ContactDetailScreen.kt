@@ -347,7 +347,7 @@ fun ContactDetailScreen(
     var selectedUnsent by remember { mutableStateOf<UnsentItem?>(null) }
     UnsentSheet(
         item = selectedUnsent,
-        snackbar = snackbarHostState,
+        showMessage = { snackbarHostState.showSnackbar(it) },
         onClose = { selectedUnsent = null },
         onEdit = onEditUnsent
     )
