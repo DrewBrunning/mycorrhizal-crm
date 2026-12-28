@@ -694,6 +694,20 @@
       },
       "fileDiagnostic": {
         "encoding": "Questo file non è in UTF-8, quindi è stato letto come Windows-1252. Prima di importare, controlli che le lettere accentate siano corrette."
+      },
+      "fields": {
+        "emailLabel": "Email – tipo",
+        "phoneLabel": "Telefono – tipo",
+        "addressStreet": "Indirizzo – via",
+        "addressCity": "Indirizzo – città",
+        "addressRegion": "Indirizzo – stato/regione",
+        "addressPostal": "Indirizzo – CAP",
+        "addressCountry": "Indirizzo – paese",
+        "addressLabel": "Indirizzo – tipo",
+        "url": "Sito web",
+        "urlLabel": "Sito web – tipo",
+        "impp": "Messaggistica / social",
+        "imppLabel": "Messaggistica / social – tipo"
       }
     },
     "urls": "Siti web",
@@ -3110,7 +3124,9 @@
     "hiddenMatchesShown_many": "{{count}} mostrati",
     "hiddenMatchesHidden_one": "{{count}} trovato su altri campi",
     "hiddenMatchesHidden_other": "{{count}} trovati su altri campi",
-    "hiddenMatchesHidden_many": "{{count}} trovati su altri campi"
+    "hiddenMatchesHidden_many": "{{count}} trovati su altri campi",
+    "cadencePolicy": "Cadenza dei contatti",
+    "dataDecayPolicy": "Intervallo di verifica dei dati"
   },
   "triage": {
     "title": "Classificazione cerchie e tag",

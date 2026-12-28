@@ -57,7 +57,7 @@ test.describe('Import merge review', () => {
       await expect(dialog.getByText(/Matches: .*Jane Smith/)).toBeVisible();
       await expect(dialog.getByText('Resolve conflict (1 remaining)')).toBeVisible();
       await expect(dialog.getByText(/\+ new phone: \+15559998888/)).toBeVisible();
-      await expect(dialog.getByText(/Job Title: .*Staff Engineer/)).toBeVisible();
+      await expect(dialog.getByText(/Job title: .*Staff Engineer/)).toBeVisible();
 
       // Merge is the default; apply the single decision.
       await dialog.getByRole('button', { name: /apply decision \(1\)/i }).click();

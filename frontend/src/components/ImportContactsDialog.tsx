@@ -42,7 +42,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FIELD_TYPES } from '../api/fieldDefinitions';
 import {
-  CONTACT_FIELD_LABELS,
   type ColumnMapping,
   cancelImportSession,
   confirmImport,
@@ -66,6 +65,7 @@ import {
 import { useSnackbar } from '../context/SnackbarContext';
 import { useDiscardGuard } from '../hooks/useDiscardGuard';
 import { useFieldDefinitions } from '../hooks/useFieldDefinitions';
+import { contactFieldLabel } from '../utils/contactFieldLabel';
 import { isContactPickerSupported, pickContactsAsVCardFile } from '../utils/contactPicker';
 import { EMPTY_VALUE } from '../utils/emptyValue';
 import { getErrorMessage } from '../utils/errorHandler';
@@ -697,7 +697,7 @@ export default function ImportContactsDialog({
       new Set(
         mappings
           .filter((m) => m.contact_field && conflictKeys.has(mappingKey(m)))
-          .map((m) => CONTACT_FIELD_LABELS[m.contact_field] || m.contact_field),
+          .map((m) => contactFieldLabel(t, m.contact_field)),
       ),
     );
 
@@ -788,7 +788,7 @@ export default function ImportContactsDialog({
                           </MenuItem>
                           {IMPORTABLE_CONTACT_FIELDS.map((field) => (
                             <MenuItem key={field} value={field}>
-                              {CONTACT_FIELD_LABELS[field] || field}
+                              {contactFieldLabel(t, field)}
                             </MenuItem>
                           ))}
                         </Select>
@@ -1529,7 +1529,7 @@ const IMPORT_DIFF_KIND_LABELS: Record<string, string> = {
 
 // ImportMergeDiffSummary renders what "Merge" will change on the matched
 // existing contact: appended entries (+ new phone: ...) and overwritten
-// scalars (Job Title: A → B). The backend always sends updated/added as arrays
+// scalars (Job title: A → B). The backend always sends updated/added as arrays
 // (never null — trap #8), but a stray null from a proxy/older server must not
 // crash the render, so both are guarded with ?? [].
 function ImportMergeDiffSummary({ diff }: { diff: ImportMergeDiff }) {
@@ -1584,7 +1584,7 @@ function ImportMergeDiffSummary({ diff }: { diff: ImportMergeDiff }) {
           }}
         >
           {t('contacts.import.preview.diffUpdated', '{{label}}: {{old}} → {{new}}', {
-            label: u.label,
+            label: contactFieldLabel(t, u.field, u.label),
             old: u.old || '—',
             new: u.new,
           })}

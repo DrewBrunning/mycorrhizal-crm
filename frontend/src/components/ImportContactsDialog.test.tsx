@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { ApiError } from '../api/client';
 import { getFieldDefinitions } from '../api/fieldDefinitions';
@@ -567,7 +567,7 @@ test('a duplicate row defaults to Merge, shows the match, and renders the diff',
 
   // The diff describes exactly what Merge will do.
   expect(screen.getByText(/\+ new phone: \+15559998888/)).toBeInTheDocument();
-  expect(screen.getByText('Job Title: Engineer → Staff Engineer')).toBeInTheDocument();
+  expect(screen.getByText('Job title: Engineer → Staff Engineer')).toBeInTheDocument();
 
   // The row defaults to Merge, and Apply decisions reports one decision.
   expect(screen.getByRole('button', { name: /apply decision \(1\)/i })).toBeInTheDocument();
@@ -1466,6 +1466,23 @@ test('every "Maps to" select is named after its CSV column', async () => {
   await loadMapping();
   expect(screen.getByRole('combobox', { name: 'Map column First Name to' })).toBeInTheDocument();
   expect(screen.getByRole('combobox', { name: 'Map column Email to' })).toBeInTheDocument();
+});
+
+test('the mapping options are named in the UI language', async () => {
+  await loadMapping();
+  await act(async () => {
+    await i18n.changeLanguage('de');
+  });
+  try {
+    fireEvent.mouseDown(screen.getAllByRole('combobox')[0]);
+    expect(await screen.findByRole('option', { name: 'Vorname' })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'Adresse – Straße' })).toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: 'First name' })).not.toBeInTheDocument();
+  } finally {
+    await act(async () => {
+      await i18n.changeLanguage('en');
+    });
+  }
 });
 
 // --- Issue #2664: release the server session -----------------------------

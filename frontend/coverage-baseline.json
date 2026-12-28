@@ -502,7 +502,7 @@
     },
     "src/api/import.ts": {
       "lines": 100,
-      "linesTotal": 37,
+      "linesTotal": 36,
       "branches": 100,
       "branchesTotal": 20
     },
@@ -1349,8 +1349,8 @@
     "src/components/ImportContactsDialog.tsx": {
       "lines": 97.44,
       "linesTotal": 431,
-      "branches": 88.41,
-      "branchesTotal": 397
+      "branches": 89.05,
+      "branchesTotal": 393
     },
     "src/components/ImportFixedAssignmentPicker.tsx": {
       "lines": 84.21,
@@ -1455,9 +1455,9 @@
       "branchesTotal": 32
     },
     "src/components/MergeContactsDialog.tsx": {
-      "lines": 95.34,
+      "lines": 96.51,
       "linesTotal": 86,
-      "branches": 91.4,
+      "branches": 93.75,
       "branchesTotal": 128
     },
     "src/components/MigrateFieldDialog.tsx": {
@@ -2869,6 +2869,12 @@
       "linesTotal": 44,
       "branches": 100,
       "branchesTotal": 64
+    },
+    "src/utils/contactFieldLabel.ts": {
+      "lines": 100,
+      "linesTotal": 3,
+      "branches": 100,
+      "branchesTotal": 3
     },
     "src/utils/contactPicker.ts": {
       "lines": 100,

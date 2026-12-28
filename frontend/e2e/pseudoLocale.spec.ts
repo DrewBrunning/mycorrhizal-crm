@@ -522,37 +522,6 @@ const DATA_SETTINGS_OVERFLOWS: readonly KnownOffence[] = [
   },
 ];
 
-/**
- * The CSV import mapping table renders its target fields from
- * `CONTACT_FIELD_LABELS` (src/api/import.ts), English constants rather than
- * i18next keys. That is a real follow-up i18n gap outside #2920's test scope,
- * so the three labels this fixture maps are pinned exactly; delete an entry
- * when the wizard starts translating them.
- */
-const IMPORT_FIELD_LABEL_OFFENCES: readonly KnownOffence[] = [
-  {
-    kind: 'text',
-    where: 'div.MuiSelect-select.MuiSelect-outlined',
-    detail: 'First name',
-    count: 1,
-    reason: 'Import mapping renders CONTACT_FIELD_LABELS (English constant); follow-up i18n.',
-  },
-  {
-    kind: 'text',
-    where: 'div.MuiSelect-select.MuiSelect-outlined',
-    detail: 'Last name',
-    count: 1,
-    reason: 'Import mapping renders CONTACT_FIELD_LABELS (English constant); follow-up i18n.',
-  },
-  {
-    kind: 'text',
-    where: 'div.MuiSelect-select.MuiSelect-outlined',
-    detail: 'Email',
-    count: 1,
-    reason: 'Import mapping renders CONTACT_FIELD_LABELS (English constant); follow-up i18n.',
-  },
-];
-
 /** Asserts a scene's collected scans are clean; one failure lists every step. */
 function expectScansClean(
   scans: ScanRecord[],
@@ -980,7 +949,6 @@ for (const { label, viewport } of VIEWPORTS) {
           await scene.cleanup();
         }
         const allowed = [
-          ...(surface.name === 'Import contacts (all steps)' ? IMPORT_FIELD_LABEL_OFFENCES : []),
           ...(viewport.width === 600 &&
           (surface.name === 'Account bundle import dialog' ||
             surface.name === 'Meerkat import (unreachable URL)')

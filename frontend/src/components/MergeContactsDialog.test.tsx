@@ -1,8 +1,8 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import '../i18n/config';
 import { SnackbarProvider } from '../context/SnackbarContext';
 import { DateFormatProvider, setDateFormatPreference } from '../DateFormatProvider';
+import i18n from '../i18n/config';
 import MergeContactsDialog from './MergeContactsDialog';
 
 afterEach(cleanup);
@@ -263,12 +263,54 @@ test('a scalar conflict keeps merge disabled until resolved', async () => {
   renderDialog();
   await selectBob();
 
-  await screen.findByText('First Name');
+  await screen.findByText('First name');
   const mergeButton = screen.getByRole('button', { name: 'Merge' });
   expect(mergeButton).toBeDisabled();
 
   fireEvent.click(screen.getByLabelText('Bob: Bob'));
   await waitFor(() => expect(mergeButton).not.toBeDisabled());
+});
+
+test('names conflicting fields in the UI language, and custom fields as the user named them', async () => {
+  await i18n.changeLanguage('de');
+  try {
+    mockFetchByUrl({
+      '/contacts?': bobContactsResponse,
+      '/contacts/merge/preview': () => ({
+        keep_id: 2,
+        merge_id: 1,
+        resolution: {
+          emails: [],
+          phones: [],
+          addresses: [],
+          urls: [],
+          impps: [],
+          circles: [],
+          conflicts: [
+            { field: 'job_title', label: 'Job Title', keeper_value: 'A', loser_value: 'B' },
+            {
+              field: 'cadence_policy',
+              label: 'Stay-in-touch cadence',
+              keeper_value: 'Every 30 days',
+              loser_value: 'Every 60 days',
+            },
+          ],
+          field_value_conflicts: [
+            { field: 'def-1', label: 'Shoe Size', keeper_value: '"42"', loser_value: '"43"' },
+          ],
+        },
+        association_counts: emptyAssociationCounts,
+      }),
+    });
+    renderDialog({ pair: { a: aliceContact, b: bobContact } });
+
+    expect(await screen.findByText('Position')).toBeInTheDocument();
+    expect(screen.getByText('Kontaktkadenz')).toBeInTheDocument();
+    expect(screen.getByText('Shoe Size')).toBeInTheDocument();
+    expect(screen.queryByText('Job Title')).not.toBeInTheDocument();
+  } finally {
+    await i18n.changeLanguage('en');
+  }
 });
 
 // --- T101 strict client-side match ------------------------------------------
@@ -595,7 +637,7 @@ test('Swap disables Merge until the new preview resolves', async () => {
       }),
     );
   });
-  await screen.findByText('First Name');
+  await screen.findByText('First name');
   expect(screen.queryByText('No conflicts to resolve. Ready to merge.')).not.toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Merge' })).toBeDisabled();
   expect(screen.getByLabelText('Bob Brown: Bob')).toBeInTheDocument();
@@ -641,7 +683,7 @@ test('a late preview response after Swap does not overwrite the latest preview',
     );
   });
   expect(screen.getByText('Nickname')).toBeInTheDocument();
-  expect(screen.queryByText('First Name')).not.toBeInTheDocument();
+  expect(screen.queryByText('First name')).not.toBeInTheDocument();
 });
 
 test('a rejected preview after Swap shows the error and keeps Merge disabled', async () => {
