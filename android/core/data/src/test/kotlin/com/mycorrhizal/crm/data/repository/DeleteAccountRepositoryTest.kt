@@ -6,6 +6,7 @@ import com.mycorrhizal.crm.data.session.FakeTokenStorage
 import com.mycorrhizal.crm.data.session.SessionDataCleaner
 import com.mycorrhizal.crm.data.session.SessionTeardown
 import com.mycorrhizal.crm.domain.repository.DeviceGrantRepository
+import com.mycorrhizal.crm.domain.repository.SecondFactorProof
 import com.mycorrhizal.crm.domain.repository.SessionState
 import com.mycorrhizal.crm.model.network.UserDirectoryEntry
 import com.mycorrhizal.crm.network.ApiClient
@@ -95,7 +96,13 @@ class DeleteAccountRepositoryTest {
         val h = Harness().apply { answer(Result.success(Unit)) }
 
         assertTrue(
-            h.repository.deleteAccount("fake-password", " 123456 ", 7L, null, null).isSuccess
+            h.repository.deleteAccount(
+                "fake-password",
+                SecondFactorProof.Code(" 123456 "),
+                7L,
+                null,
+                null
+            ).isSuccess
         )
 
         assertEquals(listOf(listOf("fake-password", "123456", 7L, null, null)), h.requests)
@@ -108,7 +115,7 @@ class DeleteAccountRepositoryTest {
         assertTrue(
             h.repository.deleteAccount(
                 currentPassword = null,
-                totpCode = null,
+                proof = null,
                 promoteUserId = null,
                 oidcReauthProof = " reauth-proof ",
                 oidcReauthCodeVerifier = "verifier-1"
