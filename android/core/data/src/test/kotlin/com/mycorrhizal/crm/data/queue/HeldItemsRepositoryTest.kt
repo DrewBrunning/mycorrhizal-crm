@@ -67,6 +67,27 @@ class HeldItemsRepositoryTest {
     }
 
     @Test
+    fun `a queue that cannot be opened offers nothing held and nothing live`() = h.run {
+        h.signIn()
+        h.unavailable = true
+
+        assertNull(h.repository.observeHeld().first())
+        assertEquals(emptyList<String>(), h.repository.observeItems().first().map { it.localId })
+    }
+
+    @Test
+    fun `a held row this build cannot read is moved to possible losses`() = h.run {
+        h.signIn()
+        h.insert(held("bad").copy(body = "not json"))
+
+        assertNull(h.repository.observeHeld().first { it == null })
+        advanceUntilIdle()
+
+        assertEquals(1, h.db.recoveryDao().countByOwner(QueueEngineHarness.OWNER))
+        assertTrue(ids().isEmpty())
+    }
+
+    @Test
     fun `two old addresses are offered one after the other, oldest first`() = h.run {
         h.signIn()
         h.online = false
