@@ -26,11 +26,13 @@ import kotlinx.coroutines.launch
  * ADR 0052: gives a screen the sheet for its unsent rows. [content] gets the callback a row's
  * tap calls; [onEdit] opens the form for an item that is already held for editing.
  */
+// A provider is forwarded, not a model: it is only called once a row is tapped.
+@Suppress("ViewModelForwarding")
 @Composable
 fun UnsentSheetHost(
     onEdit: (UnsentItem) -> Unit,
     modifier: Modifier = Modifier,
-    viewModel: @Composable () -> UnsentSheetViewModel = { hiltViewModel() },
+    model: @Composable () -> UnsentSheetViewModel = { hiltViewModel() },
     content: @Composable (onUnsentClick: (UnsentItem) -> Unit) -> Unit
 ) {
     var selected by remember { mutableStateOf<UnsentItem?>(null) }
@@ -42,7 +44,7 @@ fun UnsentSheetHost(
             modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding()
         )
     }
-    UnsentSheet(selected, snackbar, onClose = { selected = null }, onEdit, viewModel)
+    UnsentSheet(selected, snackbar, onClose = { selected = null }, onEdit, model)
 }
 
 /**
@@ -55,14 +57,14 @@ fun UnsentSheet(
     snackbar: SnackbarHostState,
     onClose: () -> Unit,
     onEdit: (UnsentItem) -> Unit,
-    viewModel: @Composable () -> UnsentSheetViewModel = { hiltViewModel() }
+    model: @Composable () -> UnsentSheetViewModel = { hiltViewModel() }
 ) {
     val scope = rememberCoroutineScope()
     val justUpdated = stringResource(R.string.unsent_just_updated)
     if (item == null) return
     UnsentSheetRoute(
         item = item,
-        viewModel = viewModel(),
+        viewModel = model(),
         onDismiss = onClose,
         onResult = { result ->
             onClose()
@@ -82,14 +84,15 @@ private fun UnsentSheetRoute(
     onDismiss: () -> Unit,
     onResult: (UnsentSheetResult) -> Unit
 ) {
-    // Cleared before the first frame reads it: the model outlives one sheet.
-    remember(item.localId) {
+    // The model outlives one sheet, so each one starts it afresh.
+    LaunchedEffect(item.localId) {
         viewModel.open(item.localId, item.state == UnsentState.NEEDS_REVIEW)
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val currentOnResult by rememberUpdatedState(onResult)
     LaunchedEffect(state.result) {
-        state.result?.let {
+        // The model's own value: the collected one can still be an earlier sheet's.
+        viewModel.state.value.result?.let {
             viewModel.onResultShown()
             currentOnResult(it)
         }

@@ -38,7 +38,7 @@ class UnsentSheetHostTest {
             MycorrhizalTheme {
                 UnsentSheetHost(
                     onEdit = { edited += it },
-                    viewModel = {
+                    model = {
                         models++
                         viewModel
                     }

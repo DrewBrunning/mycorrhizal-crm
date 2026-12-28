@@ -122,6 +122,7 @@ class QueueRowCodec @Inject constructor(moshi: Moshi) {
     private companion object {
         const val HTTP_PRECONDITION_FAILED = 412
         const val KEY_REUSED = "IDEMPOTENCY_KEY_REUSED"
+
         // Blank, so the UI words the refusal itself, in its own language.
         const val REFUSED = ""
     }

@@ -209,7 +209,9 @@ class UnsentItemActionsTest {
         assertEquals(listOf("r0", "r1", "r2", "r3"), lost.map { it.sourceId })
         assertEquals(listOf(false, true, false, true), lost.map { it.mayHaveBeenSent })
         assertTrue(lost.all { it.seen && it.source == RecoverySource.QUEUE })
-        assertTrue(lost.all { it.reason == RecoveryReason.DISCARDED && it.content == neverSent.body })
+        assertTrue(
+            lost.all { it.reason == RecoveryReason.DISCARDED && it.content == neverSent.body }
+        )
     }
 
     @Test

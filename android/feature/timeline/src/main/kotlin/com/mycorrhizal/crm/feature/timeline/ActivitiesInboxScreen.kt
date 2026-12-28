@@ -223,7 +223,11 @@ fun ActivitiesInboxScreenContent(
                             modifier = Modifier.fillMaxSize().testTag("activities-inbox-list"),
                             contentPadding = FabListContentPadding
                         ) {
-                            unsentGroup(state.unsent, onItemClick = onUnsentClick, showContacts = true)
+                            unsentGroup(
+                                state.unsent,
+                                onItemClick = onUnsentClick,
+                                showContacts = true
+                            )
                             items(state.activities, key = { it.id }) { activity ->
                                 InboxActivityRow(
                                     activity = activity,

@@ -32,9 +32,8 @@ data class UnsentSheetState(
 
 /** ADR 0052: the actions of the sheet for one unsent item. */
 @HiltViewModel
-class UnsentSheetViewModel @Inject constructor(
-    private val repository: UnsentRepository
-) : ViewModel() {
+class UnsentSheetViewModel @Inject constructor(private val repository: UnsentRepository) :
+    ViewModel() {
 
     private val _state = MutableStateFlow(UnsentSheetState())
     val state: StateFlow<UnsentSheetState> = _state.asStateFlow()
@@ -42,8 +41,12 @@ class UnsentSheetViewModel @Inject constructor(
     private var matchJob: Job? = null
     private var acting = false
 
+    /** Which sheet is open, so a late answer for an earlier one is dropped. */
+    private var sheet = 0
+
     /** A fresh sheet for [localId]; [needsReview] items are looked up on the server. */
     fun open(localId: String, needsReview: Boolean) {
+        sheet++
         matchJob?.cancel()
         acting = false
         _state.value = UnsentSheetState()
@@ -67,13 +70,17 @@ class UnsentSheetViewModel @Inject constructor(
 
     fun onResultShown() = _state.update { it.copy(result = null) }
 
-    private fun act(success: UnsentSheetResult = UnsentSheetResult.DONE, run: suspend () -> Boolean) {
+    private fun act(
+        success: UnsentSheetResult = UnsentSheetResult.DONE,
+        run: suspend () -> Boolean
+    ) {
         // A second tap while the first is running does nothing.
         if (acting) return
         acting = true
+        val opened = sheet
         viewModelScope.launch {
             val result = if (run()) success else UnsentSheetResult.CHANGED
-            _state.update { it.copy(result = result) }
+            if (opened == sheet) _state.update { it.copy(result = result) }
         }
     }
 }
