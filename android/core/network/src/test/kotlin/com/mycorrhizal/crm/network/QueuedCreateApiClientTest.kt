@@ -230,6 +230,7 @@ class QueuedCreateApiClientTest {
     @Test
     fun `an unknown host is not transmitted`() {
         val api = client({ dns(Dns { throw UnknownHostException(it) }) })
+        baseUrl = "http://unknown.test:${server.port}"
 
         assertEquals(QueuedCreateOutcome.NotTransmitted, send(api = api))
     }
