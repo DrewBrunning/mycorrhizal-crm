@@ -13,6 +13,7 @@ data class ContactActivitiesPage(val activities: List<Activity>, val nextCursor:
  * Activity (Interaction) data access. Online-first: writes go to the server
  * and the returned record is mirrored into the local cache.
  */
+@JvmDefaultWithoutCompatibility
 interface ActivityRepository {
     /**
      * A page of a contact's activities (M19: search/date-filtered, cursor-paginated).
