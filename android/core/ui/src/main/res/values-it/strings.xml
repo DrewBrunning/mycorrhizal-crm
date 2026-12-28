@@ -4668,4 +4668,18 @@
     <string name="unsent_not_saved">Non salvato: %1$s</string>
     <string name="unsent_needs_review">Forse è già stato salvato. Controlla.</string>
     <string name="unsent_show_all">Mostra tutti i non inviati (%1$d)</string>
+    <string name="unsent_try_again">Riprova</string>
+    <string name="unsent_discard">Scarta</string>
+    <string name="unsent_send_again">Invia di nuovo</string>
+    <string name="unsent_send_again_message">Potrebbe essere già salvato. Un nuovo invio può creare un duplicato.</string>
+    <string name="unsent_discard_note_title">Scartare questa nota?</string>
+    <string name="unsent_discard_activity_title">Scartare questa attività?</string>
+    <string name="unsent_discard_message">Puoi ancora trovarla in Possibili perdite.</string>
+    <string name="unsent_discard_maybe_saved">Potrebbe essere già salvato sul server; quella copia non viene eliminata.</string>
+    <string name="unsent_checking">Controllo sul server…</string>
+    <string name="unsent_match_found">È già salvata una voce con lo stesso testo e la stessa data.</string>
+    <string name="unsent_match_none">Nessuna voce corrispondente trovata. Potrebbe essere stata modificata o eliminata nel frattempo.</string>
+    <string name="unsent_match_unknown">Impossibile controllare. Connettiti al server e riprova.</string>
+    <string name="unsent_just_updated">Questo elemento è appena stato aggiornato.</string>
+    <string name="unsent_sent_while_editing">Questo elemento è stato inviato mentre lo modificavi. Copia le modifiche se ti servono ancora.</string>
 </resources>

@@ -6,6 +6,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.mycorrhizal.crm.domain.repository.ActivityRepository
 import com.mycorrhizal.crm.domain.repository.ContactRepository
+import com.mycorrhizal.crm.domain.repository.UnsentContact
+import com.mycorrhizal.crm.domain.repository.UnsentRepository
 import com.mycorrhizal.crm.model.network.Activity
 import com.mycorrhizal.crm.model.network.ActivityImage
 import com.mycorrhizal.crm.model.network.ActivityInput
@@ -44,6 +46,8 @@ data class PendingActivityImage(val fileName: String, val mimeType: String, val 
 data class ActivityFormState(
     val contactId: Int = 0,
     val activityId: Int? = null,
+    /** ADR 0052: the unsent item being edited; photos are not offered. */
+    val queuedId: String? = null,
     /** The loaded activity's stable uuid (edit mode); what a standing share is keyed by. */
     val uuid: String? = null,
     val title: String = "",
@@ -89,6 +93,9 @@ data class ActivityFormState(
     val baseline: ActivityFormState? = null
 ) {
     val isEdit: Boolean get() = activityId != null
+
+    /** Something that already exists, on the server or on this phone, is being changed. */
+    val isExisting: Boolean get() = isEdit || queuedId != null
     val hasTitle: Boolean get() = title.isNotBlank()
 
     /** Issue #2006: the picked end day precedes the start day (equal days are fine). */
@@ -121,7 +128,7 @@ data class ActivityFormState(
 
     fun snapshotForBaseline(): ActivityFormState = editableSnapshot()
 
-    private fun effectiveParticipants(): List<ContactFlat> = if (isEdit) {
+    private fun effectiveParticipants(): List<ContactFlat> = if (isExisting) {
         participants
     } else {
         participants.ifEmpty {
@@ -145,14 +152,14 @@ data class ActivityFormState(
 
     /**
      * The participant ids to send on save. The route-contact fallback exists
-     * ONLY in create mode (a brand-new activity from a contact's page is
+     * ONLY for a new activity (a brand-new activity from a contact's page is
      * about that contact — the pre-M19 default). In edit mode removing every
      * participant must clear the set (`contact_ids: []`, which the backend
      * `UpdateActivity` honors as `Association.Replace(nil)`), not silently
      * re-add the route contact or, from the inbox route, send `null` and
      * change nothing.
      */
-    private fun participantIds(): List<Int>? = if (isEdit) {
+    private fun participantIds(): List<Int>? = if (isExisting) {
         participants.map { it.id }
     } else {
         participants.map { it.id }.ifEmpty { listOf(contactId).takeIf { contactId != 0 } }
@@ -172,12 +179,16 @@ data class ActivityFormState(
 
 sealed interface ActivityFormEvent {
     data object Saved : ActivityFormEvent
+
+    /** The unsent item left the queue before its form could open. */
+    data object Gone : ActivityFormEvent
 }
 
 @HiltViewModel
 class ActivityFormViewModel @Inject constructor(
     private val activityRepository: ActivityRepository,
     private val contactRepository: ContactRepository,
+    private val unsentRepository: UnsentRepository,
     private val savedStateHandle: SavedStateHandle
 ) : ViewModel() {
 
@@ -191,6 +202,8 @@ class ActivityFormViewModel @Inject constructor(
         (raw as? Int) ?: (raw as? String)?.toIntOrNull()
     }
 
+    private val queuedId: String? = savedStateHandle["queuedId"]
+
     // Issue #160 (ADR 0033): "Log from location history" opens the create form pre-filled from a
     // stay. Create mode only — an edit hydrates from the loaded activity. `externalRef` rides
     // through to save untouched (it is not an editable field); the server dedupes geopulse:stay refs.
@@ -198,7 +211,11 @@ class ActivityFormViewModel @Inject constructor(
         (savedStateHandle.get<Any?>(key) as? String)?.takeIf { it.isNotBlank() }
 
     private val _uiState = MutableStateFlow(
-        ActivityFormState(contactId = contactId, activityId = activityId).let { base ->
+        ActivityFormState(
+            contactId = contactId,
+            activityId = activityId,
+            queuedId = queuedId
+        ).let { base ->
             val initial = if (activityId != null) {
                 base
             } else {
@@ -221,6 +238,8 @@ class ActivityFormViewModel @Inject constructor(
     init {
         if (activityId != null) {
             loadExisting()
+        } else if (queuedId != null) {
+            loadQueued(queuedId)
         } else {
             resolveRouteContact()
         }
@@ -268,6 +287,40 @@ class ActivityFormViewModel @Inject constructor(
                 onFailure = { _uiState.update { it.copy(participants = listOf(fallback)) } }
             )
         }
+    }
+
+    /** ADR 0052: fills the form from an unsent item, which stays held until the form closes. */
+    private fun loadQueued(localId: String) {
+        _uiState.update { it.copy(isLoading = true) }
+        viewModelScope.launch {
+            val item = unsentRepository.beginEdit(localId)
+            val activity = item?.activity
+            if (activity == null) {
+                _events.value = ActivityFormEvent.Gone
+                return@launch
+            }
+            val names = item.contacts.associate { it.id to it.name }
+            _uiState.update { state ->
+                val loaded = state.copy(
+                    title = activity.title.orEmpty(),
+                    type = activity.type.orEmpty(),
+                    date = activity.date.orEmpty(),
+                    endDate = activity.endDate.orEmpty(),
+                    description = activity.description.orEmpty(),
+                    location = activity.location.orEmpty(),
+                    participants = activity.contactIds.orEmpty().map {
+                        ContactFlat(id = it, firstname = names[it] ?: "#$it")
+                    },
+                    externalRef = activity.externalRef,
+                    isLoading = false
+                )
+                loaded.copy(baseline = loaded.snapshotForBaseline())
+            }
+        }
+    }
+
+    override fun onCleared() {
+        queuedId?.let(unsentRepository::endEdit)
     }
 
     fun onTitleChange(value: String) = _uiState.update { it.copy(title = value) }
@@ -450,6 +503,10 @@ class ActivityFormViewModel @Inject constructor(
 
         val input = state.toInput()
         _uiState.update { it.copy(isSaving = true, errorRes = null, error = null) }
+        if (queuedId != null) {
+            saveQueued(queuedId, state, input)
+            return
+        }
         viewModelScope.launch {
             val result = if (state.activityId != null) {
                 activityRepository.update(state.activityId, input, state.revision)
@@ -481,6 +538,30 @@ class ActivityFormViewModel @Inject constructor(
                 }
             )
             createdId?.let { uploadPendingImages(it) }
+        }
+    }
+
+    private fun saveQueued(localId: String, state: ActivityFormState, input: ActivityInput) {
+        val contacts = input.contactIds.orEmpty().map { id ->
+            val name = state.participants.firstOrNull { it.id == id }?.displayName
+            UnsentContact(id, name?.takeUnless { it.isBlank() || it == "#$id" })
+        }
+        viewModelScope.launch {
+            if (!unsentRepository.saveEdit(localId, contacts, null, input)) {
+                _uiState.update {
+                    it.copy(isSaving = false, errorRes = R.string.unsent_sent_while_editing)
+                }
+                return@launch
+            }
+            val refusal = unsentRepository.refusalOf(localId)
+            _uiState.update {
+                if (refusal?.isEndBeforeStart() == true) {
+                    it.copy(isSaving = false, endDateRejected = true)
+                } else {
+                    it.copy(isSaving = false, error = refusal)
+                }
+            }
+            if (refusal == null) _events.value = ActivityFormEvent.Saved
         }
     }
 

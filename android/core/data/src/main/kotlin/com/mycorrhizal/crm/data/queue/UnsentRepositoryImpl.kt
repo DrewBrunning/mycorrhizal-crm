@@ -1,10 +1,9 @@
 package com.mycorrhizal.crm.data.queue
 
-import android.util.Log
-import androidx.annotation.VisibleForTesting
 import com.mycorrhizal.crm.data.local.CacheSessionGuard
 import com.mycorrhizal.crm.data.session.SessionManager
 import com.mycorrhizal.crm.domain.repository.ActivityRepository
+import com.mycorrhizal.crm.domain.repository.MatchResult
 import com.mycorrhizal.crm.domain.repository.NoteRepository
 import com.mycorrhizal.crm.domain.repository.SaveOutcome
 import com.mycorrhizal.crm.domain.repository.UnsentContact
@@ -20,13 +19,8 @@ import java.time.Clock
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
-import kotlin.coroutines.cancellation.CancellationException
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -38,49 +32,21 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 
 @Singleton
-class UnsentRepositoryImpl @VisibleForTesting constructor(
+class UnsentRepositoryImpl @Inject constructor(
     private val sessionManager: SessionManager,
     private val queue: QueueDatabaseHolder,
-    private val sender: PendingWriteSender,
+    private val launcher: QueueSendLauncher,
+    private val actions: UnsentItemActions,
     private val notes: NoteRepository,
     private val activities: ActivityRepository,
     private val network: NetworkStatus,
     private val scheduler: PendingWriteScheduler,
     private val guard: CacheSessionGuard,
     private val codec: QueueRowCodec,
-    private val clock: Clock,
-    /** Outlives the caller, so leaving a form never cancels its send. */
-    private val scope: CoroutineScope
+    private val clock: Clock
 ) : UnsentRepository {
-
-    @Inject
-    constructor(
-        sessionManager: SessionManager,
-        queue: QueueDatabaseHolder,
-        sender: PendingWriteSender,
-        notes: NoteRepository,
-        activities: ActivityRepository,
-        network: NetworkStatus,
-        scheduler: PendingWriteScheduler,
-        guard: CacheSessionGuard,
-        codec: QueueRowCodec,
-        clock: Clock
-    ) : this(
-        sessionManager,
-        queue,
-        sender,
-        notes,
-        activities,
-        network,
-        scheduler,
-        guard,
-        codec,
-        clock,
-        CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    )
 
     /** Makes counting against the cap and inserting one step. */
     private val insertMutex = Mutex()
@@ -124,7 +90,7 @@ class UnsentRepositoryImpl @VisibleForTesting constructor(
     ): SaveOutcome<Note> = save(
         Draft(
             kind = QueueKind.NOTE,
-            path = if (contact == null) NOTES_PATH else "$CONTACTS_PATH/${contact.id}/notes",
+            path = QueuePaths.note(contact?.id),
             body = codec.body(input),
             contacts = listOfNotNull(contact),
             entryDate = input.date
@@ -146,7 +112,7 @@ class UnsentRepositoryImpl @VisibleForTesting constructor(
     ): SaveOutcome<Activity> = save(
         Draft(
             kind = QueueKind.ACTIVITY,
-            path = ACTIVITIES_PATH,
+            path = QueuePaths.ACTIVITIES,
             body = codec.body(input),
             contacts = contacts,
             entryDate = input.date
@@ -187,12 +153,7 @@ class UnsentRepositoryImpl @VisibleForTesting constructor(
 
         Insert.Full -> saveAtCap(direct)
 
-        is Insert.Done -> if (network.hasNetwork()) {
-            sendAndWait(insert, saved)
-        } else {
-            scheduler.scheduleSend()
-            SaveOutcome.Queued(insert.localId)
-        }
+        is Insert.Done -> sendAndWait(insert, saved)
     }
 
     private suspend fun insert(draft: Draft): Insert {
@@ -247,20 +208,7 @@ class UnsentRepositoryImpl @VisibleForTesting constructor(
         row: Insert.Done,
         saved: (SendResult) -> T?
     ): SaveOutcome<T> {
-        // In [scope], not the caller's: giving up the wait never gives up the send.
-        val attempt = scope.async {
-            val result = runCatching { sender.sendNow(row.localId) }
-                .getOrElse { failed ->
-                    if (failed is CancellationException) throw failed
-                    Log.w(TAG, "${row.localId}: ${failed.javaClass.name}")
-                    SendResult.Kept()
-                }
-            if (result is SendResult.Kept) scheduler.scheduleSend()
-            result
-        }
-        val result = withTimeoutOrNull(SEND_WAIT_MILLIS) { attempt.await() }
-        // Still running: ask now, in case the process does not live to see it end.
-        if (result == null) scheduler.scheduleSend()
+        val result = launcher.sendAndWait(row.localId)
         val entity = result?.let(saved)
         return when {
             entity != null -> SaveOutcome.Saved(entity)
@@ -280,13 +228,27 @@ class UnsentRepositoryImpl @VisibleForTesting constructor(
         }
     }
 
+    override suspend fun beginEdit(localId: String): UnsentItem? = actions.beginEdit(localId)
+
+    override fun endEdit(localId: String) = actions.endEdit(localId)
+
+    override suspend fun saveEdit(
+        localId: String,
+        contacts: List<UnsentContact>,
+        note: NoteInput?,
+        activity: ActivityInput?
+    ): Boolean = actions.saveEdit(localId, contacts, note, activity)
+
+    override suspend fun tryAgain(localId: String): Boolean = actions.tryAgain(localId)
+
+    override suspend fun sendAgain(localId: String): Boolean = actions.sendAgain(localId)
+
+    override suspend fun discard(localId: String): Boolean = actions.discard(localId)
+
+    override suspend fun findMatch(localId: String): MatchResult = actions.findMatch(localId)
+
     private companion object {
-        const val TAG = "UnsentRepository"
         const val MAX_ROWS = 200
-        const val SEND_WAIT_MILLIS = 5_000L
         const val HTTP_UNAUTHORIZED = 401
-        const val CONTACTS_PATH = "/api/v1/contacts"
-        const val NOTES_PATH = "/api/v1/notes"
-        const val ACTIVITIES_PATH = "/api/v1/activities"
     }
 }

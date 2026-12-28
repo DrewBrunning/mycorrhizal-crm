@@ -4668,4 +4668,18 @@
     <string name="unsent_not_saved">No guardado: %1$s</string>
     <string name="unsent_needs_review">Puede que ya esté guardado. Compruébalo.</string>
     <string name="unsent_show_all">Ver todo lo no enviado (%1$d)</string>
+    <string name="unsent_try_again">Intentar de nuevo</string>
+    <string name="unsent_discard">Descartar</string>
+    <string name="unsent_send_again">Enviar de nuevo</string>
+    <string name="unsent_send_again_message">Puede que ya esté guardado. Enviarlo de nuevo puede crear un duplicado.</string>
+    <string name="unsent_discard_note_title">¿Descartar esta nota?</string>
+    <string name="unsent_discard_activity_title">¿Descartar esta actividad?</string>
+    <string name="unsent_discard_message">Podrás encontrarlo en Posibles pérdidas.</string>
+    <string name="unsent_discard_maybe_saved">Puede que ya esté guardado en el servidor; esa copia no se elimina.</string>
+    <string name="unsent_checking">Comprobando el servidor…</string>
+    <string name="unsent_match_found">Ya hay guardada una entrada con el mismo texto y fecha.</string>
+    <string name="unsent_match_none">No se encontró ninguna entrada igual. Puede que se haya cambiado o eliminado.</string>
+    <string name="unsent_match_unknown">No se pudo comprobar. Conéctate al servidor e inténtalo de nuevo.</string>
+    <string name="unsent_just_updated">Este elemento acaba de actualizarse.</string>
+    <string name="unsent_sent_while_editing">Este elemento se envió mientras lo editabas. Copia tus cambios si aún los necesitas.</string>
 </resources>

@@ -55,7 +55,7 @@ class ActivityEndDateFormViewModelTest {
                 if (activityId != null) put("activityId", activityId)
             }
         )
-        return ActivityFormViewModel(activityRepository, contactRepository, handle)
+        return ActivityFormViewModel(activityRepository, contactRepository, FakeUnsentRepository(), handle)
     }
 
     private fun clientRefusal() = ApiError.Client(

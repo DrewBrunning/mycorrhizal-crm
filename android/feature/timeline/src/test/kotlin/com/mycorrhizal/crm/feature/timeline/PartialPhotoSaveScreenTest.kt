@@ -54,6 +54,7 @@ class PartialPhotoSaveScreenTest {
             repository,
             contactRepository,
             ShareDraftHolder(),
+            FakeUnsentRepository(),
             SavedStateHandle(mapOf("contactId" to 5))
         )
         composeTestRule.setContent {
@@ -83,6 +84,7 @@ class PartialPhotoSaveScreenTest {
         val viewModel = ActivityFormViewModel(
             repository,
             contactRepository,
+            FakeUnsentRepository(),
             SavedStateHandle(mapOf("contactId" to 5))
         )
         composeTestRule.setContent {

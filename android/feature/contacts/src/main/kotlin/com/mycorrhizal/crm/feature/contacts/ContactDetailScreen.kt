@@ -144,6 +144,7 @@ import com.mycorrhizal.crm.domain.compat.ServerFeature
 import com.mycorrhizal.crm.domain.repository.UnsentItem
 import com.mycorrhizal.crm.feature.contacts.entities.ProjectedFromChip
 import com.mycorrhizal.crm.feature.timeline.TimelineSection
+import com.mycorrhizal.crm.feature.timeline.UnsentSheet
 import com.mycorrhizal.crm.feature.timeline.toTimelineItems
 import com.mycorrhizal.crm.model.link.OnlineServiceLinks
 import com.mycorrhizal.crm.model.network.Address
@@ -287,6 +288,7 @@ fun ContactDetailScreen(
     onEditNote: (Int) -> Unit = {},
     onEditReminder: (Int) -> Unit = {},
     onAddActivity: (Int) -> Unit = {},
+    onEditUnsent: (UnsentItem) -> Unit = {},
     viewModel: ContactDetailViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -342,6 +344,13 @@ fun ContactDetailScreen(
     val markdownExportSupported = isServerFeatureSupported(ServerFeature.MARKDOWN_EXPORT)
     LaunchedEffect(entitiesSupported) { viewModel.setEntitiesSupported(entitiesSupported) }
     val snackbarHostState = remember { SnackbarHostState() }
+    var selectedUnsent by remember { mutableStateOf<UnsentItem?>(null) }
+    UnsentSheet(
+        item = selectedUnsent,
+        snackbar = snackbarHostState,
+        onClose = { selectedUnsent = null },
+        onEdit = onEditUnsent
+    )
     // Issue #3358: Save as Markdown. The document waits here while the system picker is open;
     // the bytes are written exactly as the API returned them. The snackbar is the TalkBack
     // announcement for both outcomes (a cancelled picker is silent).
@@ -1052,6 +1061,7 @@ fun ContactDetailScreen(
                             onCompleteReminder = viewModel::completeReminder,
                             completions = state.completions,
                             unsent = state.unsent,
+                            onUnsentClick = { selectedUnsent = it },
                             onUndoCompletion = { id -> pendingUndoCompletionId = id },
                             onUploadProfilePicture = onUploadProfilePicture,
                             // Issue #212: the header star toggle (web #173).
@@ -1597,6 +1607,7 @@ fun ContactDetailContent(
     onCompleteReminder: (Int) -> Unit = {},
     completions: List<ReminderCompletion> = emptyList(),
     unsent: List<UnsentItem> = emptyList(),
+    onUnsentClick: (UnsentItem) -> Unit = {},
     onUndoCompletion: (Int) -> Unit = {},
     /**
      * Issue #219: opens the profile-photo upload flow. The large avatar is the
@@ -2186,6 +2197,7 @@ fun ContactDetailContent(
                 onCompleteReminder = onCompleteReminder,
                 onUndoCompletion = onUndoCompletion,
                 unsent = unsent,
+                onUnsentClick = onUnsentClick,
                 onShowAllUnsent = { onViewTimeline(contact.id) }
             )
         }

@@ -4670,4 +4670,18 @@
     <string name="unsent_not_saved">Non enregistré : %1$s</string>
     <string name="unsent_needs_review">Peut-être déjà enregistré. Veuillez vérifier.</string>
     <string name="unsent_show_all">Voir tous les éléments non envoyés (%1$d)</string>
+    <string name="unsent_try_again">Réessayer</string>
+    <string name="unsent_discard">Abandonner</string>
+    <string name="unsent_send_again">Renvoyer</string>
+    <string name="unsent_send_again_message">C’est peut-être déjà enregistré. Un nouvel envoi peut créer un doublon.</string>
+    <string name="unsent_discard_note_title">Abandonner cette note ?</string>
+    <string name="unsent_discard_activity_title">Abandonner cette activité ?</string>
+    <string name="unsent_discard_message">Vous pourrez toujours la retrouver dans « Pertes possibles ».</string>
+    <string name="unsent_discard_maybe_saved">C’est peut-être déjà enregistré sur le serveur ; cette copie n’est pas supprimée.</string>
+    <string name="unsent_checking">Vérification sur le serveur…</string>
+    <string name="unsent_match_found">Une entrée avec le même texte et la même date est déjà enregistrée.</string>
+    <string name="unsent_match_none">Aucune entrée correspondante trouvée. Elle a peut-être été modifiée ou supprimée depuis.</string>
+    <string name="unsent_match_unknown">Vérification impossible. Connectez-vous au serveur et réessayez.</string>
+    <string name="unsent_just_updated">Cet élément vient d’être mis à jour.</string>
+    <string name="unsent_sent_while_editing">Cet élément a été envoyé pendant que vous le modifiiez. Copiez vos modifications si vous en avez encore besoin.</string>
 </resources>

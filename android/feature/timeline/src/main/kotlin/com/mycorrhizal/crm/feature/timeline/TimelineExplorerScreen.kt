@@ -45,6 +45,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.mycorrhizal.crm.domain.repository.UnsentItem
 import com.mycorrhizal.crm.model.network.TimelineBuckets
 import com.mycorrhizal.crm.model.network.TimelineTypes
 import com.mycorrhizal.crm.ui.R
@@ -72,6 +73,7 @@ fun TimelineExplorerScreen(
     onBack: () -> Unit,
     onEditActivity: (Int) -> Unit,
     onEditNote: (Int) -> Unit,
+    onEditUnsent: (UnsentItem) -> Unit = {},
     viewModel: TimelineExplorerViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -83,18 +85,21 @@ fun TimelineExplorerScreen(
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
-    TimelineExplorerContent(
-        state = state,
-        onBack = onBack,
-        onEditActivity = onEditActivity,
-        onEditNote = onEditNote,
-        onTypesChange = viewModel::setTypes,
-        onBucketChange = viewModel::setBucket,
-        onLoadMore = viewModel::loadMore,
-        onRetry = viewModel::refresh,
-        onUndoCompletion = viewModel::undoCompletion,
-        onErrorShown = viewModel::onErrorShown
-    )
+    UnsentSheetHost(onEdit = onEditUnsent) { onUnsentClick ->
+        TimelineExplorerContent(
+            state = state,
+            onBack = onBack,
+            onEditActivity = onEditActivity,
+            onEditNote = onEditNote,
+            onTypesChange = viewModel::setTypes,
+            onBucketChange = viewModel::setBucket,
+            onLoadMore = viewModel::loadMore,
+            onRetry = viewModel::refresh,
+            onUndoCompletion = viewModel::undoCompletion,
+            onErrorShown = viewModel::onErrorShown,
+            onUnsentClick = onUnsentClick
+        )
+    }
 }
 
 /** Stateless content, split out so it is testable without a Hilt-backed ViewModel. */
@@ -110,7 +115,8 @@ fun TimelineExplorerContent(
     onLoadMore: () -> Unit = {},
     onRetry: () -> Unit = {},
     onUndoCompletion: (Int) -> Unit = {},
-    onErrorShown: () -> Unit = {}
+    onErrorShown: () -> Unit = {},
+    onUnsentClick: (UnsentItem) -> Unit = {}
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
     val currentOnErrorShown = rememberUpdatedState(onErrorShown)
@@ -154,7 +160,7 @@ fun TimelineExplorerContent(
                 when {
                     state.items.isEmpty() && unsent.isNotEmpty() -> UnsentOnlyList(
                         unsent,
-                        onItemClick = {},
+                        onItemClick = onUnsentClick,
                         isLoading = state.isLoading,
                         error = state.error,
                         onRetry = onRetry
@@ -180,7 +186,7 @@ fun TimelineExplorerContent(
                     else -> LazyColumn(
                         modifier = Modifier.fillMaxSize().testTag("timeline-explorer-list")
                     ) {
-                        unsentGroup(unsent, onItemClick = {})
+                        unsentGroup(unsent, onItemClick = onUnsentClick)
                         // Each event is its own lazy item — rows outside the viewport are never composed.
                         items(state.items, key = { it.key }) { item ->
                             TimelineItemRow(

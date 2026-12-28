@@ -74,6 +74,41 @@ interface PendingWriteDao {
         failure: String?
     ): Int
 
+    /** An edit: only for a refused row, or one the server certainly never received. */
+    @Suppress("LongParameterList") // One column each.
+    @Query(
+        "UPDATE pending_writes SET path = :path, body = :body, contacts = :contacts, " +
+            "entryDate = :entryDate, idempotencyKey = :idempotencyKey, firstSentAt = NULL, " +
+            "keyWindowHours = NULL, serverErrors = 0, nextAttemptAt = NULL, failure = NULL, " +
+            "state = 'pending' WHERE ownerKey = :ownerKey AND localId = :localId " +
+            "AND (state = 'failed' OR (state = 'pending' AND firstSentAt IS NULL))"
+    )
+    suspend fun replaceContent(
+        ownerKey: String,
+        localId: String,
+        path: String,
+        body: String,
+        contacts: String,
+        entryDate: String?,
+        idempotencyKey: String
+    ): Int
+
+    /** Makes a row in state [from] due again, keeping its key, bytes and history. */
+    @Query(
+        "UPDATE pending_writes SET state = 'pending', nextAttemptAt = NULL, failure = NULL " +
+            "WHERE ownerKey = :ownerKey AND localId = :localId AND state = :from"
+    )
+    suspend fun retry(ownerKey: String, localId: String, from: String): Int
+
+    /** Starts a row that needs review over, as a new request. */
+    @Query(
+        "UPDATE pending_writes SET state = 'pending', idempotencyKey = :idempotencyKey, " +
+            "firstSentAt = NULL, keyWindowHours = NULL, serverErrors = 0, nextAttemptAt = NULL, " +
+            "failure = NULL " +
+            "WHERE ownerKey = :ownerKey AND localId = :localId AND state = 'needs_review'"
+    )
+    suspend fun restart(ownerKey: String, localId: String, idempotencyKey: String): Int
+
     /** Removes the row only while it is still in [state]. */
     @Query(
         "DELETE FROM pending_writes " +

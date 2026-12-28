@@ -7,6 +7,8 @@ import androidx.lifecycle.viewModelScope
 import com.mycorrhizal.crm.data.share.ShareDraftHolder
 import com.mycorrhizal.crm.domain.repository.ContactRepository
 import com.mycorrhizal.crm.domain.repository.NoteRepository
+import com.mycorrhizal.crm.domain.repository.UnsentContact
+import com.mycorrhizal.crm.domain.repository.UnsentRepository
 import com.mycorrhizal.crm.model.network.ContactSummary
 import com.mycorrhizal.crm.model.network.Note
 import com.mycorrhizal.crm.model.network.NoteImage
@@ -41,6 +43,8 @@ data class PendingNoteImage(val fileName: String, val mimeType: String, val byte
 data class NoteFormState(
     val contactId: Int = 0,
     val noteId: Int? = null,
+    /** ADR 0052: the unsent item being edited; photos are not offered. */
+    val queuedId: String? = null,
     /** The loaded note's stable uuid (edit mode); what a standing share is keyed by. */
     val uuid: String? = null,
     val content: String = "",
@@ -77,6 +81,9 @@ data class NoteFormState(
     val baseline: NoteFormState? = null
 ) {
     val isEdit: Boolean get() = noteId != null
+
+    /** Something that already exists, on the server or on this phone, is being changed. */
+    val isExisting: Boolean get() = isEdit || queuedId != null
     val hasContent: Boolean get() = content.isNotBlank()
 
     val isDirty: Boolean get() = baseline != null && editableSnapshot() != baseline
@@ -129,6 +136,9 @@ data class NoteFormState(
 
 sealed interface NoteFormEvent {
     data object Saved : NoteFormEvent
+
+    /** The unsent item left the queue before its form could open. */
+    data object Gone : NoteFormEvent
 }
 
 @HiltViewModel
@@ -136,6 +146,7 @@ class NoteFormViewModel @Inject constructor(
     private val noteRepository: NoteRepository,
     private val contactRepository: ContactRepository,
     private val shareDrafts: ShareDraftHolder,
+    private val unsentRepository: UnsentRepository,
     savedStateHandle: SavedStateHandle
 ) : ViewModel() {
 
@@ -148,6 +159,8 @@ class NoteFormViewModel @Inject constructor(
         val raw: Any? = savedStateHandle["noteId"]
         (raw as? Int) ?: (raw as? String)?.toIntOrNull()
     }
+
+    private val queuedId: String? = savedStateHandle["queuedId"]
 
     // ADR 0029 §6 (issue #1271): text shared into the app prefills a *new* note once. The
     // route carries only an opaque key; the text itself was stashed in-memory by the intake
@@ -163,6 +176,7 @@ class NoteFormViewModel @Inject constructor(
         NoteFormState(
             contactId = contactId,
             noteId = noteId,
+            queuedId = queuedId,
             content = prefill.orEmpty(),
             targetContactId = contactId.takeIf { it != 0 }
         ).let { it.copy(baseline = it.snapshotForBaseline()) }
@@ -177,6 +191,8 @@ class NoteFormViewModel @Inject constructor(
     init {
         if (noteId != null) {
             loadExisting()
+        } else if (queuedId != null) {
+            loadQueued(queuedId)
         } else {
             resolveRouteContact()
         }
@@ -231,6 +247,35 @@ class NoteFormViewModel @Inject constructor(
                 }
             )
         }
+    }
+
+    /** ADR 0052: fills the form from an unsent item, which stays held until the form closes. */
+    private fun loadQueued(localId: String) {
+        _uiState.update { it.copy(isLoading = true) }
+        viewModelScope.launch {
+            val item = unsentRepository.beginEdit(localId)
+            val note = item?.note
+            if (note == null) {
+                _events.value = NoteFormEvent.Gone
+                return@launch
+            }
+            val contact = item.contacts.firstOrNull()
+            _uiState.update { state ->
+                val loaded = state.copy(
+                    content = note.content.orEmpty(),
+                    date = note.date.orEmpty(),
+                    targetContactId = contact?.id,
+                    targetContactName = contact?.name,
+                    isLoading = false
+                )
+                loaded.copy(baseline = loaded.snapshotForBaseline())
+            }
+            if (contact != null && contact.name == null) resolveContactName(contact.id)
+        }
+    }
+
+    override fun onCleared() {
+        queuedId?.let(unsentRepository::endEdit)
     }
 
     fun onContentChange(value: String) = _uiState.update { it.copy(content = value) }
@@ -398,6 +443,10 @@ class NoteFormViewModel @Inject constructor(
 
         val input = state.toInput()
         _uiState.update { it.copy(isSaving = true, errorRes = null, error = null) }
+        if (queuedId != null) {
+            saveQueued(queuedId, state, input)
+            return
+        }
         viewModelScope.launch {
             val result = when {
                 state.noteId != null -> noteRepository.update(state.noteId, input, state.revision)
@@ -425,6 +474,23 @@ class NoteFormViewModel @Inject constructor(
                 _uiState.update { it.copy(isSaving = false) }
                 _events.value = NoteFormEvent.Saved
             }
+        }
+    }
+
+    private fun saveQueued(localId: String, state: NoteFormState, input: NoteInput) {
+        val contact = state.targetContactId?.let { id ->
+            UnsentContact(id, state.targetContactName?.takeUnless { it == "#$id" })
+        }
+        viewModelScope.launch {
+            if (!unsentRepository.saveEdit(localId, listOfNotNull(contact), input, null)) {
+                _uiState.update {
+                    it.copy(isSaving = false, errorRes = R.string.unsent_sent_while_editing)
+                }
+                return@launch
+            }
+            val refusal = unsentRepository.refusalOf(localId)
+            _uiState.update { it.copy(isSaving = false, error = refusal) }
+            if (refusal == null) _events.value = NoteFormEvent.Saved
         }
     }
 

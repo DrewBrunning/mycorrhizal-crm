@@ -167,7 +167,7 @@ class ActivityFormGeoPulsePrefillTest {
                     "externalRef" to "geopulse:stay:42"
                 )
             )
-            val vm = ActivityFormViewModel(activityRepository, contactRepository, handle)
+            val vm = ActivityFormViewModel(activityRepository, contactRepository, FakeUnsentRepository(), handle)
 
             val state = vm.uiState.value
             assertEquals("Cafe Roma", state.location)
@@ -188,6 +188,7 @@ class ActivityFormGeoPulsePrefillTest {
         val plain = ActivityFormViewModel(
             activityRepository,
             contactRepository,
+            FakeUnsentRepository(),
             SavedStateHandle(mapOf("contactId" to 0))
         )
         assertEquals("", plain.uiState.value.location)
@@ -197,6 +198,7 @@ class ActivityFormGeoPulsePrefillTest {
         val edit = ActivityFormViewModel(
             activityRepository,
             contactRepository,
+            FakeUnsentRepository(),
             SavedStateHandle(
                 mapOf("contactId" to 0, "activityId" to 7, "externalRef" to "geopulse:stay:1")
             )

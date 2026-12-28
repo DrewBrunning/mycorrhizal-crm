@@ -127,19 +127,13 @@ internal fun UnsentOnlyList(
 
 @Composable
 private fun UnsentRow(item: UnsentItem, showContacts: Boolean, onClick: () -> Unit) {
-    val dateFormat = LocalDateFormat.current
     val isNote = item.kind == UnsentKind.NOTE
     val kind = stringResource(if (isNote) R.string.cd_note else R.string.cd_activity)
     val text = (if (isNote) item.note?.content else item.activity?.title).orEmpty()
-    val date = if (isNote) {
-        DateFormat.formatTimestamp(item.entryDate, dateFormat)
-    } else {
-        item.entryDate?.let { ActivityDateRange.format(it, item.activity?.endDate, dateFormat) }
-            .orEmpty()
-    }
+    val date = unsentDate(item)
     val unknown = stringResource(R.string.dashboard_unknown_contact)
     val names = if (showContacts) item.contacts.joinToString { it.name ?: unknown } else ""
-    val status = status(item)
+    val status = unsentStatus(item)
     val spoken = listOf(kind, text, date, names, status.text)
         .filter { it.isNotBlank() }
         .joinToString()
@@ -190,10 +184,22 @@ private fun UnsentRow(item: UnsentItem, showContacts: Boolean, onClick: () -> Un
     }
 }
 
-private data class UnsentStatus(val icon: ImageVector, val tag: String, val text: String)
+/** The item's own date, as its row and sheet show it. */
+@Composable
+internal fun unsentDate(item: UnsentItem): String {
+    val dateFormat = LocalDateFormat.current
+    return if (item.kind == UnsentKind.NOTE) {
+        DateFormat.formatTimestamp(item.entryDate, dateFormat)
+    } else {
+        item.entryDate?.let { ActivityDateRange.format(it, item.activity?.endDate, dateFormat) }
+            .orEmpty()
+    }
+}
+
+internal data class UnsentStatus(val icon: ImageVector, val tag: String, val text: String)
 
 @Composable
-private fun status(item: UnsentItem): UnsentStatus = when (item.state) {
+internal fun unsentStatus(item: UnsentItem): UnsentStatus = when (item.state) {
     UnsentState.PENDING -> if (item.serverKeepsFailing) {
         UnsentStatus(
             Icons.Outlined.WarningAmber,

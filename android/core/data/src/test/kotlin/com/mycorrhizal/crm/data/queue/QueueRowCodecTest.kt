@@ -75,4 +75,18 @@ class QueueRowCodecTest {
             codec.item(pendingWrite(state = PendingWriteState.NEEDS_REVIEW))!!.state
         )
     }
+
+    @Test
+    fun `a stored refusal carries no placeholder text for the UI to show`() {
+        val codec = QueueRowCodec(com.mycorrhizal.crm.network.NetworkFactory.moshi())
+        listOf(
+            com.mycorrhizal.crm.network.ApiError.Client(400, "server words"),
+            com.mycorrhizal.crm.network.ApiError.PreconditionFailed("server words")
+        ).forEach { error ->
+            val restored = codec.failure(codec.failure(error))
+            val body = (restored as? com.mycorrhizal.crm.network.ApiError.Client)?.body
+                ?: (restored as com.mycorrhizal.crm.network.ApiError.PreconditionFailed).body
+            assertEquals("", body)
+        }
+    }
 }

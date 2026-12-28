@@ -43,6 +43,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.mycorrhizal.crm.domain.repository.UnsentItem
 import com.mycorrhizal.crm.model.network.Activity
 import com.mycorrhizal.crm.model.network.ActivityImage
 import com.mycorrhizal.crm.model.network.ContactFlat
@@ -83,23 +84,27 @@ fun ActivitiesInboxScreen(
     // omit the GeoPulse routes entirely.
     onLogFromLocation: (() -> Unit)? = null,
     onCreateActivity: () -> Unit = {},
+    onEditUnsent: (UnsentItem) -> Unit = {},
     viewModel: ActivitiesInboxViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    ActivitiesInboxScreenContent(
-        uiState = state,
-        onMenuClick = onMenuClick,
-        onActivityClick = onActivityClick,
-        onContactClick = onContactClick,
-        onLogFromLocation = onLogFromLocation,
-        onCreateActivity = onCreateActivity,
-        onLoadMore = viewModel::loadMore,
-        onDelete = viewModel::delete,
-        onRefresh = viewModel::load,
-        onErrorShown = viewModel::onErrorShown,
-        onConflictDismiss = viewModel::onConflictDismissed,
-        onConflictLoadLatest = viewModel::onConflictLoadLatest
-    )
+    UnsentSheetHost(onEdit = onEditUnsent) { onUnsentClick ->
+        ActivitiesInboxScreenContent(
+            uiState = state,
+            onMenuClick = onMenuClick,
+            onActivityClick = onActivityClick,
+            onContactClick = onContactClick,
+            onLogFromLocation = onLogFromLocation,
+            onCreateActivity = onCreateActivity,
+            onLoadMore = viewModel::loadMore,
+            onDelete = viewModel::delete,
+            onRefresh = viewModel::load,
+            onErrorShown = viewModel::onErrorShown,
+            onConflictDismiss = viewModel::onConflictDismissed,
+            onConflictLoadLatest = viewModel::onConflictLoadLatest,
+            onUnsentClick = onUnsentClick
+        )
+    }
 }
 
 /**
@@ -122,7 +127,8 @@ fun ActivitiesInboxScreenContent(
     onRefresh: () -> Unit = {},
     onErrorShown: () -> Unit = {},
     onConflictDismiss: () -> Unit = {},
-    onConflictLoadLatest: () -> Unit = {}
+    onConflictLoadLatest: () -> Unit = {},
+    onUnsentClick: (UnsentItem) -> Unit = {}
 ) {
     val state = uiState
     val snackbarHostState = remember { SnackbarHostState() }
@@ -191,7 +197,7 @@ fun ActivitiesInboxScreenContent(
                 when {
                     state.activities.isEmpty() && state.unsent.isNotEmpty() -> UnsentOnlyList(
                         state.unsent,
-                        onItemClick = {},
+                        onItemClick = onUnsentClick,
                         showContacts = true,
                         contentPadding = FabListContentPadding,
                         isLoading = state.isLoading,
@@ -217,7 +223,7 @@ fun ActivitiesInboxScreenContent(
                             modifier = Modifier.fillMaxSize().testTag("activities-inbox-list"),
                             contentPadding = FabListContentPadding
                         ) {
-                            unsentGroup(state.unsent, onItemClick = {}, showContacts = true)
+                            unsentGroup(state.unsent, onItemClick = onUnsentClick, showContacts = true)
                             items(state.activities, key = { it.id }) { activity ->
                                 InboxActivityRow(
                                     activity = activity,
