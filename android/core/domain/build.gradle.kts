@@ -8,6 +8,8 @@ android {
 
 dependencies {
     api(project(":core:model"))
+    // UnsentRepository reports failures as ApiError (ADR 0052).
+    api(project(":core:network"))
     api(libs.kotlinx.coroutines.core)
     compileOnly(libs.javax.inject)
 }

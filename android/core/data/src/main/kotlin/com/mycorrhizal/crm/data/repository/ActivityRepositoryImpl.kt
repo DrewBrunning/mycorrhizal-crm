@@ -78,11 +78,15 @@ class ActivityRepositoryImpl @Inject constructor(
 
     override suspend fun get(id: Int): Result<Activity> = apiClient.getActivity(id)
 
-    override suspend fun create(input: ActivityInput): Result<Activity> {
+    override suspend fun create(input: ActivityInput, idempotencyKey: String?): Result<Activity> {
         val epoch = guard.epoch()
-        val result = apiClient.createActivity(input)
-        result.getOrNull()?.let { guard.writeIfCurrent(epoch) { dao.upsert(it.toCached()) } }
+        val result = apiClient.createActivity(input, idempotencyKey)
+        result.getOrNull()?.let { mirrorCreated(it, epoch) }
         return result
+    }
+
+    override suspend fun mirrorCreated(activity: Activity, epoch: Long) {
+        guard.writeIfCurrent(epoch) { dao.upsert(activity.toCached()) }
     }
 
     override suspend fun update(id: Int, input: ActivityInput, revision: Int?): Result<Activity> {

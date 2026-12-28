@@ -5,7 +5,9 @@ import androidx.work.Constraints
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequest
 import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.PeriodicWorkRequest
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import com.mycorrhizal.crm.ui.R
@@ -50,6 +52,12 @@ object TrackingWorkerScheduler {
     /** Periodic contact phone-index backfill (issue #1122). */
     const val UNIQUE_CONTACT_PHONE_INDEX_BACKFILL = "contact-phone-index-backfill"
 
+    /** Periodic send of the queue of unsent notes and activities (ADR 0052). */
+    const val UNIQUE_PENDING_WRITE_SYNC = "pending-write-sync"
+
+    /** One-shot send after a save was queued (ADR 0052). */
+    const val UNIQUE_PENDING_WRITE_SEND = "pending-write-send"
+
     /** One-shot immediate run after a call-tracking grant / phone-state event
      *  (shared with PhoneStateReceiver). */
     const val UNIQUE_CALL_LOG_SYNC = "call-log-sync"
@@ -76,6 +84,8 @@ object TrackingWorkerScheduler {
     /** Issue #1122: low-priority, bounded-batch — 30 min is plenty. */
     private const val CONTACT_PHONE_INDEX_BACKFILL_MINUTES = 30L
 
+    private const val PENDING_WRITE_MINUTES = 15L
+
     fun schedulePeriodic(
         context: Context,
         // Issue #1200: the play flavor omits the call/SMS capture feature
@@ -97,6 +107,13 @@ object TrackingWorkerScheduler {
             UNIQUE_INTERACTION_SYNC,
             ExistingPeriodicWorkPolicy.UPDATE,
             interactionSync
+        )
+
+        // ADR 0052: unsent notes and activities, whatever the tracking settings say.
+        workManager.enqueueUniquePeriodicWork(
+            UNIQUE_PENDING_WRITE_SYNC,
+            ExistingPeriodicWorkPolicy.UPDATE,
+            pendingWritePeriodicRequest()
         )
 
         // Notification checks (§6.4). Reminders hourly, cadences 4-hourly,
@@ -179,6 +196,26 @@ object TrackingWorkerScheduler {
         )
     }
 
+    private fun connected(): Constraints =
+        Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
+
+    internal fun pendingWritePeriodicRequest(): PeriodicWorkRequest =
+        PeriodicWorkRequestBuilder<PendingWriteWorker>(PENDING_WRITE_MINUTES, TimeUnit.MINUTES)
+            .setConstraints(connected())
+            .build()
+
+    internal fun pendingWriteSendRequest(): OneTimeWorkRequest =
+        OneTimeWorkRequestBuilder<PendingWriteWorker>().setConstraints(connected()).build()
+
+    /** Sends the queue once there is a network. KEEP: one waiting run sends every row. */
+    fun enqueuePendingWriteSend(context: Context) {
+        WorkManager.getInstance(context).enqueueUniqueWork(
+            UNIQUE_PENDING_WRITE_SEND,
+            ExistingWorkPolicy.KEEP,
+            pendingWriteSendRequest()
+        )
+    }
+
     /**
      * Kicks a one-time CallLogSyncWorker now (fresh grant catch-up, or reuse by
      * PhoneStateReceiver). REPLACE keeps at most one such run pending; both
@@ -213,9 +250,7 @@ object TrackingWorkerScheduler {
     fun enqueueFcmTokenRegistration(context: Context, token: String) {
         val request = OneTimeWorkRequestBuilder<FcmTokenRegistrationWorker>()
             .setInputData(FcmTokenRegistrationWorker.inputFor(token))
-            .setConstraints(
-                Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
-            )
+            .setConstraints(connected())
             .build()
         WorkManager.getInstance(context).enqueueUniqueWork(
             UNIQUE_FCM_TOKEN_REGISTRATION,
