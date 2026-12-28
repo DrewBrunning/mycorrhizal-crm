@@ -9,11 +9,14 @@ import androidx.lifecycle.viewModelScope
 import com.mycorrhizal.crm.data.auth.DeviceGrantManager
 import com.mycorrhizal.crm.data.passkey.PasskeyAvailability
 import com.mycorrhizal.crm.data.repository.AppLocale
+import com.mycorrhizal.crm.data.session.DataLossGate
 import com.mycorrhizal.crm.domain.about.AppBuildInfo
 import com.mycorrhizal.crm.domain.repository.AppSettingsRepository
 import com.mycorrhizal.crm.domain.repository.AuthRepository
 import com.mycorrhizal.crm.domain.repository.AutoLockDelay
 import com.mycorrhizal.crm.domain.repository.BiometricEnrollmentStatus
+import com.mycorrhizal.crm.domain.repository.DataLossChoice
+import com.mycorrhizal.crm.domain.repository.DataLossPrompt
 import com.mycorrhizal.crm.domain.repository.DeviceGrantReauth
 import com.mycorrhizal.crm.domain.repository.LocalAuthCapabilities
 import com.mycorrhizal.crm.domain.repository.LocalAuthSettingsRepository
@@ -162,7 +165,8 @@ class SettingsViewModel @Inject constructor(
     buildInfo: AppBuildInfo,
     private val serverCompatibility: ServerCompatibilityRepository,
     private val offlineCacheDiagnostics: OfflineCacheDiagnosticsRepository,
-    @ApplicationContext private val appContext: Context
+    @ApplicationContext private val appContext: Context,
+    private val dataLossGate: DataLossGate
 ) : ViewModel() {
 
     private val trackingPreferencesMutex = Mutex()
@@ -803,7 +807,8 @@ class SettingsViewModel @Inject constructor(
                     _uiState.update { it.copy(isChangingPassword = false) }
                     // Every JWT was invalidated server-side; the web re-issues a
                     // cookie, a bearer-token client cannot. Force a clean re-login.
-                    authRepository.logout()
+                    // ADR 0052: this is not a sign-out, so unsent data stays.
+                    authRepository.endSessionKeepingUnsent()
                     _events.value = SettingsEvent.PasswordChanged
                 }
                 .onFailure { error ->
@@ -834,13 +839,23 @@ class SettingsViewModel @Inject constructor(
         )
     }
 
+    /** ADR 0052: the sign-out confirmation, or null. */
+    val dataLoss: StateFlow<DataLossPrompt?> = dataLossGate.prompt
+
+    /** The Sign out row: always asks first, listing anything that signing out would delete. */
     fun logout() {
         if (_uiState.value.isLoggingOut) return
-        _uiState.update { it.copy(isLoggingOut = true) }
         viewModelScope.launch {
-            authRepository.logout()
-            _events.value = SettingsEvent.LoggedOut
+            dataLossGate.request(confirmWhenClean = true) {
+                _uiState.update { it.copy(isLoggingOut = true) }
+                authRepository.logout()
+                _events.value = SettingsEvent.LoggedOut
+            }
         }
+    }
+
+    fun onDataLoss(choice: DataLossChoice) {
+        viewModelScope.launch { dataLossGate.answer(choice) }
     }
 
     /** Clear the one-shot event so the screen's LaunchedEffect doesn't re-fire it. */

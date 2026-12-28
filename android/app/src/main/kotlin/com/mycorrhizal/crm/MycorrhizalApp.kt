@@ -545,6 +545,11 @@ fun MycorrhizalApp(
                 QueueRemovedNoticePrompt(session.dateFormat ?: DateFormat.EU)
             }
         }
+        // ADR 0052: over whichever root surface asked.
+        val signOut by mainViewModel.signOutPrompt.collectAsStateWithLifecycle()
+        signOut?.let { SignOutDataLossDialog(it, mainViewModel::onSignOutDataLoss) }
+        val localOnly by mainViewModel.localOnlyPrompt.collectAsStateWithLifecycle()
+        localOnly?.let { LocalOnlyDataLossDialog(it, mainViewModel::onLocalOnlyDataLoss) }
         RetainedMainTree(
             shown = surface == RootSurface.Main,
             // Until the lock state resolves, "logged out" may only mean "not yet hydrated".
@@ -2343,6 +2348,8 @@ private fun AppNavGraph(
                 // Issue #1265: one-time move of the on-device data to a server.
                 onAttachToServer = { navController.navigate("servers/attach") }
             )
+            val localOnly by mainViewModel.localOnlyPrompt.collectAsStateWithLifecycle()
+            localOnly?.let { LocalOnlyDataLossDialog(it, mainViewModel::onLocalOnlyDataLoss) }
         }
         // ADR 0028 Decision 3 / issue #1265: the "Move this data to a server" wizard.
         composable("servers/attach") {

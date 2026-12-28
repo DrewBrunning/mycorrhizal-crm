@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mycorrhizal.crm.ui.R
+import com.mycorrhizal.crm.ui.components.DataLossDialog
 import com.mycorrhizal.crm.ui.components.FocusRingPlacement
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
 import com.mycorrhizal.crm.ui.components.buttonFocusRing
@@ -63,6 +64,16 @@ fun DeleteAccountScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val events by viewModel.events.collectAsStateWithLifecycle()
+    val dataLoss by viewModel.dataLoss.collectAsStateWithLifecycle()
+    dataLoss?.let {
+        DataLossDialog(
+            prompt = it,
+            confirmLabel = stringResource(R.string.settings_delete_account_title),
+            plainTitle = stringResource(R.string.settings_delete_account_title),
+            onChoice = viewModel::onDataLoss,
+            plainBody = stringResource(R.string.settings_delete_account_description)
+        )
+    }
     val currentOnLoggedOut = rememberUpdatedState(onLoggedOut)
     var password by remember { mutableStateOf("") }
     var code by remember { mutableStateOf("") }

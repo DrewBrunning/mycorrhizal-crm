@@ -4,6 +4,7 @@ import com.mycorrhizal.crm.data.session.DefaultSessionManager
 import com.mycorrhizal.crm.data.session.FakeSessionPrefsStorage
 import com.mycorrhizal.crm.data.session.FakeTokenStorage
 import com.mycorrhizal.crm.data.session.SessionDataCleaner
+import com.mycorrhizal.crm.data.session.SessionManager
 import com.mycorrhizal.crm.domain.repository.DeviceGrantRepository
 import com.mycorrhizal.crm.domain.repository.LoginOutcome
 import com.mycorrhizal.crm.domain.repository.PasswordlessPasskeyChallenge
@@ -1988,5 +1989,16 @@ class AuthRepositoryImplTest {
         assertTrue(result.exceptionOrNull() is ApiError.Unknown)
         assertNull(session.bearerToken())
         coVerify(exactly = 0) { apiClient.currentUser() }
+    }
+
+    // Issue #4326: a password change ends the session as an expiry does, not as a sign-out.
+    @Test
+    fun `ending a session keeping unsent data does not run the full wipe`() = runTest {
+        val sessionManager = mockk<SessionManager>(relaxed = true)
+        val repository = AuthRepositoryImpl(mockk(), sessionManager, mockk())
+
+        repository.endSessionKeepingUnsent()
+
+        coVerify { sessionManager.clearSession(true, true) }
     }
 }

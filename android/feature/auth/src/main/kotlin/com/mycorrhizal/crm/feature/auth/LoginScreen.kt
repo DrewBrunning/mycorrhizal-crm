@@ -59,7 +59,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalAutofillManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -80,12 +79,15 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.mycorrhizal.crm.data.passkey.PasskeyIssue
 import com.mycorrhizal.crm.data.passkey.SecondFactorPrompt
 import com.mycorrhizal.crm.data.passkey.offersPasskey
+import com.mycorrhizal.crm.domain.repository.DataLossChoice
+import com.mycorrhizal.crm.domain.repository.DataLossPrompt
 import com.mycorrhizal.crm.model.util.Validators
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.AccessibleIconButton
 import com.mycorrhizal.crm.ui.components.AutofillOutlinedTextField
 import com.mycorrhizal.crm.ui.components.BiometricActionIcons
 import com.mycorrhizal.crm.ui.components.BrandLogo
+import com.mycorrhizal.crm.ui.components.DataLossDialog
 import com.mycorrhizal.crm.ui.components.FocusRingPlacement
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
@@ -144,14 +146,16 @@ fun LoginScreen(
         }
     }
 
+    val dataLoss by viewModel.dataLoss.collectAsStateWithLifecycle()
+
     LoginScreenContent(
         uiState = state,
         onServerUrlChange = viewModel::onServerUrlChange,
         onSelectServer = viewModel::onSelectServer,
         onAddServer = viewModel::onAddServer,
         onForgetServer = viewModel::onForgetServer,
-        onConfirmDiscardUnsent = viewModel::confirmDiscardUnsent,
-        onCancelDiscardUnsent = viewModel::cancelDiscardUnsent,
+        dataLoss = dataLoss,
+        onDataLoss = viewModel::onDataLoss,
         onModeChange = viewModel::onModeChange,
         onSubmit = viewModel::onSubmit,
         onTwoFactorSubmit = viewModel::onSubmitTwoFactorCode,
@@ -168,6 +172,25 @@ fun LoginScreen(
         onErrorShown = viewModel::onErrorShown,
         oidcError = oidcError,
         onOidcErrorShown = onOidcErrorShown
+    )
+}
+
+@Composable
+private fun LoginDataLossDialog(
+    prompt: DataLossPrompt,
+    action: LoginDataLoss,
+    onChoice: (DataLossChoice) -> Unit
+) {
+    DataLossDialog(
+        prompt = prompt,
+        confirmLabel = stringResource(
+            when (action) {
+                LoginDataLoss.Switch -> R.string.data_loss_switch_server
+                LoginDataLoss.Forget -> R.string.login_forget_server_confirm
+            }
+        ),
+        plainTitle = stringResource(R.string.data_loss_switch_server_title),
+        onChoice = onChoice
     )
 }
 
@@ -205,8 +228,8 @@ fun LoginScreenContent(
     onSelectServer: (String) -> Unit = {},
     onAddServer: () -> Unit = {},
     onForgetServer: (String) -> Unit = {},
-    onConfirmDiscardUnsent: () -> Unit = {},
-    onCancelDiscardUnsent: () -> Unit = {}
+    dataLoss: DataLossPrompt? = null,
+    onDataLoss: (DataLossChoice) -> Unit = {}
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
     val currentOnErrorShown = rememberUpdatedState(onErrorShown)
@@ -286,34 +309,7 @@ fun LoginScreenContent(
     }
 
     // Issue #4316: shown whether or not the picker is open.
-    uiState.pendingDiscard?.let { pending ->
-        AlertDialog(
-            onDismissRequest = onCancelDiscardUnsent,
-            title = { Text(stringResource(R.string.settings_servers_switch_title)) },
-            text = {
-                Text(
-                    pluralStringResource(
-                        R.plurals.settings_servers_switch_body,
-                        pending.count,
-                        pending.count,
-                        pending.serverLabel
-                    )
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = onConfirmDiscardUnsent,
-                    modifier = Modifier.buttonFocusRing()
-                ) { Text(stringResource(R.string.settings_servers_switch_confirm)) }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = onCancelDiscardUnsent,
-                    modifier = Modifier.buttonFocusRing()
-                ) { Text(stringResource(R.string.action_cancel)) }
-            }
-        )
-    }
+    dataLoss?.let { LoginDataLossDialog(it, uiState.dataLossAction, onDataLoss) }
 
     if (pickerOpen) {
         ServerPickerContent(

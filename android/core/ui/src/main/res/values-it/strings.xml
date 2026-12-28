@@ -3016,13 +3016,6 @@
     <string name="settings_delete_local_data_body_archived">Questa operazione elimina definitivamente la copia archiviata di «%1$s» su questo dispositivo. Ciò che hai spostato sul server resta lì.</string>
     <string name="settings_delete_local_data_hint">Digita %1$s per confermare</string>
     <string name="settings_delete_local_data_confirm">Elimina dati locali</string>
-    <string name="settings_servers_switch_title">Attività non inviata</string>
-    <plurals name="settings_servers_switch_body">
-        <item quantity="one">%1$d interazione acquisita non è stata ancora inviata. Passando a %2$s verrà eliminata.</item>
-        <item quantity="many">%1$d interazioni acquisite non sono state ancora inviate. Passando a %2$s verranno eliminate.</item>
-        <item quantity="other">%1$d interazioni acquisite non sono state ancora inviate. Passando a %2$s verranno eliminate.</item>
-    </plurals>
-    <string name="settings_servers_switch_confirm">Elimina e cambia</string>
     <!-- Issue #4316: kept calls and texts recorded for another server address -->
     <string name="held_interactions_title">È lo stesso server?</string>
     <plurals name="held_interactions_body">
@@ -3103,13 +3096,6 @@
     </plurals>
     <string name="attach_done_archive_note">La copia su questo dispositivo è ora un archivio di sola lettura. Puoi consultarla, ma non modificarla, finché non la elimini in Impostazioni → Server.</string>
     <string name="attach_done_button">Fatto</string>
-    <string name="attach_discard_title">Attività non inviata</string>
-    <plurals name="attach_discard_body">
-        <item quantity="one">%1$d interazione acquisita su questo dispositivo non è stata inviata e non fa parte dello trasferimento. Scartarla e terminare?</item>
-        <item quantity="many">%1$d interazioni acquisite su questo dispositivo non sono state inviate e non fanno parte dello trasferimento. Scartarle e terminare?</item>
-        <item quantity="other">%1$d interazioni acquisite su questo dispositivo non sono state inviate e non fanno parte dello trasferimento. Scartarle e terminare?</item>
-    </plurals>
-    <string name="attach_discard_confirm">Scarta e termina</string>
     <string name="attach_error_not_local">Solo il profilo sul dispositivo può essere spostato su un server.</string>
     <string name="attach_error_credentials">Inserisci nome utente o email e password.</string>
     <string name="attach_error_bad_credentials">Nome utente o password errati.</string>
@@ -4732,4 +4718,28 @@
     <string name="unsent_delete_all">Elimina elementi non inviati</string>
     <string name="unsent_delete_all_message">Saranno eliminati definitivamente. L’operazione non può essere annullata.</string>
     <string name="recovery_duplicate_warning">Potrebbe essere già salvato. Salvando di nuovo si può creare un duplicato.</string>
+    <!-- Issue #4326: confirm before unsent data is deleted -->
+    <string name="data_loss_title">Eliminare i dati non inviati?</string>
+    <string name="data_loss_body">Questi dati esistono solo su questo telefono e verranno eliminati definitivamente:</string>
+    <plurals name="data_loss_unsent_items">
+        <item quantity="one">%1$d nota o attività non inviata</item>
+        <item quantity="many">%1$d note e attività non inviate</item>
+        <item quantity="other">%1$d note e attività non inviate</item>
+    </plurals>
+    <plurals name="data_loss_interactions">
+        <item quantity="one">%1$d chiamata o SMS non sincronizzato</item>
+        <item quantity="many">%1$d chiamate e SMS non sincronizzati</item>
+        <item quantity="other">%1$d chiamate e SMS non sincronizzati</item>
+    </plurals>
+    <plurals name="data_loss_possible_losses">
+        <item quantity="one">%1$d possibile perdita</item>
+        <item quantity="many">%1$d possibili perdite</item>
+        <item quantity="other">%1$d possibili perdite</item>
+    </plurals>
+    <string name="data_loss_unreadable">Elementi non inviati che non si possono aprire</string>
+    <string name="data_loss_understand">Ho capito che l\'operazione non può essere annullata</string>
+    <string name="data_loss_send_now">Invia ora</string>
+    <string name="data_loss_sending">Invio in corso</string>
+    <string name="data_loss_switch_server">Cambia server</string>
+    <string name="data_loss_switch_server_title">Cambiare server?</string>
 </resources>

@@ -16,12 +16,14 @@ import com.mycorrhizal.crm.data.local.CacheSessionGuard
 import com.mycorrhizal.crm.data.local.CachedOccasionEventDao
 import com.mycorrhizal.crm.data.local.LocalServerHost
 import com.mycorrhizal.crm.data.passkey.PasskeyAvailability
+import com.mycorrhizal.crm.data.queue.NetworkStatus
 import com.mycorrhizal.crm.data.repository.AppLocale
 import com.mycorrhizal.crm.data.repository.AuthRepositoryImpl
 import com.mycorrhizal.crm.data.repository.OccasionEventRepositoryImpl
 import com.mycorrhizal.crm.data.repository.ServerCompatibilityRepositoryImpl
 import com.mycorrhizal.crm.data.session.AppLockController
 import com.mycorrhizal.crm.data.session.AppLockState
+import com.mycorrhizal.crm.data.session.DataLossGate
 import com.mycorrhizal.crm.data.session.SessionManager
 import com.mycorrhizal.crm.domain.about.AppBuildInfo
 import com.mycorrhizal.crm.domain.compat.ServerCapabilitiesInfo
@@ -194,7 +196,9 @@ class OldServerCompatibilityTest {
             ServerCompatibilityRepositoryImpl(ApiClient(okHttp, NetworkFactory.moshi())),
             mockk<AuthRepository>(),
             DefaultServerCapabilitiesStore(),
-            mockk<LocalServerHost>(relaxed = true)
+            mockk<LocalServerHost>(relaxed = true),
+            DataLossGate(sessionManager, NetworkStatus { false }),
+            DataLossGate(sessionManager, NetworkStatus { false })
         )
         // The capabilities are published after the version, so wait for the set that belongs to
         // this server rather than reading whatever is there once the version appears.
@@ -403,7 +407,8 @@ class OldServerCompatibilityTest {
                 mockk<OfflineCacheDiagnosticsRepository> {
                     coEvery { stats() } returns emptyList()
                 },
-                context
+                context,
+                DataLossGate(mockk<SessionManager>(), NetworkStatus { false })
             )
 
             setContent(resolved) {

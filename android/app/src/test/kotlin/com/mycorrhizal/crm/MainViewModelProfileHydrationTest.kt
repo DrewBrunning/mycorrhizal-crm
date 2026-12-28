@@ -1,9 +1,11 @@
 package com.mycorrhizal.crm
 
 import com.mycorrhizal.crm.data.compat.DefaultServerCapabilitiesStore
+import com.mycorrhizal.crm.data.queue.NetworkStatus
 import com.mycorrhizal.crm.data.repository.AuthRepositoryImpl
 import com.mycorrhizal.crm.data.session.AppLockController
 import com.mycorrhizal.crm.data.session.AppLockState
+import com.mycorrhizal.crm.data.session.DataLossGate
 import com.mycorrhizal.crm.data.session.DefaultSessionManager
 import com.mycorrhizal.crm.data.session.ProfileUpdate
 import com.mycorrhizal.crm.data.session.ProfilesSnapshot
@@ -131,7 +133,9 @@ class MainViewModelProfileHydrationTest {
             compat,
             auth,
             DefaultServerCapabilitiesStore(),
-            mockk(relaxed = true)
+            mockk(relaxed = true),
+            DataLossGate(manager, NetworkStatus { false }),
+            DataLossGate(manager, NetworkStatus { false })
         )
     }
 

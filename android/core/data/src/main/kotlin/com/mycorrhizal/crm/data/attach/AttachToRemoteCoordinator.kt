@@ -7,6 +7,7 @@ import com.mycorrhizal.crm.domain.compat.ServerCapability
 import com.mycorrhizal.crm.domain.compat.toCapabilitiesInfo
 import com.mycorrhizal.crm.domain.profile.ServerProfile
 import com.mycorrhizal.crm.domain.profile.ServerProfileKind
+import com.mycorrhizal.crm.domain.repository.DataAtRisk
 import com.mycorrhizal.crm.model.LeftBehind
 import com.mycorrhizal.crm.model.network.AccountBundleExport
 import com.mycorrhizal.crm.model.network.ImportConfirmRequest
@@ -78,7 +79,7 @@ sealed interface AttachFinishResult {
     data object Done : AttachFinishResult
 
     /** Unsynced interactions on the Local profile would be dropped by the switch. */
-    data class NeedsConfirmation(val pendingCount: Int) : AttachFinishResult
+    data class NeedsConfirmation(val risk: DataAtRisk) : AttachFinishResult
 }
 
 /**
@@ -319,7 +320,7 @@ class AttachToRemoteCoordinator @Inject constructor(
         val result = sessionManager.switchProfile(remoteId, discardPending, drainFirst = false)
         return when (result) {
             is SwitchProfileResult.NeedsConfirmation -> AttachFinishResult.NeedsConfirmation(
-                result.pendingCount
+                result.risk
             )
 
             SwitchProfileResult.Switched -> {

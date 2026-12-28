@@ -6,12 +6,17 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import com.mycorrhizal.crm.data.auth.DeviceGrantManager
 import com.mycorrhizal.crm.data.passkey.PasskeyAvailability
+import com.mycorrhizal.crm.data.queue.NetworkStatus
 import com.mycorrhizal.crm.data.repository.AppLocale
+import com.mycorrhizal.crm.data.session.DataLossGate
+import com.mycorrhizal.crm.data.session.SessionManager
 import com.mycorrhizal.crm.domain.about.AppBuildInfo
 import com.mycorrhizal.crm.domain.repository.AppSettingsRepository
 import com.mycorrhizal.crm.domain.repository.AuthRepository
 import com.mycorrhizal.crm.domain.repository.AutoLockDelay
 import com.mycorrhizal.crm.domain.repository.BiometricEnrollmentStatus
+import com.mycorrhizal.crm.domain.repository.DataAtRisk
+import com.mycorrhizal.crm.domain.repository.DataLossChoice
 import com.mycorrhizal.crm.domain.repository.DeviceGrantReauth
 import com.mycorrhizal.crm.domain.repository.LocalAuthCapabilities
 import com.mycorrhizal.crm.domain.repository.LocalAuthSettingsRepository
@@ -59,6 +64,12 @@ import org.junit.Rule
 import org.junit.Test
 
 class SettingsViewModelTest {
+
+    private val sessionManager = mockk<SessionManager> {
+        coEvery { dataAtRisk() } returns DataAtRisk(0, 0, 0)
+        coEvery { token() } returns null
+    }
+    private val dataLossGate = DataLossGate(sessionManager, NetworkStatus { false })
 
     @get:Rule
     val mainDispatcherRule = MainDispatcherRule()
@@ -215,7 +226,8 @@ class SettingsViewModelTest {
             buildInfo,
             serverCompatibility,
             mockk<OfflineCacheDiagnosticsRepository> { coEvery { stats() } returns offlineData },
-            appContext
+            appContext,
+            dataLossGate
         )
     }
 
@@ -319,6 +331,8 @@ class SettingsViewModelTest {
         advanceUntilIdle()
 
         vm.logout()
+        advanceUntilIdle()
+        vm.onDataLoss(DataLossChoice.Confirm)
         advanceUntilIdle()
 
         coVerify { authRepository.logout() }
@@ -1154,7 +1168,7 @@ class SettingsViewModelTest {
     }
 
     @Test
-    fun `changePassword success logs out and emits PasswordChanged`() =
+    fun `changePassword success ends the session keeping unsent data and emits PasswordChanged`() =
         runTest(mainDispatcherRule.testDispatcher) {
             coEvery {
                 authRepository.changePassword(
@@ -1162,7 +1176,7 @@ class SettingsViewModelTest {
                     "new-pass"
                 )
             } returns Result.success(Unit)
-            coEvery { authRepository.logout() } returns Unit
+            coEvery { authRepository.endSessionKeepingUnsent() } returns Unit
             val vm = viewModel()
             advanceUntilIdle()
 
@@ -1170,7 +1184,8 @@ class SettingsViewModelTest {
             advanceUntilIdle()
 
             coVerify { authRepository.changePassword("old", "new-pass") }
-            coVerify { authRepository.logout() }
+            coVerify { authRepository.endSessionKeepingUnsent() }
+            coVerify(exactly = 0) { authRepository.logout() }
             assertEquals(SettingsEvent.PasswordChanged, vm.events.value)
             assertNull(vm.uiState.value.passwordError)
         }
@@ -1616,4 +1631,23 @@ class SettingsViewModelTest {
 
             assertTrue(vm.uiState.value.hasPassword)
         }
+
+    @Test
+    fun `signing out waits for the dialog, with or without data at risk`() = runTest(
+        mainDispatcherRule.testDispatcher
+    ) {
+        listOf(DataAtRisk(0, 0, 0), DataAtRisk(2, 0, 1)).forEach { risk ->
+            coEvery { sessionManager.dataAtRisk() } returns risk
+            coEvery { authRepository.logout() } returns Unit
+            val vm = viewModel()
+            advanceUntilIdle()
+
+            vm.logout()
+            advanceUntilIdle()
+            assertEquals(risk, vm.dataLoss.value?.risk)
+            vm.onDataLoss(DataLossChoice.Cancel)
+            advanceUntilIdle()
+        }
+        coVerify(exactly = 0) { authRepository.logout() }
+    }
 }

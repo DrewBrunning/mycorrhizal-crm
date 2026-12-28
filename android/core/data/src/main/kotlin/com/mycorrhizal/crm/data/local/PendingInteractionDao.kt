@@ -60,6 +60,10 @@ interface PendingInteractionDao {
     )
     suspend fun firstRetainedGroup(ownerKey: String): HeldRows?
 
+    /** Issue #4326: every unsynced row, tagged or not and parked ones included. */
+    @Query("SELECT COUNT(*) FROM pending_interactions WHERE synced = 0")
+    suspend fun countAllUnsynced(): Int
+
     /** Issue #3453: every unsynced row, retained or live — the cleaner snapshots these. */
     @Query("SELECT * FROM pending_interactions WHERE synced = 0 ORDER BY id ASC")
     suspend fun getAllUnsynced(): List<PendingInteraction>

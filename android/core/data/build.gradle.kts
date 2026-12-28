@@ -130,3 +130,16 @@ tasks.withType<Test>().configureEach {
     dependsOn(extractSqlcipherNative)
     systemProperty("java.library.path", layout.buildDirectory.dir("sqlcipher-native").get().asFile.absolutePath)
 }
+
+// SessionEndingCallersGuardTest reads every module's production sources; declare them so a
+// change there re-runs the test instead of reusing a cached pass.
+tasks.withType<Test>().configureEach {
+    inputs.files(
+        fileTree("../..") {
+            include("app/src/*/kotlin/**/*.kt", "core/*/src/*/kotlin/**/*.kt")
+            include("feature/*/src/*/kotlin/**/*.kt")
+        }
+    )
+        .withPropertyName("sessionEndingSources")
+        .withPathSensitivity(PathSensitivity.RELATIVE)
+}

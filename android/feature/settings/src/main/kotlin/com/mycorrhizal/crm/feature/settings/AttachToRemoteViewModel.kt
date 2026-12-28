@@ -17,9 +17,12 @@ import com.mycorrhizal.crm.data.passkey.PasskeyResult
 import com.mycorrhizal.crm.data.passkey.SecondFactorPrompt
 import com.mycorrhizal.crm.data.passkey.offersPasskey
 import com.mycorrhizal.crm.data.passkey.secondFactorPrompt
+import com.mycorrhizal.crm.data.session.DataLossGate
 import com.mycorrhizal.crm.data.session.SessionManager
 import com.mycorrhizal.crm.domain.profile.ServerProfile
 import com.mycorrhizal.crm.domain.profile.ServerProfileKind
+import com.mycorrhizal.crm.domain.repository.DataLossChoice
+import com.mycorrhizal.crm.domain.repository.DataLossPrompt
 import com.mycorrhizal.crm.model.network.RowImportAction
 import com.mycorrhizal.crm.model.network.SourceImportResult
 import com.mycorrhizal.crm.model.util.Validators
@@ -63,8 +66,6 @@ data class AttachUiState(
     val result: SourceImportResult? = null,
     /** The remote import has been applied; only the switch + archive remain. */
     val importApplied: Boolean = false,
-    /** Unsynced Local interactions the final switch would drop; non-null shows the confirm dialog. */
-    val pendingDiscardCount: Int? = null,
     /** Issue #4340: how many calls and texts the move will not include; set on [AttachStep.UnsentItems]. */
     val unsentCount: Int = 0,
     /** Issue #1293: how the 2FA step presents itself (code field always; passkey action when the gate is open). */
@@ -87,7 +88,8 @@ data class AttachUiState(
 class AttachToRemoteViewModel @Inject constructor(
     private val coordinator: AttachToRemoteCoordinator,
     private val sessionManager: SessionManager,
-    private val passkeyClient: PasskeyCredentialClient
+    private val passkeyClient: PasskeyCredentialClient,
+    private val dataLossGate: DataLossGate
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(AttachUiState())
@@ -346,16 +348,11 @@ class AttachToRemoteViewModel @Inject constructor(
         }
     }
 
-    /** The user agreed to drop the unsent Local interactions named in the dialog. */
-    fun confirmDiscardAndFinish() {
-        _uiState.update { it.copy(pendingDiscardCount = null, step = AttachStep.Working) }
-        viewModelScope.launch { finish(discardPending = true) }
-    }
+    /** ADR 0052: the confirmation before finishing would delete unsent data, or null. */
+    val dataLoss: StateFlow<DataLossPrompt?> = dataLossGate.prompt
 
-    fun dismissDiscard() {
-        // The import is already applied, so the only remaining action is
-        // finishing; the Review step's button now does exactly that.
-        _uiState.update { it.copy(pendingDiscardCount = null, step = AttachStep.Review) }
+    fun onDataLoss(choice: DataLossChoice) {
+        viewModelScope.launch { dataLossGate.answer(choice) }
     }
 
     /** Leave the wizard before the switch: drop the remote session and the in-memory bundle. */
@@ -440,11 +437,12 @@ class AttachToRemoteViewModel @Inject constructor(
                         )
                     }
 
-                    is AttachFinishResult.NeedsConfirmation -> _uiState.update {
-                        it.copy(
-                            step = AttachStep.Review,
-                            pendingDiscardCount = outcome.pendingCount
-                        )
+                    is AttachFinishResult.NeedsConfirmation -> {
+                        _uiState.update { it.copy(step = AttachStep.Review) }
+                        dataLossGate.show(outcome.risk) { discard ->
+                            _uiState.update { it.copy(step = AttachStep.Working) }
+                            finish(discard)
+                        }
                     }
                 }
             },

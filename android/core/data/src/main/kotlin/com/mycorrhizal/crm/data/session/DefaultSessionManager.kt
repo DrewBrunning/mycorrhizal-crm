@@ -5,6 +5,7 @@ import com.mycorrhizal.crm.domain.profile.ServerProfile
 import com.mycorrhizal.crm.domain.profile.ServerProfileKind
 import com.mycorrhizal.crm.domain.profile.defaultProfileLabel
 import com.mycorrhizal.crm.domain.profile.normalizedServerUrl
+import com.mycorrhizal.crm.domain.repository.DataAtRisk
 import com.mycorrhizal.crm.domain.repository.HeldInteractions
 import com.mycorrhizal.crm.domain.repository.OutboxOwnership
 import com.mycorrhizal.crm.domain.repository.PendingInteractionRepository
@@ -62,7 +63,9 @@ class DefaultSessionManager(
     private val queueDrainer: QueueDrainer = NoopQueueDrainer,
     // Deterministic injection points for tests.
     private val newProfileId: () -> String = { UUID.randomUUID().toString() },
-    private val labelForUrl: (String) -> String = ::defaultProfileLabel
+    private val labelForUrl: (String) -> String = ::defaultProfileLabel,
+    // Issue #4326: null counts the outbox alone (the unit-test default).
+    private val dataAtRiskSource: DataAtRiskSource? = null
 ) : SessionManager {
 
     // Issue #2050: BaseUrlInterceptor and AuthInterceptor read these fields at
@@ -797,6 +800,9 @@ class DefaultSessionManager(
         }
     }
 
+    override suspend fun dataAtRisk(): DataAtRisk =
+        dataAtRiskSource?.count() ?: DataAtRisk(0, unsentInteractionCount(), 0)
+
     override suspend fun drainOutbox(): Int = transition { drainBestEffort() }
 
     /** Sends what it can to the active profile and returns how many rows are left. */
@@ -822,9 +828,10 @@ class DefaultSessionManager(
         //    the rows in place and routes to the confirmation below.
         //    Issue #4340: a caller that has already exported passes drainFirst
         //    = false, so nothing more reaches the profile being left.
-        val remaining = if (drainFirst) drainBestEffort() else unsentInteractionCount()
-        if (remaining > 0 && !discardPending) {
-            return@transition SwitchProfileResult.NeedsConfirmation(remaining)
+        if (drainFirst) drainBestEffort()
+        if (!discardPending) {
+            val risk = dataAtRisk()
+            if (risk.any) return@transition SwitchProfileResult.NeedsConfirmation(risk)
         }
 
         releaseActiveProfile()

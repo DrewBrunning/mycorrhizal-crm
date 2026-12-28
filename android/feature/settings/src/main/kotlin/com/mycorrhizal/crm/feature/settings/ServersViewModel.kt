@@ -4,10 +4,13 @@ import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.mycorrhizal.crm.data.local.LocalServerHost
+import com.mycorrhizal.crm.data.session.DataLossGate
 import com.mycorrhizal.crm.data.session.SessionManager
 import com.mycorrhizal.crm.data.session.SwitchProfileResult
 import com.mycorrhizal.crm.domain.profile.ServerProfile
 import com.mycorrhizal.crm.domain.repository.BundleBackupRepository
+import com.mycorrhizal.crm.domain.repository.DataLossChoice
+import com.mycorrhizal.crm.domain.repository.DataLossPrompt
 import com.mycorrhizal.crm.model.util.Validators
 import com.mycorrhizal.crm.ui.R
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -23,15 +26,15 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** A switch blocked on the user agreeing to discard unsynced interactions. */
-data class PendingSwitch(val profileId: String, val count: Int)
+/** Which destructive action the data-loss dialog is asking about. */
+enum class ServerDataLoss { Switch, Remove, DeleteLocalData }
 
 data class ServersUiState(
     val profiles: List<ServerProfile> = emptyList(),
     val activeProfileId: String? = null,
     val isBusy: Boolean = false,
     @StringRes val errorRes: Int? = null,
-    val pendingSwitch: PendingSwitch? = null
+    val dataLossAction: ServerDataLoss = ServerDataLoss.Switch
 )
 
 sealed interface ServersEvent {
@@ -51,7 +54,8 @@ sealed interface ServersEvent {
 class ServersViewModel @Inject constructor(
     private val sessionManager: SessionManager,
     private val localServerHost: LocalServerHost,
-    private val bundleBackupRepository: BundleBackupRepository
+    private val bundleBackupRepository: BundleBackupRepository,
+    private val dataLossGate: DataLossGate
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(ServersUiState())
@@ -72,8 +76,15 @@ class ServersViewModel @Inject constructor(
         }
     }
 
+    /** ADR 0052: the confirmation before unsent data is deleted, or null. */
+    val dataLoss: StateFlow<DataLossPrompt?> = dataLossGate.prompt
+
+    fun onDataLoss(choice: DataLossChoice) {
+        viewModelScope.launch { dataLossGate.answer(choice) }
+    }
+
     /**
-     * Switch to [profileId]. May surface [ServersUiState.pendingSwitch].
+     * Switch to [profileId]. Asks first (through [dataLoss]) when that would delete unsent data.
      * Issue #2050: a second tap while a switch is already running is ignored —
      * two overlapping switches must never interleave profile IDs/credentials.
      */
@@ -81,19 +92,6 @@ class ServersViewModel @Inject constructor(
         if (_uiState.value.isBusy) return
         _uiState.update { it.copy(isBusy = true, errorRes = null) }
         viewModelScope.launch { activate(profileId, discardPending = false) }
-    }
-
-    /** The user agreed to discard the unsynced interactions named in the dialog. */
-    fun confirmDiscard() {
-        val pending = _uiState.value.pendingSwitch ?: return
-        viewModelScope.launch {
-            _uiState.update { it.copy(pendingSwitch = null) }
-            activate(pending.profileId, discardPending = true)
-        }
-    }
-
-    fun dismissPendingSwitch() {
-        _uiState.update { it.copy(pendingSwitch = null) }
     }
 
     /**
@@ -121,14 +119,12 @@ class ServersViewModel @Inject constructor(
 
     /**
      * Remove a profile. A Remote profile's active session is revoked through the
-     * existing teardown path by [SessionManager.removeProfile].
+     * existing teardown path by [SessionManager.removeProfile]. Removing the active
+     * profile wipes the phone, so anything unsent is confirmed first.
      */
     fun remove(profileId: String) {
         viewModelScope.launch {
-            _uiState.update { it.copy(isBusy = true) }
-            withContext(NonCancellable) { dropProfile(profileId) }
-            _uiState.update { it.copy(isBusy = false) }
-            _events.send(ServersEvent.Removed)
+            guardRemoval(profileId, ServerDataLoss.Remove) { dropProfile(profileId) }
         }
     }
 
@@ -141,13 +137,30 @@ class ServersViewModel @Inject constructor(
      */
     fun deleteLocalData(profileId: String) {
         viewModelScope.launch {
-            _uiState.update { it.copy(isBusy = true) }
-            withContext(NonCancellable) {
+            guardRemoval(profileId, ServerDataLoss.DeleteLocalData) {
                 localServerHost.deleteLocalData()
                 dropProfile(profileId)
             }
+        }
+    }
+
+    private suspend fun guardRemoval(
+        profileId: String,
+        action: ServerDataLoss,
+        removal: suspend () -> Unit
+    ) {
+        val remove: suspend () -> Unit = {
+            _uiState.update { it.copy(isBusy = true) }
+            withContext(NonCancellable) { removal() }
             _uiState.update { it.copy(isBusy = false) }
             _events.send(ServersEvent.Removed)
+        }
+        // Only the active profile's removal wipes the phone.
+        if (profileId != sessionManager.activeProfileId()) {
+            remove()
+        } else {
+            _uiState.update { it.copy(dataLossAction = action) }
+            dataLossGate.request { remove() }
         }
     }
 
@@ -171,12 +184,8 @@ class ServersViewModel @Inject constructor(
             }
 
             is SwitchProfileResult.NeedsConfirmation -> {
-                _uiState.update {
-                    it.copy(
-                        isBusy = false,
-                        pendingSwitch = PendingSwitch(profileId, result.pendingCount)
-                    )
-                }
+                _uiState.update { it.copy(isBusy = false, dataLossAction = ServerDataLoss.Switch) }
+                dataLossGate.show(result.risk) { discard -> activate(profileId, discard) }
             }
         }
     }

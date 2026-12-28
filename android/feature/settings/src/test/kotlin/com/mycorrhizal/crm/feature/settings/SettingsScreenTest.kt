@@ -41,6 +41,9 @@ import com.mycorrhizal.crm.domain.repository.AppSettingsRepository
 import com.mycorrhizal.crm.domain.repository.AuthRepository
 import com.mycorrhizal.crm.domain.repository.AutoLockDelay
 import com.mycorrhizal.crm.domain.repository.BiometricEnrollmentStatus
+import com.mycorrhizal.crm.domain.repository.DataAtRisk
+import com.mycorrhizal.crm.domain.repository.DataLossChoice
+import com.mycorrhizal.crm.domain.repository.DataLossPrompt
 import com.mycorrhizal.crm.domain.repository.LocalAuthCapabilities
 import com.mycorrhizal.crm.domain.repository.LocalAuthSettingsRepository
 import com.mycorrhizal.crm.domain.repository.PendingInteractionRepository
@@ -165,26 +168,31 @@ class SettingsScreenTest {
     }
 
     @Test
-    fun `log out invokes the callback only after confirmation`() {
-        var loggedOut = false
-        show { SettingsRootContent(state = SettingsUiState(), onLogout = { loggedOut = true }) }
+    fun `the log out row asks the view model, which owns the confirmation`() {
+        var asked = false
+        show { SettingsRootContent(state = SettingsUiState(), onLogout = { asked = true }) }
 
         composeTestRule.onNodeWithText("Log out").performScrollTo().performClick()
-        composeTestRule.onNodeWithText("Log out?").assertIsDisplayed()
-        assertEquals(false, loggedOut)
-        composeTestRule.onAllNodesWithText("Log out")[1].performClick()
-        assertEquals(true, loggedOut)
+        assertEquals(true, asked)
+        composeTestRule.onNodeWithText("Log out?").assertDoesNotExist()
     }
 
     @Test
-    fun `cancelling the log out confirmation keeps the session`() {
-        var loggedOut = false
-        show { SettingsRootContent(state = SettingsUiState(), onLogout = { loggedOut = true }) }
+    fun `the log out confirmation reports what the user chose`() {
+        val choices = mutableListOf<DataLossChoice>()
+        show {
+            SettingsRootContent(
+                state = SettingsUiState(),
+                onLogout = {},
+                dataLoss = DataLossPrompt(DataAtRisk(0, 0, 0)),
+                onDataLoss = { choices += it }
+            )
+        }
 
-        composeTestRule.onNodeWithText("Log out").performScrollTo().performClick()
+        composeTestRule.onNodeWithText("Log out?").assertIsDisplayed()
         composeTestRule.onNodeWithText("Cancel").performClick()
-        composeTestRule.onNodeWithText("Log out?").assertDoesNotExist()
-        assertEquals(false, loggedOut)
+        composeTestRule.onAllNodesWithText("Log out")[1].performClick()
+        assertEquals(listOf(DataLossChoice.Cancel, DataLossChoice.Confirm), choices)
     }
 
     @Test
@@ -1430,7 +1438,8 @@ class SettingsScreenTest {
             mockk<com.mycorrhizal.crm.domain.repository.OfflineCacheDiagnosticsRepository> {
                 coEvery { stats() } returns emptyList()
             },
-            appContext
+            appContext,
+            cleanDataLossGate()
         )
     }
 

@@ -9,6 +9,7 @@ import com.mycorrhizal.crm.data.session.OutboxDrainer
 import com.mycorrhizal.crm.data.session.OutboxHold
 import com.mycorrhizal.crm.data.session.SessionTransitionGate
 import com.mycorrhizal.crm.domain.profile.ServerProfileKind
+import com.mycorrhizal.crm.domain.repository.DataAtRisk
 import com.mycorrhizal.crm.domain.repository.PendingInteraction
 import com.mycorrhizal.crm.domain.repository.PendingInteractionRepository
 import com.mycorrhizal.crm.model.LeftBehind
@@ -813,7 +814,7 @@ class AttachToRemoteCoordinatorTest {
 
             val outcome = c.finish()
 
-            assertEquals(AttachFinishResult.NeedsConfirmation(2), outcome)
+            assertEquals(AttachFinishResult.NeedsConfirmation(DataAtRisk(0, 2, 0)), outcome)
             assertLocalStillActiveAndWritable()
 
             assertEquals(AttachFinishResult.Done, c.finish(discardPending = true))
@@ -1008,7 +1009,7 @@ class AttachToRemoteCoordinatorTest {
             assertEquals("a retry does not send it either", 0, c.sendUnsent())
             c.prepare().getOrThrow()
             c.confirm(listOf(RowImportAction(0, "add"))).getOrThrow()
-            assertEquals(AttachFinishResult.NeedsConfirmation(1), c.finish())
+            assertEquals(AttachFinishResult.NeedsConfirmation(DataAtRisk(0, 1, 0)), c.finish())
             assertEquals(AttachFinishResult.Done, c.finish(discardPending = true))
 
             assertTrue(localPaths().isEmpty())

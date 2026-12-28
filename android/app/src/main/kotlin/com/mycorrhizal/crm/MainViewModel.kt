@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.mycorrhizal.crm.data.local.LocalServerHost
 import com.mycorrhizal.crm.data.session.AppLockController
 import com.mycorrhizal.crm.data.session.AppLockState
+import com.mycorrhizal.crm.data.session.DataLossGate
 import com.mycorrhizal.crm.data.session.PendingWipeException
 import com.mycorrhizal.crm.data.session.SessionManager
 import com.mycorrhizal.crm.domain.compat.Compatibility
@@ -16,6 +17,8 @@ import com.mycorrhizal.crm.domain.compat.ServerCapabilitiesStore
 import com.mycorrhizal.crm.domain.compat.toCapabilitiesInfo
 import com.mycorrhizal.crm.domain.profile.ServerProfileKind
 import com.mycorrhizal.crm.domain.repository.AuthRepository
+import com.mycorrhizal.crm.domain.repository.DataLossChoice
+import com.mycorrhizal.crm.domain.repository.DataLossPrompt
 import com.mycorrhizal.crm.domain.repository.ServerCompatibilityRepository
 import com.mycorrhizal.crm.domain.repository.SessionState
 import com.mycorrhizal.crm.model.AppVersion
@@ -91,7 +94,9 @@ class MainViewModel @Inject constructor(
     private val serverCompatibilityRepository: ServerCompatibilityRepository,
     private val authRepository: AuthRepository,
     private val serverCapabilitiesStore: ServerCapabilitiesStore,
-    private val localServerHost: LocalServerHost
+    private val localServerHost: LocalServerHost,
+    private val signOutGate: DataLossGate,
+    private val localOnlyGate: DataLossGate
 ) : ViewModel() {
     val session: StateFlow<SessionState> = sessionManager.observeSession()
         .stateIn(viewModelScope, SharingStarted.Eagerly, SessionState())
@@ -241,9 +246,25 @@ class MainViewModel @Inject constructor(
         _serverOutdatedNoticeVersion.value = null
     }
 
-    /** Ends the session (used by the force-update screen's escape hatch). */
+    /** ADR 0052: the confirmation before the force-update screen signs out, or null. */
+    val signOutPrompt: StateFlow<DataLossPrompt?> = signOutGate.prompt
+
+    /** ADR 0052: the confirmation before "Use on this device only" deletes unsent data. */
+    val localOnlyPrompt: StateFlow<DataLossPrompt?> = localOnlyGate.prompt
+
+    /** Ends the session (used by the force-update screen's escape hatch), asking first. */
     fun logout() {
-        viewModelScope.launch { authRepository.logout() }
+        viewModelScope.launch {
+            signOutGate.request(confirmWhenClean = true) { authRepository.logout() }
+        }
+    }
+
+    fun onSignOutDataLoss(choice: DataLossChoice) {
+        viewModelScope.launch { signOutGate.answer(choice) }
+    }
+
+    fun onLocalOnlyDataLoss(choice: DataLossChoice) {
+        viewModelScope.launch { localOnlyGate.answer(choice) }
     }
 
     /**
@@ -254,15 +275,20 @@ class MainViewModel @Inject constructor(
      */
     fun useLocalOnly() {
         viewModelScope.launch {
-            localServerHost.ensureStarted()
-                .onSuccess { activateLocal(it.sessionToken) }
-                .onFailure { error ->
-                    Log.w(
-                        "MainViewModel",
-                        "embedded local server failed to start: ${error.message}"
-                    )
-                }
+            // ADR 0052: activating the Local profile wipes the phone.
+            localOnlyGate.request { startLocal() }
         }
+    }
+
+    private suspend fun startLocal() {
+        localServerHost.ensureStarted()
+            .onSuccess { activateLocal(it.sessionToken) }
+            .onFailure { error ->
+                Log.w(
+                    "MainViewModel",
+                    "embedded local server failed to start: ${error.message}"
+                )
+            }
     }
 
     /**

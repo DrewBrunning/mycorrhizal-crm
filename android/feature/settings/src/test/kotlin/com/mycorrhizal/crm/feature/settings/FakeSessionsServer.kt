@@ -1,6 +1,10 @@
 package com.mycorrhizal.crm.feature.settings
 
+import com.mycorrhizal.crm.data.queue.NetworkStatus
+import com.mycorrhizal.crm.data.session.DataLossGate
+import com.mycorrhizal.crm.data.session.SessionManager
 import com.mycorrhizal.crm.domain.repository.AuthRepository
+import com.mycorrhizal.crm.domain.repository.DataAtRisk
 import com.mycorrhizal.crm.domain.repository.SessionsRepository
 import com.mycorrhizal.crm.model.network.SessionInfo
 import com.mycorrhizal.crm.network.ApiError
@@ -47,7 +51,19 @@ internal class FakeSessionsServer(vararg sessions: SessionInfo) : SessionsReposi
         }
     }
 
-    fun viewModel() = SessionsViewModel(this, authRepository)
+    /** What signing out would delete from this phone. */
+    var risk = DataAtRisk(0, 0, 0)
+
+    val sessionManager = mockk<SessionManager> {
+        coEvery { dataAtRisk() } answers { risk }
+        coEvery { token() } returns null
+    }
+
+    fun viewModel() = SessionsViewModel(
+        this,
+        authRepository,
+        DataLossGate(sessionManager, NetworkStatus { false })
+    )
 
     fun count(call: String) = calls.count { it == call }
 
