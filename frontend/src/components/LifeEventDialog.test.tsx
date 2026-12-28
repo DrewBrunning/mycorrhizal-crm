@@ -39,14 +39,14 @@ async function chooseCategory(label: string) {
 }
 
 async function chooseType(label: string) {
-  fireEvent.mouseDown(screen.getByLabelText('Event Type *'));
+  fireEvent.mouseDown(screen.getByLabelText('Event type *'));
   fireEvent.click(await screen.findByText(label));
 }
 
 test('create mode: the type field is disabled until a category is chosen', () => {
   renderDialog();
   expect(screen.getByLabelText('Category *')).toBeInTheDocument();
-  expect(screen.getByLabelText('Event Type')).toBeDisabled();
+  expect(screen.getByLabelText('Event type')).toBeDisabled();
 });
 
 test('edit mode falls back to Uncategorized instead of crashing on an unrecognized category token', () => {
@@ -56,15 +56,15 @@ test('edit mode falls back to Uncategorized instead of crashing on an unrecogniz
     initial: { type: 'some event', category: 'not_a_real_category' },
   });
 
-  expect(screen.getByLabelText('Category *')).toHaveTextContent('Other / Uncategorised');
-  expect(screen.getByLabelText('Event Type *')).toHaveValue('some event');
+  expect(screen.getByLabelText('Category *')).toHaveTextContent('Other / uncategorised');
+  expect(screen.getByLabelText('Event type *')).toHaveValue('some event');
 });
 
 test('choosing a category reveals that category\'s type options plus "Add a new life event type"', async () => {
   renderDialog();
-  await chooseCategory('Home & Living');
+  await chooseCategory('Home & living');
 
-  fireEvent.mouseDown(screen.getByLabelText('Event Type *'));
+  fireEvent.mouseDown(screen.getByLabelText('Event type *'));
   expect(await screen.findByText('Moved')).toBeInTheDocument();
   expect(screen.getByText('Bought a home')).toBeInTheDocument();
   expect(screen.getByText('Add a new life event type')).toBeInTheDocument();
@@ -86,7 +86,7 @@ test('requires a type after a category is chosen', async () => {
   const onSave = vi.fn().mockResolvedValue(undefined);
   renderDialog({ onSave });
 
-  await chooseCategory('Health & Wellness');
+  await chooseCategory('Health & wellness');
   fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
   expect(await screen.findByText('Event type is required')).toBeInTheDocument();
@@ -97,7 +97,7 @@ test('saves a predefined type together with its category', async () => {
   const onSave = vi.fn().mockResolvedValue(undefined);
   renderDialog({ onSave });
 
-  await chooseCategory('Home & Living');
+  await chooseCategory('Home & living');
   await chooseType('Bought a home');
   fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
@@ -111,7 +111,7 @@ test('"Add a new life event type" reveals a free-text field and saves the custom
   const onSave = vi.fn().mockResolvedValue(undefined);
   renderDialog({ onSave });
 
-  await chooseCategory('Health & Wellness');
+  await chooseCategory('Health & wellness');
   await chooseType('Add a new life event type');
 
   const customField = await screen.findByLabelText('Custom event name *');
@@ -132,25 +132,25 @@ test('edit mode pre-fills category and type for a predefined event', () => {
   // MUI's menu-based Select renders its picked value as a div[role=combobox]
   // with the option's display text, not a native <select>/<input> — assert
   // on that text rather than .toHaveValue().
-  expect(screen.getByLabelText('Category *')).toHaveTextContent('Family & Relationships');
-  expect(screen.getByLabelText('Event Type *')).toHaveTextContent('Married');
+  expect(screen.getByLabelText('Category *')).toHaveTextContent('Family & relationships');
+  expect(screen.getByLabelText('Event type *')).toHaveTextContent('Married');
 });
 
-test('edit mode falls back to the "Other / Uncategorised" bucket for a pre-migration event with no category, and shows its raw type as free text', () => {
+test('edit mode falls back to the "Other / uncategorised" bucket for a pre-migration event with no category, and shows its raw type as free text', () => {
   renderDialog({
     initial: { type: 'started a podcast' },
   });
 
-  expect(screen.getByLabelText('Category *')).toHaveTextContent('Other / Uncategorised');
+  expect(screen.getByLabelText('Category *')).toHaveTextContent('Other / uncategorised');
   // Uncategorized renders Type as a plain free-text TextField (real <input>).
-  expect(screen.getByLabelText('Event Type *')).toHaveValue('started a podcast');
+  expect(screen.getByLabelText('Event type *')).toHaveValue('started a podcast');
 });
 
 test('re-saving an uncategorized legacy event without picking a category omits category from the payload', async () => {
   const onSave = vi.fn().mockResolvedValue(undefined);
   renderDialog({ onSave, initial: { type: 'started a podcast' } });
 
-  const typeField = screen.getByLabelText('Event Type *');
+  const typeField = screen.getByLabelText('Event type *');
   fireEvent.change(typeField, { target: { value: 'Some legacy event' } });
   fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
@@ -161,14 +161,14 @@ test('re-saving an uncategorized legacy event without picking a category omits c
 });
 
 // A new event must always be filed under one of the five real categories —
-// "Other / Uncategorised" exists only to display/edit data that predates
+// "Other / uncategorised" exists only to display/edit data that predates
 // categorization gracefully, not as something a user can newly opt into.
-test('a brand-new event cannot be filed as "Other / Uncategorised" — the option is not offered', () => {
+test('a brand-new event cannot be filed as "Other / uncategorised" — the option is not offered', () => {
   renderDialog();
 
   fireEvent.mouseDown(screen.getByLabelText('Category *'));
-  expect(screen.getByText('Home & Living')).toBeInTheDocument();
-  expect(screen.queryByText('Other / Uncategorised')).not.toBeInTheDocument();
+  expect(screen.getByText('Home & living')).toBeInTheDocument();
+  expect(screen.queryByText('Other / uncategorised')).not.toBeInTheDocument();
 });
 
 // Once a legacy uncategorized event is deliberately re-filed under a real
@@ -177,10 +177,10 @@ test('a brand-new event cannot be filed as "Other / Uncategorised" — the optio
 test('re-filing a legacy uncategorized event under a real category removes the Uncategorized option going forward', async () => {
   renderDialog({ initial: { type: 'started a podcast' } });
 
-  await chooseCategory('Home & Living');
+  await chooseCategory('Home & living');
 
   fireEvent.mouseDown(screen.getByRole('combobox', { name: /category/i }));
-  expect(screen.queryByText('Other / Uncategorised')).not.toBeInTheDocument();
+  expect(screen.queryByText('Other / uncategorised')).not.toBeInTheDocument();
 });
 
 // ADR 0025: an event may span a period; the end date must round-trip through

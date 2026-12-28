@@ -31,7 +31,7 @@ function agendaPanel(page: Page) {
   // Same PanelCard-traversal trick lifeEvents.spec.ts uses: the heading's
   // two parents up is the card; the agenda items are MuiPaper rows inside it.
   return page
-    .getByRole('heading', { name: 'Conversation Agenda', exact: true })
+    .getByRole('heading', { name: 'Conversation agenda', exact: true })
     .locator('..')
     .locator('..');
 }
@@ -185,12 +185,12 @@ test.describe('Web-link http(s) allowlist', () => {
       await stableClick(row.getByRole('button', { name: /^Edit / }));
 
       const dialog = page.getByRole('dialog');
-      await expect(dialog.getByRole('heading', { name: 'Edit Agenda Item' })).toBeVisible();
+      await expect(dialog.getByRole('heading', { name: 'Edit agenda item' })).toBeVisible();
       await dialog.getByLabel('Link (optional)').fill('mailto:a@b.com');
       await dialog.getByRole('button', { name: 'Save' }).click();
 
       await expect(dialog.getByText(/http:\/\/ or https:\/\//i)).toBeVisible();
-      await expect(dialog.getByRole('heading', { name: 'Edit Agenda Item' })).toBeVisible();
+      await expect(dialog.getByRole('heading', { name: 'Edit agenda item' })).toBeVisible();
     } finally {
       await deleteTestContact(request, contact.ID);
     }

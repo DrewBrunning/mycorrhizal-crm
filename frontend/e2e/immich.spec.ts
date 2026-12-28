@@ -31,7 +31,7 @@ test.describe('Immich integration', () => {
 
     await expect(page.getByText('Immich').first()).toBeVisible();
     await expect(immichCard(page).getByLabel(/Base URL$/i)).toBeVisible();
-    await expect(page.getByLabel(/API Key/i)).toBeVisible();
+    await expect(page.getByLabel(/API key/i)).toBeVisible();
     await expect(immichCard(page).getByRole('button', { name: /Save connection/i })).toBeVisible();
   });
 
@@ -42,7 +42,7 @@ test.describe('Immich integration', () => {
     await immichCard(page)
       .getByLabel(/Base URL$/i)
       .fill('ftp://immich.example');
-    await page.getByLabel(/API Key/i).fill('test-key-123');
+    await page.getByLabel(/API key/i).fill('test-key-123');
     await immichCard(page)
       .getByRole('button', { name: /Save connection/i })
       .click();
@@ -57,7 +57,7 @@ test.describe('Immich integration', () => {
     await immichCard(page)
       .getByLabel(/Base URL$/i)
       .fill('https://immich.example');
-    await page.getByLabel(/API Key/i).fill('test-api-key-abc');
+    await page.getByLabel(/API key/i).fill('test-api-key-abc');
     await immichCard(page)
       .getByRole('button', { name: /Save connection/i })
       .click();
@@ -129,7 +129,7 @@ test.describe('Immich integration', () => {
       .getByRole('button', { name: /Remove connection/i })
       .click();
 
-    await expect(page.getByLabel(/API Key/i)).toBeVisible({ timeout: 5000 });
+    await expect(page.getByLabel(/API key/i)).toBeVisible({ timeout: 5000 });
     await expect(immichCard(page).getByRole('button', { name: /Save connection/i })).toBeVisible();
   });
 
@@ -244,7 +244,7 @@ test.describe('Immich integration', () => {
     await immichCard(page)
       .getByLabel(/Base URL$/i)
       .fill('http://127.0.0.1:54321');
-    await page.getByLabel(/API Key/i).fill('any-key');
+    await page.getByLabel(/API key/i).fill('any-key');
     await immichCard(page)
       .getByRole('button', { name: /Save connection/i })
       .click();

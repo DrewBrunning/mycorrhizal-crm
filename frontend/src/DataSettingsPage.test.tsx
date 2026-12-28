@@ -230,15 +230,15 @@ test('shows the entities-from-contacts helper and no contact-field, custom-field
     }),
   ).toBeInTheDocument();
   expect(
-    screen.queryByRole('heading', { level: 2, name: 'Contact Fields' }),
+    screen.queryByRole('heading', { level: 2, name: 'Contact fields' }),
   ).not.toBeInTheDocument();
   expect(
-    screen.queryByRole('heading', { level: 2, name: 'Custom Fields' }),
+    screen.queryByRole('heading', { level: 2, name: 'Custom fields' }),
   ).not.toBeInTheDocument();
   expect(
-    screen.queryByRole('heading', { level: 2, name: 'Calendar Sync' }),
+    screen.queryByRole('heading', { level: 2, name: 'Calendar sync' }),
   ).not.toBeInTheDocument();
-  expect(screen.queryByRole('heading', { level: 2, name: 'Contact Sync' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('heading', { level: 2, name: 'Contact sync' })).not.toBeInTheDocument();
 });
 
 test('renders one row per import run with its counts', async () => {
@@ -811,7 +811,7 @@ test('surfaces the custom export error message from a thrown Error', async () =>
 test('opening and closing the file import dialog, then reloading history on completion', async () => {
   renderPage();
 
-  fireEvent.click(await screen.findByRole('button', { name: 'Import Contacts' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Import contacts' }));
   expect(await screen.findByRole('button', { name: 'import-close' })).toBeInTheDocument();
 
   fireEvent.click(screen.getByRole('button', { name: 'import-close' }));
@@ -820,7 +820,7 @@ test('opening and closing the file import dialog, then reloading history on comp
   );
 
   historyMock.mockClear();
-  fireEvent.click(screen.getByRole('button', { name: 'Import Contacts' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Import contacts' }));
   fireEvent.click(await screen.findByRole('button', { name: 'import-complete' }));
 
   await waitFor(() => expect(historyMock).toHaveBeenCalledTimes(1));

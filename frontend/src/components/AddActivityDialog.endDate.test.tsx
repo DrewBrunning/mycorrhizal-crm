@@ -7,7 +7,7 @@ import { DateFormatProvider } from '../DateFormatProvider';
 import { pickDate } from '../testSupport/dateField';
 import AddActivityDialog from './AddActivityDialog';
 
-// Issue #2006: the Add Activity dialog has an optional end date next to the
+// Issue #2006: the Add activity dialog has an optional end date next to the
 // start date; the server's 400 on end_date shows on the end field.
 
 afterEach(() => {

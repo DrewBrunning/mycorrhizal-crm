@@ -70,7 +70,7 @@ test('renders the connect form when nothing is configured, with no test/remove b
   await waitFor(() => expect(screen.getByLabelText('Base URL')).toBeInTheDocument());
   // #2536: the example URL placeholder is a literal, not copy.
   expect(screen.getByLabelText('Base URL')).toHaveAttribute('translate', 'no');
-  expect(screen.getByLabelText('API Token')).toBeInTheDocument();
+  expect(screen.getByLabelText('API token')).toBeInTheDocument();
   expect(
     screen.getByText('Create a token in GeoPulse (Profile → Security) and paste it here.'),
   ).toBeInTheDocument();
@@ -96,12 +96,12 @@ test('saving PUTs the base URL and API token, and the token field is cleared aft
   fireEvent.change(screen.getByLabelText('Base URL'), {
     target: { value: '  http://geopulse:8080  ' },
   });
-  fireEvent.change(screen.getByLabelText('API Token'), { target: { value: ' sekret ' } });
+  fireEvent.change(screen.getByLabelText('API token'), { target: { value: ' sekret ' } });
   fireEvent.click(screen.getByRole('button', { name: 'Save connection' }));
 
   await waitFor(() => expect(putBody).not.toBeNull());
   expect(putBody).toEqual({ base_url: 'http://geopulse:8080', api_key: 'sekret' });
-  await waitFor(() => expect(screen.getByLabelText('API Token')).toHaveValue(''));
+  await waitFor(() => expect(screen.getByLabelText('API token')).toHaveValue(''));
   expect(screen.getByLabelText('Base URL')).toHaveValue('http://geopulse:8080');
   expect(screen.queryByText(/sekret/)).not.toBeInTheDocument();
 });
@@ -380,14 +380,14 @@ test('moving a stored connection to a different origin makes the token required 
     target: { value: 'http://geopulse:8080/gp' },
   });
   expect(screen.queryByText(originHint)).not.toBeInTheDocument();
-  expect(screen.getByLabelText('API Token')).not.toBeRequired();
+  expect(screen.getByLabelText('API token')).not.toBeRequired();
 
   // Different host: required + explanatory helper text, and no request is sent.
   fireEvent.change(screen.getByLabelText('Base URL'), {
     target: { value: 'https://elsewhere.example' },
   });
   expect(screen.getByText(originHint)).toBeInTheDocument();
-  expect(screen.getByLabelText('API Token *')).toBeRequired();
+  expect(screen.getByLabelText('API token *')).toBeRequired();
   fireEvent.click(screen.getByRole('button', { name: 'Save connection' }));
   await waitFor(() => expect(screen.getAllByText(originHint).length).toBeGreaterThan(1));
   expect(putSeen).toBe(false);
@@ -413,7 +413,7 @@ test('a different origin saves once the token is re-entered', async () => {
   fireEvent.change(screen.getByLabelText('Base URL'), {
     target: { value: 'https://elsewhere.example' },
   });
-  fireEvent.change(screen.getByLabelText('API Token *'), { target: { value: 'new-token' } });
+  fireEvent.change(screen.getByLabelText('API token *'), { target: { value: 'new-token' } });
   fireEvent.click(screen.getByRole('button', { name: 'Save connection' }));
 
   await waitFor(() => expect(putBody).not.toBeNull());

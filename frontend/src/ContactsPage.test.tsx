@@ -753,7 +753,7 @@ test('changing the circle filter clears an in-progress selection', async () => {
   // The filter swaps the visible contacts out from under the selection —
   // a stale "N selected" would let a bulk action (including delete) run
   // against contacts no longer on screen.
-  fireEvent.mouseDown(screen.getByLabelText('Filter by Circle'));
+  fireEvent.mouseDown(screen.getByLabelText('Filter by circle'));
   fireEvent.click(await screen.findByRole('option', { name: 'Friends' }));
 
   await waitFor(() => expect(selectedText('1 selected')).toBeUndefined());
@@ -771,7 +771,7 @@ test('clearing the circle chip drops the filter and returns to page one', async 
   renderPage('/contacts?page=2');
   await screen.findByText('Carol');
 
-  fireEvent.mouseDown(screen.getByLabelText('Filter by Circle'));
+  fireEvent.mouseDown(screen.getByLabelText('Filter by circle'));
   fireEvent.click(await screen.findByRole('option', { name: 'Friends' }));
   await waitFor(() =>
     expect(getContacts).toHaveBeenLastCalledWith(expect.objectContaining({ circle: 'Friends' })),
@@ -1537,8 +1537,8 @@ test('phones: filters collapse behind one button, Import/Review move to an overf
   expect(screen.queryByLabelText('Only with contact info')).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Review duplicates' })).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Import' })).not.toBeInTheDocument();
-  // Add Contact is still one tap away (the FAB carries the same accessible name).
-  expect(screen.getByRole('button', { name: 'Add Contact' })).toBeInTheDocument();
+  // Add contact is still one tap away (the FAB carries the same accessible name).
+  expect(screen.getByRole('button', { name: 'Add contact' })).toBeInTheDocument();
 
   // The overflow menu holds Import and Review duplicates.
   fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
@@ -1567,7 +1567,7 @@ test('wider screens keep the inline toolbar (no Filters button, no FAB)', async 
   await screen.findByLabelText('Select Alice');
   expect(screen.queryByRole('button', { name: 'Filters' })).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'More actions' })).not.toBeInTheDocument();
-  expect(screen.getAllByRole('button', { name: 'Add Contact' })).toHaveLength(1);
+  expect(screen.getAllByRole('button', { name: 'Add contact' })).toHaveLength(1);
   expect(screen.getByLabelText('Only with contact info')).toBeInTheDocument();
 });
 
@@ -1589,7 +1589,7 @@ test('phones: the overflow menu items and the FAB open their dialogs', async () 
   fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
 
-  fireEvent.click(screen.getByRole('button', { name: 'Add Contact' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Add contact' }));
   expect(await screen.findByRole('dialog')).toBeInTheDocument();
 });
 
@@ -1699,7 +1699,7 @@ test('wider screens: Add/Import/Review render in the page header, filters stay w
   expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
 
   const actions = screen.getByTestId('page-header-actions');
-  const add = within(actions).getByRole('button', { name: 'Add Contact' });
+  const add = within(actions).getByRole('button', { name: 'Add contact' });
   const imp = within(actions).getByRole('button', { name: 'Import' });
   const review = within(actions).getByRole('button', { name: 'Review duplicates' });
   // Add is the primary (filled) action; Import and Review are secondary.
@@ -1876,7 +1876,7 @@ test('phones: the page header carries the view switcher but not the desktop acti
   ).toBeInTheDocument();
   const actions = screen.getByTestId('page-header-actions');
   expect(within(actions).getByRole('group', { name: 'People views' })).toBeInTheDocument();
-  for (const name of ['Add Contact', 'Import', 'Review duplicates']) {
+  for (const name of ['Add contact', 'Import', 'Review duplicates']) {
     expect(within(actions).queryByRole('button', { name })).toBeNull();
   }
 });
@@ -1926,7 +1926,7 @@ test('saves circle, favourites and sort, then applying the view restores them on
 
   renderPage('/contacts?favorites=true&sort=updated_at&order=desc');
   await screen.findByLabelText('Select Alice');
-  fireEvent.mouseDown(screen.getByLabelText('Filter by Circle'));
+  fireEvent.mouseDown(screen.getByLabelText('Filter by circle'));
   fireEvent.click(await screen.findByRole('option', { name: 'Family' }));
 
   fireEvent.click(saveViewButton());
@@ -1948,8 +1948,8 @@ test('saves circle, favourites and sort, then applying the view restores them on
   expect(chip('Close family')).toHaveAttribute('aria-pressed', 'true');
 
   // Clear the filters and move to page 2.
-  fireEvent.mouseDown(screen.getByLabelText('Filter by Circle'));
-  fireEvent.click(await screen.findByRole('option', { name: 'All Circles' }));
+  fireEvent.mouseDown(screen.getByLabelText('Filter by circle'));
+  fireEvent.click(await screen.findByRole('option', { name: 'All circles' }));
   fireEvent.click(screen.getByLabelText('Show favourites'));
   fireEvent.mouseDown(screen.getByLabelText('Sort'));
   fireEvent.click(await screen.findByRole('option', { name: 'Name (A–Z)' }));
@@ -2077,7 +2077,7 @@ test('a failed circles request does not claim the circle is gone, and saving wai
     expect(getContacts).toHaveBeenLastCalledWith(expect.objectContaining({ circle: 'Family' })),
   );
   expect(screen.queryByTestId('saved-view-notice')).not.toBeInTheDocument();
-  expect(screen.getByLabelText('Filter by Circle')).toHaveTextContent('Family');
+  expect(screen.getByLabelText('Filter by circle')).toHaveTextContent('Family');
   expect(chip('Close family')).toHaveAttribute('aria-pressed', 'true');
   // Without the circle list there is no ID to store.
   expect(saveViewButton()).toBeDisabled();

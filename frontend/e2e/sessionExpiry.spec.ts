@@ -22,7 +22,7 @@ test.describe('Session expiry', () => {
       // Scoped to the note dialog by its title -- once the re-auth or
       // discard-confirm dialog is also open, an unfiltered `dialog` locator
       // would match more than one element.
-      const dialog = page.getByRole('dialog').filter({ hasText: 'Add Note' });
+      const dialog = page.getByRole('dialog').filter({ hasText: 'Add note' });
       await expect(dialog).toBeVisible({ timeout: 10000 });
       await dialog.getByLabel(/content/i).fill(noteContent);
 
@@ -114,7 +114,7 @@ test.describe('Session expiry', () => {
       // Scoped to the note dialog by its title -- once the re-auth or
       // discard-confirm dialog is also open, an unfiltered `dialog` locator
       // would match more than one element.
-      const dialog = page.getByRole('dialog').filter({ hasText: 'Add Note' });
+      const dialog = page.getByRole('dialog').filter({ hasText: 'Add note' });
       await expect(dialog).toBeVisible({ timeout: 10000 });
       await dialog.getByLabel(/content/i).fill(noteContent);
 

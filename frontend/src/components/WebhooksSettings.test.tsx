@@ -105,7 +105,7 @@ test('creating a webhook posts the form and reveals the secret exactly once', as
   });
 
   fireEvent.mouseDown(screen.getByLabelText(/events \*/i));
-  fireEvent.click(await screen.findByRole('option', { name: 'Contact Created' }));
+  fireEvent.click(await screen.findByRole('option', { name: 'Contact created' }));
 
   fireEvent.click(screen.getByRole('button', { name: /^save$/i }));
 
@@ -121,7 +121,7 @@ test('creating a webhook posts the form and reveals the secret exactly once', as
   );
 
   // The secret is shown once, right after creation.
-  await waitFor(() => expect(screen.getByText('Webhook Secret')).toBeInTheDocument());
+  await waitFor(() => expect(screen.getByText('Webhook secret')).toBeInTheDocument());
   expect(screen.getByDisplayValue('whsec_abc123')).toBeInTheDocument();
 });
 
@@ -141,7 +141,7 @@ test('creating a webhook can omit private and secret data', async () => {
     target: { value: 'https://example.com/filtered' },
   });
   fireEvent.mouseDown(screen.getByLabelText(/events \*/i));
-  fireEvent.click(await screen.findByRole('option', { name: 'Contact Created' }));
+  fireEvent.click(await screen.findByRole('option', { name: 'Contact created' }));
   fireEvent.click(screen.getByLabelText('Include private and secret data'));
   fireEvent.click(screen.getByRole('button', { name: /^save$/i }));
 
@@ -408,7 +408,7 @@ test('a failed save shows the translated network error (#2920)', async () => {
   fireEvent.change(screen.getByLabelText('Name *'), { target: { value: 'New Hook' } });
   fireEvent.change(screen.getByLabelText('URL *'), { target: { value: 'https://example.com/n' } });
   fireEvent.mouseDown(screen.getByLabelText(/events \*/i));
-  fireEvent.click(await screen.findByRole('option', { name: 'Contact Created' }));
+  fireEvent.click(await screen.findByRole('option', { name: 'Contact created' }));
   fireEvent.click(screen.getByRole('button', { name: /^save$/i }));
 
   expect(await screen.findByText(networkError)).toBeInTheDocument();
@@ -443,7 +443,7 @@ test('an add save failure renders the error inside the dialog and keeps it open 
     target: { value: 'https://example.com/broken' },
   });
   fireEvent.mouseDown(screen.getByLabelText(/events \*/i));
-  fireEvent.click(await screen.findByRole('option', { name: 'Contact Created' }));
+  fireEvent.click(await screen.findByRole('option', { name: 'Contact created' }));
   fireEvent.click(screen.getByRole('button', { name: /^save$/i }));
 
   const dialog = screen.getByRole('dialog');
@@ -484,7 +484,7 @@ test('the dialog save error is cleared when closing, reopening, and saving again
     target: { value: 'https://example.com/broken' },
   });
   fireEvent.mouseDown(screen.getByLabelText(/events \*/i));
-  fireEvent.click(await screen.findByRole('option', { name: 'Contact Created' }));
+  fireEvent.click(await screen.findByRole('option', { name: 'Contact created' }));
   fireEvent.click(screen.getByRole('button', { name: /^save$/i }));
 
   let dialog = screen.getByRole('dialog');

@@ -80,11 +80,11 @@ test('key suggestions follow the selected category', async () => {
 test('category options are grouped by section', async () => {
   renderDialog();
   fireEvent.mouseDown(screen.getByLabelText('Category *'));
-  expect(await screen.findByText('Food & Drink Preferences')).toBeInTheDocument();
-  expect(screen.getByText('Media Preferences')).toBeInTheDocument();
-  expect(screen.getByText('Jewelry & Style')).toBeInTheDocument();
-  expect(screen.getByText('Gift Preferences')).toBeInTheDocument();
-  expect(screen.getByText('Gift Avoid')).toBeInTheDocument();
+  expect(await screen.findByText('Food & drink preferences')).toBeInTheDocument();
+  expect(screen.getByText('Media preferences')).toBeInTheDocument();
+  expect(screen.getByText('Jewelry & style')).toBeInTheDocument();
+  expect(screen.getByText('Gift preferences')).toBeInTheDocument();
+  expect(screen.getByText('Gift avoid')).toBeInTheDocument();
   expect(screen.getByRole('option', { name: 'Jewelry — metal' })).toBeInTheDocument();
   expect(screen.getByRole('option', { name: 'Flowers' })).toBeInTheDocument();
 });

@@ -134,7 +134,7 @@ test.describe('Circles and tags', () => {
       await expect(memberCard).toBeVisible();
       await expect(memberCard.getByText(circleName, { exact: true })).toBeVisible();
 
-      await page.getByRole('combobox', { name: 'Filter by Circle' }).click();
+      await page.getByRole('combobox', { name: 'Filter by circle' }).click();
       await page.getByRole('option', { name: circleName, exact: true }).click();
       await expect(memberCard).toBeVisible();
       await expect(outsiderCard).toHaveCount(0);

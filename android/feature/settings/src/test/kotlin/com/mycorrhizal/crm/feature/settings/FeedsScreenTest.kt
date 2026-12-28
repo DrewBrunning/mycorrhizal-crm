@@ -272,7 +272,7 @@ class FeedsScreenTest {
         composeTestRule.onAllNodes(isCreate).onFirst().assertIsDisplayed().assertIsEnabled()
         val enabled = composeTestRule.onAllNodes(isButton(REVOKE_ALL)).fetchSemanticsNodes()
             .filter { it.config.getOrNull(SemanticsProperties.Disabled) == null }
-        assertEquals("Revoke All can be tapped", 0, enabled.size)
+        assertEquals("Revoke all can be tapped", 0, enabled.size)
         composeTestRule.assertAccessibleSemantics()
     }
 
@@ -314,7 +314,7 @@ class FeedsScreenTest {
 
     // --- Creating --------------------------------------------------------------------------------
 
-    private val isCreate = isButton("Create Feed") and !inDialog
+    private val isCreate = isButton("Create feed") and !inDialog
 
     private val nameField get() =
         composeTestRule.onNode(hasSetTextAction() and hasText("Feed name"))
@@ -386,7 +386,7 @@ class FeedsScreenTest {
             listOf("Weekly", "aggregate", null, "headlines"),
             listOf(sent.name, sent.kind, sent.entityId, sent.detail)
         )
-        assertShown("Feed Created")
+        assertShown("Feed created")
         assertAddressShown(address(1))
         dialogButton(COPY).assertIsDisplayed().assertIsEnabled()
         dialogButton(SHARE).assertIsDisplayed().assertIsEnabled()
@@ -746,7 +746,7 @@ class FeedsScreenTest {
         tap(dialogButton("Rotate"))
 
         assertEquals(1, server.count("rotate f-weekly"))
-        assertShown("Feed Rotated")
+        assertShown("Feed rotated")
         assertAddressShown(address(1))
         tap(dialogButton(COPY))
         assertEquals(address(1), clipboard.primaryClip!!.getItemAt(0).text.toString())
@@ -1127,7 +1127,7 @@ class FeedsScreenTest {
         const val RETRY = "Retry"
         const val CANCEL = "Cancel"
         const val REVOKE = "Revoke"
-        const val REVOKE_ALL = "Revoke All"
+        const val REVOKE_ALL = "Revoke all"
         const val COPY = "Copy"
         const val SHARE = "Share"
         const val DONE = "Done, I saved it"

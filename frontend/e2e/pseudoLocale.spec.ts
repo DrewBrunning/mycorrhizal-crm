@@ -502,7 +502,7 @@ const DATA_SETTINGS_OVERFLOWS: readonly KnownOffence[] = [
   {
     kind: 'overflow',
     where: 'button.MuiButtonBase-root.MuiButton-root',
-    detail: '"⟦Ímpórt Cóntácts~~~~~~⟧" 127>110',
+    detail: '"⟦Ímpórt cóntácts~~~~~~⟧" 127>110',
     count: 1,
     reason: 'Data Import buttons are a non-wrapping row at 600px; follow-up layout fix.',
   },
@@ -533,14 +533,14 @@ const IMPORT_FIELD_LABEL_OFFENCES: readonly KnownOffence[] = [
   {
     kind: 'text',
     where: 'div.MuiSelect-select.MuiSelect-outlined',
-    detail: 'First Name',
+    detail: 'First name',
     count: 1,
     reason: 'Import mapping renders CONTACT_FIELD_LABELS (English constant); follow-up i18n.',
   },
   {
     kind: 'text',
     where: 'div.MuiSelect-select.MuiSelect-outlined',
-    detail: 'Last Name',
+    detail: 'Last name',
     count: 1,
     reason: 'Import mapping renders CONTACT_FIELD_LABELS (English constant); follow-up i18n.',
   },

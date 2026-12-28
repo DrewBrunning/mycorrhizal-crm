@@ -288,7 +288,7 @@ test('logging a stay opens the activity form pre-filled, and confirming creates 
   fireEvent.click(await screen.findByRole('button', { name: /^Log activity at / }));
 
   // The activity form is pre-filled from the stay: place and date, nothing about contacts.
-  const form = await screen.findByRole('dialog', { name: 'Add Activity' });
+  const form = await screen.findByRole('dialog', { name: 'Add activity' });
   expect(within(form).getByLabelText('Location')).toHaveValue('Cafe Nero');
   expect(within(form).getByLabelText('Date *')).toHaveValue(stayDay('2026-09-20T14:00:00Z'));
   expect(within(form).getByLabelText('Title *')).toHaveValue('');
@@ -312,7 +312,7 @@ test('logging a stay opens the activity form pre-filled, and confirming creates 
 
   // The form closes and the stay now reads as logged — no second lookup needed.
   await waitFor(() =>
-    expect(screen.queryByRole('dialog', { name: 'Add Activity' })).not.toBeInTheDocument(),
+    expect(screen.queryByRole('dialog', { name: 'Add activity' })).not.toBeInTheDocument(),
   );
   expect(screen.getByText('Already logged')).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: /^Log activity at / })).not.toBeInTheDocument();
@@ -325,7 +325,7 @@ test('the contacts are only what the user picks', async () => {
   await lookUp();
   fireEvent.click(await screen.findByRole('button', { name: /^Log activity at / }));
 
-  const form = await screen.findByRole('dialog', { name: 'Add Activity' });
+  const form = await screen.findByRole('dialog', { name: 'Add activity' });
   await waitFor(() => expect(getContacts).toHaveBeenCalled());
   fireEvent.change(within(form).getByLabelText('Title *'), { target: { value: 'Coffee' } });
   fireEvent.mouseDown(within(form).getByLabelText('Contacts'));
@@ -343,7 +343,7 @@ test('a failed save keeps the form open and does not mark the stay logged', asyn
   await lookUp();
   fireEvent.click(await screen.findByRole('button', { name: /^Log activity at / }));
 
-  const form = await screen.findByRole('dialog', { name: 'Add Activity' });
+  const form = await screen.findByRole('dialog', { name: 'Add activity' });
   fireEvent.change(within(form).getByLabelText('Title *'), { target: { value: 'Coffee' } });
   fireEvent.click(within(form).getByRole('button', { name: /^save$/i }));
 
@@ -359,11 +359,11 @@ test('cancelling the activity form returns to the list untouched', async () => {
   await lookUp();
   fireEvent.click(await screen.findByRole('button', { name: /^Log activity at / }));
 
-  const form = await screen.findByRole('dialog', { name: 'Add Activity' });
+  const form = await screen.findByRole('dialog', { name: 'Add activity' });
   fireEvent.click(within(form).getByRole('button', { name: 'Cancel' }));
 
   await waitFor(() =>
-    expect(screen.queryByRole('dialog', { name: 'Add Activity' })).not.toBeInTheDocument(),
+    expect(screen.queryByRole('dialog', { name: 'Add activity' })).not.toBeInTheDocument(),
   );
   expect(createActivity).not.toHaveBeenCalled();
   expect(screen.getByRole('button', { name: /^Log activity at / })).toBeInTheDocument();
@@ -381,7 +381,7 @@ test('closing the dialog forgets the lookup, the logged set and any open form', 
   );
   await lookUp();
   fireEvent.click(await screen.findByRole('button', { name: /^Log activity at / }));
-  await screen.findByRole('dialog', { name: 'Add Activity' });
+  await screen.findByRole('dialog', { name: 'Add activity' });
 
   rerender(
     <DateFormatProvider>
@@ -391,7 +391,7 @@ test('closing the dialog forgets the lookup, the logged set and any open form', 
     </DateFormatProvider>,
   );
   await waitFor(() =>
-    expect(screen.queryByRole('dialog', { name: 'Add Activity' })).not.toBeInTheDocument(),
+    expect(screen.queryByRole('dialog', { name: 'Add activity' })).not.toBeInTheDocument(),
   );
 
   rerender(
@@ -421,7 +421,7 @@ test('the activity form is pre-filled from the stay, not from a date typed after
   await pickDate('Date', '2027-01-02', '2026-09-20');
   fireEvent.click(logButton);
 
-  const form = await screen.findByRole('dialog', { name: 'Add Activity' });
+  const form = await screen.findByRole('dialog', { name: 'Add activity' });
   expect(within(form).getByLabelText('Date *')).toHaveValue(stayDay('2026-09-20T14:00:00Z'));
   expect(within(form).getByLabelText('Date *')).not.toHaveValue('2027-01-02');
 });
@@ -488,14 +488,14 @@ test('an already-logged stay is perceivable as text, not just colour', async () 
   expect(await screen.findByText('Already logged')).toBeVisible();
 });
 
-// The Add Activity form falls back to the lookup's own date when the stay's day
+// The Add activity form falls back to the lookup's own date when the stay's day
 // cannot be derived (unparseable timestamp, or Intl yielding no usable parts).
 async function openFormFor(s: GeoPulseStaySuggestion) {
   vi.mocked(getGeoPulseSuggestions).mockResolvedValue(response(s));
   renderDialog();
   await lookUp();
   fireEvent.click(await screen.findByRole('button', { name: /^Log activity at / }));
-  return within(await screen.findByRole('dialog', { name: 'Add Activity' }));
+  return within(await screen.findByRole('dialog', { name: 'Add activity' }));
 }
 
 test('an unparseable stay timestamp pre-fills the lookup date', async () => {

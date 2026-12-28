@@ -14,7 +14,7 @@ test('renders imported calendar, directory and contact-uri resources read-only',
     contactUris: [{ uri: 'https://example.com/ada', mediaType: 'text/html' }],
   };
   render(<ImportedResourcesSection card={card} />);
-  expect(screen.getByText('Imported Resources')).toBeInTheDocument();
+  expect(screen.getByText('Imported resources')).toBeInTheDocument();
   expect(screen.getByText(/https:\/\/cal\.example\.com\/ada\.ics/)).toBeInTheDocument();
   expect(screen.getByText(/https:\/\/dir\.example\.com\/ada/)).toBeInTheDocument();
   expect(screen.getByText(/https:\/\/example\.com\/ada/)).toBeInTheDocument();
@@ -22,7 +22,7 @@ test('renders imported calendar, directory and contact-uri resources read-only',
 
 test('renders nothing when no resources exist', () => {
   render(<ImportedResourcesSection card={{}} />);
-  expect(screen.queryByText('Imported Resources')).toBeNull();
+  expect(screen.queryByText('Imported resources')).toBeNull();
 });
 
 test('renders relatedTo and members read-only', () => {

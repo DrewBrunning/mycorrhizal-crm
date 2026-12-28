@@ -435,7 +435,7 @@ The navigation drawer (and, at Medium/Expanded widths, the rail) is built from o
   entry sensitive and **Share** sends only the URL, and the URL is never logged or kept in saved state. A create or
   rotate is sent once; if no answer arrives, or the app is closed before the URL was saved, the screen names the feed
   that may need a new one, and it cannot be left while an answer is pending. Nothing can be created until the list
-  has loaded. Rotate, Revoke and Revoke All each ask first, and revoking a feed already gone counts as done; contact feeds created
+  has loaded. Rotate, Revoke and Revoke all each ask first, and revoking a feed already gone counts as done; contact feeds created
   on the web are listed and can be rotated or revoked. The row appears on servers from `v1.3.0` and is hidden on
   the on-device server.
 - **Settings → Administration → System status** (admin accounts only) shows the instance's operational
@@ -460,8 +460,6 @@ its empty states are tracked in issue #1779).
   string with a Title Case word that is not a listed proper noun. A proper noun the test does not know (a new
   integration name) is added to its `properNouns` set with the change that introduces it.
   Approved exception: the English `settings_api_tokens_create_title` is "Create API Token" (issue #2166), listed in the test's `exceptions` map; other locales stay sentence case.
-  The English `settings_feeds_*` action and dialog labels are Title Case because they match the web
-  `feeds.*` texts word for word (issue #3902, `FeedsStringsTest`), and are listed in that `exceptions` map too.
 - **Empty states** use the one shared `EmptyState` composable in `core/ui` (`StateComponents.kt`): an optional
   icon, a **title** of the form `No <things> yet` with no trailing period, at most one sentence of **body**
   saying what the list is for, and, wherever the screen can create the thing, the **primary create action** as a

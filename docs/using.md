@@ -11,7 +11,7 @@ Day-to-day use: your contacts, how to import them, relationships, activities and
 
 ## Finding your way around
 
-The sidebar groups the pages under four headings: **Daily** (Dashboard, Contacts, Activities, Notes), **Explore** (Network, Map), **Plan & groups** (Occasions, Households, Circles & Tags) and **Manage** (Trash, Settings). The search box at the top of the sidebar (**Ctrl K**) searches everything. On a phone or tablet, the menu button opens the same pages in the same groups and order.
+The sidebar groups the pages under four headings: **Daily** (Dashboard, Contacts, Activities, Notes), **Explore** (Network, Map), **Plan & groups** (Occasions, Households, Circles & tags) and **Manage** (Trash, Settings). The search box at the top of the sidebar (**Ctrl K**) searches everything. On a phone or tablet, the menu button opens the same pages in the same groups and order.
 
 The account button at the top right opens the account menu at every screen size: **Settings**, **Data**, **Users** (admins only), **Send feedback** and **Logout**.
 

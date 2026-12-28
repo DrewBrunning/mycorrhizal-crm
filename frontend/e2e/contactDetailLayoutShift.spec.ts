@@ -3,7 +3,7 @@ import { API_BASE_URL } from './global-setup';
 
 // Issue #3455: ConnectionsPanel defers its fetch behind an IntersectionObserver
 // and used to render nothing, then a spinner, then its result -- so everything
-// below it (the Add Note button) moved 15-20 ms after a click's mousedown.
+// below it (the Add note button) moved 15-20 ms after a click's mousedown.
 // `stableClick` hid that in the specs; this spec pins the layout itself.
 //
 // Run against the plain `page.click`-free path on purpose: no stableClick, no
