@@ -49,6 +49,7 @@ class FormDirtyStateTest {
             contactRepository,
             shareDrafts,
             FakeUnsentRepository(),
+            FakeRecoveryRepository(),
             handle
         )
     }
@@ -119,6 +120,7 @@ class FormDirtyStateTest {
             activityRepository,
             contactRepository,
             FakeUnsentRepository(),
+            FakeRecoveryRepository(),
             handle
         )
     }

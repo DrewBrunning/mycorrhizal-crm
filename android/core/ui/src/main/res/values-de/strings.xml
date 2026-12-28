@@ -4524,4 +4524,49 @@
     <string name="unsent_match_unknown">Prüfen nicht möglich. Mit dem Server verbinden und erneut versuchen.</string>
     <string name="unsent_just_updated">Dieser Eintrag wurde gerade aktualisiert.</string>
     <string name="unsent_sent_while_editing">Dieser Eintrag wurde während der Bearbeitung gesendet. Kopieren Sie Ihre Änderungen, falls Sie sie noch brauchen.</string>
+    <string name="unsent_title">Nicht gesendete Einträge</string>
+    <string name="unsent_none">Keine nicht gesendeten Notizen oder Aktivitäten</string>
+    <plurals name="unsent_waiting_count">
+        <item quantity="one">%1$d wartet auf diesem Telefon</item>
+        <item quantity="other">%1$d warten auf diesem Telefon</item>
+    </plurals>
+    <plurals name="unsent_losses_count">
+        <item quantity="one">%1$d möglicher Verlust</item>
+        <item quantity="other">%1$d mögliche Verluste</item>
+    </plurals>
+    <string name="unsent_unavailable_summary">Nicht gesendete Einträge können nicht geöffnet werden</string>
+    <plurals name="unsent_badge_count">
+        <item quantity="one">%1$d nicht gesendeter Eintrag</item>
+        <item quantity="other">%1$d nicht gesendete Einträge</item>
+    </plurals>
+    <string name="unsent_empty">Nichts wartet auf den Versand.</string>
+    <string name="unsent_losses_heading">Mögliche Verluste</string>
+    <string name="unsent_losses_intro">Einträge, die die Warteschlange dieses Telefons ohne Bestätigung des Servers verlassen haben. Sie bleiben hier, bis Sie sie entfernen.</string>
+    <string name="loss_discarded">Am %1$s von Ihnen verworfen</string>
+    <string name="loss_evicted">Am %1$s entfernt, weil zu viele Einträge warteten</string>
+    <string name="loss_unreadable">Konnte nach einem App-Update nicht gelesen werden</string>
+    <string name="loss_maybe_sent">Er ist möglicherweise schon auf dem Server.</string>
+    <plurals name="loss_dropped">
+        <item quantity="one">%1$d älterer Anruf oder Text wurde aus dieser Liste entfernt.</item>
+        <item quantity="other">%1$d ältere Anrufe und Texte wurden aus dieser Liste entfernt.</item>
+    </plurals>
+    <string name="loss_kind_call">Anruf</string>
+    <string name="loss_kind_missed">Verpasster Anruf</string>
+    <string name="loss_kind_message">Nachricht</string>
+    <string name="loss_kind_other">Nicht gesendeter Eintrag</string>
+    <string name="loss_copy">Text kopieren</string>
+    <string name="loss_copied">Kopiert</string>
+    <string name="loss_open_contact">%1$s öffnen</string>
+    <string name="loss_save_again">Erneut speichern</string>
+    <string name="loss_remove_title">Diesen Eintrag entfernen?</string>
+    <string name="loss_remove_message">Er wird dauerhaft von diesem Telefon gelöscht. Dies kann nicht rückgängig gemacht werden.</string>
+    <string name="loss_remove_all">Alle entfernen</string>
+    <plurals name="loss_remove_all_message">
+        <item quantity="one">%1$d möglicher Verlust wird dauerhaft von diesem Telefon gelöscht. Dies kann nicht rückgängig gemacht werden.</item>
+        <item quantity="other">%1$d mögliche Verluste werden dauerhaft von diesem Telefon gelöscht. Dies kann nicht rückgängig gemacht werden.</item>
+    </plurals>
+    <string name="unsent_db_unavailable">Nicht gesendete Einträge konnten auf diesem Telefon nicht geöffnet werden. Bis das behoben ist, brauchen neue Einträge eine Verbindung.</string>
+    <string name="unsent_delete_all">Nicht gesendete Einträge löschen</string>
+    <string name="unsent_delete_all_message">Sie werden dauerhaft gelöscht. Dies kann nicht rückgängig gemacht werden.</string>
+    <string name="recovery_duplicate_warning">Dies ist möglicherweise schon gespeichert. Erneutes Speichern kann ein Duplikat erzeugen.</string>
 </resources>

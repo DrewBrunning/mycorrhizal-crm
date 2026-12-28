@@ -28,7 +28,7 @@ class QueuedFormScreenTest {
     private fun handle() = SavedStateHandle(mapOf("contactId" to 0, "queuedId" to "q"))
 
     private fun noteForm(repository: FakeUnsentRepository) {
-        val vm = NoteFormViewModel(mockk(), mockk(), ShareDraftHolder(), repository, handle())
+        val vm = NoteFormViewModel(mockk(), mockk(), ShareDraftHolder(), repository, FakeRecoveryRepository(), handle())
         composeTestRule.setContent {
             MycorrhizalTheme {
                 NoteFormScreen(onSaved = { saved++ }, onBack = { back++ }, viewModel = vm)
@@ -37,7 +37,7 @@ class QueuedFormScreenTest {
     }
 
     private fun activityForm(repository: FakeUnsentRepository) {
-        val vm = ActivityFormViewModel(mockk(), mockk(), repository, handle())
+        val vm = ActivityFormViewModel(mockk(), mockk(), repository, FakeRecoveryRepository(), handle())
         composeTestRule.setContent {
             MycorrhizalTheme {
                 ActivityFormScreen(onSaved = { saved++ }, onBack = { back++ }, viewModel = vm)

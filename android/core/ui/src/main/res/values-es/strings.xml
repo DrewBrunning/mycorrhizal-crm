@@ -4682,4 +4682,54 @@
     <string name="unsent_match_unknown">No se pudo comprobar. Conéctate al servidor e inténtalo de nuevo.</string>
     <string name="unsent_just_updated">Este elemento acaba de actualizarse.</string>
     <string name="unsent_sent_while_editing">Este elemento se envió mientras lo editabas. Copia tus cambios si aún los necesitas.</string>
+    <string name="unsent_title">Elementos sin enviar</string>
+    <string name="unsent_none">No hay notas ni actividades sin enviar</string>
+    <plurals name="unsent_waiting_count">
+        <item quantity="one">%1$d pendiente en este teléfono</item>
+        <item quantity="many">%1$d pendientes en este teléfono</item>
+        <item quantity="other">%1$d pendientes en este teléfono</item>
+    </plurals>
+    <plurals name="unsent_losses_count">
+        <item quantity="one">%1$d posible pérdida</item>
+        <item quantity="many">%1$d posibles pérdidas</item>
+        <item quantity="other">%1$d posibles pérdidas</item>
+    </plurals>
+    <string name="unsent_unavailable_summary">No se pueden abrir los elementos sin enviar</string>
+    <plurals name="unsent_badge_count">
+        <item quantity="one">%1$d elemento sin enviar</item>
+        <item quantity="many">%1$d elementos sin enviar</item>
+        <item quantity="other">%1$d elementos sin enviar</item>
+    </plurals>
+    <string name="unsent_empty">No hay nada pendiente de enviar.</string>
+    <string name="unsent_losses_heading">Posibles pérdidas</string>
+    <string name="unsent_losses_intro">Elementos que salieron de la cola de este teléfono sin confirmación del servidor. Permanecen aquí hasta que los quites.</string>
+    <string name="loss_discarded">Lo descartaste el %1$s</string>
+    <string name="loss_evicted">Se quitó el %1$s porque había demasiados pendientes</string>
+    <string name="loss_unreadable">No se pudo leer tras una actualización de la app</string>
+    <string name="loss_maybe_sent">Puede que ya esté en el servidor.</string>
+    <plurals name="loss_dropped">
+        <item quantity="one">Se quitó de esta lista %1$d llamada o mensaje antiguo.</item>
+        <item quantity="many">Se quitaron de esta lista %1$d llamadas y mensajes antiguos.</item>
+        <item quantity="other">Se quitaron de esta lista %1$d llamadas y mensajes antiguos.</item>
+    </plurals>
+    <string name="loss_kind_call">Llamada</string>
+    <string name="loss_kind_missed">Llamada perdida</string>
+    <string name="loss_kind_message">Mensaje</string>
+    <string name="loss_kind_other">Elemento sin enviar</string>
+    <string name="loss_copy">Copiar texto</string>
+    <string name="loss_copied">Copiado</string>
+    <string name="loss_open_contact">Abrir %1$s</string>
+    <string name="loss_save_again">Guardar de nuevo</string>
+    <string name="loss_remove_title">¿Quitar esta entrada?</string>
+    <string name="loss_remove_message">Se eliminará de forma permanente de este teléfono. No se puede deshacer.</string>
+    <string name="loss_remove_all">Quitar todo</string>
+    <plurals name="loss_remove_all_message">
+        <item quantity="one">Se eliminará de forma permanente %1$d posible pérdida de este teléfono. No se puede deshacer.</item>
+        <item quantity="many">Se eliminarán de forma permanente %1$d posibles pérdidas de este teléfono. No se puede deshacer.</item>
+        <item quantity="other">Se eliminarán de forma permanente %1$d posibles pérdidas de este teléfono. No se puede deshacer.</item>
+    </plurals>
+    <string name="unsent_db_unavailable">No se pudieron abrir los elementos sin enviar en este teléfono. Hasta que se solucione, las entradas nuevas necesitan conexión.</string>
+    <string name="unsent_delete_all">Eliminar elementos sin enviar</string>
+    <string name="unsent_delete_all_message">Se eliminarán de forma permanente. No se puede deshacer.</string>
+    <string name="recovery_duplicate_warning">Puede que ya esté guardado. Guardarlo de nuevo puede crear un duplicado.</string>
 </resources>

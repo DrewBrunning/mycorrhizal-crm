@@ -59,10 +59,10 @@ class QueuedFormViewModelsTest {
         SavedStateHandle(mapOf("contactId" to contactId, "queuedId" to "q"))
 
     private fun noteForm(repository: FakeUnsentRepository, contactId: Int = 0) =
-        NoteFormViewModel(notes, contacts, ShareDraftHolder(), repository, handle(contactId))
+        NoteFormViewModel(notes, contacts, ShareDraftHolder(), repository, FakeRecoveryRepository(), handle(contactId))
 
     private fun activityForm(repository: FakeUnsentRepository, contactId: Int = 0) =
-        ActivityFormViewModel(activities, contacts, repository, handle(contactId))
+        ActivityFormViewModel(activities, contacts, repository, FakeRecoveryRepository(), handle(contactId))
 
     private fun test(body: suspend kotlinx.coroutines.test.TestScope.() -> Unit) =
         runTest(mainDispatcherRule.testDispatcher) { body() }

@@ -461,6 +461,7 @@ class ActivityFormViewModelTest {
             activityRepository,
             contactRepository,
             FakeUnsentRepository(),
+            FakeRecoveryRepository(),
             handle
         )
     }

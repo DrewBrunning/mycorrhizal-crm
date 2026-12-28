@@ -4314,4 +4314,49 @@
     <string name="unsent_match_unknown">Controleren is niet gelukt. Maak verbinding met de server en probeer het opnieuw.</string>
     <string name="unsent_just_updated">Dit item is zojuist bijgewerkt.</string>
     <string name="unsent_sent_while_editing">Dit item is verzonden terwijl je het bewerkte. Kopieer je wijzigingen als je ze nog nodig hebt.</string>
+    <string name="unsent_title">Niet-verzonden items</string>
+    <string name="unsent_none">Geen niet-verzonden notities of activiteiten</string>
+    <plurals name="unsent_waiting_count">
+        <item quantity="one">%1$d wacht op deze telefoon</item>
+        <item quantity="other">%1$d wachten op deze telefoon</item>
+    </plurals>
+    <plurals name="unsent_losses_count">
+        <item quantity="one">%1$d mogelijk verlies</item>
+        <item quantity="other">%1$d mogelijke verliezen</item>
+    </plurals>
+    <string name="unsent_unavailable_summary">Niet-verzonden items kunnen niet worden geopend</string>
+    <plurals name="unsent_badge_count">
+        <item quantity="one">%1$d niet-verzonden item</item>
+        <item quantity="other">%1$d niet-verzonden items</item>
+    </plurals>
+    <string name="unsent_empty">Er wacht niets op verzending.</string>
+    <string name="unsent_losses_heading">Mogelijke verliezen</string>
+    <string name="unsent_losses_intro">Items die de wachtrij van deze telefoon hebben verlaten zonder bevestiging van de server. Ze blijven hier tot je ze verwijdert.</string>
+    <string name="loss_discarded">Je hebt het verworpen op %1$s</string>
+    <string name="loss_evicted">Verwijderd op %1$s omdat er te veel wachtten</string>
+    <string name="loss_unreadable">Kon na een app-update niet worden gelezen</string>
+    <string name="loss_maybe_sent">Het staat mogelijk al op de server.</string>
+    <plurals name="loss_dropped">
+        <item quantity="one">%1$d oudere oproep of sms is uit deze lijst verwijderd.</item>
+        <item quantity="other">%1$d oudere oproepen en sms-berichten zijn uit deze lijst verwijderd.</item>
+    </plurals>
+    <string name="loss_kind_call">Oproep</string>
+    <string name="loss_kind_missed">Gemiste oproep</string>
+    <string name="loss_kind_message">Bericht</string>
+    <string name="loss_kind_other">Niet-verzonden item</string>
+    <string name="loss_copy">Tekst kopiëren</string>
+    <string name="loss_copied">Gekopieerd</string>
+    <string name="loss_open_contact">%1$s openen</string>
+    <string name="loss_save_again">Opnieuw opslaan</string>
+    <string name="loss_remove_title">Dit item verwijderen?</string>
+    <string name="loss_remove_message">Het wordt definitief van deze telefoon verwijderd. Dit kan niet ongedaan worden gemaakt.</string>
+    <string name="loss_remove_all">Alles verwijderen</string>
+    <plurals name="loss_remove_all_message">
+        <item quantity="one">%1$d mogelijk verlies wordt definitief van deze telefoon verwijderd. Dit kan niet ongedaan worden gemaakt.</item>
+        <item quantity="other">%1$d mogelijke verliezen worden definitief van deze telefoon verwijderd. Dit kan niet ongedaan worden gemaakt.</item>
+    </plurals>
+    <string name="unsent_db_unavailable">Niet-verzonden items konden niet worden geopend op deze telefoon. Tot dit is opgelost, is voor nieuwe items een verbinding nodig.</string>
+    <string name="unsent_delete_all">Niet-verzonden items verwijderen</string>
+    <string name="unsent_delete_all_message">Ze worden definitief verwijderd. Dit kan niet ongedaan worden gemaakt.</string>
+    <string name="recovery_duplicate_warning">Dit is mogelijk al opgeslagen. Opnieuw opslaan kan een duplicaat maken.</string>
 </resources>
