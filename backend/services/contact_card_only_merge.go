@@ -39,8 +39,12 @@ type cardOnlyMergeResult struct {
 //   - Card.SpeakToAs: copy when dst has none; otherwise keep dst's and report
 //     differing pronoun/grammatical-gender values.
 //   - Card.Media (non-photo): add entries whose URI is absent.
-//   - Passthrough.VCard / JSContact: add properties whose name/key dst lacks;
-//     same name with a different value keeps dst's and reports src's.
+//   - Passthrough.VCard: properties may repeat. For a name dst lacks, add
+//     every src instance, skipping only an exact repeat (name, params, value).
+//     For a name dst has, keep dst's and report each src value that none of
+//     dst's instances holds.
+//   - Passthrough.JSContact: add keys dst lacks; same key with a different
+//     value keeps dst's and reports src's.
 //   - Other Card-only collections/scalars: additive union with conflicts kept
 //     on dst and reported.
 //
@@ -270,17 +274,21 @@ func mergeCardOnlyMembers(dst, src *models.Contact) cardOnlyMergeResult {
 		res.add("media", formatMedia(entry))
 	}
 
-	// Passthrough VCard: name-keyed properties.
+	// Passthrough VCard: properties may repeat, so names are matched against
+	// dst's original instances only, never the ones appended here (#4374).
+	originalVCard := dst.Passthrough.VCard
 	for _, srcProp := range src.Passthrough.VCard {
 		name := strings.TrimSpace(srcProp.Name)
 		if name == "" {
 			continue
 		}
-		idx := findVCardPropIndex(dst.Passthrough.VCard, name)
-		if idx >= 0 {
-			if !jsonRawEqual(dst.Passthrough.VCard[idx].Value, srcProp.Value) {
-				res.notCarried("passthrough.vcard."+strings.ToUpper(strings.TrimSpace(srcProp.Name)), displayRawJSON(srcProp.Value))
+		if had, equal := matchVCardProp(originalVCard, name, srcProp.Value); had {
+			if !equal {
+				res.notCarried("passthrough.vcard."+strings.ToUpper(name), displayRawJSON(srcProp.Value))
 			}
+			continue
+		}
+		if hasExactVCardProp(dst.Passthrough.VCard, name, srcProp) {
 			continue
 		}
 		dst.Passthrough.VCard = append(dst.Passthrough.VCard, cloneJCardProp(srcProp))
@@ -474,13 +482,32 @@ func stringSlicesEqual(a, b []string) bool {
 	return true
 }
 
-func findVCardPropIndex(props []contactmodel.JCardProp, name string) int {
-	for i, prop := range props {
-		if strings.EqualFold(strings.TrimSpace(prop.Name), name) {
-			return i
+// matchVCardProp reports whether props has any instance of name, and whether
+// one of those instances holds value.
+func matchVCardProp(props []contactmodel.JCardProp, name string, value json.RawMessage) (had, equal bool) {
+	for _, prop := range props {
+		if !strings.EqualFold(strings.TrimSpace(prop.Name), name) {
+			continue
+		}
+		had = true
+		if jsonRawEqual(prop.Value, value) {
+			return had, true
 		}
 	}
-	return -1
+	return had, false
+}
+
+// hasExactVCardProp reports whether props already holds needle: same name,
+// params (nil and empty alike) and value.
+func hasExactVCardProp(props []contactmodel.JCardProp, name string, needle contactmodel.JCardProp) bool {
+	for _, prop := range props {
+		if strings.EqualFold(strings.TrimSpace(prop.Name), name) &&
+			(len(prop.Params) == 0 && len(needle.Params) == 0 || reflect.DeepEqual(prop.Params, needle.Params)) &&
+			jsonRawEqual(prop.Value, needle.Value) {
+			return true
+		}
+	}
+	return false
 }
 
 func cloneJCardProp(p contactmodel.JCardProp) contactmodel.JCardProp {
