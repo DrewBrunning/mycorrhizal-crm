@@ -95,7 +95,16 @@ class UnsentRepositoryImpl @VisibleForTesting constructor(
             sessionManager.queueOwner()?.let { Triple(it.ownerKey, it.serverUrl, availability) }
         }
         .distinctUntilChanged()
-        .flatMapLatest { key -> if (key == null) flowOf(emptyList()) else items(key.first, key.second) }
+        .flatMapLatest { key ->
+            if (key == null) {
+                flowOf(emptyList())
+            } else {
+                items(
+                    key.first,
+                    key.second
+                )
+            }
+        }
 
     private fun items(ownerKey: String, serverUrl: String): Flow<List<UnsentItem>> = flow {
         val opened = queue.use { db ->

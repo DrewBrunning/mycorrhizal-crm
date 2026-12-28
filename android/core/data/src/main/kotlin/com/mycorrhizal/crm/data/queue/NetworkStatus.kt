@@ -10,9 +10,8 @@ fun interface NetworkStatus {
     fun hasNetwork(): Boolean
 }
 
-class AndroidNetworkStatus @Inject constructor(
-    @ApplicationContext private val context: Context
-) : NetworkStatus {
+class AndroidNetworkStatus @Inject constructor(@ApplicationContext private val context: Context) :
+    NetworkStatus {
     override fun hasNetwork(): Boolean =
         context.getSystemService(ConnectivityManager::class.java)?.activeNetwork != null
 }
