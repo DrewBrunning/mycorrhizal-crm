@@ -702,4 +702,28 @@ class MainViewModelTest {
         assertEquals(DataAtRisk(0, 0, 0), viewModel.signOutPrompt.value?.risk)
         coVerify(exactly = 0) { authRepository.logout() }
     }
+
+    @Test
+    fun `confirming the loss activates the Local profile`() = runTest(
+        mainDispatcherRule.testDispatcher
+    ) {
+        val sessionManager = sessionManager(MutableStateFlow(SessionState()))
+        coEvery { sessionManager.dataAtRisk() } returns DataAtRisk(1, 0, 0)
+        val host = mockk<LocalServerHost>(relaxed = true)
+        coEvery { host.ensureStarted() } returns
+            Result.success(mockk { every { sessionToken } returns "local" })
+        coEvery { sessionManager.activateLocalProfile("local") } returns mockk()
+        val viewModel = vm(
+            sessionManager,
+            compatibilityRepository(Result.success(ServerHealth())),
+            localServerHost = host
+        )
+
+        viewModel.useLocalOnly()
+        advanceUntilIdle()
+        viewModel.onLocalOnlyDataLoss(DataLossChoice.Confirm)
+        advanceUntilIdle()
+
+        coVerify(exactly = 1) { sessionManager.activateLocalProfile("local") }
+    }
 }

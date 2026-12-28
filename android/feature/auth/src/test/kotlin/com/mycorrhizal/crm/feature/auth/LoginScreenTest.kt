@@ -1172,4 +1172,21 @@ class LoginScreenTest {
         composeTestRule.onNodeWithText("Switch server").performClick()
         assertEquals(listOf(DataLossChoice.Cancel, DataLossChoice.Confirm), choices)
     }
+
+    @Test
+    fun `forgetting a server with unsent data names that action`() {
+        composeTestRule.setContent {
+            MycorrhizalTheme {
+                LoginScreenContent(
+                    uiState = LoginUiState(dataLossAction = LoginDataLoss.Forget),
+                    onServerUrlChange = {},
+                    onModeChange = {},
+                    onSubmit = { _, _, _, _ -> },
+                    dataLoss = DataLossPrompt(DataAtRisk(1, 0, 0))
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithText("Forget").assertIsNotEnabled()
+    }
 }

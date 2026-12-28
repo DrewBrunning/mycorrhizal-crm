@@ -107,4 +107,11 @@ class DataAtRiskTest {
         assertEquals(SwitchProfileResult.NeedsConfirmation(DataAtRisk(1, 0, 0)), result)
         assertEquals(null, manager.activeProfileId())
     }
+
+    @Test
+    fun `a database that cannot be read is at risk`() = runTest {
+        database.openHelper.writableDatabase.execSQL("DROP TABLE pending_interactions")
+
+        assertEquals(DataAtRisk(0, 0, 0, unreadable = true), manager().dataAtRisk())
+    }
 }

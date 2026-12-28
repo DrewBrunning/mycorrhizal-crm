@@ -34,6 +34,7 @@ import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.text.TextLayoutResult
 import com.mycorrhizal.crm.domain.compat.ServerCapabilitiesInfo
+import com.mycorrhizal.crm.domain.repository.DataAtRisk
 import com.mycorrhizal.crm.domain.repository.SessionState
 import com.mycorrhizal.crm.feature.settings.FakeAccountServer.Companion.CODE
 import com.mycorrhizal.crm.feature.settings.FakeAccountServer.Companion.NEXT_CODE
@@ -213,6 +214,21 @@ class DeleteAccountScreenTest {
     // --- The row on the Account screen -----------------------------------------------------------
 
     private val row get() = composeTestRule.onNode(hasClickAction() and hasText(TITLE))
+
+    @Test
+    fun `deleting with unsent data on the phone asks before anything is sent`() {
+        val server = FakeAccountServer().apply { risk = DataAtRisk(2, 0, 0) }
+        show(server)
+        type(PASSWORD)
+        tapDelete()
+
+        composeTestRule.onNodeWithText("2 unsent notes and activities").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Cancel").performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("Delete unsent data?").assertDoesNotExist()
+        assertStillHere(server)
+    }
 
     @Test
     fun `the row is the last one, in the danger colour, and opens the confirmation`() {

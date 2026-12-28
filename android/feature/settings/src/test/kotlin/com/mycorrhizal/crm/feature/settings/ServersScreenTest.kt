@@ -127,6 +127,23 @@ class ServersScreenTest {
     }
 
     @Test
+    fun `removing the active server with unsent data lists it after the usual question`() {
+        profiles.value = listOf(profile("p1", "Home"))
+        active.value = profile("p1", "Home")
+        coEvery { session.activeProfileId() } returns "p1"
+        coEvery { session.dataAtRisk() } returns DataAtRisk(1, 0, 0)
+        setScreen()
+
+        composeTestRule.onNodeWithContentDescription("Remove Home").performClick()
+        composeTestRule.onNodeWithText("Remove").performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("1 unsent note or activity").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Remove").assertIsNotEnabled()
+        coVerify(exactly = 0) { session.removeProfile(any()) }
+    }
+
+    @Test
     fun `the local-only entry is hidden unless the build flag is on`() {
         setScreen(localModeEnabled = false)
         composeTestRule.onAllNodesWithText("Use on this device only").assertCountEquals(0)
