@@ -109,6 +109,32 @@ dependencyAnalysis {
 // that actually becomes the published APK — is what the license/typosquat
 // gate this issue is about needs to see, so only that pair is opted into
 // locking.
+// Files outside android/ that unit tests read. Declared as test inputs so a change
+// to one re-runs the tests instead of restoring a cached pass. Keep in step with the
+// `android` filter in .github/filters.yaml (internal/compatci/android_filter_test.go
+// checks both).
+val externalTestInputs = listOf(
+    "backend/models/activity.go",
+    "backend/models/field_selection.go",
+    "backend/models/gift.go",
+    "backend/models/life_event.go",
+    "backend/models/life_event_type_registry.go",
+    "backend/models/relationship_type_registry.go",
+    "frontend/src/i18n/locales",
+    "shared/address-formats.json",
+    "shared/csv-formula-vectors.json",
+    "testdata/geo-uri-fixtures.json"
+)
+
+subprojects {
+    val externalFiles = externalTestInputs.map { rootDir.resolve("../$it") }
+    tasks.withType<Test>().configureEach {
+        inputs.files(externalFiles)
+            .withPropertyName("externalTestInputs")
+            .withPathSensitivity(PathSensitivity.RELATIVE)
+    }
+}
+
 subprojects {
     // `:macrobenchmark` is a `com.android.test` module that is never shipped
     // and has no `release` build type of its own to lock (see its own
