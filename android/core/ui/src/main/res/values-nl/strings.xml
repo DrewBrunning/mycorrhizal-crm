@@ -804,6 +804,7 @@
     <string name="biometric_reauth_title">Bevestig dat je het zelf bent</string>
     <string name="biometric_reauth_body">Voer je wachtwoord in om biometrisch inloggen voor dit apparaat in te schakelen.</string>
     <string name="biometric_reauth_body_code">Voer je wachtwoord en een code uit je authenticator-app (of een herstelcode) in om biometrisch inloggen voor dit apparaat in te schakelen.</string>
+    <string name="biometric_reauth_body_recovery">Voer je wachtwoord en een herstelcode in om biometrisch inloggen voor dit apparaat in te schakelen.</string>
     <string name="biometric_reauth_password">Huidig wachtwoord</string>
     <string name="biometric_reauth_code">Authenticatie- of herstelcode</string>
     <string name="biometric_reauth_confirm">Inschakelen</string>

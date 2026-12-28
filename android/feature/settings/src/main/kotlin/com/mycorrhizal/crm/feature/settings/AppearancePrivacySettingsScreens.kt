@@ -15,6 +15,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -142,6 +143,7 @@ fun PrivacySettingsScreen(
     onDeviceGrants: () -> Unit = {},
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
+    val context = LocalContext.current
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val gating = rememberSettingsGating()
     SettingsScaffold(
@@ -160,6 +162,10 @@ fun PrivacySettingsScreen(
             onBlockScreenshotsChange = viewModel::setBlockScreenshots,
             onRemoveBiometricSignIn = viewModel::removeBiometricSignIn,
             onSubmitBiometricReauth = viewModel::submitBiometricReauth,
+            // The passkey prompt is opened on this Activity context.
+            onSubmitBiometricReauthWithPasskey = { password ->
+                viewModel.submitBiometricReauthWithPasskey(context, password)
+            },
             onCancelBiometricReauth = viewModel::cancelBiometricReauth,
             showDeviceGrants = gating.deviceGrantSignInSupported,
             onDeviceGrants = onDeviceGrants,
@@ -177,6 +183,7 @@ fun PrivacySettingsContent(
     onBlockScreenshotsChange: (Boolean) -> Unit = {},
     onRemoveBiometricSignIn: () -> Unit = {},
     onSubmitBiometricReauth: (password: String, code: String) -> Unit = { _, _ -> },
+    onSubmitBiometricReauthWithPasskey: (password: String) -> Unit = {},
     onCancelBiometricReauth: () -> Unit = {},
     showDeviceGrants: Boolean = false,
     onDeviceGrants: () -> Unit = {}
@@ -186,7 +193,8 @@ fun PrivacySettingsContent(
             prompt = prompt,
             isBusy = state.isBiometricBusy,
             onSubmit = onSubmitBiometricReauth,
-            onCancel = onCancelBiometricReauth
+            onCancel = onCancelBiometricReauth,
+            onSubmitWithPasskey = onSubmitBiometricReauthWithPasskey
         )
     }
     SettingsColumn(modifier = modifier) {

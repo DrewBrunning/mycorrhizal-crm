@@ -830,6 +830,7 @@
     <string name="biometric_reauth_title">Confirmez votre identité</string>
     <string name="biometric_reauth_body">Saisissez votre mot de passe pour activer la connexion biométrique sur cet appareil.</string>
     <string name="biometric_reauth_body_code">Saisissez votre mot de passe et un code de votre application d\'authentification (ou un code de récupération) pour activer la connexion biométrique sur cet appareil.</string>
+    <string name="biometric_reauth_body_recovery">Saisissez votre mot de passe et un code de récupération pour activer la connexion biométrique sur cet appareil.</string>
     <string name="biometric_reauth_password">Mot de passe actuel</string>
     <string name="biometric_reauth_code">Code d\'authentification ou de récupération</string>
     <string name="biometric_reauth_confirm">Activer</string>

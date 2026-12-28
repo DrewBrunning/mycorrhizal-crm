@@ -897,6 +897,7 @@
     <string name="biometric_reauth_title">Confirm it\'s you</string>
     <string name="biometric_reauth_body">Enter your password to turn on biometric sign-in for this device.</string>
     <string name="biometric_reauth_body_code">Enter your password and a code from your authenticator app (or a recovery code) to turn on biometric sign-in for this device.</string>
+    <string name="biometric_reauth_body_recovery">Enter your password and a recovery code to turn on biometric sign-in for this device.</string>
     <string name="biometric_reauth_password">Current password</string>
     <string name="biometric_reauth_code">Authenticator or recovery code</string>
     <string name="biometric_reauth_confirm">Turn on</string>

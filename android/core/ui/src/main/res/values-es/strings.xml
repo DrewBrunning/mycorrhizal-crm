@@ -830,6 +830,7 @@
     <string name="biometric_reauth_title">Confirma que eres tú</string>
     <string name="biometric_reauth_body">Introduce tu contraseña para activar el inicio de sesión biométrico en este dispositivo.</string>
     <string name="biometric_reauth_body_code">Introduce tu contraseña y un código de tu app de autenticación (o un código de recuperación) para activar el inicio de sesión biométrico en este dispositivo.</string>
+    <string name="biometric_reauth_body_recovery">Introduce tu contraseña y un código de recuperación para activar el inicio de sesión biométrico en este dispositivo.</string>
     <string name="biometric_reauth_password">Contraseña actual</string>
     <string name="biometric_reauth_code">Código de autenticación o recuperación</string>
     <string name="biometric_reauth_confirm">Activar</string>

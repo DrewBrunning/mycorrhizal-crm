@@ -812,6 +812,7 @@
     <string name="biometric_reauth_title">Bestätigen Sie Ihre Identität</string>
     <string name="biometric_reauth_body">Geben Sie Ihr Passwort ein, um die biometrische Anmeldung auf diesem Gerät einzuschalten.</string>
     <string name="biometric_reauth_body_code">Geben Sie Ihr Passwort und einen Code aus Ihrer Authenticator-App (oder einen Wiederherstellungscode) ein, um die biometrische Anmeldung auf diesem Gerät einzuschalten.</string>
+    <string name="biometric_reauth_body_recovery">Geben Sie Ihr Passwort und einen Wiederherstellungscode ein, um die biometrische Anmeldung auf diesem Gerät einzuschalten.</string>
     <string name="biometric_reauth_password">Aktuelles Passwort</string>
     <string name="biometric_reauth_code">Authentifizierungs- oder Wiederherstellungscode</string>
     <string name="biometric_reauth_confirm">Einschalten</string>
