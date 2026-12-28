@@ -27,6 +27,7 @@ import java.io.File
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestCoroutineScheduler
@@ -692,6 +693,17 @@ class PendingInteractionRepositoryImplTest {
         repository.record(interaction(9000L))
 
         assertEquals(OUTBOX_UNSYNCED_CAP + 1, outbox().size)
+    }
+
+    @Test
+    fun `a cancelled capture is not taken for a failed recording`() = runRepoTest {
+        coEvery { session.queueOwner() } throws CancellationException("stopped")
+        fill(OUTBOX_UNSYNCED_CAP * 2)
+
+        val failure = runCatching { repository.record(interaction(9000L)) }.exceptionOrNull()
+
+        assertTrue(failure is CancellationException)
+        assertEquals(OUTBOX_UNSYNCED_CAP * 2 + 1, outbox().size)
     }
 
     @Test
