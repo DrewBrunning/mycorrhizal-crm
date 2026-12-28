@@ -283,7 +283,7 @@
   "dashboard": {
     "title": "Dashboard",
     "upcomingBirthdays": "Prossimi compleanni",
-    "randomContacts": "Resta in Contatto",
+    "randomContacts": "Resta in contatto",
     "favorites": "Preferiti",
     "favoritesInfo": "I tuoi contatti segnati come preferiti: un elenco ad accesso rapido accanto ai suggerimenti casuali.",
     "addActivityFor": "Aggiungi attività per {{name}}",
@@ -321,7 +321,7 @@
   },
   "login": {
     "title": "Accedi",
-    "identifier": "Nome utente o Email",
+    "identifier": "Nome utente o email",
     "password": "Password",
     "loginButton": "Accedi",
     "loggingIn": "Accesso in corso...",
@@ -362,7 +362,7 @@
     "ssoButton": "Accedi con {{provider}}"
   },
   "passwordReset": {
-    "title": "Reimposta Password",
+    "title": "Reimposta password",
     "description": "Inserisci l'email associata al tuo account e ti invieremo un token di reimpostazione.",
     "email": "Email",
     "requestButton": "Invia email di reimpostazione",
@@ -432,7 +432,7 @@
     "searchActivitiesGroup": "Interazioni",
     "searchUnfiled": "Non archiviata",
     "searchResolvedRelation": "Relazione corrispondente: {{relation}}",
-    "filterByCircle": "Filtra per Cerchia",
+    "filterByCircle": "Filtra per cerchia",
     "allCircles": "Tutte le cerchie",
     "sortBy": "Ordina",
     "sortNameAsc": "Nome (A–Z)",
@@ -473,8 +473,8 @@
     },
     "address": "Indirizzo",
     "howWeMet": "Come ci siamo conosciuti",
-    "workInformation": "Informazioni Lavorative",
-    "contactInformation": "Informazioni di Contatto Aggiuntive",
+    "workInformation": "Informazioni lavorative",
+    "contactInformation": "Informazioni di contatto aggiuntive",
     "circles": "Cerchie",
     "addCircleNamed": "Aggiungi cerchia",
     "selectCircle": "Seleziona cerchia esistente...",
@@ -485,9 +485,9 @@
     "newTag": "Oppure crea nuovo...",
     "addTag": "Aggiungi tag",
     "add": {
-      "button": "Aggiungi Contatto",
+      "button": "Aggiungi contatto",
       "addFirstContact": "Aggiungi il tuo primo contatto",
-      "title": "Aggiungi Nuovo Contatto",
+      "title": "Aggiungi nuovo contatto",
       "create": "Crea",
       "addCircle": "Aggiungi",
       "requiredFields": "Nome e cognome sono obbligatori",
@@ -529,7 +529,7 @@
     "archived": "Archiviato",
     "import": {
       "button": "Importa",
-      "title": "Importa Contatti",
+      "title": "Importa contatti",
       "upload": {
         "dragDrop": "Trascina qui un file CSV o VCF o clicca per selezionare",
         "chooseFile": "Scegli file",
@@ -562,7 +562,7 @@
       },
       "steps": {
         "upload": "Carica",
-        "mapColumns": "Mappa Colonne",
+        "mapColumns": "Mappa colonne",
         "customFields": "Campi personalizzati",
         "review": "Rivedi",
         "done": "Fatto"
@@ -648,7 +648,7 @@
         "cannotFixHere": "Questo errore non si può correggere qui: salta la riga o modifica il contatto dopo l’importazione"
       },
       "result": {
-        "title": "Importazione Completata",
+        "title": "Importazione completata",
         "success": "Importazione completata: {{created}} creati, {{updated}} aggiornati",
         "created_one": "{{count}} contatto creato",
         "created_other": "{{count}} contatti creati",
@@ -705,7 +705,7 @@
     "department": "Reparto",
     "jobTitle": "Posizione",
     "role": "Ruolo",
-    "titles": "Posizione / Ruolo",
+    "titles": "Posizione / ruolo",
     "anniversary": "Anniversario",
     "fieldType": "Tipo",
     "types": {
@@ -864,7 +864,7 @@
     }
   },
   "timeline": {
-    "reminderCompleted": "Promemoria Completato",
+    "reminderCompleted": "Promemoria completato",
     "deleteCompletionConfirm": "Sei sicuro di voler rimuovere questo promemoria completato dalla cronologia?",
     "gift": {
       "given": "Regalo consegnato",
@@ -882,7 +882,7 @@
     "types": {
       "note": "Nota",
       "activity": "Attività",
-      "completion": "Promemoria Completato",
+      "completion": "Promemoria completato",
       "life_event": "Evento di vita",
       "external_activity": "Attività esterna",
       "gift": "Regalo"
@@ -930,7 +930,7 @@
     "birthday": "Compleanno",
     "birthdayError": "Formato data non valido. Controlla le impostazioni del formato data.",
     "address": "Indirizzo",
-    "workInfo": "Informazioni Lavorative",
+    "workInfo": "Informazioni lavorative",
     "period": {
       "from": "Da (anno)",
       "to": "A (anno)",
@@ -938,21 +938,21 @@
       "until": "Fino al {{year}}"
     },
     "howWeMet": "Come ci siamo conosciuti",
-    "additionalInfo": "Informazioni Aggiuntive",
+    "additionalInfo": "Informazioni aggiuntive",
     "timeline": "Cronologia",
     "noActivity": "Ancora nessuna nota o attività",
     "note": "Nota",
-    "addNote": "Aggiungi Nota",
-    "addActivity": "Aggiungi Attività",
+    "addNote": "Aggiungi nota",
+    "addActivity": "Aggiungi attività",
     "addActivityQuick": "Aggiungi attività rapidamente",
     "edit": "Modifica",
     "save": "Salva",
     "cancel": "Annulla",
     "delete": "Elimina",
     "confirmDelete": "Sei sicuro di voler eliminare questo elemento?",
-    "editNote": "Modifica Nota",
+    "editNote": "Modifica nota",
     "editNoteNamed": "Modifica la nota {{name}}",
-    "editActivity": "Modifica Attività",
+    "editActivity": "Modifica attività",
     "editActivityNamed": "Modifica l’attività {{name}}",
     "circles": "Cerchie",
     "newCircle": "Nome nuova cerchia...",
@@ -963,7 +963,7 @@
     "kind": "Tipo",
     "human": "Persona",
     "animal": "Animale",
-    "deleteContact": "Elimina Contatto",
+    "deleteContact": "Elimina contatto",
     "confirmDeleteContact": "Eliminare {{name}}? Viene spostato nel Cestino, dove puoi ripristinarlo finché non viene eliminato definitivamente. Le sue note e i suoi promemoria lo seguono.",
     "deleteContactError": "Impossibile eliminare il contatto. Riprova.",
     "exportContactError": "Impossibile esportare il contatto. Riprova.",
@@ -973,7 +973,7 @@
     "markdownDownloaded": "Markdown scaricato.",
     "updateError": "Impossibile aggiornare il contatto. Controlla i dati inseriti e riprova.",
     "firstNameRequired": "Il nome è obbligatorio",
-    "stayInTouch": "Resta in Contatto",
+    "stayInTouch": "Resta in contatto",
     "catchUpWith": "Riprendere i contatti con {{name}}",
     "archive": "Archivia",
     "unarchive": "Ripristina",
@@ -1119,7 +1119,7 @@
     }
   },
   "noteDialog": {
-    "title": "Aggiungi Nota",
+    "title": "Aggiungi nota",
     "content": "Contenuto",
     "contentPlaceholder": "Scrivi qui la tua nota...",
     "date": "Data",
@@ -1134,7 +1134,7 @@
     "backHome": "Torna alla dashboard"
   },
   "activityDialog": {
-    "title": "Aggiungi Attività",
+    "title": "Aggiungi attività",
     "activityTitle": "Titolo",
     "titlePlaceholder": "Titolo attività...",
     "description": "Descrizione",
@@ -1164,7 +1164,7 @@
   "activities": {
     "title": "Attività",
     "search": "Cerca attività...",
-    "addActivity": "Aggiungi Attività",
+    "addActivity": "Aggiungi attività",
     "addFirstActivity": "Registra la tua prima attività",
     "noActivities": "Ancora nessuna attività. Le attività registrano il tempo che passi con le persone, come una telefonata, una visita o un pranzo, così sai quando vi siete visti l'ultima volta.",
     "noResults": "Nessuna attività corrisponde ai filtri",
@@ -1179,7 +1179,7 @@
   },
   "notes": {
     "title": "Notes",
-    "addNote": "Aggiungi Nota",
+    "addNote": "Aggiungi nota",
     "addFirstNote": "Scrivi la tua prima nota",
     "search": "Cerca…",
     "noNotes": "Nessuna nota da archiviare",
@@ -1198,12 +1198,12 @@
     "assignedTo": "Assegnato a"
   },
   "lifeEvent": {
-    "title": "Eventi della Vita",
-    "add": "Aggiungi Evento",
-    "editTitle": "Modifica Evento",
-    "createTitle": "Aggiungi Evento",
+    "title": "Eventi della vita",
+    "add": "Aggiungi evento",
+    "editTitle": "Modifica evento",
+    "createTitle": "Aggiungi evento",
     "category": "Categoria",
-    "type": "Tipo di Evento",
+    "type": "Tipo di evento",
     "addCustomType": "Aggiungi un nuovo tipo di evento di vita",
     "customTypeLabel": "Nome dell'evento personalizzato",
     "selectCategoryFirst": "Seleziona prima una categoria",
@@ -1239,13 +1239,13 @@
       "work_education": "Lavoro e istruzione",
       "travel_experiences": "Viaggi ed esperienze",
       "family_relationships": "Famiglia e relazioni",
-      "uncategorized": "Altro / Non categorizzato"
+      "uncategorized": "Altro / non categorizzato"
     },
     "types": {
       "married": "Sposato",
       "graduated": "Laureato",
       "job_change": "Ha iniziato un nuovo lavoro",
-      "had_child": "Ha avuto un Figlio",
+      "had_child": "Ha avuto un figlio",
       "adopted_pet": "Ha preso un animale",
       "retired": "In pensione",
       "moved": "Trasferito",
@@ -1299,9 +1299,9 @@
     "groupUpcoming": "In arrivo",
     "title": "Promemoria",
     "occasionTitle": "Occasione — {{title}}",
-    "add": "Aggiungi Promemoria",
-    "addReminder": "Aggiungi Promemoria",
-    "editReminder": "Modifica Promemoria",
+    "add": "Aggiungi promemoria",
+    "addReminder": "Aggiungi promemoria",
+    "editReminder": "Modifica promemoria",
     "message": "Messaggio",
     "messagePlaceholder": "Messaggio promemoria...",
     "date": "Data",
@@ -1314,7 +1314,7 @@
     "noReminders": "Ancora nessun promemoria",
     "messageRequired": "Il messaggio è obbligatorio",
     "dateRequired": "La data è obbligatoria",
-    "deleteConfirm": "Elimina Promemoria",
+    "deleteConfirm": "Elimina promemoria",
     "deleteMessage": "Sei sicuro di voler eliminare questo promemoria?",
     "email": "Email",
     "flexible": "Flessibile",
@@ -1666,7 +1666,7 @@
     }
   },
   "profilePicture": {
-    "title": "Carica Foto Profilo",
+    "title": "Carica foto profilo",
     "selectImage": "Seleziona un'immagine",
     "dragOrClick": "Clicca per sfogliare o trascina e rilascia",
     "pasteHint": "Puoi anche incollare un'immagine dagli appunti",
@@ -1725,8 +1725,8 @@
       "description": "Scegli la tua lingua preferita per l'interfaccia dell'applicazione."
     },
     "dateFormat": {
-      "title": "Formato Data",
-      "label": "Formato Data",
+      "title": "Formato data",
+      "label": "Formato data",
       "description": "Scegli come visualizzare le date nell'applicazione.",
       "options": {
         "eu": "Europeo (GG.MM.AAAA)",
@@ -1741,8 +1741,8 @@
       }
     },
     "timeFormat": {
-      "title": "Formato Ora",
-      "label": "Formato Ora",
+      "title": "Formato ora",
+      "label": "Formato ora",
       "description": "Scegli se gli orari vengono mostrati nel formato a 12 o a 24 ore. «Automatico» usa lo stile abituale della lingua del browser.",
       "options": {
         "auto": "Automatico (in base alla lingua)",
@@ -1802,7 +1802,7 @@
       "saveError": "Impossibile aggiornare il contatto."
     },
     "password": {
-      "title": "Cambia Password",
+      "title": "Cambia password",
       "description": "Usa una password forte che non hai usato altrove.",
       "current": "Password attuale",
       "new": "Nuova password",
@@ -1936,7 +1936,7 @@
       "reauthExpired": "La conferma è scaduta. Accedi di nuovo per continuare."
     },
     "export": {
-      "title": "Esporta Dati",
+      "title": "Esporta dati",
       "description": "Scarica tutti i tuoi dati come file CSV. Include contatti, attività, note, promemoria e rapporti. Le foto profilo non sono incluse.",
       "sensitivityNotice": "È un backup completo, quindi include anche gli elementi che hai contrassegnato come privati o segreti e i rapporti ancora in attesa della tua conferma, ciascuno identificato nel file. Per consegnare una copia a qualcun altro usa invece l'esportazione vCard o JSContact, che tralascia i campi sensibili se non dai un consenso esplicito.",
       "bundleDescription": "Scarica una copia completa e reimportabile del tuo account in un unico file JSON, per spostarla su un altro server Mycorrhizal o conservarla come backup.",
@@ -1953,7 +1953,7 @@
       "error": "Esportazione dati fallita. Riprova."
     },
     "exportVcf": {
-      "title": "Esporta Contatti come VCF",
+      "title": "Esporta contatti come VCF",
       "description": "Scarica tutti i tuoi contatti come file VCF (vCard). Questo formato è compatibile con la maggior parte delle app contatti e include le foto profilo.",
       "downloadButton": "Scarica VCF",
       "exporting": "Esportazione in corso...",
@@ -2063,9 +2063,9 @@
     "webhooks": {
       "title": "Webhook",
       "description": "Ricevi notifiche HTTP POST quando si verificano eventi nel tuo CRM.",
-      "add": "Aggiungi Webhook",
-      "addTitle": "Aggiungi Webhook",
-      "editTitle": "Modifica Webhook",
+      "add": "Aggiungi webhook",
+      "addTitle": "Aggiungi webhook",
+      "editTitle": "Modifica webhook",
       "noWebhooks": "Nessun webhook configurato.",
       "loading": "Caricamento webhook...",
       "name": "Nome",
@@ -2117,10 +2117,10 @@
         "alert.cleared": "Avviso risolto"
       },
       "secretDialog": {
-        "title": "Segreto Webhook"
+        "title": "Segreto webhook"
       },
       "deleteDialog": {
-        "title": "Elimina Webhook",
+        "title": "Elimina webhook",
         "message": "Eliminare \"{{name}}\"? Tutte le consegne future verranno interrotte.",
         "confirm": "Elimina",
         "cancel": "Annulla"
@@ -2129,7 +2129,7 @@
       "deliveryErrorChip": "Errore"
     },
     "customFields": {
-      "title": "Campi Personalizzati",
+      "title": "Campi personalizzati",
       "description": "Definisci campi personalizzati che appaiono su tutti i tuoi contatti. I campi sono visualizzati nell'ordine mostrato qui sotto.",
       "loading": "Caricamento campi personalizzati...",
       "noFields": "Ancora nessun campo personalizzato definito.",
@@ -2529,23 +2529,23 @@
     }
   },
   "network": {
-    "title": "Rete di Contatti",
-    "filterByCircle": "Filtra per Cerchia",
+    "title": "Rete di contatti",
+    "filterByCircle": "Filtra per cerchia",
     "allCircles": "Tutte le cerchie",
     "showRelationships": "Rapporti",
     "showActivities": "Attività",
     "noData": "Nessun contatto da visualizzare. Aggiungi prima alcuni contatti.",
     "legend": {
       "relationships": "Relazione",
-      "activities": "Attività Condivisa",
+      "activities": "Attività condivisa",
       "contact": "Contatto",
       "activity": "Attività",
       "circle": "Cerchia",
-      "circleEdge": "Appartenenza a Cerchia",
+      "circleEdge": "Appartenenza a cerchia",
       "entity": "Organizzazione, luogo o animale",
       "entityEdge": "Collegato a"
     },
-    "filterByContact": "Centra sul Contatto",
+    "filterByContact": "Centra sul contatto",
     "showCircles": "Cerchie",
     "graphSummary": "Diagramma di rete: {{contacts}}, {{activities}}, {{circles}}, {{connections}}. Le stesse informazioni sono disponibili nella vista elenco qui sotto.",
     "graphSummaryContacts_one": "{{count}} contatto",
@@ -2674,7 +2674,7 @@
     "typeRequired": "Il tipo di relazione è obbligatorio",
     "contactRequired": "Seleziona un contatto",
     "deleteMessage": "Sei sicuro di voler eliminare questa relazione?",
-    "suggestedRelationships": "Rapporti Suggeriti",
+    "suggestedRelationships": "Rapporti suggeriti",
     "suggested": "Suggerito",
     "acceptNamed": "Accetta {{name}}",
     "rejectNamed": "Rifiuta {{name}}",
@@ -2713,7 +2713,7 @@
   },
   "apiTokens": {
     "title": "Password delle app e token API",
-    "createButton": "Crea Token",
+    "createButton": "Crea token",
     "neverUsed": "Mai",
     "active": "Attivo",
     "revoked": "Revocato",
@@ -2733,7 +2733,7 @@
       "name": "Nome",
       "scope": "Accesso",
       "created": "Creato",
-      "lastUsed": "Ultimo Uso",
+      "lastUsed": "Ultimo uso",
       "status": "Stato",
       "actions": "Azioni",
       "expires": "Scade"
@@ -2768,7 +2768,7 @@
       "neverExpiresHelp": "Disponibile solo per password dell'app solo CardDAV/CalDAV. I token API e MCP devono scadere."
     },
     "createdDialog": {
-      "title": "Token Creato",
+      "title": "Token creato",
       "warning": "Questo token non verrà mostrato di nuovo. Copialo ora e conservalo in modo sicuro.",
       "copy": "Copia",
       "copied": "Copiato!",
@@ -2780,7 +2780,7 @@
       "secretLabel": "Password dell'app"
     },
     "revokeDialog": {
-      "title": "Revoca Token",
+      "title": "Revoca token",
       "message": "Sei sicuro di voler revocare \"{{name}}\"? Questo non può essere annullato.",
       "confirm": "Revoca"
     },
@@ -3001,10 +3001,10 @@
     "revokeAllError": "Impossibile revocare i dispositivi registrati"
   },
   "users": {
-    "title": "Gestione Utenti",
+    "title": "Gestione utenti",
     "loadError": "Caricamento utenti fallito",
     "noUsers": "Nessun utente trovato",
-    "addUser": "Aggiungi Utente",
+    "addUser": "Aggiungi utente",
     "columns": {
       "id": "ID",
       "username": "Nome utente",
@@ -3018,29 +3018,29 @@
       "user": "Utente"
     },
     "editDialog": {
-      "title": "Modifica Utente",
+      "title": "Modifica utente",
       "username": "Nome utente",
       "email": "Email",
-      "password": "Nuova Password",
+      "password": "Nuova password",
       "passwordHint": "Lascia vuoto per mantenere la password attuale",
       "isAdmin": "Amministratore"
     },
     "createDialog": {
-      "title": "Aggiungi Utente",
+      "title": "Aggiungi utente",
       "username": "Nome utente",
       "email": "Email",
       "password": "Password",
       "isAdmin": "Amministratore"
     },
     "deleteDialog": {
-      "title": "Elimina Utente",
+      "title": "Elimina utente",
       "message": "Sei sicuro di voler eliminare l'utente \"{{username}}\"?",
       "warning": "Questo eliminerà permanentemente l'utente e tutti i suoi dati inclusi contatti, attività, note e promemoria."
     },
     "resetTwoFactor": "Reimposta 2FA",
     "resetTwoFactorNamed": "Reimposta la 2FA di {{name}}",
     "resetTwoFactorDialog": {
-      "title": "Reimposta Autenticazione a Due Fattori",
+      "title": "Reimposta autenticazione a due fattori",
       "message": "Sei sicuro di voler reimpostare l'autenticazione a due fattori per \"{{username}}\"?",
       "warning": "Questo disattiva la sua app di autenticazione, rimuove le passkey registrate, elimina i suoi codici di recupero e termina le sue sessioni attuali. Usalo solo quando un utente è bloccato e non può verificarsi con la sua 2FA esistente."
     },
@@ -3049,7 +3049,7 @@
     "deleteError": "Impossibile eliminare l'utente",
     "resetTwoFactorSuccess": "Autenticazione a due fattori reimpostata per \"{{username}}\"",
     "resetTwoFactorError": "Impossibile reimpostare l'autenticazione a due fattori",
-    "triggerReminders": "Invia Email Promemoria",
+    "triggerReminders": "Invia email promemoria",
     "triggerRemindersSuccess": "Email di promemoria inviate con successo",
     "triggerRemindersError": "Invio email di promemoria fallito",
     "deviceGrants": {

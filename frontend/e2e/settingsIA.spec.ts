@@ -116,8 +116,8 @@ test.describe('Settings hub and sub-pages', () => {
     await page.goto('/settings/contacts-fields');
     await waitForLoading(page);
     await expect(page.getByRole('heading', { level: 1, name: 'Contacts & fields' })).toBeVisible();
-    await expect(page.getByRole('heading', { level: 2, name: 'Contact Fields' })).toBeVisible();
-    await expect(page.getByRole('heading', { level: 2, name: 'Custom Fields' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 2, name: 'Contact fields' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 2, name: 'Custom fields' })).toBeVisible();
     await expect(page.getByRole('heading', { level: 2, name: 'Link types' })).toBeVisible();
   });
 
@@ -132,7 +132,7 @@ test.describe('Settings hub and sub-pages', () => {
   // ADR 0050 §6 "Not Settings": these left the Settings group but kept their URLs.
   for (const destination of [
     ['Data', '/settings/data'],
-    ['Contact Shares', '/shares'],
+    ['Contact shares', '/shares'],
     ['Audit log', '/audit'],
     ['Organisations, places & pets', '/entities'],
   ] as const) {

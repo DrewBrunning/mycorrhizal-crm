@@ -394,8 +394,8 @@
   "notFound": {
     "title": "Pagina niet gevonden",
     "description": "Deze pagina bestaat niet. Hij is mogelijk verplaatst, of de link klopt niet.",
-    "goToContacts": "Naar Contacten",
-    "goToDashboard": "Naar Dashboard"
+    "goToContacts": "Naar contacten",
+    "goToDashboard": "Naar dashboard"
   },
   "contacts": {
     "title": "Contacten",

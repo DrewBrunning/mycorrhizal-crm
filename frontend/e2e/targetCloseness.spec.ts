@@ -19,7 +19,7 @@ import { API_BASE_URL, E2E_CONTACT_PREFIX } from './global-setup';
 
 // The header health badge is a clickable MUI Chip whose text is the band
 // label; the picker lives inside the popover it opens.
-const HEALTH_BADGE_TEXT = /^(Healthy|Needs Attention|Neglected)$/;
+const HEALTH_BADGE_TEXT = /^(Healthy|Needs attention|Neglected)$/;
 
 async function openTargetPicker(page: Page): Promise<void> {
   await page.locator('.MuiChip-clickable').filter({ hasText: HEALTH_BADGE_TEXT }).first().click();

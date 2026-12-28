@@ -24,16 +24,16 @@ test.describe('Dashboard', { tag: '@prod-defaults' }, () => {
     await page.goto('/');
     await waitForLoading(page);
 
-    await expect(page.getByText('Upcoming Birthdays').first()).toBeVisible();
-    await expect(page.getByText('Upcoming Reminders').first()).toBeVisible();
-    await expect(page.getByText('Stay in Touch').first()).toBeVisible();
+    await expect(page.getByText('Upcoming birthdays').first()).toBeVisible();
+    await expect(page.getByText('Upcoming reminders').first()).toBeVisible();
+    await expect(page.getByText('Stay in touch').first()).toBeVisible();
   });
 
-  test('should render the Stay in Touch section', async ({ page }) => {
+  test('should render the Stay in touch section', async ({ page }) => {
     await page.goto('/');
     await waitForLoading(page);
 
-    const stayInTouchSection = page.getByText('Stay in Touch').locator('..');
+    const stayInTouchSection = page.getByText('Stay in touch').locator('..');
     await expect(stayInTouchSection).toBeVisible();
   });
 

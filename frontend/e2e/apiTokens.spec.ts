@@ -23,13 +23,13 @@ test.describe('API tokens', () => {
     await waitForLoading(page);
 
     // --- create ---
-    await page.getByRole('button', { name: 'Create Token' }).click();
+    await page.getByRole('button', { name: 'Create token' }).click();
     const createDialog = page.getByRole('dialog', { name: 'Create app password' });
     await createDialog.getByLabel('Description').fill(name);
     await createDialog.getByRole('button', { name: 'Create', exact: true }).click();
 
     // --- the one-time secret ---
-    const created = page.getByRole('dialog', { name: 'Token Created' });
+    const created = page.getByRole('dialog', { name: 'Token created' });
     await expect(created).toBeVisible();
     await expect(
       created.getByText('This token will not be shown again.', { exact: false }),
@@ -83,9 +83,9 @@ test.describe('API tokens', () => {
       // --- revoke -> the same bearer is now rejected ---
       await page
         .getByRole('row', { name: new RegExp(name) })
-        .getByRole('button', { name: 'Revoke Token' })
+        .getByRole('button', { name: 'Revoke token' })
         .click();
-      const revoke = page.getByRole('dialog', { name: 'Revoke Token' });
+      const revoke = page.getByRole('dialog', { name: 'Revoke token' });
       await revoke.getByRole('button', { name: 'Revoke', exact: true }).click();
       await expect(
         page.getByRole('row', { name: new RegExp(name) }).getByText('Revoked'),

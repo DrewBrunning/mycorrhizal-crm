@@ -43,7 +43,7 @@ test('no policy shows the empty state with an add button', () => {
   renderPanel(null, { onAdd });
 
   expect(screen.getByText('No cadence set for this contact.')).toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: 'Add Cadence' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Add cadence' }));
   expect(onAdd).toHaveBeenCalled();
 });
 

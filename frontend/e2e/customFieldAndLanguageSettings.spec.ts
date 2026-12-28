@@ -11,7 +11,7 @@ import {
 } from './fixtures';
 import { API_BASE_URL } from './global-setup';
 
-// Custom field definitions (Settings -> Contacts & fields -> "Custom Fields", T7) and the
+// Custom field definitions (Settings -> Contacts & fields -> "Custom fields", T7) and the
 // Preferred languages contact field (opt-in, not in
 // DEFAULT_ENABLED_CONTACT_FIELDS) had zero Playwright coverage before this
 // file. Preferred languages toggles the worker user's account-level
@@ -48,11 +48,11 @@ async function withPreferredLanguagesEnabled(page: Page): Promise<() => Promise<
 // which also holds the hover-only Edit button). Same helper as
 // linkFieldTypeEditors.spec.ts.
 // The Contacts & fields page has several "Add" buttons (one per card); scope to
-// the Custom Fields card by its heading.
+// the Custom fields card by its heading.
 function customFieldsCard(page: Page): Locator {
   return page
     .locator('.MuiCard-root')
-    .filter({ has: page.getByRole('heading', { name: 'Custom Fields', exact: true }) });
+    .filter({ has: page.getByRole('heading', { name: 'Custom fields', exact: true }) });
 }
 
 function fieldRow(page: Page, label: string): Locator {
@@ -88,7 +88,7 @@ test.describe('Custom field definitions (Settings -> Contacts & fields)', () => 
       await customFieldsCard(page).getByRole('button', { name: 'Add' }).click();
       const dialog = page.getByRole('dialog');
       await expect(dialog).toBeVisible();
-      await expect(dialog.getByText('Add Custom Field')).toBeVisible();
+      await expect(dialog.getByText('Add custom field')).toBeVisible();
 
       await dialog.getByLabel('Label').fill(label);
       await dialog.getByLabel('Key').fill(key);
@@ -104,7 +104,7 @@ test.describe('Custom field definitions (Settings -> Contacts & fields)', () => 
       // Edit: rename it.
       await row.getByRole('button', { name: 'Edit' }).click();
       const editDialog = page.getByRole('dialog');
-      await expect(editDialog.getByText('Edit Custom Field')).toBeVisible();
+      await expect(editDialog.getByText('Edit custom field')).toBeVisible();
       // Key is read-only once created.
       await expect(editDialog.getByLabel('Key')).toBeDisabled();
       const labelField = editDialog.getByLabel('Label');
@@ -172,7 +172,7 @@ test.describe('Custom field definitions (Settings -> Contacts & fields)', () => 
     await waitForLoading(page);
 
     await customFieldsCard(page).getByRole('button', { name: 'Add' }).click();
-    const dialog = page.getByRole('dialog', { name: 'Add Custom Field' });
+    const dialog = page.getByRole('dialog', { name: 'Add custom field' });
     await expect(dialog).toBeVisible();
 
     // Leave the label blank, only fill the key, and try to save.

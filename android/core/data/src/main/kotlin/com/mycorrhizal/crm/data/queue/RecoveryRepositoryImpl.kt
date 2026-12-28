@@ -27,20 +27,21 @@ class RecoveryRepositoryImpl @Inject constructor(
     @OptIn(ExperimentalCoroutinesApi::class)
     override fun observeSummary(): Flow<UnsentSummary?> =
         sessionManager.observeQueueKey(queue).flatMapLatest { key ->
-            if (key == null) flowOf(null) else summary(key.ownerKey)
+            if (key == null) flowOf(null) else summary(key.ownerKey, key.serverUrl)
         }
 
-    private fun summary(ownerKey: String): Flow<UnsentSummary> = flow {
+    private fun summary(ownerKey: String, serverUrl: String): Flow<UnsentSummary> = flow {
         val opened = queue.use { db ->
             val dao = db.recoveryDao()
             emitAll(
                 combine(
                     unsent.observeItems(),
+                    heldCount(db, ownerKey, serverUrl),
                     dao.observeByOwner(ownerKey),
                     dao.observeDroppedCount(ownerKey)
-                ) { items, entries, dropped ->
+                ) { items, held, entries, dropped ->
                     UnsentSummary(
-                        unsent = items.size,
+                        unsent = items.size + held,
                         losses = entries.size,
                         unseenLosses = entries.count { !it.seen },
                         dropped = dropped
@@ -50,6 +51,16 @@ class RecoveryRepositoryImpl @Inject constructor(
         }
         if (opened == null) emit(UnsentSummary(available = false))
     }
+
+    /**
+     * Issue #4327: what waits for another server address: every queued row of this owner, and
+     * the calls and texts of the group being asked about.
+     */
+    private fun heldCount(db: QueueDatabase, ownerKey: String, serverUrl: String): Flow<Int> =
+        combine(
+            db.pendingWriteDao().observeByOwner(ownerKey),
+            sessionManager.observeHeldInteractions()
+        ) { rows, calls -> rows.count { it.serverUrl != serverUrl } + (calls?.count ?: 0) }
 
     @OptIn(ExperimentalCoroutinesApi::class)
     override fun observeLosses(): Flow<Losses> =

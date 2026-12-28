@@ -600,6 +600,12 @@ abstract class DataBindsModule {
 
     @Binds
     @Singleton
+    abstract fun bindHeldRepository(
+        impl: com.mycorrhizal.crm.data.queue.HeldRepositoryImpl
+    ): com.mycorrhizal.crm.domain.repository.HeldRepository
+
+    @Binds
+    @Singleton
     abstract fun bindRecoveryRepository(
         impl: com.mycorrhizal.crm.data.queue.RecoveryRepositoryImpl
     ): com.mycorrhizal.crm.domain.repository.RecoveryRepository

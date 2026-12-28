@@ -3,6 +3,9 @@ package com.mycorrhizal.crm.feature.timeline
 import android.content.ClipDescription
 import android.content.ClipboardManager
 import android.content.Context
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -11,6 +14,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
+import com.mycorrhizal.crm.domain.repository.HeldGroup
 import com.mycorrhizal.crm.domain.repository.LostItem
 import com.mycorrhizal.crm.domain.repository.UnsentItem
 import com.mycorrhizal.crm.ui.theme.MycorrhizalTheme
@@ -32,6 +36,7 @@ class UnsentScreenTest {
 
     private val unsent = FakeUnsentRepository()
     private var recovery = FakeRecoveryRepository()
+    private val held = FakeHeldRepository()
     private val opened = mutableListOf<Int>()
     private val saved = mutableListOf<LostItem>()
     private val edited = mutableListOf<UnsentItem>()
@@ -44,7 +49,7 @@ class UnsentScreenTest {
     }
 
     private fun display() {
-        val viewModel = UnsentViewModel(unsent, recovery)
+        val viewModel = UnsentViewModel(unsent, recovery, held)
         val sheet = UnsentSheetViewModel(unsent)
         composeTestRule.setContent {
             MycorrhizalTheme {
@@ -253,4 +258,89 @@ class UnsentScreenTest {
         assertEquals(listOf("retryOpen", "deleteUnreadable"), recovery.calls)
         shows("Nothing is waiting to be sent.")
     }
+
+    // --- Issue #4327: items held for another server address ----------------------
+
+    private fun holdNote(vararg interactions: Int) {
+        held.group.value = HeldGroup(
+            oldServerUrl = "https://a.example",
+            newServerUrl = "https://b.example",
+            items = listOf(unsentNote("h", ann, text = "Her new address")),
+            interactions = interactions.sum()
+        )
+    }
+
+    @Test
+    fun `held items bring the question to the top of the screen`() {
+        holdNote()
+        show()
+
+        shows("Is this the same server?")
+        shows(
+            "1 unsent item was written for https://a.example. You are now signed in to " +
+                "https://b.example."
+        )
+        hidden("Nothing is waiting to be sent.")
+        tap("Same server, new address")
+        assertEquals(listOf("same:https://a.example"), held.calls)
+    }
+
+    @Test
+    fun `a held item offers only copy and discard, and discard asks first`() {
+        holdNote()
+        show()
+
+        shows("Her new address")
+        shows("Ann")
+        hidden("Waiting to send")
+        composeTestRule.onNodeWithText("Edit").assertDoesNotExist()
+        composeTestRule.onNodeWithText("Try again").assertDoesNotExist()
+        composeTestRule.onNodeWithText("Send again").assertDoesNotExist()
+        press("Her new address")
+        composeTestRule.onNodeWithText("Edit").assertDoesNotExist()
+
+        tap("Copy text")
+        assertEquals("Her new address", clipboardText())
+
+        tap("Discard")
+        shows("Discard this note?")
+        tap("Cancel")
+        assertEquals(emptyList<String>(), unsent.calls)
+        tap("Discard")
+        composeTestRule.onNode(hasText("Discard") and hasAnyAncestor(isDialog())).performClick()
+        composeTestRule.waitForIdle()
+        assertEquals(listOf("discardHeld:h"), unsent.calls)
+    }
+
+    @Test
+    fun `discard all asks first`() {
+        holdNote(2)
+        show()
+
+        shows("3 unsent items were written for https://a.example.")
+        shows("Includes 2 calls or texts")
+        tap("Discard all")
+        shows("Discard all held items?")
+        shows("Calls and texts are deleted for good.")
+        tap("Cancel")
+        assertEquals(emptyList<String>(), held.calls)
+
+        tap("Discard all")
+        composeTestRule.onNode(hasText("Discard all") and hasAnyAncestor(isDialog()))
+            .performClick()
+        composeTestRule.waitForIdle()
+        assertEquals(listOf("discardAll:https://a.example"), held.calls)
+    }
+
+    @Test
+    fun `an unknown old address is described, not shown as blank`() {
+        held.group.value = HeldGroup(null, "https://b.example", interactions = 1)
+        show()
+
+        shows("1 unsent item was written for an earlier server address.")
+    }
+
+    private fun clipboardText(): String? = ApplicationProvider.getApplicationContext<Context>()
+        .getSystemService(ClipboardManager::class.java)
+        .primaryClip?.getItemAt(0)?.text?.toString()
 }

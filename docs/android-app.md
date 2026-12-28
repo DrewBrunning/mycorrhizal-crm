@@ -298,7 +298,7 @@ The app is online-first, with a saved copy for reading when the server cannot be
 
 - **Contacts and circles** are kept in an encrypted offline mirror on the phone. When a load fails because there is no connection, the list and a contact's details come from that copy, marked **Showing saved data**, with **Retry** to fetch fresh data. A server error such as "not found" never falls back to the saved copy. The mirror is wiped when you log out or switch server profile.
 - **Notes, occasions and gifts** keep a full saved copy in the same encrypted mirror ([ADR 0048](adrs/0048-android-offline-reads-notes-occasions-gifts.md)). Their lists and an event's attendees show **Showing saved data**, the last successful update time and **Retry** when the connection is unavailable; a not-found or permission error never falls back. Searching and date filters also work on the saved notes. Against a server older than `v1.10.0`, the attendees of an event are available offline only after you have opened that event while connected. The last update time is for the list on screen. **Settings > About** shows how many of each are saved and when they were last updated. The mirror keeps the full result set (soft budget: 10,000 notes, 2,000 events, 5,000 gifts) with no silent truncation or eviction.
-- **Calls and texts you log** wait in an offline queue and sync as new activities when the server is reachable. They stay queued if your session expires and sync once the same user signs back in to the same server address. If the address has changed (or an older app version kept them without one), the app asks first: **Same server, new address** sends them, **Discard** deletes them, and **Not now** keeps them and asks again at the next sign-in or app start. A different user signing in, or logging out yourself, clears them. An entry the server refuses for good, or that fails 20 times, stops blocking the queue, and **Settings → Tracking & notifications** shows how many could not sync.
+- **Calls and texts you log** wait in an offline queue and sync as new activities when the server is reachable. They stay queued if your session expires and sync once the same user signs back in to the same server address. If the address has changed (or an older app version kept them without one), the app asks once per sign-in: **Same server, new address** sends them, and **Not the same** keeps them unsent; the card at the top of **Data > Unsent items** then offers the same answer or **Discard all**. Unsent notes and activities written for another address are covered by the same question, and each can also be copied or discarded there. A different user signing in, or logging out yourself, clears them. An entry the server refuses for good, or that fails 20 times, stops blocking the queue, and **Settings → Tracking & notifications** shows how many could not sync.
 - Edits, deletes and everything else are online-only.
 
 ## Markdown export, birthdays and assistants
@@ -435,7 +435,7 @@ The navigation drawer (and, at Medium/Expanded widths, the rail) is built from o
   entry sensitive and **Share** sends only the URL, and the URL is never logged or kept in saved state. A create or
   rotate is sent once; if no answer arrives, or the app is closed before the URL was saved, the screen names the feed
   that may need a new one, and it cannot be left while an answer is pending. Nothing can be created until the list
-  has loaded. Rotate, Revoke and Revoke All each ask first, and revoking a feed already gone counts as done; contact feeds created
+  has loaded. Rotate, Revoke and Revoke all each ask first, and revoking a feed already gone counts as done; contact feeds created
   on the web are listed and can be rotated or revoked. The row appears on servers from `v1.3.0` and is hidden on
   the on-device server.
 - **Settings → Administration → System status** (admin accounts only) shows the instance's operational
@@ -460,8 +460,6 @@ its empty states are tracked in issue #1779).
   string with a Title Case word that is not a listed proper noun. A proper noun the test does not know (a new
   integration name) is added to its `properNouns` set with the change that introduces it.
   Approved exception: the English `settings_api_tokens_create_title` is "Create API Token" (issue #2166), listed in the test's `exceptions` map; other locales stay sentence case.
-  The English `settings_feeds_*` action and dialog labels are Title Case because they match the web
-  `feeds.*` texts word for word (issue #3902, `FeedsStringsTest`), and are listed in that `exceptions` map too.
 - **Empty states** use the one shared `EmptyState` composable in `core/ui` (`StateComponents.kt`): an optional
   icon, a **title** of the form `No <things> yet` with no trailing period, at most one sentence of **body**
   saying what the list is for, and, wherever the screen can create the thing, the **primary create action** as a

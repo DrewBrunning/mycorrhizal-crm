@@ -391,7 +391,7 @@ test.describe('accessibility dialog scans', {
     });
 
     // Issue #2661/#2674: the upload step must be keyboard-startable and every
-    // "Maps To" select must carry an accessible name.
+    // "Maps to" select must carry an accessible name.
     test(`import mapping step (${theme}) has no critical or serious a11y violations`, async ({
       page,
     }) => {

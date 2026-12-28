@@ -2911,18 +2911,25 @@
     <string name="settings_delete_local_data_hint">%1$s zur Bestätigung eingeben</string>
     <string name="settings_delete_local_data_confirm">Lokale Daten löschen</string>
     <!-- Issue #4316: kept calls and texts recorded for another server address -->
-    <string name="held_interactions_title">Ist das derselbe Server?</string>
-    <plurals name="held_interactions_body">
-        <item quantity="one">%1$d Anruf oder SMS wurde für %2$s gespeichert. Sie sind jetzt bei %3$s angemeldet. Ist dies ein anderer Server, könnte der Eintrag beim Senden dem falschen Kontakt zugeordnet werden.</item>
-        <item quantity="other">%1$d Anrufe und SMS wurden für %2$s gespeichert. Sie sind jetzt bei %3$s angemeldet. Ist dies ein anderer Server, könnten sie beim Senden den falschen Kontakten zugeordnet werden.</item>
+    <string name="held_items_title">Ist das derselbe Server?</string>
+    <plurals name="held_items_body">
+        <item quantity="one">%1$d nicht gesendeter Eintrag wurde für %2$s geschrieben. Sie sind jetzt bei %3$s angemeldet. Ist das ein anderer Server, könnte er beim falschen Kontakt gespeichert werden.</item>
+        <item quantity="other">%1$d nicht gesendete Einträge wurden für %2$s geschrieben. Sie sind jetzt bei %3$s angemeldet. Ist das ein anderer Server, könnten sie bei den falschen Kontakten gespeichert werden.</item>
     </plurals>
-    <plurals name="held_interactions_body_unknown">
-        <item quantity="one">%1$d Anruf oder SMS wurde für eine frühere Serveradresse gespeichert. Sie sind jetzt bei %2$s angemeldet. Ist dies ein anderer Server, könnte der Eintrag beim Senden dem falschen Kontakt zugeordnet werden.</item>
-        <item quantity="other">%1$d Anrufe und SMS wurden für eine frühere Serveradresse gespeichert. Sie sind jetzt bei %2$s angemeldet. Ist dies ein anderer Server, könnten sie beim Senden den falschen Kontakten zugeordnet werden.</item>
+    <plurals name="held_items_body_unknown">
+        <item quantity="one">%1$d nicht gesendeter Eintrag wurde für eine frühere Serveradresse geschrieben. Sie sind jetzt bei %2$s angemeldet. Ist das ein anderer Server, könnte er beim falschen Kontakt gespeichert werden.</item>
+        <item quantity="other">%1$d nicht gesendete Einträge wurden für eine frühere Serveradresse geschrieben. Sie sind jetzt bei %2$s angemeldet. Ist das ein anderer Server, könnten sie bei den falschen Kontakten gespeichert werden.</item>
     </plurals>
-    <string name="held_interactions_same">Gleicher Server, neue Adresse</string>
-    <string name="held_interactions_discard">Verwerfen</string>
-    <string name="held_interactions_later">Nicht jetzt</string>
+    <plurals name="held_items_calls">
+        <item quantity="one">Enthält %1$d Anruf oder Nachricht, die hier nicht aufgeführt ist.</item>
+        <item quantity="other">Enthält %1$d Anrufe oder Nachrichten, die hier nicht aufgeführt sind.</item>
+    </plurals>
+    <string name="held_items_same_server">Gleicher Server, neue Adresse</string>
+    <string name="held_items_not_same">Nicht derselbe</string>
+    <string name="held_items_discard_all">Alle verwerfen</string>
+    <string name="held_items_discard_all_title">Alle zurückgehaltenen Einträge verwerfen?</string>
+    <string name="held_items_discard_all_notes">Notizen und Aktivitäten bleiben unter „Mögliche Verluste“.</string>
+    <string name="held_items_discard_all_calls">Anrufe und Nachrichten werden endgültig gelöscht.</string>
     <string name="servers_add_invalid_url">Geben Sie eine gültige Server-URL ein, zum Beispiel https://crm.example.com.</string>
     <string name="login_use_local_only">Nur auf diesem Gerät verwenden</string>
 

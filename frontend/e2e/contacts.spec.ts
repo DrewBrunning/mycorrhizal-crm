@@ -108,7 +108,7 @@ test.describe('Contacts', { tag: '@prod-defaults' }, () => {
       // production builds, but className survives. The name pencil is first.
       await page.locator('.edit-icon').first().click();
 
-      const lastName = page.getByLabel('Last Name', { exact: true });
+      const lastName = page.getByLabel('Last name', { exact: true });
       await lastName.fill('After');
       // T62 gave the Circles/Tags section pencils `color="primary"` too, so
       // the header card now has more than one primary-coloured icon button —
@@ -138,7 +138,7 @@ test.describe('Contacts', { tag: '@prod-defaults' }, () => {
       // divider) at every width. The test runs at default desktop width
       // (1280×720), where that trigger is the "More" button.
       await page.getByRole('button', { name: 'More' }).click();
-      await page.getByRole('menuitem', { name: 'Delete Contact' }).click();
+      await page.getByRole('menuitem', { name: 'Delete contact' }).click();
 
       // Redirects back to the list, and the contact is gone. The delete commit
       // and a follow-up GET can race through SQLite's pooled connections (a WAL

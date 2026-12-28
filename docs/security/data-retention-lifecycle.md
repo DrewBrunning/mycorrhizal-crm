@@ -657,6 +657,10 @@ it on).
   passphrase as §8 (`android/core/data/src/main/kotlin/com/mycorrhizal/crm/data/queue/QueueDatabase.kt`).
   Its rows hold what the user typed and linked contact names, each owned by `<profileId>:<userId>`.
 - **Retention**: rows are never expired by age.
+- **Another server address** (#4327): a row whose `serverUrl` differs from the live one is held: not
+  sent, not shown on any contact. "Same server, new address" rewrites the address of one owner's rows
+  for one old address; discarding records them as possible losses. Addresses are shown on screen and
+  never logged.
 - **Deletion / propagation**: every full wipe (`LocalDataCleaner.clear()`: sign-out, account removal,
   profile switch, forgetting a server) erases it, and a wipe that fails stays owed and blocks the next
   sign-in until it succeeds. A session *expiry* leaves it in place. A different user's sign-in deletes
@@ -708,8 +712,8 @@ design is ADR-0010 / CON-04, issue #479).
   tagged with `<profileId>:<userId>` and the server address (`ownerServerUrl`, issue #4316), hidden
   from the sync path, and released only when that same user signs back in at that address; a
   different user's login deletes them. At another address, or with no recorded address (kept by an
-  older app), they stay held until the user answers: confirming sends them, discarding deletes them,
-  and dismissing keeps them. Held rows are also deleted by logout, a profile switch or removal, and
+  older app), they stay held until the user answers: confirming sends them, **Discard all** on the
+  Unsent items screen deletes them, and **Not the same** keeps them (issue #4327). Held rows are also deleted by logout, a profile switch or removal, and
   the 500-row cap. Moving to another server from the login screen asks before discarding them. The
   retained rows never leave the encrypted DB unconfirmed and are never logged. Deleting the matching server
   contact does not cascade to the outbox; instead the queued interaction syncs unassociated per

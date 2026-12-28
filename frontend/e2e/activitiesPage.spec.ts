@@ -187,8 +187,8 @@ test.describe('Activities page journey (#3516)', () => {
       await expect(otherRow).toBeVisible();
 
       // --- create through the UI with both seeded contacts ---
-      await page.getByRole('button', { name: 'Add Activity' }).click();
-      const addDialog = page.getByRole('dialog', { name: 'Add Activity' });
+      await page.getByRole('button', { name: 'Add activity' }).click();
+      const addDialog = page.getByRole('dialog', { name: 'Add activity' });
       await expect(addDialog).toBeVisible();
       await addDialog.getByLabel(/^Title/).fill(createdTitle);
       await addDialog.getByLabel(/^Description/).fill(`Created through the UI ${token}`);
@@ -227,7 +227,7 @@ test.describe('Activities page journey (#3516)', () => {
       await stableClick(
         page.getByRole('button', { name: `Edit activity ${createdTitle}`, exact: true }),
       );
-      const editDialog = page.getByRole('dialog', { name: 'Edit Activity' });
+      const editDialog = page.getByRole('dialog', { name: 'Edit activity' });
       await expect(editDialog).toBeVisible();
       await editDialog.getByLabel(/^Title/).fill(editedTitle);
       await editDialog.getByLabel(/^Description/).fill(editedDescription);

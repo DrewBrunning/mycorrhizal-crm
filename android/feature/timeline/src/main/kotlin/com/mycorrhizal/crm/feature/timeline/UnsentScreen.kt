@@ -46,6 +46,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.mycorrhizal.crm.domain.repository.HeldGroup
 import com.mycorrhizal.crm.domain.repository.LostItem
 import com.mycorrhizal.crm.domain.repository.UnsentItem
 import com.mycorrhizal.crm.ui.R
@@ -119,6 +120,23 @@ fun UnsentScreen(
 
             else -> UnsentList(
                 state = current,
+                held = { group ->
+                    val label = stringResource(R.string.unsent_heading)
+                    val copied = stringResource(R.string.loss_copied)
+                    HeldItemsSection(
+                        held = group,
+                        onSameServer = viewModel::sameServer,
+                        onDiscardAll = viewModel::discardAllHeld,
+                        onCopy = { text ->
+                            copySensitive(context, label, text)
+                            // From Android 13 the system shows what was copied itself.
+                            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+                                scope.launch { snackbar.showSnackbar(copied) }
+                            }
+                        },
+                        onDiscard = viewModel::discardHeld
+                    )
+                },
                 onUnsentClick = { unsentSelected = it },
                 onLostClick = { lostSelected = it.id },
                 modifier = modifier
@@ -210,15 +228,18 @@ private fun UnsentList(
     state: UnsentUiState,
     onUnsentClick: (UnsentItem) -> Unit,
     onLostClick: (LostItem) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    held: @Composable (HeldGroup) -> Unit
 ) {
     LazyColumn(modifier = modifier) {
+        state.held?.let { group -> item(key = "held") { held(group) } }
         item(key = "unsent") {
-            if (state.items.isEmpty()) {
+            if (state.items.isNotEmpty()) {
+                UnsentItemsSection(state.items, onUnsentClick, showContacts = true)
+            } else if (state.held == null) {
+                // Held items are waiting too, so nothing may claim otherwise.
                 SectionHeading(stringResource(R.string.unsent_heading))
                 SectionText(stringResource(R.string.unsent_empty))
-            } else {
-                UnsentItemsSection(state.items, onUnsentClick, showContacts = true)
             }
         }
         item(key = "losses-heading") {

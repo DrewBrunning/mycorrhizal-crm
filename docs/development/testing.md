@@ -617,7 +617,7 @@ no `PLAYWRIGHT_WORKERS=1` pin on the release run (CI runs 4 workers).
 - `test.use({ storageState: LOGGED_OUT })` still opts out (auth/2FA/login specs).
 - `test.use({ sharedUser: true })` opts a file/describe into the **shared
   `testuser`** — the auto-admin (first registered account) — for specs that need
-  admin rights (`userManagement`, the User Management mobile cases) or assert on the
+  admin rights (`userManagement`, the User management mobile cases) or assert on the
   seeded dataset's exact contents (`visual`, `accessibility`). That user's settings
   are immutable by contract: while it is active, a **browser** request that would
   write an account-level setting (`isSettingsMutation` in `workerUser.ts`) is
@@ -729,7 +729,7 @@ The shots are made deterministic on purpose — see the spec header comment.
 Dates are pinned with a frozen page clock, the app's primary font is injected
 as a committed webfont (`e2e/fixtures/fonts/`, route-intercepted) so rendering
 never depends on host fonts, and the dashboard/list responses are intercepted
-with fixed payloads (the dashboard's "Stay in Touch" column is server-random).
+with fixed payloads (the dashboard's "Stay in touch" column is server-random).
 Only add a view here that you are willing to regenerate when the design
 changes.
 
