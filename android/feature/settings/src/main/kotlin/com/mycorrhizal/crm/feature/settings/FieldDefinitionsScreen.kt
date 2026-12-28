@@ -127,7 +127,7 @@ fun FieldDefinitionsScreen(
             BrandFab(onClick = onCreate) {
                 Icon(
                     Icons.Outlined.Add,
-                    contentDescription = stringResource(R.string.settings_custom_fields_new_title)
+                    contentDescription = stringResource(R.string.settings_custom_fields_new_action)
                 )
             }
         },
@@ -146,7 +146,7 @@ fun FieldDefinitionsScreen(
                         EmptyState(
                             title = stringResource(R.string.settings_custom_fields_empty),
                             body = stringResource(R.string.settings_custom_fields_empty_body),
-                            actionLabel = stringResource(R.string.settings_custom_fields_new_title),
+                            actionLabel = stringResource(R.string.settings_custom_fields_new_action),
                             onAction = onCreate
                         )
 

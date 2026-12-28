@@ -1383,7 +1383,7 @@ class ContactDetailScreenTest {
         composeTestRule.onNodeWithTag("contact-detail-list")
             .performScrollToNode(hasTestTag("drill-down-entities"))
         composeTestRule.onNodeWithTag("drill-down-entities").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Organisations, places & pets").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Organisations, Places & Pets").assertIsDisplayed()
         composeTestRule.onNodeWithTag("drill-down-entities").performClick()
         assertEquals(5, opened)
     }
@@ -1610,7 +1610,7 @@ class ContactDetailScreenTest {
         }
         composeTestRule.onNodeWithTag("contact-detail-list")
             .performScrollToNode(hasTestTag("drill-down-skills"))
-        composeTestRule.onNodeWithText("Skills & interests · 2").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Skills & Interests · 2").assertIsDisplayed()
         composeTestRule.onNodeWithTag("drill-down-skills").performClick()
         assertEquals(5, opened)
         // Issue #1728: the inline "Expertise: Go" block is gone.
@@ -3147,8 +3147,8 @@ class ContactDetailScreenTest {
         composeTestRule.onNodeWithText("Activities · 2").assertIsDisplayed()
         scrollTo("Notes · 1")
         composeTestRule.onNodeWithText("Notes · 1").assertIsDisplayed()
-        scrollTo("Life events · 3")
-        composeTestRule.onNodeWithText("Life events · 3").assertIsDisplayed()
+        scrollTo("Life Events · 3")
+        composeTestRule.onNodeWithText("Life Events · 3").assertIsDisplayed()
 
         scrollTo("Planning")
         composeTestRule.onNodeWithText("Planning").assertIsDisplayed()
@@ -3156,8 +3156,8 @@ class ContactDetailScreenTest {
         composeTestRule.onNodeWithText("Reminders · 1").assertIsDisplayed()
         scrollTo("Cadence · 1")
         composeTestRule.onNodeWithText("Cadence · 1").assertIsDisplayed()
-        scrollTo("Conversation agenda · 0")
-        composeTestRule.onNodeWithText("Conversation agenda · 0").assertIsDisplayed()
+        scrollTo("Conversation Agenda · 0")
+        composeTestRule.onNodeWithText("Conversation Agenda · 0").assertIsDisplayed()
         scrollTo("Gifts · 2")
         composeTestRule.onNodeWithText("Gifts · 2").assertIsDisplayed()
 
@@ -3192,8 +3192,8 @@ class ContactDetailScreenTest {
             }
         }
 
-        scrollTo("Organisations, places & pets · 2")
-        composeTestRule.onNodeWithText("Organisations, places & pets · 2").assertIsDisplayed()
+        scrollTo("Organisations, Places & Pets · 2")
+        composeTestRule.onNodeWithText("Organisations, Places & Pets · 2").assertIsDisplayed()
         scrollTo("Occasions · 3")
         composeTestRule.onNodeWithText("Occasions · 3").assertIsDisplayed()
         scrollTo("Photos · 5")
@@ -3211,8 +3211,8 @@ class ContactDetailScreenTest {
             MycorrhizalTheme { ContactDetailContent(contact = contact) }
         }
 
-        scrollTo("Organisations, places & pets")
-        composeTestRule.onNodeWithText("Organisations, places & pets").assertIsDisplayed()
+        scrollTo("Organisations, Places & Pets")
+        composeTestRule.onNodeWithText("Organisations, Places & Pets").assertIsDisplayed()
         scrollTo("Occasions")
         composeTestRule.onNodeWithText("Occasions").assertIsDisplayed()
         scrollTo("Photos")
@@ -3231,9 +3231,9 @@ class ContactDetailScreenTest {
             MycorrhizalTheme { ContactDetailContent(contact = contact) }
         }
 
-        scrollTo("Life events")
-        composeTestRule.onNodeWithText("Life events").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Life events · 0").assertDoesNotExist()
+        scrollTo("Life Events")
+        composeTestRule.onNodeWithText("Life Events").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Life Events · 0").assertDoesNotExist()
     }
 
     @Test

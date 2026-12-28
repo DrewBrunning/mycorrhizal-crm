@@ -53,14 +53,14 @@ Choose a contact in the list to open it.
 
 ## Organise contacts
 
-- **Circles** group people (for example "Family" or "Book club"). **Tags** are lighter labels. Manage both under **Circles & tags**.
+- **Circles** group people (for example "Family" or "Book club"). **Tags** are lighter labels. Manage both under **Circles & Tags**.
 - **Households** group the people (and pets) who share a home; see [Relationships](relationships.html#households).
 - Select several contacts with the checkboxes in the list to act on them together.
 - **Review duplicates** (on the Contacts page) helps you find and merge two records for the same person.
 
 ## Share a contact
 
-**Share contact** on a contact's page shares it with another user on the same server, who chooses whether to accept. Pick the **Kind of share**: a **One-time copy** sends a snapshot of the contact as it is now, and a **Standing share** gives read-only, live access you can revoke at any time. Revoking stops future access but cannot take back what was already seen. Private and secret items are never shared. Shares are managed under **Settings**: **Shares** for one-time copies, and **Shared with me** and **Shared by me** for standing shares.
+**Share contact** on a contact's page shares it with another user on the same server, who chooses whether to accept. Pick the **Kind of share**: a **One-time copy** sends a snapshot of the contact as it is now, and a **Standing share** gives read-only, live access you can revoke at any time. Revoking stops future access but cannot take back what was already seen. Private and secret items are never shared. Shares are managed under **Settings**: **Shares** for one-time copies, and **Shared with Me** and **Shared by Me** for standing shares.
 
 ## Export a contact as Markdown
 

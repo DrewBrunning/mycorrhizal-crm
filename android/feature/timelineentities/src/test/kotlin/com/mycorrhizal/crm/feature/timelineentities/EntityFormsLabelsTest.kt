@@ -138,7 +138,7 @@ class EntityFormsLabelsTest {
         var confirmed = false
         var dismissed = false
         giftForm(onConfirm = { confirmed = true }, onDismiss = { dismissed = true })
-        composeTestRule.onNodeWithText("New gift").assertIsDisplayed()
+        composeTestRule.onNodeWithText("New Gift").assertIsDisplayed()
         composeTestRule.onNodeWithText("Description").performTextReplacement("Socks")
         composeTestRule.onNodeWithContentDescription("Back").performClick()
 

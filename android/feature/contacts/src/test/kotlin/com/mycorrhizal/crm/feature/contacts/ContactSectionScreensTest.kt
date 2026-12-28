@@ -84,7 +84,7 @@ class ContactSectionScreensTest {
         composeTestRule.onNodeWithText("No skills or interests yet").assertIsDisplayed()
         composeTestRule.onNodeWithText("Add skill or interest").performClick()
 
-        composeTestRule.onNodeWithText("Add skill or interest").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Add Skill or Interest").assertIsDisplayed()
         composeTestRule.onNodeWithTag("personal-info-value").assertIsDisplayed()
         composeTestRule.onNodeWithTag("personal-info-level").assertIsDisplayed()
         composeTestRule.onNodeWithTag(
@@ -185,7 +185,7 @@ class ContactSectionScreensTest {
         composeTestRule.onNodeWithText("Expert").performClick()
         composeTestRule.onNodeWithTag("personal-info-kind").performScrollTo().performClick()
         composeTestRule.onNodeWithText("Hobby").performClick()
-        composeTestRule.onNodeWithText("Skills & interests").assertDoesNotExist()
+        composeTestRule.onNodeWithText("Skills & Interests").assertDoesNotExist()
 
         composeTestRule.onNodeWithTag("personal-info-level").performClick()
         composeTestRule.onNodeWithText("High").performClick()
@@ -225,7 +225,7 @@ class ContactSectionScreensTest {
 
         composeTestRule.onNodeWithTag("personal-info-edit-pi-1").performClick()
 
-        composeTestRule.onNodeWithText("Edit skill or interest").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Edit Skill or Interest").assertIsDisplayed()
         composeTestRule.onNodeWithText("Go").assertIsDisplayed()
         composeTestRule.onNodeWithText("Expert").assertIsDisplayed()
         composeTestRule.onNodeWithText("Core").performScrollTo().assertIsDisplayed()
@@ -584,7 +584,7 @@ class ContactSectionScreensTest {
         }
 
         composeTestRule.onNodeWithTag("anniversary-edit-a-1").performClick()
-        composeTestRule.onNodeWithText("Edit anniversary").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Edit Anniversary").assertIsDisplayed()
         composeTestRule.onNodeWithText("Death").assertIsDisplayed()
         composeTestRule.onNodeWithText("04.03.2021").assertIsDisplayed()
         composeTestRule.onNodeWithText("Save").performClick()

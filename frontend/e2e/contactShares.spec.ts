@@ -213,7 +213,7 @@ test.describe('Contact sharing', () => {
       expect(revoked.ok(), `grant revoke failed: ${await revoked.text()}`).toBeTruthy();
 
       await page.goto('/shared-by-me');
-      await expect(page.getByRole('heading', { level: 1, name: 'Shared by me' })).toBeVisible();
+      await expect(page.getByRole('heading', { level: 1, name: 'Shared by Me' })).toBeVisible();
       const endedToggle = page.getByRole('button', { name: /^Ended shares/ });
       await endedToggle.click();
       await expect(endedToggle).toHaveAttribute('aria-expanded', 'true');
@@ -262,7 +262,7 @@ test.describe('Contact sharing', () => {
       expect(created.ok(), `grant create failed: ${await created.text()}`).toBeTruthy();
 
       await page.goto('/shared-by-me');
-      await expect(page.getByRole('heading', { level: 1, name: 'Shared by me' })).toBeVisible();
+      await expect(page.getByRole('heading', { level: 1, name: 'Shared by Me' })).toBeVisible();
       const row = page.getByRole('listitem').filter({ hasText: fullName });
       await row.getByRole('button', { name: /^Revoke / }).click();
 

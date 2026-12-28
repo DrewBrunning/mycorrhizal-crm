@@ -104,8 +104,8 @@ class RetiredCustomFieldE2eTest : E2eBaseTest() {
         backToDrawerRoot()
         navigateViaDrawer("Settings")
         waitForText("Settings")
-        openSettingsGroup("Contacts & fields")
-        clickTextWhenStable("Custom fields")
+        openSettingsGroup("Contacts & Fields")
+        clickTextWhenStable("Custom Fields")
         waitForContentDescription("New custom field")
     }
 
@@ -122,7 +122,7 @@ class RetiredCustomFieldE2eTest : E2eBaseTest() {
     private fun retireViaUi() {
         waitForText(label)
         compose.onNodeWithText(label).performClick()
-        waitForText("Edit custom field")
+        waitForText("Edit Custom Field")
         compose.onNodeWithTag("delete-field-definition").performScrollTo().performClick()
         waitForText("Retire custom field?")
         onLastText("Retire").performClick()

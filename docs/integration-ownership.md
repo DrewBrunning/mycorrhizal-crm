@@ -210,7 +210,7 @@ integration in the classification registry to its <a id> on this page. -->
 
 - **What it does.** Resolves **one** postal address to a coordinate when a user
   presses "find coordinates" on it (ADR 0031). Only that address's street, city,
-  region, postcode and country go out — never the PO box/apartment/floor, the
+  region, postcode and country go out — never the PO Box/apartment/floor, the
   contact's name, or any other field. It is never automatic and never bulk, and
   an address marked `private` or `secret` is refused unless the request carries
   `include_sensitive=true`. The stored result is a normal `geo:` coordinate on
@@ -409,7 +409,7 @@ integration in the classification registry to its <a id> on this page. -->
 
 - **What they do.** Deliver reminder notifications to a user-chosen ntfy topic,
   a Gotify server, or the user's browser (Web Push / VAPID). All three are
-  per-user channels under Settings → Tracking & notifications (see `docs/notifications.md`
+  per-user channels under Settings → Tracking & Notifications (see `docs/notifications.md`
   for how-to).
 - **Optional.** Yes, individually and collectively.
 - **Configured by.** The **user**, per channel. Operator impact is minimal:
@@ -429,7 +429,7 @@ integration in the classification registry to its <a id> on this page. -->
   channel-health panel (`/system-events`) shows per-channel
   configured/failing/no-devices/unconfigured. A push endpoint that stops
   existing (404/410) auto-prunes the subscription.
-- **Diagnosing it.** Settings → Tracking & notifications → Send test notification first;
+- **Diagnosing it.** Settings → Tracking & Notifications → Send test notification first;
   then `notification_<channel>` checks in `GET /admin/diagnostics` and the
   notification channel health panel.
 - **Removing it.** Disabling is per-channel (clearing the config / toggling the
@@ -618,15 +618,15 @@ operator checklist is the "SSRF hardening" row in
 
 One sweep, then per-integration surfaces:
 
-1. **`GET /admin/diagnostics`** (web: Settings → Administration → System events → **Run
-   diagnostics**; Android: Settings → System events) probes every configured
+1. **`GET /admin/diagnostics`** (web: Settings → Administration → System Events → **Run
+   diagnostics**; Android: Settings → System Events) probes every configured
    integration's reachability in one pass, honoring the private-URL knobs, and
    reports per-check `ok`/`warning`/`error` — the fastest "is it them or is it
    us?" answer.
 2. **Settings → Integrations** for CardDAV/CalDAV subscriptions: status, terminal
    reason, staleness, **Sync now**.
 3. **Settings → Integrations → Webhooks**: per-webhook delivery health and receipts; **Test**.
-4. **Settings → Tracking & notifications**: **Send test notification** reports the
+4. **Settings → Tracking & Notifications**: **Send test notification** reports the
    translated channel failure reason class (the server log carries the raw
    diagnostic).
 5. **The system-event timeline** (`/system-events`): `sync_failed`,

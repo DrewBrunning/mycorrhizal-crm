@@ -79,7 +79,7 @@ function renderPage() {
 
 // Issue #3239: all three steps are listed and exactly one is current.
 function expectStepperStep(currentIndex: number) {
-  const list = screen.getByRole('list', { name: 'Circle & tag triage' });
+  const list = screen.getByRole('list', { name: 'Circle & Tag Triage' });
   const items = within(list).getAllByRole('listitem');
   expect(items).toHaveLength(3);
   const current = items.filter((item) => item.getAttribute('aria-current') === 'step');
@@ -908,7 +908,7 @@ test('stacks the stepper vertically on narrow viewports', async () => {
 });
 
 // Issue #1790: the page was titled "Circle/Tag Migration" on web while
-// Android shipped "Circle & tag triage", and its fixed-width table columns
+// Android shipped "Circle & Tag Triage", and its fixed-width table columns
 // squeezed the name field down to a truncated "legacy" at 320px.
 test('uses the same name as Android and renders the plural summary', async () => {
   mockFetchRoutes([
@@ -918,7 +918,7 @@ test('uses the same name as Android and renders the plural summary', async () =>
 
   renderPage();
 
-  expect(await screen.findByRole('heading', { name: 'Circle & tag triage' })).toBeInTheDocument();
+  expect(await screen.findByRole('heading', { name: 'Circle & Tag Triage' })).toBeInTheDocument();
   expect(screen.getByText('1 item — 1 circle, 0 tags, 0 skipped')).toBeInTheDocument();
 });
 

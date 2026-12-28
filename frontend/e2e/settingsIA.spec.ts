@@ -10,9 +10,9 @@ import { expect, test, waitForLoading } from './fixtures';
 const MEMBER_GROUPS = [
   ['Account', '/settings/account'],
   ['Appearance', '/settings/appearance'],
-  ['Privacy & security', '/settings/privacy'],
-  ['Contacts & fields', '/settings/contacts-fields'],
-  ['Tracking & notifications', '/settings/tracking'],
+  ['Privacy & Security', '/settings/privacy'],
+  ['Contacts & Fields', '/settings/contacts-fields'],
+  ['Tracking & Notifications', '/settings/tracking'],
   ['Integrations', '/settings/integrations'],
   ['About', '/settings/about'],
 ] as const;
@@ -115,7 +115,7 @@ test.describe('Settings hub and sub-pages', () => {
   }) => {
     await page.goto('/settings/contacts-fields');
     await waitForLoading(page);
-    await expect(page.getByRole('heading', { level: 1, name: 'Contacts & fields' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Contacts & Fields' })).toBeVisible();
     await expect(page.getByRole('heading', { level: 2, name: 'Contact fields' })).toBeVisible();
     await expect(page.getByRole('heading', { level: 2, name: 'Custom fields' })).toBeVisible();
     await expect(page.getByRole('heading', { level: 2, name: 'Link types' })).toBeVisible();
@@ -132,9 +132,9 @@ test.describe('Settings hub and sub-pages', () => {
   // ADR 0050 §6 "Not Settings": these left the Settings group but kept their URLs.
   for (const destination of [
     ['Data', '/settings/data'],
-    ['Contact shares', '/shares'],
-    ['Audit log', '/audit'],
-    ['Organisations, places & pets', '/entities'],
+    ['Contact Shares', '/shares'],
+    ['Audit Log', '/audit'],
+    ['Organisations, Places & Pets', '/entities'],
   ] as const) {
     test(`${destination[1]} still opens its own page`, async ({ page }) => {
       await page.goto(destination[1]);
@@ -180,8 +180,8 @@ test.describe('Settings as an admin (#3893)', () => {
     await expectPage(page, ADMINISTRATION);
     await expectCards(page, [
       ['Users', '/users'],
-      ['System events', '/system-events'],
-      ['System status', '/system-status'],
+      ['System Events', '/system-events'],
+      ['System Status', '/system-status'],
     ]);
   });
 

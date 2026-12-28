@@ -130,7 +130,7 @@ class ContactV15DrillDownsE2eTest : E2eBaseTest() {
         // The detail counts the new entry, and re-entering the drill-down reads
         // it back from the server rather than from the add form's state.
         scrollToNodeWhenStable("contact-detail-list", hasTestTag("drill-down-skills"))
-        waitForText("Skills & interests · 1")
+        waitForText("Skills & Interests · 1")
         compose.onNodeWithTag("drill-down-skills").performClick()
         waitForText(hobbyValue)
 

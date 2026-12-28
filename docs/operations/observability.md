@@ -52,7 +52,7 @@ code.
    app and rotates according to your log driver's config.
 2. **The system-event timeline** — a persisted table (`system_events`) of discrete operational state
    transitions, surviving restarts, viewable at **`/system-events`** (web, admin-only) or **Settings →
-   System events** (Android, admin-only). This is the low-volume "what happened to the instance"
+   System Events** (Android, admin-only). This is the low-volume "what happened to the instance"
    record: app start/stop, scheduled job runs, sync runs, backup/restore drills, migrations.
 3. **The audit trail** — `/audit`, a *different* record: who changed user-authored CRM data. Not
    operational. See `docs/security/data-retention-lifecycle.md` §3.
@@ -179,7 +179,7 @@ Consumers of this state: `/metrics`
 alerting on `Healthy`↔`Failing` transitions
 ([#428](https://github.com/DrewBrunning/mycorrhizal-crm/issues/428), *Alerting on state transitions*
 below) reads it directly. Error aggregation (next section) is a *sibling* fold over the same stream,
-not a consumer of this one. Rendered at `/system-events` (web) and Settings → System events
+not a consumer of this one. Rendered at `/system-events` (web) and Settings → System Events
 (Android), above the event timeline.
 
 ## Background job run history
@@ -239,7 +239,7 @@ how the web / Android "View N events" action links a bucket to its history.
 Like per-subsystem health this is **derived on read** by folding `system_events` — no table, no
 retention of its own, survives a restart. A failure event with no `error` string carries no cause
 and is skipped (the only known case is the restore-drill row-count-mismatch path, which sets
-`detail` not `error`). Rendered at `/system-events` (web) and Settings → System events (Android),
+`detail` not `error`). Rendered at `/system-events` (web) and Settings → System Events (Android),
 between the subsystem-health panel and the timeline.
 
 ## Alerting on state transitions

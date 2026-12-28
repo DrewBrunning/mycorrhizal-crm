@@ -846,7 +846,7 @@ test('wide layout: the Prep view button explains what the briefing contains', as
   mockMatchMedia(false);
   renderHeader({ onPrepView: vi.fn() });
 
-  fireEvent.mouseOver(screen.getByRole('button', { name: 'Prep view' }));
+  fireEvent.mouseOver(screen.getByRole('button', { name: 'Prep View' }));
 
   expect(await screen.findByRole('tooltip')).toHaveTextContent(
     'Recent history, open agenda, and upcoming dates — everything to remember before you see them.',
@@ -891,7 +891,7 @@ test('compact overflow menu reports the Merge and Prep-view clicks', () => {
 
   // Selecting a menu item closes the menu; reopen it for the next action.
   fireEvent.click(screen.getByLabelText('Actions'));
-  fireEvent.click(screen.getByText('Prep view'));
+  fireEvent.click(screen.getByText('Prep View'));
   expect(onPrepView).toHaveBeenCalledTimes(1);
 });
 

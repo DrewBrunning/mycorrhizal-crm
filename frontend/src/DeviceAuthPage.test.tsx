@@ -180,14 +180,14 @@ test('sets the document title to the page heading through the sign-in steps', as
   mockApi('post', '/device-auth/approve', { status: 'approved', name: 'Pixel 8a' });
   renderPage();
 
-  expect(document.title).toBe('Sign in a device · Mycorrhizal CRM');
+  expect(document.title).toBe('Sign In a Device · Mycorrhizal CRM');
   await lookUp();
-  expect(document.title).toBe('Sign in a device · Mycorrhizal CRM');
+  expect(document.title).toBe('Sign In a Device · Mycorrhizal CRM');
 
   fireEvent.change(screen.getByLabelText(/^Current password/), { target: { value: 'pw' } });
   fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
   await screen.findByText(/Pixel 8a is signed in/);
-  expect(document.title).toBe('Sign in a device · Mycorrhizal CRM');
+  expect(document.title).toBe('Sign In a Device · Mycorrhizal CRM');
 });
 
 test('shows a read-only request as read-only and without MCP write tools (issue #3735)', async () => {

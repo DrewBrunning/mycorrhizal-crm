@@ -405,14 +405,14 @@ class FieldDefinitionFormScreenTest {
     fun `the create screen shows the new-field title`() {
         setScreen()
 
-        composeTestRule.onNodeWithText("New custom field").assertIsDisplayed()
+        composeTestRule.onNodeWithText("New Custom Field").assertIsDisplayed()
     }
 
     @Test
     fun `the edit screen loads the existing definition and shows the edit title`() {
         setScreen(fieldDefinitionId = "d1")
 
-        composeTestRule.onNodeWithText("Edit custom field").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Edit Custom Field").assertIsDisplayed()
         composeTestRule.onNodeWithText("Coffee order").performScrollTo().assertIsDisplayed()
     }
 

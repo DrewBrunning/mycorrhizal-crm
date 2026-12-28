@@ -44,7 +44,7 @@ class LicensesScreenTest {
             MycorrhizalTheme { ThirdPartyLicensesScreen(onBack = {}) }
         }
 
-        composeTestRule.onNodeWithText("Third-party licences").assertExists()
+        composeTestRule.onNodeWithText("Third-Party Licences").assertExists()
         composeTestRule.onNodeWithTag("licenses-empty").assertExists()
     }
 

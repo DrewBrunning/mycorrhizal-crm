@@ -84,21 +84,21 @@ class ServerVersionGatingTest {
     @Test
     fun `administration shows the system events row on a v0_6_2 server`() {
         setAdministration(serverVersion = version(0, 6, 2))
-        composeTestRule.onNodeWithText("System events").assertIsDisplayed()
+        composeTestRule.onNodeWithText("System Events").assertIsDisplayed()
     }
 
     @Test
     fun `administration hides the system events row on a v0_6_1 server`() {
         setAdministration(serverVersion = version(0, 6, 1))
-        composeTestRule.onNodeWithText("User management").assertIsDisplayed()
-        composeTestRule.onNodeWithText("System events").assertDoesNotExist()
+        composeTestRule.onNodeWithText("User Management").assertIsDisplayed()
+        composeTestRule.onNodeWithText("System Events").assertDoesNotExist()
     }
 
     @Test
     fun `administration shows the system events row when the server version is unknown`() {
         // Fail open: an unresolved /health never hides a feature.
         setAdministration(serverVersion = null)
-        composeTestRule.onNodeWithText("System events").assertIsDisplayed()
+        composeTestRule.onNodeWithText("System Events").assertIsDisplayed()
     }
 
     @Test
@@ -232,23 +232,23 @@ class ServerVersionGatingTest {
     @Test
     fun `contacts and fields has no entities row on a v1_7_0 server`() {
         setContactsFields(serverVersion = version(1, 7, 0))
-        composeTestRule.onNodeWithText("Custom fields").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Organisations, places & pets").assertDoesNotExist()
+        composeTestRule.onNodeWithText("Custom Fields").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Organisations, Places & Pets").assertDoesNotExist()
     }
 
     @Test
     fun `contacts and fields has no entities row on a server older than v1_7_0`() {
         setContactsFields(serverVersion = version(1, 6, 0))
-        composeTestRule.onNodeWithText("Custom fields").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Organisations, places & pets").assertDoesNotExist()
+        composeTestRule.onNodeWithText("Custom Fields").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Organisations, Places & Pets").assertDoesNotExist()
     }
 
     @Test
     fun `contacts and fields has no entities row when the server version is unknown`() {
         // Fail-open must not bring the row back: it is not a capability-gated affordance.
         setContactsFields(serverVersion = null)
-        composeTestRule.onNodeWithText("Custom fields").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Organisations, places & pets").assertDoesNotExist()
+        composeTestRule.onNodeWithText("Custom Fields").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Organisations, Places & Pets").assertDoesNotExist()
     }
 
     // --- Account: Assistant activity needs the v1.9.0 /mcp-calls endpoints (#3354) ---

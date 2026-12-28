@@ -84,7 +84,7 @@ class ArchiveDeleteAuditTest : E2eBaseTest() {
         val undoTag = "audit-undo-${updateEvent!!.optLong("id")}"
 
         // Undo through the app's own audit screen.
-        navigateViaDrawer("Audit log")
+        navigateViaDrawer("Audit Log")
         waitForTag(undoTag)
         compose.onNodeWithTag(undoTag).performClick()
         waitForText("Undo this change?")

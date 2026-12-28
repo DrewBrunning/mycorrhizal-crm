@@ -72,20 +72,20 @@ class ServerCapabilityGatingTest {
     fun `settings hides the network-only rows on an embedded deployment`() {
         setSettingsContent(embeddedCapabilities)
 
-        composeTestRule.onNodeWithText("Two-factor authentication").assertDoesNotExist()
+        composeTestRule.onNodeWithText("Two-Factor Authentication").assertDoesNotExist()
         composeTestRule.onNodeWithText("Webhooks").assertDoesNotExist()
-        composeTestRule.onNodeWithText("API tokens").assertDoesNotExist()
+        composeTestRule.onNodeWithText("API Tokens").assertDoesNotExist()
         // Issue #3896: a single local profile has no sessions to manage.
-        composeTestRule.onNodeWithText("Active sessions").assertDoesNotExist()
-        composeTestRule.onNodeWithText("Notification channels").assertDoesNotExist()
-        composeTestRule.onNodeWithText("User management").assertDoesNotExist()
-        composeTestRule.onNodeWithText("System events").assertDoesNotExist()
+        composeTestRule.onNodeWithText("Active Sessions").assertDoesNotExist()
+        composeTestRule.onNodeWithText("Notification Channels").assertDoesNotExist()
+        composeTestRule.onNodeWithText("User Management").assertDoesNotExist()
+        composeTestRule.onNodeWithText("System Events").assertDoesNotExist()
         // TC11 of issue #3903: no operator surface without `registration`.
-        composeTestRule.onNodeWithText("System status").assertDoesNotExist()
+        composeTestRule.onNodeWithText("System Status").assertDoesNotExist()
         composeTestRule.onNodeWithText("Integrations").assertDoesNotExist()
         composeTestRule.onNodeWithText("Administration").assertDoesNotExist()
         // Issue #1367: storage only — no outbound integrations, no calendar sync.
-        composeTestRule.onNodeWithText("Calendar sync").assertDoesNotExist()
+        composeTestRule.onNodeWithText("Calendar Sync").assertDoesNotExist()
         composeTestRule.onNodeWithText("Immich").assertDoesNotExist()
         composeTestRule.onNodeWithText("Paperless-ngx").assertDoesNotExist()
         composeTestRule.onNodeWithText("Seafile").assertDoesNotExist()
@@ -97,7 +97,7 @@ class ServerCapabilityGatingTest {
     fun `settings keeps the core product rows on an embedded deployment`() {
         setSettingsContent(embeddedCapabilities)
 
-        composeTestRule.onNodeWithText("Change password").assertExists()
+        composeTestRule.onNodeWithText("Change Password").assertExists()
         composeTestRule.onNodeWithText("Show notifications").assertExists()
         composeTestRule.onNodeWithText("Account").assertExists()
     }
@@ -108,9 +108,9 @@ class ServerCapabilityGatingTest {
 
         // Fail open: an unreachable /health never strips settings.
         listOf(
-            "Two-factor authentication", "Webhooks", "API tokens", "Calendar sync", "Immich", "GeoPulse",
-            "Notification channels", "User management", "System events", "System status",
-            "Active sessions"
+            "Two-Factor Authentication", "Webhooks", "API Tokens", "Calendar Sync", "Immich", "GeoPulse",
+            "Notification Channels", "User Management", "System Events", "System Status",
+            "Active Sessions"
         ).forEach { composeTestRule.onNodeWithText(it).assertExists() }
     }
 }

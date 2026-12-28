@@ -49,7 +49,7 @@ Give each MCP client its own token so it can be revoked on its own.
    full-access token lets an assistant make changes.
 2. Copy the token (it is shown once) into your assistant's MCP settings, with the endpoint
    `https://<your-instance>/mcp`.
-3. Check what it does under **Settings → Privacy & security → Assistant activity** (see [Call history](#call-history) and
+3. Check what it does under **Settings → Privacy & Security → Assistant activity** (see [Call history](#call-history) and
    [Settings](settings.html#assistant-activity)). Revoke the token to cut the assistant off.
 
 ## Tools

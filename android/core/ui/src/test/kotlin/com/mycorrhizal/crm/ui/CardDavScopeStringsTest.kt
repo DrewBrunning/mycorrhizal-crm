@@ -80,8 +80,8 @@ class CardDavScopeStringsTest {
         val keys = required + optional.filter { androidName(it) in android }
         assertEquals(
             valuesDir,
-            keys.associate { androidName(it) to web.getValue(it) },
-            keys.associate { androidName(it) to android[androidName(it)] }
+            keys.associate { androidName(it) to webParityText(it, web.getValue(it)) },
+            keys.associate { androidName(it) to webParityText(it, android[androidName(it)]) }
         )
         assertEquals(
             "$valuesDir: the removal question",

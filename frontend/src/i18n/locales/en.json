@@ -64,7 +64,7 @@
     "groupEntities": "Organisations, places & pets",
     "seeAll": "See all results for \"{{query}}\"",
     "noResults": "No results for \"{{query}}\".",
-    "pageTitle": "Search results",
+    "pageTitle": "Search Results",
     "tabsLabel": "Search result categories",
     "emptyContacts": "No contacts match \"{{query}}\".",
     "emptyNotes": "No notes match \"{{query}}\".",
@@ -99,7 +99,7 @@
     "map": "Map",
     "occasions": "Occasions",
     "households": "Households",
-    "circlesTags": "Circles & tags",
+    "circlesTags": "Circles & Tags",
     "profile": "Settings",
     "sharing": "Sharing",
     "subpages": "{{name}} sub-pages",
@@ -107,18 +107,18 @@
     "data": "Data",
     "shares": "Shares",
     "trash": "Trash",
-    "audit": "Audit log",
-    "systemEvents": "System events",
-    "systemStatus": "System status",
+    "audit": "Audit Log",
+    "systemEvents": "System Events",
+    "systemStatus": "System Status",
     "mainLabel": "Main navigation",
     "sectionDaily": "Daily",
     "sectionExplore": "Explore",
     "sectionPlan": "Plan & groups",
     "sectionManage": "Manage",
     "skipToContent": "Skip to content",
-    "entities": "Organisations, places & pets",
-    "sharedWithMe": "Shared with me",
-    "sharedByMe": "Shared by me",
+    "entities": "Organisations, Places & Pets",
+    "sharedWithMe": "Shared with Me",
+    "sharedByMe": "Shared by Me",
     "sharedPendingBadge_one": "{{count}} share waiting for your answer",
     "sharedPendingBadge_other": "{{count}} shares waiting for your answer"
   },
@@ -222,7 +222,7 @@
     }
   },
   "circlesTags": {
-    "title": "Circles & tags",
+    "title": "Circles & Tags",
     "description": "Manage the circles and tags used to group contacts. Renaming or deleting one here applies everywhere it's used.",
     "newCirclePlaceholder": "New circle name…",
     "newTagPlaceholder": "New tag name…",
@@ -318,7 +318,7 @@
     "forgotPassword": "Forgot your password?",
     "ssoButton": "Login with {{provider}}",
     "orSeparator": "or",
-    "twoFactorTitle": "Two-factor authentication",
+    "twoFactorTitle": "Two-Factor Authentication",
     "twoFactorDescription": "Enter the 6-digit code from your authenticator app, or one of your recovery codes.",
     "twoFactorCode": "Verification code",
     "invalidCode": "Invalid code. Please try again.",
@@ -392,7 +392,7 @@
     "passwordHelp": "Use at least 8 characters. 15+ characters or a 20+ character passphrase is stronger. Avoid common passwords."
   },
   "notFound": {
-    "title": "Page not found",
+    "title": "Page Not Found",
     "description": "This page doesn't exist. It may have moved, or the link may be wrong.",
     "goToContacts": "Go to contacts",
     "goToDashboard": "Go to dashboard"
@@ -794,7 +794,7 @@
       "region": "State / region",
       "postal": "Postal code",
       "country": "Country",
-      "pobox": "PO box",
+      "pobox": "PO Box",
       "apartment": "Apartment / suite",
       "floor": "Floor",
       "periodFrom": "Lived here from (year)",
@@ -867,7 +867,7 @@
   },
   "contactDetail": {
     "back": "All contacts",
-    "notFound": "Contact not found",
+    "notFound": "Contact Not Found",
     "notFoundDescription": "This contact may have been deleted, or the link may be wrong.",
     "loadError": "Couldn't load this contact.",
     "timelineLoadError": "Some timeline data failed to load. Try refreshing the page.",
@@ -1264,7 +1264,7 @@
     }
   },
   "triage": {
-    "title": "Circle & tag triage",
+    "title": "Circle & Tag Triage",
     "description": "Classify your legacy circles into Circles (social groups) and Tags (attributes), or skip them. Run this once to migrate from the old flat-string system.",
     "stepClassify": "Classify",
     "stepPreview": "Preview",
@@ -1705,15 +1705,15 @@
         "description": "Language, date and time formats, theme."
       },
       "privacy": {
-        "title": "Privacy & security",
+        "title": "Privacy & Security",
         "description": "Biometric devices and assistant activity."
       },
       "contactFields": {
-        "title": "Contacts & fields",
+        "title": "Contacts & Fields",
         "description": "Field visibility, custom fields and link types."
       },
       "tracking": {
-        "title": "Tracking & notifications",
+        "title": "Tracking & Notifications",
         "description": "Notifications and birthday reminders."
       },
       "integrations": {
@@ -2512,7 +2512,7 @@
     }
   },
   "network": {
-    "title": "Contact network",
+    "title": "Contact Network",
     "filterByCircle": "Filter by circle",
     "allCircles": "All circles",
     "showRelationships": "Relationships",
@@ -2567,7 +2567,7 @@
     "connectionEntity": "Linked to {{name}}"
   },
   "map": {
-    "title": "Contact map",
+    "title": "Contact Map",
     "empty": "No contacts have coordinates yet. Add coordinates to an address on a contact's page to see it here.",
     "count_one": "{{count}} address on the map",
     "count_other": "{{count}} addresses on the map",
@@ -2961,7 +2961,7 @@
     "revokeAllError": "Failed to revoke enrolled devices"
   },
   "users": {
-    "title": "User management",
+    "title": "User Management",
     "loadError": "Failed to load users",
     "noUsers": "No users found",
     "addUser": "Add user",
@@ -3653,7 +3653,7 @@
     "description": "Occasions are the standing things you do for people, like a yearly card or gift, and one-off events with an invitee list. Active obligations create reminders automatically; reminders are the nudge, not a second occasion. To log something that already happened, use Activities."
   },
   "prep": {
-    "title": "Prep view",
+    "title": "Prep View",
     "subtitle": "A quick briefing before you see or call: recent history, open agenda, and upcoming dates.",
     "unknownContact": "Unknown",
     "notFound": "Contact not found",
@@ -3690,7 +3690,7 @@
     "entryTooltip": "Recent history, open agenda, and upcoming dates — everything to remember before you see them."
   },
   "contactShares": {
-    "title": "Contact shares",
+    "title": "Contact Shares",
     "tabs": {
       "incoming": "Incoming",
       "outgoing": "Outgoing"
@@ -3867,7 +3867,7 @@
     }
   },
   "audit": {
-    "title": "Audit log",
+    "title": "Audit Log",
     "description": "Every create, update and delete across your contacts and records, newest first. Changes older than the retention window are purged.",
     "contactUnnamed": "Unnamed contact",
     "filters": {
@@ -3933,7 +3933,7 @@
     }
   },
   "systemEvents": {
-    "title": "System events",
+    "title": "System Events",
     "description": "A chronological record of operational events — scheduled jobs, synchronisation runs, backups, migrations. The first place to look when something isn't working.",
     "filters": {
       "component": "Component",
@@ -4020,7 +4020,7 @@
     }
   },
   "systemStatus": {
-    "title": "System status",
+    "title": "System Status",
     "description": "The composite operational picture of this instance — deep-health facets, build identity, migration state, configuration validation, SQLite facts, and storage.",
     "overall": "Overall status",
     "refresh": "Refresh",
@@ -4877,7 +4877,7 @@
     "uploading": "Uploading..."
   },
   "entities": {
-    "title": "Organisations, places & pets",
+    "title": "Organisations, Places & Pets",
     "description": "Organisations, places and pets that several contacts share. Rename one once and every contact linked to it follows.",
     "tabsLabel": "Kind",
     "kind": {
@@ -4948,7 +4948,7 @@
       "details": "Details",
       "noDetails": "No details yet.",
       "customFields": "Custom fields",
-      "noCustomFields": "No custom fields for this kind yet. Add one under Settings → Contacts & fields.",
+      "noCustomFields": "No custom fields for this kind yet. Add one under Settings → Contacts & Fields.",
       "customFieldsSaved": "Custom field saved.",
       "edit": "Edit",
       "delete": "Delete",
@@ -5160,7 +5160,7 @@
       "created": "Standing share sent to {{username}}. They need to accept it before they can see anything."
     },
     "withMe": {
-      "title": "Shared with me",
+      "title": "Shared with Me",
       "description": "People on this instance who share things with you. Shares are read-only and live: you see the current version until the share ends.",
       "pendingHeading": "Waiting for your answer",
       "activeHeading": "Shared with you",
@@ -5214,7 +5214,7 @@
       "membersTruncated_other": "Showing the first {{shown}} of {{count}} members."
     },
     "byMe": {
-      "title": "Shared by me",
+      "title": "Shared by Me",
       "liveHeading": "Live shares",
       "endedHeading": "Ended shares",
       "description": "Standing shares you have sent. Revoking stops future reads; it does not recall what someone has already seen or copied.",
@@ -5238,7 +5238,7 @@
       "remove": "Remove",
       "removeLabel": "Remove share of {{label}} to {{username}}",
       "removeTitle": "Remove this share?",
-      "removeBody": "This share has ended. Removing it takes it off your Shared by me list for good. {{username}} is not affected.",
+      "removeBody": "This share has ended. Removing it takes it off your Shared by Me list for good. {{username}} is not affected.",
       "removed": "Removed the share of {{label}} to {{username}}.",
       "reconfirmNeeded": "Hidden from {{username}} until you confirm: {{sections}}. An item in a section became private or secret, so the whole section stays hidden until you review it.",
       "reconfirm": "Review and re-confirm",
@@ -5260,7 +5260,7 @@
     }
   },
   "deviceAuth": {
-    "title": "Sign in a device",
+    "title": "Sign In a Device",
     "intro": "Enter the code shown on the device you want to sign in.",
     "codeLabel": "Code",
     "continue": "Continue",

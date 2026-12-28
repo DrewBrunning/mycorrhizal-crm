@@ -175,7 +175,7 @@ class SessionsScreenTest {
         dialogFor(laptop.copy(deviceGrantLinked = false))
 
         assertInDialog("Biometric sign-in may still work on that device")
-        assertInDialog("Privacy & security > Enrolled devices")
+        assertInDialog("Privacy & Security > Enrolled Devices")
         assertNotShown("is turned off")
     }
 
@@ -212,7 +212,7 @@ class SessionsScreenTest {
     fun `TC2 each row shows device, IP, last active and expiry, day first and 24-hour`() {
         show(FakeSessionsServer(thisDevice, laptop), DateFormat.EU, is24Hour = true)
 
-        assertShown("Active sessions")
+        assertShown("Active Sessions")
         assertRowShows(
             "sid-this",
             "Android",
@@ -718,7 +718,7 @@ class SessionsScreenTest {
             )
         )
 
-        assertShown("Change password")
+        assertShown("Change Password")
         assertNotShown(TITLE)
     }
 
@@ -726,12 +726,12 @@ class SessionsScreenTest {
     fun `an API-token sign-in does not get the row`() {
         showAccount(session = SessionState(isApiToken = true))
 
-        assertShown("Change password")
+        assertShown("Change Password")
         assertNotShown(TITLE)
     }
 
     private companion object {
-        const val TITLE = "Active sessions"
+        const val TITLE = "Active Sessions"
         const val THIS_DEVICE = "This device"
         const val SIGN_OUT = "Sign out"
         const val OTHERS = "Log out all other devices"

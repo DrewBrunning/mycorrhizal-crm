@@ -158,7 +158,7 @@ test.describe('T75: plain saves no longer destroy Card-only data', () => {
       await page.goto('/');
       await page
         .getByRole('navigation', { name: 'Main navigation' })
-        .getByRole('link', { name: 'Audit log', exact: true })
+        .getByRole('link', { name: 'Audit Log', exact: true })
         .click();
       await expect(page).toHaveURL(/\/audit/);
 

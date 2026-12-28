@@ -231,8 +231,8 @@ function renderPage(section: SettingsSection = 'account') {
 const SECTION_TITLES: readonly [SettingsSection, string][] = [
   ['account', 'Account'],
   ['appearance', 'Appearance'],
-  ['privacy', 'Privacy & security'],
-  ['tracking', 'Tracking & notifications'],
+  ['privacy', 'Privacy & Security'],
+  ['tracking', 'Tracking & Notifications'],
   ['integrations', 'Integrations'],
 ];
 

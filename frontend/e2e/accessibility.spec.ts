@@ -686,7 +686,7 @@ test.describe('audit log at narrow widths (#1788, #1792)', {
     // table's 640px minimum, so the container genuinely scrolls horizontally.
     await page.setViewportSize({ width: 920, height: 900 });
     await gotoWithTheme(page, '/audit', 'light');
-    const region = page.getByRole('region', { name: 'Audit log' });
+    const region = page.getByRole('region', { name: 'Audit Log' });
     await expect(region).toBeVisible();
     await expect.poll(() => region.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
     await region.focus();
@@ -705,7 +705,7 @@ test.describe('audit log at narrow widths (#1788, #1792)', {
     }) => {
       await page.setViewportSize({ width, height: 800 });
       await gotoWithTheme(page, '/audit', 'light');
-      const list = page.getByRole('list', { name: 'Audit log' });
+      const list = page.getByRole('list', { name: 'Audit Log' });
       await expect(list).toBeVisible();
       await expect(page.getByRole('table')).toHaveCount(0);
       // Every card shows its entity and operation chips -- not 2 of 5 columns.

@@ -217,7 +217,7 @@ test('entity links are described on the contact and the entities are listed (rea
     <NetworkListView nodes={filtered.nodes} links={filtered.links} onContactClick={vi.fn()} />,
   );
   expect(screen.getByText(/Linked to Acme; Linked to Cabin/)).toBeInTheDocument();
-  const section = screen.getByRole('region', { name: 'Organisations, places & pets' });
+  const section = screen.getByRole('region', { name: 'Organisations, Places & Pets' });
   expect(section).toHaveTextContent('Acme');
   expect(section).toHaveTextContent('Organisation');
   expect(section).toHaveTextContent('Cabin');
@@ -235,7 +235,7 @@ test('no entity section when the graph has no entity nodes', () => {
     <NetworkListView nodes={filtered.nodes} links={filtered.links} onContactClick={vi.fn()} />,
   );
   expect(
-    screen.queryByRole('region', { name: 'Organisations, places & pets' }),
+    screen.queryByRole('region', { name: 'Organisations, Places & Pets' }),
   ).not.toBeInTheDocument();
 });
 

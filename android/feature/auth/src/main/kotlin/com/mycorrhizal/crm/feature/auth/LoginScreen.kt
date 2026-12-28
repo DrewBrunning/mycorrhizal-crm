@@ -726,7 +726,11 @@ private fun ServerPickerContent(
                 title = {
                     Text(
                         text = stringResource(
-                            if (addingServer) R.string.login_add_server else R.string.login_choose_server
+                            if (addingServer) {
+                                R.string.login_add_server_screen_title
+                            } else {
+                                R.string.login_choose_server_screen_title
+                            }
                         ),
                         style = MaterialTheme.typography.titleLarge
                     )

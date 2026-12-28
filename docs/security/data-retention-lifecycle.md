@@ -717,7 +717,7 @@ design is ADR-0010 / CON-04, issue #479).
   from the sync path, and released only when that same user signs back in at that address; a
   different user's login deletes them. At another address, or with no recorded address (kept by an
   older app), they stay held until the user answers: confirming sends them, **Discard all** on the
-  Unsent items screen moves them to Possible losses (issue #4329; if it cannot be written they stay
+  Unsent Items screen moves them to Possible losses (issue #4329; if it cannot be written they stay
   held), and **Not the same** keeps them (issue #4327). Held rows are also deleted by logout, a profile switch or removal, and
   the 500-row cap. Moving to another server from the login screen asks before discarding them. The
   retained rows never leave the encrypted DB unconfirmed and are never logged. Deleting the matching server
@@ -1356,7 +1356,7 @@ copy of anything.
   - **Geocoding** — default **off** (`GEOCODER_PROVIDER=none`). When an operator enables `nominatim`
     (public OpenStreetMap instance) or `maptiler` (needs `GEOCODER_API_KEY`), one explicit user action
     sends **the address text of that one address** — street, city, region, postcode, country; never the
-    PO box/apartment/floor, the contact's name, or any other field — to the configured provider from
+    PO Box/apartment/floor, the contact's name, or any other field — to the configured provider from
     this server (`backend/services/geocoder_client.go`), through the SSRF-guarded dialer. Both routes
     live in `backend/controllers/contact_address_controller.go`: the persisted
     `POST /contacts/:id/addresses/:addressId/geocode` (`GeocodeContactAddress`) and the stateless draft

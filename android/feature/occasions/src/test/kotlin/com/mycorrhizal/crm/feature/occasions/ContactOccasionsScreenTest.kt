@@ -167,7 +167,7 @@ class ContactOccasionsScreenTest {
         composeTestRule.onNodeWithText("Add one for a recurring card, gift, or invite.")
             .assertIsDisplayed()
         composeTestRule.onNodeWithText("Add occasion").performClick()
-        composeTestRule.onNodeWithText("Add an occasion").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Add an Occasion").assertIsDisplayed()
     }
 
     @Test
@@ -224,7 +224,7 @@ class ContactOccasionsScreenTest {
             )
         }
         // The form closed: the list is showing again.
-        composeTestRule.onNodeWithText("Add an occasion").assertDoesNotExist()
+        composeTestRule.onNodeWithText("Add an Occasion").assertDoesNotExist()
     }
 
     @Test
@@ -408,7 +408,7 @@ class ContactOccasionsScreenTest {
             composeTestRule.onNodeWithTag(fieldTag)
                 .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Error))
             composeTestRule.onNodeWithText("RAW SERVER TEXT").assertDoesNotExist()
-            composeTestRule.onNodeWithText("Add an occasion").assertIsDisplayed()
+            composeTestRule.onNodeWithText("Add an Occasion").assertIsDisplayed()
             composeTestRule.onNodeWithText("Edge").assertIsDisplayed()
             composeTestRule.onNodeWithTag("occasion-ob-month").assertTextContains("February")
             composeTestRule.onNodeWithTag("occasion-ob-day").assertTextContains("29")
@@ -428,7 +428,7 @@ class ContactOccasionsScreenTest {
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithText("nope").performScrollTo().assertIsDisplayed()
-        composeTestRule.onNodeWithText("Add an occasion").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Add an Occasion").assertIsDisplayed()
     }
 
     // #2943: a save failure is inline text in the form, kept until the user edits or retries; it
@@ -469,7 +469,7 @@ class ContactOccasionsScreenTest {
         render(listOf(ob()))
         coEvery { repository.update("o1", any()) } returns Result.success(ob())
         composeTestRule.onNodeWithContentDescription("Edit Christmas card").performClick()
-        composeTestRule.onNodeWithText("Edit occasion").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Edit Occasion").assertIsDisplayed()
         composeTestRule.onNodeWithTag(
             "occasion-ob-label"
         ).performTextReplacement("Christmas card 2")
@@ -592,14 +592,14 @@ class ContactOccasionsScreenTest {
         }
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithContentDescription("Edit Christmas card").performClick()
-        composeTestRule.onNodeWithText("Edit occasion").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Edit Occasion").assertIsDisplayed()
 
         composeTestRule.runOnUiThread {
             composeTestRule.activity.onBackPressedDispatcher.onBackPressed()
         }
         composeTestRule.waitForIdle()
 
-        composeTestRule.onNodeWithText("Edit occasion").assertDoesNotExist()
+        composeTestRule.onNodeWithText("Edit Occasion").assertDoesNotExist()
         composeTestRule.onNodeWithText("Christmas card").assertIsDisplayed()
         assertEquals(false, leftScreen)
     }
@@ -618,7 +618,7 @@ class ContactOccasionsScreenTest {
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithText("Discard changes?").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Edit occasion").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Edit Occasion").assertIsDisplayed()
     }
 
     // A failed contact fetch is the shared ErrorState (localized reason + Retry), not "no VCard UID".

@@ -20,7 +20,7 @@ test.use({ sharedUser: true });
 const DEAD_RECEIVER = 'http://127.0.0.1:8080/api/v1/e2e-no-such-receiver';
 const WINDOW = 100; // useSystemEvents DEFAULT_LIMIT
 
-test.describe('System events', () => {
+test.describe('System Events', () => {
   test('a failed webhook delivery shows as an error event and the list loads more', async ({
     page,
   }) => {
@@ -87,12 +87,12 @@ test.describe('System events', () => {
   });
 });
 
-test.describe('System status', () => {
+test.describe('System Status', () => {
   // /system-status is the sibling admin page to the event log (composite
   // health picture); it shares the admin-only API surface, so it rides here.
   test('renders the composite status for the admin', async ({ page }) => {
     await page.goto('/system-status');
-    await expect(page.getByRole('heading', { name: 'System status', level: 1 })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'System Status', level: 1 })).toBeVisible();
     await expect(page.getByText('Overall status')).toBeVisible();
   });
 });

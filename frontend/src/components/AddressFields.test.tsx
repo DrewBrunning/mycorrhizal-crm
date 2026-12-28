@@ -93,10 +93,10 @@ test('editing each field patches only that address', () => {
 
 test('PO box / apartment / floor are hidden until revealed, then editable', () => {
   const { last } = renderFields([addr()]);
-  expect(screen.queryByLabelText('PO box')).not.toBeInTheDocument();
+  expect(screen.queryByLabelText('PO Box')).not.toBeInTheDocument();
 
   fireEvent.click(screen.getByRole('button', { name: 'Additional fields' }));
-  fireEvent.change(screen.getByLabelText('PO box'), { target: { value: '12' } });
+  fireEvent.change(screen.getByLabelText('PO Box'), { target: { value: '12' } });
   fireEvent.change(screen.getByLabelText('Apartment / suite'), { target: { value: '4B' } });
   fireEvent.change(screen.getByLabelText('Floor'), { target: { value: '3' } });
 
@@ -120,13 +120,13 @@ test('the revealed state follows the row, not the index, when an earlier row is 
   const { last } = renderFields([addr({ street: 'A' }), addr({ street: 'B' })]);
   // Reveal the second row's additional fields.
   fireEvent.click(screen.getAllByRole('button', { name: 'Additional fields' })[1]);
-  expect(screen.getAllByLabelText('PO box')).toHaveLength(1);
+  expect(screen.getAllByLabelText('PO Box')).toHaveLength(1);
 
   // Remove the first row: the remaining row (B) keeps its revealed state.
   fireEvent.click(screen.getAllByRole('button', { name: /^Delete\b/ })[0]);
   expect(last()).toEqual([addr({ street: 'B' })]);
   expect(screen.getByLabelText('Street')).toHaveValue('B');
-  expect(screen.getByLabelText('PO box')).toBeInTheDocument();
+  expect(screen.getByLabelText('PO Box')).toBeInTheDocument();
 });
 
 test('removing a row that was never revealed leaves the other row collapsed', () => {
@@ -134,7 +134,7 @@ test('removing a row that was never revealed leaves the other row collapsed', ()
   fireEvent.click(screen.getAllByRole('button', { name: 'Additional fields' })[0]);
   fireEvent.click(screen.getAllByRole('button', { name: /^Delete\b/ })[0]);
   expect(screen.getByLabelText('Street')).toHaveValue('B');
-  expect(screen.queryByLabelText('PO box')).not.toBeInTheDocument();
+  expect(screen.queryByLabelText('PO Box')).not.toBeInTheDocument();
 });
 
 test('typing a custom type label stores it verbatim; picking a standard one trims', () => {

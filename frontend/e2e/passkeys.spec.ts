@@ -101,7 +101,7 @@ test.describe('Passkeys', () => {
       await logoutUser(page);
 
       await login();
-      await expect(page.getByRole('heading', { name: 'Two-factor authentication' })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Two-Factor Authentication' })).toBeVisible();
       await expect(page.getByRole('heading', { name: /dashboard/i })).not.toBeVisible();
       await page.getByRole('button', { name: 'Use a passkey instead' }).click();
       await expect(page.getByRole('heading', { name: /dashboard/i })).toBeVisible({

@@ -621,7 +621,7 @@ describe('SharedByMePage', () => {
       await waitFor(() => expect(screen.queryByText('Old Club')).toBeNull());
       await waitFor(() => expect(document.activeElement).not.toBe(document.body));
       expect(document.activeElement).toHaveAttribute('tabindex', '-1');
-      expect(document.activeElement).toHaveTextContent('Shared by me');
+      expect(document.activeElement).toHaveTextContent('Shared by Me');
     });
 
     test('removing the last ended share falls back to a section heading (#2918)', async () => {
@@ -708,7 +708,7 @@ describe('SharedByMePage', () => {
       await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
       await waitFor(() => expect(document.activeElement).not.toBe(document.body));
       expect(document.activeElement).toHaveAttribute('tabindex', '-1');
-      expect(document.activeElement).toHaveTextContent('Shared by me');
+      expect(document.activeElement).toHaveTextContent('Shared by Me');
     });
 
     test('re-confirming a live share focuses that grant Edit button (#2918)', async () => {
@@ -757,7 +757,7 @@ describe('SharedByMePage', () => {
       );
       await waitFor(() => expect(document.activeElement).not.toBe(document.body));
       expect(document.activeElement).toHaveAttribute('tabindex', '-1');
-      expect(document.activeElement).toHaveTextContent('Shared by me');
+      expect(document.activeElement).toHaveTextContent('Shared by Me');
     });
 
     test('a 409 share_grant_not_ended shows the localized reason and keeps the row', async () => {

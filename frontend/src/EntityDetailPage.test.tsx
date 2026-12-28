@@ -146,7 +146,7 @@ test('shows the entity, its details and the linked people with role, period and 
   const customFields = screen.getByRole('region', { name: 'Custom fields' });
   expect(
     within(customFields).getByText(
-      'No custom fields for this kind yet. Add one under Settings → Contacts & fields.',
+      'No custom fields for this kind yet. Add one under Settings → Contacts & Fields.',
     ),
   ).toBeInTheDocument();
 
@@ -304,7 +304,7 @@ test('a field-values load failure still renders the entity with no custom values
   expect(await screen.findByRole('heading', { level: 1, name: 'Acme' })).toBeInTheDocument();
   expect(
     screen.getByText(
-      'No custom fields for this kind yet. Add one under Settings → Contacts & fields.',
+      'No custom fields for this kind yet. Add one under Settings → Contacts & Fields.',
     ),
   ).toBeInTheDocument();
 });

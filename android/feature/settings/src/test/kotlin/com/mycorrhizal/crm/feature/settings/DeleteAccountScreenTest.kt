@@ -714,7 +714,7 @@ class DeleteAccountScreenTest {
     }
 
     private companion object {
-        const val TITLE = "Delete account"
+        const val TITLE = "Delete Account"
         const val CONFIRM = "Permanently delete my account"
         const val PROMOTE = "Promote to admin"
         const val CODE_USED = "Your last code has been used"

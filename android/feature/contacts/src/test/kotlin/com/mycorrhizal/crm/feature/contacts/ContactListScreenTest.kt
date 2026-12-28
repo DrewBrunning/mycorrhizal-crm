@@ -837,7 +837,7 @@ class ContactListScreenTest {
         setContent(ContactListUiState(isLoading = false, contacts = emptyList()))
 
         composeTestRule.onNodeWithTag("review-duplicates")
-            .assertContentDescriptionEquals("Review duplicates")
+            .assertContentDescriptionEquals("Review Duplicates")
     }
 
     // --- Issue #212: favorites filter + per-row star (web #173) --------------

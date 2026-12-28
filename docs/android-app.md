@@ -45,7 +45,7 @@ to publishing one application through multiple stores; it is not a bug.
 
 Your contacts and history live on your server, so a reinstall re-downloads them after you sign in.
 Only the app's on-device settings, offline mirror and [unsent items](#writing-while-offline) are
-local. Before uninstalling, check **Data > Unsent items**: what is listed there is lost with the app.
+local. Before uninstalling, check **Data > Unsent Items**: what is listed there is lost with the app.
 With nothing listed, the app is safe to uninstall if you can sign in again.
 
 ## Signing in
@@ -67,7 +67,7 @@ supports:
   same OS biometric/device-credential prompt as App lock, then exchanges the revocable grant for a
   session. An explicit logout keeps this credential so you can sign in with biometrics next time.
   Signing in with a different account removes the previous account's local grant and offers
-  enrollment again; **Settings → Privacy & security → Turn off biometric sign-in** or turning App
+  enrollment again; **Settings → Privacy & Security → Turn off biometric sign-in** or turning App
   lock off revokes it (server first). Password changes/resets and 2FA posture changes also revoke it.
 
 The password/passkey/biometric form is never shown without an active server, and a failed or dismissed
@@ -281,11 +281,11 @@ These features need a server at `v1.7.0` or later; against an older server the a
 points rather than offering actions that would fail (see
 [client compatibility](client-compatibility-policy.html)).
 
-- **Standing shares.** **Contact shares** lists what is shared with you and by you. A recipient
+- **Standing shares.** **Contact Shares** lists what is shared with you and by you. A recipient
   accepts, declines, leaves or blocks a share; an owner revokes it, and an ended share can be removed
   from the list. Declining, leaving and blocking look the same to the sender. See
   [ADR 0042](adrs/0042-standing-shares.md).
-- **Organisations, places & pets.** A list and detail screen, a section on each contact for linking
+- **Organisations, Places & Pets.** A list and detail screen, a section on each contact for linking
   and unlinking, duplicate suggestions with a **Merge** action, and restore from **Trash**. The
   network graph shows them only if you turn that on. See [ADR 0043](adrs/0043-reusable-entities.md).
 - **Merging contacts.** Select several contacts in the list and merge them; the merge screen shows
@@ -299,7 +299,7 @@ The app is online-first, with a saved copy for reading when the server cannot be
 
 - **Contacts and circles** are kept in an encrypted offline mirror on the phone. When a load fails because there is no connection, the list and a contact's details come from that copy, marked **Showing saved data**, with **Retry** to fetch fresh data. A server error such as "not found" never falls back to the saved copy. The mirror is wiped when you log out or switch server profile.
 - **Notes, occasions and gifts** keep a full saved copy in the same encrypted mirror ([ADR 0048](adrs/0048-android-offline-reads-notes-occasions-gifts.md)). Their lists and an event's attendees show **Showing saved data**, the last successful update time and **Retry** when the connection is unavailable; a not-found or permission error never falls back. Searching and date filters also work on the saved notes. Against a server older than `v1.10.0`, the attendees of an event are available offline only after you have opened that event while connected. The last update time is for the list on screen. **Settings > About** shows how many of each are saved and when they were last updated. The mirror keeps the full result set (soft budget: 10,000 notes, 2,000 events, 5,000 gifts) with no silent truncation or eviction.
-- **Calls and texts you log** wait in an offline queue and sync as new activities when the server is reachable. They stay queued if your session expires and sync once the same user signs back in to the same server address. If the address has changed (or an older app version kept them without one), the app asks once per sign-in: **Same server, new address** sends them, and **Not the same** keeps them unsent; the card at the top of **Data > Unsent items** then offers the same answer or **Discard all**. Unsent notes and activities written for another address are covered by the same question, and each can also be copied or discarded there. A different user signing in, or logging out yourself, clears them. An entry the server refuses for good, that fails 20 times, or that may already have been saved and is too old to send again safely stops blocking the queue, and **Settings → Tracking & notifications** shows how many could not sync or may already be saved.
+- **Calls and texts you log** wait in an offline queue and sync as new activities when the server is reachable. They stay queued if your session expires and sync once the same user signs back in to the same server address. If the address has changed (or an older app version kept them without one), the app asks once per sign-in: **Same server, new address** sends them, and **Not the same** keeps them unsent; the card at the top of **Data > Unsent Items** then offers the same answer or **Discard all**. Unsent notes and activities written for another address are covered by the same question, and each can also be copied or discarded there. A different user signing in, or logging out yourself, clears them. An entry the server refuses for good, that fails 20 times, or that may already have been saved and is too old to send again safely stops blocking the queue, and **Settings → Tracking & Notifications** shows how many could not sync or may already be saved.
 - **Notes and activities you write** can be saved without a connection (from `v1.10.0`); see [Writing while offline](#writing-while-offline). Edits and deletes of entries that are already saved, entries with photos, and everything else need a connection.
 
 ### Writing while offline
@@ -310,7 +310,7 @@ A new note, a new activity or a quick capture without photos that cannot reach t
 
 The app sends what is waiting when the network returns, when you open the app, after you sign in, and every 15 minutes while there is a network. After server errors it waits longer between attempts, from 15 minutes up to 4 hours. It keeps at most 200 unsent items.
 
-Unsent entries are listed under **Not sent yet** at the top of the contact's page, timeline, notes and activities, and of the Activities and Unassigned notes screens. Each is in one of three states; tap it to see what you can do:
+Unsent entries are listed under **Not sent yet** at the top of the contact's page, timeline, notes and activities, and of the Activities and Unassigned Notes screens. Each is in one of three states; tap it to see what you can do:
 
 | State | Meaning | You can |
 |---|---|---|
@@ -318,7 +318,7 @@ Unsent entries are listed under **Not sent yet** at the top of the contact's pag
 | **Not saved**, with the reason | The server refused it, for example because the contact was deleted elsewhere | **Edit**, **Try again** (for some reasons) or **Discard** |
 | **May already be saved. Please check.** | It was sent, no answer came, and it is too old to repeat safely. The app looks for a matching entry on the server | **Discard**, or **Send again**, which can create a duplicate |
 
-**Data > Unsent items** lists everything that is waiting, and **Possible losses**: what left the queue without the server being known to have it. That is entries you discarded, entries an app update could no longer read, and calls and texts that were discarded or removed because too many were waiting. From there you can copy an entry, open the contact, **Save again** (notes, activities, calls and texts that can still be read) or remove it. Typed entries stay until you remove them; at most 500 calls and texts are kept.
+**Data > Unsent Items** lists everything that is waiting, and **Possible losses**: what left the queue without the server being known to have it. That is entries you discarded, entries an app update could no longer read, and calls and texts that were discarded or removed because too many were waiting. From there you can copy an entry, open the contact, **Save again** (notes, activities, calls and texts that can still be read) or remove it. Typed entries stay until you remove them; at most 500 calls and texts are kept.
 
 **Sign-out and other deletions ask first.** When logging out, switching or removing a server profile, or deleting the account would delete unsent items or possible losses, the app lists what would be lost and the button stays disabled until you tick **I understand that this cannot be undone**; **Send now** is offered when the items can be sent. A session that expires keeps them, and they are sent after the same user signs in again. Changing your password keeps them. If a different user signs in, they are deleted, and their owner is told the number the next time they sign in.
 
@@ -329,10 +329,10 @@ If saving an entry **with photos** fails without an answer, save it again with t
 With a `v1.9.0` server or later:
 
 - A contact's **Export** menu has **Share as Markdown** and **Save as Markdown**: the same readable document as the web export, without private or secret details (see [Contacts](contacts.html#export-a-contact-as-markdown)).
-- The dashboard's upcoming birthdays and the birthday notifications come from the server, so they follow the [birthday filter](settings.html#birthday-reminders-birthday-filter). Change it in **Settings → Tracking & notifications → Birthday reminders** (web parity; the row is hidden on a server older than `v1.9.0` and also appears on the on-device server).
-- **Settings → Contacts & fields** can retire, restore, delete permanently and migrate custom fields, as on the web (see [Settings](settings.html#custom-field-names)).
-- **Settings → Account → Assistant activity** lists what AI assistants did over MCP (see [Settings](settings.html#assistant-activity)).
-- **Settings → Tracking & notifications** shows notification delivery health and **Re-enable** (see [Notifications](notifications.html#delivery-health)).
+- The dashboard's upcoming birthdays and the birthday notifications come from the server, so they follow the [birthday filter](settings.html#birthday-reminders-birthday-filter). Change it in **Settings → Tracking & Notifications → Birthday Reminders** (web parity; the row is hidden on a server older than `v1.9.0` and also appears on the on-device server).
+- **Settings → Contacts & Fields** can retire, restore, delete permanently and migrate custom fields, as on the web (see [Settings](settings.html#custom-field-names)).
+- **Settings → Account → Assistant Activity** lists what AI assistants did over MCP (see [Settings](settings.html#assistant-activity)).
+- **Settings → Tracking & Notifications** shows notification delivery health and **Re-enable** (see [Notifications](notifications.html#delivery-health)).
 
 ## Contact timeline
 
@@ -377,7 +377,7 @@ rail would not leave vertical room for its items: the permanent rail and two-pan
 Medium height, and a landscape phone keeps the modal navigation drawer, which scrolls as one list so every destination
 stays reachable.
 
-The rail shows the eight **People** destinations (Dashboard, Contacts, Circles, Tags, Households, Organisations, places & pets, Network, Map) and a
+The rail shows the eight **People** destinations (Dashboard, Contacts, Circles, Tags, Households, Organisations, Places & Pets, Network, Map) and a
 **More** item; More opens the full grouped drawer, so Interactions, Data & admin and Settings stay one tap away without
 making the rail scroll or truncate its labels. The rail is painted clear of the status bar (its top inset is filled with
 the primary bar colour, matching the status icons) and the selected item uses the Material 3 indicator pill.
@@ -391,40 +391,40 @@ columns.
 The navigation drawer (and, at Medium/Expanded widths, the rail) is built from one destination registry,
 `android/app/src/main/kotlin/com/mycorrhizal/crm/NavDestinations.kt` (issues #1758, #1759, #1757):
 
-- **People**: Dashboard, Contacts, Circles, Tags, Households, Organisations, places & pets, Network, Map.
-  **Interactions**: Activities, Unassigned notes, Occasions, Contact shares (one-time and standing).
-  **Data & admin**: Data, Import contacts, Audit log, Trash. **Settings** is
+- **People**: Dashboard, Contacts, Circles, Tags, Households, Organisations, Places & Pets, Network, Map.
+  **Interactions**: Activities, Unassigned Notes, Occasions, Contact Shares (one-time and standing).
+  **Data & admin**: Data, Import Contacts, Audit Log, Trash. **Settings** is
   pinned below the scrolling list.
 - The current destination is the `selected` item (announced by TalkBack); the header shows the signed-in user and
   the server host and opens **Servers**. Every destination opens with the Menu icon, and back from one returns to the
   Dashboard. A drawer label is always the destination's screen title (pinned in every locale by `NavDestinationsTest`).
   At Medium/Expanded the rail renders the People group plus **More** (issue #1776); More is selected while the current
   route lives in one of the groups behind it.
-- **Unassigned notes** lists only notes that have no contact, so it is named for that set; **New note** creates one.
-- **Settings** is a short index of groups, each a sub-screen: **Account** (Your contact, session, Servers, Change password,
-  Two-factor authentication, Passkeys, Active sessions, CardDAV/CalDAV password, API tokens, Delete account), **Appearance** (language, date format, theme), **Privacy &
-  security** (App lock, Block screenshots), **Contacts & fields**, **Tracking & notifications**, **Integrations**,
+- **Unassigned Notes** lists only notes that have no contact, so it is named for that set; **New note** creates one.
+- **Settings** is a short index of groups, each a sub-screen: **Account** (Your contact, session, Servers, Change Password,
+  Two-Factor Authentication, Passkeys, Active Sessions, CardDAV/CalDAV password, API Tokens, Delete Account), **Appearance** (language, date format, theme), **Privacy &
+  Security** (App lock, Block screenshots), **Contacts & Fields**, **Tracking & Notifications**, **Integrations**,
   **Administration** (admin accounts only), **About**, and **Log out**. **App lock** is one switch: turning it on
   also enrols biometric sign-in on servers that support it, and turning it off revokes that enrolment on the
   server first (if the revoke fails, for example offline, the lock stays on). A biometric sign-in set up from the
   post-login prompt while the lock is off has its own **Turn off biometric sign-in** button there.
-- **Settings → Contacts & fields** lists **Link types** (the server's synced link types: add, edit, reorder and
-  delete them, as on the web) above **Device link actions** (phone-only actions that do not sync).
+- **Settings → Contacts & Fields** lists **Link Types** (the server's synced link types: add, edit, reorder and
+  delete them, as on the web) above **Device Link Actions** (phone-only actions that do not sync).
 - **Settings → Account** has an **Allow account password for CardDAV/CalDAV** switch on servers from `v1.5.1`
   (web parity). With an authenticator app or a passkey enrolled it stays off and disabled with a notice to create
   an app password; API-token sign-ins and the on-device server do not show it.
-- **Settings → Account → Active sessions** lists the account's signed-in sessions with a short device description,
+- **Settings → Account → Active Sessions** lists the account's signed-in sessions with a short device description,
   IP address, last-active and expiry times. Each session can be revoked after confirmation, or all other devices
   logged out at once; signing out this device follows the same path as Settings → Log out. A server from `v1.10.0`
   also turns off a revoked session's biometric sign-in when it knows which one the device holds. After a password,
   two-factor, passkey or SSO sign-in the app tells the server this in the background; if that does not get through
   (offline, or a server older than `v1.10.0`), the revoke dialog says biometric sign-in may still work, and you can
-  also revoke the device under **Settings → Privacy & security → Enrolled devices**. The app does not send a stored
+  also revoke the device under **Settings → Privacy & Security → Enrolled Devices**. The app does not send a stored
   sign-in to a server other than the one it was set up on. Revoking an older session of this same device keeps its
   biometric sign-in. **Log out all other devices** turns off biometric sign-in
   on them (and on this one too, if the server never learned which sign-in this session belongs to), and revoking an enrolled device signs it out (both from `v1.10.0`; the dialogs say so only then).
-  API-token sign-ins and the on-device server do not show the Active sessions row.
-- **Settings → Account → Delete account** permanently deletes the signed-in account and all its data on a remote
+  API-token sign-ins and the on-device server do not show the Active Sessions row.
+- **Settings → Account → Delete Account** permanently deletes the signed-in account and all its data on a remote
   server (ADR 0020). It re-proves the current password and, when two-factor authentication is enabled, a live code;
   an account with two-factor asks for a fresh code after the sole-admin promotion step because the server consumed
   the first one. The only admin on a server with other accounts must choose someone to promote first. Success
@@ -435,7 +435,7 @@ The navigation drawer (and, at Medium/Expanded widths, the rail) is built from o
   **Not set** and points to the contact page's **This is me** action, which stays the place to choose a contact.
   The row appears on every server, including the on-device server, but **Clear** needs a server from
   `v1.10.0` (or the on-device server): older servers mark a new contact again after a clear.
-- **Settings → Tracking & notifications → Birthday reminders** chooses whether birthdays come from all contacts,
+- **Settings → Tracking & Notifications → Birthday Reminders** chooses whether birthdays come from all contacts,
   only selected circles, or all contacts except selected circles (web parity). Saving an `only` or `except` filter
   needs at least one circle; a saved circle that has since been deleted is dropped when the screen opens. The row
   appears on servers from `v1.9.0` and on the on-device server.
@@ -444,7 +444,7 @@ The navigation drawer (and, at Medium/Expanded widths, the rail) is built from o
   default circle for phone-created contacts in `only` mode. Saving a narrower scope asks first and says how many
   contacts devices will delete on their next sync; **Cancel** sends nothing. The row appears on servers from
   `v1.6.0` that advertise CardDAV, and is hidden on the on-device server.
-- **Settings → Integrations → Calendar sync** manages CalDAV calendars and its **Contact sync** section manages
+- **Settings → Integrations → Calendar Sync** manages CalDAV calendars and its **Contact sync** section manages
   CardDAV address books (web parity): add, edit, **Sync now** (showing created, updated, archived and unchanged
   counts), and delete after confirmation. A new subscription starts its first sync immediately. Passwords are
   write-only — the row says **Password set**, leaving the field empty keeps the stored password, **Clear password**
@@ -461,7 +461,7 @@ The navigation drawer (and, at Medium/Expanded widths, the rail) is built from o
   has loaded. Rotate, Revoke and Revoke all each ask first, and revoking a feed already gone counts as done; contact feeds created
   on the web are listed and can be rotated or revoked. The row appears on servers from `v1.3.0` and is hidden on
   the on-device server.
-- **Settings → Administration → System status** (admin accounts only) shows the instance's operational
+- **Settings → Administration → System Status** (admin accounts only) shows the instance's operational
   snapshot: overall status, the health checks (including data integrity, background jobs and integrations),
   version and uptime, database and migrations, storage sizes, growth and thresholds, configuration validation
   and enabled features, and the opt-in update check. Pulling or **Refresh** keeps the last snapshot visible
@@ -475,14 +475,19 @@ The conventions every Android screen follows (issue #1760). They apply to all si
 app is held to the same written rules ([UX audit](https://github.com/DrewBrunning/mycorrhizal-crm/issues/1717);
 its empty states are tracked in issue #1779).
 
-- **Sentence case** for every heading, label, button and menu item: capitalise the first word and proper nouns
-  only ("Overdue relationships", "Change password", "API tokens"), never "Overdue Relationships". German keeps
-  every noun capitalised because the language requires it; the other locales follow the same sentence-case rule
-  as English. Enforced for `en`, `es`, `fr` and `it` by `SentenceCaseStringsTest`
-  (`android/core/ui/src/test/kotlin/com/mycorrhizal/crm/ui/SentenceCaseStringsTest.kt`), which fails on a short
-  string with a Title Case word that is not a listed proper noun. A proper noun the test does not know (a new
-  integration name) is added to its `properNouns` set with the change that introduces it.
-  Approved exception: the English `settings_api_tokens_create_title` is "Create API Token" (issue #2166), listed in the test's `exceptions` map; other locales stay sentence case.
+- **Sentence case** for every section heading, label, button and menu item: capitalise the first word and proper
+  nouns only ("Overdue relationships", "Revoke all"), never "Overdue Relationships". Fixed spellings such as
+  "PO Box" keep their capitals.
+- **Title Case for screen titles**, and for the drawer entries and settings rows that name a screen, in English
+  only: "Circle & Tag Triage", "Shared with Me", "User Management". Short words (a, and, by, from, of, or, to, with)
+  stay lower case. A button keeps sentence case even when its words match a title, so it has its own string
+  (`contact_skills_add` for the button, `contact_skills_add_screen_title` for the screen).
+- **Other languages** use sentence case for titles as well; German keeps every noun capitalised because the language
+  requires it. All of these rules are enforced for `en`, `es`, `fr`, `it` and `nl` by `SentenceCaseStringsTest`
+  (`android/core/ui/src/test/kotlin/com/mycorrhizal/crm/ui/SentenceCaseStringsTest.kt`) and, on the web, by
+  `frontend/src/i18n/sentenceCase.test.ts`. A new screen title is added to the test's title list, and a proper noun
+  the test does not know (a new integration name) to its `properNouns` set, with the change that introduces it.
+  Approved exception: the English dialog title `settings_api_tokens_create_title` is "Create API Token" (issue #2166).
 - **Empty states** use the one shared `EmptyState` composable in `core/ui` (`StateComponents.kt`): an optional
   icon, a **title** of the form `No <things> yet` with no trailing period, at most one sentence of **body**
   saying what the list is for, and, wherever the screen can create the thing, the **primary create action** as a
@@ -549,7 +554,7 @@ passkey prompt is silent. Removing a passkey needs a live second-factor proof �
 recovery code, or an assertion from a *different* passkey (offered only when you have another).
 Accounts that sign in through an identity provider (OIDC) cannot add passkeys, same as the web app.
 When your first passkey is your account's first second factor, the app shows your recovery codes once.
-Regenerating recovery codes (Settings > Two-factor authentication) works with a code or, when a passkey
+Regenerating recovery codes (Settings > Two-Factor Authentication) works with a code or, when a passkey
 can answer on this device, **Verify with a passkey instead** — so a passkey-only account can rotate its set.
 
 ## TLS

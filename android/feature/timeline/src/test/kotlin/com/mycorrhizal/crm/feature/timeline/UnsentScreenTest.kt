@@ -87,7 +87,7 @@ class UnsentScreenTest {
     fun `with nothing at all it says so and offers no menu`() {
         show()
 
-        shows("Unsent items")
+        shows("Unsent Items")
         shows("Not sent yet")
         shows("Nothing is waiting to be sent.")
         shows("Possible losses")

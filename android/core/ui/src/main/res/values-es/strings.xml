@@ -96,9 +96,11 @@
     <string name="login_server_url_hint">https://crm.example.com</string>
     <string name="login_server">Servidor</string>
     <string name="login_choose_server">Elige un servidor</string>
+    <string name="login_choose_server_screen_title">Elige un servidor</string>
     <string name="login_this_device">Este dispositivo</string>
     <string name="login_this_device_only">Solo este dispositivo</string>
     <string name="login_add_server">Añadir un servidor</string>
+    <string name="login_add_server_screen_title">Añadir un servidor</string>
     <string name="login_forget_server">Olvidar %1$s</string>
     <string name="login_forget_server_title">¿Olvidar este servidor?</string>
     <string name="login_forget_server_body">¿Quitar %1$s de este dispositivo? Se descarta su inicio de sesión guardado. Tus datos en el servidor no se ven afectados.</string>
@@ -1309,7 +1311,9 @@
     <string name="activities_delete_named">Eliminar %1$s</string>
     <string name="activities_delete_confirm">¿Eliminar esta actividad? \"%1$s\"</string>
     <string name="activity_new">Nueva actividad</string>
+    <string name="activity_new_screen_title">Nueva actividad</string>
     <string name="activity_edit">Editar actividad</string>
+    <string name="activity_edit_screen_title">Editar actividad</string>
     <string name="activity_title">Título</string>
     <string name="activity_type">Tipo</string>
     <string name="activity_type_hint">llamada, visita, comida, mensaje, regalo, …</string>
@@ -1658,6 +1662,7 @@
     <string name="settings_custom_fields_empty">Aún no hay campos personalizados</string>
     <string name="settings_custom_fields_empty_body">Añade tus propios campos para guardar datos adicionales de los contactos.</string>
     <string name="settings_custom_fields_new_title">Nuevo campo personalizado</string>
+    <string name="settings_custom_fields_new_action">Nuevo campo personalizado</string>
     <string name="settings_custom_fields_edit_title">Editar campo personalizado</string>
     <string name="settings_custom_fields_delete_named">Eliminar %1$s</string>
     <string name="settings_custom_fields_delete_button">Eliminar campo personalizado</string>
@@ -1840,6 +1845,7 @@
     <!-- Relationships -->
     <string name="relationships_title">Relaciones</string>
     <string name="relationships_new">Nueva relación</string>
+    <string name="relationships_new_screen_title">Nueva relación</string>
     <string name="relationships_type">Tipo</string>
     <string name="relationships_other_name">Nombre del otro contacto (opcional)</string>
     <string name="relationships_accept">Aceptar</string>
@@ -2031,6 +2037,7 @@
     <string name="shares_standing_pending_note">Verán quién comparte y qué tipo de elemento es, y deben aceptar antes de poder leer nada.</string>
     <!-- Issue #2518: standing shares of a note, an activity and a circle (ADR 0042). -->
     <string name="shares_standing_title_note">Compartir esta nota</string>
+    <string name="shares_standing_action_note">Compartir esta nota</string>
     <string name="shares_standing_title_activity">Compartir esta actividad</string>
     <string name="shares_standing_title_circle">Compartir este círculo</string>
     <string name="shares_standing_notice_note">Verá el texto y la fecha de esta nota, no el contacto al que está vinculada.</string>
@@ -2131,12 +2138,15 @@
     <string name="entities_delete_confirm">¿Eliminar «%1$s»? Esto no se puede deshacer.</string>
     <string name="life_events_title">Acontecimientos vitales</string>
     <string name="life_events_new">Nuevo acontecimiento</string>
+    <string name="life_events_new_screen_title">Nuevo acontecimiento</string>
     <string name="life_events_empty">Aún no hay acontecimientos vitales</string>
     <string name="life_events_empty_body">Anota mudanzas, nuevos empleos y otros momentos que merece la pena recordar.</string>
     <string name="life_events_edit">Editar acontecimiento</string>
+    <string name="life_events_edit_screen_title">Editar acontecimiento</string>
     <string name="life_events_description">Descripción</string>
     <string name="gifts_title">Regalos</string>
     <string name="gifts_new">Nuevo regalo</string>
+    <string name="gifts_new_screen_title">Nuevo regalo</string>
     <string name="gifts_empty">Aún no hay regalos</string>
     <string name="gifts_empty_body">Lleva el control de ideas de regalo y de lo que has regalado.</string>
     <string name="gifts_preferences_empty">Aún no hay preferencias de regalo</string>
@@ -2144,6 +2154,7 @@
     <string name="gifts_description">Descripción</string>
     <string name="preferences_title">Preferencias</string>
     <string name="preferences_new">Nueva preferencia</string>
+    <string name="preferences_new_screen_title">Nueva preferencia</string>
     <string name="preferences_empty">Aún no hay preferencias</string>
     <string name="preferences_empty_body">Anota gustos, aversiones y alergias para recordarlos.</string>
     <string name="preferences_edit">Editar preferencia</string>
@@ -2259,6 +2270,7 @@
     <string name="preferences_clothing_empty">Aún no hay tallas de ropa</string>
     <string name="agenda_reference_url">URL de referencia</string>
     <string name="agenda_mark_discussed">Marcar como tratado</string>
+    <string name="agenda_mark_discussed_screen_title">Marcar como tratado</string>
     <string name="agenda_discussed_link_activity">Vincular una actividad (opcional)</string>
     <string name="agenda_discussed_button">Tratado</string>
     <string name="agenda_section_open">Abierto</string>
@@ -2486,6 +2498,7 @@
 
     <!-- Import -->
     <string name="import_title">Importar contactos</string>
+    <string name="import_contacts_action">Importar contactos</string>
     <string name="import_empty">No hay contactos del dispositivo para importar</string>
     <string name="import_unnamed">(sin nombre)</string>
     <plurals name="import_button">
@@ -3427,6 +3440,7 @@
     <string name="contact_skills_interests">Habilidades e intereses</string>
     <string name="contact_work">Trabajo</string>
     <string name="contact_skills_add">Añadir habilidad o interés</string>
+    <string name="contact_skills_add_screen_title">Añadir habilidad o interés</string>
     <string name="contact_skills_edit">Editar habilidad o interés</string>
     <string name="contact_skills_empty">Aún no hay habilidades ni intereses</string>
     <string name="contact_skills_empty_body">Añade experiencia, aficiones e intereses para recordar lo que le importa.</string>
@@ -3451,8 +3465,10 @@
     <string name="contact_section_value_required">Introduce un valor</string>
     <string name="contact_section_date_required">Elige una fecha</string>
     <string name="contact_work_add_organization">Añadir organización</string>
+    <string name="contact_work_add_organization_screen_title">Añadir organización</string>
     <string name="contact_work_edit_organization">Editar organización</string>
     <string name="contact_work_add_title">Añadir cargo o rol</string>
+    <string name="contact_work_add_title_screen_title">Añadir cargo o rol</string>
     <string name="contact_work_edit_title">Editar cargo o rol</string>
     <string name="contact_work_organization_name">Nombre de la organización</string>
     <string name="contact_work_department_optional">Departamento (opcional)</string>
@@ -3466,11 +3482,13 @@
     <string name="contact_work_section_titles">Cargos y roles</string>
     <string name="contact_work_section_information">Información laboral</string>
     <string name="contact_work_edit_information">Editar información laboral</string>
+    <string name="contact_work_edit_information_screen_title">Editar información laboral</string>
     <string name="contact_work_information_hint">Cualquier cosa que merezca recordarse sobre su trabajo</string>
     <string name="contact_work_add">Añadir datos laborales</string>
     <string name="contact_anniversaries_empty">Aún no hay aniversarios</string>
     <string name="contact_anniversaries_empty_body">Añade bodas, fallecimientos u otras fechas para recordar.</string>
     <string name="contact_anniversary_add">Añadir aniversario</string>
+    <string name="contact_anniversary_add_screen_title">Añadir aniversario</string>
     <string name="contact_anniversary_edit">Editar aniversario</string>
     <string name="contact_anniversary_date">Fecha</string>
     <string name="contact_anniversary_kind">Tipo</string>
@@ -4468,6 +4486,7 @@
 
     <!-- Settings: delete account (issue #3898) -->
     <string name="settings_delete_account_title">Eliminar cuenta</string>
+    <string name="settings_delete_account_action">Eliminar cuenta</string>
     <string name="settings_delete_account_description">Elimina permanentemente tu cuenta y todos tus datos: contactos, actividades, notas, recordatorios, todo. Esta acción no se puede deshacer.</string>
     <string name="settings_delete_account_current_password_label">Contraseña actual</string>
     <string name="settings_delete_account_totp_code_label">Código de verificación o recuperación</string>

@@ -83,7 +83,7 @@ class TwoFactorLoginE2eTest : E2eBaseTest() {
         waitForText("Invalid code. Please try again.")
         check(
             compose.onAllNodesWithText(
-                "Two-factor authentication"
+                "Two-Factor Authentication"
             ).fetchSemanticsNodes().isNotEmpty()
         ) {
             "a rejected code must leave the user on the 2FA step"
@@ -109,7 +109,7 @@ class TwoFactorLoginE2eTest : E2eBaseTest() {
         passwordField.performTextClearance()
         passwordField.performTextInput(password)
         compose.onNodeWithText("Sign in").performScrollTo().performClick()
-        waitForText("Two-factor authentication")
+        waitForText("Two-Factor Authentication")
     }
 
     private fun submitCode(code: String) {

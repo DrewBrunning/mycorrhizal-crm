@@ -163,7 +163,7 @@ class LinkTypesScreenTest {
     fun `TC2 types are grouped by category and ordered by position`() {
         show(*allCategories.toTypedArray())
 
-        text("Link types").assertIsDisplayed()
+        text("Link Types").assertIsDisplayed()
         assertOrder(
             "Messaging",
             "Signal",

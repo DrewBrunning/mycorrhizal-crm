@@ -44,8 +44,8 @@ class AssistantActivityE2eTest : E2eBaseTest() {
         navigateViaDrawer("Settings")
         waitForText("Settings")
         openSettingsGroup("Account")
-        clickTextWhenStable("Assistant activity")
-        waitForText("Assistant activity")
+        clickTextWhenStable("Assistant Activity")
+        waitForText("Assistant Activity")
 
         // The newest row names both the tool and the API token that made the call.
         waitForText(tool)

@@ -243,7 +243,7 @@ succeeded, so an offline or failed revoke leaves the lock on in front of the sti
 `a failed revoke leaves the app lock on and says so`). The one-shot post-login "Sign in with
 biometrics?" prompt (`app/.../enroll/BiometricEnrollmentViewModel.kt#BiometricEnrollmentViewModel`)
 still enrols without switching the lock on; a grant held with the lock off stays revocable from
-Settings > Privacy & security (`feature/settings/.../AppearancePrivacySettingsScreens.kt#PrivacySettingsContent`).
+Settings > Privacy & Security (`feature/settings/.../AppearancePrivacySettingsScreens.kt#PrivacySettingsContent`).
 Phone (have) + biometric (are) is verified
 *locally* by the OS; the server sees a single possession factor — the standard refresh-token model,
 which is how the docs describe it rather than claiming server-verified 2FA.

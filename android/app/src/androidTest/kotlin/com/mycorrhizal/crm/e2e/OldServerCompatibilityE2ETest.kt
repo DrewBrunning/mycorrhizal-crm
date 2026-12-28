@@ -107,8 +107,8 @@ class OldServerCompatibilityE2ETest {
         // Issue #1759: API tokens moved into the Account group.
         waitForText("Account")
         compose.onNodeWithText("Account").performScrollTo().performClick()
-        waitForText("API tokens")
-        compose.onNodeWithText("API tokens").performScrollTo().performClick()
+        waitForText("API Tokens")
+        compose.onNodeWithText("API Tokens").performScrollTo().performClick()
 
         // The screen loaded against the real server (empty token list — a
         // fresh per-container seed user).

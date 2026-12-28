@@ -497,7 +497,11 @@ private fun PersonalInfoFormScreen(
 
     FormScaffold(
         title = stringResource(
-            if (initial != null) R.string.contact_skills_edit else R.string.contact_skills_add
+            if (initial != null) {
+                R.string.contact_skills_edit
+            } else {
+                R.string.contact_skills_add_screen_title
+            }
         ),
         onBack = onBack,
         saveLabel = stringResource(
@@ -945,7 +949,7 @@ private fun OrganizationFormScreen(
             ) {
                 R.string.contact_work_edit_organization
             } else {
-                R.string.contact_work_add_organization
+                R.string.contact_work_add_organization_screen_title
             }
         ),
         onBack = onBack,
@@ -1024,7 +1028,7 @@ private fun TitleFormScreen(
             ) {
                 R.string.contact_work_edit_title
             } else {
-                R.string.contact_work_add_title
+                R.string.contact_work_add_title_screen_title
             }
         ),
         onBack = onBack,
@@ -1090,7 +1094,7 @@ private fun WorkInformationFormScreen(
     val snackbar = remember { SnackbarHostState() }
     val isDirty = value != initial
     FormScaffold(
-        title = stringResource(R.string.contact_work_edit_information),
+        title = stringResource(R.string.contact_work_edit_information_screen_title),
         onBack = onBack,
         saveLabel = stringResource(R.string.action_save),
         isSaving = isSaving,
@@ -1232,7 +1236,7 @@ private fun AnniversaryFormScreen(
             ) {
                 R.string.contact_anniversary_edit
             } else {
-                R.string.contact_anniversary_add
+                R.string.contact_anniversary_add_screen_title
             }
         ),
         onBack = onBack,

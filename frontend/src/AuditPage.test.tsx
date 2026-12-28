@@ -207,7 +207,7 @@ test('a contact uid that no longer resolves renders as plain text, not a broken 
 test('the entity type dropdown filters server-side', async () => {
   auditGetMock.mockResolvedValue({ audit_events: [], total: 0 });
   renderPage();
-  await screen.findByText('Audit log');
+  await screen.findByText('Audit Log');
 
   fireEvent.mouseDown(screen.getByLabelText('Entity type'));
   const option = await screen.findByRole('option', { name: 'Note' });
@@ -221,7 +221,7 @@ test('the entity type dropdown filters server-side', async () => {
 test('the clear filters button resets both filters', async () => {
   auditGetMock.mockResolvedValue({ audit_events: [], total: 0 });
   renderPage();
-  await screen.findByText('Audit log');
+  await screen.findByText('Audit Log');
 
   const idInput = screen.getByLabelText('Entity ID');
   fireEvent.change(idInput, { target: { value: 'abc' } });
@@ -324,7 +324,7 @@ test('the table scroll container is a focusable, labelled region (#1792)', async
 
   // A horizontally scrolling container with nothing focusable inside cannot be
   // scrolled from the keyboard (WCAG 2.1.1), so the region itself takes focus.
-  const region = await screen.findByRole('region', { name: 'Audit log' });
+  const region = await screen.findByRole('region', { name: 'Audit Log' });
   expect(region).toHaveAttribute('tabindex', '0');
   expect(within(region).getByRole('table')).toBeInTheDocument();
 });
@@ -337,7 +337,7 @@ test('below sm the audit log is a card list, not a 5-column table (#1788)', asyn
   });
   renderPage();
 
-  const list = await screen.findByRole('list', { name: 'Audit log' });
+  const list = await screen.findByRole('list', { name: 'Audit Log' });
   expect(screen.queryByRole('table')).not.toBeInTheDocument();
   const items = within(list).getAllByRole('listitem');
   expect(items).toHaveLength(2);

@@ -21,7 +21,7 @@ internal object LoginActions {
     private const val EDIT_TEXT = "android.widget.EditText"
     private const val SIGN_IN = "Sign in"
     private const val SERVER_ROW = "Server"
-    private const val CHOOSE_SERVER = "Choose a server"
+    private const val CHOOSE_SERVER = "Choose a Server"
     private const val ADD_SERVER = "Add a server"
     private const val ADD = "Add"
     private const val FIELD_ATTEMPTS = 3

@@ -54,7 +54,7 @@ class FieldMigrationE2eTest : E2eBaseTest() {
         // exist.
         waitForText(label)
         compose.onNodeWithText(label).performClick()
-        waitForText("Edit custom field")
+        waitForText("Edit Custom Field")
         compose.onNodeWithText("Allow multiple values").performScrollTo().performClick()
         clickTextWhenStable("Save")
         waitForTag("guarded-edit-refusal")
@@ -91,8 +91,8 @@ class FieldMigrationE2eTest : E2eBaseTest() {
         backToDrawerRoot()
         navigateViaDrawer("Settings")
         waitForText("Settings")
-        openSettingsGroup("Contacts & fields")
-        clickTextWhenStable("Custom fields")
+        openSettingsGroup("Contacts & Fields")
+        clickTextWhenStable("Custom Fields")
         waitForContentDescription("New custom field")
     }
 

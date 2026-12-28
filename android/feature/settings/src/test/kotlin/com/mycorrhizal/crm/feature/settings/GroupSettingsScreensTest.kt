@@ -40,14 +40,14 @@ class GroupSettingsScreensTest {
         }
 
         val rows = rows()
-        val linkTypes = rows.indexOfFirst { it.firstOrNull() == "Link types" }
+        val linkTypes = rows.indexOfFirst { it.firstOrNull() == "Link Types" }
         assertEquals(
             listOf(
                 listOf(
-                    "Link types",
+                    "Link Types",
                     "Services offered for social and messaging handles (synced with the web app)"
                 ),
-                listOf("Device link actions", "Actions on this phone only, not synced")
+                listOf("Device Link Actions", "Actions on this phone only, not synced")
             ),
             rows.drop(maxOf(linkTypes, 0)).take(2)
         )
@@ -61,15 +61,15 @@ class GroupSettingsScreensTest {
             MycorrhizalTheme {
                 ContactsFieldsSettingsScreen(
                     onBack = {},
-                    onLinkTypes = { opened += "link types" },
-                    onCustomLinks = { opened += "device link actions" }
+                    onLinkTypes = { opened += "Link Types" },
+                    onCustomLinks = { opened += "Device Link Actions" }
                 )
             }
         }
 
-        composeTestRule.onNodeWithText("Link types").performClick()
-        assertEquals(listOf("link types"), opened)
-        composeTestRule.onNodeWithText("Device link actions").performClick()
-        assertEquals(listOf("link types", "device link actions"), opened)
+        composeTestRule.onNodeWithText("Link Types").performClick()
+        assertEquals(listOf("Link Types"), opened)
+        composeTestRule.onNodeWithText("Device Link Actions").performClick()
+        assertEquals(listOf("Link Types", "Device Link Actions"), opened)
     }
 }

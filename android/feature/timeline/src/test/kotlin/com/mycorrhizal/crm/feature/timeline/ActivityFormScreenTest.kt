@@ -279,7 +279,7 @@ class ActivityFormScreenTest {
             onShare = { shared = it }
         )
         composeTestRule.onNodeWithText(
-            "Share this activity"
+            "Share This Activity"
         ).performScrollTo().assertIsDisplayed().performClick()
         assertEquals("a-uuid", shared)
     }
@@ -287,13 +287,13 @@ class ActivityFormScreenTest {
     @Test
     fun `a activity that is not saved yet offers no standing share`() {
         setContent(ActivityFormState(contactId = 5), onShare = {})
-        composeTestRule.onNodeWithText("Share this activity").assertDoesNotExist()
+        composeTestRule.onNodeWithText("Share This Activity").assertDoesNotExist()
     }
 
     @Test
     fun `no share callback means no standing share entry`() {
         setContent(ActivityFormState(contactId = 5, activityId = 3, uuid = "a-uuid"))
-        composeTestRule.onNodeWithText("Share this activity").assertDoesNotExist()
+        composeTestRule.onNodeWithText("Share This Activity").assertDoesNotExist()
     }
 
     // Issue #2527: Share grants shipped after v1.6.0 (floor v1.7.0), so the entry is hidden on
@@ -303,12 +303,12 @@ class ActivityFormScreenTest {
     @Test
     fun `a v1_6_0 server hides the standing share entry`() {
         setContent(savedState, onShare = {}, serverVersion = AppVersion(1, 6, 0))
-        composeTestRule.onNodeWithText("Share this activity").assertDoesNotExist()
+        composeTestRule.onNodeWithText("Share This Activity").assertDoesNotExist()
     }
 
     @Test
     fun `a v1_7_0 server shows the standing share entry`() {
         setContent(savedState, onShare = {}, serverVersion = AppVersion(1, 7, 0))
-        composeTestRule.onNodeWithText("Share this activity").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithText("Share This Activity").performScrollTo().assertIsDisplayed()
     }
 }

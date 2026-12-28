@@ -99,7 +99,7 @@ test('renders every section from a fully-populated payload', async () => {
 
   // Overall status chip (degraded -> warning) + title. The same "Degraded"
   // label also appears in the health-facet table, so match any instance.
-  expect(await screen.findByText('System status')).toBeInTheDocument();
+  expect(await screen.findByText('System Status')).toBeInTheDocument();
   expect(screen.getByText('Overall status')).toBeInTheDocument();
   expect(screen.getAllByText('Degraded').length).toBeGreaterThan(0);
 
@@ -250,7 +250,7 @@ test('omitted directories and an empty validation list render the pass state, no
 
   renderPage();
 
-  expect(await screen.findByText('System status')).toBeInTheDocument();
+  expect(await screen.findByText('System Status')).toBeInTheDocument();
   // The "all checks pass" state, not a validation table.
   expect(screen.getByText('All configuration checks pass.')).toBeInTheDocument();
   expect(screen.queryByText('SMTP_HOST')).not.toBeInTheDocument();
@@ -276,7 +276,7 @@ test('a missing section degrades to em dashes instead of throwing', async () => 
 
   renderPage();
 
-  expect(await screen.findByText('System status')).toBeInTheDocument();
+  expect(await screen.findByText('System Status')).toBeInTheDocument();
   // Empty strings and zero-byte facts render dashes, never raw blanks.
   expect(screen.getAllByText('—').length).toBeGreaterThan(0);
 });
@@ -334,7 +334,7 @@ test('a disabled update check renders no update section', async () => {
 
   renderPage();
 
-  expect(await screen.findByText('System status')).toBeInTheDocument();
+  expect(await screen.findByText('System Status')).toBeInTheDocument();
   expect(screen.queryByText('Update check')).not.toBeInTheDocument();
   expect(screen.queryByText(/Update available:/)).not.toBeInTheDocument();
 });
@@ -344,7 +344,7 @@ test('an enabled update check with unknown latest renders no update section', as
 
   renderPage();
 
-  expect(await screen.findByText('System status')).toBeInTheDocument();
+  expect(await screen.findByText('System Status')).toBeInTheDocument();
   expect(screen.queryByText('Update check')).not.toBeInTheDocument();
   expect(screen.queryByText(/Update available:/)).not.toBeInTheDocument();
 });
@@ -401,7 +401,7 @@ test('storage growth and projection degrade to dashes without history', async ()
 
   renderPage();
 
-  expect(await screen.findByText('System status')).toBeInTheDocument();
+  expect(await screen.findByText('System Status')).toBeInTheDocument();
   expect(screen.getByText('Growth (30 days)')).toBeInTheDocument();
   expect(screen.getByText('Projected full')).toBeInTheDocument();
   // No banner on an ok/unknown threshold, and the page survives.
@@ -414,7 +414,7 @@ test('storage growth and projection degrade to dashes without history', async ()
 // the outlined "OK" chip's success.main text missed AA contrast on the card.
 test('the storage usage bar has an accessible name', async () => {
   renderPage();
-  await screen.findByText('System status');
+  await screen.findByText('System Status');
   expect(screen.getByRole('progressbar', { name: 'Storage' })).toBeInTheDocument();
 });
 

@@ -216,7 +216,7 @@ describe('LoginPage two-factor step', () => {
     fireEvent.change(screen.getByLabelText(/password/i), { target: { value: 'secret123' } });
     fireEvent.click(screen.getByRole('button', { name: 'Login' }));
 
-    await waitFor(() => expect(screen.getByText('Two-factor authentication')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText('Two-Factor Authentication')).toBeInTheDocument());
     expect(screen.getByLabelText(/verification code/i)).toBeInTheDocument();
     // No session must be considered authenticated yet.
     expect(isAuthenticatedMock).not.toHaveBeenCalled();

@@ -58,7 +58,7 @@ test.describe('Failed load states', { tag: '@failure-modes' }, () => {
     { path: '/circles', name: 'Circles', shared: true },
     { path: '/circles?tab=tags', name: 'Tags', shared: true },
     { path: '/shares', name: 'Shares', shared: true },
-    { path: '/audit', name: 'Audit log', shared: true },
+    { path: '/audit', name: 'Audit Log', shared: true },
     { path: '/circle-tag-triage', name: 'Circle and tag triage', shared: true },
     // Already correct before #1779; pinned so they stay that way.
     { path: '/', name: 'Dashboard' },

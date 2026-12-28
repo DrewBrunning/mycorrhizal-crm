@@ -108,7 +108,7 @@ test('creates the map with the configured style and a navigation control', () =>
     expect.objectContaining({ style: 'https://tiles.example/style' }),
   );
   expect(h.addControl).toHaveBeenCalledTimes(1);
-  expect(screen.getByRole('region', { name: 'Contact map' })).toBeInTheDocument();
+  expect(screen.getByRole('region', { name: 'Contact Map' })).toBeInTheDocument();
   expect(h.fitBounds).not.toHaveBeenCalled();
   expect(h.setCenter).not.toHaveBeenCalled();
 });
@@ -254,7 +254,7 @@ test('warns, without replacing the map, when the style errors before load', () =
   expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   act(() => h.handlers.error());
   expect(screen.getByRole('alert')).toHaveTextContent(/background could not be loaded/i);
-  expect(screen.getByRole('region', { name: 'Contact map' })).toBeInTheDocument();
+  expect(screen.getByRole('region', { name: 'Contact Map' })).toBeInTheDocument();
 });
 
 test('a tile error after load does not warn', () => {

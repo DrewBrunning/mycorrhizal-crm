@@ -109,6 +109,6 @@ class BiometricEnrollmentDialogTest {
             }
         }
 
-        composeTestRule.onNodeWithText("Enrolled devices", substring = true).assertIsDisplayed()
+        composeTestRule.onNodeWithText("Enrolled Devices", substring = true).assertIsDisplayed()
     }
 }

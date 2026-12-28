@@ -68,8 +68,8 @@ fun DeleteAccountScreen(
     dataLoss?.let {
         DataLossDialog(
             prompt = it,
-            confirmLabel = stringResource(R.string.settings_delete_account_title),
-            plainTitle = stringResource(R.string.settings_delete_account_title),
+            confirmLabel = stringResource(R.string.settings_delete_account_action),
+            plainTitle = stringResource(R.string.settings_delete_account_action),
             onChoice = viewModel::onDataLoss,
             plainBody = stringResource(R.string.settings_delete_account_description)
         )

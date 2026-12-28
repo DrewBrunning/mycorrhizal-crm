@@ -95,7 +95,7 @@ beforeEach(() => {
 test('lists organisations by default with a link to each entity and its summary', async () => {
   renderPage();
   expect(
-    screen.getByRole('heading', { level: 1, name: 'Organisations, places & pets' }),
+    screen.getByRole('heading', { level: 1, name: 'Organisations, Places & Pets' }),
   ).toBeInTheDocument();
   const link = await screen.findByRole('link', { name: /Acme/ });
   expect(link).toHaveAttribute('href', '/entities/o1');

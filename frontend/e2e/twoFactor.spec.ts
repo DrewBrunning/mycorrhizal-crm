@@ -116,7 +116,7 @@ test.describe('Two-factor authentication', () => {
       await page.getByRole('button', { name: /login/i }).click();
 
       // Password alone must NOT reach the dashboard: the 2FA step appears.
-      await expect(page.getByRole('heading', { name: 'Two-factor authentication' })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Two-Factor Authentication' })).toBeVisible();
       await expect(page.getByRole('heading', { name: /dashboard/i })).not.toBeVisible();
 
       // A wrong code shows an error and stays on the 2FA step.
@@ -143,7 +143,7 @@ test.describe('Two-factor authentication', () => {
       await page.getByLabel(/username or email/i).fill(user.username);
       await page.getByLabel(/password/i).fill(user.password);
       await page.getByRole('button', { name: /login/i }).click();
-      await expect(page.getByRole('heading', { name: 'Two-factor authentication' })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Two-Factor Authentication' })).toBeVisible();
 
       await page.getByLabel('Verification code *').fill(recoveryCodes[0]);
       await page.getByRole('button', { name: /login/i }).click();

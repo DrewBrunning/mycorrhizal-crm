@@ -487,7 +487,7 @@ class LifeEventFormTest {
             onConfirm = { confirmed = it }
         )
 
-        composeTestRule.onNodeWithText("Edit life event").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Edit Life Event").assertIsDisplayed()
         composeTestRule.onNodeWithText("Started a new job").assertIsDisplayed()
         composeTestRule.onNodeWithText("01.03.2024").performScrollTo().assertIsDisplayed()
         composeTestRule.onNodeWithText("Started at Acme").performScrollTo().assertIsDisplayed()
@@ -675,7 +675,7 @@ class GiftFormTest {
                 currency = "EUR"
             )
         )
-        composeTestRule.onNodeWithText("Edit gift").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Edit Gift").assertIsDisplayed()
         composeTestRule.onNodeWithText("25").performScrollTo().assertIsDisplayed()
         composeTestRule.onNodeWithText("EUR").performScrollTo().assertIsDisplayed()
         composeTestRule.onNodeWithText("Given").performScrollTo().assertIsDisplayed()
@@ -819,7 +819,7 @@ class PreferenceFormTest {
                 )
             }
         }
-        composeTestRule.onNodeWithText("Edit preference").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Edit Preference").assertIsDisplayed()
         composeTestRule.onNodeWithText("Drink").assertIsDisplayed()
         composeTestRule.onNodeWithText("favorite").assertIsDisplayed()
         composeTestRule.onNodeWithText("matcha").performScrollTo().assertIsDisplayed()
@@ -1334,7 +1334,7 @@ class EntityListScreensTopLevelTest {
 
         composeTestRule.onNodeWithContentDescription("Edit life event").performClick()
 
-        composeTestRule.onNodeWithText("Edit life event").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Edit Life Event").assertIsDisplayed()
         composeTestRule.onNodeWithText("Moved to Madison").assertIsDisplayed()
     }
 

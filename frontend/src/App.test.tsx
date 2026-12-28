@@ -314,8 +314,8 @@ test('the sidebar groups destinations under section labels in the existing order
   expect(outline).toEqual([
     ['Daily', 'Dashboard', 'Contacts', 'Activities', 'Notes'],
     ['Explore', 'Network', 'Map'],
-    ['Plan & groups', 'Occasions', 'Households', 'Circles & tags', 'Organisations, places & pets'],
-    ['Manage', 'Sharing', 'Audit log', 'Data', 'Trash', 'Settings'],
+    ['Plan & groups', 'Occasions', 'Households', 'Circles & Tags', 'Organisations, Places & Pets'],
+    ['Manage', 'Sharing', 'Audit Log', 'Data', 'Trash', 'Settings'],
   ]);
 });
 
@@ -344,10 +344,10 @@ test('an unknown URL renders the not-found page instead of silently landing on t
 
   renderApp();
 
-  expect(screen.getByRole('heading', { level: 1, name: 'Page not found' })).toBeInTheDocument();
+  expect(screen.getByRole('heading', { level: 1, name: 'Page Not Found' })).toBeInTheDocument();
   expect(screen.getByRole('link', { name: 'Go to contacts' })).toHaveAttribute('href', '/contacts');
   expect(screen.getByRole('link', { name: 'Go to dashboard' })).toHaveAttribute('href', '/');
-  expect(document.title).toBe('Page not found · Mycorrhizal CRM');
+  expect(document.title).toBe('Page Not Found · Mycorrhizal CRM');
 });
 
 test.each([
@@ -376,8 +376,8 @@ test('a non-admin user does not see admin destinations in the drawer', () => {
 
   // Admin-only destinations are hidden from non-admins.
   expect(screen.queryByText('Administration')).not.toBeInTheDocument();
-  expect(screen.queryByText('System status')).not.toBeInTheDocument();
-  expect(screen.queryByText('System events')).not.toBeInTheDocument();
+  expect(screen.queryByText('System Status')).not.toBeInTheDocument();
+  expect(screen.queryByText('System Events')).not.toBeInTheDocument();
   expect(screen.queryByText('Users')).not.toBeInTheDocument();
   // A non-admin destination is still there.
   expect(screen.getAllByText('Contacts').length).toBeGreaterThan(0);
@@ -582,14 +582,14 @@ test('the open Settings group lists only the member settings groups (#3892)', ()
   );
   for (const oldChild of [
     'Shares',
-    'Shared with me',
-    'Shared by me',
-    'Audit log',
+    'Shared with Me',
+    'Shared by Me',
+    'Audit Log',
     'Data',
-    'Organisations, places & pets',
+    'Organisations, Places & Pets',
     'Users',
-    'System events',
-    'System status',
+    'System Events',
+    'System Status',
   ]) {
     expect(labels).not.toContain(oldChild);
   }
@@ -621,9 +621,9 @@ test.each(SETTINGS_AREAS.filter((area) => !area.adminOnly))(
 
 test.each([
   ['/shares', 'Sharing'],
-  ['/audit', 'Audit log'],
+  ['/audit', 'Audit Log'],
   ['/settings/data', 'Data'],
-  ['/entities', 'Organisations, places & pets'],
+  ['/entities', 'Organisations, Places & Pets'],
   ['/trash', 'Trash'],
 ])('%s is a top-level page and does not highlight Settings (#3892)', (path, label) => {
   visitAs(path, false);
@@ -646,8 +646,8 @@ test.each([
 });
 
 test.each([
-  ['/shared-with-me', 'Shared with me'],
-  ['/shared-by-me', 'Shared by me'],
+  ['/shared-with-me', 'Shared with Me'],
+  ['/shared-by-me', 'Shared by Me'],
 ])('%s highlights and opens Sharing without highlighting Settings (#3892)', (path, label) => {
   visitAs(path, false);
   expect(currentNavPaths()).toEqual([path]);
@@ -689,7 +689,7 @@ test.each(['/settings/administration', '/users', '/system-events', '/system-stat
 // neither flashes nor sends an admin-only request.
 const ADMIN_PAGES = [
   ['/settings/administration', 'Administration'],
-  ['/system-events', 'System events'],
+  ['/system-events', 'System Events'],
 ] as const;
 
 // Every h1 that was attached or detached from here on, however briefly: a page
@@ -1024,7 +1024,7 @@ test('browser Back and Forward keep the highlight in step with the URL', async (
   vi.mocked(isAdmin).mockReturnValue(false);
   visit('/audit');
   expect(currentNavPaths()).toEqual(['/audit']);
-  expect(navLink('Audit log')).toHaveClass('Mui-selected');
+  expect(navLink('Audit Log')).toHaveClass('Mui-selected');
   fireEvent.click(navLink('Data'));
   await waitFor(() => expect(currentNavPaths()).toEqual(['/settings/data']));
   await act(async () => {
@@ -1032,12 +1032,12 @@ test('browser Back and Forward keep the highlight in step with the URL', async (
     await new Promise((r) => setTimeout(r, 50));
   });
   await waitFor(() => expect(currentNavPaths()).toEqual(['/audit']));
-  expect(navLink('Audit log')).toHaveClass('Mui-selected');
+  expect(navLink('Audit Log')).toHaveClass('Mui-selected');
   expect(navLink('Settings')).not.toHaveClass('Mui-selected');
 });
 
 // Standing shares (#2292, ADR 0042 decision 11): the recipient's pending count
-// is a badge on the "Shared with me" entry, with an accessible name.
+// is a badge on the "Shared with Me" entry, with an accessible name.
 test('the Shared with me nav entry carries the pending-share badge', async () => {
   const { getShareGrantNotifications } = await import('./api/shareGrants');
   vi.mocked(getShareGrantNotifications).mockResolvedValue({ pending_count: 3, notifications: [] });
@@ -1062,7 +1062,7 @@ test('no badge when nothing is pending', async () => {
 });
 
 // #2690: the Sharing group is collapsed on every page but its own, so the
-// "Shared with me" badge inside it was never visible. The collapsed Sharing
+// "Shared with Me" badge inside it was never visible. The collapsed Sharing
 // parent carries the count; the child badge takes over once the group opens.
 const PENDING_ONE = '1 share waiting for your answer';
 const PENDING_TWO = '2 shares waiting for your answer';

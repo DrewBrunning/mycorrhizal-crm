@@ -574,7 +574,11 @@ fun RelationshipEdgeForm(
 
     FormScaffold(
         title = stringResource(
-            if (isEditing) R.string.relationships_edit_title else R.string.relationships_new
+            if (isEditing) {
+                R.string.relationships_edit_title
+            } else {
+                R.string.relationships_new_screen_title
+            }
         ),
         onBack = onDismiss,
         saveLabel = stringResource(if (isEditing) R.string.action_save else R.string.action_create),
