@@ -32,6 +32,7 @@ data class ContactNotesPage(
  * Note data access. Online-first: writes go to the server and the returned
  * record is mirrored into the local cache.
  */
+@JvmDefaultWithoutCompatibility
 interface NoteRepository {
     /**
      * A page of a contact's notes (M19: search/date-filtered, cursor-paginated).
