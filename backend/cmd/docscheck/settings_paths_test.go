@@ -29,7 +29,7 @@ func writeSettingsPathsFixture(t *testing.T, root string) {
 		}
 	}
 
-	appendDoc("README.md", "Settings → Tracking & notifications")
+	appendDoc("README.md", "Settings → Tracking & Notifications")
 	appendDoc("docs/api-reference.md", "Settings → Account")
 	appendDoc("docs/carddav.md", "Settings → Account\nSettings → Integrations")
 	appendDoc("docs/deployment.md", "Settings → Account\nSettings → Administration\nSettings → Integrations")
@@ -40,17 +40,17 @@ func writeSettingsPathsFixture(t *testing.T, root string) {
 		"Settings → Integrations, on the subscription (status",
 		"Settings → Integrations, on the calendar subscription",
 		"Settings → Administration",
-		"Settings → Tracking & notifications",
+		"Settings → Tracking & Notifications",
 		"**Settings → Integrations** for CardDAV/CalDAV subscriptions",
 	}, "\n"))
-	appendDoc("docs/mcp.md", "Settings → Account\nSettings → Privacy & security")
-	appendDoc("docs/notifications.md", "Settings → Tracking & notifications")
+	appendDoc("docs/mcp.md", "Settings → Account\nSettings → Privacy & Security")
+	appendDoc("docs/notifications.md", "Settings → Tracking & Notifications")
 	appendDoc("docs/settings.md", strings.Join([]string{
 		"Settings → Account → Passkeys",
 		"Settings → Account → Two-factor authentication",
 		"Settings → Integrations",
-		"Settings → Privacy & security",
-		"Settings → Tracking & notifications",
+		"Settings → Privacy & Security",
+		"Settings → Tracking & Notifications",
 	}, "\n"))
 	appendDoc("docs/operations/observability.md", "Settings → Integrations")
 }

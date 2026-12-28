@@ -58,7 +58,7 @@ class CustomLinkActionsScreenTest {
     fun `an empty list shows the empty state`() {
         setContent()
 
-        composeTestRule.onNodeWithText("Device link actions").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Device Link Actions").assertIsDisplayed()
         composeTestRule.onNodeWithText("No custom link actions yet").assertIsDisplayed()
         composeTestRule.onNodeWithText("New action").assertIsDisplayed()
     }

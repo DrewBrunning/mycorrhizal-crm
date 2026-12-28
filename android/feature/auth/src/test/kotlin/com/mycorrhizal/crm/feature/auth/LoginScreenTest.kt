@@ -590,7 +590,7 @@ class LoginScreenTest {
         setContent(uiState = LoginUiState(twoFactorStep = true, mode = LoginMode.PASSWORD))
 
         composeTestRule.onNodeWithText(
-            "Two-factor authentication"
+            "Two-Factor Authentication"
         ).performScrollTo().assertIsDisplayed()
         composeTestRule.onNodeWithText(
             "Enter the 6-digit code from your authenticator app, or one of your recovery codes."
@@ -914,7 +914,7 @@ class LoginScreenTest {
         setContent(uiState = LoginUiState(servers = servers))
         openPicker()
 
-        composeTestRule.onNodeWithText("Choose a server").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Choose a Server").assertIsDisplayed()
         composeTestRule.onNodeWithTag("remembered_server_a")
             .assertIsDisplayed()
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.Selected, true))

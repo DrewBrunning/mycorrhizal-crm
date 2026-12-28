@@ -1351,7 +1351,7 @@ copy of anything.
   - **Geocoding** — default **off** (`GEOCODER_PROVIDER=none`). When an operator enables `nominatim`
     (public OpenStreetMap instance) or `maptiler` (needs `GEOCODER_API_KEY`), one explicit user action
     sends **the address text of that one address** — street, city, region, postcode, country; never the
-    PO box/apartment/floor, the contact's name, or any other field — to the configured provider from
+    PO Box/apartment/floor, the contact's name, or any other field — to the configured provider from
     this server (`backend/services/geocoder_client.go`), through the SSRF-guarded dialer. Both routes
     live in `backend/controllers/contact_address_controller.go`: the persisted
     `POST /contacts/:id/addresses/:addressId/geocode` (`GeocodeContactAddress`) and the stateless draft

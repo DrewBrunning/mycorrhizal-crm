@@ -20,8 +20,8 @@ vi.mock('./components/LinkFieldTypesSettings', () => ({
 test('renders field visibility, custom fields and link types', () => {
   render(<ContactFieldsSettingsPage />);
 
-  expect(screen.getByRole('heading', { level: 1, name: 'Contacts & fields' })).toBeInTheDocument();
-  expect(document.title).toBe('Contacts & fields · Mycorrhizal CRM');
+  expect(screen.getByRole('heading', { level: 1, name: 'Contacts & Fields' })).toBeInTheDocument();
+  expect(document.title).toBe('Contacts & Fields · Mycorrhizal CRM');
   expect(screen.getByText('Field visibility settings')).toBeInTheDocument();
   expect(screen.getByText('Custom fields settings')).toBeInTheDocument();
   expect(screen.getByText('Link field types settings')).toBeInTheDocument();

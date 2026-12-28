@@ -328,7 +328,7 @@ class OccasionListsScreenTest {
     fun `the gift shopping list row opens the list`() {
         var opened = false
         renderActions(onOpenShoppingList = { opened = true })
-        composeTestRule.onNodeWithText("Gift shopping list").performClick()
+        composeTestRule.onNodeWithText("Gift Shopping List").performClick()
         assertTrue(opened)
     }
 

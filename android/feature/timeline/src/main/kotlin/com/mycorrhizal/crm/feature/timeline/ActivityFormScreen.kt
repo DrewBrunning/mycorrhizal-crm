@@ -101,10 +101,10 @@ fun ActivityFormScreen(
     FormScaffold(
         title = if (state.isExisting) {
             stringResource(
-                R.string.activity_edit
+                R.string.activity_edit_screen_title
             )
         } else {
-            stringResource(R.string.activity_new)
+            stringResource(R.string.activity_new_screen_title)
         },
         // After a partial save the activity exists, so leaving goes the saved way (the list
         // reloads) and only the photos still queued are lost.

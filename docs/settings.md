@@ -47,7 +47,7 @@ A custom field is never deleted in one step, so a slip cannot erase its values.
 - **Restore** (in **Retired fields**) brings the field back with all its values.
 - **Delete permanently** (only for a retired field) erases the field and every value stored in it, on all records. It cannot be undone. Export your account data first if you might need the values. To confirm, type the field's **key** (shown in the dialog).
 
-The Android app has the same Retire, Retired fields and Delete permanently actions under **Settings → Contacts & fields**.
+The Android app has the same Retire, Retired fields and Delete permanently actions under **Settings → Contacts & Fields**.
 
 ### Changing a field's type: migrate to a new field
 
@@ -63,7 +63,7 @@ The Android app offers the same **Migrate to a new field** flow from a refused e
 Give related fields the same optional **Group** (for example "Travel profile") and the contact page shows them together under that heading; on Android each group is its own drill-down. A group is only a shared label: renaming or clearing it moves no data, and fields with no group appear under "Custom fields".
 
 
-## Contact fields and hide empty fields
+## Contact fields and Hide empty fields
 
 **Contact fields** (web) chooses which extended fields the contact form and contact page offer by default. **Hide empty fields** is an account-wide switch beside it: on a contact's page, fields that have no value yet are not shown, and an **Add a field** menu lists them so you can still fill one in.
 
@@ -90,13 +90,13 @@ See [Notifications](notifications.html) for what each channel needs, how they di
 
 ## Birthday reminders (birthday filter)
 
-**Settings → Tracking & notifications → Birthday reminders** chooses whose birthdays are listed and reminded:
+**Settings → Tracking & Notifications → Birthday reminders** chooses whose birthdays are listed and reminded:
 
 - **All contacts** (the default);
 - **Only selected circles**: pick the **Included circles**;
 - **All contacts except selected circles**: pick the **Excluded circles**, for example to leave out a large work circle.
 
-Choose **Save birthday filter**. The filter applies to the dashboard's **Upcoming birthdays**, the daily reminder email and the `birthday.occurred` webhook. It also applies to the Android app's dashboard and birthday notifications, which come from the server; on servers from `v1.9.0` (and on the on-device server) change it in **Settings → Tracking & notifications → Birthday reminders**. Contacts that are left out keep their birthday and age on their card; they are only not listed or reminded about.
+Choose **Save birthday filter**. The filter applies to the dashboard's **Upcoming birthdays**, the daily reminder email and the `birthday.occurred` webhook. It also applies to the Android app's dashboard and birthday notifications, which come from the server; on servers from `v1.9.0` (and on the on-device server) change it in **Settings → Tracking & Notifications → Birthday reminders**. Contacts that are left out keep their birthday and age on their card; they are only not listed or reminded about.
 
 ## CardDAV sync scope
 
@@ -110,7 +110,7 @@ The screen previews how many contacts will sync. Saving a narrower scope asks fi
 
 ## Contact subscriptions
 
-**Settings → Integrations → Contact sync** (on Android, the **Contact sync** section of **Settings → Integrations → Calendar sync**) adds and manages remote CardDAV address books: name, direct collection URL, optional username and password, and whether future automatic syncs include the address book. A new subscription starts its first sync immediately, and **Sync now** reports how many contacts were created, updated, archived and unchanged.
+**Settings → Integrations → Contact sync** (on Android, the **Contact sync** section of **Settings → Integrations → Calendar Sync**) adds and manages remote CardDAV address books: name, direct collection URL, optional username and password, and whether future automatic syncs include the address book. A new subscription starts its first sync immediately, and **Sync now** reports how many contacts were created, updated, archived and unchanged.
 
 The stored password is write-only. The row says **Password set** when one is stored; leaving the password field empty keeps it, **Clear password** removes it, and clearing the username on a protected address book also clears it. A new password is never sent together with **Clear password**, and moving the address book to a different server asks for the password again. Deleting a subscription keeps contacts already imported. On the on-device server the row is hidden because outbound integrations are unavailable.
 
@@ -131,7 +131,7 @@ A token's value is shown once, when it is created or rotated. **Revoke** stops i
 
 ## Assistant activity
 
-**Settings → Privacy & security → Assistant activity** (web, and **Settings → Account → Assistant activity** on Android) lists what AI assistants connected through [MCP](mcp.html) did with your account, newest first. That includes reads, writes, refusals and errors. Filter by tool, result and date, and open **Details** for one call.
+**Settings → Privacy & Security → Assistant activity** (web, and **Settings → Account → Assistant Activity** on Android) lists what AI assistants connected through [MCP](mcp.html) did with your account, newest first. That includes reads, writes, refusals and errors. Filter by tool, result and date, and open **Details** for one call.
 
 Only masked summaries are kept: ids, counts, limits, dates, the search text and the names of the fields a write changed. Values, note and activity text, and private or secret details are never stored. A note says when a summary was truncated. History is kept for a retention window the server operator sets (90 days by default). It is deleted with your account and is not part of the account bundle.
 
@@ -220,7 +220,7 @@ enrolled, the recovery codes and the passkeys stay; if not, the recovery codes a
 ### If you lose every factor
 
 A user with no working authenticator, passkey or recovery code cannot sign in on their own. An
-instance admin can clear the account's second factors from **User management** using the
+instance admin can clear the account's second factors from **User Management** using the
 **Reset 2FA** action: it disables the authenticator app, removes every registered passkey, deletes
 the recovery codes and ends the user's sessions. The user can then sign in with just their password
 and enroll again. Use it only for a genuinely locked-out user; it is a no-op for an account with no

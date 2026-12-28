@@ -44,7 +44,7 @@ test.describe('Legacy route redirects', () => {
     await expect(page).toHaveTitle(/page not found/i);
   });
 
-  test('/tags forwards to the Tags tab of Circles & tags', async ({ page }) => {
+  test('/tags forwards to the Tags tab of Circles & Tags', async ({ page }) => {
     await page.goto('/tags');
     await waitForLoading(page);
     await expect(page).toHaveURL(/\/circles\?tab=tags$/);

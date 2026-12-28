@@ -606,7 +606,7 @@ fun ContactListScreenContent(
                                         onClick = onImportContacts,
                                         modifier = Modifier.buttonFocusRing()
                                     ) {
-                                        Text(stringResource(R.string.import_title))
+                                        Text(stringResource(R.string.import_contacts_action))
                                     }
                                 }
                             }

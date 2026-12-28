@@ -6,10 +6,13 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Issue #1760: headings, labels and buttons are sentence case (Material 3, and
- * what the web app does) — "Overdue relationships", never "Overdue
- * Relationships". German is skipped because every German noun is capitalised
- * by the language, not by style.
+ * Issue #1760: section headings, labels and buttons are sentence case (Material 3,
+ * and what the web app does) — "Overdue relationships", never "Overdue
+ * Relationships". Screen titles, and the drawer and settings rows that name a
+ * screen, are Title Case in English ([screenTitles]): "Circles & Tags", never
+ * "Circles & tags". The other languages use sentence case for titles too, and
+ * German is skipped because every German noun is capitalised by the language,
+ * not by style.
  *
  * The check is a heuristic over short, non-sentence strings: a word after the
  * first that is a Capitalised Word is Title Case unless it is a proper noun
@@ -30,6 +33,8 @@ class SentenceCaseStringsTest {
     private val exceptions = mapOf(
         // The name of the Android system app, not a heading word.
         "contact_open_in_contacts" to "names the Contacts app",
+        // "PO Box" is always written this way.
+        "contact_address_pobox" to "fixed spelling of PO Box",
         // Maintainer-requested Title Case dialog title (issue #2166); English only.
         "settings_api_tokens_create_title" to "approved Title Case exception (#2166)",
         // Names the HTTP Authorization header and the Bearer scheme (issue #2102).
@@ -47,6 +52,120 @@ class SentenceCaseStringsTest {
         "glossary_oidc" to "expands OIDC"
     )
 
+    /**
+     * Screen titles and the rows that name a screen. A new multi-word screen title is
+     * added here. A button that opens or completes a screen keeps its own sentence-case
+     * string (`contact_skills_add` next to `contact_skills_add_screen_title`).
+     */
+    private val screenTitles = setOf(
+        "activity_edit_screen_title",
+        "activity_new_screen_title",
+        "agenda_mark_discussed_screen_title",
+        "agenda_title",
+        "assistant_activity_title",
+        "attach_title",
+        "audit_title",
+        "bundle_restore_title",
+        "contact_agenda",
+        "contact_anniversary_add_screen_title",
+        "contact_anniversary_edit",
+        "contact_edit_title",
+        "contact_entities",
+        "contact_life_events",
+        "contact_new",
+        "contact_skills_add_screen_title",
+        "contact_skills_edit",
+        "contact_skills_interests",
+        "contact_work_add_organization_screen_title",
+        "contact_work_add_title_screen_title",
+        "contact_work_edit_information_screen_title",
+        "contact_work_edit_organization",
+        "contact_work_edit_title",
+        "custom_links_title",
+        "data_custom_export_title",
+        "duplicates_title",
+        "forgot_password_title",
+        "geopulse_title",
+        "gifts_edit",
+        "gifts_new_screen_title",
+        "import_csv_title",
+        "import_history_report_title",
+        "import_history_title",
+        "import_title",
+        "import_vcf_title",
+        "life_events_edit_screen_title",
+        "life_events_new_screen_title",
+        "life_events_title",
+        "login_add_server_screen_title",
+        "login_choose_server_screen_title",
+        "login_two_factor_title",
+        "meerkat_import_title",
+        "merge_title",
+        "monica_import_title",
+        "nav_notes_unassigned",
+        "note_edit",
+        "note_new",
+        "occasion_gift_list_title",
+        "occasion_ob_create_title",
+        "occasion_ob_edit_title",
+        "preferences_edit",
+        "preferences_new_screen_title",
+        "prep_title",
+        "register_title",
+        "relationships_edit_title",
+        "relationships_new_screen_title",
+        "reminder_edit",
+        "reminder_new",
+        "settings_about_licenses",
+        "settings_api_tokens_title",
+        "settings_birthday_filter_title",
+        "settings_calendar_sync_title",
+        "settings_carddav_scope_title",
+        "settings_circle_tag_triage",
+        "settings_contact_fields_title",
+        "settings_custom_fields_edit_title",
+        "settings_custom_fields_migrate_define_title",
+        "settings_custom_fields_migrate_done_title",
+        "settings_custom_fields_migrate_review_title",
+        "settings_custom_fields_new_title",
+        "settings_custom_fields_title",
+        "settings_delete_account_title",
+        "settings_device_grants_title",
+        "settings_group_contacts_fields",
+        "settings_group_privacy",
+        "settings_licenses_title",
+        "settings_link_types_title",
+        "settings_nextcloud_title",
+        "settings_notifications_title",
+        "settings_password_title",
+        "settings_sessions_title",
+        "settings_system_status_title",
+        "settings_tracking",
+        "settings_two_factor_title",
+        "shared_entities_from_contacts_title",
+        "shared_entities_title",
+        "shares_by_me_title",
+        "shares_content_title",
+        "shares_share_dialog_title",
+        "shares_standing_title_activity",
+        "shares_standing_title_circle",
+        "shares_standing_title_note",
+        "shares_title",
+        "shares_with_me_title",
+        "sysevents_title",
+        "triage_title",
+        "unsent_title",
+        "users_title"
+    )
+
+    /** Words that stay lower case inside a Title Case screen title. */
+    private val minorWords = setOf(
+        "a", "an", "and", "as", "at", "by", "for", "from", "in", "of", "on", "or", "the", "to", "with"
+    )
+
+    /** Names whose own spelling starts with a lower-case letter. */
+    private val lowerCaseNames = setOf("ownCloud")
+
     private val word = Regex("""^[A-ZÀ-Ý][a-zà-ÿ]+[,:?!.]?$""")
 
     private fun valuesFor(dir: String): Map<String, String> {
@@ -57,9 +176,10 @@ class SentenceCaseStringsTest {
     }
 
     /** The Title Case offenders in one locale, as `key | value`. */
-    private fun offenders(dir: String): List<String> =
-        valuesFor(dir).filter { (key, value) -> key !in exceptions && isTitleCase(value) }
-            .map { (key, value) -> "$key | $value" }
+    private fun offenders(dir: String): List<String> = valuesFor(dir)
+        .filterKeys { it !in exceptions && !(dir == "values" && it in screenTitles) }
+        .filterValues(::isTitleCase)
+        .map { (key, value) -> "$key | $value" }
 
     internal fun isTitleCase(value: String): Boolean {
         val words = value.split(' ').filter { it.isNotBlank() }
@@ -73,6 +193,31 @@ class SentenceCaseStringsTest {
             if (w.last() in "?!:.") sentenceStart = true
         }
         return false
+    }
+
+    /** Every word but the minor ones starts with a capital (or is not a word: "&"). */
+    private fun isScreenTitleCase(value: String): Boolean =
+        value.replace("&amp;", "&").split(' ').withIndex().all { (i, w) ->
+            (i > 0 && w in minorWords) || w in lowerCaseNames || !w.first().isLowerCase()
+        }
+
+    @Test
+    fun `English screen titles are Title Case`() {
+        val titles = valuesFor("values").filterKeys { it in screenTitles }
+        assertEquals("screen titles missing from strings.xml", screenTitles, titles.keys)
+        assertEquals(
+            "screen titles that are not Title Case",
+            emptyMap<String, String>(),
+            titles.filterValues { !isScreenTitleCase(it) }
+        )
+    }
+
+    @Test
+    fun `screen title rule keeps minor words lower case`() {
+        assertTrue(isScreenTitleCase("Circle &amp; Tag Triage"))
+        assertTrue(isScreenTitleCase("Shared with Me"))
+        assertTrue(!isScreenTitleCase("Circle &amp; tag triage"))
+        assertTrue(!isScreenTitleCase("Shared with me"))
     }
 
     @Test

@@ -25,7 +25,7 @@ import { API_BASE_URL } from './global-setup';
  * The e2e layer is the one that would have caught it, because it drives a real
  * API against a real empty database. It had no prep-view spec. It does now.
  */
-test.describe('Prep view', () => {
+test.describe('Prep View', () => {
   test('renders for a brand-new contact with no history at all', async ({ page, request }) => {
     // Deliberately bare: no notes, activities, reminders, relationships, life
     // events, agenda items or cadence policy. This is the exact state that

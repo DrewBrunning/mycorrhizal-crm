@@ -128,7 +128,7 @@ class ShareGrantContentScreenTest {
             content("note", note = SharedNote("Met at the fair", "2026-11-01T00:00:00Z"))
         )
         screen()
-        composeTestRule.onNodeWithText("Shared with me").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Shared with Me").assertIsDisplayed()
         composeTestRule.onNodeWithText("Shared with you").assertDoesNotExist()
     }
 

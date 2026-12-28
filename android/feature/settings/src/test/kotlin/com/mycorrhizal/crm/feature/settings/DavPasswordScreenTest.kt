@@ -308,7 +308,7 @@ class DavPasswordScreenTest {
 
     /** Neither the row nor anything it would say: the requests behind it fail on such a server. */
     private fun assertNoRow() {
-        assertShown("Change password")
+        assertShown("Change Password")
         composeTestRule.onAllNodes(isToggleable()).assertCountEquals(0)
         listOf(LABEL, DESCRIPTION, NOTICE, NO_CONNECTION).forEach { assertNotShown(it) }
     }

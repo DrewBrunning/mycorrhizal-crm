@@ -215,7 +215,7 @@ class DataScreenTest {
     fun `losses already seen keep the row, which says nothing is unsent`() {
         unsentRow(UnsentSummary(losses = 2))
 
-        says("Unsent items", "No unsent notes or activities")
+        says("Unsent Items", "No unsent notes or activities")
         composeTestRule.onNodeWithText("possible", substring = true).assertDoesNotExist()
     }
 

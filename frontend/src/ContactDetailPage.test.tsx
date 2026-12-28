@@ -1212,7 +1212,7 @@ test('the happy path renders every populated section from the fixture', async ()
   mockFetch();
   await renderLoaded();
 
-  expect(screen.queryByText('Contact not found')).not.toBeInTheDocument();
+  expect(screen.queryByText('Contact Not Found')).not.toBeInTheDocument();
   // Contact information.
   expect(screen.getByText(/alice\.wonder@example\.com/)).toBeInTheDocument();
   expect(screen.getByText(/\+1 555-0100/)).toBeInTheDocument();
@@ -1251,7 +1251,7 @@ test.each([
 
     // The contact record loaded fine -- the page must still render it, not
     // fall into the notFound branch just because one timeline fetch 500'd.
-    expect(screen.queryByText('Contact not found')).not.toBeInTheDocument();
+    expect(screen.queryByText('Contact Not Found')).not.toBeInTheDocument();
     expect(
       await screen.findByText('Some timeline data failed to load. Try refreshing the page.'),
     ).toBeInTheDocument();
@@ -1281,13 +1281,13 @@ test('a failed /users/me still renders the contact without a timeline warning', 
 test('a failed contact record renders a not-found state with routes back', async () => {
   mockFetch({ failGet: ['record'] });
   renderPage();
-  expect(await screen.findByText('Contact not found')).toBeInTheDocument();
+  expect(await screen.findByText('Contact Not Found')).toBeInTheDocument();
   expect(screen.getByText(/this contact may have been deleted/i)).toBeInTheDocument();
   expect(screen.getByRole('link', { name: 'Go to contacts' })).toHaveAttribute('href', '/contacts');
   expect(screen.getByRole('link', { name: 'Go to dashboard' })).toHaveAttribute('href', '/');
   // useDocumentTitle sets document.title from a passive effect; under Stryker's
   // perTest coverage the effect can land after findByText resolves (issue #2901).
-  await waitFor(() => expect(document.title).toBe('Contact not found · Mycorrhizal CRM'));
+  await waitFor(() => expect(document.title).toBe('Contact Not Found · Mycorrhizal CRM'));
 });
 
 // Issue #2901: the page-level hook and the NotFoundState child both set the
@@ -1297,7 +1297,7 @@ test('a failed contact record renders a not-found state with routes back', async
 test('the not-found title stays not-found after a language change', async () => {
   mockFetch({ failGet: ['record'] });
   renderPage();
-  expect(await screen.findByText('Contact not found')).toBeInTheDocument();
+  expect(await screen.findByText('Contact Not Found')).toBeInTheDocument();
 
   await i18n.changeLanguage('de');
   try {
@@ -1313,7 +1313,7 @@ test('a 5xx on the contact record shows a retryable error, not "not found" (issu
   renderPage();
 
   expect(await screen.findByText(/Detail is unavailable/)).toBeInTheDocument();
-  expect(screen.queryByText('Contact not found')).not.toBeInTheDocument();
+  expect(screen.queryByText('Contact Not Found')).not.toBeInTheDocument();
 
   // Retry re-runs the load against the (now healthy) backend.
   mockFetch();
@@ -1325,7 +1325,7 @@ test('a 5xx on the contact record shows a retryable error, not "not found" (issu
 test('a 404 on the contact record offers no retry', async () => {
   mockFetch({ failGet: ['record'] });
   renderPage();
-  expect(await screen.findByText('Contact not found')).toBeInTheDocument();
+  expect(await screen.findByText('Contact Not Found')).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
 });
 

@@ -41,7 +41,7 @@ test.describe('Mobile navigation (T33)', () => {
     }
     // #3892: Sharing is a top-level nav group; open it to reach its children.
     await page.getByRole('button', { name: 'Sharing sub-pages' }).click();
-    await expect(page.getByRole('link', { name: 'Shared with me' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Shared with Me' })).toBeVisible();
   });
 
   test('account-level destinations collapse into the account menu', async ({ page }) => {

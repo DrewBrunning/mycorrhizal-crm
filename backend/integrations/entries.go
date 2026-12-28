@@ -149,7 +149,7 @@ func geocoderIntegration() Integration {
 		CriticalityNote: "Default off (GEOCODER_PROVIDER=none). Coordinates can always be entered by hand or arrive with an imported card; the map plots whatever already has one.",
 
 		Direction:     DirectionOutbound,
-		DirectionNote: "Address text (street, city, region, postcode, country — never PO box/apartment/floor) goes out; a coordinate comes back. Map tiles are fetched by the client straight from MAP_TILE_STYLE_URL's host and never carry an address.",
+		DirectionNote: "Address text (street, city, region, postcode, country — never PO Box/apartment/floor) goes out; a coordinate comes back. Map tiles are fetched by the client straight from MAP_TILE_STYLE_URL's host and never carry an address.",
 
 		Cadence:     CadenceInteractive,
 		CadenceNote: "Only when a user presses 'find coordinates' on one address — the persisted POST /contacts/:id/addresses/:addressId/geocode or the stateless draft POST /contacts/:id/addresses/geocode (ADR 0031 amendment). Never automatic, never bulk; an address above normal sensitivity needs include_sensitive=true.",

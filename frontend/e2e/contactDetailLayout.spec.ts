@@ -249,7 +249,7 @@ test.describe('Contact header actions at desktop', () => {
       await waitForLoading(page);
 
       await expect(page.getByText('Stay in touch')).toBeVisible();
-      await expect(page.getByText('Prep view')).toBeVisible();
+      await expect(page.getByText('Prep View')).toBeVisible();
       await expect(page.getByText('Share contact')).toBeVisible();
       await expect(page.getByRole('button', { name: 'More' })).toBeVisible();
       // Export now lives in the More menu, not as a standalone button, and the

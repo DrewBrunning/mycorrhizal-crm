@@ -43,7 +43,7 @@ func withoutAndroidSettingsPaths(file, line string) string {
 // newSettingsPaths are the Settings-group directions the user docs must keep
 // after the IA move.
 var newSettingsPaths = []struct{ file, path string }{
-	{"README.md", "Tracking & notifications"},
+	{"README.md", "Tracking & Notifications"},
 	{"docs/api-reference.md", "Account"},
 	{"docs/carddav.md", "Account"},
 	{"docs/carddav.md", "Integrations"},
@@ -52,16 +52,16 @@ var newSettingsPaths = []struct{ file, path string }{
 	{"docs/deployment.md", "Integrations"},
 	{"docs/integration-ownership.md", "Administration"},
 	{"docs/integration-ownership.md", "Integrations"},
-	{"docs/integration-ownership.md", "Tracking & notifications"},
+	{"docs/integration-ownership.md", "Tracking & Notifications"},
 	{"docs/mcp.md", "Account"},
-	{"docs/mcp.md", "Privacy & security"},
-	{"docs/notifications.md", "Tracking & notifications"},
+	{"docs/mcp.md", "Privacy & Security"},
+	{"docs/notifications.md", "Tracking & Notifications"},
 	// The page already names Settings → Account for Android, so ask for the cards.
 	{"docs/settings.md", "Account → Passkeys"},
 	{"docs/settings.md", "Account → Two-factor authentication"},
 	{"docs/settings.md", "Integrations"},
-	{"docs/settings.md", "Privacy & security"},
-	{"docs/settings.md", "Tracking & notifications"},
+	{"docs/settings.md", "Privacy & Security"},
+	{"docs/settings.md", "Tracking & Notifications"},
 }
 
 // subscriptionDirections pin the CardDAV/CalDAV subscription directions to

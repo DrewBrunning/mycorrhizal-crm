@@ -87,7 +87,7 @@ class ConversationAgendaMarkDiscussedTest {
         composeTestRule.onNodeWithContentDescription("Mark as discussed").performClick()
         composeTestRule.waitForIdle()
 
-        composeTestRule.onNodeWithText("Mark as discussed").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Mark as Discussed").assertIsDisplayed()
         composeTestRule.onNodeWithText("Discuss").assertIsDisplayed()
     }
 
@@ -105,7 +105,7 @@ class ConversationAgendaMarkDiscussedTest {
         coVerify(exactly = 1) { repo.discuss("a1", null) }
         // Dialog gone (its title was the only "Mark as discussed" text node); the
         // item now sits under Discussed with no mark-discussed action left.
-        composeTestRule.onNodeWithText("Mark as discussed").assertDoesNotExist()
+        composeTestRule.onNodeWithText("Mark as Discussed").assertDoesNotExist()
         composeTestRule.onNodeWithText("Discussed").assertIsDisplayed()
         composeTestRule.onNodeWithContentDescription("Mark as discussed").assertDoesNotExist()
     }
@@ -121,13 +121,13 @@ class ConversationAgendaMarkDiscussedTest {
         composeTestRule.onNodeWithText("Discuss").performClick()
         composeTestRule.waitForIdle()
 
-        composeTestRule.onNodeWithText("Mark as discussed").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Mark as Discussed").assertIsDisplayed()
         composeTestRule.onNodeWithText("Discuss").assertIsNotEnabled()
 
         coEvery { repo.listForContact(uid) } returns Result.success(listOf(discussed))
         gate.complete(Result.success(discussed))
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithText("Mark as discussed").assertDoesNotExist()
+        composeTestRule.onNodeWithText("Mark as Discussed").assertDoesNotExist()
     }
 
     @Test
@@ -140,7 +140,7 @@ class ConversationAgendaMarkDiscussedTest {
         composeTestRule.onNodeWithText("Discuss").performClick()
         composeTestRule.waitForIdle()
 
-        composeTestRule.onNodeWithText("Mark as discussed").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Mark as Discussed").assertIsDisplayed()
         composeTestRule.onNodeWithText("Discuss").assertIsEnabled()
     }
 
@@ -156,7 +156,7 @@ class ConversationAgendaMarkDiscussedTest {
         composeTestRule.onNodeWithText("Discuss").performClick()
         composeTestRule.waitForIdle()
 
-        composeTestRule.onNodeWithText("Mark as discussed").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Mark as Discussed").assertIsDisplayed()
         composeTestRule.onNodeWithText("Server error (500)").assertIsDisplayed()
     }
 
@@ -186,7 +186,7 @@ class ConversationAgendaMarkDiscussedTest {
         // A fresh ViewModel over the same saved state, as after process death.
         show(vm(saved))
 
-        composeTestRule.onNodeWithText("Mark as discussed").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Mark as Discussed").assertIsDisplayed()
         composeTestRule.onNodeWithText("Discuss").assertIsEnabled()
     }
 
@@ -212,7 +212,7 @@ class ConversationAgendaMarkDiscussedTest {
         composeTestRule.onNodeWithContentDescription("Back").performClick()
         composeTestRule.waitForIdle()
 
-        composeTestRule.onNodeWithText("Mark as discussed").assertDoesNotExist()
+        composeTestRule.onNodeWithText("Mark as Discussed").assertDoesNotExist()
     }
 
     // Rotation: the picked activity survives an activity recreation.

@@ -272,7 +272,7 @@ class OldServerCompatibilityTest {
 
         setContent(resolved) { AccountSettingsContent(state = settingsState()) }
 
-        composeTestRule.onNodeWithText("Assistant activity").assertDoesNotExist()
+        composeTestRule.onNodeWithText("Assistant Activity").assertDoesNotExist()
         assertOnlyHealthWasRequested()
     }
 
@@ -317,7 +317,7 @@ class OldServerCompatibilityTest {
 
         setContent(resolved) { AccountSettingsContent(state = settingsState()) }
 
-        composeTestRule.onNodeWithText("Assistant activity").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithText("Assistant Activity").performScrollTo().assertIsDisplayed()
     }
 
     @Test

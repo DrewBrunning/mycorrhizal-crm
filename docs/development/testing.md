@@ -617,7 +617,7 @@ no `PLAYWRIGHT_WORKERS=1` pin on the release run (CI runs 4 workers).
 - `test.use({ storageState: LOGGED_OUT })` still opts out (auth/2FA/login specs).
 - `test.use({ sharedUser: true })` opts a file/describe into the **shared
   `testuser`** — the auto-admin (first registered account) — for specs that need
-  admin rights (`userManagement`, the User management mobile cases) or assert on the
+  admin rights (`userManagement`, the User Management mobile cases) or assert on the
   seeded dataset's exact contents (`visual`, `accessibility`). That user's settings
   are immutable by contract: while it is active, a **browser** request that would
   write an account-level setting (`isSettingsMutation` in `workerUser.ts`) is

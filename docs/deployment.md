@@ -372,7 +372,7 @@ three health endpoints with `X-Robots-Tag: noindex` so they are never crawled.
 When something is failing in production, `docs/operations/observability.md` is the map: the
 structured log field vocabulary, how a correlation ID threads one UI action through every background
 step and outbound call it triggers (and how to grep for it), and the admin **System events**
-timeline (`/system-events` on web, Settings → System events on Android) — a persisted, restart-
+timeline (`/system-events` on web, Settings → System Events on Android) — a persisted, restart-
 surviving record of scheduled job runs, sync runs, backup/restore drills, and migrations.
 
 Quick reference: `LOG_LEVEL` (`info` default), `LOG_PRETTY` (JSON off in release), and

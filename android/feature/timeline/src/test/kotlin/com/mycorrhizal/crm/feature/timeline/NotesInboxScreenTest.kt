@@ -86,7 +86,7 @@ class NotesInboxScreenTest {
         setContent(
             NotesInboxUiState(isLoading = false, notes = emptyList(), scope = NotesScope.UNFILED)
         )
-        composeTestRule.onNodeWithText("Unassigned notes").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Unassigned Notes").assertIsDisplayed()
     }
 
     @Test
@@ -412,7 +412,7 @@ class NotesInboxScreenTest {
         composeTestRule.onNodeWithText("Filed note").assertDoesNotExist()
         composeTestRule.onNodeWithText("Loose note").assertIsDisplayed()
         composeTestRule.onNodeWithText("1 total").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Unassigned notes").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Unassigned Notes").assertIsDisplayed()
     }
 
     // v1.6.0 parity with web's /notes page: a row shows its photos, badged when

@@ -833,7 +833,7 @@ class CardDavSyncScopeScreenTest {
         val embedded =
             ServerCapabilitiesInfo(deployment = ServerCapabilitiesInfo.DEPLOYMENT_EMBEDDED)
 
-        const val TITLE = "CardDAV sync scope"
+        const val TITLE = "CardDAV Sync Scope"
         const val MODE_LABEL = "Which contacts to sync"
         const val ALL = "All contacts"
         const val INCLUDE = "Only selected circles"

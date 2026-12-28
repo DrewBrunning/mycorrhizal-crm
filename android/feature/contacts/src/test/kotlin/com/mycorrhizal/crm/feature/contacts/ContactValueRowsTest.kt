@@ -105,7 +105,7 @@ class ContactValueRowsTest {
         scrollTo("Beach house").assertIsDisplayed()
         // Issue #1728: the inline "Hobby: pottery" row moved behind the
         // Skills & interests drill-down, which now carries the count.
-        scrollTo("Skills & interests · 1").assertIsDisplayed()
+        scrollTo("Skills & Interests · 1").assertIsDisplayed()
         assertEquals(0, composeTestRule.onAllNodesWithTextCount("Hobby: pottery"))
     }
 }

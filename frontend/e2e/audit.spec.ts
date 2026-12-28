@@ -10,7 +10,7 @@ import { API_BASE_URL } from './global-setup';
 // until the event it cares about exists before driving the UI — asserting
 // against a not-yet-written row would be testing the goroutine's timing, not
 // the page.
-test.describe('Audit log', () => {
+test.describe('Audit Log', () => {
   test('reachable from navigation, filters by entity, and undoes a contact update end-to-end', async ({
     page,
     request,
@@ -39,10 +39,10 @@ test.describe('Audit log', () => {
       await page.goto('/');
       await page
         .getByRole('navigation', { name: 'Main navigation' })
-        .getByRole('link', { name: 'Audit log', exact: true })
+        .getByRole('link', { name: 'Audit Log', exact: true })
         .click();
       await expect(page).toHaveURL(/\/audit/);
-      await expect(page.getByRole('heading', { name: 'Audit log' })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Audit Log' })).toBeVisible();
 
       // Filter by entity ID; both the create and update rows for this contact
       // resolve to its current name, so the update row is the one carrying the

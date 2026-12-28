@@ -67,6 +67,6 @@ class ContactSkillsDrillDownTest : E2eBaseTest() {
         // The scroll helper waits through that, so retrying on the title alone
         // would race the list being swapped out.
         scrollToNodeWhenStable("contact-detail-list", hasTestTag("drill-down-skills"))
-        waitForText("Skills & interests · 1")
+        waitForText("Skills & Interests · 1")
     }
 }

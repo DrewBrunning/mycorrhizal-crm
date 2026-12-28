@@ -63,7 +63,7 @@ class QueuedFormScreenTest {
         noteForm(FakeUnsentRepository(unsentNote("q", ann, text = "Old text")))
 
         composeTestRule.onNodeWithText("Old text").assertExists()
-        composeTestRule.onNodeWithText("Edit note").assertExists()
+        composeTestRule.onNodeWithText("Edit Note").assertExists()
         composeTestRule.onNodeWithText("Add photos").assertDoesNotExist()
     }
 

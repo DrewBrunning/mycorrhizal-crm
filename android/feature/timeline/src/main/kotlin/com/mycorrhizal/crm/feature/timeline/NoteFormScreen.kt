@@ -299,7 +299,7 @@ fun NoteFormContent(
                 onClick = { onShare(uuid) },
                 modifier = Modifier.fillMaxWidth().buttonFocusRing()
             ) {
-                Text(stringResource(R.string.shares_standing_title_note))
+                Text(stringResource(R.string.shares_standing_action_note))
             }
         }
     }

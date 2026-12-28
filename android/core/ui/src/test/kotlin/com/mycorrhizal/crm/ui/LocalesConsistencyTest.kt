@@ -325,7 +325,7 @@ class LocalesConsistencyTest {
             )
         }
         val english = valuesFor("values")
-        assertEquals("Link types", english["settings_link_types_title"])
-        assertEquals("Device link actions", english["custom_links_title"])
+        assertEquals("Link Types", english["settings_link_types_title"])
+        assertEquals("Device Link Actions", english["custom_links_title"])
     }
 }

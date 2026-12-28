@@ -186,7 +186,7 @@ class SystemStatusScreenTest {
     fun `TC4 the overall status and the six sections are shown in the ticket's order`() {
         show(outdated)
 
-        composeTestRule.onNodeWithText("System status").assertIsDisplayed()
+        composeTestRule.onNodeWithText("System Status").assertIsDisplayed()
         composeTestRule.onNodeWithText("Overall status", useUnmergedTree = true).assertIsDisplayed()
         assertOverall("Healthy")
         val tops = listOf("overall", "health", "version", "database", "storage", "config", "update")
@@ -846,7 +846,7 @@ class SystemStatusScreenTest {
         val gate = CompletableDeferred<Unit>()
         show(FakeSystemStatusServer().apply { gates += gate })
 
-        composeTestRule.onNodeWithText("System status").assertIsDisplayed()
+        composeTestRule.onNodeWithText("System Status").assertIsDisplayed()
         assertSnapshot(shown = false)
         assertNotIn(null, "Healthy", "Couldn't reach")
         assertButton(RETRY, shown = false)
@@ -977,8 +977,8 @@ class SystemStatusScreenTest {
             ServerCapabilitiesInfo(capabilities = setOf(ServerCapability.REGISTRATION))
         )
 
-        assertEquals(listOf("User management", "System events", "System status"), rows())
-        composeTestRule.onNodeWithText("System status").performClick()
+        assertEquals(listOf("User Management", "System Events", "System Status"), rows())
+        composeTestRule.onNodeWithText("System Status").performClick()
         assertEquals(listOf("status"), opened)
         composeTestRule.assertAccessibleSemantics()
     }
@@ -987,14 +987,14 @@ class SystemStatusScreenTest {
     fun `a server whose capabilities are unknown gets the row`() {
         showAdministration(ServerCapabilitiesInfo.Unknown)
 
-        assertEquals("System status", rows().lastOrNull())
+        assertEquals("System Status", rows().lastOrNull())
     }
 
     @Test
     fun `TC11 a server without registration does not get the row`() {
         showAdministration(ServerCapabilitiesInfo(capabilities = setOf(ServerCapability.CONTACTS)))
 
-        composeTestRule.onNodeWithText("System status").assertDoesNotExist()
+        composeTestRule.onNodeWithText("System Status").assertDoesNotExist()
     }
 
     @Test
@@ -1006,7 +1006,7 @@ class SystemStatusScreenTest {
             )
         )
 
-        composeTestRule.onNodeWithText("System status").assertDoesNotExist()
+        composeTestRule.onNodeWithText("System Status").assertDoesNotExist()
     }
 
     @Test

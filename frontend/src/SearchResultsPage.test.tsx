@@ -53,10 +53,10 @@ test('asks for the maximum page per category and shows one tab per category with
   expect(searchAll).toHaveBeenCalledWith('ali', 50);
   expect(screen.getByRole('tab', { name: 'Notes (2)' })).toBeInTheDocument();
   expect(screen.getByRole('tab', { name: 'Activities (0)' })).toBeInTheDocument();
-  expect(screen.getByRole('heading', { level: 1, name: 'Search results' })).toBeInTheDocument();
+  expect(screen.getByRole('heading', { level: 1, name: 'Search Results' })).toBeInTheDocument();
   // Contacts is the default tab.
   expect(screen.getByRole('link', { name: /Alice Smith/ })).toHaveAttribute('href', '/contacts/1');
-  expect(document.title).toBe('Search results · Mycorrhizal CRM');
+  expect(document.title).toBe('Search Results · Mycorrhizal CRM');
 });
 
 test('switching tabs shows that category, with links to where each hit lives', async () => {

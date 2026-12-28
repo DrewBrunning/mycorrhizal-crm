@@ -325,7 +325,7 @@ test.describe('Search (folded into Contacts)', () => {
     try {
       await page.goto(`/search?q=${encodeURIComponent(surname)}`);
       await expect(page).toHaveURL(new RegExp(`/search\\?q=${encodeURIComponent(surname)}`));
-      await expect(page.getByRole('heading', { level: 1, name: 'Search results' })).toBeVisible();
+      await expect(page.getByRole('heading', { level: 1, name: 'Search Results' })).toBeVisible();
       await expect(page.getByRole('tab', { name: /^Contacts \(1\)$/ })).toBeVisible({
         timeout: 15000,
       });

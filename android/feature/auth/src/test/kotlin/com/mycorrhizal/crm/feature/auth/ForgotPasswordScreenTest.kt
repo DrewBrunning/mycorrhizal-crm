@@ -58,7 +58,7 @@ class ForgotPasswordScreenTest {
         var requested = 0
         setContent(onRequestReset = { requested++ })
 
-        composeTestRule.onNodeWithText("Reset password").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Reset Password").assertIsDisplayed()
         composeTestRule.onNodeWithText("Email").assertIsDisplayed()
         composeTestRule.onNodeWithText("Send reset email").performClick()
         assertEquals(1, requested)

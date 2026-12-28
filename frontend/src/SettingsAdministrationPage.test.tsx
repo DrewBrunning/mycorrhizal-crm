@@ -25,9 +25,9 @@ test('lists the three admin pages with their links', () => {
   ]);
   expect(within(links[0]).getByRole('heading', { level: 2, name: 'Users' })).toBeInTheDocument();
   expect(
-    within(links[1]).getByRole('heading', { level: 2, name: 'System events' }),
+    within(links[1]).getByRole('heading', { level: 2, name: 'System Events' }),
   ).toBeInTheDocument();
   expect(
-    within(links[2]).getByRole('heading', { level: 2, name: 'System status' }),
+    within(links[2]).getByRole('heading', { level: 2, name: 'System Status' }),
   ).toBeInTheDocument();
 });

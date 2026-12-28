@@ -67,7 +67,7 @@ test('an unauthenticated /device?user_code link returns to the prefilled device 
   fireEvent.change(screen.getByLabelText(/^password/i), { target: { value: 'secret123' } });
   fireEvent.click(screen.getByRole('button', { name: 'Login' }));
 
-  await screen.findByRole('heading', { level: 1, name: 'Sign in a device' });
+  await screen.findByRole('heading', { level: 1, name: 'Sign In a Device' });
   expect(`${window.location.pathname}${window.location.search}`).toBe(
     '/device?user_code=ABCD-EFGH',
   );

@@ -73,7 +73,7 @@ class BundleRestoreScreenTest {
     fun `pick step offers the file chooser`() {
         setContent(BundleRestoreUiState(step = BundleRestoreStep.PICK))
 
-        composeTestRule.onNodeWithText("Restore from bundle").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Restore from Bundle").assertIsDisplayed()
         composeTestRule.onNodeWithTag("bundle-restore-pick").assertIsDisplayed()
         composeTestRule.onNodeWithText("Choose bundle file").assertIsDisplayed()
     }

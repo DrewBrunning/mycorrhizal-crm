@@ -32,7 +32,7 @@ test.describe('Entities', () => {
       // The entity shows in its kind's list and opens its page.
       await page.goto('/entities');
       await expect(
-        page.getByRole('heading', { level: 1, name: 'Organisations, places & pets' }),
+        page.getByRole('heading', { level: 1, name: 'Organisations, Places & Pets' }),
       ).toBeVisible();
       await searchEntity(page, `Acme ${suffix}`);
       await stableClick(page.getByRole('link', { name: new RegExp(name) }));

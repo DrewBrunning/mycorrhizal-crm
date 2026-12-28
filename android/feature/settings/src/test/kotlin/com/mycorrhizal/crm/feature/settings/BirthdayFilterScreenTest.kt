@@ -470,7 +470,7 @@ class BirthdayFilterScreenTest {
         assertEquals("settings/birthday-filter", SettingsRoutes.BIRTHDAY_FILTER)
 
     private companion object {
-        const val TITLE = "Birthday reminders"
+        const val TITLE = "Birthday Reminders"
         const val MODE_LABEL = "Which birthdays to list"
         const val ALL = "All contacts"
         const val INCLUDE = "Only selected circles"

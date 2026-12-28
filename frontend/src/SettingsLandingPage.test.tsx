@@ -31,19 +31,19 @@ const NON_ADMIN_AREAS = [
   {
     id: 'privacy',
     path: '/settings/privacy',
-    title: 'Privacy & security',
+    title: 'Privacy & Security',
     description: 'Biometric devices and assistant activity.',
   },
   {
     id: 'contactFields',
     path: '/settings/contacts-fields',
-    title: 'Contacts & fields',
+    title: 'Contacts & Fields',
     description: 'Field visibility, custom fields and link types.',
   },
   {
     id: 'tracking',
     path: '/settings/tracking',
-    title: 'Tracking & notifications',
+    title: 'Tracking & Notifications',
     description: 'Notifications and birthday reminders.',
   },
   {

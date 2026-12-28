@@ -175,7 +175,7 @@ class RelationshipEdgeFormTest {
         )
 
         composeTestRule.onNodeWithContentDescription("Edit Alice").performClick()
-        composeTestRule.onNodeWithText("Edit relationship").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Edit Relationship").assertIsDisplayed()
         composeTestRule.onNodeWithText("Alice").assertIsDisplayed()
         composeTestRule.onNodeWithTag(
             "relationship-type"

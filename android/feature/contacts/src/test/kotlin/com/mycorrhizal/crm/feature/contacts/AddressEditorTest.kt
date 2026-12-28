@@ -132,7 +132,7 @@ class AddressEditorTest {
                 )
             }
         }
-        composeTestRule.onNodeWithText("PO box").assertIsDisplayed()
+        composeTestRule.onNodeWithText("PO Box").assertIsDisplayed()
     }
 
     // --- ADR 0031 / issue #1287: coordinates + find coordinates ---

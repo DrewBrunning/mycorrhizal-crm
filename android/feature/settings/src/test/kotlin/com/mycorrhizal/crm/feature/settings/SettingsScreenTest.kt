@@ -97,9 +97,9 @@ class SettingsScreenTest {
         listOf(
             "Account",
             "Appearance",
-            "Privacy & security",
-            "Contacts & fields",
-            "Tracking & notifications",
+            "Privacy & Security",
+            "Contacts & Fields",
+            "Tracking & Notifications",
             "Integrations",
             "About",
             "Log out"
@@ -232,7 +232,7 @@ class SettingsScreenTest {
         composeTestRule.onNodeWithText("https://crm.example.com").assertIsDisplayed()
         composeTestRule.onNodeWithText("alice").assertIsDisplayed()
         composeTestRule.onNodeWithText("Yes").assertIsDisplayed()
-        listOf("Servers", "Change password", "Two-factor authentication", "API tokens").forEach {
+        listOf("Servers", "Change Password", "Two-Factor Authentication", "API Tokens").forEach {
             composeTestRule.onNodeWithText(it).performScrollTo().assertIsDisplayed()
         }
     }
@@ -253,10 +253,10 @@ class SettingsScreenTest {
 
         listOf(
             "Servers",
-            "Change password",
-            "Two-factor authentication",
+            "Change Password",
+            "Two-Factor Authentication",
             "Passkeys",
-            "API tokens"
+            "API Tokens"
         ).forEach {
             composeTestRule.onNodeWithText(it).performScrollTo().performClick()
         }
@@ -874,7 +874,7 @@ class SettingsScreenTest {
             )
         }
 
-        composeTestRule.onNodeWithText("Enrolled devices").performScrollTo().performClick()
+        composeTestRule.onNodeWithText("Enrolled Devices").performScrollTo().performClick()
         assertEquals(1, opened)
     }
 
@@ -883,7 +883,7 @@ class SettingsScreenTest {
         show {
             PrivacySettingsContent(state = SettingsUiState(), showDeviceGrants = false)
         }
-        composeTestRule.onNodeWithText("Enrolled devices").assertDoesNotExist()
+        composeTestRule.onNodeWithText("Enrolled Devices").assertDoesNotExist()
     }
 
     // Issue #1741: opt-in screenshot / screen-recording block.
@@ -934,10 +934,10 @@ class SettingsScreenTest {
         }
 
         listOf(
-            "Custom fields",
-            "Contact field settings",
-            "Device link actions",
-            "Circle & tag triage"
+            "Custom Fields",
+            "Contact Field Settings",
+            "Device Link Actions",
+            "Circle & Tag Triage"
         )
             .forEach { composeTestRule.onNodeWithText(it).performClick() }
         assertEquals(listOf("fields", "contact-fields", "links", "triage"), opened)
@@ -995,7 +995,7 @@ class SettingsScreenTest {
                 onNotificationChannels = { channels = true }
             )
         }
-        composeTestRule.onNodeWithText("Notification channels").performClick()
+        composeTestRule.onNodeWithText("Notification Channels").performClick()
         assertTrue(channels)
     }
 
@@ -1123,7 +1123,7 @@ class SettingsScreenTest {
         }
 
         listOf(
-            "Calendar sync",
+            "Calendar Sync",
             "Webhooks",
             "Immich",
             "Paperless-ngx",
@@ -1155,8 +1155,8 @@ class SettingsScreenTest {
             )
         }
 
-        composeTestRule.onNodeWithText("User management").performClick()
-        composeTestRule.onNodeWithText("System events").performClick()
+        composeTestRule.onNodeWithText("User Management").performClick()
+        composeTestRule.onNodeWithText("System Events").performClick()
         assertEquals(listOf("users", "events"), opened)
     }
 
@@ -1231,7 +1231,7 @@ class SettingsScreenTest {
                 onLicenses = { opened = true }
             )
         }
-        composeTestRule.onNodeWithText("Third-party licences").performScrollTo().performClick()
+        composeTestRule.onNodeWithText("Third-Party Licences").performScrollTo().performClick()
         assertTrue(opened)
     }
 
@@ -1464,21 +1464,21 @@ class SettingsScreenTest {
     @Test
     fun `an account without a password has no password row`() {
         showAccountScreen(hasPassword = false)
-        composeTestRule.onNodeWithText("Change password").assertDoesNotExist()
-        composeTestRule.onNodeWithText("Two-factor authentication").performScrollTo()
+        composeTestRule.onNodeWithText("Change Password").assertDoesNotExist()
+        composeTestRule.onNodeWithText("Two-Factor Authentication").performScrollTo()
             .assertIsDisplayed()
     }
 
     @Test
     fun `an account with a password has the password row`() {
         showAccountScreen(hasPassword = true)
-        composeTestRule.onNodeWithText("Change password").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithText("Change Password").performScrollTo().assertIsDisplayed()
     }
 
     @Test
     fun `a server that does not report has_password keeps the password row`() {
         showAccountScreen(hasPassword = null)
-        composeTestRule.onNodeWithText("Change password").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithText("Change Password").performScrollTo().assertIsDisplayed()
     }
 
     private fun setScreen(darkTheme: Boolean, screen: @Composable (SettingsViewModel) -> Unit) {
@@ -1609,7 +1609,7 @@ class SettingsScreenTest {
                 ContactsFieldsSettingsScreen(onBack = { back++ })
             }
         }
-        composeTestRule.onNodeWithText("Custom fields").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Custom Fields").assertIsDisplayed()
         composeTestRule.onNodeWithContentDescription("Back").performClick()
         assertEquals(1, back)
     }
@@ -1633,6 +1633,6 @@ class SettingsScreenTest {
                 )
             }
         }
-        composeTestRule.onNodeWithText("User management").assertIsDisplayed()
+        composeTestRule.onNodeWithText("User Management").assertIsDisplayed()
     }
 }

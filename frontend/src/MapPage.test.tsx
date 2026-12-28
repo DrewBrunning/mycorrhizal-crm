@@ -74,7 +74,7 @@ test('shows a loading status, then the map with the configured style', async () 
   const stub = await screen.findByTestId('map-stub');
   expect(stub).toHaveAttribute('data-style', 'https://tiles.example/s');
   expect(stub).toHaveAttribute('data-count', '2');
-  expect(screen.getByRole('heading', { level: 1, name: 'Contact map' })).toBeInTheDocument();
+  expect(screen.getByRole('heading', { level: 1, name: 'Contact Map' })).toBeInTheDocument();
   expect(screen.getByText('2 addresses on the map')).toBeInTheDocument();
   expect(screen.queryByRole('status')).not.toBeInTheDocument();
 });

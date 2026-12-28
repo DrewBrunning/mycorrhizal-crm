@@ -582,7 +582,11 @@ internal fun LifeEventForm(
 
     EntityFormScreen(
         title = stringResource(
-            if (isEditing) R.string.life_events_edit else R.string.life_events_new
+            if (isEditing) {
+                R.string.life_events_edit_screen_title
+            } else {
+                R.string.life_events_new_screen_title
+            }
         ),
         saveLabel = stringResource(if (isEditing) R.string.action_save else R.string.action_create),
         saveEnabled = canSave,
@@ -967,7 +971,9 @@ internal fun GiftForm(
         activityId != initial?.activityId
 
     EntityFormScreen(
-        title = stringResource(if (isEditing) R.string.gifts_edit else R.string.gifts_new),
+        title = stringResource(
+            if (isEditing) R.string.gifts_edit else R.string.gifts_new_screen_title
+        ),
         saveLabel = stringResource(if (isEditing) R.string.action_save else R.string.action_create),
         saveEnabled = canSave,
         saveDisabledHint = saveHint,
@@ -1346,7 +1352,7 @@ internal fun PreferenceForm(
 
     EntityFormScreen(
         title = stringResource(
-            if (isEditing) R.string.preferences_edit else R.string.preferences_new
+            if (isEditing) R.string.preferences_edit else R.string.preferences_new_screen_title
         ),
         saveLabel = stringResource(if (isEditing) R.string.action_save else R.string.action_create),
         saveEnabled = category.isNotBlank() && value.isNotBlank(),
@@ -2237,7 +2243,7 @@ internal fun MarkDiscussedForm(
     // rememberSaveable: the picked activity survives rotation (issue #1723 review).
     var activityId by rememberSaveable(item.id) { mutableStateOf<Int?>(null) }
     EntityFormScreen(
-        title = stringResource(R.string.agenda_mark_discussed),
+        title = stringResource(R.string.agenda_mark_discussed_screen_title),
         isDirty = activityId != null,
         entityLabel = stringResource(R.string.entity_agenda),
         saveLabel = stringResource(R.string.agenda_discussed_button),

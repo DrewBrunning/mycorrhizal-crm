@@ -74,7 +74,7 @@
     <string name="nav_group_data_admin">Data &amp; admin</string>
     <!-- Issue #1776: the rail's overflow entry, which opens the full drawer. -->
     <string name="nav_more">More</string>
-    <string name="nav_notes_unassigned">Unassigned notes</string>
+    <string name="nav_notes_unassigned">Unassigned Notes</string>
     <string name="nav_header_description">Signed in as %1$s on %2$s</string>
     <string name="nav_header_action">Open servers</string>
     <string name="cd_menu">Menu</string>
@@ -88,9 +88,11 @@
     <string name="login_server_url_hint">https://crm.example.com</string>
     <string name="login_server">Server</string>
     <string name="login_choose_server">Choose a server</string>
+    <string name="login_choose_server_screen_title">Choose a Server</string>
     <string name="login_this_device">This device</string>
     <string name="login_this_device_only">This device only</string>
     <string name="login_add_server">Add a server</string>
+    <string name="login_add_server_screen_title">Add a Server</string>
     <string name="login_forget_server">Forget %1$s</string>
     <string name="login_forget_server_title">Forget this server?</string>
     <string name="login_forget_server_body">Remove %1$s from this device? Its saved sign-in is discarded. Your data on the server is not affected.</string>
@@ -113,7 +115,7 @@
     <string name="login_error_token_required">API token is required</string>
     <string name="login_error_token_prefix">API tokens start with \'mycorrhizal_\'</string>
     <!-- N8: two-factor auth (issue #158 / #814) -->
-    <string name="login_two_factor_title">Two-factor authentication</string>
+    <string name="login_two_factor_title">Two-Factor Authentication</string>
     <string name="login_two_factor_description">Enter the 6-digit code from your authenticator app, or one of your recovery codes.</string>
     <string name="login_two_factor_code_label">Verification code</string>
     <string name="login_two_factor_back">Back to sign in</string>
@@ -146,7 +148,7 @@
     <!-- M26: registration + forgot password -->
     <string name="login_no_account">No account? Create one</string>
     <string name="login_forgot_password">Forgot your password?</string>
-    <string name="register_title">Create account</string>
+    <string name="register_title">Create Account</string>
     <string name="register_subtitle">Set up a new account on your server</string>
     <string name="register_username">Username</string>
     <string name="register_email">Email</string>
@@ -160,7 +162,7 @@
     <string name="register_error_password_required">Password is required</string>
     <string name="register_error_password_weak">Password is too weak</string>
     <string name="register_created_login_failed">Account created. Please sign in.</string>
-    <string name="forgot_password_title">Reset password</string>
+    <string name="forgot_password_title">Reset Password</string>
     <string name="forgot_password_request_hint">Enter your account email and we\'ll send a reset link.</string>
     <string name="forgot_password_email">Email</string>
     <string name="forgot_password_send">Send reset email</string>
@@ -262,10 +264,10 @@
     <string name="contact_cadence">Cadence</string>
     <string name="contact_merge">Merge contacts</string>
     <string name="contact_open_in_contacts">Open in Contacts</string>
-    <string name="contact_life_events">Life events</string>
+    <string name="contact_life_events">Life Events</string>
     <string name="contact_gifts">Gifts</string>
     <string name="contact_preferences">Preferences</string>
-    <string name="contact_agenda">Conversation agenda</string>
+    <string name="contact_agenda">Conversation Agenda</string>
     <string name="contact_section_history">History</string>
     <string name="contact_section_planning">Planning</string>
     <string name="contact_section_about">About</string>
@@ -399,8 +401,8 @@
     <string name="cd_open_contact">Open contact</string>
 
     <!-- Contact form -->
-    <string name="contact_new">New contact</string>
-    <string name="contact_edit_title">Edit contact</string>
+    <string name="contact_new">New Contact</string>
+    <string name="contact_edit_title">Edit Contact</string>
     <string name="contact_name_section">Name</string>
     <string name="contact_given_name">Given name</string>
     <string name="contact_surname">Surname</string>
@@ -508,7 +510,7 @@
     <string name="contact_address_region">State / region</string>
     <string name="contact_address_postal">Postal code</string>
     <string name="contact_address_country">Country</string>
-    <string name="contact_address_pobox">PO box</string>
+    <string name="contact_address_pobox">PO Box</string>
     <string name="contact_address_apartment">Apartment / suite</string>
     <string name="contact_address_floor">Floor</string>
     <string name="contact_address_additional">Additional fields</string>
@@ -543,7 +545,7 @@
     <string name="contact_error_missing_id">Missing contact id</string>
 
     <!-- Prep view (N2 / M11) -->
-    <string name="prep_title">Prep view</string>
+    <string name="prep_title">Prep View</string>
     <string name="prep_subtitle">Everything to remember before you see them</string>
     <string name="prep_unknown_contact">Unknown</string>
     <string name="prep_not_found">Contact not found</string>
@@ -580,9 +582,9 @@
     <string name="settings_group_account">Account</string>
     <string name="settings_group_account_summary">Server, password, two-factor, API tokens</string>
     <string name="settings_group_appearance_summary">Language, date format, theme</string>
-    <string name="settings_group_privacy">Privacy &amp; security</string>
+    <string name="settings_group_privacy">Privacy &amp; Security</string>
     <string name="settings_group_privacy_summary">App lock, screenshots</string>
-    <string name="settings_group_contacts_fields">Contacts &amp; fields</string>
+    <string name="settings_group_contacts_fields">Contacts &amp; Fields</string>
     <string name="settings_group_contacts_fields_summary">Custom fields, link actions, triage</string>
     <string name="settings_group_tracking_summary">Call and message logging, notifications</string>
     <string name="settings_group_integrations">Integrations</string>
@@ -595,7 +597,7 @@
     <string name="settings_data">Data</string>
     <string name="settings_suggest_relationships">Suggest relationships</string>
     <!-- N8: two-factor auth (issue #158 / #814) -->
-    <string name="settings_two_factor_title">Two-factor authentication</string>
+    <string name="settings_two_factor_title">Two-Factor Authentication</string>
     <string name="settings_two_factor_description">Add a second step to sign-in with your password: a 6-digit code from an authenticator app. This protects your data even if your password is stolen.</string>
     <string name="settings_two_factor_enable_button">Enable two-factor authentication</string>
     <string name="settings_two_factor_invalid_code">Invalid code. Please try again.</string>
@@ -688,7 +690,7 @@
     <string name="settings_log_out_title">Log out?</string>
     <string name="settings_log_out_body">You will need to sign in again to access this server.</string>
     <string name="settings_cancel">Cancel</string>
-    <string name="settings_tracking">Tracking &amp; notifications</string>
+    <string name="settings_tracking">Tracking &amp; Notifications</string>
     <string name="settings_call_tracking">Log calls as activities</string>
     <string name="settings_sms_tracking">Log messages as activities</string>
     <string name="settings_notifications">Show notifications</string>
@@ -727,7 +729,7 @@
         <item quantity="other">%1$d saved</item>
     </plurals>
     <string name="settings_about_copy">Copy build details</string>
-    <string name="settings_about_licenses">Third-party licences</string>
+    <string name="settings_about_licenses">Third-Party Licences</string>
     <string name="settings_about_feedback">Send feedback</string>
     <string name="settings_about_glossary">Glossary</string>
     <string name="glossary_entry">%1$s — %2$s</string>
@@ -749,7 +751,7 @@
     <string name="glossary_json">JavaScript Object Notation</string>
     <string name="glossary_oidc">OpenID Connect</string>
     <string name="cd_machine_readable_date">%1$s, ISO 8601 %2$s</string>
-    <string name="settings_licenses_title">Third-party licences</string>
+    <string name="settings_licenses_title">Third-Party Licences</string>
     <string name="settings_licenses_empty">No licence information is available in this build.</string>
     <string name="settings_licenses_expanded">Expanded</string>
     <string name="settings_licenses_collapsed">Collapsed</string>
@@ -762,9 +764,9 @@
     <string name="custom_links_mime">MIMETYPE</string>
     <string name="custom_links_template">Intent URI ({handle})</string>
     <string name="custom_links_delete_named">Delete %1$s</string>
-    <string name="custom_links_title">Device link actions</string>
+    <string name="custom_links_title">Device Link Actions</string>
     <string name="custom_links_summary">Actions on this phone only, not synced</string>
-    <string name="settings_link_types_title">Link types</string>
+    <string name="settings_link_types_title">Link Types</string>
     <string name="settings_link_types_summary">Services offered for social and messaging handles (synced with the web app)</string>
     <string name="settings_link_types_add">Add link type</string>
     <string name="settings_link_types_edit_title">Edit link type</string>
@@ -837,7 +839,7 @@
     <string name="settings_date_format_eu_mmmm">European full (DD MMMM, YYYY)</string>
 
     <!-- Settings: password change (M25) -->
-    <string name="settings_password_title">Change password</string>
+    <string name="settings_password_title">Change Password</string>
     <string name="settings_password_current">Current password</string>
     <string name="settings_password_new">New password</string>
     <string name="settings_password_confirm">Confirm new password</string>
@@ -899,7 +901,7 @@
     <string name="settings_biometric_signin_enabled">Biometric sign-in is on for this device</string>
     <string name="settings_biometric_signin_remove">Turn off biometric sign-in</string>
     <string name="biometric_remove_error">Couldn\'t turn off biometric sign-in. Check your connection and try again.</string>
-    <string name="settings_device_grants_title">Enrolled devices</string>
+    <string name="settings_device_grants_title">Enrolled Devices</string>
     <string name="settings_device_grants_unknown">Unknown</string>
     <string name="settings_device_grants_row_summary">See and revoke devices enrolled for biometric sign-in</string>
     <string name="settings_device_grants_empty">No enrolled devices</string>
@@ -978,7 +980,7 @@
 
     <!-- Settings: API tokens (issue #413's Android follow-up, #573) -->
     <string name="settings_save_requires_fields">Fill in the required fields to enable Save.</string>
-    <string name="settings_api_tokens_title">API tokens</string>
+    <string name="settings_api_tokens_title">API Tokens</string>
     <string name="settings_api_tokens_create">Create token</string>
     <string name="settings_api_tokens_revoke_all">Revoke all</string>
     <string name="settings_api_tokens_empty">No API tokens yet</string>
@@ -1033,7 +1035,7 @@
     <string name="settings_api_tokens_rotate_confirm">Rotate</string>
 
     <!-- Settings: calendar sync — CalDAV/iCal (issue #390's Android follow-up, #628) -->
-    <string name="settings_calendar_sync_title">Calendar sync</string>
+    <string name="settings_calendar_sync_title">Calendar Sync</string>
     <string name="settings_calendar_sync_description">Import events from an iCal or CalDAV calendar as activities.</string>
     <string name="settings_calendar_sync_add">Add calendar</string>
     <string name="settings_calendar_sync_add_title">Add calendar</string>
@@ -1133,7 +1135,7 @@
     <string name="settings_sync_health_stale_recent">Last successful sync %1$s</string>
 
     <!-- Settings: notification channels — ntfy/Gotify (M25) -->
-    <string name="settings_notifications_title">Notification channels</string>
+    <string name="settings_notifications_title">Notification Channels</string>
     <string name="settings_notifications_description">Choose how reminder notifications reach you. Email is configured server-side and toggled per reminder; the channels below deliver reminders to your self-hosted push services.</string>
     <string name="settings_notifications_ntfy">ntfy</string>
     <string name="settings_notifications_ntfy_enable">Send reminders via ntfy</string>
@@ -1302,7 +1304,9 @@
     <string name="activities_delete_confirm">Delete this activity? \"%1$s\"</string>
     <string name="activities_delete_named">Delete %1$s</string>
     <string name="activity_new">New activity</string>
+    <string name="activity_new_screen_title">New Activity</string>
     <string name="activity_edit">Edit activity</string>
+    <string name="activity_edit_screen_title">Edit Activity</string>
     <string name="activity_title">Title</string>
     <string name="activity_type">Type</string>
     <string name="activity_type_hint">call, visit, meal, message, gift, …</string>
@@ -1340,8 +1344,8 @@
     <string name="notes_delete_confirm">Delete this note? \"%1$s\"</string>
     <string name="notes_delete_named">Delete %1$s</string>
     <string name="action_load_more">Load more</string>
-    <string name="note_new">New note</string>
-    <string name="note_edit">Edit note</string>
+    <string name="note_new">New Note</string>
+    <string name="note_edit">Edit Note</string>
     <string name="note_content">Note</string>
     <string name="note_date">Date</string>
     <string name="note_create">Create note</string>
@@ -1364,8 +1368,8 @@
     <string name="reminders_title">Reminders</string>
     <string name="reminders_empty">No reminders yet</string>
     <string name="reminders_empty_body">Reminders nudge you to reach out at the right time.</string>
-    <string name="reminder_new">New reminder</string>
-    <string name="reminder_edit">Edit reminder</string>
+    <string name="reminder_new">New Reminder</string>
+    <string name="reminder_edit">Edit Reminder</string>
     <string name="reminder_message">Message</string>
     <string name="reminder_remind_at">Remind at</string>
     <string name="reminder_recurrence">Recurrence</string>
@@ -1514,8 +1518,8 @@
     </plurals>
 
     <!-- Circle & tag triage (M26) -->
-    <string name="settings_circle_tag_triage">Circle &amp; tag triage</string>
-    <string name="triage_title">Circle &amp; tag triage</string>
+    <string name="settings_circle_tag_triage">Circle &amp; Tag Triage</string>
+    <string name="triage_title">Circle &amp; Tag Triage</string>
     <string name="triage_name">Name</string>
     <string name="triage_circle">Circle</string>
     <string name="triage_tag">Tag</string>
@@ -1561,7 +1565,7 @@
     <string name="action_done">Done</string>
 
     <!-- Admin user management (issue #348) -->
-    <string name="users_title">User management</string>
+    <string name="users_title">User Management</string>
     <string name="users_empty">No users yet</string>
     <string name="users_empty_body">Create an account to share this instance.</string>
     <string name="users_add">Add user</string>
@@ -1614,7 +1618,7 @@
     <string name="tags_contacts_empty">No tagged contacts yet</string>
 
     <!-- Contact field settings (issue #832, web parity) -->
-    <string name="settings_contact_fields_title">Contact field settings</string>
+    <string name="settings_contact_fields_title">Contact Field Settings</string>
     <string name="settings_contact_fields_description">Choose which contact fields appear when viewing or editing a contact.</string>
     <string name="settings_contact_fields_group_communication">Communication</string>
     <string name="settings_contact_fields_group_name">Name</string>
@@ -1627,14 +1631,15 @@
     <string name="settings_contact_fields_preferred_languages_description">The languages this person speaks.</string>
 
     <!-- Custom field definitions (issue #830) -->
-    <string name="settings_custom_fields_title">Custom fields</string>
+    <string name="settings_custom_fields_title">Custom Fields</string>
     <string name="settings_custom_fields_reorder_named">Reorder %1$s</string>
     <string name="settings_custom_fields_advanced">Advanced</string>
     <string name="settings_custom_fields_advanced_hint">Standards projection and vCard property name.</string>
     <string name="settings_custom_fields_empty">No custom fields yet</string>
     <string name="settings_custom_fields_empty_body">Add your own fields to store extra details on contacts.</string>
-    <string name="settings_custom_fields_new_title">New custom field</string>
-    <string name="settings_custom_fields_edit_title">Edit custom field</string>
+    <string name="settings_custom_fields_new_title">New Custom Field</string>
+    <string name="settings_custom_fields_new_action">New custom field</string>
+    <string name="settings_custom_fields_edit_title">Edit Custom Field</string>
     <string name="settings_custom_fields_delete_named">Delete %1$s</string>
     <string name="settings_custom_fields_delete_button">Delete custom field</string>
     <string name="settings_custom_fields_delete_title">Delete custom field?</string>
@@ -1660,11 +1665,11 @@
     <string name="settings_custom_fields_migrate_action">Migrate to a new field</string>
     <string name="settings_custom_fields_migrate_refusal_hint">A field’s type and rules can’t change in place. Migrate the values to a new field instead; nothing is lost silently.</string>
     <string name="settings_custom_fields_migrate_sample_ids">Examples (record IDs): %1$s</string>
-    <string name="settings_custom_fields_migrate_define_title">Migrate to a new field</string>
+    <string name="settings_custom_fields_migrate_define_title">Migrate to a New Field</string>
     <string name="settings_custom_fields_migrate_define_hint">Define the new field that “%1$s” values will move into. Nothing is changed until you confirm on the next step.</string>
     <string name="settings_custom_fields_migrate_continue">Review migration</string>
-    <string name="settings_custom_fields_migrate_review_title">Review migration</string>
-    <string name="settings_custom_fields_migrate_done_title">Migration applied</string>
+    <string name="settings_custom_fields_migrate_review_title">Review Migration</string>
+    <string name="settings_custom_fields_migrate_done_title">Migration Applied</string>
     <string name="settings_custom_fields_migrate_review_intro">Move the values of “%1$s” into the new field “%2$s”. The old field and its values are not changed.</string>
     <string name="settings_custom_fields_migrate_mapping_title">Value mapping (optional)</string>
     <string name="settings_custom_fields_migrate_mapping_hint">Values you don’t list are copied as they are. Add a row to convert an old value into a different new one.</string>
@@ -1812,6 +1817,7 @@
     <!-- Relationships -->
     <string name="relationships_title">Relationships</string>
     <string name="relationships_new">New relationship</string>
+    <string name="relationships_new_screen_title">New Relationship</string>
     <string name="relationships_type">Type</string>
     <string name="relationships_other_name">Other contact name (optional)</string>
     <string name="relationships_accept">Accept</string>
@@ -1834,7 +1840,7 @@
     <string name="relationships_sensitivity_private">Private</string>
     <string name="relationships_until">until %1$s</string>
     <string name="relationships_sensitivity_secret">Secret</string>
-    <string name="relationships_edit_title">Edit relationship</string>
+    <string name="relationships_edit_title">Edit Relationship</string>
     <string name="relationships_edit_named">Edit %1$s</string>
     <string name="relationships_other_party_readonly_hint">The other party can\'t be changed here — delete and recreate the relationship to link a different contact.</string>
     <string name="relationships_unknown_contact">Unknown contact</string>
@@ -1872,7 +1878,7 @@
     <string name="network_error_no_vcard_uid">Contact has no VCard UID</string>
 
     <!-- Contact shares (M15) -->
-    <string name="shares_title">Contact shares</string>
+    <string name="shares_title">Contact Shares</string>
     <string name="shares_tab_incoming">Copies received</string>
     <string name="shares_tab_outgoing">Copies sent</string>
     <string name="shares_incoming_empty">No incoming shares yet</string>
@@ -1895,7 +1901,7 @@
     <string name="shares_accept_dialog_action_skip">Skip</string>
     <string name="shares_accept_dialog_confirm">Confirm</string>
     <string name="shares_accept_dialog_confirming">Confirming…</string>
-    <string name="shares_share_dialog_title">Share contact</string>
+    <string name="shares_share_dialog_title">Share Contact</string>
     <string name="shares_share_dialog_description">Send a filtered, one-time copy of this contact to another user on this instance. They choose whether to accept it.</string>
     <string name="shares_recipient">Recipient</string>
     <string name="shares_recipient_search_hint">Type at least 3 letters of the username</string>
@@ -1927,8 +1933,8 @@
     <!-- Issue #2293: standing shares (ADR 0042): Shared with me / Shared by me, accept, block, read view. -->
     <string name="shares_open_shared_with_me">Shared with me</string>
     <string name="shares_open_shared_by_me">Shared by me</string>
-    <string name="shares_with_me_title">Shared with me</string>
-    <string name="shares_by_me_title">Shared by me</string>
+    <string name="shares_with_me_title">Shared with Me</string>
+    <string name="shares_by_me_title">Shared by Me</string>
     <string name="shares_with_me_empty">Nothing shared with you yet</string>
     <string name="shares_by_me_empty">No ongoing shares yet</string>
     <string name="shares_with_me_pending_hint">Waiting for you. Nothing is visible until you accept.</string>
@@ -1966,7 +1972,7 @@
     <string name="shares_revoked_reason_owner">You revoked this share</string>
     <string name="shares_revoked_reason_entity_deleted">The shared item was deleted</string>
     <string name="shares_revoked_reason_recipient_deleted">The recipient\'s account was deleted</string>
-    <string name="shares_content_title">Shared with me</string>
+    <string name="shares_content_title">Shared with Me</string>
     <string name="shares_content_from">Shared by %1$s</string>
     <string name="shares_content_unavailable">This share is no longer available</string>
     <string name="shares_content_offline_hint">Shared content is never stored on this device, so it cannot be shown offline.</string>
@@ -2001,9 +2007,10 @@
     <string name="shares_standing_expiry_label">Expires</string>
     <string name="shares_standing_pending_note">They will see who is sharing and what kind of item it is, and must accept before they can read anything.</string>
     <!-- Issue #2518: standing shares of a note, an activity and a circle (ADR 0042). -->
-    <string name="shares_standing_title_note">Share this note</string>
-    <string name="shares_standing_title_activity">Share this activity</string>
-    <string name="shares_standing_title_circle">Share this circle</string>
+    <string name="shares_standing_title_note">Share This Note</string>
+    <string name="shares_standing_action_note">Share this note</string>
+    <string name="shares_standing_title_activity">Share This Activity</string>
+    <string name="shares_standing_title_circle">Share This Circle</string>
     <string name="shares_standing_notice_note">They will see this note\'s text and date, not the contact it is linked to.</string>
     <string name="shares_standing_notice_activity">They will see the title, description, location, dates and type, not the participants.</string>
     <string name="shares_standing_notice_circle">They will see the circle\'s name, description, colour and the names of its current members. People you add to the circle later become visible to them right away.</string>
@@ -2091,27 +2098,31 @@
     <string name="entities_delete_confirm">Delete “%1$s”? This cannot be undone.</string>
     <string name="entities_delete_named">Delete %1$s</string>
     <string name="entities_edit_named">Edit %1$s</string>
-    <string name="life_events_title">Life events</string>
+    <string name="life_events_title">Life Events</string>
     <string name="life_events_new">New life event</string>
+    <string name="life_events_new_screen_title">New Life Event</string>
     <string name="life_events_empty">No life events yet</string>
     <string name="life_events_empty_body">Record moves, new jobs and other moments worth remembering.</string>
     <string name="life_events_edit">Edit life event</string>
+    <string name="life_events_edit_screen_title">Edit Life Event</string>
     <string name="life_events_description">Description</string>
     <string name="gifts_title">Gifts</string>
     <string name="gifts_new">New gift</string>
+    <string name="gifts_new_screen_title">New Gift</string>
     <string name="gifts_empty">No gifts yet</string>
     <string name="gifts_empty_body">Keep track of gift ideas and what you\'ve given.</string>
     <string name="gifts_preferences_empty">No gift preferences yet</string>
-    <string name="gifts_edit">Edit gift</string>
+    <string name="gifts_edit">Edit Gift</string>
     <string name="gifts_description">Description</string>
     <string name="preferences_title">Preferences</string>
     <string name="preferences_new">New preference</string>
+    <string name="preferences_new_screen_title">New Preference</string>
     <string name="preferences_empty">No preferences yet</string>
     <string name="preferences_empty_body">Record likes, dislikes and allergies so you remember them.</string>
-    <string name="preferences_edit">Edit preference</string>
+    <string name="preferences_edit">Edit Preference</string>
     <string name="preferences_category">Category</string>
     <string name="preferences_value">Value</string>
-    <string name="agenda_title">Conversation agenda</string>
+    <string name="agenda_title">Conversation Agenda</string>
     <string name="agenda_new">New item</string>
     <string name="agenda_empty">No agenda items yet</string>
     <string name="agenda_empty_body">Jot down what you want to talk about next time.</string>
@@ -2220,13 +2231,14 @@
     <string name="preferences_clothing_empty">No clothing sizes yet</string>
     <string name="agenda_reference_url">Reference URL</string>
     <string name="agenda_mark_discussed">Mark as discussed</string>
+    <string name="agenda_mark_discussed_screen_title">Mark as Discussed</string>
     <string name="agenda_discussed_link_activity">Link an activity (optional)</string>
     <string name="agenda_discussed_button">Discuss</string>
     <string name="agenda_section_open">Open</string>
     <string name="agenda_section_discussed">Discussed</string>
 
     <!-- Merge & bulk -->
-    <string name="merge_title">Merge contacts</string>
+    <string name="merge_title">Merge Contacts</string>
     <string name="merge_no_conflicts">No field conflicts — merge is ready.</string>
     <string name="merge_commit">Merge</string>
     <string name="merge_done">Contacts merged.</string>
@@ -2362,7 +2374,7 @@
     <string name="action_confirm">Confirm</string>
 
     <!-- T93 duplicate review (issue #710, web parity) -->
-    <string name="duplicates_title">Review duplicates</string>
+    <string name="duplicates_title">Review Duplicates</string>
     <string name="duplicates_empty">No duplicate contacts found</string>
     <plurals name="duplicates_count">
         <item quantity="one">%1$d potential duplicate pair</item>
@@ -2408,7 +2420,7 @@
          Reuses ShareFieldSections' section tokens and the shares_reveal_*/
          shares_fields_label/a11y_share_field_locked strings (the same T9 picker
          ShareContactScreen already uses). -->
-    <string name="data_custom_export_title">Export contacts — choose fields</string>
+    <string name="data_custom_export_title">Export Contacts — Choose Fields</string>
     <string name="data_custom_export_description">Choose which fields to include. Name and UID are always exported.</string>
     <string name="data_custom_export_format">Format</string>
     <string name="data_custom_export_format_vcf4">vCard 4.0 (.vcf)</string>
@@ -2423,7 +2435,8 @@
     <string name="data_custom_export_preview_close">Close</string>
 
     <!-- Import (T57) -->
-    <string name="import_title">Import contacts</string>
+    <string name="import_title">Import Contacts</string>
+    <string name="import_contacts_action">Import contacts</string>
     <string name="import_empty">No device contacts to import</string>
     <string name="import_unnamed">(unnamed)</string>
     <plurals name="import_button">
@@ -2438,7 +2451,7 @@
 
     <!-- VCF file import (M9) -->
     <string name="import_vcf_entry">Import from a VCF file</string>
-    <string name="import_vcf_title">Import VCF file</string>
+    <string name="import_vcf_title">Import VCF File</string>
     <string name="import_vcf_pick">Select a .vcf file</string>
     <string name="import_vcf_pick_hint">Choose a .vcf (vCard) file exported from another app.</string>
     <string name="import_vcf_cf_title">Custom fields found</string>
@@ -2522,7 +2535,7 @@
 
     <!-- CSV file import (issue #834) -->
     <string name="import_csv_entry">Import from a CSV file</string>
-    <string name="import_csv_title">Import CSV file</string>
+    <string name="import_csv_title">Import CSV File</string>
     <string name="import_csv_pick">Select a .csv file</string>
     <string name="import_csv_pick_hint">Choose a .csv file exported from another app or service.</string>
     <string name="import_csv_error_too_large">File is too large. Maximum size is 20MB.</string>
@@ -2582,7 +2595,7 @@
 
     <!-- Import history (web parity, issue #651 / #834) -->
     <string name="import_history_entry">Import history</string>
-    <string name="import_history_title">Import history</string>
+    <string name="import_history_title">Import History</string>
     <plurals name="import_history_created_count">
         <item quantity="one">%1$d created</item>
         <item quantity="other">%1$d created</item>
@@ -2600,7 +2613,7 @@
         <item quantity="other">%1$d errors</item>
     </plurals>
     <string name="import_history_view_report">View report</string>
-    <string name="import_history_report_title">Import report</string>
+    <string name="import_history_report_title">Import Report</string>
     <string name="import_history_empty">No imports yet</string>
     <string name="import_history_format_csv">CSV</string>
     <string name="import_history_format_vcf">VCF</string>
@@ -2612,7 +2625,7 @@
     <!-- Audit trail (M16) -->
     <!-- Issue #1826: snackbar when a re-fetch finds the user lost admin while on an admin-only screen. -->
     <string name="permissions_changed">Your permissions changed</string>
-    <string name="audit_title">Audit log</string>
+    <string name="audit_title">Audit Log</string>
     <string name="audit_description">Every create, update and delete across your contacts and records, newest first.</string>
     <string name="audit_filters_entity_type">Entity type</string>
     <string name="audit_filters_entity_type_all">All types</string>
@@ -2680,7 +2693,7 @@
     <string name="a11y_state_collapsed">Collapsed</string>
     <string name="a11y_share_field_locked">Locked until sensitive fields are enabled</string>
     <!-- Operational-event timeline (issue #424) -->
-    <string name="sysevents_title">System events</string>
+    <string name="sysevents_title">System Events</string>
     <string name="sysevents_description">A chronological record of operational events — scheduled jobs, synchronisation runs, backups, migrations. The first place to look when something isn’t working.</string>
     <string name="sysevents_filter_component">Component</string>
     <string name="sysevents_filter_severity">Severity</string>
@@ -2843,8 +2856,8 @@
     <!-- ADR 0024 (issue #2521): standing occasion obligations. -->
     <string name="contact_occasions">Occasions</string>
     <string name="occasion_ob_add">Add occasion</string>
-    <string name="occasion_ob_create_title">Add an occasion</string>
-    <string name="occasion_ob_edit_title">Edit occasion</string>
+    <string name="occasion_ob_create_title">Add an Occasion</string>
+    <string name="occasion_ob_edit_title">Edit Occasion</string>
     <string name="occasion_ob_empty">No standing occasions yet</string>
     <string name="occasion_ob_empty_body">Add one for a recurring card, gift, or invite.</string>
     <string name="occasion_ob_hint">A standing rule, like a yearly card or gift. An active occasion creates its own reminder at the lead time.</string>
@@ -2894,7 +2907,7 @@
     <string name="occasion_card_list_reasons_separator">", "</string>
     <string name="occasion_card_list_no_recipients">No recipients have a postal address.</string>
     <string name="occasion_card_list_no_obligations">No active card occasions yet. Add one from a contact\'s page.</string>
-    <string name="occasion_gift_list_title">Gift shopping list</string>
+    <string name="occasion_gift_list_title">Gift Shopping List</string>
     <string name="occasion_gift_list_description">Gifts coming up soon, and whether you have an idea, have bought one or have already given it.</string>
     <string name="occasion_gift_list_empty">No gifts needed in this window.</string>
     <string name="occasion_window_30">30 days</string>
@@ -2961,7 +2974,7 @@
     <string name="login_use_local_only">Use on this device only</string>
 
     <!-- Issue #1265: attach-to-remote migration wizard (ADR 0028 Decision 3) -->
-    <string name="attach_title">Move data to a server</string>
+    <string name="attach_title">Move Data to a Server</string>
     <string name="attach_intro">This copies your contacts and everything recorded about them to a server you choose. File attachments are not copied. Your data here stays untouched until the move finishes, and afterwards becomes a read-only archive.</string>
     <string name="attach_server_heading">Server</string>
     <string name="attach_server_new">Add a new server</string>
@@ -3037,7 +3050,7 @@
     <string name="data_restore_bundle">Restore from bundle</string>
     <string name="data_bundle_exported">Account bundle saved</string>
     <string name="data_bundle_write_failed">Could not save the account bundle to that location</string>
-    <string name="bundle_restore_title">Restore from bundle</string>
+    <string name="bundle_restore_title">Restore from Bundle</string>
     <string name="bundle_restore_pick_hint">Choose an account bundle file exported from Mycorrhizal. You can review everything before it is restored.</string>
     <string name="bundle_restore_pick">Choose bundle file</string>
     <string name="bundle_restore_working">Working on your bundle…</string>
@@ -3159,7 +3172,7 @@
     <string name="geopulse_settings_remove_title">Disconnect GeoPulse</string>
     <string name="geopulse_settings_remove_confirm">Disconnect GeoPulse? Activities you already logged from location history are kept.</string>
     <string name="geopulse_entry_point">Log from location history</string>
-    <string name="geopulse_title">Log from location history</string>
+    <string name="geopulse_title">Log from Location History</string>
     <string name="geopulse_description">Pick a date to see the places GeoPulse recorded. Nothing is saved until you log one, and you choose who you were with.</string>
     <string name="geopulse_date">Date</string>
     <string name="geopulse_look_up">Look up</string>
@@ -3320,10 +3333,11 @@
     <string name="reach_out_kind_target_behind">Behind target</string>
     <string name="reach_out_behind_target">Behind your %1$s target · last contact %2$s</string>
     <!-- Issue #1728: contact-page drill-downs moved out of the edit form. -->
-    <string name="contact_skills_interests">Skills &amp; interests</string>
+    <string name="contact_skills_interests">Skills &amp; Interests</string>
     <string name="contact_work">Work</string>
     <string name="contact_skills_add">Add skill or interest</string>
-    <string name="contact_skills_edit">Edit skill or interest</string>
+    <string name="contact_skills_add_screen_title">Add Skill or Interest</string>
+    <string name="contact_skills_edit">Edit Skill or Interest</string>
     <string name="contact_skills_empty">No skills or interests yet</string>
     <string name="contact_skills_empty_body">Add expertise, hobbies, and interests to remember what they care about.</string>
     <string name="contact_skills_kind">Kind</string>
@@ -3347,9 +3361,11 @@
     <string name="contact_section_value_required">Enter a value</string>
     <string name="contact_section_date_required">Choose a date</string>
     <string name="contact_work_add_organization">Add organisation</string>
-    <string name="contact_work_edit_organization">Edit organisation</string>
+    <string name="contact_work_add_organization_screen_title">Add Organisation</string>
+    <string name="contact_work_edit_organization">Edit Organisation</string>
     <string name="contact_work_add_title">Add title or role</string>
-    <string name="contact_work_edit_title">Edit title or role</string>
+    <string name="contact_work_add_title_screen_title">Add Title or Role</string>
+    <string name="contact_work_edit_title">Edit Title or Role</string>
     <string name="contact_work_organization_name">Organisation name</string>
     <string name="contact_work_department_optional">Department (optional)</string>
     <string name="contact_work_title_name">Title or role</string>
@@ -3362,12 +3378,14 @@
     <string name="contact_work_section_titles">Titles &amp; roles</string>
     <string name="contact_work_section_information">Work information</string>
     <string name="contact_work_edit_information">Edit work information</string>
+    <string name="contact_work_edit_information_screen_title">Edit Work Information</string>
     <string name="contact_work_information_hint">Anything worth remembering about their work</string>
     <string name="contact_work_add">Add work details</string>
     <string name="contact_anniversaries_empty">No anniversaries yet</string>
     <string name="contact_anniversaries_empty_body">Add weddings, deaths, or other dates to remember.</string>
     <string name="contact_anniversary_add">Add anniversary</string>
-    <string name="contact_anniversary_edit">Edit anniversary</string>
+    <string name="contact_anniversary_add_screen_title">Add Anniversary</string>
+    <string name="contact_anniversary_edit">Edit Anniversary</string>
     <string name="contact_anniversary_date">Date</string>
     <string name="contact_anniversary_kind">Kind</string>
     <!-- Issue #1751: unsaved-changes guard -->
@@ -4009,7 +4027,7 @@
     <string name="image_sensitivity_failed">Could not change the photo\'s sensitivity.</string>
     <string name="contact_images_delete_source_confirm">Delete this photo? It will also be removed from its note or activity.</string>
     <!-- Reusable entities: organisations, places, pets (issue #2302, ADR 0043) -->
-    <string name="shared_entities_title">Organisations, places &amp; pets</string>
+    <string name="shared_entities_title">Organisations, Places &amp; Pets</string>
     <string name="shared_entities_description">Organisations, places and pets that several contacts share. Rename one once and every contact linked to it follows.</string>
     <string name="shared_entities_kind_organisation">Organisations</string>
     <string name="shared_entities_kind_place">Places</string>
@@ -4090,7 +4108,7 @@
     <string name="shared_entities_role_pet_owner">Owner</string>
     <string name="shared_entities_role_pet_carer">Carer</string>
     <string name="shared_entities_role_pet_other">Other</string>
-    <string name="contact_entities">Organisations, places &amp; pets</string>
+    <string name="contact_entities">Organisations, Places &amp; Pets</string>
     <string name="contact_entity_links_add">Link</string>
     <string name="contact_entity_links_link_from_own">Link one of my own values</string>
     <string name="contact_entity_links_empty">Not linked to any organisation, place or pet yet.</string>
@@ -4182,7 +4200,7 @@
         <item quantity="other">Couldn\'t copy it to %1$d contacts, so nothing was deleted.</item>
     </plurals>
     <string name="shared_entities_from_contacts_open">Create from my contacts…</string>
-    <string name="shared_entities_from_contacts_title">Create from my contacts</string>
+    <string name="shared_entities_from_contacts_title">Create from My Contacts</string>
     <string name="shared_entities_from_contacts_intro">Groups of the same organisation or address found on your contacts. Tick a group to create it, then choose which contacts to link. Nothing on a contact is changed or deleted. You can run this again any time: only values not yet linked are offered.</string>
     <string name="shared_entities_from_contacts_none">Nothing left to create from your contacts.</string>
     <string name="shared_entities_from_contacts_load_failed">Couldn\'t look through your contacts.</string>
@@ -4235,7 +4253,7 @@
     </plurals>
     <!-- #3107: spoken as the field's error state when no specific error is supplied (M3's own default). -->
     <string name="text_field_invalid_input">Invalid input</string>
-    <string name="assistant_activity_title">Assistant activity</string>
+    <string name="assistant_activity_title">Assistant Activity</string>
     <string name="assistant_activity_description">What AI assistants connected through MCP did with your account, newest first. Only masked summaries are kept: counts, limits, dates and field names, never contact details, tokens or notes. Entries are removed after the retention window.</string>
     <string name="assistant_activity_filters">Filter assistant activity</string>
     <string name="assistant_activity_filter_tool">Tool</string>
@@ -4307,7 +4325,7 @@
     </plurals>
 
     <!-- Settings: active sessions (issue #3896) -->
-    <string name="settings_sessions_title">Active sessions</string>
+    <string name="settings_sessions_title">Active Sessions</string>
     <string name="settings_sessions_last_seen">Last active</string>
     <string name="settings_sessions_unknown_device">Unknown device</string>
     <string name="settings_sessions_this_device">This device</string>
@@ -4322,11 +4340,11 @@
     <string name="settings_sessions_unknown_time">unknown</string>
     <string name="settings_sessions_revoke_dialog_title">Revoke session?</string>
     <string name="settings_sessions_revoke_dialog_body_linked">Sign out %1$s? It will need to sign in again, and biometric sign-in on that device is turned off. If it is an older session of this device, biometric sign-in stays on.</string>
-    <string name="settings_sessions_revoke_dialog_body_unlinked">Sign out %1$s? Biometric sign-in may still work on that device. If it uses biometric sign-in, also revoke it under Privacy &amp; security &gt; Enrolled devices.</string>
+    <string name="settings_sessions_revoke_dialog_body_unlinked">Sign out %1$s? Biometric sign-in may still work on that device. If it uses biometric sign-in, also revoke it under Privacy &amp; Security &gt; Enrolled Devices.</string>
     <string name="settings_sessions_revoke_current_dialog_title">Sign out this device?</string>
     <string name="settings_sessions_revoke_current_dialog_body">You will be signed out and will need to sign in again. Other devices stay signed in.</string>
     <string name="settings_sessions_revoke_others_dialog_title">Log out all other devices?</string>
-    <string name="settings_sessions_revoke_others_dialog_body">All other devices will be signed out. Devices with biometric sign-in turned on may sign back in until you revoke them under Privacy &amp; security &gt; Enrolled devices. You stay signed in here.</string>
+    <string name="settings_sessions_revoke_others_dialog_body">All other devices will be signed out. Devices with biometric sign-in turned on may sign back in until you revoke them under Privacy &amp; Security &gt; Enrolled Devices. You stay signed in here.</string>
     <string name="settings_sessions_revoke_others_dialog_body_revokes">All other devices will be signed out, and biometric sign-in on them is turned off. You stay signed in here.</string>
     <plurals name="settings_sessions_revoke_others_success">
         <item quantity="one">%1$d other session revoked</item>
@@ -4340,7 +4358,8 @@
     <string name="settings_self_contact_hint">Open a contact and choose This is me.</string>
 
     <!-- Settings: delete account (issue #3898) -->
-    <string name="settings_delete_account_title">Delete account</string>
+    <string name="settings_delete_account_title">Delete Account</string>
+    <string name="settings_delete_account_action">Delete account</string>
     <string name="settings_delete_account_description">Permanently delete your account and all your data — contacts, activities, notes, reminders, everything. This cannot be undone.</string>
     <string name="settings_delete_account_current_password_label">Current password</string>
     <string name="settings_delete_account_totp_code_label">Verification or recovery code</string>
@@ -4356,7 +4375,7 @@
     <string name="settings_delete_account_reauth_expired">Your confirmation has expired. Sign in again to continue.</string>
 
     <!-- Settings: birthday filter (issue #3899) -->
-    <string name="settings_birthday_filter_title">Birthday reminders</string>
+    <string name="settings_birthday_filter_title">Birthday Reminders</string>
     <string name="settings_birthday_filter_description">Choose whose birthdays are listed on the dashboard and in birthday reminders, including the daily email and birthday webhooks. “All contacts” is the default and behaves exactly as before.</string>
     <string name="settings_birthday_filter_mode_label">Which birthdays to list</string>
     <string name="settings_birthday_filter_mode_all">All contacts</string>
@@ -4368,7 +4387,7 @@
     <string name="settings_birthday_filter_help">Contacts that are left out keep their birthday and age on their card; they are only not listed or reminded about.</string>
     <string name="settings_birthday_filter_save">Save birthday filter</string>
     <string name="settings_birthday_filter_save_success">Birthday filter saved.</string>
-    <string name="settings_carddav_scope_title">CardDAV sync scope</string>
+    <string name="settings_carddav_scope_title">CardDAV Sync Scope</string>
     <string name="settings_carddav_scope_description">Choose which contacts the single CardDAV address book serves. “All contacts” is the default and behaves exactly as before. This affects CardDAV clients only; the web UI, REST API and Android app always keep every contact.</string>
     <string name="settings_carddav_scope_mode_label">Which contacts to sync</string>
     <string name="settings_carddav_scope_mode_all">All contacts</string>
@@ -4441,7 +4460,7 @@
     </plurals>
 
     <!-- Issue #3903: Settings > Administration > System status (web systemStatus.* texts). -->
-    <string name="settings_system_status_title">System status</string>
+    <string name="settings_system_status_title">System Status</string>
     <string name="settings_system_status_overall">Overall status</string>
     <string name="settings_system_status_refresh">Refresh</string>
     <string name="settings_system_status_status_healthy">Healthy</string>
@@ -4520,8 +4539,8 @@
     <string name="settings_two_factor_lost_regenerate">Your recovery codes may have been replaced without you seeing the new ones, so your old codes may no longer work. Regenerate your recovery codes again.</string>
     <string name="settings_two_factor_lost_disable">The server\'s answer was lost. Two-factor authentication may already be off. If you are signed out, sign in with your password.</string>
     <string name="settings_passkeys_lost_add">The passkey may have been added. Check the list.</string>
-    <string name="settings_passkeys_lost_first">The passkey may have been added, with recovery codes you haven\'t seen. If it is in the list, regenerate recovery codes under Two-factor authentication. You may be asked to sign in again.</string>
-    <string name="biometric_enroll_lost">No answer from the server, so biometric sign-in is not on. An unused entry may be listed under Enrolled devices; you can remove it there, then try again.</string>
+    <string name="settings_passkeys_lost_first">The passkey may have been added, with recovery codes you haven\'t seen. If it is in the list, regenerate recovery codes under Two-Factor Authentication. You may be asked to sign in again.</string>
+    <string name="biometric_enroll_lost">No answer from the server, so biometric sign-in is not on. An unused entry may be listed under Enrolled Devices; you can remove it there, then try again.</string>
     <string name="queue_removed_title">Unsent items were removed</string>
     <plurals name="queue_removed_body">
         <item quantity="one">Another account signed in on this phone on %1$s, so %2$d item that was not sent was deleted. It cannot be recovered.</item>
@@ -4548,7 +4567,7 @@
     <string name="unsent_match_unknown">Could not check. Connect to the server and try again.</string>
     <string name="unsent_just_updated">This item was just updated.</string>
     <string name="unsent_sent_while_editing">This item was sent while you were editing. Copy your changes if you still need them.</string>
-    <string name="unsent_title">Unsent items</string>
+    <string name="unsent_title">Unsent Items</string>
     <string name="unsent_none">No unsent notes or activities</string>
     <plurals name="unsent_waiting_count">
         <item quantity="one">%1$d waiting on this phone</item>
