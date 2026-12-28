@@ -1143,4 +1143,32 @@ class LoginScreenTest {
         setContent()
         composeTestRule.onNodeWithTag("login_scroll_cue").assertDoesNotExist()
     }
+
+    // --- Issue #4316 ---
+
+    @Test
+    fun `losing unsent calls and texts must be confirmed`() {
+        var confirmed = 0
+        var cancelled = 0
+        composeTestRule.setContent {
+            MycorrhizalTheme {
+                LoginScreenContent(
+                    uiState = LoginUiState(pendingDiscard = PendingDiscard(2, "Work")),
+                    onServerUrlChange = {},
+                    onModeChange = {},
+                    onSubmit = { _, _, _, _ -> },
+                    onConfirmDiscardUnsent = { confirmed++ },
+                    onCancelDiscardUnsent = { cancelled++ }
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithText(
+            "2 captured interactions have not been sent yet. Switching to Work will discard them."
+        ).assertIsDisplayed()
+        composeTestRule.onNodeWithText("Cancel").performClick()
+        assertEquals(0 to 1, confirmed to cancelled)
+        composeTestRule.onNodeWithText("Discard and switch").performClick()
+        assertEquals(1 to 1, confirmed to cancelled)
+    }
 }

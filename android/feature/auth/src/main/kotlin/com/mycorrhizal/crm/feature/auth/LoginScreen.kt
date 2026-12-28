@@ -59,6 +59,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalAutofillManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -149,6 +150,8 @@ fun LoginScreen(
         onSelectServer = viewModel::onSelectServer,
         onAddServer = viewModel::onAddServer,
         onForgetServer = viewModel::onForgetServer,
+        onConfirmDiscardUnsent = viewModel::confirmDiscardUnsent,
+        onCancelDiscardUnsent = viewModel::cancelDiscardUnsent,
         onModeChange = viewModel::onModeChange,
         onSubmit = viewModel::onSubmit,
         onTwoFactorSubmit = viewModel::onSubmitTwoFactorCode,
@@ -201,7 +204,9 @@ fun LoginScreenContent(
     onOidcErrorShown: () -> Unit = {},
     onSelectServer: (String) -> Unit = {},
     onAddServer: () -> Unit = {},
-    onForgetServer: (String) -> Unit = {}
+    onForgetServer: (String) -> Unit = {},
+    onConfirmDiscardUnsent: () -> Unit = {},
+    onCancelDiscardUnsent: () -> Unit = {}
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
     val currentOnErrorShown = rememberUpdatedState(onErrorShown)
@@ -276,6 +281,36 @@ fun LoginScreenContent(
                 ) {
                     Text(stringResource(R.string.action_cancel))
                 }
+            }
+        )
+    }
+
+    // Issue #4316: shown whether or not the picker is open.
+    uiState.pendingDiscard?.let { pending ->
+        AlertDialog(
+            onDismissRequest = onCancelDiscardUnsent,
+            title = { Text(stringResource(R.string.settings_servers_switch_title)) },
+            text = {
+                Text(
+                    pluralStringResource(
+                        R.plurals.settings_servers_switch_body,
+                        pending.count,
+                        pending.count,
+                        pending.serverLabel
+                    )
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = onConfirmDiscardUnsent,
+                    modifier = Modifier.buttonFocusRing()
+                ) { Text(stringResource(R.string.settings_servers_switch_confirm)) }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = onCancelDiscardUnsent,
+                    modifier = Modifier.buttonFocusRing()
+                ) { Text(stringResource(R.string.action_cancel)) }
             }
         )
     }
