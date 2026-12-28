@@ -177,7 +177,24 @@ fun NotesInboxScreenContent(
                 onRefresh = onRefresh,
                 modifier = Modifier.fillMaxWidth().weight(1f)
             ) {
+                val unsent = state.visibleUnsent
                 when {
+                    state.notes.isEmpty() && unsent.isNotEmpty() -> UnsentOnlyList(
+                        unsent,
+                        onItemClick = {},
+                        showContacts = true,
+                        contentPadding = FabListContentPadding,
+                        below = when {
+                            state.isLoading -> ({ LoadingSkeleton() })
+
+                            state.error != null -> ({
+                                ErrorState(error = state.error, onRetry = onRefresh)
+                            })
+
+                            else -> null
+                        }
+                    )
+
                     state.isLoading && state.notes.isEmpty() ->
                         LoadingSkeleton(modifier = Modifier.testTag("notes-inbox-loading"))
 
@@ -210,6 +227,7 @@ fun NotesInboxScreenContent(
                             modifier = Modifier.fillMaxSize().testTag("notes-inbox-list"),
                             contentPadding = FabListContentPadding
                         ) {
+                            unsentGroup(unsent, onItemClick = {}, showContacts = true)
                             items(state.notes, key = { it.id }) { note ->
                                 InboxNoteRow(
                                     note = note,

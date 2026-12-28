@@ -40,7 +40,7 @@ class NotesViewModelTest {
     private val noteRepository = mockk<NoteRepository>()
 
     private fun viewModel(contactId: Int = 5): NotesViewModel =
-        NotesViewModel(noteRepository, SavedStateHandle(mapOf("contactId" to contactId)))
+        NotesViewModel(noteRepository, FakeUnsentRepository(), SavedStateHandle(mapOf("contactId" to contactId)))
 
     @Test
     fun `loads the contact's notes on init`() = runTest(mainDispatcherRule.testDispatcher) {

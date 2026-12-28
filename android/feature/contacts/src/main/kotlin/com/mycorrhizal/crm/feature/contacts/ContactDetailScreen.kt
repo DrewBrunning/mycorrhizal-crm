@@ -141,6 +141,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.mycorrhizal.crm.domain.compat.ServerFeature
+import com.mycorrhizal.crm.domain.repository.UnsentItem
 import com.mycorrhizal.crm.feature.contacts.entities.ProjectedFromChip
 import com.mycorrhizal.crm.feature.timeline.TimelineSection
 import com.mycorrhizal.crm.feature.timeline.toTimelineItems
@@ -218,11 +219,11 @@ import com.mycorrhizal.crm.ui.theme.MycorrhizalFonts
 import com.mycorrhizal.crm.ui.util.statusBarBackdrop
 import com.mycorrhizal.crm.ui.util.systemBarNeedsDarkIcons
 import com.yalantis.ucrop.UCrop
-import java.io.File
-import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
+import kotlin.math.roundToInt
 
 /**
  * The scroll window over which the contact name cross-fades out of the content
@@ -1050,6 +1051,7 @@ fun ContactDetailScreen(
                             onEditReminder = onEditReminder,
                             onCompleteReminder = viewModel::completeReminder,
                             completions = state.completions,
+                            unsent = state.unsent,
                             onUndoCompletion = { id -> pendingUndoCompletionId = id },
                             onUploadProfilePicture = onUploadProfilePicture,
                             // Issue #212: the header star toggle (web #173).
@@ -1594,6 +1596,7 @@ fun ContactDetailContent(
     onEditReminder: (Int) -> Unit = {},
     onCompleteReminder: (Int) -> Unit = {},
     completions: List<ReminderCompletion> = emptyList(),
+    unsent: List<UnsentItem> = emptyList(),
     onUndoCompletion: (Int) -> Unit = {},
     /**
      * Issue #219: opens the profile-photo upload flow. The large avatar is the
@@ -2181,7 +2184,9 @@ fun ContactDetailContent(
                 onEditNote = onEditNote,
                 onEditReminder = onEditReminder,
                 onCompleteReminder = onCompleteReminder,
-                onUndoCompletion = onUndoCompletion
+                onUndoCompletion = onUndoCompletion,
+                unsent = unsent,
+                onShowAllUnsent = { onViewTimeline(contact.id) }
             )
         }
         if (deviceLookupKey != null) {

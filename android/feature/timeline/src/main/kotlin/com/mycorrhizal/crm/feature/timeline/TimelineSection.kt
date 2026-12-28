@@ -19,12 +19,14 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.mycorrhizal.crm.domain.repository.UnsentItem
 import com.mycorrhizal.crm.model.network.ExternalActivity
 import com.mycorrhizal.crm.model.network.Gift
 import com.mycorrhizal.crm.model.network.LifeEvent
@@ -33,10 +35,13 @@ import com.mycorrhizal.crm.ui.LocalDateFormat
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.FocusRingPlacement
 import com.mycorrhizal.crm.ui.components.activityTypeLabel
+import com.mycorrhizal.crm.ui.components.buttonFocusRing
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.giftStatusLabelRes
 import com.mycorrhizal.crm.ui.components.lifeEventTypeLabel
 import com.mycorrhizal.crm.ui.markdown.MarkdownText
+
+private const val UNSENT_PREVIEW_LIMIT = 3
 
 /**
  * The unified timeline section for a contact detail page (Phase 2 item 10).
@@ -54,10 +59,25 @@ fun TimelineSection(
     onCompleteReminder: (Int) -> Unit,
     modifier: Modifier = Modifier,
     onUndoCompletion: (Int) -> Unit = {},
-    previewLimit: Int = TIMELINE_PREVIEW_LIMIT
+    previewLimit: Int = TIMELINE_PREVIEW_LIMIT,
+    unsent: List<UnsentItem> = emptyList(),
+    onUnsentClick: (UnsentItem) -> Unit = {},
+    onShowAllUnsent: () -> Unit = {}
 ) {
     Column(modifier = modifier) {
+        if (unsent.isNotEmpty()) {
+            UnsentItemsSection(unsent.newestFirst().take(UNSENT_PREVIEW_LIMIT), onUnsentClick)
+            if (unsent.size > UNSENT_PREVIEW_LIMIT) {
+                TextButton(
+                    onClick = onShowAllUnsent,
+                    modifier = Modifier.padding(horizontal = 8.dp).buttonFocusRing()
+                ) {
+                    Text(stringResource(R.string.unsent_show_all, unsent.size))
+                }
+            }
+        }
         if (items.isEmpty()) {
+            if (unsent.isNotEmpty()) return
             Text(
                 text = stringResource(R.string.timeline_empty),
                 style = MaterialTheme.typography.bodyMedium,

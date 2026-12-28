@@ -40,7 +40,7 @@ class ActivitiesViewModelTest {
     }
 
     private fun viewModel(contactId: Int = 5): ActivitiesViewModel =
-        ActivitiesViewModel(activityRepository, SavedStateHandle(mapOf("contactId" to contactId)))
+        ActivitiesViewModel(activityRepository, FakeUnsentRepository(), SavedStateHandle(mapOf("contactId" to contactId)))
 
     @Test
     fun `loads the contact's activities on init`() = runTest(mainDispatcherRule.testDispatcher) {

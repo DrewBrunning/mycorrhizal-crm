@@ -303,7 +303,7 @@ class NotesInboxScreenTest {
                 total = 1
             )
         )
-        val viewModel = NotesInboxViewModel(repository)
+        val viewModel = NotesInboxViewModel(repository, FakeUnsentRepository())
 
         composeTestRule.setContent {
             MycorrhizalTheme {
@@ -397,7 +397,7 @@ class NotesInboxScreenTest {
                 total = 1
             )
         )
-        val viewModel = NotesInboxViewModel(repository)
+        val viewModel = NotesInboxViewModel(repository, FakeUnsentRepository())
 
         composeTestRule.setContent {
             MycorrhizalTheme { NotesInboxScreen(onNoteClick = {}, viewModel = viewModel) }

@@ -4,17 +4,21 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.mycorrhizal.crm.domain.repository.ActivityRepository
 import com.mycorrhizal.crm.domain.repository.GeoPulseRepository
+import com.mycorrhizal.crm.domain.repository.UnsentItem
+import com.mycorrhizal.crm.domain.repository.UnsentKind
+import com.mycorrhizal.crm.domain.repository.UnsentRepository
 import com.mycorrhizal.crm.model.network.Activity
 import com.mycorrhizal.crm.model.network.ActivityImage
 import com.mycorrhizal.crm.network.ApiError
 import com.mycorrhizal.crm.network.foldApiError
 import dagger.hilt.android.lifecycle.HiltViewModel
-import javax.inject.Inject
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import javax.inject.Inject
 
 /**
  * M9: the "Activities" drawer entry — every activity across every contact (`GET
@@ -39,26 +43,40 @@ data class ActivitiesInboxUiState(
      * `false`, kept on any fetch failure (same treatment as the contact detail's
      * `immichConfigured`) so the action never appears for a user who cannot use it.
      */
-    val geoPulseConfigured: Boolean = false
+    val geoPulseConfigured: Boolean = false,
+    /** ADR 0052: the queued items for this screen, before its filters. */
+    val unsent: List<UnsentItem> = emptyList(),
 )
 
 @HiltViewModel
 class ActivitiesInboxViewModel @Inject constructor(
     private val activityRepository: ActivityRepository,
-    private val geoPulseRepository: GeoPulseRepository
+    private val geoPulseRepository: GeoPulseRepository,
+    private val unsentRepository: UnsentRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(ActivitiesInboxUiState())
     val uiState: StateFlow<ActivitiesInboxUiState> = _uiState.asStateFlow()
 
+    private var listJob: Job? = null
+
     init {
         load()
+        observeUnsent(
+            unsentRepository,
+            keep = { it.kind == UnsentKind.ACTIVITY },
+            onChange = { items -> _uiState.update { it.copy(unsent = items) } },
+            onItemLeft = ::load
+        )
     }
 
     fun load() {
         loadGeoPulseConfigured()
-        viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, error = null) }
+        // A superseding load cancels the previous one, so an older page fetched before an item
+        // was sent cannot land last.
+        listJob?.cancel()
+        _uiState.update { it.copy(isLoading = true, isLoadingMore = false, error = null) }
+        listJob = viewModelScope.launch {
             activityRepository.listAll().foldApiError(
                 onSuccess = { page ->
                     _uiState.update {
@@ -90,9 +108,10 @@ class ActivitiesInboxViewModel @Inject constructor(
 
     fun loadMore() {
         val cursor = _uiState.value.nextCursor
-        if (cursor.isNullOrEmpty() || _uiState.value.isLoadingMore) return
-        viewModelScope.launch {
-            _uiState.update { it.copy(isLoadingMore = true, error = null) }
+        val busy = _uiState.value.isLoading || _uiState.value.isLoadingMore
+        if (cursor.isNullOrEmpty() || busy) return
+        _uiState.update { it.copy(isLoadingMore = true, error = null) }
+        listJob = viewModelScope.launch {
             activityRepository.listAll(cursor = cursor).foldApiError(
                 onSuccess = { page ->
                     _uiState.update {

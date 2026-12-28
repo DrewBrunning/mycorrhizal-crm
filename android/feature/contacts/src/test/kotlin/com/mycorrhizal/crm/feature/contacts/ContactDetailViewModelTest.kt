@@ -29,6 +29,11 @@ import com.mycorrhizal.crm.domain.repository.ReminderRepository
 import com.mycorrhizal.crm.domain.repository.SeafileRepository
 import com.mycorrhizal.crm.domain.repository.SessionState
 import com.mycorrhizal.crm.domain.repository.TagRepository
+import com.mycorrhizal.crm.domain.repository.UnsentContact
+import com.mycorrhizal.crm.domain.repository.UnsentItem
+import com.mycorrhizal.crm.domain.repository.UnsentKind
+import com.mycorrhizal.crm.domain.repository.UnsentRepository
+import com.mycorrhizal.crm.domain.repository.UnsentState
 import com.mycorrhizal.crm.model.network.AttachmentListResponse
 import com.mycorrhizal.crm.model.network.CRMEnvelope
 import com.mycorrhizal.crm.model.network.CadencePolicy
@@ -54,6 +59,7 @@ import com.mycorrhizal.crm.model.network.LifeEvent
 import com.mycorrhizal.crm.model.network.LinkFieldType
 import com.mycorrhizal.crm.model.network.LinkFieldTypeInput
 import com.mycorrhizal.crm.model.network.Name
+import com.mycorrhizal.crm.model.network.NoteInput
 import com.mycorrhizal.crm.model.network.OccasionObligation
 import com.mycorrhizal.crm.model.network.PaperlessDocument
 import com.mycorrhizal.crm.model.network.Preference
@@ -84,6 +90,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import java.time.Instant
 
 class ContactDetailViewModelTest {
 
@@ -100,6 +107,10 @@ class ContactDetailViewModelTest {
     private val externalIdentityRepository = mockk<ExternalIdentityRepository>()
     private val immichRepository = mockk<ImmichRepository>()
     private val externalActivityRepository = mockk<ExternalActivityRepository>()
+    private val unsentItems = MutableStateFlow<List<UnsentItem>>(emptyList())
+    private val unsentRepository = mockk<UnsentRepository> {
+        every { observeItems() } returns unsentItems
+    }
     private val paperlessRepository = mockk<PaperlessRepository>()
     private val seafileRepository = mockk<SeafileRepository>()
     private val nextcloudRepository = mockk<NextcloudRepository>()
@@ -163,6 +174,7 @@ class ContactDetailViewModelTest {
             externalIdentityRepository,
             immichRepository,
             externalActivityRepository,
+            unsentRepository,
             paperlessRepository,
             seafileRepository,
             nextcloudRepository,
@@ -726,6 +738,7 @@ class ContactDetailViewModelTest {
             externalIdentityRepository,
             immichRepository,
             externalActivityRepository,
+            unsentRepository,
             paperlessRepository,
             seafileRepository,
             nextcloudRepository,
@@ -862,7 +875,7 @@ class ContactDetailViewModelTest {
 
         val vm =
             ContactDetailViewModel(
-                contactRepository, contactFieldVisibilityRepository, reminderRepository, authRepository, fieldDefinitionRepository, circleRepository, tagRepository, externalIdentityRepository, immichRepository, externalActivityRepository, paperlessRepository, seafileRepository, nextcloudRepository, contactScoreRepository, lifeEventRepository, giftRepository, preferenceRepository, conversationAgendaRepository, relationshipEdgeRepository, attachmentRepository, cadencePolicyRepository, entityRepository, householdRepository,
+                contactRepository, contactFieldVisibilityRepository, reminderRepository, authRepository, fieldDefinitionRepository, circleRepository, tagRepository, externalIdentityRepository, immichRepository, externalActivityRepository, unsentRepository, paperlessRepository, seafileRepository, nextcloudRepository, contactScoreRepository, lifeEventRepository, giftRepository, preferenceRepository, conversationAgendaRepository, relationshipEdgeRepository, attachmentRepository, cadencePolicyRepository, entityRepository, householdRepository,
                 occasionObligationRepository,
                 contactImageRepository,
                 linkFieldTypeRepository,
@@ -912,7 +925,7 @@ class ContactDetailViewModelTest {
 
         val vm =
             ContactDetailViewModel(
-                contactRepository, contactFieldVisibilityRepository, reminderRepository, authRepository, fieldDefinitionRepository, circleRepository, tagRepository, externalIdentityRepository, immichRepository, externalActivityRepository, paperlessRepository, seafileRepository, nextcloudRepository, contactScoreRepository, lifeEventRepository, giftRepository, preferenceRepository, conversationAgendaRepository, relationshipEdgeRepository, attachmentRepository, cadencePolicyRepository, entityRepository, householdRepository,
+                contactRepository, contactFieldVisibilityRepository, reminderRepository, authRepository, fieldDefinitionRepository, circleRepository, tagRepository, externalIdentityRepository, immichRepository, externalActivityRepository, unsentRepository, paperlessRepository, seafileRepository, nextcloudRepository, contactScoreRepository, lifeEventRepository, giftRepository, preferenceRepository, conversationAgendaRepository, relationshipEdgeRepository, attachmentRepository, cadencePolicyRepository, entityRepository, householdRepository,
                 occasionObligationRepository,
                 contactImageRepository,
                 linkFieldTypeRepository,
@@ -954,7 +967,7 @@ class ContactDetailViewModelTest {
 
             val vm =
                 ContactDetailViewModel(
-                    contactRepository, contactFieldVisibilityRepository, reminderRepository, authRepository, fieldDefinitionRepository, circleRepository, tagRepository, externalIdentityRepository, immichRepository, externalActivityRepository, paperlessRepository, seafileRepository, nextcloudRepository, contactScoreRepository, lifeEventRepository, giftRepository, preferenceRepository, conversationAgendaRepository, relationshipEdgeRepository, attachmentRepository, cadencePolicyRepository, entityRepository, householdRepository,
+                    contactRepository, contactFieldVisibilityRepository, reminderRepository, authRepository, fieldDefinitionRepository, circleRepository, tagRepository, externalIdentityRepository, immichRepository, externalActivityRepository, unsentRepository, paperlessRepository, seafileRepository, nextcloudRepository, contactScoreRepository, lifeEventRepository, giftRepository, preferenceRepository, conversationAgendaRepository, relationshipEdgeRepository, attachmentRepository, cadencePolicyRepository, entityRepository, householdRepository,
                     occasionObligationRepository,
                     contactImageRepository,
                     linkFieldTypeRepository,
@@ -985,7 +998,7 @@ class ContactDetailViewModelTest {
 
         val vm =
             ContactDetailViewModel(
-                contactRepository, contactFieldVisibilityRepository, reminderRepository, authRepository, fieldDefinitionRepository, circleRepository, tagRepository, externalIdentityRepository, immichRepository, externalActivityRepository, paperlessRepository, seafileRepository, nextcloudRepository, contactScoreRepository, lifeEventRepository, giftRepository, preferenceRepository, conversationAgendaRepository, relationshipEdgeRepository, attachmentRepository, cadencePolicyRepository, entityRepository, householdRepository,
+                contactRepository, contactFieldVisibilityRepository, reminderRepository, authRepository, fieldDefinitionRepository, circleRepository, tagRepository, externalIdentityRepository, immichRepository, externalActivityRepository, unsentRepository, paperlessRepository, seafileRepository, nextcloudRepository, contactScoreRepository, lifeEventRepository, giftRepository, preferenceRepository, conversationAgendaRepository, relationshipEdgeRepository, attachmentRepository, cadencePolicyRepository, entityRepository, householdRepository,
                 occasionObligationRepository,
                 contactImageRepository,
                 linkFieldTypeRepository,
@@ -1025,7 +1038,7 @@ class ContactDetailViewModelTest {
 
         val vm =
             ContactDetailViewModel(
-                contactRepository, contactFieldVisibilityRepository, reminderRepository, authRepository, fieldDefinitionRepository, circleRepository, tagRepository, externalIdentityRepository, immichRepository, externalActivityRepository, paperlessRepository, seafileRepository, nextcloudRepository, contactScoreRepository, lifeEventRepository, giftRepository, preferenceRepository, conversationAgendaRepository, relationshipEdgeRepository, attachmentRepository, cadencePolicyRepository, entityRepository, householdRepository,
+                contactRepository, contactFieldVisibilityRepository, reminderRepository, authRepository, fieldDefinitionRepository, circleRepository, tagRepository, externalIdentityRepository, immichRepository, externalActivityRepository, unsentRepository, paperlessRepository, seafileRepository, nextcloudRepository, contactScoreRepository, lifeEventRepository, giftRepository, preferenceRepository, conversationAgendaRepository, relationshipEdgeRepository, attachmentRepository, cadencePolicyRepository, entityRepository, householdRepository,
                 occasionObligationRepository,
                 contactImageRepository,
                 linkFieldTypeRepository,
@@ -1073,7 +1086,7 @@ class ContactDetailViewModelTest {
 
             val vm =
                 ContactDetailViewModel(
-                    contactRepository, contactFieldVisibilityRepository, reminderRepository, authRepository, fieldDefinitionRepository, circleRepository, tagRepository, externalIdentityRepository, immichRepository, externalActivityRepository, paperlessRepository, seafileRepository, nextcloudRepository, contactScoreRepository, lifeEventRepository, giftRepository, preferenceRepository, conversationAgendaRepository, relationshipEdgeRepository, attachmentRepository, cadencePolicyRepository, entityRepository, householdRepository,
+                    contactRepository, contactFieldVisibilityRepository, reminderRepository, authRepository, fieldDefinitionRepository, circleRepository, tagRepository, externalIdentityRepository, immichRepository, externalActivityRepository, unsentRepository, paperlessRepository, seafileRepository, nextcloudRepository, contactScoreRepository, lifeEventRepository, giftRepository, preferenceRepository, conversationAgendaRepository, relationshipEdgeRepository, attachmentRepository, cadencePolicyRepository, entityRepository, householdRepository,
                     occasionObligationRepository,
                     contactImageRepository,
                     linkFieldTypeRepository,
@@ -3935,6 +3948,41 @@ class ContactDetailViewModelTest {
 
             assertEquals(listOf(instagramType, twitterType), vm.uiState.value.linkFieldTypes)
         }
+
+    // #4323: the contact's queued notes and activities, and one reload when one is sent.
+    @Test
+    fun `lists the contact's unsent items and reloads once when one leaves`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            fun queued(id: String, contactId: Int) = UnsentItem(
+                localId = id,
+                kind = UnsentKind.NOTE,
+                contacts = listOf(UnsentContact(contactId, null)),
+                note = NoteInput(content = id),
+                activity = null,
+                entryDate = null,
+                createdAt = Instant.EPOCH,
+                state = UnsentState.PENDING,
+                neverSent = true,
+                serverKeepsFailing = false,
+                failure = null,
+                canRetryFailure = false
+            )
+            stubDanaWhite()
+            unsentItems.value = listOf(queued("mine", 5), queued("theirs", 6))
+            val vm = viewModel(5)
+            advanceUntilIdle()
+            assertEquals(listOf("mine"), vm.uiState.value.unsent.map { it.localId })
+            coVerify(exactly = 1) { contactRepository.getContact(5) }
+
+            unsentItems.value = listOf(queued("mine", 5))
+            advanceUntilIdle()
+            coVerify(exactly = 1) { contactRepository.getContact(5) }
+
+            unsentItems.value = emptyList()
+            advanceUntilIdle()
+            coVerify(exactly = 2) { contactRepository.getContact(5) }
+            assertTrue(vm.uiState.value.unsent.isEmpty())
+        }
 }
 
 /**
@@ -3969,3 +4017,4 @@ private class FakeLinkFieldTypeRepository : LinkFieldTypeRepository {
     override suspend fun reorder(ids: List<String>): Result<List<LinkFieldType>> =
         error("the contact page never reorders link field types")
 }
+

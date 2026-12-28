@@ -4294,4 +4294,10 @@
         <item quantity="other">Op %1$s heeft een ander account op deze telefoon ingelogd. Daarom zijn %2$d niet-verzonden items verwijderd. Ze kunnen niet worden hersteld.</item>
     </plurals>
     <string name="queue_removed_ok">OK</string>
+    <string name="unsent_heading">Nog niet verzonden</string>
+    <string name="unsent_waiting">Wacht op verzenden</string>
+    <string name="unsent_server_failing">De server blijft fouten geven. We blijven het proberen.</string>
+    <string name="unsent_not_saved">Niet opgeslagen: %1$s</string>
+    <string name="unsent_needs_review">Misschien al opgeslagen. Controleer het.</string>
+    <string name="unsent_show_all">Alle niet-verzonden tonen (%1$d)</string>
 </resources>

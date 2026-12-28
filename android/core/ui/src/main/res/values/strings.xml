@@ -4533,4 +4533,10 @@
         <item quantity="other">Another account signed in on this phone on %1$s, so %2$d items that were not sent were deleted. They cannot be recovered.</item>
     </plurals>
     <string name="queue_removed_ok">OK</string>
+    <string name="unsent_heading">Not sent yet</string>
+    <string name="unsent_waiting">Waiting to send</string>
+    <string name="unsent_server_failing">The server keeps failing. Still trying.</string>
+    <string name="unsent_not_saved">Not saved: %1$s</string>
+    <string name="unsent_needs_review">May already be saved. Please check.</string>
+    <string name="unsent_show_all">Show all unsent (%1$d)</string>
 </resources>
