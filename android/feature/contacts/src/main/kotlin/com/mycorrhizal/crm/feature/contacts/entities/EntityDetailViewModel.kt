@@ -48,6 +48,10 @@ data class EntityDetailUiState(
     val peopleFailed: Boolean = false,
     val fieldDefinitions: List<FieldDefinition> = emptyList(),
     val fieldValues: Map<String, Any?> = emptyMap(),
+    /** False until the stored values have loaded; saves are refused until then (issue #4376). */
+    val fieldValuesLoaded: Boolean = false,
+    /** Why the values are not loaded; null while loading and once [fieldValuesLoaded]. */
+    val fieldValuesError: ApiError? = null,
     val savingFieldDefinitionId: String? = null,
     val isLoading: Boolean = true,
     val notFound: Boolean = false,
@@ -145,14 +149,40 @@ class EntityDetailViewModel @Inject constructor(
             },
             onError = {}
         )
-        repository.fieldValues(entity.id).foldApiError(
-            onSuccess = { values ->
-                _uiState.update {
-                    it.copy(fieldValues = values.associate { v -> v.fieldDefinitionId to v.value })
+        loadFieldValues()
+    }
+
+    /**
+     * Issue #4376: bumped when [saveFieldValue] starts and when it succeeds; a values answer
+     * requested before that is older than the saved set and is ignored.
+     */
+    private var fieldValuesEpoch = 0
+
+    /** Fetch this entity's custom-field values; also the section's Retry. */
+    fun loadFieldValues() {
+        val entityId = _uiState.value.entity?.id ?: return
+        viewModelScope.launch {
+            val epochAtStart = fieldValuesEpoch
+            _uiState.update { it.copy(fieldValuesError = null) }
+            val result = repository.fieldValues(entityId)
+            if (epochAtStart != fieldValuesEpoch) return@launch
+            result.foldApiError(
+                onSuccess = { values ->
+                    _uiState.update {
+                        it.copy(
+                            fieldValues = values.associate { v -> v.fieldDefinitionId to v.value },
+                            fieldValuesLoaded = true,
+                            fieldValuesError = null
+                        )
+                    }
+                },
+                onError = { error ->
+                    _uiState.update {
+                        if (it.fieldValuesLoaded) it else it.copy(fieldValuesError = error)
+                    }
                 }
-            },
-            onError = {}
-        )
+            )
+        }
     }
 
     fun save(input: EntityInput, onDone: () -> Unit) {
@@ -185,9 +215,16 @@ class EntityDetailViewModel @Inject constructor(
         projectionCount = projectionCount ?: previous.projectionCount
     )
 
+    /**
+     * Refused (not queued) until the existing values have loaded, so the full-replace payload
+     * always carries the record's current set (issue #4376).
+     */
     fun saveFieldValue(definitionId: String, newValue: Any?) {
         val entity = _uiState.value.entity ?: return
-        if (_uiState.value.savingFieldDefinitionId != null) return
+        if (!_uiState.value.fieldValuesLoaded || _uiState.value.savingFieldDefinitionId != null) {
+            return
+        }
+        fieldValuesEpoch++
         viewModelScope.launch {
             _uiState.update { it.copy(savingFieldDefinitionId = definitionId, error = null) }
             val current = _uiState.value.fieldValues
@@ -203,6 +240,7 @@ class EntityDetailViewModel @Inject constructor(
             )
             repository.replaceFieldValues(entity.id, input).foldApiError(
                 onSuccess = { values ->
+                    fieldValuesEpoch++
                     _uiState.update {
                         it.copy(
                             savingFieldDefinitionId = null,

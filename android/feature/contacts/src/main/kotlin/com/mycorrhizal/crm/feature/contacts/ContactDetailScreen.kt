@@ -2703,7 +2703,9 @@ internal fun CustomFieldValueRow(
     definition: FieldDefinition,
     value: Any?,
     saving: Boolean,
-    onSave: (Any?) -> Unit
+    onSave: (Any?) -> Unit,
+    /** False while the stored values are not loaded: the value is shown read-only (issue #4376). */
+    editable: Boolean = true
 ) {
     var editing by remember(definition.id) { mutableStateOf(false) }
     var editorValue by remember(
@@ -2719,7 +2721,7 @@ internal fun CustomFieldValueRow(
                 fontWeight = FontWeight.Medium,
                 modifier = Modifier.weight(1f)
             )
-            if (!editing) {
+            if (!editing && editable) {
                 AccessibleIconButton(
                     onClick = {
                         editorValue = wireToEditorValue(definition, value)

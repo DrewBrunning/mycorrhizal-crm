@@ -33,6 +33,7 @@ import com.mycorrhizal.crm.model.network.EntitySuggestionEntity
 import com.mycorrhizal.crm.model.network.EntitySuggestionPair
 import com.mycorrhizal.crm.model.network.ErrorReason
 import com.mycorrhizal.crm.model.network.ErrorReasonCode
+import com.mycorrhizal.crm.model.network.FieldDefinition
 import com.mycorrhizal.crm.model.network.PartialDate
 import com.mycorrhizal.crm.model.network.TemporalRange
 import com.mycorrhizal.crm.network.ApiError
@@ -531,7 +532,8 @@ class EntityScreensTest {
         onRestore: () -> Unit = {},
         onMerge: (Entity, Boolean, Set<String>) -> Unit = { _, _, _ -> },
         onSearchMerge: (String) -> Unit = {},
-        onOpenContact: (Int) -> Unit = {}
+        onOpenContact: (Int) -> Unit = {},
+        onRetryFieldValues: () -> Unit = {}
     ) {
         composeTestRule.setContent {
             MycorrhizalTheme {
@@ -544,6 +546,7 @@ class EntityScreensTest {
                     onSave = { _, _ -> },
                     onFormDismissed = {},
                     onSaveField = { _, _ -> },
+                    onRetryFieldValues = onRetryFieldValues,
                     onDelete = onDelete,
                     onRestore = onRestore,
                     onRestoreMerged = {},
@@ -553,6 +556,41 @@ class EntityScreensTest {
                 )
             }
         }
+    }
+
+    @Test
+    fun `custom fields whose values failed to load offer a Retry and no edit`() {
+        var retried = false
+        setDetail(
+            EntityDetailUiState(
+                entity = acme,
+                isLoading = false,
+                fieldDefinitions = listOf(
+                    FieldDefinition(id = "d1", target = "organisation", label = "Capacity")
+                ),
+                fieldValuesLoaded = false,
+                fieldValuesError = ApiError.Server(500, "boom")
+            ),
+            onRetryFieldValues = { retried = true }
+        )
+        composeTestRule.onNodeWithContentDescription("Edit Capacity").assertDoesNotExist()
+        composeTestRule.onNodeWithText("Retry").performClick()
+        assertTrue(retried)
+    }
+
+    @Test
+    fun `custom fields are editable once their values have loaded`() {
+        setDetail(
+            EntityDetailUiState(
+                entity = acme,
+                isLoading = false,
+                fieldDefinitions = listOf(
+                    FieldDefinition(id = "d1", target = "organisation", label = "Capacity")
+                ),
+                fieldValuesLoaded = true
+            )
+        )
+        composeTestRule.onNodeWithContentDescription("Edit Capacity").assertIsDisplayed()
     }
 
     @Test

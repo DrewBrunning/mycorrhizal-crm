@@ -27,6 +27,7 @@ import io.mockk.coVerify
 import io.mockk.coVerifyOrder
 import io.mockk.mockk
 import java.time.LocalDate
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -434,6 +435,109 @@ class EntityDetailViewModelTest {
                 setOf("d1", "d2"),
                 sent.single().fieldValues.map { it.fieldDefinitionId }.toSet()
             )
+            assertEquals(mapOf("d1" to "A", "d2" to "B"), vm.uiState.value.fieldValues)
+        }
+
+    @Test
+    fun `saving is refused when the values failed to load`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            coEvery { definitions.list(any()) } returns Result.success(
+                listOf(
+                    FieldDefinition(id = "d1", target = "organisation"),
+                    FieldDefinition(id = "d2", target = "organisation")
+                )
+            )
+            coEvery { repository.fieldValues("e1") } returns
+                Result.failure(ApiError.Server(500, "boom"))
+            val vm = vm()
+            advanceUntilIdle()
+            assertFalse(vm.uiState.value.fieldValuesLoaded)
+            assertEquals("boom", vm.uiState.value.fieldValuesError?.message)
+
+            vm.saveFieldValue("d2", "B")
+            advanceUntilIdle()
+
+            coVerify(exactly = 0) { repository.replaceFieldValues(any(), any()) }
+        }
+
+    @Test
+    fun `saving is refused while the first values request is still in flight`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            coEvery { definitions.list(any()) } returns Result.success(
+                listOf(FieldDefinition(id = "d1", target = "organisation"))
+            )
+            val late = CompletableDeferred<Result<List<FieldValue>>>()
+            coEvery { repository.fieldValues("e1") } coAnswers { late.await() }
+            val vm = vm()
+            advanceUntilIdle()
+
+            vm.saveFieldValue("d1", "A")
+            advanceUntilIdle()
+
+            coVerify(exactly = 0) { repository.replaceFieldValues(any(), any()) }
+        }
+
+    @Test
+    fun `retrying a failed values load allows saving`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            coEvery { definitions.list(any()) } returns Result.success(
+                listOf(FieldDefinition(id = "d1", target = "organisation"))
+            )
+            coEvery { repository.fieldValues("e1") } returnsMany listOf(
+                Result.failure(ApiError.Server(500, "boom")),
+                Result.success(listOf(FieldValue(fieldDefinitionId = "d1", value = "A")))
+            )
+            coEvery { repository.replaceFieldValues("e1", any()) } returns Result.success(
+                listOf(FieldValue(fieldDefinitionId = "d1", value = "Z"))
+            )
+            val vm = vm()
+            advanceUntilIdle()
+
+            vm.loadFieldValues()
+            advanceUntilIdle()
+            assertTrue(vm.uiState.value.fieldValuesLoaded)
+            assertNull(vm.uiState.value.fieldValuesError)
+
+            vm.saveFieldValue("d1", "Z")
+            advanceUntilIdle()
+            coVerify(exactly = 1) { repository.replaceFieldValues("e1", any()) }
+        }
+
+    @Test
+    fun `a values answer requested before a save cannot roll back the saved set`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            coEvery { definitions.list(any()) } returns Result.success(
+                listOf(
+                    FieldDefinition(id = "d1", target = "organisation"),
+                    FieldDefinition(id = "d2", target = "organisation")
+                )
+            )
+            val late = CompletableDeferred<Result<List<FieldValue>>>()
+            var calls = 0
+            coEvery { repository.fieldValues("e1") } coAnswers {
+                calls++
+                if (calls == 1) {
+                    Result.success(listOf(FieldValue(fieldDefinitionId = "d1", value = "A")))
+                } else {
+                    late.await()
+                }
+            }
+            coEvery { repository.replaceFieldValues("e1", any()) } returns Result.success(
+                listOf(
+                    FieldValue(fieldDefinitionId = "d1", value = "A"),
+                    FieldValue(fieldDefinitionId = "d2", value = "B")
+                )
+            )
+            val vm = vm()
+            advanceUntilIdle()
+            vm.loadFieldValues()
+            advanceUntilIdle()
+
+            vm.saveFieldValue("d2", "B")
+            advanceUntilIdle()
+            late.complete(Result.success(listOf(FieldValue(fieldDefinitionId = "d1", value = "A"))))
+            advanceUntilIdle()
+
             assertEquals(mapOf("d1" to "A", "d2" to "B"), vm.uiState.value.fieldValues)
         }
 }

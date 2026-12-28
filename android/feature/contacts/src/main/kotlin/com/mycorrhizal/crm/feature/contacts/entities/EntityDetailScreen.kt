@@ -77,6 +77,7 @@ fun EntityDetailScreen(
         onSave = viewModel::save,
         onFormDismissed = viewModel::onFormDismissed,
         onSaveField = viewModel::saveFieldValue,
+        onRetryFieldValues = viewModel::loadFieldValues,
         onDelete = viewModel::delete,
         onRestore = viewModel::restore,
         onRestoreMerged = viewModel::restoreMergedLoser,
@@ -98,6 +99,7 @@ internal fun EntityDetailContent(
     onSave: (com.mycorrhizal.crm.model.network.EntityInput, () -> Unit) -> Unit,
     onFormDismissed: () -> Unit,
     onSaveField: (String, Any?) -> Unit,
+    onRetryFieldValues: () -> Unit,
     onDelete: (Boolean) -> Unit,
     onRestore: () -> Unit,
     onRestoreMerged: () -> Unit,
@@ -211,6 +213,7 @@ internal fun EntityDetailContent(
                     entity = entity,
                     onOpenContact = onOpenContact,
                     onSaveField = onSaveField,
+                    onRetryFieldValues = onRetryFieldValues,
                     onEdit = { showEdit = true },
                     onMerge = { showMerge = true },
                     onDelete = { showDelete = true },
@@ -305,6 +308,7 @@ private fun EntityBody(
     entity: Entity,
     onOpenContact: (Int) -> Unit,
     onSaveField: (String, Any?) -> Unit,
+    onRetryFieldValues: () -> Unit,
     onEdit: () -> Unit,
     onMerge: () -> Unit,
     onDelete: () -> Unit,
@@ -393,6 +397,26 @@ private fun EntityBody(
         item(
             key = "fields-header"
         ) { SectionTitle(stringResource(R.string.shared_entities_detail_custom_fields)) }
+        // Issue #4376: until the stored values load, the rows are read-only, and a failed load
+        // says so with a Retry.
+        val fieldValuesError = state.fieldValuesError
+        if (!state.fieldValuesLoaded && fieldValuesError != null) {
+            item(key = "fields-error") {
+                Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+                    Text(
+                        text = fieldValuesError.localizedMessage(),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                    TextButton(
+                        onClick = onRetryFieldValues,
+                        modifier = Modifier.buttonFocusRing()
+                    ) {
+                        Text(stringResource(R.string.action_retry))
+                    }
+                }
+            }
+        }
         if (state.fieldDefinitions.isEmpty()) {
             item(key = "fields-empty") {
                 Text(
@@ -407,7 +431,8 @@ private fun EntityBody(
                     definition = definition,
                     value = state.fieldValues[definition.id],
                     saving = state.savingFieldDefinitionId == definition.id,
-                    onSave = { onSaveField(definition.id, it) }
+                    onSave = { onSaveField(definition.id, it) },
+                    editable = state.fieldValuesLoaded
                 )
             }
         }
