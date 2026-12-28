@@ -77,6 +77,7 @@ import EditableField from './EditableField';
 import FormattedDate from './FormattedDate';
 import ImportedResourcesSection, { hasImportedResources } from './ImportedResourcesSection';
 import KeywordsEditor from './KeywordsEditor';
+import LoadError from './LoadError';
 import MultiValueField from './MultiValueField';
 import OnlineServiceEditor from './OnlineServiceEditor';
 import PreferredLanguagesEditor from './PreferredLanguagesEditor';
@@ -113,6 +114,11 @@ interface ContactInformationProps {
   fieldDefinitions?: FieldDefinition[];
   fieldValuesByDefinition?: Map<string, unknown>;
   onSaveFieldValue?: (definitionId: string, value: unknown) => Promise<void>;
+  // False until this contact's values have loaded: no edit controls (#4372).
+  fieldValuesLoaded?: boolean;
+  // Set when that load failed; shown with a Retry.
+  fieldValuesError?: string | null;
+  onRetryFieldValues?: () => void;
   // Issue #2301 (ADR 0043): the contact's entity links. A primary place link is
   // projected into card.addresses as an `ent-<linkId>` entry; it is shown below
   // the editable addresses with a "from <entity>" chip and never edited here.
@@ -180,6 +186,9 @@ export default function ContactInformation({
   fieldDefinitions = [],
   fieldValuesByDefinition,
   onSaveFieldValue,
+  fieldValuesLoaded = true,
+  fieldValuesError,
+  onRetryFieldValues,
   entityLinks,
 }: ContactInformationProps) {
   const { t, i18n } = useTranslation();
@@ -1162,7 +1171,15 @@ export default function ContactInformation({
 
           {/* Custom Fields (v2, T6/T7): one row per FieldDefinition, rendered
               per type by CustomFieldValueRow. */}
+          {fieldValuesError && fieldDefinitions.length > 0 && (
+            <LoadError
+              message={fieldValuesError}
+              onRetry={onRetryFieldValues}
+              sx={{ gridColumn: { lg: '1 / -1' } }}
+            />
+          )}
           <CustomFieldGroups
+            readOnly={!fieldValuesLoaded}
             definitions={fieldDefinitions}
             valuesByDefinition={fieldValuesByDefinition}
             onSave={onSaveFieldValue || (() => Promise.resolve())}

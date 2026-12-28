@@ -149,3 +149,37 @@ test('boolean definitions render a checkbox-style editor and save the boolean wi
 
   await waitFor(() => expect(onSave).toHaveBeenCalledWith('def-bool', true));
 });
+
+test('turning read-only closes an open editor and drops its control (#4372)', () => {
+  const definition = {
+    id: 'd1',
+    label: 'Nickname',
+    key: 'd1',
+    target: 'contact',
+    type: 'string',
+    projection: 'internal-only',
+    sensitivity: 'normal',
+    position: 0,
+    group: '',
+    created_at: '',
+    updated_at: '',
+  } as const;
+  const row = (readOnly: boolean) => (
+    <SnackbarProvider>
+      <DateFormatProvider>
+        <CustomFieldValueRow
+          definition={definition}
+          value="a"
+          onSave={() => Promise.resolve()}
+          readOnly={readOnly}
+        />
+      </DateFormatProvider>
+    </SnackbarProvider>
+  );
+  const { rerender } = render(row(false));
+  fireEvent.click(screen.getByLabelText('Edit Nickname'));
+  expect(screen.getByRole('textbox')).toBeInTheDocument();
+  rerender(row(true));
+  expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+  expect(screen.queryByLabelText('Edit Nickname')).not.toBeInTheDocument();
+});

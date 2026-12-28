@@ -18,6 +18,7 @@ interface CustomFieldValueRowProps {
   definition: FieldDefinition;
   value: unknown; // raw wire value, undefined when the contact has none
   onSave: (definitionId: string, value: unknown) => Promise<void>;
+  readOnly?: boolean; // no edit control: the record's values are not loaded
 }
 
 // CustomFieldValueRow is one v2 custom field on a contact's detail page:
@@ -30,12 +31,15 @@ export default function CustomFieldValueRow({
   definition,
   value,
   onSave,
+  readOnly = false,
 }: CustomFieldValueRowProps) {
   const { t } = useTranslation();
   const { showError } = useSnackbar();
   const [editing, setEditing] = useState(false);
   const [editorValue, setEditorValue] = useState(() => wireToEditorValue(definition, value));
   const [saving, setSaving] = useState(false);
+  // An open editor holds a draft of values that are no longer the loaded ones.
+  if (readOnly && editing) setEditing(false);
 
   const startEdit = () => {
     setEditorValue(wireToEditorValue(definition, value));
@@ -72,7 +76,7 @@ export default function CustomFieldValueRow({
         <Typography variant="body2" sx={{ fontWeight: 500, mr: 1 }}>
           {definition.label}
         </Typography>
-        {!editing && (
+        {!editing && !readOnly && (
           <IconButton
             size="small"
             onClick={startEdit}

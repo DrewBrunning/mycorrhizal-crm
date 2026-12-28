@@ -550,6 +550,8 @@ describe('behavior', () => {
         .mockResolvedValueOnce([fv('d1', 'one')] as never)
         .mockResolvedValueOnce([fv('d1', 'two')] as never);
       const { result } = renderHook(() => useContactFieldValues(1));
+      // A save needs the values loaded first (#4372).
+      await act(() => result.current.refresh());
       await act(async () => {
         await result.current.save('d1', 'one');
       });
@@ -574,6 +576,8 @@ describe('behavior', () => {
     test('save replaces the values and stores the server response', async () => {
       vi.mocked(replaceContactFieldValues).mockResolvedValue([fv('d1', 'saved')] as never);
       const { result } = renderHook(() => useContactFieldValues(3));
+      // A save needs the values loaded first (#4372).
+      await act(() => result.current.refresh());
       await act(async () => {
         await result.current.save('d1', 'saved');
       });
@@ -587,6 +591,8 @@ describe('behavior', () => {
       vi.mocked(replaceContactFieldValues).mockRejectedValue(new UserFacingError('rejected'));
       const showError = vi.fn();
       const { result } = renderHook(() => useContactFieldValues(3, { showError }));
+      // A save needs the values loaded first (#4372).
+      await act(() => result.current.refresh());
       await act(async () => {
         await expect(result.current.save('d1', 'x')).rejects.toThrow('rejected');
       });
@@ -597,5 +603,72 @@ describe('behavior', () => {
       );
       expect(result.current.values).toEqual([]);
     });
+  });
+});
+
+describe('useContactFieldValues loaded state', () => {
+  const stored = {
+    id: 1,
+    field_definition_id: 'a',
+    entity_id: 'uid',
+    value: 'x',
+    created_at: '',
+    updated_at: '',
+  };
+  beforeEach(() => {
+    vi.clearAllMocks();
+    silenceAppConsoleErrors();
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  test('is false until a load succeeds and survives a later failed reload', async () => {
+    vi.mocked(getContactFieldValues)
+      .mockRejectedValueOnce(new Error('down'))
+      .mockResolvedValueOnce([stored])
+      .mockRejectedValueOnce(new Error('down'));
+    const { result } = renderHook(() => useContactFieldValues(1));
+    expect(result.current.loaded).toBe(false);
+    await act(() => result.current.refresh());
+    expect(result.current.loaded).toBe(false);
+    await act(() => result.current.refresh());
+    expect(result.current.loaded).toBe(true);
+    await act(() => result.current.refresh());
+    expect(result.current.loaded).toBe(true);
+    expect(result.current.values).toEqual([stored]);
+  });
+
+  test("is false again for another contact and hides the previous contact's values", async () => {
+    vi.mocked(getContactFieldValues).mockResolvedValue([stored]);
+    const { result, rerender } = renderHook(({ id }) => useContactFieldValues(id), {
+      initialProps: { id: 1 },
+    });
+    await act(() => result.current.refresh());
+    rerender({ id: 2 });
+    expect(result.current.loaded).toBe(false);
+    expect(result.current.values).toEqual([]);
+    await act(() => result.current.refresh());
+    expect(result.current.loaded).toBe(true);
+  });
+
+  test('a late response for the previous contact does not replace the current one', async () => {
+    const slow = deferred<(typeof stored)[]>();
+    vi.mocked(getContactFieldValues)
+      .mockReturnValueOnce(slow.promise)
+      .mockResolvedValueOnce([{ ...stored, value: 'two' }]);
+    const { result, rerender } = renderHook(({ id }) => useContactFieldValues(id), {
+      initialProps: { id: 1 },
+    });
+    let first!: Promise<void>;
+    act(() => {
+      first = result.current.refresh();
+    });
+    rerender({ id: 2 });
+    await act(() => result.current.refresh());
+    await act(async () => {
+      slow.resolve([stored]);
+      await first;
+    });
+    expect(result.current.loaded).toBe(true);
+    expect(result.current.valuesByDefinition.get('a')).toBe('two');
   });
 });

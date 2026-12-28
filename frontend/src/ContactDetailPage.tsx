@@ -834,6 +834,8 @@ export default function ContactDetailPage() {
   );
   const {
     valuesByDefinition: fieldValuesByDefinition,
+    loaded: fieldValuesLoaded,
+    error: fieldValuesError,
     refresh: refreshFieldValues,
     save: saveFieldValues,
   } = useContactFieldValues(record?.id, { showError });
@@ -1519,6 +1521,9 @@ export default function ContactDetailPage() {
           fieldDefinitions={fieldDefinitions}
           fieldValuesByDefinition={fieldValuesByDefinition}
           onSaveFieldValue={handleSaveFieldValue}
+          fieldValuesLoaded={fieldValuesLoaded}
+          fieldValuesError={fieldValuesLoaded ? null : fieldValuesError}
+          onRetryFieldValues={() => void refreshFieldValues()}
         />
         <PanelCard
           title={t('preference.title')}
