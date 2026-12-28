@@ -361,6 +361,14 @@ jobs:
         working-directory: backend
         run: go run ./cmd/androidskipcheck -static
 
+      # Issue #4407: compatci checks that CI configuration agrees with files
+      # across the whole tree (e.g. every file an Android unit test reads is in
+      # the `android` filter). `Backend tests` is skipped on an Android- or
+      # web-only PR, so it also runs here, in a job with no path filter.
+      - name: Verify cross-area CI couplings (compatci)
+        working-directory: backend
+        run: go test ./internal/compatci/
+
       # coverage.md's Override path asks for a reason on every
       # coverage-exclusion marker; pragmacheck makes that mechanical over
       # `# pragma: no cover` (backend) and `/* v8 ignore ... */` (frontend).
