@@ -2231,6 +2231,8 @@
         <item quantity="other">%1$d angezeigt, %2$d über andere Felder gefunden</item>
     </plurals>
     <string name="merge_move_header">Wird zum behaltenen Kontakt verschoben:</string>
+    <string name="merge_field_cadence_policy">Kontaktkadenz</string>
+    <string name="merge_field_data_decay_policy">Intervall der Datenüberprüfung</string>
     <string name="merge_nothing_to_move">Nichts zu verschieben.</string>
     <plurals name="merge_count_notes">
         <item quantity="one">%1$d Notiz</item>

@@ -22,6 +22,7 @@ import com.mycorrhizal.crm.model.network.ImportDiagnostic
 import com.mycorrhizal.crm.model.network.ImportMergeDiff
 import com.mycorrhizal.crm.model.network.ImportRowEdit
 import com.mycorrhizal.crm.model.network.ImportRowPreview
+import com.mycorrhizal.crm.model.network.ImportScalarChange
 import com.mycorrhizal.crm.testing.WithFontScale
 import com.mycorrhizal.crm.testing.assertNoMidWordBreak
 import com.mycorrhizal.crm.ui.LocalServerVersion
@@ -81,6 +82,28 @@ class ImportReviewStepTest {
                 }
             }
         }
+    }
+
+    // #4385: the server's label is English in every language, so the key decides the name.
+    @Test
+    @Config(sdk = [35], qualifiers = "de-w400dp-h1400dp")
+    fun `the merge diff names fields in the app language`() {
+        show(
+            rows = listOf(
+                dupRow.copy(
+                    mergeDiff = ImportMergeDiff(
+                        updated = listOf(
+                            ImportScalarChange("job_title", "Job Title", "Engineer", "Lead"),
+                            ImportScalarChange("shoe_size", "Shoe Size", "42", "43")
+                        )
+                    )
+                )
+            )
+        )
+
+        composeTestRule.onNodeWithText("Berufsbezeichnung: Engineer \u2192 Lead")
+            .assertIsDisplayed()
+        composeTestRule.onNodeWithText("Shoe Size: 42 \u2192 43").assertIsDisplayed()
     }
 
     // #2948: at 200% font size the decision chips wrap as whole words ("Discar/d new").

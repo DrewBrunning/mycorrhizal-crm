@@ -49,6 +49,7 @@ import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.FocusRingPlacement
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
 import com.mycorrhizal.crm.ui.components.buttonFocusRing
+import com.mycorrhizal.crm.ui.components.contactFieldLabel
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 import com.mycorrhizal.crm.ui.components.selectionIndicator
@@ -429,7 +430,7 @@ private fun ConflictRow(
         modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp).selectableGroup()
     ) {
         Text(
-            text = conflict.label,
+            text = contactFieldLabel(conflict.field, fallback = conflict.label),
             style = MaterialTheme.typography.titleSmall
         )
         val options = listOfNotNull(conflict.keeperValue, conflict.loserValue).distinct()

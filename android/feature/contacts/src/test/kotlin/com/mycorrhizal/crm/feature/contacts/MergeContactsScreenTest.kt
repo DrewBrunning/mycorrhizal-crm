@@ -219,6 +219,57 @@ class MergeContactsScreenTest {
         assertEquals("Drew", resolvedValue)
     }
 
+    private fun previewWith(
+        conflicts: List<ContactMergeFieldConflict>,
+        fieldValueConflicts: List<ContactMergeFieldConflict> = emptyList()
+    ) = MergeUiState(
+        keepId = 1,
+        mergeId = 2,
+        preview = ContactMergePreviewResponse(
+            keepId = 1,
+            mergeId = 2,
+            resolution = ContactMergeResolution(
+                conflicts = conflicts,
+                fieldValueConflicts = fieldValueConflicts
+            ),
+            associationCounts = ContactMergeAssociationCounts()
+        )
+    )
+
+    // #4385: the server's label is English in every language, so the key decides the name.
+    @Test
+    @Config(sdk = [35], qualifiers = "de")
+    fun `conflicts are named in the app language and custom fields as the user named them`() {
+        setContent(
+            previewWith(
+                conflicts = listOf(
+                    ContactMergeFieldConflict("job_title", "Job Title", "Engineer", "Developer"),
+                    ContactMergeFieldConflict(
+                        "cadence_policy",
+                        "Stay-in-touch cadence",
+                        "Every 30 days (active)",
+                        "Every 60 days (active)"
+                    ),
+                    ContactMergeFieldConflict("shoe_size", "Shoe Size", "42", "43")
+                ),
+                fieldValueConflicts = listOf(
+                    ContactMergeFieldConflict(
+                        "0b9f2c1e-0000-4000-8000-000000000001",
+                        "Coffee order",
+                        "Latte",
+                        "Mocha"
+                    )
+                )
+            )
+        )
+
+        listOf("Berufsbezeichnung", "Kontaktkadenz", "Shoe Size", "Coffee order").forEach {
+            composeTestRule.onNodeWithText(it).performScrollTo().assertIsDisplayed()
+        }
+        composeTestRule.onNodeWithText("Job Title").assertDoesNotExist()
+        composeTestRule.onNodeWithText("Stay-in-touch cadence").assertDoesNotExist()
+    }
+
     // #2945: once merged, the preview and Merge button are gone; only the result and a way to
     // open the kept contact remain.
     @Test
