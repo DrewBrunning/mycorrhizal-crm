@@ -4,17 +4,21 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.mycorrhizal.crm.domain.repository.NoteRepository
 import com.mycorrhizal.crm.domain.repository.NotesScope
+import com.mycorrhizal.crm.domain.repository.UnsentItem
+import com.mycorrhizal.crm.domain.repository.UnsentKind
+import com.mycorrhizal.crm.domain.repository.UnsentRepository
 import com.mycorrhizal.crm.model.network.Note
 import com.mycorrhizal.crm.model.network.NoteImage
 import com.mycorrhizal.crm.network.ApiError
 import com.mycorrhizal.crm.network.foldApiError
 import dagger.hilt.android.lifecycle.HiltViewModel
-import javax.inject.Inject
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import javax.inject.Inject
 
 /**
  * The Notes drawer entry, matching web's `NotesPage.tsx`. Issue #2224: it lists every note by
@@ -35,12 +39,19 @@ data class NotesInboxUiState(
     val error: ApiError? = null,
     /** ADR 0048: rows came from the offline mirror; shows SavedDataBanner. */
     val showingSavedData: Boolean = false,
-    val lastSyncedAt: String? = null
-)
+    val lastSyncedAt: String? = null,
+    /** ADR 0052: the queued items for this screen, before its filters. */
+    val unsent: List<UnsentItem> = emptyList(),
+) {
+    val visibleUnsent: List<UnsentItem>
+        get() = if (scope == NotesScope.UNFILED) unsent.filter { it.contacts.isEmpty() } else unsent
+}
 
 @HiltViewModel
-class NotesInboxViewModel @Inject constructor(private val noteRepository: NoteRepository) :
-    ViewModel() {
+class NotesInboxViewModel @Inject constructor(
+    private val noteRepository: NoteRepository,
+    private val unsentRepository: UnsentRepository
+) : ViewModel() {
 
     private val _uiState = MutableStateFlow(NotesInboxUiState())
     val uiState: StateFlow<NotesInboxUiState> = _uiState.asStateFlow()
@@ -48,8 +59,16 @@ class NotesInboxViewModel @Inject constructor(private val noteRepository: NoteRe
     // Declared before `init`: the first load can complete (and set it) before later initializers run.
     private var hasLoaded = false
 
+    private var listJob: Job? = null
+
     init {
         load()
+        observeUnsent(
+            unsentRepository,
+            keep = { it.kind == UnsentKind.NOTE },
+            onChange = { items -> _uiState.update { it.copy(unsent = items) } },
+            onItemLeft = ::load
+        )
     }
 
     /** Switch the All notes / Unfiled filter; re-selecting the active one is a no-op. */
@@ -70,8 +89,11 @@ class NotesInboxViewModel @Inject constructor(private val noteRepository: NoteRe
 
     fun load() {
         val scope = _uiState.value.scope
-        viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, error = null) }
+        // A superseding load cancels the previous one, so an older page fetched before an item
+        // was sent cannot land last.
+        listJob?.cancel()
+        _uiState.update { it.copy(isLoading = true, isLoadingMore = false, error = null) }
+        listJob = viewModelScope.launch {
             val result = noteRepository.listNotes(scope)
             // The filter changed while this request was in flight: its page is for the old scope.
             if (_uiState.value.scope != scope) return@launch
@@ -111,9 +133,10 @@ class NotesInboxViewModel @Inject constructor(private val noteRepository: NoteRe
     fun loadMore() {
         val cursor = _uiState.value.nextCursor
         val scope = _uiState.value.scope
-        if (cursor.isNullOrEmpty() || _uiState.value.isLoadingMore) return
-        viewModelScope.launch {
-            _uiState.update { it.copy(isLoadingMore = true, error = null) }
+        val busy = _uiState.value.isLoading || _uiState.value.isLoadingMore
+        if (cursor.isNullOrEmpty() || busy) return
+        _uiState.update { it.copy(isLoadingMore = true, error = null) }
+        listJob = viewModelScope.launch {
             val result = noteRepository.listNotes(scope, cursor = cursor)
             if (_uiState.value.scope != scope) return@launch
             result.foldApiError(

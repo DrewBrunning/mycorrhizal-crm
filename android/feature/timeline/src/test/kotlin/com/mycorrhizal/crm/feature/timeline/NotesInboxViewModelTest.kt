@@ -41,7 +41,7 @@ class NotesInboxViewModelTest {
             )
         )
 
-        val vm = NotesInboxViewModel(noteRepository)
+        val vm = NotesInboxViewModel(noteRepository, FakeUnsentRepository())
         advanceUntilIdle()
 
         val state = vm.uiState.value
@@ -80,7 +80,7 @@ class NotesInboxViewModelTest {
                 )
             )
 
-            val vm = NotesInboxViewModel(noteRepository)
+            val vm = NotesInboxViewModel(noteRepository, FakeUnsentRepository())
             advanceUntilIdle()
             assertEquals(listOf(3, 4, 2), vm.uiState.value.notes.map { it.id })
 
@@ -103,7 +103,7 @@ class NotesInboxViewModelTest {
                 )
             )
 
-            val vm = NotesInboxViewModel(noteRepository)
+            val vm = NotesInboxViewModel(noteRepository, FakeUnsentRepository())
             advanceUntilIdle()
             coVerify(exactly = 1) { noteRepository.listNotes(NotesScope.ALL) }
 
@@ -128,7 +128,7 @@ class NotesInboxViewModelTest {
                 UnfiledNotesPage(notes = emptyList(), nextCursor = null, total = 0)
             )
 
-            val vm = NotesInboxViewModel(noteRepository)
+            val vm = NotesInboxViewModel(noteRepository, FakeUnsentRepository())
             vm.onResumed()
             advanceUntilIdle()
 
@@ -141,7 +141,7 @@ class NotesInboxViewModelTest {
             ApiError.Client(500, "server error")
         )
 
-        val vm = NotesInboxViewModel(noteRepository)
+        val vm = NotesInboxViewModel(noteRepository, FakeUnsentRepository())
         advanceUntilIdle()
 
         assertEquals("server error", vm.uiState.value.error?.message)
@@ -174,7 +174,7 @@ class NotesInboxViewModelTest {
             )
         )
 
-        val vm = NotesInboxViewModel(noteRepository)
+        val vm = NotesInboxViewModel(noteRepository, FakeUnsentRepository())
         advanceUntilIdle()
         vm.loadMore()
         advanceUntilIdle()
@@ -196,7 +196,7 @@ class NotesInboxViewModelTest {
             )
         )
 
-        val vm = NotesInboxViewModel(noteRepository)
+        val vm = NotesInboxViewModel(noteRepository, FakeUnsentRepository())
         advanceUntilIdle()
         vm.loadMore()
         advanceUntilIdle()
@@ -229,7 +229,7 @@ class NotesInboxViewModelTest {
                 )
             )
 
-            val vm = NotesInboxViewModel(noteRepository)
+            val vm = NotesInboxViewModel(noteRepository, FakeUnsentRepository())
             advanceUntilIdle()
             assertEquals(NotesScope.ALL, vm.uiState.value.scope)
             assertEquals(2, vm.uiState.value.total)
@@ -250,7 +250,7 @@ class NotesInboxViewModelTest {
                 UnfiledNotesPage(notes = emptyList(), nextCursor = null, total = 0)
             )
 
-            val vm = NotesInboxViewModel(noteRepository)
+            val vm = NotesInboxViewModel(noteRepository, FakeUnsentRepository())
             advanceUntilIdle()
             vm.setScope(NotesScope.ALL)
             advanceUntilIdle()
@@ -272,7 +272,7 @@ class NotesInboxViewModelTest {
                 UnfiledNotesPage(notes = emptyList(), nextCursor = null, total = 0)
             )
 
-            val vm = NotesInboxViewModel(noteRepository)
+            val vm = NotesInboxViewModel(noteRepository, FakeUnsentRepository())
             advanceUntilIdle()
             vm.setScope(NotesScope.UNFILED)
             advanceUntilIdle()
@@ -294,7 +294,7 @@ class NotesInboxViewModelTest {
                 UnfiledNotesPage(notes = listOf(Note(id = 2)), nextCursor = null, total = 1)
             )
 
-            val vm = NotesInboxViewModel(noteRepository)
+            val vm = NotesInboxViewModel(noteRepository, FakeUnsentRepository())
             vm.setScope(NotesScope.UNFILED)
             advanceUntilIdle()
             slowAll.complete(
@@ -340,7 +340,7 @@ class NotesInboxViewModelTest {
         coEvery { noteRepository.listImages(5) } returns
             Result.success(listOf(NoteImage(id = 12, noteId = 5)))
 
-        val vm = NotesInboxViewModel(noteRepository)
+        val vm = NotesInboxViewModel(noteRepository, FakeUnsentRepository())
         advanceUntilIdle()
 
         assertEquals(listOf(9), vm.uiState.value.imagesByNote[3]?.map { it.id })
@@ -367,7 +367,7 @@ class NotesInboxViewModelTest {
             )
         )
 
-        val vm = NotesInboxViewModel(noteRepository)
+        val vm = NotesInboxViewModel(noteRepository, FakeUnsentRepository())
         advanceUntilIdle()
 
         assertTrue(vm.uiState.value.showingSavedData)
@@ -386,7 +386,7 @@ class NotesInboxViewModelTest {
             )
         )
 
-        val vm = NotesInboxViewModel(noteRepository)
+        val vm = NotesInboxViewModel(noteRepository, FakeUnsentRepository())
         advanceUntilIdle()
 
         assertFalse(vm.uiState.value.showingSavedData)

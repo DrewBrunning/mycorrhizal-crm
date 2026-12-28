@@ -5,13 +5,15 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.mycorrhizal.crm.domain.repository.ActivityRepository
+import com.mycorrhizal.crm.domain.repository.UnsentItem
+import com.mycorrhizal.crm.domain.repository.UnsentKind
+import com.mycorrhizal.crm.domain.repository.UnsentRepository
 import com.mycorrhizal.crm.model.network.Activity
 import com.mycorrhizal.crm.model.network.ActivityImage
 import com.mycorrhizal.crm.network.ApiError
 import com.mycorrhizal.crm.network.foldApiError
 import com.mycorrhizal.crm.ui.R
 import dagger.hilt.android.lifecycle.HiltViewModel
-import javax.inject.Inject
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -19,6 +21,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import javax.inject.Inject
 
 data class ActivitiesUiState(
     val contactId: Int = 0,
@@ -38,12 +41,23 @@ data class ActivitiesUiState(
     @StringRes val errorRes: Int? = null,
     val error: ApiError? = null,
     /** ADR 0008: a delete was rejected with 412 — the record changed elsewhere since the list loaded. */
-    val conflict: Boolean = false
-)
+    val conflict: Boolean = false,
+    /** ADR 0052: the queued items for this screen, before its filters. */
+    val unsent: List<UnsentItem> = emptyList(),
+) {
+    /** The server filters its rows, so a filtered list cannot include queued ones. */
+    val visibleUnsent: List<UnsentItem>
+        get() = if (searchQuery.isBlank() && fromDate.isBlank() && toDate.isBlank()) {
+            unsent
+        } else {
+            emptyList()
+        }
+}
 
 @HiltViewModel
 class ActivitiesViewModel @Inject constructor(
     private val activityRepository: ActivityRepository,
+    private val unsentRepository: UnsentRepository,
     savedStateHandle: SavedStateHandle
 ) : ViewModel() {
 
@@ -63,6 +77,14 @@ class ActivitiesViewModel @Inject constructor(
 
     init {
         load()
+        observeUnsent(
+            unsentRepository,
+            keep = { item ->
+                item.kind == UnsentKind.ACTIVITY && item.contacts.any { it.id == contactId }
+            },
+            onChange = { items -> _uiState.update { it.copy(unsent = items) } },
+            onItemLeft = ::load
+        )
     }
 
     /**

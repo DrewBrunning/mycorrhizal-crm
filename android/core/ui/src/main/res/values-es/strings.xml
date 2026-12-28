@@ -4662,4 +4662,10 @@
         <item quantity="other">Otra cuenta inició sesión en este teléfono el %1$s, por lo que se eliminaron %2$d elementos sin enviar. No se pueden recuperar.</item>
     </plurals>
     <string name="queue_removed_ok">Aceptar</string>
+    <string name="unsent_heading">Aún sin enviar</string>
+    <string name="unsent_waiting">Esperando para enviar</string>
+    <string name="unsent_server_failing">El servidor sigue fallando. Se sigue intentando.</string>
+    <string name="unsent_not_saved">No guardado: %1$s</string>
+    <string name="unsent_needs_review">Puede que ya esté guardado. Compruébalo.</string>
+    <string name="unsent_show_all">Ver todo lo no enviado (%1$d)</string>
 </resources>

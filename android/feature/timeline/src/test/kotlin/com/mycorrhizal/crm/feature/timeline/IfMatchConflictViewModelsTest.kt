@@ -58,7 +58,7 @@ class NoteIfMatchTest {
         )
     }
 
-    private fun list() = NotesViewModel(noteRepository, SavedStateHandle(mapOf("contactId" to 5)))
+    private fun list() = NotesViewModel(noteRepository, FakeUnsentRepository(), SavedStateHandle(mapOf("contactId" to 5)))
 
     private fun stubGet(revision: Int) = coEvery { noteRepository.get(3) } returns Result.success(
         Note(
@@ -252,6 +252,7 @@ class ActivityIfMatchTest {
             coEvery { activityRepository.delete(1, 2) } returns STALE
             val vm = ActivitiesViewModel(
                 activityRepository,
+                FakeUnsentRepository(),
                 SavedStateHandle(mapOf("contactId" to 5))
             )
             advanceUntilIdle()
@@ -345,7 +346,7 @@ class ConflictResolutionViewModelsTest {
                 )
             )
             coEvery { activityRepository.delete(1, 2) } returns STALE
-            val vm = ActivitiesInboxViewModel(activityRepository, unconfiguredGeoPulse())
+            val vm = ActivitiesInboxViewModel(activityRepository, unconfiguredGeoPulse(), FakeUnsentRepository())
             advanceUntilIdle()
             vm.delete(1)
             advanceUntilIdle()
@@ -386,7 +387,7 @@ class ConflictResolutionViewModelsTest {
             )
         )
         coEvery { activityRepository.delete(1, 2) } returns STALE
-        val vm = ActivitiesViewModel(activityRepository, SavedStateHandle(mapOf("contactId" to 5)))
+        val vm = ActivitiesViewModel(activityRepository, FakeUnsentRepository(), SavedStateHandle(mapOf("contactId" to 5)))
         advanceUntilIdle()
         vm.delete(1)
         advanceUntilIdle()

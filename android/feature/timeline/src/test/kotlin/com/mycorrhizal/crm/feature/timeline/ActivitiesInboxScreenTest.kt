@@ -337,7 +337,7 @@ class ActivitiesInboxScreenTest {
                 nextCursor = null
             )
         )
-        val viewModel = ActivitiesInboxViewModel(repository, unconfiguredGeoPulse())
+        val viewModel = ActivitiesInboxViewModel(repository, unconfiguredGeoPulse(), FakeUnsentRepository())
 
         composeTestRule.setContent {
             MycorrhizalTheme {

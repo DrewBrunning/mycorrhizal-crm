@@ -178,7 +178,27 @@ fun NotesScreenContent(
                     onRefresh = onRefresh,
                     modifier = Modifier.fillMaxSize()
                 ) {
+                    val unsent = state.visibleUnsent
                     when {
+                        state.notes.isEmpty() && unsent.isNotEmpty() -> UnsentOnlyList(
+                            unsent,
+                            onItemClick = {},
+                            contentPadding = FabListContentPadding,
+                            below = when {
+                                state.isLoading -> ({ LoadingSkeleton() })
+
+                                state.errorRes != null -> ({
+                                    EmptyState(stringResource(state.errorRes))
+                                })
+
+                                state.error != null -> ({
+                                    ErrorState(error = state.error, onRetry = onRefresh)
+                                })
+
+                                else -> null
+                            }
+                        )
+
                         state.isLoading && state.notes.isEmpty() -> LoadingSkeleton()
 
                         // The error/errorRes branch must precede the generic empty
@@ -220,6 +240,7 @@ fun NotesScreenContent(
                                 modifier = Modifier.fillMaxSize(),
                                 contentPadding = FabListContentPadding
                             ) {
+                                unsentGroup(unsent, onItemClick = {})
                                 items(state.notes, key = { it.id }) { note ->
                                     NoteListItem(
                                         note = note,

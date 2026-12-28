@@ -362,7 +362,7 @@ class ActivitiesScreenTest {
                 nextCursor = null
             )
         )
-        val viewModel = ActivitiesViewModel(repository, SavedStateHandle(mapOf("contactId" to 1)))
+        val viewModel = ActivitiesViewModel(repository, FakeUnsentRepository(), SavedStateHandle(mapOf("contactId" to 1)))
 
         composeTestRule.setContent {
             MycorrhizalTheme {

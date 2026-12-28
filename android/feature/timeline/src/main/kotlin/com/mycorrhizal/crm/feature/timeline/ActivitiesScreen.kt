@@ -54,6 +54,7 @@ import com.mycorrhizal.crm.ui.LocalDateFormat
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.BrandFab
 import com.mycorrhizal.crm.ui.components.EmptyState
+import com.mycorrhizal.crm.ui.components.ErrorState
 import com.mycorrhizal.crm.ui.components.FabListContentPadding
 import com.mycorrhizal.crm.ui.components.FocusRingPlacement
 import com.mycorrhizal.crm.ui.components.LoadingSkeleton
@@ -181,7 +182,27 @@ fun ActivitiesScreenContent(
                     onRefresh = onRefresh,
                     modifier = Modifier.fillMaxSize()
                 ) {
+                    val unsent = state.visibleUnsent
                     when {
+                        state.activities.isEmpty() && unsent.isNotEmpty() -> UnsentOnlyList(
+                            unsent,
+                            onItemClick = {},
+                            contentPadding = FabListContentPadding,
+                            below = when {
+                                state.isLoading -> ({ LoadingSkeleton() })
+
+                                state.errorRes != null -> ({
+                                    EmptyState(stringResource(state.errorRes))
+                                })
+
+                                state.error != null -> ({
+                                    ErrorState(error = state.error, onRetry = onRefresh)
+                                })
+
+                                else -> null
+                            }
+                        )
+
                         state.isLoading && state.activities.isEmpty() -> LoadingSkeleton()
 
                         // The error/errorRes branch must precede the generic empty
@@ -225,6 +246,7 @@ fun ActivitiesScreenContent(
                                 modifier = Modifier.fillMaxSize(),
                                 contentPadding = FabListContentPadding
                             ) {
+                                unsentGroup(unsent, onItemClick = {})
                                 items(state.activities, key = { it.id }) { activity ->
                                     ActivityListItem(
                                         activity = activity,
