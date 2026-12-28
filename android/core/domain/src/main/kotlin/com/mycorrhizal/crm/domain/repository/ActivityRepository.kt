@@ -13,6 +13,7 @@ data class ContactActivitiesPage(val activities: List<Activity>, val nextCursor:
  * Activity (Interaction) data access. Online-first: writes go to the server
  * and the returned record is mirrored into the local cache.
  */
+@JvmDefaultWithoutCompatibility
 interface ActivityRepository {
     /**
      * A page of a contact's activities (M19: search/date-filtered, cursor-paginated).
@@ -53,7 +54,13 @@ interface ActivityRepository {
     suspend fun get(id: Int): Result<Activity>
 
     /** Create an activity; returns the created record. */
-    suspend fun create(input: ActivityInput): Result<Activity>
+    suspend fun create(input: ActivityInput, idempotencyKey: String? = null): Result<Activity>
+
+    /**
+     * Adds an activity the server has just created to the saved copy. [epoch] is the session
+     * epoch from before the request: nothing is written if the session ended since.
+     */
+    suspend fun mirrorCreated(activity: Activity, epoch: Long)
 
     /** Update an activity; returns the updated record. */
     suspend fun update(id: Int, input: ActivityInput, revision: Int?): Result<Activity>

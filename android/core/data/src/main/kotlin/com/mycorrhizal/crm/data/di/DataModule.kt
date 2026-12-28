@@ -451,6 +451,8 @@ object DataModule {
         transitionGate: com.mycorrhizal.crm.data.session.SessionTransitionGate,
         outboxHold: com.mycorrhizal.crm.data.session.OutboxHold,
         queueCleanup: QueueOwnerCleanup,
+        // ADR 0052: a Provider for the same cycle as the outbox drainer.
+        queueSender: javax.inject.Provider<com.mycorrhizal.crm.data.queue.PendingWriteSender>,
         // Issue #1312: a Provider for the same cycle-avoidance reason as above.
         localServerHost: javax.inject.Provider<com.mycorrhizal.crm.data.local.LocalServerHost>
     ): DefaultSessionManager {
@@ -467,7 +469,10 @@ object DataModule {
             profileSecretStorage = profileSecretStorage,
             transitionGate = transitionGate,
             outboxHold = outboxHold,
-            queueCleanup = queueCleanup
+            queueCleanup = queueCleanup,
+            queueDrainer = com.mycorrhizal.crm.data.session.QueueDrainer {
+                queueSender.get().drain(it)
+            }
         )
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         // Issue #678: a 401 on any API call must clear the session so the app
@@ -579,6 +584,18 @@ abstract class DataBindsModule {
     @Binds
     @Singleton
     abstract fun bindContactRepository(impl: ContactRepositoryImpl): ContactRepository
+
+    // ADR 0052: the queue of unsent notes and activities.
+    @Binds
+    @Singleton
+    abstract fun bindUnsentRepository(
+        impl: com.mycorrhizal.crm.data.queue.UnsentRepositoryImpl
+    ): com.mycorrhizal.crm.domain.repository.UnsentRepository
+
+    @Binds
+    abstract fun bindNetworkStatus(
+        impl: com.mycorrhizal.crm.data.queue.AndroidNetworkStatus
+    ): com.mycorrhizal.crm.data.queue.NetworkStatus
 
     @Binds
     @Singleton

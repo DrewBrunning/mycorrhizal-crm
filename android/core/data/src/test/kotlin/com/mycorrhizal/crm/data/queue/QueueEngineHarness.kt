@@ -1,0 +1,172 @@
+package com.mycorrhizal.crm.data.queue
+
+import android.content.Context
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import com.mycorrhizal.crm.data.local.CacheSessionGuard
+import com.mycorrhizal.crm.data.session.DefaultSessionManager
+import com.mycorrhizal.crm.data.session.FakeSessionPrefsStorage
+import com.mycorrhizal.crm.data.session.FakeTokenStorage
+import com.mycorrhizal.crm.data.session.QueueDrainer
+import com.mycorrhizal.crm.data.session.SessionDataCleaner
+import com.mycorrhizal.crm.data.session.SessionTransitionGate
+import com.mycorrhizal.crm.domain.repository.ActivityRepository
+import com.mycorrhizal.crm.domain.repository.NoteRepository
+import com.mycorrhizal.crm.domain.repository.SessionState
+import com.mycorrhizal.crm.model.network.Activity
+import com.mycorrhizal.crm.model.network.Note
+import com.mycorrhizal.crm.model.network.ServerHealth
+import com.mycorrhizal.crm.network.ApiClient
+import com.mycorrhizal.crm.network.NetworkFactory
+import com.mycorrhizal.crm.network.QueuedCreateOutcome
+import io.mockk.coEvery
+import io.mockk.mockk
+import java.io.File
+import java.time.Clock
+import java.time.Duration
+import java.time.Instant
+import java.time.ZoneId
+import java.time.ZoneOffset
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestCoroutineScheduler
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runTest
+
+internal class TestClock(var now: Instant) : Clock() {
+    var onRead: () -> Unit = {}
+    override fun instant(): Instant {
+        onRead()
+        return now
+    }
+    override fun getZone(): ZoneId = ZoneOffset.UTC
+    override fun withZone(zone: ZoneId): Clock = this
+    fun advance(duration: Duration) {
+        now = now.plus(duration)
+    }
+}
+
+/** One request the fake server received. */
+internal data class Sent(val path: String, val body: String, val key: String)
+
+/**
+ * The engine with a real session manager, gate and queue database, a fake server and a mutable
+ * clock, all on one test scheduler.
+ */
+internal class QueueEngineHarness {
+    val scheduler = TestCoroutineScheduler()
+    val dispatcher = StandardTestDispatcher(scheduler)
+    val context: Context = ApplicationProvider.getApplicationContext()
+    val db: QueueDatabase = Room.inMemoryDatabaseBuilder(context, QueueDatabase::class.java)
+        .setQueryCoroutineContext(dispatcher)
+        .allowMainThreadQueries()
+        .build()
+    val dao = db.pendingWriteDao()
+    var unavailable = false
+    val holder = QueueDatabaseHolder(
+        File(context.filesDir, "queue-test.db"),
+        { if (unavailable) error("not a database") else db },
+        dispatcher
+    )
+    val clock = TestClock(Instant.parse("2026-03-04T10:00:00Z"))
+    val guard = CacheSessionGuard()
+    val gate = SessionTransitionGate()
+    val holds = QueueHolds()
+    val codec = QueueRowCodec(NetworkFactory.moshi())
+
+    val apiClient: ApiClient = mockk()
+    val notes: NoteRepository = mockk(relaxUnitFun = true)
+    val activities: ActivityRepository = mockk(relaxUnitFun = true)
+
+    val sent = mutableListOf<Sent>()
+    var healthCalls = 0
+    var retention: Int? = 24
+    var healthFails = false
+
+    /** What the server says to the next send; runs on the test scheduler. */
+    var answer: suspend (Sent) -> QueuedCreateOutcome = { savedNote() }
+
+    var online = true
+    var scheduled = 0
+    val appScope = CoroutineScope(SupervisorJob() + dispatcher)
+
+    private var drainer: QueueDrainer = QueueDrainer { }
+    val tokens = FakeTokenStorage()
+    val prefs = FakeSessionPrefsStorage()
+    private var nextProfile = 1
+    val manager = DefaultSessionManager(
+        tokenStorage = tokens,
+        prefsStorage = prefs,
+        localDataCleaner = object : SessionDataCleaner {
+            override suspend fun clear() = guard.wipe { db.clearAllTables() }
+            override suspend fun clearKeepingOutbox() = guard.wipe { }
+            override suspend fun clearKeepingQueue() = guard.wipe { }
+        },
+        transitionGate = gate,
+        queueDrainer = QueueDrainer { drainer.drain(it) },
+        newProfileId = { "p${nextProfile++}" }
+    )
+
+    val sender = PendingWriteSender(
+        apiClient, manager, holder, notes, activities, guard, gate, holds, codec, clock
+    )
+
+    val repository = UnsentRepositoryImpl(
+        manager, holder, sender, notes, activities, { online }, { scheduled++ }, guard, codec,
+        clock, appScope
+    )
+
+    init {
+        drainer = sender
+        coEvery { apiClient.getHealth() } coAnswers {
+            healthCalls++
+            if (healthFails) {
+                Result.failure(java.io.IOException("down"))
+            } else {
+                Result.success(ServerHealth(idempotencyRetentionHours = retention))
+            }
+        }
+        coEvery { apiClient.sendQueuedCreate(any(), any(), any(), any()) } coAnswers {
+            val request = Sent(secondArg(), thirdArg(), arg(3))
+            sent += request
+            answer(request)
+        }
+    }
+
+    fun savedNote(id: Int = 7) = QueuedCreateOutcome.SavedNote(Note(id = id, content = "hello"))
+
+    fun savedActivity(id: Int = 9) =
+        QueuedCreateOutcome.SavedActivity(Activity(id = id, title = "Call"))
+
+    fun answerAfter(millis: Long, outcome: QueuedCreateOutcome) {
+        answer = {
+            delay(millis)
+            outcome
+        }
+    }
+
+    suspend fun signIn(userId: Int = 1, retentionHours: Int? = 24, url: String = URL) {
+        manager.init()
+        manager.setSession(url, "jwt-$userId", SessionState(userId = userId))
+        manager.recordIdempotencyRetention(manager.activeProfileId()!!, url, retentionHours)
+    }
+
+    suspend fun insert(write: PendingWrite) = dao.insert(write)
+
+    suspend fun row(localId: String = "w1") = dao.getById(OWNER, localId)
+
+    fun run(body: suspend TestScope.() -> Unit) = runTest(dispatcher) { body() }
+
+    fun close() {
+        appScope.cancel()
+        db.close()
+    }
+
+    companion object {
+        const val URL = "https://crm.example.test"
+        const val OWNER = "p1:1"
+    }
+}

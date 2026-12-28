@@ -500,6 +500,31 @@ fun interface OutboxDrainer {
     suspend fun drain(): Boolean
 }
 
+/**
+ * ADR 0052: what a send of the queue of unsent notes and activities needs from the session. A
+ * transition that drains holds the session lock, which is not reentrant, so it passes its own
+ * lock-free version instead of [SessionManager.queueOwner].
+ */
+interface QueueSession {
+    suspend fun owner(): QueueOwner?
+
+    /** See [SessionManager.recordIdempotencyRetention]. */
+    suspend fun recordRetention(profileId: String, serverUrl: String, hours: Int?)
+}
+
+/**
+ * Sends the queue before a profile switch. Called while the caller holds the
+ * [SessionTransitionGate], so the implementation must not take it.
+ */
+fun interface QueueDrainer {
+    suspend fun drain(session: QueueSession)
+}
+
+/** [QueueDrainer] that sends nothing — the unit-test / no-binding default. */
+object NoopQueueDrainer : QueueDrainer {
+    override suspend fun drain(session: QueueSession) = Unit
+}
+
 /** [OutboxDrainer] that cannot drain — the unit-test / no-binding default. */
 object NoopOutboxDrainer : OutboxDrainer {
     override suspend fun drain(): Boolean = false

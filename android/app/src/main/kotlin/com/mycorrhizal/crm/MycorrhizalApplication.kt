@@ -11,10 +11,12 @@ import coil3.ImageLoader
 import coil3.SingletonImageLoader
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import com.mycorrhizal.crm.data.local.LocalServerHost
+import com.mycorrhizal.crm.data.queue.PendingWriteTriggers
 import com.mycorrhizal.crm.data.repository.AppLocale
 import com.mycorrhizal.crm.data.repository.AppSettingsRepositoryImpl
 import com.mycorrhizal.crm.feature.tracking.MycorrhizalNotificationChannels
 import com.mycorrhizal.crm.feature.tracking.TrackingWorkerScheduler
+import dagger.Lazy
 import dagger.hilt.android.HiltAndroidApp
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
@@ -54,6 +56,11 @@ class MycorrhizalApplication :
     // it through the same lazy path.
     @Inject
     lateinit var localServerHost: LocalServerHost
+
+    // ADR 0052: lazy, so building the queue's graph (and the cache database behind it) does
+    // not happen on the main thread during startup.
+    @Inject
+    lateinit var pendingWriteTriggers: Lazy<PendingWriteTriggers>
 
     private val lifecycleScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -100,7 +107,13 @@ class MycorrhizalApplication :
         // ADR 0028 Decision 2: stop the embedded server when the app is no
         // longer visible. Process death is the other stop path (the child dies
         // with the app).
+        // ADR 0052: send unsent items after a sign-in and whenever the app comes forward.
+        lifecycleScope.launch { pendingWriteTriggers.get().start() }
         ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
+            override fun onStart(owner: LifecycleOwner) {
+                lifecycleScope.launch { pendingWriteTriggers.get().onForeground() }
+            }
+
             override fun onStop(owner: LifecycleOwner) {
                 lifecycleScope.launch { localServerHost.stop() }
             }
