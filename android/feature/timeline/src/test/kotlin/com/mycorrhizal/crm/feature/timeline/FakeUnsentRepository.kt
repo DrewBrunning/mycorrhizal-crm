@@ -1,5 +1,6 @@
 package com.mycorrhizal.crm.feature.timeline
 
+import com.mycorrhizal.crm.domain.repository.HeldItems
 import com.mycorrhizal.crm.domain.repository.MatchResult
 import com.mycorrhizal.crm.domain.repository.SaveOutcome
 import com.mycorrhizal.crm.domain.repository.UnsentContact
@@ -31,6 +32,14 @@ class FakeUnsentRepository(vararg initial: UnsentItem) : UnsentRepository {
     var afterSave: (UnsentItem) -> UnsentItem? = { null }
 
     override fun observeItems(): Flow<List<UnsentItem>> = items
+
+    override fun observeHeld(): Flow<HeldItems?> = MutableStateFlow(null)
+
+    override suspend fun releaseHeld(oldServerUrl: String, newServerUrl: String) {
+        calls += "releaseHeld:$oldServerUrl"
+    }
+
+    override suspend fun discardHeld(localId: String) = record("discardHeld:$localId")
 
     private fun record(call: String): Boolean {
         calls += call

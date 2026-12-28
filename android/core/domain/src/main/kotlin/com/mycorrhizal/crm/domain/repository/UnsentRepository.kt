@@ -60,6 +60,21 @@ interface UnsentRepository {
     fun observeItems(): Flow<List<UnsentItem>>
 
     /**
+     * The signed-in user's items held for another address, one old address at a time (oldest
+     * first); null when none are.
+     */
+    fun observeHeld(): Flow<HeldItems?>
+
+    /**
+     * Moves the items held for [oldServerUrl] to [newServerUrl], which must still be the live
+     * address, and sends them.
+     */
+    suspend fun releaseHeld(oldServerUrl: String, newServerUrl: String)
+
+    /** [discard] for a held item. */
+    suspend fun discardHeld(localId: String): Boolean
+
+    /**
      * Saves a note, on [contact] or unassigned. [formKey] identifies this form's content; it is
      * the `Idempotency-Key` when the item cannot be queued.
      */

@@ -2,6 +2,8 @@ package com.mycorrhizal.crm.feature.timeline
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.mycorrhizal.crm.domain.repository.HeldGroup
+import com.mycorrhizal.crm.domain.repository.HeldRepository
 import com.mycorrhizal.crm.domain.repository.Losses
 import com.mycorrhizal.crm.domain.repository.RecoveryRepository
 import com.mycorrhizal.crm.domain.repository.UnsentItem
@@ -17,6 +19,8 @@ import kotlinx.coroutines.launch
 
 data class UnsentUiState(
     val items: List<UnsentItem> = emptyList(),
+    /** Issue #4327: held for another server address, asked about until settled. */
+    val held: HeldGroup? = null,
     val losses: Losses = Losses(),
     /** False when the unsent items cannot be opened. */
     val available: Boolean = true
@@ -25,18 +29,32 @@ data class UnsentUiState(
 /** ADR 0052: everything not sent and everything that may have been lost. */
 @HiltViewModel
 class UnsentViewModel @Inject constructor(
-    unsentRepository: UnsentRepository,
-    private val recoveryRepository: RecoveryRepository
+    private val unsentRepository: UnsentRepository,
+    private val recoveryRepository: RecoveryRepository,
+    private val heldRepository: HeldRepository
 ) : ViewModel() {
 
     /** Null until first read. */
     val state: StateFlow<UnsentUiState?> = combine(
         unsentRepository.observeItems(),
         recoveryRepository.observeLosses(),
-        recoveryRepository.observeSummary()
-    ) { items, losses, summary ->
-        UnsentUiState(items, losses, summary?.available != false)
+        recoveryRepository.observeSummary(),
+        heldRepository.observeGroup()
+    ) { items, losses, summary, held ->
+        UnsentUiState(items, held, losses, summary?.available != false)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(), null)
+
+    fun sameServer(group: HeldGroup) {
+        viewModelScope.launch { heldRepository.sameServer(group) }
+    }
+
+    fun discardAllHeld(group: HeldGroup) {
+        viewModelScope.launch { heldRepository.discardAll(group) }
+    }
+
+    fun discardHeld(localId: String) {
+        viewModelScope.launch { unsentRepository.discardHeld(localId) }
+    }
 
     fun markSeen() = change { markSeen() }
 

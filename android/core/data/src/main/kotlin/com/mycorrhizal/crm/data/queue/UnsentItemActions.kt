@@ -14,7 +14,9 @@ import java.time.Clock
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 /**
  * ADR 0052: what the user can do with one queued item. Every change runs under the session gate
@@ -79,8 +81,37 @@ class UnsentItemActions @Inject constructor(
         dao.restart(owner.ownerKey, localId, newKey()) > 0
     }
 
+    /**
+     * Issue #4327: moves the rows held for [oldServerUrl] to [newServerUrl], only while that is
+     * still the live address, and asks for a send. Keys and send history are kept, so a row past
+     * its retry window needs review.
+     */
+    suspend fun releaseHeld(oldServerUrl: String, newServerUrl: String) {
+        // The answer holds even when the screen that gave it is left.
+        withContext(NonCancellable) {
+            val released = gate.mutex.withLock {
+                val owner = sessionManager.queueOwner()
+                    ?.takeIf { it.serverUrl == newServerUrl }
+                    ?: return@withLock null
+                queue.use { db ->
+                    db.pendingWriteDao()
+                        .changeServerUrl(owner.ownerKey, oldServerUrl, newServerUrl)
+                }
+            }
+            if (released != null && released > 0) scheduler.scheduleSend()
+        }
+    }
+
+    suspend fun discard(localId: String): Boolean = discard(localId, held = false)
+
+    suspend fun discardHeld(localId: String): Boolean = discard(localId, held = true)
+
     /** The recovery entry and the removal are one transaction: never neither. */
-    suspend fun discard(localId: String): Boolean = withRow(localId, false) { db, owner, row ->
+    private suspend fun discard(localId: String, held: Boolean): Boolean = withRow(
+        localId,
+        false,
+        held
+    ) { db, owner, row ->
         db.withTransaction {
             db.recoveryDao().insert(
                 RecoveryEntry(
@@ -147,10 +178,14 @@ class UnsentItemActions @Inject constructor(
         return changed
     }
 
-    /** Runs [block] on the live user's row, or returns [absent] when there is none. */
+    /**
+     * Runs [block] on the live user's row, or returns [absent] when there is none. A row written
+     * for another address is only reached with [held] set, and then no other.
+     */
     private suspend fun <T> withRow(
         localId: String,
         absent: T,
+        held: Boolean = false,
         block: suspend (QueueDatabase, QueueOwner, PendingWrite) -> T
     ): T = gate.mutex.withLock {
         val owner = sessionManager.queueOwner() ?: return@withLock absent
@@ -159,7 +194,7 @@ class UnsentItemActions @Inject constructor(
             // Under the gate no send is running, so a `sending` row is a dead process's.
             dao.resetSending(owner.ownerKey)
             val row = dao.getById(owner.ownerKey, localId)
-                ?.takeIf { it.serverUrl == owner.serverUrl }
+                ?.takeIf { (it.serverUrl != owner.serverUrl) == held }
             if (row == null) absent else block(db, owner, row)
         } ?: absent
     }

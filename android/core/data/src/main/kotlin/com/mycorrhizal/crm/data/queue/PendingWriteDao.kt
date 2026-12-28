@@ -19,6 +19,13 @@ interface PendingWriteDao {
     @Query("SELECT * FROM pending_writes WHERE ownerKey = :ownerKey ORDER BY createdAt, localId")
     fun observeByOwner(ownerKey: String): Flow<List<PendingWrite>>
 
+    /** Issue #4327: the user said [newUrl] is the server the rows of [oldUrl] were written for. */
+    @Query(
+        "UPDATE pending_writes SET serverUrl = :newUrl " +
+            "WHERE ownerKey = :ownerKey AND serverUrl = :oldUrl"
+    )
+    suspend fun changeServerUrl(ownerKey: String, oldUrl: String, newUrl: String): Int
+
     @Query("SELECT COUNT(*) FROM pending_writes WHERE ownerKey = :ownerKey")
     suspend fun countByOwner(ownerKey: String): Int
 

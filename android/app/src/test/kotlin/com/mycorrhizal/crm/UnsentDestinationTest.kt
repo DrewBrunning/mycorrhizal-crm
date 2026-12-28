@@ -11,6 +11,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.testing.TestNavHostController
 import androidx.test.core.app.ApplicationProvider
+import com.mycorrhizal.crm.domain.repository.HeldRepository
 import com.mycorrhizal.crm.domain.repository.LossReason
 import com.mycorrhizal.crm.domain.repository.Losses
 import com.mycorrhizal.crm.domain.repository.LostContent
@@ -89,7 +90,11 @@ class UnsentDestinationTest {
 
     private fun show() {
         navController = TestNavHostController(ApplicationProvider.getApplicationContext())
-        val model = UnsentViewModel(unsent, recovery)
+        val model = UnsentViewModel(
+            unsent,
+            recovery,
+            mockk<HeldRepository> { every { observeGroup() } returns flowOf(null) }
+        )
         val sheet = UnsentSheetViewModel(unsent)
         composeTestRule.setContent {
             MycorrhizalTheme {
