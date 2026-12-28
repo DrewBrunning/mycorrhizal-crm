@@ -20,6 +20,7 @@ import java.time.Clock
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
@@ -156,21 +157,32 @@ class UnsentRepositoryImpl @Inject constructor(
         data object NotQueueable : Insert
     }
 
+    /**
+     * The row is stored, and its send started, even when the caller is cancelled: leaving the
+     * screen never loses a save. Only the wait for the answer is the caller's to cancel.
+     */
     private suspend fun <T> save(
         draft: Draft,
         direct: suspend () -> Result<T>,
         saved: (SendResult) -> T?
-    ): SaveOutcome<T> = when (val insert = insert(draft)) {
-        Insert.NotQueueable -> direct().fold(
-            onSuccess = { SaveOutcome.Saved(it) },
-            onFailure = { SaveOutcome.Refused(it.toApiError()) }
-        )
+    ): SaveOutcome<T> {
+        val (insert, attempt) = withContext(NonCancellable) {
+            val insert = insert(draft)
+            insert to (insert as? Insert.Done)?.let { launcher.send(it.localId) }
+        }
+        return when (insert) {
+            // Nothing is kept here, so the request is finished even if the screen is left.
+            Insert.NotQueueable -> withContext(NonCancellable) { direct() }.fold(
+                onSuccess = { SaveOutcome.Saved(it) },
+                onFailure = { SaveOutcome.Refused(it.toApiError()) }
+            )
 
-        Insert.SessionEnded -> SaveOutcome.Refused(ApiError.Client(HTTP_UNAUTHORIZED, ""))
+            Insert.SessionEnded -> SaveOutcome.Refused(ApiError.Client(HTTP_UNAUTHORIZED, ""))
 
-        Insert.Full -> saveAtCap(direct)
+            Insert.Full -> saveAtCap(direct)
 
-        is Insert.Done -> sendAndWait(insert, saved)
+            is Insert.Done -> awaitAnswer(insert, attempt, saved)
+        }
     }
 
     private suspend fun insert(draft: Draft): Insert {
@@ -208,7 +220,7 @@ class UnsentRepositoryImpl @Inject constructor(
 
     private suspend fun <T> saveAtCap(direct: suspend () -> Result<T>): SaveOutcome<T> {
         if (!network.hasNetwork()) return SaveOutcome.QueueFull
-        return direct().fold(
+        return withContext(NonCancellable) { direct() }.fold(
             onSuccess = { SaveOutcome.Saved(it) },
             onFailure = { failure ->
                 when (val error = failure.toApiError()) {
@@ -221,11 +233,12 @@ class UnsentRepositoryImpl @Inject constructor(
         )
     }
 
-    private suspend fun <T> sendAndWait(
+    private suspend fun <T> awaitAnswer(
         row: Insert.Done,
+        attempt: Deferred<SendResult>?,
         saved: (SendResult) -> T?
     ): SaveOutcome<T> {
-        val result = launcher.sendAndWait(row.localId)
+        val result = launcher.await(attempt)
         val entity = result?.let(saved)
         return when {
             entity != null -> SaveOutcome.Saved(entity)
