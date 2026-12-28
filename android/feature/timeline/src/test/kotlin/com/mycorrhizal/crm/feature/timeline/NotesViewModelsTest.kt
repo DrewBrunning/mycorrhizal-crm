@@ -572,7 +572,13 @@ class NoteFormViewModelTest {
                 if (prefill != null) put("prefill", prefill)
             }
         )
-        return NoteFormViewModel(noteRepository, contactRepository, shareDrafts, handle)
+        return NoteFormViewModel(
+            noteRepository,
+            contactRepository,
+            shareDrafts,
+            FakeUnsentRepository(),
+            handle
+        )
     }
 
     @Test

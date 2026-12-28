@@ -62,6 +62,7 @@ class FormConflictScreenTest {
             noteRepository,
             contactRepository,
             ShareDraftHolder(),
+            FakeUnsentRepository(),
             SavedStateHandle(mapOf("contactId" to 5, "noteId" to 3))
         )
         vm.save()
@@ -98,6 +99,7 @@ class FormConflictScreenTest {
             noteRepository,
             contactRepository,
             ShareDraftHolder(),
+            FakeUnsentRepository(),
             SavedStateHandle(mapOf("contactId" to 5, "noteId" to 3))
         )
         vm.save()
@@ -134,6 +136,7 @@ class FormConflictScreenTest {
         val vm = ActivityFormViewModel(
             activityRepository,
             mockk<ContactRepository>(),
+            FakeUnsentRepository(),
             SavedStateHandle(mapOf("contactId" to 5, "activityId" to 7))
         )
         vm.save()

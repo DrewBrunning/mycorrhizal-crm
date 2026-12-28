@@ -42,6 +42,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mycorrhizal.crm.domain.repository.NotesScope
+import com.mycorrhizal.crm.domain.repository.UnsentItem
 import com.mycorrhizal.crm.model.network.Note
 import com.mycorrhizal.crm.model.network.NoteImage
 import com.mycorrhizal.crm.model.util.DateFormat
@@ -79,22 +80,26 @@ fun NotesInboxScreen(
     onMenuClick: (() -> Unit)? = {},
     onCreateNote: () -> Unit = {},
     onContactClick: (Int) -> Unit = {},
+    onEditUnsent: (UnsentItem) -> Unit = {},
     viewModel: NotesInboxViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     // Issue #1757: reload after returning from the new-note form.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.onResumed() }
-    NotesInboxScreenContent(
-        uiState = state,
-        onMenuClick = onMenuClick,
-        onNoteClick = onNoteClick,
-        onCreateNote = onCreateNote,
-        onContactClick = onContactClick,
-        onScopeChange = viewModel::setScope,
-        onLoadMore = viewModel::loadMore,
-        onRefresh = viewModel::load,
-        onErrorShown = viewModel::onErrorShown
-    )
+    UnsentSheetHost(onEdit = onEditUnsent) { onUnsentClick ->
+        NotesInboxScreenContent(
+            uiState = state,
+            onMenuClick = onMenuClick,
+            onNoteClick = onNoteClick,
+            onCreateNote = onCreateNote,
+            onContactClick = onContactClick,
+            onScopeChange = viewModel::setScope,
+            onLoadMore = viewModel::loadMore,
+            onRefresh = viewModel::load,
+            onErrorShown = viewModel::onErrorShown,
+            onUnsentClick = onUnsentClick
+        )
+    }
 }
 
 /**
@@ -113,7 +118,8 @@ fun NotesInboxScreenContent(
     onScopeChange: (NotesScope) -> Unit = {},
     onLoadMore: () -> Unit = {},
     onRefresh: () -> Unit = {},
-    onErrorShown: () -> Unit = {}
+    onErrorShown: () -> Unit = {},
+    onUnsentClick: (UnsentItem) -> Unit = {}
 ) {
     val state = uiState
     val snackbarHostState = remember { SnackbarHostState() }
@@ -181,7 +187,7 @@ fun NotesInboxScreenContent(
                 when {
                     state.notes.isEmpty() && unsent.isNotEmpty() -> UnsentOnlyList(
                         unsent,
-                        onItemClick = {},
+                        onItemClick = onUnsentClick,
                         showContacts = true,
                         contentPadding = FabListContentPadding,
                         isLoading = state.isLoading,
@@ -221,7 +227,7 @@ fun NotesInboxScreenContent(
                             modifier = Modifier.fillMaxSize().testTag("notes-inbox-list"),
                             contentPadding = FabListContentPadding
                         ) {
-                            unsentGroup(unsent, onItemClick = {}, showContacts = true)
+                            unsentGroup(unsent, onItemClick = onUnsentClick, showContacts = true)
                             items(state.notes, key = { it.id }) { note ->
                                 InboxNoteRow(
                                     note = note,

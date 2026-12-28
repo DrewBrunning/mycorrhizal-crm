@@ -385,4 +385,21 @@ class PendingWriteSenderTest {
 
         coVerify { h.notes.mirrorCreated(any(), 42, epoch) }
     }
+
+    @Test
+    fun `an item being edited is skipped until the editor closes`() = h.run {
+        h.signIn()
+        h.insert(pendingWrite("held"))
+        h.insert(pendingWrite("other", createdAt = 2_000))
+        h.repository.beginEdit("held")
+
+        h.sender.drainQueue()
+
+        assertEquals(listOf("key-other"), h.sent.map { it.key })
+
+        h.repository.endEdit("held")
+        h.sender.drainQueue()
+
+        assertEquals(listOf("key-other", "key-held"), h.sent.map { it.key })
+    }
 }

@@ -62,6 +62,7 @@ fun ActivityFormScreen(
     val events by viewModel.events.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val currentOnSaved = rememberUpdatedState(onSaved)
+    val currentOnBack = rememberUpdatedState(onBack)
     val context = LocalContext.current
     val imagePicker = rememberLauncherForActivityResult(
         ActivityResultContracts.PickMultipleVisualMedia(10)
@@ -82,14 +83,23 @@ fun ActivityFormScreen(
     }
 
     LaunchedEffect(events) {
-        if (events is ActivityFormEvent.Saved) {
-            viewModel.onSaveShown()
-            currentOnSaved.value()
+        when (events) {
+            ActivityFormEvent.Saved -> {
+                viewModel.onSaveShown()
+                currentOnSaved.value()
+            }
+
+            ActivityFormEvent.Gone -> {
+                viewModel.onSaveShown()
+                currentOnBack.value()
+            }
+
+            null -> Unit
         }
     }
 
     FormScaffold(
-        title = if (state.isEdit) {
+        title = if (state.isExisting) {
             stringResource(
                 R.string.activity_edit
             )
@@ -99,7 +109,7 @@ fun ActivityFormScreen(
         // After a partial save the activity exists, so leaving goes the saved way (the list
         // reloads) and only the photos still queued are lost.
         onBack = if (state.createdId != null) onSaved else onBack,
-        saveLabel = if (state.isEdit) {
+        saveLabel = if (state.isExisting) {
             stringResource(
                 R.string.activity_save
             )
@@ -295,22 +305,25 @@ fun ActivityFormContent(
             enabled = editable
         )
 
-        HorizontalDivider()
-        Text(
-            text = stringResource(R.string.activity_images_add),
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        ActivityImageSection(
-            images = state.images,
-            pendingCount = state.pendingImages.size,
-            loading = state.imagesLoading,
-            busy = state.imagesBusy,
-            onAdd = onAddImages,
-            onDelete = onDeleteImage,
-            onSetSensitivity = onSetImageSensitivity,
-            sensitivityFailedImageId = state.sensitivityFailedImageId
-        )
+        // ADR 0052: an unsent activity takes no photos.
+        if (state.queuedId == null) {
+            HorizontalDivider()
+            Text(
+                text = stringResource(R.string.activity_images_add),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            ActivityImageSection(
+                images = state.images,
+                pendingCount = state.pendingImages.size,
+                loading = state.imagesLoading,
+                busy = state.imagesBusy,
+                onAdd = onAddImages,
+                onDelete = onDeleteImage,
+                onSetSensitivity = onSetImageSensitivity,
+                sensitivityFailedImageId = state.sensitivityFailedImageId
+            )
+        }
 
         // Issue #2518: a standing, read-only share of this activity (ADR 0042).
         val uuid = state.uuid

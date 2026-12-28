@@ -1,5 +1,6 @@
 package com.mycorrhizal.crm.feature.timeline
 
+import com.mycorrhizal.crm.domain.repository.MatchResult
 import com.mycorrhizal.crm.domain.repository.SaveOutcome
 import com.mycorrhizal.crm.domain.repository.UnsentContact
 import com.mycorrhizal.crm.domain.repository.UnsentItem
@@ -18,7 +19,55 @@ import kotlinx.coroutines.flow.MutableStateFlow
 class FakeUnsentRepository(vararg initial: UnsentItem) : UnsentRepository {
     val items = MutableStateFlow(initial.toList())
 
+    /** Every action called, as `name:localId`. */
+    val calls = mutableListOf<String>()
+
+    /** What the actions answer; false is "the item changed meanwhile". */
+    var accepts = true
+    var match = MatchResult.NONE
+    var lastSaved: SavedEdit? = null
+
+    /** What an accepted edit leaves the item as; by default it was sent. */
+    var afterSave: (UnsentItem) -> UnsentItem? = { null }
+
     override fun observeItems(): Flow<List<UnsentItem>> = items
+
+    private fun record(call: String): Boolean {
+        calls += call
+        return accepts
+    }
+
+    override suspend fun beginEdit(localId: String): UnsentItem? {
+        if (!record("beginEdit:$localId")) return null
+        return items.value.firstOrNull { it.localId == localId }
+    }
+
+    override fun endEdit(localId: String) {
+        calls += "endEdit:$localId"
+    }
+
+    override suspend fun saveEdit(
+        localId: String,
+        contacts: List<UnsentContact>,
+        note: NoteInput?,
+        activity: ActivityInput?
+    ): Boolean {
+        if (!record("saveEdit:$localId")) return false
+        lastSaved = SavedEdit(contacts, note, activity)
+        items.value = items.value.mapNotNull { if (it.localId == localId) afterSave(it) else it }
+        return true
+    }
+
+    override suspend fun tryAgain(localId: String) = record("tryAgain:$localId")
+
+    override suspend fun sendAgain(localId: String) = record("sendAgain:$localId")
+
+    override suspend fun discard(localId: String) = record("discard:$localId")
+
+    override suspend fun findMatch(localId: String): MatchResult {
+        calls += "findMatch:$localId"
+        return match
+    }
 
     override suspend fun createNote(
         contact: UnsentContact?,
@@ -32,6 +81,12 @@ class FakeUnsentRepository(vararg initial: UnsentItem) : UnsentRepository {
         formKey: String
     ): SaveOutcome<Activity> = error("not used")
 }
+
+data class SavedEdit(
+    val contacts: List<UnsentContact>,
+    val note: NoteInput?,
+    val activity: ActivityInput?
+)
 
 val ann = UnsentContact(5, "Ann")
 val ben = UnsentContact(6, "Ben")

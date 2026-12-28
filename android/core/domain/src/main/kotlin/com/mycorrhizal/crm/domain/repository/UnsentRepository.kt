@@ -51,6 +51,9 @@ sealed interface SaveOutcome<out T> {
     data object QueueFull : SaveOutcome<Nothing>
 }
 
+/** Whether the server already holds an entry like a queued one. */
+enum class MatchResult { MATCH, NONE, UNKNOWN }
+
 /** Creating notes and activities that survive a missing connection (ADR 0052). */
 interface UnsentRepository {
     /** The signed-in user's unsent items for the current server, oldest first. */
@@ -72,4 +75,36 @@ interface UnsentRepository {
         input: ActivityInput,
         formKey: String
     ): SaveOutcome<Activity>
+
+    /**
+     * Holds the item back from sending while an editor is open. Null when it is gone or can no
+     * longer be edited. Released by [endEdit], or by the process ending.
+     */
+    suspend fun beginEdit(localId: String): UnsentItem?
+
+    fun endEdit(localId: String)
+
+    /**
+     * Replaces a never-sent or refused item with what the editor holds, under a new key, and
+     * tries to send it. One of [note] and [activity] is set, matching the item's kind. False
+     * when the item changed meanwhile: nothing was written.
+     */
+    suspend fun saveEdit(
+        localId: String,
+        contacts: List<UnsentContact>,
+        note: NoteInput?,
+        activity: ActivityInput?
+    ): Boolean
+
+    /** Sends a refused or maybe-sent item again, same key and bytes. False: it changed. */
+    suspend fun tryAgain(localId: String): Boolean
+
+    /** Sends an item that needs review under a new key, which may duplicate it. */
+    suspend fun sendAgain(localId: String): Boolean
+
+    /** Moves the item to Possible losses. False: it had already left the queue. */
+    suspend fun discard(localId: String): Boolean
+
+    /** Looks on the server for an entry like this item. Never changes the item. */
+    suspend fun findMatch(localId: String): MatchResult
 }

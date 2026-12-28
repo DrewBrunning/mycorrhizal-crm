@@ -4300,4 +4300,18 @@
     <string name="unsent_not_saved">Niet opgeslagen: %1$s</string>
     <string name="unsent_needs_review">Misschien al opgeslagen. Controleer het.</string>
     <string name="unsent_show_all">Alle niet-verzonden tonen (%1$d)</string>
+    <string name="unsent_try_again">Opnieuw proberen</string>
+    <string name="unsent_discard">Weggooien</string>
+    <string name="unsent_send_again">Opnieuw verzenden</string>
+    <string name="unsent_send_again_message">Dit is misschien al opgeslagen. Opnieuw verzenden kan een dubbel item opleveren.</string>
+    <string name="unsent_discard_note_title">Deze notitie weggooien?</string>
+    <string name="unsent_discard_activity_title">Deze activiteit weggooien?</string>
+    <string name="unsent_discard_message">Je kunt het nog terugvinden onder Mogelijke verliezen.</string>
+    <string name="unsent_discard_maybe_saved">Het is misschien al op de server opgeslagen; die kopie wordt niet verwijderd.</string>
+    <string name="unsent_checking">Server controleren…</string>
+    <string name="unsent_match_found">Er is al een item met dezelfde tekst en datum opgeslagen.</string>
+    <string name="unsent_match_none">Geen overeenkomend item gevonden. Het is sindsdien misschien gewijzigd of verwijderd.</string>
+    <string name="unsent_match_unknown">Controleren is niet gelukt. Maak verbinding met de server en probeer het opnieuw.</string>
+    <string name="unsent_just_updated">Dit item is zojuist bijgewerkt.</string>
+    <string name="unsent_sent_while_editing">Dit item is verzonden terwijl je het bewerkte. Kopieer je wijzigingen als je ze nog nodig hebt.</string>
 </resources>

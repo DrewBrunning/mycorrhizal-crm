@@ -44,7 +44,13 @@ class FormDirtyStateTest {
                 if (prefill != null) put("prefill", prefill)
             }
         )
-        return NoteFormViewModel(noteRepository, contactRepository, shareDrafts, handle)
+        return NoteFormViewModel(
+            noteRepository,
+            contactRepository,
+            shareDrafts,
+            FakeUnsentRepository(),
+            handle
+        )
     }
 
     @Test
@@ -109,7 +115,12 @@ class FormDirtyStateTest {
         } else {
             SavedStateHandle(mapOf("contactId" to 5, "activityId" to activityId))
         }
-        return ActivityFormViewModel(activityRepository, contactRepository, handle)
+        return ActivityFormViewModel(
+            activityRepository,
+            contactRepository,
+            FakeUnsentRepository(),
+            handle
+        )
     }
 
     @Test

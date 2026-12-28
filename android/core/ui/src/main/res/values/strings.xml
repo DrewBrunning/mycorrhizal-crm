@@ -4539,4 +4539,18 @@
     <string name="unsent_not_saved">Not saved: %1$s</string>
     <string name="unsent_needs_review">May already be saved. Please check.</string>
     <string name="unsent_show_all">Show all unsent (%1$d)</string>
+    <string name="unsent_try_again">Try again</string>
+    <string name="unsent_discard">Discard</string>
+    <string name="unsent_send_again">Send again</string>
+    <string name="unsent_send_again_message">This may already be saved. Sending again can create a duplicate.</string>
+    <string name="unsent_discard_note_title">Discard this note?</string>
+    <string name="unsent_discard_activity_title">Discard this activity?</string>
+    <string name="unsent_discard_message">You can still find it under Possible losses.</string>
+    <string name="unsent_discard_maybe_saved">It may already be saved on the server; that copy is not deleted.</string>
+    <string name="unsent_checking">Checking the server…</string>
+    <string name="unsent_match_found">An entry with the same text and date is already saved.</string>
+    <string name="unsent_match_none">No matching entry was found. It may have been changed or deleted since.</string>
+    <string name="unsent_match_unknown">Could not check. Connect to the server and try again.</string>
+    <string name="unsent_just_updated">This item was just updated.</string>
+    <string name="unsent_sent_while_editing">This item was sent while you were editing. Copy your changes if you still need them.</string>
 </resources>

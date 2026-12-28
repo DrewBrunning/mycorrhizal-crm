@@ -1549,6 +1549,7 @@ private fun AppNavGraph(
         ) { entry ->
             val contactId = entry.arguments?.getInt("contactId") ?: 0
             ContactDetailScreen(
+                onEditUnsent = { navController.navigate(unsentEditRoute(it)) },
                 onBack = { navController.popBackStack() },
                 onEdit = { id -> navController.navigate("contacts/$id/edit") },
                 onDeleted = { navController.popBackStack() },
@@ -1639,6 +1640,7 @@ private fun AppNavGraph(
         ) { entry ->
             val contactId = entry.arguments?.getInt("contactId") ?: 0
             ActivitiesScreen(
+                onEditUnsent = { navController.navigate(unsentEditRoute(it)) },
                 onBack = { navController.popBackStack() },
                 onCreateActivity = {
                     navController.navigate("contacts/$contactId/activities/new")
@@ -1651,7 +1653,7 @@ private fun AppNavGraph(
         }
         composable(
             route = "contacts/{contactId}/activities/new" +
-                "?location={location}&date={date}&externalRef={externalRef}",
+                "?location={location}&date={date}&externalRef={externalRef}&queuedId={queuedId}",
             arguments = listOf(
                 navArgument("contactId") { type = NavType.IntType },
                 // Issue #160: optional create-mode prefill from a GeoPulse stay (read by ActivityFormViewModel).
@@ -1675,7 +1677,8 @@ private fun AppNavGraph(
                     type = NavType.StringType
                     nullable = true
                     defaultValue = null
-                }
+                },
+                queuedIdArgument()
             )
         ) {
             ActivityFormScreen(
@@ -1705,6 +1708,7 @@ private fun AppNavGraph(
         ) { entry ->
             val contactId = entry.arguments?.getInt("contactId") ?: 0
             TimelineExplorerScreen(
+                onEditUnsent = { navController.navigate(unsentEditRoute(it)) },
                 onBack = { navController.popBackStack() },
                 onEditActivity = { id ->
                     navController.navigate(
@@ -1720,6 +1724,7 @@ private fun AppNavGraph(
         ) { entry ->
             val contactId = entry.arguments?.getInt("contactId") ?: 0
             NotesScreen(
+                onEditUnsent = { navController.navigate(unsentEditRoute(it)) },
                 onBack = { navController.popBackStack() },
                 onCreateNote = { navController.navigate("contacts/$contactId/notes/new") },
                 onEditNote = { noteId ->
@@ -1774,7 +1779,7 @@ private fun AppNavGraph(
             )
         }
         composable(
-            route = "contacts/{contactId}/notes/new?prefill={prefill}",
+            route = "contacts/{contactId}/notes/new?prefill={prefill}&queuedId={queuedId}",
             arguments = listOf(
                 navArgument("contactId") { type = NavType.IntType },
                 // ADR 0029 §6: opaque ShareDraftHolder key, never the shared text itself.
@@ -1782,7 +1787,8 @@ private fun AppNavGraph(
                     type = NavType.StringType
                     nullable = true
                     defaultValue = null
-                }
+                },
+                queuedIdArgument()
             )
         ) {
             NoteFormScreen(
@@ -2078,6 +2084,7 @@ private fun AppNavGraph(
         // NotesInboxScreen/ActivitiesInboxScreen's doc comments for why that's safe.
         composable("notes") {
             NotesInboxScreen(
+                onEditUnsent = { navController.navigate(unsentEditRoute(it)) },
                 onMenuClick = menu,
                 onNoteClick = { id -> navController.navigate("contacts/0/notes/$id/edit") },
                 // Issue #1757: contact id 0 = no contact, so the form creates an unassigned note.
@@ -2087,6 +2094,7 @@ private fun AppNavGraph(
         }
         composable("activities") {
             ActivitiesInboxScreen(
+                onEditUnsent = { navController.navigate(unsentEditRoute(it)) },
                 onMenuClick = menu,
                 onActivityClick = { id ->
                     navController.navigate(

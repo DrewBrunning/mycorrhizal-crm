@@ -1,0 +1,166 @@
+package com.mycorrhizal.crm.data.queue
+
+import androidx.room.withTransaction
+import com.mycorrhizal.crm.data.session.QueueOwner
+import com.mycorrhizal.crm.data.session.SessionManager
+import com.mycorrhizal.crm.data.session.SessionTransitionGate
+import com.mycorrhizal.crm.domain.repository.MatchResult
+import com.mycorrhizal.crm.domain.repository.UnsentContact
+import com.mycorrhizal.crm.domain.repository.UnsentItem
+import com.mycorrhizal.crm.domain.repository.UnsentKind
+import com.mycorrhizal.crm.model.network.ActivityInput
+import com.mycorrhizal.crm.model.network.NoteInput
+import java.time.Clock
+import java.util.UUID
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlinx.coroutines.sync.withLock
+
+/**
+ * ADR 0052: what the user can do with one queued item. Every change runs under the session gate
+ * and only applies to a row still in the state it was read in.
+ */
+@Singleton
+class UnsentItemActions @Inject constructor(
+    private val sessionManager: SessionManager,
+    private val queue: QueueDatabaseHolder,
+    private val gate: SessionTransitionGate,
+    private val holds: QueueHolds,
+    private val launcher: QueueSendLauncher,
+    private val scheduler: PendingWriteScheduler,
+    private val matches: QueueMatchFinder,
+    private val codec: QueueRowCodec,
+    private val clock: Clock
+) {
+    suspend fun beginEdit(localId: String): UnsentItem? =
+        withRow<UnsentItem?>(localId, null) { _, _, row ->
+            codec.item(row)?.takeIf { isEditable(row) }?.also { holds.hold(localId) }
+        }
+
+    fun endEdit(localId: String) {
+        holds.release(localId)
+        // A pass may have skipped it while the editor was open.
+        scheduler.scheduleSend()
+    }
+
+    suspend fun saveEdit(
+        localId: String,
+        contacts: List<UnsentContact>,
+        note: NoteInput?,
+        activity: ActivityInput?
+    ): Boolean {
+        val saved = withRow(localId, false) { db, owner, row ->
+            val content = content(row.kind, contacts, note, activity)
+            content != null && db.pendingWriteDao().replaceContent(
+                ownerKey = owner.ownerKey,
+                localId = localId,
+                path = content.path,
+                body = content.body,
+                contacts = codec.contacts(contacts),
+                entryDate = content.entryDate,
+                idempotencyKey = newKey()
+            ) > 0
+        }
+        if (saved) {
+            holds.release(localId)
+            launcher.sendAndWait(localId)
+        }
+        return saved
+    }
+
+    suspend fun tryAgain(localId: String): Boolean = changeThenSend(localId) { dao, owner, row ->
+        val item = codec.item(row)
+        val offered = item?.canRetryFailure == true ||
+            (row.state == PendingWriteState.PENDING && row.firstSentAt != null)
+        offered && dao.retry(owner.ownerKey, localId, row.state) > 0
+    }
+
+    suspend fun sendAgain(localId: String): Boolean = changeThenSend(localId) { dao, owner, _ ->
+        dao.restart(owner.ownerKey, localId, newKey()) > 0
+    }
+
+    /** The recovery entry and the removal are one transaction: never neither. */
+    suspend fun discard(localId: String): Boolean = withRow(localId, false) { db, owner, row ->
+        db.withTransaction {
+            db.recoveryDao().insert(
+                RecoveryEntry(
+                    id = UUID.randomUUID().toString(),
+                    ownerKey = owner.ownerKey,
+                    serverUrl = row.serverUrl,
+                    source = RecoverySource.QUEUE,
+                    sourceId = row.localId,
+                    reason = RecoveryReason.DISCARDED,
+                    kind = row.kind,
+                    contacts = row.contacts,
+                    content = row.body,
+                    lostAt = clock.millis(),
+                    mayHaveBeenSent = row.firstSentAt != null,
+                    seen = true
+                )
+            )
+            db.pendingWriteDao().deleteInState(owner.ownerKey, localId, row.state) > 0
+        }
+    }
+
+    /** The lookup runs outside the gate, so a slow server never holds up a sign-out. */
+    suspend fun findMatch(localId: String): MatchResult {
+        val read = withRow<Pair<String, UnsentItem>?>(localId, null) { _, owner, row ->
+            codec.item(row)?.let { owner.ownerKey to it }
+        } ?: return MatchResult.UNKNOWN
+        val (ownerKey, item) = read
+        val result = matches.find(item)
+        // An answer from another session says nothing about this item.
+        return result.takeIf { sessionManager.queueOwner()?.ownerKey == ownerKey }
+            ?: MatchResult.UNKNOWN
+    }
+
+    private fun isEditable(row: PendingWrite): Boolean = row.state == PendingWriteState.FAILED ||
+        (row.state == PendingWriteState.PENDING && row.firstSentAt == null)
+
+    private class Content(val path: String, val body: String, val entryDate: String?)
+
+    private fun content(
+        kind: String,
+        contacts: List<UnsentContact>,
+        note: NoteInput?,
+        activity: ActivityInput?
+    ): Content? = when {
+        kind == QueueKind.NOTE && note != null ->
+            Content(QueuePaths.note(contacts.firstOrNull()?.id), codec.body(note), note.date)
+
+        kind == QueueKind.ACTIVITY && activity != null ->
+            Content(QueuePaths.ACTIVITIES, codec.body(activity), activity.date)
+
+        else -> null
+    }
+
+    private fun newKey(): String = UUID.randomUUID().toString()
+
+    private suspend fun changeThenSend(
+        localId: String,
+        change: suspend (PendingWriteDao, QueueOwner, PendingWrite) -> Boolean
+    ): Boolean {
+        val changed = withRow(localId, false) { db, owner, row ->
+            change(db.pendingWriteDao(), owner, row)
+        }
+        if (changed) launcher.send(localId)
+        return changed
+    }
+
+    /** Runs [block] on the live user's row, or returns [absent] when there is none. */
+    private suspend fun <T> withRow(
+        localId: String,
+        absent: T,
+        block: suspend (QueueDatabase, QueueOwner, PendingWrite) -> T
+    ): T = gate.mutex.withLock {
+        val owner = sessionManager.queueOwner() ?: return@withLock absent
+        queue.use { db ->
+            val dao = db.pendingWriteDao()
+            // Under the gate no send is running, so a `sending` row is a dead process's.
+            dao.resetSending(owner.ownerKey)
+            val row = dao.getById(owner.ownerKey, localId)
+                ?.takeIf { it.serverUrl == owner.serverUrl }
+            if (row == null) absent else block(db, owner, row)
+        } ?: absent
+    }
+}

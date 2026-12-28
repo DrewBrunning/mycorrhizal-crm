@@ -457,7 +457,12 @@ class ActivityFormViewModelTest {
                 if (activityId != null) put("activityId", activityId)
             }
         )
-        return ActivityFormViewModel(activityRepository, contactRepository, handle)
+        return ActivityFormViewModel(
+            activityRepository,
+            contactRepository,
+            FakeUnsentRepository(),
+            handle
+        )
     }
 
     @Test

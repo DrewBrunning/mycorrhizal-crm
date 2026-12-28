@@ -114,9 +114,17 @@ internal class QueueEngineHarness {
         apiClient, manager, holder, notes, activities, guard, gate, holds, codec, clock
     )
 
+    private val launcher =
+        QueueSendLauncher(sender, { online }, { scheduled++ }, appScope)
+
+    val actions = UnsentItemActions(
+        manager, holder, gate, holds, launcher, { scheduled++ }, QueueMatchFinder(apiClient),
+        codec, clock
+    )
+
     val repository = UnsentRepositoryImpl(
-        manager, holder, sender, notes, activities, { online }, { scheduled++ }, guard, codec,
-        clock, appScope
+        manager, holder, launcher, actions, notes, activities, { online }, { scheduled++ },
+        guard, codec, clock
     )
 
     init {

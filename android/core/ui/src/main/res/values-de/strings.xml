@@ -4510,4 +4510,18 @@
     <string name="unsent_not_saved">Nicht gespeichert: %1$s</string>
     <string name="unsent_needs_review">Vielleicht bereits gespeichert. Bitte prüfen.</string>
     <string name="unsent_show_all">Alle nicht gesendeten anzeigen (%1$d)</string>
+    <string name="unsent_try_again">Erneut versuchen</string>
+    <string name="unsent_discard">Verwerfen</string>
+    <string name="unsent_send_again">Erneut senden</string>
+    <string name="unsent_send_again_message">Dies ist möglicherweise schon gespeichert. Erneutes Senden kann ein Duplikat erzeugen.</string>
+    <string name="unsent_discard_note_title">Diese Notiz verwerfen?</string>
+    <string name="unsent_discard_activity_title">Diese Aktivität verwerfen?</string>
+    <string name="unsent_discard_message">Sie finden es weiterhin unter „Mögliche Verluste“.</string>
+    <string name="unsent_discard_maybe_saved">Es ist möglicherweise schon auf dem Server gespeichert; diese Kopie wird nicht gelöscht.</string>
+    <string name="unsent_checking">Server wird geprüft …</string>
+    <string name="unsent_match_found">Ein Eintrag mit demselben Text und Datum ist bereits gespeichert.</string>
+    <string name="unsent_match_none">Kein passender Eintrag gefunden. Er wurde möglicherweise inzwischen geändert oder gelöscht.</string>
+    <string name="unsent_match_unknown">Prüfen nicht möglich. Mit dem Server verbinden und erneut versuchen.</string>
+    <string name="unsent_just_updated">Dieser Eintrag wurde gerade aktualisiert.</string>
+    <string name="unsent_sent_while_editing">Dieser Eintrag wurde während der Bearbeitung gesendet. Kopieren Sie Ihre Änderungen, falls Sie sie noch brauchen.</string>
 </resources>

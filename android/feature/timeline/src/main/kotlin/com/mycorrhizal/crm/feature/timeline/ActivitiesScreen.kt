@@ -46,6 +46,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.mycorrhizal.crm.domain.repository.UnsentItem
 import com.mycorrhizal.crm.model.network.Activity
 import com.mycorrhizal.crm.model.network.ActivityImage
 import com.mycorrhizal.crm.model.network.ContactFlat
@@ -81,26 +82,30 @@ fun ActivitiesScreen(
     onCreateActivity: () -> Unit,
     onEditActivity: (Int) -> Unit,
     onContactClick: (Int) -> Unit,
+    onEditUnsent: (UnsentItem) -> Unit = {},
     viewModel: ActivitiesViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.onResumed() }
-    ActivitiesScreenContent(
-        uiState = state,
-        onBack = onBack,
-        onCreateActivity = onCreateActivity,
-        onEditActivity = onEditActivity,
-        onContactClick = onContactClick,
-        onSearchChange = viewModel::onSearchChange,
-        onFromDateChange = viewModel::onFromDateChange,
-        onToDateChange = viewModel::onToDateChange,
-        onLoadMore = viewModel::loadMore,
-        onDelete = viewModel::delete,
-        onRefresh = viewModel::load,
-        onErrorShown = viewModel::onErrorShown,
-        onConflictDismiss = viewModel::onConflictDismissed,
-        onConflictLoadLatest = viewModel::onConflictLoadLatest
-    )
+    UnsentSheetHost(onEdit = onEditUnsent) { onUnsentClick ->
+        ActivitiesScreenContent(
+            uiState = state,
+            onBack = onBack,
+            onCreateActivity = onCreateActivity,
+            onEditActivity = onEditActivity,
+            onContactClick = onContactClick,
+            onSearchChange = viewModel::onSearchChange,
+            onFromDateChange = viewModel::onFromDateChange,
+            onToDateChange = viewModel::onToDateChange,
+            onLoadMore = viewModel::loadMore,
+            onDelete = viewModel::delete,
+            onRefresh = viewModel::load,
+            onErrorShown = viewModel::onErrorShown,
+            onConflictDismiss = viewModel::onConflictDismissed,
+            onConflictLoadLatest = viewModel::onConflictLoadLatest,
+            onUnsentClick = onUnsentClick
+        )
+    }
 }
 
 /**
@@ -123,7 +128,8 @@ fun ActivitiesScreenContent(
     onRefresh: () -> Unit = {},
     onErrorShown: () -> Unit = {},
     onConflictDismiss: () -> Unit = {},
-    onConflictLoadLatest: () -> Unit = {}
+    onConflictLoadLatest: () -> Unit = {},
+    onUnsentClick: (UnsentItem) -> Unit = {}
 ) {
     val state = uiState
     val snackbarHostState = remember { SnackbarHostState() }
@@ -186,7 +192,7 @@ fun ActivitiesScreenContent(
                     when {
                         state.activities.isEmpty() && unsent.isNotEmpty() -> UnsentOnlyList(
                             unsent,
-                            onItemClick = {},
+                            onItemClick = onUnsentClick,
                             contentPadding = FabListContentPadding,
                             isLoading = state.isLoading,
                             error = state.error,
@@ -236,7 +242,7 @@ fun ActivitiesScreenContent(
                                 modifier = Modifier.fillMaxSize(),
                                 contentPadding = FabListContentPadding
                             ) {
-                                unsentGroup(unsent, onItemClick = {})
+                                unsentGroup(unsent, onItemClick = onUnsentClick)
                                 items(state.activities, key = { it.id }) { activity ->
                                     ActivityListItem(
                                         activity = activity,

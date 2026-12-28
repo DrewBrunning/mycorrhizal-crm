@@ -80,6 +80,7 @@ fun NoteFormScreen(
     val events by viewModel.events.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val currentOnSaved = rememberUpdatedState(onSaved)
+    val currentOnBack = rememberUpdatedState(onBack)
     val context = LocalContext.current
     val pickImageRequest =
         PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
@@ -88,14 +89,23 @@ fun NoteFormScreen(
     ) { uris -> viewModel.addImages(readPickedNoteImages(context.contentResolver, uris)) }
 
     LaunchedEffect(events) {
-        if (events is NoteFormEvent.Saved) {
-            viewModel.onSaveShown()
-            currentOnSaved.value()
+        when (events) {
+            NoteFormEvent.Saved -> {
+                viewModel.onSaveShown()
+                currentOnSaved.value()
+            }
+
+            NoteFormEvent.Gone -> {
+                viewModel.onSaveShown()
+                currentOnBack.value()
+            }
+
+            null -> Unit
         }
     }
 
     FormScaffold(
-        title = if (state.isEdit) {
+        title = if (state.isExisting) {
             stringResource(
                 R.string.note_edit
             )
@@ -105,7 +115,7 @@ fun NoteFormScreen(
         // After a partial save the note exists, so leaving goes the saved way (the list
         // reloads) and only the photos still queued are lost.
         onBack = if (state.createdId != null) onSaved else onBack,
-        saveLabel = if (state.isEdit) {
+        saveLabel = if (state.isExisting) {
             stringResource(
                 R.string.note_save
             )
@@ -256,22 +266,25 @@ fun NoteFormContent(
             )
         }
 
-        HorizontalDivider()
-        Text(
-            text = stringResource(R.string.note_images_add),
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        NoteImageSection(
-            images = state.images,
-            pendingCount = state.pendingImages.size,
-            loading = state.imagesLoading,
-            busy = state.imagesBusy,
-            onAdd = onAddImages,
-            onDelete = onDeleteImage,
-            onSetSensitivity = onSetImageSensitivity,
-            sensitivityFailedImageId = state.sensitivityFailedImageId
-        )
+        // ADR 0052: an unsent note takes no photos.
+        if (state.queuedId == null) {
+            HorizontalDivider()
+            Text(
+                text = stringResource(R.string.note_images_add),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            NoteImageSection(
+                images = state.images,
+                pendingCount = state.pendingImages.size,
+                loading = state.imagesLoading,
+                busy = state.imagesBusy,
+                onAdd = onAddImages,
+                onDelete = onDeleteImage,
+                onSetSensitivity = onSetImageSensitivity,
+                sensitivityFailedImageId = state.sensitivityFailedImageId
+            )
+        }
 
         // Issue #2518: a standing, read-only share of this note (ADR 0042).
         val uuid = state.uuid
