@@ -694,6 +694,20 @@
       },
       "fileDiagnostic": {
         "encoding": "Ce fichier n’est pas en UTF-8 ; il a été lu en Windows-1252. Vérifiez que les caractères accentués s’affichent correctement avant d’importer."
+      },
+      "fields": {
+        "emailLabel": "E-mail – type",
+        "phoneLabel": "Téléphone – type",
+        "addressStreet": "Adresse – rue",
+        "addressCity": "Adresse – ville",
+        "addressRegion": "Adresse – état/région",
+        "addressPostal": "Adresse – code postal",
+        "addressCountry": "Adresse – pays",
+        "addressLabel": "Adresse – type",
+        "url": "Site web",
+        "urlLabel": "Site web – type",
+        "impp": "Messagerie / réseaux sociaux",
+        "imppLabel": "Messagerie / réseaux sociaux – type"
       }
     },
     "urls": "Sites web",
@@ -3110,7 +3124,9 @@
     "hiddenMatchesShown_many": "{{count}} affichés",
     "hiddenMatchesHidden_one": "{{count}} correspondant sur d’autres champs",
     "hiddenMatchesHidden_other": "{{count}} correspondants sur d’autres champs",
-    "hiddenMatchesHidden_many": "{{count}} correspondants sur d’autres champs"
+    "hiddenMatchesHidden_many": "{{count}} correspondants sur d’autres champs",
+    "cadencePolicy": "Cadence de contact",
+    "dataDecayPolicy": "Intervalle de vérification des données"
   },
   "triage": {
     "title": "Tri des cercles et étiquettes",

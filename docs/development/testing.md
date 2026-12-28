@@ -875,10 +875,9 @@ Server-originated strings are scanned too. The spec collects the API error's
 "Occasion — " half is server copy, not user input. A reminder's own message is
 otherwise user content and keeps its `data-user-content` marker.
 
-Two counted allowlists pin known, already-recorded offenders so the pass can be
+A counted allowlist pins known, already-recorded offenders so the pass can be
 strict everywhere else: three Data → Import buttons that need a wrapping layout
-fix at 600px, and the three `CONTACT_FIELD_LABELS` English constants the CSV
-mapping table still renders. Each entry carries a reason and an exact count; a
+fix at 600px. Each entry carries a reason and an exact count; a
 fixed/reworded entry fails as stale and must be deleted.
 
 Fonts and the clock are pinned by `e2e/pinnedEnvironment.ts` — the same

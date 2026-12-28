@@ -694,6 +694,20 @@
       },
       "fileDiagnostic": {
         "encoding": "Este archivo no está en UTF-8, así que se leyó como Windows-1252. Comprueba que los acentos se vean bien antes de importar."
+      },
+      "fields": {
+        "emailLabel": "Correo electrónico – tipo",
+        "phoneLabel": "Teléfono – tipo",
+        "addressStreet": "Dirección – calle",
+        "addressCity": "Dirección – ciudad",
+        "addressRegion": "Dirección – provincia/región",
+        "addressPostal": "Dirección – código postal",
+        "addressCountry": "Dirección – país",
+        "addressLabel": "Dirección – tipo",
+        "url": "Sitio web",
+        "urlLabel": "Sitio web – tipo",
+        "impp": "Mensajería / redes sociales",
+        "imppLabel": "Mensajería / redes sociales – tipo"
       }
     },
     "urls": "Sitios web",
@@ -3110,7 +3124,9 @@
     "hiddenMatchesShown_many": "{{count}} mostrados",
     "hiddenMatchesHidden_one": "{{count}} coincidente en otros campos",
     "hiddenMatchesHidden_other": "{{count}} coincidentes en otros campos",
-    "hiddenMatchesHidden_many": "{{count}} coincidentes en otros campos"
+    "hiddenMatchesHidden_many": "{{count}} coincidentes en otros campos",
+    "cadencePolicy": "Cadencia de contacto",
+    "dataDecayPolicy": "Intervalo de verificación de datos"
   },
   "triage": {
     "title": "Clasificación de círculos y etiquetas",

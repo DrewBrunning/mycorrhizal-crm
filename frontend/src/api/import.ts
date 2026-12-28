@@ -33,8 +33,8 @@ export interface DuplicateMatch {
 }
 
 // One scalar field the "Merge" (update) action will overwrite on the matched
-// existing contact (T96). Field is a stable camelCase key; label is the
-// human-readable fallback.
+// existing contact (T96). Field is a stable snake_case key, translated by
+// contactFieldLabel; label is the server's English fallback.
 export interface ImportScalarChange {
   field: string;
   label: string;
@@ -270,42 +270,6 @@ export const IMPORTABLE_CONTACT_FIELDS = [
 ] as const;
 
 export const REPEATABLE_VALUE_FIELDS = new Set<string>(['email', 'phone', 'url', 'impp']);
-
-// Human-readable labels for contact fields
-export const CONTACT_FIELD_LABELS: Record<string, string> = {
-  firstname: 'First name',
-  lastname: 'Last name',
-  middle_name: 'Middle name',
-  prefix: 'Name prefix',
-  suffix: 'Name suffix',
-  nickname: 'Nickname',
-  gender: 'Gender',
-  birthday: 'Birthday',
-  anniversary: 'Anniversary',
-  email: 'Email',
-  email_label: 'Email – type',
-  phone: 'Phone',
-  phone_label: 'Phone – type',
-  address_street: 'Address – street',
-  address_city: 'Address – city',
-  address_region: 'Address – region/state',
-  address_postal: 'Address – postal code',
-  address_country: 'Address – country',
-  address_label: 'Address – type',
-  url: 'Website',
-  url_label: 'Website – type',
-  impp: 'IM / social',
-  impp_label: 'IM / social – type',
-  organization: 'Organization',
-  department: 'Department',
-  job_title: 'Job title',
-  role: 'Role',
-  how_we_met: 'How we met',
-  work_information: 'Work information',
-  contact_information: 'Contact information',
-  circles: 'Circles',
-  tags: 'Tags',
-};
 
 // Upload a CSV file for import
 export async function uploadCSVForImport(file: File): Promise<ImportUploadResponse> {

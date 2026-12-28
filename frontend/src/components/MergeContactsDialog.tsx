@@ -24,6 +24,7 @@ import { type Contact, getContacts } from '../api/contacts';
 import { useSnackbar } from '../context/SnackbarContext';
 import { useOptionalDateFormat } from '../DateFormatProvider';
 import { useContactMerge } from '../hooks/useContactMerge';
+import { contactFieldLabel } from '../utils/contactFieldLabel';
 import { getErrorMessage } from '../utils/errorHandler';
 import AppDialog from './AppDialog';
 
@@ -438,7 +439,7 @@ export default function MergeContactsDialog(props: MergeContactsDialogProps) {
                 {preview.resolution.conflicts.map((conflict) => (
                   <Box key={conflict.field} sx={{ mb: 2 }}>
                     <Typography variant="body2" sx={{ fontWeight: 500 }}>
-                      {conflict.label}
+                      {contactFieldLabel(t, conflict.field, conflict.label)}
                     </Typography>
                     <RadioGroup
                       value={resolutions[conflict.field] ?? ''}

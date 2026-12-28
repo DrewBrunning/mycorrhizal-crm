@@ -664,6 +664,20 @@
       },
       "fileDiagnostic": {
         "encoding": "Diese Datei ist nicht UTF-8-codiert und wurde als Windows-1252 gelesen. Prüfen Sie vor dem Import, ob Umlaute und Akzente richtig angezeigt werden."
+      },
+      "fields": {
+        "emailLabel": "E-Mail – Typ",
+        "phoneLabel": "Telefon – Typ",
+        "addressStreet": "Adresse – Straße",
+        "addressCity": "Adresse – Stadt",
+        "addressRegion": "Adresse – Bundesland/Region",
+        "addressPostal": "Adresse – Postleitzahl",
+        "addressCountry": "Adresse – Land",
+        "addressLabel": "Adresse – Typ",
+        "url": "Website",
+        "urlLabel": "Website – Typ",
+        "impp": "Messenger / soziale Medien",
+        "imppLabel": "Messenger / soziale Medien – Typ"
       }
     },
     "urls": "Webseiten",
@@ -3011,7 +3025,9 @@
     "hiddenMatchesShown_one": "{{count}} angezeigt",
     "hiddenMatchesShown_other": "{{count}} angezeigt",
     "hiddenMatchesHidden_one": "{{count}} über andere Felder gefunden",
-    "hiddenMatchesHidden_other": "{{count}} über andere Felder gefunden"
+    "hiddenMatchesHidden_other": "{{count}} über andere Felder gefunden",
+    "cadencePolicy": "Kontaktkadenz",
+    "dataDecayPolicy": "Intervall der Datenüberprüfung"
   },
   "triage": {
     "title": "Kreis- & Tag-Bereinigung",

@@ -664,6 +664,20 @@
       },
       "fileDiagnostic": {
         "encoding": "Dit bestand is geen UTF-8 en is daarom gelezen als Windows-1252. Controleer of letters met accenten goed staan voordat je importeert."
+      },
+      "fields": {
+        "emailLabel": "E-mail – type",
+        "phoneLabel": "Telefoon – type",
+        "addressStreet": "Adres – straat",
+        "addressCity": "Adres – plaats",
+        "addressRegion": "Adres – provincie/regio",
+        "addressPostal": "Adres – postcode",
+        "addressCountry": "Adres – land",
+        "addressLabel": "Adres – type",
+        "url": "Website",
+        "urlLabel": "Website – type",
+        "impp": "Chat / sociale media",
+        "imppLabel": "Chat / sociale media – type"
       }
     },
     "urls": "Websites",
@@ -3063,7 +3077,9 @@
     "hiddenMatchesShown_one": "{{count}} getoond",
     "hiddenMatchesShown_other": "{{count}} getoond",
     "hiddenMatchesHidden_one": "{{count}} gevonden op andere velden",
-    "hiddenMatchesHidden_other": "{{count}} gevonden op andere velden"
+    "hiddenMatchesHidden_other": "{{count}} gevonden op andere velden",
+    "cadencePolicy": "Contactritme",
+    "dataDecayPolicy": "Interval voor gegevensverificatie"
   },
   "customFields": {
     "addTitle": "Eigen veld toevoegen",

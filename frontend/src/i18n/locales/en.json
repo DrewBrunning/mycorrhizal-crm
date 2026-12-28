@@ -664,6 +664,20 @@
       },
       "fileDiagnostic": {
         "encoding": "This file isn't UTF-8, so it was read as Windows-1252. Check that accented characters look right before you import."
+      },
+      "fields": {
+        "emailLabel": "Email – type",
+        "phoneLabel": "Phone – type",
+        "addressStreet": "Address – street",
+        "addressCity": "Address – city",
+        "addressRegion": "Address – region/state",
+        "addressPostal": "Address – postal code",
+        "addressCountry": "Address – country",
+        "addressLabel": "Address – type",
+        "url": "Website",
+        "urlLabel": "Website – type",
+        "impp": "IM / social",
+        "imppLabel": "IM / social – type"
       }
     },
     "urls": "Websites",
@@ -3063,7 +3077,9 @@
     "hiddenMatchesShown_one": "{{count}} shown",
     "hiddenMatchesShown_other": "{{count}} shown",
     "hiddenMatchesHidden_one": "{{count}} matched on other fields",
-    "hiddenMatchesHidden_other": "{{count}} matched on other fields"
+    "hiddenMatchesHidden_other": "{{count}} matched on other fields",
+    "cadencePolicy": "Stay-in-touch cadence",
+    "dataDecayPolicy": "Data verification interval"
   },
   "customFields": {
     "addTitle": "Add custom field",
