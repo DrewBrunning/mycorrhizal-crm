@@ -593,6 +593,12 @@ abstract class DataBindsModule {
     ): com.mycorrhizal.crm.domain.repository.UnsentRepository
 
     @Binds
+    @Singleton
+    abstract fun bindRecoveryRepository(
+        impl: com.mycorrhizal.crm.data.queue.RecoveryRepositoryImpl
+    ): com.mycorrhizal.crm.domain.repository.RecoveryRepository
+
+    @Binds
     abstract fun bindNetworkStatus(
         impl: com.mycorrhizal.crm.data.queue.AndroidNetworkStatus
     ): com.mycorrhizal.crm.data.queue.NetworkStatus

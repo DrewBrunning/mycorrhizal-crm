@@ -22,13 +22,12 @@ import javax.inject.Singleton
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -52,32 +51,20 @@ class UnsentRepositoryImpl @Inject constructor(
     private val insertMutex = Mutex()
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    override fun observeItems(): Flow<List<UnsentItem>> = combine(
-        sessionManager.observeSession(),
-        sessionManager.observeActiveProfile(),
-        queue.availability
-    ) { _, _, availability -> availability }
-        .map { availability ->
-            sessionManager.queueOwner()?.let { Triple(it.ownerKey, it.serverUrl, availability) }
-        }
-        .distinctUntilChanged()
-        .flatMapLatest { key ->
-            if (key == null) {
-                flowOf(emptyList())
-            } else {
-                items(
-                    key.first,
-                    key.second
-                )
-            }
+    override fun observeItems(): Flow<List<UnsentItem>> =
+        sessionManager.observeQueueKey(queue).flatMapLatest { key ->
+            if (key == null) flowOf(emptyList()) else items(key.ownerKey, key.serverUrl)
         }
 
     private fun items(ownerKey: String, serverUrl: String): Flow<List<UnsentItem>> = flow {
         val opened = queue.use { db ->
             emitAll(
-                db.pendingWriteDao().observeByOwner(ownerKey).map { rows ->
-                    rows.filter { it.serverUrl == serverUrl }.mapNotNull(codec::item)
-                }
+                db.pendingWriteDao().observeByOwner(ownerKey)
+                    .onEach { rows -> db.moveUnreadable(rows, codec, clock) }
+                    .map { rows ->
+                        rows.filter { it.serverUrl == serverUrl && codec.isReadable(it) }
+                            .mapNotNull(codec::item)
+                    }
             )
         }
         if (opened == null) emit(emptyList())

@@ -135,37 +135,47 @@ class PendingInteractionFlusher @Inject constructor(
 
     private fun isSyncableKind(kind: String): Boolean = kind == KIND_CALL || kind == KIND_MESSAGE
 
-    private fun activityInput(interaction: PendingInteraction): ActivityInput {
-        val type = when (interaction.kind) {
-            KIND_CALL -> "call"
-            KIND_MESSAGE -> "message"
-            else -> error("unreachable: activityInput is only called for syncable kinds")
-        }
-        val title = when (interaction.kind) {
-            KIND_MESSAGE -> "Message"
-
-            KIND_CALL ->
-                when (interaction.direction) {
-                    DIR_MISSED -> "Missed call"
-                    else -> "Call"
-                }
-
-            else -> "Interaction"
-        }
-        return ActivityInput(
-            title = title,
-            date = formatDate(interaction.timestampMillis),
-            contactIds = interaction.matchedContactId?.let { listOf(it) },
-            type = type,
+    private fun activityInput(interaction: PendingInteraction): ActivityInput =
+        activityFor(
+            kind = interaction.kind,
+            direction = interaction.direction,
+            timestampMillis = interaction.timestampMillis,
+            contactId = interaction.matchedContactId,
             externalRef = "device:${interaction.id}"
         )
-    }
 
     companion object {
         const val KIND_CALL = "call"
         const val KIND_MESSAGE = "message"
         const val DIR_MISSED = "missed"
         private val PERMANENT_CLIENT_CODES = setOf(400, 422)
+
+        /** The activity a detected call or text is saved as; "Save again" prefills it too. */
+        fun activityFor(
+            kind: String,
+            direction: String?,
+            timestampMillis: Long,
+            contactId: Int?,
+            externalRef: String?
+        ): ActivityInput {
+            val type = when (kind) {
+                KIND_CALL -> "call"
+                KIND_MESSAGE -> "message"
+                else -> error("unreachable: only syncable kinds become activities")
+            }
+            val title = when {
+                kind == KIND_MESSAGE -> "Message"
+                direction == DIR_MISSED -> "Missed call"
+                else -> "Call"
+            }
+            return ActivityInput(
+                title = title,
+                date = formatDate(timestampMillis),
+                contactIds = contactId?.let { listOf(it) },
+                type = type,
+                externalRef = externalRef
+            )
+        }
 
         fun formatDate(epochMillis: Long): String = DateTimeFormatter.ISO_OFFSET_DATE_TIME.format(
             Instant.ofEpochMilli(epochMillis).atOffset(ZoneOffset.UTC)

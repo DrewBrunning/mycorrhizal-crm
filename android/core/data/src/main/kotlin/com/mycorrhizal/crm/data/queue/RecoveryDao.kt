@@ -7,6 +7,9 @@ import androidx.room.Query
 import androidx.room.Transaction
 import kotlinx.coroutines.flow.Flow
 
+/** How many losses from the call and text outbox are kept per owner. */
+const val MAX_INTERACTION_ENTRIES = 500
+
 /** Every read and state change filters on `ownerKey` here, never only in the caller. */
 @Dao
 interface RecoveryDao {
@@ -59,6 +62,45 @@ interface RecoveryDao {
 
     @Query("SELECT COALESCE(SUM(count), 0) FROM recovery_dropped WHERE ownerKey = :ownerKey")
     suspend fun droppedCount(ownerKey: String): Int
+
+    @Query("SELECT COALESCE(SUM(count), 0) FROM recovery_dropped WHERE ownerKey = :ownerKey")
+    fun observeDroppedCount(ownerKey: String): Flow<Int>
+
+    @Query("UPDATE recovery_entries SET seen = 1 WHERE ownerKey = :ownerKey AND seen = 0")
+    suspend fun markAllSeen(ownerKey: String): Int
+
+    @Transaction
+    suspend fun deleteAll(ownerKey: String) {
+        deleteEntries(ownerKey)
+        deleteDroppedCount(ownerKey)
+    }
+
+    @Query("DELETE FROM recovery_entries WHERE ownerKey = :ownerKey")
+    suspend fun deleteEntries(ownerKey: String)
+
+    @Query("DELETE FROM recovery_dropped WHERE ownerKey = :ownerKey")
+    suspend fun deleteDroppedCount(ownerKey: String)
+
+    /**
+     * [insert] that keeps at most [cap] entries from the interaction outbox per owner: the oldest
+     * are removed and counted as dropped. Entries from the queue are never removed here.
+     */
+    @Transaction
+    suspend fun insertCapped(entry: RecoveryEntry, cap: Int = MAX_INTERACTION_ENTRIES): Long {
+        val row = insert(entry)
+        if (row != -1L && entry.source == RecoverySource.INTERACTION) {
+            val dropped = deleteInteractionsPast(entry.ownerKey, cap)
+            if (dropped > 0) addDropped(entry.ownerKey, dropped)
+        }
+        return row
+    }
+
+    @Query(
+        "DELETE FROM recovery_entries WHERE ownerKey = :ownerKey AND source = 'interaction' " +
+            "AND id NOT IN (SELECT id FROM recovery_entries WHERE ownerKey = :ownerKey " +
+            "AND source = 'interaction' ORDER BY lostAt DESC, id DESC LIMIT :cap)"
+    )
+    suspend fun deleteInteractionsPast(ownerKey: String, cap: Int): Int
 
     @Transaction
     suspend fun addDropped(ownerKey: String, by: Int) {
