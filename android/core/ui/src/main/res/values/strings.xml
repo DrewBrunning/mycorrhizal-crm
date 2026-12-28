@@ -4527,4 +4527,10 @@
     <string name="settings_passkeys_lost_add">The passkey may have been added. Check the list.</string>
     <string name="settings_passkeys_lost_first">The passkey may have been added, with recovery codes you haven\'t seen. If it is in the list, regenerate recovery codes under Two-factor authentication. You may be asked to sign in again.</string>
     <string name="biometric_enroll_lost">No answer from the server, so biometric sign-in is not on. An unused entry may be listed under Enrolled devices; you can remove it there, then try again.</string>
+    <string name="queue_removed_title">Unsent items were removed</string>
+    <plurals name="queue_removed_body">
+        <item quantity="one">Another account signed in on this phone on %1$s, so %2$d item that was not sent was deleted. It cannot be recovered.</item>
+        <item quantity="other">Another account signed in on this phone on %1$s, so %2$d items that were not sent were deleted. They cannot be recovered.</item>
+    </plurals>
+    <string name="queue_removed_ok">OK</string>
 </resources>

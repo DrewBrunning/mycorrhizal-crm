@@ -263,8 +263,26 @@ class ServerProfileCodecTest {
 
     @Test
     fun `a row with more columns than are known is dropped`() {
-        val raw = "p2\tlocal\t\tLocal\t1\t9\t1,2,3\t24\textra"
+        val raw = "p2\tlocal\t\tLocal\t1\t9\t1,2,3\t24\t1\textra"
 
         assertTrue(ServerProfileCodec.decode(raw, "p2").profiles.isEmpty())
+    }
+
+    @Test
+    fun `a sign-in still waiting for its user round-trips`() {
+        val profile = ServerProfile(
+            id = "p1",
+            kind = ServerProfileKind.Remote("https://a.example"),
+            label = "a",
+            lastUserId = 7,
+            awaitingUser = true
+        )
+
+        val decoded = ServerProfileCodec.decode(
+            ServerProfileCodec.encode(ProfilesSnapshot(listOf(profile), "p1")),
+            "p1"
+        )
+
+        assertEquals(listOf(profile), decoded.profiles)
     }
 }

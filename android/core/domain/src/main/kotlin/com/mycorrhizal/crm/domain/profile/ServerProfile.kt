@@ -53,7 +53,12 @@ data class ServerProfile(
      * as its last successful `/health` said. 0 = never purged; null = it does not
      * advertise it, or was never asked at this address.
      */
-    val idempotencyRetentionHours: Int? = null
+    val idempotencyRetentionHours: Int? = null,
+    /**
+     * ADR 0052, issue #4321: a sign-in stored its token without saying which user it
+     * is, so [lastUserId] may still name the previous one. It owns nothing until then.
+     */
+    val awaitingUser: Boolean = false
 ) {
     /** The remote origin, or null for a [ServerProfileKind.Local] profile. */
     val remoteUrl: String? get() = (kind as? ServerProfileKind.Remote)?.url
