@@ -86,7 +86,7 @@ private fun LostItem.why(): String {
 
 /** The kind, content, contacts, date and reason of one entry. [maxLines] bounds the content. */
 @Composable
-internal fun LostItemDetails(item: LostItem, modifier: Modifier = Modifier, maxLines: Int) {
+internal fun LostItemDetails(item: LostItem, maxLines: Int, modifier: Modifier = Modifier) {
     val unknown = stringResource(R.string.dashboard_unknown_contact)
     val names = item.contacts.joinToString { it.name ?: unknown }
     val maybeSent =

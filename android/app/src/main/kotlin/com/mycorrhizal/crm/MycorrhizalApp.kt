@@ -10,6 +10,7 @@ import android.os.Build
 import android.view.accessibility.AccessibilityManager
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
+import androidx.annotation.PluralsRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -72,6 +73,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
@@ -225,6 +227,7 @@ import com.mycorrhizal.crm.ui.LocalPendingShareGrantCount
 import com.mycorrhizal.crm.ui.LocalServerCapabilities
 import com.mycorrhizal.crm.ui.LocalServerUrl
 import com.mycorrhizal.crm.ui.LocalServerVersion
+import com.mycorrhizal.crm.ui.LocalUnsentCount
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.EmptyState
 import com.mycorrhizal.crm.ui.components.FocusRingPlacement
@@ -712,6 +715,9 @@ private fun MainScaffold(
     // not stored: it only reacts to session transitions.
     hiltViewModel<DeviceRegistrationViewModel>()
 
+    // ADR 0052: the unsent count on the Data destination; it follows the queue by itself.
+    val unsentCount by hiltViewModel<UnsentBadgeViewModel>().count.collectAsStateWithLifecycle()
+
     // Issue #1826: an authenticated 403 re-reads /users/me (RoleRefresher). When that
     // finds the user is no longer an admin while they sit on an admin-only screen,
     // send them to the dashboard and say why. The admin entry points elsewhere vanish
@@ -770,7 +776,8 @@ private fun MainScaffold(
         ),
         LocalServerVersion provides serverVersion,
         LocalServerCapabilities provides serverCapabilities,
-        LocalPendingShareGrantCount provides if (sharesOffered) pendingShares else 0
+        LocalPendingShareGrantCount provides if (sharesOffered) pendingShares else 0,
+        LocalUnsentCount provides unsentCount
     ) {
         MainNavScaffold(
             currentRoute = currentRoute,
@@ -1047,7 +1054,14 @@ private fun MycorrhizalNavigationRail(
                 NavigationRailItem(
                     selected = moreSelected,
                     onClick = onMoreClick,
-                    icon = { Icon(Icons.Outlined.MoreHoriz, contentDescription = null) },
+                    // ADR 0052: Data lives behind More, so the unsent count is shown on it.
+                    icon = {
+                        BadgedIcon(
+                            Icons.Outlined.MoreHoriz,
+                            LocalUnsentCount.current,
+                            R.plurals.unsent_badge_count
+                        )
+                    },
                     label = {
                         Text(
                             stringResource(R.string.nav_more),
@@ -1176,23 +1190,38 @@ internal fun DrawerContent(
 }
 
 /**
- * A destination's icon; the Shares entry carries the pending-standing-share count (issue #2293).
- * The badge is a count only, and its TalkBack text names it so it is not an unlabeled number.
+ * A destination's icon. The Shares entry carries the pending-standing-share count (issue #2293)
+ * and the Data entry the unsent count (ADR 0052). A badge is a count only, and its TalkBack text
+ * names it so it is not an unlabeled number.
  */
 @Composable
 private fun NavIcon(item: TopLevelDestination) {
-    val pending = if (item.route == "shares") LocalPendingShareGrantCount.current else 0
-    if (pending > 0) {
-        val description = pluralStringResource(R.plurals.shares_pending_count, pending, pending)
+    when (item.route) {
+        "shares" -> BadgedIcon(
+            item.icon,
+            LocalPendingShareGrantCount.current,
+            R.plurals.shares_pending_count
+        )
+
+        "data" -> BadgedIcon(item.icon, LocalUnsentCount.current, R.plurals.unsent_badge_count)
+
+        else -> Icon(item.icon, contentDescription = null)
+    }
+}
+
+@Composable
+private fun BadgedIcon(icon: ImageVector, count: Int, @PluralsRes spoken: Int) {
+    if (count > 0) {
+        val description = pluralStringResource(spoken, count, count)
         BadgedBox(
             badge = {
                 Badge(modifier = Modifier.semantics { contentDescription = description }) {
-                    Text(pending.toString())
+                    Text(count.toString())
                 }
             }
-        ) { Icon(item.icon, contentDescription = null) }
+        ) { Icon(icon, contentDescription = null) }
     } else {
-        Icon(item.icon, contentDescription = null)
+        Icon(icon, contentDescription = null)
     }
 }
 
@@ -1653,7 +1682,8 @@ private fun AppNavGraph(
         }
         composable(
             route = "contacts/{contactId}/activities/new" +
-                "?location={location}&date={date}&externalRef={externalRef}&queuedId={queuedId}",
+                "?location={location}&date={date}&externalRef={externalRef}" +
+                "&queuedId={queuedId}&recoveryId={recoveryId}",
             arguments = listOf(
                 navArgument("contactId") { type = NavType.IntType },
                 // Issue #160: optional create-mode prefill from a GeoPulse stay (read by ActivityFormViewModel).
@@ -1678,7 +1708,8 @@ private fun AppNavGraph(
                     nullable = true
                     defaultValue = null
                 },
-                queuedIdArgument()
+                queuedIdArgument(),
+                recoveryIdArgument()
             )
         ) {
             ActivityFormScreen(
@@ -1779,7 +1810,8 @@ private fun AppNavGraph(
             )
         }
         composable(
-            route = "contacts/{contactId}/notes/new?prefill={prefill}&queuedId={queuedId}",
+            route = "contacts/{contactId}/notes/new" +
+                "?prefill={prefill}&queuedId={queuedId}&recoveryId={recoveryId}",
             arguments = listOf(
                 navArgument("contactId") { type = NavType.IntType },
                 // ADR 0029 §6: opaque ShareDraftHolder key, never the shared text itself.
@@ -1788,7 +1820,8 @@ private fun AppNavGraph(
                     nullable = true
                     defaultValue = null
                 },
-                queuedIdArgument()
+                queuedIdArgument(),
+                recoveryIdArgument()
             )
         ) {
             NoteFormScreen(
@@ -2341,11 +2374,13 @@ private fun AppNavGraph(
         // T104 + address suggestions: the "propose data" review screen.
         composable("data") {
             DataScreen(
+                onUnsentItems = { navController.navigate(UNSENT_ROUTE) },
                 onMenuClick = menu,
                 onCustomExport = { navController.navigate("data/custom-export") },
                 onRestoreBundle = { navController.navigate("data/restore-bundle") }
             )
         }
+        unsentDestination(navController)
         // Issue #1264: restore an account bundle into a fresh Local profile.
         composable("data/restore-bundle") {
             BundleRestoreScreen(

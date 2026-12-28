@@ -44,12 +44,20 @@ class RecoveryPrefillTest {
         SavedStateHandle(mapOf("contactId" to contactId, "recoveryId" to recoveryId))
 
     private fun noteForm(id: String, contactId: Int = 5) = NoteFormViewModel(
-        notes, contacts, ShareDraftHolder(), FakeUnsentRepository(), recovery,
+        notes,
+        contacts,
+        ShareDraftHolder(),
+        FakeUnsentRepository(),
+        recovery,
         handle(id, contactId)
     )
 
     private fun activityForm(id: String, contactId: Int = 5) = ActivityFormViewModel(
-        activities, contacts, FakeUnsentRepository(), recovery, handle(id, contactId)
+        activities,
+        contacts,
+        FakeUnsentRepository(),
+        recovery,
+        handle(id, contactId)
     )
 
     @Test

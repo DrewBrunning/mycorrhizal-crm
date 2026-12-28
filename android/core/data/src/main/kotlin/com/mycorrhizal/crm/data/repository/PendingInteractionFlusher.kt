@@ -135,14 +135,13 @@ class PendingInteractionFlusher @Inject constructor(
 
     private fun isSyncableKind(kind: String): Boolean = kind == KIND_CALL || kind == KIND_MESSAGE
 
-    private fun activityInput(interaction: PendingInteraction): ActivityInput =
-        activityFor(
-            kind = interaction.kind,
-            direction = interaction.direction,
-            timestampMillis = interaction.timestampMillis,
-            contactId = interaction.matchedContactId,
-            externalRef = "device:${interaction.id}"
-        )
+    private fun activityInput(interaction: PendingInteraction): ActivityInput = activityFor(
+        kind = interaction.kind,
+        direction = interaction.direction,
+        timestampMillis = interaction.timestampMillis,
+        contactId = interaction.matchedContactId,
+        externalRef = "device:${interaction.id}"
+    )
 
     companion object {
         const val KIND_CALL = "call"

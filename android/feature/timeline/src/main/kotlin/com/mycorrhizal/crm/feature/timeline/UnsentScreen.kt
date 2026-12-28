@@ -53,12 +53,15 @@ import com.mycorrhizal.crm.ui.components.LoadingSkeleton
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
 import com.mycorrhizal.crm.ui.components.buttonFocusRing
 import com.mycorrhizal.crm.ui.components.focusRing
+import com.mycorrhizal.crm.ui.components.menuItemFocusRing
 import kotlinx.coroutines.launch
 
 /**
  * ADR 0052: the one place listing everything not sent and everything that may have been lost.
  * Reached from the Data destination.
  */
+// A provider is forwarded, not a model: it is only called once a row is tapped.
+@Suppress("ViewModelForwarding")
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun UnsentScreen(
@@ -195,7 +198,8 @@ private fun OverflowMenu(onRemoveAll: () -> Unit) {
                 onClick = {
                     expanded = false
                     onRemoveAll()
-                }
+                },
+                modifier = Modifier.menuItemFocusRing()
             )
         }
     }

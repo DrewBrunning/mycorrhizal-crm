@@ -1,8 +1,8 @@
 package com.mycorrhizal.crm.feature.timeline
 
 import com.mycorrhizal.crm.testing.MainDispatcherRule
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals

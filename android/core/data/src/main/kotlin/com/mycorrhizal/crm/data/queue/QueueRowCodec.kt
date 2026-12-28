@@ -37,8 +37,7 @@ class QueueRowCodec @Inject constructor(moshi: Moshi) {
             .map { UnsentContact(it.id, it.name) }
 
     /** Whether [item] shows everything the row holds. */
-    fun isReadable(row: PendingWrite): Boolean =
-        item(row) != null && isContactList(row.contacts)
+    fun isReadable(row: PendingWrite): Boolean = item(row) != null && isContactList(row.contacts)
 
     fun isContactList(json: String): Boolean =
         runCatching { contactsAdapter.fromJson(json) }.getOrNull() != null

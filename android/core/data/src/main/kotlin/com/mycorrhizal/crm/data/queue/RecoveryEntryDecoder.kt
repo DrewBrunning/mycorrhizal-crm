@@ -21,10 +21,7 @@ data class StoredInteraction(
 )
 
 /** How a stored loss is shown. Anything this build cannot read is shown as its text. */
-class RecoveryEntryDecoder @Inject constructor(
-    moshi: Moshi,
-    private val codec: QueueRowCodec
-) {
+class RecoveryEntryDecoder @Inject constructor(moshi: Moshi, private val codec: QueueRowCodec) {
     private val noteAdapter = moshi.adapter(NoteInput::class.java)
     private val activityAdapter = moshi.adapter(ActivityInput::class.java)
     private val interactionAdapter = moshi.adapter(StoredInteraction::class.java)
@@ -75,19 +72,16 @@ class RecoveryEntryDecoder @Inject constructor(
         return decoded ?: LostContent.Raw(entry.content)
     }
 
-    private fun interaction(
-        stored: StoredInteraction,
-        kind: String,
-        contactId: Int?
-    ) = LostContent.Interaction(
-        phoneNumber = stored.phoneNumber,
-        missed = stored.direction == PendingInteractionFlusher.DIR_MISSED,
-        saveAs = PendingInteractionFlusher.activityFor(
-            kind = kind,
-            direction = stored.direction,
-            timestampMillis = stored.timestampMillis,
-            contactId = contactId,
-            externalRef = null
+    private fun interaction(stored: StoredInteraction, kind: String, contactId: Int?) =
+        LostContent.Interaction(
+            phoneNumber = stored.phoneNumber,
+            missed = stored.direction == PendingInteractionFlusher.DIR_MISSED,
+            saveAs = PendingInteractionFlusher.activityFor(
+                kind = kind,
+                direction = stored.direction,
+                timestampMillis = stored.timestampMillis,
+                contactId = contactId,
+                externalRef = null
+            )
         )
-    )
 }

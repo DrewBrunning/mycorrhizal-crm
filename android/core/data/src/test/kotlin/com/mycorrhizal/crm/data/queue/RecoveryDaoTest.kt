@@ -100,7 +100,9 @@ class RecoveryDaoTest {
 
     private suspend fun seedInteractions(owner: String, count: Int) {
         repeat(count) {
-            dao.insert(recoveryEntry("$owner-i$it", owner, sourceId = "$owner-$it", lostAt = it + 1L))
+            dao.insert(
+                recoveryEntry("$owner-i$it", owner, sourceId = "$owner-$it", lostAt = it + 1L)
+            )
         }
     }
 
@@ -110,7 +112,12 @@ class RecoveryDaoTest {
             seedInteractions("p1:1", MAX_INTERACTION_ENTRIES)
             repeat(300) {
                 dao.insert(
-                    recoveryEntry("q$it", source = RecoverySource.QUEUE, sourceId = "q$it", lostAt = 0)
+                    recoveryEntry(
+                        "q$it",
+                        source = RecoverySource.QUEUE,
+                        sourceId = "q$it",
+                        lostAt = 0
+                    )
                 )
             }
 

@@ -25,11 +25,11 @@ class RecoveryRepositoryImplTest {
     private val h = QueueEngineHarness()
     private val recovery =
         RecoveryRepositoryImpl(
-        h.manager,
-        h.holder,
-        h.repository,
-        RecoveryEntryDecoder(NetworkFactory.moshi(), h.codec)
-    )
+            h.manager,
+            h.holder,
+            h.repository,
+            RecoveryEntryDecoder(NetworkFactory.moshi(), h.codec)
+        )
 
     @After
     fun tearDown() = h.close()
@@ -78,12 +78,22 @@ class RecoveryRepositoryImplTest {
         val missed =
             """{"timestampMillis":1772582400000,"direction":"missed","phoneNumber":"+4912"}"""
         entries.insert(
-            entry("c", source = RecoverySource.INTERACTION, kind = QueueKind.CALL,
-                content = missed, reason = RecoveryReason.EVICTED, lostAt = 2)
+            entry(
+                "c",
+                source = RecoverySource.INTERACTION,
+                kind = QueueKind.CALL,
+                content = missed,
+                reason = RecoveryReason.EVICTED,
+                lostAt = 2
+            )
         )
         entries.insert(
-            entry("m", source = RecoverySource.INTERACTION, kind = QueueKind.MESSAGE,
-                content = """{"timestampMillis":1772582400000}""")
+            entry(
+                "m",
+                source = RecoverySource.INTERACTION,
+                kind = QueueKind.MESSAGE,
+                content = """{"timestampMillis":1772582400000}"""
+            )
         )
 
         val (call, message) = recovery.observeLosses().first().entries

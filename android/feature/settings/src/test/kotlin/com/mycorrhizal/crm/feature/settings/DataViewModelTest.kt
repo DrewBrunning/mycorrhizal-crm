@@ -60,7 +60,8 @@ class DataViewModelTest {
                 contactRepository,
                 relationshipEdgeRepository,
                 exportRepository,
-                bundleBackupRepository
+                bundleBackupRepository,
+                io.mockk.mockk(relaxed = true)
             )
 
             vm.suggestRelationships()
@@ -82,7 +83,8 @@ class DataViewModelTest {
             contactRepository,
             relationshipEdgeRepository,
             exportRepository,
-            bundleBackupRepository
+            bundleBackupRepository,
+            io.mockk.mockk(relaxed = true)
         )
 
         vm.suggestRelationships()
@@ -103,7 +105,8 @@ class DataViewModelTest {
             contactRepository,
             relationshipEdgeRepository,
             exportRepository,
-            bundleBackupRepository
+            bundleBackupRepository,
+            io.mockk.mockk(relaxed = true)
         )
 
         vm.scanAddressSuggestions()
@@ -125,7 +128,8 @@ class DataViewModelTest {
             contactRepository,
             relationshipEdgeRepository,
             exportRepository,
-            bundleBackupRepository
+            bundleBackupRepository,
+            io.mockk.mockk(relaxed = true)
         )
 
         vm.scanAddressSuggestions()
@@ -151,7 +155,8 @@ class DataViewModelTest {
             contactRepository,
             relationshipEdgeRepository,
             exportRepository,
-            bundleBackupRepository
+            bundleBackupRepository,
+            io.mockk.mockk(relaxed = true)
         )
 
         vm.scanAddressSuggestions()
@@ -187,7 +192,8 @@ class DataViewModelTest {
                 contactRepository,
                 relationshipEdgeRepository,
                 exportRepository,
-                bundleBackupRepository
+                bundleBackupRepository,
+                io.mockk.mockk(relaxed = true)
             )
 
             vm.scanAddressSuggestions()
@@ -209,7 +215,8 @@ class DataViewModelTest {
                 contactRepository,
                 relationshipEdgeRepository,
                 exportRepository,
-                bundleBackupRepository
+                bundleBackupRepository,
+                io.mockk.mockk(relaxed = true)
             )
 
             vm.export(DataExportKind.CSV)
@@ -244,7 +251,8 @@ class DataViewModelTest {
                 contactRepository,
                 relationshipEdgeRepository,
                 exportRepository,
-                bundleBackupRepository
+                bundleBackupRepository,
+                io.mockk.mockk(relaxed = true)
             )
 
             vm.export(DataExportKind.VCF3)
@@ -277,7 +285,8 @@ class DataViewModelTest {
             contactRepository,
             relationshipEdgeRepository,
             exportRepository,
-            bundleBackupRepository
+            bundleBackupRepository,
+            io.mockk.mockk(relaxed = true)
         )
 
         vm.export(DataExportKind.VCF4)
@@ -294,7 +303,8 @@ class DataViewModelTest {
         contactRepository,
         relationshipEdgeRepository,
         exportRepository,
-        bundleBackupRepository
+        bundleBackupRepository,
+        io.mockk.mockk(relaxed = true)
     )
         .also { it.nowMillis = { 1_800_000_000_000L } }
 

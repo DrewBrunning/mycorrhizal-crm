@@ -2,6 +2,7 @@ package com.mycorrhizal.crm.feature.settings
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -20,6 +21,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
@@ -45,11 +47,13 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mycorrhizal.crm.domain.compat.ServerCapabilities
 import com.mycorrhizal.crm.domain.compat.ServerFeature
+import com.mycorrhizal.crm.domain.repository.UnsentSummary
 import com.mycorrhizal.crm.model.network.ContactAddressSuggestion
 import com.mycorrhizal.crm.model.network.formatSuggestionAddress
 import com.mycorrhizal.crm.ui.LocalServerVersion
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.AppCard
+import com.mycorrhizal.crm.ui.components.FocusRingPlacement
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
 import com.mycorrhizal.crm.ui.components.buttonFocusRing
 import com.mycorrhizal.crm.ui.components.focusRing
@@ -71,6 +75,7 @@ fun DataScreen(
     onMenuClick: (() -> Unit)? = {},
     onCustomExport: () -> Unit = {},
     onRestoreBundle: () -> Unit = {},
+    onUnsentItems: () -> Unit = {},
     viewModel: DataViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -127,6 +132,11 @@ fun DataScreen(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            // ADR 0052: only while there is something to show (#4328 makes it permanent).
+            state.unsent?.takeIf { it.hasSomethingToList || !it.available }?.let { summary ->
+                UnsentItemsRow(summary, onClick = onUnsentItems)
+                HorizontalDivider()
+            }
             Text(
                 text = stringResource(R.string.data_export_section),
                 style = MaterialTheme.typography.titleMedium
@@ -381,6 +391,37 @@ private fun suggestionKey(suggestion: ContactAddressSuggestion): String =
  * scans above; every row is disabled while an export is in flight so two
  * formats can't race the single one-shot slot.
  */
+@Composable
+private fun UnsentItemsRow(summary: UnsentSummary, onClick: () -> Unit) {
+    ListItem(
+        headlineContent = { Text(stringResource(R.string.unsent_title)) },
+        supportingContent = {
+            Column {
+                if (!summary.available) {
+                    Text(stringResource(R.string.unsent_unavailable_summary))
+                } else {
+                    val unsent = summary.unsent
+                    Text(
+                        if (unsent > 0) {
+                            pluralStringResource(R.plurals.unsent_waiting_count, unsent, unsent)
+                        } else {
+                            stringResource(R.string.unsent_none)
+                        }
+                    )
+                    val unseen = summary.unseenLosses
+                    if (unseen > 0) {
+                        Text(pluralStringResource(R.plurals.unsent_losses_count, unseen, unseen))
+                    }
+                }
+            }
+        },
+        modifier = Modifier
+            .testTag("unsent-items")
+            .focusRing(placement = FocusRingPlacement.Inside)
+            .clickable(onClick = onClick)
+    )
+}
+
 @Composable
 private fun ExportRow(
     labelRes: Int,
