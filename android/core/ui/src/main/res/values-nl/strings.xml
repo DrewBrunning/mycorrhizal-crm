@@ -2720,6 +2720,19 @@
         <item quantity="other">%1$d vastgelegde interacties zijn nog niet verzonden. Als je overschakelt naar %2$s, gaan ze verloren.</item>
     </plurals>
     <string name="settings_servers_switch_confirm">Verwijderen en overschakelen</string>
+    <!-- Issue #4316: kept calls and texts recorded for another server address -->
+    <string name="held_interactions_title">Is dit dezelfde server?</string>
+    <plurals name="held_interactions_body">
+        <item quantity="one">%1$d gesprek of sms is bewaard voor %2$s. Je bent nu ingelogd op %3$s. Als dit een andere server is, kan het bij verzenden aan het verkeerde contact worden toegevoegd.</item>
+        <item quantity="other">%1$d gesprekken en sms-berichten zijn bewaard voor %2$s. Je bent nu ingelogd op %3$s. Als dit een andere server is, kunnen ze bij verzenden aan de verkeerde contacten worden toegevoegd.</item>
+    </plurals>
+    <plurals name="held_interactions_body_unknown">
+        <item quantity="one">%1$d gesprek of sms is bewaard voor een eerder serveradres. Je bent nu ingelogd op %2$s. Als dit een andere server is, kan het bij verzenden aan het verkeerde contact worden toegevoegd.</item>
+        <item quantity="other">%1$d gesprekken en sms-berichten zijn bewaard voor een eerder serveradres. Je bent nu ingelogd op %2$s. Als dit een andere server is, kunnen ze bij verzenden aan de verkeerde contacten worden toegevoegd.</item>
+    </plurals>
+    <string name="held_interactions_same">Zelfde server, nieuw adres</string>
+    <string name="held_interactions_discard">Verwijderen</string>
+    <string name="held_interactions_later">Niet nu</string>
     <string name="servers_add_invalid_url">Voer een geldige server-URL in, bijvoorbeeld https://crm.example.com.</string>
     <string name="login_use_local_only">Alleen op dit apparaat gebruiken</string>
     <string name="attach_title">Gegevens naar een server verplaatsen</string>

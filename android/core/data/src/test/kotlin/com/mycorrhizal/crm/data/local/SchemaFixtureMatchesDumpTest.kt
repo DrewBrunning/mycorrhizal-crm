@@ -158,4 +158,19 @@ class SchemaFixtureMatchesDumpTest {
             db.close()
         }
     }
+
+    @Test
+    fun `the v24 fixture has exactly the tables and columns of the committed 24 json`() {
+        val dumped = dumpedTables(24)
+        val db = SQLiteDatabase.openOrCreateDatabase(dbFile, null)
+        try {
+            LocalDatabaseSchemaFixtures.createV24Tables(db)
+            assertTrue("the dump lists tables", dumped.isNotEmpty())
+            for ((table, columns) in dumped) {
+                assertEquals("columns of $table", columns, fixtureColumns(db, table))
+            }
+        } finally {
+            db.close()
+        }
+    }
 }

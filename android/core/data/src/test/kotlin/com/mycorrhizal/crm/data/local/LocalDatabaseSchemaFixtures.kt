@@ -283,4 +283,37 @@ object LocalDatabaseSchemaFixtures {
                 "`isDefault` INTEGER NOT NULL, `position` INTEGER NOT NULL, PRIMARY KEY(`id`))"
         )
     }
+
+    /**
+     * The v24 shape (post [MIGRATION_23_24]), the "before" database for the v24→v25 hop
+     * (issue #4316: the address kept outbox rows were recorded for). Does not set `db.version`.
+     */
+    fun createV24Tables(db: SQLiteDatabase) {
+        createV23Tables(db)
+        listOf(
+            "ALTER TABLE `cached_notes` ADD COLUMN `uuid` TEXT",
+            "ALTER TABLE `cached_notes` ADD COLUMN `contactId` INTEGER",
+            "ALTER TABLE `cached_notes` ADD COLUMN `revision` INTEGER",
+            "ALTER TABLE `cached_notes` ADD COLUMN `updatedAt` TEXT",
+            "ALTER TABLE `cached_gifts` ADD COLUMN `url` TEXT",
+            "ALTER TABLE `cached_gifts` ADD COLUMN `notes` TEXT",
+            "ALTER TABLE `cached_gifts` ADD COLUMN `date` TEXT",
+            "ALTER TABLE `cached_gifts` ADD COLUMN `valueCents` INTEGER",
+            "ALTER TABLE `cached_gifts` ADD COLUMN `currency` TEXT",
+            "ALTER TABLE `cached_gifts` ADD COLUMN `lifeEventId` TEXT",
+            "ALTER TABLE `cached_gifts` ADD COLUMN `activityId` INTEGER",
+            "ALTER TABLE `cached_occasion_events` ADD COLUMN `rosterSyncedAt` TEXT",
+            "CREATE TABLE `cached_occasion_event_attendees` (`id` TEXT NOT NULL, " +
+                "`eventId` TEXT NOT NULL, `entityId` TEXT NOT NULL, `contactId` INTEGER, " +
+                "`contactName` TEXT NOT NULL, `rsvp` TEXT NOT NULL, PRIMARY KEY(`id`), " +
+                "FOREIGN KEY(`eventId`) REFERENCES `cached_occasion_events`(`id`) " +
+                "ON UPDATE NO ACTION ON DELETE CASCADE)",
+            "CREATE UNIQUE INDEX `index_cached_occasion_event_attendees_eventId_entityId` " +
+                "ON `cached_occasion_event_attendees` (`eventId`, `entityId`)",
+            "CREATE TABLE `cache_sync_state` (`surface` TEXT NOT NULL, `scope` TEXT NOT NULL, " +
+                "`lastSyncedAt` TEXT, `lastAttemptAt` TEXT, `lastResult` TEXT, " +
+                "`rowCount` INTEGER NOT NULL, `approxBytes` INTEGER NOT NULL, " +
+                "PRIMARY KEY(`surface`, `scope`))"
+        ).forEach(db::execSQL)
+    }
 }

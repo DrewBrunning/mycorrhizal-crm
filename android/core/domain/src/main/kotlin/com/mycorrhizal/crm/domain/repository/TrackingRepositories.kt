@@ -120,7 +120,7 @@ interface OutboxOwnership {
      * expiry wipe, and hides it from [PendingInteractionRepository.unsynced] (the sync path) until that
      * owner signs back in.
      */
-    suspend fun assignOwner(ownerKey: String)
+    suspend fun assignOwner(ownerKey: String, serverUrl: String)
 
     /**
      * Issue #3453: [ownerKey] just signed in. Rows retained for any OTHER
@@ -128,8 +128,26 @@ interface OutboxOwnership {
      * predecessor's call/SMS metadata); rows retained for [ownerKey] become
      * live again and flush on the next sync run.
      */
-    suspend fun adoptOwner(ownerKey: String)
+    suspend fun adoptOwner(ownerKey: String, serverUrl: String)
+
+    /** Issue #4316: every unsynced row kept for some owner and hidden from the sync path. */
+    suspend fun retainedCount(): Int
+
+    /**
+     * Issue #4316: the next group of rows kept for [ownerKey] that [adoptOwner] did not
+     * release because they were recorded for another address; null when there is none.
+     */
+    suspend fun held(ownerKey: String): HeldRows?
+
+    /** Issue #4316: the user confirmed the address; the group becomes live again. */
+    suspend fun releaseHeld(ownerKey: String, serverUrl: String?)
+
+    /** Issue #4316: the user discarded the group. */
+    suspend fun deleteHeld(ownerKey: String, serverUrl: String?)
 }
+
+/** Issue #4316: kept rows that share one recorded address (null = not recorded). */
+data class HeldRows(val serverUrl: String?, val count: Int)
 
 /** User prefs controlling which device features are enabled (§8.3 opt-in toggles). */
 interface TrackingSettingsRepository {
