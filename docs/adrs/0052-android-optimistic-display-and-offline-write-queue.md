@@ -1,7 +1,8 @@
 # ADR 0052: Android optimistic display and an offline write queue
 
-- **Status:** accepted for phase 1, as a design only; no code ships with this ADR. Phases 2 and 3
-  are directions, not accepted decisions: each needs its own approval, recorded here, before
+- **Status:** accepted for phase 1; phase 1 shipped in `v1.10.0` (tracker
+  [#4332](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4332)). Phases 2 and 3 are
+  directions, not accepted decisions: each needs its own approval, recorded here, before
   implementation.
 - **Date:** 2026-12-27
 - **Related:** ADR 0008 (conditional writes), ADR 0009 (REST conflict policy), ADR 0010
