@@ -55,6 +55,7 @@ class NoteIfMatchTest {
             contactRepository,
             ShareDraftHolder(),
             FakeUnsentRepository(),
+            FakeRecoveryRepository(),
             SavedStateHandle(mapOf("contactId" to 5, "noteId" to 3))
         )
     }
@@ -197,6 +198,7 @@ class ActivityIfMatchTest {
         activityRepository,
         contactRepository,
         FakeUnsentRepository(),
+        FakeRecoveryRepository(),
         SavedStateHandle(mapOf("contactId" to 5, "activityId" to 7))
     )
 

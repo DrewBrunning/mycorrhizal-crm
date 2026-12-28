@@ -186,6 +186,7 @@ fun NoteFormContent(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        if (state.mayDuplicate) DuplicateWarning()
         // A retry only uploads photos, so after a partial save nothing else can be changed.
         val editable = state.createdId == null
         if (!editable) {

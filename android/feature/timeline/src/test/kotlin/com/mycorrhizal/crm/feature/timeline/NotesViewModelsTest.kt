@@ -577,6 +577,7 @@ class NoteFormViewModelTest {
             contactRepository,
             shareDrafts,
             FakeUnsentRepository(),
+            FakeRecoveryRepository(),
             handle
         )
     }

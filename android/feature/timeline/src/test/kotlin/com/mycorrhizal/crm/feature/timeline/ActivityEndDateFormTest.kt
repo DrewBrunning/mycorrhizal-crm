@@ -59,6 +59,7 @@ class ActivityEndDateFormViewModelTest {
             activityRepository,
             contactRepository,
             FakeUnsentRepository(),
+            FakeRecoveryRepository(),
             handle
         )
     }

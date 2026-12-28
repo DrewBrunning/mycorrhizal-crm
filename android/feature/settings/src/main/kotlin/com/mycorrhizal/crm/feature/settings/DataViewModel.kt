@@ -6,7 +6,9 @@ import androidx.lifecycle.viewModelScope
 import com.mycorrhizal.crm.domain.repository.BundleBackupRepository
 import com.mycorrhizal.crm.domain.repository.ContactRepository
 import com.mycorrhizal.crm.domain.repository.ExportRepository
+import com.mycorrhizal.crm.domain.repository.RecoveryRepository
 import com.mycorrhizal.crm.domain.repository.RelationshipEdgeRepository
+import com.mycorrhizal.crm.domain.repository.UnsentSummary
 import com.mycorrhizal.crm.model.network.ApplyContactAddressSuggestionInput
 import com.mycorrhizal.crm.model.network.ContactAddressSuggestion
 import com.mycorrhizal.crm.network.ApiError
@@ -35,6 +37,8 @@ import kotlinx.coroutines.launch
  * exported]) for the share sheet.
  */
 data class DataUiState(
+    /** ADR 0052: null on a Local profile, where nothing is ever queued. */
+    val unsent: UnsentSummary? = null,
     val addressSuggestions: List<ContactAddressSuggestion> = emptyList(),
     val suggestionsLoaded: Boolean = false,
     val suggestionsLoading: Boolean = false,
@@ -91,7 +95,8 @@ class DataViewModel @Inject constructor(
     private val contactRepository: ContactRepository,
     private val relationshipEdgeRepository: RelationshipEdgeRepository,
     private val exportRepository: ExportRepository,
-    private val bundleBackupRepository: BundleBackupRepository
+    private val bundleBackupRepository: BundleBackupRepository,
+    recoveryRepository: RecoveryRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(DataUiState())
@@ -101,6 +106,11 @@ class DataViewModel @Inject constructor(
     internal var nowMillis: () -> Long = System::currentTimeMillis
 
     init {
+        viewModelScope.launch {
+            recoveryRepository.observeSummary().collect { summary ->
+                _uiState.update { it.copy(unsent = summary) }
+            }
+        }
         viewModelScope.launch {
             bundleBackupRepository.observeStatus().collect { status ->
                 if (!status.isLocalProfile) {

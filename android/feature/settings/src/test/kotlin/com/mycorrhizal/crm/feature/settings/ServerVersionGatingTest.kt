@@ -141,7 +141,8 @@ class ServerVersionGatingTest {
                 every { observeStatus() } returns flowOf(
                     BundleBackupStatus()
                 )
-            }
+            },
+            io.mockk.mockk(relaxed = true)
         )
         composeTestRule.setContent {
             CompositionLocalProvider(LocalServerVersion provides serverVersion) {

@@ -4684,4 +4684,54 @@
     <string name="unsent_match_unknown">Vérification impossible. Connectez-vous au serveur et réessayez.</string>
     <string name="unsent_just_updated">Cet élément vient d’être mis à jour.</string>
     <string name="unsent_sent_while_editing">Cet élément a été envoyé pendant que vous le modifiiez. Copiez vos modifications si vous en avez encore besoin.</string>
+    <string name="unsent_title">Éléments non envoyés</string>
+    <string name="unsent_none">Aucune note ni activité non envoyée</string>
+    <plurals name="unsent_waiting_count">
+        <item quantity="one">%1$d en attente sur ce téléphone</item>
+        <item quantity="many">%1$d en attente sur ce téléphone</item>
+        <item quantity="other">%1$d en attente sur ce téléphone</item>
+    </plurals>
+    <plurals name="unsent_losses_count">
+        <item quantity="one">%1$d perte possible</item>
+        <item quantity="many">%1$d pertes possibles</item>
+        <item quantity="other">%1$d pertes possibles</item>
+    </plurals>
+    <string name="unsent_unavailable_summary">Impossible d’ouvrir les éléments non envoyés</string>
+    <plurals name="unsent_badge_count">
+        <item quantity="one">%1$d élément non envoyé</item>
+        <item quantity="many">%1$d éléments non envoyés</item>
+        <item quantity="other">%1$d éléments non envoyés</item>
+    </plurals>
+    <string name="unsent_empty">Rien n’est en attente d’envoi.</string>
+    <string name="unsent_losses_heading">Pertes possibles</string>
+    <string name="unsent_losses_intro">Éléments sortis de la file de ce téléphone sans confirmation du serveur. Ils restent ici jusqu’à ce que vous les retiriez.</string>
+    <string name="loss_discarded">Vous l’avez abandonné le %1$s</string>
+    <string name="loss_evicted">Retiré le %1$s car trop d’éléments étaient en attente</string>
+    <string name="loss_unreadable">Illisible après une mise à jour de l’application</string>
+    <string name="loss_maybe_sent">Il est peut-être déjà sur le serveur.</string>
+    <plurals name="loss_dropped">
+        <item quantity="one">%1$d ancien appel ou SMS a été retiré de cette liste.</item>
+        <item quantity="many">%1$d anciens appels et SMS ont été retirés de cette liste.</item>
+        <item quantity="other">%1$d anciens appels et SMS ont été retirés de cette liste.</item>
+    </plurals>
+    <string name="loss_kind_call">Appel</string>
+    <string name="loss_kind_missed">Appel manqué</string>
+    <string name="loss_kind_message">Message</string>
+    <string name="loss_kind_other">Élément non envoyé</string>
+    <string name="loss_copy">Copier le texte</string>
+    <string name="loss_copied">Copié</string>
+    <string name="loss_open_contact">Ouvrir %1$s</string>
+    <string name="loss_save_again">Enregistrer à nouveau</string>
+    <string name="loss_remove_title">Retirer cette entrée ?</string>
+    <string name="loss_remove_message">Elle sera définitivement supprimée de ce téléphone. Cette action est irréversible.</string>
+    <string name="loss_remove_all">Tout retirer</string>
+    <plurals name="loss_remove_all_message">
+        <item quantity="one">%1$d perte possible sera définitivement supprimée de ce téléphone. Cette action est irréversible.</item>
+        <item quantity="many">%1$d pertes possibles seront définitivement supprimées de ce téléphone. Cette action est irréversible.</item>
+        <item quantity="other">%1$d pertes possibles seront définitivement supprimées de ce téléphone. Cette action est irréversible.</item>
+    </plurals>
+    <string name="unsent_db_unavailable">Impossible d’ouvrir les éléments non envoyés sur ce téléphone. En attendant, les nouvelles entrées nécessitent une connexion.</string>
+    <string name="unsent_delete_all">Supprimer les éléments non envoyés</string>
+    <string name="unsent_delete_all_message">Ils seront définitivement supprimés. Cette action est irréversible.</string>
+    <string name="recovery_duplicate_warning">C’est peut-être déjà enregistré. Enregistrer à nouveau peut créer un doublon.</string>
 </resources>

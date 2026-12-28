@@ -24,6 +24,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.mycorrhizal.crm.ui.theme.MycorrhizalTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -300,5 +301,22 @@ class NavigationGraphTest {
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithTag("count").assertTextEquals("count 1")
+    }
+
+    @Test
+    fun `the graph has the unsent items route`() {
+        val navController = TestNavHostController(ApplicationProvider.getApplicationContext())
+        composeTestRule.setContent {
+            MycorrhizalTheme {
+                navController.navigatorProvider.addNavigator(ComposeNavigator())
+                NavHost(navController = navController, startDestination = "data") {
+                    composable("data") { Text("Data") }
+                    unsentDestination(navController)
+                }
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        assertTrue(navController.graph.any { it.route == "data/unsent" })
     }
 }

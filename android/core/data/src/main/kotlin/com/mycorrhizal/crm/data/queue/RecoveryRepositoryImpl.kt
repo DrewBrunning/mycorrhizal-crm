@@ -1,0 +1,100 @@
+package com.mycorrhizal.crm.data.queue
+
+import com.mycorrhizal.crm.data.session.SessionManager
+import com.mycorrhizal.crm.domain.repository.Losses
+import com.mycorrhizal.crm.domain.repository.LostItem
+import com.mycorrhizal.crm.domain.repository.RecoveryRepository
+import com.mycorrhizal.crm.domain.repository.UnsentRepository
+import com.mycorrhizal.crm.domain.repository.UnsentSummary
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
+
+@Singleton
+class RecoveryRepositoryImpl @Inject constructor(
+    private val sessionManager: SessionManager,
+    private val queue: QueueDatabaseHolder,
+    private val unsent: UnsentRepository,
+    private val decoder: RecoveryEntryDecoder
+) : RecoveryRepository {
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    override fun observeSummary(): Flow<UnsentSummary?> =
+        sessionManager.observeQueueKey(queue).flatMapLatest { key ->
+            if (key == null) flowOf(null) else summary(key.ownerKey)
+        }
+
+    private fun summary(ownerKey: String): Flow<UnsentSummary> = flow {
+        val opened = queue.use { db ->
+            val dao = db.recoveryDao()
+            emitAll(
+                combine(
+                    unsent.observeItems(),
+                    dao.observeByOwner(ownerKey),
+                    dao.observeDroppedCount(ownerKey)
+                ) { items, entries, dropped ->
+                    UnsentSummary(
+                        unsent = items.size,
+                        losses = entries.size,
+                        unseenLosses = entries.count { !it.seen },
+                        dropped = dropped
+                    )
+                }
+            )
+        }
+        if (opened == null) emit(UnsentSummary(available = false))
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    override fun observeLosses(): Flow<Losses> =
+        sessionManager.observeQueueKey(queue).flatMapLatest { key ->
+            if (key == null) flowOf(Losses()) else losses(key.ownerKey)
+        }
+
+    private fun losses(ownerKey: String): Flow<Losses> = flow {
+        val opened = queue.use { db ->
+            val dao = db.recoveryDao()
+            emitAll(
+                combine(
+                    dao.observeByOwner(ownerKey),
+                    dao.observeDroppedCount(ownerKey)
+                ) { entries, dropped -> Losses(entries.map(decoder::item), dropped) }
+            )
+        }
+        if (opened == null) emit(Losses())
+    }
+
+    override suspend fun get(id: String): LostItem? = withOwner { dao, owner ->
+        dao.getById(owner, id)?.let(decoder::item)
+    }
+
+    override suspend fun markSeen() {
+        withOwner { dao, owner -> dao.markAllSeen(owner) }
+    }
+
+    override suspend fun remove(id: String) {
+        withOwner { dao, owner -> dao.deleteById(owner, id) }
+    }
+
+    override suspend fun removeAll() {
+        withOwner { dao, owner -> dao.deleteAll(owner) }
+    }
+
+    override suspend fun retryOpen() {
+        queue.use { }
+    }
+
+    override suspend fun deleteUnreadable() = queue.deleteUnreadable()
+
+    /** Runs [block] with the signed-in user's key, or returns null when there is none. */
+    private suspend fun <T> withOwner(block: suspend (RecoveryDao, String) -> T): T? {
+        val owner = sessionManager.queueOwner()?.ownerKey ?: return null
+        return queue.use { block(it.recoveryDao(), owner) }
+    }
+}

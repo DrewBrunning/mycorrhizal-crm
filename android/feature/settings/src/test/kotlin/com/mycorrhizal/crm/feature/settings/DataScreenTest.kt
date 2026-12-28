@@ -3,6 +3,7 @@ package com.mycorrhizal.crm.feature.settings
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -10,12 +11,15 @@ import com.mycorrhizal.crm.domain.backup.BundleBackupStatus
 import com.mycorrhizal.crm.domain.repository.BundleBackupRepository
 import com.mycorrhizal.crm.domain.repository.ContactRepository
 import com.mycorrhizal.crm.domain.repository.ExportRepository
+import com.mycorrhizal.crm.domain.repository.RecoveryRepository
 import com.mycorrhizal.crm.domain.repository.RelationshipEdgeRepository
+import com.mycorrhizal.crm.domain.repository.UnsentSummary
 import com.mycorrhizal.crm.ui.theme.MycorrhizalTheme
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -46,12 +50,22 @@ class DataScreenTest {
         every { observeStatus() } returns backupStatus
     }
 
-    private fun setScreen(onCustomExport: () -> Unit = {}, onRestoreBundle: () -> Unit = {}) {
+    private val summary = kotlinx.coroutines.flow.MutableStateFlow<UnsentSummary?>(null)
+    private val recoveryRepository = mockk<RecoveryRepository> {
+        every { observeSummary() } returns summary
+    }
+
+    private fun setScreen(
+        onCustomExport: () -> Unit = {},
+        onRestoreBundle: () -> Unit = {},
+        onUnsentItems: () -> Unit = {}
+    ) {
         val viewModel = DataViewModel(
             contactRepository,
             relationshipEdgeRepository,
             exportRepository,
-            bundleBackupRepository
+            bundleBackupRepository,
+            recoveryRepository
         )
         composeTestRule.setContent {
             MycorrhizalTheme {
@@ -59,6 +73,7 @@ class DataScreenTest {
                     onMenuClick = {},
                     onCustomExport = onCustomExport,
                     onRestoreBundle = onRestoreBundle,
+                    onUnsentItems = onUnsentItems,
                     viewModel = viewModel
                 )
             }
@@ -169,5 +184,71 @@ class DataScreenTest {
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithText("Restore from bundle").assertDoesNotExist()
+    }
+
+    private fun unsentRow(shown: UnsentSummary?) {
+        summary.value = shown
+        setScreen()
+        composeTestRule.waitForIdle()
+    }
+
+    private fun says(vararg lines: String) {
+        composeTestRule.onNodeWithTag("unsent-items").assertIsDisplayed()
+        lines.forEach { composeTestRule.onNodeWithText(it, substring = true).assertExists() }
+    }
+
+    @Test
+    fun `a Local profile has no unsent items row`() {
+        unsentRow(null)
+
+        composeTestRule.onNodeWithTag("unsent-items").assertDoesNotExist()
+    }
+
+    @Test
+    fun `with nothing to list the row is hidden`() {
+        unsentRow(UnsentSummary())
+
+        composeTestRule.onNodeWithTag("unsent-items").assertDoesNotExist()
+    }
+
+    @Test
+    fun `losses already seen keep the row, which says nothing is unsent`() {
+        unsentRow(UnsentSummary(losses = 2))
+
+        says("Unsent items", "No unsent notes or activities")
+        composeTestRule.onNodeWithText("possible", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun `it counts what is waiting`() {
+        unsentRow(UnsentSummary(unsent = 3))
+
+        says("3 waiting on this phone")
+        composeTestRule.onNodeWithText("possible", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun `it adds the losses not yet seen`() {
+        unsentRow(UnsentSummary(unsent = 1, losses = 4, unseenLosses = 2))
+
+        says("1 waiting on this phone", "2 possible losses")
+    }
+
+    @Test
+    fun `an unopenable database says so`() {
+        unsentRow(UnsentSummary(available = false))
+
+        says("Unsent items cannot be opened")
+    }
+
+    @Test
+    fun `the row opens the unsent items`() {
+        var opened = 0
+        summary.value = UnsentSummary(unsent = 1)
+        setScreen(onUnsentItems = { opened++ })
+
+        composeTestRule.onNodeWithTag("unsent-items").performClick()
+
+        assertEquals(1, opened)
     }
 }

@@ -55,6 +55,7 @@ class PartialPhotoSaveScreenTest {
             contactRepository,
             ShareDraftHolder(),
             FakeUnsentRepository(),
+            FakeRecoveryRepository(),
             SavedStateHandle(mapOf("contactId" to 5))
         )
         composeTestRule.setContent {
@@ -85,6 +86,7 @@ class PartialPhotoSaveScreenTest {
             repository,
             contactRepository,
             FakeUnsentRepository(),
+            FakeRecoveryRepository(),
             SavedStateHandle(mapOf("contactId" to 5))
         )
         composeTestRule.setContent {

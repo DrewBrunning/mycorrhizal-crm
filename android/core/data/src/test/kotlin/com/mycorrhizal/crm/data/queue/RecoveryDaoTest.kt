@@ -97,4 +97,75 @@ class RecoveryDaoTest {
         assertEquals(1, dao.droppedCount("p1:1"))
         assertEquals(0, dao.droppedCount("p1:2"))
     }
+
+    private suspend fun seedInteractions(owner: String, count: Int) {
+        repeat(count) {
+            dao.insert(
+                recoveryEntry("$owner-i$it", owner, sourceId = "$owner-$it", lostAt = it + 1L)
+            )
+        }
+    }
+
+    @Test
+    fun `past 500 calls and texts the oldest is dropped and counted, queue entries stay`() =
+        runBlocking {
+            seedInteractions("p1:1", MAX_INTERACTION_ENTRIES)
+            repeat(300) {
+                dao.insert(
+                    recoveryEntry(
+                        "q$it",
+                        source = RecoverySource.QUEUE,
+                        sourceId = "q$it",
+                        lostAt = 0
+                    )
+                )
+            }
+
+            dao.insertCapped(recoveryEntry("last", sourceId = "last", lostAt = 9_000))
+
+            assertNull(dao.getById("p1:1", "p1:1-i0"))
+            assertEquals(1, dao.droppedCount("p1:1"))
+            assertEquals(1, dao.observeDroppedCount("p1:1").first())
+            val left = dao.observeByOwner("p1:1").first()
+            assertEquals(300, left.count { it.source == RecoverySource.QUEUE })
+            assertEquals(500, left.count { it.source == RecoverySource.INTERACTION })
+        }
+
+    @Test
+    fun `the cap counts each owner separately and ignores a repeat`() = runBlocking {
+        seedInteractions("p1:2", 2)
+        seedInteractions("p1:1", 2)
+
+        dao.insertCapped(recoveryEntry("a", sourceId = "a", lostAt = 50), cap = 2)
+        assertEquals(-1L, dao.insertCapped(recoveryEntry("b", sourceId = "a"), cap = 2))
+
+        assertEquals(1, dao.droppedCount("p1:1"))
+        assertEquals(0, dao.droppedCount("p1:2"))
+        assertEquals(2, dao.countByOwner("p1:2"))
+        assertEquals(2, dao.countByOwner("p1:1"))
+    }
+
+    @Test
+    fun `remove all takes one owner's entries and dropped count only`() = runBlocking {
+        seedInteractions("p1:1", 2)
+        seedInteractions("p1:2", 1)
+        dao.addDropped("p1:1", 3)
+        dao.addDropped("p1:2", 4)
+
+        dao.deleteAll("p1:1")
+
+        assertEquals(0, dao.countByOwner("p1:1"))
+        assertEquals(0, dao.droppedCount("p1:1"))
+        assertEquals(1, dao.countByOwner("p1:2"))
+        assertEquals(4, dao.droppedCount("p1:2"))
+    }
+
+    @Test
+    fun `seeing all marks one owner's entries only`() = runBlocking {
+        seedInteractions("p1:1", 2)
+        seedInteractions("p1:2", 1)
+
+        assertEquals(2, dao.markAllSeen("p1:1"))
+        assertEquals(false, dao.getById("p1:2", "p1:2-i0")?.seen)
+    }
 }

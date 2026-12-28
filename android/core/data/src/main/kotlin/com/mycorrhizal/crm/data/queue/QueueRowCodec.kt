@@ -36,6 +36,12 @@ class QueueRowCodec @Inject constructor(moshi: Moshi) {
         runCatching { contactsAdapter.fromJson(json) }.getOrNull().orEmpty()
             .map { UnsentContact(it.id, it.name) }
 
+    /** Whether [item] shows everything the row holds. */
+    fun isReadable(row: PendingWrite): Boolean = item(row) != null && isContactList(row.contacts)
+
+    fun isContactList(json: String): Boolean =
+        runCatching { contactsAdapter.fromJson(json) }.getOrNull() != null
+
     /** A refusal as codes, never as the server's text (ADR 0038). */
     fun failure(error: ApiError): String {
         val stored = when (error) {

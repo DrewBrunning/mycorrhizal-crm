@@ -4682,4 +4682,54 @@
     <string name="unsent_match_unknown">Impossibile controllare. Connettiti al server e riprova.</string>
     <string name="unsent_just_updated">Questo elemento è appena stato aggiornato.</string>
     <string name="unsent_sent_while_editing">Questo elemento è stato inviato mentre lo modificavi. Copia le modifiche se ti servono ancora.</string>
+    <string name="unsent_title">Elementi non inviati</string>
+    <string name="unsent_none">Nessuna nota o attività non inviata</string>
+    <plurals name="unsent_waiting_count">
+        <item quantity="one">%1$d in attesa su questo telefono</item>
+        <item quantity="many">%1$d in attesa su questo telefono</item>
+        <item quantity="other">%1$d in attesa su questo telefono</item>
+    </plurals>
+    <plurals name="unsent_losses_count">
+        <item quantity="one">%1$d possibile perdita</item>
+        <item quantity="many">%1$d possibili perdite</item>
+        <item quantity="other">%1$d possibili perdite</item>
+    </plurals>
+    <string name="unsent_unavailable_summary">Impossibile aprire gli elementi non inviati</string>
+    <plurals name="unsent_badge_count">
+        <item quantity="one">%1$d elemento non inviato</item>
+        <item quantity="many">%1$d elementi non inviati</item>
+        <item quantity="other">%1$d elementi non inviati</item>
+    </plurals>
+    <string name="unsent_empty">Non c’è nulla in attesa di invio.</string>
+    <string name="unsent_losses_heading">Possibili perdite</string>
+    <string name="unsent_losses_intro">Elementi usciti dalla coda di questo telefono senza conferma dal server. Restano qui finché non li rimuovi.</string>
+    <string name="loss_discarded">L’hai scartato il %1$s</string>
+    <string name="loss_evicted">Rimosso il %1$s perché ce n’erano troppi in attesa</string>
+    <string name="loss_unreadable">Non leggibile dopo un aggiornamento dell’app</string>
+    <string name="loss_maybe_sent">Potrebbe essere già sul server.</string>
+    <plurals name="loss_dropped">
+        <item quantity="one">%1$d chiamata o messaggio meno recente è stato rimosso da questo elenco.</item>
+        <item quantity="many">%1$d chiamate e messaggi meno recenti sono stati rimossi da questo elenco.</item>
+        <item quantity="other">%1$d chiamate e messaggi meno recenti sono stati rimossi da questo elenco.</item>
+    </plurals>
+    <string name="loss_kind_call">Chiamata</string>
+    <string name="loss_kind_missed">Chiamata persa</string>
+    <string name="loss_kind_message">Messaggio</string>
+    <string name="loss_kind_other">Elemento non inviato</string>
+    <string name="loss_copy">Copia testo</string>
+    <string name="loss_copied">Copiato</string>
+    <string name="loss_open_contact">Apri %1$s</string>
+    <string name="loss_save_again">Salva di nuovo</string>
+    <string name="loss_remove_title">Rimuovere questa voce?</string>
+    <string name="loss_remove_message">Sarà eliminata definitivamente da questo telefono. L’operazione non può essere annullata.</string>
+    <string name="loss_remove_all">Rimuovi tutto</string>
+    <plurals name="loss_remove_all_message">
+        <item quantity="one">%1$d possibile perdita sarà eliminata definitivamente da questo telefono. L’operazione non può essere annullata.</item>
+        <item quantity="many">%1$d possibili perdite saranno eliminate definitivamente da questo telefono. L’operazione non può essere annullata.</item>
+        <item quantity="other">%1$d possibili perdite saranno eliminate definitivamente da questo telefono. L’operazione non può essere annullata.</item>
+    </plurals>
+    <string name="unsent_db_unavailable">Impossibile aprire gli elementi non inviati su questo telefono. Finché non si risolve, le nuove voci richiedono una connessione.</string>
+    <string name="unsent_delete_all">Elimina elementi non inviati</string>
+    <string name="unsent_delete_all_message">Saranno eliminati definitivamente. L’operazione non può essere annullata.</string>
+    <string name="recovery_duplicate_warning">Potrebbe essere già salvato. Salvando di nuovo si può creare un duplicato.</string>
 </resources>

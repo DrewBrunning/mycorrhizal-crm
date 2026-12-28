@@ -6,6 +6,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.mycorrhizal.crm.domain.repository.ActivityRepository
 import com.mycorrhizal.crm.domain.repository.ContactRepository
+import com.mycorrhizal.crm.domain.repository.LostContent
+import com.mycorrhizal.crm.domain.repository.RecoveryRepository
 import com.mycorrhizal.crm.domain.repository.UnsentContact
 import com.mycorrhizal.crm.domain.repository.UnsentRepository
 import com.mycorrhizal.crm.model.network.Activity
@@ -48,6 +50,8 @@ data class ActivityFormState(
     val activityId: Int? = null,
     /** ADR 0052: the unsent item being edited; photos are not offered. */
     val queuedId: String? = null,
+    /** ADR 0052: prefilled from a lost entry the server may already hold. */
+    val mayDuplicate: Boolean = false,
     /** The loaded activity's stable uuid (edit mode); what a standing share is keyed by. */
     val uuid: String? = null,
     val title: String = "",
@@ -189,6 +193,7 @@ class ActivityFormViewModel @Inject constructor(
     private val activityRepository: ActivityRepository,
     private val contactRepository: ContactRepository,
     private val unsentRepository: UnsentRepository,
+    private val recoveryRepository: RecoveryRepository,
     private val savedStateHandle: SavedStateHandle
 ) : ViewModel() {
 
@@ -203,6 +208,8 @@ class ActivityFormViewModel @Inject constructor(
     }
 
     private val queuedId: String? = savedStateHandle["queuedId"]
+
+    private val recoveryId: String? = savedStateHandle["recoveryId"]
 
     // Issue #160 (ADR 0033): "Log from location history" opens the create form pre-filled from a
     // stay. Create mode only — an edit hydrates from the loaded activity. `externalRef` rides
@@ -240,6 +247,8 @@ class ActivityFormViewModel @Inject constructor(
             loadExisting()
         } else if (queuedId != null) {
             loadQueued(queuedId)
+        } else if (recoveryId != null) {
+            loadRecovery(recoveryId)
         } else {
             resolveRouteContact()
         }
@@ -300,23 +309,56 @@ class ActivityFormViewModel @Inject constructor(
                 return@launch
             }
             val names = item.contacts.associate { it.id to it.name }
-            _uiState.update { state ->
-                val loaded = state.copy(
-                    title = activity.title.orEmpty(),
-                    type = activity.type.orEmpty(),
-                    date = activity.date.orEmpty(),
-                    endDate = activity.endDate.orEmpty(),
-                    description = activity.description.orEmpty(),
-                    location = activity.location.orEmpty(),
-                    participants = activity.contactIds.orEmpty().map {
-                        ContactFlat(id = it, firstname = names[it] ?: "#$it")
-                    },
-                    externalRef = activity.externalRef,
-                    isLoading = false
-                )
-                loaded.copy(baseline = loaded.snapshotForBaseline())
+            _uiState.update { it.filledFrom(activity, names, activity.externalRef) }
+        }
+    }
+
+    /**
+     * ADR 0052 "Save again": a create form holding a lost activity, call or message. The entry
+     * stays, and its `external_ref` is never carried over.
+     */
+    private fun loadRecovery(id: String) {
+        _uiState.update { it.copy(isLoading = true) }
+        viewModelScope.launch {
+            val lost = recoveryRepository.get(id)
+            val activity = when (val content = lost?.content) {
+                is LostContent.Activity -> content.input
+                is LostContent.Interaction -> content.saveAs
+                else -> null
+            }
+            if (lost == null || activity == null) {
+                _uiState.update { it.copy(isLoading = false) }
+                resolveRouteContact()
+                return@launch
+            }
+            val names = lost.contacts.associate { it.id to it.name }
+            _uiState.update {
+                it.filledFrom(activity, names, externalRef = null, lost.mayHaveBeenSent)
             }
         }
+    }
+
+    private fun ActivityFormState.filledFrom(
+        activity: ActivityInput,
+        names: Map<Int, String?>,
+        externalRef: String?,
+        mayDuplicate: Boolean = false
+    ): ActivityFormState {
+        val loaded = copy(
+            title = activity.title.orEmpty(),
+            type = activity.type.orEmpty(),
+            date = activity.date.orEmpty(),
+            endDate = activity.endDate.orEmpty(),
+            description = activity.description.orEmpty(),
+            location = activity.location.orEmpty(),
+            participants = activity.contactIds.orEmpty().map {
+                ContactFlat(id = it, firstname = names[it] ?: "#$it")
+            },
+            externalRef = externalRef,
+            mayDuplicate = mayDuplicate,
+            isLoading = false
+        )
+        return loaded.copy(baseline = loaded.snapshotForBaseline())
     }
 
     override fun onCleared() {

@@ -4553,4 +4553,49 @@
     <string name="unsent_match_unknown">Could not check. Connect to the server and try again.</string>
     <string name="unsent_just_updated">This item was just updated.</string>
     <string name="unsent_sent_while_editing">This item was sent while you were editing. Copy your changes if you still need them.</string>
+    <string name="unsent_title">Unsent items</string>
+    <string name="unsent_none">No unsent notes or activities</string>
+    <plurals name="unsent_waiting_count">
+        <item quantity="one">%1$d waiting on this phone</item>
+        <item quantity="other">%1$d waiting on this phone</item>
+    </plurals>
+    <plurals name="unsent_losses_count">
+        <item quantity="one">%1$d possible loss</item>
+        <item quantity="other">%1$d possible losses</item>
+    </plurals>
+    <string name="unsent_unavailable_summary">Unsent items cannot be opened</string>
+    <plurals name="unsent_badge_count">
+        <item quantity="one">%1$d unsent item</item>
+        <item quantity="other">%1$d unsent items</item>
+    </plurals>
+    <string name="unsent_empty">Nothing is waiting to be sent.</string>
+    <string name="unsent_losses_heading">Possible losses</string>
+    <string name="unsent_losses_intro">Things that left this phone’s queue without confirmation from the server. They stay here until you remove them.</string>
+    <string name="loss_discarded">You discarded it on %1$s</string>
+    <string name="loss_evicted">Removed on %1$s because too many were waiting</string>
+    <string name="loss_unreadable">Could not be read after an app update</string>
+    <string name="loss_maybe_sent">It may already be on the server.</string>
+    <plurals name="loss_dropped">
+        <item quantity="one">%1$d older call or text was dropped from this list.</item>
+        <item quantity="other">%1$d older calls and texts were dropped from this list.</item>
+    </plurals>
+    <string name="loss_kind_call">Call</string>
+    <string name="loss_kind_missed">Missed call</string>
+    <string name="loss_kind_message">Message</string>
+    <string name="loss_kind_other">Unsent item</string>
+    <string name="loss_copy">Copy text</string>
+    <string name="loss_copied">Copied</string>
+    <string name="loss_open_contact">Open %1$s</string>
+    <string name="loss_save_again">Save again</string>
+    <string name="loss_remove_title">Remove this entry?</string>
+    <string name="loss_remove_message">It will be permanently deleted from this phone. This cannot be undone.</string>
+    <string name="loss_remove_all">Remove all</string>
+    <plurals name="loss_remove_all_message">
+        <item quantity="one">%1$d possible loss will be permanently deleted from this phone. This cannot be undone.</item>
+        <item quantity="other">%1$d possible losses will be permanently deleted from this phone. This cannot be undone.</item>
+    </plurals>
+    <string name="unsent_db_unavailable">Unsent items could not be opened on this phone. New entries need a connection until this is fixed.</string>
+    <string name="unsent_delete_all">Delete unsent items</string>
+    <string name="unsent_delete_all_message">They will be permanently deleted. This cannot be undone.</string>
+    <string name="recovery_duplicate_warning">This may already be saved. Saving again can create a duplicate.</string>
 </resources>

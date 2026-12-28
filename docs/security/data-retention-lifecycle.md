@@ -663,6 +663,12 @@ it on).
   the previous owner's rows and keeps, in the `queue_removed_notices` DataStore, only the owner key, a
   count and a date; that notice survives wipes and is deleted once shown to its owner or when its
   profile is removed.
+- **Possible losses** (#4324): `recovery_entries` keeps a copy of what left a queue without the
+  server being known to have it, for the same owner. Typed entries stay until the user removes them;
+  entries from the call and text outbox are capped at 500 per owner, and only the number dropped is
+  kept. A row an app update can no longer read is moved here with its raw text. The user can copy an
+  entry (marked sensitive on the clipboard), remove one or all, or, when the database cannot be
+  opened, delete the file after a confirmation.
 - **Backups**: none (`allowBackup=false`).
 
 ### Device-detected call/SMS staging (`pending_interactions`) (issue #721)

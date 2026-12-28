@@ -6,7 +6,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.mycorrhizal.crm.data.share.ShareDraftHolder
 import com.mycorrhizal.crm.domain.repository.ContactRepository
+import com.mycorrhizal.crm.domain.repository.LostContent
 import com.mycorrhizal.crm.domain.repository.NoteRepository
+import com.mycorrhizal.crm.domain.repository.RecoveryRepository
 import com.mycorrhizal.crm.domain.repository.UnsentContact
 import com.mycorrhizal.crm.domain.repository.UnsentRepository
 import com.mycorrhizal.crm.model.network.ContactSummary
@@ -45,6 +47,8 @@ data class NoteFormState(
     val noteId: Int? = null,
     /** ADR 0052: the unsent item being edited; photos are not offered. */
     val queuedId: String? = null,
+    /** ADR 0052: prefilled from a lost entry the server may already hold. */
+    val mayDuplicate: Boolean = false,
     /** The loaded note's stable uuid (edit mode); what a standing share is keyed by. */
     val uuid: String? = null,
     val content: String = "",
@@ -147,6 +151,7 @@ class NoteFormViewModel @Inject constructor(
     private val contactRepository: ContactRepository,
     private val shareDrafts: ShareDraftHolder,
     private val unsentRepository: UnsentRepository,
+    private val recoveryRepository: RecoveryRepository,
     savedStateHandle: SavedStateHandle
 ) : ViewModel() {
 
@@ -161,6 +166,8 @@ class NoteFormViewModel @Inject constructor(
     }
 
     private val queuedId: String? = savedStateHandle["queuedId"]
+
+    private val recoveryId: String? = savedStateHandle["recoveryId"]
 
     // ADR 0029 §6 (issue #1271): text shared into the app prefills a *new* note once. The
     // route carries only an opaque key; the text itself was stashed in-memory by the intake
@@ -193,6 +200,8 @@ class NoteFormViewModel @Inject constructor(
             loadExisting()
         } else if (queuedId != null) {
             loadQueued(queuedId)
+        } else if (recoveryId != null) {
+            loadRecovery(recoveryId)
         } else {
             resolveRouteContact()
         }
@@ -266,6 +275,33 @@ class NoteFormViewModel @Inject constructor(
                     date = note.date.orEmpty(),
                     targetContactId = contact?.id,
                     targetContactName = contact?.name,
+                    isLoading = false
+                )
+                loaded.copy(baseline = loaded.snapshotForBaseline())
+            }
+            if (contact != null && contact.name == null) resolveContactName(contact.id)
+        }
+    }
+
+    /** ADR 0052 "Save again": a create form holding a lost note. The entry stays. */
+    private fun loadRecovery(id: String) {
+        _uiState.update { it.copy(isLoading = true) }
+        viewModelScope.launch {
+            val lost = recoveryRepository.get(id)
+            val note = (lost?.content as? LostContent.Note)?.input
+            if (note == null) {
+                _uiState.update { it.copy(isLoading = false) }
+                resolveRouteContact()
+                return@launch
+            }
+            val contact = lost.contacts.firstOrNull()
+            _uiState.update { state ->
+                val loaded = state.copy(
+                    content = note.content.orEmpty(),
+                    date = note.date.orEmpty(),
+                    targetContactId = contact?.id,
+                    targetContactName = contact?.name,
+                    mayDuplicate = lost.mayHaveBeenSent,
                     isLoading = false
                 )
                 loaded.copy(baseline = loaded.snapshotForBaseline())

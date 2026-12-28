@@ -171,6 +171,7 @@ class ActivityFormGeoPulsePrefillTest {
                 activityRepository,
                 contactRepository,
                 FakeUnsentRepository(),
+                FakeRecoveryRepository(),
                 handle
             )
 
@@ -194,6 +195,7 @@ class ActivityFormGeoPulsePrefillTest {
             activityRepository,
             contactRepository,
             FakeUnsentRepository(),
+            FakeRecoveryRepository(),
             SavedStateHandle(mapOf("contactId" to 0))
         )
         assertEquals("", plain.uiState.value.location)
@@ -204,6 +206,7 @@ class ActivityFormGeoPulsePrefillTest {
             activityRepository,
             contactRepository,
             FakeUnsentRepository(),
+            FakeRecoveryRepository(),
             SavedStateHandle(
                 mapOf("contactId" to 0, "activityId" to 7, "externalRef" to "geopulse:stay:1")
             )
