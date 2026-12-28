@@ -503,12 +503,20 @@ func ComputeFieldValueConflicts(db *gorm.DB, userID uint, keeperVCardUID, loserV
 		return nil, err
 	}
 	labelByID := make(map[string]string, len(defs))
+	sensitivityByID := make(map[string]string, len(defs))
 	for _, d := range defs {
 		labelByID[d.ID] = d.Label
+		sensitivityByID[d.ID] = d.Sensitivity
 	}
 
 	for _, defID := range defIDs {
+		// A definition that cannot be found is treated as secret (fail closed).
+		sensitivity, found := sensitivityByID[defID]
+		if !found {
+			sensitivity = models.RelationshipSensitivitySecret
+		}
 		conflicts = append(conflicts, models.ContactMergeFieldConflict{
+			Sensitivity: sensitivity,
 			Field:       defID,
 			Label:       labelByID[defID],
 			KeeperValue: string(keeperByDef[defID].Value),
@@ -1365,6 +1373,12 @@ func BuildContactMergeNoteContent(
 	if len(res.FieldValueConflicts) > 0 {
 		b.WriteString("\nResolved custom field conflicts:\n")
 		for _, conflict := range res.FieldValueConflicts {
+			// The note has no sensitivity tier and is indexed for search, so a
+			// protected field is named without its values (issue #4373).
+			if models.IsSensitiveSensitivity(conflict.Sensitivity) {
+				fmt.Fprintf(&b, "- %s: resolved (value not shown: %s field)\n", conflict.Label, conflict.Sensitivity)
+				continue
+			}
 			chosen := resolutions[conflict.Field]
 			fmt.Fprintf(&b, "- %s: set to %q (was %q, merged contact had %q)\n", conflict.Label, chosen, conflict.KeeperValue, conflict.LoserValue)
 		}
