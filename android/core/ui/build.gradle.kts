@@ -45,4 +45,10 @@ tasks.withType<Test>().configureEach {
     inputs.files(fileTree("../../feature") { include("*/src/main/**/*.kt") })
         .withPropertyName("featureSources")
         .withPathSensitivity(PathSensitivity.RELATIVE)
+    // ServerContactFieldLabelsTest reads the server's field tables.
+    inputs.files(
+        "../../backend/services/contact_merge_service.go",
+        "../../backend/services/import_service.go"
+    ).withPropertyName("serverFieldTables")
+        .withPathSensitivity(PathSensitivity.RELATIVE)
 }

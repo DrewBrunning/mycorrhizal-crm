@@ -44,6 +44,7 @@ import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.DateField
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
 import com.mycorrhizal.crm.ui.components.buttonFocusRing
+import com.mycorrhizal.crm.ui.components.contactFieldLabel
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.isServerFeatureSupported
 
@@ -516,7 +517,7 @@ private fun MergeDiffSummary(diff: ImportMergeDiff) {
         Text(
             text = stringResource(
                 R.string.import_diff_updated,
-                updated.label,
+                contactFieldLabel(updated.field, fallback = updated.label),
                 updated.old.ifBlank { "\u2014" },
                 updated.new
             ),

@@ -2293,6 +2293,8 @@
         <item quantity="other">%1$d affichés, %2$d correspondent sur d\'autres champs</item>
     </plurals>
     <string name="merge_move_header">Sera déplacé vers le contact conservé :</string>
+    <string name="merge_field_cadence_policy">Cadence de contact</string>
+    <string name="merge_field_data_decay_policy">Intervalle de vérification des données</string>
     <string name="merge_nothing_to_move">Rien à déplacer.</string>
     <plurals name="merge_count_notes">
         <item quantity="one">%1$d note</item>

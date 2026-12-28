@@ -55,6 +55,7 @@ import com.mycorrhizal.crm.ui.components.LoadingSkeleton
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
 import com.mycorrhizal.crm.ui.components.buttonFocusRing
+import com.mycorrhizal.crm.ui.components.contactFieldLabel
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 import com.mycorrhizal.crm.ui.components.menuItemFocusRing
@@ -376,43 +377,7 @@ private fun ColumnMappingRow(
 private fun fieldLabel(field: String): String = if (field.isBlank()) {
     stringResource(R.string.import_csv_mapping_ignore)
 } else {
-    stringResource(fieldLabelRes(field))
-}
-
-private fun fieldLabelRes(field: String): Int = when (field) {
-    "firstname" -> R.string.import_field_firstname
-    "lastname" -> R.string.import_field_lastname
-    "middle_name" -> R.string.import_field_middle_name
-    "prefix" -> R.string.import_field_prefix
-    "suffix" -> R.string.import_field_suffix
-    "nickname" -> R.string.import_field_nickname
-    "gender" -> R.string.import_field_gender
-    "birthday" -> R.string.import_field_birthday
-    "anniversary" -> R.string.import_field_anniversary
-    "email" -> R.string.import_field_email
-    "email_label" -> R.string.import_field_email_label
-    "phone" -> R.string.import_field_phone
-    "phone_label" -> R.string.import_field_phone_label
-    "address_street" -> R.string.import_field_address_street
-    "address_city" -> R.string.import_field_address_city
-    "address_region" -> R.string.import_field_address_region
-    "address_postal" -> R.string.import_field_address_postal
-    "address_country" -> R.string.import_field_address_country
-    "address_label" -> R.string.import_field_address_label
-    "url" -> R.string.import_field_url
-    "url_label" -> R.string.import_field_url_label
-    "impp" -> R.string.import_field_impp
-    "impp_label" -> R.string.import_field_impp_label
-    "organization" -> R.string.import_field_organization
-    "department" -> R.string.import_field_department
-    "job_title" -> R.string.import_field_job_title
-    "role" -> R.string.import_field_role
-    "how_we_met" -> R.string.import_field_how_we_met
-    "work_information" -> R.string.import_field_work_information
-    "contact_information" -> R.string.import_field_contact_information
-    "circles" -> R.string.import_field_circles
-    "tags" -> R.string.import_field_tags
-    else -> R.string.import_csv_mapping_ignore
+    contactFieldLabel(field, fallback = field)
 }
 
 // Named distinctly from VcfImportScreen's own PickedFileMeta — both are top-level classes, so

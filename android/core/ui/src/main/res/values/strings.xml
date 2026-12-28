@@ -2255,6 +2255,8 @@
         <item quantity="other">%1$d shown, %2$d matched on other fields</item>
     </plurals>
     <string name="merge_move_header">Will move to the kept contact:</string>
+    <string name="merge_field_cadence_policy">Stay-in-touch cadence</string>
+    <string name="merge_field_data_decay_policy">Data verification interval</string>
     <string name="merge_nothing_to_move">Nothing to move.</string>
     <plurals name="merge_count_notes">
         <item quantity="one">%1$d note</item>
