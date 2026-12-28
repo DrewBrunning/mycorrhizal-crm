@@ -29,7 +29,7 @@ class QueueDatabaseConfigTest {
         sources.forEach { source ->
             assertTrue(
                 "${source.name} must not configure a destructive fallback",
-                ".fallbackToDestructive" !in source.readText(),
+                ".fallbackToDestructive" !in source.readText()
             )
         }
     }

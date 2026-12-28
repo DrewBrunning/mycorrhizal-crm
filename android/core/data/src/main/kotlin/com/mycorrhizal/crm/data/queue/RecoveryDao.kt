@@ -25,7 +25,9 @@ interface RecoveryDao {
     @Query("SELECT COUNT(*) FROM recovery_entries WHERE ownerKey = :ownerKey")
     suspend fun countByOwner(ownerKey: String): Int
 
-    @Query("UPDATE recovery_entries SET seen = 1 WHERE id = :id AND ownerKey = :ownerKey AND seen = 0")
+    @Query(
+        "UPDATE recovery_entries SET seen = 1 WHERE id = :id AND ownerKey = :ownerKey AND seen = 0"
+    )
     suspend fun markSeen(ownerKey: String, id: String): Int
 
     @Query("DELETE FROM recovery_entries WHERE ownerKey = :ownerKey AND id = :id")
@@ -46,11 +48,13 @@ interface RecoveryDao {
 
     @Query(
         "SELECT ownerKey, COUNT(*) AS count FROM recovery_entries " +
-            "WHERE ownerKey != :ownerKey GROUP BY ownerKey ORDER BY ownerKey",
+            "WHERE ownerKey != :ownerKey GROUP BY ownerKey ORDER BY ownerKey"
     )
     suspend fun otherOwners(ownerKey: String): List<OwnerCount>
 
-    @Query("SELECT ownerKey, COUNT(*) AS count FROM recovery_entries GROUP BY ownerKey ORDER BY ownerKey")
+    @Query(
+        "SELECT ownerKey, COUNT(*) AS count FROM recovery_entries GROUP BY ownerKey ORDER BY ownerKey"
+    )
     suspend fun countsByOwner(): List<OwnerCount>
 
     @Query("SELECT COALESCE(SUM(count), 0) FROM recovery_dropped WHERE ownerKey = :ownerKey")

@@ -21,7 +21,7 @@ val QUEUE_MIGRATIONS: List<Migration> = emptyList()
 @Database(
     entities = [PendingWrite::class, RecoveryEntry::class, RecoveryDropped::class],
     version = QUEUE_DB_VERSION,
-    exportSchema = true,
+    exportSchema = true
 )
 abstract class QueueDatabase : RoomDatabase() {
 

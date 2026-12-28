@@ -31,17 +31,17 @@ enum class QueueAvailability { AVAILABLE, UNAVAILABLE }
 class QueueDatabaseHolder @VisibleForTesting constructor(
     private val dbFile: File,
     private val opener: () -> QueueDatabase,
-    private val dispatcher: CoroutineDispatcher,
+    private val dispatcher: CoroutineDispatcher
 ) {
     @Inject
     constructor(
         @ApplicationContext context: Context,
-        passphraseStore: Lazy<RoomPassphraseStore>,
+        passphraseStore: Lazy<RoomPassphraseStore>
     ) : this(
         dbFile = context.getDatabasePath(QueueDatabase.NAME),
         // # pragma: no cover — needs a real Android Keystore; see QueueDatabaseEncryptionTest
         opener = { QueueDatabase.build(context, passphraseStore.get().getOrCreate()) },
-        dispatcher = Dispatchers.IO,
+        dispatcher = Dispatchers.IO
     )
 
     private val mutex = Mutex()

@@ -55,7 +55,7 @@ class QueueDatabaseEncryptionTest {
     private fun holder(file: File, key: String = passphrase) = QueueDatabaseHolder(
         dbFile = file,
         opener = { QueueDatabase.build(context, key, file.name).also { opened += it } },
-        dispatcher = Dispatchers.IO,
+        dispatcher = Dispatchers.IO
     )
 
     /** Writes one row and closes the database, so it is all in the main file. */
@@ -73,8 +73,8 @@ class QueueDatabaseEncryptionTest {
                 entryDate = null,
                 idempotencyKey = "key-1",
                 createdAt = 1,
-                state = PendingWriteState.PENDING,
-            ),
+                state = PendingWriteState.PENDING
+            )
         )
         db.close()
     }
@@ -87,7 +87,10 @@ class QueueDatabaseEncryptionTest {
         val file = databaseFile("queue-encrypted-test.db")
         writeRow(file)
 
-        val contents = file.parentFile!!.listFiles { candidate -> candidate.name.startsWith(file.name) }!!
+        // The database and any sidecar it left behind.
+        val contents = file.parentFile!!.listFiles().orEmpty()
+            .filter { it.name.startsWith(file.name) }
+            .sortedBy { it.name.length }
             .joinToString("") { it.readBytes().toString(Charsets.ISO_8859_1) }
 
         assertFalse("plaintext SQLite header", contents.startsWith("SQLite format 3"))

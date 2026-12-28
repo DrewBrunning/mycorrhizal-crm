@@ -66,7 +66,7 @@ data class PendingWrite(
     val nextAttemptAt: Long? = null,
     val state: String,
     /** JSON: `status`, `errorCode`, `reason`, `params`, `fieldReasons`. */
-    val failure: String? = null,
+    val failure: String? = null
 )
 
 /**
@@ -89,15 +89,12 @@ data class RecoveryEntry(
     val lostAt: Long,
     val mayHaveBeenSent: Boolean,
     /** False for entries the app added without the user acting. */
-    val seen: Boolean,
+    val seen: Boolean
 )
 
 /** How many old interaction entries were dropped past the recovery list's cap. */
 @Entity(tableName = "recovery_dropped")
-data class RecoveryDropped(
-    @PrimaryKey val ownerKey: String,
-    val count: Int,
-)
+data class RecoveryDropped(@PrimaryKey val ownerKey: String, val count: Int)
 
 /** A row count per owner, for wipes and confirmations. */
 data class OwnerCount(val ownerKey: String, val count: Int)

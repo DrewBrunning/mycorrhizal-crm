@@ -25,7 +25,7 @@ interface PendingWriteDao {
     /** Returns 0 when the row is not this owner's or is no longer in state [from]. */
     @Query(
         "UPDATE pending_writes SET state = :to " +
-            "WHERE localId = :localId AND ownerKey = :ownerKey AND state = :from",
+            "WHERE localId = :localId AND ownerKey = :ownerKey AND state = :from"
     )
     suspend fun changeState(ownerKey: String, localId: String, from: String, to: String): Int
 
@@ -37,10 +37,12 @@ interface PendingWriteDao {
 
     @Query(
         "SELECT ownerKey, COUNT(*) AS count FROM pending_writes " +
-            "WHERE ownerKey != :ownerKey GROUP BY ownerKey ORDER BY ownerKey",
+            "WHERE ownerKey != :ownerKey GROUP BY ownerKey ORDER BY ownerKey"
     )
     suspend fun otherOwners(ownerKey: String): List<OwnerCount>
 
-    @Query("SELECT ownerKey, COUNT(*) AS count FROM pending_writes GROUP BY ownerKey ORDER BY ownerKey")
+    @Query(
+        "SELECT ownerKey, COUNT(*) AS count FROM pending_writes GROUP BY ownerKey ORDER BY ownerKey"
+    )
     suspend fun countsByOwner(): List<OwnerCount>
 }

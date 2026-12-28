@@ -6,14 +6,14 @@ import androidx.test.core.app.ApplicationProvider
 
 internal fun inMemoryQueueDatabase(): QueueDatabase = Room.inMemoryDatabaseBuilder(
     ApplicationProvider.getApplicationContext<Context>(),
-    QueueDatabase::class.java,
+    QueueDatabase::class.java
 ).build()
 
 internal fun pendingWrite(
     localId: String = "w1",
     ownerKey: String = "p1:1",
     createdAt: Long = 1_000,
-    state: String = PendingWriteState.PENDING,
+    state: String = PendingWriteState.PENDING
 ) = PendingWrite(
     localId = localId,
     ownerKey = ownerKey,
@@ -25,7 +25,7 @@ internal fun pendingWrite(
     entryDate = null,
     idempotencyKey = "key-$localId",
     createdAt = createdAt,
-    state = state,
+    state = state
 )
 
 internal fun recoveryEntry(
@@ -34,7 +34,7 @@ internal fun recoveryEntry(
     source: String = RecoverySource.INTERACTION,
     sourceId: String = "K",
     content: String = "{}",
-    lostAt: Long = 1_000,
+    lostAt: Long = 1_000
 ) = RecoveryEntry(
     id = id,
     ownerKey = ownerKey,
@@ -47,5 +47,5 @@ internal fun recoveryEntry(
     content = content,
     lostAt = lostAt,
     mayHaveBeenSent = true,
-    seen = false,
+    seen = false
 )

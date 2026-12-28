@@ -44,7 +44,7 @@ class QueueDatabaseHolderTest {
                 .build()
                 .also { opened += it }
         },
-        dispatcher = Dispatchers.IO,
+        dispatcher = Dispatchers.IO
     )
 
     @Before
@@ -165,7 +165,7 @@ class QueueDatabaseHolderTest {
                     .build()
                     .also { opened += it }
             },
-            dispatcher = Dispatchers.IO,
+            dispatcher = Dispatchers.IO
         )
 
         second.deleteUnreadable()

@@ -38,7 +38,7 @@ class PendingWriteDaoTest {
             keyWindowHours = 24,
             serverErrors = 3,
             nextAttemptAt = 9,
-            failure = """{"status":404}""",
+            failure = """{"status":404}"""
         )
         dao.insert(row)
 
@@ -70,11 +70,20 @@ class PendingWriteDaoTest {
     fun `the state changes only for the owner's row in the expected state`() = runBlocking {
         dao.insert(pendingWrite("w1", "p1:1"))
 
-        assertEquals(0, dao.changeState("p1:2", "w1", PendingWriteState.PENDING, PendingWriteState.SENDING))
-        assertEquals(0, dao.changeState("p1:1", "w1", PendingWriteState.FAILED, PendingWriteState.SENDING))
+        assertEquals(
+            0,
+            dao.changeState("p1:2", "w1", PendingWriteState.PENDING, PendingWriteState.SENDING)
+        )
+        assertEquals(
+            0,
+            dao.changeState("p1:1", "w1", PendingWriteState.FAILED, PendingWriteState.SENDING)
+        )
         assertEquals(PendingWriteState.PENDING, dao.getById("p1:1", "w1")?.state)
 
-        assertEquals(1, dao.changeState("p1:1", "w1", PendingWriteState.PENDING, PendingWriteState.SENDING))
+        assertEquals(
+            1,
+            dao.changeState("p1:1", "w1", PendingWriteState.PENDING, PendingWriteState.SENDING)
+        )
         assertEquals(PendingWriteState.SENDING, dao.getById("p1:1", "w1")?.state)
     }
 
@@ -98,7 +107,7 @@ class PendingWriteDaoTest {
         assertEquals(listOf(OwnerCount("p1:2", 2), OwnerCount("p2:1", 1)), dao.otherOwners("p1:1"))
         assertEquals(
             listOf(OwnerCount("p1:1", 1), OwnerCount("p1:2", 2), OwnerCount("p2:1", 1)),
-            dao.countsByOwner(),
+            dao.countsByOwner()
         )
 
         assertEquals(3, dao.deleteOtherOwners("p1:1"))
