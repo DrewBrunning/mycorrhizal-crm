@@ -3,7 +3,8 @@ package compatci
 // Some Android unit tests read files outside android/ (the web locale files,
 // for the string-parity tests). The `android` path filter must cover every
 // such file, or a change to one merges without running the test that reads it
-// and breaks main.
+// and breaks main. The root Gradle build must also declare each one as a test
+// input, or Gradle restores an earlier pass from its cache without running it.
 
 import (
 	"io/fs"
@@ -22,6 +23,19 @@ import (
 // (every Gradle module is two levels below android/).
 var repoRootPath = regexp.MustCompile(`"\.\./\.\./\.\./([^"]+)"`)
 
+// walkUpPath and backendPath match the reads of tests that search upwards for
+// the repo root instead.
+var (
+	walkUpPath  = regexp.MustCompile(`File\([^()]*(?:\(\))?, "((?:backend|shared)/[^"$]+)"\)`)
+	backendPath = regexp.MustCompile(`\bbackend\("([^"]+)"\)`)
+)
+
+// gradleInput matches one entry of externalTestInputs in android/build.gradle.kts.
+var (
+	gradleInputList = regexp.MustCompile(`(?s)val externalTestInputs = listOf\((.*?)\n\)`)
+	gradleInput     = regexp.MustCompile(`"([^"]+)"`)
+)
+
 func TestAndroidFilterCoversFilesAndroidTestsRead(t *testing.T) {
 	root := filepath.Join("..", "..", "..")
 	raw, err := os.ReadFile(filepath.Join(root, ".github", "filters.yaml"))
@@ -36,6 +50,23 @@ func TestAndroidFilterCoversFilesAndroidTestsRead(t *testing.T) {
 					return true
 				}
 			} else if ok, err := filepath.Match(glob, path); err == nil && ok {
+				return true
+			}
+		}
+		return false
+	}
+
+	build, err := os.ReadFile(filepath.Join(root, "android", "build.gradle.kts"))
+	require.NoError(t, err)
+	var inputs []string
+	if list := gradleInputList.FindSubmatch(build); list != nil {
+		for _, m := range gradleInput.FindAllSubmatch(list[1], -1) {
+			inputs = append(inputs, string(m[1]))
+		}
+	}
+	declared := func(path string) bool {
+		for _, input := range inputs {
+			if path == input || strings.HasPrefix(path, input+"/") {
 				return true
 			}
 		}
@@ -60,11 +91,22 @@ func TestAndroidFilterCoversFilesAndroidTestsRead(t *testing.T) {
 		if err != nil {
 			return err
 		}
+		var reads []string
 		for _, m := range repoRootPath.FindAllStringSubmatch(string(source), -1) {
+			reads = append(reads, m[1])
+		}
+		for _, m := range walkUpPath.FindAllStringSubmatch(string(source), -1) {
+			reads = append(reads, m[1])
+		}
+		for _, m := range backendPath.FindAllStringSubmatch(string(source), -1) {
+			reads = append(reads, "backend/"+m[1])
+		}
+		for _, read := range reads {
 			// A templated name ($locale) stands for any file in its directory.
-			path := strings.ReplaceAll(m[1], "$locale", "en")
+			path := strings.ReplaceAll(read, "$locale", "en")
 			found++
-			assert.True(t, covered(path), "%s reads %s, which the android filter in .github/filters.yaml does not match", file, m[1])
+			assert.True(t, covered(path), "%s reads %s, which the android filter in .github/filters.yaml does not match", file, read)
+			assert.True(t, declared(path), "%s reads %s, which externalTestInputs in android/build.gradle.kts does not list", file, read)
 		}
 		return nil
 	})
