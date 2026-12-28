@@ -85,7 +85,7 @@ test.describe('Firefox smoke (issue #1479)', () => {
 
     try {
       await page.locator('.edit-icon').first().click();
-      await page.getByLabel('Last Name', { exact: true }).fill('Edited');
+      await page.getByLabel('Last name', { exact: true }).fill('Edited');
       await page.getByRole('button', { name: 'Save' }).click();
       await expect(page.getByRole('heading', { name: `${firstname} Edited` })).toBeVisible();
     } finally {
@@ -102,7 +102,7 @@ test.describe('Firefox smoke (issue #1479)', () => {
 
     try {
       await page.goto('/settings/appearance');
-      await page.getByLabel('Date Format').click();
+      await page.getByLabel('Date format').click();
       await page.getByRole('option', { name: 'US full (MMMM D, YYYY)' }).click();
       await expect
         .poll(

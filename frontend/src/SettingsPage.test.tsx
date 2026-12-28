@@ -284,7 +284,7 @@ test('the account section shows only the account cards', async () => {
   renderPage('account');
 
   expect(screen.getByRole('heading', { level: 2, name: 'Your contact' })).toBeInTheDocument();
-  expect(screen.getByRole('heading', { level: 2, name: 'Change Password' })).toBeInTheDocument();
+  expect(screen.getByRole('heading', { level: 2, name: 'Change password' })).toBeInTheDocument();
   expect(screen.getByRole('button', { name: /create token/i })).toBeInTheDocument();
   await waitFor(() => expect(screen.getByText(/no api tokens/i)).toBeInTheDocument());
   expectOnlyMarkers(
@@ -297,8 +297,8 @@ test('the account section shows only the account cards', async () => {
 
   // Appearance cards stay off the account section.
   expect(screen.queryByRole('combobox', { name: 'Language' })).not.toBeInTheDocument();
-  expect(screen.queryByRole('combobox', { name: 'Date Format' })).not.toBeInTheDocument();
-  expect(screen.queryByRole('combobox', { name: 'Time Format' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('combobox', { name: 'Date format' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('combobox', { name: 'Time format' })).not.toBeInTheDocument();
   expect(screen.queryByRole('combobox', { name: 'Theme' })).not.toBeInTheDocument();
 });
 
@@ -308,14 +308,14 @@ test('the appearance section shows only the appearance cards', async () => {
   expect(screen.getByRole('heading', { level: 1, name: 'Appearance' })).toBeInTheDocument();
   expect(screen.getByRole('heading', { level: 2, name: 'Appearance' })).toBeInTheDocument();
   expect(screen.getByRole('combobox', { name: 'Language' })).toBeInTheDocument();
-  expect(screen.getByRole('combobox', { name: 'Date Format' })).toBeInTheDocument();
-  expect(screen.getByRole('combobox', { name: 'Time Format' })).toBeInTheDocument();
+  expect(screen.getByRole('combobox', { name: 'Date format' })).toBeInTheDocument();
+  expect(screen.getByRole('combobox', { name: 'Time format' })).toBeInTheDocument();
   expect(screen.getByRole('combobox', { name: 'Theme' })).toBeInTheDocument();
   expectOnlyMarkers();
 
   expect(screen.queryByRole('heading', { level: 2, name: 'Your contact' })).not.toBeInTheDocument();
   expect(
-    screen.queryByRole('heading', { level: 2, name: 'Change Password' }),
+    screen.queryByRole('heading', { level: 2, name: 'Change password' }),
   ).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: /create token/i })).not.toBeInTheDocument();
 });
@@ -418,13 +418,13 @@ test('changing the date format shows the new format and syncs to the backend', a
   setDateFormatPreference('eu');
   try {
     renderPage('appearance');
-    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Date Format' }));
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Date format' }));
     fireEvent.click(
       within(screen.getByRole('listbox')).getByRole('option', { name: 'ISO (YYYY-MM-DD)' }),
     );
 
     await waitFor(() => expect(updateDateFormat).toHaveBeenCalledWith('iso'));
-    expect(screen.getByRole('combobox', { name: 'Date Format' })).toHaveTextContent(
+    expect(screen.getByRole('combobox', { name: 'Date format' })).toHaveTextContent(
       'ISO (YYYY-MM-DD)',
     );
   } finally {
@@ -441,7 +441,7 @@ test('the Time format control offers Automatic / 12-hour / 24-hour and persists 
   try {
     renderPage('appearance');
 
-    const select = screen.getByRole('combobox', { name: 'Time Format' });
+    const select = screen.getByRole('combobox', { name: 'Time format' });
     expect(select).toHaveTextContent('Automatic (follows your language)');
 
     fireEvent.mouseDown(select);
@@ -456,7 +456,7 @@ test('the Time format control offers Automatic / 12-hour / 24-hour and persists 
     await waitFor(() => expect(updateTimeFormat).toHaveBeenCalledWith('24h'));
     expect(getTimeFormat()).toBe('24h');
     expect(window.localStorage.getItem('timeFormat')).toBe('24h');
-    expect(screen.getByRole('combobox', { name: 'Time Format' })).toHaveTextContent('24-hour');
+    expect(screen.getByRole('combobox', { name: 'Time format' })).toHaveTextContent('24-hour');
   } finally {
     setTimeFormat('auto');
   }
@@ -469,7 +469,7 @@ test('a failed backend sync keeps the local time-format choice', async () => {
   setTimeFormat('auto');
   try {
     renderPage('appearance');
-    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Time Format' }));
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Time format' }));
     fireEvent.click(within(screen.getByRole('listbox')).getByRole('option', { name: /^12-hour/ }));
 
     await waitFor(() => expect(errorSpy).toHaveBeenCalled());
@@ -511,12 +511,12 @@ test.each([
     await act(async () => {});
     if (shown) {
       expect(
-        screen.getByRole('heading', { level: 2, name: 'Change Password' }),
+        screen.getByRole('heading', { level: 2, name: 'Change password' }),
       ).toBeInTheDocument();
       expect(screen.getByLabelText('Current password *')).toBeInTheDocument();
     } else {
       expect(
-        screen.queryByRole('heading', { level: 2, name: 'Change Password' }),
+        screen.queryByRole('heading', { level: 2, name: 'Change password' }),
       ).not.toBeInTheDocument();
       expect(screen.queryByLabelText('Current password *')).not.toBeInTheDocument();
     }
@@ -649,7 +649,7 @@ test('a revoked token is labeled and has no revoke action', async () => {
 
   await waitFor(() => expect(screen.getByText('Old token')).toBeInTheDocument());
   expect(screen.getByText('Revoked')).toBeInTheDocument();
-  // /revoke/i alone would also match the page-level "Revoke All" button, so
+  // /revoke/i alone would also match the page-level "Revoke all" button, so
   // scope to the per-row action's own accessible name.
   expect(screen.queryByRole('button', { name: /revoke token/i })).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: /rotate token/i })).not.toBeInTheDocument();
@@ -815,7 +815,7 @@ test('rotating a token twice quickly sends only one request', async () => {
   await act(async () => {
     await new Promise((resolve) => setTimeout(resolve, 300));
   });
-  expect(screen.getByRole('heading', { name: 'Rotate Token' })).toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: 'Rotate token' })).toBeInTheDocument();
 
   await act(async () => {
     pending.resolve({
@@ -918,9 +918,9 @@ test('rotating a token shows the new secret exactly once and refreshes the list'
 
   await waitFor(() => expect(rotateApiToken).toHaveBeenCalledWith(4));
   await waitFor(() => expect(screen.getByDisplayValue('mcrh_live_rotated456')).toBeInTheDocument());
-  // "Token Rotated" (dialog heading) vs. the "Token rotated successfully"
+  // "Token rotated" (dialog heading) vs. the "Token rotated successfully"
   // snackbar -- match the heading specifically to avoid ambiguity.
-  expect(screen.getByRole('heading', { name: 'Token Rotated' })).toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: 'Token rotated' })).toBeInTheDocument();
   await waitFor(() => expect(getApiTokens).toHaveBeenCalledTimes(2));
 
   // "Exactly once": closing the dialog must not leave the plaintext in the DOM.
@@ -1142,7 +1142,7 @@ test('Escape closes the one-time token dialog and removes the secret', async () 
 
   await screen.findByDisplayValue('mcrh_live_once');
   const dialog = screen
-    .getByRole('heading', { name: 'Token Created' })
+    .getByRole('heading', { name: 'Token created' })
     .closest('[role="dialog"]') as HTMLElement;
   fireEvent.keyDown(dialog, { key: 'Escape' });
   await waitFor(() => expect(screen.queryByDisplayValue('mcrh_live_once')).not.toBeInTheDocument());

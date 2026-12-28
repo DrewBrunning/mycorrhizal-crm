@@ -103,8 +103,8 @@ const CASES: DialogCase[] = [
         availableTags={[]}
       />
     ),
-    edit: () => textField('First Name *', 'Grace'),
-    readTypedValue: () => readTextField('First Name *'),
+    edit: () => textField('First name *', 'Grace'),
+    readTypedValue: () => readTextField('First name *'),
     expectedTypedValue: 'Grace',
   },
   {
@@ -280,8 +280,8 @@ const CASES: DialogCase[] = [
     render: (onClose) => (
       <WorkInformationDialog open onClose={onClose} onSave={vi.fn().mockResolvedValue(undefined)} />
     ),
-    edit: () => textField('Work Information', 'Works remotely'),
-    readTypedValue: () => readTextField('Work Information'),
+    edit: () => textField('Work information', 'Works remotely'),
+    readTypedValue: () => readTextField('Work information'),
     expectedTypedValue: 'Works remotely',
   },
   {

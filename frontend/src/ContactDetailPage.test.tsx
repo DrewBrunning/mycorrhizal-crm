@@ -1266,7 +1266,7 @@ test('the header quick-add button opens the add-activity dialog (#3809)', async 
   await renderLoaded();
 
   fireEvent.click(screen.getByRole('button', { name: 'Quick add activity' }));
-  expect(await screen.findByRole('dialog', { name: 'Add Activity' })).toBeInTheDocument();
+  expect(await screen.findByRole('dialog', { name: 'Add activity' })).toBeInTheDocument();
 });
 
 test('a failed /users/me still renders the contact without a timeline warning', async () => {
@@ -1283,8 +1283,8 @@ test('a failed contact record renders a not-found state with routes back', async
   renderPage();
   expect(await screen.findByText('Contact not found')).toBeInTheDocument();
   expect(screen.getByText(/this contact may have been deleted/i)).toBeInTheDocument();
-  expect(screen.getByRole('link', { name: 'Go to Contacts' })).toHaveAttribute('href', '/contacts');
-  expect(screen.getByRole('link', { name: 'Go to Dashboard' })).toHaveAttribute('href', '/');
+  expect(screen.getByRole('link', { name: 'Go to contacts' })).toHaveAttribute('href', '/contacts');
+  expect(screen.getByRole('link', { name: 'Go to dashboard' })).toHaveAttribute('href', '/');
   // useDocumentTitle sets document.title from a passive effect; under Stryker's
   // perTest coverage the effect can land after findByText resolves (issue #2901).
   await waitFor(() => expect(document.title).toBe('Contact not found · Mycorrhizal CRM'));
@@ -1503,8 +1503,8 @@ test('editing "how we met" saves it as a plain CRM string field', async () => {
   renderPage();
   await waitFor(() => expect(screen.getByText('Alice Wonder')).toBeInTheDocument());
 
-  fireEvent.click(within(fieldRow('How We Met')).getByLabelText(/^Edit\b/));
-  const content = fieldContent('How We Met');
+  fireEvent.click(within(fieldRow('How we met')).getByLabelText(/^Edit\b/));
+  const content = fieldContent('How we met');
   fireEvent.change(within(content).getByRole('textbox'), {
     target: { value: 'At a conference' },
   });
@@ -1523,8 +1523,8 @@ test('a save sends the loaded revision as If-Match', async () => {
   renderPage();
   await waitFor(() => expect(screen.getByText('Alice Wonder')).toBeInTheDocument());
 
-  fireEvent.click(within(fieldRow('How We Met')).getByLabelText(/^Edit\b/));
-  const content = fieldContent('How We Met');
+  fireEvent.click(within(fieldRow('How we met')).getByLabelText(/^Edit\b/));
+  const content = fieldContent('How we met');
   fireEvent.change(within(content).getByRole('textbox'), { target: { value: 'Somewhere' } });
   fireEvent.click(within(content).getByLabelText('Save'));
 
@@ -1543,8 +1543,8 @@ test('a 412 opens the conflict dialog, and "Load latest version" refetches and d
   renderPage();
   await waitFor(() => expect(screen.getByText('Alice Wonder')).toBeInTheDocument());
 
-  fireEvent.click(within(fieldRow('How We Met')).getByLabelText(/^Edit\b/));
-  const content = fieldContent('How We Met');
+  fireEvent.click(within(fieldRow('How we met')).getByLabelText(/^Edit\b/));
+  const content = fieldContent('How we met');
   fireEvent.change(within(content).getByRole('textbox'), { target: { value: 'My stale edit' } });
   fireEvent.click(within(content).getByLabelText('Save'));
 
@@ -1568,8 +1568,8 @@ test('"Keep editing" on the conflict dialog leaves the edit open', async () => {
   renderPage();
   await waitFor(() => expect(screen.getByText('Alice Wonder')).toBeInTheDocument());
 
-  fireEvent.click(within(fieldRow('How We Met')).getByLabelText(/^Edit\b/));
-  const content = fieldContent('How We Met');
+  fireEvent.click(within(fieldRow('How we met')).getByLabelText(/^Edit\b/));
+  const content = fieldContent('How we met');
   fireEvent.change(within(content).getByRole('textbox'), { target: { value: 'My stale edit' } });
   fireEvent.click(within(content).getByLabelText('Save'));
 
@@ -1591,7 +1591,7 @@ test('handleSaveProfile alerts and does not save when the first name is blank', 
   // The header's own name-edit pencil is first in the DOM; ContactInformation's
   // per-field pencils (also aria-label "Edit") come after it.
   fireEvent.click(screen.getAllByLabelText(/^Edit\b/)[0]);
-  const firstNameInput = screen.getByLabelText('First Name *');
+  const firstNameInput = screen.getByLabelText('First name *');
   fireEvent.change(firstNameInput, { target: { value: '   ' } });
   fireEvent.click(screen.getByLabelText('Save'));
 
@@ -1606,8 +1606,8 @@ test('handleSaveProfile assembles the edited name components into Card.name', as
   await waitFor(() => expect(screen.getByText('Alice Wonder')).toBeInTheDocument());
 
   fireEvent.click(screen.getAllByLabelText(/^Edit\b/)[0]);
-  fireEvent.change(screen.getByLabelText('First Name *'), { target: { value: 'Alicia' } });
-  fireEvent.change(screen.getByLabelText('Last Name'), { target: { value: 'Wonderland' } });
+  fireEvent.change(screen.getByLabelText('First name *'), { target: { value: 'Alicia' } });
+  fireEvent.change(screen.getByLabelText('Last name'), { target: { value: 'Wonderland' } });
   fireEvent.change(screen.getByLabelText('Nickname'), { target: { value: 'Ali' } });
   fireEvent.click(screen.getByLabelText('Save'));
 
@@ -1636,7 +1636,7 @@ test('deleting a contact asks for confirmation, then navigates away on success',
   renderPage();
   await waitFor(() => expect(screen.getByText('Alice Wonder')).toBeInTheDocument());
 
-  fireEvent.click(headerMenuItem('Delete Contact'));
+  fireEvent.click(headerMenuItem('Delete contact'));
 
   expect(confirmSpy).toHaveBeenCalledWith(
     'Delete Alice Wonder? It moves to the Trash, where you can restore it until it is permanently deleted. Its notes and reminders move with it.',
@@ -1651,7 +1651,7 @@ test('declining the delete confirmation makes no request and stays on the page',
   renderPage();
   await waitFor(() => expect(screen.getByText('Alice Wonder')).toBeInTheDocument());
 
-  fireEvent.click(headerMenuItem('Delete Contact'));
+  fireEvent.click(headerMenuItem('Delete contact'));
 
   expect(calls.some((c) => c.method === 'DELETE')).toBe(false);
   expect(screen.getByText('Alice Wonder')).toBeInTheDocument();
@@ -1665,7 +1665,7 @@ test('a failed delete alerts an error and stays on the page', async () => {
   renderPage();
   await waitFor(() => expect(screen.getByText('Alice Wonder')).toBeInTheDocument());
 
-  fireEvent.click(headerMenuItem('Delete Contact'));
+  fireEvent.click(headerMenuItem('Delete contact'));
 
   await waitFor(() =>
     expect(alertSpy).toHaveBeenCalledWith('Failed to delete contact. Please try again.'),
@@ -1751,18 +1751,18 @@ async function dismiss(dialog: HTMLElement, name: RegExp = /cancel/i) {
 test.each([
   [
     'overview preference',
-    () => within(section('overview')).getByRole('button', { name: 'Add Preference' }),
+    () => within(section('overview')).getByRole('button', { name: 'Add preference' }),
   ],
   [
     'gift preference',
-    () => within(section('gifts')).getByRole('button', { name: 'Add Preference' }),
+    () => within(section('gifts')).getByRole('button', { name: 'Add preference' }),
   ],
   ['preference edit', () => within(rowWith('Sushi')).getByRole('button', { name: /^Edit\b/ })],
-  ['life event', () => screen.getByRole('button', { name: 'Add Life Event' })],
-  ['cadence', () => screen.getByRole('button', { name: 'Add Cadence' })],
-  ['note', () => screen.getByRole('button', { name: 'Add Note' })],
-  ['activity', () => screen.getByRole('button', { name: 'Add Activity' })],
-  ['reminder', () => screen.getByRole('button', { name: 'Add Reminder' })],
+  ['life event', () => screen.getByRole('button', { name: 'Add life event' })],
+  ['cadence', () => screen.getByRole('button', { name: 'Add cadence' })],
+  ['note', () => screen.getByRole('button', { name: 'Add note' })],
+  ['activity', () => screen.getByRole('button', { name: 'Add activity' })],
+  ['reminder', () => screen.getByRole('button', { name: 'Add reminder' })],
   [
     'gift with details',
     () => within(section('gifts')).getAllByRole('button', { name: 'Add with details' })[0],
@@ -2228,11 +2228,11 @@ test('the new sections appear in the jump nav only when their field is enabled',
   expect(within(nav).queryByRole('link', { name: 'Anniversaries' })).not.toBeInTheDocument();
 });
 
-test('Stay in Touch opens the reminder dialog pre-filled with a catch-up message', async () => {
+test('Stay in touch opens the reminder dialog pre-filled with a catch-up message', async () => {
   mockFetch();
   await renderLoaded();
   const dialog = await openDialog(() =>
-    fireEvent.click(screen.getByRole('button', { name: 'Stay in Touch' })),
+    fireEvent.click(screen.getByRole('button', { name: 'Stay in touch' })),
   );
   expect(within(dialog).getByDisplayValue('Catch-up with Alice Wonder')).toBeInTheDocument();
   await dismiss(dialog);
@@ -2640,12 +2640,12 @@ test('deleting a note from its edit dialog sends the DELETE', async () => {
 test.each([
   ['View all', /close/i],
   ['Merge', /cancel/i],
-  ['Share Contact', /cancel/i],
+  ['Share contact', /cancel/i],
   ['Subscribe via feed', /cancel/i],
 ])('the %s dialog opens from the page and closes', async (name, close) => {
   mockFetch();
   await renderLoaded();
-  const inline = name === 'Share Contact' || name === 'View all';
+  const inline = name === 'Share contact' || name === 'View all';
   const dialog = await openDialog(() =>
     fireEvent.click(inline ? screen.getByRole('button', { name }) : headerMenuItem(name)),
   );
@@ -2978,7 +2978,7 @@ test('a contact with only a given name still renders and names its dialogs', asy
   renderPage();
   expect(await screen.findByText('Cher')).toBeInTheDocument();
   const dialog = await openDialog(() =>
-    fireEvent.click(screen.getByRole('button', { name: 'Stay in Touch' })),
+    fireEvent.click(screen.getByRole('button', { name: 'Stay in touch' })),
   );
   expect(within(dialog).getByDisplayValue('Catch-up with Cher')).toBeInTheDocument();
   await dismiss(dialog);
@@ -2990,7 +2990,7 @@ test('deleting a contact sends the loaded revision as If-Match', async () => {
   renderPage();
   await waitFor(() => expect(screen.getByText('Alice Wonder')).toBeInTheDocument());
 
-  fireEvent.click(headerMenuItem('Delete Contact'));
+  fireEvent.click(headerMenuItem('Delete contact'));
 
   await waitFor(() => expect(calls.some((c) => c.method === 'DELETE')).toBe(true));
   expect(calls.find((c) => c.method === 'DELETE')?.headers?.['If-Match']).toBe('"7"');
@@ -3003,7 +3003,7 @@ test('a 412 on contact delete opens the conflict dialog instead of the generic a
   renderPage();
   await waitFor(() => expect(screen.getByText('Alice Wonder')).toBeInTheDocument());
 
-  fireEvent.click(headerMenuItem('Delete Contact'));
+  fireEvent.click(headerMenuItem('Delete contact'));
 
   expect(await screen.findByText('Changed elsewhere')).toBeInTheDocument();
   expect(alertSpy).not.toHaveBeenCalled();
@@ -3097,8 +3097,8 @@ test('a save that did not touch the toggle sends crm.ambient back exactly as rea
   });
   await renderLoaded();
 
-  fireEvent.click(within(fieldRow('How We Met')).getByLabelText(/^Edit\b/));
-  const content = fieldContent('How We Met');
+  fireEvent.click(within(fieldRow('How we met')).getByLabelText(/^Edit\b/));
+  const content = fieldContent('How we met');
   fireEvent.change(within(content).getByRole('textbox'), { target: { value: 'Somewhere' } });
   fireEvent.click(within(content).getByLabelText('Save'));
 
@@ -3138,8 +3138,8 @@ test('a save on a contact with no ambient flag does not invent one', async () =>
   const calls = mockFetch();
   await renderLoaded();
 
-  fireEvent.click(within(fieldRow('How We Met')).getByLabelText(/^Edit\b/));
-  const content = fieldContent('How We Met');
+  fireEvent.click(within(fieldRow('How we met')).getByLabelText(/^Edit\b/));
+  const content = fieldContent('How we met');
   fireEvent.change(within(content).getByRole('textbox'), { target: { value: 'Somewhere' } });
   fireEvent.click(within(content).getByLabelText('Save'));
 
@@ -3209,7 +3209,7 @@ test('hide-empty suppresses fields with no value in the detail view', async () =
 
   // Alice has no birthday, gender or how-we-met: those rows are gone ...
   await waitFor(() => expect(screen.queryByText('Birthday')).not.toBeInTheDocument());
-  expect(screen.queryByText('How We Met')).not.toBeInTheDocument();
+  expect(screen.queryByText('How we met')).not.toBeInTheDocument();
   // ... while fields that carry a value stay.
   expect(screen.getByText(ALICE_EMAIL)).toBeInTheDocument();
   expect(screen.getByText(/\+1 555-0100/)).toBeInTheDocument();
@@ -3489,7 +3489,7 @@ test('a list page with more to fetch shows no count, never a wrong one (#3165)',
   expect(jumpLinkFor('gifts').textContent).toBe('Gifts');
   expect(jumpLinkFor('people').textContent).toBe('People');
   expect(jumpLinkFor('occasions').textContent).toBe('Occasions');
-  expect(jumpLinkFor('external-links').textContent).toBe('External Links');
+  expect(jumpLinkFor('external-links').textContent).toBe('External links');
 });
 
 test('a failed entity-links load shows no count rather than zero (#3165)', async () => {
@@ -3548,7 +3548,7 @@ test('every counted section shows its count in the wide strip (#3165)', async ()
   expect(await nav.findByRole('link', { name: 'Photos (1)' })).toHaveAttribute('href', '#photos');
   // No entity links and no external identities in this fixture: bare labels.
   expect(jumpLinkFor('entities').textContent).toBe('Organisations, places & pets');
-  expect(jumpLinkFor('external-links').textContent).toBe('External Links');
+  expect(jumpLinkFor('external-links').textContent).toBe('External links');
 });
 
 test('deleting an attachment updates its jump-nav count (#3165)', async () => {

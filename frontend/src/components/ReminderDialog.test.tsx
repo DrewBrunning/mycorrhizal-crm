@@ -56,7 +56,7 @@ function renderDialog(props: Partial<React.ComponentProps<typeof ReminderDialog>
 test('shows the add form with sensible defaults when no reminder is provided', () => {
   renderDialog();
 
-  expect(screen.getByText('Add Reminder')).toBeInTheDocument();
+  expect(screen.getByText('Add reminder')).toBeInTheDocument();
   expect(screen.getByLabelText('Message *')).toHaveValue('');
   expect(screen.getByText('Once')).toBeInTheDocument();
   expect(screen.getByLabelText('Date *')).toHaveValue(
@@ -113,7 +113,7 @@ test('requires a date before saving', async () => {
 test('pre-fills the form when editing an existing reminder', async () => {
   const { onSave } = renderDialog({ reminder: reminder() });
 
-  expect(screen.getByText('Edit Reminder')).toBeInTheDocument();
+  expect(screen.getByText('Edit reminder')).toBeInTheDocument();
   expect(screen.getByLabelText('Message *')).toHaveValue('Water the plants');
   expect(screen.getByLabelText('Date *')).toHaveValue(
     formatDateWithFormat('2026-08-01', getDateFormat()),

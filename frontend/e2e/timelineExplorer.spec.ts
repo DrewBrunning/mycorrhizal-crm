@@ -404,7 +404,7 @@ test.describe('Contact timeline explorer (T78)', () => {
       await explorer.getByText('E2E tl edit me').hover();
       await explorer.getByRole('button', { name: 'Edit' }).click();
 
-      const editDialog = page.getByRole('dialog', { name: 'Edit Note' });
+      const editDialog = page.getByRole('dialog', { name: 'Edit note' });
       await expect(editDialog).toBeVisible();
       await editDialog.getByLabel(/content/i).fill('E2E tl edited');
       await editDialog.getByRole('button', { name: /^save$/i }).click();

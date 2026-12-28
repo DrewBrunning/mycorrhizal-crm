@@ -249,7 +249,7 @@ test.describe('Selective export (Settings → Data)', () => {
       await openDataSettings(page);
 
       await page.getByRole('button', { name: 'Custom export...', exact: true }).click();
-      const picker = page.getByRole('dialog', { name: 'Export Contacts — Choose Fields' });
+      const picker = page.getByRole('dialog', { name: 'Export contacts — choose fields' });
       await expect(picker).toBeVisible();
 
       // Sensitive sections are locked and unchecked until the explicit reveal

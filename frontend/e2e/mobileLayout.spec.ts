@@ -9,10 +9,10 @@ import {
 } from './fixtures';
 import { API_BASE_URL } from './global-setup';
 
-// T32: Network, Settings and User Management were found broken at phone widths
+// T32: Network, Settings and User management were found broken at phone widths
 // during real-world testing — the same class of fix T28 applied to the contact
 // page. These specs pin the invariant the ticket demands: none of the three
-// pages overflows the page horizontally at phone widths, and User Management's
+// pages overflows the page horizontally at phone widths, and User management's
 // user list stays readable and actionable (stacked cards, not a clipped table).
 async function noHorizontalOverflow(page: Page): Promise<void> {
   const overflow = await page.evaluate(
@@ -43,7 +43,7 @@ test.describe('Mobile layout: Settings (T32)', () => {
   });
 });
 
-test.describe('Mobile layout: User Management (T32)', () => {
+test.describe('Mobile layout: User management (T32)', () => {
   // The shared `testuser` is the auto-admin; per-worker users are not.
   test.use({ viewport: { width: 360, height: 800 }, sharedUser: true });
 
@@ -61,7 +61,7 @@ test.describe('Mobile layout: User Management (T32)', () => {
   });
 });
 
-test.describe('Mobile layout: User Management at 414px (T32)', () => {
+test.describe('Mobile layout: User management at 414px (T32)', () => {
   test.use({ viewport: { width: 414, height: 896 }, sharedUser: true });
 
   test('user list does not overflow at 414px either', async ({ page }) => {
@@ -171,12 +171,12 @@ test.describe('Mobile layout: page headers wrap in every locale (#1785)', () => 
   }
 });
 
-// Issues #1780/#1781: Add Contact is a long form with two three-control rows.
+// Issues #1780/#1781: Add contact is a long form with two three-control rows.
 // On a phone it goes full-screen, focuses the first field, and the
 // existing-circle/tag pickers each get their own full-width line -- they used
 // to be squeezed next to the "Or create new..." field and Add button until
 // only the dropdown arrow was visible.
-test.describe('Mobile layout: Add Contact (#1780, #1781)', () => {
+test.describe('Mobile layout: Add contact (#1780, #1781)', () => {
   for (const width of [320, 360, 390]) {
     test(`full-screen with usable Circle/Tag pickers at ${width}px`, async ({ page }) => {
       await page.setViewportSize({ width, height: 800 });
@@ -186,7 +186,7 @@ test.describe('Mobile layout: Add Contact (#1780, #1781)', () => {
       const dialog = page.getByRole('dialog');
       await expect(dialog).toBeVisible();
 
-      // Issue #1780: the caret starts in First Name.
+      // Issue #1780: the caret starts in First name.
       await expect(page.getByLabel(/first.*name/i)).toBeFocused();
 
       // Issue #1781: below `sm` the dialog paper fills the viewport instead of

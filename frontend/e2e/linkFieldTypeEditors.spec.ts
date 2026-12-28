@@ -13,7 +13,7 @@ import { API_BASE_URL } from './global-setup';
 
 // T44
 // — the LinkFieldType registry must reach the editors, not just the display
-// resolution. Social Profiles / Other Online Services / Instant messaging are
+// resolution. Social profiles / Other online services / Instant messaging are
 // all opt-in contact fields (not in DEFAULT_ENABLED_CONTACT_FIELDS), so each
 // test toggles the worker user's account-level field-visibility setting
 // for its own duration and restores it in a finally block.
@@ -71,7 +71,7 @@ function fieldRow(page: Page, label: string): Locator {
 }
 
 test.describe('T44 — the LinkFieldType registry reaches the editors', () => {
-  test('Social Profiles editor suggests the registry entry with its icon and saves a working link', async ({
+  test('Social profiles editor suggests the registry entry with its icon and saves a working link', async ({
     page,
   }) => {
     const restore = await withRegistryFieldsEnabled(page);
@@ -88,9 +88,9 @@ test.describe('T44 — the LinkFieldType registry reaches the editors', () => {
       await page.goto(`/contacts/${contact.ID}`);
       await waitForLoading(page);
 
-      // Open the Social Profiles editor and add a row (the contact starts
+      // Open the Social profiles editor and add a row (the contact starts
       // with no social profiles, so the editor renders only its Add button).
-      const socialRow = fieldRow(page, 'Social Profiles');
+      const socialRow = fieldRow(page, 'Social profiles');
       await socialRow.hover();
       await stableClick(socialRow.getByLabel('Edit'));
       await stableClick(page.getByText('Add', { exact: true }));
@@ -134,7 +134,7 @@ test.describe('T44 — the LinkFieldType registry reaches the editors', () => {
       await page.goto(`/contacts/${contact.ID}`);
       await waitForLoading(page);
 
-      const socialRow = fieldRow(page, 'Social Profiles');
+      const socialRow = fieldRow(page, 'Social profiles');
       await socialRow.hover();
       await stableClick(socialRow.getByLabel('Edit'));
       await stableClick(page.getByText('Add', { exact: true }));
@@ -150,7 +150,7 @@ test.describe('T44 — the LinkFieldType registry reaches the editors', () => {
       // Saved as plain text (no registry match -> not tappable), with the
       // usual copy affordance — never silently rewritten or dropped.
       await expect(page.getByText('Company Slack: alice')).toBeVisible();
-      await page.getByLabel(/^Copy Social Profiles /).click();
+      await page.getByLabel(/^Copy Social profiles /).click();
       await expect(page.getByText('Copied to clipboard')).toBeVisible();
     } finally {
       if (contact) await deleteTestContact(page.request, contact.ID);

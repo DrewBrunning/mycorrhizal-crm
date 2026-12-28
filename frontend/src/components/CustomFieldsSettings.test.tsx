@@ -113,7 +113,7 @@ test('creating a field opens the dialog and, on save, posts the input and refres
   await waitFor(() => expect(getFieldDefinitions).toHaveBeenCalledTimes(1));
 
   fireEvent.click(screen.getByRole('button', { name: 'Add' }));
-  expect(screen.getByText('Add Custom Field')).toBeInTheDocument();
+  expect(screen.getByText('Add custom field')).toBeInTheDocument();
 
   fireEvent.change(screen.getByLabelText('Label *'), { target: { value: 'Pronouns' } });
   fireEvent.change(screen.getByLabelText('Key *'), { target: { value: 'pronouns' } });
@@ -150,7 +150,7 @@ test('editing a definition opens the dialog prefilled and saves via update', asy
   await waitFor(() => expect(screen.getByText('Pronouns')).toBeInTheDocument());
 
   fireEvent.click(screen.getByRole('button', { name: /^Edit\b/ }));
-  expect(screen.getByText('Edit Custom Field')).toBeInTheDocument();
+  expect(screen.getByText('Edit custom field')).toBeInTheDocument();
   const labelInput = screen.getByLabelText('Label *') as HTMLInputElement;
   expect(labelInput.value).toBe('Pronouns');
   // Key is read-only in edit mode.

@@ -21,7 +21,7 @@ const existing: CardTitle = { id: 'title-1', name: 'Engineer', kind: 'title' };
 test('create mode defaults to a job title and no period', () => {
   renderDialog();
   expect(screen.getByRole('heading', { name: 'Add title or role' })).toBeInTheDocument();
-  expect(screen.getByLabelText('Type')).toHaveTextContent('Job Title');
+  expect(screen.getByLabelText('Type')).toHaveTextContent('Job title');
   expect(screen.getByLabelText('Title *')).toHaveValue('');
   expect(screen.getByLabelText('From (year)')).toHaveValue(null);
 });
@@ -76,7 +76,7 @@ test('edit mode pre-fills the title and its existing period', () => {
   });
 
   expect(screen.getByRole('heading', { name: 'Edit title or role' })).toBeInTheDocument();
-  expect(screen.getByLabelText('Type')).toHaveTextContent('Job Title');
+  expect(screen.getByLabelText('Type')).toHaveTextContent('Job title');
   expect(screen.getByLabelText('Title *')).toHaveValue('Engineer');
   expect(screen.getByLabelText('From (year)')).toHaveValue(2020);
   expect(screen.getByLabelText('To (year)')).toHaveValue(2024);

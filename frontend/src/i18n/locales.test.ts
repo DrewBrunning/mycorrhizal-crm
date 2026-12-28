@@ -105,9 +105,9 @@ describe('error boundary fallback copy (#4140)', () => {
       title: 'Oops! Something went wrong',
       description:
         'We encountered an unexpected error. Please try refreshing the page or return to the home page.',
-      tryAgain: 'Try Again',
-      reloadPage: 'Reload Page',
-      goHome: 'Go Home',
+      tryAgain: 'Try again',
+      reloadPage: 'Reload page',
+      goHome: 'Go home',
     },
     de: {
       title: 'Hoppla! Etwas ist schiefgelaufen',

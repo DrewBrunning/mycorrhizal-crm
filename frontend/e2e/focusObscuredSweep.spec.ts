@@ -77,7 +77,7 @@ const SURFACES: readonly Surface[] = [
     name: 'add contact dialog',
     route: '/contacts',
     kind: 'dialog',
-    open: (p) => p.getByRole('button', { name: 'Add Contact' }).first().click(),
+    open: (p) => p.getByRole('button', { name: 'Add contact' }).first().click(),
   },
   {
     name: 'import dialog',

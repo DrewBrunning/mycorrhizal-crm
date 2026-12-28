@@ -121,7 +121,7 @@ test.describe('Custom field migration (#3376)', { tag: '@v190-web' }, () => {
       await row.getByRole('button', { name: 'Edit' }).click();
       const editDialog = page
         .getByRole('dialog')
-        .filter({ has: page.getByRole('heading', { name: 'Edit Custom Field' }) });
+        .filter({ has: page.getByRole('heading', { name: 'Edit custom field' }) });
       await expect(editDialog).toBeVisible();
       const multiToggle = editDialog.getByLabel('Allow multiple values');
       await expect(multiToggle).not.toBeChecked();

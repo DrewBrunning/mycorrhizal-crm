@@ -752,7 +752,7 @@ test('the page-header group switcher links Circles, Tags and Households with Cir
   for (const link of [circles, tags, households]) {
     expect(link).not.toHaveAttribute('aria-pressed');
   }
-  expect(screen.getByRole('heading', { level: 1, name: 'Circles & Tags' })).toBeInTheDocument();
+  expect(screen.getByRole('heading', { level: 1, name: 'Circles & tags' })).toBeInTheDocument();
   expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
 
   await expectNoA11yViolations();

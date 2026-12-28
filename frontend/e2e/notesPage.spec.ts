@@ -181,7 +181,7 @@ test.describe('Notes page', () => {
       // --- Edit ----------------------------------------------------------
       await page.getByRole('button', { name: `Edit note ${alphaText}` }).click();
       const editDialog = page.getByRole('dialog');
-      await expect(editDialog.getByRole('heading', { name: 'Edit Note' })).toBeVisible();
+      await expect(editDialog.getByRole('heading', { name: 'Edit note' })).toBeVisible();
       await editDialog.getByLabel('Content').fill(editedText);
       await editDialog.getByRole('button', { name: 'Save' }).click();
       await expect(editDialog).toBeHidden();
@@ -200,9 +200,9 @@ test.describe('Notes page', () => {
       expect(editedList.map((note) => note.ID)).toEqual([alpha.ID]);
 
       // --- Create --------------------------------------------------------
-      await page.getByRole('button', { name: 'Add Note' }).click();
+      await page.getByRole('button', { name: 'Add note' }).click();
       const addDialog = page.getByRole('dialog');
-      await expect(addDialog.getByRole('heading', { name: 'Add Note' })).toBeVisible();
+      await expect(addDialog.getByRole('heading', { name: 'Add note' })).toBeVisible();
       // The required field's accessible label carries MUI's " *" suffix.
       await addDialog.getByLabel('Content *').fill(createdText);
       await addDialog.getByRole('button', { name: 'Save' }).click();
@@ -221,7 +221,7 @@ test.describe('Notes page', () => {
       // --- Delete --------------------------------------------------------
       await page.getByRole('button', { name: `Edit note ${bravoText}` }).click();
       const deleteDialog = page.getByRole('dialog');
-      await expect(deleteDialog.getByRole('heading', { name: 'Edit Note' })).toBeVisible();
+      await expect(deleteDialog.getByRole('heading', { name: 'Edit note' })).toBeVisible();
       // The dialog confirms through window.confirm before it calls the API.
       page.once('dialog', (dialog) => void dialog.accept());
       await deleteDialog.getByRole('button', { name: 'Delete' }).click();

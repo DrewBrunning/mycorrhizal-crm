@@ -50,7 +50,7 @@ Note text and activity descriptions are rendered as a small Markdown subset on t
 
 Reminders help you stay on top of important dates and follow-ups. 
 Reminders can be one-time or recur on a schedule. Reminders are tied to a specific contact and appear on both the contact's detail page and the dashboard. You can decide whether the reminder should reschedule from the completion date (e.g. for a catch-up) or from the original date (e.g. for an anniversary).
-The **Stay in Touch** button on a contact's detail page opens a prefilled reminder creation dialog for a quarterly catch-up.
+The **Stay in touch** button on a contact's detail page opens a prefilled reminder creation dialog for a quarterly catch-up.
 
 If you enable **Send email notification** on a reminder, you will receive an email when the reminder is due. This requires a valid email address on your account and a configured email channel (Resend or SMTP) on the server.
 

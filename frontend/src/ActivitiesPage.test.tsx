@@ -306,7 +306,7 @@ test('handleAddActivity creates the activity, closes the dialog, and refetches',
   await waitFor(() => expect(screen.getByText(NO_ACTIVITIES)).toBeDefined());
   const fetchCountBeforeCreate = calls.filter((c) => c.method === 'GET').length;
 
-  fireEvent.click(screen.getAllByRole('button', { name: 'Add Activity' })[0]);
+  fireEvent.click(screen.getAllByRole('button', { name: 'Add activity' })[0]);
   await waitFor(() => expect(screen.getByLabelText('Title *')).toBeDefined());
 
   fireEvent.change(screen.getByLabelText('Title *'), { target: { value: 'New Meetup' } });
@@ -416,7 +416,7 @@ test('with GeoPulse configured, "Log from location history" is shown', async () 
   expect(await screen.findByRole('button', { name: 'Log from location history' })).toBeDefined();
 });
 
-test('with GeoPulse not configured, "Log from location history" is hidden but Add Activity stays', async () => {
+test('with GeoPulse not configured, "Log from location history" is hidden but Add activity stays', async () => {
   const calls = mockFetchRoutes([
     { pattern: '/geopulse/config', handler: { body: { base_url: '', has_api_key: false } } },
     { pattern: '/activities?', handler: { body: { activities: [], next_cursor: '', limit: 25 } } },
@@ -427,7 +427,7 @@ test('with GeoPulse not configured, "Log from location history" is hidden but Ad
   await waitFor(() => expect(screen.getByText(NO_ACTIVITIES)).toBeDefined());
   await settleGeoPulseConfigProbe(calls);
   expect(screen.queryByRole('button', { name: 'Log from location history' })).toBeNull();
-  expect(screen.getAllByRole('button', { name: 'Add Activity' })[0]).toBeDefined();
+  expect(screen.getAllByRole('button', { name: 'Add activity' })[0]).toBeDefined();
 });
 
 test('when the GeoPulse config fetch fails, "Log from location history" stays hidden', async () => {
@@ -443,7 +443,7 @@ test('when the GeoPulse config fetch fails, "Log from location history" stays hi
   expect(screen.queryByRole('button', { name: 'Log from location history' })).toBeNull();
 });
 
-test('the ordinary Add Activity button does not open the location dialog', async () => {
+test('the ordinary Add activity button does not open the location dialog', async () => {
   mockFetchRoutes([
     { pattern: '/activities?', handler: { body: { activities: [], next_cursor: '', limit: 25 } } },
     { pattern: '/contacts?', handler: { body: emptyContactsPage() } },
@@ -451,7 +451,7 @@ test('the ordinary Add Activity button does not open the location dialog', async
 
   renderPage();
   await waitFor(() => expect(screen.getByText(NO_ACTIVITIES)).toBeDefined());
-  fireEvent.click(screen.getAllByRole('button', { name: 'Add Activity' })[0]);
+  fireEvent.click(screen.getAllByRole('button', { name: 'Add activity' })[0]);
 
   await waitFor(() => expect(screen.getByLabelText('Title *')).toBeDefined());
   expect(screen.queryByText('Log activity from location history')).toBeNull();

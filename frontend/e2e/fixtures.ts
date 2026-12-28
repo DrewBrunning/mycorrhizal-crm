@@ -853,7 +853,7 @@ export function selectedText(page: Page, text: string | RegExp): Locator {
  * doc comment): a section can still shift the page *during* a click's own
  * scroll-into-view, well after page load already settled, moving the target
  * out from under the cursor between mousedown and mouseup. Confirmed
- * directly on ContactDetailPage's Add Note button: instrumenting mousedown
+ * directly on ContactDetailPage's Add note button: instrumenting mousedown
  * vs. mouseup targets on a failing click showed mousedown correctly hitting
  * the button and mouseup 15-20ms later landing on a `MuiCardContent-root`
  * div instead -- the button had physically moved in that window. Waiting
@@ -864,7 +864,7 @@ export function selectedText(page: Page, text: string | RegExp): Locator {
  *
  * Prefer this over a plain `.click()` for any button that opens a dialog on
  * a page with dynamically-loaded sections above it (ContactDetailPage's
- * Add Note / Add Activity / Add Life Event and its life-event edit
+ * Add note / Add activity / Add life event and its life-event edit
  * affordance are the ones this was pinned down against).
  */
 export async function stableClick(locator: Locator): Promise<void> {

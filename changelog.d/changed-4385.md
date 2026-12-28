@@ -1,0 +1,1 @@
+- **Consistent capitalisation** ([#4385](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4385)): headings, labels and buttons now use sentence case in every language.

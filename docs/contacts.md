@@ -15,7 +15,7 @@ Contacts are the people you keep track of. Everything else (notes, activities, r
 
 Open **Contacts** in the sidebar. Type in **Search contacts** to narrow the list. You can also:
 
-- pick **Filter by Circle** to show one group of people,
+- pick **Filter by circle** to show one group of people,
 - change **Sort**,
 - use the **All**, **Favorites** and **Has contact info** pills above the list (shortcuts for the same two filters); each shows how many contacts match, and **All** clears both,
 - turn on **Show favorites** to see only starred contacts,
@@ -53,7 +53,7 @@ Choose a contact in the list to open it.
 
 ## Organise contacts
 
-- **Circles** group people (for example "Family" or "Book club"). **Tags** are lighter labels. Manage both under **Circles & Tags**.
+- **Circles** group people (for example "Family" or "Book club"). **Tags** are lighter labels. Manage both under **Circles & tags**.
 - **Households** group the people (and pets) who share a home; see [Relationships](relationships.html#households).
 - Select several contacts with the checkboxes in the list to act on them together.
 - **Review duplicates** (on the Contacts page) helps you find and merge two records for the same person.
