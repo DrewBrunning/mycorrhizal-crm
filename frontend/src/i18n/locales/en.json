@@ -51,7 +51,7 @@
       "phone": "phone",
       "address": "address"
     },
-    "placeholder": "Search contacts, notes, activities, places…",
+    "placeholder": "Search…",
     "label": "Search everything",
     "shortcutHint": "Ctrl K",
     "open": "Search",

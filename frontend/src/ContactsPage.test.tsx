@@ -2280,3 +2280,16 @@ test('circle chips on a contact card meet the 24 px target size (WCAG 2.5.8, #43
   const chip = await screen.findByRole('button', { name: 'Friends' });
   expect(Number.parseFloat(getComputedStyle(chip).height)).toBeGreaterThanOrEqual(24);
 });
+
+// An outlined field with a start adornment always shrinks its label into the
+// border notch, so the search field uses a placeholder instead (#4386).
+test('the search field is named by a placeholder and aria-label, with no floating label', async () => {
+  mockTwoPages();
+  renderPage();
+  await screen.findByLabelText('Select Alice');
+
+  const field = screen.getByRole('textbox', { name: 'Search contacts…' });
+  expect(field).toHaveAttribute('placeholder', 'Search contacts…');
+  expect(field).toHaveAttribute('aria-label', 'Search contacts…');
+  expect((field as HTMLInputElement).labels).toHaveLength(0);
+});

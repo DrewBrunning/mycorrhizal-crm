@@ -51,7 +51,7 @@
       "phone": "telefoon",
       "address": "adres"
     },
-    "placeholder": "Zoek contacten, notities, activiteiten, plaatsen…",
+    "placeholder": "Zoeken…",
     "label": "Alles doorzoeken",
     "shortcutHint": "Ctrl K",
     "open": "Zoeken",

@@ -860,7 +860,9 @@ export default function ContactsPage() {
         }}
       >
         <TextField
-          label={t('contacts.searchPlaceholder')}
+          // A placeholder, not a label: the start adornment keeps an outlined
+          // label shrunk in the border notch over an empty-looking field (#4386).
+          placeholder={t('contacts.searchPlaceholder')}
           value={searchInput}
           onChange={(e) => setSearchInput(e.target.value)}
           fullWidth
@@ -870,6 +872,7 @@ export default function ContactsPage() {
             searchInput.trim().length === 1 ? t('contacts.searchMinLengthHint') : undefined
           }
           slotProps={{
+            htmlInput: { 'aria-label': t('contacts.searchPlaceholder') },
             input: {
               startAdornment: (
                 <InputAdornment position="start">

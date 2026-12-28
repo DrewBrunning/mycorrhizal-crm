@@ -52,7 +52,7 @@
       "phone": "teléfono",
       "address": "dirección"
     },
-    "placeholder": "Buscar contactos, notas, actividades, lugares…",
+    "placeholder": "Buscar…",
     "label": "Buscar en todo",
     "shortcutHint": "Ctrl K",
     "open": "Buscar",

@@ -51,7 +51,7 @@
       "phone": "Telefon",
       "address": "Adresse"
     },
-    "placeholder": "Kontakte, Notizen, Aktivitäten, Orte suchen…",
+    "placeholder": "Suchen…",
     "label": "Alles durchsuchen",
     "shortcutHint": "Strg K",
     "open": "Suchen",
