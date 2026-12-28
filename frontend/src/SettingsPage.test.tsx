@@ -6,6 +6,7 @@ import { AppThemeProvider } from './AppThemeProvider';
 import { getCurrentUser } from './api/admin';
 import {
   type ApiToken,
+  type ApiTokenCreateResponse,
   createApiTokenWithScopes,
   getApiTokens,
   revokeAllApiTokens,
@@ -197,6 +198,16 @@ function apiToken(overrides: Partial<ApiToken> = {}): ApiToken {
     scopes: ['carddav', 'caldav', 'api:read', 'api:write', 'mcp'],
     ...overrides,
   };
+}
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  let reject!: (error: unknown) => void;
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
 }
 
 function contact(overrides: Partial<Contact> = {}): Contact {
@@ -471,6 +482,47 @@ test('a failed backend sync keeps the local time-format choice', async () => {
 
 // --- Password change ---------------------------------------------------
 
+// #4237: OIDC accounts have no local password, so the card (which can only
+// ever answer "Current password is incorrect") must stay hidden. An older
+// server that omits the field behaves as today (shown).
+test.each([
+  { has_password: false, shown: false },
+  { has_password: true, shown: true },
+  { has_password: undefined, shown: true },
+])(
+  'the change-password card is shown only for accounts with a local password (has_password=$has_password)',
+  async ({ has_password, shown }) => {
+    const base = {
+      id: 1,
+      email: 'tester@example.com',
+      username: 'tester',
+      language: 'en',
+      is_admin: false,
+      created_at: '2026-01-01T00:00:00Z',
+      updated_at: '2026-01-01T00:00:00Z',
+      self_contact_vcard_uid: null,
+    };
+    vi.mocked(getCurrentUser).mockResolvedValue(
+      has_password === undefined ? base : { ...base, has_password },
+    );
+    renderPage('account');
+
+    await waitFor(() => expect(getCurrentUser).toHaveBeenCalledTimes(1));
+    await act(async () => {});
+    if (shown) {
+      expect(
+        screen.getByRole('heading', { level: 2, name: 'Change Password' }),
+      ).toBeInTheDocument();
+      expect(screen.getByLabelText('Current password *')).toBeInTheDocument();
+    } else {
+      expect(
+        screen.queryByRole('heading', { level: 2, name: 'Change Password' }),
+      ).not.toBeInTheDocument();
+      expect(screen.queryByLabelText('Current password *')).not.toBeInTheDocument();
+    }
+  },
+);
+
 // #2675 (WCAG 1.3.5): the change-password fields declare their purpose.
 test('the change-password fields carry autocomplete tokens', () => {
   renderPage();
@@ -630,6 +682,152 @@ test('creating a token shows the secret exactly once and refreshes the list', as
   await waitFor(() =>
     expect(screen.queryByDisplayValue('mcrh_live_abc123')).not.toBeInTheDocument(),
   );
+});
+
+// #4152: repeated Enter must not create two tokens (the first secret would be
+// lost). Both key presses share the synchronous in-flight guard.
+test('repeated Enter while creating an API token sends only one create request', async () => {
+  const pending = deferred<ApiTokenCreateResponse>();
+  vi.mocked(createApiTokenWithScopes).mockReturnValue(pending.promise);
+
+  renderPage();
+  await waitFor(() => expect(screen.getByText(/no api tokens/i)).toBeInTheDocument());
+
+  fireEvent.click(screen.getByRole('button', { name: /create token/i }));
+  const dialog = await screen.findByRole('dialog');
+  const description = within(dialog).getByLabelText(/description/i);
+  fireEvent.change(description, { target: { value: 'Only once' } });
+
+  act(() => {
+    fireEvent.keyDown(description, { key: 'Enter' });
+    fireEvent.keyDown(description, { key: 'Enter' });
+  });
+
+  await waitFor(() => expect(createApiTokenWithScopes).toHaveBeenCalledTimes(1));
+  expect(createApiTokenWithScopes).toHaveBeenCalledTimes(1);
+
+  // Every dialog control is locked while the create is pending, so it cannot
+  // be dismissed and lose the one-time secret.
+  expect(within(dialog).getByLabelText(/description/i)).toBeDisabled();
+  expect(within(dialog).getByRole('combobox', { name: 'Expires in' })).toHaveAttribute(
+    'aria-disabled',
+    'true',
+  );
+  expect(within(dialog).getByRole('combobox', { name: 'Access' })).toHaveAttribute(
+    'aria-disabled',
+    'true',
+  );
+  expect(within(dialog).getByRole('switch', { name: 'Never expires' })).toBeDisabled();
+  expect(within(dialog).getByRole('button', { name: /^create$/i })).toBeDisabled();
+  expect(within(dialog).getByRole('button', { name: /^cancel$/i })).toBeDisabled();
+
+  await act(async () => {
+    pending.resolve({ ...apiToken({ id: 21, name: 'Only once' }), token: 'mcrh_live_only_once' });
+    await Promise.resolve();
+  });
+  await waitFor(() => expect(screen.getByDisplayValue('mcrh_live_only_once')).toBeInTheDocument());
+  expect(createApiTokenWithScopes).toHaveBeenCalledTimes(1);
+});
+
+test('after a failed token create the user can submit again', async () => {
+  vi.mocked(createApiTokenWithScopes)
+    .mockRejectedValueOnce(new UserFacingError('Name is already taken'))
+    .mockResolvedValueOnce({
+      ...apiToken({ id: 22, name: 'Retry token' }),
+      token: 'mcrh_live_retry',
+    });
+
+  renderPage();
+  await waitFor(() => expect(screen.getByText(/no api tokens/i)).toBeInTheDocument());
+
+  fireEvent.click(screen.getByRole('button', { name: /create token/i }));
+  const dialog = await screen.findByRole('dialog');
+  fireEvent.change(within(dialog).getByLabelText(/description/i), {
+    target: { value: 'Retry token' },
+  });
+  fireEvent.click(within(dialog).getByRole('button', { name: /^create$/i }));
+
+  await waitFor(() => expect(screen.getByText('Name is already taken')).toBeInTheDocument());
+  expect(createApiTokenWithScopes).toHaveBeenCalledTimes(1);
+  const retry = within(dialog).getByRole('button', { name: /^create$/i });
+  expect(retry).toBeEnabled();
+  expect(within(dialog).getByLabelText(/description/i)).toBeEnabled();
+
+  fireEvent.click(retry);
+  await waitFor(() => expect(createApiTokenWithScopes).toHaveBeenCalledTimes(2));
+  await waitFor(() => expect(screen.getByDisplayValue('mcrh_live_retry')).toBeInTheDocument());
+});
+
+test('Escape is ignored while a token create is pending and the secret still opens', async () => {
+  const pending = deferred<ApiTokenCreateResponse>();
+  vi.mocked(createApiTokenWithScopes).mockReturnValue(pending.promise);
+
+  renderPage();
+  await waitFor(() => expect(screen.getByText(/no api tokens/i)).toBeInTheDocument());
+
+  fireEvent.click(screen.getByRole('button', { name: /create token/i }));
+  const dialog = await screen.findByRole('dialog');
+  fireEvent.change(within(dialog).getByLabelText(/description/i), {
+    target: { value: 'Pending token' },
+  });
+  fireEvent.click(within(dialog).getByRole('button', { name: /^create$/i }));
+  await waitFor(() => expect(createApiTokenWithScopes).toHaveBeenCalledTimes(1));
+
+  fireEvent.keyDown(dialog, { key: 'Escape' });
+  // Give MUI's 225ms exit transition time to unmount a cancelled dialog.
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 300));
+  });
+  expect(screen.getByRole('heading', { name: 'Create app password' })).toBeInTheDocument();
+
+  await act(async () => {
+    pending.resolve({ ...apiToken({ id: 23, name: 'Pending token' }), token: 'mcrh_live_pending' });
+    await Promise.resolve();
+  });
+  await waitFor(() => expect(screen.getByDisplayValue('mcrh_live_pending')).toBeInTheDocument());
+});
+
+test('rotating a token twice quickly sends only one request', async () => {
+  vi.mocked(getApiTokens).mockResolvedValue({
+    tokens: [apiToken({ id: 4, name: 'Quick rotate' })],
+  });
+  const pending = deferred<ApiTokenCreateResponse>();
+  vi.mocked(rotateApiToken).mockReturnValue(pending.promise);
+
+  renderPage();
+  await screen.findByText('Quick rotate');
+
+  fireEvent.click(screen.getByRole('button', { name: /rotate token/i }));
+  const dialog = await screen.findByRole('dialog');
+  const rotate = within(dialog).getByRole('button', { name: /^rotate$/i });
+  act(() => {
+    fireEvent.click(rotate);
+    fireEvent.click(rotate);
+  });
+
+  await waitFor(() => expect(rotateApiToken).toHaveBeenCalledTimes(1));
+  expect(rotateApiToken).toHaveBeenCalledTimes(1);
+  expect(within(dialog).getByRole('button', { name: /^rotate$/i })).toBeDisabled();
+  expect(within(dialog).getByRole('button', { name: /^cancel$/i })).toBeDisabled();
+
+  // Escape cannot dismiss the rotate dialog while its secret is pending.
+  fireEvent.keyDown(dialog, { key: 'Escape' });
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 300));
+  });
+  expect(screen.getByRole('heading', { name: 'Rotate Token' })).toBeInTheDocument();
+
+  await act(async () => {
+    pending.resolve({
+      ...apiToken({ id: 4, name: 'Quick rotate' }),
+      token: 'mcrh_live_quick_rotate',
+    });
+    await Promise.resolve();
+  });
+  await waitFor(() =>
+    expect(screen.getByDisplayValue('mcrh_live_quick_rotate')).toBeInTheDocument(),
+  );
+  expect(rotateApiToken).toHaveBeenCalledTimes(1);
 });
 
 test('the created-token dialog shows only the DAV URLs for its scopes', async () => {

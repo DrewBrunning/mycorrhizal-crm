@@ -202,6 +202,69 @@ describe('parseErrorResponse', () => {
     expect(err.message).toBe('An error occurred');
     expect(err.status).toBe(500);
   });
+
+  // Issue #4151: the deprecated flat lockout 429 body puts its fields at the
+  // top level and its `error` is a string, not the standard envelope.
+  test('parses the flat account-lockout 429 body and maps retry_after into reason_params', async () => {
+    const response = new Response(
+      JSON.stringify({
+        error: 'Account temporarily locked',
+        message: 'Too many failed attempts. Please try again later.',
+        retry_after: 90,
+        retry_after_at: '2026-01-01T00:00:00Z',
+        reason_code: 'auth_account_locked',
+      }),
+      { status: 429 },
+    );
+
+    const err = await parseErrorResponse(response);
+    expect(err).toBeInstanceOf(ApiError);
+    expect(err.code).toBe('ACCOUNT_LOCKED');
+    expect(err.message).toBe('Too many failed attempts. Please try again later.');
+    expect(err.reasonCode).toBe('auth_account_locked');
+    expect(err.reasonParams).toEqual({ retry_after: 90 });
+    expect(err.getDisplayMessage()).toBe('Too many failed attempts. Try again in 90 s');
+  });
+
+  test('parses the envelope account-lockout 429 body and takes retry_after from details', async () => {
+    const response = new Response(
+      JSON.stringify({
+        error: {
+          code: 'ACCOUNT_LOCKED',
+          message: 'Too many failed attempts. Please try again later.',
+          reason_code: 'auth_account_locked',
+          details: { retry_after: 45, retry_after_at: '2026-01-01T00:00:00Z' },
+        },
+        request_id: 'req-lock',
+      }),
+      { status: 429 },
+    );
+
+    const err = await parseErrorResponse(response);
+    expect(err.code).toBe('ACCOUNT_LOCKED');
+    expect(err.requestId).toBe('req-lock');
+    expect(err.reasonCode).toBe('auth_account_locked');
+    expect(err.reasonParams).toEqual({ retry_after: 45 });
+    expect(err.getDisplayMessage()).toBe('Too many failed attempts. Try again in 45 s');
+  });
+
+  test('falls back to status text for an empty body', async () => {
+    const response = new Response(null, { status: 503, statusText: 'Service Unavailable' });
+
+    const err = await parseErrorResponse(response);
+    expect(err.message).toBe('Service Unavailable');
+    expect(err.code).toBe('UNKNOWN_ERROR');
+    expect(err.status).toBe(503);
+  });
+
+  test('falls back to a generic message for an empty body with no status text', async () => {
+    const response = new Response(null, { status: 500 });
+
+    const err = await parseErrorResponse(response);
+    expect(err.message).toBe('An error occurred');
+    expect(err.code).toBe('UNKNOWN_ERROR');
+    expect(err.status).toBe(500);
+  });
 });
 
 // Issue #557: apiFetch used to react to a 401 with

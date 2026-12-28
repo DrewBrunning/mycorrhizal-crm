@@ -214,3 +214,84 @@ describe('RegisterPage autocomplete tokens', () => {
     expect(screen.getByLabelText(/password/i)).toHaveAttribute('autocomplete', 'new-password');
   });
 });
+
+// Issue #4151: registration errors go through the shared ApiError parsing so
+// localized reason codes are used and raw field names are never flattened
+// into the message.
+describe('RegisterPage localized registration errors', () => {
+  async function submitRegistration() {
+    renderRegister();
+    fireEvent.change(screen.getByLabelText(/username/i), { target: { value: 'alice' } });
+    fireEvent.change(screen.getByLabelText(/email/i), {
+      target: { value: 'alice@example.com' },
+    });
+    fireEvent.change(screen.getByLabelText(/password/i), {
+      target: { value: 'correct horse battery staple' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /^register$/i }));
+    return screen.findByRole('alert');
+  }
+
+  test('shows the localized breached-password reason without raw field text', async () => {
+    vi.spyOn(global, 'fetch').mockResolvedValue({
+      ok: false,
+      status: 400,
+      statusText: 'Bad Request',
+      json: async () => ({
+        error: {
+          code: 'INVALID_INPUT',
+          message: "Invalid value for field 'password'",
+          reason_code: 'auth_password_breached',
+          details: {
+            field: 'password',
+            reason:
+              'This password has appeared in a known data breach; please choose a different one.',
+          },
+        },
+      }),
+    } as Response);
+
+    const alert = await submitRegistration();
+
+    expect(alert).toHaveTextContent(
+      'This password has appeared in a known data breach; please choose a different one.',
+    );
+    expect(alert.textContent).not.toContain('Invalid value for field');
+    expect(alert.textContent).not.toContain("'password'");
+  });
+
+  test('renders localized VALIDATION_ERROR field_reasons consistently with ApiError', async () => {
+    vi.spyOn(global, 'fetch').mockResolvedValue({
+      ok: false,
+      status: 400,
+      statusText: 'Bad Request',
+      json: async () => ({
+        error: {
+          code: 'VALIDATION_ERROR',
+          message: 'Request validation failed',
+          details: {
+            username: 'Username must be at least 3 characters',
+            email: 'Email must be a valid email address',
+          },
+          field_reasons: {
+            username: {
+              reason_code: 'validation_min',
+              reason_params: { field: 'username', min: 3 },
+            },
+            email: {
+              reason_code: 'validation_email',
+              reason_params: { field: 'email' },
+            },
+          },
+        },
+      }),
+    } as Response);
+
+    const alert = await submitRegistration();
+
+    expect(alert).toHaveTextContent(
+      'username must be at least 3 characters. email must be a valid email address',
+    );
+    expect(alert.textContent).not.toContain('Request validation failed');
+  });
+});
