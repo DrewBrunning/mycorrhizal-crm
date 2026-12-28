@@ -1,0 +1,1 @@
+- **Android organisation, place and pet custom fields are no longer deleted** ([#4376](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4376)): editing one before its values had loaded could remove the others; they are now read-only until loaded, with Retry after a failure.
