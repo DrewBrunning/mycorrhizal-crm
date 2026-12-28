@@ -10,8 +10,10 @@ import com.mycorrhizal.crm.data.session.SessionTransitionGate
 import com.mycorrhizal.crm.domain.repository.PendingInteractionRepository
 import com.mycorrhizal.crm.domain.repository.TrackingSettingsRepository
 import com.mycorrhizal.crm.network.ApiClient
+import com.squareup.moshi.Moshi
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
+import java.time.Clock
 
 /**
  * Periodic sync of PendingInteractions to the server as Activity rows (§6.1
@@ -41,14 +43,18 @@ class InteractionSyncWorker @AssistedInject constructor(
     private val trackingSettings: TrackingSettingsRepository,
     apiClient: ApiClient,
     transitionGate: SessionTransitionGate,
-    outboxHold: OutboxHold
+    outboxHold: OutboxHold,
+    moshi: Moshi,
+    clock: Clock
 ) : CoroutineWorker(appContext, workerParams) {
 
     private val flusher = PendingInteractionFlusher(
         pendingInteractionRepository,
         apiClient,
         transitionGate,
-        outboxHold
+        outboxHold,
+        moshi,
+        clock
     )
 
     override suspend fun doWork(): Result {

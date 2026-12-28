@@ -92,7 +92,7 @@ data class SettingsUiState(
     val includeUnknownNumbers: Boolean = false,
     /** Issue #1029: local-only count of interactions the capture policy dropped. */
     val filteredUnknownCount: Int = 0,
-    /** Issue #3454: outbox rows the server rejected for good; shown in Settings > Tracking. */
+    /** Issue #3454: outbox rows that no longer retry; shown in Settings > Tracking. */
     val failedOutboxCount: Int = 0,
     val themePreference: String = AppSettingsRepository.THEME_SYSTEM,
     val themeId: String = AppSettingsRepository.THEME_ID_DEFAULT,

@@ -1502,7 +1502,9 @@ class DefaultSessionManagerTest {
         override suspend fun deleteSynced() = Unit
         override suspend fun recordIfNew(interaction: PendingInteraction) = true
         override suspend fun setIdempotencyKey(id: Long, key: String) = Unit
-        override suspend fun clearMatchedContact(id: Long) = Unit
+        override suspend fun clearMatchedContact(id: Long, newKey: String) = Unit
+        override suspend fun markFirstSent(id: Long, firstSentAt: Long, keyWindowHours: Int) = Unit
+        override suspend fun clearFirstSent(id: Long) = Unit
         override suspend fun recordFailedAttempt(id: Long): Int = 0
         override suspend fun markFailedPermanently(id: Long) = Unit
         override suspend fun failedPermanentlyCount(): Int = 0
@@ -1685,7 +1687,9 @@ class DefaultSessionManagerTest {
         override suspend fun deleteSynced() = Unit
         override suspend fun recordIfNew(interaction: PendingInteraction): Boolean = true
         override suspend fun setIdempotencyKey(id: Long, key: String) = Unit
-        override suspend fun clearMatchedContact(id: Long) = Unit
+        override suspend fun clearMatchedContact(id: Long, newKey: String) = Unit
+        override suspend fun markFirstSent(id: Long, firstSentAt: Long, keyWindowHours: Int) = Unit
+        override suspend fun clearFirstSent(id: Long) = Unit
         override suspend fun recordFailedAttempt(id: Long): Int = 0
         override suspend fun markFailedPermanently(id: Long) = Unit
         override suspend fun failedPermanentlyCount(): Int = 0

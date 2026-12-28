@@ -700,7 +700,10 @@ design is ADR-0010 / CON-04, issue #479).
   is never synced or included in any backup.
 - **Retention**: rows persist until they sync, then are deleted. `InteractionSyncWorker` marks a row
   synced once the server Activity create succeeds and `deleteSynced()` removes synced rows every run,
-  so a healthy row lives roughly one sync cadence (15-min periodic). Offline rows are bounded at 500
+  so a healthy row lives roughly one sync cadence (15-min periodic). A row the server refuses for
+  good, that fails 20 times, or that may already be saved and is older than the server's idempotency
+  retention (issue #4330) is parked: it is not sent again and is never deleted for its age. Offline
+  rows are bounded at 500
   newest (`OUTBOX_UNSYNCED_CAP`, `record()`/`recordIfNew()` evict the oldest past the cap). Each
   evicted row is first copied to Possible losses (§8, issue #4329) with its kind, direction, number,
   time and contact name. If that copy cannot be written the row stays, up to 1000 rows, past which

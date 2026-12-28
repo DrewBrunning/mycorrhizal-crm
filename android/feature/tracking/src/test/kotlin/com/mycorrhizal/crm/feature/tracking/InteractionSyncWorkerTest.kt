@@ -3,9 +3,15 @@ package com.mycorrhizal.crm.feature.tracking
 import com.mycorrhizal.crm.domain.repository.PendingInteraction
 import com.mycorrhizal.crm.domain.repository.PendingInteractionRepository
 import com.mycorrhizal.crm.domain.repository.TrackingSettingsRepository
+import com.mycorrhizal.crm.model.network.Activity
+import com.mycorrhizal.crm.model.network.ActivityInput
+import com.mycorrhizal.crm.model.network.ServerHealth
 import com.mycorrhizal.crm.network.ApiClient
 import com.mycorrhizal.crm.network.ApiError
+import com.mycorrhizal.crm.network.QueuedCreateOutcome
 import com.mycorrhizal.crm.testing.MainDispatcherRule
+import com.squareup.moshi.Moshi
+import io.mockk.MockKMatcherScope
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
@@ -42,7 +48,8 @@ class InteractionSyncWorkerLogicTest {
     @get:Rule
     val mainDispatcherRule = MainDispatcherRule()
 
-    private val pendingRepo = mockk<PendingInteractionRepository>()
+    private val pendingRepo = mockk<PendingInteractionRepository>(relaxUnitFun = true)
+    private val moshi = Moshi.Builder().build()
     private val trackingSettings = mockk<TrackingSettingsRepository>()
     private val apiClient = mockk<ApiClient>()
 
@@ -53,12 +60,24 @@ class InteractionSyncWorkerLogicTest {
         trackingSettings = trackingSettings,
         apiClient = apiClient,
         transitionGate = com.mycorrhizal.crm.data.session.SessionTransitionGate(),
-        outboxHold = com.mycorrhizal.crm.data.session.OutboxHold()
+        outboxHold = com.mycorrhizal.crm.data.session.OutboxHold(),
+        moshi = moshi,
+        clock = java.time.Clock.systemUTC()
     )
+
+    private fun MockKMatcherScope.input(predicate: (ActivityInput) -> Boolean): String =
+        match { predicate(moshi.adapter(ActivityInput::class.java).fromJson(it)!!) }
+
+    private fun saved(id: Int) = QueuedCreateOutcome.SavedActivity(Activity(id = id))
+
+    private fun refused(code: Int) =
+        QueuedCreateOutcome.Refused(ApiError.Client(code, "refused"), keyReused = false)
 
     private fun enabledTracking() {
         coEvery { trackingSettings.callTrackingEnabled() } returns true
         coEvery { trackingSettings.smsTrackingEnabled() } returns true
+        coEvery { apiClient.getHealth() } returns
+            Result.success(ServerHealth(version = "2.0.0", idempotencyRetentionHours = 24))
     }
 
     @Test
@@ -76,11 +95,13 @@ class InteractionSyncWorkerLogicTest {
             )
         )
         coEvery {
-            apiClient.createActivity(
-                match { it.type == "call" && it.title == "Call" && it.contactIds == listOf(7) },
+            apiClient.sendQueuedCreate(
+                any(),
+                any(),
+                input { it.type == "call" && it.title == "Call" && it.contactIds == listOf(7) },
                 "key-1"
             )
-        } returns Result.success(com.mycorrhizal.crm.model.network.Activity(id = 99))
+        } returns saved(99)
         coEvery { pendingRepo.markSynced(1, any()) } returns Unit
         coEvery { pendingRepo.deleteSynced() } returns Unit
 
@@ -104,11 +125,13 @@ class InteractionSyncWorkerLogicTest {
             )
         )
         coEvery {
-            apiClient.createActivity(
-                match { it.type == "call" && it.title == "Missed call" },
+            apiClient.sendQueuedCreate(
+                any(),
+                any(),
+                input { it.type == "call" && it.title == "Missed call" },
                 "key-2"
             )
-        } returns Result.success(com.mycorrhizal.crm.model.network.Activity(id = 100))
+        } returns saved(100)
         coEvery { pendingRepo.markSynced(2, any()) } returns Unit
         coEvery { pendingRepo.deleteSynced() } returns Unit
 
@@ -131,8 +154,10 @@ class InteractionSyncWorkerLogicTest {
             )
         )
         coEvery {
-            apiClient.createActivity(
-                match {
+            apiClient.sendQueuedCreate(
+                any(),
+                any(),
+                input {
                     it.type == "message" &&
                         it.title == "Message" &&
                         it.contactIds == listOf(9) &&
@@ -140,7 +165,7 @@ class InteractionSyncWorkerLogicTest {
                 },
                 "key-3"
             )
-        } returns Result.success(com.mycorrhizal.crm.model.network.Activity(id = 101))
+        } returns saved(101)
         coEvery { pendingRepo.markSynced(3, any()) } returns Unit
         coEvery { pendingRepo.deleteSynced() } returns Unit
 
@@ -163,15 +188,25 @@ class InteractionSyncWorkerLogicTest {
         // The key on the wire must be the row's stored key — exactly-once retry depends on a
         // stable per-row key (ANDROID-02/issue #479, CON-04/ADR-0010).
         coEvery {
-            apiClient.createActivity(match { it.externalRef == "device:4" }, "row-uuid-4")
-        } returns Result.success(com.mycorrhizal.crm.model.network.Activity(id = 200))
+            apiClient.sendQueuedCreate(
+                any(),
+                any(),
+                input { it.externalRef == "device:4" },
+                "row-uuid-4"
+            )
+        } returns saved(200)
         coEvery { pendingRepo.markSynced(4, any()) } returns Unit
         coEvery { pendingRepo.deleteSynced() } returns Unit
 
         worker().doWork()
 
         coVerify(exactly = 1) {
-            apiClient.createActivity(match { it.externalRef == "device:4" }, "row-uuid-4")
+            apiClient.sendQueuedCreate(
+                any(),
+                any(),
+                input { it.externalRef == "device:4" },
+                "row-uuid-4"
+            )
         }
         coVerify { pendingRepo.markSynced(4, any()) }
     }
@@ -191,11 +226,13 @@ class InteractionSyncWorkerLogicTest {
         coEvery { pendingRepo.setIdempotencyKey(5, any()) } returns Unit
         // Whatever key was generated + persisted must be the one sent.
         coEvery {
-            apiClient.createActivity(
-                match { it.contactIds == listOf(7) },
+            apiClient.sendQueuedCreate(
+                any(),
+                any(),
+                input { it.contactIds == listOf(7) },
                 match { it.length == 36 } // a UUID
             )
-        } returns Result.success(com.mycorrhizal.crm.model.network.Activity(id = 201))
+        } returns saved(201)
         coEvery { pendingRepo.markSynced(5, any()) } returns Unit
         coEvery { pendingRepo.deleteSynced() } returns Unit
 
@@ -222,20 +259,25 @@ class InteractionSyncWorkerLogicTest {
         // First attempt references the now-deleted contact → 404 (ADR-0009: each queued write
         // resolves on its own; soft-deleted contacts are excluded from the create's lookup).
         coEvery {
-            apiClient.createActivity(match { it.contactIds == listOf(42) }, "key-6")
-        } returns Result.failure(ApiError.Client(404, "One or more contacts not found"))
+            apiClient.sendQueuedCreate(any(), any(), input { it.contactIds == listOf(42) }, "key-6")
+        } returns refused(404)
         // After the link is dropped the row syncs unassociated — like an unmatched number.
         coEvery {
-            apiClient.createActivity(match { it.contactIds == null }, "key-6")
-        } returns Result.success(com.mycorrhizal.crm.model.network.Activity(id = 202))
-        coEvery { pendingRepo.clearMatchedContact(6) } returns Unit
+            apiClient.sendQueuedCreate(
+                any(),
+                any(),
+                input { it.contactIds == null },
+                match { it != "key-6" }
+            )
+        } returns saved(202)
+        coEvery { pendingRepo.clearMatchedContact(6, any()) } returns Unit
         coEvery { pendingRepo.markSynced(6, any()) } returns Unit
         coEvery { pendingRepo.deleteSynced() } returns Unit
 
         val result = worker().doWork()
 
         assertEquals(androidx.work.ListenableWorker.Result.success(), result)
-        coVerify(exactly = 1) { pendingRepo.clearMatchedContact(6) }
+        coVerify(exactly = 1) { pendingRepo.clearMatchedContact(6, any()) }
         coVerify { pendingRepo.markSynced(6, any()) }
         // The interaction was recorded (never lost), just without the stale link.
     }
@@ -252,13 +294,13 @@ class InteractionSyncWorkerLogicTest {
                 idempotencyKey = "key-7"
             )
         )
-        coEvery { apiClient.createActivity(any(), "key-7") } returns
-            Result.failure(ApiError.Network(java.io.IOException("offline")))
+        coEvery { apiClient.sendQueuedCreate(any(), any(), any(), "key-7") } returns
+            QueuedCreateOutcome.NotTransmitted
         coEvery { pendingRepo.deleteSynced() } returns Unit
 
         worker().doWork()
 
-        coVerify(exactly = 0) { pendingRepo.clearMatchedContact(7) }
+        coVerify(exactly = 0) { pendingRepo.clearMatchedContact(7, any()) }
         coVerify(exactly = 0) { pendingRepo.markSynced(7, any()) }
     }
 
@@ -274,14 +316,14 @@ class InteractionSyncWorkerLogicTest {
                 idempotencyKey = "key-8"
             )
         )
-        coEvery { apiClient.createActivity(any(), "key-8") } returns
-            Result.failure(ApiError.Client(400, "bad request"))
+        coEvery { apiClient.sendQueuedCreate(any(), any(), any(), "key-8") } returns
+            refused(400)
         coEvery { pendingRepo.deleteSynced() } returns Unit
         coEvery { pendingRepo.markFailedPermanently(8) } returns Unit
 
         worker().doWork()
 
-        coVerify(exactly = 0) { pendingRepo.clearMatchedContact(8) }
+        coVerify(exactly = 0) { pendingRepo.clearMatchedContact(8, any()) }
         coVerify(exactly = 0) { pendingRepo.markSynced(8, any()) }
         // Issue #3454: a 400 is permanent, so the row is parked instead of retried forever.
         coVerify(exactly = 1) { pendingRepo.markFailedPermanently(8) }
@@ -302,7 +344,7 @@ class InteractionSyncWorkerLogicTest {
 
         worker().doWork()
 
-        coVerify(exactly = 0) { apiClient.createActivity(any(), any()) }
+        coVerify(exactly = 0) { apiClient.sendQueuedCreate(any(), any(), any(), any()) }
         coVerify(exactly = 0) { pendingRepo.markSynced(9, any()) }
     }
 
@@ -333,11 +375,21 @@ class InteractionSyncWorkerLogicTest {
             )
         )
         coEvery {
-            apiClient.createActivity(match { it.externalRef == "device:10" }, "key-10")
-        } returns Result.success(com.mycorrhizal.crm.model.network.Activity(id = 200))
+            apiClient.sendQueuedCreate(
+                any(),
+                any(),
+                input { it.externalRef == "device:10" },
+                "key-10"
+            )
+        } returns saved(200)
         coEvery {
-            apiClient.createActivity(match { it.externalRef == "device:11" }, "key-11")
-        } returns Result.failure(RuntimeException("network error"))
+            apiClient.sendQueuedCreate(
+                any(),
+                any(),
+                input { it.externalRef == "device:11" },
+                "key-11"
+            )
+        } returns QueuedCreateOutcome.NotTransmitted
         coEvery { pendingRepo.markSynced(10, any()) } returns Unit
         coEvery { pendingRepo.deleteSynced() } returns Unit
 

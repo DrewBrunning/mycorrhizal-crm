@@ -18,6 +18,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
@@ -188,10 +189,14 @@ fun TrackingSettingsContent(
                 )
             }
         }
-        // Issue #3454: outbox rows the server rejected for good no longer retry.
+        // Issue #3454/#4330: outbox rows that no longer retry.
         if (state.failedOutboxCount > 0) {
             SettingsHelperText(
-                stringResource(R.string.settings_failed_outbox_count, state.failedOutboxCount)
+                pluralStringResource(
+                    R.plurals.settings_failed_outbox_count,
+                    state.failedOutboxCount,
+                    state.failedOutboxCount
+                )
             )
         }
         // Issue #1263: hidden when the deployment does not declare push.

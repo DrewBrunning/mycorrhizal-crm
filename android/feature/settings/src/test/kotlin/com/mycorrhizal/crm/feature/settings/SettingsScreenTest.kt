@@ -1008,13 +1008,24 @@ class SettingsScreenTest {
     @Test
     fun `the failed outbox count is shown when nonzero (issue 3454)`() {
         show { TrackingSettingsContent(state = SettingsUiState(failedOutboxCount = 3)) }
-        composeTestRule.onNodeWithText("Interactions that could not sync: 3").assertIsDisplayed()
+        composeTestRule.onNodeWithText(
+            "3 calls or texts could not be synced or may already be saved."
+        )
+            .assertIsDisplayed()
+    }
+
+    @Test
+    fun `one failed outbox row is named in the singular`() {
+        show { TrackingSettingsContent(state = SettingsUiState(failedOutboxCount = 1)) }
+        composeTestRule
+            .onNodeWithText("1 call or text could not be synced or may already be saved.")
+            .assertIsDisplayed()
     }
 
     @Test
     fun `the failed outbox count is hidden at zero (issue 3454)`() {
         show { TrackingSettingsContent(state = SettingsUiState(failedOutboxCount = 0)) }
-        composeTestRule.onNodeWithText("Interactions that could not sync: 0").assertDoesNotExist()
+        composeTestRule.onNodeWithText("could not be synced", substring = true).assertDoesNotExist()
     }
 
     // --- Issue #721: tracking-permission denial dialogs ----------------------------------------
