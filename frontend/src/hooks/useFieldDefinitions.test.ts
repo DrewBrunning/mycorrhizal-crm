@@ -31,6 +31,13 @@ vi.mock('../api/fieldDefinitions', () => ({
   reorderFieldDefinitions: vi.fn(),
 }));
 
+// mockResolvedValue outlives clearAllMocks, so restore the empty defaults for
+// every test: CI shuffles the order.
+beforeEach(() => {
+  vi.mocked(getContactFieldValues).mockReset().mockResolvedValue([]);
+  vi.mocked(replaceContactFieldValues).mockReset().mockResolvedValue([]);
+});
+
 function definition(id: string, label: string, position: number): FieldDefinition {
   return {
     id,
