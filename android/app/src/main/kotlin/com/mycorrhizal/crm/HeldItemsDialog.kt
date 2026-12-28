@@ -35,7 +35,11 @@ internal fun HeldItemsPrompt(viewModel: HeldItemsViewModel = hiltViewModel()) {
 
 /** [HeldItemsDialog] that takes one answer per group. */
 @Composable
-internal fun HeldItemsQuestion(held: HeldGroup, onSameServer: () -> Unit, onNotTheSame: () -> Unit) {
+internal fun HeldItemsQuestion(
+    held: HeldGroup,
+    onSameServer: () -> Unit,
+    onNotTheSame: () -> Unit
+) {
     val guard = rememberAnswerGuard(held)
     HeldItemsDialog(
         held = held,

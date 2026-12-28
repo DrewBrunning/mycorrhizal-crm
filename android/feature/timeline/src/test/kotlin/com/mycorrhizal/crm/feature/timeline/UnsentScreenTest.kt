@@ -340,8 +340,7 @@ class UnsentScreenTest {
         shows("1 unsent item was written for an earlier server address.")
     }
 
-    private fun clipboardText(): String? =
-        ApplicationProvider.getApplicationContext<Context>()
-            .getSystemService(ClipboardManager::class.java)
-            .primaryClip?.getItemAt(0)?.text?.toString()
+    private fun clipboardText(): String? = ApplicationProvider.getApplicationContext<Context>()
+        .getSystemService(ClipboardManager::class.java)
+        .primaryClip?.getItemAt(0)?.text?.toString()
 }

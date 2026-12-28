@@ -34,8 +34,10 @@ class HeldItemsRepositoryTest {
     private fun held(id: String, url: String = old, createdAt: Long = 1) =
         pendingWrite(id).copy(serverUrl = url, createdAt = createdAt)
 
-    private suspend fun ids() =
-        h.dao.observeByOwner(QueueEngineHarness.OWNER).first().associate { it.localId to it.serverUrl }
+    private suspend fun ids(): Map<String, String> {
+        val rows = h.dao.observeByOwner(QueueEngineHarness.OWNER).first()
+        return rows.associate { it.localId to it.serverUrl }
+    }
 
     private suspend fun heldIds() = h.repository.observeHeld().first()?.items?.map { it.localId }
 
@@ -109,7 +111,12 @@ class HeldItemsRepositoryTest {
     @Test
     fun `a released row past its window needs review and is not sent`() = h.run {
         h.signIn()
-        h.insert(held("h1").copy(firstSentAt = h.clock.now.toEpochMilli() - 48 * 3_600_000, keyWindowHours = 24))
+        h.insert(
+            held("h1").copy(
+                firstSentAt = h.clock.now.toEpochMilli() - 48 * 3_600_000,
+                keyWindowHours = 24
+            )
+        )
 
         h.repository.releaseHeld(old, live)
         h.sender.drainQueue()

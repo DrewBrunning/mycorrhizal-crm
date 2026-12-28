@@ -2913,12 +2913,12 @@
     <!-- Issue #4316: kept calls and texts recorded for another server address -->
     <string name="held_items_title">Ist das derselbe Server?</string>
     <plurals name="held_items_body">
-        <item quantity="one">%1$d nicht gesendeter Eintrag wurde für %2$s geschrieben. Du bist jetzt bei %3$s angemeldet. Ist das ein anderer Server, könnte er beim falschen Kontakt gespeichert werden.</item>
-        <item quantity="other">%1$d nicht gesendete Einträge wurden für %2$s geschrieben. Du bist jetzt bei %3$s angemeldet. Ist das ein anderer Server, könnten sie bei den falschen Kontakten gespeichert werden.</item>
+        <item quantity="one">%1$d nicht gesendeter Eintrag wurde für %2$s geschrieben. Sie sind jetzt bei %3$s angemeldet. Ist das ein anderer Server, könnte er beim falschen Kontakt gespeichert werden.</item>
+        <item quantity="other">%1$d nicht gesendete Einträge wurden für %2$s geschrieben. Sie sind jetzt bei %3$s angemeldet. Ist das ein anderer Server, könnten sie bei den falschen Kontakten gespeichert werden.</item>
     </plurals>
     <plurals name="held_items_body_unknown">
-        <item quantity="one">%1$d nicht gesendeter Eintrag wurde für eine frühere Serveradresse geschrieben. Du bist jetzt bei %2$s angemeldet. Ist das ein anderer Server, könnte er beim falschen Kontakt gespeichert werden.</item>
-        <item quantity="other">%1$d nicht gesendete Einträge wurden für eine frühere Serveradresse geschrieben. Du bist jetzt bei %2$s angemeldet. Ist das ein anderer Server, könnten sie bei den falschen Kontakten gespeichert werden.</item>
+        <item quantity="one">%1$d nicht gesendeter Eintrag wurde für eine frühere Serveradresse geschrieben. Sie sind jetzt bei %2$s angemeldet. Ist das ein anderer Server, könnte er beim falschen Kontakt gespeichert werden.</item>
+        <item quantity="other">%1$d nicht gesendete Einträge wurden für eine frühere Serveradresse geschrieben. Sie sind jetzt bei %2$s angemeldet. Ist das ein anderer Server, könnten sie bei den falschen Kontakten gespeichert werden.</item>
     </plurals>
     <plurals name="held_items_calls">
         <item quantity="one">Enthält %1$d Anruf oder Nachricht, die hier nicht aufgeführt ist.</item>

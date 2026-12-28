@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -29,6 +28,7 @@ import com.mycorrhizal.crm.domain.repository.HeldGroup
 import com.mycorrhizal.crm.domain.repository.UnsentItem
 import com.mycorrhizal.crm.domain.repository.UnsentKind
 import com.mycorrhizal.crm.ui.R
+import com.mycorrhizal.crm.ui.components.AppCard
 import com.mycorrhizal.crm.ui.components.buttonFocusRing
 import com.mycorrhizal.crm.ui.components.heldItemsBody
 import com.mycorrhizal.crm.ui.components.rememberAnswerGuard
@@ -53,7 +53,11 @@ internal fun HeldItemsSection(
     Column(modifier = modifier.fillMaxWidth()) {
         HeldCard(held, onSameServer, onDiscardAll = { confirmingAll = true })
         held.items.forEach { item ->
-            HeldRow(item, onCopy = { onCopy(item.text()) }, onDiscard = { discarding = item.localId })
+            HeldRow(
+                item,
+                onCopy = { onCopy(item.text()) },
+                onDiscard = { discarding = item.localId }
+            )
         }
     }
 
@@ -100,7 +104,7 @@ internal fun HeldItemsSection(
 @Composable
 private fun HeldCard(held: HeldGroup, onSameServer: (HeldGroup) -> Unit, onDiscardAll: () -> Unit) {
     val guard = rememberAnswerGuard(held)
-    Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+    AppCard(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
         Column(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
