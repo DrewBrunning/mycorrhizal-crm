@@ -17,7 +17,7 @@ internal data class LoginFormLabels(
 internal val ENGLISH_LOGIN_FORM = LoginFormLabels(
     signIn = "Sign in",
     server = "Server",
-    chooseServer = "Choose a server",
+    chooseServer = "Choose a Server",
     addServer = "Add a server",
     serverUrl = "Server URL",
     add = "Add",
