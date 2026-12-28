@@ -2916,6 +2916,19 @@
         <item quantity="other">%1$d erfasste Interaktionen wurden noch nicht gesendet. Beim Wechsel zu %2$s werden sie verworfen.</item>
     </plurals>
     <string name="settings_servers_switch_confirm">Verwerfen und wechseln</string>
+    <!-- Issue #4316: kept calls and texts recorded for another server address -->
+    <string name="held_interactions_title">Ist das derselbe Server?</string>
+    <plurals name="held_interactions_body">
+        <item quantity="one">%1$d Anruf oder SMS wurde für %2$s gespeichert. Sie sind jetzt bei %3$s angemeldet. Ist dies ein anderer Server, könnte der Eintrag beim Senden dem falschen Kontakt zugeordnet werden.</item>
+        <item quantity="other">%1$d Anrufe und SMS wurden für %2$s gespeichert. Sie sind jetzt bei %3$s angemeldet. Ist dies ein anderer Server, könnten sie beim Senden den falschen Kontakten zugeordnet werden.</item>
+    </plurals>
+    <plurals name="held_interactions_body_unknown">
+        <item quantity="one">%1$d Anruf oder SMS wurde für eine frühere Serveradresse gespeichert. Sie sind jetzt bei %2$s angemeldet. Ist dies ein anderer Server, könnte der Eintrag beim Senden dem falschen Kontakt zugeordnet werden.</item>
+        <item quantity="other">%1$d Anrufe und SMS wurden für eine frühere Serveradresse gespeichert. Sie sind jetzt bei %2$s angemeldet. Ist dies ein anderer Server, könnten sie beim Senden den falschen Kontakten zugeordnet werden.</item>
+    </plurals>
+    <string name="held_interactions_same">Gleicher Server, neue Adresse</string>
+    <string name="held_interactions_discard">Verwerfen</string>
+    <string name="held_interactions_later">Nicht jetzt</string>
     <string name="servers_add_invalid_url">Geben Sie eine gültige Server-URL ein, zum Beispiel https://crm.example.com.</string>
     <string name="login_use_local_only">Nur auf diesem Gerät verwenden</string>
 

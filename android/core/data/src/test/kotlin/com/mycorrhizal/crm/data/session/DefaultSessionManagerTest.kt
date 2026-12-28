@@ -3,6 +3,8 @@ package com.mycorrhizal.crm.data.session
 import app.cash.turbine.test
 import com.mycorrhizal.crm.domain.profile.ServerProfile
 import com.mycorrhizal.crm.domain.profile.ServerProfileKind
+import com.mycorrhizal.crm.domain.repository.HeldInteractions
+import com.mycorrhizal.crm.domain.repository.HeldRows
 import com.mycorrhizal.crm.domain.repository.OutboxOwnership
 import com.mycorrhizal.crm.domain.repository.PendingInteraction
 import com.mycorrhizal.crm.domain.repository.PendingInteractionRepository
@@ -1475,6 +1477,9 @@ class DefaultSessionManagerTest {
         PendingInteractionRepository,
         OutboxOwnership {
         val owners = MutableList<String?>(rows) { null }
+
+        /** Issue #4316: the address each kept row was recorded for, by row index. */
+        val addresses = mutableMapOf<Int, String?>()
         val live get() = owners.count { it == null }
         override suspend fun record(interaction: PendingInteraction) = Unit
         override suspend fun unsynced(): List<PendingInteraction> =
@@ -1491,13 +1496,43 @@ class DefaultSessionManagerTest {
         override suspend fun recordFailedAttempt(id: Long): Int = 0
         override suspend fun markFailedPermanently(id: Long) = Unit
         override suspend fun failedPermanentlyCount(): Int = 0
-        override suspend fun assignOwner(ownerKey: String) {
-            for (i in owners.indices) if (owners[i] == null) owners[i] = ownerKey
+        override suspend fun assignOwner(ownerKey: String, serverUrl: String) {
+            for (i in owners.indices) {
+                if (owners[i] == null) {
+                    owners[i] = ownerKey
+                    addresses[i] = serverUrl
+                }
+            }
         }
 
-        override suspend fun adoptOwner(ownerKey: String) {
-            owners.removeAll { it != null && it != ownerKey }
-            for (i in owners.indices) if (owners[i] == ownerKey) owners[i] = null
+        override suspend fun adoptOwner(ownerKey: String, serverUrl: String) {
+            if (owners.any { it != null && it != ownerKey }) {
+                owners.removeAll { it != null && it != ownerKey }
+                addresses.clear()
+            }
+            releaseHeld(ownerKey, serverUrl)
+        }
+
+        override suspend fun retainedCount(): Int = owners.count { it != null }
+
+        override suspend fun held(ownerKey: String): HeldRows? {
+            val rows = owners.indices.filter { owners[it] == ownerKey }
+            val address = rows.firstOrNull()?.let { addresses[it] } ?: return rows.firstOrNull()
+                ?.let { HeldRows(null, rows.count { i -> addresses[i] == null }) }
+            return HeldRows(address, rows.count { addresses[it] == address })
+        }
+
+        override suspend fun releaseHeld(ownerKey: String, serverUrl: String?) {
+            for (i in owners.indices) {
+                if (owners[i] == ownerKey && addresses[i] == serverUrl) owners[i] = null
+            }
+        }
+
+        override suspend fun deleteHeld(ownerKey: String, serverUrl: String?) {
+            val gone =
+                owners.indices.filter { owners[it] == ownerKey && addresses[it] == serverUrl }
+            gone.reversed().forEach { owners.removeAt(it) }
+            addresses.clear()
         }
     }
 
@@ -1996,8 +2031,13 @@ class DefaultSessionManagerTest {
     fun `rows that cannot be tagged with their owner are wiped`() = runTest {
         val cleaner = FlakyCleaner(failing = false)
         val ownership = object : OutboxOwnership {
-            override suspend fun assignOwner(ownerKey: String) = throw IOException("db")
-            override suspend fun adoptOwner(ownerKey: String) = Unit
+            override suspend fun assignOwner(ownerKey: String, serverUrl: String) =
+                throw IOException("db")
+            override suspend fun adoptOwner(ownerKey: String, serverUrl: String) = Unit
+            override suspend fun retainedCount(): Int = 0
+            override suspend fun held(ownerKey: String): HeldRows? = null
+            override suspend fun releaseHeld(ownerKey: String, serverUrl: String?) = Unit
+            override suspend fun deleteHeld(ownerKey: String, serverUrl: String?) = Unit
         }
         val manager = manager(cleaner = cleaner, ownership = ownership)
         manager.setSession("https://crm.example.com", "jwt-1", SessionState(userId = 7))
@@ -2286,5 +2326,182 @@ class DefaultSessionManagerTest {
             listOf<Int?>(24, 48),
             manager.profiles().map { it.idempotencyRetentionHours }
         )
+    }
+
+    // --- Issue #4316: kept calls and texts are neither wiped silently nor misdirected ---
+
+    private suspend fun expiredWith(outbox: OwnerAwareOutbox): DefaultSessionManager {
+        val manager = manager(
+            cleaner = OutboxWipingCleaner(outbox),
+            pending = outbox,
+            ownership = outbox
+        )
+        manager.init()
+        manager.setServerUrl("https://a.example")
+        manager.setSession("https://a.example", "jwt-1", SessionState(userId = 7))
+        manager.clearSession(retainOutbox = true)
+        return manager
+    }
+
+    @Test
+    fun `switching server after an expiry asks about the kept rows and changes nothing`() =
+        runTest {
+            val outbox = OwnerAwareOutbox(rows = 2)
+            val manager = expiredWith(outbox)
+            val before = manager.activeProfileId()
+            val other = manager.addRemoteProfile("B", "https://b.example")
+            assertEquals(2, manager.unsentInteractionCount())
+
+            assertEquals(
+                SwitchProfileResult.NeedsConfirmation(2),
+                manager.switchProfile(other.id, drainFirst = false)
+            )
+            assertEquals(before, manager.activeProfileId())
+            assertEquals(2, outbox.owners.size)
+
+            assertEquals(
+                SwitchProfileResult.Switched,
+                manager.switchProfile(other.id, discardPending = true, drainFirst = false)
+            )
+            assertEquals(0, outbox.owners.size)
+        }
+
+    @Test
+    fun `a move counts kept rows among the ones it cannot send`() = runTest {
+        val outbox = OwnerAwareOutbox(rows = 2)
+        val manager = expiredWith(outbox)
+        manager.setServerUrl("https://b.example")
+        manager.setSession("https://b.example", "jwt-2", SessionState(userId = 7))
+
+        assertEquals(2, manager.drainOutbox())
+    }
+
+    @Test
+    fun `rows kept for another address wait for the user's answer`() = runTest {
+        val outbox = OwnerAwareOutbox(rows = 2)
+        val manager = expiredWith(outbox)
+        manager.setServerUrl("https://b.example")
+
+        manager.setSession("https://b.example", "jwt-2", SessionState(userId = 7))
+
+        assertEquals("nothing may sync yet", 0, manager.pendingInteractionCount())
+        assertEquals(
+            HeldInteractions(2, "https://a.example", "https://b.example"),
+            manager.observeHeldInteractions().first()
+        )
+
+        manager.resolveHeldInteractions(sameServer = true)
+        assertEquals(2, manager.pendingInteractionCount())
+        assertNull(manager.observeHeldInteractions().first())
+    }
+
+    @Test
+    fun `discarding held rows deletes them`() = runTest {
+        val outbox = OwnerAwareOutbox(rows = 2)
+        val manager = expiredWith(outbox)
+        manager.setServerUrl("https://b.example")
+        manager.setSession("https://b.example", "jwt-2", SessionState(userId = 7))
+
+        manager.resolveHeldInteractions(sameServer = false)
+
+        assertEquals(0, outbox.owners.size)
+        assertNull(manager.observeHeldInteractions().first())
+    }
+
+    @Test
+    fun `rows from several addresses are asked about one after the other`() = runTest {
+        val outbox = OwnerAwareOutbox(rows = 2)
+        val manager = expiredWith(outbox)
+        outbox.addresses[1] = null
+        manager.setServerUrl("https://b.example")
+        manager.setSession("https://b.example", "jwt-2", SessionState(userId = 7))
+        assertEquals(1, manager.observeHeldInteractions().first()?.count)
+
+        manager.resolveHeldInteractions(sameServer = true)
+
+        assertEquals(
+            HeldInteractions(1, null, "https://b.example"),
+            manager.observeHeldInteractions().first()
+        )
+        assertEquals(1, manager.pendingInteractionCount())
+    }
+
+    @Test
+    fun `dismissing keeps the rows and asks again only at the next sign-in`() = runTest {
+        val outbox = OwnerAwareOutbox(rows = 2)
+        val manager = expiredWith(outbox)
+        manager.setServerUrl("https://b.example")
+        manager.setSession("https://b.example", "jwt-2", SessionState(userId = 7))
+
+        manager.dismissHeldInteractions()
+        assertNull(manager.observeHeldInteractions().first())
+        // The profile is fetched again during the session: not a sign-in.
+        manager.setProfileIfCurrent(ProfileUpdate(userId = 7), manager.sessionGeneration())
+        assertNull(manager.observeHeldInteractions().first())
+        assertEquals(2, manager.unsentInteractionCount())
+        assertEquals(0, manager.pendingInteractionCount())
+
+        manager.clearSession(retainOutbox = true)
+        manager.setSession("https://b.example", "jwt-3", SessionState(userId = 7))
+        assertEquals(2, manager.observeHeldInteractions().first()?.count)
+    }
+
+    @Test
+    fun `an unchanged address, however it is spelled, syncs without a question`() = runTest {
+        val outbox = OwnerAwareOutbox(rows = 2)
+        val manager = expiredWith(outbox)
+        manager.setServerUrl("https://A.example:443/")
+
+        manager.setSession("https://A.example:443/", "jwt-2", SessionState(userId = 7))
+
+        assertEquals(2, manager.pendingInteractionCount())
+        assertNull(manager.observeHeldInteractions().first())
+    }
+
+    @Test
+    fun `held rows that cannot be read or settled do not break the session`() = runTest {
+        val outbox = OwnerAwareOutbox(rows = 2)
+        var failing = true
+        val ownership = object : OutboxOwnership by outbox {
+            override suspend fun held(ownerKey: String): HeldRows? =
+                if (failing) throw IOException("db") else outbox.held(ownerKey)
+            override suspend fun releaseHeld(ownerKey: String, serverUrl: String?) =
+                throw IOException("db")
+        }
+        val manager = manager(
+            cleaner = OutboxWipingCleaner(outbox),
+            pending = outbox,
+            ownership = ownership
+        )
+        manager.init()
+        manager.setServerUrl("https://a.example")
+        manager.setSession("https://a.example", "jwt-1", SessionState(userId = 7))
+        manager.clearSession(retainOutbox = true)
+        manager.setServerUrl("https://b.example")
+
+        manager.setSession("https://b.example", "jwt-2", SessionState(userId = 7))
+        assertEquals("jwt-2", manager.token())
+        assertNull(manager.observeHeldInteractions().first())
+
+        failing = false
+        manager.setSession("https://b.example", "jwt-2", SessionState(userId = 7))
+        manager.resolveHeldInteractions(sameServer = true)
+
+        assertNull(manager.observeHeldInteractions().first())
+        assertEquals(2, manager.unsentInteractionCount())
+        assertEquals(0, manager.pendingInteractionCount())
+    }
+
+    @Test
+    fun `ending the session takes the question away`() = runTest {
+        val outbox = OwnerAwareOutbox(rows = 2)
+        val manager = expiredWith(outbox)
+        manager.setServerUrl("https://b.example")
+        manager.setSession("https://b.example", "jwt-2", SessionState(userId = 7))
+        assertEquals(2, manager.observeHeldInteractions().first()?.count)
+
+        manager.clearSession(retainOutbox = true)
+
+        assertNull(manager.observeHeldInteractions().first())
     }
 }

@@ -2943,6 +2943,19 @@
         <item quantity="other">%1$d captured interactions have not been sent yet. Switching to %2$s will discard them.</item>
     </plurals>
     <string name="settings_servers_switch_confirm">Discard and switch</string>
+    <!-- Issue #4316: kept calls and texts recorded for another server address -->
+    <string name="held_interactions_title">Is this the same server?</string>
+    <plurals name="held_interactions_body">
+        <item quantity="one">%1$d call or text was saved for %2$s. You are now signed in to %3$s. If this is a different server, sending it could add it to the wrong contact.</item>
+        <item quantity="other">%1$d calls and texts were saved for %2$s. You are now signed in to %3$s. If this is a different server, sending them could add them to the wrong contacts.</item>
+    </plurals>
+    <plurals name="held_interactions_body_unknown">
+        <item quantity="one">%1$d call or text was saved for an earlier server address. You are now signed in to %2$s. If this is a different server, sending it could add it to the wrong contact.</item>
+        <item quantity="other">%1$d calls and texts were saved for an earlier server address. You are now signed in to %2$s. If this is a different server, sending them could add them to the wrong contacts.</item>
+    </plurals>
+    <string name="held_interactions_same">Same server, new address</string>
+    <string name="held_interactions_discard">Discard</string>
+    <string name="held_interactions_later">Not now</string>
     <string name="servers_add_invalid_url">Enter a valid server URL, for example https://crm.example.com.</string>
     <string name="login_use_local_only">Use on this device only</string>
 

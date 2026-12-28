@@ -5,6 +5,7 @@ import androidx.room.Room
 import androidx.room.withTransaction
 import androidx.test.core.app.ApplicationProvider
 import com.mycorrhizal.crm.data.local.AppDatabase
+import com.mycorrhizal.crm.domain.repository.HeldRows
 import com.mycorrhizal.crm.domain.repository.OUTBOX_UNSYNCED_CAP
 import com.mycorrhizal.crm.domain.repository.PendingInteraction
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -340,19 +341,19 @@ class PendingInteractionRepositoryImplTest {
             repository.record(interaction(1000L))
             repository.record(interaction(2000L))
 
-            repository.assignOwner("p1:7")
+            repository.assignOwner("p1:7", SERVER)
             assertEquals(0, repository.unsynced().size)
 
-            repository.adoptOwner("p1:7")
+            repository.adoptOwner("p1:7", SERVER)
             assertEquals(listOf(1000L, 2000L), repository.unsynced().map { it.timestampMillis })
         }
 
     @Test
     fun `adoptOwner for a different owner deletes the retained rows`() = runRepoTest {
         repository.record(interaction(1000L))
-        repository.assignOwner("p1:7")
+        repository.assignOwner("p1:7", SERVER)
 
-        repository.adoptOwner("p1:8")
+        repository.adoptOwner("p1:8", SERVER)
 
         assertEquals(0, db.pendingInteractionDao().getAllUnsynced().size)
         assertEquals(0, repository.unsynced().size)
@@ -362,7 +363,7 @@ class PendingInteractionRepositoryImplTest {
     fun `adoptOwner leaves live rows alone`() = runRepoTest {
         repository.record(interaction(1000L))
 
-        repository.adoptOwner("p1:8")
+        repository.adoptOwner("p1:8", SERVER)
 
         assertEquals(1, repository.unsynced().size)
     }
@@ -372,10 +373,10 @@ class PendingInteractionRepositoryImplTest {
         runRepoTest {
             db.withTransaction { repository.record(interaction(1000L)) }
 
-            db.withTransaction { repository.assignOwner("p1:7") }
+            db.withTransaction { repository.assignOwner("p1:7", SERVER) }
             assertEquals(0, repository.unsynced().size)
 
-            db.withTransaction { repository.adoptOwner("p1:7") }
+            db.withTransaction { repository.adoptOwner("p1:7", SERVER) }
             assertEquals(1, repository.unsynced().size)
         }
 
@@ -417,12 +418,12 @@ class PendingInteractionRepositoryImplTest {
             repository.markFailedPermanently(poison)
 
             // A session expiry tags every unsynced row, parked or not, with its owner.
-            db.pendingInteractionDao().assignOwner("p1:u1")
+            repository.assignOwner("p1:u1", SERVER)
             assertTrue(repository.unsynced().isEmpty())
             assertEquals(0, repository.failedPermanentlyCount())
 
             // The same user signs back in: rows go live again, but the parked row stays parked.
-            db.pendingInteractionDao().releaseOwned("p1:u1")
+            repository.adoptOwner("p1:u1", SERVER)
             assertEquals(listOf(retained, live), repository.unsynced().map { it.id })
             assertEquals(1, repository.failedPermanentlyCount())
         }
@@ -436,11 +437,78 @@ class PendingInteractionRepositoryImplTest {
             PendingInteraction(timestampMillis = 2, kind = "call", phoneNumber = "2")
         )
         repository.markFailedPermanently(repository.unsynced().first().id)
-        db.pendingInteractionDao().assignOwner("p1:u1")
+        repository.assignOwner("p1:u1", SERVER)
 
         db.pendingInteractionDao().deleteOwnedByOthers("p1:u2")
 
         assertTrue(db.pendingInteractionDao().getAllUnsynced().isEmpty())
         assertEquals(0, repository.failedPermanentlyCount())
+    }
+
+    // --- Issue #4316: kept rows remember the address they were recorded for ---
+
+    @Test
+    fun `rows kept for another address stay hidden until released`() = runRepoTest {
+        repository.record(interaction(1000L))
+        repository.record(interaction(2000L))
+        repository.assignOwner("p1:7", SERVER)
+
+        repository.adoptOwner("p1:7", "https://other.example")
+
+        assertEquals(0, repository.unsynced().size)
+        assertEquals(2, repository.retainedCount())
+        assertEquals(HeldRows(SERVER, 2), repository.held("p1:7"))
+        assertNull("not another owner's to see", repository.held("p1:8"))
+
+        repository.releaseHeld("p1:7", SERVER)
+        assertEquals(2, repository.unsynced().size)
+        assertEquals(0, repository.retainedCount())
+        assertNull(repository.held("p1:7"))
+    }
+
+    @Test
+    fun `each address is its own group`() = runRepoTest {
+        repository.record(interaction(1000L))
+        repository.assignOwner("p1:7", SERVER)
+        repository.record(interaction(2000L))
+        repository.assignOwner("p1:7", "https://other.example")
+        assertEquals(2, repository.retainedCount())
+
+        val first = repository.held("p1:7")!!
+        assertEquals(1, first.count)
+        repository.deleteHeld("p1:7", first.serverUrl)
+
+        val second = repository.held("p1:7")!!
+        assertEquals(1, second.count)
+        assertTrue(first.serverUrl != second.serverUrl)
+        assertEquals(1, repository.retainedCount())
+        assertEquals(1, db.pendingInteractionDao().getAllUnsynced().size)
+    }
+
+    @Test
+    fun `parked rows are part of what a wipe would lose`() = runRepoTest {
+        repository.record(interaction(1000L))
+        repository.markFailedPermanently(repository.unsynced().single().id)
+        repository.assignOwner("p1:7", SERVER)
+
+        assertEquals(1, repository.retainedCount())
+    }
+
+    @Test
+    fun `held rows can be settled inside an ambient transaction`() = runRepoTest {
+        repository.record(interaction(1000L))
+        repository.assignOwner("p1:7", SERVER)
+        repository.record(interaction(2000L))
+        repository.assignOwner("p1:7", "https://other.example")
+
+        db.withTransaction { repository.releaseHeld("p1:7", SERVER) }
+        db.withTransaction { repository.deleteHeld("p1:7", "https://other.example") }
+
+        assertEquals(listOf(1000L), repository.unsynced().map { it.timestampMillis })
+        assertEquals(0, repository.retainedCount())
+    }
+
+    private companion object {
+        const val SERVER = "https://crm.example"
     }
 }
