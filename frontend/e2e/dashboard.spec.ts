@@ -1,4 +1,12 @@
-import { expect, test, waitForLoading } from './fixtures';
+import {
+  createTestContact,
+  deleteTestContact,
+  expect,
+  tabTo,
+  test,
+  waitForLoading,
+} from './fixtures';
+import { API_BASE_URL } from './global-setup';
 
 // Authenticated via the shared storageState (see playwright.config.ts).
 //
@@ -27,6 +35,36 @@ test.describe('Dashboard', { tag: '@prod-defaults' }, () => {
 
     const stayInTouchSection = page.getByText('Stay in Touch').locator('..');
     await expect(stayInTouchSection).toBeVisible();
+  });
+
+  // #4383: the reminder title is a real link, so it works without a mouse.
+  test('should open a reminder contact with the keyboard', async ({ page }) => {
+    const contact = await createTestContact(page.request);
+    const message = `Keyboard reminder ${contact.firstname}`;
+
+    try {
+      const response = await page.request.post(`${API_BASE_URL}/contacts/${contact.ID}/reminders`, {
+        data: {
+          message,
+          by_mail: false,
+          // Overdue by a day, so it is within the dashboard's capped list.
+          remind_at: new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString(),
+          recurrence: 'once',
+          reoccur_from_completion: false,
+          contact_id: contact.ID,
+        },
+      });
+      expect(response.ok(), `failed to create reminder: ${response.status()}`).toBeTruthy();
+
+      await page.goto('/');
+      await waitForLoading(page);
+      await tabTo(page, page.getByRole('link', { name: message }));
+      await page.keyboard.press('Enter');
+
+      await expect(page).toHaveURL(new RegExp(`/contacts/${contact.ID}$`));
+    } finally {
+      await deleteTestContact(page.request, contact.ID);
+    }
   });
 });
 

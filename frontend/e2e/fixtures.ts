@@ -1017,3 +1017,17 @@ export async function deleteTestContact(
 ): Promise<void> {
   await request.delete(`${API_BASE_URL}/contacts/${id}`).catch(() => {});
 }
+
+/**
+ * Presses Tab until `target` has focus, failing if it is never reached. For
+ * keyboard-only checks: `target.focus()` would pass on an element that is not
+ * in the tab order.
+ */
+export async function tabTo(page: Page, target: Locator, maxTabs = 200): Promise<void> {
+  await expect(target).toBeVisible();
+  for (let i = 0; i < maxTabs; i++) {
+    await page.keyboard.press('Tab');
+    if (await target.evaluate((el) => el === document.activeElement)) return;
+  }
+  await expect(target, `not reached after ${maxTabs} Tab presses`).toBeFocused();
+}

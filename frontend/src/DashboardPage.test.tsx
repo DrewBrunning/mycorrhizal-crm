@@ -1129,3 +1129,42 @@ test('the dashboard composite is requested with pet birthdays included', async (
   await waitFor(() => expect(getDashboardMock).toHaveBeenCalled());
   expect(getDashboardMock).toHaveBeenCalledWith({ includePets: true });
 });
+
+async function renderOneReminder() {
+  getDashboardMock.mockResolvedValue({
+    ...emptyDashboard(),
+    upcoming_reminders: [{ ...dashboardReminder(9, 'Call Nicky'), by_mail: true }],
+    upcoming_reminders_total: 1,
+  });
+  renderPage();
+  return screen.findByRole('link', { name: 'Call Nicky' });
+}
+
+test('a reminder card title is a link to its contact, with no controls nested in it (WCAG 2.1.1, #4383)', async () => {
+  const link = await renderOneReminder();
+
+  expect(link).toHaveAttribute('href', '/contacts/3');
+  expect(link.querySelector('input, button, [role="button"], .MuiChip-root')).toBeNull();
+});
+
+test('a modified click on a reminder link leaves the current page alone (#4383)', async () => {
+  const link = await renderOneReminder();
+
+  fireEvent.click(link, { ctrlKey: true });
+
+  expect(screen.queryByText('CONTACT DETAIL PAGE')).not.toBeInTheDocument();
+});
+
+test('clicking a reminder link opens its contact (#4383)', async () => {
+  fireEvent.click(await renderOneReminder());
+
+  expect(await screen.findByText('CONTACT DETAIL PAGE')).toBeInTheDocument();
+});
+
+test('clicking elsewhere on a reminder card still opens its contact (#4383)', async () => {
+  await renderOneReminder();
+
+  fireEvent.click(screen.getByText('Contact 9'));
+
+  expect(await screen.findByText('CONTACT DETAIL PAGE')).toBeInTheDocument();
+});

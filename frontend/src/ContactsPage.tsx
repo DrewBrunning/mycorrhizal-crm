@@ -39,7 +39,7 @@ import {
 } from '@mui/material';
 import { startTransition, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate, useSearchParams } from 'react-router';
+import { Link as RouterLink, useNavigate, useSearchParams } from 'react-router';
 import { getCurrentUser } from './api/admin';
 import { type BulkAction, runBulkOperation } from './api/bulkOperations';
 import { type Contact, favoriteContact, unfavoriteContact } from './api/contacts';
@@ -1166,7 +1166,26 @@ export default function ContactsPage() {
                     {/* #2536: names and contact details are data the user
                         entered; the pseudo-locale pass must not read them as
                         hardcoded English UI copy. */}
-                    <Typography variant="body1" data-user-content sx={{ fontWeight: 500 }}>
+                    {/* The keyboard route into the contact (WCAG 2.1.1, #4383);
+                        the card's onClick is only a mouse convenience. */}
+                    <Typography
+                      variant="body1"
+                      data-user-content
+                      component={RouterLink}
+                      to={`/contacts/${contact.ID}`}
+                      // Without this the card navigates too, which also moves
+                      // the current tab on Ctrl/Cmd+click.
+                      onClick={(e) => e.stopPropagation()}
+                      sx={{
+                        fontWeight: 500,
+                        color: 'inherit',
+                        textDecoration: 'none',
+                        '&:hover, &:focus-visible': { textDecoration: 'underline' },
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        minHeight: 24,
+                      }}
+                    >
                       {[
                         contact.firstname,
                         contact.nickname && `"${contact.nickname}"`,

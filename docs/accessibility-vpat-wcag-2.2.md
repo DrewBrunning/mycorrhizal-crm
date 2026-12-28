@@ -47,7 +47,7 @@ Terms: **Supports** means the criterion is met. **Partially Supports** means som
 | 1.3.3 Sensory Characteristics | Supports † | Supports † | Instructions use visible labels. The Inkcap theme carries meaning without hue. |
 | 1.4.1 Use of Color | Supports † | Supports † | Selection and state use a non-colour indicator (see [#3100](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3100)); axe `link-in-text-block`. |
 | 1.4.2 Audio Control | Not Applicable | Not Applicable | The app plays no audio. |
-| 2.1.1 Keyboard | Supports † | Supports † | Keyboard walk and widget matrix e2e tests; Android D-pad and keyboard focus ring ([#3108](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3108)). |
+| 2.1.1 Keyboard | Supports † | Supports † | Keyboard walk and widget matrix e2e tests; Android D-pad and keyboard focus ring ([#3108](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3108)). Contact and reminder cards: title links in `ContactsPage.test.tsx`, `DashboardPage.test.tsx`, `contacts.spec.ts` and `dashboard.spec.ts` ([#4383](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4383)). |
 | 2.1.2 No Keyboard Trap | Supports † | Supports † | The keyboard walk fails on a trap; dialogs trap Tab intentionally and release on Escape. |
 | 2.1.4 Character Key Shortcuts | Supports † | Not Applicable | The only shortcut is Ctrl+K (a modifier). No single-key shortcuts exist in `frontend/src`. |
 | 2.2.1 Timing Adjustable | Supports † | Supports † | The session-expired gate re-authenticates in place without losing the page's state. Android's quick-capture auto-dismiss stops on first interaction ([#201](https://github.com/DrewBrunning/mycorrhizal-crm/issues/201)). |
@@ -68,7 +68,7 @@ Terms: **Supports** means the criterion is met. **Partially Supports** means som
 | 3.3.1 Error Identification | Supports † | Supports † | Field errors are text and announced; the 503 spec asserts the assertive region. |
 | 3.3.2 Labels or Instructions | Supports † | Supports † | axe `label`; MUI labels and helper text. |
 | **3.3.7 Redundant Entry** (new in 2.2) | Supports | Supports | *Tested (code).* Web: in the contacts import dialog, Back from the mapping or preview step keeps the uploaded file, mapping and row choices; the upload step names the file and offers "Continue with this file", and the upload session is released only on Cancel/Close or when a different file is chosen ([#3212](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3212)). The source-import wizard has no Back button, and the circle/tag triage stepper keeps its state. Confirming a new password twice in the reset dialog is an allowed exception. Android: login, two-factor, the contact form and merge ask for nothing twice; the Android import flow was not walked. |
-| 4.1.2 Name, Role, Value | Supports † | Supports † | axe ARIA rules and `accessibleNames.spec.ts`; Android ATF probe. |
+| 4.1.2 Name, Role, Value | Supports † | Supports † | axe ARIA rules and `accessibleNames.spec.ts`; Android ATF probe. Contact and reminder cards expose a named link, checked in `ContactsPage.test.tsx`, `DashboardPage.test.tsx`, `contacts.spec.ts` and `dashboard.spec.ts` ([#4383](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4383)). |
 | 4.1.3 Status Messages | Supports † | Supports † | Save, restore, delete and failure announcements are asserted (`expectLiveAnnouncement`); bulk-selection count ([#1918](https://github.com/DrewBrunning/mycorrhizal-crm/issues/1918)). |
 
 ## Table 2: Level AA
