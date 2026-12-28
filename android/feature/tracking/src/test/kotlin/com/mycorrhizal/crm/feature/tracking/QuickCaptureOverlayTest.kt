@@ -1,8 +1,8 @@
 package com.mycorrhizal.crm.feature.tracking
 
 import androidx.test.core.app.ApplicationProvider
-import com.mycorrhizal.crm.domain.repository.UnsentRepository
 import com.mycorrhizal.crm.domain.repository.ContactRepository
+import com.mycorrhizal.crm.domain.repository.UnsentRepository
 import io.mockk.mockk
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

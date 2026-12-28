@@ -118,58 +118,55 @@ class SaveThroughQueueViewModelsTest {
     }
 
     @Test
-    fun `an unknown contact name is passed as none`() =
-        runTest(mainDispatcherRule.testDispatcher) {
-            coEvery { contacts.getContact(5) } returns Result.failure(offline)
-            unsent.noteOutcome = { SaveOutcome.Queued("q1") }
-            unsent.activityOutcome = { SaveOutcome.Queued("q2") }
-            val note = noteForm()
-            val activity = activityForm()
-            advanceUntilIdle()
-            note.fill()
-            activity.fill()
+    fun `an unknown contact name is passed as none`() = runTest(mainDispatcherRule.testDispatcher) {
+        coEvery { contacts.getContact(5) } returns Result.failure(offline)
+        unsent.noteOutcome = { SaveOutcome.Queued("q1") }
+        unsent.activityOutcome = { SaveOutcome.Queued("q2") }
+        val note = noteForm()
+        val activity = activityForm()
+        advanceUntilIdle()
+        note.fill()
+        activity.fill()
 
-            note.save()
-            activity.save()
-            advanceUntilIdle()
+        note.save()
+        activity.save()
+        advanceUntilIdle()
 
-            assertNull(unsent.noteCreates.single().contact?.name)
-            assertEquals(listOf(5), unsent.activityCreates.single().contacts.map { it.id })
-            assertNull(unsent.activityCreates.single().contacts.single().name)
-        }
-
-    @Test
-    fun `a refused note stays open with the error`() =
-        runTest(mainDispatcherRule.testDispatcher) {
-            val refusal = ApiError.Client(400, "no")
-            unsent.noteOutcome = { SaveOutcome.Refused(refusal) }
-            val vm = noteForm()
-            vm.fill()
-
-            vm.save()
-            advanceUntilIdle()
-
-            assertNull(vm.events.value)
-            assertEquals("hello", vm.uiState.value.content)
-            assertEquals(refusal, vm.uiState.value.error)
-            assertFalse(vm.uiState.value.isSaving)
-            assertFalse(vm.uiState.value.photosNeedConnection)
-        }
+        assertNull(unsent.noteCreates.single().contact?.name)
+        assertEquals(listOf(5), unsent.activityCreates.single().contacts.map { it.id })
+        assertNull(unsent.activityCreates.single().contacts.single().name)
+    }
 
     @Test
-    fun `a full queue keeps the note and says why`() =
-        runTest(mainDispatcherRule.testDispatcher) {
-            unsent.noteOutcome = { SaveOutcome.QueueFull }
-            val vm = noteForm()
-            vm.fill()
+    fun `a refused note stays open with the error`() = runTest(mainDispatcherRule.testDispatcher) {
+        val refusal = ApiError.Client(400, "no")
+        unsent.noteOutcome = { SaveOutcome.Refused(refusal) }
+        val vm = noteForm()
+        vm.fill()
 
-            vm.save()
-            advanceUntilIdle()
+        vm.save()
+        advanceUntilIdle()
 
-            assertNull(vm.events.value)
-            assertEquals(R.string.unsent_queue_full, vm.uiState.value.errorRes)
-            assertFalse(vm.uiState.value.isSaving)
-        }
+        assertNull(vm.events.value)
+        assertEquals("hello", vm.uiState.value.content)
+        assertEquals(refusal, vm.uiState.value.error)
+        assertFalse(vm.uiState.value.isSaving)
+        assertFalse(vm.uiState.value.photosNeedConnection)
+    }
+
+    @Test
+    fun `a full queue keeps the note and says why`() = runTest(mainDispatcherRule.testDispatcher) {
+        unsent.noteOutcome = { SaveOutcome.QueueFull }
+        val vm = noteForm()
+        vm.fill()
+
+        vm.save()
+        advanceUntilIdle()
+
+        assertNull(vm.events.value)
+        assertEquals(R.string.unsent_queue_full, vm.uiState.value.errorRes)
+        assertFalse(vm.uiState.value.isSaving)
+    }
 
     @Test
     fun `the same input keeps its key and changed input gets a new one`() =
@@ -325,30 +322,29 @@ class SaveThroughQueueViewModelsTest {
         }
 
     @Test
-    fun `a refused end date is shown on its field`() =
-        runTest(mainDispatcherRule.testDispatcher) {
-            unsent.activityOutcome = {
-                SaveOutcome.Refused(
-                    ApiError.Client(
-                        400,
-                        "no",
-                        reason = ErrorReason(
-                            ErrorReasonCode.ACTIVITY_END_BEFORE_START,
-                            emptyMap()
-                        )
+    fun `a refused end date is shown on its field`() = runTest(mainDispatcherRule.testDispatcher) {
+        unsent.activityOutcome = {
+            SaveOutcome.Refused(
+                ApiError.Client(
+                    400,
+                    "no",
+                    reason = ErrorReason(
+                        ErrorReasonCode.ACTIVITY_END_BEFORE_START,
+                        emptyMap()
                     )
                 )
-            }
-            val vm = activityForm()
-            vm.fill()
-
-            vm.save()
-            advanceUntilIdle()
-
-            assertTrue(vm.uiState.value.endDateRejected)
-            assertNull(vm.uiState.value.error)
-            assertNull(vm.events.value)
+            )
         }
+        val vm = activityForm()
+        vm.fill()
+
+        vm.save()
+        advanceUntilIdle()
+
+        assertTrue(vm.uiState.value.endDateRejected)
+        assertNull(vm.uiState.value.error)
+        assertNull(vm.events.value)
+    }
 
     @Test
     fun `a full queue keeps the activity and says why`() =

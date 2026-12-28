@@ -537,11 +537,7 @@ class NoteFormViewModel @Inject constructor(
         )
     }
 
-    private suspend fun createThroughQueue(
-        contact: UnsentContact?,
-        input: NoteInput,
-        key: String
-    ) {
+    private suspend fun createThroughQueue(contact: UnsentContact?, input: NoteInput, key: String) {
         val outcome = unsentRepository.createNote(contact, input, key)
         _uiState.update {
             when (outcome) {

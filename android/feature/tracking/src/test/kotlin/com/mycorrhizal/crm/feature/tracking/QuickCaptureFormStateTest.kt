@@ -58,7 +58,9 @@ class QuickCaptureFormStateTest {
     fun `an unknown caller saves a contact-less activity`() = runTest {
         val repo = mockk<UnsentRepository>()
         val captured = slot<ActivityInput>()
-        coEvery { repo.createActivity(any(), capture(captured), any()) } returns SaveOutcome.Saved(Activity(id = 2))
+        coEvery { repo.createActivity(any(), capture(captured), any()) } returns SaveOutcome.Saved(
+            Activity(id = 2)
+        )
         val scope = CoroutineScope(StandardTestDispatcher(testScheduler))
         val state = QuickCaptureFormState(
             unsentRepository = repo,
@@ -77,7 +79,9 @@ class QuickCaptureFormStateTest {
     fun `editing the fields changes what is saved`() = runTest {
         val repo = mockk<UnsentRepository>()
         val captured = slot<ActivityInput>()
-        coEvery { repo.createActivity(any(), capture(captured), any()) } returns SaveOutcome.Saved(Activity(id = 3))
+        coEvery { repo.createActivity(any(), capture(captured), any()) } returns SaveOutcome.Saved(
+            Activity(id = 3)
+        )
         val scope = CoroutineScope(StandardTestDispatcher(testScheduler))
         val state = QuickCaptureFormState(
             unsentRepository = repo,
@@ -117,7 +121,9 @@ class QuickCaptureFormStateTest {
     @Test
     fun `a failed save surfaces the error and allows a retry`() = runTest {
         val repo = mockk<UnsentRepository>()
-        coEvery { repo.createActivity(any(), any(), any()) } returns SaveOutcome.Refused(ApiError.Unknown(IllegalStateException("offline")))
+        coEvery { repo.createActivity(any(), any(), any()) } returns SaveOutcome.Refused(
+            ApiError.Unknown(IllegalStateException("offline"))
+        )
         val scope = CoroutineScope(StandardTestDispatcher(testScheduler))
         val state = QuickCaptureFormState(
             unsentRepository = repo,
@@ -157,14 +163,12 @@ class QuickCaptureFormStateTest {
 
     // Issue #4328: the save goes through the offline queue.
 
-    private fun TestScope.formFor(
-        repo: UnsentRepository,
-        contact: ContactSummary? = jane
-    ) = QuickCaptureFormState(
-        unsentRepository = repo,
-        scope = CoroutineScope(StandardTestDispatcher(testScheduler)),
-        prefill = QuickCapturePrefillFactory.forCall(contact, "2026-08-18T12:00:00Z")
-    )
+    private fun TestScope.formFor(repo: UnsentRepository, contact: ContactSummary? = jane) =
+        QuickCaptureFormState(
+            unsentRepository = repo,
+            scope = CoroutineScope(StandardTestDispatcher(testScheduler)),
+            prefill = QuickCapturePrefillFactory.forCall(contact, "2026-08-18T12:00:00Z")
+        )
 
     private fun answering(outcome: SaveOutcome<Activity>) = mockk<UnsentRepository> {
         coEvery { createActivity(any(), any(), any()) } returns outcome

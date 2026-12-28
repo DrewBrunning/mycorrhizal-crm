@@ -170,7 +170,10 @@ class QuickCaptureSheetTest {
 
     @Test
     fun `a queued save toasts and dismisses`() = runTest {
-        sheetAnswering(SaveOutcome.Queued("q1"), CoroutineScope(StandardTestDispatcher(testScheduler)))
+        sheetAnswering(
+            SaveOutcome.Queued("q1"),
+            CoroutineScope(StandardTestDispatcher(testScheduler))
+        )
         advanceUntilIdle()
         composeTestRule.waitForIdle()
 

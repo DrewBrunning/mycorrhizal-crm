@@ -186,7 +186,9 @@ class ActivityEndDateFormViewModelTest {
     @Test
     fun `the server end-before-start refusal lands on the end field`() =
         runTest(mainDispatcherRule.testDispatcher) {
-            coEvery { activityRepository.create(any(), any()) } returns Result.failure(clientRefusal())
+            coEvery { activityRepository.create(any(), any()) } returns Result.failure(
+                clientRefusal()
+            )
             val vm = createViewModel()
             vm.onTitleChange("Trip")
             // A start with a time-of-day: the client passes it, the server disagrees.

@@ -1073,7 +1073,12 @@ class NoteFormViewModelTest {
         vm.save()
         advanceUntilIdle()
 
-        coVerify { noteRepository.createUnassigned(match<NoteInput> { it.awaitingImages == null }, any()) }
+        coVerify {
+            noteRepository.createUnassigned(
+                match<NoteInput> { it.awaitingImages == null },
+                any()
+            )
+        }
     }
 
     // #2369 Android parity: the editable lightbox PATCHes an image's sensitivity.
