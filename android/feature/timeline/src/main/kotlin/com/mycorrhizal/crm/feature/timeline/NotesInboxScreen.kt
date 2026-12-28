@@ -187,9 +187,11 @@ fun NotesInboxScreenContent(
                         below = when {
                             state.isLoading -> ({ LoadingSkeleton() })
 
-                            state.error != null -> ({
-                                ErrorState(error = state.error, onRetry = onRefresh)
-                            })
+                            state.error != null -> (
+                                {
+                                    ErrorState(error = state.error, onRetry = onRefresh)
+                                }
+                                )
 
                             else -> null
                         }

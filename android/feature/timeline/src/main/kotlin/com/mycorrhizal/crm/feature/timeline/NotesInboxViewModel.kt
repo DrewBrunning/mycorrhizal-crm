@@ -12,13 +12,13 @@ import com.mycorrhizal.crm.model.network.NoteImage
 import com.mycorrhizal.crm.network.ApiError
 import com.mycorrhizal.crm.network.foldApiError
 import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import javax.inject.Inject
 
 /**
  * The Notes drawer entry, matching web's `NotesPage.tsx`. Issue #2224: it lists every note by
@@ -41,7 +41,7 @@ data class NotesInboxUiState(
     val showingSavedData: Boolean = false,
     val lastSyncedAt: String? = null,
     /** ADR 0052: the queued items for this screen, before its filters. */
-    val unsent: List<UnsentItem> = emptyList(),
+    val unsent: List<UnsentItem> = emptyList()
 ) {
     val visibleUnsent: List<UnsentItem>
         get() = if (scope == NotesScope.UNFILED) unsent.filter { it.contacts.isEmpty() } else unsent

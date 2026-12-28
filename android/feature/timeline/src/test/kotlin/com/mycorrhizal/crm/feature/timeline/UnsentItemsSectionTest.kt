@@ -44,8 +44,7 @@ class UnsentItemsSectionTest {
         }
     }
 
-    private fun row(description: String) =
-        composeTestRule.onNodeWithContentDescription(description)
+    private fun row(description: String) = composeTestRule.onNodeWithContentDescription(description)
 
     private fun icon(tag: String) = composeTestRule.onNodeWithTag(tag, useUnmergedTree = true)
 

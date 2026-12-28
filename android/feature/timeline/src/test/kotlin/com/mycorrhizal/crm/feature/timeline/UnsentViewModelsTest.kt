@@ -1,11 +1,9 @@
 package com.mycorrhizal.crm.feature.timeline
 
 import androidx.lifecycle.SavedStateHandle
-import com.mycorrhizal.crm.model.network.ActivitiesPage
 import com.mycorrhizal.crm.domain.repository.ActivityRepository
 import com.mycorrhizal.crm.domain.repository.ContactActivitiesPage
 import com.mycorrhizal.crm.domain.repository.ContactNotesPage
-import com.mycorrhizal.crm.model.network.ContactTimelinePage
 import com.mycorrhizal.crm.domain.repository.ContactTimelineRepository
 import com.mycorrhizal.crm.domain.repository.GeoPulseRepository
 import com.mycorrhizal.crm.domain.repository.NoteRepository
@@ -13,6 +11,8 @@ import com.mycorrhizal.crm.domain.repository.NotesScope
 import com.mycorrhizal.crm.domain.repository.ReminderRepository
 import com.mycorrhizal.crm.domain.repository.UnfiledNotesPage
 import com.mycorrhizal.crm.domain.repository.UnsentItem
+import com.mycorrhizal.crm.model.network.ActivitiesPage
+import com.mycorrhizal.crm.model.network.ContactTimelinePage
 import com.mycorrhizal.crm.model.network.TimelineBuckets
 import com.mycorrhizal.crm.model.network.TimelineTypes
 import com.mycorrhizal.crm.network.ApiError

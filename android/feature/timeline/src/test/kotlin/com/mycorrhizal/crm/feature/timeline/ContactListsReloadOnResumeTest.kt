@@ -62,7 +62,11 @@ class ContactListsReloadOnResumeTest {
         coEvery {
             repository.listForContact(5, null, null, null, null, null)
         } returns Result.success(ContactNotesPage(notes = emptyList(), nextCursor = null))
-        val viewModel = NotesViewModel(repository, FakeUnsentRepository(), SavedStateHandle(mapOf("contactId" to 5)))
+        val viewModel = NotesViewModel(
+            repository,
+            FakeUnsentRepository(),
+            SavedStateHandle(mapOf("contactId" to 5))
+        )
         composeTestRule.setContent {
             CompositionLocalProvider(LocalLifecycleOwner provides owner) {
                 MycorrhizalTheme {
@@ -99,7 +103,11 @@ class ContactListsReloadOnResumeTest {
         } returns Result.success(
             ContactActivitiesPage(activities = emptyList(), nextCursor = null)
         )
-        val viewModel = ActivitiesViewModel(repository, FakeUnsentRepository(), SavedStateHandle(mapOf("contactId" to 5)))
+        val viewModel = ActivitiesViewModel(
+            repository,
+            FakeUnsentRepository(),
+            SavedStateHandle(mapOf("contactId" to 5))
+        )
         composeTestRule.setContent {
             CompositionLocalProvider(LocalLifecycleOwner provides owner) {
                 MycorrhizalTheme {
@@ -170,7 +178,11 @@ class ContactListsReloadOnResumeTest {
         } coAnswers { awaitCancellation() }
         val handle = SavedStateHandle(mapOf("contactId" to 5))
         val (notesViewModel, activitiesViewModel) = composeTestRule.runOnUiThread {
-            NotesViewModel(notes, FakeUnsentRepository(), handle) to ActivitiesViewModel(activities, FakeUnsentRepository(), handle)
+            NotesViewModel(notes, FakeUnsentRepository(), handle) to ActivitiesViewModel(
+                activities,
+                FakeUnsentRepository(),
+                handle
+            )
         }
         composeTestRule.waitForIdle()
 
@@ -202,7 +214,11 @@ class ContactListsReloadOnResumeTest {
         )
         val handle = SavedStateHandle(mapOf("contactId" to 5))
         val (notesViewModel, activitiesViewModel) = composeTestRule.runOnUiThread {
-            NotesViewModel(notes, FakeUnsentRepository(), handle) to ActivitiesViewModel(activities, FakeUnsentRepository(), handle)
+            NotesViewModel(notes, FakeUnsentRepository(), handle) to ActivitiesViewModel(
+                activities,
+                FakeUnsentRepository(),
+                handle
+            )
         }
         composeTestRule.waitForIdle()
 

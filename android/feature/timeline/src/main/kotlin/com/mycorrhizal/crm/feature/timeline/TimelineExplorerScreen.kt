@@ -158,9 +158,11 @@ fun TimelineExplorerContent(
                         below = when {
                             state.isLoading -> ({ LoadingSkeleton() })
 
-                            state.error != null -> ({
-                                ErrorState(error = state.error, onRetry = onRetry)
-                            })
+                            state.error != null -> (
+                                {
+                                    ErrorState(error = state.error, onRetry = onRetry)
+                                }
+                                )
 
                             else -> null
                         }

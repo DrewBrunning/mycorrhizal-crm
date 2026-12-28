@@ -297,7 +297,11 @@ class NotesScreenTest {
                 nextCursor = null
             )
         )
-        val viewModel = NotesViewModel(repository, FakeUnsentRepository(), SavedStateHandle(mapOf("contactId" to 1)))
+        val viewModel = NotesViewModel(
+            repository,
+            FakeUnsentRepository(),
+            SavedStateHandle(mapOf("contactId" to 1))
+        )
 
         composeTestRule.setContent {
             MycorrhizalTheme {
