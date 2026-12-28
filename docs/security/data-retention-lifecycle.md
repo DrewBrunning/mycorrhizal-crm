@@ -701,8 +701,11 @@ design is ADR-0010 / CON-04, issue #479).
 - **Retention**: rows persist until they sync, then are deleted. `InteractionSyncWorker` marks a row
   synced once the server Activity create succeeds and `deleteSynced()` removes synced rows every run,
   so a healthy row lives roughly one sync cadence (15-min periodic). Offline rows are bounded at 500
-  newest (`OUTBOX_UNSYNCED_CAP`, `record()`/`recordIfNew()` evict the oldest past the cap), so an
-  outbox can never grow without limit while the device is offline.
+  newest (`OUTBOX_UNSYNCED_CAP`, `record()`/`recordIfNew()` evict the oldest past the cap). Each
+  evicted row is first copied to Possible losses (§8, issue #4329) with its kind, direction, number,
+  time and contact name. If that copy cannot be written the row stays, up to 1000 rows, past which
+  the oldest is dropped unrecorded, so an outbox can never grow without limit while the device is
+  offline. A row with no owner (Local profile or signed out) is dropped without a copy.
 - **Deletion / propagation**: capture stops (and the stored opt-in flag is reconciled to off) when the
   user turns a tracking toggle off or revokes the matching runtime permission in system settings
   (`SettingsViewModel.refreshPermissionState`, issue #721) — a revoked permission also makes the
@@ -713,7 +716,8 @@ design is ADR-0010 / CON-04, issue #479).
   from the sync path, and released only when that same user signs back in at that address; a
   different user's login deletes them. At another address, or with no recorded address (kept by an
   older app), they stay held until the user answers: confirming sends them, **Discard all** on the
-  Unsent items screen deletes them, and **Not the same** keeps them (issue #4327). Held rows are also deleted by logout, a profile switch or removal, and
+  Unsent items screen moves them to Possible losses (issue #4329; if it cannot be written they stay
+  held), and **Not the same** keeps them (issue #4327). Held rows are also deleted by logout, a profile switch or removal, and
   the 500-row cap. Moving to another server from the login screen asks before discarding them. The
   retained rows never leave the encrypted DB unconfirmed and are never logged. Deleting the matching server
   contact does not cascade to the outbox; instead the queued interaction syncs unassociated per

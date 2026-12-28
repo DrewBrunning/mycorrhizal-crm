@@ -2956,7 +2956,7 @@
     <string name="held_items_discard_all">Discard all</string>
     <string name="held_items_discard_all_title">Discard all held items?</string>
     <string name="held_items_discard_all_notes">Notes and activities stay under Possible losses.</string>
-    <string name="held_items_discard_all_calls">Calls and texts are deleted for good.</string>
+    <string name="held_items_discard_all_calls">Calls and texts are removed from the queue and stay under Possible losses.</string>
     <string name="servers_add_invalid_url">Enter a valid server URL, for example https://crm.example.com.</string>
     <string name="login_use_local_only">Use on this device only</string>
 

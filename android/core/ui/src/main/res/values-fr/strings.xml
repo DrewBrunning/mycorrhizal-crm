@@ -3038,7 +3038,7 @@
     <string name="held_items_discard_all">Tout supprimer</string>
     <string name="held_items_discard_all_title">Supprimer tous les éléments retenus ?</string>
     <string name="held_items_discard_all_notes">Les notes et activités restent dans Pertes possibles.</string>
-    <string name="held_items_discard_all_calls">Les appels et les messages sont supprimés définitivement.</string>
+    <string name="held_items_discard_all_calls">Les appels et les messages sont retirés de la file d’attente et restent dans Pertes possibles.</string>
     <string name="servers_add_invalid_url">Saisissez une URL de serveur valide, par exemple https://crm.example.com.</string>
     <string name="login_use_local_only">Utiliser uniquement sur cet appareil</string>
 
