@@ -136,7 +136,7 @@ The at-rest layer (`backend/atrest`) is the issue #380 implementation. Three wri
    `private`/`secret` custom-field conflict without its values (an unfindable definition counts as
    `secret`), and `services/import_service.go#CreateMergeNote` only counts added `private`/`secret`
    personal-info entries and addresses. Both writers take a
-   `services/merge_note_redaction.go#LoadPassthroughRedaction` (issue #4410): a passthrough vCard
+   `services/merge_note_redaction.go#NewPassthroughRedaction` (issue #4410): a passthrough vCard
    property that a `private`/`secret` custom field projects (retired fields included) or that an
    import maps to one is named or counted without its value, a failed definition lookup hides every
    passthrough value, and JSContact passthrough values are never written. An update import also

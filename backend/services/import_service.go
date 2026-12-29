@@ -1856,7 +1856,7 @@ func CreateMergeNote(db *gorm.DB, userID uint, contactID uint, original *models.
 
 	originalCopy := *original
 	cardMerge := mergeCardOnlyMembers(&originalCopy, incoming)
-	redaction := LoadPassthroughRedaction(db, userID, plans...)
+	redaction := NewPassthroughRedaction(db, userID, plans...)
 	addedByKind := map[string][]string{}
 	hiddenByKind := map[string]int{}
 	for _, a := range cardMerge.Added {

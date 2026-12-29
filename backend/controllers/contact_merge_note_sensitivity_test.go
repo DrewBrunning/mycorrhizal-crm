@@ -179,7 +179,7 @@ func TestContactMerge_HidesPassthroughValuesWhenDefinitionsCannotBeLoaded(t *tes
 			{Field: "passthrough.vcard.X-DOOR", Value: "zebra"},
 		}},
 		map[string]string{}, models.ContactMergeAssociationCounts{}, 0,
-		services.LoadPassthroughRedaction(db, user.ID))
+		services.NewPassthroughRedaction(db, user.ID))
 
 	assert.Contains(t, content, "she/her")
 	assert.Contains(t, content, "passthrough.vcard.X-DOOR: (value not shown: secret field)")

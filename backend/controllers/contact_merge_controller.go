@@ -289,7 +289,7 @@ func CommitContactMerge(c *gin.Context) {
 		}
 
 		noteContent = services.BuildContactMergeNoteContent(&loser, resolution, input.Resolutions, counts, edgesDropped,
-			services.LoadPassthroughRedaction(tx, userID))
+			services.NewPassthroughRedaction(tx, userID))
 		if noteContent != "" {
 			note := models.Note{UserID: userID, ContactID: &keeper.ID, Content: noteContent, Date: clock.FromContext(c).Now()}
 			if err := tx.Create(&note).Error; err != nil {
