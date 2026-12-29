@@ -25204,6 +25204,15 @@ components:
             field visibility as field_overrides (field key -> show/hide) and
             hide_empty_override (show/hide); this owner preference data is
             deliberately outside the neutral card.
+        contacts_unprojected:
+          type: boolean
+          description: >
+            True when plan.contacts carry stored cards only, with no values
+            projected from other sections (issue #4415). Additive and optional:
+            absent on an older bundle, which may hold such copies, so importing
+            drops contact values that match a tag, hobby preference,
+            relationship or custom field in the same bundle. When true,
+            contacts are imported as written.
         plan: { $ref: "#/components/schemas/AccountBundlePlan" }
         attachments:
           type: array
