@@ -33,6 +33,7 @@ import { useSnackbar } from '../context/SnackbarContext';
 import { useSecondFactorStatus } from '../hooks/useSecondFactorStatus';
 import { useWebAuthn } from '../hooks/useWebAuthn';
 import { formatLocalDate } from '../timeFormat';
+import { copyToClipboard } from '../utils/clipboard';
 import { getErrorMessage, isMissingFieldError } from '../utils/errorHandler';
 import { isCeremonyCancelled, isWebAuthnSupported } from '../webauthnCeremony';
 import AppDialog from './AppDialog';
@@ -51,7 +52,7 @@ import Surface from './Surface';
 // only enrolment that skips them.
 export default function PasskeySettings() {
   const { t } = useTranslation();
-  const { showSuccess } = useSnackbar();
+  const { showSuccess, showError } = useSnackbar();
   const { passkeys, loading, error: loadError, register, remove, refresh } = useWebAuthn();
   const { state: secondFactorState, totpEnabled, hasPasskey } = useSecondFactorStatus();
   const supported = isWebAuthnSupported();
@@ -223,12 +224,15 @@ export default function PasskeySettings() {
     }
   };
 
-  const handleCopyCodes = () => {
-    if (recoveryCodes) {
-      void navigator.clipboard.writeText(recoveryCodes.join('\n'));
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+  const handleCopyCodes = async () => {
+    if (!recoveryCodes) return;
+    if (!(await copyToClipboard(recoveryCodes.join('\n')))) {
+      setCopied(false);
+      showError(t('common.copyFailed'));
+      return;
     }
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
   };
 
   const closeRecoveryDialog = () => {
@@ -480,7 +484,11 @@ export default function PasskeySettings() {
             ))}
           </Surface>
           <Box sx={{ mt: 1 }}>
-            <Button size="small" startIcon={<ContentCopyIcon />} onClick={handleCopyCodes}>
+            <Button
+              size="small"
+              startIcon={<ContentCopyIcon />}
+              onClick={() => void handleCopyCodes()}
+            >
               {copied
                 ? t('settings.twoFactor.recovery.copied')
                 : t('settings.twoFactor.recovery.copy')}
