@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   createFieldDefinition,
   type FieldDefinition,
@@ -211,6 +211,22 @@ export function useContactFieldValues(
     setValues,
   );
 
+  // Losing the contact or unmounting cancels any in-flight load: its response
+  // is ignored, and with its finally skipped, loading is ended here. A change to
+  // another id does not, because ContactDetailPage calls refresh(rec.id) before
+  // that record renders (issue #4437).
+  useEffect(() => {
+    if (contactId !== undefined) return;
+    latestRequestRef.current++;
+    setLoading(false);
+  }, [contactId]);
+  useEffect(
+    () => () => {
+      latestRequestRef.current++;
+    },
+    [],
+  );
+
   // Accepts an optional override id so the very first load (before the
   // caller's record is resolved via state) can pass the freshly-fetched id
   // directly -- the same pattern refreshRelationshipEdges uses for its
@@ -225,16 +241,17 @@ export function useContactFieldValues(
       try {
         const fetched = await getContactFieldValues(id);
         syncValues(fetched, id);
-        // A slow response for an earlier contact must not replace the current one.
+        // Only the latest request may touch the hook's state or report a failure.
         if (request !== latestRequestRef.current) return;
         setValues(fetched);
         setLoadedId(String(id));
       } catch (err) {
+        if (request !== latestRequestRef.current) return;
         const msg = handleFetchError(err, 'fetching custom field values');
         setError(msg);
         handleError(err, { operation: 'fetching custom field values' }, notifierRef.current);
       } finally {
-        setLoading(false);
+        if (request === latestRequestRef.current) setLoading(false);
       }
     },
     [contactId, syncValues],

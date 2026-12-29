@@ -209,7 +209,7 @@ func TestCalculateNextReminderTimeMonthlyEdgeCases(t *testing.T) {
 				Recurrence:            "monthly",
 				ReoccurFromCompletion: &reoccurFalse,
 			},
-			expected: time.Date(2023, 2, 28, 12, 0, 0, 0, time.UTC),
+			expected: time.Date(2023, 2, 28, 0, 0, 0, 0, time.UTC),
 		},
 		{
 			name: "Monthly from Mar 31 should go to Apr 30",
@@ -218,7 +218,7 @@ func TestCalculateNextReminderTimeMonthlyEdgeCases(t *testing.T) {
 				Recurrence:            "monthly",
 				ReoccurFromCompletion: &reoccurFalse,
 			},
-			expected: time.Date(2023, 4, 30, 12, 0, 0, 0, time.UTC),
+			expected: time.Date(2023, 4, 30, 0, 0, 0, 0, time.UTC),
 		},
 		{
 			name: "Quarterly from Aug 31 should go to Nov 30",
@@ -227,7 +227,7 @@ func TestCalculateNextReminderTimeMonthlyEdgeCases(t *testing.T) {
 				Recurrence:            "quarterly",
 				ReoccurFromCompletion: &reoccurFalse,
 			},
-			expected: time.Date(2023, 11, 30, 12, 0, 0, 0, time.UTC),
+			expected: time.Date(2023, 11, 30, 0, 0, 0, 0, time.UTC),
 		},
 		{
 			name: "Yearly from Feb 29 leap year advances to Mar 1 in non-leap year",
@@ -236,7 +236,7 @@ func TestCalculateNextReminderTimeMonthlyEdgeCases(t *testing.T) {
 				Recurrence:            "yearly",
 				ReoccurFromCompletion: &reoccurFalse,
 			},
-			expected: time.Date(2025, 3, 1, 12, 0, 0, 0, time.UTC),
+			expected: time.Date(2025, 3, 1, 0, 0, 0, 0, time.UTC),
 		},
 	}
 
@@ -267,9 +267,8 @@ func TestCalculateNextReminderTimeUTCConsistency(t *testing.T) {
 	// Result should be in UTC
 	assert.Equal(t, time.UTC, result.Location(), "Result should be in UTC")
 
-	// Should be exactly 7 days later
-	expectedUTC := remindAt.UTC().AddDate(0, 0, 7)
-	assert.Equal(t, expectedUTC, result, "Should be 7 days after the original UTC time")
+	// Seven days after the stored UTC calendar day, at 00:00 UTC (issue #4454)
+	assert.Equal(t, time.Date(2023, 1, 22, 0, 0, 0, 0, time.UTC), result)
 }
 
 // TestReviewCalculateNextReminderUsesReminderZone pins issue #4082: a
@@ -408,6 +407,170 @@ func TestReviewCalculateNextReminderUsesReminderZone(t *testing.T) {
 			})
 		}
 	})
+}
+
+// TestCalculateNextReminderTime_ReturnsUTCMidnight pins issue #4454: whatever
+// time of day or offset the stored remind_at carries, every recurring result is
+// exactly 00:00 UTC, counted from the stored value's UTC calendar day, for both
+// completion-anchored (still in the future) and schedule-anchored reminders.
+func TestCalculateNextReminderTime_ReturnsUTCMidnight(t *testing.T) {
+	useFakeClock(t, time.Date(2026, 1, 10, 12, 0, 0, 0, time.UTC))
+	newYork, err := time.LoadLocation("America/New_York")
+	require.NoError(t, err)
+	utcDay := func(y int, m time.Month, d int) time.Time { return time.Date(y, m, d, 0, 0, 0, 0, time.UTC) }
+
+	inputs := []struct {
+		name     string
+		remindAt time.Time
+		want     map[string]time.Time
+	}{
+		{
+			// 2026-03-01T14:00Z: the UTC day is 1 March.
+			name:     "+10:00 midnight",
+			remindAt: time.Date(2026, 3, 2, 0, 0, 0, 0, time.FixedZone("", 10*3600)),
+			want: map[string]time.Time{
+				"weekly": utcDay(2026, 3, 8), "monthly": utcDay(2026, 4, 1), "quarterly": utcDay(2026, 6, 1),
+				"six-months": utcDay(2026, 9, 1), "yearly": utcDay(2027, 3, 1),
+			},
+		},
+		{
+			// 2026-03-02T05:00Z: every step but yearly crosses the 8 March DST change.
+			name:     "New York midnight across a DST change",
+			remindAt: time.Date(2026, 3, 2, 0, 0, 0, 0, newYork),
+			want: map[string]time.Time{
+				"weekly": utcDay(2026, 3, 9), "monthly": utcDay(2026, 4, 2), "quarterly": utcDay(2026, 6, 2),
+				"six-months": utcDay(2026, 9, 2), "yearly": utcDay(2027, 3, 2),
+			},
+		},
+		{
+			// 2026-02-01T04:30Z: the UTC day is 1 February, so nothing clamps.
+			name:     "-05:00 late evening on a month end",
+			remindAt: time.Date(2026, 1, 31, 23, 30, 0, 0, time.FixedZone("", -5*3600)),
+			want: map[string]time.Time{
+				"weekly": utcDay(2026, 2, 8), "monthly": utcDay(2026, 3, 1), "quarterly": utcDay(2026, 5, 1),
+				"six-months": utcDay(2026, 8, 1), "yearly": utcDay(2027, 2, 1),
+			},
+		},
+		{
+			// Already correct before the fix; must not change.
+			name:     "UTC midnight",
+			remindAt: utcDay(2026, 3, 2),
+			want: map[string]time.Time{
+				"weekly": utcDay(2026, 3, 9), "monthly": utcDay(2026, 4, 2), "quarterly": utcDay(2026, 6, 2),
+				"six-months": utcDay(2026, 9, 2), "yearly": utcDay(2027, 3, 2),
+			},
+		},
+	}
+	fromCompletion, fromSchedule := true, false
+	anchors := []struct {
+		name string
+		flag *bool
+	}{
+		{"completion by default", nil},
+		{"completion", &fromCompletion},
+		{"schedule", &fromSchedule},
+	}
+	for _, in := range inputs {
+		for _, anchor := range anchors {
+			for _, recurrence := range []string{"weekly", "monthly", "quarterly", "six-months", "yearly"} {
+				t.Run(in.name+"/"+anchor.name+"/"+recurrence, func(t *testing.T) {
+					got := CalculateNextReminderTime(models.Reminder{
+						RemindAt:              in.remindAt,
+						Recurrence:            recurrence,
+						ReoccurFromCompletion: anchor.flag,
+					}, time.UTC)
+					assert.Equal(t, in.want[recurrence], got)
+				})
+			}
+		}
+	}
+}
+
+// TestCalculateNextReminderTime_LifeEventAndOccasionKeepLocalHour pins the
+// exception in issue #4454: life-event and occasion reminders are 09:00 instants
+// in the reminder zone, not days at 00:00 UTC. Rescheduling them keeps that
+// instant as the base and writes it in the reminder zone (the digest compares
+// remind_at as text), so next year's one comes due on the event's own local
+// date and not the day before.
+func TestCalculateNextReminderTime_LifeEventAndOccasionKeepLocalHour(t *testing.T) {
+	sourceID := "0b9f7a52-5d43-4c1e-9a3f-2f4f6a1c9d10"
+	links := []struct {
+		name                string
+		lifeEvent, occasion *string
+	}{
+		{name: "life event", lifeEvent: &sourceID},
+		{name: "occasion", occasion: &sourceID},
+	}
+	fromSchedule := false
+
+	for _, zone := range []string{"Pacific/Auckland", "America/Chicago"} {
+		for _, link := range links {
+			for _, anchor := range []*bool{nil, &fromSchedule} {
+				name := zone + "/" + link.name + "/completion"
+				if anchor != nil {
+					name = zone + "/" + link.name + "/schedule"
+				}
+				t.Run(name, func(t *testing.T) {
+					loc, err := time.LoadLocation(zone)
+					require.NoError(t, err)
+					useFakeClock(t, time.Date(2026, 3, 10, 12, 0, 0, 0, loc))
+					db, _ := setupRouter(t)
+					user := models.User{Username: "event-hour", Password: "password123", Email: "eventhour@example.com"}
+					require.NoError(t, db.Create(&user).Error)
+					contact := models.Contact{UserID: user.ID, Firstname: "Event", Lastname: "Hour"}
+					require.NoError(t, db.Create(&contact).Error)
+					byMail := true
+					reminder := models.Reminder{
+						UserID: user.ID, ContactID: &contact.ID, Message: "anniversary", ByMail: &byMail,
+						RemindAt: time.Date(2026, 3, 14, 9, 0, 0, 0, loc), Recurrence: "yearly",
+						ReoccurFromCompletion: anchor,
+						LifeEventID:           link.lifeEvent, OccasionObligationID: link.occasion,
+					}
+
+					// Completed four days early.
+					reminder.RemindAt = CalculateNextReminderTime(reminder, loc)
+					require.NoError(t, db.Create(&reminder).Error)
+
+					var sent []string
+					originalSender := sendReminderEmailFn
+					sendReminderEmailFn = func(_ context.Context, _ models.User, reminders []models.Reminder, _ config.Config, _ *gorm.DB) error {
+						for _, r := range reminders {
+							sent = append(sent, r.Message)
+						}
+						return nil
+					}
+					defer func() { sendReminderEmailFn = originalSender }()
+					cfg := config.Config{UseResend: true, ResendAPIKey: "k", ResendFromEmail: "n@example.com", ReminderTime: "06:00", ReminderTimezone: zone}
+
+					_, err = sendRemindersAt(db, cfg, time.Date(2027, 3, 13, 6, 0, 0, 0, loc))
+					require.NoError(t, err)
+					assert.Empty(t, sent, "not due the day before the event")
+					assert.Equal(t, "2027-03-14", reminder.RemindAt.In(loc).Format(time.DateOnly), "local date of next occurrence")
+
+					sent = nil
+					_, err = sendRemindersAt(db, cfg, time.Date(2027, 3, 14, 6, 0, 0, 0, loc))
+					require.NoError(t, err)
+					assert.Equal(t, []string{"anniversary"}, sent, "due on the event's local date")
+				})
+			}
+		}
+	}
+}
+
+// A linked reminder the user has edited is a day at 00:00 UTC like any other,
+// so rescheduling must not shift it into the reminder zone (west of UTC that
+// would be the previous day).
+func TestCalculateNextReminderTime_EditedLifeEventReminderStaysUTCDay(t *testing.T) {
+	loc, err := time.LoadLocation("America/Chicago")
+	require.NoError(t, err)
+	useFakeClock(t, time.Date(2026, 3, 10, 12, 0, 0, 0, time.UTC))
+	sourceID := "0b9f7a52-5d43-4c1e-9a3f-2f4f6a1c9d10"
+
+	got := CalculateNextReminderTime(models.Reminder{
+		RemindAt: time.Date(2026, 3, 14, 0, 0, 0, 0, time.UTC), Recurrence: "yearly", LifeEventID: &sourceID,
+	}, loc)
+
+	assert.Equal(t, time.Date(2027, 3, 14, 0, 0, 0, 0, time.UTC), got)
 }
 
 func TestSendReminders(t *testing.T) {
@@ -936,7 +1099,7 @@ func TestCalculateNextReminderTime_SixMonths(t *testing.T) {
 	}
 
 	result := CalculateNextReminderTime(reminder, time.UTC)
-	assert.Equal(t, time.Date(2024, 2, 29, 12, 0, 0, 0, time.UTC), result) // 2024 is a leap year
+	assert.Equal(t, time.Date(2024, 2, 29, 0, 0, 0, 0, time.UTC), result) // 2024 is a leap year
 }
 
 // TestCalculateNextReminderTime_UnrecognizedRecurrence covers the default
@@ -957,7 +1120,7 @@ func TestCalculateNextReminderTime_UnrecognizedRecurrence(t *testing.T) {
 // TestCalculateNextReminderTime_ReoccurFromCompletionDefaultTrue_FutureRemindAt
 // covers the reoccurFromCompletion=true path (including the nil-defaults-to-
 // true case) when RemindAt is still in the future: baseTime should be the
-// original RemindAt, not "now".
+// original RemindAt's UTC calendar day, not "now" (issue #4454).
 func TestCalculateNextReminderTime_ReoccurFromCompletionDefaultTrue_FutureRemindAt(t *testing.T) {
 	// Pinned just before midnight UTC: a wall-clock read near the day boundary
 	// is exactly where the old time.Now() version could disagree with itself.
@@ -970,7 +1133,7 @@ func TestCalculateNextReminderTime_ReoccurFromCompletionDefaultTrue_FutureRemind
 	}
 
 	result := CalculateNextReminderTime(reminder, time.UTC)
-	expected := remindAt.AddDate(0, 0, 7)
+	expected := time.Date(2030, 6, 24, 0, 0, 0, 0, time.UTC)
 	assert.Equal(t, expected, result)
 }
 

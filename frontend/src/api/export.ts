@@ -1,4 +1,6 @@
 // Export API functions
+
+import { copyToClipboard } from '../utils/clipboard';
 import { API_BASE_URL, apiFetch, getAuthHeaders, parseErrorResponse } from './client';
 
 /**
@@ -370,8 +372,7 @@ export async function copyContactMarkdown(
   options?: ContactMarkdownOptions,
 ): Promise<void> {
   const { text } = await fetchContactMarkdown(contactId, options);
-  if (!navigator.clipboard?.writeText) {
+  if (!(await copyToClipboard(text))) {
     throw new Error('Clipboard is not available');
   }
-  await navigator.clipboard.writeText(text);
 }

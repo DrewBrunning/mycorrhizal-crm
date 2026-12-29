@@ -3,6 +3,8 @@ import { Alert, IconButton, Stack, TextField, Tooltip } from '@mui/material';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { absoluteFeedUrl } from '../api/feeds';
+import { useSnackbar } from '../context/SnackbarContext';
+import { copyToClipboard } from '../utils/clipboard';
 
 interface FeedUrlRevealProps {
   /** The one-time URL as returned by the API; a relative one is made absolute. */
@@ -14,15 +16,21 @@ interface FeedUrlRevealProps {
 // the feed, so the warning is not optional.
 export default function FeedUrlReveal({ url }: FeedUrlRevealProps) {
   const { t } = useTranslation();
+  const { showError } = useSnackbar();
   const [copied, setCopied] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   useEffect(() => () => clearTimeout(timer.current), []);
 
-  const handleCopy = () => {
-    void navigator.clipboard.writeText(absoluteFeedUrl(url));
-    setCopied(true);
+  const handleCopy = async () => {
+    const ok = await copyToClipboard(absoluteFeedUrl(url));
     clearTimeout(timer.current);
+    if (!ok) {
+      setCopied(false);
+      showError(t('common.copyFailed'));
+      return;
+    }
+    setCopied(true);
     timer.current = setTimeout(() => setCopied(false), 2000);
   };
 
@@ -46,7 +54,7 @@ export default function FeedUrlReveal({ url }: FeedUrlRevealProps) {
         />
         <Tooltip title={copyLabel}>
           <IconButton
-            onClick={handleCopy}
+            onClick={() => void handleCopy()}
             color={copied ? 'success' : 'default'}
             aria-label={copyLabel}
           >

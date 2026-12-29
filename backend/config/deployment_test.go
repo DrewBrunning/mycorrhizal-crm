@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -123,7 +124,8 @@ func TestNew_RejectsUnknownDeployment(t *testing.T) {
 func TestCapabilities_ServerListsEveryTokenEmbeddedDropsTheDisabledOnes(t *testing.T) {
 	t.Parallel()
 
-	var server Config
+	// Fully configured: every configuration-dependent token (issue #4390) is on.
+	server := Config{CardDAVEnabled: true, CalDAVEnabled: true, UseSMTP: true, OIDC: OIDCConfig{Enabled: true}}
 	serverCaps := server.Capabilities()
 	if len(serverCaps) != len(serverCapabilityTokens) {
 		t.Fatalf("server capabilities = %v, want all %d tokens", serverCaps, len(serverCapabilityTokens))
@@ -173,6 +175,59 @@ func TestCapabilities_ServerListsEveryTokenEmbeddedDropsTheDisabledOnes(t *testi
 	}
 }
 
+// Issue #4390: a surface the configuration turned off is not advertised.
+func TestCapabilities_ServerFollowsConfiguration(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name   string
+		config Config
+		want   []string
+	}{
+		{"nothing configured", Config{}, nil},
+		{"CardDAV", Config{CardDAVEnabled: true}, []string{CapabilityCardDAV}},
+		{"CalDAV", Config{CalDAVEnabled: true}, []string{CapabilityCalDAV}},
+		{"OIDC", Config{OIDC: OIDCConfig{Enabled: true}}, []string{CapabilityOIDC}},
+		{"SMTP", Config{UseSMTP: true}, []string{CapabilityEmail, CapabilityPasswordReset}},
+		{"Resend", Config{UseResend: true}, []string{CapabilityEmail, CapabilityPasswordReset}},
+	}
+	conditional := []string{
+		CapabilityCardDAV, CapabilityCalDAV, CapabilityOIDC, CapabilityEmail, CapabilityPasswordReset,
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			got := tc.config.Capabilities()
+			for _, token := range conditional {
+				if want := slices.Contains(tc.want, token); slices.Contains(got, token) != want {
+					t.Errorf("token %q present = %v, want %v (capabilities %v)", token, !want, want, got)
+				}
+			}
+		})
+	}
+}
+
+// Released Android apps gate user administration and system events on
+// "registration", so it stays when registration itself is closed (issue #4390).
+func TestCapabilities_RegistrationStaysWhenRegistrationIsDisabled(t *testing.T) {
+	t.Parallel()
+	c := Config{RegistrationDisabled: true}
+	if !slices.Contains(c.Capabilities(), CapabilityRegistration) {
+		t.Fatalf("capabilities = %v, want %q", c.Capabilities(), CapabilityRegistration)
+	}
+}
+
+// Turning tokens off must not reorder the ones that stay.
+func TestCapabilities_OrderIsStable(t *testing.T) {
+	t.Parallel()
+	c := Config{CalDAVEnabled: true, UseSMTP: true}
+	want := slices.DeleteFunc(slices.Clone(serverCapabilityTokens), func(token string) bool {
+		return token == CapabilityOIDC || token == CapabilityCardDAV
+	})
+	if got := c.Capabilities(); !slices.Equal(got, want) {
+		t.Fatalf("capabilities = %v, want %v", got, want)
+	}
+}
+
 // TestCapabilities_NoTokenCollidesWithAJobName guards an accidental
 // information-leak regression: the unauthenticated /health body must not
 // contain an internal scheduled-job name, and capability tokens share that
@@ -191,7 +246,7 @@ func TestCapabilities_NoTokenCollidesWithAJobName(t *testing.T) {
 		"derived_columns_rebuild", "image_sweep", "share_grant_lifecycle",
 		"notification_delivery_purge",
 	}
-	var server Config
+	server := Config{CardDAVEnabled: true, CalDAVEnabled: true, UseSMTP: true, OIDC: OIDCConfig{Enabled: true}}
 	for _, token := range server.Capabilities() {
 		for _, job := range jobNames {
 			if token == job {

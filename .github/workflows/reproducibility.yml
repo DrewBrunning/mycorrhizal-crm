@@ -12,7 +12,7 @@ name: Reproducible builds
 # on PRs that touch backend/build inputs (see the `changes` job and the
 # `repro` filter in .github/filters.yaml), not on every PR.
 # go-binary-independent-rebuild is the artifact-level check that actually
-# substantiates "byte-reproducible": it builds on two different GitHub-hosted
+# substantiates "byte-reproducible": it builds on three different GitHub-hosted
 # runner images and compares across them, but only weekly (and on manual
 # dispatch) -- see issue #947.
 #
@@ -318,15 +318,19 @@ jobs:
     name: Go server binary — independent rebuild (${{ matrix.runner }})
     # go-binary above double-builds on one runner and only proves the build
     # doesn't leak an absolute path. This job is the true independent
-    # rebuild: two separate GitHub-hosted runner images (different machine,
-    # OS, filesystem layout), compared by go-binary-independent-rebuild-compare
+    # rebuild: three separate GitHub-hosted runner images (different machine,
+    # OS, host architecture, filesystem layout), compared by go-binary-independent-rebuild-compare
     # below. It's weekly/manual-only, not a per-PR gate -- a full matrix on
     # every PR would be slow for a property (toolchain + source determinism)
     # that doesn't change PR-to-PR the way the source tree does.
     if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && ((github.event_name != 'schedule' || github.repository == 'DrewBrunning/mycorrhizal-crm') && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || inputs.nightly))
     strategy:
       matrix:
-        runner: [ubuntu-latest, macos-latest]
+        # issue #4397: not macos-latest (arm64). Its jobs were never assigned
+        # a runner on two weekly runs in a row, so nothing was compared. The
+        # arm64 build host now comes from Linux and the non-Linux builder is
+        # the Intel macOS image; reprodrift pins that both stay present.
+        runner: [ubuntu-latest, ubuntu-24.04-arm, macos-26-intel]
     runs-on: ${{ matrix.runner }}
     permissions:
       contents: read

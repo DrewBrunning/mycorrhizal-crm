@@ -6,6 +6,7 @@ import com.mycorrhizal.crm.domain.repository.PendingInteraction
 import com.mycorrhizal.crm.domain.repository.PendingInteractionRepository
 import io.mockk.coEvery
 import io.mockk.mockk
+import java.io.IOException
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -35,7 +36,8 @@ class ProfileSwitchTeardownTest {
     private suspend fun start(
         tokenA: String? = "jwt-a",
         pendingInteractions: PendingInteractionRepository? = null,
-        sessionTeardown: SessionTeardown = teardown
+        sessionTeardown: SessionTeardown = teardown,
+        cleaner: SessionDataCleaner = NoopSessionDataCleaner
     ) {
         val storage = FakeTokenStorage()
         tokenA?.let { storage.tokens["a"] = it }
@@ -45,6 +47,7 @@ class ProfileSwitchTeardownTest {
         manager = DefaultSessionManager(
             storage,
             prefs,
+            localDataCleaner = cleaner,
             sessionTeardown = sessionTeardown,
             pendingInteractions = pendingInteractions
         )
@@ -96,6 +99,25 @@ class ProfileSwitchTeardownTest {
         manager.switchProfile("b")
 
         assertTrue(events.isEmpty())
+        assertEquals("a", manager.activeProfileId())
+    }
+
+    /** Issue #4413: the profile stays in use, so its push registration must too. */
+    @Test
+    fun `a switch or Local activation whose wipe fails releases nothing`() = runTest {
+        start(
+            cleaner = object : SessionDataCleaner by NoopSessionDataCleaner {
+                override suspend fun clear(): Unit = throw IOException("disk")
+            }
+        )
+
+        val switch = runCatching { manager.switchProfile("b") }.exceptionOrNull()
+        assertEquals(emptyList<String>(), events)
+        val local = runCatching { manager.activateLocalProfile("local") }.exceptionOrNull()
+        assertEquals(emptyList<String>(), events)
+
+        assertTrue("$switch", switch is PendingWipeException)
+        assertTrue("$local", local is PendingWipeException)
         assertEquals("a", manager.activeProfileId())
     }
 

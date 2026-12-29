@@ -540,3 +540,9 @@ func applyMedia(c *Contact, card contactmodel.Card, photoDir string) {
 	c.Photo = photoPath
 	c.PhotoThumbnail = thumbnailBase64
 }
+
+// ContactAddressFromNeutral is the flat projection of a neutral Card address,
+// the inverse of AddressFromContactAddress.
+func ContactAddressFromNeutral(a contactmodel.Address) ContactAddress {
+	return contactAddressFromNeutral(a)
+}

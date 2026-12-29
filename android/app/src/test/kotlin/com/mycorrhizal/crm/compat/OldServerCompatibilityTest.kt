@@ -402,6 +402,8 @@ class OldServerCompatibilityTest {
                 mockk(relaxed = true),
                 mockk(relaxed = true),
                 PasskeyAvailability { false },
+                mockk(relaxed = true),
+                mockk(relaxed = true),
                 AppBuildInfo("1.10.0", 1, "debug", "obtainium", "com.mycorrhizal.crm"),
                 serverCompatibility,
                 mockk<OfflineCacheDiagnosticsRepository> {
