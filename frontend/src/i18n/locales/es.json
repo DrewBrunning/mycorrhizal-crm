@@ -2257,7 +2257,8 @@
         "addressReasonRelationship": "Compartida con {{name}} ({{relation}})",
         "addressReasonHousehold": "Hogar: {{name}}",
         "applyAddress": "Aplicar",
-        "addressApplied": "Dirección añadida"
+        "addressApplied": "Dirección añadida",
+        "addressApplyError": "No se pudo añadir la dirección. Inténtalo de nuevo."
       }
     },
     "exportFieldPicker": {
@@ -3962,6 +3963,10 @@
         "noDevices": "Aún no hay dispositivos registrados.",
         "devicesLoadFailed": "No se pudieron cargar los dispositivos registrados.",
         "removeDevice": "Eliminar este dispositivo",
+        "browserDevice": "Navegador",
+        "androidDevice": "Dispositivo Android",
+        "appleDevice": "Dispositivo Apple",
+        "unknownDevice": "Dispositivo",
         "removeDeviceNamed": "Quitar el dispositivo {{name}}",
         "mobileDevicesTitle": "Dispositivos móviles",
         "noMobileDevices": "Aún no hay dispositivos móviles registrados.",

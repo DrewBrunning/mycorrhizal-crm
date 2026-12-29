@@ -1,0 +1,1 @@
+- **A failed address suggestion now says so** ([#4441](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4441)): the web app shows the error and keeps the suggestion, and after a successful apply keyboard focus moves to the next one.
