@@ -2756,6 +2756,12 @@
       "branches": 75,
       "branchesTotal": 8
     },
+    "src/testSupport/dialogDismiss.ts": {
+      "lines": 100,
+      "linesTotal": 19,
+      "branches": 83.33,
+      "branchesTotal": 6
+    },
     "src/testSupport/factories.ts": {
       "lines": 100,
       "linesTotal": 6,
