@@ -2226,7 +2226,8 @@
     <string name="attachments_delete_body">%1$s verwijderen? Dit kan niet ongedaan worden gemaakt.</string>
     <string name="attachments_size_too_large">De bijlage overschrijdt de limiet van 25 MB.</string>
     <string name="data_export_section">Exporteren</string>
-    <string name="data_export_description">Download een kopie van je gegevens. Gevoelige (privé/geheime) velden worden standaard uitgesloten.</string>
+    <string name="data_export_description">Download een kopie van je gegevens.</string>
+    <string name="data_export_sensitivity_notice">Dit is een volledige back-up, dus ook items die je als privé of geheim hebt gemarkeerd en relaties die nog op je bevestiging wachten zijn inbegrepen — elk met een label in het bestand. Wil je een kopie aan iemand anders geven, gebruik dan de vCard- of JSContact-export. Daarin blijven gevoelige velden weg, tenzij je ze zelf meeneemt.</string>
     <string name="data_export_csv">CSV-back-up exporteren</string>
     <string name="data_export_vcard4">vCard 4.0 exporteren</string>
     <string name="data_export_vcard3">vCard 3.0 exporteren</string>
@@ -2829,6 +2830,9 @@
     <string name="attach_archived_hint">Deze kopie is naar een server verplaatst. Je kunt haar bekijken, maar niet wijzigen.</string>
     <string name="attach_archived_delete">Gearchiveerde lokale gegevens verwijderen</string>
     <string name="data_export_bundle">Accountbundel (back-up zonder bijlagen)</string>
+    <string name="data_bundle_confirm_title">Accountbundel exporteren?</string>
+    <string name="data_bundle_confirm_message">De bundel is een volledige back-up. Alles wat je als privé of geheim hebt gemarkeerd en relaties die nog op je bevestiging wachten staan erin, leesbaar in één niet-versleuteld bestand. Bewaar het op een veilige plek en deel het niet. Wil je een kopie aan iemand anders geven, gebruik dan de vCard- of JSContact-export. Bijlagen zijn niet inbegrepen.</string>
+    <string name="data_bundle_confirm_action">Bundel downloaden</string>
     <string name="data_restore_bundle">Herstellen uit bundel</string>
     <string name="data_bundle_exported">Accountbundel opgeslagen</string>
     <string name="data_bundle_write_failed">Kon de accountbundel niet opslaan op die locatie</string>

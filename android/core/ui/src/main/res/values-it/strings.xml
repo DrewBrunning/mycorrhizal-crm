@@ -2474,7 +2474,8 @@
 
     <!-- Dataset export (issue #710, web parity) -->
     <string name="data_export_section">Esporta</string>
-    <string name="data_export_description">Scarica una copia dei tuoi dati. I campi sensibili (privati/segreti) sono esclusi per impostazione predefinita.</string>
+    <string name="data_export_description">Scarica una copia dei tuoi dati.</string>
+    <string name="data_export_sensitivity_notice">È un backup completo, quindi include anche gli elementi che hai contrassegnato come privati o segreti e i rapporti ancora in attesa della tua conferma, ciascuno identificato nel file. Per consegnare una copia a qualcun altro usa invece l\'esportazione vCard o JSContact, che tralascia i campi sensibili se non dai un consenso esplicito.</string>
     <string name="data_export_csv">Esporta backup CSV</string>
     <string name="data_export_vcard4">Esporta vCard 4.0</string>
     <string name="data_export_vcard3">Esporta vCard 3.0</string>
@@ -3144,6 +3145,9 @@
     <string name="attach_archived_hint">Questa copia è stata spostata su un server. Puoi consultarla, ma non modificarla.</string>
     <string name="attach_archived_delete">Elimina i dati locali archiviati</string>
     <string name="data_export_bundle">Pacchetto account (backup senza allegati)</string>
+    <string name="data_bundle_confirm_title">Esportare il pacchetto account?</string>
+    <string name="data_bundle_confirm_message">Il pacchetto è un backup completo. Include tutto ciò che hai contrassegnato come privato o segreto e le relazioni che attendono ancora la tua conferma, leggibili in un file non cifrato. Conservalo in un posto sicuro e non condividerlo. Per dare una copia a qualcun altro, usa invece l’esportazione vCard o JSContact. Gli allegati non sono inclusi.</string>
+    <string name="data_bundle_confirm_action">Scarica pacchetto</string>
     <string name="data_restore_bundle">Ripristina da pacchetto</string>
     <string name="data_bundle_exported">Pacchetto account salvato</string>
     <string name="data_bundle_write_failed">Impossibile salvare il pacchetto account in quella posizione</string>

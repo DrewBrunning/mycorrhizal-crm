@@ -2413,7 +2413,8 @@
 
     <!-- Dataset export (issue #710, web parity) -->
     <string name="data_export_section">Export</string>
-    <string name="data_export_description">Download a copy of your data. Sensitive (private/secret) fields are excluded by default.</string>
+    <string name="data_export_description">Download a copy of your data.</string>
+    <string name="data_export_sensitivity_notice">This is a complete backup, so it also includes items you marked private or secret, and relationships still awaiting your confirmation — each labelled in the file. To hand a copy to someone else, use the vCard or JSContact export instead, which leaves sensitive fields out unless you opt in.</string>
     <string name="data_export_csv">Export CSV backup</string>
     <string name="data_export_vcard4">Export vCard 4.0</string>
     <string name="data_export_vcard3">Export vCard 3.0</string>
@@ -3054,6 +3055,9 @@
     <string name="attach_archived_hint">This copy was moved to a server. You can browse it, but not change it.</string>
     <string name="attach_archived_delete">Delete archived local data</string>
     <string name="data_export_bundle">Account bundle (backup without attachments)</string>
+    <string name="data_bundle_confirm_title">Export account bundle?</string>
+    <string name="data_bundle_confirm_message">The bundle is a full-fidelity backup. It includes everything you marked private or secret, and relationships still awaiting your confirmation, readable in one unencrypted file. Keep it somewhere safe and do not share it. To give a copy to someone else, use the vCard or JSContact export instead. File attachments are not included.</string>
+    <string name="data_bundle_confirm_action">Download bundle</string>
     <string name="data_restore_bundle">Restore from bundle</string>
     <string name="data_bundle_exported">Account bundle saved</string>
     <string name="data_bundle_write_failed">Could not save the account bundle to that location</string>
