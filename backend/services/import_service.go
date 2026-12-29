@@ -1751,7 +1751,7 @@ func BuildImportRowPreview(
 // Email/Phone/Address are intentionally not reported as scalars: they are
 // just the denormalized "first entry" projection of Emails/Phones/Addresses
 // (Contact.BeforeSave), already covered by the array reporting below.
-func CreateMergeNote(db *gorm.DB, userID uint, contactID uint, original *models.Contact, incoming *models.Contact, importType string) error {
+func CreateMergeNote(db *gorm.DB, userID uint, contactID uint, original *models.Contact, incoming *models.Contact, importType string, plans ...importFieldPlan) error {
 	var changes []string
 
 	addScalar := func(label, oldVal, newVal string) {
@@ -1856,10 +1856,11 @@ func CreateMergeNote(db *gorm.DB, userID uint, contactID uint, original *models.
 
 	originalCopy := *original
 	cardMerge := mergeCardOnlyMembers(&originalCopy, incoming)
+	redaction := LoadPassthroughRedaction(db, userID, plans...)
 	addedByKind := map[string][]string{}
 	hiddenByKind := map[string]int{}
 	for _, a := range cardMerge.Added {
-		if models.IsSensitiveSensitivity(a.Sensitivity) {
+		if redaction.hidesAdded(a) || a.Kind == "jscontact_property" {
 			hiddenByKind[a.Kind]++
 			continue
 		}
@@ -1887,12 +1888,22 @@ func CreateMergeNote(db *gorm.DB, userID uint, contactID uint, original *models.
 		{"card_metadata", "Card metadata"},
 	} {
 		addAdded(group.label, addedByKind[group.kind])
+		// JSContact passthrough is never quoted, but is not necessarily
+		// private, so it gets its own wording.
+		if group.kind == "jscontact_property" && hiddenByKind[group.kind] > 0 {
+			changes = append(changes, fmt.Sprintf("- %s: added %d (values not shown)", group.label, hiddenByKind[group.kind]))
+			continue
+		}
 		addHidden(group.label, hiddenByKind[group.kind])
 	}
 	if len(cardMerge.NotCarried) > 0 {
 		parts := make([]string, 0, len(cardMerge.NotCarried))
 		for _, item := range cardMerge.NotCarried {
-			parts = append(parts, fmt.Sprintf("%s=%s", item.Field, item.Value))
+			value := item.Value
+			if hidden, ok := redaction.hiddenNotCarried(item.Field); ok {
+				value = hidden
+			}
+			parts = append(parts, fmt.Sprintf("%s=%s", item.Field, value))
 		}
 		changes = append(changes, "- Not carried over (kept existing value): "+strings.Join(parts, ", "))
 	}

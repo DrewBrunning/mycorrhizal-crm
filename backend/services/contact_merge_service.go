@@ -1351,7 +1351,7 @@ func removeString(s []string, v string) []string {
 // green.
 func BuildContactMergeNoteContent(
 	loser *models.Contact, res *models.ContactMergeResolution, resolutions map[string]string,
-	counts models.ContactMergeAssociationCounts, edgesDropped int,
+	counts models.ContactMergeAssociationCounts, edgesDropped int, redaction PassthroughRedaction,
 ) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "Merged contact #%d (%s) into this record.\n", loser.ID, strings.TrimSpace(loser.Firstname+" "+loser.Lastname))
@@ -1393,6 +1393,10 @@ func BuildContactMergeNoteContent(
 	if len(res.NotCarried) > 0 {
 		b.WriteString("\nNot carried over from the merged contact (kept this record's conflicting value):\n")
 		for _, item := range res.NotCarried {
+			if hidden, ok := redaction.hiddenNotCarried(item.Field); ok {
+				fmt.Fprintf(&b, "- %s: %s\n", item.Field, hidden)
+				continue
+			}
 			fmt.Fprintf(&b, "- %s: %q\n", item.Field, item.Value)
 		}
 	}
