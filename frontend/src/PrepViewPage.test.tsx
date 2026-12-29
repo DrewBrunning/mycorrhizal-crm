@@ -1,5 +1,5 @@
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { Link, MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, expect, test, vi } from 'vitest';
 import './i18n/config';
 import { SnackbarProvider } from './context/SnackbarContext';
@@ -510,3 +510,63 @@ test.each([
     expect(screen.queryByText(hidden)).toBeNull();
   },
 );
+
+test('ignores preferences that arrive after moving to another contact (#4491)', async () => {
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: string) => {
+      const url = new URL(input, 'http://localhost');
+      if (url.pathname.endsWith('/briefing')) {
+        const id = url.pathname.split('/').at(-2);
+        return { ok: true, json: async () => ({ ...fullBriefing, uid: `uid-${id}` }) };
+      }
+      const uid = url.searchParams.get('entity_id') ?? '';
+      if (uid === 'uid-1') await held;
+      return {
+        ok: true,
+        json: async () => ({
+          preferences: [
+            {
+              id: uid,
+              entity_id: uid,
+              category: 'food',
+              value: `Dish of ${uid}`,
+              sensitivity: 'normal',
+            },
+          ],
+          gifts: [],
+          next_cursor: '',
+        }),
+      };
+    }),
+  );
+  render(
+    <MemoryRouter initialEntries={['/contacts/1/prep']}>
+      <SnackbarProvider>
+        <DateFormatProvider>
+          <Link to="/contacts/2/prep">next contact</Link>
+          <Routes>
+            <Route path="/contacts/:id/prep" element={<PrepViewPage />} />
+          </Routes>
+        </DateFormatProvider>
+      </SnackbarProvider>
+    </MemoryRouter>,
+  );
+  await waitFor(() => expect(fetch).toHaveBeenCalledTimes(3));
+
+  fireEvent.click(screen.getByText('next contact'));
+  expect(await screen.findByText(/Dish of uid-2$/)).toBeInTheDocument();
+  await act(async () => {
+    release();
+    await held;
+    // Let the late answer run through the page.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+
+  expect(screen.getByText(/Dish of uid-2$/)).toBeInTheDocument();
+  expect(screen.queryByText(/Dish of uid-1$/)).toBeNull();
+});
