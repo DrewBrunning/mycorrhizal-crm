@@ -590,6 +590,12 @@
       "branches": 97.87,
       "branchesTotal": 47
     },
+    "src/api/pages.ts": {
+      "lines": 100,
+      "linesTotal": 10,
+      "branches": 100,
+      "branchesTotal": 6
+    },
     "src/api/paperless.ts": {
       "lines": 100,
       "linesTotal": 20,
