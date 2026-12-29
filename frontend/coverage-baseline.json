@@ -177,10 +177,10 @@
       "branchesTotal": 2
     },
     "src/SettingsPage.tsx": {
-      "lines": 96.28,
-      "linesTotal": 269,
-      "branches": 82.38,
-      "branchesTotal": 159
+      "lines": 97.8,
+      "linesTotal": 273,
+      "branches": 85.09,
+      "branchesTotal": 161
     },
     "src/ShareTargetPage.tsx": {
       "lines": 92.85,
@@ -441,8 +441,8 @@
       "branchesTotal": 59
     },
     "src/api/export.ts": {
-      "lines": 99,
-      "linesTotal": 100,
+      "lines": 98.98,
+      "linesTotal": 99,
       "branches": 95.83,
       "branchesTotal": 48
     },
@@ -855,10 +855,10 @@
       "branchesTotal": 6
     },
     "src/components/BuildVersionCard.tsx": {
-      "lines": 82.14,
-      "linesTotal": 28,
-      "branches": 74.07,
-      "branchesTotal": 27
+      "lines": 100,
+      "linesTotal": 29,
+      "branches": 82.75,
+      "branchesTotal": 29
     },
     "src/components/BulkActionsBar.tsx": {
       "lines": 95,
@@ -1210,9 +1210,9 @@
     },
     "src/components/FeedUrlReveal.tsx": {
       "lines": 100,
-      "linesTotal": 11,
+      "linesTotal": 17,
       "branches": 100,
-      "branchesTotal": 4
+      "branchesTotal": 6
     },
     "src/components/FeedsSettings.tsx": {
       "lines": 90.9,
@@ -1624,9 +1624,9 @@
     },
     "src/components/PasskeySettings.tsx": {
       "lines": 100,
-      "linesTotal": 116,
-      "branches": 89.15,
-      "branchesTotal": 83
+      "linesTotal": 123,
+      "branches": 90.62,
+      "branchesTotal": 96
     },
     "src/components/PeopleViewSwitcher.tsx": {
       "lines": 100,
@@ -1917,10 +1917,10 @@
       "branchesTotal": 27
     },
     "src/components/TwoFactorSettings.tsx": {
-      "lines": 93.79,
-      "linesTotal": 145,
-      "branches": 82.53,
-      "branchesTotal": 63
+      "lines": 96.42,
+      "linesTotal": 140,
+      "branches": 86.95,
+      "branchesTotal": 69
     },
     "src/components/UpcomingOccasionsWidget.tsx": {
       "lines": 100,
@@ -1935,10 +1935,10 @@
       "branchesTotal": 2
     },
     "src/components/WebhooksSettings.tsx": {
-      "lines": 90.76,
-      "linesTotal": 130,
-      "branches": 90.72,
-      "branchesTotal": 97
+      "lines": 94.11,
+      "linesTotal": 136,
+      "branches": 94.94,
+      "branchesTotal": 99
     },
     "src/components/WorkInformationDialog.tsx": {
       "lines": 100,
@@ -2744,6 +2744,12 @@
       "branches": 25,
       "branchesTotal": 8
     },
+    "src/testSupport/clipboard.ts": {
+      "lines": 100,
+      "linesTotal": 26,
+      "branches": 76.19,
+      "branchesTotal": 21
+    },
     "src/testSupport/consoleErrors.ts": {
       "lines": 100,
       "linesTotal": 7,
@@ -2860,9 +2866,9 @@
     },
     "src/utils/clipboard.ts": {
       "lines": 100,
-      "linesTotal": 20,
+      "linesTotal": 23,
       "branches": 100,
-      "branchesTotal": 8
+      "branchesTotal": 15
     },
     "src/utils/contactDetailPayloads.ts": {
       "lines": 100,
