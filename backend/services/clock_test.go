@@ -302,7 +302,7 @@ func TestAcquireJobLock_MinIntervalBoundaryOnClock(t *testing.T) {
 
 // CalculateNextReminderTime: a reminder due exactly now counts as "past" (the
 // base becomes today's midnight); one nanosecond in the future keeps its own
-// remind-at as the base.
+// UTC calendar day as the base. Both give 00:00 UTC (issue #4454).
 func TestCalculateNextReminderTime_NowBoundaryOnClock(t *testing.T) {
 	now := time.Date(2030, 3, 15, 9, 30, 0, 0, time.UTC)
 	useFakeClock(t, now)
@@ -311,7 +311,7 @@ func TestCalculateNextReminderTime_NowBoundaryOnClock(t *testing.T) {
 	assert.True(t, CalculateNextReminderTime(atNow, time.UTC).Equal(time.Date(2030, 3, 22, 0, 0, 0, 0, time.UTC)))
 
 	future := models.Reminder{RemindAt: now.Add(time.Nanosecond), Recurrence: "weekly"}
-	assert.True(t, CalculateNextReminderTime(future, time.UTC).Equal(now.Add(time.Nanosecond).AddDate(0, 0, 7)))
+	assert.True(t, CalculateNextReminderTime(future, time.UTC).Equal(time.Date(2030, 3, 22, 0, 0, 0, 0, time.UTC)))
 }
 
 // Month-end and leap-day recurrence resolved against the clock's "today".

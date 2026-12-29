@@ -47,6 +47,11 @@ class DataStoreSessionPrefsStorage(context: Context) : SessionPrefsStorage {
             } else {
                 prefs[KEY_PENDING_WIPE] = snapshot.pendingWipe.name
             }
+            if (snapshot.pendingQueueOwner == null) {
+                prefs.remove(KEY_PENDING_QUEUE_OWNER)
+            } else {
+                prefs[KEY_PENDING_QUEUE_OWNER] = snapshot.pendingQueueOwner
+            }
         }
     }
 
@@ -59,7 +64,7 @@ class DataStoreSessionPrefsStorage(context: Context) : SessionPrefsStorage {
         return ServerProfileCodec.decode(
             raw = prefs[KEY_PROFILES],
             activeId = prefs[KEY_ACTIVE_PROFILE_ID]
-        ).copy(pendingWipe = pendingWipe)
+        ).copy(pendingWipe = pendingWipe, pendingQueueOwner = prefs[KEY_PENDING_QUEUE_OWNER])
     }
 
     override suspend fun clear() {
@@ -68,6 +73,7 @@ class DataStoreSessionPrefsStorage(context: Context) : SessionPrefsStorage {
             prefs.remove(KEY_PROFILES)
             prefs.remove(KEY_ACTIVE_PROFILE_ID)
             prefs.remove(KEY_PENDING_WIPE)
+            prefs.remove(KEY_PENDING_QUEUE_OWNER)
         }
     }
 
@@ -76,5 +82,6 @@ class DataStoreSessionPrefsStorage(context: Context) : SessionPrefsStorage {
         private val KEY_PROFILES = stringPreferencesKey("server_profiles")
         private val KEY_ACTIVE_PROFILE_ID = stringPreferencesKey("active_profile_id")
         private val KEY_PENDING_WIPE = stringPreferencesKey("pending_cache_wipe")
+        private val KEY_PENDING_QUEUE_OWNER = stringPreferencesKey("pending_queue_cleanup_owner")
     }
 }

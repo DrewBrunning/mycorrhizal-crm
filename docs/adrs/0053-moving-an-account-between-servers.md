@@ -3,7 +3,17 @@
 - **Status:** accepted
 - **Date:** 2026-12-27
 - **Decides:** how a user moves their data from a local-only Android profile to a remote server, and
-  how the same mechanism moves it from one remote server to another. Design only; no code.
+  how the same mechanism moves it from one remote server to another.
+- **Implementation (checked 2026-12-28, [tracker #4335](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4335)):**
+  phase 1 is partly on `main`, for `v1.10.0`; phases 2 and 3 are not started. The sections below
+  describe the flow as it was on 2026-12-27.
+  - Done: Decision 2 item 1 (omissions reported and listed, #4336 and #4339), item 2 (the archive
+    names what only it holds, #4339), item 3 (a re-run adds what is missing, #4337), item 4
+    (unknown sections reported, #4336), and item 6 for the call and SMS outbox only (#4340).
+  - Open: item 5 (older-destination warning, #4342), item 6 for the ADR 0052 queue of notes and
+    activities (#4343), item 7 (signed-in destination, #4341) and item 8 (moving-back warning,
+    #4338).
+  - Open: phase 2 (#4344, #4345) and phase 3 (#4346 to #4352).
 - **Extends:** ADR 0028 Decision 3 (attaching is a one-time migration, not a sync). That decision
   stands and is shipped; this ADR closes the gaps found in it and widens it to remote → remote.
 - **Related:** ADR 0007 (source-import ledger), ADR 0010 (idempotency keys), ADR 0020 (self-service

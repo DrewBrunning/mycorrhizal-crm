@@ -195,7 +195,7 @@ func TestGoBinaryCheckAlwaysRunsButBuildStaysGated(t *testing.T) {
 }
 
 // TestIndependentRebuildJobExists is the structural half of issue #947's
-// fix: a true independent rebuild (two different runner images, not two
+// fix: a true independent rebuild (different runner images, not two
 // paths on one runner) must exist, gated to the weekly schedule / manual
 // dispatch rather than every PR.
 func TestIndependentRebuildJobExists(t *testing.T) {
@@ -243,6 +243,42 @@ func TestIndependentRebuildJobExists(t *testing.T) {
 	if !needsContains(compare.Needs, "go-binary-independent-rebuild") {
 		t.Errorf("go-binary-independent-rebuild-compare's `needs:` (%v) does not include "+
 			"go-binary-independent-rebuild", compare.Needs)
+	}
+}
+
+// TestIndependentRebuildRunnerSpread pins which builders the independent
+// rebuild compares (issue #4397). Two scheduled runs in a row failed because
+// GitHub never assigned a macOS arm64 runner to the `macos-latest` leg, so
+// nothing was compared at all. The replacement must keep both properties that
+// leg gave the comparison -- a non-Linux builder and an arm64 build host --
+// without going back to that pool.
+func TestIndependentRebuildRunnerSpread(t *testing.T) {
+	build, ok := loadWorkflow(t).Jobs["go-binary-independent-rebuild"]
+	if !ok || build.Strategy == nil {
+		t.Fatal("reproducibility.yml has no go-binary-independent-rebuild matrix")
+	}
+	runners := matrixValues(build.Strategy.Matrix, "runner")
+
+	var nonLinux, arm64Host bool
+	for _, r := range runners {
+		switch r {
+		case "macos-latest", "macos-15", "macos-26":
+			t.Errorf("matrix.runner includes %q, the macOS arm64 pool whose jobs were never "+
+				"acquired on two consecutive scheduled runs (issue #4397)", r)
+		}
+		if !strings.HasPrefix(r, "ubuntu-") {
+			nonLinux = true
+		}
+		if strings.HasPrefix(r, "ubuntu-") && strings.HasSuffix(r, "-arm") {
+			arm64Host = true
+		}
+	}
+	if !nonLinux {
+		t.Errorf("matrix.runner (%v) has no non-Linux builder -- the rebuild would only compare Linux images", runners)
+	}
+	if !arm64Host {
+		t.Errorf("matrix.runner (%v) has no arm64 build host -- nothing proves the linux/amd64 binary "+
+			"is the same when cross-compiled from another architecture", runners)
 	}
 }
 

@@ -239,6 +239,8 @@ way to run it is with Docker Compose:
 4. **Access the application:**
     Open http://localhost:7300 in your browser.
 
+No server? You can [run it on your own computer](docs/run-locally.md) and open it in your browser.
+
 To build the image from source instead of pulling it, see the
 [developer README](README-developer.md).
 

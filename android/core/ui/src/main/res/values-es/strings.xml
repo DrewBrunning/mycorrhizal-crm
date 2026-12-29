@@ -830,6 +830,7 @@
     <string name="biometric_reauth_title">Confirma que eres tú</string>
     <string name="biometric_reauth_body">Introduce tu contraseña para activar el inicio de sesión biométrico en este dispositivo.</string>
     <string name="biometric_reauth_body_code">Introduce tu contraseña y un código de tu app de autenticación (o un código de recuperación) para activar el inicio de sesión biométrico en este dispositivo.</string>
+    <string name="biometric_reauth_body_recovery">Introduce tu contraseña y un código de recuperación para activar el inicio de sesión biométrico en este dispositivo.</string>
     <string name="biometric_reauth_password">Contraseña actual</string>
     <string name="biometric_reauth_code">Código de autenticación o recuperación</string>
     <string name="biometric_reauth_confirm">Activar</string>
@@ -3059,6 +3060,7 @@
     <string name="held_items_discard_all_notes">Las notas y actividades quedan en Posibles pérdidas.</string>
     <string name="held_items_discard_all_calls">Las llamadas y los mensajes se quitan de la cola y quedan en Posibles pérdidas.</string>
     <string name="servers_add_invalid_url">Introduce una URL de servidor válida, por ejemplo https://crm.example.com.</string>
+    <string name="servers_switch_wipe_failed">No se ha cambiado de servidor porque no se han podido eliminar los datos guardados en este dispositivo. Inténtalo de nuevo.</string>
     <string name="login_use_local_only">Usar solo en este dispositivo</string>
 
     <!-- Issue #1265: attach-to-remote migration wizard (ADR 0028 Decision 3) -->
@@ -4494,6 +4496,8 @@
     <string name="settings_delete_account_totp_code_label">Código de verificación o recuperación</string>
     <string name="settings_delete_account_totp_code_help">Código de 6 dígitos de tu aplicación de autenticación o un código de recuperación.</string>
     <string name="settings_delete_account_totp_code_again">Tu último código ya se ha utilizado. Introduce uno nuevo de tu aplicación de autenticación.</string>
+    <string name="settings_delete_account_recovery_code_help">Uno de sus códigos de recuperación.</string>
+    <string name="settings_delete_account_recovery_code_again">Su último código de recuperación ya se ha usado. Introduzca otro.</string>
     <string name="settings_delete_account_promotion_notice">Eres el único administrador de esta instancia y todavía existen otras cuentas. Elige quién será el nuevo administrador antes de poder eliminar tu cuenta.</string>
     <string name="settings_delete_account_promote_user_label">Ascender a administrador</string>
     <string name="settings_delete_account_confirm_button">Eliminar mi cuenta de forma permanente</string>

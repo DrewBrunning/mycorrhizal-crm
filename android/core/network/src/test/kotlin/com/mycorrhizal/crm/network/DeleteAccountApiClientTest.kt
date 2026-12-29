@@ -141,6 +141,33 @@ class DeleteAccountApiClientTest {
     }
 
     @Test
+    fun `a passkey assertion is embedded as an object, with no totp_code`() {
+        answerDeleted()
+        val assertion = """{"id":"abc","type":"public-key","response":{"signature":"c2ln"}}"""
+
+        client.let { runBlocking { it.deleteAccount(PASSWORD, null, 7L, assertionJson = assertion) } }
+            .getOrThrow()
+
+        val json = sentJson()
+        assertTrue("not verbatim: $json", assertion in json)
+        assertEquals(
+            parse("""{"current_password":"$PASSWORD","promote_user_id":7,"assertion":$assertion}"""),
+            parse(json)
+        )
+    }
+
+    @Test
+    fun `a malformed assertion is a parse error and nothing is sent`() {
+        listOf("not json", "[1]", "\"text\"", "{\"id\":1} trailing", "").forEach { bad ->
+            val result = runBlocking {
+                client.deleteAccount(PASSWORD, null, null, assertionJson = bad)
+            }
+            assertTrue("$bad: $result", result.exceptionOrNull() is ApiError.Parse)
+        }
+        assertEquals(0, server.requestCount)
+    }
+
+    @Test
     fun `a password-less account sends the reauth proof and verifier and no current_password`() {
         answerDeleted()
 

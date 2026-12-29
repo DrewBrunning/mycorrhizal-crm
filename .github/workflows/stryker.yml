@@ -30,25 +30,36 @@ name: Mutation Testing (Stryker)
 #   hooks-a  src/hooks/use[a-gA-G]*.ts    1949   96.39%
 #   hooks-b  src/hooks/use[^a-gA-G]*.ts   1852   96.86%
 #   utils-a  src/utils/[a-gA-G]*.ts       1732   83.73%
-#   utils-b  src/utils/[^a-gA-G]*.ts      1969   84.36%
+#   utils-b  src/utils/[h-mH-M]*.ts       1322   81.5%
+#   utils-c  src/utils/[^a-mA-M]*.ts       885   88.1%
 #
 # (api/hooks mutant counts measured on 2026-11-21; their scores are the same
 # file subsets of the 2026-11-19 CI report, the last run that produced a full
-# one. The utils rows are the file subsets of the 2026-12-15 CI report.)
+# one. The utils-a row is the file subset of the 2026-12-15 CI report,
+# utils-b and utils-c of the 2026-12-27 one.)
 #
 # Utils was split last (issue #3789): with coverageAnalysis "all" (#3503) its
 # scope grew from 2923 to 3701 mutants and its wall clock from 1h47m to 4h36m
 # within a week, and on 2026-12-16 the 300-minute timeout cancelled it.
 #
-# The two halves of a scope are a partition by construction -- a character is
-# either in [a-eA-E] or not -- so a new src/api/*.ts, src/hooks/use*.ts or
+# The legs of a scope are a partition by construction -- the last one negates
+# the union of the others' ranges -- so a new src/api/*.ts, src/hooks/use*.ts or
 # src/utils/*.ts file
 # lands in exactly one leg with no registry to update, and the leg's `compgen`
 # guard fails the job if a pattern matches nothing. At the slowest rate
 # observed per leg (12-25 mutants/min) the split projects ~125-175 minutes per
 # leg, so the 300-minute timeout leaves ~1.7x margin on the worst leg and ~2.4x
 # on api. Utils runs coverageAnalysis "all" and measured ~14 mutants/min on
-# 2026-12-15 (3701 in 4h17m), so each ~1.7-2k half projects ~2-2.5h. Each leg derives its config from stryker.conf.json with jq -- the
+# 2026-12-15 (3701 in 4h17m).
+#
+# The second utils half was split again (issue #4401): it took 134-185 minutes
+# a night until 2026-12-28, when it was cancelled at 300 minutes with
+# 2258/2260 mutants done. With "all" coverage a mutant runs the tests related
+# to every file in its leg, and a timed-out mutant waits for 60s plus 1.5x
+# that run, so both got dearer as the suite grew (dry-run test time 281s ->
+# 413s, timeouts 36 -> 44). Splitting shrinks the related set too:
+# markdown.ts, the source of nearly all the timeouts, is reached by few tests
+# and now sits in a leg that does not pull in the whole suite. Each leg derives its config from stryker.conf.json with jq -- the
 # leg's glob replaces its scope entry, the exclusions come from the committed
 # config unchanged -- so the combined config still serves a local full run.
 #
@@ -92,10 +103,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # SCOPES: the two halves of each scope are a partition -- a file's
-          # first letter after the scope's stem is either in [a-eA-E] (api) /
-          # [a-gA-G] (hooks, utils) or not. Keep that shape if you re-tune a
-          # boundary; a plain [f-z] half would silently drop a file whose name
+          # SCOPES: the legs of each scope are a partition -- a file's first
+          # letter after the scope's stem is either in [a-eA-E] (api) /
+          # [a-gA-G] (hooks) or not; utils is [a-gA-G], [h-mH-M] and the rest.
+          # Keep that shape if you re-tune a boundary; a plain [n-z] last leg would silently drop a file whose name
           # starts with an underscore or a digit.
           - leg: api-a
             glob: 'src/api/[a-eA-E]*.ts'
@@ -150,7 +161,11 @@ jobs:
             break: 79
             coverage: all
           - leg: utils-b
-            glob: 'src/utils/[^a-gA-G]*.ts'
+            glob: 'src/utils/[h-mH-M]*.ts'
+            break: 79
+            coverage: all
+          - leg: utils-c
+            glob: 'src/utils/[^a-mA-M]*.ts'
             break: 79
             coverage: all
           # Issue #3504: the session modules were outside the mutation scope
