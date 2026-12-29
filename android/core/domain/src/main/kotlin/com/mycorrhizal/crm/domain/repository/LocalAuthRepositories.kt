@@ -109,12 +109,13 @@ enum class BiometricEnrollmentStatus {
 
 /**
  * The re-authentication enabling biometric sign-in needs outside the server's post-login window:
- * the account password, plus a live TOTP or recovery [code] when the account has TOTP on.
+ * the account password, plus a [proof] (a live TOTP or recovery code, or a passkey assertion)
+ * when the account has any second factor.
  * [toString] redacts both, so the secrets cannot reach a log through string templates.
  */
-data class DeviceGrantReauth(val password: String, val code: String? = null) {
+data class DeviceGrantReauth(val password: String, val proof: SecondFactorProof? = null) {
     override fun toString(): String =
-        "DeviceGrantReauth(password=***, code=${if (code == null) "null" else "***"})"
+        "DeviceGrantReauth(password=***, proof=${if (proof == null) "null" else "***"})"
 }
 
 /**
