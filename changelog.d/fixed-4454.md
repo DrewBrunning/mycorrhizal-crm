@@ -1,0 +1,1 @@
+- **Reminders keep their calendar day** ([#4454](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4454)): dates sent with a time zone offset, and early-completed repeating reminders, no longer drift to another day.
