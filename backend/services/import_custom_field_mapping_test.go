@@ -832,6 +832,128 @@ func TestConfirmVCF_UpdatePromotesOntoExistingContact(t *testing.T) {
 	require.NoError(t, db.Where("entity_id = ?", existingContact.VCardUID).First(&fv).Error)
 	assert.JSONEq(t, `"green"`, string(fv.Value))
 	assert.Equal(t, existingContact.VCardUID, fv.EntityID, "the value must land on the matched existing contact")
+
+	var updated models.Contact
+	require.NoError(t, db.First(&updated, existingContact.ID).Error)
+	assert.Empty(t, vcardPropValues(&updated, "X-FAVORITE-COLOR"), "a promoted property must not stay in passthrough (#4409)")
+}
+
+// confirmFieldMapUpdate imports raw as an update of the one contact it matches.
+func confirmFieldMapUpdate(t *testing.T, db *gorm.DB, userID uint, raw string, mappings ...models.ImportFieldMapping) *models.ImportResult {
+	t.Helper()
+	contacts, previews, _, err := ParseVCF(strings.NewReader(raw), db, userID)
+	require.NoError(t, err)
+	require.NotNil(t, previews[0].DuplicateMatch, "the import must match the existing contact")
+	m := NewImportSessionManager()
+	result, appErr := m.ConfirmVCF(context.Background(), db, userID, models.ImportConfirmRequest{
+		SessionID:     m.CreateVCFSession(userID, contacts, previews),
+		Actions:       []models.RowImportAction{{RowIndex: 0, Action: "update"}},
+		FieldMappings: mappings,
+	}, testImportConfig(t), testImportLogger())
+	require.Nil(t, appErr)
+	require.Equal(t, 1, result.Updated)
+	return result
+}
+
+// recordPropValues returns the values a Record exports for one vCard property.
+func recordPropValues(r *contactmodel.Record, name string) []string {
+	return vcardPropValues(&models.Contact{Passthrough: r.Passthrough}, name)
+}
+
+// #4409: a promoted value lives only in its FieldValue. A copy left in
+// passthrough is exported whatever the definition's sensitivity.
+func TestConfirmVCF_UpdateStripsPromotedPropertyFromPassthrough(t *testing.T) {
+	for _, tier := range []string{"private", "secret", "normal"} {
+		t.Run(tier, func(t *testing.T) {
+			db := dbtest.New(t)
+			user := createImportFieldMapTestUser(t, db)
+			def := models.FieldDefinition{
+				UserID: user.ID, Label: "Secret", Key: "secret",
+				Target: models.FieldDefinitionTargetContact, Type: models.FieldTypeText,
+				Projection: "vcard:X-SECRET", Sensitivity: tier,
+			}
+			require.NoError(t, db.Create(&def).Error)
+			// An older copy of the property is already in passthrough: it would
+			// shadow the promoted value on read.
+			existing := models.Contact{
+				UserID: user.ID, Firstname: "Casey", Lastname: "Mapper", Email: "casey@example.com",
+				Passthrough: contactmodel.Passthrough{VCard: []contactmodel.JCardProp{
+					{Name: "X-SECRET", Type: "text", Value: json.RawMessage(`"zebraold"`)},
+					{Name: "x-club", Type: "text", Value: json.RawMessage(`"chess"`)},
+				}},
+			}
+			require.NoError(t, db.Create(&existing).Error)
+
+			for _, value := range []string{"zebrafirst", "zebrasecond"} {
+				result := confirmFieldMapUpdate(t, db, user.ID, fieldMapVCard("X-SECRET:"+value, "X-CLUB:golf"))
+
+				var saved models.Contact
+				require.NoError(t, db.First(&saved, existing.ID).Error)
+				assert.Empty(t, vcardPropValues(&saved, "X-SECRET"), "stored passthrough after %s", value)
+				assert.Equal(t, []string{"chess"}, vcardPropValues(&saved, "X-CLUB"), "an unmapped property is untouched")
+
+				var fv models.FieldValue
+				require.NoError(t, db.Where("entity_id = ? AND field_definition_id = ?", saved.VCardUID, def.ID).First(&fv).Error)
+				assert.JSONEq(t, `"`+value+`"`, string(fv.Value))
+
+				everything := models.FieldSelectionAll()
+				everything.IncludeSensitive = true
+				assert.Equal(t, []string{value}, recordPropValues(models.RecordForContactFiltered(&saved, "", db, everything), "X-SECRET"),
+					"an export that opts in to sensitive fields shows the promoted value, once")
+				synced := recordPropValues(models.RecordForContactForSync(&saved, "", db), "X-SECRET")
+				if tier == "normal" {
+					assert.Equal(t, []string{value}, synced)
+				} else {
+					assert.Empty(t, synced, "a %s value must not leave through sync", tier)
+				}
+
+				// The promoted property was carried; only the unmapped
+				// conflict is worth a warning.
+				var reasons []string
+				for _, issue := range result.Issues {
+					reasons = append(reasons, issue.Reason)
+				}
+				joined := strings.Join(reasons, "\n")
+				assert.NotContains(t, joined, "X-SECRET")
+				assert.NotContains(t, joined, "zebra")
+				assert.Contains(t, joined, "passthrough.vcard.X-CLUB not carried over")
+			}
+		})
+	}
+}
+
+// Only a property that was really promoted is stripped: a value the field
+// rejects, or one the wizard was told to ignore, has nowhere else to live.
+func TestConfirmVCF_UpdateKeepsUnpromotedPropertyInPassthrough(t *testing.T) {
+	for _, tc := range []struct {
+		name, fieldType string
+		mappings        []models.ImportFieldMapping
+	}{
+		{"rejected value", models.FieldTypeNumber, nil},
+		{"ignored property", models.FieldTypeText, []models.ImportFieldMapping{{PropertyName: "x-age", Action: "ignore"}}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			db := dbtest.New(t)
+			user := createImportFieldMapTestUser(t, db)
+			def := models.FieldDefinition{
+				UserID: user.ID, Label: "Age", Key: "age",
+				Target: models.FieldDefinitionTargetContact, Type: tc.fieldType,
+				Projection: "vcard:X-AGE", Sensitivity: "normal",
+			}
+			require.NoError(t, db.Create(&def).Error)
+			existing := models.Contact{UserID: user.ID, Firstname: "Casey", Lastname: "Mapper", Email: "casey@example.com"}
+			require.NoError(t, db.Create(&existing).Error)
+
+			confirmFieldMapUpdate(t, db, user.ID, fieldMapVCard("X-AGE:not-a-number"), tc.mappings...)
+
+			var saved models.Contact
+			require.NoError(t, db.First(&saved, existing.ID).Error)
+			assert.Equal(t, []string{"not-a-number"}, vcardPropValues(&saved, "X-AGE"))
+			var values int64
+			require.NoError(t, db.Model(&models.FieldValue{}).Where("field_definition_id = ?", def.ID).Count(&values).Error)
+			assert.Zero(t, values)
+		})
+	}
 }
 
 // --- integration: invalid value warns, contact still imports ---------------------
