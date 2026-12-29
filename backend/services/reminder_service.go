@@ -625,10 +625,17 @@ func NextScheduledOccurrence(anchor, current time.Time, recurrence string) time.
 // CalculateNextReminderTime determines the next reminder date based on
 // recurrence settings. The completion-anchored "today" is the calendar date
 // of Now() in loc — the deployment's single reminder zone (REMINDER_TIMEZONE,
-// ADR 0015 Rule 4) — while the result is always stored as the date at
-// 00:00 UTC so day-granular reminders read back as the same calendar day in
-// every client. Arithmetic is done in UTC; schedule-anchored and once
-// recurrences are unchanged.
+// ADR 0015 Rule 4) — while the result is the date at 00:00 UTC, counted from
+// the stored value's UTC calendar day, so day-granular reminders read back as
+// the same calendar day in every client (issue #4454). Arithmetic is done in
+// UTC; once and unrecognised recurrences return RemindAt unchanged.
+//
+// Exception: life-event and occasion reminders are 09:00 instants in loc
+// (nextRemindAt), so when counted from RemindAt they keep the instant and are
+// returned in loc. Truncating to 00:00 UTC, or writing the instant in UTC
+// (the digest compares remind_at as offset-bearing text), would send them a
+// day early in some zones. One the user has since edited is at 00:00 UTC
+// like any other day and stays that way.
 func CalculateNextReminderTime(reminder models.Reminder, loc *time.Location) time.Time {
 	if loc == nil {
 		loc = time.UTC
@@ -640,6 +647,14 @@ func CalculateNextReminderTime(reminder models.Reminder, loc *time.Location) tim
 	remindAtUTC := reminder.RemindAt.UTC()
 	remindDayUTC := time.Date(remindAtUTC.Year(), remindAtUTC.Month(), remindAtUTC.Day(), 0, 0, 0, 0, time.UTC)
 
+	// What "counted from RemindAt" means: the calendar day, except for the
+	// life-event and occasion instants.
+	storedBase, resultLoc := remindDayUTC, time.UTC
+	linked := reminder.LifeEventID != nil || reminder.OccasionObligationID != nil
+	if linked && !remindAtUTC.Equal(remindDayUTC) {
+		storedBase, resultLoc = remindAtUTC, loc
+	}
+
 	var baseTime time.Time
 	// Default to true if not specified (nil)
 	reoccurFromCompletion := reminder.ReoccurFromCompletion == nil || *reminder.ReoccurFromCompletion
@@ -650,31 +665,33 @@ func CalculateNextReminderTime(reminder models.Reminder, loc *time.Location) tim
 		// one month). Otherwise anchor on today's calendar day in the reminder
 		// zone, stored as 00:00 UTC.
 		if remindAtUTC.After(nowUTC) || remindDayUTC.After(todayUTC) {
-			baseTime = remindAtUTC
+			baseTime = storedBase
 		} else {
-			baseTime = todayUTC
+			baseTime, resultLoc = todayUTC, time.UTC
 		}
 	} else {
-		baseTime = remindAtUTC
+		baseTime = storedBase
 	}
 
+	var next time.Time
 	switch reminder.Recurrence {
 	case "once":
 		// Will be deleted anyway
 		return reminder.RemindAt
 	case "weekly":
-		return baseTime.AddDate(0, 0, 7)
+		next = baseTime.AddDate(0, 0, 7)
 	case "monthly":
-		return addMonths(baseTime, 1)
+		next = addMonths(baseTime, 1)
 	case "quarterly":
-		return addMonths(baseTime, 3)
+		next = addMonths(baseTime, 3)
 	case "six-months":
-		return addMonths(baseTime, 6)
+		next = addMonths(baseTime, 6)
 	case "yearly":
-		return addYears(baseTime, 1)
+		next = addYears(baseTime, 1)
 	default:
 		// If the recurrence type is unrecognized, return the original RemindAt
 		logger.Warn().Str("recurrence", reminder.Recurrence).Uint("reminder_id", reminder.ID).Msg("Unrecognized recurrence type")
 		return reminder.RemindAt
 	}
+	return next.In(resultLoc)
 }
