@@ -2,10 +2,20 @@
 // asks for, so each of these follows `next_cursor`. They live apart from the
 // single-page calls so that they go through those modules' exports.
 import { type Circle, type CircleMember, listCircles } from './circles';
+import { type ConversationAgenda, getConversationAgenda } from './conversationAgenda';
+import {
+  type ExternalActivity,
+  type ExternalIdentity,
+  getExternalActivities,
+  getExternalIdentities,
+} from './externalLinks';
 import { type Gift, getGifts } from './gifts';
 import { type Household, type HouseholdMember, listHouseholds } from './households';
+import { getOccasionEvents, type OccasionEvent } from './occasionEvents';
+import { getOccasionObligations, type OccasionObligation } from './occasionObligations';
 import { fetchAllPages } from './pages';
 import { getPreferences, type Preference } from './preferences';
+import { getRelationshipEdges, type RelationshipEdge } from './relationshipEdges';
 import { type ContactTag, listTags, type Tag } from './tags';
 
 // Every circle and every membership: the server returns the members of the
@@ -64,5 +74,53 @@ export async function listAllGifts(entityId: string): Promise<Gift[]> {
   return fetchAllPages(async (cursor) => {
     const page = await getGifts({ entityId, cursor, limit: 100 });
     return { items: page.gifts || [], next_cursor: page.next_cursor };
+  });
+}
+
+// Every one-off event.
+export async function listAllOccasionEvents(): Promise<OccasionEvent[]> {
+  return fetchAllPages(async (cursor) => {
+    const page = await getOccasionEvents({ cursor, limit: 100 });
+    return { items: page.occasion_events || [], next_cursor: page.next_cursor };
+  });
+}
+
+// Every occasion obligation of one contact.
+export async function listAllOccasionObligations(entityId: string): Promise<OccasionObligation[]> {
+  return fetchAllPages(async (cursor) => {
+    const page = await getOccasionObligations({ entityId, cursor, limit: 100 });
+    return { items: page.occasion_obligations || [], next_cursor: page.next_cursor };
+  });
+}
+
+// Every relationship edge of one contact.
+export async function listAllRelationshipEdges(contactId: string): Promise<RelationshipEdge[]> {
+  return fetchAllPages(async (cursor) => {
+    const page = await getRelationshipEdges({ contactId, cursor, limit: 100 });
+    return { items: page.relationship_edges || [], next_cursor: page.next_cursor };
+  });
+}
+
+// Every external identity of one contact.
+export async function listAllExternalIdentities(contactId: string): Promise<ExternalIdentity[]> {
+  return fetchAllPages(async (cursor) => {
+    const page = await getExternalIdentities({ contactId, cursor, limit: 100 });
+    return { items: page.external_identities || [], next_cursor: page.next_cursor };
+  });
+}
+
+// Every external activity of one contact.
+export async function listAllExternalActivities(contactId: string): Promise<ExternalActivity[]> {
+  return fetchAllPages(async (cursor) => {
+    const page = await getExternalActivities({ contactId, cursor, limit: 100 });
+    return { items: page.external_activities || [], next_cursor: page.next_cursor };
+  });
+}
+
+// The whole conversation agenda of one contact.
+export async function listAllConversationAgenda(entityId: string): Promise<ConversationAgenda[]> {
+  return fetchAllPages(async (cursor) => {
+    const page = await getConversationAgenda({ entityId, cursor, limit: 100 });
+    return { items: page.conversation_agenda || [], next_cursor: page.next_cursor };
   });
 }
