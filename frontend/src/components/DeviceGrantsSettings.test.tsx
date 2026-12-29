@@ -233,3 +233,23 @@ test('a revoke whose refetch fails moves focus to the heading', async () => {
   await waitFor(() => expect(screen.queryByText('Pixel 8a')).not.toBeInTheDocument());
   await waitFor(() => expect(heading()).toHaveFocus());
 });
+
+// The API type leaves `id` optional; such a row cannot be a focus target.
+test('focus skips a grant that has no id', async () => {
+  const unidentified = { ...phone, id: undefined, label: 'Unidentified' };
+  let grants = [phone, unidentified, tablet];
+  mockFetchByUrl({
+    'DELETE /auth/device/grants/11': () => {
+      grants = grants.filter((g) => g !== phone);
+      return { message: 'ok', revoked: 1 };
+    },
+    'GET /auth/device/grants': () => ({ device_grants: grants }),
+  });
+  renderCard();
+  await screen.findByText('Pixel 8a');
+
+  press('Revoke Pixel 8a');
+
+  await waitFor(() => expect(screen.queryByText('Pixel 8a')).not.toBeInTheDocument());
+  await waitFor(() => expect(button('Revoke Work tablet')).toHaveFocus());
+});
