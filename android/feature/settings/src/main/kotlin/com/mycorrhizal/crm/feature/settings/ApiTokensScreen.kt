@@ -1,6 +1,10 @@
 package com.mycorrhizal.crm.feature.settings
 
 import android.content.ClipData
+import android.content.ClipDescription
+import android.content.ClipboardManager
+import android.content.Context
+import android.os.PersistableBundle
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
@@ -30,6 +35,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -38,18 +44,19 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.ClipEntry
-import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mycorrhizal.crm.domain.compat.ServerCapabilities
@@ -61,6 +68,7 @@ import com.mycorrhizal.crm.model.network.ApiToken
 import com.mycorrhizal.crm.model.network.ApiTokenCreateResponse
 import com.mycorrhizal.crm.model.network.DEFAULT_API_TOKEN_EXPIRY_DAYS
 import com.mycorrhizal.crm.model.network.LEGACY_TOKEN_PRESET_SCOPES
+import com.mycorrhizal.crm.network.ApiError
 import com.mycorrhizal.crm.ui.LocalServerVersion
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.AccessibleIconButton
@@ -79,7 +87,6 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
-import kotlinx.coroutines.launch
 
 /**
  * API token list/create/revoke/revoke-all/rotate (issue #413's Android
@@ -91,7 +98,6 @@ import kotlinx.coroutines.launch
 @Composable
 fun ApiTokensScreen(onBack: () -> Unit, viewModel: ApiTokensViewModel = hiltViewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    var createOpen by remember { mutableStateOf(false) }
     var revokingToken by remember { mutableStateOf<ApiToken?>(null) }
     var rotatingToken by remember { mutableStateOf<ApiToken?>(null) }
     var revokeAllOpen by remember { mutableStateOf(false) }
@@ -169,7 +175,7 @@ fun ApiTokensScreen(onBack: () -> Unit, viewModel: ApiTokensViewModel = hiltView
             )
         },
         floatingActionButton = {
-            BrandFab(onClick = { createOpen = true }) {
+            BrandFab(onClick = viewModel::openCreate) {
                 Icon(
                     Icons.Outlined.Add,
                     contentDescription = stringResource(R.string.settings_api_tokens_create)
@@ -214,7 +220,7 @@ fun ApiTokensScreen(onBack: () -> Unit, viewModel: ApiTokensViewModel = hiltView
                         title = stringResource(R.string.settings_api_tokens_empty),
                         body = stringResource(R.string.settings_api_tokens_empty_body),
                         actionLabel = stringResource(R.string.settings_api_tokens_create),
-                        onAction = { createOpen = true }
+                        onAction = viewModel::openCreate
                     )
                 } else {
                     LazyColumn(
@@ -261,16 +267,16 @@ fun ApiTokensScreen(onBack: () -> Unit, viewModel: ApiTokensViewModel = hiltView
         )
     }
 
-    if (createOpen) {
+    if (state.isCreateOpen) {
         CreateApiTokenDialog(
             isSaving = state.isSaving,
             isRotating = state.rotatingId != null,
             scopedSupported = scopedTokensSupported,
+            error = state.createError,
             onConfirm = { name, expiresInDays, scopes, scope ->
                 viewModel.create(name, expiresInDays, scope = scope, scopes = scopes)
-                createOpen = false
             },
-            onDismiss = { createOpen = false }
+            onDismiss = viewModel::closeCreate
         )
     }
 
@@ -362,6 +368,8 @@ fun ApiTokensScreen(onBack: () -> Unit, viewModel: ApiTokensViewModel = hiltView
         RevealedTokenDialog(
             revealed = revealed,
             isRotation = state.revealedIsRotation,
+            username = state.username,
+            serverUrl = state.serverUrl,
             onDismiss = { viewModel.dismissRevealedToken() }
         )
     }
@@ -396,17 +404,7 @@ internal fun ApiTokenRow(
                     color = if (active) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.error
                 )
             }
-            Text(
-                text = stringResource(
-                    when (token.scope) {
-                        "carddav" -> R.string.settings_api_tokens_scope_carddav
-                        "custom" -> R.string.settings_api_tokens_scope_custom
-                        else -> R.string.settings_api_tokens_scope_full
-                    }
-                ),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            TokenScopeLines(token)
             McpAccessLine(token.mcpAccess())
             Text(
                 text = stringResource(
@@ -476,6 +474,28 @@ internal fun ApiTokenRow(
     }
 }
 
+/** One line per thing the token grants (issue #4431). */
+@Composable
+private fun TokenScopeLines(token: ApiToken) {
+    val scopes = effectiveTokenScopes(token.scopes, token.scope)
+    val labels = if (scopes.isEmpty()) {
+        listOf(stringResource(R.string.settings_api_tokens_scope_custom))
+    } else {
+        displayedTokenScopes(scopes).map { scope ->
+            tokenScopeLabelRes(scope)?.let { stringResource(it) } ?: scope
+        }
+    }
+    Column {
+        labels.forEach { label ->
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
 /**
  * One line saying what the token can do over MCP, or nothing when it cannot reach MCP at all
  * (#3354). A read-only token is stated as read-only; it never reads as a write-capable one.
@@ -513,14 +533,18 @@ private fun statusLabelRes(token: ApiToken): Int = when {
 @Composable
 internal fun CreateApiTokenDialog(
     isSaving: Boolean,
-    onConfirm: (name: String, expiresInDays: Int, scopes: List<String>?, scope: String?) -> Unit,
+    onConfirm: (name: String, expiresInDays: Int?, scopes: List<String>?, scope: String?) -> Unit,
     onDismiss: () -> Unit,
     scopedSupported: Boolean = true,
-    isRotating: Boolean = false
+    isRotating: Boolean = false,
+    error: ApiError? = null
 ) {
-    var name by remember { mutableStateOf("") }
-    var expiresInDays by remember { mutableIntStateOf(DEFAULT_API_TOKEN_EXPIRY_DAYS) }
-    var preset by remember { mutableStateOf("full") }
+    var name by rememberSaveable { mutableStateOf("") }
+    var expiresInDays by rememberSaveable { mutableIntStateOf(DEFAULT_API_TOKEN_EXPIRY_DAYS) }
+    var preset by rememberSaveable { mutableStateOf("full") }
+    var neverExpires by rememberSaveable { mutableStateOf(false) }
+    // A server from before `scopes` ignores `never_expires` too and would set its default.
+    val canNeverExpire = scopedSupported && isDavOnly(API_TOKEN_PRESET_SCOPES.getValue(preset))
 
     // A pre-1.5.1 server only understands the legacy single `scope`; it has no
     // way to express the newer API/MCP/CalDAV-only presets, so those are not
@@ -544,78 +568,108 @@ internal fun CreateApiTokenDialog(
     }
 
     AlertDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { if (!isSaving) onDismiss() },
+        properties = DialogProperties(
+            dismissOnBackPress = !isSaving,
+            dismissOnClickOutside = !isSaving
+        ),
         title = { Text(stringResource(R.string.settings_api_tokens_create_title)) },
         text = {
             // Scrollable: the per-preset help (#3354) is longer than the old one-liner and must
-            // stay reachable on a small screen or at a large font scale.
-            Column(
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = Modifier.verticalScroll(rememberScrollState())
-            ) {
-                ThemedOutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    label = { Text(stringResource(R.string.settings_api_tokens_name_label)) },
-                    singleLine = true
-                )
-                Text(
-                    text = stringResource(R.string.settings_api_tokens_expiry_label),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+            // stay reachable on a small screen or at a large font scale. The error sits below the
+            // scrolling part, so that it is on screen wherever the form was scrolled to.
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .verticalScroll(rememberScrollState())
                 ) {
-                    API_TOKEN_EXPIRY_OPTIONS.forEach { days ->
-                        FilterChip(
-                            selected = expiresInDays == days,
-                            onClick = { expiresInDays = days },
-                            label = {
-                                Text(
-                                    pluralStringResource(
-                                        R.plurals.settings_api_tokens_expiry_days,
-                                        days,
-                                        days
-                                    ),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    maxLines = 1
-                                )
-                            },
-                            modifier = Modifier.focusRing()
+                    ThemedOutlinedTextField(
+                        value = name,
+                        onValueChange = { name = it },
+                        label = { Text(stringResource(R.string.settings_api_tokens_name_label)) },
+                        singleLine = true
+                    )
+                    Text(
+                        text = stringResource(R.string.settings_api_tokens_expiry_label),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        API_TOKEN_EXPIRY_OPTIONS.forEach { days ->
+                            FilterChip(
+                                enabled = !(canNeverExpire && neverExpires),
+                                selected = expiresInDays == days,
+                                onClick = { expiresInDays = days },
+                                label = {
+                                    Text(
+                                        pluralStringResource(
+                                            R.plurals.settings_api_tokens_expiry_days,
+                                            days,
+                                            days
+                                        ),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        maxLines = 1
+                                    )
+                                },
+                                modifier = Modifier.focusRing()
+                            )
+                        }
+                    }
+                    if (scopedSupported) {
+                        NeverExpiresSwitch(
+                            checked = canNeverExpire && neverExpires,
+                            enabled = canNeverExpire,
+                            onCheckedChange = { neverExpires = it }
                         )
                     }
-                }
-                Text(
-                    text = stringResource(R.string.settings_api_tokens_scope_label),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    presets.forEach { option ->
-                        FilterChip(
-                            selected = preset == option,
-                            onClick = { preset = option },
-                            label = {
-                                Text(
-                                    stringResource(presetLabelRes(option)),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    maxLines = 1
-                                )
-                            },
-                            modifier = Modifier.focusRing()
-                        )
+                    Text(
+                        text = stringResource(R.string.settings_api_tokens_scope_label),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        presets.forEach { option ->
+                            FilterChip(
+                                selected = preset == option,
+                                onClick = {
+                                    preset = option
+                                    if (!isDavOnly(API_TOKEN_PRESET_SCOPES.getValue(option))) {
+                                        neverExpires = false
+                                    }
+                                },
+                                label = {
+                                    Text(
+                                        stringResource(presetLabelRes(option)),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        maxLines = 1
+                                    )
+                                },
+                                modifier = Modifier.focusRing()
+                            )
+                        }
                     }
+                    Text(
+                        text = stringResource(presetHelp),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
-                Text(
-                    text = stringResource(presetHelp),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                error?.let {
+                    Text(
+                        text = it.localizedMessage(),
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive }
+                    )
+                }
             }
         },
         confirmButton = {
@@ -623,7 +677,7 @@ internal fun CreateApiTokenDialog(
                 onClick = {
                     onConfirm(
                         name.trim(),
-                        expiresInDays,
+                        expiresInDays.takeUnless { canNeverExpire && neverExpires },
                         if (scopedSupported) API_TOKEN_PRESET_SCOPES.getValue(preset) else null,
                         if (scopedSupported) null else LEGACY_TOKEN_PRESET_SCOPES.getValue(preset)
                     )
@@ -643,26 +697,66 @@ internal fun CreateApiTokenDialog(
         dismissButton = {
             TextButton(
                 onClick = onDismiss,
+                enabled = !isSaving,
                 modifier = Modifier.buttonFocusRing()
             ) { Text(stringResource(R.string.settings_cancel)) }
         }
     )
 }
 
+@Composable
+private fun NeverExpiresSwitch(
+    checked: Boolean,
+    enabled: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    Column {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .focusRing()
+                .toggleable(
+                    value = checked,
+                    enabled = enabled,
+                    role = Role.Switch,
+                    onValueChange = onCheckedChange
+                ),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = stringResource(R.string.settings_api_tokens_never_expires),
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.weight(1f)
+            )
+            Switch(checked = checked, onCheckedChange = null, enabled = enabled)
+        }
+        Text(
+            text = stringResource(R.string.settings_api_tokens_never_expires_help),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
 /**
  * Shared by create and rotate, since rotate also mints a fresh plaintext
  * that's only shown this once -- [isRotation] swaps the title/warning copy.
+ * Only Done closes it: Back and a tap outside would lose the secret for good.
  */
 @Composable
 internal fun RevealedTokenDialog(
     revealed: ApiTokenCreateResponse,
     isRotation: Boolean,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    username: String? = null,
+    serverUrl: String? = null
 ) {
-    val clipboard = LocalClipboard.current
-    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val scopes = effectiveTokenScopes(revealed.scopes, revealed.scope)
     AlertDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = {},
+        properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false),
         title = {
             Text(
                 stringResource(
@@ -671,41 +765,42 @@ internal fun RevealedTokenDialog(
             )
         },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.verticalScroll(rememberScrollState())
+            ) {
                 Text(
                     stringResource(
                         if (isRotation) R.string.settings_api_tokens_rotated_warning else R.string.settings_api_tokens_created_warning
                     )
                 )
                 McpAccessLine(revealed.mcpAccess())
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    ThemedOutlinedTextField(
-                        value = revealed.token.orEmpty(),
-                        onValueChange = {},
-                        readOnly = true,
-                        singleLine = true,
-                        modifier = Modifier.weight(1f)
+                CopyableValue(
+                    value = revealed.token.orEmpty(),
+                    copyDescription = stringResource(R.string.settings_api_tokens_copy),
+                    onCopy = {
+                        copyText(context, "API token", revealed.token.orEmpty(), sensitive = true)
+                    }
+                )
+                if (usesDav(scopes)) {
+                    Text(
+                        text = stringResource(R.string.settings_api_tokens_client_help),
+                        style = MaterialTheme.typography.bodySmall
                     )
-                    AccessibleIconButton(
-                        onClick = {
-                            scope.launch {
-                                clipboard.setClipEntry(
-                                    ClipEntry(
-                                        ClipData.newPlainText(
-                                            "API token",
-                                            revealed.token.orEmpty()
-                                        )
-                                    )
-                                )
-                            }
-                        }
-                    ) {
-                        Icon(
-                            Icons.Outlined.ContentCopy,
-                            contentDescription = stringResource(R.string.settings_api_tokens_copy)
+                    val details = listOfNotNull(
+                        username?.takeIf { it.isNotBlank() }
+                            ?.let { R.string.settings_api_tokens_username_label to it }
+                    ) + davAddresses(serverUrl, scopes)
+                    details.forEach { (labelRes, value) ->
+                        val label = stringResource(labelRes)
+                        CopyableValue(
+                            value = value,
+                            label = label,
+                            copyDescription = stringResource(
+                                R.string.settings_api_tokens_copy_named,
+                                label
+                            ),
+                            onCopy = { copyText(context, label, value) }
                         )
                     }
                 }
@@ -718,6 +813,43 @@ internal fun RevealedTokenDialog(
             ) { Text(stringResource(R.string.settings_api_tokens_done)) }
         }
     )
+}
+
+/** A read-only value with its own Copy button. */
+@Composable
+private fun CopyableValue(
+    value: String,
+    copyDescription: String,
+    onCopy: () -> Unit,
+    label: String? = null
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        ThemedOutlinedTextField(
+            value = value,
+            onValueChange = {},
+            readOnly = true,
+            label = label?.let { { Text(it) } },
+            modifier = Modifier.weight(1f)
+        )
+        AccessibleIconButton(onClick = onCopy) {
+            Icon(Icons.Outlined.ContentCopy, contentDescription = copyDescription)
+        }
+    }
+}
+
+/** [sensitive] hides the value from Android's clipboard preview; set it for secrets. */
+private fun copyText(context: Context, label: String, value: String, sensitive: Boolean = false) {
+    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+    val clip = ClipData.newPlainText(label, value)
+    if (sensitive) {
+        clip.description.extras = PersistableBundle().apply {
+            putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true)
+        }
+    }
+    clipboard.setPrimaryClip(clip)
 }
 
 /**

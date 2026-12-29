@@ -1,0 +1,1 @@
+- **The Android API token list shows what each token really grants** ([#4431](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4431)): each token lists its contacts, calendar, API and MCP access, instead of "Custom access" or "CardDAV only".

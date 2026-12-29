@@ -958,6 +958,16 @@
     <string name="settings_api_tokens_rotated_warning">Il vecchio token è ora revocato. Questo nuovo token non verrà mostrato di nuovo: copialo ora e conservalo in modo sicuro.</string>
     <string name="settings_api_tokens_copy">Copia</string>
     <string name="settings_api_tokens_done">Fatto, l\'ho salvato</string>
+    <string name="settings_api_tokens_label_carddav">Sincronizzazione contatti (CardDAV)</string>
+    <string name="settings_api_tokens_label_api_read">API (solo lettura)</string>
+    <string name="settings_api_tokens_label_mcp">MCP / assistente IA</string>
+    <string name="settings_api_tokens_never_expires">Non scade mai</string>
+    <string name="settings_api_tokens_never_expires_help">Disponibile solo per password dell\'app solo CardDAV/CalDAV. I token API e MCP devono scadere.</string>
+    <string name="settings_api_tokens_client_help">Usa questi valori nel tuo client DAV. Lo stesso segreto vale per gli ambiti selezionati.</string>
+    <string name="settings_api_tokens_username_label">Nome utente</string>
+    <string name="settings_api_tokens_carddav_url_label">URL del server CardDAV</string>
+    <string name="settings_api_tokens_caldav_url_label">URL del server CalDAV</string>
+    <string name="settings_api_tokens_copy_named">Copia %1$s</string>
     <string name="settings_api_tokens_revoke_title">Revoca token</string>
     <string name="settings_api_tokens_revoke_body">Revocare \"%1$s\"? Questo non può essere annullato.</string>
     <string name="settings_api_tokens_revoke_confirm">Revoca</string>

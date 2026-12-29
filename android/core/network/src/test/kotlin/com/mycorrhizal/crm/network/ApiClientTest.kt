@@ -5228,6 +5228,24 @@ class ApiClientTest {
     }
 
     @Test
+    fun `4432 a token that never expires sends the flag and no expiry`() = runBlocking {
+        server.enqueue(MockResponse().setResponseCode(201).setBody("""{"id": 9}"""))
+
+        client.createApiToken(
+            com.mycorrhizal.crm.model.network.ApiTokenInput(
+                name = "Phone",
+                scopes = listOf("carddav"),
+                neverExpires = true
+            )
+        )
+
+        assertEquals(
+            """{"name":"Phone","scopes":["carddav"],"never_expires":true}""",
+            server.takeRequest().body.readUtf8()
+        )
+    }
+
+    @Test
     fun `revoke api token sends a DELETE to the token route`() = runBlocking {
         server.enqueue(
             MockResponse().setResponseCode(

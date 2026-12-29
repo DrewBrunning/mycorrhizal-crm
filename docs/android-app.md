@@ -413,6 +413,10 @@ The navigation drawer (and, at Medium/Expanded widths, the rail) is built from o
 - **Settings → Account** has an **Allow account password for CardDAV/CalDAV** switch on servers from `v1.5.1`
   (web parity). With an authenticator app or a passkey enrolled it stays off and disabled with a notice to create
   an app password; API-token sign-ins and the on-device server do not show it.
+- **Settings → Account → API Tokens** lists what each token grants. A CardDAV/CalDAV-only token can be set to
+  **Never expires** (servers from `v1.5.1`). A new or rotated token is shown once, with the username and the CardDAV
+  and CalDAV addresses when it grants them; only **Done, I saved it** closes it, and copying the token hides it from
+  the clipboard preview.
 - **Settings → Account → Active Sessions** lists the account's signed-in sessions with a short device description,
   IP address, last-active and expiry times. Each session can be revoked after confirmation, or all other devices
   logged out at once; signing out this device follows the same path as Settings → Log out. A server from `v1.10.0`
