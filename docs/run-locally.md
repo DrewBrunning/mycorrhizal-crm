@@ -304,6 +304,5 @@ your data is still there, because a new key cannot read everything the old one
 protected. Copy `.env` back from your backup.
 
 **I forgot my password.** This setup has no email, so a password cannot be reset
-by email. Some versions, including 1.9.x, still show a **Forgot password?** link
-here. It sends nothing. Newer versions leave the link out when email is not set
-up.
+by email. Depending on your version, the sign-in page may still show a
+**Forgot password?** link (1.9.x does). Here it sends nothing.
