@@ -2950,6 +2950,7 @@
     <string name="held_items_discard_all_notes">Notizen und Aktivitäten bleiben unter „Mögliche Verluste“.</string>
     <string name="held_items_discard_all_calls">Anrufe und Nachrichten werden aus der Warteschlange entfernt und bleiben unter „Mögliche Verluste“.</string>
     <string name="servers_add_invalid_url">Geben Sie eine gültige Server-URL ein, zum Beispiel https://crm.example.com.</string>
+    <string name="servers_switch_wipe_failed">Der Server wurde nicht gewechselt, weil die gespeicherten Daten nicht von diesem Gerät entfernt werden konnten. Versuchen Sie es erneut.</string>
     <string name="login_use_local_only">Nur auf diesem Gerät verwenden</string>
 
     <!-- Issue #1265: attach-to-remote migration wizard (ADR 0028 Decision 3) -->

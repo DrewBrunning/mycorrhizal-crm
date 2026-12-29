@@ -37,11 +37,14 @@ interface TokenStorage {
  * the user sees it; [activeProfileId] must name one of [profiles] (or be null
  * when there are none). [pendingWipe] (issue #4177) is set while a cache wipe
  * that failed still has to run; no token may be installed before it succeeds.
+ * [pendingQueueOwner] (issue #4419) is set while removing other owners' queue rows
+ * is still owed: the only owner key whose rows may stay.
  */
 data class ProfilesSnapshot(
     val profiles: List<ServerProfile> = emptyList(),
     val activeProfileId: String? = null,
-    val pendingWipe: PendingWipe? = null
+    val pendingWipe: PendingWipe? = null,
+    val pendingQueueOwner: String? = null
 )
 
 /**
@@ -82,6 +85,7 @@ interface SessionPrefsStorage {
  * account-removal (invalid-token) paths both purge offline PII from the device.
  * Default no-op keeps `DefaultSessionManager` a plain JVM object for tests.
  */
+@JvmDefaultWithoutCompatibility
 interface SessionDataCleaner {
     suspend fun clear()
 
@@ -99,11 +103,18 @@ interface SessionDataCleaner {
      * own owner. For an expiry whose outbox rows could not be tagged.
      */
     suspend fun clearKeepingQueue()
+
+    /**
+     * Issue #4413: drops what was cached between [clear] and the switch away from the
+     * profile it cleared. Unsent notes and activities carry their owner and stay.
+     */
+    suspend fun clearLateWrites() = Unit
 }
 
 /**
- * Issue #4177: a cache wipe that failed earlier failed again, so no session was
- * installed: the previous account's data is still on disk.
+ * A cache wipe failed, so no session was installed: the previous account's data is still
+ * on disk. Either a wipe owed from earlier failed again (issue #4177), or the wipe of a
+ * switch or Local activation failed, which owes nothing (issue #4413).
  */
 class PendingWipeException(cause: Throwable) :
     Exception("The previous account's cached data could not be removed", cause)

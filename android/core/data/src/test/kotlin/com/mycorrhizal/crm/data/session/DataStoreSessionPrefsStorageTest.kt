@@ -145,4 +145,24 @@ class DataStoreSessionPrefsStorageTest {
 
         assertNull(storage.loadProfiles().pendingWipe)
     }
+
+    // Issue #4419: the owed removal of other owners' queue rows outlives the process.
+    @Test
+    fun `an owed queue cleanup round-trips and is removed once settled`() = runTest {
+        storage.saveProfiles(ProfilesSnapshot(pendingQueueOwner = "p1:2"))
+        assertEquals("p1:2", storage.loadProfiles().pendingQueueOwner)
+
+        storage.saveProfiles(ProfilesSnapshot())
+
+        assertNull(storage.loadProfiles().pendingQueueOwner)
+    }
+
+    @Test
+    fun `clear removes an owed queue cleanup`() = runTest {
+        storage.saveProfiles(ProfilesSnapshot(pendingQueueOwner = "p1:2"))
+
+        storage.clear()
+
+        assertNull(storage.loadProfiles().pendingQueueOwner)
+    }
 }

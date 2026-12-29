@@ -3060,6 +3060,7 @@
     <string name="held_items_discard_all_notes">Note e attività restano in Possibili perdite.</string>
     <string name="held_items_discard_all_calls">Chiamate e messaggi vengono rimossi dalla coda e restano in Possibili perdite.</string>
     <string name="servers_add_invalid_url">Inserisci un URL del server valido, ad esempio https://crm.example.com.</string>
+    <string name="servers_switch_wipe_failed">Il server non è stato cambiato perché non è stato possibile rimuovere i dati salvati da questo dispositivo. Riprova.</string>
     <string name="login_use_local_only">Usa solo su questo dispositivo</string>
 
     <!-- Issue #1265: attach-to-remote migration wizard (ADR 0028 Decision 3) -->

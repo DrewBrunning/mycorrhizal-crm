@@ -124,6 +124,16 @@ class LocalDataCleanerTest {
         }
 
     @Test
+    fun `clearLateWrites drops the cache and keeps the queue`() = runBlocking {
+        seedBothDatabases()
+
+        cleaner.clearLateWrites()
+
+        assertNull(db.cachedContactDao().getById(1))
+        assertEquals(1 to 1, queueRows())
+    }
+
+    @Test
     fun `clear throws when the queue database cannot be wiped`() = runBlocking {
         val failing = LocalDataCleaner(context, db, unwipeableQueue())
 

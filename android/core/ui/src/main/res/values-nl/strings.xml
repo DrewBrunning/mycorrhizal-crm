@@ -2754,6 +2754,7 @@
     <string name="held_items_discard_all_notes">Notities en activiteiten blijven onder Mogelijk verloren.</string>
     <string name="held_items_discard_all_calls">Oproepen en berichten worden uit de wachtrij gehaald en blijven onder Mogelijk verloren.</string>
     <string name="servers_add_invalid_url">Voer een geldige server-URL in, bijvoorbeeld https://crm.example.com.</string>
+    <string name="servers_switch_wipe_failed">Er is niet van server gewisseld, omdat de opgeslagen gegevens niet van dit apparaat konden worden verwijderd. Probeer het opnieuw.</string>
     <string name="login_use_local_only">Alleen op dit apparaat gebruiken</string>
     <string name="attach_title">Gegevens naar een server verplaatsen</string>
     <string name="attach_intro">Dit kopieert je contacten en alles wat over hen is vastgelegd naar een server die je kiest. Bestandsbijlagen worden niet gekopieerd. Je gegevens hier blijven ongewijzigd tot de verplaatsing klaar is en worden daarna een alleen-lezen archief.</string>

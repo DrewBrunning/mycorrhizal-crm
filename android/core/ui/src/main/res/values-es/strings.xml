@@ -3060,6 +3060,7 @@
     <string name="held_items_discard_all_notes">Las notas y actividades quedan en Posibles pérdidas.</string>
     <string name="held_items_discard_all_calls">Las llamadas y los mensajes se quitan de la cola y quedan en Posibles pérdidas.</string>
     <string name="servers_add_invalid_url">Introduce una URL de servidor válida, por ejemplo https://crm.example.com.</string>
+    <string name="servers_switch_wipe_failed">No se ha cambiado de servidor porque no se han podido eliminar los datos guardados en este dispositivo. Inténtalo de nuevo.</string>
     <string name="login_use_local_only">Usar solo en este dispositivo</string>
 
     <!-- Issue #1265: attach-to-remote migration wizard (ADR 0028 Decision 3) -->
