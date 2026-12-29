@@ -8,6 +8,9 @@ import com.mycorrhizal.crm.model.network.DeepHealth
 import com.mycorrhizal.crm.model.network.DirectoryUsage
 import com.mycorrhizal.crm.model.network.ErrorReasonCode
 import com.mycorrhizal.crm.model.network.HealthCheckDetail
+import com.mycorrhizal.crm.model.network.ImageByKind
+import com.mycorrhizal.crm.model.network.ImageKindUsage
+import com.mycorrhizal.crm.model.network.ImageUsage
 import com.mycorrhizal.crm.model.network.SystemStatusConfig
 import com.mycorrhizal.crm.model.network.SystemStatusConfigValidation
 import com.mycorrhizal.crm.model.network.SystemStatusDatabase
@@ -339,6 +342,7 @@ class SystemStatusApiClientTest {
                     DirectoryUsage("/data/photos", 2048, 12, false),
                     DirectoryUsage("/data/files", 3_221_225_472, 300, true)
                 ),
+                images = ImageUsage(byKind = ImageByKind(contact = ImageKindUsage(1, 2))),
                 growth7dBytes = 7_340_032,
                 growth30dBytes = 31_457_280,
                 growth90dBytes = 94_371_840,

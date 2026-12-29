@@ -551,22 +551,27 @@ private fun StorageThresholdChip(text: String, container: Color, content: Color)
 /** Gallery image storage (ADR 0040): the total, then each owner kind. */
 @Composable
 private fun ImageStorage(images: ImageUsage) {
-    Text(
-        text = stringResource(R.string.settings_system_status_storage_images),
-        style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.onSurfaceVariant
-    )
-    ImageUsageRow(
-        stringResource(R.string.settings_system_status_storage_images_total),
-        images.count,
-        images.bytes
-    )
-    listOf(
-        R.string.settings_system_status_storage_images_activity to images.byKind.activity,
-        R.string.settings_system_status_storage_images_note to images.byKind.note,
-        R.string.settings_system_status_storage_images_contact to images.byKind.contact
-    ).forEach { (label, usage) ->
-        ImageUsageRow(stringResource(label), usage.count, usage.bytes)
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Text(
+            text = stringResource(R.string.settings_system_status_storage_images),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        ImageUsageRow(
+            stringResource(R.string.settings_system_status_storage_images_total),
+            images.count,
+            images.bytes
+        )
+        listOf(
+            R.string.settings_system_status_storage_images_activity to images.byKind.activity,
+            R.string.settings_system_status_storage_images_note to images.byKind.note,
+            R.string.settings_system_status_storage_images_contact to images.byKind.contact
+        ).forEach { (label, usage) ->
+            ImageUsageRow(stringResource(label), usage.count, usage.bytes)
+        }
     }
 }
 
