@@ -57,7 +57,7 @@ function isPrivateAddressURL(raw: string): boolean {
     return (
       hostname === 'localhost' ||
       hostname === '127.0.0.1' ||
-      hostname === '::1' ||
+      hostname === '[::1]' ||
       hostname.endsWith('.localhost') ||
       /^127\./.test(hostname) ||
       /^10\./.test(hostname) ||

@@ -61,6 +61,8 @@ A registration can lapse — if you clear site data, or the browser's push servi
 
 Android reminders can arrive through Firebase Cloud Messaging (FCM), with the app's background polling as a fallback. To let the server deliver to Android devices, set `FCM_SERVICE_ACCOUNT_FILE` to the path of a Firebase service-account JSON (`project_id`, `client_email`, `private_key`). The app registers its device token through `POST /api/v1/notifications/devices` with `client: "fcm"`. Without that file, registrations are stored but inert, and the admin notification health reports them as undeliverable.
 
+Registering a device is not enough on its own: the account-wide push switch must also be on. It is **Send reminders by push** under **Notification Channels** on Android, and **Send reminders via browser push** under **Settings → Tracking & Notifications** on the web. It is off by default, is never turned on automatically, and applies to every browser and phone registered for push.
+
 ## iOS push and APNs relay
 
 The server does not host an APNs relay, and the project does not own an Apple developer account. It can still deliver to iOS devices through an **operator-run relay** that holds the Apple credentials and forwards to APNs:

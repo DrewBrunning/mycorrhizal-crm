@@ -50,6 +50,8 @@ data class NotificationChannelsUiState(
     val notifyGotify: Boolean = false,
     /** Write-only: what the user typed this session. Empty on save keeps the stored token. */
     val gotifyToken: String = "",
+    // push (browsers and phones)
+    val notifyPush: Boolean = false,
     /**
      * Delivery health (#3157). Null until loaded, and stays null against a server that
      * predates the endpoint — the section is simply absent then, never an error.
@@ -210,7 +212,14 @@ class NotificationChannelsViewModel @Inject constructor(
         )
     }
 
-    /** Save the current ntfy/gotify config (URLs + toggles). An empty gotify token keeps the stored one. */
+    fun onNotifyPushChange(value: Boolean) = _uiState.update {
+        it.copy(
+            notifyPush = value,
+            testResult = emptyMap()
+        )
+    }
+
+    /** Save the current channel config (URLs + toggles, push included). An empty gotify token keeps the stored one. */
     fun save() {
         if (!canWrite()) return
         val input = _uiState.value.toInput()
@@ -244,7 +253,8 @@ class NotificationChannelsViewModel @Inject constructor(
         gotifyUrl = gotifyUrl.trim().ifBlank { null },
         gotifyToken = gotifyToken.trim().ifBlank { null },
         notifyNtfy = notifyNtfy,
-        notifyGotify = notifyGotify
+        notifyGotify = notifyGotify,
+        notifyPush = notifyPush
     )
 
     /** Show what the server now has, and drop the write-only token input. */
@@ -259,6 +269,7 @@ class NotificationChannelsViewModel @Inject constructor(
             gotifySavedUrl = config.gotifyUrl,
             gotifyHasToken = config.gotifyHasToken,
             notifyGotify = config.notifyGotify,
+            notifyPush = config.notifyPush,
             // The token is write-only — clear what the user typed
             // so it never lingers in state (mirrors web).
             gotifyToken = "",

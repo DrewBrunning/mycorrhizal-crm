@@ -3,6 +3,7 @@ package com.mycorrhizal.crm.feature.settings
 import com.mycorrhizal.crm.domain.repository.NotificationSettingsRepository
 import com.mycorrhizal.crm.model.network.NotificationChannelHealth
 import com.mycorrhizal.crm.model.network.NotificationConfig
+import com.mycorrhizal.crm.model.network.NotificationConfigInput
 import com.mycorrhizal.crm.model.network.NotificationHealth
 import com.mycorrhizal.crm.model.network.NotificationReenableRequest
 import com.mycorrhizal.crm.model.network.NotificationReenableResult
@@ -770,5 +771,67 @@ class NotificationChannelsViewModelTest {
         advanceUntilIdle()
 
         assertEquals("disabled", vm.healthState())
+    }
+
+    // --- Issue #4412: the account-wide push switch ---
+
+    private fun savedInputs(answer: NotificationConfig): List<NotificationConfigInput> {
+        val sent = mutableListOf<NotificationConfigInput>()
+        coEvery { repository.save(capture(sent)) } returns Result.success(answer)
+        return sent
+    }
+
+    @Test
+    fun `4412 the stored push choice is loaded and an untouched save keeps it`() = runTest(
+        mainDispatcherRule.testDispatcher
+    ) {
+        coEvery { repository.config() } returns Result.success(config().copy(notifyPush = true))
+        val sent = savedInputs(config().copy(notifyPush = true))
+        val vm = NotificationChannelsViewModel(repository)
+        advanceUntilIdle()
+        assertTrue(vm.uiState.value.notifyPush)
+
+        vm.save()
+        advanceUntilIdle()
+
+        assertEquals(true, sent.single().notifyPush)
+        assertTrue(vm.uiState.value.notifyPush)
+    }
+
+    @Test
+    fun `4412 push can be switched on and off and Save sends the choice`() = runTest(
+        mainDispatcherRule.testDispatcher
+    ) {
+        coEvery { repository.config() } returns Result.success(config())
+        val sent = savedInputs(config().copy(notifyPush = true))
+        val vm = NotificationChannelsViewModel(repository)
+        advanceUntilIdle()
+
+        vm.onNotifyPushChange(true)
+        assertTrue(vm.uiState.value.notifyPush)
+        vm.save()
+        advanceUntilIdle()
+        vm.onNotifyPushChange(false)
+        vm.save()
+        advanceUntilIdle()
+
+        assertEquals(listOf(true, false), sent.map { it.notifyPush })
+    }
+
+    // Push is the user's choice: it is off until switched on, and a save says so.
+    @Test
+    fun `4412 push stays off until the user switches it on`() = runTest(
+        mainDispatcherRule.testDispatcher
+    ) {
+        coEvery { repository.config() } returns Result.success(config())
+        val sent = savedInputs(config())
+        val vm = NotificationChannelsViewModel(repository)
+        advanceUntilIdle()
+
+        vm.save()
+        advanceUntilIdle()
+
+        assertEquals(false, sent.single().notifyPush)
+        assertEquals(false, vm.uiState.value.notifyPush)
     }
 }

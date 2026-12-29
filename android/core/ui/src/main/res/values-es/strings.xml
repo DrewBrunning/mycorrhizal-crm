@@ -1103,6 +1103,11 @@
     <string name="settings_notifications_gotify_token">Token de aplicación</string>
     <string name="settings_notifications_gotify_token_hint_existing">Ya hay un token guardado. Déjalo vacío para mantenerlo.</string>
     <string name="settings_notifications_gotify_token_hint_new">Crea un token de aplicación en tu instancia de Gotify.</string>
+    <string name="settings_notifications_gotify_test_needs_token">Añade un token de aplicación para enviar una notificación de prueba.</string>
+    <string name="settings_notifications_private_url_warning">Esto parece una dirección privada. Si WEBHOOK_BLOCK_PRIVATE_URLS está activado en el servidor, se bloquean las notificaciones a direcciones privadas. Establece WEBHOOK_BLOCK_PRIVATE_URLS=false en una instalación autohospedada para permitirlas.</string>
+    <string name="settings_notifications_push">Push</string>
+    <string name="settings_notifications_push_enable">Enviar recordatorios por push</string>
+    <string name="settings_notifications_push_help">Se aplica a todos los navegadores y teléfonos registrados para push.</string>
     <string name="settings_notifications_test">Enviar notificación de prueba</string>
     <string name="settings_notifications_testing">Enviando…</string>
     <string name="settings_notifications_test_success">Notificación de prueba enviada por %1$s</string>

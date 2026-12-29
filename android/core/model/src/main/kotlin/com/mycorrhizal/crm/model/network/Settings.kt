@@ -136,9 +136,8 @@ data class NotificationConfig(
  * PUT /notifications/config request body — every field optional. Null values
  * are omitted from the JSON (Moshi's default), so an omitted field keeps its
  * stored value server-side; [gotifyToken] empty/null also keeps the stored
- * token. `notify_push` is deliberately absent from the Android surface (web
- * push is browser-specific — `/CLAUDE.md` M25 scope note); omitting it here
- * leaves it unchanged.
+ * token. `notify_push` is the account-wide push switch: it gates reminder
+ * pushes to browsers and mobile devices alike.
  */
 @JsonClass(generateAdapter = true)
 data class NotificationConfigInput(
@@ -149,7 +148,8 @@ data class NotificationConfigInput(
     @Json(name = "gotify_url") val gotifyUrl: String? = null,
     @Json(name = "gotify_token") val gotifyToken: String? = null,
     @Json(name = "notify_ntfy") val notifyNtfy: Boolean? = null,
-    @Json(name = "notify_gotify") val notifyGotify: Boolean? = null
+    @Json(name = "notify_gotify") val notifyGotify: Boolean? = null,
+    @Json(name = "notify_push") val notifyPush: Boolean? = null
 )
 
 /** POST /notifications/config/test request body. */
