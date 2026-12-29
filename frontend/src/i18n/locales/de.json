@@ -3079,7 +3079,20 @@
     "alreadyTagged_other": "{{count}} bereits getaggt",
     "failedContacts_one": "{{count}} fehlgeschlagen",
     "failedContacts_other": "{{count}} fehlgeschlagen",
-    "memberSummaryWithDetails": "{{summary}} ({{details}})"
+    "memberSummaryWithDetails": "{{summary}} ({{details}})",
+    "circleCreated": "Kreis erstellt: {{name}}",
+    "tagCreated": "Tag erstellt: {{name}}",
+    "circleAlreadyExists": "Kreis \"{{name}}\" existiert bereits, wird übersprungen",
+    "tagAlreadyExists": "Tag \"{{name}}\" existiert bereits, wird übersprungen",
+    "circleCreateFailed": "Kreis \"{{name}}\" konnte nicht erstellt werden: {{error}}",
+    "tagCreateFailed": "Tag \"{{name}}\" konnte nicht erstellt werden: {{error}}",
+    "circleNotFound": "Kreis \"{{name}}\" nicht gefunden — erstellen Sie ihn zuerst",
+    "tagNotFound": "Tag \"{{name}}\" nicht gefunden — erstellen Sie ihn zuerst",
+    "circleAddFailed": "{{contact}} konnte nicht zum Kreis \"{{name}}\" hinzugefügt werden: {{error}}",
+    "tagAddFailed": "{{contact}} konnte nicht mit \"{{name}}\" getaggt werden: {{error}}",
+    "circleContactsFailed": "Kontakte für Kreis \"{{name}}\" konnten nicht abgefragt werden: {{error}}",
+    "tagContactsFailed": "Kontakte für Tag \"{{name}}\" konnten nicht abgefragt werden: {{error}}",
+    "fetchEntitiesFailed": "Kreise/Tags konnten nicht geladen werden: {{error}}"
   },
   "customFields": {
     "addTitle": "Benutzerdefiniertes Feld hinzufügen",

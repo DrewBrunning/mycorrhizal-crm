@@ -1327,7 +1327,20 @@
     "alreadyTagged_other": "{{count}} already tagged",
     "failedContacts_one": "{{count}} failed",
     "failedContacts_other": "{{count}} failed",
-    "memberSummaryWithDetails": "{{summary}} ({{details}})"
+    "memberSummaryWithDetails": "{{summary}} ({{details}})",
+    "circleCreated": "Created circle: {{name}}",
+    "tagCreated": "Created tag: {{name}}",
+    "circleAlreadyExists": "Circle \"{{name}}\" already exists, skipping",
+    "tagAlreadyExists": "Tag \"{{name}}\" already exists, skipping",
+    "circleCreateFailed": "Failed to create circle \"{{name}}\": {{error}}",
+    "tagCreateFailed": "Failed to create tag \"{{name}}\": {{error}}",
+    "circleNotFound": "Circle \"{{name}}\" not found — create it first",
+    "tagNotFound": "Tag \"{{name}}\" not found — create it first",
+    "circleAddFailed": "Failed to add {{contact}} to circle \"{{name}}\": {{error}}",
+    "tagAddFailed": "Failed to add {{contact}} to tag \"{{name}}\": {{error}}",
+    "circleContactsFailed": "Failed to query contacts for circle \"{{name}}\": {{error}}",
+    "tagContactsFailed": "Failed to query contacts for tag \"{{name}}\": {{error}}",
+    "fetchEntitiesFailed": "Failed to fetch circles/tags: {{error}}"
   },
   "reminders": {
     "groupOverdue": "Overdue",

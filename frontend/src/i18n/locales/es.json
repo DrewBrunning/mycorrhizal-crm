@@ -3191,7 +3191,20 @@
     "failedContacts_one": "{{count}} fallido",
     "failedContacts_other": "{{count}} fallidos",
     "failedContacts_many": "{{count}} fallidos",
-    "memberSummaryWithDetails": "{{summary}} ({{details}})"
+    "memberSummaryWithDetails": "{{summary}} ({{details}})",
+    "circleCreated": "Círculo creado: {{name}}",
+    "tagCreated": "Etiqueta creada: {{name}}",
+    "circleAlreadyExists": "El círculo \"{{name}}\" ya existe, se omite",
+    "tagAlreadyExists": "La etiqueta \"{{name}}\" ya existe, se omite",
+    "circleCreateFailed": "No se pudo crear el círculo \"{{name}}\": {{error}}",
+    "tagCreateFailed": "No se pudo crear la etiqueta \"{{name}}\": {{error}}",
+    "circleNotFound": "No se encontró el círculo \"{{name}}\": créelo primero",
+    "tagNotFound": "No se encontró la etiqueta \"{{name}}\": créela primero",
+    "circleAddFailed": "No se pudo añadir a {{contact}} al círculo \"{{name}}\": {{error}}",
+    "tagAddFailed": "No se pudo etiquetar a {{contact}} con \"{{name}}\": {{error}}",
+    "circleContactsFailed": "No se pudieron consultar los contactos del círculo \"{{name}}\": {{error}}",
+    "tagContactsFailed": "No se pudieron consultar los contactos de la etiqueta \"{{name}}\": {{error}}",
+    "fetchEntitiesFailed": "No se pudieron cargar los círculos y las etiquetas: {{error}}"
   },
   "customFields": {
     "addTitle": "Añadir campo personalizado",
