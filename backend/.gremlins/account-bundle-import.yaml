@@ -6,6 +6,7 @@ unleash:
         - ^account_bundle\.go$
         - ^account_bundle_images\.go$
         - ^activity_write\.go$
+        - ^address_card_merge\.go$
         - ^address_suggestion_service\.go$
         - ^alerting_conditions\.go$
         - ^alerting_service\.go$
@@ -104,6 +105,7 @@ unleash:
         - ^meerkat_import\.go$
         - ^meerkat_import_api\.go$
         - ^meerkat_import_session\.go$
+        - ^merge_note_redaction\.go$
         - ^monica_import\.go$
         - ^monica_import_session\.go$
         - ^mycorrhizal_import_session\.go$

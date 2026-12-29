@@ -1,17 +1,24 @@
 package com.mycorrhizal.crm.feature.settings
 
+import android.content.Context
 import androidx.lifecycle.ViewModelStore
+import com.mycorrhizal.crm.data.passkey.PasskeyResult
+import com.mycorrhizal.crm.feature.settings.FakeAccountServer.Companion.ASSERTION
 import com.mycorrhizal.crm.feature.settings.FakeAccountServer.Companion.CODE
 import com.mycorrhizal.crm.feature.settings.FakeAccountServer.Companion.NEXT_CODE
+import com.mycorrhizal.crm.feature.settings.FakeAccountServer.Companion.OPTIONS
 import com.mycorrhizal.crm.feature.settings.FakeAccountServer.Companion.PASSWORD
 import com.mycorrhizal.crm.feature.settings.FakeAccountServer.Companion.WRONG_PASSWORD
 import com.mycorrhizal.crm.feature.settings.FakeAccountServer.Companion.alex
+import com.mycorrhizal.crm.feature.settings.FakeAccountServer.Companion.passkey
 import com.mycorrhizal.crm.feature.settings.FakeAccountServer.Companion.robin
 import com.mycorrhizal.crm.feature.settings.FakeAccountServer.Request
 import com.mycorrhizal.crm.model.network.ErrorReasonCode
 import com.mycorrhizal.crm.model.network.UserDirectoryEntry
 import com.mycorrhizal.crm.network.ApiError
 import com.mycorrhizal.crm.testing.MainDispatcherRule
+import com.mycorrhizal.crm.ui.R
+import io.mockk.mockk
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
@@ -239,6 +246,199 @@ class DeleteAccountViewModelTest {
             assertFalse("deleted without a code", server.deleted)
             assertStillSignedIn(vm, server)
         }
+    }
+
+    // --- Passkeys (issue #4377) ------------------------------------------------------------------
+
+    private val context = mockk<Context>(relaxed = true)
+
+    private fun passkeyOnly() = FakeAccountServer(passkeys = listOf(passkey))
+
+    private fun TestScope.prove(vm: DeleteAccountViewModel, password: String = PASSWORD) {
+        vm.deleteWithPasskey(context, password)
+        advanceUntilIdle()
+    }
+
+    @Test
+    fun `a passkey-only account deletes with a passkey, sending the assertion and no code`() =
+        test {
+            val server = passkeyOnly()
+            val vm = opened(server)
+            assertTrue(vm.state.needsCode)
+            assertFalse(vm.state.authenticatorApp)
+            assertTrue(vm.state.canProveWithPasskey)
+
+            prove(vm)
+
+            assertEquals(
+                listOf(Request(PASSWORD, null, null, assertion = ASSERTION)),
+                server.requests
+            )
+            assertEquals(listOf(OPTIONS), server.passkeyClient.requested)
+            assertDeletedAndSignedOut(vm, server)
+        }
+
+    @Test
+    fun `a passkey-only account deletes with a recovery code`() = test {
+        val server = passkeyOnly()
+        val vm = opened(server)
+
+        delete(vm)
+        assertEquals("sent without a proof", emptyList<Request>(), server.requests)
+
+        delete(vm, code = CODE)
+
+        assertEquals(listOf(Request(PASSWORD, CODE, null)), server.requests)
+        assertDeletedAndSignedOut(vm, server)
+    }
+
+    @Test
+    fun `a cancelled passkey prompt sends nothing and leaves the screen usable`() = test {
+        val server = passkeyOnly().apply { passkeyClient.getResult = PasskeyResult.Cancelled }
+        val vm = opened(server)
+
+        prove(vm)
+
+        assertEquals(emptyList<Request>(), server.requests)
+        assertFalse(vm.state.proving)
+        assertNull(vm.state.error)
+        assertNull(vm.state.errorRes)
+        assertStillSignedIn(vm, server)
+
+        delete(vm, code = CODE)
+        assertDeletedAndSignedOut(vm, server)
+    }
+
+    @Test
+    fun `an account without a second factor is offered no passkey and sends none`() = test {
+        val server = FakeAccountServer()
+        val vm = opened(server)
+
+        assertFalse(vm.state.needsCode)
+        assertFalse(vm.state.canProveWithPasskey)
+        prove(vm)
+        assertEquals(emptyList<Request>(), server.requests)
+    }
+
+    @Test
+    fun `an unavailable passkey gate hides the passkey but still asks for a recovery code`() =
+        test {
+            val server = passkeyOnly().apply { passkeysAvailable = false }
+            val vm = opened(server)
+
+            assertTrue(vm.state.needsCode)
+            assertFalse(vm.state.canProveWithPasskey)
+            prove(vm)
+            assertEquals(emptyList<String>(), server.passkeyClient.requested)
+        }
+
+    @Test
+    fun `a failed passkey list blocks deleting until Retry reads it`() = test {
+        val server = passkeyOnly().apply { passkeyListError = FakeAccountServer.serverError() }
+        val vm = opened(server)
+
+        assertTrue(vm.state.statusFailed)
+        delete(vm, code = CODE)
+        assertEquals(emptyList<Request>(), server.requests)
+
+        server.passkeyListError = null
+        vm.loadStatus()
+        advanceUntilIdle()
+
+        assertFalse(vm.state.statusFailed)
+        assertTrue(vm.state.needsCode)
+        assertNull(vm.state.error)
+    }
+
+    @Test
+    fun `a server too old to have passkeys asks only for the password`() = test {
+        val server = FakeAccountServer().apply {
+            passkeyListError = ApiError.Client(404, FakeAccountServer.RAW_SERVER_TEXT)
+        }
+        val vm = opened(server)
+
+        assertFalse(vm.state.statusFailed)
+        assertFalse(vm.state.needsCode)
+        delete(vm)
+        assertDeletedAndSignedOut(vm, server)
+    }
+
+    @Test
+    fun `a passkey needs the password, a chosen admin and a finished status first`() = test {
+        val server = FakeAccountServer(
+            passkeys = listOf(passkey),
+            soleAdminOver = listOf(robin, alex)
+        )
+        val vm = opened(server)
+
+        prove(vm, password = "")
+        assertEquals(emptyList<String>(), server.passkeyClient.requested)
+
+        prove(vm)
+        assertEquals(listOf(robin, alex), vm.state.candidates)
+        assertFalse("no code was used up", vm.state.codeUsed)
+
+        prove(vm)
+        assertEquals("asked without a chosen admin", 1, server.passkeyClient.requested.size)
+
+        vm.chooseNewAdmin(alex.id)
+        prove(vm)
+
+        assertEquals(
+            Request(PASSWORD, null, alex.id, assertion = ASSERTION),
+            server.requests.last()
+        )
+        assertDeletedAndSignedOut(vm, server)
+    }
+
+    @Test
+    fun `a failed passkey prompt says why and sends nothing`() = test {
+        listOf(
+            PasskeyResult.NoMatchingPasskey to R.string.settings_passkeys_no_other_here,
+            PasskeyResult.NotAssociated to R.string.settings_passkeys_not_associated,
+            PasskeyResult.NoProvider to R.string.settings_passkeys_no_provider,
+            PasskeyResult.AlreadyRegistered to R.string.settings_passkeys_invalid_proof,
+            PasskeyResult.Failed("x") to R.string.settings_passkeys_invalid_proof
+        ).forEach { (result, message) ->
+            val server = passkeyOnly().apply { passkeyClient.getResult = result }
+            val vm = opened(server)
+
+            prove(vm)
+
+            assertEquals("$result", message, vm.state.errorRes)
+            assertEquals(emptyList<Request>(), server.requests)
+            assertFalse(vm.state.proving)
+        }
+    }
+
+    @Test
+    fun `refused passkey options show the error, and another try can succeed`() = test {
+        val server = passkeyOnly().apply { beginProofError = FakeAccountServer.noConnection() }
+        val vm = opened(server)
+
+        prove(vm)
+        assertTrue(vm.state.error is ApiError.Network)
+        assertEquals(emptyList<Request>(), server.requests)
+
+        server.beginProofError = null
+        prove(vm)
+        assertDeletedAndSignedOut(vm, server)
+    }
+
+    @Test
+    fun `taps while the passkey prompt is open do nothing, and a server switch drops it`() = test {
+        val server = passkeyOnly()
+        val vm = opened(server)
+
+        vm.deleteWithPasskey(context, PASSWORD)
+        vm.deleteWithPasskey(context, PASSWORD)
+        assertTrue(vm.state.proving)
+        vm.delete(PASSWORD, CODE)
+        server.switchServer()
+        advanceUntilIdle()
+
+        assertEquals(emptyList<Request>(), server.requests)
+        assertTrue(vm.state.accountChanged)
     }
 
     // --- Another admin is needed -----------------------------------------------------------------

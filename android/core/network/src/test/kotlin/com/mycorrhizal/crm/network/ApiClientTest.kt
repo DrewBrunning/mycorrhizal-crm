@@ -16,6 +16,7 @@ import com.mycorrhizal.crm.model.network.Name
 import com.mycorrhizal.crm.model.network.NoteInput
 import com.mycorrhizal.crm.model.network.PreferenceInput
 import com.mycorrhizal.crm.model.network.PreferenceLevels
+import com.mycorrhizal.crm.model.network.RawJsonAdapter
 import com.mycorrhizal.crm.model.network.Reminder
 import com.mycorrhizal.crm.model.network.ReminderRecurrence
 import com.mycorrhizal.crm.model.network.RowImportAction
@@ -50,6 +51,7 @@ class ApiClientTest {
             )
             .build()
         val moshi = Moshi.Builder()
+            .add(RawJsonAdapter)
             .add(KotlinJsonAdapterFactory())
             .build()
         client = ApiClient(okHttp, moshi)
@@ -5118,6 +5120,30 @@ class ApiClientTest {
         val request = server.takeRequest()
         assertEquals("GET", request.method)
         assertEquals("/api/v1/auth/device/grants", request.path)
+    }
+
+    // Issue #4378: a passkey proof is the body's `assertion` object, verbatim, with no code.
+    @Test
+    fun `create device grant embeds a passkey assertion as an object`() = runBlocking {
+        server.enqueue(MockResponse().setResponseCode(201).setBody("""{"id":5,"token":"grant"}"""))
+        val assertion = """{"id":"abc","type":"public-key","response":{"signature":"c2ln"}}"""
+
+        assertTrue(
+            client.createDeviceGrant("Pixel", "hunter22", assertionJson = assertion).isSuccess
+        )
+
+        val body = server.takeRequest().body.readUtf8()
+        assertTrue(body, body.contains("\"assertion\":$assertion"))
+        assertFalse(body, body.contains("\"code\""))
+    }
+
+    @Test
+    fun `create device grant with a malformed assertion sends nothing`() = runBlocking {
+        listOf("not json", "[1]", "\"text\"", "{\"id\":1} trailing", "").forEach { bad ->
+            val result = client.createDeviceGrant("Pixel", "hunter22", assertionJson = bad)
+            assertTrue("$bad: $result", result.exceptionOrNull() is ApiError.Parse)
+        }
+        assertEquals(0, server.requestCount)
     }
 
     @Test

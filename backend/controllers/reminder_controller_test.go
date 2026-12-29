@@ -594,6 +594,113 @@ func TestCompleteReminder_ReschedulesInReminderZone(t *testing.T) {
 	assert.Equal(t, time.UTC, updated.RemindAt.Location(), "day-granular reminders are stored at 00:00 UTC")
 }
 
+// reminderDayCases pins issue #4454: the user's calendar day is the date in the
+// offset the client sent, stored at 00:00 UTC. The Z case is what first-party
+// clients send and was already correct.
+var reminderDayCases = []struct{ name, sent string }{
+	{"+10:00", "2026-03-02T00:00:00+10:00"},
+	{"-05:00", "2026-03-02T00:00:00-05:00"},
+	{"-05:00 late evening", "2026-03-02T23:30:00-05:00"},
+	{"Z", "2026-03-02T00:00:00Z"},
+}
+
+// assertReminderStoredOnSentDay checks both the response body and the stored row
+// against 2026-03-02T00:00:00Z.
+func assertReminderStoredOnSentDay(t *testing.T, db *gorm.DB, w *httptest.ResponseRecorder) {
+	t.Helper()
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	var body struct {
+		Reminder struct {
+			ID       uint   `json:"ID"`
+			RemindAt string `json:"remind_at"`
+		} `json:"reminder"`
+	}
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &body))
+	assert.Equal(t, "2026-03-02T00:00:00Z", body.Reminder.RemindAt, "response remind_at")
+
+	var stored models.Reminder
+	require.NoError(t, db.First(&stored, body.Reminder.ID).Error)
+	want := time.Date(2026, 3, 2, 0, 0, 0, 0, time.UTC)
+	assert.True(t, stored.RemindAt.Equal(want), "stored remind_at = %v, want %v", stored.RemindAt, want)
+}
+
+func TestCreateReminder_StoresSentCalendarDayAtUTCMidnight(t *testing.T) {
+	for _, tc := range reminderDayCases {
+		t.Run(tc.name, func(t *testing.T) {
+			db, router := setupRouter(t)
+			router.POST("/contacts/:id/reminders", withValidated(func() any { return &models.ReminderInput{} }), CreateReminder)
+			var user models.User
+			require.NoError(t, db.First(&user).Error)
+			contact := models.Contact{UserID: user.ID, Firstname: "Offset", Lastname: "Tester"}
+			require.NoError(t, db.Create(&contact).Error)
+
+			payload := fmt.Sprintf(`{"message":"Call","remind_at":%q,"recurrence":"monthly","contact_id":%d}`, tc.sent, contact.ID)
+			req, _ := http.NewRequest(http.MethodPost, fmt.Sprintf("/contacts/%d/reminders", contact.ID), bytes.NewBufferString(payload))
+			w := httptest.NewRecorder()
+			router.ServeHTTP(w, req)
+
+			assertReminderStoredOnSentDay(t, db, w)
+		})
+	}
+}
+
+func TestUpdateReminder_StoresSentCalendarDayAtUTCMidnight(t *testing.T) {
+	for _, tc := range reminderDayCases {
+		t.Run(tc.name, func(t *testing.T) {
+			db, router := setupRouter(t)
+			router.PUT("/reminders/:id", withValidated(func() any { return &models.ReminderInput{} }), UpdateReminder)
+			var user models.User
+			require.NoError(t, db.First(&user).Error)
+			contact := models.Contact{UserID: user.ID, Firstname: "Offset", Lastname: "Tester"}
+			require.NoError(t, db.Create(&contact).Error)
+			reminder := models.Reminder{
+				UserID: user.ID, ContactID: &contact.ID, Message: "Call", Recurrence: "monthly",
+				RemindAt: time.Date(2026, 1, 15, 0, 0, 0, 0, time.UTC),
+			}
+			require.NoError(t, db.Create(&reminder).Error)
+
+			payload := fmt.Sprintf(`{"message":"Call","remind_at":%q,"recurrence":"monthly","contact_id":%d}`, tc.sent, contact.ID)
+			req, _ := http.NewRequest(http.MethodPut, fmt.Sprintf("/reminders/%d", reminder.ID), bytes.NewBufferString(payload))
+			w := httptest.NewRecorder()
+			router.ServeHTTP(w, req)
+
+			assertReminderStoredOnSentDay(t, db, w)
+		})
+	}
+}
+
+// TestCompleteReminder_LegacyOffsetRowReschedulesToUTCMidnight covers a row
+// stored with an offset before issue #4454 was fixed: completing it early
+// counts from its UTC calendar day (1 March), which is what clients display.
+func TestCompleteReminder_LegacyOffsetRowReschedulesToUTCMidnight(t *testing.T) {
+	fixedNow := time.Date(2026, 2, 20, 12, 0, 0, 0, time.UTC)
+	setTimeNow(t, fixedNow)
+	defer services.SetClock(clock.NewFake(fixedNow))()
+
+	db, _ := setupRouter(t)
+	router := zoneRouter(t, db, "UTC")
+	router.POST("/reminders/:id/complete", CompleteReminder)
+	var user models.User
+	require.NoError(t, db.First(&user).Error)
+	contact := models.Contact{UserID: user.ID, Firstname: "Legacy", Lastname: "Offset"}
+	require.NoError(t, db.Create(&contact).Error)
+	reminder := models.Reminder{
+		UserID: user.ID, ContactID: &contact.ID, Message: "Call", Recurrence: "monthly",
+		RemindAt: time.Date(2026, 3, 2, 0, 0, 0, 0, time.FixedZone("", 10*3600)),
+	}
+	require.NoError(t, db.Create(&reminder).Error)
+
+	req, _ := http.NewRequest(http.MethodPost, fmt.Sprintf("/reminders/%d/complete", reminder.ID), nil)
+	w := httptest.NewRecorder()
+	router.ServeHTTP(w, req)
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+
+	var updated models.Reminder
+	require.NoError(t, db.First(&updated, reminder.ID).Error)
+	want := time.Date(2026, 4, 1, 0, 0, 0, 0, time.UTC)
+	assert.True(t, updated.RemindAt.Equal(want), "remind_at = %v, want %v", updated.RemindAt, want)
+}
+
 // boolPtr returns a pointer to b for the pointer-bool fields (Reminder.ByMail).
 func boolPtr(b bool) *bool { return &b }
 

@@ -4,6 +4,7 @@ import '../i18n/config';
 import { formatBuildVersion } from '../api/health';
 import { isAdmin } from '../auth';
 import { SnackbarProvider } from '../context/SnackbarContext';
+import { focusAndClick, installClipboard, restoreClipboard } from '../testSupport/clipboard';
 import BuildVersionCard from './BuildVersionCard';
 
 // This codebase's vitest setup has no auto-cleanup and no globals: true
@@ -15,6 +16,7 @@ vi.mock('../auth', async (importOriginal) => {
 
 afterEach(() => {
   cleanup();
+  restoreClipboard();
   vi.unstubAllGlobals();
   vi.mocked(isAdmin).mockReset();
 });
@@ -150,4 +152,36 @@ describe('formatBuildVersion', () => {
       'dev (abc123-dirty)',
     );
   });
+});
+
+// --- copy feedback (issue #4436) --------------------------------------------
+
+test.each(['working', 'unavailable', 'denied'] as const)(
+  'build details are copied and confirmed when the clipboard is %s',
+  async (mode) => {
+    const copied = installClipboard(mode);
+    vi.mocked(isAdmin).mockReturnValue(false);
+    mockFetch(healthPayload);
+    renderCard();
+    focusAndClick(await screen.findByRole('button', { name: 'Copy build details' }));
+
+    expect(await screen.findByText('Build details copied')).toBeInTheDocument();
+    expect(copied).toEqual([
+      'version: v0.2.0-alpha2\ncommit: abc1234\nbuilt: 2026-08-04T17:00:00Z',
+    ]);
+    expect(screen.queryByText("Couldn't copy to clipboard")).not.toBeInTheDocument();
+  },
+);
+
+test('build details that cannot be copied show an error, never "Build details copied"', async () => {
+  const copied = installClipboard('broken');
+  vi.mocked(isAdmin).mockReturnValue(false);
+  mockFetch(healthPayload);
+  renderCard();
+  focusAndClick(await screen.findByRole('button', { name: 'Copy build details' }));
+
+  expect(await screen.findByText("Couldn't copy to clipboard")).toBeInTheDocument();
+  expect(screen.queryByText('Build details copied')).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Build details copied' })).not.toBeInTheDocument();
+  expect(copied).toEqual([]);
 });

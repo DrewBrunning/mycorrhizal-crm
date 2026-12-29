@@ -9,6 +9,7 @@ import com.mycorrhizal.crm.data.session.DefaultSessionManager
 import com.mycorrhizal.crm.data.session.FakeSessionPrefsStorage
 import com.mycorrhizal.crm.data.session.FakeTokenStorage
 import com.mycorrhizal.crm.data.session.PendingWipeException
+import com.mycorrhizal.crm.data.session.ProfileUpdate
 import com.mycorrhizal.crm.domain.repository.SessionState
 import java.io.File
 import java.io.IOException
@@ -22,6 +23,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -100,6 +102,17 @@ class QueueSessionTest {
         queueDb.pendingWriteDao().countByOwner(owner) +
             queueDb.recoveryDao().countByOwner(owner)
 
+    /** A process whose queue database opens only while [opens] says so. */
+    private suspend fun processWithQueue(opens: () -> Boolean) = process(
+        QueueDatabaseHolder(
+            blocked,
+            { if (opens()) queueDb else error("cannot open") },
+            Dispatchers.IO
+        )
+    )
+
+    private val userOneNotice = listOf(QueueRemovedNotice("p1:1", 3, now.toEpochMilli()))
+
     @Test
     fun `an expired session keeps unsent items for the same user`() = runBlocking {
         queueTwoNotesAndOneLoss()
@@ -158,5 +171,106 @@ class QueueSessionTest {
             listOf(QueueRemovedNotice("p1:1", 3, now.toEpochMilli())),
             notices.all.value
         )
+    }
+
+    // --- Issue #4419: the queue could not be opened during another user's sign-in ---
+
+    @Test
+    fun `removing other owners fails when the queue cannot be opened`() = runBlocking {
+        val queue = QueueDatabaseHolder(blocked, { error("cannot open") }, Dispatchers.IO)
+
+        val failure = runCatching {
+            QueueRemovalRecorder(queue, notices, Clock.fixed(now, ZoneOffset.UTC))
+                .removeOtherOwners("p1:2")
+        }.exceptionOrNull()
+
+        assertTrue("$failure", failure is IOException)
+    }
+
+    @Test
+    fun `rows another user's sign-in could not remove are gone when their owner returns`() =
+        runBlocking {
+            queueTwoNotesAndOneLoss()
+            manager.clearSession(retainOutbox = true)
+            var opens = false
+            manager = processWithQueue { opens }
+            signIn(2)
+            assertEquals(3, rows())
+            manager.clearSession(retainOutbox = true)
+            opens = true
+
+            signIn(1)
+
+            assertEquals(0, rows())
+            assertEquals(0, queueDb.recoveryDao().droppedCount("p1:1"))
+            assertEquals(userOneNotice, notices.all.value)
+            assertEquals("p1:1", manager.queueOwner()?.ownerKey)
+        }
+
+    @Test
+    fun `the owed removal also runs when the owner returns with a two-step sign-in`() =
+        runBlocking {
+            queueTwoNotesAndOneLoss()
+            manager.clearSession(retainOutbox = true)
+            var opens = false
+            manager = processWithQueue { opens }
+            signIn(2)
+            manager.clearSession(retainOutbox = true)
+            opens = true
+
+            manager.setSession("https://crm.example.test", "jwt-1", SessionState())
+            manager.setProfileIfCurrent(ProfileUpdate(userId = 1), manager.sessionGeneration())
+
+            assertEquals(0, rows())
+            assertEquals(userOneNotice, notices.all.value)
+        }
+
+    @Test
+    fun `an owed removal runs at the next start`() = runBlocking {
+        queueTwoNotesAndOneLoss()
+        manager.clearSession(retainOutbox = true)
+        manager = processWithQueue { false }
+        signIn(2)
+
+        manager = process(holder)
+
+        assertEquals(0, rows())
+        assertEquals(userOneNotice, notices.all.value)
+        assertEquals("p1:2", manager.queueOwner()?.ownerKey)
+    }
+
+    @Test
+    fun `a returning owner cannot use rows whose removal still fails, and they go later`() =
+        runBlocking {
+            queueTwoNotesAndOneLoss()
+            manager.clearSession(retainOutbox = true)
+            manager = processWithQueue { false }
+            signIn(2)
+            manager.clearSession(retainOutbox = true)
+
+            signIn(1)
+
+            assertEquals("jwt-1", manager.bearerToken())
+            assertNull(manager.queueOwner())
+
+            // The failed retry must not make user 1 the owner whose rows are kept.
+            manager = process(holder)
+            assertEquals(0, rows())
+            assertEquals(userOneNotice, notices.all.value)
+        }
+
+    @Test
+    fun `the same user's rows survive an owed removal`() = runBlocking {
+        queueTwoNotesAndOneLoss()
+        manager.clearSession(retainOutbox = true)
+        manager = processWithQueue { false }
+        signIn(1)
+        assertNull(manager.queueOwner())
+
+        manager = process(holder)
+
+        assertEquals(3, rows())
+        assertEquals(emptyList<QueueRemovedNotice>(), notices.all.value)
+        assertEquals("p1:1", manager.queueOwner()?.ownerKey)
     }
 }
