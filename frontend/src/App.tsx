@@ -1197,9 +1197,13 @@ function AppContent({
               <Route
                 path="/users"
                 element={
-                  <Suspense fallback={<RouteLoadingFallback />}>
-                    <UsersPage />
-                  </Suspense>
+                  userIsAdmin ? (
+                    <Suspense fallback={<RouteLoadingFallback />}>
+                      <UsersPage />
+                    </Suspense>
+                  ) : (
+                    <Navigate to="/" replace />
+                  )
                 }
               />
               <Route
@@ -1217,9 +1221,13 @@ function AppContent({
               <Route
                 path="/system-status"
                 element={
-                  <Suspense fallback={<RouteLoadingFallback />}>
-                    <SystemStatusPage />
-                  </Suspense>
+                  userIsAdmin ? (
+                    <Suspense fallback={<RouteLoadingFallback />}>
+                      <SystemStatusPage />
+                    </Suspense>
+                  ) : (
+                    <Navigate to="/" replace />
+                  )
                 }
               />
               <Route path="/api-tokens" element={<Navigate to="/settings/account" replace />} />
