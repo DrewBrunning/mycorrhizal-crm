@@ -1,0 +1,1 @@
+- **Switching contacts no longer shows the previous contact's custom field error** ([#4437](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4437)): a slow or failed load for the earlier contact is now ignored.
