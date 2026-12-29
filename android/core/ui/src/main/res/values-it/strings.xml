@@ -830,6 +830,7 @@
     <string name="biometric_reauth_title">Conferma la tua identità</string>
     <string name="biometric_reauth_body">Inserisci la password per attivare l\'accesso biometrico su questo dispositivo.</string>
     <string name="biometric_reauth_body_code">Inserisci la password e un codice dell\'app di autenticazione (o un codice di recupero) per attivare l\'accesso biometrico su questo dispositivo.</string>
+    <string name="biometric_reauth_body_recovery">Inserisci la password e un codice di recupero per attivare l\'accesso biometrico su questo dispositivo.</string>
     <string name="biometric_reauth_password">Password attuale</string>
     <string name="biometric_reauth_code">Codice di autenticazione o di recupero</string>
     <string name="biometric_reauth_confirm">Attiva</string>
@@ -4494,6 +4495,8 @@
     <string name="settings_delete_account_totp_code_label">Codice di verifica o di recupero</string>
     <string name="settings_delete_account_totp_code_help">Codice a 6 cifre dalla tua app di autenticazione o un codice di recupero.</string>
     <string name="settings_delete_account_totp_code_again">Il tuo ultimo codice è già stato utilizzato. Inserisci un nuovo codice dalla tua app di autenticazione.</string>
+    <string name="settings_delete_account_recovery_code_help">Uno dei tuoi codici di recupero.</string>
+    <string name="settings_delete_account_recovery_code_again">Il tuo ultimo codice di recupero è stato usato. Inseriscine un altro.</string>
     <string name="settings_delete_account_promotion_notice">Sei l\'unico amministratore di questa istanza e esistono ancora altri account. Scegli chi diventerà il nuovo amministratore prima che il tuo account possa essere eliminato.</string>
     <string name="settings_delete_account_promote_user_label">Promuovi ad amministratore</string>
     <string name="settings_delete_account_confirm_button">Elimina definitivamente il mio account</string>

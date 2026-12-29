@@ -9,6 +9,7 @@ import com.mycorrhizal.crm.domain.repository.DeviceGrantCreated
 import com.mycorrhizal.crm.domain.repository.DeviceGrantReauth
 import com.mycorrhizal.crm.domain.repository.DeviceGrantSummary
 import com.mycorrhizal.crm.domain.repository.LocalAuthSettingsRepository
+import com.mycorrhizal.crm.domain.repository.SecondFactorProof
 import com.mycorrhizal.crm.domain.repository.SessionState
 import com.mycorrhizal.crm.model.network.DeviceGrant
 import com.mycorrhizal.crm.model.network.DeviceGrantCreateResponse
@@ -601,10 +602,31 @@ class DeviceGrantManagerTest {
 
         coEvery { h.storage.saveServerUrl(any(), any()) } returns Unit
 
-        val result = h.manager.enroll("Pixel", DeviceGrantReauth("hunter22", "123456"))
+        val result =
+            h.manager.enroll(
+                "Pixel",
+                DeviceGrantReauth("hunter22", SecondFactorProof.Code("123456"))
+            )
 
         assertTrue(result.isSuccess)
         coVerify(exactly = 1) { h.api.createDeviceGrant("Pixel", "hunter22", "123456") }
+    }
+
+    // Issue #4378: a passkey proof travels as the assertion, with no code.
+    @Test
+    fun `a passkey proof is sent as the assertion`() = runTest {
+        val h = Harness()
+        val assertion = """{"id":"a"}"""
+        coEvery { h.api.createDeviceGrant("Pixel", "hunter22", null, assertion) } returns
+            Result.success(DeviceGrantCreateResponse(id = 9, label = "Pixel", token = "t"))
+
+        val result = h.manager.createDeviceGrant(
+            "Pixel",
+            DeviceGrantReauth("hunter22", SecondFactorProof.Assertion(assertion))
+        )
+
+        assertTrue(result.isSuccess)
+        coVerify(exactly = 1) { h.api.createDeviceGrant("Pixel", "hunter22", null, assertion) }
     }
 
     @Test

@@ -32,6 +32,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -622,6 +623,41 @@ class ContactListViewModelTest {
         assertEquals(1, state.contacts.size)
         assertEquals("Alicia", state.contacts[0].fn)
     }
+
+    // Issue #4403: replacing a query is a clear followed by typing, and the rows pass through
+    // "everything" and "nothing" before the answer. A wait that checks "target shown" and then
+    // "decoy gone" separately passes on those two states, so E2E has to check both at once.
+    @Test
+    fun `clearing and retyping a search shows every row then no row before the filtered page`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val (viewModel, repo, _) = newViewModel()
+            val target = ContactSummary(id = 1, fn = "Target")
+            val decoy = ContactSummary(id = 2, fn = "Decoy")
+            coEvery {
+                repo.listContacts(
+                    any(), any(), any(), any(), any(), any(), any(), any(), any(), any()
+                )
+            } coAnswers {
+                val search = arg<String?>(2)
+                delay(100)
+                Result.success(
+                    if (search == null) page(decoy, target) else page(target)
+                )
+            }
+            advanceUntilIdle()
+
+            viewModel.onSearchQueryChange("")
+            runCurrent() // Main.immediate in the app: the clear reloads before the next keystroke
+            viewModel.onSearchQueryChange("Target")
+            advanceTimeBy(200)
+            assertEquals(listOf(decoy, target), viewModel.uiState.value.visibleContacts())
+
+            advanceTimeBy(150) // the 300 ms debounce has fired; its request is in flight
+            assertEquals(emptyList<ContactSummary>(), viewModel.uiState.value.visibleContacts())
+
+            advanceUntilIdle()
+            assertEquals(listOf(target), viewModel.uiState.value.visibleContacts())
+        }
 
     @Test
     fun `clearing the search reloads the full list`() = runTest(mainDispatcherRule.testDispatcher) {
