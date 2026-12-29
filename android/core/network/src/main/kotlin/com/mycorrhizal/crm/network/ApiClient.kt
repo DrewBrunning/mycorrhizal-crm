@@ -1514,19 +1514,32 @@ class ApiClient(
 
     /**
      * POST /api/v1/auth/device/grants — enroll this device; `token` is shown exactly once.
-     * [currentPassword] / [code] re-authenticate (Settings); the post-login offer sends neither
-     * and rides the server's single-use post-login window.
+     * [currentPassword] re-authenticates (Settings), with [code] or [assertionJson] (a serialized
+     * PublicKeyCredential, embedded as the body's `assertion` object) when a second factor is
+     * enrolled; the post-login offer sends none and rides the server's single-use post-login
+     * window. A malformed [assertionJson] is a [ApiError.Parse] without a request.
      */
     suspend fun createDeviceGrant(
         label: String?,
         currentPassword: String? = null,
-        code: String? = null
-    ): Result<DeviceGrantCreateResponse> = executePost(
-        "$DEVICE_GRANTS_PATH",
-        DeviceGrantCreateRequest(label = label, currentPassword = currentPassword, code = code),
-        oneShot = true
-    ) { _, body ->
-        moshi.adapter(DeviceGrantCreateResponse::class.java).fromJson(body)
+        code: String? = null,
+        assertionJson: String? = null
+    ): Result<DeviceGrantCreateResponse> {
+        if (assertionJson != null && !isJsonObject(assertionJson)) {
+            return Result.failure(ApiError.Parse(ASSERTION_NOT_OBJECT))
+        }
+        return executePost(
+            "$DEVICE_GRANTS_PATH",
+            DeviceGrantCreateRequest(
+                label = label,
+                currentPassword = currentPassword,
+                code = code,
+                assertion = assertionJson
+            ),
+            oneShot = true
+        ) { _, body ->
+            moshi.adapter(DeviceGrantCreateResponse::class.java).fromJson(body)
+        }
     }
 
     /**

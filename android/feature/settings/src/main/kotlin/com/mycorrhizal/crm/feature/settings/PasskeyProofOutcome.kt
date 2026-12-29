@@ -24,8 +24,11 @@ internal sealed interface PasskeyProofOutcome {
     data class Failed(@StringRes val messageRes: Int) : PasskeyProofOutcome
 }
 
+/** A server from before passkeys answers 404 for the passkey list: it has none. */
+internal fun ApiError.isNotFound(): Boolean = this is ApiError.Client && code == 404
+
 /**
- * The proof ceremony every screen that asks for a second factor shares (issues #1337, #4377):
+ * The proof ceremony every screen that asks for a second factor shares (issues #1337, #4377, #4378):
  * options from `webauthn/assert/begin`, then the platform prompt on [context] (an Activity).
  */
 internal suspend fun provePasskey(

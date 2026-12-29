@@ -8,6 +8,7 @@ import com.mycorrhizal.crm.domain.repository.DeviceGrantReauth
 import com.mycorrhizal.crm.domain.repository.DeviceGrantRepository
 import com.mycorrhizal.crm.domain.repository.DeviceGrantSummary
 import com.mycorrhizal.crm.domain.repository.LocalAuthSettingsRepository
+import com.mycorrhizal.crm.domain.repository.SecondFactorProof
 import com.mycorrhizal.crm.domain.repository.SessionState
 import com.mycorrhizal.crm.network.ApiClient
 import javax.inject.Inject
@@ -170,7 +171,7 @@ class DeviceGrantManager internal constructor(
      * Enroll the active profile for biometric sign-in: mint a grant while the
      * caller is authenticated, store it securely, and mark the install ENROLLED.
      * The plaintext grant is only ever handled here, between the server response
-     * and the encrypted store. [reauth] carries the password (and code) Settings
+     * and the encrypted store. [reauth] carries the password (and second-factor proof) Settings
      * collects; the post-login offer passes none and rides the server's window.
      */
     suspend fun enroll(label: String, reauth: DeviceGrantReauth? = null): Result<Unit> {
@@ -226,19 +227,23 @@ class DeviceGrantManager internal constructor(
     override suspend fun createDeviceGrant(
         label: String,
         reauth: DeviceGrantReauth?
-    ): Result<DeviceGrantCreated> =
-        api.createDeviceGrant(label, reauth?.password, reauth?.code).mapCatching { response ->
-            val token = response.token
-            if (token == null || token.isBlank()) {
-                error("Server did not return a device grant token")
-            } else {
-                DeviceGrantCreated(
-                    id = response.id,
-                    label = response.label.orEmpty(),
-                    token = token
-                )
-            }
+    ): Result<DeviceGrantCreated> = api.createDeviceGrant(
+        label,
+        reauth?.password,
+        (reauth?.proof as? SecondFactorProof.Code)?.code,
+        (reauth?.proof as? SecondFactorProof.Assertion)?.json
+    ).mapCatching { response ->
+        val token = response.token
+        if (token == null || token.isBlank()) {
+            error("Server did not return a device grant token")
+        } else {
+            DeviceGrantCreated(
+                id = response.id,
+                label = response.label.orEmpty(),
+                token = token
+            )
         }
+    }
 
     override suspend fun exchangeDeviceSession(deviceToken: String): Result<Unit> =
         exchangeIntoSession(deviceToken, sessionManager.sessionGeneration())

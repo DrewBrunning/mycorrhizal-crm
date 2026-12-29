@@ -459,8 +459,6 @@ class DeleteAccountViewModel @Inject constructor(
     }
 }
 
-private fun ApiError.isNotFound(): Boolean = this is ApiError.Client && code == 404
-
 /** A 400 whose `details.field` is `oidc_reauth_proof`: the proof expired or never matched. */
 private fun ApiError.isOidcReauthProofMissing(): Boolean = this is ApiError.Client &&
     code == 400 &&
