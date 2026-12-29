@@ -176,9 +176,9 @@ android:
   - 'testdata/phonekey-vectors/**'
   # Files outside android/ that Android unit tests read directly, so a change to
   # one runs them (pinned by internal/compatci/android_filter_test.go): the web
-  # locale files (string parity), the life-event, share-field, relationship and
-  # gift registries, the merge/import field tables, the per-country address
-  # formats and the CSV formula vectors.
+  # locale files (string parity), the life-event, share-field, relationship,
+  # gift and import-kind registries, the merge/import field tables, the
+  # per-country address formats and the CSV formula vectors.
   # android/build.gradle.kts must list them as test inputs too.
   - 'frontend/src/i18n/locales/**'
   - 'backend/models/field_selection.go'
@@ -188,6 +188,7 @@ android:
   - 'shared/csv-formula-vectors.json'
   - 'backend/models/activity.go'
   - 'backend/models/gift.go'
+  - 'backend/models/import.go'
   - 'backend/models/relationship_type_registry.go'
   # The merge and import field tables, read by core:ui's label test (#4385).
   - 'backend/services/contact_merge_service.go'

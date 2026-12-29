@@ -233,7 +233,11 @@ data class ImportRowIssue(
     val status: String = "skipped",
     val reason: String = "",
     /** Issue #2746: the stable key to localize a `warning` by; omitted by the server otherwise. */
-    val concept: String = ""
+    val concept: String = "",
+    /** Issue #4427: what a `not_carried` warning is about; blank otherwise. */
+    val field: String = "",
+    /** The value not carried over; blank in the import history, which never stores it. */
+    val value: String = ""
 )
 
 /** [ImportRowIssue.status] tokens this client knows; anything else is shown as a neutral note. */

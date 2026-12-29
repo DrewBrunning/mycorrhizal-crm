@@ -21563,13 +21563,19 @@
           "required": false,
           "enum": [
             "birthday",
-            "anniversary"
+            "anniversary",
+            "not_carried"
           ]
         },
         {
           "name": "email",
           "type": "string",
           "required": true
+        },
+        {
+          "name": "field",
+          "type": "string",
+          "required": false
         },
         {
           "name": "name",
@@ -21600,6 +21606,11 @@
             "failed",
             "warning"
           ]
+        },
+        {
+          "name": "value",
+          "type": "string",
+          "required": false
         }
       ]
     },
