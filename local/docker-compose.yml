@@ -1,0 +1,32 @@
+# Mycorrhizal CRM on your own computer (docs/run-locally.md).
+#
+# DO NOT use this file for a server. The two session settings below keep you
+# signed in for up to a year. That is acceptable only because the port is
+# published on 127.0.0.1, so nothing but this computer can reach the app. For a
+# server, use the docker-compose.yml in the repository root.
+#
+# Data lives in Docker volumes, not in folders next to this file: on macOS and
+# Windows a shared folder cannot reliably provide the file locking SQLite needs.
+name: mycorrhizal-local
+services:
+  mycorrhizal:
+    image: ghcr.io/drewbrunning/mycorrhizal-crm:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    environment:
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:?run the launcher once to create .env}
+      FRONTEND_URL: http://localhost:${LOCAL_PORT:-7300}
+      JWT_EXPIRY_HOURS: "8760"
+      SESSION_IDLE_TIMEOUT_HOURS: "0"
+      REMINDER_TIMEZONE: ${REMINDER_TIMEZONE:-UTC}
+    ports:
+      - "127.0.0.1:${LOCAL_PORT:-7300}:8080"
+    volumes:
+      - data:/app/data
+      - photos:/app/static/photos
+      - attachments:/app/static/attachments
+      - images:/app/static/images
+volumes:
+  data:
+  photos:
+  attachments:
+  images:
