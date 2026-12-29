@@ -8,6 +8,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.mycorrhizal.crm.data.auth.DeviceGrantManager
 import com.mycorrhizal.crm.data.passkey.PasskeyAvailability
+import com.mycorrhizal.crm.data.passkey.PasskeyCredentialClient
 import com.mycorrhizal.crm.data.repository.AppLocale
 import com.mycorrhizal.crm.data.session.DataLossGate
 import com.mycorrhizal.crm.domain.about.AppBuildInfo
@@ -22,7 +23,9 @@ import com.mycorrhizal.crm.domain.repository.LocalAuthCapabilities
 import com.mycorrhizal.crm.domain.repository.LocalAuthSettingsRepository
 import com.mycorrhizal.crm.domain.repository.OfflineCacheAreaStats
 import com.mycorrhizal.crm.domain.repository.OfflineCacheDiagnosticsRepository
+import com.mycorrhizal.crm.domain.repository.PasskeyRepository
 import com.mycorrhizal.crm.domain.repository.PendingInteractionRepository
+import com.mycorrhizal.crm.domain.repository.SecondFactorProof
 import com.mycorrhizal.crm.domain.repository.ServerCompatibilityRepository
 import com.mycorrhizal.crm.domain.repository.SessionState
 import com.mycorrhizal.crm.domain.repository.TrackingSettingsRepository
@@ -161,6 +164,8 @@ class SettingsViewModel @Inject constructor(
     private val callSmsTrackingCapability: CallSmsTrackingCapability,
     // Issue #1293 / ADR 0034: gates the Passkeys entry point (server capability + device support).
     private val passkeyAvailability: PasskeyAvailability,
+    private val passkeyRepository: PasskeyRepository,
+    private val passkeyClient: PasskeyCredentialClient,
     // Issue #1420: the About section — build identity + the server's own /health.
     buildInfo: AppBuildInfo,
     private val serverCompatibility: ServerCompatibilityRepository,
@@ -470,7 +475,7 @@ class SettingsViewModel @Inject constructor(
      * biometric sign-in when [offerBiometricSignIn] (the server supports device grants) and the
      * device is not enrolled yet, so there is no separate "Set up biometric sign-in" button.
      * Enrolling from Settings re-authenticates first ([requestBiometricReauth]): the password,
-     * plus a code when the account has TOTP on — the server refuses the grant without them.
+     * plus a second-factor proof when the account has one — the server refuses the grant without it.
      * Switching it off removes an existing enrollment: biometric sign-in is a part of the lock,
      * and a grant left behind with the lock off would be a passwordless credential with nothing in
      * front of it. So the grant is revoked FIRST and the lock only turns off once the server has
@@ -517,16 +522,25 @@ class SettingsViewModel @Inject constructor(
     // --- Issue #722: fully biometric login (device-grant enrollment) ---
 
     /**
-     * Open the "Confirm it's you" dialog. Whether it needs a code follows the account's TOTP
-     * status; if that cannot be read the code field is shown, since the server will ask for one
-     * whenever TOTP is on.
+     * Open the "Confirm it's you" dialog. It asks for a second-factor proof when the authenticator
+     * app is on or the account has a passkey (issue #4378: the two-factor status reports only the
+     * former). If either cannot be read the code field is shown, since the server asks for a proof
+     * whenever any factor is enrolled. A 404 for the passkey list is an answer, not a failure: a
+     * server from before passkeys has none.
      */
     private fun requestBiometricReauth() {
         viewModelScope.launch {
-            val needsCode = authRepository.getTwoFactorStatus().getOrNull()?.enabled ?: true
-            _uiState.update {
-                it.copy(biometricReauth = BiometricReauthPrompt(needsCode = needsCode))
-            }
+            val status = authRepository.getTwoFactorStatus().getOrNull()
+            val passkeys = passkeyRepository.listPasskeys()
+            val hasPasskey = passkeys.getOrNull()?.isNotEmpty() == true
+            val passkeysUnknown = passkeys.exceptionOrNull()
+                ?.toApiError()?.let { !it.isNotFound() } == true
+            val prompt = BiometricReauthPrompt(
+                needsCode = status == null || status.enabled || hasPasskey || passkeysUnknown,
+                hasPasskey = hasPasskey && passkeyAvailability.isAvailable(),
+                authenticatorApp = status?.enabled ?: true
+            )
+            _uiState.update { it.copy(biometricReauth = prompt) }
         }
     }
 
@@ -536,19 +550,51 @@ class SettingsViewModel @Inject constructor(
     }
 
     internal suspend fun performBiometricReauth(password: String, code: String) {
-        val prompt = _uiState.value.biometricReauth ?: return
-        if (_uiState.value.isBiometricBusy) return
-        _uiState.update {
-            it.copy(isBiometricBusy = true, biometricReauth = prompt.copy(errorRes = null))
+        val prompt = startBiometricReauth() ?: return
+        val proof = code.trim().takeIf { prompt.needsCode && it.isNotEmpty() }
+            ?.let { SecondFactorProof.Code(it) }
+        enrollBiometric(prompt, DeviceGrantReauth(password, proof))
+    }
+
+    /**
+     * The same, proving the second factor with one of the account's passkeys: the platform prompt
+     * opens on [context], and only an approved prompt enrolls.
+     */
+    fun submitBiometricReauthWithPasskey(context: Context, password: String) {
+        if (_uiState.value.biometricReauth?.hasPasskey != true) return
+        val prompt = startBiometricReauth() ?: return
+        viewModelScope.launch {
+            when (val outcome = provePasskey(passkeyRepository, passkeyClient, context)) {
+                is PasskeyProofOutcome.Proven ->
+                    enrollBiometric(prompt, DeviceGrantReauth(password, outcome.proof))
+
+                PasskeyProofOutcome.Cancelled -> showBiometricReauth(prompt)
+
+                is PasskeyProofOutcome.Refused ->
+                    showBiometricReauth(prompt.copy(error = outcome.error))
+
+                is PasskeyProofOutcome.Failed ->
+                    showBiometricReauth(prompt.copy(errorRes = outcome.messageRes))
+            }
         }
-        val reauth = DeviceGrantReauth(
-            password = password,
-            code = code.trim().takeIf { prompt.needsCode && it.isNotEmpty() }
-        )
+    }
+
+    /** Marks the dialog busy and clears its last error; null when nothing may be submitted. */
+    private fun startBiometricReauth(): BiometricReauthPrompt? {
+        val current = _uiState.value.biometricReauth ?: return null
+        if (_uiState.value.isBiometricBusy) return null
+        val prompt = current.copy(errorRes = null, error = null)
+        _uiState.update { it.copy(isBiometricBusy = true, biometricReauth = prompt) }
+        return prompt
+    }
+
+    private fun showBiometricReauth(prompt: BiometricReauthPrompt?) {
+        _uiState.update { it.copy(isBiometricBusy = false, biometricReauth = prompt) }
+    }
+
+    private suspend fun enrollBiometric(prompt: BiometricReauthPrompt, reauth: DeviceGrantReauth) {
         deviceGrantManager.enroll(deviceLabel(), reauth).fold(
-            onSuccess = {
-                _uiState.update { it.copy(isBiometricBusy = false, biometricReauth = null) }
-            },
+            onSuccess = { showBiometricReauth(null) },
             onFailure = { error ->
                 // A lost answer says nothing about the password, and may have enrolled.
                 val message = if ((error as? ApiError)?.mayHaveBeenApplied() == true) {
@@ -556,12 +602,7 @@ class SettingsViewModel @Inject constructor(
                 } else {
                     R.string.biometric_reauth_error
                 }
-                _uiState.update {
-                    it.copy(
-                        isBiometricBusy = false,
-                        biometricReauth = prompt.copy(errorRes = message)
-                    )
-                }
+                showBiometricReauth(prompt.copy(errorRes = message))
             }
         )
     }
@@ -866,6 +907,14 @@ class SettingsViewModel @Inject constructor(
 
 /**
  * The open "Confirm it's you" dialog for enabling biometric sign-in from Settings. [needsCode]
- * adds the TOTP / recovery-code field; [errorRes] is the last rejection.
+ * adds the code field, which takes a recovery code only when [authenticatorApp] is false;
+ * [hasPasskey] also offers a passkey. [errorRes] is the last rejection, [error] the server's
+ * refusal to start the passkey prompt.
  */
-data class BiometricReauthPrompt(val needsCode: Boolean, @StringRes val errorRes: Int? = null)
+data class BiometricReauthPrompt(
+    val needsCode: Boolean,
+    @StringRes val errorRes: Int? = null,
+    val hasPasskey: Boolean = false,
+    val authenticatorApp: Boolean = true,
+    val error: ApiError? = null
+)

@@ -266,7 +266,7 @@ interface AuthRepository {
      */
     suspend fun deleteAccount(
         currentPassword: String?,
-        totpCode: String?,
+        proof: SecondFactorProof?,
         promoteUserId: Long?,
         oidcReauthProof: String?,
         oidcReauthCodeVerifier: String?

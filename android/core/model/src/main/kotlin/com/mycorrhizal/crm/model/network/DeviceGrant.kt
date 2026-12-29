@@ -7,14 +7,15 @@ import com.squareup.moshi.JsonClass
 
 /**
  * POST /api/v1/auth/device/grants body — optional display label, plus the re-authentication a
- * grant needs outside the server's post-login window: the account password and, when TOTP is
- * on, a live code. Null fields are omitted from the JSON.
+ * grant needs outside the server's post-login window: the account password and, when a second
+ * factor is enrolled, a live [code] or a passkey [assertion]. Null fields are omitted from the JSON.
  */
 @JsonClass(generateAdapter = true)
 data class DeviceGrantCreateRequest(
     val label: String? = null,
     @Json(name = "current_password") val currentPassword: String? = null,
-    val code: String? = null
+    val code: String? = null,
+    @Json(name = "assertion") @RawJson val assertion: String? = null
 )
 
 /**

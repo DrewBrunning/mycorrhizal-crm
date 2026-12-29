@@ -28,6 +28,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -49,7 +50,7 @@ import com.mycorrhizal.crm.ui.components.localizedMessage
 
 /**
  * Issue #3898: Settings > Account > Delete account (web parity, ADR 0020). Confirms with the
- * current password and, when 2FA is enabled, a live code. If the account is the sole admin and
+ * current password and, when a second factor is enrolled, a live code or (#4377) a passkey. If the account is the sole admin and
  * other users exist, the server's 409 candidates are listed and one must be promoted first; that
  * answer has already consumed the code, so the field is cleared for the next one. A successful
  * deletion clears the session through [SettingsEvent.LoggedOut]. Neither the arrow nor system
@@ -88,6 +89,8 @@ fun DeleteAccountScreen(
             else -> Unit
         }
     }
+    // The passkey prompt is opened on this Activity context.
+    val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
     LaunchedEffect(state.reauthUrl) {
         val url = state.reauthUrl ?: return@LaunchedEffect
@@ -107,11 +110,13 @@ fun DeleteAccountScreen(
     }
     BackHandler(enabled = state.isDeleting) { }
 
-    val editable = !state.isDeleting && !state.statusFailed && !state.accountChanged
-    val canDelete = editable && !state.isLoading &&
+    val editable = !state.isDeleting && !state.proving && !state.statusFailed &&
+        !state.accountChanged
+    // Everything but the second-factor proof.
+    val canSubmit = editable && !state.isLoading &&
         (if (state.passwordless) state.reauthConfirmed else password.isNotEmpty()) &&
-        (!state.needsCode || code.trim().isNotEmpty()) &&
         (state.candidates.isEmpty() || state.newAdmin != null)
+    val canDelete = canSubmit && (!state.needsCode || code.trim().isNotEmpty())
 
     SettingsScaffold(
         title = stringResource(R.string.settings_delete_account_title),
@@ -200,28 +205,30 @@ fun DeleteAccountScreen(
                     onValueChange = { code = it },
                     label = {
                         Text(
-                            stringResource(R.string.settings_delete_account_totp_code_label)
-                        )
-                    },
-                    supportingText = {
-                        if (state.codeUsed) {
-                            Text(
-                                text = stringResource(
-                                    R.string.settings_delete_account_totp_code_again
-                                ),
-                                modifier = Modifier.semantics {
-                                    liveRegion = LiveRegionMode.Polite
+                            stringResource(
+                                if (state.authenticatorApp) {
+                                    R.string.settings_delete_account_totp_code_label
+                                } else {
+                                    R.string.login_two_factor_recovery_code_label
                                 }
                             )
-                        } else {
-                            Text(stringResource(R.string.settings_delete_account_totp_code_help))
-                        }
+                        )
                     },
+                    supportingText = { CodeSupportingText(state) },
                     singleLine = true,
                     enabled = editable,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
                     modifier = Modifier.fillMaxWidth()
                 )
+            }
+            if (state.canProveWithPasskey) {
+                OutlinedButton(
+                    onClick = { viewModel.deleteWithPasskey(context, password) },
+                    enabled = canSubmit,
+                    modifier = Modifier.fillMaxWidth().buttonFocusRing()
+                ) {
+                    Text(stringResource(R.string.settings_two_factor_proof_use_passkey))
+                }
             }
             if (state.candidates.isNotEmpty()) {
                 Text(
@@ -264,9 +271,11 @@ fun DeleteAccountScreen(
                     }
                 }
             }
-            state.error?.let { error ->
+            val failure = state.errorRes?.let { stringResource(it) }
+                ?: state.error?.localizedMessage()
+            failure?.let {
                 Text(
-                    text = error.localizedMessage(),
+                    text = it,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.error,
                     modifier = Modifier
@@ -296,5 +305,32 @@ fun DeleteAccountScreen(
                 Text(stringResource(R.string.settings_delete_account_confirm_button))
             }
         }
+    }
+}
+
+/** What the code field takes, or why it was just emptied. */
+@Composable
+private fun CodeSupportingText(state: DeleteAccountUiState) {
+    if (state.codeUsed) {
+        Text(
+            text = stringResource(
+                if (state.authenticatorApp) {
+                    R.string.settings_delete_account_totp_code_again
+                } else {
+                    R.string.settings_delete_account_recovery_code_again
+                }
+            ),
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+        )
+    } else {
+        Text(
+            stringResource(
+                if (state.authenticatorApp) {
+                    R.string.settings_delete_account_totp_code_help
+                } else {
+                    R.string.settings_delete_account_recovery_code_help
+                }
+            )
+        )
     }
 }

@@ -54,7 +54,8 @@ class FieldMigrationE2eTest : E2eBaseTest() {
         // exist.
         waitForText(label)
         compose.onNodeWithText(label).performClick()
-        waitForText("Edit Custom Field")
+        // Not the "Edit Custom Field" title: it shows while the definition still loads (#4398).
+        waitForText("Allow multiple values")
         compose.onNodeWithText("Allow multiple values").performScrollTo().performClick()
         clickTextWhenStable("Save")
         waitForTag("guarded-edit-refusal")
