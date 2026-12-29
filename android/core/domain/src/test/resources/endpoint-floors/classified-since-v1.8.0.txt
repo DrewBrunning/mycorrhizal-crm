@@ -92,3 +92,7 @@ POST /account/reauth/oidc | ALLOW only reachable when has_password is false, a f
 
 # v1.10.0 device-grant link (#4049): sent after an interactive sign-in, in the background.
 POST /auth/device/grants/link | ALLOW best-effort after sign-in; a 404 from an older server is ignored and changes nothing
+
+# Issue #4442: the account time format first shipped in v1.5.0 (#1830); the Appearance choice is
+# hidden below it.
+PATCH /users/time-format | FEATURE TIME_FORMAT

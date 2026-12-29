@@ -82,7 +82,8 @@ class MainViewModelProfileHydrationTest {
         isAdmin = true,
         language = "de",
         dateFormat = "DD.MM.YYYY",
-        selfContactVCardUid = "uid-1"
+        selfContactVCardUid = "uid-1",
+        timeFormat = "12h"
     )
     private val plain = UserProfile(
         id = 2,
@@ -159,6 +160,7 @@ class MainViewModelProfileHydrationTest {
         assertTrue(s.isAdmin)
         assertEquals("de", s.language)
         assertEquals("DD.MM.YYYY", s.dateFormat)
+        assertEquals("12h", s.timeFormat)
         assertEquals(1, s.userId)
         assertEquals("uid-1", s.selfContactVCardUid)
         coVerify(exactly = 1) { api.currentUser() }

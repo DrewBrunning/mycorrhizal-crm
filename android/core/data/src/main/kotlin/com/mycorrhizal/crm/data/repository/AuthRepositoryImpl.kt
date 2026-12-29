@@ -320,6 +320,14 @@ class AuthRepositoryImpl @Inject constructor(
         return Result.success(Unit)
     }
 
+    override suspend fun updateTimeFormat(timeFormat: String): Result<Unit> {
+        val generation = sessionManager.sessionGeneration()
+        val result = apiClient.updateTimeFormat(timeFormat)
+        result.getOrElse { return Result.failure(it.toApiError()) }
+        sessionManager.setProfileIfCurrent(ProfileUpdate(timeFormat = timeFormat), generation)
+        return Result.success(Unit)
+    }
+
     override suspend fun refreshProfile(): Result<Boolean> {
         val writes = selfContactWritesStarted.get()
         val writing = selfContactWritesInFlight.get() > 0
@@ -336,7 +344,8 @@ class AuthRepositoryImpl @Inject constructor(
                 isAdmin = user.isAdmin,
                 language = user.language,
                 dateFormat = user.dateFormat,
-                enabledContactFields = user.enabledContactFields
+                enabledContactFields = user.enabledContactFields,
+                timeFormat = user.timeFormat
             ),
             generation
         )
@@ -541,7 +550,8 @@ class AuthRepositoryImpl @Inject constructor(
                 language = profile.language,
                 dateFormat = profile.dateFormat,
                 selfContactVCardUid = profile.selfContactVCardUid,
-                enabledContactFields = profile.enabledContactFields
+                enabledContactFields = profile.enabledContactFields,
+                timeFormat = profile.timeFormat
             )
         )
         // Issue #4049: only after the owner check, so another account's grant is never sent.

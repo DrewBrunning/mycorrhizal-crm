@@ -4294,6 +4294,22 @@ class ApiClientTest {
         assertTrue(request.body.readUtf8().contains("\"date_format\":\"us\""))
     }
 
+    @Test
+    fun `update time format sends a PATCH to the time-format route with the body`() = runBlocking {
+        server.enqueue(
+            MockResponse().setResponseCode(200)
+                .setBody("""{"message":"Time format updated successfully","time_format":"24h"}""")
+        )
+
+        val result = client.updateTimeFormat("24h")
+
+        assertEquals("Time format updated successfully", result.getOrThrow().message)
+        val request = server.takeRequest()
+        assertEquals("PATCH", request.method)
+        assertEquals("/api/v1/users/time-format", request.path)
+        assertEquals("""{"time_format":"24h"}""", request.body.readUtf8())
+    }
+
     // --- T90 / issue #831: Mark as Me / Unmark as Me (Android parity) ---
 
     @Test
@@ -6289,6 +6305,19 @@ class ApiClientTest {
             val older = client.currentUser().getOrThrow()
             assertEquals(null, older.hasPassword)
         }
+
+    @Test
+    fun `currentUser parses every time format, and none from an older server`() = runBlocking {
+        listOf("auto", "12h", "24h").forEach { token ->
+            server.enqueue(
+                MockResponse().setBody("""{"id":1,"username":"alice","time_format":"$token"}""")
+            )
+            assertEquals(token, client.currentUser().getOrThrow().timeFormat)
+        }
+
+        server.enqueue(MockResponse().setBody("""{"id":1,"username":"alice"}"""))
+        assertEquals(null, client.currentUser().getOrThrow().timeFormat)
+    }
 
     @Test
     fun `currentUser parses the self contact vcard uid`() = runBlocking {

@@ -761,6 +761,10 @@
     <string name="settings_date_format_us_mmmm">VS voluit (MMMM D, JJJJ)</string>
     <string name="settings_date_format_eu_mmm">Europees afgekort (D MMM, JJJJ)</string>
     <string name="settings_date_format_eu_mmmm">Europees voluit (DD MMMM, JJJJ)</string>
+    <string name="settings_time_format">Tijdnotatie</string>
+    <string name="settings_time_format_auto">Automatisch (volgt je apparaat)</string>
+    <string name="settings_time_format_12h">12-uurs (3:30 PM)</string>
+    <string name="settings_time_format_24h">24-uurs (15:30)</string>
     <string name="settings_password_title">Wachtwoord wijzigen</string>
     <string name="settings_password_current">Huidig wachtwoord</string>
     <string name="settings_password_new">Nieuw wachtwoord</string>

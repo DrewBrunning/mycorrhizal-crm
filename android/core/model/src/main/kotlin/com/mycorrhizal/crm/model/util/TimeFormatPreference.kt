@@ -6,9 +6,8 @@ package com.mycorrhizal.crm.model.util
  *
  * [AUTO] defers to the device setting (`android.text.format.DateFormat.is24HourFormat`),
  * so an en-US user whose phone is set to 24-hour sees 24-hour times. [H12] and
- * [H24] are the explicit overrides #1830's `time_format` setting will supply
- * (`auto | 12h | 24h`); until that backend setting exists the app root always
- * passes [AUTO].
+ * [H24] are the explicit overrides from the account's `time_format` setting
+ * (`auto | 12h | 24h`, issue #4442).
  */
 enum class TimeFormatPreference {
     AUTO,

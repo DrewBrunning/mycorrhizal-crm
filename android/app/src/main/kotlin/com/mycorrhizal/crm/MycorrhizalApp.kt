@@ -219,10 +219,8 @@ import com.mycorrhizal.crm.feature.users.UsersScreen
 import com.mycorrhizal.crm.model.AppVersion
 import com.mycorrhizal.crm.model.network.ShareGrantEntityTypes
 import com.mycorrhizal.crm.model.util.DateFormat
-import com.mycorrhizal.crm.model.util.TimeFormatPreference
 import com.mycorrhizal.crm.ui.LocalDateFormat
 import com.mycorrhizal.crm.ui.LocalDrawerOpen
-import com.mycorrhizal.crm.ui.LocalIs24Hour
 import com.mycorrhizal.crm.ui.LocalPendingShareGrantCount
 import com.mycorrhizal.crm.ui.LocalServerCapabilities
 import com.mycorrhizal.crm.ui.LocalServerUrl
@@ -557,18 +555,20 @@ fun MycorrhizalApp(
             retention = retention
         ) {
             Box(Modifier.fillMaxSize()) {
-                MainScaffold(
-                    drawerState = drawerState,
-                    serverUrl = session.serverUrl.orEmpty(),
-                    dateFormat = session.dateFormat ?: DateFormat.EU,
-                    username = session.username,
-                    serverVersion = serverVersion,
-                    serverCapabilities = serverCapabilities,
-                    deepLinks = deepLinks,
-                    onDeepLinkHandled = onDeepLinkHandled,
-                    shares = shares,
-                    onShareHandled = onShareHandled
-                )
+                ProvideTimeFormat(session.timeFormat) {
+                    MainScaffold(
+                        drawerState = drawerState,
+                        serverUrl = session.serverUrl.orEmpty(),
+                        dateFormat = session.dateFormat ?: DateFormat.EU,
+                        username = session.username,
+                        serverVersion = serverVersion,
+                        serverCapabilities = serverCapabilities,
+                        deepLinks = deepLinks,
+                        onDeepLinkHandled = onDeepLinkHandled,
+                        shares = shares,
+                        onShareHandled = onShareHandled
+                    )
+                }
                 val outdatedVersion = serverOutdatedNoticeVersion
                 if (outdatedVersion != null) {
                     // Floats above the bottom of the screen rather than
@@ -776,9 +776,6 @@ private fun MainScaffold(
         LocalDrawerOpen provides drawerState.isOpen,
         LocalServerUrl provides serverUrl,
         LocalDateFormat provides dateFormat,
-        LocalIs24Hour provides TimeFormatPreference.AUTO.is24Hour(
-            android.text.format.DateFormat.is24HourFormat(LocalContext.current)
-        ),
         LocalServerVersion provides serverVersion,
         LocalServerCapabilities provides serverCapabilities,
         LocalPendingShareGrantCount provides if (sharesOffered) pendingShares else 0,

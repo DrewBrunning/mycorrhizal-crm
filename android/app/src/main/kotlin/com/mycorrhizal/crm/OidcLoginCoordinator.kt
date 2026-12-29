@@ -153,7 +153,9 @@ internal class OidcLoginCoordinator(
                     ProfileUpdate(
                         userId = user.id.takeIf { it != 0 },
                         username = user.username,
-                        isAdmin = user.isAdmin
+                        isAdmin = user.isAdmin,
+                        // Issue #4442: the return link does not carry it.
+                        timeFormat = user.timeFormat
                     ),
                     generation
                 )

@@ -110,7 +110,9 @@ data class UserProfile(
     // Issue #4028/#4051: false for an account created by OIDC sign-in (no
     // password), which confirms deletion with a fresh provider sign-in instead.
     // Older servers omit the field; null is treated as "has a password".
-    @Json(name = "has_password") val hasPassword: Boolean? = null
+    @Json(name = "has_password") val hasPassword: Boolean? = null,
+    // Issue #4442: `auto`, `12h` or `24h`. Servers before v1.5.0 omit it.
+    @Json(name = "time_format") val timeFormat: String? = null
 )
 
 /**

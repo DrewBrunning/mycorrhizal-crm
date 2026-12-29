@@ -182,7 +182,8 @@ data class ProfileUpdate(
     val isAdmin: Boolean? = null,
     val language: String? = null,
     val dateFormat: String? = null,
-    val enabledContactFields: List<String>? = null
+    val enabledContactFields: List<String>? = null,
+    val timeFormat: String? = null
 )
 
 /** ADR 0052: who the queue of unsent notes and activities currently belongs to. */

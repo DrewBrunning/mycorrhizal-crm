@@ -776,6 +776,10 @@
     <string name="settings_date_format_us_mmmm">Americano esteso (MMMM G, AAAA)</string>
     <string name="settings_date_format_eu_mmm">Europeo abbreviato (G MMM, AAAA)</string>
     <string name="settings_date_format_eu_mmmm">Europeo esteso (GG MMMM, AAAA)</string>
+    <string name="settings_time_format">Formato ora</string>
+    <string name="settings_time_format_auto">Automatico (in base al dispositivo)</string>
+    <string name="settings_time_format_12h">12 ore (3:30 PM)</string>
+    <string name="settings_time_format_24h">24 ore (15:30)</string>
 
     <!-- Settings: password change (M25) -->
     <string name="settings_password_title">Cambia password</string>

@@ -758,6 +758,10 @@
     <string name="settings_date_format_us_mmmm">US ausgeschrieben (MMMM T, JJJJ)</string>
     <string name="settings_date_format_eu_mmm">Europäisch abgekürzt (T MMM, JJJJ)</string>
     <string name="settings_date_format_eu_mmmm">Europäisch ausgeschrieben (TT MMMM, JJJJ)</string>
+    <string name="settings_time_format">Zeitformat</string>
+    <string name="settings_time_format_auto">Automatisch (richtet sich nach dem Gerät)</string>
+    <string name="settings_time_format_12h">12-Stunden (3:30 PM)</string>
+    <string name="settings_time_format_24h">24-Stunden (15:30)</string>
 
     <!-- Settings: password change (M25) -->
     <string name="settings_password_title">Passwort ändern</string>

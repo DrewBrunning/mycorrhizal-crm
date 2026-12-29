@@ -431,7 +431,8 @@ class DefaultSessionManager(
             isAdmin = profile.isAdmin ?: current.isAdmin,
             language = profile.language ?: current.language,
             dateFormat = profile.dateFormat ?: current.dateFormat,
-            enabledContactFields = profile.enabledContactFields ?: current.enabledContactFields
+            enabledContactFields = profile.enabledContactFields ?: current.enabledContactFields,
+            timeFormat = profile.timeFormat ?: current.timeFormat
         )
         true
     }
