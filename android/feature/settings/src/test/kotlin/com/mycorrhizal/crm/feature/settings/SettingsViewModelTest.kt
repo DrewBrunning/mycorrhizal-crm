@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import com.mycorrhizal.crm.data.auth.DeviceGrantManager
 import com.mycorrhizal.crm.data.passkey.PasskeyAvailability
+import com.mycorrhizal.crm.data.passkey.PasskeyResult
 import com.mycorrhizal.crm.data.queue.NetworkStatus
 import com.mycorrhizal.crm.data.repository.AppLocale
 import com.mycorrhizal.crm.data.session.DataLossGate
@@ -23,7 +24,10 @@ import com.mycorrhizal.crm.domain.repository.LocalAuthSettingsRepository
 import com.mycorrhizal.crm.domain.repository.OfflineCacheArea
 import com.mycorrhizal.crm.domain.repository.OfflineCacheAreaStats
 import com.mycorrhizal.crm.domain.repository.OfflineCacheDiagnosticsRepository
+import com.mycorrhizal.crm.domain.repository.PasskeyRepository
 import com.mycorrhizal.crm.domain.repository.PendingInteractionRepository
+import com.mycorrhizal.crm.domain.repository.SecondFactorProof.Assertion
+import com.mycorrhizal.crm.domain.repository.SecondFactorProof.Code
 import com.mycorrhizal.crm.domain.repository.ServerCompatibilityRepository
 import com.mycorrhizal.crm.domain.repository.SessionState
 import com.mycorrhizal.crm.domain.repository.TrackingSettingsRepository
@@ -34,7 +38,9 @@ import com.mycorrhizal.crm.feature.tracking.TrackingPermissions
 import com.mycorrhizal.crm.model.network.ServerHealth
 import com.mycorrhizal.crm.model.network.TwoFactorStatusResponse
 import com.mycorrhizal.crm.model.network.UserProfile
+import com.mycorrhizal.crm.model.network.WebAuthnCredential
 import com.mycorrhizal.crm.network.ApiError
+import com.mycorrhizal.crm.testing.FakePasskeyClient
 import com.mycorrhizal.crm.testing.MainDispatcherRule
 import com.mycorrhizal.crm.ui.R
 import io.mockk.Runs
@@ -50,6 +56,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -148,6 +155,15 @@ class SettingsViewModelTest {
         "com.mycorrhizal.crm"
     )
 
+    private val passkeyRepository = mockk<PasskeyRepository> {
+        coEvery { listPasskeys() } returns Result.success(emptyList())
+        coEvery { beginProof(null) } returns Result.success(OPTIONS)
+    }
+    private val passkeyClient = FakePasskeyClient().apply {
+        getResult = PasskeyResult.Success(ASSERTION)
+    }
+    private var passkeysSupported = true
+
     /** A factory defaulting to "no tracking permissions granted, nothing stored". */
     private fun viewModel(
         session: SessionState = SessionState(),
@@ -222,7 +238,9 @@ class SettingsViewModelTest {
             permissionChecker,
             catchUpScheduler,
             callSmsTrackingCapability,
-            PasskeyAvailability { false },
+            PasskeyAvailability { passkeysSupported },
+            passkeyRepository,
+            passkeyClient,
             buildInfo,
             serverCompatibility,
             mockk<OfflineCacheDiagnosticsRepository> { coEvery { stats() } returns offlineData },
@@ -1316,7 +1334,7 @@ class SettingsViewModelTest {
             advanceUntilIdle()
 
             coVerify(exactly = 1) {
-                deviceGrantManager.enroll(any(), DeviceGrantReauth("hunter22", "123456"))
+                deviceGrantManager.enroll(any(), DeviceGrantReauth("hunter22", Code("123456")))
             }
             assertNull(vm.uiState.value.biometricReauth)
         }
@@ -1649,5 +1667,209 @@ class SettingsViewModelTest {
             advanceUntilIdle()
         }
         coVerify(exactly = 0) { authRepository.logout() }
+    }
+
+    // Issue #4378: the two-factor status reports only the authenticator app, so the
+    // prompt also reads the passkey list.
+
+    /** Switches the app lock on against an account and returns the open prompt's ViewModel. */
+    private fun TestScope.openReauthPrompt(
+        authenticatorApp: Boolean = false,
+        passkeys: Result<List<WebAuthnCredential>> = Result.success(listOf(PASSKEY))
+    ): SettingsViewModel {
+        coEvery { localAuthSettings.setRequireLocalAuth(any()) } returns Unit
+        coEvery { authRepository.getTwoFactorStatus() } returns
+            Result.success(TwoFactorStatusResponse(enabled = authenticatorApp))
+        coEvery { passkeyRepository.listPasskeys() } returns passkeys
+        coEvery { deviceGrantManager.enroll(any(), any()) } returns Result.success(Unit)
+        val vm = viewModel()
+        advanceUntilIdle()
+        vm.setAppLock(enabled = true, offerBiometricSignIn = true)
+        advanceUntilIdle()
+        return vm
+    }
+
+    @Test
+    fun `a passkey-only account is asked for a recovery code or a passkey`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val prompt = openReauthPrompt().uiState.value.biometricReauth!!
+
+            assertTrue(prompt.needsCode)
+            assertTrue(prompt.hasPasskey)
+            assertFalse(prompt.authenticatorApp)
+        }
+
+    @Test
+    fun `a passkey-only account turns on biometric sign-in with a passkey`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val vm = openReauthPrompt()
+
+            vm.submitBiometricReauthWithPasskey(appContext, "hunter22")
+            advanceUntilIdle()
+
+            coVerify(exactly = 1) {
+                deviceGrantManager.enroll(
+                    any(),
+                    DeviceGrantReauth("hunter22", Assertion(ASSERTION))
+                )
+            }
+            assertEquals(listOf(OPTIONS), passkeyClient.requested)
+            assertNull(vm.uiState.value.biometricReauth)
+            assertFalse(vm.uiState.value.isBiometricBusy)
+        }
+
+    @Test
+    fun `a passkey-only account uses a recovery code`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val vm = openReauthPrompt()
+
+            vm.submitBiometricReauth("hunter22", " AAAAA-BBBBB ")
+            advanceUntilIdle()
+
+            coVerify(exactly = 1) {
+                deviceGrantManager.enroll(
+                    any(),
+                    DeviceGrantReauth("hunter22", Code("AAAAA-BBBBB"))
+                )
+            }
+        }
+
+    @Test
+    fun `an account without a second factor is asked for the password only`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val vm = openReauthPrompt(passkeys = Result.success(emptyList()))
+
+            val prompt = vm.uiState.value.biometricReauth!!
+            assertFalse(prompt.needsCode)
+            assertFalse(prompt.hasPasskey)
+        }
+
+    @Test
+    fun `a failed passkey list shows the code field`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val vm = openReauthPrompt(
+                passkeys = Result.failure(ApiError.Network(java.io.IOException("offline")))
+            )
+
+            val prompt = vm.uiState.value.biometricReauth!!
+            assertTrue(prompt.needsCode)
+            assertFalse(prompt.hasPasskey)
+        }
+
+    @Test
+    fun `a server without the passkey list asks for the password only`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val vm = openReauthPrompt(
+                passkeys = Result.failure(ApiError.Client(404, "not found"))
+            )
+
+            assertFalse(vm.uiState.value.biometricReauth!!.needsCode)
+        }
+
+    @Test
+    fun `a failed two-factor status still offers the passkey and either code`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            coEvery { localAuthSettings.setRequireLocalAuth(any()) } returns Unit
+            coEvery { authRepository.getTwoFactorStatus() } returns
+                Result.failure(ApiError.Server(500, "boom"))
+            coEvery { passkeyRepository.listPasskeys() } returns Result.success(listOf(PASSKEY))
+            val vm = viewModel()
+            advanceUntilIdle()
+
+            vm.setAppLock(enabled = true, offerBiometricSignIn = true)
+            advanceUntilIdle()
+
+            val prompt = vm.uiState.value.biometricReauth!!
+            assertTrue(prompt.needsCode)
+            assertTrue(prompt.hasPasskey)
+            assertTrue(prompt.authenticatorApp)
+        }
+
+    @Test
+    fun `a device without passkey support still asks for a recovery code`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            passkeysSupported = false
+
+            val prompt = openReauthPrompt().uiState.value.biometricReauth!!
+
+            assertTrue(prompt.needsCode)
+            assertFalse(prompt.hasPasskey)
+        }
+
+    @Test
+    fun `closing the passkey prompt sends nothing and keeps the dialog`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val vm = openReauthPrompt()
+            passkeyClient.getResult = PasskeyResult.Cancelled
+
+            vm.submitBiometricReauthWithPasskey(appContext, "hunter22")
+            advanceUntilIdle()
+
+            coVerify(exactly = 0) { deviceGrantManager.enroll(any(), any()) }
+            assertNull(vm.uiState.value.biometricReauth!!.errorRes)
+            assertFalse(vm.uiState.value.isBiometricBusy)
+        }
+
+    @Test
+    fun `a passkey the device cannot use says why`() = runTest(mainDispatcherRule.testDispatcher) {
+        val vm = openReauthPrompt()
+        passkeyClient.getResult = PasskeyResult.NoMatchingPasskey
+
+        vm.submitBiometricReauthWithPasskey(appContext, "hunter22")
+        advanceUntilIdle()
+
+        coVerify(exactly = 0) { deviceGrantManager.enroll(any(), any()) }
+        assertEquals(
+            R.string.settings_passkeys_no_other_here,
+            vm.uiState.value.biometricReauth!!.errorRes
+        )
+        assertFalse(vm.uiState.value.isBiometricBusy)
+    }
+
+    @Test
+    fun `refused passkey options show the server's answer`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val vm = openReauthPrompt()
+            val refusal = ApiError.Client(429, "slow down")
+            coEvery { passkeyRepository.beginProof(null) } returns Result.failure(refusal)
+
+            vm.submitBiometricReauthWithPasskey(appContext, "hunter22")
+            advanceUntilIdle()
+
+            coVerify(exactly = 0) { deviceGrantManager.enroll(any(), any()) }
+            assertEquals(refusal, vm.uiState.value.biometricReauth!!.error)
+            assertFalse(vm.uiState.value.isBiometricBusy)
+        }
+
+    @Test
+    fun `a second tap while the passkey prompt is open does nothing`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val vm = openReauthPrompt()
+
+            vm.submitBiometricReauthWithPasskey(appContext, "hunter22")
+            vm.submitBiometricReauthWithPasskey(appContext, "hunter22")
+            vm.submitBiometricReauth("hunter22", "AAAAA-BBBBB")
+            advanceUntilIdle()
+
+            coVerify(exactly = 1) { deviceGrantManager.enroll(any(), any()) }
+            coVerify(exactly = 1) { passkeyRepository.beginProof(null) }
+        }
+
+    @Test
+    fun `no passkey ceremony runs unless the prompt offers one`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val vm = openReauthPrompt(passkeys = Result.success(emptyList()))
+
+            vm.submitBiometricReauthWithPasskey(appContext, "hunter22")
+            advanceUntilIdle()
+
+            coVerify(exactly = 0) { passkeyRepository.beginProof(any()) }
+            coVerify(exactly = 0) { deviceGrantManager.enroll(any(), any()) }
+        }
+
+    private companion object {
+        const val OPTIONS = """{"publicKey":{}}"""
+        const val ASSERTION = """{"id":"asserted"}"""
+        val PASSKEY = WebAuthnCredential("id-phone", "Phone", "2026-09-01T10:00:00Z", null)
     }
 }

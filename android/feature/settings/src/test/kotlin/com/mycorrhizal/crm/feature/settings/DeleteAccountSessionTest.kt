@@ -10,10 +10,12 @@ import com.mycorrhizal.crm.data.session.SessionTeardown
 import com.mycorrhizal.crm.data.session.TokenStorage
 import com.mycorrhizal.crm.domain.repository.AuthRepository
 import com.mycorrhizal.crm.domain.repository.DataLossChoice
+import com.mycorrhizal.crm.domain.repository.PasskeyRepository
 import com.mycorrhizal.crm.domain.repository.PendingInteractionRepository
 import com.mycorrhizal.crm.domain.repository.SessionState
 import com.mycorrhizal.crm.model.network.TwoFactorStatusResponse
 import com.mycorrhizal.crm.model.network.UserProfile
+import com.mycorrhizal.crm.testing.FakePasskeyClient
 import com.mycorrhizal.crm.testing.MainDispatcherRule
 import io.mockk.coEvery
 import io.mockk.mockk
@@ -121,8 +123,12 @@ class DeleteAccountSessionTest {
             authRepository,
             session,
             reauth,
-            DataLossGate(session, NetworkStatus { false })
-        )
+            DataLossGate(session, NetworkStatus { false }),
+            mockk<PasskeyRepository> {
+                coEvery { listPasskeys() } returns Result.success(emptyList())
+            },
+            FakePasskeyClient()
+        ) { false }
     }
 
     private fun test(body: suspend TestScope.(Phone) -> Unit) =

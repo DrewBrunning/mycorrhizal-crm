@@ -897,6 +897,7 @@
     <string name="biometric_reauth_title">Confirm it\'s you</string>
     <string name="biometric_reauth_body">Enter your password to turn on biometric sign-in for this device.</string>
     <string name="biometric_reauth_body_code">Enter your password and a code from your authenticator app (or a recovery code) to turn on biometric sign-in for this device.</string>
+    <string name="biometric_reauth_body_recovery">Enter your password and a recovery code to turn on biometric sign-in for this device.</string>
     <string name="biometric_reauth_password">Current password</string>
     <string name="biometric_reauth_code">Authenticator or recovery code</string>
     <string name="biometric_reauth_confirm">Turn on</string>
@@ -4370,6 +4371,8 @@
     <string name="settings_delete_account_totp_code_label">Verification or recovery code</string>
     <string name="settings_delete_account_totp_code_help">6-digit code from your authenticator app, or a recovery code.</string>
     <string name="settings_delete_account_totp_code_again">Your last code has been used. Enter a new one from your authenticator app.</string>
+    <string name="settings_delete_account_recovery_code_help">One of your recovery codes.</string>
+    <string name="settings_delete_account_recovery_code_again">Your last recovery code has been used. Enter another one.</string>
     <string name="settings_delete_account_promotion_notice">You are the only admin on this instance, and other accounts still exist. Choose who becomes the new admin before your account can be deleted.</string>
     <string name="settings_delete_account_promote_user_label">Promote to admin</string>
     <string name="settings_delete_account_confirm_button">Permanently delete my account</string>

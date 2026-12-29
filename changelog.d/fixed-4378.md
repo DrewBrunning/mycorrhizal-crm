@@ -1,0 +1,1 @@
+- **Turn on biometric sign-in with only a passkey on Android** ([#4378](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4378)): Settings now accepts a passkey or a recovery code instead of asking for the password alone and failing.
