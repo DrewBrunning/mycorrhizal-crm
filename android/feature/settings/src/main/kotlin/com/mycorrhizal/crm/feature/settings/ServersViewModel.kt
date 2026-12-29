@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.mycorrhizal.crm.data.local.LocalServerHost
 import com.mycorrhizal.crm.data.session.DataLossGate
+import com.mycorrhizal.crm.data.session.PendingWipeException
 import com.mycorrhizal.crm.data.session.SessionManager
 import com.mycorrhizal.crm.data.session.SwitchProfileResult
 import com.mycorrhizal.crm.domain.profile.ServerProfile
@@ -177,7 +178,16 @@ class ServersViewModel @Inject constructor(
 
     private suspend fun activate(profileId: String, discardPending: Boolean) {
         _uiState.update { it.copy(isBusy = true, errorRes = null) }
-        when (val result = sessionManager.switchProfile(profileId, discardPending)) {
+        val result = try {
+            sessionManager.switchProfile(profileId, discardPending)
+        } catch (expected: PendingWipeException) {
+            // Issue #4413: nothing was switched; the session manager logged the cause.
+            _uiState.update {
+                it.copy(isBusy = false, errorRes = R.string.servers_switch_wipe_failed)
+            }
+            return
+        }
+        when (result) {
             SwitchProfileResult.Switched -> {
                 _uiState.update { it.copy(isBusy = false) }
                 _events.send(ServersEvent.Switched)

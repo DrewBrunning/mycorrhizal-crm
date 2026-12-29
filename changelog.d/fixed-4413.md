@@ -1,0 +1,1 @@
+- **A failed cleanup no longer breaks switching servers on Android** ([#4413](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4413)): if the saved data cannot be removed, you stay signed in where you were and can try again.

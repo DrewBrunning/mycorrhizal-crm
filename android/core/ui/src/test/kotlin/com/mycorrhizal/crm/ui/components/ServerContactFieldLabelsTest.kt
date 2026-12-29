@@ -22,18 +22,21 @@ import org.robolectric.annotation.Config
 @Config(sdk = [35])
 class ServerContactFieldLabelsTest {
 
-    private fun service(name: String): String = File("../../../backend/services/$name").readText()
-
     /** The keys of a Go scalar table, whose rows look like `{"job_title", "Job Title", func(...`. */
     private fun scalarKeys(source: String, tableStart: String): List<String> {
         val table = source.substringAfter(tableStart, "").substringBefore("\n}\n")
         return Regex("(?m)^\t\\{\"(\\w+)\", \"").findAll(table).map { it.groupValues[1] }.toList()
     }
 
-    private val mergeSource = service("contact_merge_service.go")
+    // Literal paths: compatci's android_filter_test.go matches each one against the CI filter.
+    private val mergeSource =
+        File("../../../backend/services/contact_merge_service.go").readText()
     private val mergeKeys = scalarKeys(mergeSource, "var mergeScalarFields = ")
     private val importKeys =
-        scalarKeys(service("import_service.go"), "var importMergeDiffScalars = ")
+        scalarKeys(
+            File("../../../backend/services/import_service.go").readText(),
+            "var importMergeDiffScalars = "
+        )
     private val policyKeys = Regex("(?m)^const \\w+PolicyConflictField = \"(\\w+)\"")
         .findAll(mergeSource).map { it.groupValues[1] }.toList()
 

@@ -219,5 +219,3 @@ class SessionsViewModel @Inject constructor(
         _events.value = null
     }
 }
-
-private fun ApiError.isNotFound(): Boolean = this is ApiError.Client && code == 404

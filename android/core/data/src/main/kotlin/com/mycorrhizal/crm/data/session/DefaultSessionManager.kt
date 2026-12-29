@@ -85,6 +85,10 @@ class DefaultSessionManager(
     // Issue #4177: the wipe still owed after one that threw; persisted with the profiles.
     private var pendingWipe: PendingWipe? = null
 
+    // Issue #4419: set while removing other owners' queue rows is still owed; names the only
+    // owner whose rows may stay. Nobody owns the queue meanwhile. Persisted with the profiles.
+    private var pendingQueueOwner: String? = null
+
     // Issue #4316: the question about kept rows recorded for another address, and whose
     // rows they are. Whether it was answered "Not the same" lives on the profile.
     private val heldState = MutableStateFlow<HeldInteractions?>(null)
@@ -128,6 +132,7 @@ class DefaultSessionManager(
             val snapshot = prefsStorage.loadProfiles()
             cachedProfiles = snapshot.profiles
             pendingWipe = snapshot.pendingWipe
+            pendingQueueOwner = snapshot.pendingQueueOwner
             cachedActiveProfileId =
                 snapshot.activeProfileId?.takeIf { id -> cachedProfiles.any { it.id == id } }
 
@@ -141,6 +146,7 @@ class DefaultSessionManager(
             // Issue #4177: a stored token is not used on top of another account's data.
             val owed = pendingWipe
             if (cachedToken != null && owed != null && wipeCache(owed) != null) cachedToken = null
+            retryOwedQueueCleanup()
             refreshProfiles()
             refreshState()
             hydrated.complete(Unit)
@@ -328,11 +334,39 @@ class DefaultSessionManager(
         updateProfile(profileId) { it.copy(lastUserId = userId, awaitingUser = false) }
         val ownerKey = outboxOwnerKey(profileId, userId)
         outboxOwnership?.adoptOwner(ownerKey, liveServerAddress())
-        // Rows left behind are invisible to this user anyway: every queue read is by owner.
-        bestEffort("Could not remove another user's unsent items") {
-            queueCleanup.removeOtherOwners(ownerKey)
-        }
+        // Issue #4419: an owed removal runs first, with its own owner. While it keeps failing
+        // it stays as it is: replacing its owner would keep the rows that must go.
+        if (settleOwedQueueCleanup()) removeOtherQueueOwners(ownerKey)
         publishHeld(ownerKey)
+    }
+
+    /** Owes the removal until it has succeeded, a cancelled one included. */
+    private suspend fun removeOtherQueueOwners(ownerKey: String) {
+        pendingQueueOwner = ownerKey
+        settleOwedQueueCleanup()
+    }
+
+    /** Runs the owed removal, if any. Returns whether nothing is owed any more. */
+    private suspend fun settleOwedQueueCleanup(): Boolean {
+        val owed = pendingQueueOwner ?: return true
+        bestEffort("Could not remove another user's unsent items") {
+            queueCleanup.removeOtherOwners(owed)
+            pendingQueueOwner = null
+        }
+        return pendingQueueOwner == null
+    }
+
+    /**
+     * Issue #4419: the retry at start. The last signed-in user may not be the one the removal
+     * was owed to (their own could not run behind it), so theirs runs afterwards.
+     */
+    private suspend fun retryOwedQueueCleanup() {
+        val owed = pendingQueueOwner ?: return
+        if (!settleOwedQueueCleanup()) return
+        val profile = activeProfileSync()?.takeUnless { it.awaitingUser }
+        val current = profile?.lastUserId?.let { outboxOwnerKey(profile.id, it) }
+        if (current != null && current != owed) removeOtherQueueOwners(current)
+        persistProfiles()
     }
 
     private fun updateProfile(id: String, change: (ServerProfile) -> ServerProfile) {
@@ -575,10 +609,14 @@ class DefaultSessionManager(
         }.exceptionOrNull()
         if (failure is CancellationException) throw failure
         val owed = if (failure == null) null else maxOf(kind, pendingWipe ?: kind)
+        val queueOwnerBefore = pendingQueueOwner
         if (failure != null) {
             logger.log(Level.WARNING, "Could not wipe the cached data; will retry", failure)
+        } else if (kind == PendingWipe.FULL) {
+            // Issue #4419: the queue is gone with everything else.
+            pendingQueueOwner = null
         }
-        if (owed != pendingWipe) {
+        if (owed != pendingWipe || pendingQueueOwner != queueOwnerBefore) {
             pendingWipe = owed
             persistProfiles()
         }
@@ -592,6 +630,27 @@ class DefaultSessionManager(
     private suspend fun requireNoPendingWipe() {
         val owed = pendingWipe ?: return
         wipeCache(owed)?.let { throw PendingWipeException(it) }
+    }
+
+    /**
+     * Issue #4413: wipes the profile being left, then releases it, while its session is still
+     * in place. A failed wipe refuses the transition and owes nothing: the session stays, so
+     * the data is still its user's, and a later wipe would delete what they save meanwhile.
+     */
+    private suspend fun wipeAndReleaseActiveProfile() {
+        wipeOrRefuse { localDataCleaner.clear() }
+        // Issue #4419: the queue is gone with everything else.
+        pendingQueueOwner = null
+        releaseActiveProfile()
+        // Issue #2065: the release can wait on the network; drop what was cached meanwhile.
+        wipeOrRefuse { localDataCleaner.clearLateWrites() }
+    }
+
+    private suspend fun wipeOrRefuse(wipe: suspend () -> Unit) {
+        val failure = runCatching { wipe() }.exceptionOrNull() ?: return
+        if (failure is CancellationException) throw failure
+        logger.log(Level.WARNING, "Could not wipe the cached data", failure)
+        throw PendingWipeException(failure)
     }
 
     /** Loads the active profile's stored credential and publishes the resulting state. */
@@ -638,20 +697,19 @@ class DefaultSessionManager(
             kind = ServerProfileKind.Local,
             label = LOCAL_PROFILE_LABEL
         )
+        // The Room mirror belongs to the profile being left (a cache), just as on any
+        // switch; the Local server's own files are untouched.
+        if (cachedActiveProfileId != null && cachedActiveProfileId != profile.id) {
+            wipeAndReleaseActiveProfile()
+        }
         if (existing == null) {
             cachedProfiles = cachedProfiles + profile
         }
-        if (cachedActiveProfileId != profile.id) releaseActiveProfile()
         // Issue #2050: clear the previous profile's bearer before the origin can
         // change, so a request racing the swap sees no token rather than the
         // previous profile's credential against the new origin.
         cachedToken = null
-        if (cachedActiveProfileId != profile.id) {
-            // The Room mirror belongs to the profile being left (a cache), just
-            // as on any switch; the Local server's own files are untouched.
-            if (cachedActiveProfileId != null) localDataCleaner.clear()
-            cachedActiveProfileId = profile.id
-        }
+        cachedActiveProfileId = profile.id
         // Issue #2051: a Local activation is a new session identity.
         sessionEpoch.incrementAndGet()
         forgetHeld()
@@ -741,6 +799,8 @@ class DefaultSessionManager(
 
     /** Caller holds [stateMutex]. */
     private fun queueOwnerLocked(): QueueOwner? {
+        // Issue #4419: rows another user's sign-in should have removed may still be there.
+        if (pendingQueueOwner != null) return null
         val profile = activeProfileSync()?.takeIf { cachedToken != null && !it.archived }
         val remote = profile?.kind as? ServerProfileKind.Remote ?: return null
         val userId = sessionState.value.userId
@@ -838,11 +898,9 @@ class DefaultSessionManager(
             if (risk.any) return@transition SwitchProfileResult.NeedsConfirmation(risk)
         }
 
-        releaseActiveProfile()
-        forgetHeld()
-
         // 2. The Room mirror is a cache owned by the profile being left.
-        localDataCleaner.clear()
+        wipeAndReleaseActiveProfile()
+        forgetHeld()
 
         // 3. Load the target token BEFORE changing the origin, then swap the
         //    pair with the old bearer cleared first. Issue #2050: a request
@@ -948,7 +1006,8 @@ class DefaultSessionManager(
             ProfilesSnapshot(
                 profiles = cachedProfiles,
                 activeProfileId = cachedActiveProfileId,
-                pendingWipe = pendingWipe
+                pendingWipe = pendingWipe,
+                pendingQueueOwner = pendingQueueOwner
             )
         )
     }

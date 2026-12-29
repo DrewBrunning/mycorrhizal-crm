@@ -18,10 +18,9 @@ interface CopyButtonProps {
 // Universal copy-to-clipboard action button (T34) — every displayed contact
 // field value gets one of these, tappable or not, since mobile text
 // selection is the actual pain point being solved. Used only in
-// ContactInformation.tsx's field rows; the three pre-existing inline copy
-// sites (API token reveal, webhook secret reveal, build version) use a
-// different UX (checkmark-flip icon, no snackbar) and are out of this
-// ticket's scope.
+// ContactInformation.tsx's field rows; the inline copy sites (token, secret,
+// URL and recovery-code reveals, build version) keep their own UX but share
+// copyToClipboard().
 export default function CopyButton({ value, label, className }: CopyButtonProps) {
   const { t } = useTranslation();
   const { showSuccess, showError } = useSnackbar();

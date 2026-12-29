@@ -94,7 +94,9 @@ func ComputeContactMergeResolution(keeper, loser *models.Contact) *models.Contac
 
 	res.Emails = unionEmails(keeper.Emails, loser.Emails)
 	res.Phones = unionPhones(keeper.Phones, loser.Phones)
-	res.Addresses = unionAddresses(keeper.Addresses, loser.Addresses)
+	res.Addresses, res.CardAddresses = splitAddressEntries(unionAddressEntries(
+		addressEntries(keeper.Addresses, keeper.Card.Addresses),
+		addressEntries(loser.Addresses, loser.Card.Addresses)))
 	res.URLs = unionURLs(keeper.URLs, loser.URLs)
 	keeperImpps := models.EffectiveImppAddresses(keeper)
 	usedIDs := onlineServiceIDSet(keeperImpps, keeper.Card.SocialProfiles, keeper.Card.OtherOnlineServices)
@@ -148,6 +150,9 @@ func ApplyContactMergeResolution(keeper *models.Contact, res *models.ContactMerg
 	keeper.Emails = res.Emails
 	keeper.Phones = res.Phones
 	keeper.Addresses = res.Addresses
+	if len(res.Addresses) > 0 {
+		keeper.Card.Addresses = res.CardAddresses
+	}
 	keeper.URLs = res.URLs
 	models.SetImppAddresses(keeper, res.ImppAddresses)
 	keeper.Card.SocialProfiles = res.SocialProfiles
@@ -379,38 +384,10 @@ func projectIMPPs(rows []contactmodel.OnlineService) []models.ContactIMPP {
 	return out
 }
 
-// unionAddresses dedups on every postal field lowercased+trimmed -- a postal
-// address has no single "value" to normalize on; its identity is the whole
-// tuple. The T79 sub-street fields (PO box / apartment / floor) are part of
-// that tuple: two addresses that differ only in apartment are genuinely
-// different, and since T79 gave the flat struct a slot for them, collapsing
-// them here would be real data loss the projection can now prevent.
-//
-// Coordinates and Sensitivity are metadata rather than part of the identity.
-// When duplicate entries collapse, the stricter sensitivity wins
-// (normal < private < secret) so a merge never downgrades a secret address,
-// and a non-empty coordinate fills an empty keeper coordinate; when both
-// carry coordinates the keeper's (first) entry's coordinate wins (issue #4076).
+// unionAddresses is the flat view of unionAddressEntries.
 func unionAddresses(a, b []models.ContactAddress) []models.ContactAddress {
-	seen := map[string]int{}
-	var out []models.ContactAddress
-	norm := func(s string) string { return strings.ToLower(strings.TrimSpace(s)) }
-	add := func(addr models.ContactAddress) {
-		key := strings.Join([]string{norm(addr.Type), norm(addr.Street), norm(addr.POBox), norm(addr.Apartment), norm(addr.Floor), norm(addr.City), norm(addr.Region), norm(addr.Postal), norm(addr.Country)}, "|")
-		if idx, ok := seen[key]; ok {
-			out[idx] = mergeDuplicateAddressMetadata(out[idx], addr)
-			return
-		}
-		seen[key] = len(out)
-		out = append(out, addr)
-	}
-	for _, addr := range a {
-		add(addr)
-	}
-	for _, addr := range b {
-		add(addr)
-	}
-	return out
+	flat, _ := splitAddressEntries(unionAddressEntries(addressEntries(a, nil), addressEntries(b, nil)))
+	return flat
 }
 
 // mergeDuplicateAddressMetadata combines the map metadata of two equal
@@ -1351,7 +1328,7 @@ func removeString(s []string, v string) []string {
 // green.
 func BuildContactMergeNoteContent(
 	loser *models.Contact, res *models.ContactMergeResolution, resolutions map[string]string,
-	counts models.ContactMergeAssociationCounts, edgesDropped int,
+	counts models.ContactMergeAssociationCounts, edgesDropped int, redaction PassthroughRedaction,
 ) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "Merged contact #%d (%s) into this record.\n", loser.ID, strings.TrimSpace(loser.Firstname+" "+loser.Lastname))
@@ -1393,6 +1370,10 @@ func BuildContactMergeNoteContent(
 	if len(res.NotCarried) > 0 {
 		b.WriteString("\nNot carried over from the merged contact (kept this record's conflicting value):\n")
 		for _, item := range res.NotCarried {
+			if hidden, ok := redaction.hiddenNotCarried(item.Field); ok {
+				fmt.Fprintf(&b, "- %s: %s\n", item.Field, hidden)
+				continue
+			}
 			fmt.Fprintf(&b, "- %s: %q\n", item.Field, item.Value)
 		}
 	}

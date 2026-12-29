@@ -804,6 +804,7 @@
     <string name="biometric_reauth_title">Bevestig dat je het zelf bent</string>
     <string name="biometric_reauth_body">Voer je wachtwoord in om biometrisch inloggen voor dit apparaat in te schakelen.</string>
     <string name="biometric_reauth_body_code">Voer je wachtwoord en een code uit je authenticator-app (of een herstelcode) in om biometrisch inloggen voor dit apparaat in te schakelen.</string>
+    <string name="biometric_reauth_body_recovery">Voer je wachtwoord en een herstelcode in om biometrisch inloggen voor dit apparaat in te schakelen.</string>
     <string name="biometric_reauth_password">Huidig wachtwoord</string>
     <string name="biometric_reauth_code">Authenticatie- of herstelcode</string>
     <string name="biometric_reauth_confirm">Inschakelen</string>
@@ -2753,6 +2754,7 @@
     <string name="held_items_discard_all_notes">Notities en activiteiten blijven onder Mogelijk verloren.</string>
     <string name="held_items_discard_all_calls">Oproepen en berichten worden uit de wachtrij gehaald en blijven onder Mogelijk verloren.</string>
     <string name="servers_add_invalid_url">Voer een geldige server-URL in, bijvoorbeeld https://crm.example.com.</string>
+    <string name="servers_switch_wipe_failed">Er is niet van server gewisseld, omdat de opgeslagen gegevens niet van dit apparaat konden worden verwijderd. Probeer het opnieuw.</string>
     <string name="login_use_local_only">Alleen op dit apparaat gebruiken</string>
     <string name="attach_title">Gegevens naar een server verplaatsen</string>
     <string name="attach_intro">Dit kopieert je contacten en alles wat over hen is vastgelegd naar een server die je kiest. Bestandsbijlagen worden niet gekopieerd. Je gegevens hier blijven ongewijzigd tot de verplaatsing klaar is en worden daarna een alleen-lezen archief.</string>
@@ -4131,6 +4133,8 @@
     <string name="settings_delete_account_totp_code_label">Verificatie- of herstelcode</string>
     <string name="settings_delete_account_totp_code_help">Zescijferige code uit je authenticator-app of een herstelcode.</string>
     <string name="settings_delete_account_totp_code_again">Je laatste code is al gebruikt. Voer een nieuwe in vanuit je authenticator-app.</string>
+    <string name="settings_delete_account_recovery_code_help">Een van je herstelcodes.</string>
+    <string name="settings_delete_account_recovery_code_again">Je laatste herstelcode is gebruikt. Voer een andere in.</string>
     <string name="settings_delete_account_promotion_notice">Je bent de enige beheerder van deze instantie en er bestaan nog andere accounts. Kies wie de nieuwe beheerder wordt voordat je account kan worden verwijderd.</string>
     <string name="settings_delete_account_promote_user_label">Benoemen tot beheerder</string>
     <string name="settings_delete_account_confirm_button">Mijn account permanent verwijderen</string>

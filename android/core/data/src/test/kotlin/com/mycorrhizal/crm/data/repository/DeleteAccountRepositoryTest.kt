@@ -6,6 +6,7 @@ import com.mycorrhizal.crm.data.session.FakeTokenStorage
 import com.mycorrhizal.crm.data.session.SessionDataCleaner
 import com.mycorrhizal.crm.data.session.SessionTeardown
 import com.mycorrhizal.crm.domain.repository.DeviceGrantRepository
+import com.mycorrhizal.crm.domain.repository.SecondFactorProof
 import com.mycorrhizal.crm.domain.repository.SessionState
 import com.mycorrhizal.crm.model.network.UserDirectoryEntry
 import com.mycorrhizal.crm.network.ApiClient
@@ -70,7 +71,9 @@ class DeleteAccountRepositoryTest {
         var whileWaiting: suspend () -> Unit = {}
 
         fun answer(result: Result<Unit>) {
-            coEvery { apiClient.deleteAccount(any(), any(), any(), any(), any()) } coAnswers {
+            coEvery {
+                apiClient.deleteAccount(any(), any(), any(), any(), any(), any())
+            } coAnswers {
                 requests += args.take(ARGUMENTS)
                 whileWaiting()
                 result
@@ -87,7 +90,7 @@ class DeleteAccountRepositoryTest {
 
             assertTrue(h.repository.deleteAccount(" fake pass ", null, null, null, null).isSuccess)
 
-            assertEquals(listOf(listOf(" fake pass ", null, null, null, null)), h.requests)
+            assertEquals(listOf(listOf(" fake pass ", null, null, null, null, null)), h.requests)
         }
 
     @Test
@@ -95,10 +98,29 @@ class DeleteAccountRepositoryTest {
         val h = Harness().apply { answer(Result.success(Unit)) }
 
         assertTrue(
-            h.repository.deleteAccount("fake-password", " 123456 ", 7L, null, null).isSuccess
+            h.repository.deleteAccount(
+                "fake-password",
+                SecondFactorProof.Code(" 123456 "),
+                7L,
+                null,
+                null
+            ).isSuccess
         )
 
-        assertEquals(listOf(listOf("fake-password", "123456", 7L, null, null)), h.requests)
+        assertEquals(listOf(listOf("fake-password", "123456", 7L, null, null, null)), h.requests)
+    }
+
+    @Test
+    fun `a passkey assertion is passed on as given, with no code`() = runTest {
+        val h = Harness().apply { answer(Result.success(Unit)) }
+        val assertion = SecondFactorProof.Assertion("""{"id":"abc"}""")
+
+        h.repository.deleteAccount("fake-password", assertion, null, null, null).getOrThrow()
+
+        assertEquals(
+            listOf(listOf("fake-password", null, null, null, null, """{"id":"abc"}""")),
+            h.requests
+        )
     }
 
     @Test
@@ -108,7 +130,7 @@ class DeleteAccountRepositoryTest {
         assertTrue(
             h.repository.deleteAccount(
                 currentPassword = null,
-                totpCode = null,
+                proof = null,
                 promoteUserId = null,
                 oidcReauthProof = " reauth-proof ",
                 oidcReauthCodeVerifier = "verifier-1"
@@ -116,7 +138,7 @@ class DeleteAccountRepositoryTest {
         )
 
         assertEquals(
-            listOf(listOf(null, null, null, " reauth-proof ", "verifier-1")),
+            listOf(listOf(null, null, null, " reauth-proof ", "verifier-1", null)),
             h.requests
         )
     }
@@ -225,7 +247,7 @@ class DeleteAccountRepositoryTest {
         const val SERVER = "https://crm.example.com"
 
         /** password, code, promoted user, proof, verifier; a suspend call also carries its continuation. */
-        const val ARGUMENTS = 5
+        const val ARGUMENTS = 6
 
         val signedIn = SessionState(
             serverUrl = SERVER,

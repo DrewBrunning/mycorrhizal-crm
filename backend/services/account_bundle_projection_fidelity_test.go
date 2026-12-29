@@ -290,3 +290,180 @@ func TestBundleProjectedEchoIndex_EdgeCases(t *testing.T) {
 	require.Len(t, idx.confirmedEdges, 1, "empty status defaults to confirmed like the importer")
 	assert.Empty(t, idx.tagNames, "an empty tag name is ignored")
 }
+
+// Issue #4415: a card value the user wrote survives a move even when a tag,
+// hobby, relationship or custom field says the same thing.
+
+type authoredCoincidence struct {
+	name string
+	// author puts the coinciding value on the contact's own card.
+	author func(c *models.Contact, other models.Contact)
+	// carried reports how often the value is on a card.
+	carried func(card contactmodel.Card, pass contactmodel.Passthrough, other models.Contact) int
+	// remove deletes the separate record on the destination.
+	remove func(t *testing.T, db *gorm.DB, userID uint)
+}
+
+func authoredCoincidences() []authoredCoincidence {
+	return []authoredCoincidence{
+		{
+			name:   "keyword and tag",
+			author: func(c *models.Contact, _ models.Contact) { c.Card.Keywords = []string{"vip"} },
+			carried: func(card contactmodel.Card, _ contactmodel.Passthrough, _ models.Contact) int {
+				n := 0
+				for _, kw := range card.Keywords {
+					if kw == "vip" {
+						n++
+					}
+				}
+				return n
+			},
+			remove: func(t *testing.T, db *gorm.DB, userID uint) {
+				require.NoError(t, db.Where("user_id = ?", userID).Delete(&models.ContactTag{}).Error)
+				require.NoError(t, db.Where("user_id = ?", userID).Delete(&models.Tag{}).Error)
+			},
+		},
+		{
+			name: "personal info and hobby preference",
+			author: func(c *models.Contact, _ models.Contact) {
+				c.Card.PersonalInfo = []contactmodel.PersonalInfo{{ID: "p-own", Kind: "hobby", Value: "Chess"}}
+			},
+			carried: func(card contactmodel.Card, _ contactmodel.Passthrough, _ models.Contact) int {
+				n := 0
+				for _, pi := range card.PersonalInfo {
+					if pi.Kind == "hobby" && pi.Value == "Chess" {
+						n++
+					}
+				}
+				return n
+			},
+			remove: func(t *testing.T, db *gorm.DB, userID uint) {
+				require.NoError(t, db.Where("user_id = ?", userID).Delete(&models.Preference{}).Error)
+			},
+		},
+		{
+			name: "related entry and relationship",
+			author: func(c *models.Contact, other models.Contact) {
+				c.Card.RelatedTo = []contactmodel.Relation{{Target: "urn:uuid:" + other.VCardUID, Relations: []string{"friend"}}}
+			},
+			carried: func(card contactmodel.Card, _ contactmodel.Passthrough, other models.Contact) int {
+				n := 0
+				for _, rel := range card.RelatedTo {
+					for _, tag := range rel.Relations {
+						if rel.Target == "urn:uuid:"+other.VCardUID && tag == "friend" {
+							n++
+						}
+					}
+				}
+				return n
+			},
+			remove: func(t *testing.T, db *gorm.DB, userID uint) {
+				require.NoError(t, db.Where("user_id = ?", userID).Delete(&models.RelationshipEdge{}).Error)
+			},
+		},
+		{
+			name: "vCard property and custom field",
+			author: func(c *models.Contact, _ models.Contact) {
+				c.Passthrough.VCard = []contactmodel.JCardProp{{Name: "X-CLUB", Type: "text", Value: json.RawMessage(`"gold"`)}}
+			},
+			carried: func(_ contactmodel.Card, pass contactmodel.Passthrough, _ models.Contact) int {
+				return countJCardPropName(pass.VCard, "X-CLUB")
+			},
+			remove: func(t *testing.T, db *gorm.DB, userID uint) {
+				require.NoError(t, db.Where("user_id = ?", userID).Delete(&models.FieldValue{}).Error)
+				require.NoError(t, db.Where("user_id = ?", userID).Delete(&models.FieldDefinition{}).Error)
+			},
+		},
+	}
+}
+
+// exportAuthoredCoincidence returns the JSON of a fresh bundle whose contact
+// carries the coinciding value itself, as the destination receives it.
+func exportAuthoredCoincidence(t *testing.T, tc authoredCoincidence) (raw []byte, contact, other models.Contact) {
+	t.Helper()
+	db := dbtest.New(t)
+	owner := bundleTestUser(t, db, "bundle-authored-src")
+	contact, other, _ = seedProjectedContactFixture(t, db, owner)
+	require.NoError(t, db.First(&contact, contact.ID).Error)
+	tc.author(&contact, other)
+	require.NoError(t, db.Save(&contact).Error)
+
+	bundle, _, err := BuildAccountBundle(db, owner.ID, "")
+	require.NoError(t, err)
+	bc := findBundleContact(t, bundle, contact.VCardUID)
+	require.Equal(t, 1, tc.carried(bc.Card, bc.Passthrough, other), "the export carries the authored value")
+	raw, err = json.Marshal(bundle)
+	require.NoError(t, err)
+	return raw, contact, other
+}
+
+// importBundleJSON imports raw into a fresh account and returns the stored
+// contact.
+func importBundleJSON(t *testing.T, raw []byte, uid string) (*gorm.DB, models.User, models.Contact) {
+	t.Helper()
+	var bundle models.AccountBundle
+	require.NoError(t, json.Unmarshal(raw, &bundle))
+	db := dbtest.New(t)
+	target := bundleTestUser(t, db, "bundle-authored-dst")
+	report, _, err := ExecuteSourceImportWithActions(t.Context(), db, target.ID, MapAccountBundle(&bundle), nil, nil)
+	require.NoError(t, err)
+	require.Empty(t, report.Issues)
+	var stored models.Contact
+	require.NoError(t, db.Where("user_id = ? AND vcard_uid = ?", target.ID, uid).First(&stored).Error)
+	return db, target, stored
+}
+
+func TestAccountBundle_RoundTripKeepsAuthoredValueMatchingASeparateRecord(t *testing.T) {
+	useBundlePhotoDir(t)
+	for _, tc := range authoredCoincidences() {
+		t.Run(tc.name, func(t *testing.T) {
+			raw, contact, other := exportAuthoredCoincidence(t, tc)
+			db, target, stored := importBundleJSON(t, raw, contact.VCardUID)
+
+			assert.Equal(t, 1, tc.carried(stored.Card, stored.Passthrough, other), "the stored contact keeps its own value")
+			record := models.RecordForContact(&stored, "", db)
+			assert.Equal(t, 1, tc.carried(record.Card, record.Passthrough, other), "a read shows the value once")
+
+			tc.remove(t, db, target.ID)
+			record = models.RecordForContact(&stored, "", db)
+			assert.Equal(t, 1, tc.carried(record.Card, record.Passthrough, other), "the value outlives the separate record")
+		})
+	}
+}
+
+func TestAccountBundleExport_MarksContactsUnprojected(t *testing.T) {
+	db := dbtest.New(t)
+	owner := bundleTestUser(t, db, "bundle-marker")
+	bundle, _, err := BuildAccountBundle(db, owner.ID, "")
+	require.NoError(t, err)
+	raw, err := json.Marshal(bundle)
+	require.NoError(t, err)
+	var doc map[string]any
+	require.NoError(t, json.Unmarshal(raw, &doc))
+	assert.Equal(t, true, doc["contacts_unprojected"])
+	assert.EqualValues(t, 1, doc["version"], "older importers reject any other version")
+}
+
+// A bundle without the marker, or with it false, may hold projected copies, so
+// the same values are still stripped.
+func TestMapAccountBundle_StripsMatchingValuesWithoutTheMarker(t *testing.T) {
+	useBundlePhotoDir(t)
+	for _, tc := range authoredCoincidences() {
+		for marker, set := range map[string]func(map[string]json.RawMessage){
+			"absent": func(doc map[string]json.RawMessage) { delete(doc, "contacts_unprojected") },
+			"false":  func(doc map[string]json.RawMessage) { doc["contacts_unprojected"] = json.RawMessage("false") },
+		} {
+			t.Run(tc.name+"/"+marker, func(t *testing.T) {
+				raw, contact, other := exportAuthoredCoincidence(t, tc)
+				var doc map[string]json.RawMessage
+				require.NoError(t, json.Unmarshal(raw, &doc))
+				set(doc)
+				raw, err := json.Marshal(doc)
+				require.NoError(t, err)
+
+				_, _, stored := importBundleJSON(t, raw, contact.VCardUID)
+				assert.Zero(t, tc.carried(stored.Card, stored.Passthrough, other))
+			})
+		}
+	}
+}
