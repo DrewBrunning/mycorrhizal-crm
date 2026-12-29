@@ -349,4 +349,62 @@ class UnsentRepositoryImplTest {
         h.manager.clearSession(retainOutbox = true)
         assertEquals(emptyList<String>(), h.repository.observeItems().first().map { it.localId })
     }
+
+    // --- issue #4417: the database opens, but an operation on it fails -------------
+
+    @Test
+    fun `a note that cannot be stored is saved directly`() = h.run {
+        h.signIn()
+        h.refuse("INSERT")
+        directSaves()
+
+        val outcome = save()
+        advanceUntilIdle()
+
+        assertEquals(SaveOutcome.Saved(Note(id = 5)), outcome)
+        coVerify(exactly = 1) { h.notes.create(42, note, "form-1") }
+        assertEquals("no queued send", emptyList<Sent>(), h.sent)
+        assertEquals(emptyList<PendingWrite>(), rows())
+        h.assertLoggedTypeOnly()
+    }
+
+    @Test
+    fun `an item that cannot be stored offline is refused, so the form keeps it`() = h.run {
+        h.signIn()
+        h.online = false
+        h.refuse("INSERT")
+        directSaves(Result.failure(IOException("offline")))
+        coEvery { h.activities.create(any(), any()) } returns
+            Result.failure(IOException("offline"))
+
+        val savedNote = save()
+        val savedActivity =
+            h.repository.createActivity(listOf(ann), ActivityInput(title = "Call"), "form-2")
+
+        assertTrue((savedNote as SaveOutcome.Refused).error is ApiError.Network)
+        assertTrue((savedActivity as SaveOutcome.Refused).error is ApiError.Network)
+    }
+
+    @Test
+    fun `a queue that cannot be counted saves directly`() = h.run {
+        h.signIn()
+        h.dropQueue()
+        directSaves()
+
+        assertEquals(SaveOutcome.Saved(Note(id = 5)), save())
+        coVerify(exactly = 1) { h.notes.create(42, note, "form-1") }
+    }
+
+    @Test
+    fun `a refusal is still returned when its item cannot be removed`() = h.run {
+        h.signIn()
+        h.refuse("DELETE")
+        h.answer = { refusal() }
+
+        val outcome = save()
+
+        assertEquals(400, ((outcome as SaveOutcome.Refused).error as ApiError.Client).code)
+        assertEquals(PendingWriteState.FAILED, rows().single().state)
+        h.assertLoggedTypeOnly()
+    }
 }

@@ -9,6 +9,7 @@ import com.mycorrhizal.crm.model.network.NoteInput
 import com.mycorrhizal.crm.network.ApiError
 import com.mycorrhizal.crm.network.QueuedCreateOutcome
 import io.mockk.coEvery
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.advanceUntilIdle
 import org.junit.After
@@ -226,16 +227,13 @@ class UnsentItemActionsTest {
     @Test
     fun `a discard that cannot remove the row records nothing`() = h.run {
         given(neverSent)
-        h.db.openHelper.writableDatabase.execSQL(
-            "CREATE TRIGGER keep BEFORE DELETE ON pending_writes " +
-                "BEGIN SELECT RAISE(ABORT, 'kept'); END"
-        )
+        h.refuse("DELETE")
 
-        val outcome = runCatching { h.repository.discard("w1") }
+        assertFalse(h.repository.discard("w1"))
 
-        assertNotNull(outcome.exceptionOrNull())
-        assertNotNull(h.row())
+        assertEquals(neverSent, h.row())
         assertEquals(emptyList<RecoveryEntry>(), recovery())
+        h.assertLoggedTypeOnly()
     }
 
     @Test
@@ -271,5 +269,78 @@ class UnsentItemActionsTest {
         assertEquals(MatchResult.MATCH, h.repository.findMatch("w1"))
 
         assertNotNull(h.row())
+    }
+
+    // --- issue #4417: the database opens, but an operation on it fails -------------
+
+    @Test
+    fun `an edit that cannot be stored changes nothing and stays held`() = h.run {
+        given(refusedRow, online = true)
+        assertNotNull(h.repository.beginEdit("w1"))
+        h.refuse("UPDATE")
+
+        assertFalse(save())
+        advanceUntilIdle()
+
+        assertEquals(refusedRow, h.row())
+        assertTrue("the editor is still open", h.holds.isHeld("w1"))
+        assertEquals(emptyList<Sent>(), h.sent)
+        h.assertLoggedTypeOnly()
+    }
+
+    @Test
+    fun `a retry that cannot be stored sends nothing`() = h.run {
+        given(refusedRow, online = true)
+        h.insert(review.copy(localId = "w2"))
+        h.refuse("UPDATE")
+
+        assertFalse(h.repository.tryAgain("w1"))
+        assertFalse(h.repository.sendAgain("w2"))
+        advanceUntilIdle()
+
+        assertEquals(emptyList<Sent>(), h.sent)
+        assertEquals(refusedRow, h.row())
+    }
+
+    @Test
+    fun `an item that cannot be read counts as absent`() = h.run {
+        given(neverSent)
+        h.dropQueue()
+
+        assertNull(h.repository.beginEdit("w1"))
+        assertFalse(h.holds.isHeld("w1"))
+        assertFalse(save())
+        assertFalse(h.repository.tryAgain("w1"))
+        assertFalse(h.repository.sendAgain("w1"))
+        assertFalse(h.repository.discard("w1"))
+        assertFalse(h.repository.discardHeld("w1"))
+        assertEquals(MatchResult.UNKNOWN, h.repository.findMatch("w1"))
+    }
+
+    @Test
+    fun `held items that cannot be released stay held and nothing is sent`() = h.run {
+        val old = "https://old.example.test"
+        given(neverSent.copy(serverUrl = old))
+        h.refuse("UPDATE")
+        val scheduled = h.scheduled
+
+        h.repository.releaseHeld(old, QueueEngineHarness.URL)
+        advanceUntilIdle()
+
+        assertEquals(old, h.row()!!.serverUrl)
+        assertEquals(scheduled, h.scheduled)
+        h.assertLoggedTypeOnly()
+    }
+
+    @Test
+    fun `a cancellation is not taken for a database failure`() = h.run {
+        given(neverSent)
+        h.clock.onRead = { throw CancellationException("left") }
+
+        val outcome = runCatching { h.repository.discard("w1") }
+
+        assertTrue("$outcome", outcome.exceptionOrNull() is CancellationException)
+        h.clock.onRead = {}
+        assertEquals(neverSent, h.row())
     }
 }

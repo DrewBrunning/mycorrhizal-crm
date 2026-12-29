@@ -1,5 +1,7 @@
 package com.mycorrhizal.crm.data.queue
 
+import android.database.SQLException
+import android.util.Log
 import androidx.room.withTransaction
 import com.mycorrhizal.crm.data.session.QueueOwner
 import com.mycorrhizal.crm.data.session.SessionManager
@@ -93,9 +95,11 @@ class UnsentItemActions @Inject constructor(
                 val owner = sessionManager.queueOwner()
                     ?.takeIf { it.serverUrl == newServerUrl }
                     ?: return@withLock null
-                queue.use { db ->
-                    db.pendingWriteDao()
-                        .changeServerUrl(owner.ownerKey, oldServerUrl, newServerUrl)
+                orOnFailure(null) {
+                    queue.use { db ->
+                        db.pendingWriteDao()
+                            .changeServerUrl(owner.ownerKey, oldServerUrl, newServerUrl)
+                    }
                 }
             }
             if (released != null && released > 0) scheduler.scheduleSend()
@@ -180,7 +184,8 @@ class UnsentItemActions @Inject constructor(
 
     /**
      * Runs [block] on the live user's row, or returns [absent] when there is none. A row written
-     * for another address is only reached with [held] set, and then no other.
+     * for another address is only reached with [held] set, and then no other. A database
+     * failure also returns [absent].
      */
     private suspend fun <T> withRow(
         localId: String,
@@ -189,13 +194,28 @@ class UnsentItemActions @Inject constructor(
         block: suspend (QueueDatabase, QueueOwner, PendingWrite) -> T
     ): T = gate.mutex.withLock {
         val owner = sessionManager.queueOwner() ?: return@withLock absent
-        queue.use { db ->
-            val dao = db.pendingWriteDao()
-            // Under the gate no send is running, so a `sending` row is a dead process's.
-            dao.resetSending(owner.ownerKey)
-            val row = dao.getById(owner.ownerKey, localId)
-                ?.takeIf { (it.serverUrl != owner.serverUrl) == held }
-            if (row == null) absent else block(db, owner, row)
-        } ?: absent
+        orOnFailure(absent) {
+            queue.use { db ->
+                val dao = db.pendingWriteDao()
+                // Under the gate no send is running, so a `sending` row is a dead process's.
+                dao.resetSending(owner.ownerKey)
+                val row = dao.getById(owner.ownerKey, localId)
+                    ?.takeIf { (it.serverUrl != owner.serverUrl) == held }
+                if (row == null) absent else block(db, owner, row)
+            } ?: absent
+        }
+    }
+
+    /** Issue #4417: a failed operation on an open queue must not reach the screen's coroutine. */
+    private suspend fun <T> orOnFailure(fallback: T, run: suspend () -> T): T = try {
+        run()
+    } catch (e: SQLException) {
+        // The type only: the message could carry queued content.
+        Log.e(TAG, "An operation on an unsent item failed: ${e.javaClass.name}")
+        fallback
+    }
+
+    private companion object {
+        const val TAG = "UnsentItemActions"
     }
 }
