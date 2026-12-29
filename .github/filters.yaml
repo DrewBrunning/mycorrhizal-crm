@@ -213,6 +213,8 @@ infra:
   - 'Dockerfile'
   - 'docker-compose*.yml'
   - 'docker/**'
+  # Issue #4391: the run-on-your-own-computer Compose file and launchers.
+  - 'local/**'
   # The build context filters (issue #349). The root .dockerignore governs
   # `COPY frontend/ .` in the all-in-one image; the split images have their
   # own. A change to any of them can change what lands in the shipped
@@ -377,5 +379,8 @@ apkpins:
 # whole workflow stack that `workflows` triggers.
 shell:
   - '**/*.sh'
+  # Issue #4391: actionlint.yml tests the launchers and their Compose file, so
+  # a change to the .ps1 or the Compose file alone must run that job too.
+  - 'local/**'
   - '.githooks/**'
   - 'android/gradlew'
