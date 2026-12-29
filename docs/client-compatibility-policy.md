@@ -122,7 +122,24 @@ not attempted at all:
   (the per-feature `minServerVersion` floors in the registry), so a newer client
   degrades gracefully rather than offering actions that would 404. Most
   capabilities shipped by the `v1.0.0` baseline (issue #1170), so the baseline
-  gate is what refuses an older server. One capability ships in `v1.6.0`:
+  gate is what refuses an older server.
+
+  Some floors are below that baseline, so the baseline gate refuses any server they could apply
+  to and they hide nothing on a supported server. These predate the supported baseline: admin
+  system events (`SYSTEM_EVENTS`, `v0.6.2`), audit-log CSV export (`AUDIT_EXPORT`, `v0.6.1`),
+  API-token rotation and revoke-all (`API_TOKENS_ADVANCED`, `v0.6.1`) and biometric device-grant
+  sign-in (`DEVICE_GRANT_SIGNIN`, `v0.6.10`).
+
+  Above the baseline, private Atom feed management (`FEEDS`, ADR 0030: `/feeds*`) first shipped in
+  `v1.3.0`, so Settings > Integrations hides its Feeds row against an older server, and on the
+  on-device server, which serves no outbound feeds. Two capabilities first shipped in `v1.5.1`
+  (issue #2010). Explicit app-password scopes (`API_TOKEN_SCOPES`: `scopes` on `POST /api-tokens`)
+  are floored because an older server ignores the unknown field and would mint a full-access token
+  (issue #2887), so the app sends the legacy `scope` field there instead. The CardDAV/CalDAV
+  account-password switch (`DAV_PASSWORD_POLICY`: `PATCH /users/dav-password-policy`) is hidden
+  against an older server, and on the on-device server, which serves no CardDAV.
+
+  One capability ships in `v1.6.0`:
   the CardDAV sync scope (`CARDDAV_SYNC_SCOPE`, issue #3900:
   `GET`/`PUT /users/me/carddav-sync-scope` and its preview), whose Settings
   row is hidden against a `v1.5.x` server and when the deployment does not
@@ -153,7 +170,15 @@ not attempted at all:
   first ships in `v1.10.0`, so the household detail action is hidden against a `v1.9.x`
   server. Clearing your contact (`SELF_CONTACT_CLEAR`, issue #3897) is floored at `v1.10.0` too:
   the route is older, but up to `v1.9.2` the next profile read marks a new contact (#3987), so
-  Settings > Account offers no **Clear** there. The web client needs no such gate: it is served by the same release as the API.
+  Settings > Account offers no **Clear** there. Two more capabilities first ship in `v1.10.0`.
+  Attendee rosters on the occasion-event list (`OCCASION_EVENT_LIST_ATTENDEES`, ADR 0048:
+  `GET /occasion-events?include=attendees`) are floored because a `v1.9.x` server ignores the
+  parameter and returns events without attendees, so the app records attendee offline support as
+  unavailable and the detail screen says attendees need a connection. The link between a session
+  and its device grant (`SESSION_DEVICE_GRANT_REVOKE`, issues #4021 and #4049) is floored because a
+  `v1.9.x` server neither turns off biometric sign-in when sessions are revoked nor signs out a
+  revoked grant's sessions, so the Active sessions and Enrolled devices dialogs do not say it does,
+  also when the server version is unknown. The web client needs no such gate: it is served by the same release as the API.
   The Dutch app language needs no floor either: the app applies it locally, and an older server
   keeps its saved email language.
 
