@@ -4,7 +4,7 @@ import { isAdmin, USER_INFO_CHANGED_EVENT } from '../auth';
 // Keeps the derived admin flag in state and refreshes it when cached user_info
 // changes in this tab (fetchAndCacheUserInfo) or in another tab (`storage`),
 // or when the signed-in token changes (issue #4129). App's nav/route guards
-// and UsersPage's own admin redirect share this source.
+// and the UsersPage and SystemStatusPage admin redirects share this source.
 export function useUserIsAdmin(token?: string | null): boolean {
   const [userIsAdmin, setUserIsAdmin] = useState(() => isAdmin());
   const [lastToken, setLastToken] = useState(token);

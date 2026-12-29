@@ -22,11 +22,11 @@ import {
   SYSTEM_STATUS_FEATURE_KEYS,
   type SystemStatusResponse,
 } from './api/systemStatus';
-import { isAdmin } from './auth';
 import { ListSkeleton } from './components/LoadingSkeletons';
 import PageHeader from './components/PageHeader';
 import { useDocumentTitle } from './hooks/useDocumentTitle';
 import { useSystemStatus } from './hooks/useSystemStatus';
+import { useUserIsAdmin } from './hooks/useUserIsAdmin';
 import { formatDateTime as formatLocalDateTime } from './timeFormat';
 import { statusTextColor } from './utils/statusText';
 
@@ -99,13 +99,14 @@ export default function SystemStatusPage() {
   useDocumentTitle(t('nav.systemStatus'));
   const navigate = useNavigate();
 
-  // Self-guard, exactly as UsersPage does: a non-admin is bounced before the
-  // (admin-only) snapshot is even requested.
+  // Self-guard, exactly as UsersPage does: defence in depth behind App's route
+  // guard, which keeps a non-admin from mounting this page at all (#4435).
+  const userIsAdmin = useUserIsAdmin();
   useEffect(() => {
-    if (!isAdmin()) {
+    if (!userIsAdmin) {
       void navigate('/');
     }
-  }, [navigate]);
+  }, [navigate, userIsAdmin]);
 
   const { data, loading, error, refresh } = useSystemStatus();
 

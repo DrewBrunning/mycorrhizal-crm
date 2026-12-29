@@ -12,6 +12,7 @@ import {
   isAdmin,
   loginUser,
   logoutAndRedirect,
+  USER_INFO_CHANGED_EVENT,
 } from './auth';
 import SessionExpiredGate from './components/SessionExpiredGate';
 import { AnnouncerProvider } from './context/AnnouncerContext';
@@ -684,13 +685,22 @@ test.each(['/settings/administration', '/users', '/system-events', '/system-stat
   },
 );
 
-// #3970: a direct visit to an Administration page by a non-admin ends on the
-// dashboard, like /users and /system-status. The page never mounts, so it
-// neither flashes nor sends an admin-only request.
+// #3970, #4435: a direct visit to an Administration page by a non-admin ends on
+// the dashboard. The page never mounts, so it neither flashes nor sends an
+// admin-only request.
 const ADMIN_PAGES = [
   ['/settings/administration', 'Administration'],
   ['/system-events', 'System Events'],
+  ['/users', 'User Management'],
+  ['/system-status', 'System Status'],
 ] as const;
+
+// The request each page sends on mount; /settings/administration sends none.
+const ADMIN_PAGE_REQUESTS: Record<string, string> = {
+  '/system-events': '/admin/system-events?',
+  '/users': '/admin/users?',
+  '/system-status': '/admin/system-status',
+};
 
 // Every h1 that was attached or detached from here on, however briefly: a page
 // that mounts and then navigates away is gone before a query could see it.
@@ -776,9 +786,10 @@ test.each(ADMIN_PAGES)(
     visitAs(`${path}?severity=error`, true);
     expect(await screen.findByRole('heading', { level: 1, name: heading })).toBeInTheDocument();
     expect(currentUrl()).toBe(`${path}?severity=error`);
-    if (path === '/system-events') {
+    const request = ADMIN_PAGE_REQUESTS[path];
+    if (request) {
       // Also proves adminRequests() sees this page's calls, so TC1's empty list means something.
-      expect(adminRequests()).toContainEqual(expect.stringContaining('/admin/system-events?'));
+      expect(adminRequests()).toContainEqual(expect.stringContaining(request));
     } else {
       const cards = within(screen.getByRole('main')).getAllByRole('link');
       expect(cards.map((link) => link.getAttribute('href'))).toEqual([
@@ -868,6 +879,24 @@ test.each(ADMIN_PAGES)(
     expect(screen.getByRole('heading', { level: 1, name: 'Login' })).toBeInTheDocument();
     expect(currentUrl()).toBe(path);
     expect(adminRequests()).toEqual([]);
+  },
+);
+
+test.each(ADMIN_PAGES)(
+  'an admin who loses the role while on %s is sent to the dashboard (#4435)',
+  async (path, heading) => {
+    visitAs(path, true);
+    expect(await screen.findByRole('heading', { level: 1, name: heading })).toBeInTheDocument();
+
+    vi.mocked(isAdmin).mockReturnValue(false);
+    act(() => {
+      setLoggedInUser(false);
+      window.dispatchEvent(new Event(USER_INFO_CHANGED_EVENT));
+    });
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Dashboard' })).toBeInTheDocument();
+    expect(currentUrl()).toBe('/');
+    expect(screen.queryByRole('heading', { level: 1, name: heading })).not.toBeInTheDocument();
   },
 );
 
