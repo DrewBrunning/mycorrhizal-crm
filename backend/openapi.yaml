@@ -19254,6 +19254,12 @@ components:
             array, never null); an embedded deployment omits the surfaces it
             does not register, so a client gates on token presence rather than
             branching on "deployment". See config.Capabilities for the tokens.
+            A server also omits a feature its configuration has turned off:
+            "carddav" (CARDDAV_ENABLED), "caldav" (CALDAV_ENABLED), "oidc"
+            (no provider URL, client id and secret), and "email" and
+            "password_reset" (no SMTP or
+            Resend delivery channel). "registration" stays present when
+            DISABLE_REGISTRATION is set.
             The conditional token "webauthn_android" (ADR 0034, issue #1293)
             is present only when the operator enabled native Android passkeys
             and the configuration is valid (public https FRONTEND_URL, known
