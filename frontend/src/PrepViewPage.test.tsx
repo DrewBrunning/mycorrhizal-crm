@@ -443,3 +443,70 @@ test('shows an error state when the fetch fails', async () => {
     expect(alert).not.toBeNull();
   });
 });
+
+// Issue #4491: the server caps a page at 100 rows, so both lists have to follow
+// next_cursor. Row 101 is on page two.
+function mockPagedAuxiliaryFetch(failSecondPageOf?: 'preferences' | 'gifts') {
+  const rows = {
+    preferences: Array.from({ length: 101 }, (_, i) => ({
+      id: `p${i + 1}`,
+      entity_id: 'alice-uid',
+      category: 'food',
+      value: `Dish number ${i + 1}`,
+      sensitivity: 'normal',
+    })),
+    gifts: Array.from({ length: 101 }, (_, i) => ({
+      id: `g${i + 1}`,
+      entity_id: 'alice-uid',
+      description: `Gift number ${i + 1}`,
+      status: 'idea',
+    })),
+  };
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: string) => {
+      const url = new URL(input, 'http://localhost');
+      if (url.pathname.endsWith('/briefing')) {
+        return { ok: true, json: async () => fullBriefing };
+      }
+      const key = url.pathname.endsWith('/gifts') ? 'gifts' : 'preferences';
+      const secondPage = url.searchParams.get('cursor') === `${key}-page-2`;
+      if (secondPage && key === failSecondPageOf) {
+        return { ok: false, status: 500, json: async () => ({ error: 'boom' }) };
+      }
+      return {
+        ok: true,
+        json: async () => ({
+          [key]: secondPage ? rows[key].slice(100) : rows[key].slice(0, 100),
+          total: 101,
+          next_cursor: secondPage ? '' : `${key}-page-2`,
+          limit: 100,
+        }),
+      };
+    }),
+  );
+}
+
+test('shows preferences and gift ideas from the second page (#4491)', async () => {
+  mockPagedAuxiliaryFetch();
+  renderPage();
+
+  expect(await screen.findByText(/Dish number 1$/)).toBeInTheDocument();
+  expect(screen.getByText(/Gift number 1$/)).toBeInTheDocument();
+  expect(screen.getByText(/Dish number 101$/)).toBeInTheDocument();
+  expect(screen.getByText(/Gift number 101$/)).toBeInTheDocument();
+});
+
+test.each([
+  ['preferences', /Dish number/, /Gift number 101$/],
+  ['gifts', /Gift number/, /Dish number 101$/],
+] as const)(
+  'hides only the %s section when its second page fails (#4491)',
+  async (failing, hidden, shown) => {
+    mockPagedAuxiliaryFetch(failing);
+    renderPage();
+
+    expect(await screen.findByText(shown)).toBeInTheDocument();
+    expect(screen.queryByText(hidden)).toBeNull();
+  },
+);

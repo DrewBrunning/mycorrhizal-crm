@@ -1,0 +1,1 @@
+- **Long lists are loaded in full on the web** ([#4491](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4491)): circles, tags, households, preferences and gift ideas past the first 100 no longer go missing, and editing a note shows its assigned contact however many contacts you have.
