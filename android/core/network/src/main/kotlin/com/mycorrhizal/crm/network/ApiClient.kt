@@ -1096,8 +1096,12 @@ class ApiClient(
         totpCode: String?,
         promoteUserId: Long?,
         oidcReauthProof: String? = null,
-        oidcReauthCodeVerifier: String? = null
+        oidcReauthCodeVerifier: String? = null,
+        assertionJson: String? = null
     ): Result<Unit> {
+        if (assertionJson != null && !isJsonObject(assertionJson)) {
+            return Result.failure(ApiError.Parse(ASSERTION_NOT_OBJECT))
+        }
         val request = Request.Builder()
             .url("$PLACEHOLDER_ORIGIN$ACCOUNT_PATH".toHttpUrl())
             .delete(
@@ -1107,7 +1111,8 @@ class ApiClient(
                         oidcReauthProof = oidcReauthProof,
                         oidcReauthCodeVerifier = oidcReauthCodeVerifier,
                         totpCode = totpCode,
-                        promoteUserId = promoteUserId
+                        promoteUserId = promoteUserId,
+                        assertion = assertionJson
                     ).toJsonBody()
                 )
             )
