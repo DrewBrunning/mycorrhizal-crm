@@ -542,15 +542,10 @@ private fun FeedUrlDialog(url: String, rotated: Boolean, onDone: () -> Unit) {
                     style = MaterialTheme.typography.bodyMedium,
                     fontFamily = FontFamily.Monospace
                 )
+                val urlLabel = stringResource(R.string.settings_feeds_url_label)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(
-                        onClick = {
-                            copySensitive(
-                                context,
-                                context.getString(R.string.settings_feeds_url_label),
-                                url
-                            )
-                        },
+                        onClick = { copySensitive(context, urlLabel, url) },
                         modifier = Modifier.buttonFocusRing()
                     ) {
                         Text(stringResource(R.string.settings_feeds_url_copy))
