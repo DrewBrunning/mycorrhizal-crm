@@ -5,6 +5,7 @@ import android.util.Log
 import com.mycorrhizal.crm.data.local.CacheSessionGuard
 import com.mycorrhizal.crm.data.session.SessionManager
 import com.mycorrhizal.crm.domain.repository.ActivityRepository
+import com.mycorrhizal.crm.domain.repository.EditOutcome
 import com.mycorrhizal.crm.domain.repository.HeldItems
 import com.mycorrhizal.crm.domain.repository.MatchResult
 import com.mycorrhizal.crm.domain.repository.NoteRepository
@@ -57,7 +58,11 @@ class UnsentRepositoryImpl @Inject constructor(
     @OptIn(ExperimentalCoroutinesApi::class)
     override fun observeItems(): Flow<List<UnsentItem>> =
         sessionManager.observeQueueKey(queue).flatMapLatest { key ->
-            if (key == null) flowOf(emptyList()) else items(key.ownerKey, key.serverUrl)
+            if (key == null) {
+                flowOf(emptyList())
+            } else {
+                items(key.ownerKey, key.serverUrl).orOnQueryFailure(emptyList(), TAG)
+            }
         }
 
     private fun items(ownerKey: String, serverUrl: String): Flow<List<UnsentItem>> = flow {
@@ -77,7 +82,11 @@ class UnsentRepositoryImpl @Inject constructor(
     @OptIn(ExperimentalCoroutinesApi::class)
     override fun observeHeld(): Flow<HeldItems?> =
         sessionManager.observeQueueKey(queue).flatMapLatest { key ->
-            if (key == null) flowOf(null) else held(key.ownerKey, key.serverUrl)
+            if (key == null) {
+                flowOf(null)
+            } else {
+                held(key.ownerKey, key.serverUrl).orOnQueryFailure(null, TAG)
+            }
         }
 
     /** The oldest held row names the group offered first. */
@@ -289,7 +298,7 @@ class UnsentRepositoryImpl @Inject constructor(
         contacts: List<UnsentContact>,
         note: NoteInput?,
         activity: ActivityInput?
-    ): Boolean = actions.saveEdit(localId, contacts, note, activity)
+    ): EditOutcome = actions.saveEdit(localId, contacts, note, activity)
 
     override suspend fun tryAgain(localId: String): Boolean = actions.tryAgain(localId)
 

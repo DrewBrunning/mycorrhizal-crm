@@ -1,5 +1,6 @@
 package com.mycorrhizal.crm.data.queue
 
+import com.mycorrhizal.crm.domain.repository.EditOutcome
 import com.mycorrhizal.crm.domain.repository.MatchResult
 import com.mycorrhizal.crm.domain.repository.UnsentContact
 import com.mycorrhizal.crm.model.network.ActivityInput
@@ -72,19 +73,22 @@ class UnsentItemActionsTest {
                 assertEquals("row $index", editable, h.holds.isHeld("r$index"))
                 assertEquals(
                     "row $index",
-                    editable,
+                    if (editable) EditOutcome.SAVED else EditOutcome.CHANGED,
                     h.repository.saveEdit("r$index", listOf(bo), edited, null)
                 )
             }
         assertNull(h.repository.beginEdit("gone"))
-        assertFalse(h.repository.saveEdit("gone", listOf(bo), edited, null))
+        assertEquals(
+            EditOutcome.CHANGED,
+            h.repository.saveEdit("gone", listOf(bo), edited, null)
+        )
     }
 
     @Test
     fun `an edit replaces the row under a new key and clears its history`() = h.run {
         given(refusedRow.copy(firstSentAt = 5, keyWindowHours = 24))
 
-        assertTrue(save())
+        assertEquals(EditOutcome.SAVED, save())
 
         val row = h.row()!!
         assertEquals(refusedRow.createdAt, row.createdAt)
@@ -107,8 +111,13 @@ class UnsentItemActionsTest {
     fun `an edit of the wrong kind writes nothing`() = h.run {
         given(neverSent)
 
-        assertFalse(h.repository.saveEdit("w1", emptyList(), null, ActivityInput(title = "x")))
-        assertFalse(h.repository.saveEdit("w1", emptyList(), null, null))
+        listOf(ActivityInput(title = "x"), null).forEach { activity ->
+            assertEquals(
+                "$activity",
+                EditOutcome.CHANGED,
+                h.repository.saveEdit("w1", emptyList(), null, activity)
+            )
+        }
 
         assertEquals(neverSent, h.row())
     }
@@ -117,7 +126,10 @@ class UnsentItemActionsTest {
     fun `an activity can be edited`() = h.run {
         given(neverSent.copy(kind = QueueKind.ACTIVITY, body = """{"title":"a"}"""))
 
-        assertTrue(h.repository.saveEdit("w1", listOf(bo), null, ActivityInput(title = "b")))
+        assertEquals(
+            EditOutcome.SAVED,
+            h.repository.saveEdit("w1", listOf(bo), null, ActivityInput(title = "b"))
+        )
 
         assertEquals("/api/v1/activities", h.row()!!.path)
         assertTrue(h.row()!!.body.contains(""""title":"b""""))
@@ -131,7 +143,7 @@ class UnsentItemActionsTest {
         }
         h.repository.beginEdit("w1")
 
-        assertTrue(save())
+        assertEquals(EditOutcome.SAVED, save())
 
         assertEquals(1, h.sent.size)
         assertEquals(PendingWriteState.FAILED, h.row()!!.state)
@@ -279,13 +291,26 @@ class UnsentItemActionsTest {
         assertNotNull(h.repository.beginEdit("w1"))
         h.refuse("UPDATE")
 
-        assertFalse(save())
+        assertEquals(EditOutcome.FAILED, save())
         advanceUntilIdle()
 
         assertEquals(refusedRow, h.row())
         assertTrue("the editor is still open", h.holds.isHeld("w1"))
         assertEquals(emptyList<Sent>(), h.sent)
         h.assertLoggedTypeOnly()
+    }
+
+    @Test
+    fun `an edit that could not be stored can be saved again`() = h.run {
+        given(refusedRow)
+        assertNotNull(h.repository.beginEdit("w1"))
+        h.refuse("UPDATE")
+        assertEquals(EditOutcome.FAILED, save())
+
+        h.allow("UPDATE")
+
+        assertEquals(EditOutcome.SAVED, save())
+        assertEquals("""{"content":"new text","date":"2026-03-05","contact_id":7}""", h.row()?.body)
     }
 
     @Test
@@ -309,7 +334,7 @@ class UnsentItemActionsTest {
 
         assertNull(h.repository.beginEdit("w1"))
         assertFalse(h.holds.isHeld("w1"))
-        assertFalse(save())
+        assertEquals(EditOutcome.FAILED, save())
         assertFalse(h.repository.tryAgain("w1"))
         assertFalse(h.repository.sendAgain("w1"))
         assertFalse(h.repository.discard("w1"))

@@ -173,13 +173,21 @@ internal class QueueEngineHarness {
      * Makes the open database refuse every [operation] (INSERT, UPDATE or DELETE) on queued items.
      * [SECRET] is in the exception's message, where a real one can carry queued content.
      */
-    fun refuse(operation: String) = db.openHelper.writableDatabase.execSQL(
-        "CREATE TRIGGER refuse_$operation BEFORE $operation ON pending_writes " +
-            "BEGIN SELECT RAISE(ABORT, '$SECRET'); END"
-    )
+    fun refuse(operation: String, table: String = "pending_writes") =
+        db.openHelper.writableDatabase.execSQL(
+            "CREATE TRIGGER refuse_$operation BEFORE $operation ON $table " +
+                "BEGIN SELECT RAISE(ABORT, '$SECRET'); END"
+        )
+
+    /** Ends [refuse]. */
+    fun allow(operation: String) =
+        db.openHelper.writableDatabase.execSQL("DROP TRIGGER refuse_$operation")
 
     /** Makes every read and write of queued items fail in the open database. */
-    fun dropQueue() = db.openHelper.writableDatabase.execSQL("DROP TABLE pending_writes")
+    fun dropQueue() = drop("pending_writes")
+
+    /** Makes every read and write of [table] fail in the open database. */
+    fun drop(table: String) = db.openHelper.writableDatabase.execSQL("DROP TABLE $table")
 
     /** The failure was logged by its type, without its message. */
     fun assertLoggedTypeOnly() {
@@ -187,6 +195,17 @@ internal class QueueEngineHarness {
         assertTrue("logged", logs.any { "SQLiteConstraintException" in it.msg.orEmpty() })
         val leaks = logs.filter {
             SECRET in it.msg.orEmpty() || SECRET in it.throwable?.stackTraceToString().orEmpty()
+        }
+        assertEquals(emptyList<ShadowLog.LogItem>(), leaks)
+    }
+
+    /** As [assertLoggedTypeOnly], after [drop]: that failure's message holds the statement. */
+    fun assertReadFailureLoggedTypeOnly() {
+        // Not what Android's SQLite classes log themselves.
+        val logs = ShadowLog.getLogs().filterNot { it.tag.startsWith("SQLite") }
+        assertTrue("logged", logs.any { "SQLiteException" in it.msg.orEmpty() })
+        val leaks = logs.filter {
+            "no such table" in it.msg.orEmpty() + it.throwable?.stackTraceToString().orEmpty()
         }
         assertEquals(emptyList<ShadowLog.LogItem>(), leaks)
     }

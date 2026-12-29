@@ -6,6 +6,7 @@ import androidx.room.withTransaction
 import com.mycorrhizal.crm.data.session.QueueOwner
 import com.mycorrhizal.crm.data.session.SessionManager
 import com.mycorrhizal.crm.data.session.SessionTransitionGate
+import com.mycorrhizal.crm.domain.repository.EditOutcome
 import com.mycorrhizal.crm.domain.repository.MatchResult
 import com.mycorrhizal.crm.domain.repository.UnsentContact
 import com.mycorrhizal.crm.domain.repository.UnsentItem
@@ -52,8 +53,9 @@ class UnsentItemActions @Inject constructor(
         contacts: List<UnsentContact>,
         note: NoteInput?,
         activity: ActivityInput?
-    ): Boolean {
-        val saved = withRow(localId, false) { db, owner, row ->
+    ): EditOutcome {
+        // Null: the database failed.
+        val saved = withRow<Boolean?>(localId, false, onFailure = null) { db, owner, row ->
             val content = content(row.kind, contacts, note, activity)
             content != null && db.pendingWriteDao().replaceContent(
                 ownerKey = owner.ownerKey,
@@ -65,11 +67,17 @@ class UnsentItemActions @Inject constructor(
                 idempotencyKey = newKey()
             ) > 0
         }
-        if (saved) {
-            holds.release(localId)
-            launcher.sendAndWait(localId)
+        return when (saved) {
+            true -> {
+                holds.release(localId)
+                launcher.sendAndWait(localId)
+                EditOutcome.SAVED
+            }
+
+            false -> EditOutcome.CHANGED
+
+            null -> EditOutcome.FAILED
         }
-        return saved
     }
 
     suspend fun tryAgain(localId: String): Boolean = changeThenSend(localId) { dao, owner, row ->
@@ -185,16 +193,17 @@ class UnsentItemActions @Inject constructor(
     /**
      * Runs [block] on the live user's row, or returns [absent] when there is none. A row written
      * for another address is only reached with [held] set, and then no other. A database
-     * failure also returns [absent].
+     * failure returns [onFailure].
      */
     private suspend fun <T> withRow(
         localId: String,
         absent: T,
         held: Boolean = false,
+        onFailure: T = absent,
         block: suspend (QueueDatabase, QueueOwner, PendingWrite) -> T
     ): T = gate.mutex.withLock {
         val owner = sessionManager.queueOwner() ?: return@withLock absent
-        orOnFailure(absent) {
+        orOnFailure(onFailure) {
             queue.use { db ->
                 val dao = db.pendingWriteDao()
                 // Under the gate no send is running, so a `sending` row is a dead process's.
