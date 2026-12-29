@@ -122,7 +122,8 @@ class RetiredCustomFieldE2eTest : E2eBaseTest() {
     private fun retireViaUi() {
         waitForText(label)
         compose.onNodeWithText(label).performClick()
-        waitForText("Edit Custom Field")
+        // Not the "Edit Custom Field" title: it shows while the definition still loads (#4398).
+        waitForTag("delete-field-definition")
         compose.onNodeWithTag("delete-field-definition").performScrollTo().performClick()
         waitForText("Retire custom field?")
         onLastText("Retire").performClick()
