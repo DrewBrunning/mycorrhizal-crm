@@ -3030,6 +3030,8 @@
     "noContactsFound": "Keine Kontakte gefunden",
     "typeToSearch": "Zum Suchen tippen",
     "noConflicts": "Keine Konflikte zu lösen. Bereit zum Zusammenführen.",
+    "notCarried": "Diese Werte werden nicht übernommen",
+    "notCarriedValue": "{{field}}: {{value}}",
     "resolveConflicts": "Widersprüchliche Felder auflösen",
     "resolveFieldValueConflicts": "Widersprüchliche benutzerdefinierte Felder auflösen",
     "keepValue": "{{name}}: {{value}}",

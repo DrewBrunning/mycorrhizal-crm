@@ -3294,6 +3294,48 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ContactMergePreviewResponse"
+              example:
+                keep_id: 11
+                merge_id: 12
+                resolution:
+                  emails:
+                    - { type: home, value: "ada@example.com" }
+                    - { type: work, value: "ada@work.example.com" }
+                  phones: []
+                  addresses: []
+                  urls: []
+                  impps: []
+                  circles: [Friends]
+                  resolved_scalars: { firstname: Ada, lastname: Lovelace }
+                  conflicts:
+                    - { field: job_title, label: "Job Title", keeper_value: Mathematician, loser_value: Analyst }
+                  field_value_conflicts: []
+                association_counts:
+                  notes: 2
+                  activities: 1
+                  reminders: 0
+                  reminder_completions: 0
+                  relationship_edges: 1
+                  household_memberships: 0
+                  circle_memberships: 1
+                  tags: 0
+                  life_events: 0
+                  life_event_references: 0
+                  conversation_agenda_items: 0
+                  gift_items: 0
+                  field_values: 0
+                  contact_sync_links: 0
+                  attachments: 0
+                  preferences: 0
+                  external_identities: 0
+                  external_activities: 0
+                  cadence_policies: 0
+                  reach_out_suggestions: 0
+                  data_decay_policies: 0
+                not_carried:
+                  - { field: pronouns, value: she/her }
+                  - { field: passthrough.vcard.X-CLUB, value: gold }
+                  - { field: card.language, value: de }
         "400":
           description: keep_id equals merge_id, or validation failed.
           content:
