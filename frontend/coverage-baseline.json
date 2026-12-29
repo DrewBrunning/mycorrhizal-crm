@@ -3014,6 +3014,12 @@
       "branches": 100,
       "branchesTotal": 13
     },
+    "src/utils/importKindLabel.ts": {
+      "lines": 100,
+      "linesTotal": 8,
+      "branches": 100,
+      "branchesTotal": 10
+    },
     "src/utils/importLimits.ts": {
       "lines": 100,
       "linesTotal": 2,

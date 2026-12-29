@@ -230,6 +230,11 @@ test.each(['en', 'de', 'es', 'fr', 'it', 'nl'])(
   },
 );
 
+test('a not-carried warning with no field name uses the neutral label', () => {
+  render(<ImportIssuesReport issues={[{ ...notCarriedIssue('x', 'kept'), field: undefined }]} />);
+  expect(screen.getByText('Other field not carried over: kept')).toBeInTheDocument();
+});
+
 // Rows stored before #4427 have only the English reason.
 test('a warning with no concept still shows the server reason', () => {
   render(
