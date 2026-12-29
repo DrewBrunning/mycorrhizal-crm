@@ -42,6 +42,8 @@ bug class (null-vs-absent, required-field crashes) this pins.
   (`GET /admin/system-events`), `notification-health.json`
   and `notification-health-empty.json` (`GET /notifications/health`),
   `mcp-calls-list.json`/`mcp-calls-list-empty.json` (`GET /mcp-calls`)
+- `carddav-sync-scope-preview.json` —
+  `POST /api/v1/users/me/carddav-sync-scope/preview` (issue #4411)
 - `manifest.json` — the generated index of every pinned fixture filename. It
   is not a response example; the web contract suite reads it to fail a
   generated fixture that has no consumer.

@@ -2405,6 +2405,15 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/CardDAVSyncScopePreviewResponse"
+              # A same-size circle swap: the in-scope count alone would hide the
+              # removals, so removed_count is what clients must confirm (issue #4411).
+              example:
+                mode: include
+                circle_ids: ["3f2c1f9e-3b0c-4a41-8a43-0c2a3c9d9a11"]
+                in_scope_count: 12
+                total_count: 80
+                removed_count: 12
+                warnings: []
         "400":
           description: Validation or ownership failure.
           content:

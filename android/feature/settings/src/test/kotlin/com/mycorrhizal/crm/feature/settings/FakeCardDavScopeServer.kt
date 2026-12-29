@@ -40,6 +40,9 @@ internal class FakeCardDavScopeServer(
     var previewWarnings: List<CardDavSyncScopeWarning>? = null
     var scopeWarnings: List<CardDavSyncScopeWarning>? = null
 
+    /** False for an older server, whose preview has no `removed_count`. */
+    var reportsRemovedCount = true
+
     /** What the server stores instead of what was sent. */
     var storedInstead: CardDavSyncScopeInput? = null
 
@@ -88,7 +91,8 @@ internal class FakeCardDavScopeServer(
                 circleIds = input.circleIds.distinct().sorted(),
                 inScopeCount = inScope(input),
                 totalCount = totalCount,
-                warnings = previewWarnings ?: warningsOf(input)
+                warnings = previewWarnings ?: warningsOf(input),
+                removedCount = if (reportsRemovedCount) removedBy(input) else null
             )
         }
         previewGate?.await()
@@ -102,6 +106,21 @@ internal class FakeCardDavScopeServer(
             scope = storedInstead ?: input.copy(circleIds = input.circleIds.distinct().sorted())
             stored()
         }
+    }
+
+    /**
+     * The contacts the stored scope serves and [input] does not. No contact is in two circles here;
+     * the null key stands for the contacts in none.
+     */
+    private fun removedBy(input: CardDavSyncScopeInput): Int {
+        val groups = mapOf<String?, Int>(null to totalCount - members.values.sum()) + members
+        return groups.filterKeys { serves(scope, it) && !serves(input, it) }.values.sum()
+    }
+
+    private fun serves(scope: CardDavSyncScopeInput, circleId: String?) = when (scope.mode) {
+        "include" -> circleId in scope.circleIds
+        "exclude" -> circleId !in scope.circleIds
+        else -> true
     }
 
     private fun stored() = CardDavSyncScope(
