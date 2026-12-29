@@ -6,7 +6,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.mycorrhizal.crm.data.passkey.PasskeyAvailability
 import com.mycorrhizal.crm.data.passkey.PasskeyCredentialClient
-import com.mycorrhizal.crm.data.passkey.PasskeyResult
 import com.mycorrhizal.crm.domain.repository.AuthRepository
 import com.mycorrhizal.crm.domain.repository.PasskeyRepository
 import com.mycorrhizal.crm.domain.repository.SecondFactorProof
@@ -134,49 +133,19 @@ class TwoFactorViewModel @Inject constructor(
     private fun proveWithPasskey(context: Context, onProof: (SecondFactorProof) -> Unit) {
         _uiState.update { it.copy(busy = true, error = null, errorRes = null) }
         viewModelScope.launch {
-            val options = passkeyRepository.beginProof().getOrElse { e ->
-                _uiState.update { it.copy(busy = false, error = e.toApiError()) }
-                return@launch
-            }
-            when (val ceremony = passkeyClient.getPasskey(context, options)) {
-                is PasskeyResult.Success -> {
+            when (val outcome = provePasskey(passkeyRepository, passkeyClient, context)) {
+                is PasskeyProofOutcome.Proven -> {
                     _uiState.update { it.copy(busy = false) }
-                    onProof(SecondFactorProof.Assertion(ceremony.json))
+                    onProof(outcome.proof)
                 }
 
-                PasskeyResult.Cancelled -> _uiState.update { it.copy(busy = false) }
+                PasskeyProofOutcome.Cancelled -> _uiState.update { it.copy(busy = false) }
 
-                PasskeyResult.NoMatchingPasskey ->
-                    _uiState.update {
-                        it.copy(
-                            busy = false,
-                            errorRes = R.string.settings_passkeys_no_other_here
-                        )
-                    }
+                is PasskeyProofOutcome.Refused ->
+                    _uiState.update { it.copy(busy = false, error = outcome.error) }
 
-                PasskeyResult.NotAssociated ->
-                    _uiState.update {
-                        it.copy(
-                            busy = false,
-                            errorRes = R.string.settings_passkeys_not_associated
-                        )
-                    }
-
-                PasskeyResult.NoProvider ->
-                    _uiState.update {
-                        it.copy(
-                            busy = false,
-                            errorRes = R.string.settings_passkeys_no_provider
-                        )
-                    }
-
-                PasskeyResult.AlreadyRegistered, is PasskeyResult.Failed ->
-                    _uiState.update {
-                        it.copy(
-                            busy = false,
-                            errorRes = R.string.settings_passkeys_invalid_proof
-                        )
-                    }
+                is PasskeyProofOutcome.Failed ->
+                    _uiState.update { it.copy(busy = false, errorRes = outcome.messageRes) }
             }
         }
     }
