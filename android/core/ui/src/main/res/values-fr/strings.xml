@@ -4660,6 +4660,11 @@
         <item quantity="other">%1$d fichiers</item>
     </plurals>
     <string name="settings_system_status_storage_approx">env.</string>
+    <string name="settings_system_status_storage_images">Images</string>
+    <string name="settings_system_status_storage_images_total">Total</string>
+    <string name="settings_system_status_storage_images_activity">Activités</string>
+    <string name="settings_system_status_storage_images_note">Notes</string>
+    <string name="settings_system_status_storage_images_contact">Contacts</string>
     <string name="settings_system_status_update_up_to_date">Vous utilisez la dernière version publiée.</string>
     <string name="settings_system_status_update_current">Version actuelle</string>
     <string name="settings_system_status_update_latest">Dernière version publiée</string>

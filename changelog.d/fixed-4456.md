@@ -1,0 +1,1 @@
+- **System status shows image storage** ([#4456](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4456)): the storage section lists how many images are stored and how much space they use, in total and for activities, notes and contacts.

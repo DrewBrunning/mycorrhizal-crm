@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mycorrhizal.crm.model.network.BackgroundJobStatus
+import com.mycorrhizal.crm.model.network.ImageUsage
 import com.mycorrhizal.crm.model.network.SystemStatusResponse
 import com.mycorrhizal.crm.model.network.SystemStatusStorage
 import com.mycorrhizal.crm.model.network.SystemStatusUpdate
@@ -525,6 +526,7 @@ private fun StorageSection(status: SystemStatusResponse) {
                 )
             }
         }
+        storage.images?.let { ImageStorage(it) }
         if (storage.directories.isNotEmpty()) {
             StorageDirectories(storage)
         }
@@ -544,6 +546,33 @@ private fun StorageThresholdChip(text: String, container: Color, content: Color)
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
         )
     }
+}
+
+/** Gallery image storage (ADR 0040): the total, then each owner kind. */
+@Composable
+private fun ImageStorage(images: ImageUsage) {
+    Text(
+        text = stringResource(R.string.settings_system_status_storage_images),
+        style = MaterialTheme.typography.labelLarge,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
+    ImageUsageRow(
+        stringResource(R.string.settings_system_status_storage_images_total),
+        images.count,
+        images.bytes
+    )
+    listOf(
+        R.string.settings_system_status_storage_images_activity to images.byKind.activity,
+        R.string.settings_system_status_storage_images_note to images.byKind.note,
+        R.string.settings_system_status_storage_images_contact to images.byKind.contact
+    ).forEach { (label, usage) ->
+        ImageUsageRow(stringResource(label), usage.count, usage.bytes)
+    }
+}
+
+@Composable
+private fun ImageUsageRow(label: String, count: Long, bytes: Long) {
+    DetailRow(label, "$count · ${formatFileSize(bytes)}")
 }
 
 @Composable

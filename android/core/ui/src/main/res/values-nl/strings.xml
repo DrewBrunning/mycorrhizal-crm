@@ -4291,6 +4291,11 @@
         <item quantity="other">%1$d bestanden</item>
     </plurals>
     <string name="settings_system_status_storage_approx">ca.</string>
+    <string name="settings_system_status_storage_images">Afbeeldingen</string>
+    <string name="settings_system_status_storage_images_total">Totaal</string>
+    <string name="settings_system_status_storage_images_activity">Activiteiten</string>
+    <string name="settings_system_status_storage_images_note">Notities</string>
+    <string name="settings_system_status_storage_images_contact">Contacten</string>
     <string name="settings_system_status_update_up_to_date">Je gebruikt de nieuwste release.</string>
     <string name="settings_system_status_update_current">Huidige versie</string>
     <string name="settings_system_status_update_latest">Nieuwste release</string>

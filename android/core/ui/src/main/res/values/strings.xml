@@ -4530,6 +4530,11 @@
         <item quantity="other">%1$d files</item>
     </plurals>
     <string name="settings_system_status_storage_approx">approx.</string>
+    <string name="settings_system_status_storage_images">Images</string>
+    <string name="settings_system_status_storage_images_total">Total</string>
+    <string name="settings_system_status_storage_images_activity">Activities</string>
+    <string name="settings_system_status_storage_images_note">Notes</string>
+    <string name="settings_system_status_storage_images_contact">Contacts</string>
     <string name="settings_system_status_update_up_to_date">You are running the latest release.</string>
     <string name="settings_system_status_update_current">Current version</string>
     <string name="settings_system_status_update_latest">Latest release</string>

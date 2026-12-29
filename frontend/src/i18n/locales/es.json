@@ -4246,7 +4246,12 @@
       "grew": "Creció {{bytes}} en los últimos 30 días",
       "projectedFull": "Llenado previsto",
       "thresholdWarning": "Aviso: {{percent}} % del almacenamiento usado",
-      "thresholdCritical": "Crítico: {{percent}} % del almacenamiento usado"
+      "thresholdCritical": "Crítico: {{percent}} % del almacenamiento usado",
+      "images": "Imágenes",
+      "imagesTotal": "Total",
+      "imagesActivity": "Actividades",
+      "imagesNote": "Notas",
+      "imagesContact": "Contactos"
     },
     "features": {
       "carddav": "CardDAV",

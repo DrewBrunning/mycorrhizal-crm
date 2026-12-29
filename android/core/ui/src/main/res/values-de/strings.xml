@@ -4501,6 +4501,11 @@
         <item quantity="other">%1$d Dateien</item>
     </plurals>
     <string name="settings_system_status_storage_approx">ca.</string>
+    <string name="settings_system_status_storage_images">Bilder</string>
+    <string name="settings_system_status_storage_images_total">Gesamt</string>
+    <string name="settings_system_status_storage_images_activity">Aktivitäten</string>
+    <string name="settings_system_status_storage_images_note">Notizen</string>
+    <string name="settings_system_status_storage_images_contact">Kontakte</string>
     <string name="settings_system_status_update_up_to_date">Sie führen die neueste veröffentlichte Version aus.</string>
     <string name="settings_system_status_update_current">Aktuelle Version</string>
     <string name="settings_system_status_update_latest">Neueste Veröffentlichung</string>

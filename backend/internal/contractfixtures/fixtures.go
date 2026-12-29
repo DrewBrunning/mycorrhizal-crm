@@ -108,6 +108,15 @@ var Pinned = []Pin{
 	{Filename: "notification-health-empty.json", Method: "GET", Path: "/notifications/health", Status: "200", Example: "empty"},
 	{Filename: "mcp-calls-list.json", Method: "GET", Path: "/mcp-calls", Status: "200", Example: "populated"},
 	{Filename: "mcp-calls-list-empty.json", Method: "GET", Path: "/mcp-calls", Status: "200", Example: "empty"},
+	// v1.10 responses a hand-written client model had already drifted from
+	// (issue #4460): the admin system status with storage.images (#4456), the
+	// contact subscription list, and household apply-address as previewed, as
+	// applied, and as refused over a sensitive source address.
+	{Filename: "system-status.json", Method: "GET", Path: "/admin/system-status", Status: "200"},
+	{Filename: "contact-subscriptions-list.json", Method: "GET", Path: "/contact-subscriptions", Status: "200"},
+	{Filename: "household-apply-address-preview.json", Method: "POST", Path: "/households/{id}/apply-address", Status: "200", Example: "preview"},
+	{Filename: "household-apply-address-applied.json", Method: "POST", Path: "/households/{id}/apply-address", Status: "200", Example: "applied"},
+	{Filename: "error-household-address-sensitive-source-409.json", Method: "POST", Path: "/households/{id}/apply-address", Status: "409"},
 }
 
 // ManifestFilename is the generated index of every pinned fixture. The web
