@@ -423,7 +423,7 @@ class AuthRepositoryImpl @Inject constructor(
 
     override suspend fun deleteAccount(
         currentPassword: String?,
-        totpCode: String?,
+        proof: SecondFactorProof?,
         promoteUserId: Long?,
         oidcReauthProof: String?,
         oidcReauthCodeVerifier: String?
@@ -432,10 +432,11 @@ class AuthRepositoryImpl @Inject constructor(
         val profileId = sessionManager.activeProfileId()
         val result = apiClient.deleteAccount(
             currentPassword,
-            totpCode?.trim()?.takeIf { it.isNotEmpty() },
+            (proof as? SecondFactorProof.Code)?.code?.trim()?.takeIf { it.isNotEmpty() },
             promoteUserId,
             oidcReauthProof?.takeIf { it.isNotBlank() },
-            oidcReauthCodeVerifier?.takeIf { it.isNotBlank() }
+            oidcReauthCodeVerifier?.takeIf { it.isNotBlank() },
+            (proof as? SecondFactorProof.Assertion)?.json
         ).fold(
             onSuccess = { Result.success(Unit) },
             onFailure = { Result.failure(it.toApiError()) }

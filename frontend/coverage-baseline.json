@@ -105,10 +105,10 @@
       "branchesTotal": 30
     },
     "src/LoginPage.tsx": {
-      "lines": 97.75,
-      "linesTotal": 89,
-      "branches": 98.27,
-      "branchesTotal": 58
+      "lines": 98.9,
+      "linesTotal": 91,
+      "branches": 98.41,
+      "branchesTotal": 63
     },
     "src/MapPage.tsx": {
       "lines": 100,
@@ -903,10 +903,10 @@
       "branchesTotal": 81
     },
     "src/components/CardDAVSyncScopeSettings.tsx": {
-      "lines": 93.65,
-      "linesTotal": 126,
-      "branches": 73.45,
-      "branchesTotal": 113
+      "lines": 93.89,
+      "linesTotal": 131,
+      "branches": 76.61,
+      "branchesTotal": 124
     },
     "src/components/CardNotesEditor.tsx": {
       "lines": 100,
@@ -1065,10 +1065,10 @@
       "branchesTotal": 35
     },
     "src/components/DAVPasswordSettings.tsx": {
-      "lines": 96.87,
-      "linesTotal": 32,
+      "lines": 100,
+      "linesTotal": 62,
       "branches": 100,
-      "branchesTotal": 12
+      "branchesTotal": 31
     },
     "src/components/DataDecayDialog.tsx": {
       "lines": 94.28,
@@ -2479,6 +2479,12 @@
       "linesTotal": 24,
       "branches": 100,
       "branchesTotal": 7
+    },
+    "src/hooks/useServerCapabilities.ts": {
+      "lines": 100,
+      "linesTotal": 28,
+      "branches": 87.5,
+      "branchesTotal": 8
     },
     "src/hooks/useSessionDraft.ts": {
       "lines": 100,

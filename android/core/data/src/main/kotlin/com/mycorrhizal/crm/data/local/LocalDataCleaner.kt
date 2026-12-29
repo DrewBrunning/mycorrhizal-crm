@@ -41,6 +41,8 @@ class LocalDataCleaner(
         }
     }
 
+    override suspend fun clearLateWrites() = clearKeepingQueue()
+
     override suspend fun clearKeepingQueue() {
         withContext(Dispatchers.IO) { guard.wipe { wipeCache() } }
     }

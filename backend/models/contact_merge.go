@@ -52,6 +52,11 @@ type ContactMergeResolution struct {
 	IMPPs     []ContactIMPP    `json:"impps"`
 	Circles   []string         `json:"circles"`
 
+	// CardAddresses holds the Card entry for each of Addresses, index for
+	// index, so components with no flat column survive the merge (issue
+	// #4444). Hidden from the preview JSON.
+	CardAddresses []contactmodel.Address `json:"-"`
+
 	// ImppAddresses is the row-aware form of IMPPs (issue #3942): it carries
 	// the Card-specific username, contexts, label and preference that the flat
 	// ContactIMPP projection cannot express. Hidden from the preview JSON so
