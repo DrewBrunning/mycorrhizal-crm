@@ -13,12 +13,23 @@ import { getCurrentUser } from '../api/admin';
 import { getTwoFactorStatus, updateDAVPasswordPolicy } from '../api/users';
 import { listPasskeys } from '../api/webauthn';
 import { useSnackbar } from '../context/SnackbarContext';
+import { useServerCapabilities } from '../hooks/useServerCapabilities';
 import { getErrorMessageOr } from '../utils/errorHandler';
 
 // Issue #2010: the account password is accepted on CardDAV/CalDAV only when
 // the user opts in and has no second factor enrolled. This card makes that
 // policy visible and adjustable.
+//
+// Issue #4390: not shown when the server serves neither CardDAV nor CalDAV.
+// An unreachable /health keeps the card.
 export default function DAVPasswordSettings() {
+  const { status, has } = useServerCapabilities();
+  if (status === 'loading') return null;
+  if (status === 'ready' && !has('carddav') && !has('caldav')) return null;
+  return <DAVPasswordCard />;
+}
+
+function DAVPasswordCard() {
   const { t } = useTranslation();
   const { showSuccess } = useSnackbar();
   const [allow, setAllow] = useState(false);
