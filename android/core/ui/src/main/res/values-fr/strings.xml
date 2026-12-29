@@ -3139,6 +3139,8 @@
     <string name="settings_webhooks_delivery_failed_status">Échec de la livraison (statut %1$d)</string>
     <string name="settings_webhooks_delivery_failed">Échec de la livraison</string>
     <string name="settings_webhooks_delivery_error_short">Erreur</string>
+    <string name="settings_webhooks_will_not_retry">Pas de nouvelle tentative</string>
+    <string name="settings_webhooks_delivery_failing_permanently">Les livraisons échouent définitivement — corrigez le destinataire ou l\'URL.</string>
     <string name="attach_button">Déplacer ces données vers un serveur</string>
     <string name="attach_archived_badge">Archive en lecture seule</string>
     <string name="attach_archived_hint">Cette copie a été déplacée vers un serveur. Vous pouvez la consulter, mais pas la modifier.</string>

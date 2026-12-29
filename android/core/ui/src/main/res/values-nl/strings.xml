@@ -873,7 +873,7 @@
     <string name="settings_webhooks_event_activity_created">Activiteit aangemaakt</string>
     <string name="settings_webhooks_event_activity_updated">Activiteit bijgewerkt</string>
     <string name="settings_webhooks_event_activity_deleted">Activiteit verwijderd</string>
-    <string name="settings_webhooks_event_reminder_triggered">Herinnering geactiveerd</string>
+    <string name="settings_webhooks_event_reminder_triggered">Herinnering afgegaan</string>
     <string name="settings_webhooks_event_birthday_occurred">Verjaardag</string>
     <string name="settings_webhooks_event_reach_out_suggested">Contact opnemen voorgesteld</string>
     <string name="settings_webhooks_event_db_integrity_check_failed">Integriteitscontrole van database mislukt</string>
@@ -2824,6 +2824,8 @@
     <string name="settings_webhooks_delivery_failed_status">Bezorging mislukt (status %1$d)</string>
     <string name="settings_webhooks_delivery_failed">Bezorging mislukt</string>
     <string name="settings_webhooks_delivery_error_short">Fout</string>
+    <string name="settings_webhooks_will_not_retry">Wordt niet opnieuw geprobeerd</string>
+    <string name="settings_webhooks_delivery_failing_permanently">Leveringen mislukken permanent — repareer de ontvanger of de URL.</string>
     <string name="attach_button">Deze gegevens naar een server verplaatsen</string>
     <string name="attach_archived_badge">Alleen-lezen archief</string>
     <string name="attach_archived_hint">Deze kopie is naar een server verplaatst. Je kunt haar bekijken, maar niet wijzigen.</string>

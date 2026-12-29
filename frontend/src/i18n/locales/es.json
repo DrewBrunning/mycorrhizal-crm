@@ -2125,7 +2125,7 @@
         "reminder.triggered": "Recordatorio activado",
         "birthday.occurred": "Cumpleaños",
         "reach_out_suggested": "Contacto sugerido",
-        "db.integrity_check_failed": "Comprobación de Integridad de la Base de Datos Fallida",
+        "db.integrity_check_failed": "Comprobación de integridad de la base de datos fallida",
         "db.restore_drill_failed": "Prueba de restauración fallida",
         "alert.raised": "Alerta activada",
         "alert.cleared": "Alerta resuelta"

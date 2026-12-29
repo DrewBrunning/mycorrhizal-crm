@@ -120,6 +120,7 @@ val externalTestInputs = listOf(
     "backend/models/life_event.go",
     "backend/models/life_event_type_registry.go",
     "backend/models/relationship_type_registry.go",
+    "backend/openapi.yaml",
     "backend/services/contact_merge_service.go",
     "backend/services/import_service.go",
     "frontend/src/i18n/locales",

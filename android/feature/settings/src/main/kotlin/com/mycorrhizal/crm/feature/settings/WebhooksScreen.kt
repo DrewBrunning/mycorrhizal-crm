@@ -35,8 +35,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -46,10 +48,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mycorrhizal.crm.model.network.Webhook
 import com.mycorrhizal.crm.model.network.WebhookInput
+import com.mycorrhizal.crm.network.ApiError
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.BrandFab
 import com.mycorrhizal.crm.ui.components.EmptyState
@@ -145,8 +149,6 @@ private fun eventLabel(event: String): String = when (event) {
 @Composable
 fun WebhooksScreen(onBack: () -> Unit, viewModel: WebhooksViewModel = hiltViewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    var editorOpen by remember { mutableStateOf(false) }
-    var editingWebhook by remember { mutableStateOf<Webhook?>(null) }
     var deletingWebhook by remember { mutableStateOf<Webhook?>(null) }
 
     Scaffold(
@@ -173,10 +175,7 @@ fun WebhooksScreen(onBack: () -> Unit, viewModel: WebhooksViewModel = hiltViewMo
             )
         },
         floatingActionButton = {
-            BrandFab(onClick = {
-                editingWebhook = null
-                editorOpen = true
-            }) {
+            BrandFab(onClick = { viewModel.openEditor(null) }) {
                 Icon(
                     Icons.Outlined.Add,
                     contentDescription = stringResource(R.string.settings_webhooks_add)
@@ -223,10 +222,7 @@ fun WebhooksScreen(onBack: () -> Unit, viewModel: WebhooksViewModel = hiltViewMo
                         title = stringResource(R.string.settings_webhooks_empty),
                         body = stringResource(R.string.settings_webhooks_description),
                         actionLabel = stringResource(R.string.settings_webhooks_add),
-                        onAction = {
-                            editingWebhook = null
-                            editorOpen = true
-                        }
+                        onAction = { viewModel.openEditor(null) }
                     )
                 } else {
                     LazyColumn(
@@ -271,10 +267,7 @@ fun WebhooksScreen(onBack: () -> Unit, viewModel: WebhooksViewModel = hiltViewMo
                                 expanded = state.expandedIds.contains(webhook.id),
                                 deliveries = state.deliveries[webhook.id].orEmpty(),
                                 onTest = { viewModel.test(webhook) },
-                                onEdit = {
-                                    editingWebhook = webhook
-                                    editorOpen = true
-                                },
+                                onEdit = { viewModel.openEditor(webhook) },
                                 onDelete = { deletingWebhook = webhook },
                                 onToggleDeliveries = { viewModel.toggleDeliveries(webhook.id) }
                             )
@@ -285,15 +278,13 @@ fun WebhooksScreen(onBack: () -> Unit, viewModel: WebhooksViewModel = hiltViewMo
         }
     }
 
-    if (editorOpen) {
+    state.editor?.let { editor ->
         WebhookEditorDialog(
-            initial = editingWebhook,
+            initial = editor.webhook,
             isSaving = state.isSaving,
-            onConfirm = { input ->
-                viewModel.save(input, editingWebhook?.id)
-                editorOpen = false
-            },
-            onDismiss = { editorOpen = false }
+            onConfirm = { input -> viewModel.save(input, editor.webhook?.id) },
+            onDismiss = viewModel::closeEditor,
+            saveError = editor.error
         )
     }
 
@@ -383,6 +374,21 @@ internal fun WebhookRow(
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                // There is no hover on a phone, so web's tooltip text is on the row.
+                if (webhook.deliveryHealth?.failedPermanently == true) {
+                    Text(
+                        text = stringResource(R.string.settings_webhooks_will_not_retry),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                    Text(
+                        text = stringResource(
+                            R.string.settings_webhooks_delivery_failing_permanently
+                        ),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
             }
             IconButton(
                 onClick = onTest,
@@ -473,6 +479,13 @@ internal fun WebhookRow(
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                        if (delivery.failedPermanently == true) {
+                            Text(
+                                text = stringResource(R.string.settings_webhooks_will_not_retry),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.error
+                            )
+                        }
                         delivery.error?.let { error ->
                             Text(
                                 text = error,
@@ -494,21 +507,23 @@ internal fun WebhookEditorDialog(
     initial: Webhook?,
     isSaving: Boolean,
     onConfirm: (WebhookInput) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    saveError: ApiError? = null
 ) {
-    var name by remember { mutableStateOf(initial?.name ?: "") }
-    var url by remember { mutableStateOf(initial?.url ?: "") }
-    var isActive by remember { mutableStateOf(initial?.isActive ?: true) }
-    var events by remember { mutableStateOf(initial?.events?.toSet() ?: emptySet()) }
+    // Saveable: the open editor outlives a rotation, and so must what was typed into it.
+    var name by rememberSaveable { mutableStateOf(initial?.name ?: "") }
+    var url by rememberSaveable { mutableStateOf(initial?.url ?: "") }
+    var isActive by rememberSaveable { mutableStateOf(initial?.isActive ?: true) }
+    var events by rememberSaveable { mutableStateOf(initial?.events?.toSet() ?: emptySet()) }
     // An event this app does not know (a newer server's) still gets a chip, to see and remove it.
     val offeredEvents = remember {
         (WEBHOOK_EVENTS + initial?.events.orEmpty()).distinct()
     }
     // null = follow the server default; true/false is an explicit choice.
-    var includeSensitive by remember { mutableStateOf(initial?.includeSensitive) }
+    var includeSensitive by rememberSaveable { mutableStateOf(initial?.includeSensitive) }
 
     AlertDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { if (!isSaving) onDismiss() },
         title = {
             Text(
                 stringResource(
@@ -523,7 +538,18 @@ internal fun WebhookEditorDialog(
             )
         },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                saveError?.let {
+                    Text(
+                        text = it.localizedMessage(),
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive }
+                    )
+                }
                 ThemedOutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
@@ -672,17 +698,22 @@ internal fun WebhookEditorDialog(
         dismissButton = {
             TextButton(
                 onClick = onDismiss,
+                enabled = !isSaving,
                 modifier = Modifier.buttonFocusRing()
             ) { Text(stringResource(R.string.settings_cancel)) }
         }
     )
 }
 
+/** The secret is shown once, so only OK closes it: not Back or an outside tap. */
 @Composable
 private fun SecretRevealDialog(secret: String, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    val title = stringResource(R.string.settings_webhooks_secret_title)
     AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.settings_webhooks_secret_title)) },
+        onDismissRequest = {},
+        properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false),
+        title = { Text(title) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(stringResource(R.string.settings_webhooks_secret_warning))
@@ -700,6 +731,12 @@ private fun SecretRevealDialog(secret: String, onDismiss: () -> Unit) {
                 onClick = onDismiss,
                 modifier = Modifier.buttonFocusRing()
             ) { Text(stringResource(R.string.settings_ok)) }
+        },
+        dismissButton = {
+            TextButton(
+                onClick = { copySensitive(context, title, secret) },
+                modifier = Modifier.buttonFocusRing()
+            ) { Text(stringResource(R.string.settings_api_tokens_copy)) }
         }
     )
 }

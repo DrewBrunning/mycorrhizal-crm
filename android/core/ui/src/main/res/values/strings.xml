@@ -3049,6 +3049,8 @@
     <string name="settings_webhooks_delivery_failed_status">Delivery failed (status %1$d)</string>
     <string name="settings_webhooks_delivery_failed">Delivery failed</string>
     <string name="settings_webhooks_delivery_error_short">Error</string>
+    <string name="settings_webhooks_will_not_retry">Will not retry</string>
+    <string name="settings_webhooks_delivery_failing_permanently">Deliveries are failing permanently — fix the receiver or the URL.</string>
     <string name="attach_button">Move this data to a server</string>
     <string name="attach_archived_badge">Read-only archive</string>
     <string name="attach_archived_hint">This copy was moved to a server. You can browse it, but not change it.</string>

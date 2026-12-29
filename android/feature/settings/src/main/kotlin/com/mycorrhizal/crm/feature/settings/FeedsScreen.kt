@@ -544,7 +544,13 @@ private fun FeedUrlDialog(url: String, rotated: Boolean, onDone: () -> Unit) {
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(
-                        onClick = { copyFeedUrl(context, url) },
+                        onClick = {
+                            copySensitive(
+                                context,
+                                context.getString(R.string.settings_feeds_url_label),
+                                url
+                            )
+                        },
                         modifier = Modifier.buttonFocusRing()
                     ) {
                         Text(stringResource(R.string.settings_feeds_url_copy))
@@ -567,12 +573,12 @@ private fun FeedUrlDialog(url: String, rotated: Boolean, onDone: () -> Unit) {
 }
 
 /**
- * Copies exactly [url]. The label never contains the address, and the clip is
- * marked sensitive so Android hides its contents from the clipboard preview.
+ * Copies exactly [secret]. [label] must not contain it, and the clip is marked
+ * sensitive so Android hides its contents from the clipboard preview.
  */
-private fun copyFeedUrl(context: Context, url: String) {
+internal fun copySensitive(context: Context, label: String, secret: String) {
     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-    val clip = ClipData.newPlainText(context.getString(R.string.settings_feeds_url_label), url)
+    val clip = ClipData.newPlainText(label, secret)
     clip.description.extras = PersistableBundle().apply {
         putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true)
     }

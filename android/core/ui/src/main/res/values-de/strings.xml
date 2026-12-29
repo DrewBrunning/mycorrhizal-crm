@@ -3022,6 +3022,8 @@
     <string name="settings_webhooks_delivery_failed_status">Zustellung fehlgeschlagen (Status %1$d)</string>
     <string name="settings_webhooks_delivery_failed">Zustellung fehlgeschlagen</string>
     <string name="settings_webhooks_delivery_error_short">Fehler</string>
+    <string name="settings_webhooks_will_not_retry">Kein erneuter Versuch</string>
+    <string name="settings_webhooks_delivery_failing_permanently">Zustellungen schlagen dauerhaft fehl — den Empfänger oder die URL korrigieren.</string>
     <string name="attach_button">Diese Daten auf einen Server verschieben</string>
     <string name="attach_archived_badge">Schreibgeschütztes Archiv</string>
     <string name="attach_archived_hint">Diese Kopie wurde auf einen Server verschoben. Sie können sie ansehen, aber nicht ändern.</string>

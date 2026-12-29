@@ -3139,6 +3139,8 @@
     <string name="settings_webhooks_delivery_failed_status">Entrega fallida (estado %1$d)</string>
     <string name="settings_webhooks_delivery_failed">Entrega fallida</string>
     <string name="settings_webhooks_delivery_error_short">Error</string>
+    <string name="settings_webhooks_will_not_retry">No se reintentará</string>
+    <string name="settings_webhooks_delivery_failing_permanently">Las entregas fallan de forma permanente — corrige el receptor o la URL.</string>
     <string name="attach_button">Mover estos datos a un servidor</string>
     <string name="attach_archived_badge">Archivo de solo lectura</string>
     <string name="attach_archived_hint">Esta copia se movió a un servidor. Puedes consultarla, pero no modificarla.</string>
