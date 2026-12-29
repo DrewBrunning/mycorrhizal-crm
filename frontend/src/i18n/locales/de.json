@@ -1132,6 +1132,7 @@
     "cancel": "Abbrechen",
     "save": "Speichern",
     "required": "Titel und Datum sind erforderlich",
+    "saveFailed": "Die Aktivität konnte nicht gespeichert werden",
     "modeLabel": "Aktivitätsmodus",
     "modeNew": "Neue Aktivität",
     "modeExisting": "Zu bestehender hinzufügen",

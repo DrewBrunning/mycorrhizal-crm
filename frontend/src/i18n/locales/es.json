@@ -1163,6 +1163,7 @@
     "cancel": "Cancelar",
     "save": "Guardar",
     "required": "El título y la fecha son obligatorios",
+    "saveFailed": "No se pudo guardar la actividad",
     "modeLabel": "Modo de actividad",
     "modeNew": "Nueva actividad",
     "modeExisting": "Añadir a existente",
