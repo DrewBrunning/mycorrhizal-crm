@@ -20,8 +20,8 @@ export function usePreferences(entityId: string | undefined, notifier?: ErrorNot
   const latestRun = useRef(0);
 
   const refresh = useCallback(async () => {
-    const run = ++latestRun.current;
     if (!entityId) return;
+    const run = ++latestRun.current;
     setLoading(true);
     setError(null);
     try {
