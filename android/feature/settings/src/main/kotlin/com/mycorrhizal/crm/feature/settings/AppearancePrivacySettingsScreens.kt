@@ -315,12 +315,11 @@ private const val TIME_FORMAT_12H = "12h"
 private const val TIME_FORMAT_24H = "24h"
 
 /** The dropdown's token for the session's `time_format`: not loaded or unknown is automatic. */
-private fun timeFormatToken(token: String?): String =
-    when (TimeFormatPreference.fromToken(token)) {
-        TimeFormatPreference.AUTO -> TIME_FORMAT_AUTO
-        TimeFormatPreference.H12 -> TIME_FORMAT_12H
-        TimeFormatPreference.H24 -> TIME_FORMAT_24H
-    }
+private fun timeFormatToken(token: String?): String = when (TimeFormatPreference.fromToken(token)) {
+    TimeFormatPreference.AUTO -> TIME_FORMAT_AUTO
+    TimeFormatPreference.H12 -> TIME_FORMAT_12H
+    TimeFormatPreference.H24 -> TIME_FORMAT_24H
+}
 
 @Composable
 private fun timeFormatName(token: String): String = stringResource(
@@ -330,4 +329,3 @@ private fun timeFormatName(token: String): String = stringResource(
         else -> R.string.settings_time_format_auto
     }
 )
-

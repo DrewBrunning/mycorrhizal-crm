@@ -6,6 +6,7 @@ import android.content.Context
 import android.os.SystemClock
 import android.view.MotionEvent
 import androidx.activity.ComponentDialog
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -37,7 +38,10 @@ import com.mycorrhizal.crm.model.network.ApiToken
 import com.mycorrhizal.crm.model.network.ApiTokenCreateResponse
 import com.mycorrhizal.crm.model.network.ApiTokenInput
 import com.mycorrhizal.crm.model.network.RevokeAllApiTokensResponse
+import com.mycorrhizal.crm.model.util.DateFormat
 import com.mycorrhizal.crm.network.ApiError
+import com.mycorrhizal.crm.ui.LocalDateFormat
+import com.mycorrhizal.crm.ui.LocalIs24Hour
 import com.mycorrhizal.crm.ui.LocalServerVersion
 import com.mycorrhizal.crm.ui.theme.MycorrhizalTheme
 import io.mockk.coEvery
@@ -46,8 +50,11 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
 import java.io.IOException
+import java.util.Locale
+import java.util.TimeZone
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.flowOf
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -1068,6 +1075,57 @@ class ApiTokensScreenTest {
         composeTestRule.onNodeWithText("Done, I saved it").performClick()
         composeTestRule.onNodeWithText(SECRET).assertDoesNotExist()
     }
+
+    // --- Issue #4442: times follow the account's time format, not the locale ---
+
+    private val originalLocale = Locale.getDefault()
+    private val originalZone = TimeZone.getDefault()
+
+    @After
+    fun restoreLocaleAndZone() {
+        Locale.setDefault(originalLocale)
+        TimeZone.setDefault(originalZone)
+    }
+
+    /** Under a locale with the other clock, so a time that follows the locale is wrong. */
+    private fun showTimes(is24Hour: Boolean, content: @Composable () -> Unit) {
+        Locale.setDefault(if (is24Hour) Locale.US else Locale.GERMANY)
+        TimeZone.setDefault(TimeZone.getTimeZone("America/Chicago"))
+        composeTestRule.setContent {
+            CompositionLocalProvider(
+                LocalDateFormat provides DateFormat.ISO,
+                LocalIs24Hour provides is24Hour
+            ) {
+                MycorrhizalTheme { content() }
+            }
+        }
+        composeTestRule.waitForIdle()
+    }
+
+    private fun assertTokenTimes(is24Hour: Boolean, expected: String) {
+        val instant = "2026-08-14T19:05:09Z"
+        showTimes(is24Hour) {
+            ApiTokenRow(
+                token = token(expiresAt = instant).copy(createdAt = instant, lastUsedAt = instant),
+                rotating = false,
+                revoking = false,
+                onRotate = {},
+                onRevoke = {}
+            )
+        }
+
+        composeTestRule.onNodeWithText("Created $expected").assertExists()
+        composeTestRule.onNodeWithText("Last used: $expected").assertExists()
+        composeTestRule.onNodeWithText("Expires $expected").assertExists()
+    }
+
+    @Test
+    fun `token times are 24-hour when the account says so`() =
+        assertTokenTimes(is24Hour = true, "2026-08-14 14:05")
+
+    @Test
+    fun `token times are 12-hour when the account says so`() =
+        assertTokenTimes(is24Hour = false, "2026-08-14 2:05 PM")
 
     private companion object {
         const val SECRET = "mcrh_live_abc123"

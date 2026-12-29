@@ -1,5 +1,7 @@
 package com.mycorrhizal.crm.feature.audit
 
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -18,12 +20,18 @@ import com.mycorrhizal.crm.model.network.AuditOperations
 import com.mycorrhizal.crm.model.network.ContactSummary
 import com.mycorrhizal.crm.model.network.ErrorReason
 import com.mycorrhizal.crm.model.network.ErrorReasonCode
+import com.mycorrhizal.crm.model.util.DateFormat
 import com.mycorrhizal.crm.network.ApiError
 import com.mycorrhizal.crm.testing.a11y.assertAccessibleSemantics
+import com.mycorrhizal.crm.ui.LocalDateFormat
+import com.mycorrhizal.crm.ui.LocalIs24Hour
 import com.mycorrhizal.crm.ui.theme.MycorrhizalTheme
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
+import java.util.Locale
+import java.util.TimeZone
+import org.junit.After
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -421,4 +429,62 @@ class AuditScreenTest {
 
         composeTestRule.assertAccessibleSemantics()
     }
+
+    // --- Issue #4442: times follow the account's time format, not the locale ---
+
+    private val originalLocale = Locale.getDefault()
+    private val originalZone = TimeZone.getDefault()
+
+    @After
+    fun restoreLocaleAndZone() {
+        Locale.setDefault(originalLocale)
+        TimeZone.setDefault(originalZone)
+    }
+
+    /** Under a locale with the other clock, so a time that follows the locale is wrong. */
+    private fun showTimes(is24Hour: Boolean, content: @Composable () -> Unit) {
+        Locale.setDefault(if (is24Hour) Locale.US else Locale.GERMANY)
+        TimeZone.setDefault(TimeZone.getTimeZone("America/Chicago"))
+        composeTestRule.setContent {
+            CompositionLocalProvider(
+                LocalDateFormat provides DateFormat.ISO,
+                LocalIs24Hour provides is24Hour
+            ) {
+                MycorrhizalTheme { content() }
+            }
+        }
+        composeTestRule.waitForIdle()
+    }
+
+    /** With seconds: several changes can share a minute. */
+    private fun assertAuditTimes(is24Hour: Boolean, expected: String) {
+        val auditRepository = mockk<AuditRepository>()
+        val contactRepository = mockk<ContactRepository>()
+        coEvery {
+            auditRepository.list(entityType = any(), entityId = any(), limit = any())
+        } returns Result.success(
+            AuditEventsResponse(
+                auditEvents = listOf(contactUpdate().copy(createdAt = "2026-08-14T19:05:09Z"))
+            )
+        )
+        coEvery { contactRepository.resolveByUid(any()) } returns Result.success(emptyMap())
+        val viewModel = AuditViewModel(auditRepository, contactRepository)
+        showTimes(is24Hour) {
+            AuditScreen(onMenuClick = {}, onOpenContact = {}, viewModel = viewModel)
+        }
+
+        composeTestRule.onNodeWithText(expected).assertIsDisplayed()
+
+        composeTestRule.onNodeWithTag("audit-undo-1").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("as of $expected?", substring = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun `audit times are 24-hour when the account says so`() =
+        assertAuditTimes(is24Hour = true, "2026-08-14 14:05:09")
+
+    @Test
+    fun `audit times are 12-hour when the account says so`() =
+        assertAuditTimes(is24Hour = false, "2026-08-14 2:05:09 PM")
 }
