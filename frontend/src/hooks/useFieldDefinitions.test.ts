@@ -175,10 +175,12 @@ function page(defs: FieldDefinition[]) {
 
 function deferred<T>() {
   let resolve!: (v: T) => void;
-  const promise = new Promise<T>((res) => {
+  let reject!: (reason: unknown) => void;
+  const promise = new Promise<T>((res, rej) => {
     resolve = res;
+    reject = rej;
   });
-  return { promise, resolve };
+  return { promise, resolve, reject };
 }
 
 describe('behavior', () => {
@@ -677,5 +679,168 @@ describe('useContactFieldValues loaded state', () => {
     });
     expect(result.current.loaded).toBe(true);
     expect(result.current.valuesByDefinition.get('a')).toBe('two');
+  });
+});
+
+// Every state change belongs to the newest request only (issue #4437).
+describe('useContactFieldValues with overlapping loads', () => {
+  const stored = (value: string, definitionId = 'a') => ({
+    id: 1,
+    field_definition_id: definitionId,
+    entity_id: 'uid',
+    value,
+    created_at: '',
+    updated_at: '',
+  });
+  type Values = ReturnType<typeof stored>[];
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    silenceAppConsoleErrors();
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  // Contact 1 is displayed and its load is still pending.
+  function startContactOne() {
+    const one = deferred<Values>();
+    const two = deferred<Values>();
+    vi.mocked(getContactFieldValues).mockImplementation((id) =>
+      id === 1 ? one.promise : two.promise,
+    );
+    const showError = vi.fn();
+    const hook = renderHook(
+      ({ id }: { id: number | undefined }) => useContactFieldValues(id, { showError }),
+      { initialProps: { id: 1 } as { id: number | undefined } },
+    );
+    act(() => {
+      void hook.result.current.refresh();
+    });
+    expect(hook.result.current.loading).toBe(true);
+    return { ...hook, one, two, showError };
+  }
+
+  // Then contact 2 is opened and its load is pending too.
+  function switchToContactTwo() {
+    const hook = startContactOne();
+    hook.rerender({ id: 2 });
+    act(() => {
+      void hook.result.current.refresh();
+    });
+    expect(hook.result.current.loading).toBe(true);
+    return hook;
+  }
+
+  function expectNothingReported(showError: ReturnType<typeof vi.fn>) {
+    expect(showError).not.toHaveBeenCalled();
+    expect(console.error).not.toHaveBeenCalledWith(
+      '[fetching custom field values] Error:',
+      expect.anything(),
+    );
+  }
+
+  test('a late failure for the previous contact is ignored while the current one loads', async () => {
+    const { result, one, two, showError } = switchToContactTwo();
+
+    await act(async () => one.reject(new UserFacingError('contact 1 failed')));
+    expect(result.current.loading).toBe(true);
+    expect(result.current.error).toBeNull();
+    expectNothingReported(showError);
+
+    await act(async () => two.resolve([stored('two')]));
+    expect(result.current.loading).toBe(false);
+    expect(result.current.loaded).toBe(true);
+    expect(result.current.error).toBeNull();
+    expect(result.current.valuesByDefinition.get('a')).toBe('two');
+  });
+
+  test('a late success for the previous contact does not end loading for the current one', async () => {
+    const { result, one, two } = switchToContactTwo();
+
+    await act(async () => one.resolve([stored('one')]));
+    expect(result.current.loading).toBe(true);
+    expect(result.current.loaded).toBe(false);
+    expect(result.current.values).toEqual([]);
+
+    await act(async () => two.resolve([stored('two')]));
+    expect(result.current.loading).toBe(false);
+    expect(result.current.valuesByDefinition.get('a')).toBe('two');
+  });
+
+  test('a late failure for the previous contact is ignored after the current one has loaded', async () => {
+    const { result, one, two, showError } = switchToContactTwo();
+
+    await act(async () => two.resolve([stored('two')]));
+    await act(async () => one.reject(new UserFacingError('contact 1 failed')));
+    expect(result.current.error).toBeNull();
+    expect(result.current.loading).toBe(false);
+    expect(result.current.valuesByDefinition.get('a')).toBe('two');
+    expectNothingReported(showError);
+  });
+
+  test("a late failure for the previous contact does not replace the current contact's error", async () => {
+    const { result, one, two, showError } = switchToContactTwo();
+
+    await act(async () => two.reject(new UserFacingError('contact 2 failed')));
+    await act(async () => one.reject(new UserFacingError('contact 1 failed')));
+    expect(result.current.error).toBe('contact 2 failed');
+    expect(showError.mock.calls).toEqual([['contact 2 failed']]);
+  });
+
+  test('a failure after the contact id becomes undefined is ignored and loading ends', async () => {
+    const { result, rerender, one, showError } = startContactOne();
+    rerender({ id: undefined });
+
+    await act(async () => one.reject(new UserFacingError('contact 1 failed')));
+    expect(result.current.error).toBeNull();
+    expect(result.current.loading).toBe(false);
+    expectNothingReported(showError);
+  });
+
+  test('a failure after unmount is not reported', async () => {
+    const { unmount, one, showError } = startContactOne();
+    unmount();
+
+    await act(async () => one.reject(new UserFacingError('contact 1 failed')));
+    expectNothingReported(showError);
+  });
+
+  // ContactDetailPage starts each load with an override id before the new
+  // record has rendered, so the hook's own id becomes 2 mid-request.
+  test.each([
+    ['undefined', undefined],
+    ['another contact', 1],
+  ])(
+    'a load started with an override id survives the contact id changing from %s',
+    async (_label, before) => {
+      const two = deferred<Values>();
+      vi.mocked(getContactFieldValues).mockReturnValue(two.promise);
+      const { result, rerender } = renderHook(
+        ({ id }: { id: number | undefined }) => useContactFieldValues(id),
+        { initialProps: { id: before } as { id: number | undefined } },
+      );
+      act(() => {
+        void result.current.refresh(2);
+      });
+      rerender({ id: 2 });
+      expect(result.current.loading).toBe(true);
+
+      await act(async () => two.resolve([stored('two')]));
+      expect(result.current.loading).toBe(false);
+      expect(result.current.loaded).toBe(true);
+      expect(result.current.valuesByDefinition.get('a')).toBe('two');
+    },
+  );
+
+  test("a late success still records the previous contact's confirmed values for its next save", async () => {
+    const { result, rerender, one, two } = switchToContactTwo();
+    await act(async () => two.resolve([stored('two')]));
+    await act(async () => one.resolve([stored('one')]));
+
+    rerender({ id: 1 });
+    await act(() => result.current.save('b', 'new'));
+    expect(replaceContactFieldValues).toHaveBeenCalledWith(1, [
+      { field_definition_id: 'a', value: 'one' },
+      { field_definition_id: 'b', value: 'new' },
+    ]);
   });
 });

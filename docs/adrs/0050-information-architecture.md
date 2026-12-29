@@ -110,6 +110,9 @@ making `/contacts` one giant page. The switcher also settles #3835's sequencing:
 the **List** view only, below the switcher, so the final list UI is "switcher, then saved-views bar,
 then filters and list". #3835 does not need to wait for the drawer move.
 
+Saved views are web-only for now: #3835 shipped them in the web app, and Android has none. The
+List / Network / Map switcher (#3844) and the Groups tabs (#3845, §4) are also web-only so far.
+
 Search stays in the top bar (#3048), not a destination.
 
 ### 3. No new top-level "Coming up" or "History" surfaces

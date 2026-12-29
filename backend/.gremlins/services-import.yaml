@@ -7,6 +7,7 @@ unleash:
         - ^account_bundle_images\.go$
         - ^account_bundle_import\.go$
         - ^activity_write\.go$
+        - ^address_card_merge\.go$
         - ^address_suggestion_service\.go$
         - ^alerting_conditions\.go$
         - ^alerting_service\.go$
@@ -99,6 +100,7 @@ unleash:
         - ^mailer\.go$
         - ^mcp_call_purge_service\.go$
         - ^meerkat_import_api\.go$
+        - ^merge_note_redaction\.go$
         - ^mycorrhizal_import_session\.go$
         - ^note_write\.go$
         - ^notification_channel_state\.go$

@@ -437,3 +437,19 @@ func stripPromotedProps(contact *models.Contact, promoted []string) {
 	}
 	contact.Passthrough.VCard = kept
 }
+
+// withoutPromotedProps drops the not-carried reports for properties whose value
+// was promoted into a custom field, and so was carried after all.
+func withoutPromotedProps(notCarried []models.ContactMergeNotCarried, promoted []string) []models.ContactMergeNotCarried {
+	fields := make(map[string]bool, len(promoted))
+	for _, n := range promoted {
+		fields["passthrough.vcard."+strings.ToUpper(strings.TrimSpace(n))] = true
+	}
+	var kept []models.ContactMergeNotCarried
+	for _, item := range notCarried {
+		if !fields[item.Field] {
+			kept = append(kept, item)
+		}
+	}
+	return kept
+}

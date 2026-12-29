@@ -48,7 +48,8 @@ class DefaultSessionManagerTest {
         ownership: OutboxOwnership? = null,
         drainer: OutboxDrainer = NoopOutboxDrainer,
         secrets: ProfileSecretStorage = NoopProfileSecretStorage,
-        queueCleanup: QueueOwnerCleanup = NoopQueueOwnerCleanup
+        queueCleanup: QueueOwnerCleanup = NoopQueueOwnerCleanup,
+        queueDrainer: QueueDrainer = NoopQueueDrainer
     ): DefaultSessionManager {
         val ids = Ids()
         return DefaultSessionManager(
@@ -61,6 +62,7 @@ class DefaultSessionManagerTest {
             outboxDrainer = drainer,
             profileSecretStorage = secrets,
             queueCleanup = queueCleanup,
+            queueDrainer = queueDrainer,
             newProfileId = ids::new
         )
     }
@@ -1963,6 +1965,232 @@ class DefaultSessionManagerTest {
         return manager
     }
 
+    // --- Issue #4413: a wipe that fails with none owed before it ----------------
+
+    /** Still signed in on the first of [twoProfiles], exactly as before [generation]. */
+    private suspend fun assertFirstProfileIntact(manager: DefaultSessionManager, generation: Long) {
+        assertEquals("profile-1", manager.activeProfileId())
+        assertEquals("https://one.example.com", manager.baseUrl())
+        assertEquals("jwt-one", manager.bearerToken())
+        assertEquals(generation, manager.sessionGeneration())
+        val state = manager.observeSession().first()
+        assertTrue(state.isLoggedIn)
+        assertEquals(1, state.userId)
+    }
+
+    private fun assertWipeRefused(failure: Throwable?) {
+        assertTrue("$failure", failure is PendingWipeException)
+        assertTrue("${failure?.cause}", failure?.cause is IOException)
+    }
+
+    @Test
+    fun `a switch whose wipe fails is refused, owes nothing and keeps the session`() = runTest {
+        val cleaner = FlakyCleaner()
+        val prefs = FakeSessionPrefsStorage()
+        val manager = twoProfiles(cleaner, FakeTokenStorage(), prefs)
+        val generation = manager.sessionGeneration()
+
+        val failure = runCatching { manager.switchProfile("profile-2") }.exceptionOrNull()
+
+        assertWipeRefused(failure)
+        assertNull(prefs.snapshot.pendingWipe)
+        assertEquals("profile-1", prefs.snapshot.activeProfileId)
+        assertFirstProfileIntact(manager, generation)
+    }
+
+    @Test
+    fun `a switch after a failed one wipes first and then switches`() = runTest {
+        val cleaner = FlakyCleaner()
+        val prefs = FakeSessionPrefsStorage()
+        val manager = twoProfiles(cleaner, FakeTokenStorage(), prefs)
+        assertWipeRefused(runCatching { manager.switchProfile("profile-2") }.exceptionOrNull())
+        cleaner.calls.clear()
+        cleaner.failing = false
+        val originsDuringWipe = mutableSetOf<String>()
+        cleaner.onCall = { originsDuringWipe += manager.baseUrl() }
+
+        assertEquals(SwitchProfileResult.Switched, manager.switchProfile("profile-2"))
+
+        assertEquals(setOf("full"), cleaner.calls.toSet())
+        assertEquals(setOf("https://one.example.com"), originsDuringWipe)
+        assertNull(prefs.snapshot.pendingWipe)
+        assertEquals("profile-2", manager.activeProfileId())
+        assertEquals("jwt-two", manager.bearerToken())
+    }
+
+    @Test
+    fun `a switch whose wipe fails keeps the question about held rows`() = runTest {
+        val outbox = OwnerAwareOutbox(rows = 2)
+        val cleaner = FlakyCleaner(failing = false)
+        val manager = manager(cleaner = cleaner, pending = outbox, ownership = outbox)
+        manager.init()
+        manager.setSession("https://a.example", "jwt-1", SessionState(userId = 7))
+        manager.clearSession(retainOutbox = true)
+        manager.setServerUrl("https://b.example")
+        manager.setSession("https://b.example", "jwt-2", SessionState(userId = 7))
+        val held = HeldInteractions(2, "https://a.example", "https://b.example")
+        assertEquals(held, manager.observeHeldInteractions().first())
+        val other = manager.addRemoteProfile("C", "https://c.example")
+        cleaner.failing = true
+
+        val failure = runCatching {
+            manager.switchProfile(other.id, discardPending = true)
+        }.exceptionOrNull()
+
+        assertWipeRefused(failure)
+        assertEquals(held, manager.observeHeldInteractions().first())
+    }
+
+    @Test
+    fun `a Local activation whose wipe fails is refused and adds no profile`() = runTest {
+        val cleaner = FlakyCleaner()
+        val tokens = FakeTokenStorage()
+        val prefs = FakeSessionPrefsStorage()
+        val manager = twoProfiles(cleaner, tokens, prefs)
+        val generation = manager.sessionGeneration()
+
+        val failure = runCatching { manager.activateLocalProfile("local") }.exceptionOrNull()
+
+        assertWipeRefused(failure)
+        assertNull(prefs.snapshot.pendingWipe)
+        assertFirstProfileIntact(manager, generation)
+        val expected = listOf("profile-1", "profile-2")
+        assertEquals(expected, manager.profiles().map { it.id })
+        assertEquals(expected, manager.observeProfiles().first().map { it.id })
+        assertEquals(expected, prefs.snapshot.profiles.map { it.id })
+        assertFalse("local" in tokens.tokens.values)
+    }
+
+    @Test
+    fun `a Local activation after a failed one wipes first and then activates`() = runTest {
+        val cleaner = FlakyCleaner()
+        val prefs = FakeSessionPrefsStorage()
+        val manager = twoProfiles(cleaner, FakeTokenStorage(), prefs)
+        assertWipeRefused(runCatching { manager.activateLocalProfile("local") }.exceptionOrNull())
+        cleaner.calls.clear()
+        cleaner.failing = false
+        val originsDuringWipe = mutableSetOf<String>()
+        cleaner.onCall = { originsDuringWipe += manager.baseUrl() }
+
+        val local = manager.activateLocalProfile("local")
+
+        assertEquals(setOf("full"), cleaner.calls.toSet())
+        assertEquals(setOf("https://one.example.com"), originsDuringWipe)
+        assertNull(prefs.snapshot.pendingWipe)
+        assertEquals(local.id, manager.activeProfileId())
+        assertEquals("local", manager.bearerToken())
+        assertEquals(1, manager.profiles().count { it.kind is ServerProfileKind.Local })
+    }
+
+    @Test
+    fun `a Local activation whose wipe fails keeps a Local profile that already existed`() =
+        runTest {
+            val cleaner = FlakyCleaner(failing = false)
+            val prefs = FakeSessionPrefsStorage()
+            val manager = twoProfiles(cleaner, FakeTokenStorage(), prefs)
+            val local = manager.activateLocalProfile("local-1")
+            manager.switchProfile("profile-1")
+            cleaner.failing = true
+
+            val failure = runCatching { manager.activateLocalProfile("local-2") }.exceptionOrNull()
+
+            assertWipeRefused(failure)
+            assertTrue(manager.profiles().any { it.id == local.id })
+            assertTrue(prefs.snapshot.profiles.any { it.id == local.id })
+            assertEquals("jwt-one", manager.bearerToken())
+        }
+
+    /** An item saved after [refused] failed is still there after a restart and asked about. */
+    private suspend fun assertNothingOwedAfter(refused: suspend DefaultSessionManager.() -> Unit) {
+        val outbox = OwnerAwareOutbox(rows = 0)
+        val cleaner = FlakyCleaner()
+        cleaner.onCall = { if (!cleaner.failing) outbox.owners.clear() }
+        val tokens = FakeTokenStorage()
+        val prefs = FakeSessionPrefsStorage()
+        suspend fun process() = manager(
+            tokenStorage = tokens,
+            prefsStorage = prefs,
+            cleaner = cleaner,
+            pending = outbox,
+            ownership = outbox
+        ).also { it.init() }
+
+        val first = process()
+        first.setSession("https://one.example.com", "jwt-one", SessionState(userId = 1))
+        val two = first.addRemoteProfile("Two", "https://two.example.com")
+        assertWipeRefused(runCatching { first.refused() }.exceptionOrNull())
+        assertNull(prefs.snapshot.pendingWipe)
+        outbox.owners.add(null)
+        cleaner.failing = false
+        cleaner.calls.clear()
+
+        val restarted = process()
+        assertEquals(emptyList<String>(), cleaner.calls)
+        assertEquals(1, outbox.live)
+        assertTrue(restarted.switchProfile(two.id) is SwitchProfileResult.NeedsConfirmation)
+        assertEquals(1, outbox.live)
+
+        assertEquals(
+            SwitchProfileResult.Switched,
+            restarted.switchProfile(two.id, discardPending = true)
+        )
+        assertEquals(0, outbox.live)
+        assertEquals(two.id, restarted.activeProfileId())
+    }
+
+    @Test
+    fun `an item saved after a failed switch survives a restart and is asked about`() = runTest {
+        assertNothingOwedAfter { switchProfile(profiles().last().id) }
+    }
+
+    @Test
+    fun `an item saved after a failed Local activation survives a restart`() = runTest {
+        assertNothingOwedAfter { activateLocalProfile("local") }
+    }
+
+    @Test
+    fun `what is cached while the old profile is released is wiped too`() = runTest {
+        val events = mutableListOf<String>()
+        val manager = manager(
+            cleaner = object : SessionDataCleaner by NoopSessionDataCleaner {
+                override suspend fun clear() {
+                    events += "wipe"
+                }
+
+                override suspend fun clearLateWrites() {
+                    events += "late writes"
+                }
+            },
+            teardown = object : SessionTeardown {
+                override suspend fun beforeClear() = Unit
+                override suspend fun beforeProfileSwitch() {
+                    events += "release"
+                }
+            }
+        )
+        manager.init()
+        manager.setSession("https://one.example.com", "jwt-one", SessionState(userId = 1))
+        val two = manager.addRemoteProfile("Two", "https://two.example.com")
+
+        manager.switchProfile(two.id)
+
+        assertEquals(listOf("wipe", "release", "late writes"), events)
+    }
+
+    @Test
+    fun `a cancelled first wipe is not recorded as owed`() = runTest {
+        val cleaner = FlakyCleaner(failing = false)
+        val prefs = FakeSessionPrefsStorage()
+        val manager = twoProfiles(cleaner, FakeTokenStorage(), prefs)
+        cleaner.onCall = { throw CancellationException("left the screen") }
+
+        val failure = runCatching { manager.switchProfile("profile-2") }.exceptionOrNull()
+
+        assertTrue("$failure", failure is CancellationException)
+        assertNull(prefs.snapshot.pendingWipe)
+        assertEquals("jwt-one", manager.bearerToken())
+    }
+
     @Test
     fun `a promoted profile stays signed out until the owed wipe succeeds`() = runTest {
         val cleaner = FlakyCleaner()
@@ -2753,5 +2981,99 @@ class DefaultSessionManagerTest {
         manager.clearSession(keepServerUrl = false)
 
         assertEquals(listOf(other.id, "profile-1"), cleanup.forgotten)
+    }
+
+    // --- Issue #4419: another user's queue rows that could not be removed -------
+
+    @Test
+    fun `a failed queue cleanup runs for its own user before the next sign-in's`() = runTest {
+        val cleanup = RecordingQueueCleanup(failing = true)
+        val manager = manager(queueCleanup = cleanup)
+        manager.init()
+        manager.setSession("https://a.example", "jwt-8", SessionState(userId = 8))
+        manager.clearSession(retainOutbox = true)
+        cleanup.failing = false
+
+        manager.setSession("https://a.example", "jwt-7", SessionState(userId = 7))
+
+        assertEquals(listOf("profile-1:8", "profile-1:7"), cleanup.owners)
+        assertEquals("profile-1:7", manager.queueOwner()?.ownerKey)
+    }
+
+    @Test
+    fun `nobody owns the queue while its cleanup is owed, even across a restart`() = runTest {
+        val cleanup = RecordingQueueCleanup(failing = true)
+        val tokens = FakeTokenStorage()
+        val prefs = FakeSessionPrefsStorage()
+        val first = manager(tokenStorage = tokens, prefsStorage = prefs, queueCleanup = cleanup)
+        first.init()
+
+        first.setSession("https://a.example", "jwt-8", SessionState(userId = 8))
+
+        assertEquals("jwt-8", first.bearerToken())
+        assertTrue(first.observeSession().first().isLoggedIn)
+        assertNull(first.queueOwner())
+
+        val restarted = manager(tokenStorage = tokens, prefsStorage = prefs, queueCleanup = cleanup)
+        restarted.init()
+        assertEquals("jwt-8", restarted.bearerToken())
+        assertNull(restarted.queueOwner())
+
+        cleanup.failing = false
+        val repaired = manager(tokenStorage = tokens, prefsStorage = prefs, queueCleanup = cleanup)
+        repaired.init()
+        assertEquals("profile-1:8", cleanup.owners.firstOrNull())
+        assertEquals("profile-1:8", repaired.queueOwner()?.ownerKey)
+    }
+
+    @Test
+    fun `a cancelled queue cleanup stays owed`() = runTest {
+        val prefs = FakeSessionPrefsStorage()
+        val manager = manager(
+            prefsStorage = prefs,
+            queueCleanup = object : QueueOwnerCleanup by NoopQueueOwnerCleanup {
+                override suspend fun removeOtherOwners(ownerKey: String): Unit =
+                    throw CancellationException("left the screen")
+            }
+        )
+        manager.init()
+        manager.setSession("https://a.example", "jwt-8", SessionState())
+
+        val failure = runCatching {
+            manager.setProfileIfCurrent(ProfileUpdate(userId = 8), manager.sessionGeneration())
+        }.exceptionOrNull()
+
+        assertTrue("$failure", failure is CancellationException)
+        assertNull(manager.queueOwner())
+    }
+
+    @Test
+    fun `a sign-out leaves no queue cleanup owed`() = runTest {
+        val prefs = FakeSessionPrefsStorage()
+        val manager = manager(
+            prefsStorage = prefs,
+            queueCleanup = RecordingQueueCleanup(failing = true)
+        )
+        manager.init()
+        manager.setSession("https://a.example", "jwt-8", SessionState(userId = 8))
+        assertEquals("profile-1:8", prefs.snapshot.pendingQueueOwner)
+
+        manager.clearSession()
+
+        assertNull(prefs.snapshot.pendingQueueOwner)
+    }
+
+    @Test
+    fun `a switch sends nothing from the queue while its cleanup is owed`() = runTest {
+        val seen = mutableListOf<QueueOwner?>()
+        val cleanup = RecordingQueueCleanup(failing = true)
+        val manager = manager(queueCleanup = cleanup, queueDrainer = { seen += it.owner() })
+        manager.init()
+        manager.setSession("https://a.example", "jwt-8", SessionState(userId = 8))
+        val other = manager.addRemoteProfile("b", "https://b.example")
+
+        manager.switchProfile(other.id)
+
+        assertEquals(listOf<QueueOwner?>(null), seen)
     }
 }

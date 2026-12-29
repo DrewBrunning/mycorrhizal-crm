@@ -10,11 +10,16 @@ import {
   updateWebhook,
   type Webhook,
 } from '../api/webhooks';
+import { SnackbarProvider } from '../context/SnackbarContext';
+import { focusAndClick, installClipboard, restoreClipboard } from '../testSupport/clipboard';
 import { UserFacingError } from '../utils/userFacingError';
 import WebhooksSettings from './WebhooksSettings';
 
 // This codebase's vitest setup has no auto-cleanup and no globals: true.
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  restoreClipboard();
+});
 
 vi.mock('../api/webhooks', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../api/webhooks')>();
@@ -28,6 +33,14 @@ vi.mock('../api/webhooks', async (importOriginal) => {
     getWebhookDeliveries: vi.fn(),
   };
 });
+
+function renderSettings() {
+  return render(
+    <SnackbarProvider>
+      <WebhooksSettings />
+    </SnackbarProvider>,
+  );
+}
 
 function webhook(overrides: Partial<Webhook> = {}): Webhook {
   return {
@@ -53,7 +66,7 @@ beforeEach(() => {
 
 test('shows the empty state when no webhooks are configured', async () => {
   vi.mocked(getWebhooks).mockResolvedValue([]);
-  render(<WebhooksSettings />);
+  renderSettings();
 
   await waitFor(() => expect(screen.getByText('No webhooks configured yet.')).toBeInTheDocument());
 });
@@ -66,7 +79,7 @@ test('lists a webhook with its active status and event count', async () => {
       events: ['contact.created', 'note.created'],
     }),
   ]);
-  render(<WebhooksSettings />);
+  renderSettings();
 
   await waitFor(() => expect(screen.getByText('Inactive hook')).toBeInTheDocument());
   expect(screen.getByText('Inactive')).toBeInTheDocument();
@@ -76,7 +89,7 @@ test('lists a webhook with its active status and event count', async () => {
 
 test('the default notice is absent when every webhook made an explicit choice', async () => {
   vi.mocked(getWebhooks).mockResolvedValue([webhook({ include_sensitive: true })]);
-  render(<WebhooksSettings />);
+  renderSettings();
 
   await waitFor(() => expect(screen.getByText('My webhook')).toBeInTheDocument());
   expect(screen.queryByText(/use the server default/i)).not.toBeInTheDocument();
@@ -95,7 +108,7 @@ test('creating a webhook posts the form and reveals the secret exactly once', as
   };
   vi.mocked(createWebhook).mockResolvedValue(created);
 
-  render(<WebhooksSettings />);
+  renderSettings();
   await waitFor(() => expect(screen.getByText('No webhooks configured yet.')).toBeInTheDocument());
 
   fireEvent.click(screen.getByRole('button', { name: /add webhook/i }));
@@ -132,7 +145,7 @@ test('creating a webhook can omit private and secret data', async () => {
     secret: 'whsec_filtered',
   });
 
-  render(<WebhooksSettings />);
+  renderSettings();
   await waitFor(() => expect(screen.getByText('No webhooks configured yet.')).toBeInTheDocument());
 
   fireEvent.click(screen.getByRole('button', { name: /add webhook/i }));
@@ -158,7 +171,7 @@ test('editing a webhook that uses the default explains the v2 change', async () 
   vi.mocked(getWebhooks).mockResolvedValue([webhook({ id: 5, include_sensitive: null })]);
   vi.mocked(updateWebhook).mockResolvedValue(webhook({ id: 5, include_sensitive: false }));
 
-  render(<WebhooksSettings />);
+  renderSettings();
   await waitFor(() => expect(screen.getByText('My webhook')).toBeInTheDocument());
 
   fireEvent.click(screen.getByRole('button', { name: /^Edit\b/ }));
@@ -179,7 +192,7 @@ test('pinning full data from the server default sends an explicit true', async (
   vi.mocked(getWebhooks).mockResolvedValue([webhook({ id: 6, include_sensitive: null })]);
   vi.mocked(updateWebhook).mockResolvedValue(webhook({ id: 6, include_sensitive: true }));
 
-  render(<WebhooksSettings />);
+  renderSettings();
   await waitFor(() => expect(screen.getByText('My webhook')).toBeInTheDocument());
 
   fireEvent.click(screen.getByRole('button', { name: /^Edit\b/ }));
@@ -198,7 +211,7 @@ test('editing a webhook prefills the form and saves via update', async () => {
   vi.mocked(getWebhooks).mockResolvedValue([webhook({ id: 4, name: 'Original' })]);
   vi.mocked(updateWebhook).mockResolvedValue(webhook({ id: 4, name: 'Renamed' }));
 
-  render(<WebhooksSettings />);
+  renderSettings();
   await waitFor(() => expect(screen.getByText('Original')).toBeInTheDocument());
 
   fireEvent.click(screen.getByRole('button', { name: /^Edit\b/ }));
@@ -217,7 +230,7 @@ test('deleting a webhook requires confirmation', async () => {
   vi.mocked(getWebhooks).mockResolvedValue([webhook({ id: 6, name: 'To Delete' })]);
   vi.mocked(deleteWebhook).mockResolvedValue(undefined);
 
-  render(<WebhooksSettings />);
+  renderSettings();
   await waitFor(() => expect(screen.getByText('To Delete')).toBeInTheDocument());
 
   fireEvent.click(screen.getByRole('button', { name: /^Delete\b/ }));
@@ -243,7 +256,7 @@ test('testing a webhook reports a successful delivery', async () => {
     },
   });
 
-  render(<WebhooksSettings />);
+  renderSettings();
   await waitFor(() => expect(screen.getByText('Live Hook')).toBeInTheDocument());
 
   fireEvent.click(screen.getByRole('button', { name: /^Test\b/ }));
@@ -264,7 +277,7 @@ test('testing a webhook reports a failed delivery without throwing', async () =>
     },
   });
 
-  render(<WebhooksSettings />);
+  renderSettings();
   await waitFor(() => expect(screen.getByText('Flaky Hook')).toBeInTheDocument());
 
   fireEvent.click(screen.getByRole('button', { name: /^Test\b/ }));
@@ -293,7 +306,7 @@ test.each([
       },
     });
 
-    render(<WebhooksSettings />);
+    renderSettings();
     await waitFor(() => expect(screen.getByText('Silent Hook')).toBeInTheDocument());
     fireEvent.click(screen.getByRole('button', { name: /^Test\b/ }));
 
@@ -314,7 +327,7 @@ test('a delivery with no status code shows a translated Error chip, not "err" (#
     },
   ]);
 
-  render(<WebhooksSettings />);
+  renderSettings();
   await waitFor(() => expect(screen.getByText('Unreachable Hook')).toBeInTheDocument());
   fireEvent.click(screen.getByRole('button', { name: /recent deliveries/i }));
 
@@ -336,7 +349,7 @@ test('expanding deliveries fetches them once and shows recent attempts', async (
     },
   ]);
 
-  render(<WebhooksSettings />);
+  renderSettings();
   await waitFor(() => expect(screen.getByText('Hook With History')).toBeInTheDocument());
 
   fireEvent.click(screen.getByRole('button', { name: /recent deliveries/i }));
@@ -366,7 +379,7 @@ test('shows a "will not retry" badge for a webhook whose deliveries fail permane
     }),
   ]);
 
-  render(<WebhooksSettings />);
+  renderSettings();
   await waitFor(() => expect(screen.getByText('Dead Receiver')).toBeInTheDocument());
   expect(screen.getByText('Will not retry')).toBeInTheDocument();
 });
@@ -386,7 +399,7 @@ test('marks an individual permanently-failed delivery row', async () => {
     },
   ]);
 
-  render(<WebhooksSettings />);
+  renderSettings();
   await waitFor(() => expect(screen.getByText('Hook')).toBeInTheDocument());
   fireEvent.click(screen.getByRole('button', { name: /recent deliveries/i }));
 
@@ -401,7 +414,7 @@ const networkError = "Couldn't reach the server. Check your connection and try a
 test('a failed save shows the translated network error (#2920)', async () => {
   vi.mocked(getWebhooks).mockResolvedValue([]);
   vi.mocked(createWebhook).mockRejectedValue(new TypeError('Failed to fetch'));
-  render(<WebhooksSettings />);
+  renderSettings();
   await waitFor(() => expect(screen.getByText('No webhooks configured yet.')).toBeInTheDocument());
 
   fireEvent.click(screen.getByRole('button', { name: /add webhook/i }));
@@ -418,7 +431,7 @@ test('a failed save shows the translated network error (#2920)', async () => {
 test('a failed delete shows the translated network error (#2920)', async () => {
   vi.mocked(getWebhooks).mockResolvedValue([webhook({ id: 6, name: 'To Delete' })]);
   vi.mocked(deleteWebhook).mockRejectedValue(new TypeError('Failed to fetch'));
-  render(<WebhooksSettings />);
+  renderSettings();
   await waitFor(() => expect(screen.getByText('To Delete')).toBeInTheDocument());
 
   fireEvent.click(screen.getByRole('button', { name: /^Delete\b/ }));
@@ -434,7 +447,7 @@ test('an add save failure renders the error inside the dialog and keeps it open 
   vi.mocked(getWebhooks).mockResolvedValue([]);
   vi.mocked(createWebhook).mockRejectedValue(new UserFacingError('webhook save exploded'));
 
-  render(<WebhooksSettings />);
+  renderSettings();
   await waitFor(() => expect(screen.getByText('No webhooks configured yet.')).toBeInTheDocument());
 
   fireEvent.click(screen.getByRole('button', { name: /add webhook/i }));
@@ -457,7 +470,7 @@ test('an edit save failure renders the error inside the dialog and keeps it open
   vi.mocked(getWebhooks).mockResolvedValue([webhook({ id: 4, name: 'Original' })]);
   vi.mocked(updateWebhook).mockRejectedValue(new UserFacingError('webhook update failed'));
 
-  render(<WebhooksSettings />);
+  renderSettings();
   await waitFor(() => expect(screen.getByText('Original')).toBeInTheDocument());
 
   fireEvent.click(screen.getByRole('button', { name: /^Edit\b/ }));
@@ -475,7 +488,7 @@ test('the dialog save error is cleared when closing, reopening, and saving again
     .mockRejectedValueOnce(new UserFacingError('first failure'))
     .mockImplementationOnce(() => new Promise(() => {}));
 
-  render(<WebhooksSettings />);
+  renderSettings();
   await waitFor(() => expect(screen.getByText('No webhooks configured yet.')).toBeInTheDocument());
 
   fireEvent.click(screen.getByRole('button', { name: /add webhook/i }));
@@ -498,4 +511,46 @@ test('the dialog save error is cleared when closing, reopening, and saving again
   fireEvent.click(screen.getByRole('button', { name: /add webhook/i }));
   dialog = screen.getByRole('dialog');
   expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument();
+});
+
+async function createAndRevealSecret() {
+  vi.mocked(getWebhooks).mockResolvedValue([]);
+  vi.mocked(createWebhook).mockResolvedValue({ ...webhook({ id: 9 }), secret: 'whsec_abc123' });
+  renderSettings();
+  await screen.findByText('No webhooks configured yet.');
+  fireEvent.click(screen.getByRole('button', { name: /add webhook/i }));
+  fireEvent.change(screen.getByLabelText('Name *'), { target: { value: 'New Hook' } });
+  fireEvent.change(screen.getByLabelText('URL *'), {
+    target: { value: 'https://example.com/new' },
+  });
+  fireEvent.mouseDown(screen.getByLabelText(/events \*/i));
+  fireEvent.click(await screen.findByRole('option', { name: 'Contact created' }));
+  fireEvent.click(screen.getByRole('button', { name: /^save$/i }));
+  await screen.findByDisplayValue('whsec_abc123');
+}
+
+// --- copy feedback (issue #4436) --------------------------------------------
+
+test.each(['working', 'unavailable', 'denied'] as const)(
+  'webhook secrets are copied and confirmed when the clipboard is %s',
+  async (mode) => {
+    const copied = installClipboard(mode);
+    await createAndRevealSecret();
+    focusAndClick(await screen.findByRole('button', { name: 'Copy' }));
+
+    expect(await screen.findByRole('button', { name: 'Copied!' })).toBeInTheDocument();
+    expect(copied).toEqual(['whsec_abc123']);
+    expect(screen.queryByText("Couldn't copy to clipboard")).not.toBeInTheDocument();
+  },
+);
+
+test('webhook secrets that cannot be copied show an error, never "Copied!"', async () => {
+  const copied = installClipboard('broken');
+  await createAndRevealSecret();
+  focusAndClick(await screen.findByRole('button', { name: 'Copy' }));
+
+  expect(await screen.findByText("Couldn't copy to clipboard")).toBeInTheDocument();
+  expect(screen.queryByText('Copied!')).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Copied!' })).not.toBeInTheDocument();
+  expect(copied).toEqual([]);
 });

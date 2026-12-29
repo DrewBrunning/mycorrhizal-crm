@@ -45,7 +45,9 @@ import {
   type WebhookCreateResponse,
   type WebhookDelivery,
 } from '../api/webhooks';
+import { useSnackbar } from '../context/SnackbarContext';
 import { formatDateTime as formatLocalDateTime } from '../timeFormat';
+import { copyToClipboard } from '../utils/clipboard';
 import { getErrorMessageOr } from '../utils/errorHandler';
 import LoadError from './LoadError';
 
@@ -96,6 +98,7 @@ const emptyForm = (): WebhookFormState => ({
 
 export default function WebhooksSettings() {
   const { t } = useTranslation();
+  const { showError } = useSnackbar();
   const [webhooks, setWebhooks] = useState<Webhook[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -186,6 +189,17 @@ export default function WebhooksSettings() {
     } finally {
       setSaving(false);
     }
+  };
+
+  const handleCopySecret = async () => {
+    if (!createdWebhook) return;
+    if (!(await copyToClipboard(createdWebhook.secret))) {
+      setSecretCopied(false);
+      showError(t('common.copyFailed'));
+      return;
+    }
+    setSecretCopied(true);
+    setTimeout(() => setSecretCopied(false), 2000);
   };
 
   const handleDeleteClick = (wh: Webhook) => {
@@ -664,13 +678,7 @@ export default function WebhooksSettings() {
               }
             >
               <IconButton
-                onClick={() => {
-                  if (createdWebhook) {
-                    void navigator.clipboard.writeText(createdWebhook.secret);
-                    setSecretCopied(true);
-                    setTimeout(() => setSecretCopied(false), 2000);
-                  }
-                }}
+                onClick={() => void handleCopySecret()}
                 color={secretCopied ? 'success' : 'default'}
                 aria-label={
                   secretCopied

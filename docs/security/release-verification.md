@@ -420,7 +420,7 @@ binary is byte-reproducible. `.github/workflows/reproducibility.yml`'s `go-binar
 this is path-independent (double-built from two different paths on the same runner) — gated
 on every PR touching the backend/build inputs (`backend/**`, the Dockerfiles, `docker/**`; it is
 path-filtered, not every PR). A separate `go-binary-independent-rebuild` job goes further with a
-true independent rebuild across two different runners, substantiating the end-to-end claim, but
+true independent rebuild across three different runners, substantiating the end-to-end claim, but
 only weekly (and on manual dispatch) — see issue #947. The `linux/amd64` image's config + layer digests are
 double-build-compared every run (not yet a hard gate); the multi-arch manifest digest and the
 signed Android APK are not bit-reproducible by design, and provenance is the mitigation. That

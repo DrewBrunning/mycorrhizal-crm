@@ -812,6 +812,7 @@
     <string name="biometric_reauth_title">Bestätigen Sie Ihre Identität</string>
     <string name="biometric_reauth_body">Geben Sie Ihr Passwort ein, um die biometrische Anmeldung auf diesem Gerät einzuschalten.</string>
     <string name="biometric_reauth_body_code">Geben Sie Ihr Passwort und einen Code aus Ihrer Authenticator-App (oder einen Wiederherstellungscode) ein, um die biometrische Anmeldung auf diesem Gerät einzuschalten.</string>
+    <string name="biometric_reauth_body_recovery">Geben Sie Ihr Passwort und einen Wiederherstellungscode ein, um die biometrische Anmeldung auf diesem Gerät einzuschalten.</string>
     <string name="biometric_reauth_password">Aktuelles Passwort</string>
     <string name="biometric_reauth_code">Authentifizierungs- oder Wiederherstellungscode</string>
     <string name="biometric_reauth_confirm">Einschalten</string>
@@ -2949,6 +2950,7 @@
     <string name="held_items_discard_all_notes">Notizen und Aktivitäten bleiben unter „Mögliche Verluste“.</string>
     <string name="held_items_discard_all_calls">Anrufe und Nachrichten werden aus der Warteschlange entfernt und bleiben unter „Mögliche Verluste“.</string>
     <string name="servers_add_invalid_url">Geben Sie eine gültige Server-URL ein, zum Beispiel https://crm.example.com.</string>
+    <string name="servers_switch_wipe_failed">Der Server wurde nicht gewechselt, weil die gespeicherten Daten nicht von diesem Gerät entfernt werden konnten. Versuchen Sie es erneut.</string>
     <string name="login_use_local_only">Nur auf diesem Gerät verwenden</string>
 
     <!-- Issue #1265: attach-to-remote migration wizard (ADR 0028 Decision 3) -->
@@ -4341,6 +4343,8 @@
     <string name="settings_delete_account_totp_code_label">Bestätigungs- oder Wiederherstellungscode</string>
     <string name="settings_delete_account_totp_code_help">6-stelliger Code aus Ihrer Authentifizierungs-App oder ein Wiederherstellungscode.</string>
     <string name="settings_delete_account_totp_code_again">Ihr letzter Code wurde bereits verwendet. Geben Sie einen neuen Code aus Ihrer Authentifizierungs-App ein.</string>
+    <string name="settings_delete_account_recovery_code_help">Einer Ihrer Wiederherstellungscodes.</string>
+    <string name="settings_delete_account_recovery_code_again">Ihr letzter Wiederherstellungscode wurde verbraucht. Geben Sie einen anderen ein.</string>
     <string name="settings_delete_account_promotion_notice">Sie sind der einzige Administrator dieser Instanz, und es existieren noch weitere Konten. Wählen Sie, wer neuer Administrator wird, bevor Ihr Konto gelöscht werden kann.</string>
     <string name="settings_delete_account_promote_user_label">Zum Administrator befördern</string>
     <string name="settings_delete_account_confirm_button">Mein Konto dauerhaft löschen</string>

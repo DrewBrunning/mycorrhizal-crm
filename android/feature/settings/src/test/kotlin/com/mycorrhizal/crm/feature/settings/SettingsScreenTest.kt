@@ -1444,6 +1444,10 @@ class SettingsScreenTest {
             catchUpScheduler,
             callSmsTrackingCapability,
             PasskeyAvailability { false },
+            mockk<com.mycorrhizal.crm.domain.repository.PasskeyRepository> {
+                coEvery { listPasskeys() } returns Result.success(emptyList())
+            },
+            mockk(relaxed = true),
             release,
             serverCompatibility,
             mockk<com.mycorrhizal.crm.domain.repository.OfflineCacheDiagnosticsRepository> {

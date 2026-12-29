@@ -496,3 +496,125 @@ func TestMergeImportedContact_RealDB_CSVLeavesSocialProfilesUntouched(t *testing
 	reloaded := reloadMergeImportContact(t, db, existing.ID)
 	assert.Equal(t, want, reloaded.Card.SocialProfiles)
 }
+
+// TestMergeImportedContact_RealDB_AddressComponentsAndSensitivity pins issue
+// #4444 for the import "update" path: the Card address entry travels with its
+// flat projection, and a repeated address takes the stricter sensitivity.
+func TestMergeImportedContact_RealDB_AddressComponentsAndSensitivity(t *testing.T) {
+	db := dbtest.New(t)
+	user := createAddressTestUser(t, db, "import-address-card")
+
+	update := func(t *testing.T, existingAddrs []contactmodel.Address, incoming *models.Contact) models.Contact {
+		t.Helper()
+		created := addressMergeContact(user.ID, "Ada", existingAddrs...)
+		require.NoError(t, db.Create(&created).Error)
+		existing := reloadAddressContact(t, db, created.ID)
+		MergeImportedContact(&existing, incoming)
+		require.NoError(t, db.Save(&existing).Error)
+		return reloadAddressContact(t, db, created.ID)
+	}
+	withMeta := func(a contactmodel.Address, sensitivity, coordinates string) contactmodel.Address {
+		a.Sensitivity, a.Coordinates = sensitivity, coordinates
+		return a
+	}
+
+	t.Run("appended address keeps every unprojected component", func(t *testing.T) {
+		incoming := addressMergeContact(user.ID, "Ada",
+			addressMergeEntry("i1", "1 Main St"),
+			addressMergeEntry("i2", "9 Elm Rd", unprojectedAddressComponents()...))
+		stored := update(t, []contactmodel.Address{
+			addressMergeEntry("e1", "1 Main St"), addressMergeEntry("e2", "2 Side St"),
+		}, &incoming)
+
+		require.Len(t, stored.Card.Addresses, 3)
+		assert.Equal(t, "9 Elm Rd", stored.Addresses[2].Street)
+		assert.Subset(t, stored.Card.Addresses[2].Components, unprojectedAddressComponents())
+		assertDistinctAddressIDs(t, stored)
+
+		synced := models.RecordForContactForSync(&stored, "", db)
+		require.Len(t, synced.Card.Addresses, 3)
+		assert.Subset(t, synced.Card.Addresses[2].Components, unprojectedAddressComponents())
+	})
+
+	t.Run("colliding ID is replaced and components are kept", func(t *testing.T) {
+		incoming := addressMergeContact(user.ID, "Ada",
+			addressMergeEntry("a1", "9 Elm Rd", addressComponent("building", "Tower B")))
+		stored := update(t, []contactmodel.Address{addressMergeEntry("a1", "1 Main St")}, &incoming)
+
+		require.Len(t, stored.Card.Addresses, 2)
+		assert.Equal(t, "a1", stored.Card.Addresses[0].ID, "the existing address keeps its ID")
+		assertDistinctAddressIDs(t, stored)
+		assert.Contains(t, stored.Card.Addresses[1].Components, addressComponent("building", "Tower B"))
+	})
+
+	t.Run("duplicate fills an entry that has no unprojected components", func(t *testing.T) {
+		incoming := addressMergeContact(user.ID, "Ada",
+			addressMergeEntry("i1", "1 Main St", addressComponent("building", "Tower B")))
+		stored := update(t, []contactmodel.Address{addressMergeEntry("e1", "1 Main St")}, &incoming)
+
+		require.Len(t, stored.Card.Addresses, 1)
+		assert.Contains(t, stored.Card.Addresses[0].Components, addressComponent("building", "Tower B"))
+	})
+
+	t.Run("duplicate never replaces existing components", func(t *testing.T) {
+		incoming := addressMergeContact(user.ID, "Ada", addressMergeEntry("i1", "1 Main St",
+			addressComponent("building", "Incoming House"), addressComponent("landmark", "Opposite the station")))
+		stored := update(t, []contactmodel.Address{
+			addressMergeEntry("e1", "1 Main St", addressComponent("building", "Existing House")),
+		}, &incoming)
+
+		require.Len(t, stored.Card.Addresses, 1)
+		assert.Equal(t, addressMergeEntry("", "1 Main St", addressComponent("building", "Existing House")).Components,
+			stored.Card.Addresses[0].Components)
+	})
+
+	const geoOld, geoNew = "geo:1,2", "geo:39.78,-89.65"
+	for _, tc := range []struct {
+		name                         string
+		existing, incoming, want     string
+		existingGeo, incomingGeo, wg string
+	}{
+		{"unset takes secret and empty coordinates are filled", "", "secret", "secret", "", geoNew, geoNew},
+		{"normal takes private", "normal", "private", "private", "", "", ""},
+		{"private takes secret, existing coordinates win", "private", "secret", "secret", geoOld, geoNew, geoOld},
+		{"secret is not lowered by normal", "secret", "normal", "secret", "", "", ""},
+		{"private is not lowered by unset", "private", "", "private", "", "", ""},
+	} {
+		t.Run("duplicate sensitivity: "+tc.name, func(t *testing.T) {
+			building := addressComponent("building", "Existing House")
+			incoming := addressMergeContact(user.ID, "Ada",
+				withMeta(addressMergeEntry("i1", "1 Main St"), tc.incoming, tc.incomingGeo))
+			stored := update(t, []contactmodel.Address{
+				withMeta(addressMergeEntry("e1", "1 Main St", building), tc.existing, tc.existingGeo),
+			}, &incoming)
+
+			require.Len(t, stored.Addresses, 1)
+			assert.Equal(t, tc.want, stored.Addresses[0].Sensitivity, "flat sensitivity")
+			assert.Equal(t, tc.want, stored.Card.Addresses[0].Sensitivity, "Card sensitivity")
+			assert.Equal(t, tc.wg, stored.Addresses[0].Coordinates, "flat coordinates")
+			assert.Equal(t, tc.wg, stored.Card.Addresses[0].Coordinates, "Card coordinates")
+			assert.Contains(t, stored.Card.Addresses[0].Components, building)
+			assert.Empty(t, models.RecordForContactForSync(&stored, "", db).Card.Addresses,
+				"an above-normal address must not reach a sync client")
+		})
+	}
+
+	t.Run("appended entry is a deep copy", func(t *testing.T) {
+		existing := addressMergeContact(user.ID, "Ada")
+		pref := 1
+		src := addressMergeEntry("i1", "9 Elm Rd", addressComponent("building", "Tower B"))
+		src.Pref = &pref
+		incoming := addressMergeContact(user.ID, "Ada", src)
+		MergeImportedContact(&existing, &incoming)
+
+		require.Len(t, existing.Card.Addresses, 1, "the Card entry is appended with the flat one")
+		got := existing.Card.Addresses[0]
+		require.NotNil(t, got.Pref)
+		got.Components[0].Value, got.Contexts[0], *got.Pref = "changed", "changed", 99
+
+		kept := incoming.Card.Addresses[0]
+		assert.Equal(t, "9 Elm Rd", kept.Components[0].Value)
+		assert.Equal(t, "private", kept.Contexts[0])
+		assert.Equal(t, 1, *kept.Pref)
+	})
+}

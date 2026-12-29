@@ -16,6 +16,7 @@ import { formatBuildVersion, getHealth, type HealthResponse } from '../api/healt
 import { getSystemStatus } from '../api/systemStatus';
 import { isAdmin } from '../auth';
 import { useSnackbar } from '../context/SnackbarContext';
+import { copyToClipboard } from '../utils/clipboard';
 
 /**
  * Shows which build is running, so a user filing a bug report can say which
@@ -36,7 +37,7 @@ import { useSnackbar } from '../context/SnackbarContext';
  */
 export default function BuildVersionCard() {
   const { t } = useTranslation();
-  const { showSuccess } = useSnackbar();
+  const { showSuccess, showError } = useSnackbar();
   const [health, setHealth] = useState<HealthResponse | null>(null);
   const [failed, setFailed] = useState(false);
   const [updateAvailable, setUpdateAvailable] = useState<string | null>(null);
@@ -88,8 +89,11 @@ export default function BuildVersionCard() {
     ]
       .filter(Boolean)
       .join('\n');
-    await navigator.clipboard.writeText(details);
-    showSuccess(t('settings.about.copied'));
+    if (await copyToClipboard(details)) {
+      showSuccess(t('settings.about.copied'));
+    } else {
+      showError(t('common.copyFailed'));
+    }
   };
 
   return (

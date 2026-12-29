@@ -3,9 +3,12 @@ package com.mycorrhizal.crm.feature.settings
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -25,10 +28,12 @@ import androidx.compose.ui.unit.dp
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
 import com.mycorrhizal.crm.ui.components.buttonFocusRing
+import com.mycorrhizal.crm.ui.components.localizedMessage
 
 /**
  * "Confirm it's you" before enabling biometric sign-in from Settings (maintainer spec): the
- * account password, plus a TOTP or recovery code when [BiometricReauthPrompt.needsCode]. The
+ * account password, plus a second-factor proof when [BiometricReauthPrompt.needsCode]: a TOTP or
+ * recovery code, or (with [BiometricReauthPrompt.hasPasskey]) a passkey. The
  * server enforces the same re-authentication on the grant request; the post-login offer is the
  * only enrolment that skips it (it rides the server's single-use post-login window).
  *
@@ -41,7 +46,8 @@ fun BiometricReauthDialog(
     prompt: BiometricReauthPrompt,
     isBusy: Boolean,
     onSubmit: (password: String, code: String) -> Unit,
-    onCancel: () -> Unit
+    onCancel: () -> Unit,
+    onSubmitWithPasskey: (password: String) -> Unit = {}
 ) {
     var password by remember { mutableStateOf("") }
     var code by remember { mutableStateOf("") }
@@ -51,13 +57,16 @@ fun BiometricReauthDialog(
         onDismissRequest = { if (!isBusy) onCancel() },
         title = { Text(stringResource(R.string.biometric_reauth_title)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 Text(
                     stringResource(
-                        if (prompt.needsCode) {
-                            R.string.biometric_reauth_body_code
-                        } else {
-                            R.string.biometric_reauth_body
+                        when {
+                            !prompt.needsCode -> R.string.biometric_reauth_body
+                            prompt.authenticatorApp -> R.string.biometric_reauth_body_code
+                            else -> R.string.biometric_reauth_body_recovery
                         }
                     )
                 )
@@ -75,16 +84,37 @@ fun BiometricReauthDialog(
                     ThemedOutlinedTextField(
                         value = code,
                         onValueChange = { code = it },
-                        label = { Text(stringResource(R.string.biometric_reauth_code)) },
+                        label = {
+                            Text(
+                                stringResource(
+                                    if (prompt.authenticatorApp) {
+                                        R.string.biometric_reauth_code
+                                    } else {
+                                        R.string.login_two_factor_recovery_code_label
+                                    }
+                                )
+                            )
+                        },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
                         enabled = !isBusy,
                         modifier = Modifier.fillMaxWidth().testTag("biometric-reauth-code")
                     )
                 }
-                prompt.errorRes?.let { res ->
+                if (prompt.hasPasskey) {
+                    OutlinedButton(
+                        onClick = { onSubmitWithPasskey(password) },
+                        enabled = password.isNotEmpty() && !isBusy,
+                        modifier = Modifier.fillMaxWidth().buttonFocusRing()
+                    ) {
+                        Text(stringResource(R.string.settings_two_factor_proof_use_passkey))
+                    }
+                }
+                val failure = prompt.errorRes?.let { stringResource(it) }
+                    ?: prompt.error?.localizedMessage()
+                failure?.let {
                     Text(
-                        text = stringResource(res),
+                        text = it,
                         color = MaterialTheme.colorScheme.error,
                         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive }
                     )
