@@ -28,8 +28,8 @@ import {
 } from '../api/carddavSyncScope';
 import { type Circle, listCircles } from '../api/circles';
 import { ApiError } from '../api/client';
-import { getHealth } from '../api/health';
 import { useSnackbar } from '../context/SnackbarContext';
+import { useServerCapabilities } from '../hooks/useServerCapabilities';
 import { getErrorMessageOr } from '../utils/errorHandler';
 import GlossaryText from './GlossaryText';
 import LoadError from './LoadError';
@@ -61,9 +61,12 @@ function sameIDs(a: string[], b: string[]): boolean {
 export default function CardDAVSyncScopeSettings() {
   const { t } = useTranslation();
   const { showSuccess } = useSnackbar();
-  const [status, setStatus] = useState<'pending' | 'loading' | 'ready' | 'error' | 'unavailable'>(
-    'pending',
-  );
+  // Issue #4390: only for servers that serve CardDAV.
+  const server = useServerCapabilities();
+  const available = server.status === 'ready' && server.has('carddav');
+  // Keeps the card on screen while a failed health request is asked again.
+  const [retried, setRetried] = useState(false);
+  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [reloadToken, setReloadToken] = useState(0);
   const [saving, setSaving] = useState(false);
   const [loadError, setLoadError] = useState('');
@@ -78,18 +81,10 @@ export default function CardDAVSyncScopeSettings() {
   const [preview, setPreview] = useState<CardDAVSyncScopePreview | null>(null);
 
   useEffect(() => {
+    if (!available) return;
     let cancelled = false;
     void (async () => {
       try {
-        // Stay hidden until health answers so the card never flashes on a
-        // deployment without CardDAV.
-        const health = await getHealth();
-        if (cancelled) return;
-        if (!health.capabilities?.includes('carddav')) {
-          setStatus('unavailable');
-          return;
-        }
-        setStatus('loading');
         const [loaded, allCircles] = await Promise.all([getCardDAVSyncScope(), loadAllCircles()]);
         if (cancelled) return;
         setScope(loaded);
@@ -108,9 +103,14 @@ export default function CardDAVSyncScopeSettings() {
     return () => {
       cancelled = true;
     };
-  }, [t, reloadToken]);
+  }, [available, t, reloadToken]);
 
   const retryLoad = () => {
+    if (server.status === 'error') {
+      setRetried(true);
+      server.retry();
+      return;
+    }
     setLoadError('');
     setStatus('loading');
     setReloadToken((token) => token + 1);
@@ -223,7 +223,15 @@ export default function CardDAVSyncScopeSettings() {
     }
   };
 
-  if (status === 'pending' || status === 'unavailable') return null;
+  // Stay hidden until health answers so the card never flashes on a
+  // deployment without CardDAV. An answer with no capability list hides it too.
+  if (server.status === 'loading' && !retried) return null;
+  if (server.capabilitiesMissing || (server.status === 'ready' && !available)) return null;
+  const view = server.status === 'ready' ? status : server.status;
+  const loadErrorMessage =
+    server.status === 'error'
+      ? getErrorMessageOr(server.error, t('carddavSyncScope.loadError'))
+      : loadError;
 
   const warnings = preview?.warnings ?? scope?.warnings ?? [];
   const inScope = preview?.in_scope_count ?? scope?.in_scope_count ?? 0;
@@ -243,9 +251,9 @@ export default function CardDAVSyncScopeSettings() {
           <GlossaryText text={t('carddavSyncScope.description')} terms={['api']} />
         </Typography>
 
-        {status === 'loading' && <CircularProgress size={24} />}
-        {status === 'error' && <LoadError message={loadError} onRetry={retryLoad} />}
-        {status === 'ready' && (
+        {view === 'loading' && <CircularProgress size={24} />}
+        {view === 'error' && <LoadError message={loadErrorMessage} onRetry={retryLoad} />}
+        {view === 'ready' && (
           <Stack spacing={1.5}>
             {error && <Alert severity="error">{error}</Alert>}
             {warnings.map((warning) => (

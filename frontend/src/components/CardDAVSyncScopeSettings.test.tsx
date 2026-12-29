@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import '../i18n/config';
 import {
@@ -11,6 +11,7 @@ import { type Circle, listCircles } from '../api/circles';
 import { ApiError } from '../api/client';
 import { getHealth } from '../api/health';
 import { SnackbarProvider } from '../context/SnackbarContext';
+import { resetServerCapabilities } from '../hooks/useServerCapabilities';
 import { UserFacingError } from '../utils/userFacingError';
 import CardDAVSyncScopeSettings from './CardDAVSyncScopeSettings';
 
@@ -62,6 +63,7 @@ function renderCard() {
 }
 
 beforeEach(() => {
+  resetServerCapabilities();
   getHealthMock.mockReset();
   getScopeMock.mockReset();
   putScopeMock.mockReset();
@@ -102,14 +104,17 @@ test('hidden when the deployment does not advertise CardDAV', async () => {
   });
 
   const { container } = renderCard();
-  await waitFor(() => expect(container).toBeEmptyDOMElement());
+  // Let the health answer land: the card is also empty before it does.
+  await act(() => Promise.resolve());
+  expect(getHealthMock).toHaveBeenCalled();
+  expect(container).toBeEmptyDOMElement();
   expect(getScopeMock).not.toHaveBeenCalled();
 });
 
 test('shows the all-contacts default and live counts', async () => {
   renderCard();
   expect(await screen.findByRole('heading', { name: 'CardDAV sync scope' })).toBeInTheDocument();
-  expect(screen.getByText('3 of 3 contacts will sync.')).toBeInTheDocument();
+  expect(await screen.findByText('3 of 3 contacts will sync.')).toBeInTheDocument();
 });
 
 test('switching to included circles saves the normalized scope', async () => {
@@ -133,7 +138,7 @@ test('switching to included circles saves the normalized scope', async () => {
   });
 
   renderCard();
-  await screen.findByRole('heading', { name: 'CardDAV sync scope' });
+  await screen.findByLabelText('Which contacts to sync');
 
   fireEvent.mouseDown(screen.getByLabelText('Which contacts to sync'));
   fireEvent.click(await screen.findByRole('option', { name: 'Only selected circles' }));
@@ -170,7 +175,7 @@ test('declining the removal confirmation does not save', async () => {
   });
 
   renderCard();
-  await screen.findByRole('heading', { name: 'CardDAV sync scope' });
+  await screen.findByLabelText('Which contacts to sync');
   fireEvent.mouseDown(screen.getByLabelText('Which contacts to sync'));
   fireEvent.click(await screen.findByRole('option', { name: 'Only selected circles' }));
   const circlesInput = await screen.findByLabelText('Included circles');
@@ -222,8 +227,9 @@ test('shows the load error and retries when the scope load fails', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
 
   expect(screen.getByRole('progressbar')).toBeInTheDocument();
-  await waitFor(() => expect(getHealthMock).toHaveBeenCalledTimes(2));
   await waitFor(() => expect(getScopeMock).toHaveBeenCalledTimes(2));
+  // The health answer that succeeded is kept (issue #4390).
+  expect(getHealthMock).toHaveBeenCalledTimes(1);
 
   resolveScope(allScope);
   expect(await screen.findByText('3 of 3 contacts will sync.')).toBeInTheDocument();
@@ -245,6 +251,21 @@ test('shows the load error and retries when the health check fails', async () =>
 
   expect(await screen.findByText('3 of 3 contacts will sync.')).toBeInTheDocument();
   expect(getHealthMock).toHaveBeenCalledTimes(2);
+});
+
+test('stays hidden when the health answer has no capabilities', async () => {
+  getHealthMock.mockResolvedValue({
+    status: 'healthy',
+    timestamp: '2026-01-01T00:00:00Z',
+    database: { status: 'healthy', response_time_ms: 1 },
+    version: '1.0.0',
+  });
+  const { container } = renderCard();
+  await act(() => Promise.resolve());
+
+  expect(getHealthMock).toHaveBeenCalled();
+  expect(container).toBeEmptyDOMElement();
+  expect(getScopeMock).not.toHaveBeenCalled();
 });
 
 test('renders nothing until the health answer arrives', async () => {
@@ -317,7 +338,7 @@ const savedInclude: CardDAVSyncScope = {
 
 async function selectFamilyOnly() {
   renderCard();
-  await screen.findByRole('heading', { name: 'CardDAV sync scope' });
+  await screen.findByLabelText('Which contacts to sync');
   fireEvent.mouseDown(screen.getByLabelText('Which contacts to sync'));
   fireEvent.click(await screen.findByRole('option', { name: 'Only selected circles' }));
   const circlesInput = await screen.findByLabelText('Included circles');

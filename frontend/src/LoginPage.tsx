@@ -19,6 +19,7 @@ import { initializeDateFormatFromBackend } from './DateFormatProvider';
 import { useDocumentTitle } from './hooks/useDocumentTitle';
 import { useErrorAlertFocus } from './hooks/useErrorAlertFocus';
 import { useOIDCConfig } from './hooks/useOIDCConfig';
+import { useServerCapabilities } from './hooks/useServerCapabilities';
 import i18n from './i18n/config';
 import { requestPasskeyOffer } from './passkeyOffer';
 import { initializeTimeFormatFromBackend } from './timeFormat';
@@ -76,6 +77,11 @@ export default function LoginPage({ setToken }: LoginPageProps) {
   const navigate = useNavigate();
   const oidcConfig = useOIDCConfig();
   const passwordlessPasskeyAvailable = isWebAuthnSupported();
+  // Issue #4390: without email the server cannot send a reset link. Hidden
+  // only when /health says so; an unreachable /health keeps the button.
+  const server = useServerCapabilities();
+  const passwordResetAvailable =
+    server.status === 'error' || (server.status === 'ready' && server.has('password_reset'));
 
   const finishLogin = async (
     {
@@ -318,9 +324,11 @@ export default function LoginPage({ setToken }: LoginPageProps) {
                 <Button type="submit" variant="contained" color="primary" disabled={loading}>
                   {loading ? t('login.loggingIn') : t('login.loginButton')}
                 </Button>
-                <Button variant="text" color="primary" onClick={() => setForgotOpen(true)}>
-                  {t('login.forgotPassword')}
-                </Button>
+                {passwordResetAvailable && (
+                  <Button variant="text" color="primary" onClick={() => setForgotOpen(true)}>
+                    {t('login.forgotPassword')}
+                  </Button>
+                )}
                 {!oidcConfig.registration_disabled && (
                   <Button component={Link} to="/register" color="primary" variant="text">
                     {t('login.noAccount')}

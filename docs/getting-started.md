@@ -8,6 +8,9 @@ has_children: true
 
 ## Installation
 
+These steps are for a server. If you only want to use Mycorrhizal CRM on your own computer, see
+[Run it on your own computer](run-locally.html).
+
 ### System requirements
 
 Mycorrhizal CRM runs on Linux (`x86_64` or `arm64`) under Docker (Engine

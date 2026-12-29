@@ -16,6 +16,13 @@ import (
 	"gorm.io/gorm/clause"
 )
 
+// reminderDay maps a client-sent remind_at to its stored form. A reminder is
+// day-granular (docs/adrs/0015-temporal-semantics.md): the user's calendar day
+// is the date in the offset the client sent, stored at 00:00 UTC (issue #4454).
+func reminderDay(sent time.Time) time.Time {
+	return time.Date(sent.Year(), sent.Month(), sent.Day(), 0, 0, 0, 0, time.UTC)
+}
+
 func CreateReminder(c *gin.Context) {
 	// Validate before any query: GORM reads a non-numeric string passed to
 	// First(dest, cond) as raw SQL (issue #4063).
@@ -65,15 +72,7 @@ func CreateReminder(c *gin.Context) {
 		ContactID:             &contact.ID,
 	}
 
-	// Set hours, minutes, seconds to 0 to ensure reminders are found when comparing for "until date".
-	// RemindAt is day-granular in intent: a reminder "for 14 March" has no
-	// meaningful time-of-day, and the daily job compares remind_at against the
-	// day boundary (docs/adrs/0015-temporal-semantics.md). The zone carried
-	// here is whatever the client's RFC3339 value had (commonly Z); the day
-	// boundary is re-derived in the reminder zone at send time.
-	reminder.RemindAt = time.Date(reminder.RemindAt.Year(),
-		reminder.RemindAt.Month(),
-		reminder.RemindAt.Day(), 0, 0, 0, 0, reminder.RemindAt.Location())
+	reminder.RemindAt = reminderDay(reminder.RemindAt)
 
 	// Save the new reminder to the database. Omit associations as defence in
 	// depth: a reminder write must never create or update a contact row.
@@ -154,10 +153,7 @@ func UpdateReminder(c *gin.Context) {
 	// Updateable fields
 	reminder.Message = input.Message
 	reminder.ByMail = input.ByMail
-	reminder.RemindAt = time.Date(input.RemindAt.Year(),
-		input.RemindAt.Month(),
-		input.RemindAt.Day(), 0, 0, 0, 0,
-		input.RemindAt.Location())
+	reminder.RemindAt = reminderDay(input.RemindAt)
 	reminder.Recurrence = input.Recurrence
 	reminder.ReoccurFromCompletion = input.ReoccurFromCompletion
 	reminder.ContactID = input.ContactID

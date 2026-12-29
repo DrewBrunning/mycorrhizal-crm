@@ -17,7 +17,6 @@ import java.util.UUID
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -191,11 +190,14 @@ class AuthoringJourneysE2eTest : E2eBaseTest() {
         searchFor(decoyGiven)
         waitForText(decoyDisplay)
         searchFor(targetGiven)
-        waitForText(targetDisplay)
-        waitForTextGone(decoyDisplay)
-
-        assertTrue(compose.onAllNodesWithText(decoyDisplay).fetchSemanticsNodes().isEmpty())
-        assertFalse(compose.onAllNodesWithText(targetDisplay).fetchSemanticsNodes().isEmpty())
+        // Issue #4403: both conditions in one poll. [searchFor] clears the box before typing,
+        // which reloads the unfiltered list (target and decoy), and the debounced search then
+        // empties it (neither) before the filtered page arrives. Waiting for the target, then
+        // for the decoy to go, passed on those two frames and found no target afterwards.
+        compose.waitUntil(DEFAULT_SERVER_TIMEOUT_MS) {
+            compose.onAllNodesWithText(targetDisplay).fetchSemanticsNodes().isNotEmpty() &&
+                compose.onAllNodesWithText(decoyDisplay).fetchSemanticsNodes().isEmpty()
+        }
     }
 
     private fun waitForReminder(message: String): JSONObject {

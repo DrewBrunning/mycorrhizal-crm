@@ -331,11 +331,10 @@ const (
 )
 
 // Capability tokens reported on GET /health.capabilities. A surface that the
-// embedded deployment disables is simply absent from the list; the client
+// embedded deployment disables, or that the server's configuration has turned
+// off (configuredCapabilities), is simply absent from the list; the client
 // gates on presence, never on the deployment word itself (ADR 0028
-// Decision 2). Keep the tokens in serverCapabilityTokens in sync with the
-// route gates: routesRegisterCapability is the single map from token to the
-// condition under which the routes behind it are registered.
+// Decision 2). Keep the tokens in sync with the route gates in package routes.
 const (
 	CapabilityContacts      = "contacts"
 	CapabilityDashboard     = "dashboard"
@@ -368,8 +367,8 @@ const (
 	CapabilityWebAuthnAndroid = "webauthn_android"
 )
 
-// serverCapabilityTokens is the ordered set of capability tokens a
-// DeploymentServer exposes. Order is stable (registration order in the route
+// serverCapabilityTokens is the ordered set of capability tokens a fully
+// configured DeploymentServer exposes. Order is stable (registration order in the route
 // table) so a client diffing capabilities sees only real changes.
 var serverCapabilityTokens = []string{
 	CapabilityContacts,
@@ -437,15 +436,38 @@ func (c *Config) IsEmbedded() bool {
 	return c.Deployment == DeploymentEmbedded
 }
 
+// configuredCapabilities reports, for each token that depends on
+// configuration, whether the feature behind it is on (issue #4390). A token
+// not listed here does not depend on configuration.
+//
+// "registration" is deliberately not tied to DISABLE_REGISTRATION: released
+// Android apps (v1.8.2 to v1.9.3) use that token to decide whether to show
+// user administration and system events, so removing it would hide those
+// screens from admins. Web reads registration_disabled from
+// GET /auth/oidc/config.
+func (c *Config) configuredCapabilities() map[string]bool {
+	return map[string]bool{
+		CapabilityCardDAV:       c.CardDAVEnabled,
+		CapabilityCalDAV:        c.CalDAVEnabled,
+		CapabilityOIDC:          c.OIDC.Enabled,
+		CapabilityEmail:         c.EmailEnabled(),
+		CapabilityPasswordReset: c.EmailEnabled(),
+	}
+}
+
 // Capabilities returns the capability tokens this deployment exposes, in a
 // stable order. In embedded mode every token in embeddedDisabledCapabilities
-// is omitted; server mode lists them all. The slice is never nil (an empty
+// is omitted; server mode omits those whose configuration is off. The slice is never nil (an empty
 // deployment would still serialize as `[]`, not `null`, which is the
 // collection-field contract the frontend relies on).
 func (c *Config) Capabilities() []string {
 	caps := make([]string, 0, len(serverCapabilityTokens))
+	configured := c.configuredCapabilities()
 	for _, token := range serverCapabilityTokens {
 		if c.IsEmbedded() && embeddedDisabledCapabilities[token] {
+			continue
+		}
+		if on, conditional := configured[token]; conditional && !on {
 			continue
 		}
 		caps = append(caps, token)
