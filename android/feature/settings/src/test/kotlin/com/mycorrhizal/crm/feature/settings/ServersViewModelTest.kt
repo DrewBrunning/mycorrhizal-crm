@@ -4,6 +4,7 @@ import androidx.lifecycle.viewModelScope
 import com.mycorrhizal.crm.data.local.LocalServerHost
 import com.mycorrhizal.crm.data.queue.NetworkStatus
 import com.mycorrhizal.crm.data.session.DataLossGate
+import com.mycorrhizal.crm.data.session.PendingWipeException
 import com.mycorrhizal.crm.data.session.SessionManager
 import com.mycorrhizal.crm.data.session.SwitchProfileResult
 import com.mycorrhizal.crm.domain.profile.ServerProfile
@@ -17,6 +18,7 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -312,6 +314,25 @@ class ServersViewModelTest {
         coVerify { session.switchProfile("p9", false) }
         assertEquals(ServersEvent.Switched, vm.events.first())
     }
+
+    @Test
+    fun `a switch whose wipe fails shows an error and stays usable`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            coEvery { session.switchProfile("p2", false) } throws
+                PendingWipeException(IOException("disk"))
+            val vm = ServersViewModel(
+                session,
+                mockk(relaxed = true),
+                mockk(relaxed = true),
+                DataLossGate(session, NetworkStatus { false })
+            )
+
+            vm.select("p2")
+            advanceUntilIdle()
+
+            assertEquals(R.string.servers_switch_wipe_failed, vm.uiState.value.errorRes)
+            assertEquals(false, vm.uiState.value.isBusy)
+        }
 
     @Test
     fun `rename delegates the trimmed label`() = runTest(mainDispatcherRule.testDispatcher) {

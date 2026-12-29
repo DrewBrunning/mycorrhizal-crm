@@ -3059,6 +3059,7 @@
     <string name="held_items_discard_all_notes">Les notes et activités restent dans Pertes possibles.</string>
     <string name="held_items_discard_all_calls">Les appels et les messages sont retirés de la file d’attente et restent dans Pertes possibles.</string>
     <string name="servers_add_invalid_url">Saisissez une URL de serveur valide, par exemple https://crm.example.com.</string>
+    <string name="servers_switch_wipe_failed">Le serveur n’a pas été changé, car les données enregistrées n’ont pas pu être supprimées de cet appareil. Réessayez.</string>
     <string name="login_use_local_only">Utiliser uniquement sur cet appareil</string>
 
     <!-- Issue #1265: attach-to-remote migration wizard (ADR 0028 Decision 3) -->

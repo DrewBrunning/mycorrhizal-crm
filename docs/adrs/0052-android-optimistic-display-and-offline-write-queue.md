@@ -237,7 +237,9 @@ Privacy wipes still win:
   everything else. When the user starts it in the app, the confirmation below comes first.
 - **A different user signing in after an expiry** erases the previous owner's content. The app keeps
   only an owner key, a count and a date, outside the wiped database, and tells that owner on their
-  next sign-in that items were removed. The content cannot be recovered.
+  next sign-in that items were removed. The content cannot be recovered. If the queue cannot be
+  opened at that moment, the removal is still owed: it is retried at the next start and sign-in, and
+  until it has run the queue is neither shown nor sent.
 
 **Accepted gap: losing the app's data.** Uninstalling, "clear data", a lost Keystore key or a lost
 phone removes unsent items and the recovery list with no copy elsewhere. This is not planned to be
