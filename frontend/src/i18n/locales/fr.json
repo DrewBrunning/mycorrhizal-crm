@@ -206,7 +206,7 @@
       "outcomes": {
         "added": "Ajoutée",
         "replaced": "Remplacée",
-        "unchanged": "Inchangée",
+        "unchanged": "A déjà cette adresse",
         "skipped_has_home": "Possède déjà une adresse personnelle (ignoré)",
         "skipped_stale": "Contact modifié (ignoré)",
         "skipped_not_current": "N’est pas un membre actuel (ignoré)",

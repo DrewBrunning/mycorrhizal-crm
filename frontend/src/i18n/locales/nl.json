@@ -200,7 +200,7 @@
       "outcomes": {
         "added": "Toegevoegd",
         "replaced": "Vervangen",
-        "unchanged": "Ongewijzigd",
+        "unchanged": "Heeft dit adres al",
         "skipped_has_home": "Heeft een thuisadres (overgeslagen)",
         "skipped_stale": "Contact gewijzigd (overgeslagen)",
         "skipped_not_current": "Geen huidig lid (overgeslagen)",

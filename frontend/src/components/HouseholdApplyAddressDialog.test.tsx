@@ -323,7 +323,7 @@ test('rows fall back to the UID, localize reason codes and show unknown tokens r
   expect(await screen.findByText('stranger-uid')).toBeInTheDocument();
   for (const text of [
     'blank-uid',
-    'Unchanged',
+    'Already has this address',
     'Has a home address (skipped)',
     'Contact changed (skipped)',
     'The household has no address to apply',
