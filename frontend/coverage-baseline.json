@@ -464,6 +464,12 @@
       "branches": 91.57,
       "branchesTotal": 95
     },
+    "src/api/fullLists.ts": {
+      "lines": 100,
+      "linesTotal": 24,
+      "branches": 93.75,
+      "branchesTotal": 16
+    },
     "src/api/geopulse.ts": {
       "lines": 100,
       "linesTotal": 16,
