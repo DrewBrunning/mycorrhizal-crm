@@ -37,6 +37,8 @@ import com.mikepenz.aboutlibraries.entity.License
 import com.mycorrhizal.crm.data.auth.DeviceGrantManager
 import com.mycorrhizal.crm.data.passkey.PasskeyAvailability
 import com.mycorrhizal.crm.domain.about.AppBuildInfo
+import com.mycorrhizal.crm.domain.compat.ServerCapabilitiesInfo
+import com.mycorrhizal.crm.domain.compat.ServerCapability
 import com.mycorrhizal.crm.domain.repository.AppSettingsRepository
 import com.mycorrhizal.crm.domain.repository.AuthRepository
 import com.mycorrhizal.crm.domain.repository.AutoLockDelay
@@ -54,6 +56,7 @@ import com.mycorrhizal.crm.model.network.TwoFactorStatusResponse
 import com.mycorrhizal.crm.model.network.UserProfile
 import com.mycorrhizal.crm.network.ApiError
 import com.mycorrhizal.crm.testing.a11y.assertAccessibleSemantics
+import com.mycorrhizal.crm.ui.LocalServerCapabilities
 import com.mycorrhizal.crm.ui.theme.GeneratedThemes
 import com.mycorrhizal.crm.ui.theme.LocalAutoThemeId
 import com.mycorrhizal.crm.ui.theme.MycorrhizalTheme
@@ -81,6 +84,11 @@ class SettingsScreenTest {
 
     @get:Rule
     val composeTestRule = createComposeRule()
+
+    private val embedded = ServerCapabilitiesInfo(
+        deployment = ServerCapabilitiesInfo.DEPLOYMENT_EMBEDDED,
+        capabilities = setOf(ServerCapability.CONTACTS)
+    )
 
     private val release = AppBuildInfo("1.3.0", 1042, "release", "obtainium", "com.mycorrhizal.crm")
 
@@ -279,6 +287,44 @@ class SettingsScreenTest {
                 it
             ).assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
         }
+    }
+
+    // --- Issue #4448: Assistant activity is a Privacy & security row, as on web (ADR 0050) ---
+
+    @Test
+    fun `account has no assistant activity row`() {
+        show { AccountSettingsContent(state = SettingsUiState()) }
+
+        composeTestRule.onNodeWithText("API Tokens").assertExists()
+        composeTestRule.onNodeWithText("Assistant Activity").assertDoesNotExist()
+    }
+
+    @Test
+    fun `the assistant activity row of the privacy screen opens the history`() {
+        var opened = 0
+        setScreen(darkTheme = false) {
+            PrivacySettingsScreen(
+                onBack = {},
+                onAssistantActivity = { opened++ },
+                viewModel = it
+            )
+        }
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("Assistant Activity").performScrollTo().performClick()
+
+        assertEquals(1, opened)
+    }
+
+    @Test
+    fun `privacy has no assistant activity row on the on-device server`() {
+        show {
+            CompositionLocalProvider(LocalServerCapabilities provides embedded) {
+                PrivacySettingsContent(state = SettingsUiState())
+            }
+        }
+
+        composeTestRule.onNodeWithText("Assistant Activity").assertDoesNotExist()
     }
 
     // --- Change password -----------------------------------------------------------------------
@@ -1244,6 +1290,50 @@ class SettingsScreenTest {
         }
         composeTestRule.onNodeWithText("Third-Party Licences").performScrollTo().performClick()
         assertTrue(opened)
+    }
+
+    // --- Issue #4448: admins get the way to System status that ADR 0050 and web have ---
+
+    private fun showAbout(
+        isAdmin: Boolean,
+        capabilities: ServerCapabilitiesInfo = ServerCapabilitiesInfo.Unknown,
+        onSystemStatus: () -> Unit = {}
+    ) = show {
+        CompositionLocalProvider(LocalServerCapabilities provides capabilities) {
+            AboutSettingsContent(
+                state = SettingsUiState(
+                    session = SessionState(isAdmin = isAdmin),
+                    buildInfo = release
+                ),
+                onSystemStatus = onSystemStatus
+            )
+        }
+    }
+
+    @Test
+    fun `About opens System status for an admin`() {
+        var opened = 0
+        showAbout(isAdmin = true, onSystemStatus = { opened++ })
+
+        composeTestRule.onNodeWithText("System Status").performScrollTo().performClick()
+
+        assertEquals(1, opened)
+    }
+
+    @Test
+    fun `About has no System status for someone who is not an admin`() {
+        showAbout(isAdmin = false)
+
+        composeTestRule.onNodeWithText("Glossary").assertExists()
+        composeTestRule.onNodeWithText("System Status").assertDoesNotExist()
+    }
+
+    @Test
+    fun `About has no System status where the server has none`() {
+        showAbout(isAdmin = true, capabilities = embedded)
+
+        composeTestRule.onNodeWithText("Glossary").assertExists()
+        composeTestRule.onNodeWithText("System Status").assertDoesNotExist()
     }
 
     @Test

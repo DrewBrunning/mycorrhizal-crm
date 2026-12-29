@@ -332,7 +332,7 @@ With a `v1.9.0` server or later:
 - A contact's **Export** menu has **Share as Markdown** and **Save as Markdown**: the same readable document as the web export, without private or secret details (see [Contacts](contacts.html#export-a-contact-as-markdown)).
 - The dashboard's upcoming birthdays and the birthday notifications come from the server, so they follow the [birthday filter](settings.html#birthday-reminders-birthday-filter). Change it in **Settings → Tracking & Notifications → Birthday Reminders** (web parity; the row is hidden on a server older than `v1.9.0` and also appears on the on-device server).
 - **Settings → Contacts & Fields** can retire, restore, delete permanently and migrate custom fields, as on the web (see [Settings](settings.html#custom-field-names)).
-- **Settings → Account → Assistant Activity** lists what AI assistants did over MCP (see [Settings](settings.html#assistant-activity)).
+- **Settings → Privacy & Security → Assistant Activity** lists what AI assistants did over MCP (see [Settings](settings.html#assistant-activity)).
 - **Settings → Tracking & Notifications** shows notification delivery health and **Re-enable** (see [Notifications](notifications.html#delivery-health)).
 
 ## Contact timeline
@@ -368,7 +368,7 @@ flavor, for example `release / obtainium`, plus any application-id suffix), and,
 beneath it when the server reports one; if the server lookup fails it shows a dash and the rest of Settings is
 unaffected. **Saved for offline use** shows how many notes, occasions and gifts are saved on this phone and when each
 was last updated, with no content. **Copy build details** puts all of this on the clipboard as plain text for a bug
-report.
+report. Admin accounts also get a **System Status** row here, as on the web (hidden on the on-device server).
 
 ## Tablets and landscape phones
 
@@ -409,6 +409,10 @@ The navigation drawer (and, at Medium/Expanded widths, the rail) is built from o
   also enrols biometric sign-in on servers that support it, and turning it off revokes that enrolment on the
   server first (if the revoke fails, for example offline, the lock stays on). A biometric sign-in set up from the
   post-login prompt while the lock is off has its own **Turn off biometric sign-in** button there.
+- **Signed in with an API token**, the server refuses everything that manages credentials, so the app leaves it out:
+  Change Password, Two-Factor Authentication, Passkeys, Active Sessions, the CardDAV/CalDAV password switch, API
+  Tokens, Delete Account, Enrolled Devices, biometric sign-in (App lock still works) and Feeds. Sign in with your
+  password or another interactive method to manage them.
 - **Settings → Contacts & Fields** lists **Link Types** (the server's synced link types: add, edit, reorder and
   delete them, as on the web) above **Device Link Actions** (phone-only actions that do not sync).
 - **Settings → Account** has an **Allow account password for CardDAV/CalDAV** switch on servers from `v1.5.1`

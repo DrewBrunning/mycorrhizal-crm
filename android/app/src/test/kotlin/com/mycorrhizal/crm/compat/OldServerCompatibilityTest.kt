@@ -43,10 +43,10 @@ import com.mycorrhizal.crm.feature.contacts.ContactDetailViewModel
 import com.mycorrhizal.crm.feature.households.HouseholdDetailScreen
 import com.mycorrhizal.crm.feature.households.HouseholdDetailUiState
 import com.mycorrhizal.crm.feature.households.HouseholdDetailViewModel
-import com.mycorrhizal.crm.feature.settings.AccountSettingsContent
 import com.mycorrhizal.crm.feature.settings.AppearanceSettingsContent
 import com.mycorrhizal.crm.feature.settings.FieldDefinitionFormContent
 import com.mycorrhizal.crm.feature.settings.FieldDefinitionFormState
+import com.mycorrhizal.crm.feature.settings.PrivacySettingsContent
 import com.mycorrhizal.crm.feature.settings.SettingsEvent
 import com.mycorrhizal.crm.feature.settings.SettingsUiState
 import com.mycorrhizal.crm.feature.settings.SettingsViewModel
@@ -267,10 +267,10 @@ class OldServerCompatibilityTest {
     }
 
     @Test
-    fun `account settings against a v1_8_2 server has no Assistant activity`() {
+    fun `privacy settings against a v1_8_2 server has no Assistant activity`() {
         val resolved = resolveAgainstServerReporting("1.8.2")
 
-        setContent(resolved) { AccountSettingsContent(state = settingsState()) }
+        setContent(resolved) { PrivacySettingsContent(state = settingsState()) }
 
         composeTestRule.onNodeWithText("Assistant Activity").assertDoesNotExist()
         assertOnlyHealthWasRequested()
@@ -312,10 +312,10 @@ class OldServerCompatibilityTest {
     }
 
     @Test
-    fun `against a v1_9_0 server account settings offers Assistant activity`() {
+    fun `against a v1_9_0 server privacy settings offers Assistant activity`() {
         val resolved = resolveAgainstServerReporting("1.9.0")
 
-        setContent(resolved) { AccountSettingsContent(state = settingsState()) }
+        setContent(resolved) { PrivacySettingsContent(state = settingsState()) }
 
         composeTestRule.onNodeWithText("Assistant Activity").performScrollTo().assertIsDisplayed()
     }

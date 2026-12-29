@@ -195,6 +195,8 @@ android:
   - 'backend/services/import_service.go'
   # The API contract's webhook event list, read by WebhookEventsTest (#4461).
   - 'backend/openapi.yaml'
+  # The credential routes, read by the app's CredentialRoutesTest (#4449).
+  - 'backend/middleware/api_scope.go'
 
 openapi:
   - 'backend/openapi.yaml'
