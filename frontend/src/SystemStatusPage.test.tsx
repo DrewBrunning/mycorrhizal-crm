@@ -1,9 +1,9 @@
 import { ThemeProvider } from '@mui/material';
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { getSystemStatus, type SystemStatusResponse } from './api/systemStatus';
-import { isAdmin } from './auth';
+import { isAdmin, USER_INFO_CHANGED_EVENT } from './auth';
 import './i18n/config';
 import SystemStatusPage from './SystemStatusPage';
 import { lightTheme } from './theme';
@@ -288,6 +288,31 @@ test('a non-admin visiting the page is redirected away', async () => {
 
   await waitFor(() => expect(screen.getByText('DASHBOARD PAGE')).toBeInTheDocument());
   expect(screen.queryByText('Overall status')).not.toBeInTheDocument();
+});
+
+test('an admin who loses the role while on the page is redirected away (#4435)', async () => {
+  renderPage();
+  expect(await screen.findByText('Overall status')).toBeInTheDocument();
+
+  vi.mocked(isAdmin).mockReturnValue(false);
+  act(() => {
+    window.dispatchEvent(new Event(USER_INFO_CHANGED_EVENT));
+  });
+
+  await waitFor(() => expect(screen.getByText('DASHBOARD PAGE')).toBeInTheDocument());
+  expect(screen.queryByText('Overall status')).not.toBeInTheDocument();
+});
+
+test('a role refresh that keeps the admin role leaves the page open (#4435)', async () => {
+  renderPage();
+  expect(await screen.findByText('Overall status')).toBeInTheDocument();
+
+  act(() => {
+    window.dispatchEvent(new Event(USER_INFO_CHANGED_EVENT));
+  });
+
+  expect(screen.getByText('Overall status')).toBeInTheDocument();
+  expect(screen.queryByText('DASHBOARD PAGE')).not.toBeInTheDocument();
 });
 
 test('an update-available block renders the update card and chip', async () => {

@@ -1,0 +1,1 @@
+- **Features your server has turned off are now hidden** ([#4390](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4390)): "Forgot password?" no longer appears when email is not set up, and the CardDAV and CalDAV settings no longer appear when those are off.

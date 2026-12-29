@@ -1,0 +1,1 @@
+- **Run it on your own computer** ([#4391](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4391)): a new guide, Compose file and launcher script start the app with Docker for use in your browser, without a server.

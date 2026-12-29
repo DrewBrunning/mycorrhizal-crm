@@ -1,5 +1,6 @@
 package com.mycorrhizal.crm.feature.settings
 
+import com.mycorrhizal.crm.data.passkey.PasskeyResult
 import com.mycorrhizal.crm.data.queue.NetworkStatus
 import com.mycorrhizal.crm.data.session.DataLossGate
 import com.mycorrhizal.crm.data.session.SessionManager
@@ -7,13 +8,17 @@ import com.mycorrhizal.crm.domain.profile.ServerProfile
 import com.mycorrhizal.crm.domain.profile.ServerProfileKind
 import com.mycorrhizal.crm.domain.repository.AuthRepository
 import com.mycorrhizal.crm.domain.repository.DataAtRisk
+import com.mycorrhizal.crm.domain.repository.PasskeyRepository
+import com.mycorrhizal.crm.domain.repository.SecondFactorProof
 import com.mycorrhizal.crm.model.network.AuthConfig
 import com.mycorrhizal.crm.model.network.ErrorReason
 import com.mycorrhizal.crm.model.network.ErrorReasonCode
 import com.mycorrhizal.crm.model.network.TwoFactorStatusResponse
 import com.mycorrhizal.crm.model.network.UserDirectoryEntry
 import com.mycorrhizal.crm.model.network.UserProfile
+import com.mycorrhizal.crm.model.network.WebAuthnCredential
 import com.mycorrhizal.crm.network.ApiError
+import com.mycorrhizal.crm.testing.FakePasskeyClient
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
@@ -37,14 +42,16 @@ internal class FakeAccountServer(
     private val authenticatorApp: Boolean = false,
     var soleAdminOver: List<UserDirectoryEntry> = emptyList(),
     val passwordless: Boolean = false,
-    var providerName: String = "SSO"
+    var providerName: String = "SSO",
+    var passkeys: List<WebAuthnCredential> = emptyList()
 ) {
     data class Request(
         val password: String?,
         val code: String?,
         val promoteUserId: Long?,
         val proof: String? = null,
-        val verifier: String? = null
+        val verifier: String? = null,
+        val assertion: String? = null
     )
 
     /** Every deletion request, recorded before it is answered. */
@@ -62,6 +69,24 @@ internal class FakeAccountServer(
 
     var demoMode = false
     var statusError: ApiError? = null
+
+    /** GET /webauthn/credentials and POST /webauthn/assert/begin. */
+    var passkeyListError: ApiError? = null
+    var beginProofError: ApiError? = null
+
+    val passkeyClient = FakePasskeyClient().apply {
+        getResult = PasskeyResult.Success(ASSERTION)
+    }
+    var passkeysAvailable = true
+
+    val passkeyRepository = mockk<PasskeyRepository> {
+        coEvery { listPasskeys() } coAnswers {
+            passkeyListError?.let { Result.failure(it) } ?: Result.success(passkeys)
+        }
+        coEvery { beginProof(null) } coAnswers {
+            beginProofError?.let { Result.failure(it) } ?: Result.success(OPTIONS)
+        }
+    }
 
     /** What GET /users/me returns; older-server absence is `hasPassword = null`. */
     var currentUser = UserProfile(id = 7, hasPassword = !passwordless)
@@ -101,10 +126,11 @@ internal class FakeAccountServer(
             calls += "delete"
             requests += Request(
                 args[0] as? String,
-                args[1] as? String,
+                (args[1] as? SecondFactorProof.Code)?.code,
                 args[2] as? Long,
                 args[3] as? String,
-                args[4] as? String
+                args[4] as? String,
+                (args[1] as? SecondFactorProof.Assertion)?.json
             )
             deleteGate?.await()
             val error = deleteError ?: delete(requests.last())
@@ -151,8 +177,10 @@ internal class FakeAccountServer(
         authRepository,
         sessionManager,
         reauth,
-        DataLossGate(sessionManager, NetworkStatus { false })
-    )
+        DataLossGate(sessionManager, NetworkStatus { false }),
+        passkeyRepository,
+        passkeyClient
+    ) { passkeysAvailable }
 
     fun count(call: String) = calls.count { it == call }
 
@@ -185,12 +213,21 @@ internal class FakeAccountServer(
         else -> otherRefusal(request)
     }
 
+    private val secondFactor get() = authenticatorApp || passkeys.isNotEmpty()
+
     private fun otherRefusal(request: Request): ApiError? = when {
-        authenticatorApp && request.code.isNullOrEmpty() -> missingCode()
+        secondFactor && request.code.isNullOrEmpty() && request.assertion == null -> missingCode()
+
+        secondFactor && request.assertion != null ->
+            if (request.assertion == ASSERTION) promotionRefusal(request) else wrongCode()
 
         // The repository trims the code; see DeleteAccountRepositoryTest.
-        authenticatorApp && !unusedCodes.remove(request.code?.trim()) -> wrongCode()
+        secondFactor && !unusedCodes.remove(request.code?.trim()) -> wrongCode()
 
+        else -> promotionRefusal(request)
+    }
+
+    private fun promotionRefusal(request: Request): ApiError? = when {
         soleAdminOver.isNotEmpty() && soleAdminOver.none { it.id == request.promoteUserId } ->
             ApiError.AccountDeletionRequiresPromotion(soleAdminOver)
 
@@ -198,6 +235,10 @@ internal class FakeAccountServer(
     }
 
     companion object {
+        const val OPTIONS = """{"publicKey":{}}"""
+        const val ASSERTION = """{"id":"asserted"}"""
+        val passkey = WebAuthnCredential("id-phone", "Phone", "2026-09-01T10:00:00Z", null)
+
         const val PASSWORD = "fake-password"
         const val WRONG_PASSWORD = "fake-wrong-password"
 
