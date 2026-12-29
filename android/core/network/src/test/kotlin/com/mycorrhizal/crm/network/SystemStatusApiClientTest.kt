@@ -264,7 +264,7 @@ class SystemStatusApiClientTest {
                   {"path": "/data/photos", "bytes": 2048, "file_count": 12, "truncated": false},
                   {"path": "/data/files", "bytes": 3221225472, "file_count": 300, "truncated": true}
                 ],
-                "images": {"contact": {"count": 1, "bytes": 2}},
+                "images": {"count": 1, "bytes": 2, "by_kind": {"contact": {"count": 1, "bytes": 2}}},
                 "growth_7d_bytes": 7340032,
                 "growth_30d_bytes": 31457280,
                 "growth_90d_bytes": 94371840,
@@ -342,7 +342,7 @@ class SystemStatusApiClientTest {
                     DirectoryUsage("/data/photos", 2048, 12, false),
                     DirectoryUsage("/data/files", 3_221_225_472, 300, true)
                 ),
-                images = ImageUsage(byKind = ImageByKind(contact = ImageKindUsage(1, 2))),
+                images = ImageUsage(1, 2, ImageByKind(contact = ImageKindUsage(1, 2))),
                 growth7dBytes = 7_340_032,
                 growth30dBytes = 31_457_280,
                 growth90dBytes = 94_371_840,
