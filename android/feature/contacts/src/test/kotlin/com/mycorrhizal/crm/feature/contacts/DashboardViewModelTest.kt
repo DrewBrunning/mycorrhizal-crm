@@ -947,8 +947,10 @@ class DashboardViewModelTest {
             coEvery { apiClient.getDashboard() } coAnswers {
                 when (calls++) {
                     0 -> Result.success(reminderPage(1, 2, total = 4, dueWeek = 4))
+
                     // A response already on its way back still arrives after a cancel.
                     1 -> withContext(NonCancellable) { firstRefetch.await() }
+
                     else -> Result.success(reminderPage(3, 4, total = 2, dueWeek = 2))
                 }
             }
@@ -1081,35 +1083,58 @@ class DashboardViewModelTest {
             assertTrue(viewModel.uiState.value.actionError is ApiError.Server)
         }
 
-    @Test
-    fun `a refetch waits for a dismissal in progress`() =
-        runTest(mainDispatcherRule.testDispatcher) {
-            val (viewModel, apiClient, _) = newViewModel()
-            val dismissal = CompletableDeferred<Unit>()
-            var calls = 0
-            coEvery { apiClient.getDashboard() } coAnswers {
-                when (calls++) {
-                    0 -> Result.success(reminderPage(1, 2, total = 3, dueWeek = 3))
-                    else -> Result.success(reminderPage(2, 3, total = 2, dueWeek = 2))
-                }
+    /** A refetch requested before [action] still lists what it removes, so it must be dropped. */
+    private fun assertRefetchDroppedBy(
+        stubAction: (ApiClient) -> Unit,
+        action: DashboardViewModel.() -> Unit,
+        removedRows: DashboardUiState.() -> List<Any>
+    ) = runTest(mainDispatcherRule.testDispatcher) {
+        val (viewModel, apiClient, _) = newViewModel()
+        val refetch = CompletableDeferred<Result<DashboardResponse>>()
+        val before = fullDashboard()
+        var calls = 0
+        coEvery { apiClient.getDashboard() } coAnswers {
+            if (calls++ == 0) {
+                Result.success(before)
+            } else {
+                withContext(NonCancellable) { refetch.await() }
             }
-            coEvery { apiClient.completeReminder(1, false) } returns
-                Result.success(ReminderCompleteResponse(message = "ok"))
-            coEvery { apiClient.dismissReachOutSuggestion("s1") } coAnswers {
-                dismissal.await()
-                Result.failure(ApiError.Server(500, "boom"))
-            }
-            advanceUntilIdle()
-
-            viewModel.dismissReachOutSuggestion("s1")
-            viewModel.completeReminder(1)
-            advanceUntilIdle()
-            assertEquals("no refetch while the dismissal is pending", 1, calls)
-
-            dismissal.complete(Unit)
-            advanceUntilIdle()
-            assertEquals(listOf(2, 3), viewModel.reminderIds())
         }
+        coEvery { apiClient.completeReminder(7, false) } returns
+            Result.success(ReminderCompleteResponse(message = "ok"))
+        stubAction(apiClient)
+        advanceUntilIdle()
+
+        viewModel.completeReminder(7)
+        advanceUntilIdle()
+        assertEquals("the refetch must be in flight", 2, calls)
+        viewModel.action()
+        advanceUntilIdle()
+        refetch.complete(Result.success(before.copy(upcomingReminders = emptyList())))
+        advanceUntilIdle()
+
+        assertTrue(viewModel.uiState.value.removedRows().isEmpty())
+    }
+
+    @Test
+    fun `a refetch in flight does not bring back a dismissed suggestion`() = assertRefetchDroppedBy(
+        stubAction = {
+            coEvery { it.dismissReachOutSuggestion("s1") } returns
+                Result.success(MessageResponse(message = "ok"))
+        },
+        action = { dismissReachOutSuggestion("s1") },
+        removedRows = { reachOutSuggestions }
+    )
+
+    @Test
+    fun `a refetch in flight does not bring back a verified policy`() = assertRefetchDroppedBy(
+        stubAction = {
+            coEvery { it.verifyDataDecayPolicy("d1") } returns
+                Result.success(DataDecayPolicy(id = "d1", entityId = "u3"))
+        },
+        action = { verifyDataDecay("d1") },
+        removedRows = { dataDecayOverdue }
+    )
 
     // --- Issue #1264: local-profile backup reminder banner -----------------------
 

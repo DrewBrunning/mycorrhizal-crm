@@ -186,9 +186,6 @@ class DashboardViewModel @Inject constructor(
     private var occasionsJob: Job? = null
     private var refetchJob: Job? = null
 
-    /** True from a successful complete/skip until a composite fetched after it has answered. */
-    private var refetchOwed = false
-
     init {
         load()
         // Issue #3745: the dashboard is account-scoped state. When the active profile changes,
@@ -220,14 +217,14 @@ class DashboardViewModel @Inject constructor(
     private fun onActiveProfileChanged() {
         loadJob?.cancel()
         occasionsJob?.cancel()
-        cancelRefetch()
+        refetchJob?.cancel()
         _uiState.value = DashboardUiState()
         load()
     }
 
     fun load() {
         if (loadJob?.isActive == true) return
-        cancelRefetch()
+        refetchJob?.cancel()
         loadOccasions()
         loadJob = viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, error = null) }
@@ -242,28 +239,15 @@ class DashboardViewModel @Inject constructor(
         }
     }
 
-    private fun cancelRefetch() {
-        refetchJob?.cancel()
-        refetchOwed = false
-    }
-
     /**
-     * Runs an owed refetch once no optimistic action is pending, so a response can't bring
-     * back a row that is still on its way out. Every action cancels the one in flight first.
-     * Silent: the action itself succeeded, so a failure keeps the optimistic state.
+     * The composite again after a complete/skip, without a loading state. A failure keeps the
+     * optimistic state: the action itself succeeded. Whatever supersedes it cancels it.
      */
-    private fun refetchIfOwed() {
-        val state = _uiState.value
-        val busy = state.completingId != null || state.dismissingSuggestionId != null ||
-            state.verifyingDataDecayId != null
-        if (!refetchOwed || busy) return
-        refetchJob?.cancel()
+    private fun refetch() {
         refetchJob = viewModelScope.launch {
-            // A load still in flight may predate the action; apply after it, not before.
-            loadJob?.join()
             val result = apiClient.getDashboard()
+            // A cancelled call may still complete.
             ensureActive()
-            refetchOwed = false
             result.onSuccess { dashboard -> _uiState.update { it.withComposite(dashboard) } }
         }
     }
@@ -310,6 +294,8 @@ class DashboardViewModel @Inject constructor(
      */
     fun completeReminder(id: Int, skip: Boolean = false) {
         if (_uiState.value.completingId != null) return
+        // An earlier completion's refetch predates this one; if this one fails, it is run again.
+        val interrupted = refetchJob?.isActive == true
         refetchJob?.cancel()
         viewModelScope.launch {
             val index = _uiState.value.upcomingReminders.indexOfFirst { it.id == id }
@@ -330,7 +316,7 @@ class DashboardViewModel @Inject constructor(
             apiClient.completeReminder(id, skip).foldApiError(
                 onSuccess = {
                     _uiState.update { it.copy(completingId = null) }
-                    refetchOwed = true
+                    refetch()
                 },
                 onError = { error ->
                     _uiState.update { state ->
@@ -349,9 +335,10 @@ class DashboardViewModel @Inject constructor(
                             )
                         }
                     }
+                    // After the restore, so its row is not added on top of the fetched one.
+                    if (interrupted) refetch()
                 }
             )
-            refetchIfOwed()
         }
     }
 
@@ -405,7 +392,6 @@ class DashboardViewModel @Inject constructor(
                     }
                 }
             )
-            refetchIfOwed()
         }
     }
 
@@ -460,7 +446,6 @@ class DashboardViewModel @Inject constructor(
                     }
                 }
             )
-            refetchIfOwed()
         }
     }
 
