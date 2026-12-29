@@ -178,7 +178,8 @@ not attempted at all:
   and its device grant (`SESSION_DEVICE_GRANT_REVOKE`, issues #4021 and #4049) is floored because a
   `v1.9.x` server neither turns off biometric sign-in when sessions are revoked nor signs out a
   revoked grant's sessions, so the Active sessions and Enrolled devices dialogs do not say it does,
-  also when the server version is unknown. The web client needs no such gate: it is served by the same release as the API.
+  also when the server version is unknown.
+  The web client needs no such gate: it is served by the same release as the API.
   The Dutch app language needs no floor either: the app applies it locally, and an older server
   keeps its saved email language.
 
