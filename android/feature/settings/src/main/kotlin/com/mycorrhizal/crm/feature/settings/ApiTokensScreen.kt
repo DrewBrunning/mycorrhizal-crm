@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
@@ -620,13 +621,6 @@ internal fun CreateApiTokenDialog(
                             )
                         }
                     }
-                    if (scopedSupported) {
-                        NeverExpiresSwitch(
-                            checked = canNeverExpire && neverExpires,
-                            enabled = canNeverExpire,
-                            onCheckedChange = { neverExpires = it }
-                        )
-                    }
                     Text(
                         text = stringResource(R.string.settings_api_tokens_scope_label),
                         style = MaterialTheme.typography.labelMedium,
@@ -661,6 +655,13 @@ internal fun CreateApiTokenDialog(
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                    if (scopedSupported) {
+                        NeverExpiresSwitch(
+                            checked = canNeverExpire && neverExpires,
+                            enabled = canNeverExpire,
+                            onCheckedChange = { neverExpires = it }
+                        )
+                    }
                 }
                 error?.let {
                     Text(
@@ -729,7 +730,12 @@ private fun NeverExpiresSwitch(
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.weight(1f)
             )
-            Switch(checked = checked, onCheckedChange = null, enabled = enabled)
+            Switch(
+                checked = checked,
+                onCheckedChange = null,
+                enabled = enabled,
+                modifier = Modifier.focusRing(shape = CircleShape)
+            )
         }
         Text(
             text = stringResource(R.string.settings_api_tokens_never_expires_help),
