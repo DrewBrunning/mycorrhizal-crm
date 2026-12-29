@@ -21,6 +21,7 @@ import (
 	"fmt"
 	"os"
 	"regexp"
+	"strings"
 	"testing"
 
 	"mycorrhizal/database"
@@ -101,4 +102,54 @@ func TestClientCompatibilityMatrixMatchesServerFloors(t *testing.T) {
 			"but %s states the compatible server lower bound as %q -- they must be the same version "+
 			"(issue #944)", capabilityBaseline, clientCompatDocRel, matrixLowerBound)
 	}
+}
+
+var (
+	// serverFeatureEnumPattern captures the ServerFeature enum's body.
+	serverFeatureEnumPattern = regexp.MustCompile(`(?ms)^enum class ServerFeature\([^{]*\{\n(.*?)^\}`)
+
+	// serverFeatureEntryPattern captures one entry's name and floor argument.
+	// KDoc lines start with `/**` or ` *`, so they never match.
+	serverFeatureEntryPattern = regexp.MustCompile(`(?m)^[ \t]+([A-Z][A-Z0-9_]*)\((.*)\)[,;]?[ \t]*$`)
+)
+
+// TestClientCompatibilityPolicyNamesEveryServerFeature is the issue #4459
+// guard: v1.10.0 added floors to the Android ServerFeature registry that the
+// policy document never mentioned. Features at SERVER_BASELINE are covered by
+// the policy's prose; every feature with its own floor is named. Each name must appear as an exact
+// `BACKTICKED` token, so CONTACT_NETWORK does not count as naming NETWORK.
+func TestClientCompatibilityPolicyNamesEveryServerFeature(t *testing.T) {
+	source, err := os.ReadFile(serverFeatureKtRel)
+	if err != nil {
+		t.Fatalf("reading %s: %v", serverFeatureKtRel, err)
+	}
+	doc, err := os.ReadFile(clientCompatDocRel)
+	if err != nil {
+		t.Fatalf("reading %s: %v", clientCompatDocRel, err)
+	}
+	body := serverFeatureEnumPattern.FindSubmatch(source)
+	if body == nil {
+		t.Fatalf("%s: found no `enum class ServerFeature(...) {` body; update the pattern in "+
+			"client_compat_floor_test.go if it was reformatted", serverFeatureKtRel)
+	}
+
+	var versioned [][2]string
+	for _, m := range serverFeatureEntryPattern.FindAllSubmatch(body[1], -1) {
+		if string(m[2]) != "SERVER_BASELINE" {
+			versioned = append(versioned, [2]string{string(m[1]), string(m[2])})
+		}
+	}
+
+	t.Run("own floor", func(t *testing.T) {
+		if len(versioned) == 0 {
+			t.Fatalf("%s: parsed no ServerFeature entries with their own floor; the pattern is stale",
+				serverFeatureKtRel)
+		}
+		for _, entry := range versioned {
+			if !strings.Contains(string(doc), "`"+entry[0]+"`") {
+				t.Errorf("%s does not name ServerFeature `%s` (floor %s); add it with the reason "+
+					"from its KDoc (issue #4459)", clientCompatDocRel, entry[0], entry[1])
+			}
+		}
+	})
 }

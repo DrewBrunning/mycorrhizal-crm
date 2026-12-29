@@ -2,11 +2,14 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import '../i18n/config';
 import { getCurrentUser } from '../api/admin';
+import { getHealth, type HealthResponse } from '../api/health';
 import { getTwoFactorStatus, updateDAVPasswordPolicy } from '../api/users';
 import { listPasskeys } from '../api/webauthn';
 import { SnackbarProvider } from '../context/SnackbarContext';
+import { resetServerCapabilities } from '../hooks/useServerCapabilities';
 import DAVPasswordSettings from './DAVPasswordSettings';
 
+vi.mock('../api/health', () => ({ getHealth: vi.fn() }));
 vi.mock('../api/admin', () => ({ getCurrentUser: vi.fn() }));
 vi.mock('../api/users', () => ({
   getTwoFactorStatus: vi.fn(),
@@ -14,7 +17,20 @@ vi.mock('../api/users', () => ({
 }));
 vi.mock('../api/webauthn', () => ({ listPasskeys: vi.fn() }));
 
+function health(capabilities?: string[]): HealthResponse {
+  return {
+    status: 'healthy',
+    timestamp: '2026-01-01T00:00:00Z',
+    database: { status: 'healthy', response_time_ms: 1 },
+    version: '1.0.0',
+    capabilities,
+  };
+}
+
 beforeEach(() => {
+  resetServerCapabilities();
+  vi.mocked(getHealth).mockReset();
+  vi.mocked(getHealth).mockResolvedValue(health(['carddav', 'caldav']));
   vi.mocked(getCurrentUser).mockReset();
   vi.mocked(getTwoFactorStatus).mockReset();
   vi.mocked(updateDAVPasswordPolicy).mockReset();
@@ -42,6 +58,39 @@ function renderCard() {
     </SnackbarProvider>,
   );
 }
+
+// Issue #4390: the card is only for servers that serve CardDAV or CalDAV.
+test.each(['carddav', 'caldav'])('is shown when only %s is on', async (token) => {
+  vi.mocked(getHealth).mockResolvedValue(health([token]));
+  renderCard();
+  expect(await screen.findByRole('switch')).toBeInTheDocument();
+});
+
+test('is not shown and reads nothing when CardDAV and CalDAV are both off', async () => {
+  vi.mocked(getHealth).mockResolvedValue(health(['contacts']));
+  const { container } = renderCard();
+  await act(() => Promise.resolve());
+  expect(container).toBeEmptyDOMElement();
+  expect(getCurrentUser).not.toHaveBeenCalled();
+});
+
+test('is hidden until the health answer arrives', () => {
+  vi.mocked(getHealth).mockReturnValue(new Promise(() => {}));
+  const { container } = renderCard();
+  expect(container).toBeEmptyDOMElement();
+});
+
+test.each([
+  ['the health request fails', () => vi.mocked(getHealth).mockRejectedValue(new Error('boom'))],
+  [
+    'the answer has no capabilities',
+    () => vi.mocked(getHealth).mockResolvedValue(health(undefined)),
+  ],
+])('is shown when %s', async (_name, arrange) => {
+  arrange();
+  renderCard();
+  expect(await screen.findByRole('switch')).toBeInTheDocument();
+});
 
 test('allows the account password on DAV when no second factor is enrolled', async () => {
   vi.mocked(updateDAVPasswordPolicy).mockResolvedValue(true);

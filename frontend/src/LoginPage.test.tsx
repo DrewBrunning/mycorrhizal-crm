@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { MemoryRouter, useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { AppThemeProvider } from './AppThemeProvider';
+import { getHealth, type HealthResponse } from './api/health';
 import {
   API_BASE_URL,
   isAuthenticated,
@@ -11,6 +12,7 @@ import {
   loginWithPasskeyPasswordless,
 } from './auth';
 import { useOIDCConfig } from './hooks/useOIDCConfig';
+import { resetServerCapabilities } from './hooks/useServerCapabilities';
 import i18n from './i18n/config';
 import LoginPage from './LoginPage';
 import { isPasskeyOfferPending } from './passkeyOffer';
@@ -32,6 +34,7 @@ vi.mock('./auth', async (importOriginal) => {
   };
 });
 
+vi.mock('./api/health', () => ({ getHealth: vi.fn() }));
 vi.mock('./hooks/useOIDCConfig', () => ({ useOIDCConfig: vi.fn() }));
 
 const loginUserMock = vi.mocked(loginUser);
@@ -40,12 +43,26 @@ const loginWithPasskeyMock = vi.mocked(loginWithPasskey);
 const loginWithPasskeyPasswordlessMock = vi.mocked(loginWithPasskeyPasswordless);
 const isAuthenticatedMock = vi.mocked(isAuthenticated);
 const useOIDCConfigMock = vi.mocked(useOIDCConfig);
+const getHealthMock = vi.mocked(getHealth);
+
+function health(capabilities?: string[]): HealthResponse {
+  return {
+    status: 'healthy',
+    timestamp: '2026-01-01T00:00:00Z',
+    database: { status: 'healthy', response_time_ms: 1 },
+    version: '1.0.0',
+    capabilities,
+  };
+}
 
 beforeEach(() => {
   // A sign-in from the previous test can still be unwinding its async handler
   // after its afterEach ran; start every test with an empty offer queue
   // (issue #3764).
   sessionStorage.clear();
+  resetServerCapabilities();
+  getHealthMock.mockReset();
+  getHealthMock.mockResolvedValue(health(['password_reset']));
   // Module mocks are shared across tests; reset implementations so a
   // mockRejectedValue/mockResolvedValue from one test cannot leak into the
   // next under --sequence.shuffle.
@@ -341,6 +358,37 @@ describe('LoginPage registration gate', () => {
     });
     renderLogin();
     expect(screen.queryByRole('link', { name: /don't have an account/i })).not.toBeInTheDocument();
+  });
+});
+
+// Issue #4390: the reset link is offered only when the server can send mail.
+describe('LoginPage forgot password', () => {
+  const forgot = () => screen.queryByRole('button', { name: i18n.t('login.forgotPassword') });
+
+  test('is shown when the server can reset passwords, and opens the dialog', async () => {
+    renderLogin();
+    expect(forgot()).not.toBeInTheDocument();
+    fireEvent.click(await screen.findByRole('button', { name: i18n.t('login.forgotPassword') }));
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+  });
+
+  test('is not shown when the server cannot send mail', async () => {
+    getHealthMock.mockResolvedValue(health(['login']));
+    renderLogin();
+    await act(() => Promise.resolve());
+    expect(getHealthMock).toHaveBeenCalled();
+    expect(forgot()).not.toBeInTheDocument();
+  });
+
+  test.each([
+    ['the health request fails', () => getHealthMock.mockRejectedValue(new Error('boom'))],
+    ['the answer has no capabilities', () => getHealthMock.mockResolvedValue(health(undefined))],
+  ])('is shown when %s', async (_name, arrange) => {
+    arrange();
+    renderLogin();
+    expect(
+      await screen.findByRole('button', { name: i18n.t('login.forgotPassword') }),
+    ).toBeInTheDocument();
   });
 });
 

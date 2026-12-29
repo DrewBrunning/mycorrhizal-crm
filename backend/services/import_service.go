@@ -1254,7 +1254,8 @@ func normalizeImportType(label, def string) string {
 }
 
 // mergeContactValues implements T49's additive merge semantics for a
-// multi-valued vCard field (Emails/Phones/Addresses/URLs/IMPPs): every
+// multi-valued vCard field (Emails/Phones/URLs/IMPPs; addresses follow the same
+// rule in mergeImportedAddresses, which keeps each Card entry): every
 // existing entry survives unconditionally, and an incoming entry is appended
 // only if it actually carries content (per isBlank) and isn't already present
 // among the existing entries (per key, so a re-import that repeats a value
@@ -1410,7 +1411,7 @@ func mergeImportedFlatFields(existing *models.Contact, incoming *models.Contact)
 	// entries at all" was never the right trigger.
 	existing.Emails, _ = mergeContactValues(existing.Emails, incoming.Emails, contactEmailBlank, contactEmailKey)
 	existing.Phones, _ = mergeContactValues(existing.Phones, incoming.Phones, contactPhoneBlank, contactPhoneKey)
-	existing.Addresses, _ = mergeContactValues(existing.Addresses, incoming.Addresses, contactAddressBlank, contactAddressKey)
+	mergeImportedAddresses(existing, incoming)
 	existing.URLs, _ = mergeContactValues(existing.URLs, incoming.URLs, contactURLBlank, contactURLKey)
 	usedIDs := onlineServiceIDSet(
 		models.EffectiveImppAddresses(existing),
