@@ -1254,7 +1254,8 @@ func normalizeImportType(label, def string) string {
 }
 
 // mergeContactValues implements T49's additive merge semantics for a
-// multi-valued vCard field (Emails/Phones/Addresses/URLs/IMPPs): every
+// multi-valued vCard field (Emails/Phones/URLs/IMPPs; addresses follow the same
+// rule in mergeImportedAddresses, which keeps each Card entry): every
 // existing entry survives unconditionally, and an incoming entry is appended
 // only if it actually carries content (per isBlank) and isn't already present
 // among the existing entries (per key, so a re-import that repeats a value

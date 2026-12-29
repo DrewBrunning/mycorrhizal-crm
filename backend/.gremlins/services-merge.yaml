@@ -7,7 +7,6 @@ unleash:
         - ^account_bundle_images\.go$
         - ^account_bundle_import\.go$
         - ^activity_write\.go$
-        - ^address_card_merge\.go$
         - ^address_suggestion_service\.go$
         - ^alerting_conditions\.go$
         - ^alerting_service\.go$

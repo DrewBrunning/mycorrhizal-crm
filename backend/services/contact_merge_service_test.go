@@ -841,6 +841,26 @@ func TestContactMerge_AddressComponentsAndSensitivity(t *testing.T) {
 	})
 }
 
+// TestContactMerge_AddressesWithoutFlatFields: entries with no flat postal
+// field at all are told apart by their Card content, not collapsed into one
+// (issue #4444).
+func TestContactMerge_AddressesWithoutFlatFields(t *testing.T) {
+	ordered := true
+	cardOnly := func(id, building string) contactmodel.Address {
+		return contactmodel.Address{ID: id, IsOrdered: &ordered, Components: []contactmodel.AddressComponent{addressComponent("building", building)}}
+	}
+	keeper := addressMergeContact(1, "Ada", cardOnly("k1", "Tower A"))
+	loser := addressMergeContact(1, "Ada", cardOnly("l1", "Tower B"), cardOnly("l2", "Tower A"))
+
+	res := ComputeContactMergeResolution(&keeper, &loser)
+
+	require.Len(t, res.CardAddresses, 2)
+	assert.Equal(t, "Tower A", res.CardAddresses[0].Components[0].Value)
+	assert.Equal(t, "Tower B", res.CardAddresses[1].Components[0].Value)
+	require.NotNil(t, res.CardAddresses[1].IsOrdered)
+	assert.NotSame(t, loser.Card.Addresses[0].IsOrdered, res.CardAddresses[1].IsOrdered)
+}
+
 // TestComputeContactMergeResolution_AddressPreviewDoesNotMutate keeps the
 // preview read-only for the Card address merge (issue #4444).
 func TestComputeContactMergeResolution_AddressPreviewDoesNotMutate(t *testing.T) {
