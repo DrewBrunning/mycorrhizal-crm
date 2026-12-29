@@ -6,6 +6,8 @@ import android.content.Context
 import android.os.SystemClock
 import android.view.MotionEvent
 import androidx.activity.ComponentDialog
+import androidx.activity.OnBackPressedDispatcher
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -15,14 +17,13 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsToggleable
-import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescriptionExactly
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -217,7 +218,7 @@ class WebhooksScreenTest {
         composeTestRule.waitForIdle()
 
         // The editor dialog's title only appears once the row's edit lambda ran.
-        composeTestRule.onNodeWithText("Edit").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Edit Webhook").assertIsDisplayed()
     }
 
     @Test
@@ -323,11 +324,11 @@ class WebhooksScreenTest {
         var confirmed: WebhookInput? = null
         composeTestRule.setContent {
             MycorrhizalTheme {
-                WebhookEditorDialog(
+                WebhookEditorForm(
                     initial = null,
                     isSaving = false,
                     onConfirm = { confirmed = it },
-                    onDismiss = {}
+                    onBack = {}
                 )
             }
         }
@@ -362,11 +363,11 @@ class WebhooksScreenTest {
         )
         composeTestRule.setContent {
             MycorrhizalTheme {
-                WebhookEditorDialog(
+                WebhookEditorForm(
                     initial = webhook,
                     isSaving = false,
                     onConfirm = { confirmed = it },
-                    onDismiss = {}
+                    onBack = {}
                 )
             }
         }
@@ -387,11 +388,11 @@ class WebhooksScreenTest {
     fun `editor dialog explains the server default for an untouched choice`() {
         composeTestRule.setContent {
             MycorrhizalTheme {
-                WebhookEditorDialog(
+                WebhookEditorForm(
                     initial = null,
                     isSaving = false,
                     onConfirm = {},
-                    onDismiss = {}
+                    onBack = {}
                 )
             }
         }
@@ -411,16 +412,16 @@ class WebhooksScreenTest {
         )
         composeTestRule.setContent {
             MycorrhizalTheme {
-                WebhookEditorDialog(
+                WebhookEditorForm(
                     initial = webhook,
                     isSaving = false,
                     onConfirm = {},
-                    onDismiss = {}
+                    onBack = {}
                 )
             }
         }
 
-        composeTestRule.onNodeWithText("Edit").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Edit Webhook").assertIsDisplayed()
         // The existing event chip is already selected and the active switch off —
         // both reflected via their labels.
         composeTestRule.onNodeWithText("Note created").performScrollTo().assertIsDisplayed()
@@ -430,11 +431,11 @@ class WebhooksScreenTest {
     fun `active switch is named by its label`() {
         composeTestRule.setContent {
             MycorrhizalTheme {
-                WebhookEditorDialog(
+                WebhookEditorForm(
                     initial = null,
                     isSaving = false,
                     onConfirm = {},
-                    onDismiss = {}
+                    onBack = {}
                 )
             }
         }
@@ -547,8 +548,6 @@ class WebhooksScreenTest {
 
     // --- Issue #4433: the editor, delivery health and the secret ---
 
-    private val inDialog = hasAnyAncestor(isDialog())
-
     private val created = WebhookCreateResponse(
         id = 9,
         name = "Hook N",
@@ -560,12 +559,16 @@ class WebhooksScreenTest {
 
     private lateinit var context: Context
 
+    private lateinit var backDispatcher: OnBackPressedDispatcher
+
     /** The screen over [repository], which lists one webhook, "Hook A". */
     private fun showList(repository: WebhookRepository): WebhooksViewModel {
         coEvery { repository.list() } returns Result.success(listOf(webhook(1, name = "Hook A")))
         val viewModel = WebhooksViewModel(repository)
         composeTestRule.setContent {
             context = LocalContext.current
+            backDispatcher =
+                checkNotNull(LocalOnBackPressedDispatcherOwner.current).onBackPressedDispatcher
             MycorrhizalTheme { WebhooksScreen(onBack = {}, viewModel = viewModel) }
         }
         composeTestRule.waitForIdle()
@@ -579,9 +582,24 @@ class WebhooksScreenTest {
         composeTestRule.onNodeWithText("Contact created").performScrollTo().performClick()
     }
 
-    private fun assertEditorOpen(open: Boolean) =
-        composeTestRule.onAllNodes(hasText("URL") and inDialog)
+    // The full-screen form replaces the list, so its URL field and the list are never both there.
+    private fun assertEditorOpen(open: Boolean) {
+        composeTestRule.onAllNodes(hasText("URL") and hasSetTextAction())
             .assertCountEquals(if (open) 1 else 0)
+        composeTestRule.onAllNodesWithContentDescription("Edit Hook A")
+            .assertCountEquals(if (open) 0 else 1)
+    }
+
+    /** System back as the screen receives it. */
+    private fun pressSystemBack() {
+        composeTestRule.runOnUiThread { backDispatcher.onBackPressed() }
+        composeTestRule.waitForIdle()
+    }
+
+    private fun tapBackArrow() {
+        composeTestRule.onNodeWithContentDescription("Back").performClick()
+        composeTestRule.waitForIdle()
+    }
 
     private fun save() {
         composeTestRule.onNodeWithText("Save").performClick()
@@ -637,7 +655,7 @@ class WebhooksScreenTest {
         save()
 
         assertEditorOpen(true)
-        composeTestRule.onNode(hasText("That URL is not allowed") and inDialog).assertExists()
+        composeTestRule.onNodeWithText("That URL is not allowed").assertExists()
 
         // The kept input is what a second try sends, and only success closes the editor.
         save()
@@ -665,8 +683,8 @@ class WebhooksScreenTest {
         save()
 
         assertEditorOpen(true)
-        composeTestRule.onNode(hasText("That URL is not allowed") and inDialog).assertExists()
-        composeTestRule.onNode(hasText("New Hook A") and inDialog).assertExists()
+        composeTestRule.onNodeWithText("That URL is not allowed").assertExists()
+        composeTestRule.onNodeWithText("New Hook A").assertExists()
 
         save()
         assertEditorOpen(false)
@@ -681,20 +699,38 @@ class WebhooksScreenTest {
 
         save()
 
+        tapBackArrow()
+        pressSystemBack()
+
         assertEditorOpen(true)
-        composeTestRule.onNodeWithText("Cancel").assertIsNotEnabled()
-        pressBackInDialog()
-        tapOutsideDialog()
-        assertEditorOpen(true)
+        composeTestRule.onNodeWithText("Discard").assertDoesNotExist()
     }
 
     @Test
-    fun `4433 the editor can be cancelled while nothing is saving`() {
+    fun `4433 an untouched editor closes on system back without asking`() {
+        val repository = mockk<WebhookRepository>()
+        showList(repository)
+        composeTestRule.onNodeWithContentDescription("Edit Hook A").performClick()
+        assertEditorOpen(true)
+
+        pressSystemBack()
+
+        assertEditorOpen(false)
+        coVerify(exactly = 0) { repository.update(any(), any()) }
+    }
+
+    @Test
+    fun `4433 leaving typed input asks first, from the arrow and from system back`() {
         val repository = mockk<WebhookRepository>()
         showList(repository)
         openAdd()
 
-        composeTestRule.onNodeWithText("Cancel").performClick()
+        tapBackArrow()
+        composeTestRule.onNodeWithText("Keep editing").performClick()
+        assertEditorOpen(true)
+
+        pressSystemBack()
+        composeTestRule.onNodeWithText("Discard").performClick()
 
         assertEditorOpen(false)
         coVerify(exactly = 0) { repository.create(any()) }
@@ -712,7 +748,7 @@ class WebhooksScreenTest {
         openAdd()
 
         assertEditorOpen(true)
-        composeTestRule.onNode(hasText("The test was refused") and inDialog).assertDoesNotExist()
+        composeTestRule.onNodeWithText("The test was refused").assertDoesNotExist()
     }
 
     private fun setRow(webhook: Webhook, vararg deliveries: WebhookDelivery) {

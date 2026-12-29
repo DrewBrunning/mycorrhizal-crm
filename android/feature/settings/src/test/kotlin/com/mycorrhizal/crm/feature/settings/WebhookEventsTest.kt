@@ -54,11 +54,11 @@ class WebhookEventsTest {
     private fun setEditor(initial: Webhook?) {
         composeTestRule.setContent {
             MycorrhizalTheme {
-                WebhookEditorDialog(
+                WebhookEditorForm(
                     initial = initial,
                     isSaving = false,
                     onConfirm = { confirmed = it },
-                    onDismiss = {}
+                    onBack = {}
                 )
             }
         }

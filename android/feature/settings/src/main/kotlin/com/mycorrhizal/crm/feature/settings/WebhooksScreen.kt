@@ -1,14 +1,16 @@
 package com.mycorrhizal.crm.feature.settings
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
@@ -27,6 +29,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -45,7 +48,6 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
@@ -59,6 +61,7 @@ import com.mycorrhizal.crm.ui.components.BrandFab
 import com.mycorrhizal.crm.ui.components.EmptyState
 import com.mycorrhizal.crm.ui.components.ErrorState
 import com.mycorrhizal.crm.ui.components.FabListContentPadding
+import com.mycorrhizal.crm.ui.components.FormScaffold
 import com.mycorrhizal.crm.ui.components.RefreshableContent
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
@@ -145,12 +148,38 @@ private fun eventLabel(event: String): String = when (event) {
  * WebhooksSettings.tsx. Deletion is confirmed first (the ticket's test case 4);
  * the one-shot secret reveal dialog after create matches web.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun WebhooksScreen(onBack: () -> Unit, viewModel: WebhooksViewModel = hiltViewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var deletingWebhook by remember { mutableStateOf<Webhook?>(null) }
+    // Above the form/list switch, so the list is where it was when the form closes.
+    val listState = rememberLazyListState()
 
+    val editor = state.editor
+    if (editor == null) {
+        WebhookList(state, viewModel, listState, onBack, onDelete = { deletingWebhook = it })
+    } else {
+        WebhookEditorForm(
+            initial = editor.webhook,
+            isSaving = state.isSaving,
+            onConfirm = { input -> viewModel.save(input, editor.webhook?.id) },
+            onBack = viewModel::closeEditor,
+            saveError = editor.error
+        )
+    }
+
+    WebhookDialogs(state, viewModel, deletingWebhook, onDeleteClosed = { deletingWebhook = null })
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun WebhookList(
+    state: WebhooksUiState,
+    viewModel: WebhooksViewModel,
+    listState: LazyListState,
+    onBack: () -> Unit,
+    onDelete: (Webhook) -> Unit
+) {
     Scaffold(
         topBar = {
             TopAppBar(
@@ -214,9 +243,7 @@ fun WebhooksScreen(onBack: () -> Unit, viewModel: WebhooksViewModel = hiltViewMo
                         CircularProgressIndicator()
                     }
                 } else if (state.webhooks.isEmpty() && state.loadError != null) {
-                    state.loadError?.let { error ->
-                        ErrorState(error = error, onRetry = viewModel::load)
-                    }
+                    ErrorState(error = state.loadError, onRetry = viewModel::load)
                 } else if (state.webhooks.isEmpty()) {
                     EmptyState(
                         title = stringResource(R.string.settings_webhooks_empty),
@@ -226,6 +253,7 @@ fun WebhooksScreen(onBack: () -> Unit, viewModel: WebhooksViewModel = hiltViewMo
                     )
                 } else {
                     LazyColumn(
+                        state = listState,
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = FabListContentPadding
                     ) {
@@ -268,7 +296,7 @@ fun WebhooksScreen(onBack: () -> Unit, viewModel: WebhooksViewModel = hiltViewMo
                                 deliveries = state.deliveries[webhook.id].orEmpty(),
                                 onTest = { viewModel.test(webhook) },
                                 onEdit = { viewModel.openEditor(webhook) },
-                                onDelete = { deletingWebhook = webhook },
+                                onDelete = { onDelete(webhook) },
                                 onToggleDeliveries = { viewModel.toggleDeliveries(webhook.id) }
                             )
                         }
@@ -277,34 +305,32 @@ fun WebhooksScreen(onBack: () -> Unit, viewModel: WebhooksViewModel = hiltViewMo
             }
         }
     }
+}
 
-    state.editor?.let { editor ->
-        WebhookEditorDialog(
-            initial = editor.webhook,
-            isSaving = state.isSaving,
-            onConfirm = { input -> viewModel.save(input, editor.webhook?.id) },
-            onDismiss = viewModel::closeEditor,
-            saveError = editor.error
-        )
-    }
-
+@Composable
+private fun WebhookDialogs(
+    state: WebhooksUiState,
+    viewModel: WebhooksViewModel,
+    deletingWebhook: Webhook?,
+    onDeleteClosed: () -> Unit
+) {
     deletingWebhook?.let { webhook ->
         AlertDialog(
-            onDismissRequest = { deletingWebhook = null },
+            onDismissRequest = onDeleteClosed,
             title = { Text(stringResource(R.string.settings_webhooks_delete_title)) },
             text = { Text(stringResource(R.string.settings_webhooks_delete_body, webhook.name)) },
             confirmButton = {
                 TextButton(
                     onClick = {
                         viewModel.delete(webhook)
-                        deletingWebhook = null
+                        onDeleteClosed()
                     },
                     modifier = Modifier.buttonFocusRing()
                 ) { Text(stringResource(R.string.settings_webhooks_delete)) }
             },
             dismissButton = {
                 TextButton(
-                    onClick = { deletingWebhook = null },
+                    onClick = onDeleteClosed,
                     modifier = Modifier.buttonFocusRing()
                 ) {
                     Text(stringResource(R.string.settings_cancel))
@@ -503,11 +529,11 @@ internal fun WebhookRow(
 }
 
 @Composable
-internal fun WebhookEditorDialog(
+internal fun WebhookEditorForm(
     initial: Webhook?,
     isSaving: Boolean,
     onConfirm: (WebhookInput) -> Unit,
-    onDismiss: () -> Unit,
+    onBack: () -> Unit,
     saveError: ApiError? = null
 ) {
     // Saveable: the open editor outlives a rotation, and so must what was typed into it.
@@ -522,187 +548,179 @@ internal fun WebhookEditorDialog(
     // null = follow the server default; true/false is an explicit choice.
     var includeSensitive by rememberSaveable { mutableStateOf(initial?.includeSensitive) }
 
-    AlertDialog(
-        onDismissRequest = { if (!isSaving) onDismiss() },
-        title = {
-            Text(
-                stringResource(
-                    if (initial ==
-                        null
-                    ) {
-                        R.string.settings_webhooks_add
-                    } else {
-                        R.string.settings_webhooks_edit
-                    }
+    val isDirty = name != initial?.name.orEmpty() ||
+        url != initial?.url.orEmpty() ||
+        isActive != (initial?.isActive ?: true) ||
+        events != initial?.events.orEmpty().toSet() ||
+        includeSensitive != initial?.includeSensitive
+    // Declared before FormScaffold's unsaved-changes guard, which therefore wins while dirty.
+    BackHandler(onBack = onBack)
+
+    FormScaffold(
+        title = stringResource(
+            if (initial == null) {
+                R.string.settings_webhooks_add_screen_title
+            } else {
+                R.string.settings_webhooks_edit_screen_title
+            }
+        ),
+        // The ViewModel ignores this while a save is unanswered.
+        onBack = onBack,
+        saveLabel = stringResource(R.string.settings_save),
+        isSaving = isSaving,
+        onSave = {
+            onConfirm(
+                WebhookInput(
+                    name = name.trim(),
+                    url = url.trim(),
+                    events = events.toList(),
+                    isActive = isActive,
+                    includeSensitive = includeSensitive
                 )
             )
         },
-        text = {
+        snackbarHostState = remember { SnackbarHostState() },
+        saveEnabled = name.isNotBlank() && url.isNotBlank() && events.isNotEmpty(),
+        saveDisabledHint = stringResource(R.string.settings_webhooks_save_hint),
+        isDirty = isDirty && !isSaving,
+        entityLabel = stringResource(R.string.entity_webhook)
+    ) { padding ->
+        Column(modifier = Modifier.fillMaxSize().padding(padding)) {
+            // Outside the scrolling part, so it is seen wherever the form is scrolled to.
+            saveError?.let {
+                Text(
+                    text = it.localizedMessage(),
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier
+                        .padding(horizontal = 16.dp, vertical = 4.dp)
+                        .semantics { liveRegion = LiveRegionMode.Assertive }
+                )
+            }
             Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()),
+                modifier = Modifier
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState())
+                    .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                saveError?.let {
+                    ThemedOutlinedTextField(
+                        value = name,
+                        onValueChange = { name = it },
+                        label = { Text(stringResource(R.string.settings_webhooks_name)) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    ThemedOutlinedTextField(
+                        value = url,
+                        onValueChange = { url = it },
+                        label = { Text(stringResource(R.string.settings_webhooks_url)) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
                     Text(
-                        text = it.localizedMessage(),
-                        color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive }
+                        text = stringResource(R.string.settings_webhooks_events),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                }
-                ThemedOutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    label = { Text(stringResource(R.string.settings_webhooks_name)) },
-                    singleLine = true
-                )
-                ThemedOutlinedTextField(
-                    value = url,
-                    onValueChange = { url = it },
-                    label = { Text(stringResource(R.string.settings_webhooks_url)) },
-                    singleLine = true
-                )
-                Text(
-                    text = stringResource(R.string.settings_webhooks_events),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        // Bounded so the added sensitive-data row and its
-                        // caption stay inside the dialog on a small phone.
-                        .heightIn(max = 180.dp)
-                        .verticalScroll(rememberScrollState())
-                ) {
-                    offeredEvents.forEach { event ->
-                        FilterChip(
-                            selected = events.contains(event),
-                            onClick = {
-                                events = if (events.contains(
-                                        event
-                                    )
-                                ) {
-                                    events - event
-                                } else {
-                                    events + event
-                                }
-                            },
-                            label = {
-                                Text(
-                                    eventLabel(event),
-                                    style = MaterialTheme.typography.labelMedium
-                                )
-                            },
-                            modifier = Modifier.focusRing()
-                        )
-                    }
-                }
-                // #199: a bare Switch has no text/contentDescription of its own — the
-                // adjacent "Active" Text was a separate, unassociated node, so
-                // TalkBack announced the switch with no name at all. Modifier.toggleable
-                // on the row merges the label into the switch's accessible name.
-                Row(
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .focusRing()
-                        .toggleable(
-                            value = isActive,
-                            onValueChange = { isActive = it },
-                            role = Role.Switch
-                        ),
-                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
-                ) {
-                    Text(
-                        stringResource(R.string.settings_webhooks_active),
-                        style = MaterialTheme.typography.bodyLarge
-                    )
-                    Switch(
-                        checked = isActive,
-                        onCheckedChange = null,
-                        modifier = Modifier.focusRing(shape = CircleShape)
-                    )
-                }
-                // Issue #2888: the same switch and v2.0.0 notice as web.
-                Row(
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .focusRing()
-                        .toggleable(
-                            value = includeSensitive ?: true,
-                            onValueChange = { includeSensitive = it },
-                            role = Role.Switch
-                        ),
-                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
-                ) {
-                    Text(
-                        stringResource(R.string.settings_webhooks_include_sensitive),
-                        style = MaterialTheme.typography.bodyLarge
-                    )
-                    Switch(
-                        checked = includeSensitive ?: true,
-                        onCheckedChange = null,
-                        modifier = Modifier.focusRing(shape = CircleShape)
-                    )
-                }
-                Text(
-                    text = stringResource(
-                        if (includeSensitive == null) {
-                            R.string.settings_webhooks_include_sensitive_default
-                        } else {
-                            R.string.settings_webhooks_include_sensitive_help
-                        }
-                    ),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                if (includeSensitive == null) {
-                    TextButton(
-                        onClick = { includeSensitive = true },
-                        modifier = Modifier.buttonFocusRing()
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text(stringResource(R.string.settings_webhooks_keep_full_data))
+                        offeredEvents.forEach { event ->
+                            FilterChip(
+                                selected = events.contains(event),
+                                onClick = {
+                                    events = if (events.contains(
+                                            event
+                                        )
+                                    ) {
+                                        events - event
+                                    } else {
+                                        events + event
+                                    }
+                                },
+                                label = {
+                                    Text(
+                                        eventLabel(event),
+                                        style = MaterialTheme.typography.labelMedium
+                                    )
+                                },
+                                modifier = Modifier.focusRing()
+                            )
+                        }
                     }
-                }
-            }
-        },
-        confirmButton = {
-            val savingLabel = stringResource(R.string.a11y_state_saving)
-            TextButton(
-                onClick = {
-                    onConfirm(
-                        WebhookInput(
-                            name = name.trim(),
-                            url = url.trim(),
-                            events = events.toList(),
-                            isActive = isActive,
-                            includeSensitive = includeSensitive
+                    // #199: a bare Switch has no text/contentDescription of its own — the
+                    // adjacent "Active" Text was a separate, unassociated node, so
+                    // TalkBack announced the switch with no name at all. Modifier.toggleable
+                    // on the row merges the label into the switch's accessible name.
+                    Row(
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .focusRing()
+                            .toggleable(
+                                value = isActive,
+                                onValueChange = { isActive = it },
+                                role = Role.Switch
+                            ),
+                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                    ) {
+                        Text(
+                            stringResource(R.string.settings_webhooks_active),
+                            style = MaterialTheme.typography.bodyLarge
                         )
+                        Switch(
+                            checked = isActive,
+                            onCheckedChange = null,
+                            modifier = Modifier.focusRing(shape = CircleShape)
+                        )
+                    }
+                    // Issue #2888: the same switch and v2.0.0 notice as web.
+                    Row(
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .focusRing()
+                            .toggleable(
+                                value = includeSensitive ?: true,
+                                onValueChange = { includeSensitive = it },
+                                role = Role.Switch
+                            ),
+                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                    ) {
+                        Text(
+                            stringResource(R.string.settings_webhooks_include_sensitive),
+                            style = MaterialTheme.typography.bodyLarge
+                        )
+                        Switch(
+                            checked = includeSensitive ?: true,
+                            onCheckedChange = null,
+                            modifier = Modifier.focusRing(shape = CircleShape)
+                        )
+                    }
+                    Text(
+                        text = stringResource(
+                            if (includeSensitive == null) {
+                                R.string.settings_webhooks_include_sensitive_default
+                            } else {
+                                R.string.settings_webhooks_include_sensitive_help
+                            }
+                        ),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                },
-                enabled = !isSaving && name.isNotBlank() && url.isNotBlank() && events.isNotEmpty(),
-                modifier = Modifier.semantics { if (isSaving) stateDescription = savingLabel }.buttonFocusRing()
-            ) {
-                if (isSaving) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.padding(end = 4.dp),
-                        strokeWidth = 2.dp
-                    )
-                }
-                Text(stringResource(R.string.settings_save))
+                    if (includeSensitive == null) {
+                        TextButton(
+                            onClick = { includeSensitive = true },
+                            modifier = Modifier.buttonFocusRing()
+                        ) {
+                            Text(stringResource(R.string.settings_webhooks_keep_full_data))
+                        }
+                    }
             }
-        },
-        dismissButton = {
-            TextButton(
-                onClick = onDismiss,
-                enabled = !isSaving,
-                modifier = Modifier.buttonFocusRing()
-            ) { Text(stringResource(R.string.settings_cancel)) }
         }
-    )
+    }
 }
 
 /** The secret is shown once, so only OK closes it: not Back or an outside tap. */
