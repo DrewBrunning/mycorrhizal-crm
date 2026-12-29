@@ -40,6 +40,7 @@ import com.mycorrhizal.crm.domain.repository.DeviceGrantSummary
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.AccessibleIconButton
 import com.mycorrhizal.crm.ui.components.EmptyState
+import com.mycorrhizal.crm.ui.components.ErrorState
 import com.mycorrhizal.crm.ui.components.RefreshableContent
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
 import com.mycorrhizal.crm.ui.components.buttonFocusRing
@@ -86,66 +87,16 @@ fun DeviceGrantsScreen(onBack: () -> Unit, viewModel: DeviceGrantsViewModel = hi
             onRefresh = viewModel::load,
             modifier = Modifier.fillMaxSize().padding(padding)
         ) {
-            if (state.isLoading && state.devices.isEmpty()) {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator()
-                }
-            } else if (state.devices.isEmpty()) {
-                EmptyState(
-                    title = stringResource(R.string.settings_device_grants_empty),
-                    body = stringResource(R.string.settings_device_grants_empty_body)
+            Column(modifier = Modifier.fillMaxSize()) {
+                // Outside the list branch: an empty list must not hide either (issue #4430).
+                DeviceGrantsBanners(state)
+                DeviceGrantsList(
+                    state = state,
+                    onRetry = viewModel::load,
+                    onRevoke = viewModel::revoke,
+                    onRevokeAll = { revokeAllOpen = true },
+                    modifier = Modifier.weight(1f)
                 )
-            } else {
-                LazyColumn(modifier = Modifier.fillMaxSize()) {
-                    state.error?.let { error ->
-                        item {
-                            Text(
-                                text = error.localizedMessage().orEmpty(),
-                                color = MaterialTheme.colorScheme.error,
-                                style = MaterialTheme.typography.bodySmall,
-                                modifier = Modifier
-                                    .padding(horizontal = 16.dp, vertical = 4.dp)
-                                    .semantics { liveRegion = LiveRegionMode.Assertive }
-                            )
-                        }
-                    }
-                    state.revokedAllCount?.let { count ->
-                        item {
-                            Text(
-                                text = pluralStringResource(
-                                    R.plurals.settings_device_grants_revoke_all_success,
-                                    count,
-                                    count
-                                ),
-                                color = MaterialTheme.colorScheme.tertiary,
-                                style = MaterialTheme.typography.bodySmall,
-                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
-                            )
-                        }
-                    }
-                    items(state.devices, key = { it.id }) { device ->
-                        DeviceGrantRow(
-                            device = device,
-                            revoking = state.revokingId == device.id,
-                            enabled = !state.isRevokingAll,
-                            onRevoke = { viewModel.revoke(device) }
-                        )
-                        HorizontalDivider()
-                    }
-                    item {
-                        TextButton(
-                            onClick = { revokeAllOpen = true },
-                            enabled = !state.isRevokingAll && state.revokingId == null,
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-                                .buttonFocusRing()
-                        ) {
-                            Text(
-                                text = stringResource(R.string.settings_device_grants_revoke_all),
-                                color = MaterialTheme.colorScheme.error
-                            )
-                        }
-                    }
-                }
             }
         }
     }
@@ -185,6 +136,86 @@ fun DeviceGrantsScreen(onBack: () -> Unit, viewModel: DeviceGrantsViewModel = hi
                 }
             }
         )
+    }
+}
+
+@Composable
+private fun DeviceGrantsBanners(state: DeviceGrantsUiState) {
+    Column {
+        // With no devices to show, the error takes the whole page instead.
+        state.error?.takeIf { state.devices.isNotEmpty() }?.let { error ->
+            Text(
+                text = error.localizedMessage(),
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier
+                    .padding(horizontal = 16.dp, vertical = 4.dp)
+                    .semantics { liveRegion = LiveRegionMode.Assertive }
+            )
+        }
+        state.revokedAllCount?.let { count ->
+            Text(
+                text = pluralStringResource(
+                    R.plurals.settings_device_grants_revoke_all_success,
+                    count,
+                    count
+                ),
+                color = MaterialTheme.colorScheme.tertiary,
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier
+                    .padding(horizontal = 16.dp, vertical = 4.dp)
+                    .semantics { liveRegion = LiveRegionMode.Polite }
+            )
+        }
+    }
+}
+
+@Composable
+private fun DeviceGrantsList(
+    state: DeviceGrantsUiState,
+    onRetry: () -> Unit,
+    onRevoke: (DeviceGrantSummary) -> Unit,
+    onRevokeAll: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val error = state.error
+    if (state.isLoading && state.devices.isEmpty()) {
+        Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator()
+        }
+    } else if (state.devices.isEmpty() && error != null) {
+        ErrorState(error = error, onRetry = onRetry, modifier = modifier)
+    } else if (state.devices.isEmpty()) {
+        EmptyState(
+            title = stringResource(R.string.settings_device_grants_empty),
+            body = stringResource(R.string.settings_device_grants_empty_body),
+            modifier = modifier
+        )
+    } else {
+        LazyColumn(modifier = modifier.fillMaxSize()) {
+            items(state.devices, key = { it.id }) { device ->
+                DeviceGrantRow(
+                    device = device,
+                    revoking = state.revokingId == device.id,
+                    enabled = !state.isRevokingAll,
+                    onRevoke = { onRevoke(device) }
+                )
+                HorizontalDivider()
+            }
+            item {
+                TextButton(
+                    onClick = onRevokeAll,
+                    enabled = !state.isRevokingAll && state.revokingId == null,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                        .buttonFocusRing()
+                ) {
+                    Text(
+                        text = stringResource(R.string.settings_device_grants_revoke_all),
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+            }
+        }
     }
 }
 
