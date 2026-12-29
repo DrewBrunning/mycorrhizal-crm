@@ -8,6 +8,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
 )
 
 func mergeContactWithOnlineServices(impp, social, other []contactmodel.OnlineService) *models.Contact {
@@ -641,4 +642,220 @@ func TestMergeDuplicateAddresses_CoordinatesPrecedence(t *testing.T) {
 			assert.Equal(t, tc.expectedCoords, res.Addresses[0].Coordinates)
 		})
 	}
+}
+
+// Issue #4444 fixtures, shared by the contact-merge, import-update and
+// source-import address tests.
+
+// addressMergeContact builds an unsaved contact whose Card carries addrs, the
+// way every record-based writer does.
+func addressMergeContact(userID uint, given string, addrs ...contactmodel.Address) models.Contact {
+	c := models.Contact{UserID: userID}
+	models.ApplyRecordToContact(&c, &contactmodel.Record{Card: contactmodel.Card{
+		Name:      &contactmodel.Name{Components: []contactmodel.NameComponent{{Kind: "given", Value: given}}},
+		Addresses: addrs,
+	}}, "")
+	return c
+}
+
+// addressMergeEntry is a "home" address at street in Springfield. extra are
+// further components, normally of kinds that have no flat column.
+func addressMergeEntry(id, street string, extra ...contactmodel.AddressComponent) contactmodel.Address {
+	return contactmodel.Address{
+		ID:       id,
+		Contexts: []string{"private"},
+		Components: append([]contactmodel.AddressComponent{
+			{Kind: "name", Value: street},
+			{Kind: "locality", Value: "Springfield"},
+		}, extra...),
+	}
+}
+
+func addressComponent(kind, value string) contactmodel.AddressComponent {
+	return contactmodel.AddressComponent{Kind: kind, Value: value}
+}
+
+// unprojectedAddressComponents has one component of every kind with no flat
+// ContactAddress column.
+func unprojectedAddressComponents() []contactmodel.AddressComponent {
+	return []contactmodel.AddressComponent{
+		addressComponent("building", "Tower B"),
+		addressComponent("landmark", "Opposite the station"),
+		addressComponent("room", "Room 12"),
+		addressComponent("block", "Block 4"),
+		addressComponent("subdistrict", "Old Quarter"),
+		addressComponent("district", "Riverside"),
+		addressComponent("direction", "North"),
+		addressComponent("number", "42"),
+		addressComponent("separator", ", "),
+	}
+}
+
+func reloadAddressContact(t *testing.T, db *gorm.DB, id uint) models.Contact {
+	t.Helper()
+	var stored models.Contact
+	require.NoError(t, db.First(&stored, id).Error)
+	require.Len(t, stored.Card.Addresses, len(stored.Addresses), "Card and flat addresses stay index-aligned")
+	return stored
+}
+
+// assertDistinctAddressIDs fails if two addresses share an ID (JSContact keys
+// addresses by it) or the flat and Card copies disagree.
+func assertDistinctAddressIDs(t *testing.T, c models.Contact) {
+	t.Helper()
+	seen := map[string]bool{}
+	for i, a := range c.Card.Addresses {
+		assert.NotEmpty(t, a.ID, "address %d has an ID", i)
+		assert.False(t, seen[a.ID], "address ID %q is used twice", a.ID)
+		seen[a.ID] = true
+		assert.Equal(t, c.Addresses[i].ID, a.ID, "flat and Card agree on address %d's ID", i)
+	}
+}
+
+// commitAddressMerge runs CommitContactMerge's sequence for the keeper row and
+// returns it reloaded.
+func commitAddressMerge(t *testing.T, db *gorm.DB, keeperID, loserID uint) models.Contact {
+	t.Helper()
+	keeper, loser := reloadAddressContact(t, db, keeperID), reloadAddressContact(t, db, loserID)
+	res := ComputeContactMergeResolution(&keeper, &loser)
+	resolutions := map[string]string{}
+	for _, conflict := range res.Conflicts {
+		resolutions[conflict.Field] = conflict.KeeperValue
+	}
+	require.NoError(t, ApplyContactMergeResolution(&keeper, res, resolutions))
+	MergeCardOnlyMembers(&keeper, &loser)
+	require.NoError(t, db.Save(&keeper).Error)
+	return reloadAddressContact(t, db, keeperID)
+}
+
+// TestContactMerge_AddressComponentsAndSensitivity pins issue #4444: a merge
+// must carry each Card address entry with its flat projection, not only the
+// projection.
+func TestContactMerge_AddressComponentsAndSensitivity(t *testing.T) {
+	db := setupAddressSuggestionTestDB(t)
+	user := createAddressTestUser(t, db, "merge-address-card")
+
+	merge := func(t *testing.T, keeperAddrs, loserAddrs []contactmodel.Address) models.Contact {
+		t.Helper()
+		keeper := addressMergeContact(user.ID, "Ada", keeperAddrs...)
+		loser := addressMergeContact(user.ID, "Ada", loserAddrs...)
+		require.NoError(t, db.Create(&keeper).Error)
+		require.NoError(t, db.Create(&loser).Error)
+		return commitAddressMerge(t, db, keeper.ID, loser.ID)
+	}
+
+	t.Run("appended address keeps every unprojected component", func(t *testing.T) {
+		stored := merge(t,
+			[]contactmodel.Address{addressMergeEntry("k1", "1 Main St", addressComponent("building", "Keeper House"))},
+			[]contactmodel.Address{addressMergeEntry("l1", "9 Elm Rd", unprojectedAddressComponents()...)})
+
+		require.Len(t, stored.Card.Addresses, 2)
+		assert.Contains(t, stored.Card.Addresses[0].Components, addressComponent("building", "Keeper House"))
+		assert.Equal(t, "9 Elm Rd", stored.Addresses[1].Street)
+		assert.Subset(t, stored.Card.Addresses[1].Components, unprojectedAddressComponents())
+		assertDistinctAddressIDs(t, stored)
+
+		synced := models.RecordForContactForSync(&stored, "", db)
+		require.Len(t, synced.Card.Addresses, 2)
+		assert.Subset(t, synced.Card.Addresses[1].Components, unprojectedAddressComponents())
+	})
+
+	t.Run("source and destination positions differ", func(t *testing.T) {
+		stored := merge(t,
+			[]contactmodel.Address{addressMergeEntry("k1", "1 Main St"), addressMergeEntry("k2", "2 Side St")},
+			[]contactmodel.Address{
+				addressMergeEntry("l1", "1 Main St"),
+				addressMergeEntry("l2", "9 Elm Rd", addressComponent("building", "Elm House")),
+				addressMergeEntry("l3", "10 Oak Rd", addressComponent("building", "Oak House")),
+			})
+
+		require.Len(t, stored.Card.Addresses, 4)
+		assert.Contains(t, stored.Card.Addresses[2].Components, addressComponent("building", "Elm House"))
+		assert.Contains(t, stored.Card.Addresses[3].Components, addressComponent("building", "Oak House"))
+	})
+
+	t.Run("colliding ID is replaced and components are kept", func(t *testing.T) {
+		stored := merge(t,
+			[]contactmodel.Address{addressMergeEntry("a1", "1 Main St")},
+			[]contactmodel.Address{addressMergeEntry("a1", "9 Elm Rd", addressComponent("building", "Tower B"))})
+
+		require.Len(t, stored.Card.Addresses, 2)
+		assert.Equal(t, "a1", stored.Card.Addresses[0].ID, "the keeper's address keeps its ID")
+		assertDistinctAddressIDs(t, stored)
+		assert.Contains(t, stored.Card.Addresses[1].Components, addressComponent("building", "Tower B"))
+	})
+
+	t.Run("duplicate fills a keeper that has no unprojected components", func(t *testing.T) {
+		stored := merge(t,
+			[]contactmodel.Address{addressMergeEntry("k1", "1 Main St")},
+			[]contactmodel.Address{addressMergeEntry("l1", "1 Main St",
+				addressComponent("building", "Tower B"), addressComponent("landmark", "Opposite the station"))})
+
+		require.Len(t, stored.Card.Addresses, 1)
+		assert.Equal(t, "k1", stored.Card.Addresses[0].ID)
+		assert.Subset(t, stored.Card.Addresses[0].Components, []contactmodel.AddressComponent{
+			addressComponent("building", "Tower B"), addressComponent("landmark", "Opposite the station"),
+		})
+	})
+
+	t.Run("duplicate never replaces the keeper's own components", func(t *testing.T) {
+		stored := merge(t,
+			[]contactmodel.Address{addressMergeEntry("k1", "1 Main St", addressComponent("building", "Keeper House"))},
+			[]contactmodel.Address{addressMergeEntry("l1", "1 Main St",
+				addressComponent("building", "Loser House"), addressComponent("landmark", "Opposite the station"))})
+
+		require.Len(t, stored.Card.Addresses, 1)
+		assert.Equal(t, addressMergeEntry("", "1 Main St", addressComponent("building", "Keeper House")).Components,
+			stored.Card.Addresses[0].Components)
+	})
+
+	t.Run("stricter duplicate metadata does not cost the keeper its components", func(t *testing.T) {
+		secret := addressMergeEntry("l1", "1 Main St")
+		secret.Sensitivity = models.RelationshipSensitivitySecret
+		secret.Coordinates = "geo:39.78,-89.65"
+		stored := merge(t,
+			[]contactmodel.Address{addressMergeEntry("k1", "1 Main St", addressComponent("building", "Keeper House"))},
+			[]contactmodel.Address{secret})
+
+		require.Len(t, stored.Card.Addresses, 1)
+		assert.Equal(t, models.RelationshipSensitivitySecret, stored.Addresses[0].Sensitivity)
+		assert.Equal(t, models.RelationshipSensitivitySecret, stored.Card.Addresses[0].Sensitivity)
+		assert.Equal(t, "geo:39.78,-89.65", stored.Card.Addresses[0].Coordinates)
+		assert.Contains(t, stored.Card.Addresses[0].Components, addressComponent("building", "Keeper House"))
+		assert.Empty(t, models.RecordForContactForSync(&stored, "", db).Card.Addresses, "a secret address never syncs")
+	})
+
+	// unionAddresses also collapses duplicates inside the keeper's own list,
+	// which moves every later address down one position.
+	t.Run("collapsing the keeper's own duplicates keeps later components", func(t *testing.T) {
+		stored := merge(t,
+			[]contactmodel.Address{
+				addressMergeEntry("k1", "1 Main St"),
+				addressMergeEntry("k2", "1 Main St"),
+				addressMergeEntry("k3", "2 Side St", addressComponent("building", "Side House")),
+			}, nil)
+
+		require.Len(t, stored.Card.Addresses, 2)
+		assert.Equal(t, "2 Side St", stored.Addresses[1].Street)
+		assert.Contains(t, stored.Card.Addresses[1].Components, addressComponent("building", "Side House"))
+	})
+}
+
+// TestComputeContactMergeResolution_AddressPreviewDoesNotMutate keeps the
+// preview read-only for the Card address merge (issue #4444).
+func TestComputeContactMergeResolution_AddressPreviewDoesNotMutate(t *testing.T) {
+	build := func() (models.Contact, models.Contact) {
+		dup := addressMergeEntry("l1", "1 Main St", addressComponent("building", "Tower B"))
+		dup.Sensitivity = models.RelationshipSensitivitySecret
+		return addressMergeContact(1, "Ada", addressMergeEntry("a1", "1 Main St")),
+			addressMergeContact(1, "Ada", dup, addressMergeEntry("a1", "9 Elm Rd", addressComponent("building", "Elm House")))
+	}
+	keeper, loser := build()
+	ComputeContactMergeResolution(&keeper, &loser)
+
+	wantKeeper, wantLoser := build()
+	assert.Equal(t, wantKeeper.Card.Addresses, keeper.Card.Addresses)
+	assert.Equal(t, wantKeeper.Addresses, keeper.Addresses)
+	assert.Equal(t, wantLoser.Card.Addresses, loser.Card.Addresses)
+	assert.Equal(t, wantLoser.Addresses, loser.Addresses)
 }

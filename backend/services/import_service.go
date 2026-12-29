@@ -1410,7 +1410,7 @@ func mergeImportedFlatFields(existing *models.Contact, incoming *models.Contact)
 	// entries at all" was never the right trigger.
 	existing.Emails, _ = mergeContactValues(existing.Emails, incoming.Emails, contactEmailBlank, contactEmailKey)
 	existing.Phones, _ = mergeContactValues(existing.Phones, incoming.Phones, contactPhoneBlank, contactPhoneKey)
-	existing.Addresses, _ = mergeContactValues(existing.Addresses, incoming.Addresses, contactAddressBlank, contactAddressKey)
+	mergeImportedAddresses(existing, incoming)
 	existing.URLs, _ = mergeContactValues(existing.URLs, incoming.URLs, contactURLBlank, contactURLKey)
 	usedIDs := onlineServiceIDSet(
 		models.EffectiveImppAddresses(existing),
