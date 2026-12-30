@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.mycorrhizal.crm.domain.repository.CircleRepository
 import com.mycorrhizal.crm.domain.repository.ContactRepository
 import com.mycorrhizal.crm.domain.repository.TagRepository
+import com.mycorrhizal.crm.model.network.ContactSummary
 import com.mycorrhizal.crm.network.ApiError
 import com.mycorrhizal.crm.network.toApiError
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -95,19 +96,24 @@ class TriageViewModel @Inject constructor(
             // so the biggest cleanups sit first. The for-loop (not a map) so
             // the suspend countFor is callable in the coroutine body.
             val items = mutableListOf<TriageItem>()
+            // A count that cannot be read shows 0, but is reported rather than silent.
+            var countError: ApiError? = null
             for (name in legacy) {
+                val contacts = legacyContacts(name)
+                    .onFailure { countError = it.toApiError() }
+                    .getOrNull()
                 items += TriageItem(
                     original = name,
                     name = name,
                     classification = TriageClassification.CIRCLE,
-                    contactCount = contactRepository.listContacts(circleLegacy = name, limit = 500)
-                        .getOrNull()?.contacts?.size ?: 0
+                    contactCount = contacts?.size ?: 0
                 )
             }
             _uiState.update {
                 it.copy(
                     isLoading = false,
-                    items = items.sortedByDescending { it.contactCount }
+                    items = items.sortedByDescending { it.contactCount },
+                    error = countError
                 )
             }
         }
@@ -155,19 +161,20 @@ class TriageViewModel @Inject constructor(
      * that still carries the legacy string as a member. A create that fails
      * falls back to a fresh name lookup (matching web's treat-a-duplicate-
      * create-as-success) before the item is counted as failed; member-add
-     * failures are counted, never fatal.
+     * failures are counted, never fatal. An item whose contacts, or whose kind's
+     * existing entities, cannot all be read is counted as failed and nothing is
+     * created for it (issue #4438).
      */
     fun apply() {
         val state = _uiState.value
         if (state.applying || !state.hasWork) return
         viewModelScope.launch {
             _uiState.update { it.copy(applying = true, error = null) }
-            val existingCircles = circleRepository.list(
-                limit = 200
-            ).getOrNull().orEmpty().associate { it.name to it.id }
-            val existingTags = tagRepository.list(
-                limit = 200
-            ).getOrNull().orEmpty().associate { it.name to it.id }
+            // Null when the whole list cannot be read: creating would risk a duplicate.
+            val existingCircles = circleRepository.listAll().getOrNull()
+                ?.associate { it.name to it.id }
+            val existingTags = tagRepository.listAll().getOrNull()
+                ?.associate { it.name to it.id }
 
             var appliedCircles = 0
             var appliedTags = 0
@@ -176,12 +183,14 @@ class TriageViewModel @Inject constructor(
             for (item in state.circleItems) {
                 val name = item.name.trim()
                 if (name.isBlank()) continue
-                val circleId = existingCircles[name] ?: createCircleWithFallback(
-                    name,
-                    existingCircles
-                )
+                val contacts = legacyContacts(item.original).getOrNull()
+                val circleId = if (existingCircles == null || contacts == null) {
+                    null
+                } else {
+                    existingCircles[name] ?: createCircleWithFallback(name)
+                }
                 if (circleId != null) {
-                    memberAddFailures += addMembers(circleId, item, isCircle = true)
+                    memberAddFailures += addMembers(circleId, contacts.orEmpty(), isCircle = true)
                     appliedCircles++
                 } else {
                     failedItems++
@@ -190,9 +199,14 @@ class TriageViewModel @Inject constructor(
             for (item in state.tagItems) {
                 val name = item.name.trim()
                 if (name.isBlank()) continue
-                val tagId = existingTags[name] ?: createTagWithFallback(name, existingTags)
+                val contacts = legacyContacts(item.original).getOrNull()
+                val tagId = if (existingTags == null || contacts == null) {
+                    null
+                } else {
+                    existingTags[name] ?: createTagWithFallback(name)
+                }
                 if (tagId != null) {
-                    memberAddFailures += addMembers(tagId, item, isCircle = false)
+                    memberAddFailures += addMembers(tagId, contacts.orEmpty(), isCircle = false)
                     appliedTags++
                 } else {
                     failedItems++
@@ -212,29 +226,43 @@ class TriageViewModel @Inject constructor(
     }
 
     /** Create, falling back to a fresh name lookup when the create fails (web's 409-as-success). */
-    private suspend fun createCircleWithFallback(
-        name: String,
-        known: Map<String, String>
-    ): String? {
-        val created = circleRepository.create(name).getOrNull()?.id
-        if (created != null) return created
-        return circleRepository.list(limit = 200).getOrNull().orEmpty()
-            .firstOrNull { it.name == name }?.id ?: known[name]
+    private suspend fun createCircleWithFallback(name: String): String? =
+        circleRepository.create(name).getOrNull()?.id
+            ?: circleRepository.listAll().getOrNull().orEmpty()
+                .firstOrNull { it.name == name }?.id
+
+    private suspend fun createTagWithFallback(name: String): String? =
+        tagRepository.create(name).getOrNull()?.id
+            ?: tagRepository.listAll().getOrNull().orEmpty()
+                .firstOrNull { it.name == name }?.id
+
+    /** Every contact carrying the legacy string, across all pages; any failed page fails all. */
+    private suspend fun legacyContacts(legacy: String): Result<List<ContactSummary>> {
+        val all = mutableListOf<ContactSummary>()
+        val seenCursors = mutableSetOf<String>()
+        var cursor: String? = null
+        while (true) {
+            val page = contactRepository.listContacts(
+                cursor = cursor,
+                limit = CONTACTS_PAGE_SIZE,
+                circleLegacy = legacy
+            ).getOrElse { return Result.failure(it) }
+            all += page.contacts
+            val next = page.nextCursor?.takeIf { it.isNotEmpty() } ?: break
+            if (!seenCursors.add(next)) {
+                return Result.failure(ApiError.Parse("Repeated contact page cursor"))
+            }
+            cursor = next
+        }
+        return Result.success(all)
     }
 
-    private suspend fun createTagWithFallback(name: String, known: Map<String, String>): String? {
-        val created = tagRepository.create(name).getOrNull()?.id
-        if (created != null) return created
-        return tagRepository.list(limit = 200).getOrNull().orEmpty()
-            .firstOrNull { it.name == name }?.id ?: known[name]
-    }
-
-    /** Adds every contact carrying the legacy string; returns the number of failed member adds. */
-    private suspend fun addMembers(entityId: String, item: TriageItem, isCircle: Boolean): Int {
-        val contacts = contactRepository.listContacts(
-            circleLegacy = item.original,
-            limit = 500
-        ).getOrNull()?.contacts.orEmpty()
+    /** Adds every one of [contacts]; returns the number of failed member adds. */
+    private suspend fun addMembers(
+        entityId: String,
+        contacts: List<ContactSummary>,
+        isCircle: Boolean
+    ): Int {
         var failures = 0
         for (contact in contacts) {
             val uid = contact.uid ?: continue
@@ -246,5 +274,10 @@ class TriageViewModel @Inject constructor(
             if (!ok) failures++
         }
         return failures
+    }
+
+    private companion object {
+        /** The server's largest page. */
+        const val CONTACTS_PAGE_SIZE = 100
     }
 }

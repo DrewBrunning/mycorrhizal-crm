@@ -1,11 +1,11 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { type Contact, getContactsByUid } from '../api/contacts';
+import { listAllRelationshipEdges } from '../api/fullLists';
 import {
   acceptRelationshipEdge,
   createRelationshipEdge,
   deleteRelationshipEdge,
   getOtherPartyId,
-  getRelationshipEdges,
   type RelationshipEdge,
   type RelationshipEdgeInput,
   rejectRelationshipEdge,
@@ -23,12 +23,12 @@ export function useRelationshipEdges(
   const [editingEdge, setEditingEdge] = useState<RelationshipEdge | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // True when the last fetch returned a next_cursor (#3165): `edges` is then
-  // only the first page.
-  const [hasMore, setHasMore] = useState(false);
 
   const confirmedEdges = useMemo(() => edges.filter((e) => e.status === 'confirmed'), [edges]);
   const suggestedEdges = useMemo(() => edges.filter((e) => e.status === 'suggested'), [edges]);
+
+  // Numbers each refresh, so one that finishes after a newer one is ignored.
+  const latestRun = useRef(0);
 
   // Accepts an optional override uid so the very first load (before
   // viewedContactUid is available via state -- the caller's own record is
@@ -39,19 +39,22 @@ export function useRelationshipEdges(
     async (overrideUid?: string) => {
       const uid = overrideUid ?? viewedContactUid;
       if (!uid) return;
+      const run = ++latestRun.current;
       setLoading(true);
       setError(null);
       try {
-        const response = await getRelationshipEdges({ contactId: uid, limit: 100 });
-        const fetched = response.relationship_edges || [];
+        const fetched = await listAllRelationshipEdges(uid);
+        if (run !== latestRun.current) return;
         setEdges(fetched);
-        setHasMore(Boolean(response.next_cursor));
         const otherUids = fetched.map((e) => getOtherPartyId(e, uid));
-        setContactsByUid(otherUids.length > 0 ? await getContactsByUid(otherUids) : new Map());
+        const others = otherUids.length > 0 ? await getContactsByUid(otherUids) : new Map();
+        if (run !== latestRun.current) return;
+        setContactsByUid(others);
       } catch (err) {
-        setError(handleFetchError(err, 'fetching relationship edges'));
+        if (run === latestRun.current)
+          setError(handleFetchError(err, 'fetching relationship edges'));
       } finally {
-        setLoading(false);
+        if (run === latestRun.current) setLoading(false);
       }
     },
     [viewedContactUid],
@@ -117,7 +120,6 @@ export function useRelationshipEdges(
     edges,
     confirmedEdges,
     suggestedEdges,
-    hasMore,
     contactsByUid,
     relationshipDialogOpen,
     editingEdge,

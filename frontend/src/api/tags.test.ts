@@ -4,6 +4,7 @@ import {
   type ContactTag,
   createTag,
   deleteTag,
+  listAllTags,
   listTags,
   removeContactTag,
   type Tag,
@@ -200,5 +201,21 @@ describe('removeContactTag', () => {
       code: 'VALIDATION_ERROR',
       status: 400,
     });
+  });
+});
+
+describe('listAllTags', () => {
+  test('collects every page, tolerating a page without rows', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ next_cursor: 'c1' }) })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ tags: [tag], next_cursor: '' }),
+      });
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(listAllTags()).resolves.toEqual([tag]);
+    expect(fetchMock.mock.calls[1][0]).toContain('cursor=c1');
   });
 });

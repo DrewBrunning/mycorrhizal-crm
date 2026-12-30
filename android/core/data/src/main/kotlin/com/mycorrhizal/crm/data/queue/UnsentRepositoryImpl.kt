@@ -1,8 +1,11 @@
 package com.mycorrhizal.crm.data.queue
 
+import android.database.SQLException
+import android.util.Log
 import com.mycorrhizal.crm.data.local.CacheSessionGuard
 import com.mycorrhizal.crm.data.session.SessionManager
 import com.mycorrhizal.crm.domain.repository.ActivityRepository
+import com.mycorrhizal.crm.domain.repository.EditOutcome
 import com.mycorrhizal.crm.domain.repository.HeldItems
 import com.mycorrhizal.crm.domain.repository.MatchResult
 import com.mycorrhizal.crm.domain.repository.NoteRepository
@@ -55,7 +58,11 @@ class UnsentRepositoryImpl @Inject constructor(
     @OptIn(ExperimentalCoroutinesApi::class)
     override fun observeItems(): Flow<List<UnsentItem>> =
         sessionManager.observeQueueKey(queue).flatMapLatest { key ->
-            if (key == null) flowOf(emptyList()) else items(key.ownerKey, key.serverUrl)
+            if (key == null) {
+                flowOf(emptyList())
+            } else {
+                items(key.ownerKey, key.serverUrl).orOnQueryFailure(emptyList(), TAG)
+            }
         }
 
     private fun items(ownerKey: String, serverUrl: String): Flow<List<UnsentItem>> = flow {
@@ -75,7 +82,11 @@ class UnsentRepositoryImpl @Inject constructor(
     @OptIn(ExperimentalCoroutinesApi::class)
     override fun observeHeld(): Flow<HeldItems?> =
         sessionManager.observeQueueKey(queue).flatMapLatest { key ->
-            if (key == null) flowOf(null) else held(key.ownerKey, key.serverUrl)
+            if (key == null) {
+                flowOf(null)
+            } else {
+                held(key.ownerKey, key.serverUrl).orOnQueryFailure(null, TAG)
+            }
         }
 
     /** The oldest held row names the group offered first. */
@@ -153,7 +164,7 @@ class UnsentRepositoryImpl @Inject constructor(
         data object Full : Insert
         data object SessionEnded : Insert
 
-        /** No owner, no advertised retention or no database: save as before the queue. */
+        /** No owner, no advertised retention or no working database: save as before the queue. */
         data object NotQueueable : Insert
     }
 
@@ -203,19 +214,32 @@ class UnsentRepositoryImpl @Inject constructor(
             createdAt = clock.millis(),
             state = PendingWriteState.PENDING
         )
-        return queue.use { db ->
-            insertMutex.withLock {
-                guard.writeIfCurrent(epoch) {
-                    val dao = db.pendingWriteDao()
-                    if (dao.countByOwner(row.ownerKey) >= MAX_ROWS) {
-                        Insert.Full
-                    } else {
-                        dao.insert(row)
-                        Insert.Done(row.localId, row.ownerKey)
-                    }
-                } ?: Insert.SessionEnded
-            }
-        } ?: Insert.NotQueueable
+        return try {
+            store(row, epoch)
+        } catch (e: SQLException) {
+            // Issue #4417: nothing was committed, so the direct save cannot duplicate.
+            logFailure(e)
+            Insert.NotQueueable
+        }
+    }
+
+    private suspend fun store(row: PendingWrite, epoch: Long): Insert = queue.use { db ->
+        insertMutex.withLock {
+            guard.writeIfCurrent(epoch) {
+                val dao = db.pendingWriteDao()
+                if (dao.countByOwner(row.ownerKey) >= MAX_ROWS) {
+                    Insert.Full
+                } else {
+                    dao.insert(row)
+                    Insert.Done(row.localId, row.ownerKey)
+                }
+            } ?: Insert.SessionEnded
+        }
+    } ?: Insert.NotQueueable
+
+    /** The type only: the message could carry queued content. */
+    private fun logFailure(e: SQLException) {
+        Log.e(TAG, "An operation on an unsent item failed: ${e.javaClass.name}")
     }
 
     private suspend fun <T> saveAtCap(direct: suspend () -> Result<T>): SaveOutcome<T> {
@@ -245,16 +269,23 @@ class UnsentRepositoryImpl @Inject constructor(
 
             result is SendResult.Refused -> {
                 // The form keeps the text, so the row goes without a recovery entry.
-                withContext(NonCancellable) {
-                    queue.use {
-                        it.pendingWriteDao()
-                            .deleteInState(row.ownerKey, row.localId, PendingWriteState.FAILED)
-                    }
-                }
+                withContext(NonCancellable) { removeRefused(row) }
                 SaveOutcome.Refused(result.error)
             }
 
             else -> SaveOutcome.Queued(row.localId)
+        }
+    }
+
+    /** A row that cannot be removed stays listed as refused; the answer is returned anyway. */
+    private suspend fun removeRefused(row: Insert.Done) {
+        try {
+            queue.use {
+                it.pendingWriteDao()
+                    .deleteInState(row.ownerKey, row.localId, PendingWriteState.FAILED)
+            }
+        } catch (e: SQLException) {
+            logFailure(e)
         }
     }
 
@@ -267,7 +298,7 @@ class UnsentRepositoryImpl @Inject constructor(
         contacts: List<UnsentContact>,
         note: NoteInput?,
         activity: ActivityInput?
-    ): Boolean = actions.saveEdit(localId, contacts, note, activity)
+    ): EditOutcome = actions.saveEdit(localId, contacts, note, activity)
 
     override suspend fun tryAgain(localId: String): Boolean = actions.tryAgain(localId)
 
@@ -285,5 +316,6 @@ class UnsentRepositoryImpl @Inject constructor(
     private companion object {
         const val MAX_ROWS = 200
         const val HTTP_UNAUTHORIZED = 401
+        const val TAG = "UnsentRepositoryImpl"
     }
 }

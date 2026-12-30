@@ -865,7 +865,10 @@ class DefaultSessionManager(
     }
 
     override suspend fun dataAtRisk(): DataAtRisk =
-        dataAtRiskSource?.count() ?: DataAtRisk(0, unsentInteractionCount(), 0)
+        // The owner is read without stateMutex: switchProfile calls this while holding it,
+        // and a stale answer only changes whether "Send now" is offered.
+        dataAtRiskSource?.count(queueOwnerLocked())
+            ?: unsentInteractionCount().let { DataAtRisk(0, it, 0, sendable = it) }
 
     override suspend fun drainOutbox(): Int = transition { drainBestEffort() }
 
