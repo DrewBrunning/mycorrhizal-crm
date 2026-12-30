@@ -33,7 +33,6 @@ import com.mycorrhizal.crm.model.network.Name
 import com.mycorrhizal.crm.model.network.NameComponent
 import com.mycorrhizal.crm.model.network.Nickname
 import com.mycorrhizal.crm.model.network.OnlineService
-import com.mycorrhizal.crm.model.network.OrgUnit
 import com.mycorrhizal.crm.model.network.Organization
 import com.mycorrhizal.crm.model.network.PersonalInfo
 import com.mycorrhizal.crm.model.network.Phone
@@ -517,7 +516,7 @@ data class ContactFormState(
         val first = baseOrgs.firstOrNull()
         val edited = (first ?: Organization()).copy(
             name = organizationName.trim(),
-            units = if (department.isBlank()) null else listOf(OrgUnit(name = department.trim()))
+            units = withDepartmentUnits(first?.units, department)
         )
         return listOf(edited) + baseOrgs.drop(1)
     }

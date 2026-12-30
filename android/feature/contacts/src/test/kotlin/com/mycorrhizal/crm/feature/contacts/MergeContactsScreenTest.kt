@@ -8,6 +8,7 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelectable
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -338,6 +339,25 @@ class MergeContactsScreenTest {
         setContent(MergeUiState(keepId = 1, mergeId = 2))
 
         composeTestRule.onNodeWithText("Merge 1 of 1").assertDoesNotExist()
+    }
+
+    @Test
+    fun `merge is disabled while a preview is loading`() {
+        // #4425: a preview on screen during a reload may belong to another pair.
+        setContent(
+            MergeUiState(
+                keepId = 1,
+                mergeId = 2,
+                isLoading = true,
+                preview = ContactMergePreviewResponse(
+                    keepId = 1,
+                    mergeId = 2,
+                    resolution = ContactMergeResolution()
+                )
+            )
+        )
+
+        composeTestRule.onNodeWithText("Merge").performScrollTo().assertIsNotEnabled()
     }
 
     // --- #4446: values the merge drops are listed before the user confirms ---
