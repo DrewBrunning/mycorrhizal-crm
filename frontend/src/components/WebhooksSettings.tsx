@@ -163,9 +163,15 @@ export default function WebhooksSettings() {
     setDialogOpen(true);
   };
 
-  const closeDialog = () => {
+  const resetDialog = () => {
     setDialogError('');
     setDialogOpen(false);
+  };
+
+  // A save in flight owns the dialog: closing it would hide the inline error
+  // and throw away the typed input (#4439).
+  const closeDialog = () => {
+    if (!saving) resetDialog();
   };
 
   const handleSave = async () => {
@@ -176,11 +182,11 @@ export default function WebhooksSettings() {
       if (editingId !== null) {
         const updated = await updateWebhook(editingId, form);
         setWebhooks((prev) => prev.map((w) => (w.id === editingId ? updated : w)));
-        closeDialog();
+        resetDialog();
       } else {
         const created = await createWebhook(form);
         setWebhooks((prev) => [created, ...prev]);
-        closeDialog();
+        resetDialog();
         setCreatedWebhook(created);
         setSecretCopied(false);
       }
@@ -631,7 +637,9 @@ export default function WebhooksSettings() {
           </Stack>
         </DialogContent>
         <DialogActions>
-          <Button onClick={closeDialog}>{t('settings.webhooks.cancel')}</Button>
+          <Button onClick={closeDialog} disabled={saving}>
+            {t('settings.webhooks.cancel')}
+          </Button>
           <Button
             onClick={() => void handleSave()}
             variant="contained"

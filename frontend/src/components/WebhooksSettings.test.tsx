@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import '../i18n/config';
 import {
@@ -9,9 +9,11 @@ import {
   testWebhook,
   updateWebhook,
   type Webhook,
+  type WebhookCreateResponse,
 } from '../api/webhooks';
 import { SnackbarProvider } from '../context/SnackbarContext';
 import { focusAndClick, installClipboard, restoreClipboard } from '../testSupport/clipboard';
+import { attemptDismiss, DISMISSALS, deferred } from '../testSupport/dialogDismiss';
 import { UserFacingError } from '../utils/userFacingError';
 import WebhooksSettings from './WebhooksSettings';
 
@@ -112,7 +114,9 @@ test('creating a webhook posts the form and reveals the secret exactly once', as
   await waitFor(() => expect(screen.getByText('No webhooks configured yet.')).toBeInTheDocument());
 
   fireEvent.click(screen.getByRole('button', { name: /add webhook/i }));
-  fireEvent.change(screen.getByLabelText('Name *'), { target: { value: 'New Hook' } });
+  fireEvent.change(screen.getByLabelText('Name *'), {
+    target: { value: 'New Hook' },
+  });
   fireEvent.change(screen.getByLabelText('URL *'), {
     target: { value: 'https://example.com/new' },
   });
@@ -149,7 +153,9 @@ test('creating a webhook can omit private and secret data', async () => {
   await waitFor(() => expect(screen.getByText('No webhooks configured yet.')).toBeInTheDocument());
 
   fireEvent.click(screen.getByRole('button', { name: /add webhook/i }));
-  fireEvent.change(screen.getByLabelText('Name *'), { target: { value: 'Filtered' } });
+  fireEvent.change(screen.getByLabelText('Name *'), {
+    target: { value: 'Filtered' },
+  });
   fireEvent.change(screen.getByLabelText('URL *'), {
     target: { value: 'https://example.com/filtered' },
   });
@@ -418,8 +424,12 @@ test('a failed save shows the translated network error (#2920)', async () => {
   await waitFor(() => expect(screen.getByText('No webhooks configured yet.')).toBeInTheDocument());
 
   fireEvent.click(screen.getByRole('button', { name: /add webhook/i }));
-  fireEvent.change(screen.getByLabelText('Name *'), { target: { value: 'New Hook' } });
-  fireEvent.change(screen.getByLabelText('URL *'), { target: { value: 'https://example.com/n' } });
+  fireEvent.change(screen.getByLabelText('Name *'), {
+    target: { value: 'New Hook' },
+  });
+  fireEvent.change(screen.getByLabelText('URL *'), {
+    target: { value: 'https://example.com/n' },
+  });
   fireEvent.mouseDown(screen.getByLabelText(/events \*/i));
   fireEvent.click(await screen.findByRole('option', { name: 'Contact created' }));
   fireEvent.click(screen.getByRole('button', { name: /^save$/i }));
@@ -451,7 +461,9 @@ test('an add save failure renders the error inside the dialog and keeps it open 
   await waitFor(() => expect(screen.getByText('No webhooks configured yet.')).toBeInTheDocument());
 
   fireEvent.click(screen.getByRole('button', { name: /add webhook/i }));
-  fireEvent.change(screen.getByLabelText('Name *'), { target: { value: 'Broken Hook' } });
+  fireEvent.change(screen.getByLabelText('Name *'), {
+    target: { value: 'Broken Hook' },
+  });
   fireEvent.change(screen.getByLabelText('URL *'), {
     target: { value: 'https://example.com/broken' },
   });
@@ -483,16 +495,19 @@ test('an edit save failure renders the error inside the dialog and keeps it open
 });
 
 test('the dialog save error is cleared when closing, reopening, and saving again (#4122)', async () => {
+  const secondSave = deferred<WebhookCreateResponse>();
   vi.mocked(getWebhooks).mockResolvedValue([]);
   vi.mocked(createWebhook)
     .mockRejectedValueOnce(new UserFacingError('first failure'))
-    .mockImplementationOnce(() => new Promise(() => {}));
+    .mockReturnValueOnce(secondSave.promise);
 
   renderSettings();
   await waitFor(() => expect(screen.getByText('No webhooks configured yet.')).toBeInTheDocument());
 
   fireEvent.click(screen.getByRole('button', { name: /add webhook/i }));
-  fireEvent.change(screen.getByLabelText('Name *'), { target: { value: 'Broken Hook' } });
+  fireEvent.change(screen.getByLabelText('Name *'), {
+    target: { value: 'Broken Hook' },
+  });
   fireEvent.change(screen.getByLabelText('URL *'), {
     target: { value: 'https://example.com/broken' },
   });
@@ -506,6 +521,10 @@ test('the dialog save error is cleared when closing, reopening, and saving again
   fireEvent.click(within(dialog).getByRole('button', { name: /^save$/i }));
   await waitFor(() => expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument());
 
+  // The dialog stays open until the save settles (#4439).
+  await act(async () => secondSave.reject(new UserFacingError('second failure')));
+  expect(within(dialog).getByRole('alert')).toHaveTextContent('second failure');
+
   fireEvent.click(within(dialog).getByRole('button', { name: /cancel/i }));
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   fireEvent.click(screen.getByRole('button', { name: /add webhook/i }));
@@ -513,13 +532,97 @@ test('the dialog save error is cleared when closing, reopening, and saving again
   expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument();
 });
 
+// Issue #4439: a save in flight owns the dialog. Closing it then would hide
+// the inline error and throw away what the user typed.
+async function startAdd() {
+  vi.mocked(getWebhooks).mockResolvedValue([]);
+  renderSettings();
+  await waitFor(() => expect(screen.getByText('No webhooks configured yet.')).toBeInTheDocument());
+  fireEvent.click(screen.getByRole('button', { name: /add webhook/i }));
+  fireEvent.change(screen.getByLabelText('Name *'), {
+    target: { value: 'Typed name' },
+  });
+  fireEvent.change(screen.getByLabelText('URL *'), {
+    target: { value: 'https://example.com/x/' },
+  });
+  fireEvent.mouseDown(screen.getByLabelText(/events \*/i));
+  fireEvent.click(await screen.findByRole('option', { name: 'Contact created' }));
+}
+
+function clickSave() {
+  fireEvent.click(screen.getByRole('button', { name: /^save$/i }));
+}
+
+test.each(DISMISSALS)(
+  '%s cannot close the add dialog while saving, and a failure shows inline (#4439)',
+  async (how) => {
+    const save = deferred<WebhookCreateResponse>();
+    vi.mocked(createWebhook).mockReturnValue(save.promise);
+    await startAdd();
+    clickSave();
+    expect(createWebhook).toHaveBeenCalledTimes(1);
+
+    attemptDismiss(how);
+    expect(screen.queryByRole('dialog')).toBeInTheDocument();
+
+    await act(async () => save.reject(new UserFacingError('server said no')));
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('server said no');
+    expect(within(dialog).getByLabelText('Name *')).toHaveValue('Typed name');
+    expect(within(dialog).getByLabelText('URL *')).toHaveValue('https://example.com/x/');
+  },
+);
+
+test('Cancel is disabled only while saving, and works again after a failure (#4439)', async () => {
+  const save = deferred<WebhookCreateResponse>();
+  vi.mocked(createWebhook).mockReturnValue(save.promise);
+  await startAdd();
+  const cancel = screen.getByRole('button', { name: 'Cancel' });
+  expect(cancel).toBeEnabled();
+  clickSave();
+  expect(cancel).toBeDisabled();
+
+  await act(async () => save.reject(new UserFacingError('server said no')));
+  expect(cancel).toBeEnabled();
+  attemptDismiss('Cancel');
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+});
+
+test('Escape cannot close the edit dialog while saving; success closes it (#4439)', async () => {
+  const save = deferred<Webhook>();
+  vi.mocked(getWebhooks).mockResolvedValue([webhook({ id: 7, name: 'Original' })]);
+  vi.mocked(updateWebhook).mockReturnValue(save.promise);
+  renderSettings();
+  await waitFor(() => expect(screen.getByText('Original')).toBeInTheDocument());
+  fireEvent.click(screen.getByRole('button', { name: /^Edit\b/ }));
+  clickSave();
+
+  attemptDismiss('Escape');
+  expect(screen.queryByRole('dialog')).toBeInTheDocument();
+
+  await act(async () => save.resolve(webhook({ id: 7, name: 'Renamed' })));
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  expect(screen.getByText('Renamed')).toBeInTheDocument();
+});
+
+test('Escape still closes the dialog when nothing is saving (#4439)', async () => {
+  await startAdd();
+  attemptDismiss('Escape');
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+});
+
 async function createAndRevealSecret() {
   vi.mocked(getWebhooks).mockResolvedValue([]);
-  vi.mocked(createWebhook).mockResolvedValue({ ...webhook({ id: 9 }), secret: 'whsec_abc123' });
+  vi.mocked(createWebhook).mockResolvedValue({
+    ...webhook({ id: 9 }),
+    secret: 'whsec_abc123',
+  });
   renderSettings();
   await screen.findByText('No webhooks configured yet.');
   fireEvent.click(screen.getByRole('button', { name: /add webhook/i }));
-  fireEvent.change(screen.getByLabelText('Name *'), { target: { value: 'New Hook' } });
+  fireEvent.change(screen.getByLabelText('Name *'), {
+    target: { value: 'New Hook' },
+  });
   fireEvent.change(screen.getByLabelText('URL *'), {
     target: { value: 'https://example.com/new' },
   });

@@ -1132,6 +1132,7 @@
     "cancel": "Cancel",
     "save": "Save",
     "required": "Title and date are required",
+    "saveFailed": "Failed to save activity",
     "modeLabel": "Activity mode",
     "modeNew": "New activity",
     "modeExisting": "Add to existing",

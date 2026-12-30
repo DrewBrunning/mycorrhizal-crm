@@ -1132,6 +1132,7 @@
     "cancel": "Annuleren",
     "save": "Opslaan",
     "required": "Titel en datum zijn verplicht",
+    "saveFailed": "De activiteit kon niet worden opgeslagen",
     "modeLabel": "Activiteitsmodus",
     "modeNew": "Nieuwe activiteit",
     "modeExisting": "Aan bestaande toevoegen",
