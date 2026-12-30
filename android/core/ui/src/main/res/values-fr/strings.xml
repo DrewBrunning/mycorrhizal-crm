@@ -2476,7 +2476,8 @@
 
     <!-- Dataset export (issue #710, web parity) -->
     <string name="data_export_section">Exporter</string>
-    <string name="data_export_description">Téléchargez une copie de vos données. Les champs sensibles (privés/secret) sont exclus par défaut.</string>
+    <string name="data_export_description">Téléchargez une copie de vos données.</string>
+    <string name="data_export_sensitivity_notice">Il s\'agit d\'une sauvegarde complète : elle contient donc aussi les éléments que vous avez marqués comme privés ou secrets, ainsi que les relations en attente de votre confirmation — chacun étant identifié dans le fichier. Pour remettre une copie à quelqu\'un d\'autre, utilisez plutôt l\'export vCard ou JSContact, qui laisse de côté les champs sensibles sauf accord explicite de votre part.</string>
     <string name="data_export_csv">Exporter la sauvegarde CSV</string>
     <string name="data_export_vcard4">Exporter en vCard 4.0</string>
     <string name="data_export_vcard3">Exporter en vCard 3.0</string>
@@ -3168,6 +3169,9 @@
     <string name="attach_archived_hint">Cette copie a été déplacée vers un serveur. Vous pouvez la consulter, mais pas la modifier.</string>
     <string name="attach_archived_delete">Supprimer les données locales archivées</string>
     <string name="data_export_bundle">Archive de compte (sauvegarde sans pièces jointes)</string>
+    <string name="data_bundle_confirm_title">Exporter le paquet de compte ?</string>
+    <string name="data_bundle_confirm_message">Le paquet est une sauvegarde complète. Il inclut tout ce que vous avez marqué comme privé ou secret, ainsi que les relations qui attendent encore votre confirmation, lisibles dans un fichier non chiffré. Conservez-le en lieu sûr et ne le partagez pas. Pour donner une copie à quelqu’un d’autre, utilisez plutôt l’export vCard ou JSContact. Les pièces jointes ne sont pas incluses.</string>
+    <string name="data_bundle_confirm_action">Télécharger le paquet</string>
     <string name="data_restore_bundle">Restaurer depuis une archive</string>
     <string name="data_bundle_exported">Archive de compte enregistrée</string>
     <string name="data_bundle_write_failed">Impossible d\'enregistrer l\'archive de compte à cet emplacement</string>

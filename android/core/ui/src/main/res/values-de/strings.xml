@@ -2391,7 +2391,8 @@
 
     <!-- Dataset export (issue #710, web parity) -->
     <string name="data_export_section">Export</string>
-    <string name="data_export_description">Laden Sie eine Kopie Ihrer Daten herunter. Private/geheime Felder werden standardmäßig ausgeschlossen.</string>
+    <string name="data_export_description">Laden Sie eine Kopie Ihrer Daten herunter.</string>
+    <string name="data_export_sensitivity_notice">Dies ist eine vollständige Sicherung und enthält daher auch als privat oder geheim markierte Einträge sowie Beziehungen, die noch auf Ihre Bestätigung warten — jeweils in der Datei gekennzeichnet. Wenn Sie jemandem eine Kopie geben möchten, verwenden Sie stattdessen den vCard- oder JSContact-Export, der sensible Felder ohne ausdrückliche Zustimmung weglässt.</string>
     <string name="data_export_csv">CSV-Sicherung exportieren</string>
     <string name="data_export_vcard4">vCard 4.0 exportieren</string>
     <string name="data_export_vcard3">vCard 3.0 exportieren</string>
@@ -3051,6 +3052,9 @@
     <string name="attach_archived_hint">Diese Kopie wurde auf einen Server verschoben. Sie können sie ansehen, aber nicht ändern.</string>
     <string name="attach_archived_delete">Archivierte lokale Daten löschen</string>
     <string name="data_export_bundle">Konto-Bundle (Sicherung ohne Anhänge)</string>
+    <string name="data_bundle_confirm_title">Kontobündel exportieren?</string>
+    <string name="data_bundle_confirm_message">Das Bundle ist eine vollständige Sicherung. Es enthält alles, was Sie als privat oder geheim markiert haben, sowie Beziehungen, die noch auf Ihre Bestätigung warten, lesbar in einer unverschlüsselten Datei. Bewahren Sie es sicher auf und geben Sie es nicht weiter. Um jemand anderem eine Kopie zu geben, verwenden Sie stattdessen den vCard- oder JSContact-Export. Dateianhänge sind nicht enthalten.</string>
+    <string name="data_bundle_confirm_action">Bundle herunterladen</string>
     <string name="data_restore_bundle">Aus Bundle wiederherstellen</string>
     <string name="data_bundle_exported">Konto-Bundle gespeichert</string>
     <string name="data_bundle_write_failed">Das Konto-Bundle konnte an diesem Ort nicht gespeichert werden</string>

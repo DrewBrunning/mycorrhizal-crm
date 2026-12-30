@@ -15,6 +15,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Menu
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -33,7 +34,10 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -95,6 +99,10 @@ fun DataScreen(
         }
     }
 
+    // Issue #4429: the bundle holds private and secret items unencrypted, so the
+    // picker opens only after the user confirms that.
+    var confirmingBundle by rememberSaveable { mutableStateOf(false) }
+
     Scaffold(
         topBar = {
             TopAppBar(
@@ -146,13 +154,19 @@ fun DataScreen(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+            // Issue #4429: covers the CSV and the bundle rows below.
+            Text(
+                text = stringResource(R.string.data_export_sensitivity_notice),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
             // Issue #1264 / ADR 0028 Decision 3: the full-fidelity, re-importable
             // backup. First in the list — it is the export a Local profile's
             // only copy of the data depends on.
             ExportRow(
                 labelRes = R.string.data_export_bundle,
                 exporting = state.isExporting,
-                onClick = { bundleDestination.launch(viewModel.accountBundleFileName()) },
+                onClick = { confirmingBundle = true },
                 modifier = Modifier.testTag("export-account-bundle")
             )
             if (state.canRestoreBundle) {
@@ -292,6 +306,16 @@ fun DataScreen(
         }
     }
 
+    if (confirmingBundle) {
+        BundleExportConfirmDialog(
+            onConfirm = {
+                confirmingBundle = false
+                bundleDestination.launch(viewModel.accountBundleFileName())
+            },
+            onDismiss = { confirmingBundle = false }
+        )
+    }
+
     // A finished dataset export is written to the cache and handed to the
     // share sheet via FileProvider (the ContactDetail single-contact export
     // pattern). Consumed exactly once.
@@ -317,6 +341,30 @@ fun DataScreen(
             viewModel.onInfoShown()
         }
     }
+}
+
+@Composable
+private fun BundleExportConfirmDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.data_bundle_confirm_title)) },
+        text = {
+            Text(
+                text = stringResource(R.string.data_bundle_confirm_message),
+                modifier = Modifier.verticalScroll(rememberScrollState())
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = onConfirm, modifier = Modifier.buttonFocusRing()) {
+                Text(stringResource(R.string.data_bundle_confirm_action))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, modifier = Modifier.buttonFocusRing()) {
+                Text(stringResource(R.string.action_cancel))
+            }
+        }
+    )
 }
 
 @Composable
