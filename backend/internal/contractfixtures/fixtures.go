@@ -57,6 +57,8 @@ var Pinned = []Pin{
 	{Filename: "contacts-list.json", Method: "GET", Path: "/contacts", Status: "200"},
 	{Filename: "contact-counts.json", Method: "GET", Path: "/contacts/counts", Status: "200"},
 	{Filename: "contact-detail.json", Method: "GET", Path: "/contacts/{id}/detail", Status: "200"},
+	// The merge preview with values it cannot carry over (issue #4446).
+	{Filename: "contact-merge-preview.json", Method: "POST", Path: "/contacts/merge/preview", Status: "200"},
 	{Filename: "dashboard.json", Method: "GET", Path: "/dashboard", Status: "200"},
 	// List fixtures consumed by both client suites (Android's
 	// ContractFixtureTest reads each by name through its ApiClient method).

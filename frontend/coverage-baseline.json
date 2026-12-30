@@ -464,6 +464,12 @@
       "branches": 91.57,
       "branchesTotal": 95
     },
+    "src/api/fullLists.ts": {
+      "lines": 100,
+      "linesTotal": 24,
+      "branches": 93.75,
+      "branchesTotal": 16
+    },
     "src/api/geopulse.ts": {
       "lines": 100,
       "linesTotal": 16,
@@ -589,6 +595,12 @@
       "linesTotal": 41,
       "branches": 97.87,
       "branchesTotal": 47
+    },
+    "src/api/pages.ts": {
+      "lines": 100,
+      "linesTotal": 10,
+      "branches": 100,
+      "branchesTotal": 6
     },
     "src/api/paperless.ts": {
       "lines": 100,
@@ -3001,6 +3013,12 @@
       "linesTotal": 12,
       "branches": 100,
       "branchesTotal": 13
+    },
+    "src/utils/importKindLabel.ts": {
+      "lines": 100,
+      "linesTotal": 8,
+      "branches": 100,
+      "branchesTotal": 10
     },
     "src/utils/importLimits.ts": {
       "lines": 100,

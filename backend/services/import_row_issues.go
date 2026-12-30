@@ -48,11 +48,15 @@ func reportImportWarnings(result *models.ImportResult, p models.ImportRowPreview
 
 // reportNotCarriedWarnings records one "warning" issue per Card-only value
 // the import merge could not carry because the existing contact holds a
-// conflicting value (issues #4091/#4092).
+// conflicting value (issues #4091/#4092). Clients word it from the concept,
+// field and value (#4427); the English reason stays for older clients.
 func reportNotCarriedWarnings(result *models.ImportResult, p models.ImportRowPreview, notCarried []models.ContactMergeNotCarried) {
 	for _, item := range notCarried {
 		reason := fmt.Sprintf("%s not carried over: %s", item.Field, item.Value)
-		result.Issues = append(result.Issues, importIssueFor(p, importIssueWarning, reason))
+		iss := importIssueFor(p, importIssueWarning, reason)
+		iss.Concept = models.ImportConceptNotCarried
+		iss.Field, iss.Value = item.Field, item.Value
+		result.Issues = append(result.Issues, iss)
 	}
 }
 

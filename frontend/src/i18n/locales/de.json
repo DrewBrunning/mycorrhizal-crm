@@ -606,7 +606,27 @@
           "address": "Adresse",
           "url": "Website",
           "impp": "IM",
-          "online_service": "Online-Profil"
+          "online_service": "Online-Profil",
+          "personal_info": "Persönliche Angabe",
+          "note": "Notiz",
+          "keyword": "Stichwort",
+          "anniversary": "Jahrestag",
+          "speak_to_as": "Anrede",
+          "media": "Mediendatei",
+          "vcard_property": "vCard-Eigenschaft",
+          "jscontact_property": "JSContact-Eigenschaft",
+          "related_to": "Verbundener Kontakt",
+          "members": "Mitglied",
+          "calendars": "Kalender",
+          "free_busy_urls": "Verfügbarkeitslink",
+          "scheduling_addresses": "Terminplanungsadresse",
+          "crypto_keys": "Verschlüsselungsschlüssel",
+          "directories": "Verzeichnis",
+          "contact_uris": "Kontaktlink",
+          "preferred_languages": "Bevorzugte Sprache",
+          "localizations": "Übersetzung",
+          "card_metadata": "Kartenangabe",
+          "other": "Anderes Feld"
         },
         "allResolved": "Alle Konflikte gelöst – überprüfen Sie die Entscheidungen unten.",
         "fixRow": "Diese Zeile korrigieren",
@@ -660,7 +680,9 @@
       },
       "warning": {
         "anniversary": "Jahrestag nicht importiert: ungültiger Wert",
-        "birthday": "Geburtstag nicht importiert: ungültiger Wert"
+        "birthday": "Geburtstag nicht importiert: ungültiger Wert",
+        "not_carried": "{{field}} nicht übernommen: {{value}}",
+        "not_carried_no_value": "{{field}} nicht übernommen"
       },
       "fileDiagnostic": {
         "encoding": "Diese Datei ist nicht UTF-8-codiert und wurde als Windows-1252 gelesen. Prüfen Sie vor dem Import, ob Umlaute und Akzente richtig angezeigt werden."
@@ -3008,6 +3030,8 @@
     "noContactsFound": "Keine Kontakte gefunden",
     "typeToSearch": "Zum Suchen tippen",
     "noConflicts": "Keine Konflikte zu lösen. Bereit zum Zusammenführen.",
+    "notCarried": "Diese Werte werden nicht übernommen",
+    "notCarriedValue": "{{field}}: {{value}}",
     "resolveConflicts": "Widersprüchliche Felder auflösen",
     "resolveFieldValueConflicts": "Widersprüchliche benutzerdefinierte Felder auflösen",
     "keepValue": "{{name}}: {{value}}",
@@ -3081,7 +3105,20 @@
     "alreadyTagged_other": "{{count}} bereits getaggt",
     "failedContacts_one": "{{count}} fehlgeschlagen",
     "failedContacts_other": "{{count}} fehlgeschlagen",
-    "memberSummaryWithDetails": "{{summary}} ({{details}})"
+    "memberSummaryWithDetails": "{{summary}} ({{details}})",
+    "circleCreated": "Kreis erstellt: {{name}}",
+    "tagCreated": "Tag erstellt: {{name}}",
+    "circleAlreadyExists": "Kreis \"{{name}}\" existiert bereits, wird übersprungen",
+    "tagAlreadyExists": "Tag \"{{name}}\" existiert bereits, wird übersprungen",
+    "circleCreateFailed": "Kreis \"{{name}}\" konnte nicht erstellt werden: {{error}}",
+    "tagCreateFailed": "Tag \"{{name}}\" konnte nicht erstellt werden: {{error}}",
+    "circleNotFound": "Kreis \"{{name}}\" nicht gefunden — erstellen Sie ihn zuerst",
+    "tagNotFound": "Tag \"{{name}}\" nicht gefunden — erstellen Sie ihn zuerst",
+    "circleAddFailed": "{{contact}} konnte nicht zum Kreis \"{{name}}\" hinzugefügt werden: {{error}}",
+    "tagAddFailed": "{{contact}} konnte nicht mit \"{{name}}\" getaggt werden: {{error}}",
+    "circleContactsFailed": "Kontakte für Kreis \"{{name}}\" konnten nicht abgefragt werden: {{error}}",
+    "tagContactsFailed": "Kontakte für Tag \"{{name}}\" konnten nicht abgefragt werden: {{error}}",
+    "fetchEntitiesFailed": "Kreise/Tags konnten nicht geladen werden: {{error}}"
   },
   "customFields": {
     "addTitle": "Benutzerdefiniertes Feld hinzufügen",

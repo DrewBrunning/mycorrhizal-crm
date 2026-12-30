@@ -606,7 +606,27 @@
           "address": "adres",
           "url": "website",
           "impp": "chat",
-          "online_service": "Onlineprofiel"
+          "online_service": "Onlineprofiel",
+          "personal_info": "Persoonlijke informatie",
+          "note": "Notitie",
+          "keyword": "Trefwoord",
+          "anniversary": "Jubileum",
+          "speak_to_as": "Aanspreekvorm",
+          "media": "Mediabestand",
+          "vcard_property": "vCard-eigenschap",
+          "jscontact_property": "JSContact-eigenschap",
+          "related_to": "Gerelateerd contact",
+          "members": "Lid",
+          "calendars": "Agenda",
+          "free_busy_urls": "Beschikbaarheidslink",
+          "scheduling_addresses": "Planningsadres",
+          "crypto_keys": "Versleutelingssleutel",
+          "directories": "Adresboek",
+          "contact_uris": "Contactlink",
+          "preferred_languages": "Voorkeurstaal",
+          "localizations": "Vertaling",
+          "card_metadata": "Kaartgegeven",
+          "other": "Ander veld"
         },
         "allResolved": "Alle conflicten zijn opgelost — controleer hieronder de beslissingen.",
         "fixRow": "Deze rij herstellen",
@@ -660,7 +680,9 @@
       },
       "warning": {
         "anniversary": "Belangrijke datum niet geïmporteerd: ongeldige waarde",
-        "birthday": "Verjaardag niet geïmporteerd: ongeldige waarde"
+        "birthday": "Verjaardag niet geïmporteerd: ongeldige waarde",
+        "not_carried": "{{field}} niet overgenomen: {{value}}",
+        "not_carried_no_value": "{{field}} niet overgenomen"
       },
       "fileDiagnostic": {
         "encoding": "Dit bestand is geen UTF-8 en is daarom gelezen als Windows-1252. Controleer of letters met accenten goed staan voordat je importeert."
@@ -1328,7 +1350,20 @@
     "alreadyTagged_other": "{{count}} al getagd",
     "failedContacts_one": "{{count}} mislukt",
     "failedContacts_other": "{{count}} mislukt",
-    "memberSummaryWithDetails": "{{summary}} ({{details}})"
+    "memberSummaryWithDetails": "{{summary}} ({{details}})",
+    "circleCreated": "Kring aangemaakt: {{name}}",
+    "tagCreated": "Tag aangemaakt: {{name}}",
+    "circleAlreadyExists": "Kring \"{{name}}\" bestaat al, overgeslagen",
+    "tagAlreadyExists": "Tag \"{{name}}\" bestaat al, overgeslagen",
+    "circleCreateFailed": "Kring \"{{name}}\" aanmaken mislukt: {{error}}",
+    "tagCreateFailed": "Tag \"{{name}}\" aanmaken mislukt: {{error}}",
+    "circleNotFound": "Kring \"{{name}}\" niet gevonden — maak die eerst aan",
+    "tagNotFound": "Tag \"{{name}}\" niet gevonden — maak die eerst aan",
+    "circleAddFailed": "{{contact}} toevoegen aan kring \"{{name}}\" mislukt: {{error}}",
+    "tagAddFailed": "{{contact}} taggen met \"{{name}}\" mislukt: {{error}}",
+    "circleContactsFailed": "Contacten voor kring \"{{name}}\" ophalen mislukt: {{error}}",
+    "tagContactsFailed": "Contacten voor tag \"{{name}}\" ophalen mislukt: {{error}}",
+    "fetchEntitiesFailed": "Kringen en tags ophalen mislukt: {{error}}"
   },
   "reminders": {
     "groupOverdue": "Achterstallig",
@@ -3060,6 +3095,8 @@
     "noContactsFound": "Geen contacten gevonden",
     "typeToSearch": "Begin met typen om te zoeken",
     "noConflicts": "Geen conflicten om op te lossen. Klaar om samen te voegen.",
+    "notCarried": "Deze waarden worden niet overgenomen",
+    "notCarriedValue": "{{field}}: {{value}}",
     "resolveConflicts": "Conflicterende velden oplossen",
     "resolveFieldValueConflicts": "Conflicterende eigen velden oplossen",
     "keepValue": "{{name}}: {{value}}",

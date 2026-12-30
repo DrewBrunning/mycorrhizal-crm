@@ -76,7 +76,7 @@ test('loads households and members on mount', async () => {
   const { result } = renderHook(() => useHouseholds());
   await waitFor(() => expect(result.current.loading).toBe(false));
 
-  expect(listHouseholds).toHaveBeenCalledWith({ limit: 200, include_members: true });
+  expect(listHouseholds).toHaveBeenCalledWith({ limit: 100, include_members: true });
   expect(result.current.households).toHaveLength(1);
   expect(result.current.members).toHaveLength(1);
   expect(result.current.error).toBeNull();
@@ -325,7 +325,7 @@ function deferred<T>() {
   return { promise, resolve };
 }
 
-test('starts empty, asks for up to 200 households with members, and reports loading while in flight', async () => {
+test('starts empty, asks for pages of 100 households with members, and reports loading while in flight', async () => {
   const d = deferred<HouseholdListResponse>();
   vi.mocked(listHouseholds).mockReturnValue(d.promise);
   const { result } = renderHook(() => useHouseholds());
@@ -333,7 +333,7 @@ test('starts empty, asks for up to 200 households with members, and reports load
   expect(result.current.members).toEqual([]);
   expect(result.current.error).toBeNull();
   await waitFor(() => expect(result.current.loading).toBe(true));
-  expect(listHouseholds).toHaveBeenCalledWith({ limit: 200, include_members: true });
+  expect(listHouseholds).toHaveBeenCalledWith({ limit: 100, include_members: true });
   await act(async () => {
     d.resolve(listResponse([household], [member]));
   });

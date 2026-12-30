@@ -17,8 +17,9 @@ import {
 } from '@mui/material';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { type Circle, listCircles } from '../api/circles';
+import type { Circle } from '../api/circles';
 import { type Contact, getContacts } from '../api/contacts';
+import { listAllCirclesWithMembers } from '../api/fullLists';
 import {
   OCCASION_EVENT_RSVPS,
   type OccasionEvent,
@@ -78,12 +79,19 @@ export default function OccasionEventAttendeesDialog({
     clearSuggestions();
     setCirclesLoaded(false);
     setContactSearch('');
-    listCircles({ limit: 100 })
-      .then((response) => {
-        setCircles(response.circles || []);
+    let cancelled = false;
+    listAllCirclesWithMembers()
+      .then((all) => {
+        if (cancelled) return;
+        setCircles(all.circles);
         setCirclesLoaded(true);
       })
-      .catch(() => setCircles([]));
+      .catch(() => {
+        if (!cancelled) setCircles([]);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [open, clearSuggestions]);
 
   // Contact search for the invitee picker. The server search is broad; the

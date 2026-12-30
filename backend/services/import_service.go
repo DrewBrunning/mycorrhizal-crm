@@ -1547,13 +1547,13 @@ func ComputeImportMergeDiff(existing, incoming *models.Contact) models.ImportMer
 		}
 	}
 	_, addedEmails := mergeContactValues(existing.Emails, incoming.Emails, contactEmailBlank, contactEmailKey)
-	addAdded("email", displayValues(addedEmails, contactEmailDisplay))
+	addAdded(models.ImportAddedKindEmail, displayValues(addedEmails, contactEmailDisplay))
 	_, addedPhones := mergeContactValues(existing.Phones, incoming.Phones, contactPhoneBlank, contactPhoneKey)
-	addAdded("phone", displayValues(addedPhones, contactPhoneDisplay))
+	addAdded(models.ImportAddedKindPhone, displayValues(addedPhones, contactPhoneDisplay))
 	_, addedAddresses := mergeContactValues(existing.Addresses, incoming.Addresses, contactAddressBlank, contactAddressKey)
-	addAdded("address", displayValues(addedAddresses, contactAddressDisplay))
+	addAdded(models.ImportAddedKindAddress, displayValues(addedAddresses, contactAddressDisplay))
 	_, addedURLs := mergeContactValues(existing.URLs, incoming.URLs, contactURLBlank, contactURLKey)
-	addAdded("url", displayValues(addedURLs, contactURLDisplay))
+	addAdded(models.ImportAddedKindURL, displayValues(addedURLs, contactURLDisplay))
 	usedIDs := onlineServiceIDSet(
 		models.EffectiveImppAddresses(existing),
 		existing.Card.SocialProfiles,
@@ -1565,7 +1565,7 @@ func ComputeImportMergeDiff(existing, incoming *models.Contact) models.ImportMer
 		contactOnlineServiceKey,
 		usedIDs,
 	)
-	addAdded("impp", displayValues(append(addedIMPPs, filledIMPPs...), contactOnlineServiceDisplay))
+	addAdded(models.ImportAddedKindIMPP, displayValues(append(addedIMPPs, filledIMPPs...), contactOnlineServiceDisplay))
 	_, addedSocial, filledSocial := mergeOnlineServiceRows(
 		existing.Card.SocialProfiles,
 		incoming.Card.SocialProfiles,
@@ -1578,7 +1578,7 @@ func ComputeImportMergeDiff(existing, incoming *models.Contact) models.ImportMer
 		contactOnlineServiceKey,
 		usedIDs,
 	)
-	addAdded("online_service", displayValues(
+	addAdded(models.ImportAddedKindOnlineService, displayValues(
 		append(append(addedSocial, filledSocial...), append(addedOther, filledOther...)...),
 		contactOnlineServiceDisplay,
 	))

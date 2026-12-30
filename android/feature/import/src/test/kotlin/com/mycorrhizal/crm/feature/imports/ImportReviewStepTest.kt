@@ -167,6 +167,26 @@ class ImportReviewStepTest {
         composeTestRule.onAllNodesWithText("online_service").assertCountEquals(0)
     }
 
+    // Issue #4427: a value of a kind from a newer server is not a new email address.
+    @Test
+    fun `a kind this app does not know is named neutrally, an email stays an email`() {
+        show(
+            rows = listOf(
+                dupRow.copy(
+                    mergeDiff = ImportMergeDiff(
+                        added = listOf(
+                            ImportAddedValue(kind = "future_thing", value = "from later"),
+                            ImportAddedValue(kind = "email", value = "ada@example.com")
+                        )
+                    )
+                )
+            )
+        )
+
+        composeTestRule.onNodeWithText("+ new Other field: from later").assertIsDisplayed()
+        composeTestRule.onNodeWithText("+ new email: ada@example.com").assertIsDisplayed()
+    }
+
     @Test
     fun `resolve all is offered only when a row is a duplicate`() {
         var resolved = 0

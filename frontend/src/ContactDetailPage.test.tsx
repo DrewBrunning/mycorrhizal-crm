@@ -309,8 +309,8 @@ function mockFetch({
   // GET /gifts (seeds an in-memory list POST /gifts appends to, issue #3165).
   giftItems?: Gift[];
   // next_cursor for the cursor-paged lists the jump nav counts (gifts,
-  // relationship edges, occasions, external identities); non-empty means the
-  // page is not the whole list (#3165).
+  // relationship edges, occasions, external identities); non-empty means
+  // there is a second page (#3165, #4491).
   listNextCursor?: string;
   // GET /contacts/1/attachments and /contacts/1/photos (issue #3165).
   attachmentItems?: Attachment[];
@@ -3469,7 +3469,9 @@ test('adding a gift updates the jump-nav count without a reload (#3165)', async 
   expect(await jumpNav().findByRole('link', { name: 'Gifts (2)' })).toBeInTheDocument();
 });
 
-test('a list page with more to fetch shows no count, never a wrong one (#3165)', async () => {
+// The first page of every counted list names a next cursor; `secondPage`
+// answers the request that follows it.
+function mockTwoPageLists(secondPage: (path: string) => object | null) {
   mockFetch({
     listNextCursor: 'CURSOR-2',
     occasionObligations: [
@@ -3486,8 +3488,42 @@ test('a list page with more to fetch shows no count, never a wrong one (#3165)',
       },
     ],
   });
+  const firstPage = globalThis.fetch;
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: string, init?: RequestInit) => {
+      const url = new URL(input, 'http://localhost');
+      if (url.searchParams.get('cursor') !== 'CURSOR-2') return firstPage(input, init);
+      const body = secondPage(url.pathname);
+      return body
+        ? { ok: true, status: 200, json: async () => body }
+        : { ok: false, status: 500, json: async () => ({ error: 'page two down' }) };
+    }),
+  );
+}
+
+test('a list with a second page is counted in full (#3165, #4491)', async () => {
+  mockTwoPageLists((path) => ({
+    gifts: path.endsWith('/gifts') ? [giftNamed('g-2', 'Second page gift')] : [],
+    occasion_obligations: [],
+    relationship_edges: [],
+    external_identities: [],
+    next_cursor: '',
+  }));
   await renderLoaded();
-  await screen.findByText('Christmas card');
+  expect(await jumpNav().findByRole('link', { name: 'Gifts (2)' })).toBeInTheDocument();
+  expect(await jumpNav().findByRole('link', { name: 'People (1)' })).toBeInTheDocument();
+  expect(await jumpNav().findByRole('link', { name: 'Occasions (1)' })).toBeInTheDocument();
+});
+
+test('a list whose second page fails shows no count, never a wrong one (#3165)', async () => {
+  mockTwoPageLists(() => null);
+  renderPage();
+  await waitFor(() => expect(screen.getByText('Alice Wonder')).toBeInTheDocument());
+  await waitFor(() => {
+    const requested = vi.mocked(fetch).mock.calls.map(([input]) => String(input));
+    expect(requested.filter((url) => url.includes('cursor=CURSOR-2')).length).toBeGreaterThan(3);
+  });
   expect(jumpLinkFor('gifts').textContent).toBe('Gifts');
   expect(jumpLinkFor('people').textContent).toBe('People');
   expect(jumpLinkFor('occasions').textContent).toBe('Occasions');
