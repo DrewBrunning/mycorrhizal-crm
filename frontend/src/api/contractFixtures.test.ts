@@ -36,6 +36,7 @@ import activitiesListRaw from '@testdata/contract-fixtures/activities-list.json'
 import circlesListRaw from '@testdata/contract-fixtures/circles-list.json';
 import contactCountsRaw from '@testdata/contract-fixtures/contact-counts.json';
 import contactDetailRaw from '@testdata/contract-fixtures/contact-detail.json';
+import contactMergePreviewRaw from '@testdata/contract-fixtures/contact-merge-preview.json';
 import contactNotesRaw from '@testdata/contract-fixtures/contact-notes.json';
 import contactRemindersRaw from '@testdata/contract-fixtures/contact-reminders.json';
 import contactSharesIncomingRaw from '@testdata/contract-fixtures/contact-shares-incoming.json';
@@ -71,6 +72,7 @@ import type { GraphResponse } from '../types/graph';
 import { getActivities } from './activities';
 import { listCircles } from './circles';
 import { getContactDetail } from './contactDetail';
+import { commitContactMerge, previewContactMerge } from './contactMerge';
 import {
   type ContactShareListResponse,
   getIncomingContactShares,
@@ -123,6 +125,7 @@ const WEB_FIXTURE_CONSUMERS = [
   'circles-list.json',
   'contact-counts.json',
   'contact-detail.json',
+  'contact-merge-preview.json',
   'contact-notes.json',
   'contact-reminders.json',
   'contact-shares-incoming-empty.json',
@@ -262,6 +265,32 @@ describe('contract fixtures: GET /contacts/:id/detail', () => {
       expect(result[key]).toEqual(contactDetailRaw[key]);
     }
     expect(result.immich).toBeUndefined();
+  });
+});
+
+// Issue #4446: the values the merge drops must reach the dialog.
+describe('contract fixtures: contact merge', () => {
+  test('previewContactMerge carries every not_carried value', async () => {
+    stubFetchOnce(contactMergePreviewRaw);
+
+    const result = await previewContactMerge(11, 12);
+
+    expect(result).toEqual(contactMergePreviewRaw);
+    expect(result.not_carried).toEqual([
+      { field: 'pronouns', value: 'she/her' },
+      { field: 'passthrough.vcard.X-CLUB', value: 'gold' },
+      { field: 'card.language', value: 'de' },
+    ]);
+  });
+
+  // The merge response repeats the preview's array under the same key.
+  test('commitContactMerge carries not_carried', async () => {
+    const { not_carried } = contactMergePreviewRaw;
+    stubFetchOnce({ message: 'Contacts merged', contact: {}, not_carried });
+
+    const result = await commitContactMerge(11, 12, { job_title: 'Analyst' });
+
+    expect(result.not_carried).toEqual(not_carried);
   });
 });
 

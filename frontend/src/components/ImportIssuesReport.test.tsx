@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
+import type { ImportRowIssue } from '../api/import';
 import i18n from '../i18n/config';
 import ImportIssuesReport from './ImportIssuesReport';
 
@@ -151,4 +152,109 @@ test('pressing the selected filter again keeps it selected', () => {
   fireEvent.click(all);
   expect(all).toHaveAttribute('aria-pressed', 'true');
   expect(screen.getByText('Ann')).toBeInTheDocument();
+});
+
+// --- #4427: values the merge could not carry ------------------------------------
+
+function notCarriedIssue(field: string, value?: string): ImportRowIssue {
+  return {
+    ...warningIssue,
+    concept: 'not_carried',
+    field,
+    value,
+    reason:
+      value === undefined ? `${field} not carried over` : `${field} not carried over: ${value}`,
+  };
+}
+
+const translated = (lng: string, key: string): string =>
+  i18n.getResource(lng, 'translation', key) ?? `missing ${lng} ${key}`;
+
+// The backend's not-carried field token and the existing label that names it.
+const NOT_CARRIED_FIELDS: [field: string, labelKey: string, detail?: string][] = [
+  ['anniversary', 'contacts.import.preview.kind.anniversary'],
+  ['pronouns', 'contacts.speakToAs.pronouns'],
+  ['grammatical_gender', 'contacts.speakToAs.grammaticalGender'],
+  ['calendars', 'contacts.import.preview.kind.calendars'],
+  ['free_busy_urls', 'contacts.import.preview.kind.free_busy_urls'],
+  ['scheduling_addresses', 'contacts.import.preview.kind.scheduling_addresses'],
+  ['crypto_keys', 'contacts.import.preview.kind.crypto_keys'],
+  ['directories', 'contacts.import.preview.kind.directories'],
+  ['contact_uris', 'contacts.import.preview.kind.contact_uris'],
+  ['preferred_languages', 'contacts.import.preview.kind.preferred_languages'],
+  ['card.kind', 'contacts.import.preview.kind.card_metadata'],
+  ['card.language', 'contacts.import.preview.kind.card_metadata'],
+  ['card.prod_id', 'contacts.import.preview.kind.card_metadata'],
+  ['localizations/titles', 'contacts.import.preview.kind.localizations'],
+  // The property's own name is data, so it stays visible beside the label.
+  ['passthrough.vcard.X-CLUB', 'contacts.import.preview.kind.vcard_property', 'X-CLUB'],
+  ['passthrough.jscontact.x-vendor', 'contacts.import.preview.kind.jscontact_property', 'x-vendor'],
+  ['future_field', 'contacts.import.preview.kind.other'],
+];
+
+test('a not-carried warning names the field and value in plain English', () => {
+  render(<ImportIssuesReport issues={[notCarriedIssue('pronouns', 'she/her')]} />);
+  expect(screen.getByText('Pronouns not carried over: she/her')).toBeInTheDocument();
+});
+
+// The import history never stores the value (docs/security/pii-inventory.md).
+test('a not-carried warning without a value leaves no empty placeholder', () => {
+  render(<ImportIssuesReport issues={[notCarriedIssue('pronouns')]} />);
+  expect(screen.getByText('Pronouns not carried over')).toBeInTheDocument();
+});
+
+test.each(['en', 'de', 'es', 'fr', 'it', 'nl'])(
+  'a not-carried warning is worded in %s for every field',
+  async (lng) => {
+    await i18n.changeLanguage(lng);
+    try {
+      for (const [field, labelKey, detail] of NOT_CARRIED_FIELDS) {
+        render(<ImportIssuesReport issues={[notCarriedIssue(field, 'kept-out')]} />);
+        const text = screen.getAllByRole('cell')[3].textContent ?? '';
+        expect(text, field).toContain(translated(lng, labelKey));
+        expect(text, field).toContain('kept-out');
+        expect(text, field).not.toContain('{{');
+        if (detail) expect(text, field).toContain(detail);
+        expect(text, field).not.toMatch(/passthrough|_|card\./);
+        if (lng !== 'en') expect(text, field).not.toContain('not carried over');
+        cleanup();
+      }
+      render(<ImportIssuesReport issues={[notCarriedIssue('pronouns')]} />);
+      const bare = screen.getAllByRole('cell')[3].textContent ?? '';
+      expect(bare).toContain(translated(lng, 'contacts.speakToAs.pronouns'));
+      expect(bare).not.toMatch(/\{\{|undefined|:\s*$/);
+      if (lng !== 'en') expect(bare).not.toContain('not carried over');
+    } finally {
+      await i18n.changeLanguage('en');
+    }
+  },
+);
+
+test('a not-carried warning with no field name uses the neutral label', () => {
+  render(<ImportIssuesReport issues={[{ ...notCarriedIssue('x', 'kept'), field: undefined }]} />);
+  expect(screen.getByText('Other field not carried over: kept')).toBeInTheDocument();
+});
+
+// Rows stored before #4427 have only the English reason.
+test('a warning with no concept still shows the server reason', () => {
+  render(
+    <ImportIssuesReport
+      issues={[{ ...warningIssue, concept: undefined, reason: 'pronouns not carried over: x' }]}
+    />,
+  );
+  expect(screen.getByText('pronouns not carried over: x')).toBeInTheDocument();
+});
+
+// Two conflicts on the same field differ only by the value the history drops.
+test('two not-carried warnings for one field are both listed without a key clash', () => {
+  const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+  try {
+    render(
+      <ImportIssuesReport issues={[notCarriedIssue('calendars'), notCarriedIssue('calendars')]} />,
+    );
+    expect(screen.getAllByRole('row')).toHaveLength(3);
+    expect(error).not.toHaveBeenCalled();
+  } finally {
+    error.mockRestore();
+  }
 });

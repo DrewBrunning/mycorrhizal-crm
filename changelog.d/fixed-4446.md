@@ -1,0 +1,1 @@
+- **The contact merge preview lists values that will not be carried over** ([#4446](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4446)): you can see what the surviving contact's own values block before you merge.
