@@ -234,6 +234,71 @@ class ContactSectionMappingTest {
         assertNull(input.crm!!.periods)
     }
 
+    // --- #4424: the form shows only the first unit; the rest of the list is not its to drop ---
+
+    private fun departmentEdit(units: List<OrgUnit>?, department: String): List<OrgUnit>? {
+        val original = Organization(id = "org-1", name = "Acme", units = units)
+        val other = Organization(
+            id = "org-2",
+            name = "Globex",
+            units = listOf(OrgUnit(name = "Sales", sortAs = "sales"), OrgUnit(name = "EMEA"))
+        )
+        val input = record(card = Card(organizations = listOf(original, other))).withOrganization(
+            editingId = "org-1",
+            form = OrganizationFormData(name = "Acme", department = department)
+        )
+        val organizations = input.card!!.organizations!!
+        // Whatever happens to the edited entry, its neighbour is untouched.
+        assertEquals(listOf("org-1", "org-2"), organizations.map { it.id })
+        assertEquals(other, organizations[1])
+        return organizations[0].units
+    }
+
+    private val threeUnits = listOf(
+        OrgUnit(name = "Ops", sortAs = "ops"),
+        OrgUnit(name = "Platform", sortAs = "platform"),
+        OrgUnit(name = "Storage")
+    )
+
+    @Test
+    fun `renaming the department keeps its sortAs and every later unit`() {
+        assertEquals(
+            listOf(
+                OrgUnit(name = "Operations", sortAs = "ops"),
+                OrgUnit(name = "Platform", sortAs = "platform"),
+                OrgUnit(name = "Storage")
+            ),
+            departmentEdit(threeUnits, " Operations ")
+        )
+    }
+
+    @Test
+    fun `saving an unchanged department leaves the units as they were`() {
+        assertEquals(threeUnits, departmentEdit(threeUnits, "Ops"))
+    }
+
+    @Test
+    fun `clearing the department removes only the first unit`() {
+        assertEquals(threeUnits.drop(1), departmentEdit(threeUnits, "  "))
+    }
+
+    @Test
+    fun `a single unit keeps its sortAs on rename and leaves no list when cleared`() {
+        val single = listOf(OrgUnit(name = "Ops", sortAs = "ops"))
+
+        assertEquals(
+            listOf(OrgUnit(name = "Operations", sortAs = "ops")),
+            departmentEdit(single, "Operations")
+        )
+        assertNull(departmentEdit(single, ""))
+    }
+
+    @Test
+    fun `a department typed on an organization without units becomes its only unit`() {
+        assertEquals(listOf(OrgUnit(name = "Ops")), departmentEdit(null, "Ops"))
+        assertNull(departmentEdit(null, ""))
+    }
+
     @Test
     fun `deleting an organization removes its period but leaves other periods`() {
         val base = record(

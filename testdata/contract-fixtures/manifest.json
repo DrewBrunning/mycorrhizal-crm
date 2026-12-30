@@ -3,6 +3,7 @@
     "contacts-list.json",
     "contact-counts.json",
     "contact-detail.json",
+    "contact-merge-preview.json",
     "dashboard.json",
     "contact-notes.json",
     "activities-list.json",
@@ -37,6 +38,11 @@
     "notification-health.json",
     "notification-health-empty.json",
     "mcp-calls-list.json",
-    "mcp-calls-list-empty.json"
+    "mcp-calls-list-empty.json",
+    "system-status.json",
+    "contact-subscriptions-list.json",
+    "household-apply-address-preview.json",
+    "household-apply-address-applied.json",
+    "error-household-address-sensitive-source-409.json"
   ]
 }

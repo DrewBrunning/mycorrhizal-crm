@@ -1,4 +1,5 @@
 import { API_BASE_URL, apiFetch, getAuthHeaders, parseErrorResponse } from './client';
+import { fetchAllPages } from './pages';
 import type { TimelineItem } from './timeline';
 
 // Fixed palette tokens (issue #1995); mirror of backend models.CircleColors.
@@ -70,6 +71,14 @@ export async function listCircles(params?: {
   });
   if (!response.ok) throw await parseErrorResponse(response);
   return response.json();
+}
+
+// Every circle, across all pages.
+export async function listAllCircles(): Promise<Circle[]> {
+  return fetchAllPages(async (cursor) => {
+    const page = await listCircles({ cursor });
+    return { items: page.circles || [], next_cursor: page.next_cursor };
+  });
 }
 
 // POST /circles

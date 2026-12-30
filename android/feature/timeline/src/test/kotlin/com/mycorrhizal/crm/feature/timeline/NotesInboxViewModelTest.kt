@@ -374,6 +374,91 @@ class NotesInboxViewModelTest {
         assertEquals("2026-12-18T12:00:00Z", vm.uiState.value.lastSyncedAt)
     }
 
+    // Issue #4422: note image bytes are never cached (ADR 0048), so saved notes must not each
+    // fire an image request that can only fail and be retried.
+    @Test
+    fun `saved notes never request their images`() = runTest(mainDispatcherRule.testDispatcher) {
+        coEvery { noteRepository.listNotes(NotesScope.ALL) } returns Result.success(
+            UnfiledNotesPage(
+                notes = (1..20).map { Note(id = it, content = "Saved $it", servedFromCache = true) },
+                nextCursor = null,
+                total = 20,
+                servedFromCache = true
+            )
+        )
+        coEvery { noteRepository.listImages(any()) } returns Result.success(emptyList())
+
+        val vm = NotesInboxViewModel(noteRepository, FakeUnsentRepository())
+        advanceUntilIdle()
+
+        assertEquals(20, vm.uiState.value.notes.size)
+        assertFalse(vm.uiState.value.isLoading)
+        coVerify(exactly = 0) { noteRepository.listImages(any()) }
+    }
+
+    @Test
+    fun `only the live notes of a mixed page request their images`() = runTest(
+        mainDispatcherRule.testDispatcher
+    ) {
+        coEvery { noteRepository.listNotes(NotesScope.ALL) } returns Result.success(
+            UnfiledNotesPage(
+                notes = listOf(
+                    Note(id = 3, content = "Saved", servedFromCache = true),
+                    Note(id = 4, content = "Live")
+                ),
+                nextCursor = null,
+                total = 2
+            )
+        )
+        coEvery { noteRepository.listImages(any()) } answers {
+            Result.success(listOf(NoteImage(id = 9, noteId = firstArg())))
+        }
+
+        val vm = NotesInboxViewModel(noteRepository, FakeUnsentRepository())
+        advanceUntilIdle()
+
+        assertEquals(setOf(4), vm.uiState.value.imagesByNote.keys)
+        coVerify(exactly = 0) { noteRepository.listImages(3) }
+        coVerify(exactly = 1) { noteRepository.listImages(4) }
+    }
+
+    @Test
+    fun `a live reload after saved notes requests their images`() = runTest(
+        mainDispatcherRule.testDispatcher
+    ) {
+        coEvery { noteRepository.listNotes(NotesScope.ALL) } returnsMany listOf(
+            Result.success(
+                UnfiledNotesPage(
+                    notes = listOf(Note(id = 3, content = "Saved", servedFromCache = true)),
+                    nextCursor = null,
+                    total = 1,
+                    servedFromCache = true
+                )
+            ),
+            Result.success(
+                UnfiledNotesPage(
+                    notes = listOf(Note(id = 3, content = "Live")),
+                    nextCursor = null,
+                    total = 1
+                )
+            )
+        )
+        coEvery { noteRepository.listImages(3) } returns
+            Result.success(listOf(NoteImage(id = 9, noteId = 3)))
+
+        val vm = NotesInboxViewModel(noteRepository, FakeUnsentRepository())
+        advanceUntilIdle()
+        assertTrue(vm.uiState.value.showingSavedData)
+        assertTrue(vm.uiState.value.imagesByNote.isEmpty())
+
+        vm.load()
+        advanceUntilIdle()
+
+        assertFalse(vm.uiState.value.showingSavedData)
+        assertEquals(listOf(9), vm.uiState.value.imagesByNote[3]?.map { it.id })
+        coVerify(exactly = 1) { noteRepository.listImages(3) }
+    }
+
     @Test
     fun `a live inbox load clears the saved-data banner`() = runTest(
         mainDispatcherRule.testDispatcher

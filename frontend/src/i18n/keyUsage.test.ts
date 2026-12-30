@@ -206,13 +206,13 @@ const DYNAMIC_KEY_SOURCES: readonly DynamicKeySource[] = [
   {
     prefix: 'contacts.import.warning.',
     file: 'utils/importWarning.ts',
-    values: ['birthday', 'anniversary'],
-    reason: 'the warning concept is a closed backend token (issues #2653, #2741)',
+    values: ['birthday', 'anniversary', 'not_carried', 'not_carried_no_value'],
+    reason: 'the warning concept is a closed backend token (issues #2653, #2741, #4427)',
   },
   {
     prefix: 'contacts.import.preview.kind.',
-    file: 'components/ImportContactsDialog.tsx',
-    reason: 'preview row kind is derived from the imported value',
+    file: 'utils/importKindLabel.ts',
+    reason: 'the added-value kind and not-carried field are backend tokens (issue #4427)',
   },
   {
     prefix: 'contacts.import.steps.',

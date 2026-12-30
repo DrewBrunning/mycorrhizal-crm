@@ -126,9 +126,15 @@ export default function ContactSyncSettings() {
     setDialogOpen(true);
   };
 
-  const closeDialog = () => {
+  const resetDialog = () => {
     setDialogError('');
     setDialogOpen(false);
+  };
+
+  // A save in flight owns the dialog: closing it would hide the inline error
+  // and throw away the typed input (#4439).
+  const closeDialog = () => {
+    if (!saving) resetDialog();
   };
 
   const handleSave = async () => {
@@ -149,22 +155,26 @@ export default function ContactSyncSettings() {
         form.password === '',
       sync_enabled: form.sync_enabled,
     };
+    let created: ContactSubscription | undefined;
     try {
       if (editingId !== null) {
         const updated = await updateContactSubscription(editingId, input);
         setSubscriptions((prev) => prev.map((s) => (s.id === editingId ? updated : s)));
-        closeDialog();
+        resetDialog();
       } else {
-        const created = await createContactSubscription(input);
-        setSubscriptions((prev) => [...prev, created]);
-        closeDialog();
-        await handleSync(created);
+        const added = await createContactSubscription(input);
+        setSubscriptions((prev) => [...prev, added]);
+        created = added;
+        resetDialog();
       }
     } catch (err) {
       setDialogError(getErrorMessageOr(err, t('settings.contactSync.saveError')));
     } finally {
       setSaving(false);
     }
+    // Trigger the first sync right away so the user gets feedback. It runs
+    // after `saving` is cleared, so it never locks a dialog opened meanwhile.
+    if (created) await handleSync(created);
   };
 
   const handleDeleteConfirm = async () => {
@@ -481,7 +491,9 @@ export default function ContactSyncSettings() {
           </Stack>
         </DialogContent>
         <DialogActions>
-          <Button onClick={closeDialog}>{t('common.cancel')}</Button>
+          <Button onClick={closeDialog} disabled={saving}>
+            {t('common.cancel')}
+          </Button>
           <Button
             variant="contained"
             onClick={() => void handleSave()}

@@ -660,7 +660,6 @@ export default function ContactDetailPage() {
   const {
     confirmedEdges,
     suggestedEdges,
-    hasMore: relationshipEdgesHasMore,
     contactsByUid,
     relationshipDialogOpen,
     editingEdge,
@@ -806,7 +805,6 @@ export default function ContactDetailPage() {
   // one-click mark-given, and a full edit dialog for the details.
   const {
     items: gifts,
-    hasMore: giftsHasMore,
     refresh: refreshGifts,
     handleCreate: handleCreateGift,
     handleUpdate: handleUpdateGift,
@@ -855,7 +853,6 @@ export default function ContactDetailPage() {
   // OccasionObligationList, so its delete is a direct passthrough.
   const {
     obligations: occasionObligations,
-    hasMore: occasionObligationsHasMore,
     handleSave: handleSaveOccasionObligation,
     handleDelete: handleDeleteOccasionObligation,
   } = useOccasionObligations(record?.uid, { showError });
@@ -873,7 +870,6 @@ export default function ContactDetailPage() {
   // ExternalActivities (enrichment events that land on the timeline).
   const {
     identities: externalIdentities,
-    identitiesHasMore: externalIdentitiesHasMore,
     activities: externalActivities,
     loading: externalLinksLoading,
     refresh: refreshExternalLinks,
@@ -1569,21 +1565,21 @@ export default function ContactDetailPage() {
           {
             id: 'people',
             label: t('contactDetail.section.people'),
-            count: relationshipEdgesHasMore ? undefined : confirmedEdges.length,
+            count: confirmedEdges.length,
           },
           { id: 'timeline', label: t('contactDetail.timeline') },
           { id: 'cadence', label: t('contactDetail.section.cadence') },
           { id: 'data-decay', label: t('contactDetail.section.dataDecay') },
-          { id: 'gifts', label: t('gifts.title'), count: giftsHasMore ? undefined : gifts.length },
+          { id: 'gifts', label: t('gifts.title'), count: gifts.length },
           {
             id: 'occasions',
             label: t('occasions.obligation.title'),
-            count: occasionObligationsHasMore ? undefined : occasionObligations.length,
+            count: occasionObligations.length,
           },
           {
             id: 'external-links',
             label: t('externalLinks.title'),
-            count: externalIdentitiesHasMore ? undefined : externalIdentities.length,
+            count: externalIdentities.length,
           },
           { id: 'photos', label: t('contactImages.title'), count: photoCount },
           { id: 'attachments', label: t('attachments.title'), count: attachmentCount },

@@ -25,7 +25,12 @@ func MapAccountBundle(bundle *models.AccountBundle) *ImportSourcePlan {
 	}
 	appendBundleLossIssues(bundle, plan)
 
-	echoes := indexBundleProjectedEchoes(bundle)
+	// Only a bundle that may hold projected copies is stripped: on a marked one
+	// a matching value is the contact's own (issue #4415).
+	var echoes bundleProjectedEchoIndex
+	if !bundle.ContactsUnprojected {
+		echoes = indexBundleProjectedEchoes(bundle)
+	}
 	for _, c := range bundle.Plan.Contacts {
 		card := c.Card
 		if card.UID == "" {
@@ -424,8 +429,9 @@ func bundleTargetCloseness(v *string) *string {
 // bundleProjectedEchoIndex holds, per contact vCard UID, the exact values a
 // read-time projection would have baked into the contact's stored Card or
 // Passthrough in bundles exported before #4089. MapAccountBundle strips those
-// copies on import; the restored dedicated section projects them again, while
-// a contact's own differing value is left alone.
+// copies from a bundle without contacts_unprojected; the restored dedicated
+// section projects them again, while a contact's own differing value is left
+// alone.
 type bundleProjectedEchoIndex struct {
 	confirmedEdges []models.RelationshipEdge
 	tagNames       map[string]map[string]bool

@@ -2222,6 +2222,8 @@
     <!-- Merge & bulk -->
     <string name="merge_title">Kontakte zusammenführen</string>
     <string name="merge_no_conflicts">Keine Feldkonflikte — Zusammenführung bereit.</string>
+    <string name="merge_not_carried">Diese Werte werden nicht übernommen</string>
+    <string name="merge_not_carried_value">%1$s: %2$s</string>
     <string name="merge_commit">Zusammenführen</string>
     <string name="merge_done">Kontakte zusammengeführt.</string>
     <string name="merge_step">Zusammenführung %1$d von %2$d</string>
@@ -2391,7 +2393,8 @@
 
     <!-- Dataset export (issue #710, web parity) -->
     <string name="data_export_section">Export</string>
-    <string name="data_export_description">Laden Sie eine Kopie Ihrer Daten herunter. Private/geheime Felder werden standardmäßig ausgeschlossen.</string>
+    <string name="data_export_description">Laden Sie eine Kopie Ihrer Daten herunter.</string>
+    <string name="data_export_sensitivity_notice">Dies ist eine vollständige Sicherung und enthält daher auch als privat oder geheim markierte Einträge sowie Beziehungen, die noch auf Ihre Bestätigung warten — jeweils in der Datei gekennzeichnet. Wenn Sie jemandem eine Kopie geben möchten, verwenden Sie stattdessen den vCard- oder JSContact-Export, der sensible Felder ohne ausdrückliche Zustimmung weglässt.</string>
     <string name="data_export_csv">CSV-Sicherung exportieren</string>
     <string name="data_export_vcard4">vCard 4.0 exportieren</string>
     <string name="data_export_vcard3">vCard 3.0 exportieren</string>
@@ -2494,6 +2497,8 @@
     <string name="import_diag_encoding_warn">Diese Datei war nicht UTF-8 und wurde als Windows-1252 gelesen. Prüfen Sie, ob Umlaute und Akzente richtig aussehen.</string>
     <string name="import_report_warning_birthday">Importiert, aber der Geburtstag ist kein gültiges Datum und wurde weggelassen</string>
     <string name="import_report_warning_anniversary">Importiert, aber der Jahrestag ist kein gültiges Datum und wurde weggelassen</string>
+    <string name="import_report_warning_not_carried">%1$s nicht übernommen: %2$s</string>
+    <string name="import_report_warning_not_carried_no_value">%1$s nicht übernommen</string>
     <string name="import_report_warning">Mit Warnung importiert: %1$s</string>
     <string name="import_report_note">Hinweis: %1$s</string>
     <string name="import_report_title_warnings">Mit Warnungen importiert</string>
@@ -2507,6 +2512,26 @@
     <string name="import_diff_kind_url">Website</string>
     <string name="import_diff_kind_impp">IM</string>
     <string name="import_diff_kind_online_service">Online-Profil</string>
+    <string name="import_diff_kind_personal_info">Persönliche Angabe</string>
+    <string name="import_diff_kind_note">Notiz</string>
+    <string name="import_diff_kind_keyword">Stichwort</string>
+    <string name="import_diff_kind_anniversary">Jahrestag</string>
+    <string name="import_diff_kind_speak_to_as">Anrede</string>
+    <string name="import_diff_kind_media">Mediendatei</string>
+    <string name="import_diff_kind_vcard_property">vCard-Eigenschaft</string>
+    <string name="import_diff_kind_jscontact_property">JSContact-Eigenschaft</string>
+    <string name="import_diff_kind_related_to">Verbundener Kontakt</string>
+    <string name="import_diff_kind_members">Mitglied</string>
+    <string name="import_diff_kind_calendars">Kalender</string>
+    <string name="import_diff_kind_free_busy_urls">Verfügbarkeitslink</string>
+    <string name="import_diff_kind_scheduling_addresses">Terminplanungsadresse</string>
+    <string name="import_diff_kind_crypto_keys">Verschlüsselungsschlüssel</string>
+    <string name="import_diff_kind_directories">Verzeichnis</string>
+    <string name="import_diff_kind_contact_uris">Kontaktlink</string>
+    <string name="import_diff_kind_preferred_languages">Bevorzugte Sprache</string>
+    <string name="import_diff_kind_localizations">Übersetzung</string>
+    <string name="import_diff_kind_card_metadata">Kartenangabe</string>
+    <string name="import_diff_kind_other">Anderes Feld</string>
     <plurals name="import_vcf_result">
         <item quantity="one">Import abgeschlossen: %1$d erstellt, %2$d aktualisiert, %3$d übersprungen.</item>
         <item quantity="other">Import abgeschlossen: %1$d erstellt, %2$d aktualisiert, %3$d übersprungen.</item>
@@ -3029,6 +3054,9 @@
     <string name="attach_archived_hint">Diese Kopie wurde auf einen Server verschoben. Sie können sie ansehen, aber nicht ändern.</string>
     <string name="attach_archived_delete">Archivierte lokale Daten löschen</string>
     <string name="data_export_bundle">Konto-Bundle (Sicherung ohne Anhänge)</string>
+    <string name="data_bundle_confirm_title">Kontobündel exportieren?</string>
+    <string name="data_bundle_confirm_message">Das Bundle ist eine vollständige Sicherung. Es enthält alles, was Sie als privat oder geheim markiert haben, sowie Beziehungen, die noch auf Ihre Bestätigung warten, lesbar in einer unverschlüsselten Datei. Bewahren Sie es sicher auf und geben Sie es nicht weiter. Um jemand anderem eine Kopie zu geben, verwenden Sie stattdessen den vCard- oder JSContact-Export. Dateianhänge sind nicht enthalten.</string>
+    <string name="data_bundle_confirm_action">Bundle herunterladen</string>
     <string name="data_restore_bundle">Aus Bundle wiederherstellen</string>
     <string name="data_bundle_exported">Konto-Bundle gespeichert</string>
     <string name="data_bundle_write_failed">Das Konto-Bundle konnte an diesem Ort nicht gespeichert werden</string>
@@ -4503,6 +4531,11 @@
         <item quantity="other">%1$d Dateien</item>
     </plurals>
     <string name="settings_system_status_storage_approx">ca.</string>
+    <string name="settings_system_status_storage_images">Bilder</string>
+    <string name="settings_system_status_storage_images_total">Gesamt</string>
+    <string name="settings_system_status_storage_images_activity">Aktivitäten</string>
+    <string name="settings_system_status_storage_images_note">Notizen</string>
+    <string name="settings_system_status_storage_images_contact">Kontakte</string>
     <string name="settings_system_status_update_up_to_date">Sie führen die neueste veröffentlichte Version aus.</string>
     <string name="settings_system_status_update_current">Aktuelle Version</string>
     <string name="settings_system_status_update_latest">Neueste Veröffentlichung</string>

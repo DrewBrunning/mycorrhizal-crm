@@ -67,7 +67,7 @@ test('loads circles and members on mount', async () => {
   const { result } = renderHook(() => useCircles());
   await waitFor(() => expect(result.current.loading).toBe(false));
 
-  expect(listCircles).toHaveBeenCalledWith({ limit: 200, include_members: true });
+  expect(listCircles).toHaveBeenCalledWith({ limit: 100, include_members: true });
   expect(result.current.circles).toHaveLength(1);
   expect(result.current.members).toHaveLength(1);
   expect(result.current.error).toBeNull();
@@ -256,7 +256,7 @@ function deferred<T>() {
   return { promise, resolve };
 }
 
-test('starts empty and loading, requesting up to 200 circles with members', async () => {
+test('starts empty and loading, requesting pages of 100 circles with members', async () => {
   const d = deferred<ReturnType<typeof emptyListResponse>>();
   vi.mocked(listCircles).mockReturnValue(d.promise);
   const { result } = renderHook(() => useCircles());
@@ -264,7 +264,7 @@ test('starts empty and loading, requesting up to 200 circles with members', asyn
   expect(result.current.members).toEqual([]);
   expect(result.current.circleNamesByUid.size).toBe(0);
   expect(result.current.loading).toBe(true);
-  expect(listCircles).toHaveBeenCalledWith({ limit: 200, include_members: true });
+  expect(listCircles).toHaveBeenCalledWith({ limit: 100, include_members: true });
   await act(async () => {
     d.resolve(emptyListResponse());
   });

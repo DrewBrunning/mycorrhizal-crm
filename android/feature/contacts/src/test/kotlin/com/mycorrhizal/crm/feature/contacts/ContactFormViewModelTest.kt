@@ -24,8 +24,10 @@ import com.mycorrhizal.crm.model.network.GeocodeDraftRequest
 import com.mycorrhizal.crm.model.network.GeocodeDraftResponse
 import com.mycorrhizal.crm.model.network.LinkFieldType
 import com.mycorrhizal.crm.model.network.Name
+import com.mycorrhizal.crm.model.network.NameComponent
 import com.mycorrhizal.crm.model.network.Nickname
 import com.mycorrhizal.crm.model.network.OnlineService
+import com.mycorrhizal.crm.model.network.OrgUnit
 import com.mycorrhizal.crm.model.network.Organization
 import com.mycorrhizal.crm.model.network.PartialDate
 import com.mycorrhizal.crm.model.network.PersonalInfo
@@ -49,6 +51,8 @@ import com.mycorrhizal.crm.ui.components.TitleSpec
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
+import io.mockk.slot
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -1307,6 +1311,115 @@ class ContactFormViewModelTest {
                 any()
             )
         }
+    }
+
+    // --- #4424: the form shows only the first unit; the rest of the list is not its to drop ---
+
+    private val threeUnits = listOf(
+        OrgUnit(name = "Ops", sortAs = "ops"),
+        OrgUnit(name = "Platform", sortAs = "platform"),
+        OrgUnit(name = "Storage")
+    )
+
+    private val secondOrganization = Organization(
+        id = "org-2",
+        name = "Side project",
+        units = listOf(OrgUnit(name = "Garage", sortAs = "garage"), OrgUnit(name = "Shed"))
+    )
+
+    /** The organizations saved after [edit] on a contact whose first one has [units]. */
+    private fun TestScope.savedOrganizations(
+        units: List<OrgUnit>?,
+        edit: ContactFormViewModel.() -> Unit
+    ): List<Organization> {
+        val record = ContactRecordResponse(
+            id = 5,
+            card = Card(
+                name = Name(
+                    full = "Dana White",
+                    components = listOf(NameComponent(kind = "given", value = "Dana"))
+                ),
+                organizations = listOf(
+                    Organization(id = "org-1", name = "Acme", units = units),
+                    secondOrganization
+                )
+            )
+        )
+        val saved = slot<ContactRecordInput>()
+        coEvery { contactRepository.getContact(5) } returns Result.success(record)
+        coEvery { contactRepository.updateContact(5, capture(saved), any()) } returns
+            Result.success(record)
+
+        val vm = createViewModel(5)
+        advanceUntilIdle()
+        vm.edit()
+        vm.save()
+        advanceUntilIdle()
+        return saved.captured.card?.organizations.orEmpty()
+    }
+
+    @Test
+    fun `renaming the department keeps its sortAs and every later unit`() = runTest(
+        mainDispatcherRule.testDispatcher
+    ) {
+        val organizations = savedOrganizations(threeUnits) { onDepartmentChange(" Operations ") }
+
+        assertEquals(
+            listOf(
+                Organization(
+                    id = "org-1",
+                    name = "Acme",
+                    units = listOf(OrgUnit(name = "Operations", sortAs = "ops")) +
+                        threeUnits.drop(1)
+                ),
+                secondOrganization
+            ),
+            organizations
+        )
+    }
+
+    @Test
+    fun `an edit elsewhere on the form leaves the organization units as they were`() = runTest(
+        mainDispatcherRule.testDispatcher
+    ) {
+        val organizations = savedOrganizations(threeUnits) {
+            onOrganizationNameChange("Acme Corp")
+        }
+
+        assertEquals("Acme Corp", organizations.first().name)
+        assertEquals(threeUnits, organizations.first().units)
+        assertEquals(secondOrganization, organizations[1])
+    }
+
+    @Test
+    fun `clearing the department removes only the first unit`() = runTest(
+        mainDispatcherRule.testDispatcher
+    ) {
+        val organizations = savedOrganizations(threeUnits) { onDepartmentChange("") }
+
+        assertEquals(threeUnits.drop(1), organizations.first().units)
+    }
+
+    @Test
+    fun `renaming a single unit keeps its sortAs`() = runTest(mainDispatcherRule.testDispatcher) {
+        val organizations = savedOrganizations(threeUnits.take(1)) {
+            onDepartmentChange("Operations")
+        }
+
+        assertEquals(
+            listOf(OrgUnit(name = "Operations", sortAs = "ops")),
+            organizations.first().units
+        )
+    }
+
+    @Test
+    fun `clearing a single unit leaves no unit list`() = runTest(
+        mainDispatcherRule.testDispatcher
+    ) {
+        val organizations = savedOrganizations(threeUnits.take(1)) { onDepartmentChange("") }
+
+        assertEquals("org-1", organizations.first().id)
+        assertNull(organizations.first().units)
     }
 
     @Test

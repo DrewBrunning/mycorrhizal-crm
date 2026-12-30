@@ -1,0 +1,62 @@
+{
+  "contact_subscriptions": [
+    {
+      "consecutive_failures": 0,
+      "created_at": "2026-10-01T08:00:00Z",
+      "has_password": true,
+      "id": 4,
+      "incident_first_failure_at": null,
+      "last_attempt_at": "2026-12-01T06:00:00Z",
+      "last_failure_at": null,
+      "last_run_duration_ms": 900,
+      "last_run_stats": {
+        "archived": 0,
+        "created": 1,
+        "skipped": 3,
+        "updated": 2
+      },
+      "last_success_at": "2026-12-01T06:00:00Z",
+      "last_sync_error": "",
+      "last_sync_status": "success",
+      "last_synced_at": "2026-12-01T06:00:00Z",
+      "name": "Work address book",
+      "pending_conflicts": 2,
+      "sync_enabled": true,
+      "terminal_failure_at": null,
+      "terminal_reason": "",
+      "terminal_reason_params": {},
+      "url": "https://dav.example.com/addressbooks/alice/work/",
+      "username": "alice"
+    },
+    {
+      "consecutive_failures": 3,
+      "created_at": "2026-10-02T08:00:00Z",
+      "has_password": false,
+      "id": 5,
+      "incident_first_failure_at": "2026-11-29T06:01:00Z",
+      "last_attempt_at": "2026-12-01T06:01:00Z",
+      "last_failure_at": "2026-12-01T06:01:00Z",
+      "last_run_duration_ms": 120,
+      "last_run_stats": {
+        "archived": 0,
+        "created": 0,
+        "skipped": 0,
+        "updated": 0
+      },
+      "last_success_at": null,
+      "last_sync_error": "The server moved this address book",
+      "last_sync_status": "error",
+      "last_synced_at": null,
+      "name": "Moved address book",
+      "pending_conflicts": 0,
+      "sync_enabled": false,
+      "terminal_failure_at": "2026-12-01T06:01:00Z",
+      "terminal_reason": "redirected",
+      "terminal_reason_params": {
+        "url": "https://new.example.com/addressbooks/alice/contacts/"
+      },
+      "url": "https://old.example.com/addressbooks/alice/contacts/",
+      "username": ""
+    }
+  ]
+}

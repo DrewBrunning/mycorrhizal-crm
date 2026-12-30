@@ -38,6 +38,7 @@ import com.mycorrhizal.crm.feature.settings.FakeSystemStatusServer.Companion.wit
 import com.mycorrhizal.crm.model.network.BuildInfo
 import com.mycorrhizal.crm.model.network.DirectoryUsage
 import com.mycorrhizal.crm.model.network.HealthCheckDetail
+import com.mycorrhizal.crm.model.network.ImageUsage
 import com.mycorrhizal.crm.model.network.SystemStatusConfig
 import com.mycorrhizal.crm.model.network.SystemStatusConfigValidation
 import com.mycorrhizal.crm.model.network.SystemStatusFilesystem
@@ -671,6 +672,43 @@ class SystemStatusScreenTest {
 
         assertIn("storage", "1 file")
         assertNotIn("storage", "1 files", "approx.")
+    }
+
+    /** The image group's part of the storage section: from its title on, up to its last row. */
+    private fun imageGroup(lastValue: String): String {
+        val text = textIn("storage")
+        assertTrue("no Images group in: $text", "Images " in text)
+        return text.substringAfter("Images ").substringBefore(lastValue) + lastValue
+    }
+
+    @Test
+    fun `the images are one group, the total first and then each owner kind`() {
+        show(healthy.withStorage { copy(images = FakeSystemStatusServer.images) })
+
+        assertEquals(
+            "Total 12 · 4.0 MB Activities 3 · 1.0 MB Notes 2 · 512.0 KB Contacts 7 · 2.5 MB",
+            imageGroup(lastValue = "7 · 2.5 MB")
+        )
+        assertOneStop("Total", "12 · 4.0 MB")
+        assertOneStop("Contacts", "7 · 2.5 MB")
+    }
+
+    @Test
+    fun `a server without any image shows zeros`() {
+        show(healthy.withStorage { copy(images = ImageUsage()) })
+
+        assertRow("storage", "Total", "0 · 0 B")
+        assertRow("storage", "Activities", "0 · 0 B")
+        assertRow("storage", "Notes", "0 · 0 B")
+        assertRow("storage", "Contacts", "0 · 0 B")
+    }
+
+    @Test
+    fun `an older server without the images field shows no image group`() {
+        show(healthy.withStorage { copy(images = null) })
+
+        assertRow("storage", "Database size", "1.5 GB")
+        assertNotIn("storage", "Images", "Total", "Activities", "Notes", "Contacts")
     }
 
     @Test

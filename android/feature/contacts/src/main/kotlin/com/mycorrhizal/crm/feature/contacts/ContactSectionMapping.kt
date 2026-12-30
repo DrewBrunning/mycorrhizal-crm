@@ -133,6 +133,19 @@ fun ContactRecordResponse.withoutPersonalInfo(id: String): ContactRecordInput {
     )
 }
 
+/**
+ * The form edits only the first unit's name (web's `withDepartmentUnits`): a department
+ * renames that unit and keeps its other properties and every later unit; a blank one removes
+ * that unit alone. Null when no unit is left.
+ */
+internal fun withDepartmentUnits(units: List<OrgUnit>?, department: String): List<OrgUnit>? {
+    val list = units.orEmpty()
+    val name = department.trim()
+    if (name.isEmpty()) return list.drop(1).ifEmpty { null }
+    val first = list.firstOrNull() ?: OrgUnit()
+    return listOf(first.copy(name = name)) + list.drop(1)
+}
+
 fun ContactRecordResponse.withOrganization(
     editingId: String?,
     form: OrganizationFormData,
@@ -143,11 +156,7 @@ fun ContactRecordResponse.withOrganization(
     val entry = (existing ?: Organization()).copy(
         id = id,
         name = form.name.trim(),
-        units = form.department.trim().takeIf { it.isNotBlank() }?.let {
-            listOf(
-                OrgUnit(name = it)
-            )
-        }
+        units = withDepartmentUnits(existing?.units, form.department)
     )
     val organizations = card?.organizations.orEmpty()
     val next = if (existing != null) {

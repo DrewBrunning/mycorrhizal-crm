@@ -2,6 +2,7 @@ package services
 
 import (
 	"context"
+	"encoding/json"
 	"strings"
 	"testing"
 
@@ -223,4 +224,122 @@ func TestConfirmVCFUpdate_ConflictingCardOnlyFieldsReportLossyIssues(t *testing.
 	assert.Contains(t, mergedNote, "she/her")
 	assert.Contains(t, mergedNote, "X-CLUB")
 	assert.Contains(t, mergedNote, "gold")
+}
+
+// importAddedKindsContract is the kind vocabulary of issue #4427, spelled out
+// so the exported list is not compared with itself. The web and Android clients
+// carry a label for each of these.
+var importAddedKindsContract = []string{
+	"email", "phone", "address", "url", "impp", "online_service",
+	"personal_info", "note", "keyword", "anniversary", "speak_to_as", "media",
+	"vcard_property", "jscontact_property", "related_to", "members", "calendars",
+	"free_busy_urls", "scheduling_addresses", "crypto_keys", "directories",
+	"contact_uris", "preferred_languages", "localizations", "card_metadata",
+}
+
+// A contact that fills every member the import merge can add.
+func everyAddedKindContact() *models.Contact {
+	res := func(uri string) []contactmodel.Resource { return []contactmodel.Resource{{URI: uri}} }
+	c := cardOnlyTestContact(contactmodel.Card{
+		Kind:                "individual",
+		Language:            "de",
+		ProdID:              "-//source//EN",
+		OtherOnlineServices: []contactmodel.OnlineService{{Service: "Instagram", User: "ada"}},
+		PersonalInfo:        []contactmodel.PersonalInfo{{Kind: "hobby", Value: "Chess"}},
+		Notes:               []contactmodel.Note{{Note: "remember the cake"}},
+		Keywords:            []string{"VIP"},
+		Anniversaries:       []contactmodel.Anniversary{{Kind: "death", Date: contactmodel.AnniversaryDate{Partial: cardOnlyPartialDate(2020, 1, 2)}}},
+		SpeakToAs:           &contactmodel.SpeakToAs{Pronouns: []contactmodel.Pronouns{{Pronouns: "she/her"}}},
+		Media:               []contactmodel.Resource{{Kind: "logo", URI: "https://example.com/logo.png"}},
+		RelatedTo:           []contactmodel.Relation{{Target: "urn:uuid:bob", Relations: []string{"friend"}}},
+		Members:             []string{"urn:uuid:one"},
+		Calendars:           res("https://cal.example/ada"),
+		FreeBusyURLs:        res("https://cal.example/fb"),
+		SchedulingAddresses: res("mailto:ada@example.com"),
+		CryptoKeys:          res("https://keys.example/ada"),
+		Directories:         res("ldap://dir.example"),
+		ContactURIs:         res("https://ada.example/contact"),
+		PreferredLanguages:  []contactmodel.LanguagePref{{Language: "de"}},
+		Localizations:       map[string]json.RawMessage{"/name": json.RawMessage(`{"full":"Ada"}`)},
+	}, nil, contactmodel.Passthrough{
+		VCard:     []contactmodel.JCardProp{{Name: "X-CLUB", Type: "text", Value: json.RawMessage(`"gold"`)}},
+		JSContact: map[string]json.RawMessage{"/x-vendor": json.RawMessage(`1`)},
+	})
+	c.Emails = []models.ContactEmail{{Value: "ada@example.com"}}
+	c.Phones = []models.ContactPhone{{Value: "+14155550100"}}
+	c.Addresses = []models.ContactAddress{{Street: "1 Main St", City: "Springfield"}}
+	c.URLs = []models.ContactURL{{Value: "https://ada.example"}}
+	c.IMPPs = []models.ContactIMPP{{Value: "xmpp:ada@example.com"}}
+	return c
+}
+
+func addedKinds(added []models.ImportAddedValue) []string {
+	var kinds []string
+	seen := map[string]bool{}
+	for _, a := range added {
+		if !seen[a.Kind] {
+			seen[a.Kind] = true
+			kinds = append(kinds, a.Kind)
+		}
+	}
+	return kinds
+}
+
+// Issue #4427: clients label an added value by its kind, so the vocabulary is
+// one exported list and the merge may not emit a kind outside it.
+func TestImportAddedKinds_IsTheWholeEmittedVocabulary(t *testing.T) {
+	assert.ElementsMatch(t, importAddedKindsContract, models.ImportAddedKinds)
+
+	cardOnly := addedKinds(mergeCardOnlyMembers(&models.Contact{}, everyAddedKindContact()).Added)
+	require.Len(t, cardOnly, 19, "the fixture must reach every Card-only kind: %v", cardOnly)
+	assert.Subset(t, models.ImportAddedKinds, cardOnly, "mergeCardOnlyMembers emitted a kind that is not listed")
+
+	diff := ComputeImportMergeDiff(&models.Contact{}, everyAddedKindContact())
+	assert.ElementsMatch(t, models.ImportAddedKinds, addedKinds(diff.Added), "the preview diff emits exactly the listed kinds")
+}
+
+// Issue #4427: a conflict warning carries a concept plus the field and value,
+// so clients can word it in the user's language. The history keeps the concept
+// and field but never the value, which is contact data
+// (docs/security/pii-inventory.md).
+func TestConfirmVCFUpdate_NotCarriedWarningIsStructuredAndItsValueIsNotPersisted(t *testing.T) {
+	db, existing, userID := newOnlineServiceImportDB(t, "import-not-carried-structured")
+	rec := models.RecordForContact(existing, "", db)
+	rec.Card.SpeakToAs = &contactmodel.SpeakToAs{Pronouns: []contactmodel.Pronouns{{Pronouns: "they/them"}}}
+	rec.Passthrough.VCard = []contactmodel.JCardProp{{Name: "X-CLUB", Type: "text", Value: []byte(`"silver"`)}}
+	models.ApplyRecordToContact(existing, rec, "")
+	require.NoError(t, db.Save(existing).Error)
+
+	res, _ := confirmVCFUpdateAndReturn(t, db, userID, "BEGIN:VCARD\r\nVERSION:4.0\r\n"+
+		"FN:Ada Example\r\nN:Example;Ada;;;\r\nEMAIL:alice@example.com\r\n"+
+		"PRONOUNS:she/her\r\nX-CLUB:gold\r\nBDAY:notadate\r\nEND:VCARD\r\n")
+	require.Equal(t, 1, res.Updated)
+
+	want := map[string]string{"pronouns": "she/her", "passthrough.vcard.X-CLUB": "gold"}
+	got := map[string]string{}
+	for _, iss := range res.Issues {
+		if iss.Concept == "birthday" {
+			assert.Empty(t, iss.Field, "only a not_carried warning has a field")
+			assert.Empty(t, iss.Value, "only a not_carried warning has a value")
+			continue
+		}
+		assert.Equal(t, "warning", iss.Status)
+		assert.Equal(t, "not_carried", iss.Concept)
+		assert.Equal(t, iss.Field+" not carried over: "+iss.Value, iss.Reason, "the English reason stays for old clients")
+		got[iss.Field] = iss.Value
+	}
+	assert.Equal(t, want, got)
+
+	raw, stored := rawStoredIssues(t, db, userID)
+	assert.NotContains(t, raw, "she/her", "the value must not be stored, in any field")
+	assert.NotContains(t, raw, "gold", "the value must not be stored, in any field")
+	storedFields := []string{}
+	for _, iss := range stored {
+		if iss.Concept != "not_carried" {
+			continue
+		}
+		storedFields = append(storedFields, iss.Field)
+		assert.Contains(t, iss.Reason, iss.Field, "the stored reason still names the field")
+	}
+	assert.ElementsMatch(t, []string{"pronouns", "passthrough.vcard.X-CLUB"}, storedFields)
 }

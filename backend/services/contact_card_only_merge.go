@@ -41,8 +41,9 @@ type cardOnlyMergeResult struct {
 //   - Card.Media (non-photo): add entries whose URI is absent.
 //   - Passthrough.VCard: properties may repeat. For a name dst lacks, add
 //     every src instance, skipping only an exact repeat (name, params, value).
-//     For a name dst has, keep dst's and report each src value that none of
-//     dst's instances holds.
+//     For a name dst has, keep dst's and report each src property that none
+//     of dst's instances equals in value and params. The "group" prefix
+//     (item1.) is file-local, so it is ignored here.
 //   - Passthrough.JSContact: add keys dst lacks; same key with a different
 //     value keeps dst's and reports src's.
 //   - Other Card-only collections/scalars: additive union with conflicts kept
@@ -151,7 +152,7 @@ func mergeCardOnlyMembers(dst, src *models.Contact) cardOnlyMergeResult {
 	// Recorded after the loop: a later source duplicate can raise the tier of
 	// an entry added above.
 	for _, entry := range addedPI {
-		res.addWithSensitivity("personal_info", formatPersonalInfo(entry), dstMeta[entry.ID].Sensitivity)
+		res.addWithSensitivity(models.ImportAddedKindPersonalInfo, formatPersonalInfo(entry), dstMeta[entry.ID].Sensitivity)
 	}
 
 	// Notes: trimmed-text identity.
@@ -179,7 +180,7 @@ func mergeCardOnlyMembers(dst, src *models.Contact) cardOnlyMergeResult {
 		}
 		seenNotes[text] = true
 		dst.Card.Notes = append(dst.Card.Notes, entry)
-		res.add("note", formatNote(entry))
+		res.add(models.ImportAddedKindNote, formatNote(entry))
 	}
 
 	// Keywords: case-insensitive union; keeper casing wins.
@@ -198,7 +199,7 @@ func mergeCardOnlyMembers(dst, src *models.Contact) cardOnlyMergeResult {
 		}
 		seenKeywords[key] = true
 		dst.Card.Keywords = append(dst.Card.Keywords, trimmed)
-		res.add("keyword", trimmed)
+		res.add(models.ImportAddedKindKeyword, trimmed)
 	}
 
 	// Anniversaries other than birth/wedding (flat-field handled).
@@ -232,7 +233,7 @@ func mergeCardOnlyMembers(dst, src *models.Contact) cardOnlyMergeResult {
 		}
 		annIndex[kind] = len(dst.Card.Anniversaries)
 		dst.Card.Anniversaries = append(dst.Card.Anniversaries, entry)
-		res.add("anniversary", formatAnniversary(entry))
+		res.add(models.ImportAddedKindAnniversary, formatAnniversary(entry))
 	}
 
 	// SpeakToAs: all-or-nothing when dst has none; otherwise keep dst and
@@ -241,7 +242,7 @@ func mergeCardOnlyMembers(dst, src *models.Contact) cardOnlyMergeResult {
 		if !speakToAsEmpty(src.Card.SpeakToAs) {
 			copied := cloneSpeakToAs(src.Card.SpeakToAs)
 			dst.Card.SpeakToAs = copied
-			res.add("speak_to_as", formatSpeakToAs(copied))
+			res.add(models.ImportAddedKindSpeakToAs, formatSpeakToAs(copied))
 		}
 	} else if !speakToAsEmpty(src.Card.SpeakToAs) {
 		if !pronounsEqual(dst.Card.SpeakToAs.Pronouns, src.Card.SpeakToAs.Pronouns) && len(src.Card.SpeakToAs.Pronouns) > 0 {
@@ -277,7 +278,7 @@ func mergeCardOnlyMembers(dst, src *models.Contact) cardOnlyMergeResult {
 		}
 		seenMediaURI[m.URI] = true
 		dst.Card.Media = append(dst.Card.Media, entry)
-		res.add("media", formatMedia(entry))
+		res.add(models.ImportAddedKindMedia, formatMedia(entry))
 	}
 
 	// Passthrough VCard: properties may repeat, so names are matched against
@@ -288,9 +289,14 @@ func mergeCardOnlyMembers(dst, src *models.Contact) cardOnlyMergeResult {
 		if name == "" {
 			continue
 		}
-		if had, equal := matchVCardProp(originalVCard, name, srcProp.Value); had {
+		if had, equal := matchVCardProp(originalVCard, name, srcProp); had {
 			if !equal {
-				res.notCarried("passthrough.vcard."+strings.ToUpper(name), displayRawJSON(srcProp.Value))
+				value := displayRawJSON(srcProp.Value)
+				if len(comparableParams(srcProp.Params, false)) > 0 {
+					// The params may be the only difference.
+					value = formatJCardProp(srcProp)
+				}
+				res.notCarried("passthrough.vcard."+strings.ToUpper(name), value)
 			}
 			continue
 		}
@@ -298,7 +304,7 @@ func mergeCardOnlyMembers(dst, src *models.Contact) cardOnlyMergeResult {
 			continue
 		}
 		dst.Passthrough.VCard = append(dst.Passthrough.VCard, cloneJCardProp(srcProp))
-		res.add("vcard_property", formatJCardProp(srcProp))
+		res.add(models.ImportAddedKindVCardProperty, formatJCardProp(srcProp))
 	}
 
 	// Passthrough JSContact: keyed by JSON pointer.
@@ -319,16 +325,16 @@ func mergeCardOnlyMembers(dst, src *models.Contact) cardOnlyMergeResult {
 			dst.Passthrough.JSContact = map[string]json.RawMessage{}
 		}
 		dst.Passthrough.JSContact[key] = cloneRawMessage(raw)
-		res.add("jscontact_property", key+": "+displayRawJSON(raw))
+		res.add(models.ImportAddedKindJSContactProperty, key+": "+displayRawJSON(raw))
 	}
 
 	// Remaining Card-only collections and scalar metadata.
-	dst.Card.Calendars = mergeResourceCollection(dst.Card.Calendars, src.Card.Calendars, "calendars", &res)
-	dst.Card.FreeBusyURLs = mergeResourceCollection(dst.Card.FreeBusyURLs, src.Card.FreeBusyURLs, "free_busy_urls", &res)
-	dst.Card.SchedulingAddresses = mergeResourceCollection(dst.Card.SchedulingAddresses, src.Card.SchedulingAddresses, "scheduling_addresses", &res)
-	dst.Card.CryptoKeys = mergeResourceCollection(dst.Card.CryptoKeys, src.Card.CryptoKeys, "crypto_keys", &res)
-	dst.Card.Directories = mergeResourceCollection(dst.Card.Directories, src.Card.Directories, "directories", &res)
-	dst.Card.ContactURIs = mergeResourceCollection(dst.Card.ContactURIs, src.Card.ContactURIs, "contact_uris", &res)
+	dst.Card.Calendars = mergeResourceCollection(dst.Card.Calendars, src.Card.Calendars, models.ImportAddedKindCalendars, &res)
+	dst.Card.FreeBusyURLs = mergeResourceCollection(dst.Card.FreeBusyURLs, src.Card.FreeBusyURLs, models.ImportAddedKindFreeBusyURLs, &res)
+	dst.Card.SchedulingAddresses = mergeResourceCollection(dst.Card.SchedulingAddresses, src.Card.SchedulingAddresses, models.ImportAddedKindSchedulingAddresses, &res)
+	dst.Card.CryptoKeys = mergeResourceCollection(dst.Card.CryptoKeys, src.Card.CryptoKeys, models.ImportAddedKindCryptoKeys, &res)
+	dst.Card.Directories = mergeResourceCollection(dst.Card.Directories, src.Card.Directories, models.ImportAddedKindDirectories, &res)
+	dst.Card.ContactURIs = mergeResourceCollection(dst.Card.ContactURIs, src.Card.ContactURIs, models.ImportAddedKindContactURIs, &res)
 	dst.Card.PreferredLanguages = mergePreferredLanguages(dst.Card.PreferredLanguages, src.Card.PreferredLanguages, &res)
 	dst.Card.RelatedTo = mergeCardRelations(dst.Card.RelatedTo, src.Card.RelatedTo, &res)
 	dst.Card.Members = mergeCardMembers(dst.Card.Members, src.Card.Members, &res)
@@ -337,7 +343,7 @@ func mergeCardOnlyMembers(dst, src *models.Contact) cardOnlyMergeResult {
 	if dst.Card.Kind == "" {
 		dst.Card.Kind = src.Card.Kind
 		if src.Card.Kind != "" {
-			res.add("card_metadata", "kind: "+src.Card.Kind)
+			res.add(models.ImportAddedKindCardMetadata, "kind: "+src.Card.Kind)
 		}
 	} else if src.Card.Kind != "" && !strings.EqualFold(dst.Card.Kind, src.Card.Kind) {
 		res.notCarried("card.kind", src.Card.Kind)
@@ -345,7 +351,7 @@ func mergeCardOnlyMembers(dst, src *models.Contact) cardOnlyMergeResult {
 	if dst.Card.Language == "" {
 		dst.Card.Language = src.Card.Language
 		if src.Card.Language != "" {
-			res.add("card_metadata", "language: "+src.Card.Language)
+			res.add(models.ImportAddedKindCardMetadata, "language: "+src.Card.Language)
 		}
 	} else if src.Card.Language != "" && !strings.EqualFold(dst.Card.Language, src.Card.Language) {
 		res.notCarried("card.language", src.Card.Language)
@@ -353,7 +359,7 @@ func mergeCardOnlyMembers(dst, src *models.Contact) cardOnlyMergeResult {
 	if dst.Card.ProdID == "" {
 		dst.Card.ProdID = src.Card.ProdID
 		if src.Card.ProdID != "" {
-			res.add("card_metadata", "prodid: "+src.Card.ProdID)
+			res.add(models.ImportAddedKindCardMetadata, "prodid: "+src.Card.ProdID)
 		}
 	} else if src.Card.ProdID != "" && dst.Card.ProdID != src.Card.ProdID {
 		res.notCarried("card.prod_id", src.Card.ProdID)
@@ -493,14 +499,15 @@ func stringSlicesEqual(a, b []string) bool {
 }
 
 // matchVCardProp reports whether props has any instance of name, and whether
-// one of those instances holds value.
-func matchVCardProp(props []contactmodel.JCardProp, name string, value json.RawMessage) (had, equal bool) {
+// one of those instances equals needle in value and params, group aside.
+func matchVCardProp(props []contactmodel.JCardProp, name string, needle contactmodel.JCardProp) (had, equal bool) {
+	params := comparableParams(needle.Params, false)
 	for _, prop := range props {
 		if !strings.EqualFold(strings.TrimSpace(prop.Name), name) {
 			continue
 		}
 		had = true
-		if jsonRawEqual(prop.Value, value) {
+		if jsonRawEqual(prop.Value, needle.Value) && reflect.DeepEqual(comparableParams(prop.Params, false), params) {
 			return had, true
 		}
 	}
@@ -512,12 +519,35 @@ func matchVCardProp(props []contactmodel.JCardProp, name string, value json.RawM
 func hasExactVCardProp(props []contactmodel.JCardProp, name string, needle contactmodel.JCardProp) bool {
 	for _, prop := range props {
 		if strings.EqualFold(strings.TrimSpace(prop.Name), name) &&
-			(len(prop.Params) == 0 && len(needle.Params) == 0 || reflect.DeepEqual(prop.Params, needle.Params)) &&
+			reflect.DeepEqual(comparableParams(prop.Params, true), comparableParams(needle.Params, true)) &&
 			jsonRawEqual(prop.Value, needle.Value) {
 			return true
 		}
 	}
 	return false
+}
+
+// comparableParams renders each param as its list of values. A single value is
+// a string from one parser, a []string from another and a []any once it has
+// been stored and read back.
+func comparableParams(params map[string]any, withGroup bool) map[string][]string {
+	out := make(map[string][]string, len(params))
+	for k, v := range params {
+		if k == "group" && !withGroup {
+			continue
+		}
+		switch t := v.(type) {
+		case []string:
+			out[k] = append([]string(nil), t...)
+		case []any:
+			for _, item := range t {
+				out[k] = append(out[k], fmt.Sprint(item))
+			}
+		default:
+			out[k] = []string{fmt.Sprint(t)}
+		}
+	}
+	return out
 }
 
 func cloneJCardProp(p contactmodel.JCardProp) contactmodel.JCardProp {
@@ -657,8 +687,20 @@ func formatMedia(m contactmodel.Resource) string {
 	return strings.TrimSpace(m.Kind) + ": " + m.URI
 }
 
+// formatJCardProp renders "NAME;PARAM=a,b: value". The file-local group is
+// left out.
 func formatJCardProp(p contactmodel.JCardProp) string {
-	return strings.ToUpper(strings.TrimSpace(p.Name)) + ": " + displayRawJSON(p.Value)
+	params := comparableParams(p.Params, false)
+	keys := make([]string, 0, len(params))
+	for k := range params {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	name := strings.ToUpper(strings.TrimSpace(p.Name))
+	for _, k := range keys {
+		name += ";" + strings.ToUpper(k) + "=" + strings.Join(params[k], ",")
+	}
+	return name + ": " + displayRawJSON(p.Value)
 }
 
 func mergeResourceCollection(dst, src []contactmodel.Resource, field string, res *cardOnlyMergeResult) []contactmodel.Resource {
@@ -729,7 +771,7 @@ func mergePreferredLanguages(dst, src []contactmodel.LanguagePref, res *cardOnly
 		}
 		byLang[key] = len(dst)
 		dst = append(dst, entry)
-		res.add("preferred_languages", entry.Language)
+		res.add(models.ImportAddedKindPreferredLanguages, entry.Language)
 	}
 	return dst
 }
@@ -756,7 +798,7 @@ func mergeCardRelations(dst, src []contactmodel.Relation, res *cardOnlyMergeResu
 			entry.Relations = append([]string(nil), srcRel.Relations...)
 			indexByTarget[targetKey] = len(dst)
 			dst = append(dst, entry)
-			res.add("related_to", target)
+			res.add(models.ImportAddedKindRelatedTo, target)
 			continue
 		}
 		existing := dst[idx]
@@ -778,7 +820,7 @@ func mergeCardRelations(dst, src []contactmodel.Relation, res *cardOnlyMergeResu
 		if added {
 			existing.Relations = merged
 			dst[idx] = existing
-			res.add("related_to", target)
+			res.add(models.ImportAddedKindRelatedTo, target)
 		}
 	}
 	return dst
@@ -800,7 +842,7 @@ func mergeCardMembers(dst, src []string, res *cardOnlyMergeResult) []string {
 		}
 		seen[key] = true
 		dst = append(dst, trimmed)
-		res.add("members", trimmed)
+		res.add(models.ImportAddedKindMembers, trimmed)
 	}
 	return dst
 }
@@ -823,7 +865,7 @@ func mergeLocalizations(dst, src map[string]json.RawMessage, res *cardOnlyMergeR
 			dst = map[string]json.RawMessage{}
 		}
 		dst[key] = cloneRawMessage(raw)
-		res.add("localizations", key+": "+displayRawJSON(raw))
+		res.add(models.ImportAddedKindLocalizations, key+": "+displayRawJSON(raw))
 	}
 	return dst
 }

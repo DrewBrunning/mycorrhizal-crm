@@ -1,13 +1,13 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   type Circle,
   type CircleMember,
   type CircleMetadata,
   createCircle,
   deleteCircle,
-  listCircles,
   updateCircle,
 } from '../api/circles';
+import { listAllCirclesWithMembers } from '../api/fullLists';
 import { compareCirclesByName, isDuplicateCircleNameError } from '../utils/circleName';
 import { type ErrorNotifier, handleError, handleFetchError } from '../utils/errorHandler';
 
@@ -21,18 +21,23 @@ export function useCircles(notifier?: ErrorNotifier) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  // Numbers each refresh, so one that finishes after a newer one is ignored.
+  const latestRun = useRef(0);
+
   const refresh = useCallback(
     async () => {
+      const run = ++latestRun.current;
       setLoading(true);
       setError(null);
       try {
-        const response = await listCircles({ limit: 200, include_members: true });
-        setCircles([...(response.circles || [])].sort(compareCirclesByName));
-        setMembers(response.members || []);
+        const all = await listAllCirclesWithMembers();
+        if (run !== latestRun.current) return;
+        setCircles([...all.circles].sort(compareCirclesByName));
+        setMembers(all.members);
       } catch (err) {
-        setError(handleFetchError(err, 'fetching circles'));
+        if (run === latestRun.current) setError(handleFetchError(err, 'fetching circles'));
       } finally {
-        setLoading(false);
+        if (run === latestRun.current) setLoading(false);
       }
     },
     // Stryker disable next-line ArrayDeclaration: refresh closes over state setters only (stable), so its deps array is equivalent either way
