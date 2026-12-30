@@ -68,7 +68,7 @@ sqlcipher = "4.18.0"
 # Issue #814 Phase 2: render the 2FA enrollment QR code. com.google.zxing:core
 # is a pure-Java encoder (QRCodeWriter) — no camera/MLKit/barcode scanning is
 # involved, only rendering the otpauth:// URI as a bitmap for the scanner app.
-zxing = "3.5.4"
+zxing = "3.6.0"
 # Issue #358: detekt is the Kotlin smell/correctness analyzer complementing
 # CodeQL (taint) + mobsfscan (manifest/intent/secret rules) for the Android
 # app. Applied to every module via the build-logic convention plugins.
@@ -104,7 +104,7 @@ aboutLibraries = "14.2.1"
 # detekt 2.0.0-alpha.7 (the pinned detekt), so it rides the existing
 # `./gradlew detekt` gate instead of adding the Android Lint variant.
 # Compatibility matrix: https://mrmans0n.github.io/compose-rules/detekt/
-composeRules = "0.6.10"
+composeRules = "0.7.0"
 # Issue #1908: per-module dependency hygiene (unused/misdeclared dependencies).
 # 3.19.0+ is explicitly built and tested against AGP 9.5.1; the plugin is
 # applied at the root and gated by `buildHealth`.

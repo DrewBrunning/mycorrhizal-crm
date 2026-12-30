@@ -52,7 +52,7 @@ jobs:
       # only, so the `--fail` exit code (183 on findings) gates on real leaks
       # without drowning in unverified entropy matches.
       - name: Run TruffleHog
-        uses: trufflesecurity/trufflehog@4ef51f69ca6347aaa76a5e64a87eac9c0c909f71 # v3.100.1
+        uses: trufflesecurity/trufflehog@3dc82c45120c916f3c5bbc5d56f4a75bbb70cb47 # v3.101.0
         with:
           path: ./
           # NOTE: this is a ghcr.io/trufflesecurity/trufflehog image tag, not

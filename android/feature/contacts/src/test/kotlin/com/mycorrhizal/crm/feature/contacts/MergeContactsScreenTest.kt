@@ -4,12 +4,15 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelectable
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -17,6 +20,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
 import com.mycorrhizal.crm.model.network.ContactMergeAssociationCounts
 import com.mycorrhizal.crm.model.network.ContactMergeFieldConflict
+import com.mycorrhizal.crm.model.network.ContactMergeNotCarried
 import com.mycorrhizal.crm.model.network.ContactMergePreviewResponse
 import com.mycorrhizal.crm.model.network.ContactMergeResolution
 import com.mycorrhizal.crm.model.network.ContactSummary
@@ -354,5 +358,66 @@ class MergeContactsScreenTest {
         )
 
         composeTestRule.onNodeWithText("Merge").performScrollTo().assertIsNotEnabled()
+    }
+
+    // --- #4446: values the merge drops are listed before the user confirms ---
+
+    private fun previewState(vararg notCarried: ContactMergeNotCarried) = MergeUiState(
+        keepId = 1,
+        mergeId = 2,
+        preview = ContactMergePreviewResponse(
+            keepId = 1,
+            mergeId = 2,
+            resolution = ContactMergeResolution(),
+            notCarried = notCarried.toList()
+        )
+    )
+
+    @Test
+    fun `the preview lists what will not be carried over with translated field names`() {
+        setContent(
+            previewState(
+                ContactMergeNotCarried("pronouns", "she/her"),
+                ContactMergeNotCarried("passthrough.vcard.X-CLUB", "gold"),
+                ContactMergeNotCarried("card.language", "de"),
+                ContactMergeNotCarried("from_a_newer_server", "42")
+            )
+        )
+
+        listOf(
+            NOT_CARRIED_HEADING,
+            "Pronouns: she/her",
+            "vCard property (X-CLUB): gold",
+            "Card detail: de",
+            "Other field: 42"
+        ).forEach { composeTestRule.onNodeWithText(it).performScrollTo().assertIsDisplayed() }
+        // Information, not a blocker: Merge stays the one confirmation.
+        composeTestRule.onNodeWithText("Merge").performScrollTo().assertIsEnabled()
+    }
+
+    @Test
+    fun `every not-carried value of one field is listed`() {
+        setContent(
+            previewState(
+                ContactMergeNotCarried("pronouns", "she/her"),
+                ContactMergeNotCarried("pronouns", "they/them"),
+                ContactMergeNotCarried("pronouns", "they/them")
+            )
+        )
+
+        composeTestRule.onAllNodesWithText("Pronouns: she/her").assertCountEquals(1)
+        composeTestRule.onAllNodesWithText("Pronouns: they/them").assertCountEquals(2)
+    }
+
+    @Test
+    fun `nothing is said when every value is carried over`() {
+        setContent(previewState())
+
+        composeTestRule.onNodeWithText("Merge").performScrollTo().assertIsEnabled()
+        composeTestRule.onNodeWithText(NOT_CARRIED_HEADING).assertDoesNotExist()
+    }
+
+    private companion object {
+        const val NOT_CARRIED_HEADING = "These values will not be carried over"
     }
 }

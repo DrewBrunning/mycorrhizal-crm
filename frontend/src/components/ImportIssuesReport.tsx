@@ -14,6 +14,7 @@ import {
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ImportRowIssue } from '../api/import';
+import { notCarriedFieldLabel } from '../utils/importKindLabel';
 import { importIssuesToCsv } from '../utils/importReportCsv';
 import { importWarningKey } from '../utils/importWarning';
 
@@ -71,7 +72,13 @@ export default function ImportIssuesReport({ issues }: { issues: ImportRowIssue[
   // failed row) shows the server's reason.
   const reasonLabel = (issue: ImportRowIssue) => {
     const key = issue.status === 'warning' ? importWarningKey(issue.concept) : undefined;
-    return key ? t(key) : issue.reason;
+    if (!key) return issue.reason;
+    if (issue.concept !== 'not_carried') return t(key);
+    const field = notCarriedFieldLabel(t, issue.field ?? '');
+    // The import history never stores the value (#4427).
+    return issue.value
+      ? t(key, { field, value: issue.value })
+      : t('contacts.import.warning.not_carried_no_value', { field });
   };
 
   return (
@@ -124,8 +131,9 @@ export default function ImportIssuesReport({ issues }: { issues: ImportRowIssue[
             </TableRow>
           </TableHead>
           <TableBody>
-            {shown.map((issue) => (
-              <TableRow key={`${issue.row}-${issue.status}-${issue.concept ?? ''}-${issue.reason}`}>
+            {shown.map((issue, index) => (
+              // biome-ignore lint/suspicious/noArrayIndexKey: two not-carried rows of one field are identical once the history drops their values
+              <TableRow key={`${issue.row}-${index}`}>
                 <TableCell>{issue.row}</TableCell>
                 {/* #2950: history never stores an email or phone (#2563), so say why there is no name. */}
                 <TableCell>

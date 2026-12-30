@@ -1,6 +1,9 @@
 package com.mycorrhizal.crm.network
 
 import com.mycorrhizal.crm.model.MoshiProvider
+import com.mycorrhizal.crm.model.network.ContactMergeCommitResponse
+import com.mycorrhizal.crm.model.network.ContactMergeNotCarried
+import com.mycorrhizal.crm.model.network.ContactMergeRequest
 import com.mycorrhizal.crm.model.network.ContactRecordInput
 import com.mycorrhizal.crm.model.network.ErrorReason
 import kotlinx.coroutines.runBlocking
@@ -476,6 +479,50 @@ class ContractFixtureTest {
         assertEquals(
             "common_precondition_failed",
             error.reason?.code
+        )
+    }
+
+    // Issue #4446: both clients used to drop the values a merge will not carry over.
+    @Test
+    fun `previewMerge parses the values that will not be carried over`() = runBlocking {
+        val raw = readFixture("contact-merge-preview.json")
+        rawItems(raw, "not_carried")
+        server.enqueue(MockResponse().setResponseCode(200).setBody(raw))
+
+        val preview = client.previewMerge(ContactMergeRequest(11, 12)).getOrThrow()
+
+        assertEquals(
+            listOf(
+                ContactMergeNotCarried("pronouns", "she/her"),
+                ContactMergeNotCarried("passthrough.vcard.X-CLUB", "gold"),
+                ContactMergeNotCarried("card.language", "de")
+            ),
+            preview.notCarried
+        )
+        assertEquals("job_title", preview.resolution.allConflicts.single().field)
+    }
+
+    @Test
+    fun `a merge preview from an older server has nothing to report as not carried`() =
+        runBlocking {
+            server.enqueue(
+                MockResponse().setResponseCode(200).setBody("""{"keep_id":11,"merge_id":12}""")
+            )
+
+            val preview = client.previewMerge(ContactMergeRequest(11, 12)).getOrThrow()
+
+            assertTrue(preview.notCarried.isEmpty())
+        }
+
+    @Test
+    fun `the merge commit response carries the values that were not carried over`() {
+        val response = MoshiProvider.get().adapter(ContactMergeCommitResponse::class.java).fromJson(
+            """{"message":"ok","not_carried":[{"field":"pronouns","value":"she/her"}]}"""
+        )
+
+        assertEquals(
+            listOf(ContactMergeNotCarried("pronouns", "she/her")),
+            response?.notCarried
         )
     }
 
