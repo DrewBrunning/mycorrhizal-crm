@@ -30,6 +30,7 @@ const properNouns = new Set([
   'Meerkat',
   'Monica',
   'Android',
+  'Apple',
   'Go',
   // The file format name, like vCard.
   'Markdown',

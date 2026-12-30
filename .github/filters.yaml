@@ -177,7 +177,8 @@ android:
   # Files outside android/ that Android unit tests read directly, so a change to
   # one runs them (pinned by internal/compatci/android_filter_test.go): the web
   # locale files (string parity), the life-event, share-field, relationship and
-  # gift registries, the per-country address formats and the CSV formula vectors.
+  # gift registries, the merge/import field tables, the per-country address
+  # formats and the CSV formula vectors.
   # android/build.gradle.kts must list them as test inputs too.
   - 'frontend/src/i18n/locales/**'
   - 'backend/models/field_selection.go'
@@ -188,6 +189,9 @@ android:
   - 'backend/models/activity.go'
   - 'backend/models/gift.go'
   - 'backend/models/relationship_type_registry.go'
+  # The merge and import field tables, read by core:ui's label test (#4385).
+  - 'backend/services/contact_merge_service.go'
+  - 'backend/services/import_service.go'
 
 openapi:
   - 'backend/openapi.yaml'
@@ -213,6 +217,8 @@ infra:
   - 'Dockerfile'
   - 'docker-compose*.yml'
   - 'docker/**'
+  # Issue #4391: the run-on-your-own-computer Compose file and launchers.
+  - 'local/**'
   # The build context filters (issue #349). The root .dockerignore governs
   # `COPY frontend/ .` in the all-in-one image; the split images have their
   # own. A change to any of them can change what lands in the shipped
@@ -377,5 +383,8 @@ apkpins:
 # whole workflow stack that `workflows` triggers.
 shell:
   - '**/*.sh'
+  # Issue #4391: actionlint.yml tests the launchers and their Compose file, so
+  # a change to the .ps1 or the Compose file alone must run that job too.
+  - 'local/**'
   - '.githooks/**'
   - 'android/gradlew'

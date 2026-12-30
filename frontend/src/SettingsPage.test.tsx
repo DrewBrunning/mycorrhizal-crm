@@ -21,11 +21,15 @@ import { SnackbarProvider } from './context/SnackbarContext';
 import { DateFormatProvider, setDateFormatPreference } from './DateFormatProvider';
 import i18n from './i18n/config';
 import SettingsPage, { type SettingsSection } from './SettingsPage';
+import { focusAndClick, installClipboard, restoreClipboard } from './testSupport/clipboard';
 import { getTimeFormat, setTimeFormat } from './timeFormat';
 import { UserFacingError } from './utils/userFacingError';
 
 // This codebase's vitest setup has no auto-cleanup and no globals: true.
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  restoreClipboard();
+});
 
 // These child sections are separately tested (their own *.test.tsx files) and
 // each fires its own config fetch on mount — stub them out with markers so
@@ -1285,4 +1289,43 @@ test('a corrupt cached username and an unrelated storage event are tolerated (#4
   });
   expect(screen.getByRole('heading', { level: 1, name: 'Account' })).toBeInTheDocument();
   localStorage.removeItem('user_info');
+});
+
+async function createAndRevealToken() {
+  vi.mocked(createApiTokenWithScopes).mockResolvedValue({
+    ...apiToken({ id: 5, name: 'New token' }),
+    token: 'mcrh_live_abc123',
+  });
+  renderPage();
+  await screen.findByText(/no api tokens/i);
+  fireEvent.click(screen.getByRole('button', { name: /create token/i }));
+  fireEvent.change(screen.getByLabelText(/description/i), { target: { value: 'New token' } });
+  fireEvent.click(screen.getByRole('button', { name: /^create$/i }));
+  await screen.findByDisplayValue('mcrh_live_abc123');
+}
+
+// --- copy feedback (issue #4436) --------------------------------------------
+
+test.each(['working', 'unavailable', 'denied'] as const)(
+  'API tokens are copied and confirmed when the clipboard is %s',
+  async (mode) => {
+    const copied = installClipboard(mode);
+    await createAndRevealToken();
+    focusAndClick(await screen.findByRole('button', { name: 'Copy' }));
+
+    expect(await screen.findByRole('button', { name: 'Copied!' })).toBeInTheDocument();
+    expect(copied).toEqual(['mcrh_live_abc123']);
+    expect(screen.queryByText("Couldn't copy to clipboard")).not.toBeInTheDocument();
+  },
+);
+
+test('API tokens that cannot be copied show an error, never "Copied!"', async () => {
+  const copied = installClipboard('broken');
+  await createAndRevealToken();
+  focusAndClick(await screen.findByRole('button', { name: 'Copy' }));
+
+  expect(await screen.findByText("Couldn't copy to clipboard")).toBeInTheDocument();
+  expect(screen.queryByText('Copied!')).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Copied!' })).not.toBeInTheDocument();
+  expect(copied).toEqual([]);
 });

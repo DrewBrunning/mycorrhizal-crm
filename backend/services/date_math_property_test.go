@@ -226,7 +226,7 @@ func TestCalculateNextReminderTime_Property(t *testing.T) {
 		remindDay := civilDay(remindUTC.Year(), remindUTC.Month(), remindUTC.Day())
 		localNow := now.In(loc)
 		today := civilDay(localNow.Year(), localNow.Month(), localNow.Day())
-		base := remindUTC
+		base := remindDay // never the stored time of day (issue #4454)
 		if fromCompletion == nil || *fromCompletion {
 			if !remindUTC.After(nowUTC) && !remindDay.After(today) {
 				base = today
@@ -248,6 +248,7 @@ func TestCalculateNextReminderTime_Property(t *testing.T) {
 		require.True(t, want.Equal(got), "recurrence=%s base=%s want=%s got=%s", recurrence, base, want, got)
 		require.True(t, got.After(base), "next occurrence must be strictly after its base: base=%s got=%s", base, got)
 		require.Equal(t, time.UTC, got.Location(), "reminder maths is UTC")
+		require.True(t, got.Equal(civilDay(got.Year(), got.Month(), got.Day())), "reminders are stored at 00:00 UTC: got=%s", got)
 	})
 }
 

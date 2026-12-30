@@ -96,8 +96,7 @@ class DataLossGate @Inject constructor(
 
     private suspend fun promptFor(risk: DataAtRisk) = DataLossPrompt(
         risk = risk,
-        // Possible losses are not sent.
-        canSend = risk.unsentItems + risk.interactions > 0 &&
+        canSend = risk.sendable > 0 &&
             sessionManager.token() != null &&
             network.hasNetwork(),
         round = ++round

@@ -258,7 +258,7 @@ var Scopes = []Scope{
 	{
 		Name:           "services-merge",
 		PackageDir:     "services",
-		TargetFiles:    []string{"contact_merge_service.go", "duplicate_service.go"},
+		TargetFiles:    []string{"address_card_merge.go", "contact_merge_service.go", "duplicate_service.go"},
 		Efficacy:       95,
 		MutantCoverage: 82,
 		Reason: "baseline 2026-12-10 (INVERT_LOGICAL enabled; gremlins v0.6.0," +

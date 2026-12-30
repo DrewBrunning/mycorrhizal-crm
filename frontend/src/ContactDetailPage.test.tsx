@@ -2667,6 +2667,7 @@ describe('Markdown export (issue #3154)', () => {
   beforeEach(() => {
     writeText.mockReset().mockResolvedValue(undefined);
     vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
+    vi.stubGlobal('isSecureContext', true);
     vi.spyOn(HTMLElement.prototype, 'click').mockImplementation(() => {});
     URL.createObjectURL = vi.fn(() => 'blob:md');
     URL.revokeObjectURL = vi.fn();

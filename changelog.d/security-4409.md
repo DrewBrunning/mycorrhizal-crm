@@ -1,0 +1,1 @@
+- **Updating contacts by import no longer exposes protected custom fields** ([#4409](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4409)): a private or secret value imported into an existing contact could still be synced or exported. Re-import or check affected contacts.

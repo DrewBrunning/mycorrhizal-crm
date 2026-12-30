@@ -1,8 +1,18 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import '../i18n/config';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { SnackbarProvider } from '../context/SnackbarContext';
+import i18n from '../i18n/config';
+import { browserSupportsPush, subscribeBrowserPush } from '../pushSubscription';
+import { formatDateTime } from '../timeFormat';
 import NotificationSettings from './NotificationSettings';
+
+// jsdom has no push support; the default stays "unsupported" as before.
+vi.mock('../pushSubscription', () => ({
+  browserSupportsPush: vi.fn(() => false),
+  subscribeBrowserPush: vi.fn(),
+}));
+const supportsPush = vi.mocked(browserSupportsPush);
+const subscribePush = vi.mocked(subscribeBrowserPush);
 
 beforeEach(() => {
   localStorage.setItem(
@@ -76,7 +86,10 @@ test('device-list failures show errors instead of claiming there are no devices'
     'fetch',
     vi.fn(async (url: string) => {
       if (String(url).includes('/notifications/config')) {
-        return { ok: true, json: async () => ({ ...emptyConfig, notify_push: true }) };
+        return {
+          ok: true,
+          json: async () => ({ ...emptyConfig, notify_push: true }),
+        };
       }
       if (String(url).includes('/notifications/health')) {
         return { ok: true, json: async () => emptyHealth };
@@ -96,7 +109,9 @@ test('device-list failures show errors instead of claiming there are no devices'
   expect(screen.queryByText('No devices registered yet.')).not.toBeInTheDocument();
   expect(screen.queryByText('No mobile devices registered yet.')).not.toBeInTheDocument();
   // Unknown is not zero: a failed list must not disable the push test.
-  const testButtons = screen.getAllByRole('button', { name: 'Send test notification' });
+  const testButtons = screen.getAllByRole('button', {
+    name: 'Send test notification',
+  });
   expect(testButtons[testButtons.length - 1]).not.toBeDisabled();
 });
 
@@ -264,7 +279,9 @@ test('saving posts the channel config and per-user toggles', async () => {
   fireEvent.change(screen.getByLabelText('ntfy server URL'), {
     target: { value: 'https://ntfy.example.com' },
   });
-  fireEvent.change(screen.getByLabelText('Topic'), { target: { value: 'alerts' } });
+  fireEvent.change(screen.getByLabelText('Topic'), {
+    target: { value: 'alerts' },
+  });
   fireEvent.click(screen.getByRole('button', { name: 'Save notification settings' }));
 
   await waitFor(() => expect(putBody).not.toBeNull());
@@ -579,7 +596,9 @@ test('registered mobile devices (M2) are listed, can be removed, and unblock the
   // be enabled (M2 design decision 5 — the test button probes both). The
   // three "Send test notification" buttons are ntfy/Gotify/push in that
   // document order; the push one is last.
-  const testButtons = screen.getAllByRole('button', { name: 'Send test notification' });
+  const testButtons = screen.getAllByRole('button', {
+    name: 'Send test notification',
+  });
   expect(testButtons[testButtons.length - 1]).not.toBeDisabled();
 
   fireEvent.click(screen.getByTitle('Remove this device'));
@@ -609,7 +628,9 @@ test('ntfy access token is sent when entered and omitted when empty', async () =
   );
 
   await waitFor(() => expect(screen.getByLabelText('ntfy access token')).toBeInTheDocument());
-  fireEvent.change(screen.getByLabelText('ntfy access token'), { target: { value: 'tk_abc' } });
+  fireEvent.change(screen.getByLabelText('ntfy access token'), {
+    target: { value: 'tk_abc' },
+  });
   fireEvent.click(screen.getByRole('button', { name: 'Save notification settings' }));
 
   await waitFor(() => expect(putBody).not.toBeNull());
@@ -750,10 +771,16 @@ test('retrying a failed config load shows the loading state before rendering the
         });
       }
       if (String(url).includes('/notifications/push-subscriptions')) {
-        return Promise.resolve({ ok: true, json: async () => ({ subscriptions: [] }) });
+        return Promise.resolve({
+          ok: true,
+          json: async () => ({ subscriptions: [] }),
+        });
       }
       if (String(url).includes('/notifications/devices')) {
-        return Promise.resolve({ ok: true, json: async () => ({ devices: [] }) });
+        return Promise.resolve({
+          ok: true,
+          json: async () => ({ devices: [] }),
+        });
       }
       if (String(url).includes('/notifications/health')) {
         return Promise.resolve({ ok: true, json: async () => emptyHealth });
@@ -995,7 +1022,9 @@ test('Gotify test is enabled with a stored token', async () => {
     expect(screen.getAllByRole('button', { name: 'Send test notification' })).toHaveLength(3),
   );
   // ntfy/Gotify/push in document order.
-  const gotifyTest = screen.getAllByRole('button', { name: 'Send test notification' })[1];
+  const gotifyTest = screen.getAllByRole('button', {
+    name: 'Send test notification',
+  })[1];
   expect(gotifyTest).not.toBeDisabled();
   fireEvent.click(gotifyTest);
 
@@ -1048,8 +1077,12 @@ test('Gotify test with a typed replacement token saves it before testing', async
   );
 
   await waitFor(() => expect(screen.getByLabelText('App token')).toBeInTheDocument());
-  fireEvent.change(screen.getByLabelText('App token'), { target: { value: 'new-gotify-token' } });
-  const gotifyTest = screen.getAllByRole('button', { name: 'Send test notification' })[1];
+  fireEvent.change(screen.getByLabelText('App token'), {
+    target: { value: 'new-gotify-token' },
+  });
+  const gotifyTest = screen.getAllByRole('button', {
+    name: 'Send test notification',
+  })[1];
   expect(gotifyTest).not.toBeDisabled();
   fireEvent.click(gotifyTest);
 
@@ -1134,5 +1167,272 @@ test('unlabelled devices fall back to a generic name in the remove button', asyn
     </SnackbarProvider>,
   );
   expect(await screen.findByRole('button', { name: 'Remove device Browser' })).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'Remove device FCM' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Remove device Android device' })).toBeInTheDocument();
+});
+
+const CREATED = '2026-01-01T00:00:00Z';
+const browserSub = (id: number, device_label = '', created_at = CREATED) => ({
+  id,
+  endpoint: `https://push.example.com/${id}`,
+  p256dh: 'k',
+  auth: 'a',
+  device_label,
+  created_at,
+});
+const mobileDevice = (id: number, client: string, device_label = '', created_at = CREATED) => ({
+  id,
+  token: `t${id}`,
+  client,
+  device_label,
+  created_at,
+  updated_at: created_at,
+});
+
+type Sub = ReturnType<typeof browserSub>;
+type Device = ReturnType<typeof mobileDevice>;
+
+// A small server holding both device lists, so a DELETE changes the next GET.
+function mockDeviceServer(initial: { subs?: Sub[]; devices?: Device[]; failDelete?: boolean }) {
+  let subs = initial.subs ?? [];
+  let devices = initial.devices ?? [];
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: string, init?: RequestInit) => {
+      const url = String(input);
+      const respond = (body: unknown, ok = true) => ({
+        ok,
+        status: ok ? 200 : 500,
+        json: async () => body,
+      });
+      if (init?.method === 'DELETE') {
+        if (initial.failDelete) return respond({ error: 'nope' }, false);
+        const id = Number(url.split('/').pop());
+        if (url.includes('/push-subscriptions/')) subs = subs.filter((s) => s.id !== id);
+        else devices = devices.filter((d) => d.id !== id);
+        return respond({});
+      }
+      if (url.includes('/notifications/config')) return respond(emptyConfig);
+      if (url.includes('/notifications/push-subscriptions')) {
+        return respond({ subscriptions: subs });
+      }
+      if (url.includes('/notifications/devices')) return respond({ devices });
+      if (url.includes('/notifications/health')) return respond(emptyHealth);
+      throw new Error(`unexpected fetch: ${url}`);
+    }),
+  );
+}
+
+function renderSettings() {
+  render(
+    <SnackbarProvider>
+      <NotificationSettings />
+    </SnackbarProvider>,
+  );
+}
+
+// #4452: devices without a label showed "Browser" / "FCM" / "APNS" everywhere.
+describe('unlabelled device names (#4452)', () => {
+  beforeEach(async () => {
+    await i18n.changeLanguage('en');
+  });
+  afterEach(async () => {
+    vi.restoreAllMocks();
+    await i18n.changeLanguage('en');
+  });
+
+  // The three places one device's name appears: row text, remove button, and
+  // the confirmation prompt.
+  async function namesOf() {
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    renderSettings();
+    const buttons = await screen.findAllByTitle(i18n.t('notifications.settings.push.removeDevice'));
+    expect(buttons).toHaveLength(1);
+    fireEvent.click(buttons[0]);
+    expect(confirm).toHaveBeenCalledTimes(1);
+    const rowText = buttons[0].closest('li')?.querySelector('.MuiListItemText-primary');
+    return {
+      row: rowText?.textContent ?? '',
+      button: buttons[0].getAttribute('aria-label') ?? '',
+      prompt: String(confirm.mock.calls[0][0]),
+    };
+  }
+
+  const expectNamed = (names: Awaited<ReturnType<typeof namesOf>>, name: string) => {
+    expect(names).toEqual({
+      row: name,
+      button: i18n.t('notifications.settings.push.removeDeviceNamed', { name }),
+      prompt: i18n.t('notifications.settings.deleteDeviceConfirm', {
+        label: name,
+      }),
+    });
+  };
+
+  test.each([
+    ['fcm', 'Android device'],
+    ['apns', 'Apple device'],
+    ['carrier-pigeon', 'Device'],
+  ])('an unlabelled %s registration is named "%s"', async (client, name) => {
+    mockDeviceServer({ devices: [mobileDevice(2, client)] });
+    expectNamed(await namesOf(), name);
+  });
+
+  test('an unlabelled browser subscription is named "Browser"', async () => {
+    mockDeviceServer({ subs: [browserSub(1)] });
+    expectNamed(await namesOf(), 'Browser');
+  });
+
+  // Only locales whose word differs from English: de/it/nl also say "Browser".
+  test.each([
+    ['es', /^navegador/i],
+    ['fr', /^navigateur/i],
+  ])('an unlabelled browser subscription is translated in %s', async (lng, expected) => {
+    await i18n.changeLanguage(lng);
+    mockDeviceServer({ subs: [browserSub(1)] });
+    const names = await namesOf();
+    expect(names.row).toMatch(expected);
+    expectNamed(names, names.row);
+  });
+
+  test.each(
+    ['de', 'es', 'fr', 'it', 'nl'].flatMap((lng) => [
+      [lng, 'fcm', /android/i, 'Android device'] as const,
+      [lng, 'apns', /apple/i, 'Apple device'] as const,
+    ]),
+  )('in %s an unlabelled %s registration is translated', async (lng, client, brand, english) => {
+    await i18n.changeLanguage(lng);
+    mockDeviceServer({ devices: [mobileDevice(2, client)] });
+    const names = await namesOf();
+    expect(names.row).toMatch(brand);
+    expect(names.row).not.toBe(english);
+    expectNamed(names, names.row);
+  });
+
+  test.each(['fcm', 'apns', 'carrier-pigeon'])('a label always wins for %s', async (client) => {
+    await i18n.changeLanguage('fr');
+    mockDeviceServer({ devices: [mobileDevice(2, client, 'Work phone')] });
+    expectNamed(await namesOf(), 'Work phone');
+  });
+
+  test('a label always wins for a browser subscription', async () => {
+    await i18n.changeLanguage('fr');
+    mockDeviceServer({ subs: [browserSub(1, 'Firefox at home')] });
+    expectNamed(await namesOf(), 'Firefox at home');
+  });
+
+  test('two unlabelled devices of one kind are told apart by registration date', async () => {
+    const later = '2026-03-04T05:06:00Z';
+    mockDeviceServer({
+      devices: [mobileDevice(2, 'fcm'), mobileDevice(3, 'fcm', '', later)],
+    });
+    renderSettings();
+    expect(await screen.findByText(formatDateTime(new Date(CREATED)))).toBeInTheDocument();
+    expect(screen.getByText(formatDateTime(new Date(later)))).toBeInTheDocument();
+    expect(screen.getAllByText('Android device')).toHaveLength(2);
+  });
+});
+
+// #4453: removing a device unmounts the row that held keyboard focus.
+describe.each([
+  {
+    list: 'browser',
+    title: 'Registered devices',
+    empty: 'No devices registered yet.',
+    lists: (labels: string[]) => ({
+      subs: labels.map((l, i) => browserSub(i + 1, l)),
+    }),
+  },
+  {
+    list: 'mobile',
+    title: 'Mobile devices',
+    empty: 'No mobile devices registered yet.',
+    lists: (labels: string[]) => ({
+      devices: labels.map((l, i) => mobileDevice(i + 1, 'fcm', l)),
+    }),
+  },
+])('focus after removing a $list device (#4453)', ({ title, empty, lists }) => {
+  beforeEach(() => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  const removeButton = (label: string) =>
+    screen.getByRole('button', { name: `Remove device ${label}` });
+
+  function press(label: string) {
+    const button = removeButton(label);
+    button.focus();
+    expect(button).toHaveFocus();
+    fireEvent.click(button);
+  }
+
+  test('moves to the next row, the previous row, then the list or card heading', async () => {
+    mockDeviceServer(lists(['One', 'Two', 'Three']));
+    renderSettings();
+    await screen.findByText('One');
+
+    press('One');
+    await waitFor(() => expect(screen.queryByText('One')).not.toBeInTheDocument());
+    await waitFor(() => expect(removeButton('Two')).toHaveFocus());
+
+    press('Three');
+    await waitFor(() => expect(screen.queryByText('Three')).not.toBeInTheDocument());
+    await waitFor(() => expect(removeButton('Two')).toHaveFocus());
+
+    press('Two');
+    await screen.findByText(empty);
+    // Either the list's own title or the card's h2 is a valid fallback.
+    const headings = [
+      screen.getByText(title),
+      screen.getByRole('heading', { level: 2, name: 'Notifications' }),
+    ];
+    await waitFor(() => expect(headings).toContain(document.activeElement));
+  });
+
+  test('a failed removal keeps the row and its focus', async () => {
+    mockDeviceServer({ ...lists(['One', 'Two']), failDelete: true });
+    renderSettings();
+    await screen.findByText('One');
+
+    press('One');
+
+    await screen.findByText('nope');
+    expect(removeButton('One')).toHaveFocus();
+  });
+});
+
+test('a failed browser removal does not move focus when the list reloads later (#4453)', async () => {
+  vi.spyOn(window, 'confirm').mockReturnValue(true);
+  supportsPush.mockReturnValue(true);
+  subscribePush.mockResolvedValue({
+    endpoint: 'https://push.example.com/9',
+    p256dh: 'k',
+    auth: 'a',
+  });
+  mockDeviceServer({
+    subs: [browserSub(1, 'One'), browserSub(2, 'Two')],
+    failDelete: true,
+  });
+  try {
+    renderSettings();
+    await screen.findByText('One');
+    fireEvent.click(screen.getByRole('button', { name: 'Remove device One' }));
+    await screen.findByText('nope');
+
+    const enable = await screen.findByRole('button', {
+      name: 'Enable browser notifications',
+    });
+    enable.focus();
+    fireEvent.click(enable);
+
+    await screen.findByText('Browser notifications enabled');
+    await waitFor(() => expect(enable).toBeEnabled());
+    expect(screen.getByRole('button', { name: 'Remove device Two' })).not.toHaveFocus();
+    expect(enable).toHaveFocus();
+  } finally {
+    supportsPush.mockReset();
+    subscribePush.mockReset();
+    vi.restoreAllMocks();
+  }
 });

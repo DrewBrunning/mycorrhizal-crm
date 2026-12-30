@@ -174,6 +174,7 @@ var GovernanceSteps = []Command{
 	{Label: "docs: nightlyalertcheck", Dir: "backend", Argv: []string{"go", "run", "./cmd/nightlyalertcheck"}},
 	{Label: "docs: mainalertcheck", Dir: "backend", Argv: []string{"go", "run", "./cmd/mainalertcheck"}},
 	{Label: "docs: androidskipcheck", Dir: "backend", Argv: []string{"go", "run", "./cmd/androidskipcheck", "-static"}},
+	{Label: "docs: compatci", Dir: "backend", Argv: []string{"go", "test", "./internal/compatci/", "-count=1"}},
 }
 
 // BaselineHints are the commands that update a coverage baseline when tests

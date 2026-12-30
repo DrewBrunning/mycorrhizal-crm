@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import { installClipboard, restoreClipboard } from '../testSupport/clipboard';
 import {
   copyContactMarkdown,
   downloadContactMarkdown,
@@ -16,6 +17,7 @@ import {
 } from './export';
 
 afterEach(() => {
+  restoreClipboard();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
@@ -486,28 +488,23 @@ describe('contact Markdown export', () => {
     expect(fetchMock.mock.calls[0][0]).toContain('include_sensitive=true');
   });
 
-  test('copy writes the exact response text to the clipboard', async () => {
-    const writeText = vi.fn().mockResolvedValue(undefined);
-    vi.stubGlobal('navigator', { clipboard: { writeText } });
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(markdownResponse('# Ada\n\nbody')));
+  test.each(['working', 'unavailable', 'denied'] as const)(
+    'copy puts the exact response text on the clipboard when it is %s (#4436)',
+    async (mode) => {
+      const copied = installClipboard(mode);
+      vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(markdownResponse('# Ada\n\nbody')));
 
-    await copyContactMarkdown(42);
+      await copyContactMarkdown(42);
 
-    expect(writeText).toHaveBeenCalledWith('# Ada\n\nbody');
-  });
+      expect(copied).toEqual(['# Ada\n\nbody']);
+    },
+  );
 
-  test('copy rejects when the clipboard write fails', async () => {
-    vi.stubGlobal('navigator', {
-      clipboard: { writeText: vi.fn().mockRejectedValue(new Error('denied')) },
-    });
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(markdownResponse('x')));
-    await expect(copyContactMarkdown(42)).rejects.toThrow('denied');
-  });
-
-  test('copy rejects when no clipboard is available', async () => {
-    vi.stubGlobal('navigator', {});
+  test('copy rejects when every copy mechanism fails', async () => {
+    const copied = installClipboard('broken');
     vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(markdownResponse('x')));
     await expect(copyContactMarkdown(42)).rejects.toThrow();
+    expect(copied).toEqual([]);
   });
 
   test('a 404 (other account / unknown contact) rejects and writes nothing', async () => {
