@@ -3193,7 +3193,20 @@
     "failedContacts_one": "{{count}} non riuscito",
     "failedContacts_other": "{{count}} non riusciti",
     "failedContacts_many": "{{count}} non riusciti",
-    "memberSummaryWithDetails": "{{summary}} ({{details}})"
+    "memberSummaryWithDetails": "{{summary}} ({{details}})",
+    "circleCreated": "Cerchia creata: {{name}}",
+    "tagCreated": "Tag creato: {{name}}",
+    "circleAlreadyExists": "La cerchia \"{{name}}\" esiste già, saltata",
+    "tagAlreadyExists": "Il tag \"{{name}}\" esiste già, saltato",
+    "circleCreateFailed": "Impossibile creare la cerchia \"{{name}}\": {{error}}",
+    "tagCreateFailed": "Impossibile creare il tag \"{{name}}\": {{error}}",
+    "circleNotFound": "Cerchia \"{{name}}\" non trovata — creala prima",
+    "tagNotFound": "Tag \"{{name}}\" non trovato — crealo prima",
+    "circleAddFailed": "Impossibile aggiungere {{contact}} alla cerchia \"{{name}}\": {{error}}",
+    "tagAddFailed": "Impossibile etichettare {{contact}} con \"{{name}}\": {{error}}",
+    "circleContactsFailed": "Impossibile cercare i contatti della cerchia \"{{name}}\": {{error}}",
+    "tagContactsFailed": "Impossibile cercare i contatti del tag \"{{name}}\": {{error}}",
+    "fetchEntitiesFailed": "Impossibile caricare cerchie e tag: {{error}}"
   },
   "customFields": {
     "addTitle": "Aggiungi campo personalizzato",

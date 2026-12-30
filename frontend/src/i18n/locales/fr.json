@@ -3193,7 +3193,20 @@
     "failedContacts_one": "{{count}} échoué",
     "failedContacts_other": "{{count}} échoués",
     "failedContacts_many": "{{count}} échoués",
-    "memberSummaryWithDetails": "{{summary}} ({{details}})"
+    "memberSummaryWithDetails": "{{summary}} ({{details}})",
+    "circleCreated": "Cercle créé : {{name}}",
+    "tagCreated": "Étiquette créée : {{name}}",
+    "circleAlreadyExists": "Le cercle \"{{name}}\" existe déjà, ignoré",
+    "tagAlreadyExists": "L’étiquette \"{{name}}\" existe déjà, ignorée",
+    "circleCreateFailed": "Impossible de créer le cercle \"{{name}}\" : {{error}}",
+    "tagCreateFailed": "Impossible de créer l’étiquette \"{{name}}\" : {{error}}",
+    "circleNotFound": "Cercle \"{{name}}\" introuvable — créez-le d’abord",
+    "tagNotFound": "Étiquette \"{{name}}\" introuvable — créez-la d’abord",
+    "circleAddFailed": "Impossible d’ajouter {{contact}} au cercle \"{{name}}\" : {{error}}",
+    "tagAddFailed": "Impossible d’étiqueter {{contact}} avec \"{{name}}\" : {{error}}",
+    "circleContactsFailed": "Impossible de rechercher les contacts du cercle \"{{name}}\" : {{error}}",
+    "tagContactsFailed": "Impossible de rechercher les contacts de l’étiquette \"{{name}}\" : {{error}}",
+    "fetchEntitiesFailed": "Impossible de charger les cercles et les étiquettes : {{error}}"
   },
   "customFields": {
     "addTitle": "Ajouter un champ personnalisé",
