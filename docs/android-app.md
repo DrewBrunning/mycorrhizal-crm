@@ -139,7 +139,8 @@ Constraints:
   app, or **Settings → Account → Servers → (local) → Delete local data**, permanently
   deletes it — hence the typed confirmation.
 - **Backup and attach are user-initiated.** "Export account bundle to file"
-  writes a JSON backup through the system file picker. File attachments are not
+  writes a JSON backup through the system file picker, after a confirmation that
+  the file is unencrypted and includes private and secret items. File attachments are not
   in it, and stay only on the device. A local
   profile can later be *attached* to a remote server by importing that bundle
   (one-time move, never a live two-way sync). See ADR 0028 Decisions 3 and 5.

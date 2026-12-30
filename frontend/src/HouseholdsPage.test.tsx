@@ -153,7 +153,7 @@ test('loads and renders the household list with resolved member names', async ()
 
   expect(await screen.findByText('Smith Family')).toBeInTheDocument();
   expect(screen.getByText('Alice Anderson')).toBeInTheDocument();
-  expect(listHouseholdsMock).toHaveBeenCalledWith({ limit: 200, include_members: true });
+  expect(listHouseholdsMock).toHaveBeenCalledWith({ limit: 100, include_members: true });
 });
 
 test('renders the empty state when there are no households', async () => {

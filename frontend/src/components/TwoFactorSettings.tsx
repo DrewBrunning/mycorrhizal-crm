@@ -28,6 +28,7 @@ import {
 import { proveWithAnyPasskey, type SecondFactorProof } from '../api/webauthn';
 import { useSnackbar } from '../context/SnackbarContext';
 import { useSecondFactorStatus } from '../hooks/useSecondFactorStatus';
+import { copyToClipboard } from '../utils/clipboard';
 import { getErrorMessage, getErrorMessageOr, isMissingFieldError } from '../utils/errorHandler';
 import { isCeremonyCancelled, isWebAuthnSupported } from '../webauthnCeremony';
 import AppDialog from './AppDialog';
@@ -47,7 +48,7 @@ import Surface from './Surface';
 // an assertion from one of its passkeys.
 export default function TwoFactorSettings() {
   const { t } = useTranslation();
-  const { showSuccess } = useSnackbar();
+  const { showSuccess, showError } = useSnackbar();
 
   const {
     state: statusState,
@@ -165,12 +166,15 @@ export default function TwoFactorSettings() {
     }
   };
 
-  const handleCopyCodes = () => {
-    if (recoveryCodes) {
-      void navigator.clipboard.writeText(recoveryCodes.join('\n'));
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+  const handleCopyCodes = async () => {
+    if (!recoveryCodes) return;
+    if (!(await copyToClipboard(recoveryCodes.join('\n')))) {
+      setCopied(false);
+      showError(t('common.copyFailed'));
+      return;
     }
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
   };
 
   const openAction = (which: 'disable' | 'regenerate') => {
@@ -514,7 +518,11 @@ export default function TwoFactorSettings() {
             ))}
           </Surface>
           <Box sx={{ mt: 1 }}>
-            <Button size="small" startIcon={<ContentCopyIcon />} onClick={handleCopyCodes}>
+            <Button
+              size="small"
+              startIcon={<ContentCopyIcon />}
+              onClick={() => void handleCopyCodes()}
+            >
               {copied
                 ? t('settings.twoFactor.recovery.copied')
                 : t('settings.twoFactor.recovery.copy')}

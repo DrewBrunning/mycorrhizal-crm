@@ -33,11 +33,13 @@ import io.mockk.every
 import io.mockk.just
 import io.mockk.mockk
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -226,6 +228,12 @@ class DashboardViewModelTest {
                         DashboardReminder(id = 2, message = "Water plants", contactName = "Alice")
                     )
                 )
+            ) andThen Result.success(
+                DashboardResponse(
+                    upcomingReminders = listOf(
+                        DashboardReminder(id = 2, message = "Water plants", contactName = "Alice")
+                    )
+                )
             )
             coEvery { apiClient.completeReminder(1, false) } coAnswers {
                 // The optimistic removal must have already happened by the
@@ -299,7 +307,8 @@ class DashboardViewModelTest {
     fun `skipping a reminder calls complete with skip true and removes it optimistically`() =
         runTest(mainDispatcherRule.testDispatcher) {
             val (viewModel, apiClient, _) = newViewModel()
-            coEvery { apiClient.getDashboard() } returns Result.success(fullDashboard())
+            coEvery { apiClient.getDashboard() } returns Result.success(fullDashboard()) andThen
+                Result.success(fullDashboard().copy(upcomingReminders = emptyList()))
             coEvery { apiClient.completeReminder(7, true) } returns
                 Result.success(ReminderCompleteResponse(message = "Reminder skipped"))
             advanceUntilIdle()
@@ -566,7 +575,16 @@ class DashboardViewModelTest {
     fun `completing a reminder shrinks its total and a failure restores it`() =
         runTest(mainDispatcherRule.testDispatcher) {
             val (viewModel, apiClient, _) = newViewModel()
-            coEvery { apiClient.getDashboard() } returns Result.success(cappedDashboard())
+            coEvery { apiClient.getDashboard() } returns Result.success(cappedDashboard()) andThen
+                Result.success(
+                    cappedDashboard().copy(
+                        upcomingReminders = listOf(
+                            DashboardReminder(id = 2, message = "B", contactName = "X"),
+                            DashboardReminder(id = 3, message = "C", contactName = "X")
+                        ),
+                        upcomingRemindersTotal = 59
+                    )
+                )
             coEvery {
                 apiClient.completeReminder(
                     1,
@@ -803,6 +821,320 @@ class DashboardViewModelTest {
             assertNull(viewModel.uiState.value.error)
             coVerify(exactly = 2) { apiClient.getDashboard() }
         }
+
+    // --- #4426: the composite is refetched after a complete/skip ---
+
+    /** A server-capped page: two rows shown of [total], with [dueWeek] due this week. */
+    private fun reminderPage(vararg ids: Int, total: Int, dueWeek: Int) = DashboardResponse(
+        upcomingReminders = ids.map {
+            DashboardReminder(id = it, message = "Reminder $it", contactName = "X")
+        },
+        upcomingRemindersTotal = total,
+        remindersDueWeekTotal = dueWeek
+    )
+
+    private fun DashboardViewModel.reminderIds() = uiState.value.upcomingReminders.map { it.id }
+
+    private fun assertCappedListRefills(skip: Boolean) =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val (viewModel, apiClient, _) = newViewModel()
+            coEvery { apiClient.getDashboard() } returns
+                Result.success(reminderPage(1, 2, total = 3, dueWeek = 3)) andThen
+                Result.success(reminderPage(2, 3, total = 2, dueWeek = 2))
+            coEvery { apiClient.completeReminder(1, skip) } returns
+                Result.success(ReminderCompleteResponse(message = "ok"))
+            advanceUntilIdle()
+            assertEquals(listOf(1, 2), viewModel.reminderIds())
+
+            viewModel.completeReminder(1, skip)
+            advanceUntilIdle()
+
+            assertEquals(listOf(2, 3), viewModel.reminderIds())
+            assertEquals(2, viewModel.uiState.value.totals.upcomingReminders)
+            assertEquals(2, viewModel.uiState.value.summary.remindersDueWeek)
+            assertNull(viewModel.uiState.value.completingId)
+            coVerify(exactly = 2) { apiClient.getDashboard() }
+        }
+
+    @Test
+    fun `completing a reminder refills the capped list and the due-week count`() =
+        assertCappedListRefills(skip = false)
+
+    @Test
+    fun `skipping a reminder refills the capped list and the due-week count`() =
+        assertCappedListRefills(skip = true)
+
+    @Test
+    fun `the refetch after a completion is silent and does not hold the next action`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val (viewModel, apiClient, _) = newViewModel()
+            val refetch = CompletableDeferred<Result<DashboardResponse>>()
+            var calls = 0
+            coEvery { apiClient.getDashboard() } coAnswers {
+                if (calls++ == 0) {
+                    Result.success(reminderPage(1, 2, total = 3, dueWeek = 3))
+                } else {
+                    refetch.await()
+                }
+            }
+            coEvery { apiClient.completeReminder(1, false) } returns
+                Result.success(ReminderCompleteResponse(message = "ok"))
+            advanceUntilIdle()
+
+            viewModel.completeReminder(1)
+            advanceUntilIdle()
+
+            assertEquals("the refetch must be in flight", 2, calls)
+            assertFalse(viewModel.uiState.value.isLoading)
+            assertNull(viewModel.uiState.value.completingId)
+            assertEquals(listOf(2), viewModel.reminderIds())
+
+            refetch.complete(Result.success(reminderPage(2, 3, total = 2, dueWeek = 2)))
+            advanceUntilIdle()
+            assertEquals(listOf(2, 3), viewModel.reminderIds())
+        }
+
+    @Test
+    fun `a failed refetch keeps the reminder removed and shows no error`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val (viewModel, apiClient, _) = newViewModel()
+            coEvery { apiClient.getDashboard() } returns
+                Result.success(reminderPage(1, 2, total = 3, dueWeek = 3)) andThen
+                Result.failure(ApiError.Server(500, "boom"))
+            coEvery { apiClient.completeReminder(1, false) } returns
+                Result.success(ReminderCompleteResponse(message = "ok"))
+            advanceUntilIdle()
+
+            viewModel.completeReminder(1)
+            advanceUntilIdle()
+
+            coVerify(exactly = 2) { apiClient.getDashboard() }
+            val state = viewModel.uiState.value
+            assertEquals(listOf(2), viewModel.reminderIds())
+            assertEquals(2, state.totals.upcomingReminders)
+            assertNull(state.error)
+            assertNull(state.actionError)
+            assertFalse(state.isLoading)
+            assertNull(state.completingId)
+        }
+
+    @Test
+    fun `a failed completion restores the row and does not refetch`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val (viewModel, apiClient, _) = newViewModel()
+            coEvery { apiClient.getDashboard() } returns
+                Result.success(reminderPage(1, 2, total = 3, dueWeek = 3))
+            coEvery { apiClient.completeReminder(1, false) } returns
+                Result.failure(ApiError.Server(500, "boom"))
+            advanceUntilIdle()
+
+            viewModel.completeReminder(1)
+            advanceUntilIdle()
+
+            assertEquals(listOf(1, 2), viewModel.reminderIds())
+            assertEquals(3, viewModel.uiState.value.totals.upcomingReminders)
+            assertTrue(viewModel.uiState.value.actionError is ApiError.Server)
+            coVerify(exactly = 1) { apiClient.getDashboard() }
+        }
+
+    @Test
+    fun `a refetch that finishes after another completion does not bring its row back`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val (viewModel, apiClient, _) = newViewModel()
+            val firstRefetch = CompletableDeferred<Result<DashboardResponse>>()
+            val secondCompletion = CompletableDeferred<Result<ReminderCompleteResponse>>()
+            var calls = 0
+            coEvery { apiClient.getDashboard() } coAnswers {
+                when (calls++) {
+                    0 -> Result.success(reminderPage(1, 2, total = 4, dueWeek = 4))
+
+                    // A response already on its way back still arrives after a cancel.
+                    1 -> withContext(NonCancellable) { firstRefetch.await() }
+
+                    else -> Result.success(reminderPage(3, 4, total = 2, dueWeek = 2))
+                }
+            }
+            coEvery { apiClient.completeReminder(1, false) } returns
+                Result.success(ReminderCompleteResponse(message = "ok"))
+            coEvery { apiClient.completeReminder(2, false) } coAnswers { secondCompletion.await() }
+            advanceUntilIdle()
+
+            viewModel.completeReminder(1)
+            advanceUntilIdle()
+            viewModel.completeReminder(2)
+            advanceUntilIdle()
+            assertEquals("the first refetch must be in flight", 2, calls)
+
+            // The first refetch was answered before reminder 2 was completed.
+            firstRefetch.complete(Result.success(reminderPage(2, 3, total = 3, dueWeek = 3)))
+            advanceUntilIdle()
+            assertFalse(2 in viewModel.reminderIds())
+
+            secondCompletion.complete(Result.success(ReminderCompleteResponse(message = "ok")))
+            advanceUntilIdle()
+            assertEquals(listOf(3, 4), viewModel.reminderIds())
+            assertEquals(2, viewModel.uiState.value.summary.remindersDueWeek)
+        }
+
+    @Test
+    fun `a refetch that finishes after a newer load is ignored`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val (viewModel, apiClient, _) = newViewModel()
+            val refetch = CompletableDeferred<Result<DashboardResponse>>()
+            var calls = 0
+            coEvery { apiClient.getDashboard() } coAnswers {
+                when (calls++) {
+                    0 -> Result.success(reminderPage(1, 2, total = 3, dueWeek = 3))
+                    1 -> withContext(NonCancellable) { refetch.await() }
+                    else -> Result.success(reminderPage(8, 9, total = 2, dueWeek = 1))
+                }
+            }
+            coEvery { apiClient.completeReminder(1, false) } returns
+                Result.success(ReminderCompleteResponse(message = "ok"))
+            advanceUntilIdle()
+
+            viewModel.completeReminder(1)
+            advanceUntilIdle()
+            assertEquals("the refetch must be in flight", 2, calls)
+            viewModel.load()
+            advanceUntilIdle()
+            assertEquals(listOf(8, 9), viewModel.reminderIds())
+
+            refetch.complete(Result.success(reminderPage(2, 3, total = 2, dueWeek = 2)))
+            advanceUntilIdle()
+
+            assertEquals(listOf(8, 9), viewModel.reminderIds())
+            assertEquals(1, viewModel.uiState.value.summary.remindersDueWeek)
+            assertFalse(viewModel.uiState.value.isLoading)
+        }
+
+    @Test
+    fun `a refetch for the previous profile never lands in the new one`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val apiClient = mockk<ApiClient>()
+            val authRepository = mockk<AuthRepository>()
+            val sessionManager = mockk<SessionManager>()
+            fun profile(id: String) = ServerProfile(
+                id = id,
+                kind = ServerProfileKind.Remote("https://$id.example.com"),
+                label = id
+            )
+            val activeProfile = MutableStateFlow<ServerProfile?>(profile("a"))
+            every { sessionManager.observeActiveProfile() } returns activeProfile
+            every { authRepository.observeSession() } returns flowOf(SessionState())
+            coEvery { apiClient.getUpcomingOccasions(any()) } returns
+                Result.success(UpcomingOccasionsResponse())
+            val refetch = CompletableDeferred<Result<DashboardResponse>>()
+            var calls = 0
+            coEvery { apiClient.getDashboard() } coAnswers {
+                when (calls++) {
+                    0 -> Result.success(reminderPage(1, 2, total = 3, dueWeek = 3))
+                    1 -> withContext(NonCancellable) { refetch.await() }
+                    else -> Result.success(reminderPage(8, total = 1, dueWeek = 1))
+                }
+            }
+            coEvery { apiClient.completeReminder(1, false) } returns
+                Result.success(ReminderCompleteResponse(message = "ok"))
+            val viewModel = DashboardViewModel(
+                apiClient,
+                authRepository,
+                bundleBackupRepository,
+                unsentRepository,
+                sessionManager
+            )
+            advanceUntilIdle()
+
+            viewModel.completeReminder(1)
+            advanceUntilIdle()
+            assertEquals("the refetch must be in flight", 2, calls)
+            activeProfile.value = profile("b")
+            advanceUntilIdle()
+            refetch.complete(Result.success(reminderPage(2, 3, total = 2, dueWeek = 2)))
+            advanceUntilIdle()
+
+            assertEquals(listOf(8), viewModel.reminderIds())
+        }
+
+    @Test
+    fun `a failed second completion still refills the list after the first`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val (viewModel, apiClient, _) = newViewModel()
+            val refetch = CompletableDeferred<Result<DashboardResponse>>()
+            var calls = 0
+            coEvery { apiClient.getDashboard() } coAnswers {
+                when (calls++) {
+                    0 -> Result.success(reminderPage(1, 2, total = 4, dueWeek = 4))
+                    1 -> refetch.await()
+                    else -> Result.success(reminderPage(2, 3, total = 3, dueWeek = 3))
+                }
+            }
+            coEvery { apiClient.completeReminder(1, false) } returns
+                Result.success(ReminderCompleteResponse(message = "ok"))
+            coEvery { apiClient.completeReminder(2, false) } returns
+                Result.failure(ApiError.Server(500, "boom"))
+            advanceUntilIdle()
+
+            viewModel.completeReminder(1)
+            advanceUntilIdle()
+            viewModel.completeReminder(2)
+            advanceUntilIdle()
+
+            assertEquals(listOf(2, 3), viewModel.reminderIds())
+            assertTrue(viewModel.uiState.value.actionError is ApiError.Server)
+        }
+
+    /** A refetch requested before [action] still lists what it removes, so it must be dropped. */
+    private fun assertRefetchDroppedBy(
+        stubAction: (ApiClient) -> Unit,
+        action: DashboardViewModel.() -> Unit,
+        removedRows: DashboardUiState.() -> List<Any>
+    ) = runTest(mainDispatcherRule.testDispatcher) {
+        val (viewModel, apiClient, _) = newViewModel()
+        val refetch = CompletableDeferred<Result<DashboardResponse>>()
+        val before = fullDashboard()
+        var calls = 0
+        coEvery { apiClient.getDashboard() } coAnswers {
+            if (calls++ == 0) {
+                Result.success(before)
+            } else {
+                withContext(NonCancellable) { refetch.await() }
+            }
+        }
+        coEvery { apiClient.completeReminder(7, false) } returns
+            Result.success(ReminderCompleteResponse(message = "ok"))
+        stubAction(apiClient)
+        advanceUntilIdle()
+
+        viewModel.completeReminder(7)
+        advanceUntilIdle()
+        assertEquals("the refetch must be in flight", 2, calls)
+        viewModel.action()
+        advanceUntilIdle()
+        refetch.complete(Result.success(before.copy(upcomingReminders = emptyList())))
+        advanceUntilIdle()
+
+        assertTrue(viewModel.uiState.value.removedRows().isEmpty())
+    }
+
+    @Test
+    fun `a refetch in flight does not bring back a dismissed suggestion`() = assertRefetchDroppedBy(
+        stubAction = {
+            coEvery { it.dismissReachOutSuggestion("s1") } returns
+                Result.success(MessageResponse(message = "ok"))
+        },
+        action = { dismissReachOutSuggestion("s1") },
+        removedRows = { reachOutSuggestions }
+    )
+
+    @Test
+    fun `a refetch in flight does not bring back a verified policy`() = assertRefetchDroppedBy(
+        stubAction = {
+            coEvery { it.verifyDataDecayPolicy("d1") } returns
+                Result.success(DataDecayPolicy(id = "d1", entityId = "u3"))
+        },
+        action = { verifyDataDecay("d1") },
+        removedRows = { dataDecayOverdue }
+    )
 
     // --- Issue #1264: local-profile backup reminder banner -----------------------
 

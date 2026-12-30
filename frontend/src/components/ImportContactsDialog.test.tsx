@@ -1,3 +1,4 @@
+import importModelGo from '@backend/models/import.go?raw';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { ApiError } from '../api/client';
@@ -2090,3 +2091,101 @@ test('an error row with a date warning shows name and date fields in one form', 
   expect(screen.getByRole('textbox', { name: 'Anniversary' })).toBeInTheDocument();
   expect(screen.queryByRole('textbox', { name: 'Birthday' })).not.toBeInTheDocument();
 });
+
+// --- #4427: every added-value kind has a label --------------------------------
+
+// Mirrors the backend's models.ImportAddedKinds (the parity test below reads it).
+const ADDED_KINDS = [
+  'email',
+  'phone',
+  'address',
+  'url',
+  'impp',
+  'online_service',
+  'personal_info',
+  'note',
+  'keyword',
+  'anniversary',
+  'speak_to_as',
+  'media',
+  'vcard_property',
+  'jscontact_property',
+  'related_to',
+  'members',
+  'calendars',
+  'free_busy_urls',
+  'scheduling_addresses',
+  'crypto_keys',
+  'directories',
+  'contact_uris',
+  'preferred_languages',
+  'localizations',
+  'card_metadata',
+];
+
+function mergeRow(added: { kind: string; value: string }[]) {
+  return row({
+    parsed_contact: { firstname: 'Bob', lastname: 'Smith', email: 'bob@example.com' },
+    duplicate_match: dupMatch({ existing_firstname: 'Bob', existing_lastname: 'Smith' }),
+    suggested_action: 'update',
+    merge_diff: { updated: [], added },
+  });
+}
+
+const kindLabel = (lng: string, kind: string): string | undefined =>
+  i18n.getResource(lng, 'translation', `contacts.import.preview.kind.${kind}`);
+
+test('the kinds labelled here are the ones the backend can emit', () => {
+  const emitted = [...importModelGo.matchAll(/\bImportAddedKind\w+\s*=\s*"(\w+)"/g)].map(
+    (m) => m[1],
+  );
+  expect(emitted.sort()).toEqual([...ADDED_KINDS].sort());
+});
+
+test.each(['en', 'de', 'es', 'fr', 'it', 'nl'])(
+  'every added kind shows its %s label in the merge preview, an unknown kind the neutral one',
+  async (lng) => {
+    await loadPreview([
+      mergeRow([
+        ...ADDED_KINDS.map((kind) => ({ kind, value: `value of ${kind}` })),
+        { kind: 'future_thing', value: 'value from later' },
+      ]),
+    ]);
+    try {
+      await act(async () => {
+        await i18n.changeLanguage(lng);
+      });
+      const line = (kind: string, value: string) =>
+        i18n.t('contacts.import.preview.diffAdded', { kind, value });
+      const shown = (value: string) => screen.getByText((text) => text.endsWith(`: ${value}`));
+
+      const wrong = ADDED_KINDS.filter((kind) => {
+        const label = kindLabel(lng, kind);
+        const text = shown(`value of ${kind}`).textContent;
+        return !label?.trim() || label.includes('_') || text !== line(label, `value of ${kind}`);
+      });
+      expect(wrong, 'kinds shown without their translated label').toEqual([]);
+
+      const email = kindLabel(lng, 'email');
+      expect(ADDED_KINDS.filter((k) => k !== 'email' && kindLabel(lng, k) === email)).toEqual([]);
+
+      const other = kindLabel(lng, 'other');
+      expect(other).toBeTruthy();
+      expect(other).not.toBe(email);
+      expect(shown('value from later')).toHaveTextContent(line(other ?? '', 'value from later'));
+      if (lng === 'en') {
+        expect(other).toBe('Other field');
+      } else {
+        // Labels with no cognate in any of the languages: a copy of the English
+        // text is an untranslated string.
+        for (const kind of ['other', 'personal_info', 'preferred_languages', 'crypto_keys']) {
+          expect(kindLabel(lng, kind), kind).not.toBe(kindLabel('en', kind));
+        }
+      }
+    } finally {
+      await act(async () => {
+        await i18n.changeLanguage('en');
+      });
+    }
+  },
+);

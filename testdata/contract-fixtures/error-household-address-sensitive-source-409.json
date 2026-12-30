@@ -1,0 +1,14 @@
+{
+  "error": {
+    "code": "CONFLICT",
+    "details": {
+      "member_vcard_uids": [
+        "b3c1f6a2-5d4e-4f7a-8b9c-0d1e2f3a4b5c"
+      ]
+    },
+    "message": "Applying this household address would replace or copy a private or secret address",
+    "reason_code": "household_address_sensitive_source"
+  },
+  "request_id": "7c9f2a41-5d6e-4a13-8c8f-3e4d5f607b82",
+  "timestamp": "2026-12-01T09:30:00Z"
+}

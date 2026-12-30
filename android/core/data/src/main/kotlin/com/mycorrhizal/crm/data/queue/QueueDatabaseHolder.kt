@@ -82,7 +82,8 @@ class QueueDatabaseHolder @VisibleForTesting constructor(
      */
     suspend fun deleteUnreadable() {
         locked {
-            val readable = state.value == QueueAvailability.AVAILABLE && openOrNull() != null
+            // Always tried, whatever the last attempt said: a failed open may have been temporary.
+            val readable = openOrNull() != null
             if (!readable) {
                 deleteFiles()
                 state.value = QueueAvailability.AVAILABLE

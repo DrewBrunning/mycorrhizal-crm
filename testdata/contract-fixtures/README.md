@@ -10,6 +10,8 @@ bug class (null-vs-absent, required-field crashes) this pins.
 - `contact-counts.json` — `GET /api/v1/contacts/counts`
 - `contact-detail.json` — `GET /api/v1/contacts/:id/detail` (web-only fixture;
   Android's `ApiClient` has no method for this composite endpoint yet)
+- `contact-merge-preview.json` — `POST /api/v1/contacts/merge/preview`, with a
+  non-empty `not_carried` (issue #4446)
 - `dashboard.json` — `GET /api/v1/dashboard`
 - `contact-notes.json` — `GET /api/v1/contacts/:id/notes`
 - `activities-list.json` — `GET /api/v1/activities`
@@ -42,6 +44,14 @@ bug class (null-vs-absent, required-field crashes) this pins.
   (`GET /admin/system-events`), `notification-health.json`
   and `notification-health-empty.json` (`GET /notifications/health`),
   `mcp-calls-list.json`/`mcp-calls-list-empty.json` (`GET /mcp-calls`)
+- System status, contact subscriptions and household apply-address (issue
+  #4460): `system-status.json` (`GET /admin/system-status`, with
+  `storage.images`), `contact-subscriptions-list.json`
+  (`GET /contact-subscriptions`), `household-apply-address-preview.json` and
+  `household-apply-address-applied.json`
+  (`POST /households/:id/apply-address`, dry run and confirming call), and
+  `error-household-address-sensitive-source-409.json` (its `409`
+  `household_address_sensitive_source` envelope)
 - `manifest.json` — the generated index of every pinned fixture filename. It
   is not a response example; the web contract suite reads it to fail a
   generated fixture that has no consumer.

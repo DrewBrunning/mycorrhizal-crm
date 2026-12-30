@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { listAllOccasionObligations } from '../api/fullLists';
 import {
   createOccasionObligation,
   deleteOccasionObligation,
-  getOccasionObligations,
   type OccasionObligation,
   type OccasionObligationInput,
   updateOccasionObligation,
@@ -16,22 +16,24 @@ export function useOccasionObligations(entityId: string | undefined, notifier?: 
   const [obligations, setObligations] = useState<OccasionObligation[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // True when the last fetch returned a next_cursor (#3165): `obligations` is
-  // then only the first page.
-  const [hasMore, setHasMore] = useState(false);
+
+  // Numbers each refresh, so one that finishes after a newer one is ignored.
+  const latestRun = useRef(0);
 
   const refresh = useCallback(async () => {
     if (!entityId) return;
+    const run = ++latestRun.current;
     setLoading(true);
     setError(null);
     try {
-      const response = await getOccasionObligations({ entityId, limit: 100 });
-      setObligations(response.occasion_obligations || []);
-      setHasMore(Boolean(response.next_cursor));
+      const all = await listAllOccasionObligations(entityId);
+      if (run !== latestRun.current) return;
+      setObligations(all);
     } catch (err) {
-      setError(handleFetchError(err, 'fetching occasion obligations'));
+      if (run === latestRun.current)
+        setError(handleFetchError(err, 'fetching occasion obligations'));
     } finally {
-      setLoading(false);
+      if (run === latestRun.current) setLoading(false);
     }
   }, [entityId]);
 
@@ -69,5 +71,5 @@ export function useOccasionObligations(entityId: string | undefined, notifier?: 
     [refresh, notifier],
   );
 
-  return { obligations, hasMore, loading, error, refresh, handleSave, handleDelete };
+  return { obligations, loading, error, refresh, handleSave, handleDelete };
 }

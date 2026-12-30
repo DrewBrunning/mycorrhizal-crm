@@ -12,6 +12,7 @@ import com.mycorrhizal.crm.model.network.ContactTagInput
 import com.mycorrhizal.crm.model.network.Tag
 import com.mycorrhizal.crm.model.network.TagInput
 import com.mycorrhizal.crm.network.ApiClient
+import com.mycorrhizal.crm.network.ApiError
 import javax.inject.Inject
 
 /**
@@ -33,6 +34,29 @@ class TagRepositoryImpl @Inject constructor(
             guard.writeIfCurrent(epoch) { tagDao.upsertAll(page.tags.map { it.toCached() }) }
         }
         return result.map { page -> page.tags }
+    }
+
+    override suspend fun listAll(): Result<List<Tag>> {
+        val epoch = guard.epoch()
+        val all = mutableListOf<Tag>()
+        val seenCursors = mutableSetOf<String>()
+        var cursor: String? = null
+        while (true) {
+            val page = apiClient.listTags(cursor = cursor, limit = ALL_TAGS_PAGE_SIZE)
+                .getOrElse { failure -> return Result.failure(failure) }
+            guard.writeIfCurrent(epoch) { tagDao.upsertAll(page.tags.map { it.toCached() }) }
+            all += page.tags
+            // ListTags marks the last page with an empty next_cursor, and some callers omit
+            // it; either ends the walk.
+            val next = page.nextCursor?.takeIf { it.isNotEmpty() } ?: break
+            if (!seenCursors.add(next)) {
+                return Result.failure(ApiError.Parse("Repeated tag page cursor"))
+            }
+            cursor = next
+        }
+        // The walk returned the whole set: drop rows it does not contain.
+        guard.writeIfCurrent(epoch) { tagDao.deleteAllExcept(all.map { it.id }) }
+        return Result.success(all)
     }
 
     override suspend fun tagsForContact(vcardUid: String): Result<List<Tag>> {
@@ -132,4 +156,9 @@ class TagRepositoryImpl @Inject constructor(
         tagId = tagId,
         contactVCardUid = contactVCardUid
     )
+
+    private companion object {
+        /** The server's largest page. */
+        const val ALL_TAGS_PAGE_SIZE = 100
+    }
 }

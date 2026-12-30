@@ -1,5 +1,7 @@
 package com.mycorrhizal.crm.data.queue
 
+import android.database.SQLException
+import android.util.Log
 import com.mycorrhizal.crm.data.session.SessionManager
 import com.mycorrhizal.crm.domain.repository.Losses
 import com.mycorrhizal.crm.domain.repository.LostItem
@@ -27,7 +29,13 @@ class RecoveryRepositoryImpl @Inject constructor(
     @OptIn(ExperimentalCoroutinesApi::class)
     override fun observeSummary(): Flow<UnsentSummary?> =
         sessionManager.observeQueueKey(queue).flatMapLatest { key ->
-            if (key == null) flowOf(null) else summary(key.ownerKey, key.serverUrl)
+            if (key == null) {
+                flowOf(null)
+            } else {
+                // Not null: that would hide that nothing is known.
+                summary(key.ownerKey, key.serverUrl)
+                    .orOnQueryFailure(UnsentSummary(available = false), TAG)
+            }
         }
 
     private fun summary(ownerKey: String, serverUrl: String): Flow<UnsentSummary> = flow {
@@ -65,7 +73,11 @@ class RecoveryRepositoryImpl @Inject constructor(
     @OptIn(ExperimentalCoroutinesApi::class)
     override fun observeLosses(): Flow<Losses> =
         sessionManager.observeQueueKey(queue).flatMapLatest { key ->
-            if (key == null) flowOf(Losses()) else losses(key.ownerKey)
+            if (key == null) {
+                flowOf(Losses())
+            } else {
+                losses(key.ownerKey).orOnQueryFailure(Losses(), TAG)
+            }
         }
 
     private fun losses(ownerKey: String): Flow<Losses> = flow {
@@ -103,9 +115,22 @@ class RecoveryRepositoryImpl @Inject constructor(
 
     override suspend fun deleteUnreadable() = queue.deleteUnreadable()
 
-    /** Runs [block] with the signed-in user's key, or returns null when there is none. */
+    /**
+     * Runs [block] with the signed-in user's key, or returns null when there is none. A database
+     * failure also returns null: a change then leaves everything as it was.
+     */
     private suspend fun <T> withOwner(block: suspend (RecoveryDao, String) -> T): T? {
         val owner = sessionManager.queueOwner()?.ownerKey ?: return null
-        return queue.use { block(it.recoveryDao(), owner) }
+        return try {
+            queue.use { block(it.recoveryDao(), owner) }
+        } catch (e: SQLException) {
+            // Issue #4417. The type only: the message could carry queued content.
+            Log.e(TAG, "An operation on a lost item failed: ${e.javaClass.name}")
+            null
+        }
+    }
+
+    private companion object {
+        const val TAG = "RecoveryRepositoryImpl"
     }
 }

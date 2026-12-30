@@ -1,0 +1,1 @@
+- **Keyboard focus is kept after revoking or removing** ([#4453](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4453)): on the web, sessions, enrolled and notification devices, and applying a household address now move focus to the next logical control.

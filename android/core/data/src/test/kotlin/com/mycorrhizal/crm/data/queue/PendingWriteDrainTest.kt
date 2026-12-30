@@ -1,8 +1,12 @@
 package com.mycorrhizal.crm.data.queue
 
+import com.mycorrhizal.crm.domain.repository.SessionState
+import com.mycorrhizal.crm.model.network.ServerHealth
 import com.mycorrhizal.crm.network.ApiError
 import com.mycorrhizal.crm.network.QueuedCreateOutcome
+import io.mockk.coEvery
 import java.time.Duration
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.withTimeout
@@ -209,6 +213,52 @@ class PendingWriteDrainTest {
         assertEquals("signing out waits for one row only", 1, sentWhenSignedOut)
         assertEquals(1, h.sent.size)
         assertEquals(2, h.dao.countByOwner(QueueEngineHarness.OWNER))
+    }
+
+    /** Issue #4419: the first user's rows are still there when their removal failed. */
+    @Test
+    fun `a pass sends nothing more once another user has signed in`() = h.run {
+        h.signIn()
+        insertThree()
+        h.answerAfter(1_000, h.savedNote())
+
+        launch { h.sender.drainQueue() }
+        testScheduler.advanceTimeBy(500)
+        // Both wait for the gate, so the pass finds the second user and never nobody.
+        launch { h.manager.clearSession(retainOutbox = true) }
+        launch {
+            h.manager.setSession(QueueEngineHarness.URL, "jwt-2", SessionState(userId = 2))
+        }
+        advanceUntilIdle()
+
+        assertEquals("p1:2", h.manager.queueOwner()?.ownerKey)
+        assertEquals(listOf("key-w1"), keys())
+        assertEquals(pendingWrite("w2", createdAt = 2), h.row("w2"))
+        assertEquals(pendingWrite("w3", createdAt = 3), h.row("w3"))
+    }
+
+    /** Issue #4416: the wrong server's retention would allow a repeat after its key is gone. */
+    @Test
+    fun `a retention answered after a profile switch is not saved for the new profile`() = h.run {
+        h.signIn()
+        h.insert(pendingWrite())
+        val other = h.manager.addRemoteProfile("other", "https://other.example.test")
+        coEvery { h.apiClient.getHealth() } coAnswers {
+            delay(1_000)
+            Result.success(ServerHealth(idempotencyRetentionHours = 720))
+        }
+
+        launch { h.sender.drainQueue() }
+        testScheduler.advanceTimeBy(500)
+        h.manager.switchProfile(other.id, discardPending = true, drainFirst = false)
+        advanceUntilIdle()
+
+        assertEquals(other.id, h.manager.activeProfileId())
+        assertEquals(
+            mapOf("p1" to 720, other.id to null),
+            h.manager.profiles().associate { it.id to it.idempotencyRetentionHours }
+        )
+        assertEquals(emptyList<Sent>(), h.sent)
     }
 
     @Test

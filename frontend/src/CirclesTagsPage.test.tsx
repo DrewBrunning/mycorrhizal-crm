@@ -153,7 +153,7 @@ test('loads and renders circles with their member counts on the default tab', as
 
   expect(await screen.findByText('Book Club')).toBeInTheDocument();
   expect(screen.getByText('1 contact')).toBeInTheDocument();
-  expect(listCirclesMock).toHaveBeenCalledWith({ limit: 200, include_members: true });
+  expect(listCirclesMock).toHaveBeenCalledWith({ limit: 100, include_members: true });
 });
 
 test('renders the empty state when there are no circles', async () => {
@@ -208,7 +208,7 @@ test('the tags tab loads and renders tags with member counts, driven by the ?tab
 
   expect(await screen.findByText('VIP')).toBeInTheDocument();
   expect(screen.getByText('1 contact')).toBeInTheDocument();
-  expect(listTagsMock).toHaveBeenCalledWith({ limit: 200, include_contacts: true });
+  expect(listTagsMock).toHaveBeenCalledWith({ limit: 100, include_contacts: true });
 });
 
 test('a tags fetch failure surfaces an error alert on the tags tab and retries in place', async () => {

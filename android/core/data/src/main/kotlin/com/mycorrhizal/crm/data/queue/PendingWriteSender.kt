@@ -77,9 +77,21 @@ class PendingWriteSender @Inject constructor(
      */
     override suspend fun drain(session: QueueSession) = pass(session) { row -> row() }
 
-    /** Sends one row for the caller that just saved it. */
-    suspend fun sendNow(localId: String): SendResult =
-        gate.mutex.withLock { attempt(liveSession, localId, inPass = false) }
+    /**
+     * Sends one row for a caller who asked for it. A repeat obeys the retention advertised now,
+     * asked for outside the session gate so a slow server never holds up a sign-out.
+     */
+    suspend fun sendNow(localId: String): SendResult {
+        if (mayHaveBeenSent(localId) && !refreshRetention(liveSession)) return SendResult.Kept()
+        return gate.mutex.withLock { attempt(liveSession, localId, inPass = false) }
+    }
+
+    private suspend fun mayHaveBeenSent(localId: String): Boolean {
+        val owner = liveSession.owner() ?: return false
+        return queue.use {
+            it.pendingWriteDao().getById(owner.ownerKey, localId)?.firstSentAt != null
+        } ?: false
+    }
 
     private suspend fun pass(
         session: QueueSession,
@@ -116,21 +128,27 @@ class PendingWriteSender @Inject constructor(
         inPass: Boolean
     ): SendResult {
         val owner = session.owner() ?: return SendResult.Kept(endsPass = true)
-        return queue.use { db -> attempt(db.pendingWriteDao(), owner, localId, inPass) }
+        return queue.use { db -> attempt(db, owner, localId, inPass) }
             ?: SendResult.Kept(endsPass = true)
     }
 
     private suspend fun attempt(
-        dao: PendingWriteDao,
+        db: QueueDatabase,
         owner: QueueOwner,
         localId: String,
         inPass: Boolean
     ): SendResult {
+        val dao = db.pendingWriteDao()
         // Every send holds the gate, so a row still being sent belongs to a dead process.
         dao.resetSending(owner.ownerKey)
         val row = dao.getById(owner.ownerKey, localId)
             ?.takeIf { it.serverUrl == owner.serverUrl && !holds.isHeld(localId) }
             ?: return SendResult.Kept()
+        // Never sent: it goes to the possible losses, or stays if that move fails.
+        if (!codec.isReadable(row)) {
+            db.moveUnreadable(listOf(row), codec, clock)
+            return SendResult.Kept()
+        }
         // A pass got to it first and was refused: the saving form still wants that answer.
         val refused = codec.failure(row.failure)
             .takeIf { !inPass && row.state == PendingWriteState.FAILED }

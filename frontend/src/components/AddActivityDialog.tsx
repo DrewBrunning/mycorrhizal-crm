@@ -34,6 +34,7 @@ import {
 import { useDiscardGuard } from '../hooks/useDiscardGuard';
 import { readSessionDraft, useSessionDraft } from '../hooks/useSessionDraft';
 import { endDateFieldError } from '../utils/activityRange';
+import { getErrorMessageOr } from '../utils/errorHandler';
 import { todayLocalISODate } from '../utils/localDate';
 import AppDialog from './AppDialog';
 import ConfirmDiscardDialog from './ConfirmDiscardDialog';
@@ -385,7 +386,7 @@ export default function AddActivityDialog({
       const fieldError = activityId == null ? endDateFieldError(err) : undefined;
       if (fieldError) setEndDateError(fieldError);
       else if (activityId != null) setError(t('activityDialog.photosSaveFailed'));
-      else setError('Failed to save activity');
+      else setError(getErrorMessageOr(err, t('activityDialog.saveFailed')));
     } finally {
       setSaving(false);
     }

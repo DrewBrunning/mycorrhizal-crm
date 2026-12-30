@@ -1,4 +1,5 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import contactMergePreviewRaw from '@testdata/contract-fixtures/contact-merge-preview.json';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { SnackbarProvider } from '../context/SnackbarContext';
 import { DateFormatProvider, setDateFormatPreference } from '../DateFormatProvider';
@@ -789,3 +790,149 @@ test('selecting another target in single mode clears the previous preview while 
   });
   await screen.findByText('No conflicts to resolve. Ready to merge.');
 });
+
+// --- issue #4446: values the merge cannot carry over ---
+
+const NOT_CARRIED_HEADING = 'These values will not be carried over';
+
+// The backend's not-carried field token and the label that names it. Same rules
+// as the import report's not_carried warnings (#4427).
+const NOT_CARRIED_FIELDS: [field: string, labelKey: string, detail?: string][] = [
+  ['anniversary', 'contacts.import.preview.kind.anniversary'],
+  ['pronouns', 'contacts.speakToAs.pronouns'],
+  ['grammatical_gender', 'contacts.speakToAs.grammaticalGender'],
+  ['calendars', 'contacts.import.preview.kind.calendars'],
+  ['free_busy_urls', 'contacts.import.preview.kind.free_busy_urls'],
+  ['scheduling_addresses', 'contacts.import.preview.kind.scheduling_addresses'],
+  ['crypto_keys', 'contacts.import.preview.kind.crypto_keys'],
+  ['directories', 'contacts.import.preview.kind.directories'],
+  ['contact_uris', 'contacts.import.preview.kind.contact_uris'],
+  ['preferred_languages', 'contacts.import.preview.kind.preferred_languages'],
+  ['card.kind', 'contacts.import.preview.kind.card_metadata'],
+  ['card.language', 'contacts.import.preview.kind.card_metadata'],
+  ['card.prod_id', 'contacts.import.preview.kind.card_metadata'],
+  ['localizations/titles', 'contacts.import.preview.kind.localizations'],
+  // The property's own name is data, so it stays visible beside the label.
+  ['passthrough.vcard.X-CLUB', 'contacts.import.preview.kind.vcard_property', 'X-CLUB'],
+  ['passthrough.jscontact.x-vendor', 'contacts.import.preview.kind.jscontact_property', 'x-vendor'],
+  ['future_field', 'contacts.import.preview.kind.other'],
+];
+
+const translated = (lng: string, key: string): string =>
+  i18n.getResource(lng, 'translation', key) ?? `missing ${lng} ${key}`;
+
+// Renders pair mode with this preview and returns the bodies sent to the merge.
+async function openPreview(preview: Record<string, unknown>) {
+  const mergeBodies: unknown[] = [];
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.includes('/contacts/merge/preview')) {
+        return { ok: true, json: async () => preview };
+      }
+      mergeBodies.push(JSON.parse(String(init?.body)));
+      return { ok: true, json: async () => ({ message: 'merged', contact: { id: 1 } }) };
+    }),
+  );
+  const onMerged = vi.fn();
+  renderDialog({ pair: { a: aliceContact, b: bobContact }, onMerged });
+  await screen.findAllByRole('status');
+  return { mergeBodies, onMerged };
+}
+
+const listedValues = () =>
+  within(screen.getByRole('dialog'))
+    .queryAllByRole('listitem')
+    .map((item) => item.textContent ?? '');
+
+test('the preview lists the values that will not be carried over before anything is merged', async () => {
+  const { mergeBodies } = await openPreview(contactMergePreviewRaw);
+
+  expect(screen.getByText(NOT_CARRIED_HEADING)).toBeInTheDocument();
+  const rows = listedValues();
+  expect(rows).toHaveLength(3);
+  expect(rows[0]).toContain('Pronouns');
+  expect(rows[0]).toContain('she/her');
+  expect(rows[1]).toContain('X-CLUB');
+  expect(rows[1]).toContain('gold');
+  expect(rows[2]).toMatch(/\bde\b/);
+  expect(rows.join()).not.toMatch(/passthrough|card\./);
+  expect(mergeBodies).toEqual([]);
+});
+
+// Information, not a blocker: the Merge button stays the only confirmation.
+test('values that will not be carried over do not add a step before merging', async () => {
+  const { mergeBodies, onMerged } = await openPreview(
+    previewBody({ not_carried: [{ field: 'pronouns', value: 'she/her' }] }),
+  );
+  expect(screen.getByText(NOT_CARRIED_HEADING)).toBeInTheDocument();
+
+  const merge = screen.getByRole('button', { name: 'Merge' });
+  expect(merge).toBeEnabled();
+  fireEvent.click(merge);
+
+  await waitFor(() => expect(onMerged).toHaveBeenCalledWith(1));
+  expect(mergeBodies).toEqual([{ keep_id: 1, merge_id: 2, resolutions: {} }]);
+});
+
+test.each([
+  ['empty', { not_carried: [] }],
+  ['absent, as an older server sends it', {}],
+])('nothing is listed when not_carried is %s', async (_name, overrides) => {
+  await openPreview(previewBody(overrides));
+
+  expect(screen.getByText('No conflicts to resolve. Ready to merge.')).toBeInTheDocument();
+  expect(screen.queryByText(NOT_CARRIED_HEADING)).not.toBeInTheDocument();
+  expect(listedValues()).toEqual([]);
+  expect(screen.getByRole('button', { name: 'Merge' })).toBeEnabled();
+});
+
+test('two values of one field are both listed without a key clash', async () => {
+  const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+  try {
+    await openPreview(
+      previewBody({
+        not_carried: [
+          { field: 'passthrough.vcard.X-CLUB', value: 'gold' },
+          { field: 'passthrough.vcard.X-CLUB', value: 'bronze' },
+        ],
+      }),
+    );
+    expect(listedValues()).toEqual([
+      expect.stringContaining('gold'),
+      expect.stringContaining('bronze'),
+    ]);
+    expect(error).not.toHaveBeenCalled();
+  } finally {
+    error.mockRestore();
+  }
+});
+
+test.each(['en', 'de', 'es', 'fr', 'it', 'nl'])(
+  'every field that will not be carried over is named in %s',
+  async (lng) => {
+    await i18n.changeLanguage(lng);
+    try {
+      await openPreview(
+        previewBody({
+          not_carried: NOT_CARRIED_FIELDS.map(([field], i) => ({ field, value: `kept-out-${i}` })),
+        }),
+      );
+      const rows = listedValues();
+      expect(rows).toHaveLength(NOT_CARRIED_FIELDS.length);
+      NOT_CARRIED_FIELDS.forEach(([field, labelKey, detail], i) => {
+        expect(rows[i], field).toContain(translated(lng, labelKey));
+        expect(rows[i], field).toContain(`kept-out-${i}`);
+        if (detail) expect(rows[i], field).toContain(detail);
+        expect(rows[i], field).not.toMatch(/passthrough|_|card\.|\{\{/);
+      });
+      if (lng === 'en') {
+        expect(rows.at(-1)).toContain('Other field');
+      } else {
+        expect(screen.queryByText(NOT_CARRIED_HEADING)).not.toBeInTheDocument();
+      }
+    } finally {
+      await i18n.changeLanguage('en');
+    }
+  },
+);

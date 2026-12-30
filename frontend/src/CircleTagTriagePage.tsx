@@ -25,9 +25,9 @@ import {
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
-import { addCircleMember, type Circle, createCircle, listCircles } from './api/circles';
+import { addCircleMember, type Circle, createCircle, listAllCircles } from './api/circles';
 import { type Contact, getContactsByLegacyCircle, getLegacyCircles } from './api/contacts';
-import { addContactTag, createTag, listTags, type Tag } from './api/tags';
+import { addContactTag, createTag, listAllTags, type Tag } from './api/tags';
 import LoadError from './components/LoadError';
 import { useDocumentTitle } from './hooks/useDocumentTitle';
 import { getErrorMessage, handleFetchError } from './utils/errorHandler';
@@ -157,13 +157,15 @@ export default function CircleTagTriagePage() {
     for (const item of circles) {
       try {
         await createCircle(item.name);
-        results.push(`Created Circle: ${item.name}`);
-      } catch (err: any) {
+        results.push(t('triage.circleCreated', { name: item.name }));
+      } catch (err) {
         // 409 on duplicate = success
-        if (err?.response?.status === 409 || err?.code === 409 || err?.status === 409) {
-          results.push(`Circle "${item.name}" already exists, skipping`);
+        if (isAlreadyExistsError(err)) {
+          results.push(t('triage.circleAlreadyExists', { name: item.name }));
         } else {
-          results.push(`Failed to create circle "${item.name}": ${err}`);
+          results.push(
+            t('triage.circleCreateFailed', { name: item.name, error: getErrorMessage(err) }),
+          );
         }
       }
       setApplyProgress((p) => ({ ...p, current: p.current + 1 }));
@@ -173,12 +175,15 @@ export default function CircleTagTriagePage() {
     for (const item of tags) {
       try {
         await createTag(item.name);
-        results.push(`Created Tag: ${item.name}`);
-      } catch (err: any) {
-        if (err?.response?.status === 409 || err?.code === 409 || err?.status === 409) {
-          results.push(`Tag "${item.name}" already exists, skipping`);
+        results.push(t('triage.tagCreated', { name: item.name }));
+      } catch (err) {
+        // 409 on duplicate = success
+        if (isAlreadyExistsError(err)) {
+          results.push(t('triage.tagAlreadyExists', { name: item.name }));
         } else {
-          results.push(`Failed to create tag "${item.name}": ${err}`);
+          results.push(
+            t('triage.tagCreateFailed', { name: item.name, error: getErrorMessage(err) }),
+          );
         }
       }
       setApplyProgress((p) => ({ ...p, current: p.current + 1 }));
@@ -198,11 +203,9 @@ export default function CircleTagTriagePage() {
     let allCircles: Circle[] = [];
     let allTags: Tag[] = [];
     try {
-      const [cr, tr] = await Promise.all([listCircles({ limit: 200 }), listTags({ limit: 200 })]);
-      allCircles = cr.circles || [];
-      allTags = tr.tags || [];
+      [allCircles, allTags] = await Promise.all([listAllCircles(), listAllTags()]);
     } catch (err) {
-      results.push(`Failed to fetch circles/tags: ${getErrorMessage(err)}`);
+      results.push(t('triage.fetchEntitiesFailed', { error: getErrorMessage(err) }));
       setApplyResult((prev) => [...prev, ...results]);
       setApplying(false);
       return;
@@ -219,7 +222,7 @@ export default function CircleTagTriagePage() {
     for (const item of items.filter((i) => i.classification === 'circle')) {
       const entity = allCircles.find((c) => c.name === item.name);
       if (!entity) {
-        results.push(`Circle "${item.name}" not found — create it first`);
+        results.push(t('triage.circleNotFound', { name: item.name }));
         setApplyProgress((p) => ({ ...p, current: p.current + 1 }));
         continue;
       }
@@ -242,7 +245,11 @@ export default function CircleTagTriagePage() {
             }
             failed += 1;
             results.push(
-              `Failed to add ${contactName(c)} to circle "${item.name}": ${getErrorMessage(e)}`,
+              t('triage.circleAddFailed', {
+                contact: contactName(c),
+                name: item.name,
+                error: getErrorMessage(e),
+              }),
             );
           }
         }
@@ -253,15 +260,17 @@ export default function CircleTagTriagePage() {
           summarize(t('triage.circleSummary', { count: added, name: item.name }), details),
         );
       } catch (err) {
-        results.push(`Failed to query contacts for circle "${item.name}": ${getErrorMessage(err)}`);
+        results.push(
+          t('triage.circleContactsFailed', { name: item.name, error: getErrorMessage(err) }),
+        );
       }
       setApplyProgress((p) => ({ ...p, current: p.current + 1 }));
     }
 
     for (const item of items.filter((i) => i.classification === 'tag')) {
-      const entity = allTags.find((t) => t.name === item.name);
+      const entity = allTags.find((tag) => tag.name === item.name);
       if (!entity) {
-        results.push(`Tag "${item.name}" not found — create it first`);
+        results.push(t('triage.tagNotFound', { name: item.name }));
         setApplyProgress((p) => ({ ...p, current: p.current + 1 }));
         continue;
       }
@@ -284,7 +293,11 @@ export default function CircleTagTriagePage() {
             }
             failed += 1;
             results.push(
-              `Failed to add ${contactName(c)} to tag "${item.name}": ${getErrorMessage(e)}`,
+              t('triage.tagAddFailed', {
+                contact: contactName(c),
+                name: item.name,
+                error: getErrorMessage(e),
+              }),
             );
           }
         }
@@ -293,7 +306,9 @@ export default function CircleTagTriagePage() {
         if (failed > 0) details.push(t('triage.failedContacts', { count: failed }));
         results.push(summarize(t('triage.tagSummary', { count: added, name: item.name }), details));
       } catch (err) {
-        results.push(`Failed to query contacts for tag "${item.name}": ${getErrorMessage(err)}`);
+        results.push(
+          t('triage.tagContactsFailed', { name: item.name, error: getErrorMessage(err) }),
+        );
       }
       setApplyProgress((p) => ({ ...p, current: p.current + 1 }));
     }
