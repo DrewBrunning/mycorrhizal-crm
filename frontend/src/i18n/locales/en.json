@@ -1132,6 +1132,7 @@
     "cancel": "Cancel",
     "save": "Save",
     "required": "Title and date are required",
+    "saveFailed": "Failed to save activity",
     "modeLabel": "Activity mode",
     "modeNew": "New activity",
     "modeExisting": "Add to existing",
@@ -2274,7 +2275,8 @@
         "addressReasonRelationship": "Shared with {{name}} ({{relation}})",
         "addressReasonHousehold": "Household: {{name}}",
         "applyAddress": "Apply",
-        "addressApplied": "Address added"
+        "addressApplied": "Address added",
+        "addressApplyError": "Couldn't add the address. Please try again."
       }
     },
     "exportFieldPicker": {
@@ -3841,6 +3843,10 @@
         "noDevices": "No devices registered yet.",
         "devicesLoadFailed": "Could not load registered devices.",
         "removeDevice": "Remove this device",
+        "browserDevice": "Browser",
+        "androidDevice": "Android device",
+        "appleDevice": "Apple device",
+        "unknownDevice": "Device",
         "removeDeviceNamed": "Remove device {{name}}",
         "mobileDevicesTitle": "Mobile devices",
         "noMobileDevices": "No mobile devices registered yet.",

@@ -1163,6 +1163,7 @@
     "cancel": "Annuler",
     "save": "Enregistrer",
     "required": "Le titre et la date sont requis",
+    "saveFailed": "Échec de l'enregistrement de l'activité",
     "modeLabel": "Mode d'activité",
     "modeNew": "Nouvelle activité",
     "modeExisting": "Ajouter à une existante",
@@ -2257,7 +2258,8 @@
         "addressReasonRelationship": "Partagée avec {{name}} ({{relation}})",
         "addressReasonHousehold": "Foyer : {{name}}",
         "applyAddress": "Appliquer",
-        "addressApplied": "Adresse ajoutée"
+        "addressApplied": "Adresse ajoutée",
+        "addressApplyError": "Impossible d’ajouter l’adresse. Veuillez réessayer."
       }
     },
     "exportFieldPicker": {
@@ -3975,6 +3977,10 @@
         "noDevices": "Aucun appareil enregistré pour le moment.",
         "devicesLoadFailed": "Impossible de charger les appareils enregistrés.",
         "removeDevice": "Retirer cet appareil",
+        "browserDevice": "Navigateur",
+        "androidDevice": "Appareil Android",
+        "appleDevice": "Appareil Apple",
+        "unknownDevice": "Appareil",
         "removeDeviceNamed": "Retirer l’appareil {{name}}",
         "mobileDevicesTitle": "Appareils mobiles",
         "noMobileDevices": "Aucun appareil mobile enregistré pour le moment.",

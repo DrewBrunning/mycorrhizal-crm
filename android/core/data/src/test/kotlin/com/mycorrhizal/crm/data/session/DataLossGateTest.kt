@@ -18,7 +18,7 @@ import org.junit.Test
 /** Issue #4326. */
 class DataLossGateTest {
 
-    private var risk = DataAtRisk(1, 0, 0)
+    private var risk = DataAtRisk(1, 0, 0, sendable = 1)
     private var token: String? = "jwt"
     private var online = true
     private val session = mockk<SessionManager> {
@@ -164,15 +164,63 @@ class DataLossGateTest {
             return gate.prompt.value!!.canSend
         }
         assertEquals(true, canSend())
-        risk = DataAtRisk(0, 1, 0)
+        risk = DataAtRisk(0, 1, 0, sendable = 1)
         assertEquals(true, canSend())
         risk = DataAtRisk(0, 0, 3)
         assertEquals(false, canSend())
-        risk = DataAtRisk(1, 0, 0)
+        risk = DataAtRisk(1, 0, 0, sendable = 1)
         online = false
         assertEquals(false, canSend())
         online = true
         token = null
         assertEquals(false, canSend())
+    }
+
+    // Issue #4418: the counts alone do not say that a send can help.
+    @Test
+    fun `send now is not offered when nothing at risk can be sent`() = runTest {
+        listOf(
+            "queued items" to DataAtRisk(1, 0, 0, sendable = 0),
+            "calls and texts" to DataAtRisk(0, 1, 0, sendable = 0),
+            "both" to DataAtRisk(2, 3, 1, sendable = 0)
+        ).forEach { (name, unsendable) ->
+            gate.cancel()
+            risk = unsendable
+
+            request()
+
+            assertEquals(name, unsendable, gate.prompt.value?.risk)
+            assertEquals(name, false, gate.prompt.value?.canSend)
+            gate.answer(DataLossChoice.SendNow)
+        }
+        coVerify(exactly = 0) { session.drainOutbox() }
+    }
+
+    @Test
+    fun `send now goes away once only unsendable items are left`() = runTest {
+        risk = DataAtRisk(2, 0, 0, sendable = 1)
+        coEvery { session.drainOutbox() } answers {
+            risk = DataAtRisk(1, 0, 0, sendable = 0)
+            0
+        }
+        request()
+        assertEquals(true, gate.prompt.value?.canSend)
+
+        gate.answer(DataLossChoice.SendNow)
+
+        assertEquals(risk, gate.prompt.value?.risk)
+        assertEquals(false, gate.prompt.value?.canSend)
+    }
+
+    @Test
+    fun `an item that only became sendable does not ask again`() = runTest {
+        risk = DataAtRisk(1, 0, 0, sendable = 0)
+        request()
+        risk = DataAtRisk(1, 0, 0, sendable = 1)
+
+        gate.answer(DataLossChoice.Confirm)
+
+        assertEquals(listOf(true), runs)
+        assertEquals(false, DataAtRisk(0, 0, 0, sendable = 1).any)
     }
 }

@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import '../i18n/config';
 import { SnackbarProvider } from '../context/SnackbarContext';
+import { focusAndClick, installClipboard, restoreClipboard } from '../testSupport/clipboard';
 import TwoFactorSettings from './TwoFactorSettings';
 
 beforeEach(() => {
@@ -13,6 +14,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  restoreClipboard();
   localStorage.clear();
   vi.unstubAllGlobals();
 });
@@ -323,4 +325,47 @@ test('a network failure while disabling shows the localized network message', as
     await screen.findByText("Couldn't reach the server. Check your connection and try again."),
   ).toBeInTheDocument();
   expect(screen.queryByText(/Failed to fetch/)).not.toBeInTheDocument();
+});
+
+async function regenerateCodes() {
+  mockFetchByUrl({
+    '/users/2fa/status': () => ({ enabled: true }),
+    '/users/2fa/recovery-codes/regenerate': () => ({ recovery_codes: ['AAAA-1111', 'BBBB-2222'] }),
+  });
+  render(
+    <SnackbarProvider>
+      <TwoFactorSettings />
+    </SnackbarProvider>,
+  );
+  fireEvent.click(await screen.findByText('Regenerate recovery codes'));
+  fireEvent.change(await screen.findByLabelText('Verification code *'), {
+    target: { value: '654321' },
+  });
+  fireEvent.click(screen.getByText('Confirm'));
+}
+
+// --- copy feedback (issue #4436) --------------------------------------------
+
+test.each(['working', 'unavailable', 'denied'] as const)(
+  'recovery codes are copied and confirmed when the clipboard is %s',
+  async (mode) => {
+    const copied = installClipboard(mode);
+    await regenerateCodes();
+    focusAndClick(await screen.findByRole('button', { name: 'Copy all codes' }));
+
+    expect(await screen.findByRole('button', { name: 'Copied!' })).toBeInTheDocument();
+    expect(copied).toEqual(['AAAA-1111\nBBBB-2222']);
+    expect(screen.queryByText("Couldn't copy to clipboard")).not.toBeInTheDocument();
+  },
+);
+
+test('recovery codes that cannot be copied show an error, never "Copied!"', async () => {
+  const copied = installClipboard('broken');
+  await regenerateCodes();
+  focusAndClick(await screen.findByRole('button', { name: 'Copy all codes' }));
+
+  expect(await screen.findByText("Couldn't copy to clipboard")).toBeInTheDocument();
+  expect(screen.queryByText('Copied!')).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Copied!' })).not.toBeInTheDocument();
+  expect(copied).toEqual([]);
 });

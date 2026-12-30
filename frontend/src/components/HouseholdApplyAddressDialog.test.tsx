@@ -121,7 +121,10 @@ test('a sensitive-source refusal on apply re-previews the current mode and asks 
   const checkbox = await screen.findByRole('checkbox');
   expect(checkbox).not.toBeChecked();
   expect(screen.getByText(SENSITIVE_MESSAGE)).toBeInTheDocument();
-  expect(applyMock).toHaveBeenNthCalledWith(4, 'h1', { mode: 'replace_home', dry_run: true });
+  expect(applyMock).toHaveBeenNthCalledWith(4, 'h1', {
+    mode: 'replace_home',
+    dry_run: true,
+  });
   expect(screen.getByRole('radio', { name: REPLACE })).toBeChecked();
   expect(applyButton()).toBeDisabled();
   expect(onApplied).not.toHaveBeenCalled();
@@ -152,7 +155,10 @@ test('confirming sends the preview revisions map and the preview sends none', as
     );
   renderDialog();
   expect(await screen.findAllByText('Will add')).toHaveLength(2);
-  expect(applyMock).toHaveBeenNthCalledWith(1, 'h1', { mode: 'fill_empty', dry_run: true });
+  expect(applyMock).toHaveBeenNthCalledWith(1, 'h1', {
+    mode: 'fill_empty',
+    dry_run: true,
+  });
 
   fireEvent.click(applyButton());
   await screen.findByRole('button', { name: 'Close' });
@@ -349,4 +355,35 @@ test('renders nothing and calls nothing without a household', () => {
   );
   expect(screen.queryByRole('dialog')).toBeNull();
   expect(applyMock).not.toHaveBeenCalled();
+});
+
+// #4453: Apply is replaced by Close, which unmounted the focused control.
+test('a successful apply moves focus to Close', async () => {
+  applyMock
+    .mockResolvedValueOnce(response())
+    .mockResolvedValueOnce(response([row('alice-uid', 'added')], { dry_run: false }));
+  renderDialog();
+  await screen.findByText('Will add');
+  applyButton().focus();
+
+  fireEvent.click(applyButton());
+
+  const close = await screen.findByRole('button', { name: 'Close' });
+  await waitFor(() => expect(close).toHaveFocus());
+});
+
+// Apply is disabled while the request runs, so the dialog's focus trap may take
+// focus meanwhile: the contract is only that it never leaves the dialog.
+test('a failed apply keeps focus in the dialog and Apply in place', async () => {
+  applyMock.mockResolvedValueOnce(response()).mockRejectedValueOnce(new Error('boom'));
+  renderDialog();
+  await screen.findByText('Will add');
+  applyButton().focus();
+
+  fireEvent.click(applyButton());
+
+  await screen.findByRole('alert');
+  expect(applyButton()).toBeEnabled();
+  expect(screen.queryByRole('button', { name: 'Close' })).not.toBeInTheDocument();
+  await waitFor(() => expect(document.activeElement?.closest('.MuiDialog-root')).not.toBeNull());
 });
