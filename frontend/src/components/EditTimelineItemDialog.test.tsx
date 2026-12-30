@@ -1,10 +1,11 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { useState } from 'react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import '../i18n/config';
 import { SnackbarProvider } from '../context/SnackbarContext';
 import { DateFormatProvider, formatDateWithFormat, getDateFormat } from '../DateFormatProvider';
 import { pickDate } from '../testSupport/dateField';
-import EditTimelineItemDialog from './EditTimelineItemDialog';
+import EditTimelineItemDialog, { type TimelineItemValues } from './EditTimelineItemDialog';
 
 beforeEach(() => {
   localStorage.setItem(
@@ -300,4 +301,193 @@ test('editing each activity field calls onChange', async () => {
   fireEvent.click(await screen.findByRole('option', { name: 'Ada Lovelace' }));
 
   expect(onChange).toHaveBeenCalledTimes(4);
+});
+
+// Issue #4491: the assignee is looked up by ID, not searched for in a page of
+// contacts, which the server caps at 100.
+function NoteDialogWithState({ initial }: { initial: TimelineItemValues }) {
+  const [values, setValues] = useState(initial);
+  return (
+    <SnackbarProvider>
+      <DateFormatProvider>
+        <EditTimelineItemDialog
+          open={true}
+          onClose={vi.fn()}
+          onSave={vi.fn()}
+          onDelete={vi.fn()}
+          type="note"
+          values={values}
+          onChange={setValues}
+          allContacts={[]}
+        />
+      </DateFormatProvider>
+    </SnackbarProvider>
+  );
+}
+
+// Serves the picker's contact list, which never holds contact 250, and the
+// single-contact endpoint. Returns every requested URL.
+function mockAssigneeFetch(contactReply: () => object) {
+  const requested: URL[] = [];
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: string) => {
+      const url = new URL(input, 'http://localhost');
+      requested.push(url);
+      if (url.pathname.endsWith('/contacts')) {
+        return { ok: true, json: async () => ({ ...contactsResponse(), next_cursor: 'more' }) };
+      }
+      if (url.pathname.endsWith('/contacts/250')) return contactReply();
+      throw new Error(`unexpected fetch: ${input}`);
+    }),
+  );
+  return requested;
+}
+
+const unresolvedNote: TimelineItemValues = {
+  noteContent: 'Note text',
+  noteDate: '2026-01-01',
+  noteContactId: 250,
+};
+
+test('names an assignee outside the first 100 contacts with one lookup by ID (#4491)', async () => {
+  const requested = mockAssigneeFetch(() => ({
+    ok: true,
+    json: async () => ({
+      id: 250,
+      uid: 'uid-250',
+      card: {
+        name: {
+          components: [
+            { kind: 'given', value: 'Zoe' },
+            { kind: 'surname', value: 'Zimmer' },
+          ],
+        },
+        nicknames: [{ name: 'Zee' }],
+      },
+      crm: {},
+    }),
+  }));
+
+  render(<NoteDialogWithState initial={unresolvedNote} />);
+
+  expect(await screen.findByText('Assigned to Zoe "Zee" Zimmer')).toBeInTheDocument();
+  expect(screen.getByDisplayValue('Note text')).toBeInTheDocument();
+  expect(requested.filter((url) => url.pathname.endsWith('/contacts/250'))).toHaveLength(1);
+  // Only the picker's own short list is loaded besides.
+  const listLimits = requested
+    .filter((url) => url.pathname.endsWith('/contacts'))
+    .map((url) => url.searchParams.get('limit'));
+  expect(new Set(listLimits)).toEqual(new Set(['40']));
+});
+
+test('leaves the assignee name empty when the lookup by ID fails (#4491)', async () => {
+  const requested = mockAssigneeFetch(() => ({
+    ok: false,
+    status: 404,
+    json: async () => ({ error: 'Contact not found' }),
+  }));
+
+  render(<NoteDialogWithState initial={unresolvedNote} />);
+
+  await waitFor(() =>
+    expect(requested.some((url) => url.pathname.endsWith('/contacts/250'))).toBe(true),
+  );
+  // The picker still loads, and no name or error replaces the missing one.
+  await waitFor(() => expect(screen.queryByRole('progressbar')).toBeNull());
+  expect(screen.queryByText(/Assigned to/)).toBeNull();
+  expect(screen.queryByText('Contact not found')).toBeNull();
+  expect(screen.getByDisplayValue('Note text')).toBeInTheDocument();
+});
+
+// Holds the lookup reply until the returned release() is called.
+function mockHeldAssigneeFetch() {
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const reply = {
+    ok: true,
+    json: async () => {
+      await held;
+      return {
+        id: 250,
+        uid: 'uid-250',
+        card: { name: { components: [{ kind: 'given', value: 'Zoe' }] } },
+        crm: {},
+      };
+    },
+  };
+  mockAssigneeFetch(() => reply);
+  return async () => {
+    await act(async () => {
+      release();
+      await held;
+      // Let the late answer run through the dialog.
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+  };
+}
+
+test('a late assignee lookup keeps the text typed meanwhile (#4491)', async () => {
+  const release = mockHeldAssigneeFetch();
+  render(<NoteDialogWithState initial={unresolvedNote} />);
+
+  fireEvent.change(screen.getByDisplayValue('Note text'), { target: { value: 'Newer text' } });
+  await release();
+
+  expect(await screen.findByText(/Assigned to Zoe/)).toBeInTheDocument();
+  expect(screen.getByDisplayValue('Newer text')).toBeInTheDocument();
+});
+
+test('a late assignee lookup does not replace a contact picked meanwhile (#4491)', async () => {
+  const release = mockHeldAssigneeFetch();
+  render(<NoteDialogWithState initial={unresolvedNote} />);
+
+  fireEvent.mouseDown(screen.getByRole('combobox'));
+  const [option] = await screen.findAllByRole('option');
+  const picked = option.textContent ?? '';
+  fireEvent.click(option);
+  await release();
+
+  expect(screen.getByText(`Assigned to ${picked}`)).toBeInTheDocument();
+  expect(screen.queryByText(/Assigned to Zoe/)).toBeNull();
+});
+
+test('a lookup that answers after the dialog closed changes nothing (#4491)', async () => {
+  const release = mockHeldAssigneeFetch();
+  const onChange = vi.fn();
+  const dialog = (open: boolean) => (
+    <SnackbarProvider>
+      <DateFormatProvider>
+        <EditTimelineItemDialog
+          open={open}
+          onClose={vi.fn()}
+          onSave={vi.fn()}
+          onDelete={vi.fn()}
+          type="note"
+          values={unresolvedNote}
+          onChange={onChange}
+          allContacts={[]}
+        />
+      </DateFormatProvider>
+    </SnackbarProvider>
+  );
+  const { rerender } = render(dialog(true));
+
+  rerender(dialog(false));
+  await release();
+
+  expect(onChange).not.toHaveBeenCalled();
+});
+
+test('names an imported assignee that only has a full name (#4491)', async () => {
+  mockAssigneeFetch(() => ({
+    ok: true,
+    json: async () => ({ id: 250, uid: 'uid-250', card: { name: { full: 'Acme Desk' } }, crm: {} }),
+  }));
+
+  render(<NoteDialogWithState initial={unresolvedNote} />);
+
+  expect(await screen.findByText('Assigned to Acme Desk')).toBeInTheDocument();
 });

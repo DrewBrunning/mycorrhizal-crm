@@ -154,6 +154,42 @@ class QueueDatabaseHolderTest {
         assertEquals(1, count())
     }
 
+    // Issue #4421: a failed open may have been temporary.
+    @Test
+    fun `deleteUnreadable keeps a queue that opens again after a failure`() = runBlocking {
+        insert()
+        opened.single().close()
+        var failures = 1
+        val second = QueueDatabaseHolder(
+            dbFile = dbFile,
+            opener = {
+                if (failures-- > 0) error("the keystore did not answer")
+                Room.databaseBuilder(context, QueueDatabase::class.java, dbFile.absolutePath)
+                    .build()
+                    .also { opened += it }
+            },
+            dispatcher = Dispatchers.IO
+        )
+        assertNull(second.use { })
+        assertEquals(QueueAvailability.UNAVAILABLE, second.availability.value)
+
+        second.deleteUnreadable()
+
+        assertEquals(1, second.use { it.pendingWriteDao().countByOwner("p1:1") })
+        assertEquals(QueueAvailability.AVAILABLE, second.availability.value)
+    }
+
+    @Test
+    fun `deleteUnreadable deletes a queue that still cannot be opened`() = runBlocking {
+        writeUnreadableFile()
+        broken = true
+        assertNull(count())
+
+        holder.deleteUnreadable()
+
+        (sidecars + dbFile).forEach { assertFalse(it.name, it.exists()) }
+    }
+
     @Test
     fun `deleteUnreadable before first use does not delete a file that opens`() = runBlocking {
         insert()

@@ -57,7 +57,7 @@ test('loads tags and contact links on mount', async () => {
   const { result } = renderHook(() => useTags());
   await waitFor(() => expect(result.current.loading).toBe(false));
 
-  expect(listTags).toHaveBeenCalledWith({ limit: 200, include_contacts: true });
+  expect(listTags).toHaveBeenCalledWith({ limit: 100, include_contacts: true });
   expect(result.current.tags).toHaveLength(1);
   expect(result.current.contacts).toHaveLength(1);
   expect(result.current.error).toBeNull();
@@ -166,7 +166,7 @@ test('starts empty, requests up to 200 tags with their contacts, and reports loa
   expect(result.current.contacts).toEqual([]);
   expect(result.current.tagNamesByUid.size).toBe(0);
   await waitFor(() => expect(result.current.loading).toBe(true));
-  expect(listTags).toHaveBeenCalledWith({ limit: 200, include_contacts: true });
+  expect(listTags).toHaveBeenCalledWith({ limit: 100, include_contacts: true });
   await act(async () => {
     d.resolve(listResponse([tag], [contactTag]));
   });

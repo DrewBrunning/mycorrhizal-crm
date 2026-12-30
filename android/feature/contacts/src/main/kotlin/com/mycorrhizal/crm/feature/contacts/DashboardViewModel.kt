@@ -12,6 +12,7 @@ import com.mycorrhizal.crm.feature.tracking.QuickCapturePrefillFactory
 import com.mycorrhizal.crm.model.network.Birthday
 import com.mycorrhizal.crm.model.network.DashboardRandomContact
 import com.mycorrhizal.crm.model.network.DashboardReminder
+import com.mycorrhizal.crm.model.network.DashboardResponse
 import com.mycorrhizal.crm.model.network.OverdueCadence
 import com.mycorrhizal.crm.model.network.OverdueDataDecayPolicy
 import com.mycorrhizal.crm.model.network.ReachOutSuggestion
@@ -24,6 +25,7 @@ import java.time.OffsetDateTime
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -125,6 +127,29 @@ data class DashboardUiState(
             dataDecayOverdue.isNotEmpty()
 }
 
+/** Every widget, total and summary count of one `GET /dashboard` response. */
+private fun DashboardUiState.withComposite(dashboard: DashboardResponse) = copy(
+    birthdays = dashboard.birthdays,
+    upcomingReminders = dashboard.upcomingReminders,
+    randomContacts = dashboard.randomContacts,
+    overdueCadences = dashboard.overdue,
+    favorites = dashboard.favorites,
+    reachOutSuggestions = dashboard.reachOutSuggestions,
+    dataDecayOverdue = dashboard.dataDecayOverdue,
+    totals = DashboardTotals(
+        birthdays = dashboard.birthdaysTotal,
+        upcomingReminders = dashboard.upcomingRemindersTotal,
+        overdue = dashboard.overdueTotal,
+        reachOutSuggestions = dashboard.reachOutSuggestionsTotal,
+        dataDecayOverdue = dashboard.dataDecayOverdueTotal
+    ),
+    summary = DashboardSummary(
+        contacts = dashboard.contactsTotal,
+        favorites = dashboard.favoritesTotal,
+        remindersDueWeek = dashboard.remindersDueWeekTotal
+    )
+)
+
 /**
  * M10 — the M3 dashboard composite consumer. One
  * `GET /dashboard` call populates the widgets (birthdays, upcoming
@@ -137,7 +162,9 @@ data class DashboardUiState(
  * Complete/skip is optimistic: the reminder leaves the widget immediately and
  * is restored at its original position if the call fails (M10 test case 3).
  * Skip (`?skip=true`) reschedules recurring reminders without recording
- * completion; the screen confirms before invoking it.
+ * completion; the screen confirms before invoking it. A successful complete or
+ * skip then refetches the composite silently (#4426), so a capped list refills
+ * and the summary counts stay true.
  */
 @HiltViewModel
 class DashboardViewModel @Inject constructor(
@@ -157,6 +184,7 @@ class DashboardViewModel @Inject constructor(
     /** The in-flight load, so a retry tapped twice can't fire two overlapping fetches. */
     private var loadJob: Job? = null
     private var occasionsJob: Job? = null
+    private var refetchJob: Job? = null
 
     init {
         load()
@@ -189,46 +217,38 @@ class DashboardViewModel @Inject constructor(
     private fun onActiveProfileChanged() {
         loadJob?.cancel()
         occasionsJob?.cancel()
+        refetchJob?.cancel()
         _uiState.value = DashboardUiState()
         load()
     }
 
     fun load() {
         if (loadJob?.isActive == true) return
+        refetchJob?.cancel()
         loadOccasions()
         loadJob = viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, error = null) }
             apiClient.getDashboard().foldApiError(
                 onSuccess = { dashboard ->
-                    _uiState.update {
-                        it.copy(
-                            isLoading = false,
-                            birthdays = dashboard.birthdays,
-                            upcomingReminders = dashboard.upcomingReminders,
-                            randomContacts = dashboard.randomContacts,
-                            overdueCadences = dashboard.overdue,
-                            favorites = dashboard.favorites,
-                            reachOutSuggestions = dashboard.reachOutSuggestions,
-                            dataDecayOverdue = dashboard.dataDecayOverdue,
-                            totals = DashboardTotals(
-                                birthdays = dashboard.birthdaysTotal,
-                                upcomingReminders = dashboard.upcomingRemindersTotal,
-                                overdue = dashboard.overdueTotal,
-                                reachOutSuggestions = dashboard.reachOutSuggestionsTotal,
-                                dataDecayOverdue = dashboard.dataDecayOverdueTotal
-                            ),
-                            summary = DashboardSummary(
-                                contacts = dashboard.contactsTotal,
-                                favorites = dashboard.favoritesTotal,
-                                remindersDueWeek = dashboard.remindersDueWeekTotal
-                            )
-                        )
-                    }
+                    _uiState.update { it.withComposite(dashboard).copy(isLoading = false) }
                 },
                 onError = { error ->
                     _uiState.update { it.copy(isLoading = false, error = error) }
                 }
             )
+        }
+    }
+
+    /**
+     * The composite again after a complete/skip, without a loading state. A failure keeps the
+     * optimistic state: the action itself succeeded. Whatever supersedes it cancels it.
+     */
+    private fun refetch() {
+        refetchJob = viewModelScope.launch {
+            val result = apiClient.getDashboard()
+            // A cancelled call may still complete.
+            ensureActive()
+            result.onSuccess { dashboard -> _uiState.update { it.withComposite(dashboard) } }
         }
     }
 
@@ -274,6 +294,9 @@ class DashboardViewModel @Inject constructor(
      */
     fun completeReminder(id: Int, skip: Boolean = false) {
         if (_uiState.value.completingId != null) return
+        // An earlier completion's refetch predates this one; if this one fails, it is run again.
+        val interrupted = refetchJob?.isActive == true
+        refetchJob?.cancel()
         viewModelScope.launch {
             val index = _uiState.value.upcomingReminders.indexOfFirst { it.id == id }
             val removed = _uiState.value.upcomingReminders.getOrNull(index)
@@ -291,7 +314,10 @@ class DashboardViewModel @Inject constructor(
                 )
             }
             apiClient.completeReminder(id, skip).foldApiError(
-                onSuccess = { _uiState.update { it.copy(completingId = null) } },
+                onSuccess = {
+                    _uiState.update { it.copy(completingId = null) }
+                    refetch()
+                },
                 onError = { error ->
                     _uiState.update { state ->
                         if (removed == null) {
@@ -309,6 +335,8 @@ class DashboardViewModel @Inject constructor(
                             )
                         }
                     }
+                    // After the restore, so its row is not added on top of the fetched one.
+                    if (interrupted) refetch()
                 }
             )
         }
@@ -321,6 +349,7 @@ class DashboardViewModel @Inject constructor(
      */
     fun dismissReachOutSuggestion(id: String) {
         if (_uiState.value.dismissingSuggestionId != null) return
+        refetchJob?.cancel()
         viewModelScope.launch {
             val index = _uiState.value.reachOutSuggestions.indexOfFirst { it.id == id }
             val removed = _uiState.value.reachOutSuggestions.getOrNull(index)
@@ -376,6 +405,7 @@ class DashboardViewModel @Inject constructor(
      */
     fun verifyDataDecay(id: String) {
         if (_uiState.value.verifyingDataDecayId != null) return
+        refetchJob?.cancel()
         viewModelScope.launch {
             val index = _uiState.value.dataDecayOverdue.indexOfFirst { it.policy?.id == id }
             val removed = _uiState.value.dataDecayOverdue.getOrNull(index)

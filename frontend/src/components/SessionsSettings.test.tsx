@@ -44,7 +44,11 @@ function mockFetchByUrl(
           const body =
             result && typeof result === 'object' && 'body' in result ? result.body : result;
           const ok = result && typeof result === 'object' && 'ok' in result ? !!result.ok : true;
-          return { ok, json: async () => body, text: async () => JSON.stringify(body) };
+          return {
+            ok,
+            json: async () => body,
+            text: async () => JSON.stringify(body),
+          };
         }
       }
       throw new Error(`unexpected fetch: ${method} ${url}`);
@@ -99,7 +103,12 @@ test('shows a human-readable device name with the raw user-agent in a tooltip', 
 test('an unparseable user-agent falls back to Unknown device but keeps the raw string in a tooltip', async () => {
   mockFetchByUrl({
     'GET /sessions': () => ({
-      sessions: [{ ...twoSessions.sessions[0], user_agent: 'Some Completely Unknown Agent/1.0' }],
+      sessions: [
+        {
+          ...twoSessions.sessions[0],
+          user_agent: 'Some Completely Unknown Agent/1.0',
+        },
+      ],
     }),
   });
 
@@ -201,7 +210,10 @@ test('revoking the current session clears local auth and navigates away', async 
 test('a failed revoke of the current session keeps the user signed in and shows the error', async () => {
   mockFetchByUrl({
     'GET /sessions': () => twoSessions,
-    'DELETE /sessions/sid-current': () => ({ ok: false, body: { error: 'could not revoke' } }),
+    'DELETE /sessions/sid-current': () => ({
+      ok: false,
+      body: { error: 'could not revoke' },
+    }),
   });
 
   render(
@@ -244,7 +256,9 @@ test('every non-current session has a distinct Revoke name naming its device and
     </SnackbarProvider>,
   );
 
-  const revokeButtons = await screen.findAllByRole('button', { name: /^Revoke / });
+  const revokeButtons = await screen.findAllByRole('button', {
+    name: /^Revoke /,
+  });
   expect(revokeButtons).toHaveLength(2);
   const names = revokeButtons.map((button) => button.getAttribute('aria-label') ?? '');
   expect(new Set(names).size).toBe(2);
@@ -275,7 +289,9 @@ test('sessions sharing a device and last-seen minute still get distinct Revoke n
     </SnackbarProvider>,
   );
 
-  const revokeButtons = await screen.findAllByRole('button', { name: /^Revoke / });
+  const revokeButtons = await screen.findAllByRole('button', {
+    name: /^Revoke /,
+  });
   expect(revokeButtons).toHaveLength(2);
   const names = revokeButtons.map((button) => button.getAttribute('aria-label') ?? '');
   expect(new Set(names).size).toBe(2);
@@ -285,7 +301,10 @@ test('sessions sharing a device and last-seen minute still get distinct Revoke n
 
 test('"log out all other devices" revokes the rest and refetches', async () => {
   const getHandler = vi.fn(() => twoSessions);
-  const delAllHandler = vi.fn(() => ({ message: 'Other sessions revoked', revoked: 1 }));
+  const delAllHandler = vi.fn(() => ({
+    message: 'Other sessions revoked',
+    revoked: 1,
+  }));
   mockFetchByUrl({
     'GET /sessions': getHandler,
     'DELETE /sessions': delAllHandler,
@@ -326,7 +345,10 @@ test('the button is hidden and the unknown-device fallback shows for a lone sess
 
 test('shows an error alert when the list fails to load', async () => {
   mockFetchByUrl({
-    'GET /sessions': () => ({ ok: false, body: { error: 'sessions are down' } }),
+    'GET /sessions': () => ({
+      ok: false,
+      body: { error: 'sessions are down' },
+    }),
   });
 
   render(
@@ -356,7 +378,10 @@ test('surfaces a snackbar error when revoking fails', async () => {
   mockFetchByUrl({
     'GET /sessions': () => twoSessions,
     'GET /auth/device/grants': () => ({ device_grants: [] }),
-    'DELETE /sessions/sid-phone': () => ({ ok: false, body: { error: 'nope' } }),
+    'DELETE /sessions/sid-phone': () => ({
+      ok: false,
+      body: { error: 'nope' },
+    }),
   });
 
   render(
@@ -453,7 +478,10 @@ test('revoking a linked session needs no warning', async () => {
   mockFetchByUrl({
     'GET /auth/device/grants': grants,
     'GET /sessions': () => ({
-      sessions: twoSessions.sessions.map((s) => ({ ...s, device_grant_linked: true })),
+      sessions: twoSessions.sessions.map((s) => ({
+        ...s,
+        device_grant_linked: true,
+      })),
     }),
     'DELETE /sessions/sid-phone': del,
   });
@@ -474,4 +502,154 @@ test('warns when the enrolled devices cannot be checked', async () => {
   await clickRevokePhone();
 
   expect(await screen.findByRole('dialog')).toHaveTextContent('Biometric sign-in may still work');
+});
+
+// #4453: revoking unmounts the row (or the "log out others" button) that held
+// keyboard focus.
+const [currentSession, phoneSession] = twoSessions.sessions;
+const tabletSession = {
+  ...phoneSession,
+  id: 'sid-tablet',
+  user_agent: '',
+  ip: '192.0.2.1',
+};
+const laptopSession = {
+  ...phoneSession,
+  id: 'sid-laptop',
+  user_agent: '',
+  ip: '192.0.2.2',
+};
+
+function mockSessionServer(
+  initial: (typeof phoneSession)[],
+  { fail = false, enrolled = false } = {},
+) {
+  let sessions = [...initial];
+  const revoke = (keep: (s: typeof phoneSession) => boolean) => () => {
+    if (fail) return { ok: false, body: { error: 'nope' } };
+    const before = sessions.length;
+    sessions = sessions.filter(keep);
+    return { message: 'ok', revoked: before - sessions.length };
+  };
+  mockFetchByUrl({
+    'GET /auth/device/grants': () => (enrolled ? oneGrant : { device_grants: [] }),
+    ...Object.fromEntries(
+      initial.map((s) => [`DELETE /sessions/${s.id}`, revoke((x) => x.id !== s.id)]),
+    ),
+    'DELETE /sessions': revoke((s) => s.current),
+    'GET /sessions': () => ({ sessions }),
+  });
+}
+
+// Rows are found by IP: two of the sessions share the "Unknown device" name.
+const rowButton = (ip: string) =>
+  within(screen.getByText(ip).closest('tr') as HTMLElement).getByRole('button');
+
+function press(target: HTMLElement) {
+  target.focus();
+  expect(target).toHaveFocus();
+  fireEvent.click(target);
+}
+
+const sectionHeading = () => screen.getByRole('heading', { level: 2, name: 'Active sessions' });
+
+test('revoking a session moves focus to the next row, then the previous row', async () => {
+  mockSessionServer([currentSession, phoneSession, tabletSession, laptopSession]);
+  renderCard();
+  await screen.findByText(phoneSession.ip);
+
+  press(rowButton(phoneSession.ip));
+  await waitFor(() => expect(screen.queryByText(phoneSession.ip)).not.toBeInTheDocument());
+  await waitFor(() => expect(rowButton(tabletSession.ip)).toHaveFocus());
+
+  press(rowButton(laptopSession.ip));
+  await waitFor(() => expect(screen.queryByText(laptopSession.ip)).not.toBeInTheDocument());
+  await waitFor(() => expect(rowButton(tabletSession.ip)).toHaveFocus());
+});
+
+test('revoking the only listed session moves focus to the heading', async () => {
+  mockSessionServer([phoneSession]);
+  renderCard();
+  await screen.findByText(phoneSession.ip);
+
+  press(rowButton(phoneSession.ip));
+
+  await screen.findByText('No active sessions');
+  await waitFor(() => expect(sectionHeading()).toHaveFocus());
+});
+
+test('revoking through the biometric warning also hands focus to the next row', async () => {
+  mockSessionServer([currentSession, phoneSession, tabletSession], {
+    enrolled: true,
+  });
+  renderCard();
+  await screen.findByText(phoneSession.ip);
+
+  press(rowButton(phoneSession.ip));
+  const dialog = await screen.findByRole('dialog');
+  press(within(dialog).getByRole('button', { name: 'Revoke' }));
+
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  await waitFor(() => expect(screen.queryByText(phoneSession.ip)).not.toBeInTheDocument());
+  await waitFor(() => expect(rowButton(tabletSession.ip)).toHaveFocus());
+});
+
+test('"log out all other devices" moves focus to the heading', async () => {
+  mockSessionServer([currentSession, phoneSession]);
+  renderCard();
+  await screen.findByText(phoneSession.ip);
+
+  press(screen.getByRole('button', { name: 'Log out all other devices' }));
+
+  await waitFor(() => expect(screen.queryByText(phoneSession.ip)).not.toBeInTheDocument());
+  await waitFor(() => expect(sectionHeading()).toHaveFocus());
+});
+
+test.each([
+  ['row revoke', () => rowButton(phoneSession.ip)],
+  ['log out others', () => screen.getByRole('button', { name: 'Log out all other devices' })],
+])('a failed %s keeps focus on its button', async (_name, target) => {
+  mockSessionServer([currentSession, phoneSession, tabletSession], {
+    fail: true,
+  });
+  renderCard();
+  await screen.findByText(phoneSession.ip);
+
+  press(target());
+
+  await screen.findByRole('alert');
+  await waitFor(() => expect(target()).toBeEnabled());
+  expect(target()).toHaveFocus();
+});
+
+// The current session's "Sign out" is not where focus belongs.
+test('revoking the last other session moves focus to the heading', async () => {
+  mockSessionServer([currentSession, phoneSession]);
+  renderCard();
+  await screen.findByText(phoneSession.ip);
+
+  press(rowButton(phoneSession.ip));
+
+  await waitFor(() => expect(screen.queryByText(phoneSession.ip)).not.toBeInTheDocument());
+  await waitFor(() => expect(sectionHeading()).toHaveFocus());
+});
+
+test('a revoke whose refetch fails moves focus to the heading', async () => {
+  let revoked = false;
+  mockFetchByUrl({
+    'GET /auth/device/grants': () => ({ device_grants: [] }),
+    [`DELETE /sessions/${phoneSession.id}`]: () => {
+      revoked = true;
+      return { message: 'ok', revoked: 1 };
+    },
+    'GET /sessions': () => (revoked ? { ok: false, body: { error: 'nope' } } : twoSessions),
+  });
+  renderCard();
+  await screen.findByText(phoneSession.ip);
+
+  press(rowButton(phoneSession.ip));
+
+  await screen.findByRole('alert', { name: '' });
+  await waitFor(() => expect(screen.queryByText(phoneSession.ip)).not.toBeInTheDocument());
+  await waitFor(() => expect(sectionHeading()).toHaveFocus());
 });

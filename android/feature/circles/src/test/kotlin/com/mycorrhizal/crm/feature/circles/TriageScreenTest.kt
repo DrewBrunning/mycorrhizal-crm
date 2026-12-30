@@ -251,8 +251,8 @@ class TriageScreenTest {
         } returns Result.success(
             ContactsPage(contacts = emptyList(), nextCursor = null, limit = 500, sync = null)
         )
-        coEvery { circleRepository.list(any(), any()) } returns Result.success(emptyList())
-        coEvery { tagRepository.list(any(), any()) } returns Result.success(emptyList())
+        coEvery { circleRepository.listAll() } returns Result.success(emptyList())
+        coEvery { tagRepository.listAll() } returns Result.success(emptyList())
         coEvery { circleRepository.create("Friends") } returns
             Result.success(Circle(id = "c1", name = "Friends"))
 

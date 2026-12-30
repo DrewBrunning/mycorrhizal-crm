@@ -274,7 +274,8 @@ class DeviceGrantManager internal constructor(
         return exchanged
     }
 
-    override suspend fun revokeAllDeviceGrants(): Result<Unit> = api.revokeAllDeviceGrants().map {}
+    override suspend fun revokeAllDeviceGrants(): Result<Int> =
+        api.revokeAllDeviceGrants().map { it.revoked ?: 0 }
 
     /** The account's enrolled devices, for the Settings management list. */
     override suspend fun listDeviceGrants(): Result<List<DeviceGrantSummary>> =

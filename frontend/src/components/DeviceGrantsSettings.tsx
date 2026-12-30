@@ -13,7 +13,7 @@ import {
   TableRow,
   Typography,
 } from '@mui/material';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   type DeviceGrant,
@@ -22,6 +22,7 @@ import {
   revokeDeviceGrant,
 } from '../api/deviceGrants';
 import { useSnackbar } from '../context/SnackbarContext';
+import { useFocusAfterRemoval } from '../hooks/useFocusAfterRemoval';
 import { formatDateTime as formatLocalDateTime } from '../timeFormat';
 import { getErrorMessageOr } from '../utils/errorHandler';
 
@@ -39,6 +40,11 @@ export default function DeviceGrantsSettings() {
   const [error, setError] = useState('');
   const [busyId, setBusyId] = useState<number | null>(null);
   const [revokingAll, setRevokingAll] = useState(false);
+
+  // A revoke that succeeds but cannot refetch swaps the table for the error,
+  // which removes the focused button just as a removed row does (#4453).
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const revokeFocus = useFocusAfterRemoval(headingRef, error || grants);
 
   const refresh = async () => {
     try {
@@ -62,6 +68,10 @@ export default function DeviceGrantsSettings() {
     setBusyId(grant.id);
     try {
       await revokeDeviceGrant(grant.id);
+      revokeFocus.request(
+        (grants ?? []).flatMap((g) => g.id ?? []),
+        grant.id,
+      );
       showSuccess(t('deviceGrants.revokeSuccess'));
       await refresh();
     } catch (err) {
@@ -75,6 +85,8 @@ export default function DeviceGrantsSettings() {
     setRevokingAll(true);
     try {
       const result = await revokeAllDeviceGrants();
+      // Nothing is left to move to: straight to the heading.
+      revokeFocus.request([], '');
       showSuccess(t('deviceGrants.revokeAllSuccess', { count: result.revoked }));
       await refresh();
     } catch (err) {
@@ -93,7 +105,13 @@ export default function DeviceGrantsSettings() {
       <CardContent>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}>
           <FingerprintIcon color="action" />
-          <Typography variant="subtitle1" component="h2" sx={{ fontWeight: 500 }}>
+          <Typography
+            ref={headingRef}
+            tabIndex={-1}
+            variant="subtitle1"
+            component="h2"
+            sx={{ fontWeight: 500 }}
+          >
             {t('deviceGrants.title')}
           </Typography>
         </Box>
@@ -127,6 +145,7 @@ export default function DeviceGrantsSettings() {
                       <TableCell>{formatWhen(grant.last_used_at)}</TableCell>
                       <TableCell align="right">
                         <Button
+                          ref={grant.id === undefined ? undefined : revokeFocus.register(grant.id)}
                           size="small"
                           color="error"
                           disabled={busyId === grant.id || revokingAll}

@@ -117,6 +117,7 @@ val externalTestInputs = listOf(
     "backend/models/activity.go",
     "backend/models/field_selection.go",
     "backend/models/gift.go",
+    "backend/models/import.go",
     "backend/models/life_event.go",
     "backend/models/life_event_type_registry.go",
     "backend/models/relationship_type_registry.go",

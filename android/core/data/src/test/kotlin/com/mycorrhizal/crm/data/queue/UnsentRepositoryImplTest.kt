@@ -2,6 +2,7 @@ package com.mycorrhizal.crm.data.queue
 
 import com.mycorrhizal.crm.domain.repository.SaveOutcome
 import com.mycorrhizal.crm.domain.repository.UnsentContact
+import com.mycorrhizal.crm.domain.repository.UnsentItem
 import com.mycorrhizal.crm.domain.repository.UnsentKind
 import com.mycorrhizal.crm.domain.repository.UnsentState
 import com.mycorrhizal.crm.model.network.Activity
@@ -15,6 +16,7 @@ import io.mockk.coVerify
 import java.io.IOException
 import java.net.SocketTimeoutException
 import java.time.Duration
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
@@ -348,5 +350,122 @@ class UnsentRepositoryImplTest {
 
         h.manager.clearSession(retainOutbox = true)
         assertEquals(emptyList<String>(), h.repository.observeItems().first().map { it.localId })
+    }
+
+    // --- issue #4417: the database opens, but an operation on it fails -------------
+
+    @Test
+    fun `a note that cannot be stored is saved directly`() = h.run {
+        h.signIn()
+        h.refuse("INSERT")
+        directSaves()
+
+        val outcome = save()
+        advanceUntilIdle()
+
+        assertEquals(SaveOutcome.Saved(Note(id = 5)), outcome)
+        coVerify(exactly = 1) { h.notes.create(42, note, "form-1") }
+        assertEquals("no queued send", emptyList<Sent>(), h.sent)
+        assertEquals(emptyList<PendingWrite>(), rows())
+        h.assertLoggedTypeOnly()
+    }
+
+    @Test
+    fun `an item that cannot be stored offline is refused, so the form keeps it`() = h.run {
+        h.signIn()
+        h.online = false
+        h.refuse("INSERT")
+        directSaves(Result.failure(IOException("offline")))
+        coEvery { h.activities.create(any(), any()) } returns
+            Result.failure(IOException("offline"))
+
+        val savedNote = save()
+        val savedActivity =
+            h.repository.createActivity(listOf(ann), ActivityInput(title = "Call"), "form-2")
+
+        assertTrue((savedNote as SaveOutcome.Refused).error is ApiError.Network)
+        assertTrue((savedActivity as SaveOutcome.Refused).error is ApiError.Network)
+    }
+
+    @Test
+    fun `a queue that cannot be counted saves directly`() = h.run {
+        h.signIn()
+        h.dropQueue()
+        directSaves()
+
+        assertEquals(SaveOutcome.Saved(Note(id = 5)), save())
+        coVerify(exactly = 1) { h.notes.create(42, note, "form-1") }
+    }
+
+    @Test
+    fun `a refusal is still returned when its item cannot be removed`() = h.run {
+        h.signIn()
+        h.refuse("DELETE")
+        h.answer = { refusal() }
+
+        val outcome = save()
+
+        assertEquals(400, ((outcome as SaveOutcome.Refused).error as ApiError.Client).code)
+        assertEquals(PendingWriteState.FAILED, rows().single().state)
+        h.assertLoggedTypeOnly()
+    }
+
+    @Test
+    fun `items that cannot be read are listed as none`() = h.run {
+        h.signIn()
+        h.insert(pendingWrite())
+        h.dropQueue()
+
+        assertEquals(emptyList<UnsentItem>(), h.repository.observeItems().first())
+        h.assertReadFailureLoggedTypeOnly()
+    }
+
+    @Test
+    fun `held items that cannot be read are not asked about`() = h.run {
+        h.signIn()
+        h.insert(pendingWrite().copy(serverUrl = "https://old.example.test"))
+        assertEquals(1, h.repository.observeHeld().first()?.items?.size)
+        h.dropQueue()
+
+        assertNull(h.repository.observeHeld().first())
+        h.assertReadFailureLoggedTypeOnly()
+    }
+
+    @Test
+    fun `a list that stops being readable becomes empty and still follows the session`() = h.run {
+        h.signIn()
+        h.insert(pendingWrite())
+        val seen = mutableListOf<List<String>>()
+        val collector = launch {
+            h.repository.observeItems().collect { items -> seen += items.map { it.localId } }
+        }
+        advanceUntilIdle()
+        assertEquals(listOf(listOf("w1")), seen)
+
+        // The change makes the open query run again, on a table that is gone by then.
+        h.insert(pendingWrite("w2"))
+        h.dropQueue()
+        advanceUntilIdle()
+
+        assertEquals(emptyList<String>(), seen.last())
+        assertTrue("still collecting", collector.isActive)
+        collector.cancelAndJoin()
+    }
+
+    @Test
+    fun `a cancelled read is not taken for an empty list`() = h.run {
+        h.signIn()
+        h.insert(pendingWrite().copy(body = "not json"))
+        // Read while the unreadable row is moved, inside the query's flow.
+        h.clock.onRead = { throw CancellationException("left") }
+        val seen = mutableListOf<Any?>()
+
+        val items = launch { h.repository.observeItems().collect { seen.add(it) } }
+        val held = launch { h.repository.observeHeld().collect { seen.add(it) } }
+        advanceUntilIdle()
+
+        assertEquals(emptyList<Any?>(), seen)
+        items.cancelAndJoin()
+        held.cancelAndJoin()
     }
 }

@@ -7,6 +7,7 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.text.TextLayoutResult
 import com.mycorrhizal.crm.feature.settings.FakeSystemStatusServer.Companion.outdated
 import com.mycorrhizal.crm.feature.settings.FakeSystemStatusServer.Companion.withHealth
+import com.mycorrhizal.crm.feature.settings.FakeSystemStatusServer.Companion.withStorage
 import com.mycorrhizal.crm.model.network.HealthCheckDetail
 import com.mycorrhizal.crm.ui.theme.MycorrhizalTheme
 import org.junit.Assert.assertEquals
@@ -48,6 +49,7 @@ class SystemStatusRowLayoutTest(
     fun `no word is broken across lines`() {
         val server = FakeSystemStatusServer(
             outdated.withHealth { copy(dataIntegrity = HealthCheckDetail("ok", null)) }
+                .withStorage { copy(images = FakeSystemStatusServer.images) }
         )
         val viewModel = server.viewModel()
         composeTestRule.setContent {

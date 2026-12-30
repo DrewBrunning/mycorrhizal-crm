@@ -68,8 +68,9 @@ class PasskeysViewModel @Inject constructor(
         viewModelScope.launch {
             val available = passkeyAvailability.isAvailable()
             // Only decides whether the add dialog asks for a proof; the server
-            // enforces it either way, so a failed lookup is not fatal.
-            val totpEnabled = authRepository.getTwoFactorStatus().getOrNull()?.enabled ?: false
+            // enforces it either way, so a failed lookup is not fatal. It stays
+            // null (unknown), which is not the answer "off" (issue #4434).
+            val totpEnabled = authRepository.getTwoFactorStatus().getOrNull()?.enabled
             passkeyRepository.listPasskeys()
                 .onSuccess { list ->
                     _uiState.update {
@@ -107,16 +108,17 @@ class PasskeysViewModel @Inject constructor(
 
     /**
      * Run the whole enrollment ceremony. A blank [name] lets the server choose a
-     * default label. When the account already holds a second factor
-     * ([PasskeysUiState.needsAddProof]) a non-blank [proofCode] (TOTP or recovery
-     * code) is required and is a no-op without one.
+     * default label. When the account is known to hold a second factor
+     * ([PasskeysUiState.codeRequired]) a non-blank [proofCode] (TOTP or recovery
+     * code) is required and is a no-op without one. While that is unknown the
+     * code is optional.
      */
     fun addPasskey(context: Context, name: String, proofCode: String = "") {
         val state = _uiState.value
         if (state.busy || !state.canAdd) return
-        if (state.needsAddProof && proofCode.isBlank()) return
-        val proof = if (state.needsAddProof) SecondFactorProof.Code(proofCode.trim()) else null
-        runAdd(context, name) { proof }
+        if (state.codeRequired && proofCode.isBlank()) return
+        val code = proofCode.trim().takeIf { state.needsAddProof && it.isNotEmpty() }
+        runAdd(context, name) { code?.let(SecondFactorProof::Code) }
     }
 
     /**
@@ -128,7 +130,7 @@ class PasskeysViewModel @Inject constructor(
     fun addPasskeyWithExistingPasskey(context: Context, name: String) {
         val state = _uiState.value
         if (state.busy || !state.canAdd || !state.canProveAddWithPasskey) return
-        runAdd(context, name) { proveWithExistingPasskey(context) }
+        runAdd(context, name, proofOwed = true) { proveWithExistingPasskey(context) }
     }
 
     /** Ceremony for the add-proof: null when it did not produce a proof (state already updated). */
@@ -190,6 +192,7 @@ class PasskeysViewModel @Inject constructor(
     private fun runAdd(
         context: Context,
         name: String,
+        proofOwed: Boolean = false,
         obtainProof: suspend () -> SecondFactorProof?
     ) {
         _uiState.update { it.copy(busy = true, error = null, errorRes = null, messageRes = null) }
@@ -197,7 +200,7 @@ class PasskeysViewModel @Inject constructor(
             val proof = obtainProof()
             // A proof is owed but the passkey ceremony produced none (cancelled or
             // failed): proveWithExistingPasskey already published why.
-            if (proof == null && _uiState.value.needsAddProof) return@launch
+            if (proof == null && proofOwed) return@launch
             val options = passkeyRepository.beginRegistration(name, proof).getOrElse { e ->
                 onAddBeginFailed(e, proofSent = proof != null)
                 return@launch
@@ -268,7 +271,7 @@ class PasskeysViewModel @Inject constructor(
         }
         // The passkey may be registered: warn and re-read the list (issue #4039).
         _uiState.update {
-            val lost = if (it.needsAddProof) LostPasskey.ADDED else LostPasskey.ADDED_FIRST
+            val lost = if (it.codeRequired) LostPasskey.ADDED else LostPasskey.ADDED_FIRST
             it.copy(busy = false, adding = false, lostAdd = lost)
         }
         load()
@@ -292,7 +295,16 @@ class PasskeysViewModel @Inject constructor(
                 it.copy(busy = false, adding = false, blockedText = apiError.body)
             }
         } else {
-            _uiState.update { it.copy(busy = false, error = error.toApiError()) }
+            // The server says the account holds a factor after all: the dialog now
+            // requires the code, keeping what was typed (issue #4434).
+            val codeDemanded = !proofSent && apiError.isMissingCode()
+            _uiState.update {
+                it.copy(
+                    busy = false,
+                    error = apiError,
+                    totpEnabled = if (codeDemanded) true else it.totpEnabled
+                )
+            }
         }
     }
 
@@ -447,8 +459,11 @@ data class PasskeysUiState(
     /** The ceremony gate (server capability + device support); false hides Add and the passkey-proof route. */
     val available: Boolean = false,
     val passkeys: List<WebAuthnCredential> = emptyList(),
-    /** A confirmed authenticator app is enrolled (a second factor even with no passkey). */
-    val totpEnabled: Boolean = false,
+    /**
+     * A confirmed authenticator app is enrolled (a second factor even with no
+     * passkey); null when the lookup failed.
+     */
+    val totpEnabled: Boolean? = false,
     /** True while a network call or ceremony is in flight. */
     val busy: Boolean = false,
     /** The name dialog for a new passkey is open. */
@@ -472,7 +487,10 @@ data class PasskeysUiState(
     val canAdd: Boolean get() = available && blockedRes == null && blockedText == null
 
     /** Adding a further factor needs a live proof once the account holds any factor (issue #1337). */
-    val needsAddProof: Boolean get() = passkeys.isNotEmpty() || totpEnabled
+    val codeRequired: Boolean get() = passkeys.isNotEmpty() || totpEnabled == true
+
+    /** The add dialog asks for a proof; optional unless [codeRequired] (issue #4434). */
+    val needsAddProof: Boolean get() = codeRequired || totpEnabled == null
 
     /** "Verify with an existing passkey" while adding: the gate is open and a passkey exists to answer. */
     val canProveAddWithPasskey: Boolean get() = available && adding && passkeys.isNotEmpty()

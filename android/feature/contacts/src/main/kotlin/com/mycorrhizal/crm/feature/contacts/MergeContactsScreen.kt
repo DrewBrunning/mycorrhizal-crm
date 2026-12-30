@@ -219,10 +219,11 @@ fun MergeContactsScreenContent(
                         )
                     }
                 }
+                NotCarriedSection(preview.notCarried)
                 AssociationCountsSection(counts = preview.associationCounts)
                 Button(
                     onClick = onCommit,
-                    enabled = !state.isCommitting && conflicts.all {
+                    enabled = !state.isCommitting && !state.isLoading && conflicts.all {
                         state.resolutions.containsKey(
                             it.field
                         )

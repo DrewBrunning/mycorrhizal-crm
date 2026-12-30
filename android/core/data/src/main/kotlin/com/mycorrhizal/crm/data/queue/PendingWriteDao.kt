@@ -44,6 +44,15 @@ interface PendingWriteDao {
     )
     suspend fun sendableIds(ownerKey: String, serverUrl: String): List<String>
 
+    /** [sendableIds] without the rows still waiting for their next attempt at [now]. */
+    @Query(
+        "SELECT localId FROM pending_writes " +
+            "WHERE ownerKey = :ownerKey AND serverUrl = :serverUrl " +
+            "AND state IN ('pending', 'sending') " +
+            "AND (nextAttemptAt IS NULL OR nextAttemptAt <= :now)"
+    )
+    suspend fun dueIds(ownerKey: String, serverUrl: String, now: Long): List<String>
+
     /** Only safe under the session gate, where no send can be running. */
     @Query(
         "UPDATE pending_writes SET state = 'pending' " +

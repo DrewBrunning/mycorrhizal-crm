@@ -1,0 +1,1 @@
+- **Offline queue errors no longer crash the Android app** ([#4417](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4417)): a note or activity that cannot be queued is sent directly, and your text stays in the form if that fails too.

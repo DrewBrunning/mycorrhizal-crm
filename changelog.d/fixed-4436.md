@@ -1,0 +1,1 @@
+- **Copying tokens, secrets, feed URLs and recovery codes works over plain HTTP** ([#4436](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4436)): copy buttons now fall back when the browser blocks the clipboard, and say so instead of showing "Copied" when nothing was copied.

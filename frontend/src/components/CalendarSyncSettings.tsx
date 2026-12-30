@@ -130,7 +130,7 @@ export default function CalendarSyncSettings() {
     setDialogOpen(true);
   };
 
-  const closeDialog = () => {
+  const resetDialog = () => {
     setDialogError('');
     setDialogOpen(false);
   };
@@ -138,6 +138,12 @@ export default function CalendarSyncSettings() {
   const parseDays = (value: string, fallback: number) => {
     const parsed = Number.parseInt(value, 10);
     return Number.isFinite(parsed) && parsed >= 0 ? parsed : fallback;
+  };
+
+  // A save in flight owns the dialog: closing it would hide the inline error
+  // and throw away the typed input (#4439).
+  const closeDialog = () => {
+    if (!saving) resetDialog();
   };
 
   const handleSave = async () => {
@@ -163,23 +169,26 @@ export default function CalendarSyncSettings() {
       past_days: parseDays(form.past_days, 5),
       future_days: parseDays(form.future_days, 10),
     };
+    let created: CalendarSubscription | undefined;
     try {
       if (editingId !== null) {
         const updated = await updateCalendarSubscription(editingId, input);
         setCalendars((prev) => prev.map((c) => (c.id === editingId ? updated : c)));
-        closeDialog();
+        resetDialog();
       } else {
-        const created = await createCalendarSubscription(input);
-        setCalendars((prev) => [...prev, created]);
-        closeDialog();
-        // Trigger the first sync right away so the user gets feedback.
-        await handleSync(created);
+        const added = await createCalendarSubscription(input);
+        setCalendars((prev) => [...prev, added]);
+        created = added;
+        resetDialog();
       }
     } catch (err) {
       setDialogError(getErrorMessageOr(err, t('settings.calendarSync.saveError')));
     } finally {
       setSaving(false);
     }
+    // Trigger the first sync right away so the user gets feedback. It runs
+    // after `saving` is cleared, so it never locks a dialog opened meanwhile.
+    if (created) await handleSync(created);
   };
 
   const handleDeleteClick = (cal: CalendarSubscription) => {
@@ -579,7 +588,9 @@ export default function CalendarSyncSettings() {
           </Stack>
         </DialogContent>
         <DialogActions>
-          <Button onClick={closeDialog}>{t('common.cancel')}</Button>
+          <Button onClick={closeDialog} disabled={saving}>
+            {t('common.cancel')}
+          </Button>
           <Button
             variant="contained"
             onClick={() => void handleSave()}
