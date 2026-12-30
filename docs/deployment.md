@@ -742,7 +742,8 @@ not a backup failure.
 ### Storage-growth trend & thresholds
 
 The admin System status page (`/admin/system-status`, issue #388) reports storage **right now**:
-database footprint, filesystem free/total, per-directory sizes. Since issue #652 it also reports
+database footprint, filesystem free/total, per-directory sizes, and image count and size by owner
+kind (ADR 0040). Since issue #652 it also reports
 storage *trend*, backed by a small time-series the app samples itself:
 
 - **The sampler.** A daily scheduled job (`storage_sample`) writes one row to the

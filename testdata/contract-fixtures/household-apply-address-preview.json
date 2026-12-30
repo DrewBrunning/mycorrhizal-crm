@@ -1,0 +1,49 @@
+{
+  "dry_run": true,
+  "members": [
+    {
+      "member_vcard_uid": "b3c1f6a2-5d4e-4f7a-8b9c-0d1e2f3a4b5c",
+      "outcome": "unchanged",
+      "revision": "e-41-7"
+    },
+    {
+      "member_vcard_uid": "c4d2a7b3-6e5f-4a8b-9cad-1e2f3a4b5c6d",
+      "outcome": "replaced",
+      "previous_address": {
+        "components": [
+          {
+            "kind": "name",
+            "value": "Old Mill Lane"
+          },
+          {
+            "kind": "locality",
+            "value": "Springfield"
+          }
+        ],
+        "contexts": [
+          "home"
+        ],
+        "full": "Old Mill Lane, Springfield",
+        "id": "addr-1"
+      },
+      "revision": "e-42-3"
+    },
+    {
+      "member_vcard_uid": "d5e3b8c4-7f6a-4b9c-8dbe-2f3a4b5c6d7e",
+      "outcome": "added",
+      "revision": "e-43-1"
+    },
+    {
+      "member_vcard_uid": "e6f4c9d5-8a7b-4cad-9ecf-3a4b5c6d7e8f",
+      "outcome": "skipped_pet",
+      "revision": "e-44-2"
+    }
+  ],
+  "mode": "replace_home",
+  "sensitive_source": {
+    "member_vcard_uids": [
+      "b3c1f6a2-5d4e-4f7a-8b9c-0d1e2f3a4b5c"
+    ],
+    "triggered": true
+  }
+}

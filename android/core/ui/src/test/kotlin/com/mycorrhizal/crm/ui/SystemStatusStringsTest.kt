@@ -53,6 +53,11 @@ class SystemStatusStringsTest {
         "storage.projectedFull",
         "storage.thresholdWarning",
         "storage.thresholdCritical",
+        "storage.images",
+        "storage.imagesTotal",
+        "storage.imagesActivity",
+        "storage.imagesNote",
+        "storage.imagesContact",
         "features.carddav",
         "features.caldav",
         "features.oidc",
@@ -192,6 +197,28 @@ class SystemStatusStringsTest {
                 )
             }
         }
+    }
+
+    // Issue #4456: the web has the same table in locales.test.ts.
+    @Test
+    fun `the image storage group has its texts in all six locales`() {
+        val suffixes = listOf("", "_total", "_activity", "_note", "_contact")
+        val expected = mapOf(
+            "values" to listOf("Images", "Total", "Activities", "Notes", "Contacts"),
+            "values-de" to listOf("Bilder", "Gesamt", "Aktivitäten", "Notizen", "Kontakte"),
+            "values-es" to listOf("Imágenes", "Total", "Actividades", "Notas", "Contactos"),
+            "values-fr" to listOf("Images", "Total", "Activités", "Notes", "Contacts"),
+            "values-it" to listOf("Immagini", "Totale", "Attività", "Note", "Contatti"),
+            "values-nl" to
+                listOf("Afbeeldingen", "Totaal", "Activiteiten", "Notities", "Contacten")
+        )
+        assertEquals(
+            expected,
+            expected.mapValues { (dir, _) ->
+                val texts = androidTexts(dir)
+                suffixes.map { texts["settings_system_status_storage_images$it"] }
+            }
+        )
     }
 
     @Test

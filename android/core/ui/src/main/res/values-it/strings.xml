@@ -4686,6 +4686,11 @@
         <item quantity="other">%1$d file</item>
     </plurals>
     <string name="settings_system_status_storage_approx">circa</string>
+    <string name="settings_system_status_storage_images">Immagini</string>
+    <string name="settings_system_status_storage_images_total">Totale</string>
+    <string name="settings_system_status_storage_images_activity">Attività</string>
+    <string name="settings_system_status_storage_images_note">Note</string>
+    <string name="settings_system_status_storage_images_contact">Contatti</string>
     <string name="settings_system_status_update_up_to_date">Stai eseguendo l\'ultima versione pubblicata.</string>
     <string name="settings_system_status_update_current">Versione attuale</string>
     <string name="settings_system_status_update_latest">Ultima versione pubblicata</string>

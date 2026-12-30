@@ -1,11 +1,20 @@
 package com.mycorrhizal.crm.network
 
 import com.mycorrhizal.crm.model.MoshiProvider
+import com.mycorrhizal.crm.model.network.ApplyHouseholdAddressInput
+import com.mycorrhizal.crm.model.network.ApplyHouseholdAddressSensitiveSource
 import com.mycorrhizal.crm.model.network.ContactMergeCommitResponse
 import com.mycorrhizal.crm.model.network.ContactMergeNotCarried
 import com.mycorrhizal.crm.model.network.ContactMergeRequest
 import com.mycorrhizal.crm.model.network.ContactRecordInput
+import com.mycorrhizal.crm.model.network.DirectoryUsage
 import com.mycorrhizal.crm.model.network.ErrorReason
+import com.mycorrhizal.crm.model.network.HealthCheckDetail
+import com.mycorrhizal.crm.model.network.HouseholdApplyModes
+import com.mycorrhizal.crm.model.network.HouseholdApplyOutcomes
+import com.mycorrhizal.crm.model.network.ImageByKind
+import com.mycorrhizal.crm.model.network.ImageKindUsage
+import com.mycorrhizal.crm.model.network.ImageUsage
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.MockResponse
@@ -39,7 +48,8 @@ import org.junit.Test
  * Scope: every list/response fixture an [ApiClient] method can exercise --
  * dashboard, contacts, contact counts, activities, notes, reminders, occasion
  * events, circles, tags, relationship edges, life events, both health
- * variants, and the three error envelopes. `contact-detail.json` remains
+ * variants, system status, contact subscriptions, household apply-address
+ * (#4460), and the error envelopes. `contact-detail.json` remains
  * web-only: [ApiClient] has no method for GET /contacts/:id/detail yet (only
  * [ApiClient.getContact] for the plain, non-composite ContactRecordResponse).
  * Add Android coverage for that fixture once Android grows a client method for
@@ -482,6 +492,189 @@ class ContractFixtureTest {
         )
     }
 
+    // Issue #4460: the v1.10 responses. Each assertion names a field the app reads, because an
+    // unread field parses "successfully" to its default.
+
+    @Test
+    fun `getSystemStatus parses the image storage of every owner kind`() = runBlocking {
+        server.enqueue(MockResponse().setBody(readFixture("system-status.json")))
+
+        val storage = client.getSystemStatus().getOrThrow().storage
+
+        assertEquals(
+            ImageUsage(
+                count = 12,
+                bytes = 4_194_304,
+                byKind = ImageByKind(
+                    activity = ImageKindUsage(count = 3, bytes = 1_048_576),
+                    note = ImageKindUsage(count = 2, bytes = 524_288),
+                    contact = ImageKindUsage(count = 7, bytes = 2_621_440)
+                )
+            ),
+            storage.images
+        )
+    }
+
+    @Test
+    fun `getSystemStatus parses the other fields of the spec-derived fixture`() = runBlocking {
+        server.enqueue(MockResponse().setBody(readFixture("system-status.json")))
+
+        val status = client.getSystemStatus().getOrThrow()
+
+        assertEquals("degraded", status.overall)
+        val storage = status.storage
+        assertEquals(1_048_576L, storage.databaseBytes)
+        assertEquals(68_719_476_736L, storage.filesystem.freeBytes)
+        assertEquals(107_374_182_400L, storage.filesystem.totalBytes)
+        assertEquals(
+            DirectoryUsage("/app/data/images", 4_194_304, 24, truncated = true),
+            storage.directories[1]
+        )
+        assertEquals(104_857L, storage.growth7dBytes)
+        assertEquals(1_048_576L, storage.growth30dBytes)
+        assertEquals(3_145_728L, storage.growth90dBytes)
+        assertEquals("2028-03-15T00:00:00Z", storage.projectedFullAt)
+        assertEquals(36, storage.usagePercent)
+        assertEquals("ok", storage.threshold)
+        assertEquals(HealthCheckDetail("ok"), status.health.dataIntegrity)
+        assertEquals("not_configured", status.health.restoreDrill.status)
+        assertEquals("image_sweep", status.health.backgroundJobs.jobs.single().name)
+        assertEquals(
+            HealthCheckDetail("degraded", "unreachable"),
+            status.health.integrations["oidc"]
+        )
+        assertEquals(1, status.migration.pending)
+        assertEquals(4096L, status.database.walBytes)
+        assertEquals(90_061L, status.uptime.uptimeSeconds)
+        assertEquals("2026-11-30T12:00:00Z", status.version.buildDate)
+        assertEquals("SMTP_HOST", status.config.validation.single().field)
+        assertEquals(false, status.config.features["metrics"])
+        assertEquals("v1.10.1", status.update.latest)
+        assertEquals(true, status.update.updateAvailable)
+    }
+
+    @Test
+    fun `listContactSubscriptions parses sync health, conflicts and the terminal state`() =
+        runBlocking {
+            server.enqueue(MockResponse().setBody(readFixture("contact-subscriptions-list.json")))
+
+            val subscriptions = client.listContactSubscriptions().getOrThrow()
+
+            assertEquals(listOf(4, 5), subscriptions.map { it.id })
+            val (healthy, moved) = subscriptions
+            assertEquals("Work address book", healthy.name)
+            assertEquals("alice", healthy.username)
+            assertTrue(healthy.hasPassword)
+            assertTrue(healthy.syncEnabled)
+            assertEquals("success", healthy.lastSyncStatus)
+            assertEquals("2026-12-01T06:00:00Z", healthy.lastSyncedAt)
+            assertEquals("2026-12-01T06:00:00Z", healthy.lastSuccessAt)
+            assertNull(healthy.lastFailureAt)
+            assertEquals(900L, healthy.lastRunDurationMs)
+            assertEquals(
+                mapOf("created" to 1, "updated" to 2, "archived" to 0, "skipped" to 3),
+                healthy.lastRunStats
+            )
+            assertNull(healthy.terminalFailureAt)
+            assertEquals("", healthy.terminalReason)
+            assertEquals(2, healthy.pendingConflicts)
+
+            assertFalse(moved.hasPassword)
+            assertFalse(moved.syncEnabled)
+            assertNull(moved.lastSyncedAt)
+            assertNull(moved.lastSuccessAt)
+            assertEquals("error", moved.lastSyncStatus)
+            assertEquals("The server moved this address book", moved.lastSyncError)
+            assertEquals("2026-12-01T06:01:00Z", moved.lastAttemptAt)
+            assertEquals("2026-12-01T06:01:00Z", moved.lastFailureAt)
+            assertEquals(3, moved.consecutiveFailures)
+            assertEquals("2026-11-29T06:01:00Z", moved.incidentFirstFailureAt)
+            assertEquals("2026-12-01T06:01:00Z", moved.terminalFailureAt)
+            assertEquals("redirected", moved.terminalReason)
+            assertEquals(
+                mapOf("url" to "https://new.example.com/addressbooks/alice/contacts/"),
+                moved.terminalReasonParams
+            )
+        }
+
+    @Test
+    fun `applyHouseholdAddress parses the preview fixture`() = runBlocking {
+        server.enqueue(
+            MockResponse().setBody(readFixture("household-apply-address-preview.json"))
+        )
+
+        val preview =
+            client.applyHouseholdAddress("hh-1", ApplyHouseholdAddressInput(dryRun = true))
+                .getOrThrow()
+
+        assertTrue(preview.dryRun)
+        assertEquals(HouseholdApplyModes.REPLACE_HOME, preview.mode)
+        assertEquals(
+            ApplyHouseholdAddressSensitiveSource(
+                triggered = true,
+                memberVCardUids = listOf(SENSITIVE_MEMBER_UID)
+            ),
+            preview.sensitiveSource
+        )
+        assertEquals(SENSITIVE_MEMBER_UID, preview.members[0].memberVCardUid)
+        assertEquals(
+            listOf(
+                HouseholdApplyOutcomes.UNCHANGED to "e-41-7",
+                HouseholdApplyOutcomes.REPLACED to "e-42-3",
+                HouseholdApplyOutcomes.ADDED to "e-43-1",
+                HouseholdApplyOutcomes.SKIPPED_PET to "e-44-2"
+            ),
+            preview.members.map { it.outcome to it.revision }
+        )
+        assertEquals("Old Mill Lane, Springfield", preview.members[1].previousAddress?.full)
+        assertEquals(
+            listOf("Old Mill Lane", "Springfield"),
+            preview.members[1].previousAddress?.components?.map { it.value }
+        )
+        assertNull(preview.members[0].previousAddress)
+    }
+
+    @Test
+    fun `applyHouseholdAddress parses the applied fixture`() = runBlocking {
+        server.enqueue(
+            MockResponse().setBody(readFixture("household-apply-address-applied.json"))
+        )
+
+        val applied =
+            client.applyHouseholdAddress("hh-1", ApplyHouseholdAddressInput()).getOrThrow()
+
+        assertFalse(applied.dryRun)
+        assertEquals(HouseholdApplyModes.FILL_EMPTY, applied.mode)
+        assertEquals(ApplyHouseholdAddressSensitiveSource(), applied.sensitiveSource)
+        assertEquals(
+            listOf(
+                HouseholdApplyOutcomes.ADDED to null,
+                HouseholdApplyOutcomes.SKIPPED_HAS_HOME to null,
+                HouseholdApplyOutcomes.SKIPPED_STALE to null,
+                HouseholdApplyOutcomes.FAILED to "contact_not_found"
+            ),
+            applied.members.map { it.outcome to it.reasonCode }
+        )
+    }
+
+    @Test
+    fun `applyHouseholdAddress parses the sensitive-source 409 fixture`() = runBlocking {
+        server.enqueue(
+            MockResponse().setResponseCode(409)
+                .setBody(readFixture("error-household-address-sensitive-source-409.json"))
+        )
+
+        val error = client.applyHouseholdAddress("hh-1", ApplyHouseholdAddressInput())
+            .exceptionOrNull() as ApiError.Client
+
+        assertEquals(409, error.code)
+        assertEquals(
+            ErrorReason("household_address_sensitive_source", emptyMap()),
+            error.reason
+        )
+        assertEquals(listOf(SENSITIVE_MEMBER_UID), error.details?.get("member_vcard_uids"))
+    }
+
     // Issue #4446: both clients used to drop the values a merge will not carry over.
     @Test
     fun `previewMerge parses the values that will not be carried over`() = runBlocking {
@@ -570,6 +763,7 @@ class ContractFixtureTest {
     }
 
     companion object {
+        private const val SENSITIVE_MEMBER_UID = "b3c1f6a2-5d4e-4f7a-8b9c-0d1e2f3a4b5c"
         private const val FIXTURE_PRIMARY_UID = "458bc9ba-b9a7-4853-a3f8-d9cd907bbc9f"
 
         /** The contact id the contact-scoped fixture examples embed (`contact_id: 11`). */

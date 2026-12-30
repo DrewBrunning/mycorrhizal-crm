@@ -4686,6 +4686,11 @@
         <item quantity="other">%1$d archivos</item>
     </plurals>
     <string name="settings_system_status_storage_approx">aprox.</string>
+    <string name="settings_system_status_storage_images">Imágenes</string>
+    <string name="settings_system_status_storage_images_total">Total</string>
+    <string name="settings_system_status_storage_images_activity">Actividades</string>
+    <string name="settings_system_status_storage_images_note">Notas</string>
+    <string name="settings_system_status_storage_images_contact">Contactos</string>
     <string name="settings_system_status_update_up_to_date">Estás ejecutando la última versión publicada.</string>
     <string name="settings_system_status_update_current">Versión actual</string>
     <string name="settings_system_status_update_latest">Última versión publicada</string>

@@ -97,6 +97,28 @@ describe('system status data integrity facet (#3990)', () => {
   );
 });
 
+// #4456: the image storage group, worded the same in the Android app
+// (SystemStatusStringsTest compares the two word for word).
+describe('system status image storage labels (#4456)', () => {
+  const labels: Record<string, [string, string, string, string, string]> = {
+    en: ['Images', 'Total', 'Activities', 'Notes', 'Contacts'],
+    de: ['Bilder', 'Gesamt', 'Aktivitäten', 'Notizen', 'Kontakte'],
+    es: ['Imágenes', 'Total', 'Actividades', 'Notas', 'Contactos'],
+    fr: ['Images', 'Total', 'Activités', 'Notes', 'Contacts'],
+    it: ['Immagini', 'Totale', 'Attività', 'Note', 'Contatti'],
+    nl: ['Afbeeldingen', 'Totaal', 'Activiteiten', 'Notities', 'Contacten'],
+  };
+
+  test.each(Object.entries(allLocales))('%s has every image storage label', (code, locale) => {
+    const keys = flatten(locale);
+    expect(
+      ['images', 'imagesTotal', 'imagesActivity', 'imagesNote', 'imagesContact'].map((key) =>
+        keys.get(`systemStatus.storage.${key}`),
+      ),
+    ).toEqual(labels[code]);
+  });
+});
+
 // #4140: the ErrorBoundary fallback UI is translated in every locale instead
 // of rendering hardcoded English text.
 describe('error boundary fallback copy (#4140)', () => {
