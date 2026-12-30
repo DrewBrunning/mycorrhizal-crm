@@ -240,10 +240,12 @@ class NotesViewModel @Inject constructor(
     }
 
     private fun loadImagesFor(notes: List<Note>) {
-        if (notes.isEmpty()) return
+        // Image bytes are never cached (ADR 0048), so a saved note's request can only fail.
+        val live = notes.filterNot { it.servedFromCache }
+        if (live.isEmpty()) return
         viewModelScope.launch {
             val loaded = buildMap {
-                for (note in notes) {
+                for (note in live) {
                     // A failed thumbnail fetch must not fail the list; the row just
                     // renders without images.
                     runCatching { noteRepository.listImages(note.id) }

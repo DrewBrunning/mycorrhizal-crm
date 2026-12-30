@@ -41,8 +41,9 @@ type cardOnlyMergeResult struct {
 //   - Card.Media (non-photo): add entries whose URI is absent.
 //   - Passthrough.VCard: properties may repeat. For a name dst lacks, add
 //     every src instance, skipping only an exact repeat (name, params, value).
-//     For a name dst has, keep dst's and report each src value that none of
-//     dst's instances holds.
+//     For a name dst has, keep dst's and report each src property that none
+//     of dst's instances equals in value and params. The "group" prefix
+//     (item1.) is file-local, so it is ignored here.
 //   - Passthrough.JSContact: add keys dst lacks; same key with a different
 //     value keeps dst's and reports src's.
 //   - Other Card-only collections/scalars: additive union with conflicts kept
@@ -288,9 +289,14 @@ func mergeCardOnlyMembers(dst, src *models.Contact) cardOnlyMergeResult {
 		if name == "" {
 			continue
 		}
-		if had, equal := matchVCardProp(originalVCard, name, srcProp.Value); had {
+		if had, equal := matchVCardProp(originalVCard, name, srcProp); had {
 			if !equal {
-				res.notCarried("passthrough.vcard."+strings.ToUpper(name), displayRawJSON(srcProp.Value))
+				value := displayRawJSON(srcProp.Value)
+				if len(comparableParams(srcProp.Params, false)) > 0 {
+					// The params may be the only difference.
+					value = formatJCardProp(srcProp)
+				}
+				res.notCarried("passthrough.vcard."+strings.ToUpper(name), value)
 			}
 			continue
 		}
@@ -493,14 +499,15 @@ func stringSlicesEqual(a, b []string) bool {
 }
 
 // matchVCardProp reports whether props has any instance of name, and whether
-// one of those instances holds value.
-func matchVCardProp(props []contactmodel.JCardProp, name string, value json.RawMessage) (had, equal bool) {
+// one of those instances equals needle in value and params, group aside.
+func matchVCardProp(props []contactmodel.JCardProp, name string, needle contactmodel.JCardProp) (had, equal bool) {
+	params := comparableParams(needle.Params, false)
 	for _, prop := range props {
 		if !strings.EqualFold(strings.TrimSpace(prop.Name), name) {
 			continue
 		}
 		had = true
-		if jsonRawEqual(prop.Value, value) {
+		if jsonRawEqual(prop.Value, needle.Value) && reflect.DeepEqual(comparableParams(prop.Params, false), params) {
 			return had, true
 		}
 	}
@@ -512,12 +519,35 @@ func matchVCardProp(props []contactmodel.JCardProp, name string, value json.RawM
 func hasExactVCardProp(props []contactmodel.JCardProp, name string, needle contactmodel.JCardProp) bool {
 	for _, prop := range props {
 		if strings.EqualFold(strings.TrimSpace(prop.Name), name) &&
-			(len(prop.Params) == 0 && len(needle.Params) == 0 || reflect.DeepEqual(prop.Params, needle.Params)) &&
+			reflect.DeepEqual(comparableParams(prop.Params, true), comparableParams(needle.Params, true)) &&
 			jsonRawEqual(prop.Value, needle.Value) {
 			return true
 		}
 	}
 	return false
+}
+
+// comparableParams renders each param as its list of values. A single value is
+// a string from one parser, a []string from another and a []any once it has
+// been stored and read back.
+func comparableParams(params map[string]any, withGroup bool) map[string][]string {
+	out := make(map[string][]string, len(params))
+	for k, v := range params {
+		if k == "group" && !withGroup {
+			continue
+		}
+		switch t := v.(type) {
+		case []string:
+			out[k] = append([]string(nil), t...)
+		case []any:
+			for _, item := range t {
+				out[k] = append(out[k], fmt.Sprint(item))
+			}
+		default:
+			out[k] = []string{fmt.Sprint(t)}
+		}
+	}
+	return out
 }
 
 func cloneJCardProp(p contactmodel.JCardProp) contactmodel.JCardProp {
@@ -657,8 +687,20 @@ func formatMedia(m contactmodel.Resource) string {
 	return strings.TrimSpace(m.Kind) + ": " + m.URI
 }
 
+// formatJCardProp renders "NAME;PARAM=a,b: value". The file-local group is
+// left out.
 func formatJCardProp(p contactmodel.JCardProp) string {
-	return strings.ToUpper(strings.TrimSpace(p.Name)) + ": " + displayRawJSON(p.Value)
+	params := comparableParams(p.Params, false)
+	keys := make([]string, 0, len(params))
+	for k := range params {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	name := strings.ToUpper(strings.TrimSpace(p.Name))
+	for _, k := range keys {
+		name += ";" + strings.ToUpper(k) + "=" + strings.Join(params[k], ",")
+	}
+	return name + ": " + displayRawJSON(p.Value)
 }
 
 func mergeResourceCollection(dst, src []contactmodel.Resource, field string, res *cardOnlyMergeResult) []contactmodel.Resource {
