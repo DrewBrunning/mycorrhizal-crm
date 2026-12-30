@@ -343,7 +343,9 @@ is served by `GET /api/v1/export/account` (see the [API reference](api-reference
 [Android app](android-app.html) writes with **Export account bundle to file** and uses to move a
 local-only profile to a server. In the web app, **Data → Export account bundle** (in the
 **Export data** card) downloads one after a confirmation that it includes everything you marked
-private or secret; **Data → Import account bundle** takes a bundle exported from another
+private or secret. The Android app asks the same before **Account bundle** opens the file picker, and
+shows a notice above its export buttons that the CSV backup and the bundle include private and secret
+items. **Data → Import account bundle** takes a bundle exported from another
 Mycorrhizal instance or from a local-only Android profile. File attachments are not part of the
 bundle.
 

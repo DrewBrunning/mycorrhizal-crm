@@ -85,7 +85,8 @@ func (r ImportRun) Detail() ImportRunDetail {
 // storedImportIssues returns the capped, PII-minimised copy of issues that is
 // persisted: email and phone blanked, and a Name that is only the row's email
 // or phone (the live report's fallback label for a nameless row) blanked too
-// (issue #2563). The Row number still locates the row.
+// (issue #2563). The Row number still locates the row. A not_carried warning
+// loses its Value, and the copy of it in Reason (#4427).
 func storedImportIssues(issues []ImportRowIssue) []ImportRowIssue {
 	if len(issues) > MaxImportRunIssues {
 		// Warnings (a row that imported with a dropped date, #2741) yield to
@@ -109,6 +110,9 @@ func storedImportIssues(issues []ImportRowIssue) []ImportRowIssue {
 			iss.Name = ""
 		}
 		iss.Email, iss.Phone = "", ""
+		if iss.Concept == ImportConceptNotCarried {
+			iss.Value, iss.Reason = "", iss.Field+" not carried over"
+		}
 		out[i] = iss
 	}
 	return out
