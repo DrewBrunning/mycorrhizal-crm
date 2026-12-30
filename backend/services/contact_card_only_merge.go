@@ -152,7 +152,7 @@ func mergeCardOnlyMembers(dst, src *models.Contact) cardOnlyMergeResult {
 	// Recorded after the loop: a later source duplicate can raise the tier of
 	// an entry added above.
 	for _, entry := range addedPI {
-		res.addWithSensitivity("personal_info", formatPersonalInfo(entry), dstMeta[entry.ID].Sensitivity)
+		res.addWithSensitivity(models.ImportAddedKindPersonalInfo, formatPersonalInfo(entry), dstMeta[entry.ID].Sensitivity)
 	}
 
 	// Notes: trimmed-text identity.
@@ -180,7 +180,7 @@ func mergeCardOnlyMembers(dst, src *models.Contact) cardOnlyMergeResult {
 		}
 		seenNotes[text] = true
 		dst.Card.Notes = append(dst.Card.Notes, entry)
-		res.add("note", formatNote(entry))
+		res.add(models.ImportAddedKindNote, formatNote(entry))
 	}
 
 	// Keywords: case-insensitive union; keeper casing wins.
@@ -199,7 +199,7 @@ func mergeCardOnlyMembers(dst, src *models.Contact) cardOnlyMergeResult {
 		}
 		seenKeywords[key] = true
 		dst.Card.Keywords = append(dst.Card.Keywords, trimmed)
-		res.add("keyword", trimmed)
+		res.add(models.ImportAddedKindKeyword, trimmed)
 	}
 
 	// Anniversaries other than birth/wedding (flat-field handled).
@@ -233,7 +233,7 @@ func mergeCardOnlyMembers(dst, src *models.Contact) cardOnlyMergeResult {
 		}
 		annIndex[kind] = len(dst.Card.Anniversaries)
 		dst.Card.Anniversaries = append(dst.Card.Anniversaries, entry)
-		res.add("anniversary", formatAnniversary(entry))
+		res.add(models.ImportAddedKindAnniversary, formatAnniversary(entry))
 	}
 
 	// SpeakToAs: all-or-nothing when dst has none; otherwise keep dst and
@@ -242,7 +242,7 @@ func mergeCardOnlyMembers(dst, src *models.Contact) cardOnlyMergeResult {
 		if !speakToAsEmpty(src.Card.SpeakToAs) {
 			copied := cloneSpeakToAs(src.Card.SpeakToAs)
 			dst.Card.SpeakToAs = copied
-			res.add("speak_to_as", formatSpeakToAs(copied))
+			res.add(models.ImportAddedKindSpeakToAs, formatSpeakToAs(copied))
 		}
 	} else if !speakToAsEmpty(src.Card.SpeakToAs) {
 		if !pronounsEqual(dst.Card.SpeakToAs.Pronouns, src.Card.SpeakToAs.Pronouns) && len(src.Card.SpeakToAs.Pronouns) > 0 {
@@ -278,7 +278,7 @@ func mergeCardOnlyMembers(dst, src *models.Contact) cardOnlyMergeResult {
 		}
 		seenMediaURI[m.URI] = true
 		dst.Card.Media = append(dst.Card.Media, entry)
-		res.add("media", formatMedia(entry))
+		res.add(models.ImportAddedKindMedia, formatMedia(entry))
 	}
 
 	// Passthrough VCard: properties may repeat, so names are matched against
@@ -304,7 +304,7 @@ func mergeCardOnlyMembers(dst, src *models.Contact) cardOnlyMergeResult {
 			continue
 		}
 		dst.Passthrough.VCard = append(dst.Passthrough.VCard, cloneJCardProp(srcProp))
-		res.add("vcard_property", formatJCardProp(srcProp))
+		res.add(models.ImportAddedKindVCardProperty, formatJCardProp(srcProp))
 	}
 
 	// Passthrough JSContact: keyed by JSON pointer.
@@ -325,16 +325,16 @@ func mergeCardOnlyMembers(dst, src *models.Contact) cardOnlyMergeResult {
 			dst.Passthrough.JSContact = map[string]json.RawMessage{}
 		}
 		dst.Passthrough.JSContact[key] = cloneRawMessage(raw)
-		res.add("jscontact_property", key+": "+displayRawJSON(raw))
+		res.add(models.ImportAddedKindJSContactProperty, key+": "+displayRawJSON(raw))
 	}
 
 	// Remaining Card-only collections and scalar metadata.
-	dst.Card.Calendars = mergeResourceCollection(dst.Card.Calendars, src.Card.Calendars, "calendars", &res)
-	dst.Card.FreeBusyURLs = mergeResourceCollection(dst.Card.FreeBusyURLs, src.Card.FreeBusyURLs, "free_busy_urls", &res)
-	dst.Card.SchedulingAddresses = mergeResourceCollection(dst.Card.SchedulingAddresses, src.Card.SchedulingAddresses, "scheduling_addresses", &res)
-	dst.Card.CryptoKeys = mergeResourceCollection(dst.Card.CryptoKeys, src.Card.CryptoKeys, "crypto_keys", &res)
-	dst.Card.Directories = mergeResourceCollection(dst.Card.Directories, src.Card.Directories, "directories", &res)
-	dst.Card.ContactURIs = mergeResourceCollection(dst.Card.ContactURIs, src.Card.ContactURIs, "contact_uris", &res)
+	dst.Card.Calendars = mergeResourceCollection(dst.Card.Calendars, src.Card.Calendars, models.ImportAddedKindCalendars, &res)
+	dst.Card.FreeBusyURLs = mergeResourceCollection(dst.Card.FreeBusyURLs, src.Card.FreeBusyURLs, models.ImportAddedKindFreeBusyURLs, &res)
+	dst.Card.SchedulingAddresses = mergeResourceCollection(dst.Card.SchedulingAddresses, src.Card.SchedulingAddresses, models.ImportAddedKindSchedulingAddresses, &res)
+	dst.Card.CryptoKeys = mergeResourceCollection(dst.Card.CryptoKeys, src.Card.CryptoKeys, models.ImportAddedKindCryptoKeys, &res)
+	dst.Card.Directories = mergeResourceCollection(dst.Card.Directories, src.Card.Directories, models.ImportAddedKindDirectories, &res)
+	dst.Card.ContactURIs = mergeResourceCollection(dst.Card.ContactURIs, src.Card.ContactURIs, models.ImportAddedKindContactURIs, &res)
 	dst.Card.PreferredLanguages = mergePreferredLanguages(dst.Card.PreferredLanguages, src.Card.PreferredLanguages, &res)
 	dst.Card.RelatedTo = mergeCardRelations(dst.Card.RelatedTo, src.Card.RelatedTo, &res)
 	dst.Card.Members = mergeCardMembers(dst.Card.Members, src.Card.Members, &res)
@@ -343,7 +343,7 @@ func mergeCardOnlyMembers(dst, src *models.Contact) cardOnlyMergeResult {
 	if dst.Card.Kind == "" {
 		dst.Card.Kind = src.Card.Kind
 		if src.Card.Kind != "" {
-			res.add("card_metadata", "kind: "+src.Card.Kind)
+			res.add(models.ImportAddedKindCardMetadata, "kind: "+src.Card.Kind)
 		}
 	} else if src.Card.Kind != "" && !strings.EqualFold(dst.Card.Kind, src.Card.Kind) {
 		res.notCarried("card.kind", src.Card.Kind)
@@ -351,7 +351,7 @@ func mergeCardOnlyMembers(dst, src *models.Contact) cardOnlyMergeResult {
 	if dst.Card.Language == "" {
 		dst.Card.Language = src.Card.Language
 		if src.Card.Language != "" {
-			res.add("card_metadata", "language: "+src.Card.Language)
+			res.add(models.ImportAddedKindCardMetadata, "language: "+src.Card.Language)
 		}
 	} else if src.Card.Language != "" && !strings.EqualFold(dst.Card.Language, src.Card.Language) {
 		res.notCarried("card.language", src.Card.Language)
@@ -359,7 +359,7 @@ func mergeCardOnlyMembers(dst, src *models.Contact) cardOnlyMergeResult {
 	if dst.Card.ProdID == "" {
 		dst.Card.ProdID = src.Card.ProdID
 		if src.Card.ProdID != "" {
-			res.add("card_metadata", "prodid: "+src.Card.ProdID)
+			res.add(models.ImportAddedKindCardMetadata, "prodid: "+src.Card.ProdID)
 		}
 	} else if src.Card.ProdID != "" && dst.Card.ProdID != src.Card.ProdID {
 		res.notCarried("card.prod_id", src.Card.ProdID)
@@ -771,7 +771,7 @@ func mergePreferredLanguages(dst, src []contactmodel.LanguagePref, res *cardOnly
 		}
 		byLang[key] = len(dst)
 		dst = append(dst, entry)
-		res.add("preferred_languages", entry.Language)
+		res.add(models.ImportAddedKindPreferredLanguages, entry.Language)
 	}
 	return dst
 }
@@ -798,7 +798,7 @@ func mergeCardRelations(dst, src []contactmodel.Relation, res *cardOnlyMergeResu
 			entry.Relations = append([]string(nil), srcRel.Relations...)
 			indexByTarget[targetKey] = len(dst)
 			dst = append(dst, entry)
-			res.add("related_to", target)
+			res.add(models.ImportAddedKindRelatedTo, target)
 			continue
 		}
 		existing := dst[idx]
@@ -820,7 +820,7 @@ func mergeCardRelations(dst, src []contactmodel.Relation, res *cardOnlyMergeResu
 		if added {
 			existing.Relations = merged
 			dst[idx] = existing
-			res.add("related_to", target)
+			res.add(models.ImportAddedKindRelatedTo, target)
 		}
 	}
 	return dst
@@ -842,7 +842,7 @@ func mergeCardMembers(dst, src []string, res *cardOnlyMergeResult) []string {
 		}
 		seen[key] = true
 		dst = append(dst, trimmed)
-		res.add("members", trimmed)
+		res.add(models.ImportAddedKindMembers, trimmed)
 	}
 	return dst
 }
@@ -865,7 +865,7 @@ func mergeLocalizations(dst, src map[string]json.RawMessage, res *cardOnlyMergeR
 			dst = map[string]json.RawMessage{}
 		}
 		dst[key] = cloneRawMessage(raw)
-		res.add("localizations", key+": "+displayRawJSON(raw))
+		res.add(models.ImportAddedKindLocalizations, key+": "+displayRawJSON(raw))
 	}
 	return dst
 }

@@ -174,6 +174,47 @@ class ImportResultReportTest {
         composeTestRule.onNodeWithText("Imported with a warning: Odd").assertIsDisplayed()
     }
 
+    // Issue #4427: the merge kept the existing contact's conflicting value.
+    private val notCarried = warning.copy(
+        concept = "not_carried",
+        field = "pronouns",
+        value = "she/her",
+        reason = "server text"
+    )
+
+    @Test
+    fun `a value that was not carried over is named with its field`() {
+        show(ImportResult(updated = 1, issues = listOf(notCarried)))
+
+        composeTestRule.onNodeWithText("Pronouns not carried over: she/her").assertIsDisplayed()
+        composeTestRule.onAllNodesWithText("server text", substring = true).assertCountEquals(0)
+    }
+
+    // The import history never stores the value (docs/security/pii-inventory.md).
+    @Test
+    fun `without the value only the field is named`() {
+        show(ImportResult(updated = 1, issues = listOf(notCarried.copy(value = ""))))
+
+        composeTestRule.onNodeWithText("Pronouns not carried over").assertIsDisplayed()
+    }
+
+    // Rows of an older server, or stored before #4427, have only the English reason.
+    @Test
+    fun `a conflict without a concept keeps the server reason`() {
+        show(
+            ImportResult(
+                updated = 1,
+                issues = listOf(
+                    warning.copy(concept = "", reason = "pronouns not carried over: she/her")
+                )
+            )
+        )
+
+        composeTestRule
+            .onNodeWithText("Imported with a warning: pronouns not carried over: she/her")
+            .assertIsDisplayed()
+    }
+
     @Test
     fun `an unknown status is a neutral note, not skipped or failed`() {
         show(

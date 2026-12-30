@@ -3587,6 +3587,37 @@ class ApiClientTest {
         assertTrue(body, body.contains("\"row_edits\":[{\"row_index\":1,\"email\":\"\"}]"))
     }
 
+    // Issue #4427: a value the merge could not carry; the import history has it without the value.
+    @Test
+    fun `an issue's field and value are parsed, and are blank when the server omits them`() =
+        runBlocking {
+            server.enqueue(
+                MockResponse().setResponseCode(200).setBody(
+                    """{"issues": [{"row": 1, "status": "warning", "concept": "not_carried",
+                    "field": "pronouns", "value": "she/her", "reason": "x"},
+                    {"row": 2, "status": "warning", "concept": "not_carried",
+                    "field": "calendars", "reason": "x"},
+                    {"row": 3, "status": "warning", "concept": "birthday", "reason": "x"}]}"""
+                )
+            )
+
+            val issues = client.confirmVcfImport(
+                com.mycorrhizal.crm.model.network.ImportConfirmRequest(
+                    sessionId = "session-1",
+                    actions = emptyList()
+                )
+            ).getOrThrow().issues
+
+            assertEquals(
+                listOf(
+                    Triple("not_carried", "pronouns", "she/her"),
+                    Triple("not_carried", "calendars", ""),
+                    Triple("birthday", "", "")
+                ),
+                issues.map { Triple(it.concept, it.field, it.value) }
+            )
+        }
+
     // Issue #514/#2523: the VCF preview carries per-row custom_field_candidates; confirm sends
     // the user's decisions back as field_mappings with the backend's snake_case keys.
     @Test
