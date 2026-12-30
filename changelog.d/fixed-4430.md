@@ -1,0 +1,1 @@
+- **Android device grants no longer hide a failed load** ([#4430](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4430)): an error with Retry now replaces the "No enrolled devices" message, and revoking all devices shows how many the server revoked.

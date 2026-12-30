@@ -182,7 +182,7 @@ interface DeviceGrantRepository {
     suspend fun linkStoredGrantToCurrentSession()
 
     /** POST /api/v1/auth/device/grants/revoke-all — the lost-phone path. */
-    suspend fun revokeAllDeviceGrants(): Result<Unit>
+    suspend fun revokeAllDeviceGrants(): Result<Int>
 
     /**
      * GET /api/v1/auth/device/grants — the devices enrolled for biometric

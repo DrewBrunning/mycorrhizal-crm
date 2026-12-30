@@ -64,7 +64,7 @@ class TwoFactorViewModel @Inject constructor(
         viewModelScope.launch {
             // Decides only whether Enable asks for a proof first; the server enforces
             // it either way, so a failed lookup is not fatal.
-            val hasPasskey = passkeyRepository.listPasskeys().getOrNull()?.isNotEmpty() ?: false
+            val hasPasskey = lookUpPasskey()
             val available = passkeyAvailability.isAvailable()
             authRepository.getTwoFactorStatus()
                 .onSuccess { status ->
@@ -83,26 +83,39 @@ class TwoFactorViewModel @Inject constructor(
         }
     }
 
+    /** null when the list could not be read; a 404 is a server with no passkeys at all. */
+    private suspend fun lookUpPasskey(): Boolean? = passkeyRepository.listPasskeys().fold(
+        onSuccess = { it.isNotEmpty() },
+        onFailure = { e ->
+            val apiError = e.toApiError()
+            if (apiError is ApiError.Client && apiError.code == 404) false else null
+        }
+    )
+
     /**
      * Begin enrollment: mints a pending secret the wizard shows as QR + manual
-     * key. An account that already holds a passkey is asked for a proof first
-     * ([TwoFactorUiState.proofPrompt]).
+     * key. An account that holds a passkey, or may hold one (the lookup failed),
+     * is asked for a proof first ([TwoFactorUiState.proofPrompt]).
      */
     fun startSetup() {
         val state = _uiState.value
         if (state.busy) return
-        if (state.hasPasskey) {
+        if (state.hasPasskey != false) {
             _uiState.update { it.copy(proofPrompt = true, error = null, errorRes = null) }
             return
         }
         runSetup(null)
     }
 
-    /** Setup proven by a recovery [code] (passkey-only account). */
+    /**
+     * Setup proven by a recovery [code] (passkey-only account). While the passkey
+     * lookup is unknown a blank code is allowed and sends no proof.
+     */
     fun submitSetupProofCode(code: String) {
         val state = _uiState.value
-        if (state.busy || !state.proofPrompt || code.isBlank()) return
-        runSetup(SecondFactorProof.Code(code.trim()))
+        if (state.busy || !state.proofPrompt) return
+        if (state.hasPasskey == true && code.isBlank()) return
+        runSetup(code.trim().takeIf { it.isNotEmpty() }?.let(SecondFactorProof::Code))
     }
 
     /**
@@ -199,12 +212,21 @@ class TwoFactorViewModel @Inject constructor(
                 .onFailure { e ->
                     _uiState.update {
                         // A rejected proof (400) keeps the proof dialog open with localized copy.
+                        val apiError = e.toApiError()
                         if (proof != null) {
                             it.copy(
                                 busy = false
                             ).withCodeError(e)
+                        } else if (apiError.isMissingCode()) {
+                            // Setup's only existing factor can be a passkey: ask for the proof.
+                            it.copy(
+                                busy = false,
+                                error = apiError,
+                                hasPasskey = true,
+                                proofPrompt = true
+                            )
                         } else {
-                            it.copy(busy = false, error = e.toApiError())
+                            it.copy(busy = false, error = apiError)
                         }
                     }
                 }
@@ -311,8 +333,11 @@ data class TwoFactorUiState(
     val recoveryCodes: List<String>? = null,
     /** Which code-gated action is prompting (disable/regenerate). */
     val prompt: TwoFactorPrompt? = null,
-    /** The account holds a passkey, so enabling TOTP needs a live proof first (issue #1337). */
-    val hasPasskey: Boolean = false,
+    /**
+     * The account holds a passkey, so enabling TOTP needs a live proof first (issue
+     * #1337); null when the lookup failed, which asks for an optional one (issue #4434).
+     */
+    val hasPasskey: Boolean? = false,
     /** The passkey ceremony gate is open on this device (server capability + Credential Manager). */
     val passkeysAvailable: Boolean = false,
     /** The setup-proof dialog is open. */
@@ -325,5 +350,5 @@ data class TwoFactorUiState(
     val lostAnswer: TwoFactorLostAnswer? = null
 ) {
     /** "Verify with a passkey" for the setup proof: the gate is open and a passkey exists to answer. */
-    val canProveWithPasskey: Boolean get() = hasPasskey && passkeysAvailable
+    val canProveWithPasskey: Boolean get() = hasPasskey == true && passkeysAvailable
 }
