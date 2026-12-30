@@ -12,6 +12,14 @@ interface TagRepository {
     suspend fun list(cursor: String? = null, limit: Int = 100): Result<List<Tag>>
 
     /**
+     * Every tag, following the server's cursor until the list is exhausted, unlike [list],
+     * which returns a single page (issue #4438). Any page failing fails the whole call, so a
+     * partial list is never mistaken for the whole one. Mirrors each page into the local
+     * cache and replaces the mirror when the walk completes.
+     */
+    suspend fun listAll(): Result<List<Tag>>
+
+    /**
      * The tags applied to a given contact, derived from the taggings (`GET
      * /tags?include_contacts=true` filtered client-side by VCard UID). The
      * contact detail payload carries no tags, so M24's inline editor derives

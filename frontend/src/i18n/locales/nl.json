@@ -1132,6 +1132,7 @@
     "cancel": "Annuleren",
     "save": "Opslaan",
     "required": "Titel en datum zijn verplicht",
+    "saveFailed": "De activiteit kon niet worden opgeslagen",
     "modeLabel": "Activiteitsmodus",
     "modeNew": "Nieuwe activiteit",
     "modeExisting": "Aan bestaande toevoegen",
@@ -1327,7 +1328,20 @@
     "alreadyTagged_other": "{{count}} al getagd",
     "failedContacts_one": "{{count}} mislukt",
     "failedContacts_other": "{{count}} mislukt",
-    "memberSummaryWithDetails": "{{summary}} ({{details}})"
+    "memberSummaryWithDetails": "{{summary}} ({{details}})",
+    "circleCreated": "Kring aangemaakt: {{name}}",
+    "tagCreated": "Tag aangemaakt: {{name}}",
+    "circleAlreadyExists": "Kring \"{{name}}\" bestaat al, overgeslagen",
+    "tagAlreadyExists": "Tag \"{{name}}\" bestaat al, overgeslagen",
+    "circleCreateFailed": "Kring \"{{name}}\" aanmaken mislukt: {{error}}",
+    "tagCreateFailed": "Tag \"{{name}}\" aanmaken mislukt: {{error}}",
+    "circleNotFound": "Kring \"{{name}}\" niet gevonden — maak die eerst aan",
+    "tagNotFound": "Tag \"{{name}}\" niet gevonden — maak die eerst aan",
+    "circleAddFailed": "{{contact}} toevoegen aan kring \"{{name}}\" mislukt: {{error}}",
+    "tagAddFailed": "{{contact}} taggen met \"{{name}}\" mislukt: {{error}}",
+    "circleContactsFailed": "Contacten voor kring \"{{name}}\" ophalen mislukt: {{error}}",
+    "tagContactsFailed": "Contacten voor tag \"{{name}}\" ophalen mislukt: {{error}}",
+    "fetchEntitiesFailed": "Kringen en tags ophalen mislukt: {{error}}"
   },
   "reminders": {
     "groupOverdue": "Achterstallig",
@@ -2261,7 +2275,8 @@
         "addressReasonRelationship": "Gedeeld met {{name}} ({{relation}})",
         "addressReasonHousehold": "Huishouden: {{name}}",
         "applyAddress": "Toepassen",
-        "addressApplied": "Adres toegevoegd"
+        "addressApplied": "Adres toegevoegd",
+        "addressApplyError": "Het adres kon niet worden toegevoegd. Probeer het opnieuw."
       }
     },
     "exportFieldPicker": {
@@ -3828,6 +3843,10 @@
         "noDevices": "Nog geen apparaten geregistreerd.",
         "devicesLoadFailed": "Kan geregistreerde apparaten niet laden.",
         "removeDevice": "Dit apparaat verwijderen",
+        "browserDevice": "Browser",
+        "androidDevice": "Android-apparaat",
+        "appleDevice": "Apple-apparaat",
+        "unknownDevice": "Apparaat",
         "removeDeviceNamed": "Apparaat {{name}} verwijderen",
         "mobileDevicesTitle": "Mobiele apparaten",
         "noMobileDevices": "Nog geen mobiele apparaten geregistreerd.",

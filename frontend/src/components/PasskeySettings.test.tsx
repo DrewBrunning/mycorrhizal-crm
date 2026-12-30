@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import '../i18n/config';
 import { SnackbarProvider } from '../context/SnackbarContext';
+import { focusAndClick, installClipboard, restoreClipboard } from '../testSupport/clipboard';
 import {
   cancelledError,
   creationOptionsWire,
@@ -21,6 +22,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  restoreClipboard();
   localStorage.clear();
   unstubWebAuthn();
 });
@@ -188,8 +190,7 @@ test('first second factor: the minted recovery codes are shown once', async () =
       recovery_codes: ['AAAA-1111', 'BBBB-2222'],
     }),
   });
-  const writeText = vi.fn().mockResolvedValue(undefined);
-  vi.stubGlobal('navigator', Object.assign(Object.create(navigator), { clipboard: { writeText } }));
+  const copied = installClipboard('working');
   renderCard();
   await screen.findByText('No passkeys yet.');
 
@@ -198,7 +199,7 @@ test('first second factor: the minted recovery codes are shown once', async () =
   expect(await screen.findByText('AAAA-1111')).toBeInTheDocument();
   expect(screen.getByText('BBBB-2222')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Copy all codes' }));
-  expect(writeText).toHaveBeenCalledWith('AAAA-1111\nBBBB-2222');
+  await waitFor(() => expect(copied).toEqual(['AAAA-1111\nBBBB-2222']));
   fireEvent.click(screen.getByRole('button', { name: 'Done' }));
   await waitFor(() => expect(screen.queryByText('AAAA-1111')).not.toBeInTheDocument());
 });
@@ -682,4 +683,44 @@ test('while the device prompt is open, Add is disabled and says it is waiting', 
   release();
   expect(await screen.findByText('Passkey added.')).toBeInTheDocument();
   expect(await screen.findByRole('button', { name: 'Add a passkey' })).toBeEnabled();
+});
+
+async function openRecoveryCodes() {
+  stubWebAuthn();
+  mockFetch({
+    'POST /webauthn/register/begin': () => creationOptionsWire,
+    'POST /webauthn/register/finish': () => ({
+      ...laptop,
+      recovery_codes: ['AAAA-1111', 'BBBB-2222'],
+    }),
+  });
+  renderCard();
+  await screen.findByText('No passkeys yet.');
+  await addWithPassword();
+}
+
+// --- copy feedback (issue #4436) --------------------------------------------
+
+test.each(['working', 'unavailable', 'denied'] as const)(
+  'recovery codes are copied and confirmed when the clipboard is %s',
+  async (mode) => {
+    const copied = installClipboard(mode);
+    await openRecoveryCodes();
+    focusAndClick(await screen.findByRole('button', { name: 'Copy all codes' }));
+
+    expect(await screen.findByRole('button', { name: 'Copied!' })).toBeInTheDocument();
+    expect(copied).toEqual(['AAAA-1111\nBBBB-2222']);
+    expect(screen.queryByText("Couldn't copy to clipboard")).not.toBeInTheDocument();
+  },
+);
+
+test('recovery codes that cannot be copied show an error, never "Copied!"', async () => {
+  const copied = installClipboard('broken');
+  await openRecoveryCodes();
+  focusAndClick(await screen.findByRole('button', { name: 'Copy all codes' }));
+
+  expect(await screen.findByText("Couldn't copy to clipboard")).toBeInTheDocument();
+  expect(screen.queryByText('Copied!')).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Copied!' })).not.toBeInTheDocument();
+  expect(copied).toEqual([]);
 });

@@ -35,6 +35,9 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestCoroutineScheduler
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.robolectric.shadows.ShadowLog
 
 internal class TestClock(var now: Instant) : Clock() {
     var onRead: () -> Unit = {}
@@ -166,6 +169,47 @@ internal class QueueEngineHarness {
 
     suspend fun row(localId: String = "w1") = dao.getById(OWNER, localId)
 
+    /**
+     * Makes the open database refuse every [operation] (INSERT, UPDATE or DELETE) on queued items.
+     * [SECRET] is in the exception's message, where a real one can carry queued content.
+     */
+    fun refuse(operation: String, table: String = "pending_writes") =
+        db.openHelper.writableDatabase.execSQL(
+            "CREATE TRIGGER refuse_$operation BEFORE $operation ON $table " +
+                "BEGIN SELECT RAISE(ABORT, '$SECRET'); END"
+        )
+
+    /** Ends [refuse]. */
+    fun allow(operation: String) =
+        db.openHelper.writableDatabase.execSQL("DROP TRIGGER refuse_$operation")
+
+    /** Makes every read and write of queued items fail in the open database. */
+    fun dropQueue() = drop("pending_writes")
+
+    /** Makes every read and write of [table] fail in the open database. */
+    fun drop(table: String) = db.openHelper.writableDatabase.execSQL("DROP TABLE $table")
+
+    /** The failure was logged by its type, without its message. */
+    fun assertLoggedTypeOnly() {
+        val logs = ShadowLog.getLogs()
+        assertTrue("logged", logs.any { "SQLiteConstraintException" in it.msg.orEmpty() })
+        val leaks = logs.filter {
+            SECRET in it.msg.orEmpty() || SECRET in it.throwable?.stackTraceToString().orEmpty()
+        }
+        assertEquals(emptyList<ShadowLog.LogItem>(), leaks)
+    }
+
+    /** As [assertLoggedTypeOnly], after [drop]: that failure's message holds the statement. */
+    fun assertReadFailureLoggedTypeOnly() {
+        // Not what Android's SQLite classes log themselves.
+        val logs = ShadowLog.getLogs().filterNot { it.tag.startsWith("SQLite") }
+        assertTrue("logged", logs.any { "SQLiteException" in it.msg.orEmpty() })
+        val leaks = logs.filter {
+            "no such table" in it.msg.orEmpty() + it.throwable?.stackTraceToString().orEmpty()
+        }
+        assertEquals(emptyList<ShadowLog.LogItem>(), leaks)
+    }
+
     fun run(body: suspend TestScope.() -> Unit) = runTest(dispatcher) { body() }
 
     fun close() {
@@ -176,5 +220,6 @@ internal class QueueEngineHarness {
     companion object {
         const val URL = "https://crm.example.test"
         const val OWNER = "p1:1"
+        const val SECRET = "queued-secret"
     }
 }

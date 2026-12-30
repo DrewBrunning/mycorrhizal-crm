@@ -584,6 +584,8 @@ class NoteRepositoryImplTest {
         assertTrue(page.servedFromCache)
         assertEquals(syncedAt, page.lastSyncedAt)
         assertEquals(listOf(4), page.notes.map { it.id })
+        // Issue #4422: the screens decide per note whether to fetch its images.
+        assertTrue(page.notes.single().servedFromCache)
         assertEquals(1, page.total)
     }
 
@@ -689,6 +691,8 @@ class NoteRepositoryImplTest {
 
         assertTrue(page.servedFromCache)
         assertEquals(listOf(3), page.notes.map { it.id })
+        // Issue #4422: the screens decide per note whether to fetch its images.
+        assertTrue(page.notes.single().servedFromCache)
     }
 
     @Test

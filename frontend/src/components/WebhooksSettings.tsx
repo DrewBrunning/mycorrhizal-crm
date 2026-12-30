@@ -45,7 +45,9 @@ import {
   type WebhookCreateResponse,
   type WebhookDelivery,
 } from '../api/webhooks';
+import { useSnackbar } from '../context/SnackbarContext';
 import { formatDateTime as formatLocalDateTime } from '../timeFormat';
+import { copyToClipboard } from '../utils/clipboard';
 import { getErrorMessageOr } from '../utils/errorHandler';
 import LoadError from './LoadError';
 
@@ -96,6 +98,7 @@ const emptyForm = (): WebhookFormState => ({
 
 export default function WebhooksSettings() {
   const { t } = useTranslation();
+  const { showError } = useSnackbar();
   const [webhooks, setWebhooks] = useState<Webhook[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -160,9 +163,15 @@ export default function WebhooksSettings() {
     setDialogOpen(true);
   };
 
-  const closeDialog = () => {
+  const resetDialog = () => {
     setDialogError('');
     setDialogOpen(false);
+  };
+
+  // A save in flight owns the dialog: closing it would hide the inline error
+  // and throw away the typed input (#4439).
+  const closeDialog = () => {
+    if (!saving) resetDialog();
   };
 
   const handleSave = async () => {
@@ -173,11 +182,11 @@ export default function WebhooksSettings() {
       if (editingId !== null) {
         const updated = await updateWebhook(editingId, form);
         setWebhooks((prev) => prev.map((w) => (w.id === editingId ? updated : w)));
-        closeDialog();
+        resetDialog();
       } else {
         const created = await createWebhook(form);
         setWebhooks((prev) => [created, ...prev]);
-        closeDialog();
+        resetDialog();
         setCreatedWebhook(created);
         setSecretCopied(false);
       }
@@ -186,6 +195,17 @@ export default function WebhooksSettings() {
     } finally {
       setSaving(false);
     }
+  };
+
+  const handleCopySecret = async () => {
+    if (!createdWebhook) return;
+    if (!(await copyToClipboard(createdWebhook.secret))) {
+      setSecretCopied(false);
+      showError(t('common.copyFailed'));
+      return;
+    }
+    setSecretCopied(true);
+    setTimeout(() => setSecretCopied(false), 2000);
   };
 
   const handleDeleteClick = (wh: Webhook) => {
@@ -617,7 +637,9 @@ export default function WebhooksSettings() {
           </Stack>
         </DialogContent>
         <DialogActions>
-          <Button onClick={closeDialog}>{t('settings.webhooks.cancel')}</Button>
+          <Button onClick={closeDialog} disabled={saving}>
+            {t('settings.webhooks.cancel')}
+          </Button>
           <Button
             onClick={() => void handleSave()}
             variant="contained"
@@ -664,13 +686,7 @@ export default function WebhooksSettings() {
               }
             >
               <IconButton
-                onClick={() => {
-                  if (createdWebhook) {
-                    void navigator.clipboard.writeText(createdWebhook.secret);
-                    setSecretCopied(true);
-                    setTimeout(() => setSecretCopied(false), 2000);
-                  }
-                }}
+                onClick={() => void handleCopySecret()}
                 color={secretCopied ? 'success' : 'default'}
                 aria-label={
                   secretCopied

@@ -27,8 +27,9 @@ import {
   type ContactBriefing,
   getContactBriefing,
 } from './api/briefings';
-import { type Gift, getGifts } from './api/gifts';
-import { getPreferences, type Preference } from './api/preferences';
+import { listAllGifts, listAllPreferences } from './api/fullLists';
+import type { Gift } from './api/gifts';
+import type { Preference } from './api/preferences';
 import AmbientExplanation from './components/AmbientExplanation';
 import ContactAvatar from './components/ContactAvatar';
 import { useSnackbar } from './context/SnackbarContext';
@@ -74,12 +75,12 @@ export default function PrepViewPage() {
         if (!cancelled) setBriefing(data);
         if (data.uid) {
           const [prefs, gifts] = await Promise.all([
-            getPreferences({ entityId: data.uid, limit: 200 }).catch(() => null),
-            getGifts({ entityId: data.uid, limit: 100 }).catch(() => null),
+            listAllPreferences(data.uid).catch(() => []),
+            listAllGifts(data.uid).catch(() => []),
           ]);
           if (!cancelled) {
-            setPreferences(prefs?.preferences ?? []);
-            setGiftIdeas((gifts?.gifts ?? []).filter((gift) => gift.status === 'idea'));
+            setPreferences(prefs);
+            setGiftIdeas(gifts.filter((gift) => gift.status === 'idea'));
           }
         }
       } catch (err) {

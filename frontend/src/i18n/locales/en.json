@@ -1132,6 +1132,7 @@
     "cancel": "Cancel",
     "save": "Save",
     "required": "Title and date are required",
+    "saveFailed": "Failed to save activity",
     "modeLabel": "Activity mode",
     "modeNew": "New activity",
     "modeExisting": "Add to existing",
@@ -1327,7 +1328,20 @@
     "alreadyTagged_other": "{{count}} already tagged",
     "failedContacts_one": "{{count}} failed",
     "failedContacts_other": "{{count}} failed",
-    "memberSummaryWithDetails": "{{summary}} ({{details}})"
+    "memberSummaryWithDetails": "{{summary}} ({{details}})",
+    "circleCreated": "Created circle: {{name}}",
+    "tagCreated": "Created tag: {{name}}",
+    "circleAlreadyExists": "Circle \"{{name}}\" already exists, skipping",
+    "tagAlreadyExists": "Tag \"{{name}}\" already exists, skipping",
+    "circleCreateFailed": "Failed to create circle \"{{name}}\": {{error}}",
+    "tagCreateFailed": "Failed to create tag \"{{name}}\": {{error}}",
+    "circleNotFound": "Circle \"{{name}}\" not found — create it first",
+    "tagNotFound": "Tag \"{{name}}\" not found — create it first",
+    "circleAddFailed": "Failed to add {{contact}} to circle \"{{name}}\": {{error}}",
+    "tagAddFailed": "Failed to add {{contact}} to tag \"{{name}}\": {{error}}",
+    "circleContactsFailed": "Failed to query contacts for circle \"{{name}}\": {{error}}",
+    "tagContactsFailed": "Failed to query contacts for tag \"{{name}}\": {{error}}",
+    "fetchEntitiesFailed": "Failed to fetch circles/tags: {{error}}"
   },
   "reminders": {
     "groupOverdue": "Overdue",
@@ -2261,7 +2275,8 @@
         "addressReasonRelationship": "Shared with {{name}} ({{relation}})",
         "addressReasonHousehold": "Household: {{name}}",
         "applyAddress": "Apply",
-        "addressApplied": "Address added"
+        "addressApplied": "Address added",
+        "addressApplyError": "Couldn't add the address. Please try again."
       }
     },
     "exportFieldPicker": {
@@ -3828,6 +3843,10 @@
         "noDevices": "No devices registered yet.",
         "devicesLoadFailed": "Could not load registered devices.",
         "removeDevice": "Remove this device",
+        "browserDevice": "Browser",
+        "androidDevice": "Android device",
+        "appleDevice": "Apple device",
+        "unknownDevice": "Device",
         "removeDeviceNamed": "Remove device {{name}}",
         "mobileDevicesTitle": "Mobile devices",
         "noMobileDevices": "No mobile devices registered yet.",

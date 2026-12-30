@@ -251,9 +251,9 @@ today: it wipes the app's data and keeps biometric sign-in (ADR 0014). There is 
 action; the automatic app lock is unchanged.
 
 If there are unsent items, unsent interactions or recovery entries, Sign out shows how many of each
-and says they will be permanently deleted from this phone. It offers "Send now" (when online) and
-Cancel. The destructive button works only after the user ticks that they accept the loss. With
-nothing at risk, a plain confirmation is enough. The read cache is not counted: the server can
+and says they will be permanently deleted from this phone. It offers "Send now" (when online and
+something can be sent) and Cancel. The destructive button works only after the user ticks that they
+accept the loss. With nothing at risk, a plain confirmation is enough. The read cache is not counted: the server can
 rebuild it. Every user-initiated path that wipes this data uses the same confirmation, including
 signing out this device from the Sessions screen or the lock screen, switching profile, forgetting a
 server, and choosing or adding another server on the login screen after a session expired. The
