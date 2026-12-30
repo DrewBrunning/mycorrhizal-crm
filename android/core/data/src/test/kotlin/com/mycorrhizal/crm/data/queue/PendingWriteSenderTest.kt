@@ -1,5 +1,6 @@
 package com.mycorrhizal.crm.data.queue
 
+import com.mycorrhizal.crm.domain.repository.EditOutcome
 import com.mycorrhizal.crm.model.network.Activity
 import com.mycorrhizal.crm.model.network.ErrorReason
 import com.mycorrhizal.crm.model.network.NoteInput
@@ -566,7 +567,10 @@ class PendingWriteSenderTest {
         h.insert(sentThirtyHoursAgo().copy(state = PendingWriteState.FAILED))
         h.retention = 24
 
-        assertTrue(h.repository.saveEdit("w1", emptyList(), NoteInput(content = "new"), null))
+        assertEquals(
+            EditOutcome.SAVED,
+            h.repository.saveEdit("w1", emptyList(), NoteInput(content = "new"), null)
+        )
 
         assertEquals(1, h.sent.size)
         assertTrue(h.sent.single().key != "key-w1")
