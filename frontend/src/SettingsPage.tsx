@@ -99,6 +99,7 @@ import {
   useTimeFormat,
 } from './timeFormat';
 import { apiTokenScopeLabelKeys } from './utils/apiTokenScopeLabels';
+import { copyToClipboard } from './utils/clipboard';
 import { getErrorMessageOr } from './utils/errorHandler';
 import * as safeStorage from './utils/safeStorage';
 
@@ -214,12 +215,15 @@ export default function SettingsPage({ section }: { section: SettingsSection }) 
     }
   };
 
-  const handleCopy = () => {
-    if (createdToken) {
-      void navigator.clipboard.writeText(createdToken.token);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+  const handleCopy = async () => {
+    if (!createdToken) return;
+    if (!(await copyToClipboard(createdToken.token))) {
+      setCopied(false);
+      showError(t('common.copyFailed'));
+      return;
     }
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
   };
 
   const [cachedUsername, setCachedUsername] = useState(() => readCachedUsername());
@@ -1126,7 +1130,7 @@ export default function SettingsPage({ section }: { section: SettingsSection }) 
                   }
                 >
                   <IconButton
-                    onClick={handleCopy}
+                    onClick={() => void handleCopy()}
                     color={copied ? 'success' : 'default'}
                     aria-label={
                       copied

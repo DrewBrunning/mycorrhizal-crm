@@ -33,15 +33,18 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.text.TextLayoutResult
+import com.mycorrhizal.crm.data.passkey.PasskeyResult
 import com.mycorrhizal.crm.domain.compat.ServerCapabilitiesInfo
 import com.mycorrhizal.crm.domain.repository.DataAtRisk
 import com.mycorrhizal.crm.domain.repository.SessionState
+import com.mycorrhizal.crm.feature.settings.FakeAccountServer.Companion.ASSERTION
 import com.mycorrhizal.crm.feature.settings.FakeAccountServer.Companion.CODE
 import com.mycorrhizal.crm.feature.settings.FakeAccountServer.Companion.NEXT_CODE
 import com.mycorrhizal.crm.feature.settings.FakeAccountServer.Companion.PASSWORD
 import com.mycorrhizal.crm.feature.settings.FakeAccountServer.Companion.RAW_SERVER_TEXT
 import com.mycorrhizal.crm.feature.settings.FakeAccountServer.Companion.WRONG_PASSWORD
 import com.mycorrhizal.crm.feature.settings.FakeAccountServer.Companion.alex
+import com.mycorrhizal.crm.feature.settings.FakeAccountServer.Companion.passkey
 import com.mycorrhizal.crm.feature.settings.FakeAccountServer.Companion.robin
 import com.mycorrhizal.crm.feature.settings.FakeAccountServer.Request
 import com.mycorrhizal.crm.model.AppVersion
@@ -432,6 +435,126 @@ class DeleteAccountScreenTest {
         confirm.assertIsNotEnabled()
     }
 
+    // --- Passkeys (issue #4377) ------------------------------------------------------------------
+
+    private val recoveryField
+        get() = composeTestRule.onNode(hasSetTextAction() and hasText("Recovery code"))
+
+    private val passkeyButton
+        get() = composeTestRule.onNode(hasClickAction() and hasText(USE_PASSKEY))
+
+    private fun passkeyOnly() = FakeAccountServer(passkeys = listOf(passkey))
+
+    @Test
+    fun `a passkey-only account deletes with a passkey`() {
+        val server = passkeyOnly()
+        show(server)
+        recoveryField.assertIsDisplayed()
+        composeTestRule.onAllNodes(isCodeField).assertCountEquals(0)
+        passkeyButton.assertIsNotEnabled()
+
+        type(PASSWORD)
+        confirm.assertIsNotEnabled()
+        composeTestRule.assertAccessibleSemantics()
+        passkeyButton.assertIsEnabled().performClick()
+        composeTestRule.waitForIdle()
+
+        assertEquals(listOf(Request(PASSWORD, null, null, assertion = ASSERTION)), server.requests)
+        assertLoginShown(server)
+    }
+
+    @Test
+    fun `a passkey-only account deletes with a recovery code`() {
+        val server = passkeyOnly()
+        show(server)
+        type(PASSWORD)
+        recoveryField.performTextInput(CODE)
+        composeTestRule.waitForIdle()
+        tapDelete()
+
+        assertEquals(listOf(Request(PASSWORD, CODE, null)), server.requests)
+        assertLoginShown(server)
+    }
+
+    @Test
+    fun `a cancelled passkey prompt sends nothing and the screen stays usable`() {
+        val server = passkeyOnly().apply { passkeyClient.getResult = PasskeyResult.Cancelled }
+        show(server)
+        type(PASSWORD)
+
+        passkeyButton.performClick()
+        composeTestRule.waitForIdle()
+
+        assertEquals(emptyList<Request>(), server.requests)
+        passkeyButton.assertIsEnabled()
+        passwordField.assertIsEnabled()
+        assertStillHere(server)
+    }
+
+    @Test
+    fun `an account without a second factor asks for the password only`() {
+        val server = FakeAccountServer()
+        show(server)
+
+        composeTestRule.onAllNodes(hasSetTextAction()).assertCountEquals(1)
+        assertNotShown(USE_PASSKEY)
+    }
+
+    @Test
+    fun `an authenticator app with a passkey keeps the code field and offers the passkey`() {
+        val server = FakeAccountServer(authenticatorApp = true, passkeys = listOf(passkey))
+        show(server)
+
+        codeField.assertIsDisplayed()
+        passkeyButton.assertIsDisplayed()
+    }
+
+    @Test
+    fun `a passkey failure says so, with the password kept`() {
+        val server = passkeyOnly().apply { passkeyClient.getResult = PasskeyResult.NoProvider }
+        show(server)
+        type(PASSWORD)
+
+        passkeyButton.performClick()
+        composeTestRule.waitForIdle()
+
+        assertShown("no passkey provider set up")
+        composeTestRule.assertAccessibleSemantics()
+        assertStillHere(server)
+    }
+
+    @Test
+    fun `a failed passkey list shows Retry and keeps Delete disabled`() {
+        val server = passkeyOnly().apply { passkeyListError = FakeAccountServer.noConnection() }
+        show(server)
+
+        assertShown("Couldn't reach the server")
+        confirm.assertIsNotEnabled()
+
+        server.passkeyListError = null
+        composeTestRule.onNodeWithText("Retry").performClick()
+        composeTestRule.waitForIdle()
+
+        recoveryField.assertIsDisplayed()
+        passkeyButton.assertIsDisplayed()
+    }
+
+    @Test
+    fun `a passkey-only account is told to enter another recovery code after a promotion`() {
+        val server = FakeAccountServer(
+            passkeys = listOf(passkey),
+            soleAdminOver = listOf(robin, alex)
+        )
+        show(server)
+        type(PASSWORD)
+        recoveryField.performTextInput(CODE)
+        composeTestRule.waitForIdle()
+        tapDelete()
+
+        assertShown("Your last recovery code has been used")
+        assertNotShown(CODE_USED)
+    }
+
     // --- Another admin is needed -----------------------------------------------------------------
 
     private fun soleAdmin(authenticatorApp: Boolean = false) =
@@ -717,6 +840,7 @@ class DeleteAccountScreenTest {
         const val TITLE = "Delete Account"
         const val CONFIRM = "Permanently delete my account"
         const val PROMOTE = "Promote to admin"
+        const val USE_PASSKEY = "Verify with a passkey instead"
         const val CODE_USED = "Your last code has been used"
         const val NOTICE = "You are the only admin on this instance"
     }

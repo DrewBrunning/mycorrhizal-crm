@@ -3,10 +3,15 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import '../i18n/config';
 import { type Contact, getContacts } from '../api/contacts';
 import { createFeed, type Feed } from '../api/feeds';
+import { SnackbarProvider } from '../context/SnackbarContext';
+import { focusAndClick, installClipboard, restoreClipboard } from '../testSupport/clipboard';
 import { UserFacingError } from '../utils/userFacingError';
 import FeedCreateDialog from './FeedCreateDialog';
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  restoreClipboard();
+});
 
 vi.mock('../api/feeds', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../api/feeds')>();
@@ -34,13 +39,16 @@ beforeEach(() => {
   vi.mocked(createFeed).mockResolvedValue({ feed: created, url: '/api/v1/feeds/atom?token=T0K' });
   vi.mocked(getContacts).mockReset();
   vi.mocked(getContacts).mockResolvedValue({ contacts: [alice], next_cursor: '' } as never);
-  Object.assign(navigator, { clipboard: { writeText: vi.fn().mockResolvedValue(undefined) } });
 });
 
 function renderDialog(props: Partial<React.ComponentProps<typeof FeedCreateDialog>> = {}) {
   const onClose = vi.fn();
   const onCreated = vi.fn();
-  render(<FeedCreateDialog open onClose={onClose} onCreated={onCreated} {...props} />);
+  render(
+    <SnackbarProvider>
+      <FeedCreateDialog open onClose={onClose} onCreated={onCreated} {...props} />
+    </SnackbarProvider>,
+  );
   return { onClose, onCreated };
 }
 
@@ -167,16 +175,6 @@ test('an absolute URL is shown as returned', async () => {
   );
 });
 
-test('Copy puts the absolute URL on the clipboard', async () => {
-  renderDialog();
-  create();
-  fireEvent.click(await screen.findByRole('button', { name: 'Copy' }));
-  expect(navigator.clipboard.writeText).toHaveBeenCalledWith(
-    `${window.location.origin}/api/v1/feeds/atom?token=T0K`,
-  );
-  expect(await screen.findByRole('button', { name: 'Copied!' })).toBeInTheDocument();
-});
-
 test('Done closes the dialog', async () => {
   const { onClose } = renderDialog();
   create();
@@ -214,4 +212,32 @@ test('reopening resets the form', async () => {
   rerender(<FeedCreateDialog open={false} onClose={() => {}} />);
   rerender(<FeedCreateDialog open onClose={() => {}} />);
   expect(screen.getByRole('radio', { name: /Headlines/ })).toBeChecked();
+});
+
+// --- copy feedback (issue #4436) --------------------------------------------
+
+test.each(['working', 'unavailable', 'denied'] as const)(
+  'feed URLs are copied and confirmed when the clipboard is %s',
+  async (mode) => {
+    const copied = installClipboard(mode);
+    renderDialog();
+    create();
+    focusAndClick(await screen.findByRole('button', { name: 'Copy' }));
+
+    expect(await screen.findByRole('button', { name: 'Copied!' })).toBeInTheDocument();
+    expect(copied).toEqual([`${window.location.origin}/api/v1/feeds/atom?token=T0K`]);
+    expect(screen.queryByText("Couldn't copy to clipboard")).not.toBeInTheDocument();
+  },
+);
+
+test('feed URLs that cannot be copied show an error, never "Copied!"', async () => {
+  const copied = installClipboard('broken');
+  renderDialog();
+  create();
+  focusAndClick(await screen.findByRole('button', { name: 'Copy' }));
+
+  expect(await screen.findByText("Couldn't copy to clipboard")).toBeInTheDocument();
+  expect(screen.queryByText('Copied!')).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Copied!' })).not.toBeInTheDocument();
+  expect(copied).toEqual([]);
 });

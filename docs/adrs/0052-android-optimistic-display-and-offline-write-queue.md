@@ -237,7 +237,9 @@ Privacy wipes still win:
   everything else. When the user starts it in the app, the confirmation below comes first.
 - **A different user signing in after an expiry** erases the previous owner's content. The app keeps
   only an owner key, a count and a date, outside the wiped database, and tells that owner on their
-  next sign-in that items were removed. The content cannot be recovered.
+  next sign-in that items were removed. The content cannot be recovered. If the queue cannot be
+  opened at that moment, the removal is still owed: it is retried at the next start and sign-in, and
+  until it has run the queue is neither shown nor sent.
 
 **Accepted gap: losing the app's data.** Uninstalling, "clear data", a lost Keystore key or a lost
 phone removes unsent items and the recovery list with no copy elsewhere. This is not planned to be
@@ -249,9 +251,9 @@ today: it wipes the app's data and keeps biometric sign-in (ADR 0014). There is 
 action; the automatic app lock is unchanged.
 
 If there are unsent items, unsent interactions or recovery entries, Sign out shows how many of each
-and says they will be permanently deleted from this phone. It offers "Send now" (when online) and
-Cancel. The destructive button works only after the user ticks that they accept the loss. With
-nothing at risk, a plain confirmation is enough. The read cache is not counted: the server can
+and says they will be permanently deleted from this phone. It offers "Send now" (when online and
+something can be sent) and Cancel. The destructive button works only after the user ticks that they
+accept the loss. With nothing at risk, a plain confirmation is enough. The read cache is not counted: the server can
 rebuild it. Every user-initiated path that wipes this data uses the same confirmation, including
 signing out this device from the Sessions screen or the lock screen, switching profile, forgetting a
 server, and choosing or adding another server on the login screen after a session expired. The

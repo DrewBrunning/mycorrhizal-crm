@@ -640,4 +640,65 @@ func TestMergeCardOnlyMembers_RepeatedVCardProperty(t *testing.T) {
 		assert.Empty(t, nc)
 		assert.Equal(t, []string{"chess"}, vcardPropValues(dst, "X-CLUB"))
 	})
+
+	// #4455: parameters are part of the property, so a difference in them is a
+	// conflict to report, not a duplicate to drop silently.
+	for _, tc := range []struct {
+		name                 string
+		dstParams, srcParams map[string]any
+	}{
+		{"different_params", map[string]any{"type": "alpha"}, map[string]any{"type": "beta"}},
+		{"params_only_on_the_source", nil, map[string]any{"type": "beta"}},
+		{"group_and_params_both_differ",
+			map[string]any{"group": "item1", "type": "alpha"}, map[string]any{"group": "item2", "type": "beta"}},
+	} {
+		t.Run("same_value_"+tc.name+"_is_reported", func(t *testing.T) {
+			dst := contact(prop("X-FOO", "bar", tc.dstParams))
+			src := contact(prop("X-FOO", "bar", tc.srcParams))
+
+			nc := MergeCardOnlyMembers(dst, src)
+
+			require.Len(t, dst.Passthrough.VCard, 1, "the kept property is not joined by the source's")
+			assert.Equal(t, tc.dstParams, dst.Passthrough.VCard[0].Params)
+			require.Len(t, nc, 1)
+			assert.Equal(t, "passthrough.vcard.X-FOO", nc[0].Field)
+			assert.Contains(t, nc[0].Value, "bar")
+			assert.Contains(t, nc[0].Value, "beta", "the parameters are the only difference, so they are shown")
+		})
+	}
+
+	t.Run("same_value_params_only_on_the_kept_property_is_reported", func(t *testing.T) {
+		dst := contact(prop("X-FOO", "bar", map[string]any{"type": "alpha"}))
+		src := contact(prop("X-FOO", "bar", nil))
+
+		nc := MergeCardOnlyMembers(dst, src)
+
+		require.Len(t, dst.Passthrough.VCard, 1)
+		require.Len(t, nc, 1)
+		assert.True(t, notCarriedHas(nc, "passthrough.vcard.X-FOO", "bar"))
+	})
+
+	// The "item1."/"item2." group prefix only has meaning inside one file.
+	for _, tc := range []struct {
+		name                 string
+		dstParams, srcParams map[string]any
+	}{
+		{"different_group", map[string]any{"group": "item1"}, map[string]any{"group": "item2"}},
+		{"group_only_on_the_source", nil, map[string]any{"group": "item2"}},
+		{"group_only_on_the_kept_property", map[string]any{"group": "item1"}, map[string]any{}},
+		{"different_group_same_params",
+			map[string]any{"group": "item1", "type": "alpha"}, map[string]any{"group": "item2", "type": "alpha"}},
+		{"exact_duplicate", map[string]any{"type": "alpha"}, map[string]any{"type": "alpha"}},
+	} {
+		t.Run("same_value_"+tc.name+"_is_not_a_conflict", func(t *testing.T) {
+			dst := contact(prop("X-FOO", "bar", tc.dstParams))
+			src := contact(prop("x-foo", "bar", tc.srcParams))
+
+			nc := MergeCardOnlyMembers(dst, src)
+
+			assert.Empty(t, nc)
+			require.Len(t, dst.Passthrough.VCard, 1)
+			assert.Equal(t, tc.dstParams, dst.Passthrough.VCard[0].Params)
+		})
+	}
 }

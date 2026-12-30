@@ -15,6 +15,7 @@ import {
   logoutAndRedirect,
   shouldProbeSession,
   startOidcLogin,
+  USER_INFO_CHANGED_EVENT,
 } from './auth';
 import { getDateFormat, setDateFormatPreference } from './DateFormatProvider';
 import { getTimeFormat, setTimeFormat } from './timeFormat';
@@ -548,6 +549,21 @@ describe('passkey login', () => {
     expect(get).not.toHaveBeenCalled();
   });
 
+  test('an empty ceremony token is refused before prompting', async () => {
+    const { get } = stubWebAuthn();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ ...requestOptionsWire, ceremony_token: '' }),
+      }),
+    );
+    await expect(loginWithPasskeyPasswordless()).rejects.toThrow(
+      'Unable to start passkey sign-in.',
+    );
+    expect(get).not.toHaveBeenCalled();
+  });
+
   test('a rejected assertion throws the backend message', async () => {
     stubWebAuthn();
     vi.stubGlobal(
@@ -735,6 +751,51 @@ describe('passwordless passkey login', () => {
   });
 });
 
+// Issue #4150: drafts belong to the account that wrote them; the refresh that
+// learns a different identity must clear them, and only then.
+describe('fetchAndCacheUserInfo account changes', () => {
+  const DRAFT_KEY = 'mycorrhizal:draft:note-dialog:unassigned';
+
+  async function refreshAs(id: number) {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ id, username: 'u', is_admin: false }),
+      }),
+    );
+    await fetchAndCacheUserInfo();
+  }
+
+  test.each([
+    ['a different account', JSON.stringify({ user_id: 1 }), null],
+    ['a corrupt cache', '{not json', null],
+    ['the same account', JSON.stringify({ user_id: 2 }), 'draft'],
+    ['no previous account', null, 'draft'],
+  ])('after %s the draft is %s', async (_label, previous, expected) => {
+    if (previous !== null) localStorage.setItem(USER_INFO_KEY, previous);
+    sessionStorage.setItem(DRAFT_KEY, 'draft');
+
+    await refreshAs(2);
+
+    expect(sessionStorage.getItem(DRAFT_KEY)).toBe(expected);
+  });
+
+  // Issue #4129: the current tab is told only when the identity really changed.
+  test('announces a changed identity once, not an unchanged refresh', async () => {
+    const listener = vi.fn();
+    window.addEventListener(USER_INFO_CHANGED_EVENT, listener);
+    try {
+      await refreshAs(2);
+      expect(listener).toHaveBeenCalledTimes(1);
+      await refreshAs(2);
+      expect(listener).toHaveBeenCalledTimes(1);
+    } finally {
+      window.removeEventListener(USER_INFO_CHANGED_EVENT, listener);
+    }
+  });
+});
+
 describe('getCachedUserId', () => {
   test('returns the cached numeric id, or null when absent/corrupt/missing', () => {
     localStorage.removeItem(USER_INFO_KEY);
@@ -853,6 +914,31 @@ describe('logoutAndRedirect', () => {
     }
   });
 
+  test('aborts the unanswered /logout request when the timeout fires', async () => {
+    vi.useFakeTimers();
+    const fetchMock = vi.fn((_url: string, _init: RequestInit) => new Promise(() => {}));
+    vi.stubGlobal('fetch', fetchMock);
+    vi.stubGlobal('location', { href: '' });
+
+    const navigation = logoutAndRedirect();
+    const signal = fetchMock.mock.calls[0][1].signal as AbortSignal;
+    expect(signal.aborted).toBe(false);
+    await vi.advanceTimersByTimeAsync(5000);
+    await navigation;
+
+    expect(signal.aborted).toBe(true);
+  });
+
+  test('leaves no timeout pending once /logout has answered', async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce({ ok: true, json: async () => ({}) }));
+    vi.stubGlobal('location', { href: '' });
+
+    await logoutAndRedirect();
+
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
   test('falls back to /login when the server returns no redirect URL', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce({ ok: true, json: async () => ({}) }));
     const originalLocation = window.location;
@@ -961,6 +1047,38 @@ describe('startOidcLogin', () => {
       JSON.stringify({ user_id: 8, username: 'b', is_admin: false }),
     );
     expect(consumeOidcReturnPath()).toBe('/');
+  });
+});
+
+describe('startOidcLogin stale round-trip state', () => {
+  test('a root target drops the return path and account of an abandoned attempt', () => {
+    vi.stubGlobal('location', { href: '' });
+    sessionStorage.setItem('oidc_return_path', '/contacts/5');
+    sessionStorage.setItem('oidc_return_user_id', '7');
+
+    startOidcLogin('/');
+
+    expect(sessionStorage.getItem('oidc_return_path')).toBeNull();
+    expect(sessionStorage.getItem('oidc_return_user_id')).toBeNull();
+  });
+
+  test('with no cached user, a stale account id is not kept for the new path', () => {
+    vi.stubGlobal('location', { href: '' });
+    sessionStorage.setItem('oidc_return_user_id', '7');
+
+    startOidcLogin('/contacts/5');
+
+    expect(sessionStorage.getItem('oidc_return_path')).toBe('/contacts/5');
+    expect(sessionStorage.getItem('oidc_return_user_id')).toBeNull();
+  });
+
+  test('consuming removes the stored account id', () => {
+    sessionStorage.setItem('oidc_return_path', '/contacts/5');
+    sessionStorage.setItem('oidc_return_user_id', '7');
+
+    consumeOidcReturnPath();
+
+    expect(sessionStorage.getItem('oidc_return_user_id')).toBeNull();
   });
 });
 

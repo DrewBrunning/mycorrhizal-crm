@@ -2,6 +2,7 @@ package com.mycorrhizal.crm.data.queue
 
 import androidx.room.withTransaction
 import com.mycorrhizal.crm.data.session.QueueOwnerCleanup
+import java.io.IOException
 import java.time.Clock
 
 /**
@@ -13,7 +14,7 @@ class QueueRemovalRecorder(
     private val notices: QueueRemovedNoticeStore,
     private val clock: Clock
 ) : QueueOwnerCleanup {
-    /** Does nothing when the queue cannot be opened: the new user cannot read it either. */
+    /** Throws when the queue cannot be opened, so the removal stays owed (issue #4419). */
     override suspend fun removeOtherOwners(ownerKey: String) {
         queue.use { db ->
             db.withTransaction {
@@ -28,7 +29,7 @@ class QueueRemovalRecorder(
                 writes.deleteOtherOwners(ownerKey)
                 recovery.deleteOtherOwners(ownerKey)
             }
-        }
+        } ?: throw IOException("The unsent-items database could not be opened")
     }
 
     override suspend fun forgetProfile(profileId: String) = notices.deleteProfile(profileId)

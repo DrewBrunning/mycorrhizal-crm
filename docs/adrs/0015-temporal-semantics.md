@@ -52,6 +52,8 @@ Every date-ish value in the product is exactly one of these:
    this deliberately (`CalculateNextReminderTime`, `backend/services/reminder_service.go`): it chooses the
    completion-anchored "today" in the reminder zone (Rule 4) and stores the resulting calendar day at
    00:00 UTC — and a value written with a non-UTC offset is a latent SQL-comparison hazard, not a feature.
+  A reminder created or edited through the API is stored the same way: the calendar date in the offset the
+  client sent, at 00:00 UTC (issue #4454).
 2. **Date-only** — a whole calendar date with no time of day and no zone. `2026-03-14` is the 14th
    everywhere; it is never converted across zones. A birthday or anniversary is this.
 3. **Partial date** — a calendar date with one or more components deliberately unknown: month/day with no
@@ -94,7 +96,7 @@ truncates to microseconds for deterministic chain hashing (`audit.go`).
 
 | Field | Where | Notes |
 |---|---|---|
-| `Reminder.RemindAt`, `.LastSent`; `ReminderCompletion.CompletedAt` | `backend/models/reminder.go` | Day-granular in intent: the write path zeroes the time-of-day (`reminder_controller.go:55-63`) and the daily job compares against a day boundary |
+| `Reminder.RemindAt`, `.LastSent`; `ReminderCompletion.CompletedAt` | `backend/models/reminder.go` | Day-granular in intent: the write path stores the sent calendar date at 00:00 UTC (`reminderDay`, `reminder_controller.go`) and the daily job compares against a day boundary. Exception: life-event and occasion reminders are 09:00 instants in the reminder zone |
 | `ExternalActivity.OccurredAt` | `backend/models/external_activity.go` | Timeline sort key for an external system's event |
 | `ConversationAgenda.DiscussedAt` | `backend/models/conversation_agenda.go` | Nil = open item |
 | `SystemEvent.OccurredAt` | `backend/models/system_event.go` | Can be backdated vs `CreatedAt` |
@@ -203,7 +205,11 @@ future feature, not current behaviour. Concretely:
   (`backend/services/reminder_service.go`), whose completion-anchored "today" is the calendar
   day of `Now()` in the reminder zone; the next day is still stored as its **00:00 UTC**
   calendar date (Category 1), never local midnight, so clients read the same date everywhere.
-  Schedule-anchored recurrence (`reoccur_from_completion = false`) and `once` are unchanged.
+  The same holds when the stored `remind_at` is the base (still in the future, or schedule-anchored):
+  its UTC calendar date is used, never its time of day (issue #4454). `once` is unchanged.
+  Life-event and occasion reminders (`life_event_id` / `occasion_obligation_id` set) are the exception:
+  counted from `remind_at`, they keep the instant and are written in the reminder zone, as `nextRemindAt`
+  writes them, because the digest compares `remind_at` as offset-bearing text.
 - **Resolved in DATE-02 (issue #483), no longer a divergence:** every interactive endpoint that decides
   "today" now goes through the same zone-aware helper the digest uses — `reminderNow(c)`
   (`backend/controllers/reminder_clock.go`), a single clock-injectable seam — so `GET /contacts/birthdays`

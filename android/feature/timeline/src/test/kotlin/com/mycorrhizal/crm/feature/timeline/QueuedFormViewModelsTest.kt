@@ -180,6 +180,34 @@ class QueuedFormViewModelsTest {
         assertNull(vm.events.value)
     }
 
+    // Issue #4417: the phone's database failed, so the item was not sent and nothing was saved.
+    @Test
+    fun `a note edit that cannot be stored keeps the text, says so and can be saved again`() =
+        test {
+            val repository = FakeUnsentRepository(note)
+            val vm = noteForm(repository)
+            advanceUntilIdle()
+            vm.onContentChange("New text")
+
+            repository.editFails = true
+            vm.save()
+            advanceUntilIdle()
+
+            val state = vm.uiState.value
+            assertEquals(R.string.error_reason_common_database_error, state.errorRes)
+            assertEquals("New text", state.content)
+            assertFalse(state.isSaving)
+            assertNull(vm.events.value)
+
+            repository.editFails = false
+            vm.save()
+            advanceUntilIdle()
+
+            assertEquals("New text", repository.lastSaved?.note?.content)
+            assertNull(vm.uiState.value.errorRes)
+            assertEquals(NoteFormEvent.Saved, vm.events.value)
+        }
+
     @Test
     fun `a note that already left closes the form`() = test {
         val repository = FakeUnsentRepository()
@@ -285,6 +313,34 @@ class QueuedFormViewModelsTest {
         assertEquals(R.string.unsent_sent_while_editing, vm.uiState.value.errorRes)
         assertEquals("Dinner", vm.uiState.value.title)
     }
+
+    // Issue #4417
+    @Test
+    fun `an activity edit that cannot be stored keeps the text, says so and can be saved again`() =
+        test {
+            val repository = FakeUnsentRepository(activity)
+            val vm = activityForm(repository)
+            advanceUntilIdle()
+            vm.onTitleChange("Dinner")
+
+            repository.editFails = true
+            vm.save()
+            advanceUntilIdle()
+
+            val state = vm.uiState.value
+            assertEquals(R.string.error_reason_common_database_error, state.errorRes)
+            assertEquals("Dinner", state.title)
+            assertFalse(state.isSaving)
+            assertNull(vm.events.value)
+
+            repository.editFails = false
+            vm.save()
+            advanceUntilIdle()
+
+            assertEquals("Dinner", repository.lastSaved?.activity?.title)
+            assertNull(vm.uiState.value.errorRes)
+            assertEquals(ActivityFormEvent.Saved, vm.events.value)
+        }
 
     @Test
     fun `an activity that already left closes the form`() = test {

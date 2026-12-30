@@ -298,3 +298,51 @@ func TestMergeSourceContact_NotCarriedValueIsReportedLossy(t *testing.T) {
 	require.Len(t, stored.Card.SpeakToAs.Pronouns, 1)
 	assert.Equal(t, "they/them", stored.Card.SpeakToAs.Pronouns[0].Pronouns)
 }
+
+// TestMergeSourceContact_AddressComponentsAndSensitivity pins issue #4444 for
+// the source-import merge. The "Me" contact is covered separately because it
+// runs the flat merge without going through MergeImportedContact.
+func TestMergeSourceContact_AddressComponentsAndSensitivity(t *testing.T) {
+	for _, self := range []bool{false, true} {
+		name := "ordinary contact"
+		if self {
+			name = "self contact"
+		}
+		t.Run(name, func(t *testing.T) {
+			db := setupSourceImportTestDB(t)
+			user := createSourceImportUser(t, db)
+			existing := addressMergeContact(user.ID, "Ada",
+				addressMergeEntry("e1", "1 Main St", addressComponent("building", "Existing House")))
+			require.NoError(t, db.Create(&existing).Error)
+
+			rec := minimalRecord("Ada", "Lovelace")
+			secret := addressMergeEntry("i1", "1 Main St")
+			secret.Sensitivity = models.RelationshipSensitivitySecret
+			rec.Card.Addresses = []contactmodel.Address{
+				secret, addressMergeEntry("i2", "9 Elm Rd", addressComponent("building", "Elm House")),
+			}
+			plan := &ImportSourcePlan{System: "monica", Contacts: []MappedContact{{Ref: ref("contact/1"), Record: rec}}}
+			if self {
+				plan.SelfContact = ref("contact/1")
+				require.NoError(t, db.Model(&user).Update("self_contact_vcard_uid", existing.VCardUID).Error)
+			}
+			report, _, err := ExecuteSourceImportWithActions(context.Background(), db, user.ID, plan,
+				map[string]SourceContactAction{
+					"contact/1": {Action: SourceActionMerge, MergeTargetUID: existing.VCardUID},
+				}, nil)
+			require.NoError(t, err)
+			require.Equal(t, 1, report.ContactsUpdated)
+
+			stored := reloadAddressContact(t, db, existing.ID)
+			require.Len(t, stored.Addresses, 2)
+			assert.Equal(t, models.RelationshipSensitivitySecret, stored.Addresses[0].Sensitivity)
+			assert.Equal(t, models.RelationshipSensitivitySecret, stored.Card.Addresses[0].Sensitivity)
+			assert.Contains(t, stored.Card.Addresses[0].Components, addressComponent("building", "Existing House"))
+			assert.Contains(t, stored.Card.Addresses[1].Components, addressComponent("building", "Elm House"))
+
+			synced := models.RecordForContactForSync(&stored, "", db)
+			require.Len(t, synced.Card.Addresses, 1, "only the normal address syncs")
+			assert.Contains(t, synced.Card.Addresses[0].Components, addressComponent("building", "Elm House"))
+		})
+	}
+}

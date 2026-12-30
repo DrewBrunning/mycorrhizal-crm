@@ -16,6 +16,7 @@ export type AcceptHouseholdSuggestionInput = {
 
 export type AccountBundle = {
   attachments: AccountBundleAttachment[];
+  contacts_unprojected?: boolean;
   exported_at: string;
   format: 'mycorrhizal-account';
   hide_empty_fields?: boolean;

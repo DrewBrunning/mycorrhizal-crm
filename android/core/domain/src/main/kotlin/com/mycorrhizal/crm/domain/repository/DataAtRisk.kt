@@ -6,12 +6,16 @@ package com.mycorrhizal.crm.domain.repository
  *
  * [unreadable] says the database holding some of it could not be opened, so its content is
  * unknown and has to be treated as at risk.
+ *
+ * [sendable] is how many of the unsent items and interactions a send could take on now, for the
+ * signed-in user. It puts nothing more at risk, so [any] and [grewFrom] ignore it.
  */
 data class DataAtRisk(
     val unsentItems: Int,
     val interactions: Int,
     val possibleLosses: Int,
-    val unreadable: Boolean = false
+    val unreadable: Boolean = false,
+    val sendable: Int = 0
 ) {
     val any: Boolean get() = unreadable || unsentItems + interactions + possibleLosses > 0
 

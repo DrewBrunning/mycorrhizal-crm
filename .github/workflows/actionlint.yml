@@ -298,6 +298,12 @@ jobs:
       - name: Test docs-release-tags script
         run: bash scripts/tests/docs-release-tags.test.sh
 
+      # Issue #4391: the run-on-your-own-computer launchers (sh and PowerShell,
+      # against fake docker/browser commands) and the Compose file's loopback
+      # binding. CI=true makes a missing pwsh or docker a failure, not a skip.
+      - name: Test local launcher scripts
+        run: bash scripts/tests/mycorrhizal-local.test.sh
+
       # Issue #3551: pins the draft-filter regression gate -- an unguarded job
       # fails by file/job, a gated workflow missing ready_for_review (or a
       # default event type) fails, and only the reasoned allowlist is exempt.
