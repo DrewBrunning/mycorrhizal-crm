@@ -817,7 +817,10 @@ class AttachToRemoteCoordinatorTest {
 
             val outcome = c.finish()
 
-            assertEquals(AttachFinishResult.NeedsConfirmation(DataAtRisk(0, 2, 0)), outcome)
+            assertEquals(
+                AttachFinishResult.NeedsConfirmation(DataAtRisk(0, 2, 0, sendable = 2)),
+                outcome
+            )
             assertLocalStillActiveAndWritable()
 
             assertEquals(AttachFinishResult.Done, c.finish(discardPending = true))
@@ -1015,7 +1018,10 @@ class AttachToRemoteCoordinatorTest {
             assertEquals("a retry does not send it either", 0, c.sendUnsent())
             c.prepare().getOrThrow()
             c.confirm(listOf(RowImportAction(0, "add"))).getOrThrow()
-            assertEquals(AttachFinishResult.NeedsConfirmation(DataAtRisk(0, 1, 0)), c.finish())
+            assertEquals(
+                AttachFinishResult.NeedsConfirmation(DataAtRisk(0, 1, 0, sendable = 1)),
+                c.finish()
+            )
             assertEquals(AttachFinishResult.Done, c.finish(discardPending = true))
 
             assertTrue(localPaths().isEmpty())
