@@ -26,6 +26,7 @@ import { useOptionalDateFormat } from '../DateFormatProvider';
 import { useContactMerge } from '../hooks/useContactMerge';
 import { contactFieldLabel } from '../utils/contactFieldLabel';
 import { getErrorMessage } from '../utils/errorHandler';
+import { notCarriedFieldLabel } from '../utils/importKindLabel';
 import AppDialog from './AppDialog';
 
 interface MergeContactsDialogBaseProps {
@@ -248,6 +249,8 @@ export default function MergeContactsDialog(props: MergeContactsDialogProps) {
     }
   };
 
+  // Absent on servers older than #4091.
+  const notCarried = preview?.not_carried ?? [];
   const counts = preview?.association_counts;
   // Boolean(): `counts && (0 || 0)` is the number 0, which JSX renders as a
   // literal "0" (issue #2666).
@@ -500,6 +503,27 @@ export default function MergeContactsDialog(props: MergeContactsDialogProps) {
                   </>
                 )}
               </>
+            )}
+
+            {/* Issue #4446: information only -- Merge stays the one confirmation. */}
+            {notCarried.length > 0 && (
+              <Alert severity="warning" role="status" sx={{ mt: 1 }}>
+                <Typography variant="body2" sx={{ fontWeight: 500 }}>
+                  {t('contactMerge.notCarried')}
+                </Typography>
+                <Box component="ul" sx={{ m: 0, mt: 0.5, pl: 2, overflowWrap: 'anywhere' }}>
+                  {notCarried.map((item, index) => (
+                    // One field can have several values, even identical ones.
+                    // biome-ignore lint/suspicious/noArrayIndexKey: a static list the server replaces whole.
+                    <li key={`${index}-${item.field}`}>
+                      {t('contactMerge.notCarriedValue', {
+                        field: notCarriedFieldLabel(t, item.field),
+                        value: displayValue(item.value),
+                      })}
+                    </li>
+                  ))}
+                </Box>
+              </Alert>
             )}
 
             {hasAssociations && counts && (

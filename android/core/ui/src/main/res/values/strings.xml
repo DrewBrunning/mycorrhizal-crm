@@ -2244,6 +2244,8 @@
     <!-- Merge & bulk -->
     <string name="merge_title">Merge Contacts</string>
     <string name="merge_no_conflicts">No field conflicts — merge is ready.</string>
+    <string name="merge_not_carried">These values will not be carried over</string>
+    <string name="merge_not_carried_value">%1$s: %2$s</string>
     <string name="merge_commit">Merge</string>
     <string name="merge_done">Contacts merged.</string>
     <string name="merge_step">Merge %1$d of %2$d</string>

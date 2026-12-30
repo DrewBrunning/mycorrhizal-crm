@@ -3123,6 +3123,8 @@
     "noContactsFound": "Nessun contatto trovato",
     "typeToSearch": "Inizia a digitare per cercare",
     "noConflicts": "Nessun conflitto da risolvere. Pronto per l'unione.",
+    "notCarried": "Questi valori non verranno riportati",
+    "notCarriedValue": "{{field}}: {{value}}",
     "resolveConflicts": "Risolvi i campi in conflitto",
     "resolveFieldValueConflicts": "Risolvi i campi personalizzati in conflitto",
     "keepValue": "{{name}}: {{value}}",

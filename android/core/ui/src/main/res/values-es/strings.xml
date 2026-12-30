@@ -2281,6 +2281,8 @@
     <!-- Merge & bulk -->
     <string name="merge_title">Fusionar contactos</string>
     <string name="merge_no_conflicts">Sin conflictos de campos — la fusión está lista.</string>
+    <string name="merge_not_carried">Estos valores no se trasladarán</string>
+    <string name="merge_not_carried_value">%1$s: %2$s</string>
     <string name="merge_commit">Fusionar</string>
     <string name="merge_done">Contactos fusionados.</string>
     <string name="merge_step">Fusión %1$d de %2$d</string>

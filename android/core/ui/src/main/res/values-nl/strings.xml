@@ -2064,6 +2064,8 @@
     <string name="agenda_section_discussed">Besproken</string>
     <string name="merge_title">Contacten samenvoegen</string>
     <string name="merge_no_conflicts">Geen veldconflicten — samenvoegen is klaar.</string>
+    <string name="merge_not_carried">Deze waarden worden niet overgenomen</string>
+    <string name="merge_not_carried_value">%1$s: %2$s</string>
     <string name="merge_commit">Samenvoegen</string>
     <string name="merge_done">Contacten samengevoegd.</string>
     <string name="merge_step">Samenvoegen %1$d van %2$d</string>

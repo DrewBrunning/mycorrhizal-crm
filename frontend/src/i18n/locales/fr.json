@@ -3123,6 +3123,8 @@
     "noContactsFound": "Aucun contact trouvé",
     "typeToSearch": "Commencez à taper pour rechercher",
     "noConflicts": "Aucun conflit à résoudre. Prêt à fusionner.",
+    "notCarried": "Ces valeurs ne seront pas reprises",
+    "notCarriedValue": "{{field}} : {{value}}",
     "resolveConflicts": "Résoudre les champs en conflit",
     "resolveFieldValueConflicts": "Résoudre les champs personnalisés en conflit",
     "keepValue": "{{name}} : {{value}}",

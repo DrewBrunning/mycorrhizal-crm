@@ -3095,6 +3095,8 @@
     "noContactsFound": "Geen contacten gevonden",
     "typeToSearch": "Begin met typen om te zoeken",
     "noConflicts": "Geen conflicten om op te lossen. Klaar om samen te voegen.",
+    "notCarried": "Deze waarden worden niet overgenomen",
+    "notCarriedValue": "{{field}}: {{value}}",
     "resolveConflicts": "Conflicterende velden oplossen",
     "resolveFieldValueConflicts": "Conflicterende eigen velden oplossen",
     "keepValue": "{{name}}: {{value}}",

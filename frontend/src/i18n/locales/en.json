@@ -3095,6 +3095,8 @@
     "noContactsFound": "No contacts found",
     "typeToSearch": "Start typing to search",
     "noConflicts": "No conflicts to resolve. Ready to merge.",
+    "notCarried": "These values will not be carried over",
+    "notCarriedValue": "{{field}}: {{value}}",
     "resolveConflicts": "Resolve conflicting fields",
     "resolveFieldValueConflicts": "Resolve conflicting custom fields",
     "keepValue": "{{name}}: {{value}}",
