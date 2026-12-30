@@ -1,5 +1,5 @@
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { Link, MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, expect, test, vi } from 'vitest';
 import './i18n/config';
 import { SnackbarProvider } from './context/SnackbarContext';
@@ -442,4 +442,131 @@ test('shows an error state when the fetch fails', async () => {
     const alert = document.querySelector('.MuiAlert-message');
     expect(alert).not.toBeNull();
   });
+});
+
+// Issue #4491: the server caps a page at 100 rows, so both lists have to follow
+// next_cursor. Row 101 is on page two.
+function mockPagedAuxiliaryFetch(failSecondPageOf?: 'preferences' | 'gifts') {
+  const rows = {
+    preferences: Array.from({ length: 101 }, (_, i) => ({
+      id: `p${i + 1}`,
+      entity_id: 'alice-uid',
+      category: 'food',
+      value: `Dish number ${i + 1}`,
+      sensitivity: 'normal',
+    })),
+    gifts: Array.from({ length: 101 }, (_, i) => ({
+      id: `g${i + 1}`,
+      entity_id: 'alice-uid',
+      description: `Gift number ${i + 1}`,
+      status: 'idea',
+    })),
+  };
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: string) => {
+      const url = new URL(input, 'http://localhost');
+      if (url.pathname.endsWith('/briefing')) {
+        return { ok: true, json: async () => fullBriefing };
+      }
+      const key = url.pathname.endsWith('/gifts') ? 'gifts' : 'preferences';
+      const secondPage = url.searchParams.get('cursor') === `${key}-page-2`;
+      if (secondPage && key === failSecondPageOf) {
+        return { ok: false, status: 500, json: async () => ({ error: 'boom' }) };
+      }
+      return {
+        ok: true,
+        json: async () => ({
+          [key]: secondPage ? rows[key].slice(100) : rows[key].slice(0, 100),
+          total: 101,
+          next_cursor: secondPage ? '' : `${key}-page-2`,
+          limit: 100,
+        }),
+      };
+    }),
+  );
+}
+
+test('shows preferences and gift ideas from the second page (#4491)', async () => {
+  mockPagedAuxiliaryFetch();
+  renderPage();
+
+  expect(await screen.findByText(/Dish number 1$/)).toBeInTheDocument();
+  expect(screen.getByText(/Gift number 1$/)).toBeInTheDocument();
+  expect(screen.getByText(/Dish number 101$/)).toBeInTheDocument();
+  expect(screen.getByText(/Gift number 101$/)).toBeInTheDocument();
+});
+
+test.each([
+  ['preferences', /Dish number/, /Gift number 101$/],
+  ['gifts', /Gift number/, /Dish number 101$/],
+] as const)(
+  'hides only the %s section when its second page fails (#4491)',
+  async (failing, hidden, shown) => {
+    mockPagedAuxiliaryFetch(failing);
+    renderPage();
+
+    expect(await screen.findByText(shown)).toBeInTheDocument();
+    expect(screen.queryByText(hidden)).toBeNull();
+  },
+);
+
+test('ignores preferences that arrive after moving to another contact (#4491)', async () => {
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: string) => {
+      const url = new URL(input, 'http://localhost');
+      if (url.pathname.endsWith('/briefing')) {
+        const id = url.pathname.split('/').at(-2);
+        return { ok: true, json: async () => ({ ...fullBriefing, uid: `uid-${id}` }) };
+      }
+      const uid = url.searchParams.get('entity_id') ?? '';
+      if (uid === 'uid-1') await held;
+      return {
+        ok: true,
+        json: async () => ({
+          preferences: [
+            {
+              id: uid,
+              entity_id: uid,
+              category: 'food',
+              value: `Dish of ${uid}`,
+              sensitivity: 'normal',
+            },
+          ],
+          gifts: [],
+          next_cursor: '',
+        }),
+      };
+    }),
+  );
+  render(
+    <MemoryRouter initialEntries={['/contacts/1/prep']}>
+      <SnackbarProvider>
+        <DateFormatProvider>
+          <Link to="/contacts/2/prep">next contact</Link>
+          <Routes>
+            <Route path="/contacts/:id/prep" element={<PrepViewPage />} />
+          </Routes>
+        </DateFormatProvider>
+      </SnackbarProvider>
+    </MemoryRouter>,
+  );
+  await waitFor(() => expect(fetch).toHaveBeenCalledTimes(3));
+
+  fireEvent.click(screen.getByText('next contact'));
+  expect(await screen.findByText(/Dish of uid-2$/)).toBeInTheDocument();
+  await act(async () => {
+    release();
+    await held;
+    // Let the late answer run through the page.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+
+  expect(screen.getByText(/Dish of uid-2$/)).toBeInTheDocument();
+  expect(screen.queryByText(/Dish of uid-1$/)).toBeNull();
 });
