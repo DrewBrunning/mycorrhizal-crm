@@ -606,7 +606,27 @@
           "address": "Adresse",
           "url": "Website",
           "impp": "IM",
-          "online_service": "Online-Profil"
+          "online_service": "Online-Profil",
+          "personal_info": "Persönliche Angabe",
+          "note": "Notiz",
+          "keyword": "Stichwort",
+          "anniversary": "Jahrestag",
+          "speak_to_as": "Anrede",
+          "media": "Mediendatei",
+          "vcard_property": "vCard-Eigenschaft",
+          "jscontact_property": "JSContact-Eigenschaft",
+          "related_to": "Verbundener Kontakt",
+          "members": "Mitglied",
+          "calendars": "Kalender",
+          "free_busy_urls": "Verfügbarkeitslink",
+          "scheduling_addresses": "Terminplanungsadresse",
+          "crypto_keys": "Verschlüsselungsschlüssel",
+          "directories": "Verzeichnis",
+          "contact_uris": "Kontaktlink",
+          "preferred_languages": "Bevorzugte Sprache",
+          "localizations": "Übersetzung",
+          "card_metadata": "Kartenangabe",
+          "other": "Anderes Feld"
         },
         "allResolved": "Alle Konflikte gelöst – überprüfen Sie die Entscheidungen unten.",
         "fixRow": "Diese Zeile korrigieren",
@@ -660,7 +680,9 @@
       },
       "warning": {
         "anniversary": "Jahrestag nicht importiert: ungültiger Wert",
-        "birthday": "Geburtstag nicht importiert: ungültiger Wert"
+        "birthday": "Geburtstag nicht importiert: ungültiger Wert",
+        "not_carried": "{{field}} nicht übernommen: {{value}}",
+        "not_carried_no_value": "{{field}} nicht übernommen"
       },
       "fileDiagnostic": {
         "encoding": "Diese Datei ist nicht UTF-8-codiert und wurde als Windows-1252 gelesen. Prüfen Sie vor dem Import, ob Umlaute und Akzente richtig angezeigt werden."

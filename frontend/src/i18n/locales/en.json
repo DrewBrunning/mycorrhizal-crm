@@ -606,7 +606,27 @@
           "address": "address",
           "url": "website",
           "impp": "IM",
-          "online_service": "Online profile"
+          "online_service": "Online profile",
+          "personal_info": "Personal info",
+          "note": "Note",
+          "keyword": "Keyword",
+          "anniversary": "Anniversary",
+          "speak_to_as": "How to address",
+          "media": "Media",
+          "vcard_property": "vCard property",
+          "jscontact_property": "JSContact property",
+          "related_to": "Related contact",
+          "members": "Member",
+          "calendars": "Calendar",
+          "free_busy_urls": "Free/busy link",
+          "scheduling_addresses": "Scheduling address",
+          "crypto_keys": "Encryption key",
+          "directories": "Directory",
+          "contact_uris": "Contact link",
+          "preferred_languages": "Preferred language",
+          "localizations": "Translation",
+          "card_metadata": "Card detail",
+          "other": "Other field"
         },
         "allResolved": "All conflicts resolved — review the decisions below.",
         "fixRow": "Fix this row",
@@ -660,7 +680,9 @@
       },
       "warning": {
         "anniversary": "Anniversary not imported: invalid value",
-        "birthday": "Birthday not imported: invalid value"
+        "birthday": "Birthday not imported: invalid value",
+        "not_carried": "{{field}} not carried over: {{value}}",
+        "not_carried_no_value": "{{field}} not carried over"
       },
       "fileDiagnostic": {
         "encoding": "This file isn't UTF-8, so it was read as Windows-1252. Check that accented characters look right before you import."

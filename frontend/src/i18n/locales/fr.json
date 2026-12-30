@@ -630,7 +630,27 @@
           "address": "adresse",
           "url": "site web",
           "impp": "IM",
-          "online_service": "Profil en ligne"
+          "online_service": "Profil en ligne",
+          "personal_info": "Information personnelle",
+          "note": "Note",
+          "keyword": "Mot-clé",
+          "anniversary": "Anniversaire",
+          "speak_to_as": "Façon de s’adresser",
+          "media": "Média",
+          "vcard_property": "Propriété vCard",
+          "jscontact_property": "Propriété JSContact",
+          "related_to": "Contact lié",
+          "members": "Membre",
+          "calendars": "Calendrier",
+          "free_busy_urls": "Lien de disponibilité",
+          "scheduling_addresses": "Adresse de planification",
+          "crypto_keys": "Clé de chiffrement",
+          "directories": "Annuaire",
+          "contact_uris": "Lien de contact",
+          "preferred_languages": "Langue préférée",
+          "localizations": "Traduction",
+          "card_metadata": "Détail de la fiche",
+          "other": "Autre champ"
         },
         "allResolved": "Tous les conflits résolus — vérifiez les décisions ci-dessous.",
         "fixRow": "Corriger cette ligne",
@@ -690,7 +710,9 @@
       },
       "warning": {
         "anniversary": "Anniversaire de mariage non importé : valeur non valide",
-        "birthday": "Anniversaire non importé : valeur non valide"
+        "birthday": "Anniversaire non importé : valeur non valide",
+        "not_carried": "{{field}} non repris : {{value}}",
+        "not_carried_no_value": "{{field}} non repris"
       },
       "fileDiagnostic": {
         "encoding": "Ce fichier n’est pas en UTF-8 ; il a été lu en Windows-1252. Vérifiez que les caractères accentués s’affichent correctement avant d’importer."
