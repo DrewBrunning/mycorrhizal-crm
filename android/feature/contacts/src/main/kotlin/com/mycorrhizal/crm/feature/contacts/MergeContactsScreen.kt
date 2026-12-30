@@ -219,6 +219,7 @@ fun MergeContactsScreenContent(
                         )
                     }
                 }
+                NotCarriedSection(preview.notCarried)
                 AssociationCountsSection(counts = preview.associationCounts)
                 Button(
                     onClick = onCommit,

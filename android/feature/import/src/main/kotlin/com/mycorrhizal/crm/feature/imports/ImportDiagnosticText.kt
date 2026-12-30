@@ -6,6 +6,7 @@ import androidx.compose.ui.res.stringResource
 import com.mycorrhizal.crm.model.network.ImportDiagnostic
 import com.mycorrhizal.crm.model.network.ImportRowIssue
 import com.mycorrhizal.crm.ui.R
+import com.mycorrhizal.crm.ui.notCarriedFieldLabel
 
 /** Diagnostic severities on the wire (`contactmodel.Diagnostic`). */
 internal const val DIAGNOSTIC_WARN = "warn"
@@ -14,6 +15,7 @@ internal const val DIAGNOSTIC_WARN = "warn"
 private const val CONCEPT_BIRTHDAY = "birthday"
 private const val CONCEPT_ANNIVERSARY = "anniversary"
 private const val CONCEPT_ENCODING = "encoding"
+private const val CONCEPT_NOT_CARRIED = "not_carried"
 
 /**
  * The translated text for a diagnostic, keyed on concept and severity (issues #2653, #2731), or
@@ -60,10 +62,24 @@ internal fun ImportRowIssue.localizedLine(): String = when (status) {
         stringResource(R.string.import_report_skipped, reason)
     }
 
-    "warning" -> importWarningIssueRes(concept)?.let { stringResource(it) }
-        ?: stringResource(R.string.import_report_warning, reason)
+    "warning" -> warningLine()
 
     else -> stringResource(R.string.import_report_note, reason)
+}
+
+@Composable
+private fun ImportRowIssue.warningLine(): String {
+    if (concept == CONCEPT_NOT_CARRIED) {
+        val label = notCarriedFieldLabel(field)
+        // The import history never stores the value (#4427).
+        return if (value.isBlank()) {
+            stringResource(R.string.import_report_warning_not_carried_no_value, label)
+        } else {
+            stringResource(R.string.import_report_warning_not_carried, label, value)
+        }
+    }
+    return importWarningIssueRes(concept)?.let { stringResource(it) }
+        ?: stringResource(R.string.import_report_warning, reason)
 }
 
 /** Rows that were left out of the import. */
