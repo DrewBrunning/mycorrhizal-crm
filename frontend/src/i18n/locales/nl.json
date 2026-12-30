@@ -2262,7 +2262,8 @@
         "addressReasonRelationship": "Gedeeld met {{name}} ({{relation}})",
         "addressReasonHousehold": "Huishouden: {{name}}",
         "applyAddress": "Toepassen",
-        "addressApplied": "Adres toegevoegd"
+        "addressApplied": "Adres toegevoegd",
+        "addressApplyError": "Het adres kon niet worden toegevoegd. Probeer het opnieuw."
       }
     },
     "exportFieldPicker": {
@@ -3829,6 +3830,10 @@
         "noDevices": "Nog geen apparaten geregistreerd.",
         "devicesLoadFailed": "Kan geregistreerde apparaten niet laden.",
         "removeDevice": "Dit apparaat verwijderen",
+        "browserDevice": "Browser",
+        "androidDevice": "Android-apparaat",
+        "appleDevice": "Apple-apparaat",
+        "unknownDevice": "Apparaat",
         "removeDeviceNamed": "Apparaat {{name}} verwijderen",
         "mobileDevicesTitle": "Mobiele apparaten",
         "noMobileDevices": "Nog geen mobiele apparaten geregistreerd.",

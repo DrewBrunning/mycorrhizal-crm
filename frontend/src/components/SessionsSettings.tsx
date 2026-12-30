@@ -15,12 +15,13 @@ import {
   Tooltip,
   Typography,
 } from '@mui/material';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { getDeviceGrants } from '../api/deviceGrants';
 import { getSessions, revokeOtherSessions, revokeSession, type Session } from '../api/sessions';
 import { logoutAndRedirect } from '../auth';
 import { useSnackbar } from '../context/SnackbarContext';
+import { useFocusAfterRemoval } from '../hooks/useFocusAfterRemoval';
 import { formatDateTime as formatLocalDateTime } from '../timeFormat';
 import { getErrorMessageOr } from '../utils/errorHandler';
 import { describeUserAgent } from '../utils/userAgent';
@@ -39,6 +40,11 @@ export default function SessionsSettings() {
   const [error, setError] = useState('');
   const [busyId, setBusyId] = useState<string | null>(null);
   const [revokingOthers, setRevokingOthers] = useState(false);
+
+  // A revoke that succeeds but cannot refetch swaps the table for the error,
+  // which removes the focused button just as a removed row does (#4453).
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const revokeFocus = useFocusAfterRemoval(headingRef, error || sessions);
 
   const refresh = async () => {
     try {
@@ -94,6 +100,12 @@ export default function SessionsSettings() {
         await logoutAndRedirect();
         return;
       }
+      // The current session's "Sign out" is not a neighbour to move to: after
+      // the last other session, focus goes to the heading.
+      revokeFocus.request(
+        (sessions ?? []).filter((s) => !s.current).map((s) => s.id),
+        session.id,
+      );
       showSuccess(t('sessions.revokeSuccess'));
       await refresh();
     } catch (err) {
@@ -107,6 +119,8 @@ export default function SessionsSettings() {
     setRevokingOthers(true);
     try {
       const result = await revokeOtherSessions();
+      // The button and every other row go away: straight to the heading.
+      revokeFocus.request([], '');
       showSuccess(t('sessions.revokeOthersSuccess', { count: result.revoked }));
       await refresh();
     } catch (err) {
@@ -137,7 +151,11 @@ export default function SessionsSettings() {
       session.id,
       occurrence === 1
         ? base
-        : t('sessions.revokeNamedDuplicate', { device: deviceLabel, lastSeen, number: occurrence }),
+        : t('sessions.revokeNamedDuplicate', {
+            device: deviceLabel,
+            lastSeen,
+            number: occurrence,
+          }),
     );
   }
 
@@ -150,7 +168,13 @@ export default function SessionsSettings() {
               shared "subtitle1 / h2" pattern (TwoFactorSettings,
               WebhooksSettings, ...); variant="h6" also renders <h6>, jumping
               the heading order h2->h6 between the sibling sections. */}
-          <Typography variant="subtitle1" component="h2" sx={{ fontWeight: 500 }}>
+          <Typography
+            ref={headingRef}
+            tabIndex={-1}
+            variant="subtitle1"
+            component="h2"
+            sx={{ fontWeight: 500 }}
+          >
             {t('sessions.title')}
           </Typography>
         </Box>
@@ -190,7 +214,12 @@ export default function SessionsSettings() {
                       <TableRow key={session.id}>
                         <TableCell>
                           <Box
-                            sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}
+                            sx={{
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: 1,
+                              flexWrap: 'wrap',
+                            }}
                           >
                             {/* #2536: the device description is derived from
                                 the stored user-agent, and the Tooltip copies
@@ -220,6 +249,7 @@ export default function SessionsSettings() {
                         <TableCell>{formatWhen(session.created_at)}</TableCell>
                         <TableCell align="right">
                           <Button
+                            ref={revokeFocus.register(session.id)}
                             size="small"
                             color="error"
                             disabled={busyId === session.id}
