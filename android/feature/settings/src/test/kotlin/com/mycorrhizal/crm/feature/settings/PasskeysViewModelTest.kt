@@ -23,6 +23,7 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -105,7 +106,8 @@ class PasskeysViewModelTest {
             coEvery {
                 repo.beginRegistration(
                     "Laptop",
-                    SecondFactorProof.Code("123456")
+                    SecondFactorProof.Code("123456"),
+                    PASSWORD
                 )
             } returns Result.success("""{"publicKey":{"challenge":"c"}}""")
             client.createResult = PasskeyResult.Success("""{"id":"att"}""")
@@ -117,7 +119,7 @@ class PasskeysViewModelTest {
 
             vm.startAdd()
             assertTrue(vm.uiState.value.adding)
-            vm.addPasskey(context, "Laptop", "123456")
+            vm.addPasskey(context, "Laptop", "123456", currentPassword = PASSWORD)
             advanceUntilIdle()
 
             val state = vm.uiState.value
@@ -133,7 +135,7 @@ class PasskeysViewModelTest {
     fun `the first second factor shows its recovery codes exactly once`() =
         runTest(mainDispatcherRule.testDispatcher) {
             val vm = vm(list = emptyList())
-            coEvery { repo.beginRegistration(any(), any()) } returns Result.success("{}")
+            coEvery { repo.beginRegistration(any(), any(), any()) } returns Result.success("{}")
             coEvery { repo.finishRegistration(any()) } returns
                 Result.success(
                     WebAuthnRegisterResponse(
@@ -144,7 +146,7 @@ class PasskeysViewModelTest {
                     )
                 )
 
-            vm.addPasskey(context, "", "123456")
+            vm.addPasskey(context, "", "123456", currentPassword = PASSWORD)
             advanceUntilIdle()
             assertEquals(listOf("AAAAA-BBBBB-CCCCC"), vm.uiState.value.recoveryCodes)
 
@@ -157,11 +159,11 @@ class PasskeysViewModelTest {
         mainDispatcherRule.testDispatcher
     ) {
         val vm = vm()
-        coEvery { repo.beginRegistration(any(), any()) } returns Result.success("{}")
+        coEvery { repo.beginRegistration(any(), any(), any()) } returns Result.success("{}")
         client.createResult = PasskeyResult.Cancelled
 
         vm.startAdd()
-        vm.addPasskey(context, "x", "123456")
+        vm.addPasskey(context, "x", "123456", currentPassword = PASSWORD)
         advanceUntilIdle()
 
         val state = vm.uiState.value
@@ -179,10 +181,10 @@ class PasskeysViewModelTest {
         mainDispatcherRule.testDispatcher
     ) {
         val vm = vm()
-        coEvery { repo.beginRegistration(any(), any()) } returns Result.success("{}")
+        coEvery { repo.beginRegistration(any(), any(), any()) } returns Result.success("{}")
         client.createResult = PasskeyResult.NotAssociated
 
-        vm.addPasskey(context, "x", "123456")
+        vm.addPasskey(context, "x", "123456", currentPassword = PASSWORD)
         advanceUntilIdle()
 
         val state = vm.uiState.value
@@ -197,10 +199,10 @@ class PasskeysViewModelTest {
         mainDispatcherRule.testDispatcher
     ) {
         val vm = vm()
-        coEvery { repo.beginRegistration(any(), any()) } returns Result.success("{}")
+        coEvery { repo.beginRegistration(any(), any(), any()) } returns Result.success("{}")
         client.createResult = PasskeyResult.NoProvider
 
-        vm.addPasskey(context, "x", "123456")
+        vm.addPasskey(context, "x", "123456", currentPassword = PASSWORD)
         advanceUntilIdle()
 
         assertEquals(R.string.settings_passkeys_no_provider, vm.uiState.value.blockedRes)
@@ -211,16 +213,16 @@ class PasskeysViewModelTest {
     fun `an already registered passkey and generic failures show their message`() =
         runTest(mainDispatcherRule.testDispatcher) {
             val vm = vm()
-            coEvery { repo.beginRegistration(any(), any()) } returns Result.success("{}")
+            coEvery { repo.beginRegistration(any(), any(), any()) } returns Result.success("{}")
 
             client.createResult = PasskeyResult.AlreadyRegistered
-            vm.addPasskey(context, "x", "123456")
+            vm.addPasskey(context, "x", "123456", currentPassword = PASSWORD)
             advanceUntilIdle()
             assertEquals(R.string.settings_passkeys_already_registered, vm.uiState.value.errorRes)
 
             vm.onErrorShown()
             client.createResult = PasskeyResult.Failed("boom")
-            vm.addPasskey(context, "x", "123456")
+            vm.addPasskey(context, "x", "123456", currentPassword = PASSWORD)
             advanceUntilIdle()
             assertEquals(R.string.settings_passkeys_add_error, vm.uiState.value.errorRes)
             assertFalse(vm.uiState.value.busy)
@@ -232,13 +234,10 @@ class PasskeysViewModelTest {
             val vm = vm()
             val oidc = "Two-factor authentication is not available for accounts that sign in through an identity provider"
             coEvery {
-                repo.beginRegistration(
-                    any(),
-                    any()
-                )
+                repo.beginRegistration(any(), any(), any())
             } returns Result.failure(ApiError.Client(403, oidc))
 
-            vm.addPasskey(context, "x", "123456")
+            vm.addPasskey(context, "x", "123456", currentPassword = PASSWORD)
             advanceUntilIdle()
 
             val state = vm.uiState.value
@@ -252,13 +251,10 @@ class PasskeysViewModelTest {
         runTest(mainDispatcherRule.testDispatcher) {
             val vm = vm()
             coEvery {
-                repo.beginRegistration(
-                    any(),
-                    any()
-                )
+                repo.beginRegistration(any(), any(), any())
             } returns Result.failure(ApiError.Client(409, "RP not configured"))
 
-            vm.addPasskey(context, "x", "123456")
+            vm.addPasskey(context, "x", "123456", currentPassword = PASSWORD)
             advanceUntilIdle()
 
             assertEquals("RP not configured", vm.uiState.value.error?.message)
@@ -270,14 +266,14 @@ class PasskeysViewModelTest {
         mainDispatcherRule.testDispatcher
     ) {
         val vm = vm()
-        coEvery { repo.beginRegistration(any(), any()) } returns Result.success("{}")
+        coEvery { repo.beginRegistration(any(), any(), any()) } returns Result.success("{}")
         coEvery {
             repo.finishRegistration(
                 any()
             )
         } returns Result.failure(ApiError.Client(400, "attestation invalid"))
 
-        vm.addPasskey(context, "x", "123456")
+        vm.addPasskey(context, "x", "123456", currentPassword = PASSWORD)
         advanceUntilIdle()
 
         assertEquals("attestation invalid", vm.uiState.value.error?.message)
@@ -517,14 +513,15 @@ class PasskeysViewModelTest {
     @Test
     fun `nothing can be started while busy`() = runTest(mainDispatcherRule.testDispatcher) {
         val vm = vm()
-        coEvery { repo.beginRegistration(any(), any()) } returns Result.success("{}")
+        coEvery { repo.beginRegistration(any(), any(), any()) } returns Result.success("{}")
         client.createResult = PasskeyResult.Failed()
 
-        vm.addPasskey(context, "a", "123456")
-        vm.addPasskey(context, "b", "123456") // ignored: the first is still in flight
+        vm.addPasskey(context, "a", "123456", currentPassword = PASSWORD)
+        // Ignored: the first is still in flight.
+        vm.addPasskey(context, "b", "123456", currentPassword = PASSWORD)
         advanceUntilIdle()
 
-        coVerify(exactly = 1) { repo.beginRegistration(any(), any()) }
+        coVerify(exactly = 1) { repo.beginRegistration(any(), any(), any()) }
     }
 
     // --- issue #1337: a further factor needs a live proof ---
@@ -532,7 +529,7 @@ class PasskeysViewModelTest {
     private val attestation = """{"id":"att"}"""
 
     private fun enrollmentSucceeds() {
-        coEvery { repo.beginRegistration(any(), any()) } returns Result.success("{}")
+        coEvery { repo.beginRegistration(any(), any(), any()) } returns Result.success("{}")
         client.createResult = PasskeyResult.Success(attestation)
         coEvery { repo.finishRegistration(attestation) } returns
             Result.success(
@@ -541,17 +538,17 @@ class PasskeysViewModelTest {
     }
 
     @Test
-    fun `the first passkey is enrolled with no proof`() = runTest(
+    fun `the first passkey is enrolled with the password and no proof`() = runTest(
         mainDispatcherRule.testDispatcher
     ) {
         val vm = vm(list = emptyList())
         assertFalse(vm.uiState.value.needsAddProof)
         enrollmentSucceeds()
 
-        vm.addPasskey(context, "First")
+        vm.addPasskey(context, "First", currentPassword = PASSWORD)
         advanceUntilIdle()
 
-        coVerify { repo.beginRegistration("First", null) }
+        coVerify { repo.beginRegistration("First", null, PASSWORD) }
         assertEquals(R.string.settings_passkeys_add_success, vm.uiState.value.messageRes)
     }
 
@@ -562,11 +559,11 @@ class PasskeysViewModelTest {
             assertTrue(vm.uiState.value.needsAddProof)
             vm.startAdd()
 
-            vm.addPasskey(context, "Evil")
-            vm.addPasskey(context, "Evil", "   ")
+            vm.addPasskey(context, "Evil", currentPassword = PASSWORD)
+            vm.addPasskey(context, "Evil", "   ", currentPassword = PASSWORD)
             advanceUntilIdle()
 
-            coVerify(exactly = 0) { repo.beginRegistration(any(), any()) }
+            coVerify(exactly = 0) { repo.beginRegistration(any(), any(), any()) }
             assertTrue(vm.uiState.value.adding)
             assertFalse(vm.uiState.value.busy)
         }
@@ -577,10 +574,12 @@ class PasskeysViewModelTest {
         enrollmentSucceeds()
 
         vm.startAdd()
-        vm.addPasskey(context, "Laptop", "  AAAAA-BBBBB-CCCCC ")
+        vm.addPasskey(context, "Laptop", "  AAAAA-BBBBB-CCCCC ", currentPassword = PASSWORD)
         advanceUntilIdle()
 
-        coVerify { repo.beginRegistration("Laptop", SecondFactorProof.Code("AAAAA-BBBBB-CCCCC")) }
+        coVerify {
+            repo.beginRegistration("Laptop", SecondFactorProof.Code("AAAAA-BBBBB-CCCCC"), PASSWORD)
+        }
         assertFalse(vm.uiState.value.adding)
     }
 
@@ -593,14 +592,14 @@ class PasskeysViewModelTest {
         assertFalse(vm.uiState.value.canProveAddWithPasskey)
         vm.startAdd()
 
-        vm.addPasskey(context, "Phone")
+        vm.addPasskey(context, "Phone", currentPassword = PASSWORD)
         advanceUntilIdle()
-        coVerify(exactly = 0) { repo.beginRegistration(any(), any()) }
+        coVerify(exactly = 0) { repo.beginRegistration(any(), any(), any()) }
 
         enrollmentSucceeds()
-        vm.addPasskey(context, "Phone", "123456")
+        vm.addPasskey(context, "Phone", "123456", currentPassword = PASSWORD)
         advanceUntilIdle()
-        coVerify { repo.beginRegistration("Phone", SecondFactorProof.Code("123456")) }
+        coVerify { repo.beginRegistration("Phone", SecondFactorProof.Code("123456"), PASSWORD) }
     }
 
     /** What the server answers when the account holds a factor and no proof was sent. */
@@ -640,14 +639,14 @@ class PasskeysViewModelTest {
             enrollmentSucceeds()
 
             vm.startAdd()
-            vm.addPasskey(context, "Coded", " 123456 ")
+            vm.addPasskey(context, "Coded", " 123456 ", currentPassword = PASSWORD)
             advanceUntilIdle()
-            coVerify { repo.beginRegistration("Coded", SecondFactorProof.Code("123456")) }
+            coVerify { repo.beginRegistration("Coded", SecondFactorProof.Code("123456"), PASSWORD) }
 
             vm.startAdd()
-            vm.addPasskey(context, "Plain", "  ")
+            vm.addPasskey(context, "Plain", "  ", currentPassword = PASSWORD)
             advanceUntilIdle()
-            coVerify { repo.beginRegistration("Plain", null) }
+            coVerify { repo.beginRegistration("Plain", null, PASSWORD) }
             assertFalse(vm.uiState.value.busy)
             assertFalse(vm.uiState.value.adding)
         }
@@ -656,11 +655,12 @@ class PasskeysViewModelTest {
     fun `4434 a server that needs a code reveals the hidden proof input and keeps the dialog`() =
         runTest(mainDispatcherRule.testDispatcher) {
             val vm = vm(list = emptyList(), totpEnabled = false)
-            coEvery { repo.beginRegistration(any(), null) } returns Result.failure(missing("code"))
+            coEvery { repo.beginRegistration(any(), null, any()) } returns
+                Result.failure(missing("code"))
             vm.startAdd()
             assertFalse(vm.uiState.value.needsAddProof)
 
-            vm.addPasskey(context, "Laptop")
+            vm.addPasskey(context, "Laptop", currentPassword = PASSWORD)
             advanceUntilIdle()
 
             assertTrue(vm.uiState.value.needsAddProof)
@@ -668,14 +668,16 @@ class PasskeysViewModelTest {
             assertFalse(vm.uiState.value.busy)
 
             // The server has said it is required, so a blank one is no longer sent.
-            vm.addPasskey(context, "Laptop", "")
+            vm.addPasskey(context, "Laptop", "", currentPassword = PASSWORD)
             advanceUntilIdle()
-            coVerify(exactly = 1) { repo.beginRegistration("Laptop", null) }
+            coVerify(exactly = 1) { repo.beginRegistration("Laptop", null, PASSWORD) }
 
             enrollmentSucceeds()
-            vm.addPasskey(context, "Laptop", "123456")
+            vm.addPasskey(context, "Laptop", "123456", currentPassword = PASSWORD)
             advanceUntilIdle()
-            coVerify { repo.beginRegistration("Laptop", SecondFactorProof.Code("123456")) }
+            coVerify {
+                repo.beginRegistration("Laptop", SecondFactorProof.Code("123456"), PASSWORD)
+            }
             assertFalse(vm.uiState.value.adding)
         }
 
@@ -683,11 +685,11 @@ class PasskeysViewModelTest {
     fun `4434 another missing field does not reveal the proof input`() =
         runTest(mainDispatcherRule.testDispatcher) {
             val vm = vm(list = emptyList(), totpEnabled = false)
-            coEvery { repo.beginRegistration(any(), null) } returns
+            coEvery { repo.beginRegistration(any(), null, any()) } returns
                 Result.failure(missing("current_password"))
             vm.startAdd()
 
-            vm.addPasskey(context, "Laptop")
+            vm.addPasskey(context, "Laptop", currentPassword = PASSWORD)
             advanceUntilIdle()
 
             assertFalse(vm.uiState.value.needsAddProof)
@@ -699,14 +701,11 @@ class PasskeysViewModelTest {
         runTest(mainDispatcherRule.testDispatcher) {
             val vm = vm()
             coEvery {
-                repo.beginRegistration(
-                    any(),
-                    any()
-                )
+                repo.beginRegistration(any(), any(), any())
             } returns Result.failure(ApiError.Client(400, "Invalid code"))
 
             vm.startAdd()
-            vm.addPasskey(context, "x", "000000")
+            vm.addPasskey(context, "x", "000000", currentPassword = PASSWORD)
             advanceUntilIdle()
 
             val state = vm.uiState.value
@@ -722,11 +721,11 @@ class PasskeysViewModelTest {
         mainDispatcherRule.testDispatcher
     ) {
         val vm = vm()
-        coEvery { repo.beginRegistration(any(), any()) } returns
+        coEvery { repo.beginRegistration(any(), any(), any()) } returns
             Result.failure(ApiError.Client(429, "Account temporarily locked"))
 
         vm.startAdd()
-        vm.addPasskey(context, "x", "000000")
+        vm.addPasskey(context, "x", "000000", currentPassword = PASSWORD)
         advanceUntilIdle()
 
         assertEquals("Account temporarily locked", vm.uiState.value.error?.message)
@@ -738,10 +737,10 @@ class PasskeysViewModelTest {
         mainDispatcherRule.testDispatcher
     ) {
         val vm = vm(list = emptyList())
-        coEvery { repo.beginRegistration(any(), any()) } returns
+        coEvery { repo.beginRegistration(any(), any(), any()) } returns
             Result.failure(ApiError.Client(400, "Name must be 100 characters or fewer"))
 
-        vm.addPasskey(context, "x")
+        vm.addPasskey(context, "x", currentPassword = PASSWORD)
         advanceUntilIdle()
 
         assertEquals("Name must be 100 characters or fewer", vm.uiState.value.error?.message)
@@ -764,14 +763,15 @@ class PasskeysViewModelTest {
         client.getResult = PasskeyResult.Success("""{"id":"asserted"}""")
         enrollmentSucceeds()
 
-        vm.addPasskeyWithExistingPasskey(context, "Tablet")
+        vm.addPasskeyWithExistingPasskey(context, "Tablet", currentPassword = PASSWORD)
         advanceUntilIdle()
 
         assertEquals(listOf("""{"publicKey":{"challenge":"p"}}"""), client.requested)
         coVerify {
             repo.beginRegistration(
                 "Tablet",
-                SecondFactorProof.Assertion("""{"id":"asserted"}""")
+                SecondFactorProof.Assertion("""{"id":"asserted"}"""),
+                PASSWORD
             )
         }
         assertEquals(R.string.settings_passkeys_add_success, vm.uiState.value.messageRes)
@@ -786,40 +786,40 @@ class PasskeysViewModelTest {
             coEvery { repo.beginProof(null) } returns Result.success("{}")
 
             client.getResult = PasskeyResult.Cancelled
-            vm.addPasskeyWithExistingPasskey(context, "x")
+            vm.addPasskeyWithExistingPasskey(context, "x", currentPassword = PASSWORD)
             advanceUntilIdle()
             assertFalse(vm.uiState.value.busy)
             assertNull(vm.uiState.value.errorRes)
             assertNull(vm.uiState.value.error)
 
             client.getResult = PasskeyResult.NoMatchingPasskey
-            vm.addPasskeyWithExistingPasskey(context, "x")
+            vm.addPasskeyWithExistingPasskey(context, "x", currentPassword = PASSWORD)
             advanceUntilIdle()
             assertEquals(R.string.settings_passkeys_no_other_here, vm.uiState.value.errorRes)
 
             client.getResult = PasskeyResult.NotAssociated
-            vm.addPasskeyWithExistingPasskey(context, "x")
+            vm.addPasskeyWithExistingPasskey(context, "x", currentPassword = PASSWORD)
             advanceUntilIdle()
             assertEquals(R.string.settings_passkeys_not_associated, vm.uiState.value.errorRes)
 
             client.getResult = PasskeyResult.NoProvider
-            vm.addPasskeyWithExistingPasskey(context, "x")
+            vm.addPasskeyWithExistingPasskey(context, "x", currentPassword = PASSWORD)
             advanceUntilIdle()
             assertEquals(R.string.settings_passkeys_no_provider, vm.uiState.value.errorRes)
 
             client.getResult = PasskeyResult.Failed("boom")
-            vm.addPasskeyWithExistingPasskey(context, "x")
+            vm.addPasskeyWithExistingPasskey(context, "x", currentPassword = PASSWORD)
             advanceUntilIdle()
             assertEquals(R.string.settings_passkeys_invalid_proof, vm.uiState.value.errorRes)
 
             client.getResult = PasskeyResult.AlreadyRegistered
-            vm.addPasskeyWithExistingPasskey(context, "x")
+            vm.addPasskeyWithExistingPasskey(context, "x", currentPassword = PASSWORD)
             advanceUntilIdle()
             assertEquals(R.string.settings_passkeys_invalid_proof, vm.uiState.value.errorRes)
 
             assertTrue(vm.uiState.value.adding)
             assertFalse(vm.uiState.value.busy)
-            coVerify(exactly = 0) { repo.beginRegistration(any(), any()) }
+            coVerify(exactly = 0) { repo.beginRegistration(any(), any(), any()) }
         }
 
     @Test
@@ -833,13 +833,13 @@ class PasskeysViewModelTest {
                 )
             } returns Result.failure(ApiError.Client(409, "No passkey is registered"))
 
-            vm.addPasskeyWithExistingPasskey(context, "x")
+            vm.addPasskeyWithExistingPasskey(context, "x", currentPassword = PASSWORD)
             advanceUntilIdle()
 
             assertEquals("No passkey is registered", vm.uiState.value.error?.message)
             assertFalse(vm.uiState.value.busy)
             assertTrue(client.requested.isEmpty())
-            coVerify(exactly = 0) { repo.beginRegistration(any(), any()) }
+            coVerify(exactly = 0) { repo.beginRegistration(any(), any(), any()) }
         }
 
     @Test
@@ -851,13 +851,10 @@ class PasskeysViewModelTest {
         coEvery { repo.beginProof(null) } returns Result.success("{}")
         client.getResult = PasskeyResult.Success("""{"id":"asserted"}""")
         coEvery {
-            repo.beginRegistration(
-                any(),
-                any()
-            )
+            repo.beginRegistration(any(), any(), any())
         } returns Result.failure(ApiError.Client(400, "Invalid code"))
 
-        vm.addPasskeyWithExistingPasskey(context, "x")
+        vm.addPasskeyWithExistingPasskey(context, "x", currentPassword = PASSWORD)
         advanceUntilIdle()
 
         assertEquals(R.string.settings_passkeys_invalid_proof, vm.uiState.value.errorRes)
@@ -869,13 +866,13 @@ class PasskeysViewModelTest {
         runTest(mainDispatcherRule.testDispatcher) {
             val totpOnly = vm(list = emptyList(), totpEnabled = true)
             totpOnly.startAdd()
-            totpOnly.addPasskeyWithExistingPasskey(context, "x")
+            totpOnly.addPasskeyWithExistingPasskey(context, "x", currentPassword = PASSWORD)
 
             val closedGate = vm(available = false)
-            closedGate.addPasskeyWithExistingPasskey(context, "x")
+            closedGate.addPasskeyWithExistingPasskey(context, "x", currentPassword = PASSWORD)
 
             val noDialog = vm()
-            noDialog.addPasskeyWithExistingPasskey(context, "x")
+            noDialog.addPasskeyWithExistingPasskey(context, "x", currentPassword = PASSWORD)
             advanceUntilIdle()
 
             coVerify(exactly = 0) { repo.beginProof(any()) }
@@ -886,13 +883,13 @@ class PasskeysViewModelTest {
 
     private fun TestScope.addWithLostFinish(list: List<WebAuthnCredential>): PasskeysViewModel {
         val vm = vm(list)
-        coEvery { repo.beginRegistration(any(), any()) } returns Result.success("{}")
+        coEvery { repo.beginRegistration(any(), any(), any()) } returns Result.success("{}")
         client.createResult = PasskeyResult.Success("""{"id":"att"}""")
         coEvery { repo.finishRegistration(any()) } returns
             Result.failure(ApiError.Network(IOException("reset")))
         coEvery { repo.listPasskeys() } returns Result.success(list + key)
         vm.startAdd()
-        vm.addPasskey(context, "Laptop", "123456")
+        vm.addPasskey(context, "Laptop", "123456", currentPassword = PASSWORD)
         advanceUntilIdle()
         return vm
     }
@@ -919,4 +916,127 @@ class PasskeysViewModelTest {
 
             assertEquals(LostPasskey.ADDED_FIRST, vm.uiState.value.lostAdd)
         }
+
+    // --- Issue #4530: the server wants the account password for every passkey added here.
+
+    private val wrongPassword = ApiError.Client(
+        400,
+        "Invalid value for field 'current_password': Current password is incorrect",
+        reason = ErrorReason(ErrorReasonCode.ACCOUNT_CURRENT_PASSWORD_INCORRECT, emptyMap()),
+        details = mapOf("field" to "current_password"),
+        errorCode = "INVALID_INPUT"
+    )
+
+    private fun assertWrongPasswordReported(state: PasskeysUiState) {
+        assertTrue("the dialog stays open", state.adding)
+        assertFalse(state.busy)
+        assertNotEquals(
+            "a wrong password is not a wrong code",
+            R.string.settings_passkeys_invalid_proof,
+            state.errorRes
+        )
+        assertNull("the account is not blocked", state.blockedText)
+        assertTrue("no ceremony ran", client.created.isEmpty())
+    }
+
+    @Test
+    fun `4530 a wrong password sent with a code is not reported as a failed code`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val vm = vm()
+            coEvery { repo.beginRegistration(any(), any(), any()) } returns
+                Result.failure(wrongPassword)
+
+            vm.startAdd()
+            vm.addPasskey(context, "Laptop", "123456", currentPassword = PASSWORD)
+            advanceUntilIdle()
+
+            assertWrongPasswordReported(vm.uiState.value)
+        }
+
+    @Test
+    fun `4530 a wrong password sent with an assertion is not reported as a failed passkey`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val vm = vm()
+            coEvery { repo.beginProof(null) } returns Result.success("{}")
+            client.getResult = PasskeyResult.Success("""{"id":"asserted"}""")
+            coEvery { repo.beginRegistration(any(), any(), any()) } returns
+                Result.failure(wrongPassword)
+
+            vm.startAdd()
+            vm.addPasskeyWithExistingPasskey(context, "Laptop", currentPassword = PASSWORD)
+            advanceUntilIdle()
+
+            assertWrongPasswordReported(vm.uiState.value)
+        }
+
+    @Test
+    fun `4530 a wrong password does not make an unasked code required`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val vm = vm(list = emptyList())
+            coEvery { repo.beginRegistration(any(), any(), any()) } returns
+                Result.failure(wrongPassword)
+
+            vm.startAdd()
+            vm.addPasskey(context, "Laptop", currentPassword = PASSWORD)
+            advanceUntilIdle()
+
+            assertWrongPasswordReported(vm.uiState.value)
+            assertFalse(vm.uiState.value.needsAddProof)
+        }
+
+    @Test
+    fun `4530 the password is sent exactly as typed`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val vm = vm(list = emptyList())
+            enrollmentSucceeds()
+
+            vm.startAdd()
+            vm.addPasskey(context, "Laptop", currentPassword = "  spaced out ")
+            advanceUntilIdle()
+
+            coVerify { repo.beginRegistration("Laptop", null, "  spaced out ") }
+        }
+
+    @Test
+    fun `4530 the password is never part of the screen state`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val vm = vm()
+            fun assertNotHeld() =
+                assertFalse("password held", PASSWORD in vm.uiState.value.toString())
+
+            coEvery { repo.beginRegistration(any(), any(), any()) } returns
+                Result.failure(wrongPassword)
+            vm.startAdd()
+            vm.addPasskey(context, "Laptop", "123456", currentPassword = PASSWORD)
+            assertNotHeld()
+            advanceUntilIdle()
+            assertNotHeld()
+            vm.dismissAdd()
+            assertNotHeld()
+
+            enrollmentSucceeds()
+            vm.startAdd()
+            vm.addPasskey(context, "Laptop", "123456", currentPassword = PASSWORD)
+            advanceUntilIdle()
+            assertNotHeld()
+        }
+
+    @Test
+    fun `4530 nothing is sent without a password`() = runTest(mainDispatcherRule.testDispatcher) {
+        val vm = vm()
+        vm.startAdd()
+
+        vm.addPasskey(context, "Laptop", "123456")
+        vm.addPasskeyWithExistingPasskey(context, "Laptop")
+        advanceUntilIdle()
+
+        coVerify(exactly = 0) { repo.beginRegistration(any(), any(), any()) }
+        coVerify(exactly = 0) { repo.beginProof(any()) }
+        assertTrue(vm.uiState.value.adding)
+        assertFalse(vm.uiState.value.busy)
+    }
+
+    private companion object {
+        const val PASSWORD = "correct-horse-battery"
+    }
 }

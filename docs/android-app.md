@@ -559,7 +559,8 @@ When any of these is missing your account is never a dead end. Sign-in falls bac
 authenticator-app code or a recovery code, and a passkey-only account is told to use a recovery
 code and why: "this server isn't set up for passkeys on Android", "this device has no passkey
 provider", or "passkeys aren't available on this app for this server". Cancelling the system
-passkey prompt is silent. Removing a passkey needs a live second-factor proof — an authenticator or
+passkey prompt is silent. Adding a passkey needs your account password and, once the account has a
+second factor, a live second-factor proof as well. Removing a passkey needs a live second-factor proof — an authenticator or
 recovery code, or an assertion from a *different* passkey (offered only when you have another).
 Accounts that sign in through an identity provider (OIDC) cannot add passkeys, same as the web app.
 When your first passkey is your account's first second factor, the app shows your recovery codes once.
