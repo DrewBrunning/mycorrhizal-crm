@@ -101,6 +101,69 @@ type ImportScalarChange struct {
 	New   string `json:"new"`
 }
 
+// The ImportAddedValue.Kind tokens. The web and Android clients carry a label
+// for each (issue #4427), and their tests read these declarations.
+const (
+	ImportAddedKindEmail               = "email"
+	ImportAddedKindPhone               = "phone"
+	ImportAddedKindAddress             = "address"
+	ImportAddedKindURL                 = "url"
+	ImportAddedKindIMPP                = "impp"
+	ImportAddedKindOnlineService       = "online_service"
+	ImportAddedKindPersonalInfo        = "personal_info"
+	ImportAddedKindNote                = "note"
+	ImportAddedKindKeyword             = "keyword"
+	ImportAddedKindAnniversary         = "anniversary"
+	ImportAddedKindSpeakToAs           = "speak_to_as"
+	ImportAddedKindMedia               = "media"
+	ImportAddedKindVCardProperty       = "vcard_property"
+	ImportAddedKindJSContactProperty   = "jscontact_property"
+	ImportAddedKindRelatedTo           = "related_to"
+	ImportAddedKindMembers             = "members"
+	ImportAddedKindCalendars           = "calendars"
+	ImportAddedKindFreeBusyURLs        = "free_busy_urls"
+	ImportAddedKindSchedulingAddresses = "scheduling_addresses"
+	ImportAddedKindCryptoKeys          = "crypto_keys"
+	ImportAddedKindDirectories         = "directories"
+	ImportAddedKindContactURIs         = "contact_uris"
+	ImportAddedKindPreferredLanguages  = "preferred_languages"
+	ImportAddedKindLocalizations       = "localizations"
+	ImportAddedKindCardMetadata        = "card_metadata"
+)
+
+// ImportAddedKinds lists every ImportAddedValue.Kind the import can emit.
+var ImportAddedKinds = []string{
+	ImportAddedKindEmail,
+	ImportAddedKindPhone,
+	ImportAddedKindAddress,
+	ImportAddedKindURL,
+	ImportAddedKindIMPP,
+	ImportAddedKindOnlineService,
+	ImportAddedKindPersonalInfo,
+	ImportAddedKindNote,
+	ImportAddedKindKeyword,
+	ImportAddedKindAnniversary,
+	ImportAddedKindSpeakToAs,
+	ImportAddedKindMedia,
+	ImportAddedKindVCardProperty,
+	ImportAddedKindJSContactProperty,
+	ImportAddedKindRelatedTo,
+	ImportAddedKindMembers,
+	ImportAddedKindCalendars,
+	ImportAddedKindFreeBusyURLs,
+	ImportAddedKindSchedulingAddresses,
+	ImportAddedKindCryptoKeys,
+	ImportAddedKindDirectories,
+	ImportAddedKindContactURIs,
+	ImportAddedKindPreferredLanguages,
+	ImportAddedKindLocalizations,
+	ImportAddedKindCardMetadata,
+}
+
+// ImportConceptNotCarried is the ImportRowIssue.Concept of a warning about a
+// value the merge could not carry over (issue #4427).
+const ImportConceptNotCarried = "not_carried"
+
 // ImportAddedValue is one multi-valued entry the "Merge" action will append
 // to the matched existing contact — a phone/email/address/url/impp or a
 // social profile / other online service the existing contact does not already
@@ -330,9 +393,14 @@ type ImportRowIssue struct {
 	Status string `json:"status"`
 	Reason string `json:"reason"`
 	// Concept is the stable key clients localize a "warning" issue by
-	// ("birthday" or "anniversary"; the same token as the preview
-	// diagnostic's concept). Empty (and omitted) for skipped/failed issues.
+	// ("birthday" or "anniversary", the same token as the preview
+	// diagnostic's concept, or ImportConceptNotCarried). Empty (and omitted)
+	// for skipped/failed issues.
 	Concept string `json:"concept,omitempty"`
+	// Field and Value name the value a "not_carried" warning is about. Value is
+	// contact data and is never persisted (storedImportIssues).
+	Field string `json:"field,omitempty"`
+	Value string `json:"value,omitempty"`
 }
 
 // ImportSession stores temporary import data server-side (not persisted to DB)

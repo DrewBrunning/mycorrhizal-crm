@@ -249,13 +249,13 @@ class DeviceGrantManagerTest {
     }
 
     @Test
-    fun `revokeAllDeviceGrants maps the count response to Unit`() = runTest {
+    fun `4430 revokeAllDeviceGrants returns the count the server reported`() = runTest {
         val h = Harness()
         coEvery { h.api.revokeAllDeviceGrants() } returns Result.success(
             com.mycorrhizal.crm.model.network.RevokeAllDeviceGrantsResponse(3)
         )
 
-        assertTrue(h.manager.revokeAllDeviceGrants().isSuccess)
+        assertEquals(3, h.manager.revokeAllDeviceGrants().getOrThrow())
     }
 
     @Test

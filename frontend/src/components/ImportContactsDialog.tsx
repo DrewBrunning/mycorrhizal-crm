@@ -69,6 +69,7 @@ import { contactFieldLabel } from '../utils/contactFieldLabel';
 import { isContactPickerSupported, pickContactsAsVCardFile } from '../utils/contactPicker';
 import { EMPTY_VALUE } from '../utils/emptyValue';
 import { getErrorMessage } from '../utils/errorHandler';
+import { importKindLabel } from '../utils/importKindLabel';
 import { MAX_CSV_IMPORT_MB, MAX_VCF_IMPORT_MB } from '../utils/importLimits';
 import { importWarningKey } from '../utils/importWarning';
 import AppDialog from './AppDialog';
@@ -1518,15 +1519,6 @@ function initFieldMappings(candidates: DiscoveredCustomProperty[]): ImportFieldM
   }));
 }
 
-const IMPORT_DIFF_KIND_LABELS: Record<string, string> = {
-  email: 'email',
-  phone: 'phone',
-  address: 'address',
-  url: 'website',
-  impp: 'IM',
-  online_service: 'Online profile',
-};
-
 // ImportMergeDiffSummary renders what "Merge" will change on the matched
 // existing contact: appended entries (+ new phone: ...) and overwritten
 // scalars (Job title: A → B). The backend always sends updated/added as arrays
@@ -1565,10 +1557,7 @@ function ImportMergeDiffSummary({ diff }: { diff: ImportMergeDiff }) {
           }}
         >
           {t('contacts.import.preview.diffAdded', '+ new {{kind}}: {{value}}', {
-            kind: t(
-              `contacts.import.preview.kind.${a.kind}`,
-              IMPORT_DIFF_KIND_LABELS[a.kind] || a.kind,
-            ),
+            kind: importKindLabel(t, a.kind),
             value: a.value,
           })}
         </Typography>

@@ -184,6 +184,10 @@ export interface ImportRowIssue {
   // The stable key a 'warning' is localized by (birthday, anniversary); absent
   // on skipped/failed issues.
   concept?: string;
+  // Issue #4427: the value a 'not_carried' warning is about. `value` is absent
+  // in the import history, which never stores it.
+  field?: string;
+  value?: string;
   reason: string;
 }
 

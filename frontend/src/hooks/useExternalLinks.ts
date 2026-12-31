@@ -1,10 +1,6 @@
-import { useCallback, useState } from 'react';
-import {
-  type ExternalActivity,
-  type ExternalIdentity,
-  getExternalActivities,
-  getExternalIdentities,
-} from '../api/externalLinks';
+import { useCallback, useRef, useState } from 'react';
+import type { ExternalActivity, ExternalIdentity } from '../api/externalLinks';
+import { listAllExternalActivities, listAllExternalIdentities } from '../api/fullLists';
 import { handleFetchError } from '../utils/errorHandler';
 
 // useExternalLinks backs the contact page's external-link surface (T14): the
@@ -16,28 +12,29 @@ export function useExternalLinks(contactUid: string | undefined) {
   const [activities, setActivities] = useState<ExternalActivity[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // True when the identities fetch returned a next_cursor (#3165): `identities`
-  // is then only the first page.
-  const [identitiesHasMore, setIdentitiesHasMore] = useState(false);
+
+  // Numbers each refresh, so one that finishes after a newer one is ignored.
+  const latestRun = useRef(0);
 
   const refresh = useCallback(
     async (overrideUid?: string) => {
       const uid = overrideUid ?? contactUid;
       if (!uid) return;
+      const run = ++latestRun.current;
       setLoading(true);
       setError(null);
       try {
-        const [identitiesRes, activitiesRes] = await Promise.all([
-          getExternalIdentities({ contactId: uid, limit: 100 }),
-          getExternalActivities({ contactId: uid, limit: 100 }),
+        const [allIdentities, allActivities] = await Promise.all([
+          listAllExternalIdentities(uid),
+          listAllExternalActivities(uid),
         ]);
-        setIdentities(identitiesRes.external_identities || []);
-        setIdentitiesHasMore(Boolean(identitiesRes.next_cursor));
-        setActivities(activitiesRes.external_activities || []);
+        if (run !== latestRun.current) return;
+        setIdentities(allIdentities);
+        setActivities(allActivities);
       } catch (err) {
-        setError(handleFetchError(err, 'fetching external links'));
+        if (run === latestRun.current) setError(handleFetchError(err, 'fetching external links'));
       } finally {
-        setLoading(false);
+        if (run === latestRun.current) setLoading(false);
       }
     },
     [contactUid],
@@ -45,7 +42,6 @@ export function useExternalLinks(contactUid: string | undefined) {
 
   return {
     identities,
-    identitiesHasMore,
     activities,
     loading,
     error,

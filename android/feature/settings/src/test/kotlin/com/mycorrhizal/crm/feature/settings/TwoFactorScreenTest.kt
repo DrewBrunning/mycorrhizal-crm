@@ -448,4 +448,30 @@ class TwoFactorScreenTest {
         composeTestRule.onNodeWithText("may already be off", substring = true)
             .assertIsDisplayed()
     }
+
+    // Issue #4434: the passkey list could not be read, so the proof is asked for but optional.
+    @Test
+    fun `4434 an unknown passkey lookup asks for an optional code before setup`() {
+        val auth = mockk<AuthRepository>()
+        val passkeys = mockk<PasskeyRepository>()
+        coEvery { auth.getTwoFactorStatus() } returns
+            Result.success(TwoFactorStatusResponse(enabled = false))
+        coEvery { passkeys.listPasskeys() } returns Result.failure(ApiError.Server(500, "boom"))
+        coEvery { auth.setupTwoFactor(any()) } returns
+            Result.success(TwoFactorSetupResponse("JBSWY3DPEHPK3PXP", "otpauth://totp/x"))
+        val viewModel = TwoFactorViewModel(auth, passkeys, FakePasskeyClient()) { true }
+        composeTestRule.setContent {
+            MycorrhizalTheme { TwoFactorScreen(onBack = {}, viewModel = viewModel) }
+        }
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("Enable two-factor authentication")
+            .performScrollTo().performClick()
+
+        composeTestRule.onNodeWithText("Verification or recovery code (optional)")
+            .assertIsDisplayed()
+        composeTestRule.onNodeWithText("Verify and continue").assertIsEnabled().performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("JBSWY3DPEHPK3PXP").assertExists()
+    }
 }

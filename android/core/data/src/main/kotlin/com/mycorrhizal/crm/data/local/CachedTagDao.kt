@@ -24,6 +24,9 @@ interface CachedTagDao {
 
     @Query("DELETE FROM cached_tags")
     suspend fun deleteAll()
+
+    @Query("DELETE FROM cached_tags WHERE id NOT IN (:keepIds)")
+    suspend fun deleteAllExcept(keepIds: List<String>)
 }
 
 @Dao

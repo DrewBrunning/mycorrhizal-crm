@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.mycorrhizal.crm.data.share.ShareDraftHolder
 import com.mycorrhizal.crm.domain.repository.ContactRepository
+import com.mycorrhizal.crm.domain.repository.EditOutcome
 import com.mycorrhizal.crm.domain.repository.FormKey
 import com.mycorrhizal.crm.domain.repository.LostContent
 import com.mycorrhizal.crm.domain.repository.NoteRepository
@@ -590,10 +591,15 @@ class NoteFormViewModel @Inject constructor(
     private fun saveQueued(localId: String, state: NoteFormState, input: NoteInput) {
         val contact = state.contactToQueue()
         viewModelScope.launch {
-            if (!unsentRepository.saveEdit(localId, listOfNotNull(contact), input, null)) {
-                _uiState.update {
-                    it.copy(isSaving = false, errorRes = R.string.unsent_sent_while_editing)
+            val outcome =
+                unsentRepository.saveEdit(localId, listOfNotNull(contact), input, null)
+            if (outcome != EditOutcome.SAVED) {
+                val error = if (outcome == EditOutcome.FAILED) {
+                    R.string.error_reason_common_database_error
+                } else {
+                    R.string.unsent_sent_while_editing
                 }
+                _uiState.update { it.copy(isSaving = false, errorRes = error) }
                 return@launch
             }
             val refusal = unsentRepository.refusalOf(localId)

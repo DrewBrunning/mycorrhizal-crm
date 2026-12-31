@@ -1,13 +1,14 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import './i18n/config';
 import CircleTagTriagePage from './CircleTagTriagePage';
 import { AnnouncerProvider } from './context/AnnouncerContext';
 import { SnackbarProvider } from './context/SnackbarContext';
+import i18n from './i18n/config';
 
-afterEach(() => {
+afterEach(async () => {
   cleanup();
+  await i18n.changeLanguage('en');
   localStorage.clear();
   vi.unstubAllGlobals();
 });
@@ -59,6 +60,12 @@ function mockFetchRoutes(
   return fetchMock;
 }
 
+// The text a locale renders for a key (issue #4438): result rows are asserted
+// through their translation key, never as an English literal.
+function tr(key: string, options: Record<string, unknown> = {}, lng = 'en'): string {
+  return i18n.getFixedT(lng)(key, options);
+}
+
 function LocationDisplay() {
   const location = useLocation();
   return <div data-testid="location">{location.pathname}</div>;
@@ -74,6 +81,13 @@ function renderPage() {
         </AnnouncerProvider>
       </SnackbarProvider>
     </MemoryRouter>,
+  );
+}
+
+// The rows of the Step 2 result list, in order.
+function resultRows(): string[] {
+  return [...document.querySelectorAll('.MuiPaper-root .MuiPaper-root p')].map(
+    (row) => row.textContent ?? '',
   );
 }
 
@@ -220,12 +234,12 @@ test('handleApply treats 409 as already-exists and reports other failures, track
   fireEvent.click(screen.getByRole('button', { name: 'Create organisations and places' }));
 
   await waitFor(() => {
-    expect(screen.getByText('Created Circle: Family')).toBeDefined();
+    expect(screen.getByText(tr('triage.circleCreated', { name: 'Family' }))).toBeDefined();
   });
-  expect(screen.getByText('Circle "Coworkers" already exists, skipping')).toBeDefined();
+  expect(screen.getByText(tr('triage.circleAlreadyExists', { name: 'Coworkers' }))).toBeDefined();
 });
 
-test('handleApply reports a non-409 tag-creation failure verbatim', async () => {
+test('handleApply reports a non-409 tag-creation failure with the display message, not the raw error', async () => {
   mockFetchRoutes([
     { pattern: '/contacts/circles?legacy=true', handler: { body: ['Diet'] } },
     { pattern: 'circle_legacy=Diet', handler: { body: { contacts: [], total: 0 } } },
@@ -257,7 +271,9 @@ test('handleApply reports a non-409 tag-creation failure verbatim', async () => 
   fireEvent.click(screen.getByRole('button', { name: 'Create organisations and places' }));
 
   await waitFor(() => {
-    expect(screen.getByText(/Failed to create tag "Diet"/)).toBeDefined();
+    expect(
+      screen.getByText(tr('triage.tagCreateFailed', { name: 'Diet', error: 'db down' })),
+    ).toBeDefined();
   });
 });
 
@@ -325,7 +341,7 @@ test('handleAddMembers resolves entities, tolerates 409 on membership, and repor
   });
   // "Ghost" was classified as a circle but never created, so no matching
   // entity is found by name.
-  expect(screen.getByText('Circle "Ghost" not found — create it first')).toBeDefined();
+  expect(screen.getByText(tr('triage.circleNotFound', { name: 'Ghost' }))).toBeDefined();
 });
 
 // Issue #4118: a tag membership failure must be visible, and the summary must
@@ -395,7 +411,11 @@ test('handleAddMembers reports a tag failure and counts it in the summary', asyn
   await waitFor(() => {
     expect(screen.getByText('Tagged 1 contact with "Work" (1 failed)')).toBeDefined();
   });
-  expect(screen.getByText('Failed to add Grace Hopper to tag "Work": tag add boom')).toBeDefined();
+  expect(
+    screen.getByText(
+      tr('triage.tagAddFailed', { contact: 'Grace Hopper', name: 'Work', error: 'tag add boom' }),
+    ),
+  ).toBeDefined();
   expect(screen.queryByText('Tagged 2 contacts with "Work"')).toBeNull();
 });
 
@@ -448,7 +468,8 @@ test('handleAddMembers treats a 409 tag membership as already tagged', async () 
   await waitFor(() => {
     expect(screen.getByText('Tagged 0 contacts with "Work" (1 already tagged)')).toBeDefined();
   });
-  expect(screen.queryByText(/Failed to add/)).toBeNull();
+  // The summary is the only row: a 409 adds no failure row.
+  expect(resultRows()).toHaveLength(1);
 });
 
 // Issue #4118: a circle membership failure is surfaced once and counted.
@@ -512,10 +533,16 @@ test('handleAddMembers reports a partial circle failure', async () => {
   await waitFor(() => {
     expect(screen.getByText('Added 1 member to circle "Family" (1 failed)')).toBeDefined();
   });
-  const failures = screen.getAllByText(/Failed to add/);
-  expect(failures).toHaveLength(1);
+  // One failure row plus the summary.
+  expect(resultRows()).toHaveLength(2);
   expect(
-    screen.getByText('Failed to add Grace Hopper to circle "Family": circle add boom'),
+    screen.getByText(
+      tr('triage.circleAddFailed', {
+        contact: 'Grace Hopper',
+        name: 'Family',
+        error: 'circle add boom',
+      }),
+    ),
   ).toBeDefined();
 });
 
@@ -647,7 +674,7 @@ test('handleAddMembers adds nobody when a later contacts page fails', async () =
 
   await waitFor(() => {
     expect(
-      screen.getByText('Failed to query contacts for tag "Work": page two down'),
+      screen.getByText(tr('triage.tagContactsFailed', { name: 'Work', error: 'page two down' })),
     ).toBeDefined();
   });
   const tagPosts = fetchMock.mock.calls.filter(([url]) =>
@@ -698,7 +725,9 @@ test('Step 2 keeps Add members available after Create entities and appends resul
   await waitFor(() => expect(screen.getByText('Add members')).toBeDefined());
 
   fireEvent.click(screen.getByRole('button', { name: 'Create organisations and places' }));
-  await waitFor(() => expect(screen.getByText('Created Circle: Family')).toBeDefined());
+  await waitFor(() =>
+    expect(screen.getByText(tr('triage.circleCreated', { name: 'Family' }))).toBeDefined(),
+  );
 
   const addMembers = screen.getByRole('button', { name: 'Add members' });
   expect(addMembers).toBeEnabled();
@@ -707,7 +736,7 @@ test('Step 2 keeps Add members available after Create entities and appends resul
   await waitFor(() => {
     expect(screen.getByText('Added 0 members to circle "Family"')).toBeDefined();
   });
-  expect(screen.getByText('Created Circle: Family')).toBeDefined();
+  expect(screen.getByText(tr('triage.circleCreated', { name: 'Family' }))).toBeDefined();
 });
 
 // Issue #4117: Back keeps classifications and edited names, and Done navigates.
@@ -786,10 +815,18 @@ test('running Create entities twice appends both sets of results', async () => {
   await waitFor(() => expect(screen.getByText('Add members')).toBeDefined());
 
   fireEvent.click(screen.getByRole('button', { name: 'Create organisations and places' }));
-  await waitFor(() => expect(screen.getByText(/Failed to create circle "Family"/)).toBeDefined());
+  await waitFor(() =>
+    expect(
+      screen.getByText(tr('triage.circleCreateFailed', { name: 'Family', error: 'temporary' })),
+    ).toBeDefined(),
+  );
   fireEvent.click(screen.getByRole('button', { name: 'Create organisations and places' }));
-  await waitFor(() => expect(screen.getByText('Created Circle: Family')).toBeDefined());
-  expect(screen.getByText(/Failed to create circle "Family"/)).toBeDefined();
+  await waitFor(() =>
+    expect(screen.getByText(tr('triage.circleCreated', { name: 'Family' }))).toBeDefined(),
+  );
+  expect(
+    screen.getByText(tr('triage.circleCreateFailed', { name: 'Family', error: 'temporary' })),
+  ).toBeDefined();
 });
 
 // Issue #4117: all four Step 2 controls are disabled while an action runs.
@@ -838,7 +875,9 @@ test('all Step 2 controls are disabled while applying', async () => {
   expect(screen.getByRole('link', { name: 'Done' })).toHaveAttribute('aria-disabled', 'true');
 
   releaseCreate?.();
-  await waitFor(() => expect(screen.getByText('Created Circle: Family')).toBeDefined());
+  await waitFor(() =>
+    expect(screen.getByText(tr('triage.circleCreated', { name: 'Family' }))).toBeDefined(),
+  );
   expect(screen.getByRole('button', { name: 'Create organisations and places' })).toBeEnabled();
   expect(screen.getByRole('button', { name: 'Add members' })).toBeEnabled();
   expect(screen.getByRole('button', { name: 'Back' })).toBeEnabled();
@@ -877,7 +916,9 @@ test('handleAddMembers reports a failure resolving circles/tags and stops before
   fireEvent.click(screen.getByRole('button', { name: 'Add members' }));
 
   await waitFor(() => {
-    expect(screen.getByText(/Failed to fetch circles\/tags/)).toBeDefined();
+    expect(
+      screen.getByText(tr('triage.fetchEntitiesFailed', { error: 'listCircles boom' })),
+    ).toBeDefined();
   });
 });
 
@@ -948,4 +989,263 @@ test('stacks each row with a full-width name field on narrow viewports', async (
   // The table (with its 100px/140px fixed columns) is replaced by stacked
   // cards, so the name field is not squeezed into the remainder.
   expect(screen.queryByRole('table')).not.toBeInTheDocument();
+});
+
+// Issue #4438: a server like the real one -- pages are clamped to 100 rows
+// whatever `limit` asks for, and only `cursor` reaches the rest.
+const SERVER_MAX_LIMIT = 100;
+
+function jsonResponse(body: unknown, status = 200) {
+  return {
+    ok: status >= 200 && status < 300,
+    status,
+    statusText: `status ${status}`,
+    json: async () => body,
+  };
+}
+
+function pageOf<T>(rows: T[], params: URLSearchParams) {
+  const start = Number(params.get('cursor') || '0');
+  const limit = Math.min(Number(params.get('limit') || '25'), SERVER_MAX_LIMIT);
+  const end = start + limit;
+  return {
+    rows: rows.slice(start, end),
+    meta: { total: rows.length, next_cursor: end < rows.length ? String(end) : '', limit },
+  };
+}
+
+interface FakeServerOptions {
+  legacy: string[];
+  circles?: Array<{ id: string; name: string }>;
+  tags?: Array<{ id: string; name: string }>;
+  contacts?: Record<string, Array<{ uid: string; firstname?: string; lastname?: string }>>;
+  // Return a status to answer with an error, or throw to simulate the network.
+  intercept?: (method: string, url: URL, body: unknown) => number | undefined;
+}
+
+function stubServer({
+  legacy,
+  circles = [],
+  tags = [],
+  contacts = {},
+  intercept,
+}: FakeServerOptions) {
+  const requests: string[] = [];
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (rawUrl: string, options?: RequestInit) => {
+      const method = (options?.method || 'GET').toUpperCase();
+      const url = new URL(rawUrl, 'http://localhost');
+      const path = url.pathname.replace(/^.*\/api\/v1/, '');
+      const body = typeof options?.body === 'string' ? JSON.parse(options.body) : undefined;
+      requests.push(`${method} ${path}`);
+      const status = intercept?.(method, url, body);
+      if (status !== undefined) {
+        const code = status === 409 ? 'ALREADY_EXISTS' : 'INTERNAL';
+        return jsonResponse({ error: { code, message: `server ${status}` } }, status);
+      }
+      if (method === 'POST') return jsonResponse({ message: 'ok' }, 201);
+      if (path === '/contacts/circles') return jsonResponse(legacy);
+      if (path === '/contacts') {
+        const { rows, meta } = pageOf(
+          contacts[url.searchParams.get('circle_legacy') ?? ''] ?? [],
+          url.searchParams,
+        );
+        return jsonResponse({ contacts: rows, ...meta });
+      }
+      if (path === '/circles') {
+        const { rows, meta } = pageOf(circles, url.searchParams);
+        return jsonResponse({ circles: rows, ...meta });
+      }
+      if (path === '/tags') {
+        const { rows, meta } = pageOf(tags, url.searchParams);
+        return jsonResponse({ tags: rows, ...meta });
+      }
+      throw new Error(`unexpected fetch: ${method} ${rawUrl}`);
+    }),
+  );
+  return requests;
+}
+
+// `count` named entities, with [last] as the final one (so past page one).
+function manyEntities(kind: string, count: number, last: string) {
+  return Array.from({ length: count }, (_, i) => ({
+    id: `${kind}-${i + 1}`,
+    name: i === count - 1 ? last : `${kind} filler ${i + 1}`,
+  }));
+}
+
+// Classifies [tagNames] as tags and walks to Step 2, in the active language.
+async function goToApply(firstName: string, tagNames: string[] = [], lng = 'en') {
+  renderPage();
+  await screen.findByDisplayValue(firstName);
+  for (const name of tagNames) {
+    const row = screen.getByDisplayValue(name).closest('tr') as HTMLElement;
+    fireEvent.mouseDown(within(row).getByRole('combobox'));
+    fireEvent.click(screen.getByRole('option', { name: tr('triage.classificationTag', {}, lng) }));
+    await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull());
+  }
+  fireEvent.click(screen.getByRole('button', { name: tr('triage.next', {}, lng) }));
+  fireEvent.click(await screen.findByRole('button', { name: tr('triage.apply', {}, lng) }));
+  await screen.findByRole('button', { name: tr('triage.addMembers', {}, lng) });
+}
+
+test('handleAddMembers finds a circle that is past the first page of 100', async () => {
+  const requests = stubServer({
+    legacy: ['Family'],
+    circles: manyEntities('circle', 101, 'Family'),
+    contacts: { Family: [{ uid: 'u1' }] },
+  });
+
+  await goToApply('Family');
+  fireEvent.click(screen.getByRole('button', { name: 'Add members' }));
+
+  await waitFor(() => expect(resultRows()).toHaveLength(1));
+  expect(resultRows()).toEqual([tr('triage.circleSummary', { count: 1, name: 'Family' })]);
+  expect(requests).toContain('POST /circles/circle-101/members');
+});
+
+test('handleAddMembers finds a tag that is past the second page of 100', async () => {
+  const requests = stubServer({
+    legacy: ['Work'],
+    tags: manyEntities('tag', 201, 'Work'),
+    contacts: { Work: [{ uid: 'u1' }] },
+  });
+
+  await goToApply('Work', ['Work']);
+  fireEvent.click(screen.getByRole('button', { name: 'Add members' }));
+
+  await waitFor(() => expect(resultRows()).toHaveLength(1));
+  expect(resultRows()).toEqual([tr('triage.tagSummary', { count: 1, name: 'Work' })]);
+  expect(requests).toContain('POST /tags/tag-201/contacts');
+});
+
+// A partial list must not be mistaken for the whole one: neither "not found"
+// nor a half-done run may follow from a failed page.
+test.each(['circles', 'tags'])(
+  'handleAddMembers stops with an error when the second page of %s fails',
+  async (kind) => {
+    const requests = stubServer({
+      legacy: ['Family', 'Work'],
+      circles: [{ id: 'circle-0', name: 'Family' }, ...manyEntities('circle', 101, 'Last')],
+      tags: [{ id: 'tag-0', name: 'Work' }, ...manyEntities('tag', 101, 'Last')],
+      contacts: { Family: [{ uid: 'u1' }], Work: [{ uid: 'u2' }] },
+      intercept: (method, url) =>
+        method === 'GET' &&
+        url.pathname.endsWith(`/api/v1/${kind}`) &&
+        url.searchParams.get('cursor')
+          ? 500
+          : undefined,
+    });
+
+    await goToApply('Family', ['Work']);
+    fireEvent.click(screen.getByRole('button', { name: 'Add members' }));
+
+    await waitFor(() => expect(resultRows().length).toBeGreaterThan(0));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Add members' })).toBeEnabled());
+    expect(resultRows()).toEqual([tr('triage.fetchEntitiesFailed', { error: 'server 500' })]);
+    expect(requests.filter((r) => r.startsWith('POST'))).toEqual([]);
+  },
+);
+
+type ExpectedRow = [key: string, options: Record<string, unknown>];
+
+// Untranslated keys fall back to English, so each row must also differ from
+// the English rendering of the same key and values.
+function expectTranslated(rows: string[], expected: ExpectedRow[], lng: string) {
+  expect(rows).toEqual(expected.map(([key, options]) => tr(key, options, lng)));
+  for (const [key, options] of expected) {
+    // This key is only punctuation around already translated parts.
+    if (key === 'triage.memberSummaryWithDetails') continue;
+    expect(tr(key, options, lng), key).not.toBe(tr(key, options, 'en'));
+  }
+}
+
+// Every result row, in every shipped non-English locale. Failures are network
+// errors, whose raw text ("TypeError: Failed to fetch") must never be shown.
+test.each(['de', 'es', 'fr', 'it', 'nl'])('result rows are translated in %s', async (lng) => {
+  await i18n.changeLanguage(lng);
+  const names = (kind: string) => [`${kind}-new`, `${kind}-old`, `${kind}-bad`, `${kind}-lost`];
+  const entities = (kind: string) =>
+    ['new', 'old', 'lost'].map((n) => ({ id: `${kind}-id-${n}`, name: `${kind}-${n}` }));
+  const ada = [{ uid: 'u1', firstname: 'Ada', lastname: 'Lovelace' }];
+  stubServer({
+    legacy: [...names('c'), ...names('t')],
+    circles: entities('c'),
+    tags: entities('t'),
+    contacts: { 'c-old': ada, 't-old': ada },
+    intercept: (method, url, body) => {
+      const name = (body as { name?: string } | undefined)?.name ?? '';
+      const lookup = url.searchParams.get('circle_legacy') ?? '';
+      const isMembership = /\/(members|contacts)$/.test(url.pathname) && method === 'POST';
+      if (name.endsWith('-bad') || lookup.endsWith('-lost') || isMembership) {
+        throw new TypeError('Failed to fetch');
+      }
+      return name.endsWith('-old') || name.endsWith('-lost') ? 409 : undefined;
+    },
+  });
+
+  await goToApply('c-new', names('t'), lng);
+
+  const error = tr('common.networkError', {}, lng);
+  const contact = 'Ada Lovelace';
+  fireEvent.click(screen.getByRole('button', { name: tr('triage.createEntities', {}, lng) }));
+  await waitFor(() => expect(resultRows()).toHaveLength(8));
+  const created: ExpectedRow[] = [
+    ['triage.circleCreated', { name: 'c-new' }],
+    ['triage.circleAlreadyExists', { name: 'c-old' }],
+    ['triage.circleCreateFailed', { name: 'c-bad', error }],
+    ['triage.circleAlreadyExists', { name: 'c-lost' }],
+    ['triage.tagCreated', { name: 't-new' }],
+    ['triage.tagAlreadyExists', { name: 't-old' }],
+    ['triage.tagCreateFailed', { name: 't-bad', error }],
+    ['triage.tagAlreadyExists', { name: 't-lost' }],
+  ];
+  // Biggest legacy groups sort first, so "old" (one contact) leads each kind.
+  const bySize = [1, 0, 2, 3, 5, 4, 6, 7].map((i) => created[i]);
+  expectTranslated(resultRows(), bySize, lng);
+
+  fireEvent.click(screen.getByRole('button', { name: tr('triage.addMembers', {}, lng) }));
+  await waitFor(() => expect(resultRows()).toHaveLength(18));
+  const failedSummary = (key: string, name: string): ExpectedRow => [
+    'triage.memberSummaryWithDetails',
+    {
+      summary: tr(key, { count: 0, name }, lng),
+      details: tr('triage.failedContacts', { count: 1 }, lng),
+    },
+  ];
+  const added: ExpectedRow[] = [
+    ['triage.circleAddFailed', { contact, name: 'c-old', error }],
+    failedSummary('triage.circleSummary', 'c-old'),
+    ['triage.circleSummary', { count: 0, name: 'c-new' }],
+    ['triage.circleNotFound', { name: 'c-bad' }],
+    ['triage.circleContactsFailed', { name: 'c-lost', error }],
+    ['triage.tagAddFailed', { contact, name: 't-old', error }],
+    failedSummary('triage.tagSummary', 't-old'),
+    ['triage.tagSummary', { count: 0, name: 't-new' }],
+    ['triage.tagNotFound', { name: 't-bad' }],
+    ['triage.tagContactsFailed', { name: 't-lost', error }],
+  ];
+  expectTranslated(resultRows().slice(8), added, lng);
+});
+
+test('a failure to list circles and tags is translated', async () => {
+  await i18n.changeLanguage('de');
+  stubServer({
+    legacy: ['Family'],
+    intercept: (method, url) => {
+      if (method === 'GET' && url.pathname.endsWith('/api/v1/circles')) {
+        throw new TypeError('Failed to fetch');
+      }
+      return undefined;
+    },
+  });
+
+  await goToApply('Family', [], 'de');
+  fireEvent.click(screen.getByRole('button', { name: tr('triage.addMembers', {}, 'de') }));
+
+  await waitFor(() => expect(resultRows()).toHaveLength(1));
+  const options = { error: tr('common.networkError', {}, 'de') };
+  expect(resultRows()).toEqual([tr('triage.fetchEntitiesFailed', options, 'de')]);
+  expect(resultRows()).not.toEqual([tr('triage.fetchEntitiesFailed', options, 'en')]);
 });

@@ -1,13 +1,16 @@
 import CheckIcon from '@mui/icons-material/Check';
 import { Alert, Box, Button, Chip, Divider, Paper, Stack, Typography } from '@mui/material';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   applyContactAddressSuggestion,
   type ContactAddressSuggestion,
   formatSuggestionAddress,
 } from '../api/dataSuggestions';
-import { handleFetchError } from '../utils/errorHandler';
+import { useFocusAfterRemoval } from '../hooks/useFocusAfterRemoval';
+import { getErrorMessageOr, handleFetchError } from '../utils/errorHandler';
+
+const suggestionKey = (s: ContactAddressSuggestion) => `${s.contact_vcard_uid}|${s.address_key}`;
 
 // Address-suggestion review surface (inverse of T40): proposes addresses a
 // contact probably shares — from a confirmed parent/child, spouse, or
@@ -28,12 +31,20 @@ export default function ContactAddressSuggestions({
   const [success, setSuccess] = useState(false);
   const [busyKey, setBusyKey] = useState<string | null>(null);
 
+  const [error, setError] = useState('');
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const applyFocus = useFocusAfterRemoval(headingRef, items);
+
   useEffect(() => {
+    setError('');
     setItems(suggestions);
   }, [suggestions]);
 
   const handleApply = async (suggestion: ContactAddressSuggestion) => {
-    setBusyKey(`${suggestion.contact_vcard_uid}|${suggestion.address_key}`);
+    const key = suggestionKey(suggestion);
+    setBusyKey(key);
+    setSuccess(false);
+    setError('');
     try {
       await applyContactAddressSuggestion({
         contact_vcard_uid: suggestion.contact_vcard_uid,
@@ -41,18 +52,12 @@ export default function ContactAddressSuggestions({
         source_id: suggestion.source_id,
         address_key: suggestion.address_key,
       });
-      setItems((prev) =>
-        prev.filter(
-          (s) =>
-            !(
-              s.contact_vcard_uid === suggestion.contact_vcard_uid &&
-              s.address_key === suggestion.address_key
-            ),
-        ),
-      );
+      applyFocus.request(items.map(suggestionKey), key);
+      setItems((prev) => prev.filter((s) => suggestionKey(s) !== key));
       setSuccess(true);
     } catch (err) {
       handleFetchError(err, 'applying address suggestion');
+      setError(getErrorMessageOr(err, t('settings.data.propose.addressApplyError')));
     } finally {
       setBusyKey(null);
     }
@@ -60,7 +65,9 @@ export default function ContactAddressSuggestions({
 
   const reasonLabel = (s: ContactAddressSuggestion): string => {
     if (s.source_kind === 'household') {
-      return t('settings.data.propose.addressReasonHousehold', { name: s.source_name });
+      return t('settings.data.propose.addressReasonHousehold', {
+        name: s.source_name,
+      });
     }
     return t('settings.data.propose.addressReasonRelationship', {
       name: s.source_name,
@@ -72,6 +79,8 @@ export default function ContactAddressSuggestions({
     <Box sx={{ mt: 2 }}>
       <Divider sx={{ mb: 1.5 }} />
       <Typography
+        ref={headingRef}
+        tabIndex={-1}
         variant="subtitle2"
         component="h3"
         sx={{
@@ -86,6 +95,11 @@ export default function ContactAddressSuggestions({
           {t('settings.data.propose.addressApplied')}
         </Alert>
       )}
+      {error && (
+        <Alert severity="error" sx={{ mb: 1 }}>
+          {error}
+        </Alert>
+      )}
       {loading && (
         <Alert severity="info" role="status" sx={{ mb: 1 }}>
           {t('settings.data.propose.loadingSuggestions')}
@@ -98,7 +112,7 @@ export default function ContactAddressSuggestions({
       )}
       <Stack spacing={1}>
         {items.map((suggestion) => {
-          const key = `${suggestion.contact_vcard_uid}|${suggestion.address_key}`;
+          const key = suggestionKey(suggestion);
           const busy = busyKey === key;
           return (
             <Paper key={key} variant="outlined" sx={{ p: 1.5 }}>
@@ -131,6 +145,7 @@ export default function ContactAddressSuggestions({
                 </Box>
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                   <Button
+                    ref={applyFocus.register(key)}
                     variant="contained"
                     size="small"
                     startIcon={<CheckIcon />}

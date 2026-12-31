@@ -142,6 +142,8 @@ class SentenceCaseStringsTest {
         "settings_system_status_title",
         "settings_tracking",
         "settings_two_factor_title",
+        "settings_webhooks_add_screen_title",
+        "settings_webhooks_edit_screen_title",
         "shared_entities_from_contacts_title",
         "shared_entities_title",
         "shares_by_me_title",

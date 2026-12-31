@@ -71,6 +71,7 @@ export default function HouseholdApplyAddressDialog({
   const [error, setError] = useState('');
   const requestSeq = useRef(0);
   const openerRef = useRef<HTMLElement | null>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
 
   // Remember the trigger when opening and hand focus back on close. The
   // household action focuses its own button on click so this also works when
@@ -156,6 +157,10 @@ export default function HouseholdApplyAddressDialog({
   };
 
   const isFinal = !!result && !result.dry_run;
+  // Close replaces the focused Apply button after a successful apply (#4453).
+  useEffect(() => {
+    if (isFinal) closeRef.current?.focus();
+  }, [isFinal]);
   const busy = loading || applying;
   const members = result?.members ?? [];
   const sensitiveTriggered = result?.sensitive_source?.triggered ?? false;
@@ -259,7 +264,12 @@ export default function HouseholdApplyAddressDialog({
                           : t('household.applyAddress.modes.replace_home')}
                       </Box>
                     }
-                    sx={{ alignItems: 'flex-start', minHeight: 44, mr: 0, ml: 0 }}
+                    sx={{
+                      alignItems: 'flex-start',
+                      minHeight: 44,
+                      mr: 0,
+                      ml: 0,
+                    }}
                   />
                 ))}
               </RadioGroup>
@@ -298,7 +308,12 @@ export default function HouseholdApplyAddressDialog({
                         {t('household.applyAddress.sensitiveCheckbox')}
                       </Box>
                     }
-                    sx={{ alignItems: 'flex-start', minHeight: 44, mr: 0, ml: 0 }}
+                    sx={{
+                      alignItems: 'flex-start',
+                      minHeight: 44,
+                      mr: 0,
+                      ml: 0,
+                    }}
                   />
                 </>
               )}
@@ -356,7 +371,10 @@ export default function HouseholdApplyAddressDialog({
                       {member.outcome === 'replaced' && member.previous_address && (
                         <Typography
                           variant="caption"
-                          sx={{ color: 'text.secondary', overflowWrap: 'anywhere' }}
+                          sx={{
+                            color: 'text.secondary',
+                            overflowWrap: 'anywhere',
+                          }}
                         >
                           {t('household.applyAddress.previousAddress', {
                             address: formatHouseholdAddress(member.previous_address),
@@ -366,7 +384,10 @@ export default function HouseholdApplyAddressDialog({
                       {member.reason_code && (
                         <Typography
                           variant="caption"
-                          sx={{ color: 'text.secondary', overflowWrap: 'anywhere' }}
+                          sx={{
+                            color: 'text.secondary',
+                            overflowWrap: 'anywhere',
+                          }}
                         >
                           {localizeReason(member.reason_code, undefined) ?? member.reason_code}
                         </Typography>
@@ -381,7 +402,7 @@ export default function HouseholdApplyAddressDialog({
       </DialogContent>
       <DialogActions>
         {isFinal ? (
-          <Button onClick={onClose} sx={{ minHeight: 44 }}>
+          <Button ref={closeRef} onClick={onClose} sx={{ minHeight: 44 }}>
             {t('common.close')}
           </Button>
         ) : (

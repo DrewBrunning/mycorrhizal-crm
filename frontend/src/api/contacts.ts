@@ -1254,8 +1254,12 @@ export async function getAllContacts(
   return contacts;
 }
 
-// Resolves a batch of Contact.VCardUID values to full Contact objects in one
-// request, via GET /contacts' ?vcard_uid= filter. Needed because
+// Each lookup puts its UIDs in the URL, and the proxy refuses a request line
+// over 8 KiB, which about 170 UUIDs fill (issue #4491).
+const UIDS_PER_LOOKUP = 100;
+
+// Resolves a batch of Contact.VCardUID values to full Contact objects, via
+// GET /contacts' ?vcard_uid= filter, one request per UIDS_PER_LOOKUP. Needed because
 // RelationshipEdge.SourceID/TargetID (api/relationshipEdges.ts) are bare
 // VCardUID strings with no nested contact data. includeArchived: true so an
 // edge pointing at a since-archived contact still resolves instead of
@@ -1265,20 +1269,28 @@ export async function getContactsByUid(uids: string[]): Promise<Map<string, Cont
   const map = new Map<string, Contact>();
   if (wanted.length === 0) return map;
 
-  const queryParams = new URLSearchParams({ include_archived: 'true' });
-  wanted.forEach((uid) => {
-    queryParams.append('vcard_uid', uid);
-  });
+  const lookUp = async (batch: string[]) => {
+    const queryParams = new URLSearchParams({ include_archived: 'true' });
+    batch.forEach((uid) => {
+      queryParams.append('vcard_uid', uid);
+    });
 
-  const response = await apiFetch(`${API_BASE_URL}/contacts?${queryParams.toString()}`, {
-    headers: getAuthHeaders(),
-  });
-  if (!response.ok) throw await parseErrorResponse(response);
+    const response = await apiFetch(`${API_BASE_URL}/contacts?${queryParams.toString()}`, {
+      headers: getAuthHeaders(),
+    });
+    if (!response.ok) throw await parseErrorResponse(response);
 
-  const data: { contacts: ContactSummaryDTO[] } = await response.json();
-  for (const dto of data.contacts) {
-    map.set(dto.uid, summaryToLegacyContact(dto));
+    const data: { contacts: ContactSummaryDTO[] } = await response.json();
+    for (const dto of data.contacts) {
+      map.set(dto.uid, summaryToLegacyContact(dto));
+    }
+  };
+
+  const batches: Promise<void>[] = [];
+  for (let start = 0; start < wanted.length; start += UIDS_PER_LOOKUP) {
+    batches.push(lookUp(wanted.slice(start, start + UIDS_PER_LOOKUP)));
   }
+  await Promise.all(batches);
   return map;
 }
 

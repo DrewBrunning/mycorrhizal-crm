@@ -3,6 +3,7 @@
 // contact_merge.go's DTOs by hand -- no dynamic schema endpoint exists
 // anywhere in this codebase, so this must be kept in sync manually if the
 // backend shape changes.
+import type { ContactMergeNotCarried } from '../generated/openapi';
 import { API_BASE_URL, apiFetch, getAuthHeaders, parseErrorResponse } from './client';
 import type { ContactAddress, ContactValue } from './contacts';
 
@@ -51,6 +52,9 @@ export interface ContactMergePreviewResponse {
   merge_id: number;
   resolution: ContactMergeResolution;
   association_counts: ContactMergeAssociationCounts;
+  // Values of the merged-away contact the keeper's own value blocks (issue
+  // #4446). Absent on servers older than #4091.
+  not_carried?: ContactMergeNotCarried[];
 }
 
 // previewContactMerge computes the merge outcome without writing anything --
@@ -80,7 +84,7 @@ export async function commitContactMerge(
   keepId: number,
   mergeId: number,
   resolutions: Record<string, string>,
-): Promise<{ message: string; contact: unknown }> {
+): Promise<{ message: string; contact: unknown; not_carried?: ContactMergeNotCarried[] }> {
   const response = await apiFetch(`${API_BASE_URL}/contacts/merge`, {
     method: 'POST',
     headers: getAuthHeaders(),

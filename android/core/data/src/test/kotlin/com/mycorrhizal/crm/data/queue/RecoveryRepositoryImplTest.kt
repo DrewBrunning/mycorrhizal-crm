@@ -1,12 +1,16 @@
 package com.mycorrhizal.crm.data.queue
 
 import com.mycorrhizal.crm.domain.repository.LossReason
+import com.mycorrhizal.crm.domain.repository.Losses
 import com.mycorrhizal.crm.domain.repository.LostContent
 import com.mycorrhizal.crm.domain.repository.LostKind
 import com.mycorrhizal.crm.domain.repository.UnsentContact
 import com.mycorrhizal.crm.domain.repository.UnsentSummary
 import com.mycorrhizal.crm.network.NetworkFactory
+import io.mockk.coEvery
+import io.mockk.mockk
 import java.io.File
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.advanceUntilIdle
 import org.junit.After
@@ -232,5 +236,117 @@ class RecoveryRepositoryImplTest {
         broken = false
         unopened.retryOpen()
         assertEquals(true, unopened.observeSummary().first()?.available)
+    }
+
+    // --- issue #4417: the database opens, but an operation on it fails -------------
+
+    @Test
+    fun `losses that cannot be marked as seen stay new`() = h.run {
+        h.signIn()
+        entries.insert(entry("a").copy(seen = false))
+        h.refuse("UPDATE", LOSSES)
+
+        recovery.markSeen()
+
+        assertEquals(false, entries.getById(QueueEngineHarness.OWNER, "a")?.seen)
+        h.assertLoggedTypeOnly()
+    }
+
+    @Test
+    fun `an entry that cannot be removed stays listed`() = h.run {
+        h.signIn()
+        entries.insert(entry("a"))
+        h.refuse("DELETE", LOSSES)
+
+        recovery.remove("a")
+
+        assertEquals(listOf("a"), recovery.observeLosses().first().entries.map { it.id })
+        h.assertLoggedTypeOnly()
+    }
+
+    @Test
+    fun `when not everything can be removed, everything stays`() = h.run {
+        h.signIn()
+        entries.insert(entry("a"))
+        entries.addDropped(QueueEngineHarness.OWNER, 3)
+        // The second of the two deletes.
+        h.refuse("DELETE", "recovery_dropped")
+
+        recovery.removeAll()
+
+        val losses = recovery.observeLosses().first()
+        assertEquals(listOf("a"), losses.entries.map { it.id })
+        assertEquals(3, losses.dropped)
+        h.assertLoggedTypeOnly()
+    }
+
+    @Test
+    fun `an entry that cannot be read counts as absent`() = h.run {
+        h.signIn()
+        entries.insert(entry("a"))
+        h.drop(LOSSES)
+
+        assertNull(recovery.get("a"))
+        h.assertReadFailureLoggedTypeOnly()
+    }
+
+    @Test
+    fun `losses that cannot be read are listed as none`() = h.run {
+        h.signIn()
+        entries.insert(entry("a"))
+        h.drop(LOSSES)
+
+        assertEquals(Losses(), recovery.observeLosses().first())
+        h.assertReadFailureLoggedTypeOnly()
+    }
+
+    /** As when the database does not open: never "nothing is waiting", which is not known. */
+    @Test
+    fun `a summary that cannot be read says unavailable`() = h.run {
+        h.signIn()
+        entries.insert(entry("a").copy(seen = false))
+        h.drop(LOSSES)
+
+        assertEquals(UnsentSummary(available = false), recovery.observeSummary().first())
+        h.assertReadFailureLoggedTypeOnly()
+    }
+
+    @Test
+    fun `a summary whose queued items cannot be read says unavailable`() = h.run {
+        h.signIn()
+        h.insert(pendingWrite())
+        h.dropQueue()
+
+        val summary = recovery.observeSummary().first { it?.available == false }
+
+        assertEquals(UnsentSummary(available = false), summary)
+    }
+
+    @Test
+    fun `a cancellation is not taken for a database failure`() = h.run {
+        h.signIn()
+        val holder = mockk<QueueDatabaseHolder>()
+        coEvery { holder.use(any<suspend (QueueDatabase) -> Any?>()) } throws
+            CancellationException("left")
+        val cancelled = RecoveryRepositoryImpl(
+            h.manager,
+            holder,
+            h.repository,
+            RecoveryEntryDecoder(NetworkFactory.moshi(), h.codec)
+        )
+
+        listOf<suspend () -> Any?>(
+            { cancelled.get("a") },
+            { cancelled.markSeen() },
+            { cancelled.remove("a") },
+            { cancelled.removeAll() }
+        ).forEachIndexed { index, change ->
+            val outcome = runCatching { change() }
+            assertTrue("$index: $outcome", outcome.exceptionOrNull() is CancellationException)
+        }
+    }
+
+    private companion object {
+        const val LOSSES = "recovery_entries"
     }
 }
