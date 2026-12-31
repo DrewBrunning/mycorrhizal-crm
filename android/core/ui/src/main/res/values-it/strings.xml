@@ -639,6 +639,8 @@
     <string name="settings_two_factor_proof_description">Hai già una passkey, quindi attivare un\'app di autenticazione richiede prima una verifica. Inserisci un codice di recupero oppure verifica con una passkey che hai già.</string>
     <string name="settings_two_factor_proof_use_passkey">Verifica invece con una passkey</string>
     <string name="settings_two_factor_proof_confirm">Verifica e continua</string>
+    <string name="settings_second_factor_code_optional_label">Codice di verifica o di recupero (facoltativo)</string>
+    <string name="settings_second_factor_optional_description">Non siamo riusciti a controllare se il tuo account ha un secondo passaggio di accesso. Se lo ha, inserisci un codice di verifica o di recupero, altrimenti lascia il campo vuoto.</string>
 
     <!-- Issue #1293 / ADR 0034: passkey enrollment and management -->
     <string name="settings_passkeys_title">Passkey</string>
@@ -864,7 +866,8 @@
     <string name="settings_webhooks_title">Webhooks</string>
     <string name="settings_webhooks_description">Ricevi notifiche HTTP POST quando si verificano eventi nel tuo CRM.</string>
     <string name="settings_webhooks_add">Aggiungi webhook</string>
-    <string name="settings_webhooks_edit">Modifica</string>
+    <string name="settings_webhooks_add_screen_title">Aggiungi webhook</string>
+    <string name="settings_webhooks_edit_screen_title">Modifica webhook</string>
     <string name="settings_webhooks_edit_named">Modifica %1$s</string>
     <string name="settings_webhooks_delete">Elimina</string>
     <string name="settings_webhooks_delete_named">Elimina %1$s</string>
@@ -958,6 +961,16 @@
     <string name="settings_api_tokens_rotated_warning">Il vecchio token è ora revocato. Questo nuovo token non verrà mostrato di nuovo: copialo ora e conservalo in modo sicuro.</string>
     <string name="settings_api_tokens_copy">Copia</string>
     <string name="settings_api_tokens_done">Fatto, l\'ho salvato</string>
+    <string name="settings_api_tokens_label_carddav">Sincronizzazione contatti (CardDAV)</string>
+    <string name="settings_api_tokens_label_api_read">API (solo lettura)</string>
+    <string name="settings_api_tokens_label_mcp">MCP / assistente IA</string>
+    <string name="settings_api_tokens_never_expires">Non scade mai</string>
+    <string name="settings_api_tokens_never_expires_help">Disponibile solo per password dell\'app solo CardDAV/CalDAV. I token API e MCP devono scadere.</string>
+    <string name="settings_api_tokens_client_help">Usa questi valori nel tuo client DAV. Lo stesso segreto vale per gli ambiti selezionati.</string>
+    <string name="settings_api_tokens_username_label">Nome utente</string>
+    <string name="settings_api_tokens_carddav_url_label">URL del server CardDAV</string>
+    <string name="settings_api_tokens_caldav_url_label">URL del server CalDAV</string>
+    <string name="settings_api_tokens_copy_named">Copia %1$s</string>
     <string name="settings_api_tokens_revoke_title">Revoca token</string>
     <string name="settings_api_tokens_revoke_body">Revocare \"%1$s\"? Questo non può essere annullato.</string>
     <string name="settings_api_tokens_revoke_confirm">Revoca</string>
@@ -2286,6 +2299,8 @@
     <!-- Merge & bulk -->
     <string name="merge_title">Unisci contatti</string>
     <string name="merge_no_conflicts">Nessun conflitto di campi — l\'unione è pronta.</string>
+    <string name="merge_not_carried">Questi valori non verranno riportati</string>
+    <string name="merge_not_carried_value">%1$s: %2$s</string>
     <string name="merge_commit">Unisci</string>
     <string name="merge_done">Contatti uniti.</string>
     <string name="merge_step">Unione %1$d di %2$d</string>
@@ -2479,7 +2494,8 @@
 
     <!-- Dataset export (issue #710, web parity) -->
     <string name="data_export_section">Esporta</string>
-    <string name="data_export_description">Scarica una copia dei tuoi dati. I campi sensibili (privati/segreti) sono esclusi per impostazione predefinita.</string>
+    <string name="data_export_description">Scarica una copia dei tuoi dati.</string>
+    <string name="data_export_sensitivity_notice">È un backup completo, quindi include anche gli elementi che hai contrassegnato come privati o segreti e i rapporti ancora in attesa della tua conferma, ciascuno identificato nel file. Per consegnare una copia a qualcun altro usa invece l\'esportazione vCard o JSContact, che tralascia i campi sensibili se non dai un consenso esplicito.</string>
     <string name="data_export_csv">Esporta backup CSV</string>
     <string name="data_export_vcard4">Esporta vCard 4.0</string>
     <string name="data_export_vcard3">Esporta vCard 3.0</string>
@@ -2584,6 +2600,8 @@
     <string name="import_diag_encoding_warn">Questo file non era in UTF-8, quindi è stato letto come Windows-1252. Controlla che gli accenti siano corretti.</string>
     <string name="import_report_warning_birthday">Importato, ma il compleanno non è una data valida ed è stato omesso</string>
     <string name="import_report_warning_anniversary">Importato, ma l’anniversario non è una data valida ed è stato omesso</string>
+    <string name="import_report_warning_not_carried">%1$s non riportato: %2$s</string>
+    <string name="import_report_warning_not_carried_no_value">%1$s non riportato</string>
     <string name="import_report_warning">Importato con un avviso: %1$s</string>
     <string name="import_report_note">Nota: %1$s</string>
     <string name="import_report_title_warnings">Importato con avvisi</string>
@@ -2597,6 +2615,26 @@
     <string name="import_diff_kind_url">sito web</string>
     <string name="import_diff_kind_impp">IM</string>
     <string name="import_diff_kind_online_service">Profilo online</string>
+    <string name="import_diff_kind_personal_info">Informazione personale</string>
+    <string name="import_diff_kind_note">Nota</string>
+    <string name="import_diff_kind_keyword">Parola chiave</string>
+    <string name="import_diff_kind_anniversary">Anniversario</string>
+    <string name="import_diff_kind_speak_to_as">Come rivolgersi</string>
+    <string name="import_diff_kind_media">Contenuto multimediale</string>
+    <string name="import_diff_kind_vcard_property">Proprietà vCard</string>
+    <string name="import_diff_kind_jscontact_property">Proprietà JSContact</string>
+    <string name="import_diff_kind_related_to">Contatto correlato</string>
+    <string name="import_diff_kind_members">Membro</string>
+    <string name="import_diff_kind_calendars">Calendario</string>
+    <string name="import_diff_kind_free_busy_urls">Link di disponibilità</string>
+    <string name="import_diff_kind_scheduling_addresses">Indirizzo di pianificazione</string>
+    <string name="import_diff_kind_crypto_keys">Chiave di cifratura</string>
+    <string name="import_diff_kind_directories">Rubrica</string>
+    <string name="import_diff_kind_contact_uris">Link di contatto</string>
+    <string name="import_diff_kind_preferred_languages">Lingua preferita</string>
+    <string name="import_diff_kind_localizations">Traduzione</string>
+    <string name="import_diff_kind_card_metadata">Dettaglio della scheda</string>
+    <string name="import_diff_kind_other">Altro campo</string>
     <plurals name="import_vcf_result">
         <item quantity="one">Importazione completata: %1$d creato, %2$d aggiornati, %3$d saltati.</item>
         <item quantity="many">Importazione completata: %1$d creati, %2$d aggiornati, %3$d saltati.</item>
@@ -3144,11 +3182,17 @@
     <string name="settings_webhooks_delivery_failed_status">Consegna non riuscita (stato %1$d)</string>
     <string name="settings_webhooks_delivery_failed">Consegna non riuscita</string>
     <string name="settings_webhooks_delivery_error_short">Errore</string>
+    <string name="settings_webhooks_will_not_retry">Nessun nuovo tentativo</string>
+    <string name="settings_webhooks_delivery_failing_permanently">Le consegne falliscono in modo permanente — correggi il destinatario o l\'URL.</string>
+    <string name="settings_webhooks_save_hint">Inserisci un nome e un URL e scegli almeno un evento.</string>
     <string name="attach_button">Sposta questi dati su un server</string>
     <string name="attach_archived_badge">Archivio di sola lettura</string>
     <string name="attach_archived_hint">Questa copia è stata spostata su un server. Puoi consultarla, ma non modificarla.</string>
     <string name="attach_archived_delete">Elimina i dati locali archiviati</string>
     <string name="data_export_bundle">Pacchetto account (backup senza allegati)</string>
+    <string name="data_bundle_confirm_title">Esportare il pacchetto account?</string>
+    <string name="data_bundle_confirm_message">Il pacchetto è un backup completo. Include tutto ciò che hai contrassegnato come privato o segreto e le relazioni che attendono ancora la tua conferma, leggibili in un file non cifrato. Conservalo in un posto sicuro e non condividerlo. Per dare una copia a qualcun altro, usa invece l’esportazione vCard o JSContact. Gli allegati non sono inclusi.</string>
+    <string name="data_bundle_confirm_action">Scarica pacchetto</string>
     <string name="data_restore_bundle">Ripristina da pacchetto</string>
     <string name="data_bundle_exported">Pacchetto account salvato</string>
     <string name="data_bundle_write_failed">Impossibile salvare il pacchetto account in quella posizione</string>
@@ -3520,6 +3564,7 @@
     <string name="entity_circle">cerchia</string>
     <string name="entity_tag">tag</string>
     <string name="entity_relationship">relazione</string>
+    <string name="entity_webhook">webhook</string>
     <!-- Relationship health score explanations, rendered from the server's reason_code + reason_params (v1.5.0 review). -->
     <plurals name="score_reason_every">
         <item quantity="one">ogni giorno</item>
@@ -4663,6 +4708,11 @@
         <item quantity="other">%1$d file</item>
     </plurals>
     <string name="settings_system_status_storage_approx">circa</string>
+    <string name="settings_system_status_storage_images">Immagini</string>
+    <string name="settings_system_status_storage_images_total">Totale</string>
+    <string name="settings_system_status_storage_images_activity">Attività</string>
+    <string name="settings_system_status_storage_images_note">Note</string>
+    <string name="settings_system_status_storage_images_contact">Contatti</string>
     <string name="settings_system_status_update_up_to_date">Stai eseguendo l\'ultima versione pubblicata.</string>
     <string name="settings_system_status_update_current">Versione attuale</string>
     <string name="settings_system_status_update_latest">Ultima versione pubblicata</string>

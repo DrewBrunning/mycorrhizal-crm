@@ -1,8 +1,11 @@
 package controllers
 
 import (
+	"bytes"
 	"encoding/json"
 	"net/http"
+	"os"
+	"path/filepath"
 	"testing"
 
 	"mycorrhizal/contactmodel"
@@ -116,6 +119,27 @@ func TestContactMerge_CardOnlyDataPreviewCommitAndNoteAgree(t *testing.T) {
 	assert.Contains(t, note.Content, "she/her")
 	assert.Contains(t, note.Content, "gold")
 	assert.Contains(t, note.Content, "X-CLUB")
+}
+
+// The web and Android suites read this fixture (#4446), so its example must hold
+// exactly the fields the server sends, including a non-empty not_carried.
+func TestContactMergePreviewFixture_MatchesTheServerResponse(t *testing.T) {
+	raw, err := os.ReadFile(filepath.Join("..", "..", "testdata", "contract-fixtures", "contact-merge-preview.json"))
+	require.NoError(t, err, "regenerate with `cd backend && go run ./cmd/gencontract`")
+
+	var preview models.ContactMergePreviewResponse
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.DisallowUnknownFields()
+	require.NoError(t, dec.Decode(&preview), "the example has a field the server does not send")
+
+	encoded, err := json.Marshal(preview)
+	require.NoError(t, err)
+	require.JSONEq(t, string(encoded), string(raw), "the example does not match what the server would send")
+	assert.Equal(t, []models.ContactMergeNotCarried{
+		{Field: "pronouns", Value: "she/her"},
+		{Field: "passthrough.vcard.X-CLUB", Value: "gold"},
+		{Field: "card.language", Value: "de"},
+	}, preview.NotCarried)
 }
 
 func partialDateForControllerTest(y, m, d int) *contactmodel.PartialDate {

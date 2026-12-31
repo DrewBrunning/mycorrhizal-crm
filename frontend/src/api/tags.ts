@@ -1,4 +1,5 @@
 import { API_BASE_URL, apiFetch, getAuthHeaders, parseErrorResponse } from './client';
+import { fetchAllPages } from './pages';
 
 export interface Tag {
   id: string;
@@ -44,6 +45,14 @@ export async function listTags(params?: {
   });
   if (!response.ok) throw await parseErrorResponse(response);
   return response.json();
+}
+
+// Every tag, across all pages.
+export async function listAllTags(): Promise<Tag[]> {
+  return fetchAllPages(async (cursor) => {
+    const page = await listTags({ cursor });
+    return { items: page.tags || [], next_cursor: page.next_cursor };
+  });
 }
 
 // POST /tags

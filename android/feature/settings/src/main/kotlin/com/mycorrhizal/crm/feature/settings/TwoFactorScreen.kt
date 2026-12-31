@@ -196,7 +196,7 @@ fun TwoFactorContent(
                 )
                 // Issue #1354: a passkey-only account holds a second factor and can
                 // rotate its recovery codes (proof: a code or a passkey assertion).
-                if (state.hasPasskey) {
+                if (state.hasPasskey == true) {
                     OutlinedButton(
                         onClick = onRegenerate,
                         enabled = !state.busy,
@@ -250,6 +250,7 @@ fun TwoFactorContent(
         SetupProofDialog(
             busy = state.busy,
             canProveWithPasskey = state.canProveWithPasskey,
+            codeOptional = state.hasPasskey == null,
             error = state.error,
             errorRes = state.errorRes,
             onConfirmCode = onSubmitSetupProofCode,
@@ -302,7 +303,8 @@ internal fun SetupProofDialog(
     errorRes: Int?,
     onConfirmCode: (String) -> Unit,
     onUsePasskey: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    codeOptional: Boolean = false
 ) {
     var code by remember { mutableStateOf("") }
     AlertDialog(
@@ -311,7 +313,13 @@ internal fun SetupProofDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
-                    text = stringResource(R.string.settings_two_factor_proof_description),
+                    text = stringResource(
+                        if (codeOptional) {
+                            R.string.settings_second_factor_optional_description
+                        } else {
+                            R.string.settings_two_factor_proof_description
+                        }
+                    ),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -322,7 +330,13 @@ internal fun SetupProofDialog(
                     enabled = !busy,
                     label = {
                         Text(
-                            stringResource(R.string.settings_two_factor_code_prompt_label)
+                            stringResource(
+                                if (codeOptional) {
+                                    R.string.settings_second_factor_code_optional_label
+                                } else {
+                                    R.string.settings_two_factor_code_prompt_label
+                                }
+                            )
                         )
                     },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
@@ -354,7 +368,7 @@ internal fun SetupProofDialog(
         confirmButton = {
             TextButton(
                 onClick = { onConfirmCode(code) },
-                enabled = !busy && code.isNotBlank(),
+                enabled = !busy && (codeOptional || code.isNotBlank()),
                 modifier = Modifier.buttonFocusRing()
             ) {
                 Text(

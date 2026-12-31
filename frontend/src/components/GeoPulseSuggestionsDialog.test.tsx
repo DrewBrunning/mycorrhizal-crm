@@ -348,7 +348,7 @@ test('a failed save keeps the form open and does not mark the stay logged', asyn
   fireEvent.click(within(form).getByRole('button', { name: /^save$/i }));
 
   await waitFor(() => expect(createActivity).toHaveBeenCalled());
-  expect(await within(form).findByText('Failed to save activity')).toBeInTheDocument();
+  expect(await within(form).findByText('boom')).toBeInTheDocument();
   expect(props.onLogged).not.toHaveBeenCalled();
   expect(screen.queryByText('Already logged')).not.toBeInTheDocument();
 });

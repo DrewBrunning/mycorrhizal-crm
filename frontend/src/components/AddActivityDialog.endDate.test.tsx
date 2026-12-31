@@ -138,14 +138,14 @@ test("the server's 400 on end_date shows on the end field, not as a generic fail
   expect(screen.queryByText('The end date cannot be before the start date')).toBeNull();
 });
 
-test('a failure that is not about end_date still shows the generic error', async () => {
+test('a failure that is not about end_date shows the server message (#4440)', async () => {
   const onSave = vi.fn().mockRejectedValue(new ApiError('nope', 'INTERNAL', 500));
   renderDialog({ onSave });
   await waitFor(() => expect(getContacts).toHaveBeenCalled());
 
   fireEvent.change(screen.getByLabelText('Title *'), { target: { value: 'Trip' } });
   fireEvent.click(screen.getByRole('button', { name: /^save$/i }));
-  expect(await screen.findByText('Failed to save activity')).toBeInTheDocument();
+  expect(await screen.findByText('nope')).toBeInTheDocument();
 });
 
 test('a dirty draft restores the end date after a remount', async () => {

@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
 import '../i18n/config';
 import type { ContactAddressSuggestion } from '../api/dataSuggestions';
@@ -31,8 +31,15 @@ function stubApply(applyCalls: { method: string; url: string; body?: string }[])
   const fetchMock = vi.fn().mockImplementation((url: string, init?: RequestInit) => {
     const method = init?.method || 'GET';
     if (method === 'POST' && String(url).includes('/address-suggestions/apply')) {
-      applyCalls.push({ method, url: String(url), body: init?.body as string | undefined });
-      return Promise.resolve({ ok: true, json: async () => ({ message: 'ok' }) });
+      applyCalls.push({
+        method,
+        url: String(url),
+        body: init?.body as string | undefined,
+      });
+      return Promise.resolve({
+        ok: true,
+        json: async () => ({ message: 'ok' }),
+      });
     }
     return Promise.reject(new Error(`unexpected fetch: ${method} ${url}`));
   });
@@ -123,7 +130,9 @@ test('a failed apply leaves the suggestion in place', async () => {
       ok: false,
       status: 500,
       statusText: 'Server Error',
-      json: async () => ({ error: { code: 'INTERNAL', message: 'apply failed' } }),
+      json: async () => ({
+        error: { code: 'INTERNAL', message: 'apply failed' },
+      }),
     }),
   );
   render(<ContactAddressSuggestions suggestions={[suggestion]} loading={false} />);
@@ -151,4 +160,114 @@ test('new suggestions from a later scan replace the previous list', async () => 
 
   expect(await screen.findByText('Charlie Clark')).toBeInTheDocument();
   expect(screen.queryByText('Alice Anderson')).not.toBeInTheDocument();
+});
+
+// #4441: a failed apply was swallowed, and a successful one removed the row
+// that held keyboard focus.
+const second: ContactAddressSuggestion = {
+  ...suggestion,
+  contact_vcard_uid: 'charlie-uid',
+  contact_name: 'Charlie Clark',
+};
+const third: ContactAddressSuggestion = {
+  ...suggestion,
+  contact_vcard_uid: 'dana-uid',
+  contact_name: 'Dana Drake',
+};
+
+const applyButtonOf = (name: string) =>
+  within(screen.getByText(name).closest('.MuiPaper-root') as HTMLElement).getByRole('button');
+
+function pressApply(name: string) {
+  const button = applyButtonOf(name);
+  button.focus();
+  expect(button).toHaveFocus();
+  fireEvent.click(button);
+}
+
+const errorAlert = () => document.querySelector('.MuiAlert-colorError');
+
+const serverError = {
+  ok: false,
+  status: 500,
+  statusText: 'Server Error',
+  json: async () => ({ error: { code: 'INTERNAL', message: 'apply failed' } }),
+};
+
+test('a failed apply shows the error, and the next attempt clears it (#4441)', async () => {
+  let finishRetry!: (value: unknown) => void;
+  vi.stubGlobal(
+    'fetch',
+    vi
+      .fn()
+      .mockResolvedValueOnce(serverError)
+      .mockReturnValueOnce(
+        new Promise((resolve) => {
+          finishRetry = resolve;
+        }),
+      ),
+  );
+  render(<ContactAddressSuggestions suggestions={[suggestion]} loading={false} />);
+
+  pressApply('Alice Anderson');
+  await waitFor(() => expect(errorAlert()).toHaveTextContent('apply failed'));
+  expect(errorAlert()).toHaveAttribute('role', 'alert');
+  expect(applyButtonOf('Alice Anderson')).toBeEnabled();
+
+  // Cleared as soon as the retry starts, not only once it succeeds.
+  pressApply('Alice Anderson');
+  await waitFor(() => expect(errorAlert()).toBeNull());
+  expect(screen.getByText('Alice Anderson')).toBeInTheDocument();
+
+  finishRetry({ ok: true, json: async () => ({ message: 'ok' }) });
+  expect(await screen.findByText('Address added')).toBeInTheDocument();
+  expect(errorAlert()).toBeNull();
+});
+
+test('a failed apply never shows developer error text (#4441)', async () => {
+  vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('kaboom internals')));
+  render(<ContactAddressSuggestions suggestions={[suggestion]} loading={false} />);
+
+  pressApply('Alice Anderson');
+
+  await waitFor(() => expect(errorAlert()).not.toBeNull());
+  expect(errorAlert()?.textContent?.trim()).toBeTruthy();
+  expect(screen.queryByText(/kaboom internals/)).not.toBeInTheDocument();
+});
+
+test('applying moves focus to the next row, the previous row, then the heading (#4441)', async () => {
+  stubApply([]);
+  render(<ContactAddressSuggestions suggestions={[suggestion, second, third]} loading={false} />);
+
+  pressApply('Alice Anderson');
+  await waitFor(() => expect(screen.queryByText('Alice Anderson')).not.toBeInTheDocument());
+  await waitFor(() => expect(applyButtonOf('Charlie Clark')).toHaveFocus());
+
+  pressApply('Dana Drake');
+  await waitFor(() => expect(screen.queryByText('Dana Drake')).not.toBeInTheDocument());
+  await waitFor(() => expect(applyButtonOf('Charlie Clark')).toHaveFocus());
+
+  pressApply('Charlie Clark');
+  await waitFor(() => expect(screen.queryByText('Charlie Clark')).not.toBeInTheDocument());
+  await waitFor(() => expect(screen.getByRole('heading', { level: 3 })).toHaveFocus());
+});
+
+test('a failed apply does not move focus when the list changes later (#4441)', async () => {
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(serverError));
+  const list = (suggestions: ContactAddressSuggestion[]) => (
+    <>
+      <button type="button">elsewhere</button>
+      <ContactAddressSuggestions suggestions={suggestions} loading={false} />
+    </>
+  );
+  const { rerender } = render(list([suggestion, second]));
+
+  pressApply('Alice Anderson');
+  expect(applyButtonOf('Alice Anderson')).toBeDisabled();
+  await waitFor(() => expect(applyButtonOf('Alice Anderson')).toBeEnabled());
+
+  screen.getByText('elsewhere').focus();
+  rerender(list([second, third]));
+  expect(await screen.findByText('Dana Drake')).toBeInTheDocument();
+  expect(screen.getByText('elsewhere')).toHaveFocus();
 });

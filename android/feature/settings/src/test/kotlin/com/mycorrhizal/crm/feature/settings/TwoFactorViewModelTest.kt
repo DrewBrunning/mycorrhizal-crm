@@ -5,6 +5,8 @@ import com.mycorrhizal.crm.data.passkey.PasskeyResult
 import com.mycorrhizal.crm.domain.repository.AuthRepository
 import com.mycorrhizal.crm.domain.repository.PasskeyRepository
 import com.mycorrhizal.crm.domain.repository.SecondFactorProof
+import com.mycorrhizal.crm.model.network.ErrorReason
+import com.mycorrhizal.crm.model.network.ErrorReasonCode
 import com.mycorrhizal.crm.model.network.MessageResponse
 import com.mycorrhizal.crm.model.network.TwoFactorConfirmResponse
 import com.mycorrhizal.crm.model.network.TwoFactorSetupResponse
@@ -448,26 +450,106 @@ class TwoFactorViewModelTest {
     fun `load records a passkey and the gate`() = runTest(mainDispatcherRule.testDispatcher) {
         val vm = enabledVm(false, passkeys = listOf(phone))
         advanceUntilIdle()
-        assertTrue(vm.uiState.value.hasPasskey)
+        assertEquals(true, vm.uiState.value.hasPasskey)
         assertTrue(vm.uiState.value.passkeysAvailable)
         assertTrue(vm.uiState.value.canProveWithPasskey)
     }
 
-    @Test
-    fun `a failed passkey lookup leaves setup proof-free`() = runTest(
-        mainDispatcherRule.testDispatcher
-    ) {
-        coEvery { authRepository.getTwoFactorStatus() } returns Result.success(
-            TwoFactorStatusResponse(enabled = false)
-        )
-        coEvery { passkeyRepository.listPasskeys() } returns Result.failure(
-            ApiError.Server(500, "boom")
-        )
-        val vm = TwoFactorViewModel(authRepository, passkeyRepository, passkeyClient) { true }
-        advanceUntilIdle()
-        assertFalse(vm.uiState.value.hasPasskey)
-        assertNull(vm.uiState.value.error)
+    /** What the server answers when the account holds a factor and no proof was sent. */
+    private fun missing(field: String) = ApiError.Client(
+        400,
+        "Required field '$field' is missing",
+        reason = ErrorReason(ErrorReasonCode.VALIDATION_MISSING_FIELD, mapOf("field" to field)),
+        details = mapOf("field" to field),
+        errorCode = "MISSING_FIELD"
+    )
+
+    private fun vmWithFailedPasskeyLookup(error: ApiError): TwoFactorViewModel {
+        coEvery { authRepository.getTwoFactorStatus() } returns
+            Result.success(TwoFactorStatusResponse(enabled = false))
+        coEvery { passkeyRepository.listPasskeys() } returns Result.failure(error)
+        return TwoFactorViewModel(authRepository, passkeyRepository, passkeyClient) { true }
     }
+
+    // Issue #4434: a lookup that failed is not the answer "no passkey".
+    @Test
+    fun `4434 a failed passkey lookup leaves it unknown and Enable asks for an optional proof`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val vm = vmWithFailedPasskeyLookup(ApiError.Server(500, "boom"))
+            advanceUntilIdle()
+            assertNull(vm.uiState.value.hasPasskey)
+            // Not fatal: the status still loaded, with no error on the page.
+            assertEquals(false, vm.uiState.value.enabled)
+            assertNull(vm.uiState.value.error)
+
+            vm.startSetup()
+            advanceUntilIdle()
+            assertTrue(vm.uiState.value.proofPrompt)
+            coVerify(exactly = 0) { authRepository.setupTwoFactor(any()) }
+
+            // An account without a factor has no code to give.
+            coEvery { authRepository.setupTwoFactor(null) } returns Result.success(setupResponse)
+            vm.submitSetupProofCode("")
+            advanceUntilIdle()
+            assertEquals(setupResponse, vm.uiState.value.setup)
+            assertFalse(vm.uiState.value.proofPrompt)
+        }
+
+    @Test
+    fun `4434 with an unknown passkey a typed code is still sent as the proof`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val vm = vmWithFailedPasskeyLookup(ApiError.Server(500, "boom"))
+            advanceUntilIdle()
+            coEvery {
+                authRepository.setupTwoFactor(SecondFactorProof.Code("AAAAA-BBBBB"))
+            } returns Result.success(setupResponse)
+
+            vm.startSetup()
+            advanceUntilIdle()
+            vm.submitSetupProofCode(" AAAAA-BBBBB ")
+            advanceUntilIdle()
+
+            assertEquals(setupResponse, vm.uiState.value.setup)
+        }
+
+    @Test
+    fun `4434 a server from before passkeys has none and setup stays proof-free`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val vm = vmWithFailedPasskeyLookup(ApiError.Client(404, "Not found"))
+            advanceUntilIdle()
+            coEvery { authRepository.setupTwoFactor(null) } returns Result.success(setupResponse)
+
+            vm.startSetup()
+            advanceUntilIdle()
+
+            assertEquals(false, vm.uiState.value.hasPasskey)
+            assertEquals(setupResponse, vm.uiState.value.setup)
+        }
+
+    @Test
+    fun `4434 a server that needs a code opens the proof dialog and then requires one`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val vm = enabledVm(false)
+            advanceUntilIdle()
+            coEvery { authRepository.setupTwoFactor(null) } returns Result.failure(missing("code"))
+
+            vm.startSetup()
+            advanceUntilIdle()
+
+            assertTrue(vm.uiState.value.proofPrompt)
+            assertFalse(vm.uiState.value.busy)
+
+            vm.submitSetupProofCode("")
+            advanceUntilIdle()
+            coVerify(exactly = 1) { authRepository.setupTwoFactor(null) }
+
+            coEvery {
+                authRepository.setupTwoFactor(SecondFactorProof.Code("123456"))
+            } returns Result.success(setupResponse)
+            vm.submitSetupProofCode("123456")
+            advanceUntilIdle()
+            assertEquals(setupResponse, vm.uiState.value.setup)
+        }
 
     @Test
     fun `startSetup with a passkey asks for a proof and does not touch the server`() =

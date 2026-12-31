@@ -207,11 +207,14 @@ object TrackingWorkerScheduler {
     internal fun pendingWriteSendRequest(): OneTimeWorkRequest =
         OneTimeWorkRequestBuilder<PendingWriteWorker>().setConstraints(connected()).build()
 
-    /** Sends the queue once there is a network. KEEP: one waiting run sends every row. */
+    /**
+     * Sends the queue once there is a network. APPEND_OR_REPLACE: a running pass may already have
+     * read the queue, so another run follows it. A run with nothing to send makes no request.
+     */
     fun enqueuePendingWriteSend(context: Context) {
         WorkManager.getInstance(context).enqueueUniqueWork(
             UNIQUE_PENDING_WRITE_SEND,
-            ExistingWorkPolicy.KEEP,
+            ExistingWorkPolicy.APPEND_OR_REPLACE,
             pendingWriteSendRequest()
         )
     }

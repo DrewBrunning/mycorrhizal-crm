@@ -1,0 +1,1 @@
+- **Opening Notes offline is quicker** ([#4422](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4422)): the Android app no longer asks the server for the photos of every saved note while it cannot be reached.

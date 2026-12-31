@@ -263,7 +263,20 @@ data class Webhook(
     @Json(name = "created_at") val createdAt: String? = null,
     // Null follows the server default: full fidelity in v1.x, filtered from
     // v2.0.0 (issue #2888).
-    @Json(name = "include_sensitive") val includeSensitive: Boolean? = null
+    @Json(name = "include_sensitive") val includeSensitive: Boolean? = null,
+    /** Rollup of the latest delivery; null from a server that does not send it. */
+    @Json(name = "delivery_health") val deliveryHealth: WebhookDeliveryHealth? = null
+)
+
+/** The latest delivery of a webhook (backend `WebhookDeliveryHealth`). */
+@JsonClass(generateAdapter = true)
+data class WebhookDeliveryHealth(
+    @Json(name = "last_delivery_at") val lastDeliveryAt: String? = null,
+    @Json(name = "last_status_code") val lastStatusCode: Int? = null,
+    @Json(name = "last_error") val lastError: String? = null,
+    @Json(name = "failed_permanently") val failedPermanently: Boolean? = null,
+    @Json(name = "terminal_reason") val terminalReason: String? = null,
+    val retrying: Boolean? = null
 )
 
 /** POST /webhooks request/response body. [isActive] is a non-pointer bool server-side — always send it. */
@@ -300,7 +313,10 @@ data class WebhookDelivery(
     val error: String? = null,
     val attempts: Int = 0,
     @Json(name = "next_retry_at") val nextRetryAt: String? = null,
-    @Json(name = "created_at") val createdAt: String? = null
+    @Json(name = "created_at") val createdAt: String? = null,
+    /** The server will not retry; null from a server that does not send it. */
+    @Json(name = "failed_permanently") val failedPermanently: Boolean? = null,
+    @Json(name = "terminal_reason") val terminalReason: String? = null
 )
 
 /** GET /webhooks — `{ webhooks: [...] }`. */
@@ -372,7 +388,9 @@ data class ApiTokenInput(
     val name: String,
     @Json(name = "expires_in_days") val expiresInDays: Int? = null,
     val scope: String? = null,
-    val scopes: List<String>? = null
+    val scopes: List<String>? = null,
+    /** CardDAV/CalDAV-only tokens; the server refuses it together with [expiresInDays]. */
+    @Json(name = "never_expires") val neverExpires: Boolean? = null
 )
 
 /**

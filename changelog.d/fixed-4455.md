@@ -1,0 +1,1 @@
+- **Merging contacts now reports differing property details** ([#4455](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4455)): a custom vCard property that differs only in its parameters is listed as not carried over instead of being dropped silently.

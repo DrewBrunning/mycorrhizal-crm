@@ -94,12 +94,9 @@ class DeviceGrantsViewModel @Inject constructor(private val repository: DeviceGr
         viewModelScope.launch {
             _uiState.update { it.copy(isRevokingAll = true, error = null, revokedAllCount = null) }
             repository.revokeAllDeviceGrants()
-                .onSuccess {
+                .onSuccess { revoked ->
                     _uiState.update {
-                        it.copy(
-                            isRevokingAll = false,
-                            revokedAllCount = _uiState.value.devices.size
-                        )
+                        it.copy(isRevokingAll = false, revokedAllCount = revoked)
                     }
                     load()
                 }

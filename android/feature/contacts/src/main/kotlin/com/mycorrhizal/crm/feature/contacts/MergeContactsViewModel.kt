@@ -14,6 +14,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -62,13 +63,16 @@ class MergeContactsViewModel @Inject constructor(
     val uiState: StateFlow<MergeUiState> = _uiState.asStateFlow()
 
     fun setPair(keepId: Long, mergeId: Long, queue: List<Long> = emptyList()) {
+        previewJob?.cancel()
         _uiState.update {
             it.copy(
                 keepId = keepId,
                 mergeId = mergeId,
                 queue = queue,
                 step = 1,
-                totalSteps = 1 + queue.size
+                totalSteps = 1 + queue.size,
+                preview = null,
+                isLoading = false
             )
         }
     }
@@ -148,14 +152,21 @@ class MergeContactsViewModel @Inject constructor(
     }
 
     fun preview() {
+        // #4425: only the newest request may fill the preview.
+        previewJob?.cancel()
         val keep = _uiState.value.keepId
         val merge = _uiState.value.mergeId
         if (keep == 0L || merge == 0L) return
-        viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, error = null) }
-            mergeRepository.preview(
+        _uiState.update { it.copy(isLoading = true, preview = null, error = null) }
+        previewJob = viewModelScope.launch {
+            val result = mergeRepository.preview(
                 ContactMergeRequest(keepId = keep, mergeId = merge)
-            ).foldApiError(
+            )
+            // A cancelled call may still complete.
+            ensureActive()
+            val current = _uiState.value
+            if (current.keepId != keep || current.mergeId != merge) return@launch
+            result.foldApiError(
                 onSuccess = { preview ->
                     _uiState.update { it.copy(isLoading = false, preview = preview) }
                 },
@@ -184,6 +195,8 @@ class MergeContactsViewModel @Inject constructor(
         val keep = _uiState.value.keepId
         val merge = _uiState.value.mergeId
         if (keep == 0L || merge == 0L || _uiState.value.isCommitting) return
+        // #4425: never merge a pair whose preview the user has not seen.
+        if (_uiState.value.isLoading || _uiState.value.preview == null) return
         viewModelScope.launch {
             _uiState.update { it.copy(isCommitting = true, error = null) }
             mergeRepository.commit(
@@ -229,6 +242,7 @@ class MergeContactsViewModel @Inject constructor(
         preview.resolution.allConflicts
 
     private var searchJob: Job? = null
+    private var previewJob: Job? = null
 
     companion object {
         private const val SEARCH_DEBOUNCE_MS = 300L

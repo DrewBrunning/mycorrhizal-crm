@@ -21,7 +21,7 @@ import {
   TextField,
   Typography,
 } from '@mui/material';
-import { useCallback, useEffect, useId, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   createPushSubscription,
@@ -38,6 +38,7 @@ import {
   testNotificationChannel,
 } from '../api/notifications';
 import { useSnackbar } from '../context/SnackbarContext';
+import { useFocusAfterRemoval } from '../hooks/useFocusAfterRemoval';
 import { browserSupportsPush, subscribeBrowserPush } from '../pushSubscription';
 import { formatDateTime as formatLocalDateTime } from '../timeFormat';
 import { getErrorMessageOr } from '../utils/errorHandler';
@@ -115,6 +116,26 @@ export default function NotificationSettings() {
   const [devicesLoading, setDevicesLoading] = useState(false);
   const [devicesLoaded, setDevicesLoaded] = useState(false);
   const [devicesError, setDevicesError] = useState('');
+
+  const subsHeadingRef = useRef<HTMLHeadingElement>(null);
+  const devicesHeadingRef = useRef<HTMLHeadingElement>(null);
+  const subsFocus = useFocusAfterRemoval(subsHeadingRef, subscriptions, !subsLoading);
+  const devicesFocus = useFocusAfterRemoval(devicesHeadingRef, devices, !devicesLoading);
+
+  // The name shown for a device that was registered without a label.
+  const deviceName = (label: string | undefined, client?: DeviceRegistration['client']) => {
+    if (label) return label;
+    switch (client) {
+      case undefined:
+        return t('notifications.settings.push.browserDevice');
+      case 'fcm':
+        return t('notifications.settings.push.androidDevice');
+      case 'apns':
+        return t('notifications.settings.push.appleDevice');
+      default:
+        return t('notifications.settings.push.unknownDevice');
+    }
+  };
 
   const loadConfig = useCallback(async () => {
     setLoading(true);
@@ -284,13 +305,19 @@ export default function NotificationSettings() {
   const handleDeleteDevice = async (sub: PushSubscription) => {
     if (
       !window.confirm(
-        t('notifications.settings.deleteDeviceConfirm', { label: sub.device_label || 'Browser' }),
+        t('notifications.settings.deleteDeviceConfirm', {
+          label: deviceName(sub.device_label),
+        }),
       )
     ) {
       return;
     }
     try {
       await deletePushSubscription(sub.id);
+      subsFocus.request(
+        subscriptions.map((s) => s.id),
+        sub.id,
+      );
       setSubscriptions((prev) => prev.filter((s) => s.id !== sub.id));
       showSuccess(t('notifications.settings.deviceDeleted'));
     } catch (err) {
@@ -302,7 +329,7 @@ export default function NotificationSettings() {
     if (
       !window.confirm(
         t('notifications.settings.deleteDeviceConfirm', {
-          label: device.device_label || device.client,
+          label: deviceName(device.device_label, device.client),
         }),
       )
     ) {
@@ -310,6 +337,10 @@ export default function NotificationSettings() {
     }
     try {
       await deleteDeviceRegistration(device.id);
+      devicesFocus.request(
+        devices.map((d) => d.id),
+        device.id,
+      );
       setDevices((prev) => prev.filter((d) => d.id !== device.id));
       showSuccess(t('notifications.settings.deviceDeleted'));
     } catch (err) {
@@ -338,6 +369,9 @@ export default function NotificationSettings() {
           }}
         >
           <Typography
+            ref={subsHeadingRef}
+            tabIndex={-1}
+            component="h3"
             variant="caption"
             sx={{
               color: 'text.secondary',
@@ -357,13 +391,14 @@ export default function NotificationSettings() {
                 sx={{ px: 0, py: 0.5 }}
                 secondaryAction={
                   <IconButton
+                    ref={subsFocus.register(sub.id)}
                     edge="end"
                     size="small"
                     color="error"
                     onClick={() => void handleDeleteDevice(sub)}
                     title={t('notifications.settings.push.removeDevice')}
                     aria-label={t('notifications.settings.push.removeDeviceNamed', {
-                      name: sub.device_label || 'Browser',
+                      name: deviceName(sub.device_label),
                     })}
                   >
                     <DeleteIcon fontSize="small" />
@@ -371,7 +406,7 @@ export default function NotificationSettings() {
                 }
               >
                 <ListItemText
-                  primary={sub.device_label || 'Browser'}
+                  primary={deviceName(sub.device_label)}
                   secondary={formatLocalDateTime(new Date(sub.created_at))}
                   slotProps={{
                     primary: { component: 'div', variant: 'body2' },
@@ -420,6 +455,9 @@ export default function NotificationSettings() {
           }}
         >
           <Typography
+            ref={devicesHeadingRef}
+            tabIndex={-1}
+            component="h3"
             variant="caption"
             sx={{
               color: 'text.secondary',
@@ -439,13 +477,14 @@ export default function NotificationSettings() {
                 sx={{ px: 0, py: 0.5 }}
                 secondaryAction={
                   <IconButton
+                    ref={devicesFocus.register(device.id)}
                     edge="end"
                     size="small"
                     color="error"
                     onClick={() => void handleDeleteMobileDevice(device)}
                     title={t('notifications.settings.push.removeDevice')}
                     aria-label={t('notifications.settings.push.removeDeviceNamed', {
-                      name: device.device_label || device.client.toUpperCase(),
+                      name: deviceName(device.device_label, device.client),
                     })}
                   >
                     <DeleteIcon fontSize="small" />
@@ -454,7 +493,7 @@ export default function NotificationSettings() {
               >
                 <PhoneIphoneIcon fontSize="small" sx={{ mr: 1, color: 'text.secondary' }} />
                 <ListItemText
-                  primary={device.device_label || device.client.toUpperCase()}
+                  primary={deviceName(device.device_label, device.client)}
                   secondary={formatLocalDateTime(new Date(device.created_at))}
                   slotProps={{
                     primary: { component: 'div', variant: 'body2' },

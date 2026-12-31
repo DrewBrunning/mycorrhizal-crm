@@ -830,7 +830,7 @@ func (m *ImportSessionManager) ConfirmVCF(ctx context.Context, db *gorm.DB, user
 				if edited != nil {
 					incoming = edited
 				}
-				if err := CreateMergeNote(tx, userID, existing.ID, &existing, incoming, importTypeLabel); err != nil {
+				if err := CreateMergeNote(tx, userID, existing.ID, &existing, incoming, importTypeLabel, fieldPlan); err != nil {
 					log.Warn().Err(err).Uint("contact_id", existing.ID).Msg("Failed to create merge note")
 				}
 
@@ -838,9 +838,13 @@ func (m *ImportSessionManager) ConfirmVCF(ctx context.Context, db *gorm.DB, user
 
 				// Issue #514: promote the incoming row's X-* passthrough
 				// properties into FieldValues on the matched existing contact.
-				// The incoming props never enter existing.Passthrough (the
-				// merge is flat-field-only), so nothing needs stripping here.
-				_, notes := promoteImportedCustomFields(tx, userID, &existing, vcfData.Contact.Passthrough.VCard, fieldPlan)
+				// The merge above copied them into existing.Passthrough, which
+				// exports ignore sensitivity for, so a promoted one is stripped
+				// (#4409). That also drops an older copy, which would shadow
+				// the new value on read.
+				promoted, notes := promoteImportedCustomFields(tx, userID, &existing, vcfData.Contact.Passthrough.VCard, fieldPlan)
+				stripPromotedProps(&existing, promoted)
+				notCarried = withoutPromotedProps(notCarried, promoted)
 				logImportedFieldPromotionNotes(log, notes)
 
 				if err := tx.Save(&existing).Error; err != nil {

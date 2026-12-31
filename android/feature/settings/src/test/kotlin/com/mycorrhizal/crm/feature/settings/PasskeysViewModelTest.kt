@@ -5,6 +5,8 @@ import com.mycorrhizal.crm.data.passkey.PasskeyResult
 import com.mycorrhizal.crm.domain.repository.AuthRepository
 import com.mycorrhizal.crm.domain.repository.PasskeyRepository
 import com.mycorrhizal.crm.domain.repository.SecondFactorProof
+import com.mycorrhizal.crm.model.network.ErrorReason
+import com.mycorrhizal.crm.model.network.ErrorReasonCode
 import com.mycorrhizal.crm.model.network.TwoFactorStatusResponse
 import com.mycorrhizal.crm.model.network.WebAuthnCredential
 import com.mycorrhizal.crm.model.network.WebAuthnRegisterResponse
@@ -601,19 +603,96 @@ class PasskeysViewModelTest {
         coVerify { repo.beginRegistration("Phone", SecondFactorProof.Code("123456")) }
     }
 
-    @Test
-    fun `a failed status lookup does not block the list`() = runTest(
-        mainDispatcherRule.testDispatcher
-    ) {
-        coEvery { repo.listPasskeys() } returns Result.success(emptyList())
-        coEvery { auth.getTwoFactorStatus() } returns Result.failure(ApiError.Server(500, "boom"))
-        val vm = PasskeysViewModel(repo, client, auth) { true }
-        advanceUntilIdle()
+    /** What the server answers when the account holds a factor and no proof was sent. */
+    private fun missing(field: String) = ApiError.Client(
+        400,
+        "Required field '$field' is missing",
+        reason = ErrorReason(ErrorReasonCode.VALIDATION_MISSING_FIELD, mapOf("field" to field)),
+        details = mapOf("field" to field),
+        errorCode = "MISSING_FIELD"
+    )
 
-        assertFalse(vm.uiState.value.totpEnabled)
-        assertFalse(vm.uiState.value.needsAddProof)
-        assertNull(vm.uiState.value.error)
-    }
+    // Issue #4434: a lookup that failed is not the answer "no authenticator app".
+    @Test
+    fun `4434 a failed status lookup leaves the factor unknown and shows the proof input`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            coEvery { repo.listPasskeys() } returns Result.success(emptyList())
+            coEvery { auth.getTwoFactorStatus() } returns
+                Result.failure(ApiError.Server(500, "boom"))
+            val vm = PasskeysViewModel(repo, client, auth) { true }
+            advanceUntilIdle()
+
+            assertNull(vm.uiState.value.totpEnabled)
+            assertTrue(vm.uiState.value.needsAddProof)
+            // Not fatal: the list still loaded, with no error on the page.
+            assertFalse(vm.uiState.value.loading)
+            assertNull(vm.uiState.value.error)
+        }
+
+    @Test
+    fun `4434 with an unknown factor a passkey can be added with or without a code`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            coEvery { repo.listPasskeys() } returns Result.success(emptyList())
+            coEvery { auth.getTwoFactorStatus() } returns
+                Result.failure(ApiError.Server(500, "boom"))
+            val vm = PasskeysViewModel(repo, client, auth) { true }
+            advanceUntilIdle()
+            enrollmentSucceeds()
+
+            vm.startAdd()
+            vm.addPasskey(context, "Coded", " 123456 ")
+            advanceUntilIdle()
+            coVerify { repo.beginRegistration("Coded", SecondFactorProof.Code("123456")) }
+
+            vm.startAdd()
+            vm.addPasskey(context, "Plain", "  ")
+            advanceUntilIdle()
+            coVerify { repo.beginRegistration("Plain", null) }
+            assertFalse(vm.uiState.value.busy)
+            assertFalse(vm.uiState.value.adding)
+        }
+
+    @Test
+    fun `4434 a server that needs a code reveals the hidden proof input and keeps the dialog`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val vm = vm(list = emptyList(), totpEnabled = false)
+            coEvery { repo.beginRegistration(any(), null) } returns Result.failure(missing("code"))
+            vm.startAdd()
+            assertFalse(vm.uiState.value.needsAddProof)
+
+            vm.addPasskey(context, "Laptop")
+            advanceUntilIdle()
+
+            assertTrue(vm.uiState.value.needsAddProof)
+            assertTrue(vm.uiState.value.adding)
+            assertFalse(vm.uiState.value.busy)
+
+            // The server has said it is required, so a blank one is no longer sent.
+            vm.addPasskey(context, "Laptop", "")
+            advanceUntilIdle()
+            coVerify(exactly = 1) { repo.beginRegistration("Laptop", null) }
+
+            enrollmentSucceeds()
+            vm.addPasskey(context, "Laptop", "123456")
+            advanceUntilIdle()
+            coVerify { repo.beginRegistration("Laptop", SecondFactorProof.Code("123456")) }
+            assertFalse(vm.uiState.value.adding)
+        }
+
+    @Test
+    fun `4434 another missing field does not reveal the proof input`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val vm = vm(list = emptyList(), totpEnabled = false)
+            coEvery { repo.beginRegistration(any(), null) } returns
+                Result.failure(missing("current_password"))
+            vm.startAdd()
+
+            vm.addPasskey(context, "Laptop")
+            advanceUntilIdle()
+
+            assertFalse(vm.uiState.value.needsAddProof)
+            assertTrue(vm.uiState.value.error is ApiError.Client)
+        }
 
     @Test
     fun `a rejected code keeps the dialog open with the localized message and creates nothing`() =

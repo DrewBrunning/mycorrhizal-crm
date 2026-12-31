@@ -1,14 +1,16 @@
 package com.mycorrhizal.crm.feature.settings
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
@@ -27,6 +29,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -35,26 +38,30 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mycorrhizal.crm.model.network.Webhook
 import com.mycorrhizal.crm.model.network.WebhookInput
+import com.mycorrhizal.crm.network.ApiError
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.BrandFab
 import com.mycorrhizal.crm.ui.components.EmptyState
 import com.mycorrhizal.crm.ui.components.ErrorState
 import com.mycorrhizal.crm.ui.components.FabListContentPadding
+import com.mycorrhizal.crm.ui.components.FormScaffold
 import com.mycorrhizal.crm.ui.components.RefreshableContent
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
@@ -141,14 +148,59 @@ private fun eventLabel(event: String): String = when (event) {
  * WebhooksSettings.tsx. Deletion is confirmed first (the ticket's test case 4);
  * the one-shot secret reveal dialog after create matches web.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun WebhooksScreen(onBack: () -> Unit, viewModel: WebhooksViewModel = hiltViewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    var editorOpen by remember { mutableStateOf(false) }
-    var editingWebhook by remember { mutableStateOf<Webhook?>(null) }
     var deletingWebhook by remember { mutableStateOf<Webhook?>(null) }
+    // Above the form/list switch, so the list is where it was when the form closes.
+    val listState = rememberLazyListState()
 
+    val editor = state.editor
+    if (editor == null) {
+        WebhookList(
+            state = state,
+            listState = listState,
+            onBack = onBack,
+            onReload = viewModel::load,
+            onAdd = { viewModel.openEditor(null) },
+            onEdit = viewModel::openEditor,
+            onTest = viewModel::test,
+            onToggleDeliveries = viewModel::toggleDeliveries,
+            onDelete = { deletingWebhook = it }
+        )
+    } else {
+        WebhookEditorForm(
+            initial = editor.webhook,
+            isSaving = state.isSaving,
+            onConfirm = { input -> viewModel.save(input, editor.webhook?.id) },
+            onBack = viewModel::closeEditor,
+            saveError = editor.error
+        )
+    }
+
+    WebhookDialogs(
+        state = state,
+        deletingWebhook = deletingWebhook,
+        onDeleteConfirm = viewModel::delete,
+        onDeleteClose = { deletingWebhook = null },
+        onLostCreateDismiss = viewModel::dismissCreateUnconfirmed,
+        onSecretDismiss = viewModel::dismissCreatedWebhook
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun WebhookList(
+    state: WebhooksUiState,
+    listState: LazyListState,
+    onBack: () -> Unit,
+    onReload: () -> Unit,
+    onAdd: () -> Unit,
+    onEdit: (Webhook) -> Unit,
+    onTest: (Webhook) -> Unit,
+    onToggleDeliveries: (Int) -> Unit,
+    onDelete: (Webhook) -> Unit
+) {
     Scaffold(
         topBar = {
             TopAppBar(
@@ -173,10 +225,7 @@ fun WebhooksScreen(onBack: () -> Unit, viewModel: WebhooksViewModel = hiltViewMo
             )
         },
         floatingActionButton = {
-            BrandFab(onClick = {
-                editingWebhook = null
-                editorOpen = true
-            }) {
+            BrandFab(onClick = onAdd) {
                 Icon(
                     Icons.Outlined.Add,
                     contentDescription = stringResource(R.string.settings_webhooks_add)
@@ -186,7 +235,7 @@ fun WebhooksScreen(onBack: () -> Unit, viewModel: WebhooksViewModel = hiltViewMo
     ) { padding ->
         RefreshableContent(
             isRefreshing = state.isLoading && state.webhooks.isNotEmpty(),
-            onRefresh = viewModel::load,
+            onRefresh = onReload,
             modifier = Modifier.fillMaxSize().padding(padding)
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
@@ -215,21 +264,17 @@ fun WebhooksScreen(onBack: () -> Unit, viewModel: WebhooksViewModel = hiltViewMo
                         CircularProgressIndicator()
                     }
                 } else if (state.webhooks.isEmpty() && state.loadError != null) {
-                    state.loadError?.let { error ->
-                        ErrorState(error = error, onRetry = viewModel::load)
-                    }
+                    ErrorState(error = state.loadError, onRetry = onReload)
                 } else if (state.webhooks.isEmpty()) {
                     EmptyState(
                         title = stringResource(R.string.settings_webhooks_empty),
                         body = stringResource(R.string.settings_webhooks_description),
                         actionLabel = stringResource(R.string.settings_webhooks_add),
-                        onAction = {
-                            editingWebhook = null
-                            editorOpen = true
-                        }
+                        onAction = onAdd
                     )
                 } else {
                     LazyColumn(
+                        state = listState,
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = FabListContentPadding
                     ) {
@@ -270,13 +315,10 @@ fun WebhooksScreen(onBack: () -> Unit, viewModel: WebhooksViewModel = hiltViewMo
                                 testing = state.testingIds.contains(webhook.id),
                                 expanded = state.expandedIds.contains(webhook.id),
                                 deliveries = state.deliveries[webhook.id].orEmpty(),
-                                onTest = { viewModel.test(webhook) },
-                                onEdit = {
-                                    editingWebhook = webhook
-                                    editorOpen = true
-                                },
-                                onDelete = { deletingWebhook = webhook },
-                                onToggleDeliveries = { viewModel.toggleDeliveries(webhook.id) }
+                                onTest = { onTest(webhook) },
+                                onEdit = { onEdit(webhook) },
+                                onDelete = { onDelete(webhook) },
+                                onToggleDeliveries = { onToggleDeliveries(webhook.id) }
                             )
                         }
                     }
@@ -284,36 +326,34 @@ fun WebhooksScreen(onBack: () -> Unit, viewModel: WebhooksViewModel = hiltViewMo
             }
         }
     }
+}
 
-    if (editorOpen) {
-        WebhookEditorDialog(
-            initial = editingWebhook,
-            isSaving = state.isSaving,
-            onConfirm = { input ->
-                viewModel.save(input, editingWebhook?.id)
-                editorOpen = false
-            },
-            onDismiss = { editorOpen = false }
-        )
-    }
-
+@Composable
+private fun WebhookDialogs(
+    state: WebhooksUiState,
+    deletingWebhook: Webhook?,
+    onDeleteConfirm: (Webhook) -> Unit,
+    onDeleteClose: () -> Unit,
+    onLostCreateDismiss: () -> Unit,
+    onSecretDismiss: () -> Unit
+) {
     deletingWebhook?.let { webhook ->
         AlertDialog(
-            onDismissRequest = { deletingWebhook = null },
+            onDismissRequest = onDeleteClose,
             title = { Text(stringResource(R.string.settings_webhooks_delete_title)) },
             text = { Text(stringResource(R.string.settings_webhooks_delete_body, webhook.name)) },
             confirmButton = {
                 TextButton(
                     onClick = {
-                        viewModel.delete(webhook)
-                        deletingWebhook = null
+                        onDeleteConfirm(webhook)
+                        onDeleteClose()
                     },
                     modifier = Modifier.buttonFocusRing()
                 ) { Text(stringResource(R.string.settings_webhooks_delete)) }
             },
             dismissButton = {
                 TextButton(
-                    onClick = { deletingWebhook = null },
+                    onClick = onDeleteClose,
                     modifier = Modifier.buttonFocusRing()
                 ) {
                     Text(stringResource(R.string.settings_cancel))
@@ -325,14 +365,14 @@ fun WebhooksScreen(onBack: () -> Unit, viewModel: WebhooksViewModel = hiltViewMo
     if (state.createUnconfirmed) {
         LostAnswerDialog(
             message = stringResource(R.string.settings_webhooks_lost_create),
-            onDismiss = viewModel::dismissCreateUnconfirmed
+            onDismiss = onLostCreateDismiss
         )
     }
 
     state.createdWebhook?.let { created ->
         SecretRevealDialog(
             secret = created.secret.orEmpty(),
-            onDismiss = { viewModel.dismissCreatedWebhook() }
+            onDismiss = onSecretDismiss
         )
     }
 }
@@ -383,6 +423,21 @@ internal fun WebhookRow(
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                // There is no hover on a phone, so web's tooltip text is on the row.
+                if (webhook.deliveryHealth?.failedPermanently == true) {
+                    Text(
+                        text = stringResource(R.string.settings_webhooks_will_not_retry),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                    Text(
+                        text = stringResource(
+                            R.string.settings_webhooks_delivery_failing_permanently
+                        ),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
             }
             IconButton(
                 onClick = onTest,
@@ -473,6 +528,13 @@ internal fun WebhookRow(
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                        if (delivery.failedPermanently == true) {
+                            Text(
+                                text = stringResource(R.string.settings_webhooks_will_not_retry),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.error
+                            )
+                        }
                         delivery.error?.let { error ->
                             Text(
                                 text = error,
@@ -490,51 +552,94 @@ internal fun WebhookRow(
 }
 
 @Composable
-internal fun WebhookEditorDialog(
+internal fun WebhookEditorForm(
     initial: Webhook?,
     isSaving: Boolean,
     onConfirm: (WebhookInput) -> Unit,
-    onDismiss: () -> Unit
+    onBack: () -> Unit,
+    saveError: ApiError? = null
 ) {
-    var name by remember { mutableStateOf(initial?.name ?: "") }
-    var url by remember { mutableStateOf(initial?.url ?: "") }
-    var isActive by remember { mutableStateOf(initial?.isActive ?: true) }
-    var events by remember { mutableStateOf(initial?.events?.toSet() ?: emptySet()) }
+    // Saveable: the open editor outlives a rotation, and so must what was typed into it.
+    var name by rememberSaveable { mutableStateOf(initial?.name ?: "") }
+    var url by rememberSaveable { mutableStateOf(initial?.url ?: "") }
+    var isActive by rememberSaveable { mutableStateOf(initial?.isActive ?: true) }
+    var events by rememberSaveable { mutableStateOf(initial?.events?.toSet() ?: emptySet()) }
     // An event this app does not know (a newer server's) still gets a chip, to see and remove it.
     val offeredEvents = remember {
         (WEBHOOK_EVENTS + initial?.events.orEmpty()).distinct()
     }
     // null = follow the server default; true/false is an explicit choice.
-    var includeSensitive by remember { mutableStateOf(initial?.includeSensitive) }
+    var includeSensitive by rememberSaveable { mutableStateOf(initial?.includeSensitive) }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = {
-            Text(
-                stringResource(
-                    if (initial ==
-                        null
-                    ) {
-                        R.string.settings_webhooks_add
-                    } else {
-                        R.string.settings_webhooks_edit
-                    }
+    val isDirty = name != initial?.name.orEmpty() ||
+        url != initial?.url.orEmpty() ||
+        isActive != (initial?.isActive ?: true) ||
+        events != initial?.events.orEmpty().toSet() ||
+        includeSensitive != initial?.includeSensitive
+    // Declared before FormScaffold's unsaved-changes guard, which therefore wins while dirty.
+    BackHandler(onBack = onBack)
+
+    FormScaffold(
+        title = stringResource(
+            if (initial == null) {
+                R.string.settings_webhooks_add_screen_title
+            } else {
+                R.string.settings_webhooks_edit_screen_title
+            }
+        ),
+        // The ViewModel ignores this while a save is unanswered.
+        onBack = onBack,
+        saveLabel = stringResource(R.string.settings_save),
+        isSaving = isSaving,
+        onSave = {
+            onConfirm(
+                WebhookInput(
+                    name = name.trim(),
+                    url = url.trim(),
+                    events = events.toList(),
+                    isActive = isActive,
+                    includeSensitive = includeSensitive
                 )
             )
         },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        snackbarHostState = remember { SnackbarHostState() },
+        saveEnabled = name.isNotBlank() && url.isNotBlank() && events.isNotEmpty(),
+        saveDisabledHint = stringResource(R.string.settings_webhooks_save_hint),
+        isDirty = isDirty && !isSaving,
+        entityLabel = stringResource(R.string.entity_webhook)
+    ) { padding ->
+        Column(modifier = Modifier.fillMaxSize().padding(padding)) {
+            // Outside the scrolling part, so it is seen wherever the form is scrolled to.
+            saveError?.let {
+                Text(
+                    text = it.localizedMessage(),
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier
+                        .padding(horizontal = 16.dp, vertical = 4.dp)
+                        .semantics { liveRegion = LiveRegionMode.Assertive }
+                )
+            }
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState())
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
                 ThemedOutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
                     label = { Text(stringResource(R.string.settings_webhooks_name)) },
-                    singleLine = true
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
                 )
                 ThemedOutlinedTextField(
                     value = url,
                     onValueChange = { url = it },
                     label = { Text(stringResource(R.string.settings_webhooks_url)) },
-                    singleLine = true
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
                 )
                 Text(
                     text = stringResource(R.string.settings_webhooks_events),
@@ -543,12 +648,7 @@ internal fun WebhookEditorDialog(
                 )
                 Column(
                     verticalArrangement = Arrangement.spacedBy(4.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        // Bounded so the added sensitive-data row and its
-                        // caption stay inside the dialog on a small phone.
-                        .heightIn(max = 180.dp)
-                        .verticalScroll(rememberScrollState())
+                    modifier = Modifier.fillMaxWidth()
                 ) {
                     offeredEvents.forEach { event ->
                         FilterChip(
@@ -642,47 +742,19 @@ internal fun WebhookEditorDialog(
                     }
                 }
             }
-        },
-        confirmButton = {
-            val savingLabel = stringResource(R.string.a11y_state_saving)
-            TextButton(
-                onClick = {
-                    onConfirm(
-                        WebhookInput(
-                            name = name.trim(),
-                            url = url.trim(),
-                            events = events.toList(),
-                            isActive = isActive,
-                            includeSensitive = includeSensitive
-                        )
-                    )
-                },
-                enabled = !isSaving && name.isNotBlank() && url.isNotBlank() && events.isNotEmpty(),
-                modifier = Modifier.semantics { if (isSaving) stateDescription = savingLabel }.buttonFocusRing()
-            ) {
-                if (isSaving) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.padding(end = 4.dp),
-                        strokeWidth = 2.dp
-                    )
-                }
-                Text(stringResource(R.string.settings_save))
-            }
-        },
-        dismissButton = {
-            TextButton(
-                onClick = onDismiss,
-                modifier = Modifier.buttonFocusRing()
-            ) { Text(stringResource(R.string.settings_cancel)) }
         }
-    )
+    }
 }
 
+/** The secret is shown once, so only OK closes it: not Back or an outside tap. */
 @Composable
 private fun SecretRevealDialog(secret: String, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    val title = stringResource(R.string.settings_webhooks_secret_title)
     AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.settings_webhooks_secret_title)) },
+        onDismissRequest = {},
+        properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false),
+        title = { Text(title) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(stringResource(R.string.settings_webhooks_secret_warning))
@@ -700,6 +772,12 @@ private fun SecretRevealDialog(secret: String, onDismiss: () -> Unit) {
                 onClick = onDismiss,
                 modifier = Modifier.buttonFocusRing()
             ) { Text(stringResource(R.string.settings_ok)) }
+        },
+        dismissButton = {
+            TextButton(
+                onClick = { copySensitive(context, title, secret) },
+                modifier = Modifier.buttonFocusRing()
+            ) { Text(stringResource(R.string.settings_api_tokens_copy)) }
         }
     )
 }

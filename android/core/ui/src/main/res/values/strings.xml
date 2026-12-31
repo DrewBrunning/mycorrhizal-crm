@@ -630,6 +630,8 @@
     <string name="settings_two_factor_proof_description">You already have a passkey, so enabling an authenticator app needs proof first. Enter a recovery code, or verify with a passkey you already have.</string>
     <string name="settings_two_factor_proof_use_passkey">Verify with a passkey instead</string>
     <string name="settings_two_factor_proof_confirm">Verify and continue</string>
+    <string name="settings_second_factor_code_optional_label">Verification or recovery code (optional)</string>
+    <string name="settings_second_factor_optional_description">We couldn\'t check whether your account has a second sign-in step. Enter a verification or recovery code if it does, or leave it empty.</string>
 
     <!-- Issue #1293 / ADR 0034: passkey enrollment and management -->
     <string name="settings_passkeys_title">Passkeys</string>
@@ -930,7 +932,8 @@
     <string name="settings_webhooks_title">Webhooks</string>
     <string name="settings_webhooks_description">Receive HTTP POST notifications when events occur in your CRM.</string>
     <string name="settings_webhooks_add">Add webhook</string>
-    <string name="settings_webhooks_edit">Edit</string>
+    <string name="settings_webhooks_add_screen_title">Add Webhook</string>
+    <string name="settings_webhooks_edit_screen_title">Edit Webhook</string>
     <string name="settings_webhooks_edit_named">Edit %1$s</string>
     <string name="settings_webhooks_delete">Delete</string>
     <string name="settings_webhooks_delete_named">Delete %1$s</string>
@@ -1022,6 +1025,16 @@
     <string name="settings_api_tokens_rotated_warning">The old token is now revoked. This new token will not be shown again — copy it now and store it securely.</string>
     <string name="settings_api_tokens_copy">Copy</string>
     <string name="settings_api_tokens_done">Done, I saved it</string>
+    <string name="settings_api_tokens_label_carddav">Contacts sync (CardDAV)</string>
+    <string name="settings_api_tokens_label_api_read">API (read only)</string>
+    <string name="settings_api_tokens_label_mcp">MCP / AI assistant</string>
+    <string name="settings_api_tokens_never_expires">Never expires</string>
+    <string name="settings_api_tokens_never_expires_help">Only available for CardDAV/CalDAV-only app passwords. API and MCP tokens must expire.</string>
+    <string name="settings_api_tokens_client_help">Use these values in your DAV client. The same secret works for the scopes you selected.</string>
+    <string name="settings_api_tokens_username_label">Username</string>
+    <string name="settings_api_tokens_carddav_url_label">CardDAV server URL</string>
+    <string name="settings_api_tokens_caldav_url_label">CalDAV server URL</string>
+    <string name="settings_api_tokens_copy_named">Copy %1$s</string>
     <string name="settings_api_tokens_revoke_title">Revoke token</string>
     <string name="settings_api_tokens_revoke_body">Revoke \"%1$s\"? This cannot be undone.</string>
     <string name="settings_api_tokens_revoke_confirm">Revoke</string>
@@ -2249,6 +2262,8 @@
     <!-- Merge & bulk -->
     <string name="merge_title">Merge Contacts</string>
     <string name="merge_no_conflicts">No field conflicts — merge is ready.</string>
+    <string name="merge_not_carried">These values will not be carried over</string>
+    <string name="merge_not_carried_value">%1$s: %2$s</string>
     <string name="merge_commit">Merge</string>
     <string name="merge_done">Contacts merged.</string>
     <string name="merge_step">Merge %1$d of %2$d</string>
@@ -2418,7 +2433,8 @@
 
     <!-- Dataset export (issue #710, web parity) -->
     <string name="data_export_section">Export</string>
-    <string name="data_export_description">Download a copy of your data. Sensitive (private/secret) fields are excluded by default.</string>
+    <string name="data_export_description">Download a copy of your data.</string>
+    <string name="data_export_sensitivity_notice">This is a complete backup, so it also includes items you marked private or secret, and relationships still awaiting your confirmation — each labelled in the file. To hand a copy to someone else, use the vCard or JSContact export instead, which leaves sensitive fields out unless you opt in.</string>
     <string name="data_export_csv">Export CSV backup</string>
     <string name="data_export_vcard4">Export vCard 4.0</string>
     <string name="data_export_vcard3">Export vCard 3.0</string>
@@ -2524,6 +2540,8 @@
     <string name="import_diag_encoding_warn">This file was not UTF-8, so it was read as Windows-1252. Check that accented characters look right.</string>
     <string name="import_report_warning_birthday">Imported, but the birthday is not a valid date so it was left out</string>
     <string name="import_report_warning_anniversary">Imported, but the anniversary is not a valid date so it was left out</string>
+    <string name="import_report_warning_not_carried">%1$s not carried over: %2$s</string>
+    <string name="import_report_warning_not_carried_no_value">%1$s not carried over</string>
     <string name="import_report_warning">Imported with a warning: %1$s</string>
     <string name="import_report_note">Note: %1$s</string>
     <string name="import_report_title_warnings">Imported with warnings</string>
@@ -2537,6 +2555,26 @@
     <string name="import_diff_kind_url">website</string>
     <string name="import_diff_kind_impp">IM</string>
     <string name="import_diff_kind_online_service">Online profile</string>
+    <string name="import_diff_kind_personal_info">Personal info</string>
+    <string name="import_diff_kind_note">Note</string>
+    <string name="import_diff_kind_keyword">Keyword</string>
+    <string name="import_diff_kind_anniversary">Anniversary</string>
+    <string name="import_diff_kind_speak_to_as">How to address</string>
+    <string name="import_diff_kind_media">Media</string>
+    <string name="import_diff_kind_vcard_property">vCard property</string>
+    <string name="import_diff_kind_jscontact_property">JSContact property</string>
+    <string name="import_diff_kind_related_to">Related contact</string>
+    <string name="import_diff_kind_members">Member</string>
+    <string name="import_diff_kind_calendars">Calendar</string>
+    <string name="import_diff_kind_free_busy_urls">Free/busy link</string>
+    <string name="import_diff_kind_scheduling_addresses">Scheduling address</string>
+    <string name="import_diff_kind_crypto_keys">Encryption key</string>
+    <string name="import_diff_kind_directories">Directory</string>
+    <string name="import_diff_kind_contact_uris">Contact link</string>
+    <string name="import_diff_kind_preferred_languages">Preferred language</string>
+    <string name="import_diff_kind_localizations">Translation</string>
+    <string name="import_diff_kind_card_metadata">Card detail</string>
+    <string name="import_diff_kind_other">Other field</string>
     <plurals name="import_vcf_result">
         <item quantity="one">Import complete: %1$d created, %2$d updated, %3$d skipped.</item>
         <item quantity="other">Import complete: %1$d created, %2$d updated, %3$d skipped.</item>
@@ -3054,11 +3092,17 @@
     <string name="settings_webhooks_delivery_failed_status">Delivery failed (status %1$d)</string>
     <string name="settings_webhooks_delivery_failed">Delivery failed</string>
     <string name="settings_webhooks_delivery_error_short">Error</string>
+    <string name="settings_webhooks_will_not_retry">Will not retry</string>
+    <string name="settings_webhooks_delivery_failing_permanently">Deliveries are failing permanently — fix the receiver or the URL.</string>
+    <string name="settings_webhooks_save_hint">Enter a name and a URL, and choose at least one event.</string>
     <string name="attach_button">Move this data to a server</string>
     <string name="attach_archived_badge">Read-only archive</string>
     <string name="attach_archived_hint">This copy was moved to a server. You can browse it, but not change it.</string>
     <string name="attach_archived_delete">Delete archived local data</string>
     <string name="data_export_bundle">Account bundle (backup without attachments)</string>
+    <string name="data_bundle_confirm_title">Export account bundle?</string>
+    <string name="data_bundle_confirm_message">The bundle is a full-fidelity backup. It includes everything you marked private or secret, and relationships still awaiting your confirmation, readable in one unencrypted file. Keep it somewhere safe and do not share it. To give a copy to someone else, use the vCard or JSContact export instead. File attachments are not included.</string>
+    <string name="data_bundle_confirm_action">Download bundle</string>
     <string name="data_restore_bundle">Restore from bundle</string>
     <string name="data_bundle_exported">Account bundle saved</string>
     <string name="data_bundle_write_failed">Could not save the account bundle to that location</string>
@@ -3419,6 +3463,7 @@
     <string name="entity_circle">circle</string>
     <string name="entity_tag">tag</string>
     <string name="entity_relationship">relationship</string>
+    <string name="entity_webhook">webhook</string>
     <!-- Relationship health score explanations, rendered from the server's reason_code + reason_params (v1.5.0 review). -->
     <plurals name="score_reason_every">
         <item quantity="one">every day</item>
@@ -4535,6 +4580,11 @@
         <item quantity="other">%1$d files</item>
     </plurals>
     <string name="settings_system_status_storage_approx">approx.</string>
+    <string name="settings_system_status_storage_images">Images</string>
+    <string name="settings_system_status_storage_images_total">Total</string>
+    <string name="settings_system_status_storage_images_activity">Activities</string>
+    <string name="settings_system_status_storage_images_note">Notes</string>
+    <string name="settings_system_status_storage_images_contact">Contacts</string>
     <string name="settings_system_status_update_up_to_date">You are running the latest release.</string>
     <string name="settings_system_status_update_current">Current version</string>
     <string name="settings_system_status_update_latest">Latest release</string>

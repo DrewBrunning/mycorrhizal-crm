@@ -1,7 +1,7 @@
 import { ThemeProvider } from '@mui/material';
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
-import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { getSystemStatus, type SystemStatusResponse } from './api/systemStatus';
 import { isAdmin, USER_INFO_CHANGED_EVENT } from './auth';
 import './i18n/config';
@@ -469,4 +469,70 @@ test('the outlined OK and unhealthy chips use the legible light-mode shades', as
   expect(chipColor(screen.getByText('Unhealthy', { selector: '.MuiChip-label' }))).toBe(
     'rgb(147, 59, 50)', // error.dark
   );
+});
+
+// Issue #4456: storage.images (ADR 0040) is one "Images" group in the storage
+// section, the total first and then each owner kind, as count and size.
+describe('image storage (#4456)', () => {
+  type Images = NonNullable<SystemStatusResponse['storage']['images']>;
+
+  function withImages(images?: Images) {
+    getMock.mockResolvedValue(fullStatus({ storage: { ...fullStatus().storage, images } }));
+  }
+
+  // Label -> value of the group's description list, in page order.
+  function imageRows(): [string | null, string | null][] {
+    const group = screen.getByRole('group', { name: 'Images' });
+    const values = within(group).getAllByRole('definition');
+    return within(group)
+      .getAllByRole('term')
+      .map((term, i) => [term.textContent, values[i].textContent]);
+  }
+
+  test('shows the total and each owner kind with count and size', async () => {
+    withImages({
+      count: 12,
+      bytes: 4194304,
+      by_kind: {
+        activity: { count: 3, bytes: 1048576 },
+        note: { count: 2, bytes: 524288 },
+        contact: { count: 7, bytes: 2621440 },
+      },
+    });
+
+    renderPage();
+    await screen.findByText('System Status');
+
+    expect(imageRows()).toEqual([
+      ['Total', '12 · 4.0 MB'],
+      ['Activities', '3 · 1.0 MB'],
+      ['Notes', '2 · 512.0 kB'],
+      ['Contacts', '7 · 2.5 MB'],
+    ]);
+  });
+
+  test('shows zero, not a dash or nothing, when no image is stored', async () => {
+    const none = { count: 0, bytes: 0 };
+    withImages({ ...none, by_kind: { activity: none, note: none, contact: none } });
+
+    renderPage();
+    await screen.findByText('System Status');
+
+    expect(imageRows()).toEqual([
+      ['Total', '0 · 0 B'],
+      ['Activities', '0 · 0 B'],
+      ['Notes', '0 · 0 B'],
+      ['Contacts', '0 · 0 B'],
+    ]);
+  });
+
+  test('shows no image group when an older server omits the field', async () => {
+    withImages(undefined);
+
+    renderPage();
+    await screen.findByText('System Status');
+
+    expect(screen.queryByText('Images')).not.toBeInTheDocument();
+    expect(screen.getByText('Storage directories')).toBeInTheDocument();
+  });
 });

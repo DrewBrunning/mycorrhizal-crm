@@ -3587,6 +3587,37 @@ class ApiClientTest {
         assertTrue(body, body.contains("\"row_edits\":[{\"row_index\":1,\"email\":\"\"}]"))
     }
 
+    // Issue #4427: a value the merge could not carry; the import history has it without the value.
+    @Test
+    fun `an issue's field and value are parsed, and are blank when the server omits them`() =
+        runBlocking {
+            server.enqueue(
+                MockResponse().setResponseCode(200).setBody(
+                    """{"issues": [{"row": 1, "status": "warning", "concept": "not_carried",
+                    "field": "pronouns", "value": "she/her", "reason": "x"},
+                    {"row": 2, "status": "warning", "concept": "not_carried",
+                    "field": "calendars", "reason": "x"},
+                    {"row": 3, "status": "warning", "concept": "birthday", "reason": "x"}]}"""
+                )
+            )
+
+            val issues = client.confirmVcfImport(
+                com.mycorrhizal.crm.model.network.ImportConfirmRequest(
+                    sessionId = "session-1",
+                    actions = emptyList()
+                )
+            ).getOrThrow().issues
+
+            assertEquals(
+                listOf(
+                    Triple("not_carried", "pronouns", "she/her"),
+                    Triple("not_carried", "calendars", ""),
+                    Triple("birthday", "", "")
+                ),
+                issues.map { Triple(it.concept, it.field, it.value) }
+            )
+        }
+
     // Issue #514/#2523: the VCF preview carries per-row custom_field_candidates; confirm sends
     // the user's decisions back as field_mappings with the backend's snake_case keys.
     @Test
@@ -4965,6 +4996,46 @@ class ApiClientTest {
     }
 
     @Test
+    fun `4433 webhooks carry their delivery health, or none from an older server`() = runBlocking {
+        server.enqueue(
+            MockResponse().setResponseCode(200).setBody(
+                """{"webhooks":[
+                    {"id":1,"name":"Hook A","delivery_health":{"last_delivery_at":"2026-08-01T00:00:00Z",
+                     "last_status_code":410,"last_error":"gone","failed_permanently":true,
+                     "terminal_reason":"remote-resource-deleted","retrying":false}},
+                    {"id":2,"name":"Hook B"}
+                ]}"""
+            )
+        )
+
+        val webhooks = client.listWebhooks().getOrThrow()
+
+        val health = webhooks[0].deliveryHealth
+        assertEquals(true, health?.failedPermanently)
+        assertEquals("remote-resource-deleted", health?.terminalReason)
+        assertEquals(410, health?.lastStatusCode)
+        assertNull(webhooks[1].deliveryHealth)
+    }
+
+    @Test
+    fun `4433 a delivery says when it will not be retried`() = runBlocking {
+        server.enqueue(
+            MockResponse().setResponseCode(200).setBody(
+                """{"deliveries":[
+                    {"id":2,"status_code":401,"failed_permanently":true,"terminal_reason":"auth-expiry"},
+                    {"id":1,"status_code":500}
+                ]}"""
+            )
+        )
+
+        val deliveries = client.getWebhookDeliveries(9).getOrThrow()
+
+        assertEquals(true, deliveries[0].failedPermanently)
+        assertEquals("auth-expiry", deliveries[0].terminalReason)
+        assertNull(deliveries[1].failedPermanently)
+    }
+
+    @Test
     fun `create webhook posts the input and returns the secret once`() = runBlocking {
         server.enqueue(
             MockResponse().setResponseCode(201).setBody(
@@ -5241,6 +5312,24 @@ class ApiClientTest {
         val body = request.body.readUtf8()
         assertTrue(body.contains("\"name\":\"New token\""))
         assertTrue(body.contains("\"expires_in_days\":90"))
+    }
+
+    @Test
+    fun `4432 a token that never expires sends the flag and no expiry`() = runBlocking {
+        server.enqueue(MockResponse().setResponseCode(201).setBody("""{"id": 9}"""))
+
+        client.createApiToken(
+            com.mycorrhizal.crm.model.network.ApiTokenInput(
+                name = "Phone",
+                scopes = listOf("carddav"),
+                neverExpires = true
+            )
+        )
+
+        assertEquals(
+            """{"name":"Phone","scopes":["carddav"],"never_expires":true}""",
+            server.takeRequest().body.readUtf8()
+        )
     }
 
     @Test

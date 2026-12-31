@@ -1,0 +1,1 @@
+- **The Android dashboard updates after a reminder is completed or skipped** ([#4426](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4426)): the next due reminder moves into the list and the due-this-week count changes without a manual refresh.
