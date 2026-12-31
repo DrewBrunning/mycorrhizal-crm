@@ -25,10 +25,15 @@ import kotlinx.coroutines.launch
  */
 data class DeliveryFailure(val serverText: String?, val statusCode: Int?)
 
+/** The open add/edit form: [webhook] is null for a new one, [error] is why its save failed. */
+data class WebhookEditorState(val webhook: Webhook?, val error: ApiError? = null)
+
 data class WebhooksUiState(
     val webhooks: List<Webhook> = emptyList(),
     val isLoading: Boolean = false,
     val isSaving: Boolean = false,
+    /** The open editor; only a successful save or a cancel closes it (issue #4433). */
+    val editor: WebhookEditorState? = null,
     /** Ids currently running a test. */
     val testingIds: Set<Int> = emptySet(),
     /** Ids whose delivery history is expanded. */
@@ -91,12 +96,22 @@ class WebhooksViewModel @Inject constructor(private val repository: WebhookRepos
         }
     }
 
+    fun openEditor(webhook: Webhook?) {
+        _uiState.update { it.copy(editor = WebhookEditorState(webhook)) }
+    }
+
+    /** Ignored while saving, so a refusal cannot arrive after the form is gone. */
+    fun closeEditor() {
+        _uiState.update { if (it.isSaving) it else it.copy(editor = null) }
+    }
+
     fun save(input: WebhookInput, editingId: Int?) {
         if (_uiState.value.isSaving) return
         viewModelScope.launch {
             _uiState.update {
                 it.copy(
                     isSaving = true,
+                    editor = it.editor?.copy(error = null),
                     error = null,
                     deliveryFailure = null,
                     message = null
@@ -108,6 +123,7 @@ class WebhooksViewModel @Inject constructor(private val repository: WebhookRepos
                         _uiState.update {
                             it.copy(
                                 isSaving = false,
+                                editor = null,
                                 webhooks = listOf(created.toWebhook()) + it.webhooks,
                                 createdWebhook = created
                             )
@@ -116,8 +132,15 @@ class WebhooksViewModel @Inject constructor(private val repository: WebhookRepos
                     }
                     .onFailure { e ->
                         val error = e.toApiError()
-                        _uiState.update { it.copy(isSaving = false, error = error) }
-                        if (error.mayHaveBeenApplied()) warnAndReload()
+                        if (error.mayHaveBeenApplied()) {
+                            // Saving again could add a second webhook, so the form closes.
+                            _uiState.update {
+                                it.copy(isSaving = false, editor = null, error = error)
+                            }
+                            warnAndReload()
+                        } else {
+                            showSaveError(error)
+                        }
                     }
             } else {
                 repository.update(editingId, input)
@@ -125,6 +148,7 @@ class WebhooksViewModel @Inject constructor(private val repository: WebhookRepos
                         _uiState.update {
                             it.copy(
                                 isSaving = false,
+                                editor = null,
                                 webhooks = it.webhooks.map { w ->
                                     if (w.id ==
                                         editingId
@@ -138,9 +162,18 @@ class WebhooksViewModel @Inject constructor(private val repository: WebhookRepos
                         }
                         fetch()
                     }
-                    .onFailure { e ->
-                        _uiState.update { it.copy(isSaving = false, error = e.toApiError()) }
-                    }
+                    .onFailure { e -> showSaveError(e.toApiError()) }
+            }
+        }
+    }
+
+    /** Inside the editor when one is open, else above the list. */
+    private fun showSaveError(error: ApiError) {
+        _uiState.update {
+            if (it.editor == null) {
+                it.copy(isSaving = false, error = error)
+            } else {
+                it.copy(isSaving = false, editor = it.editor.copy(error = error))
             }
         }
     }

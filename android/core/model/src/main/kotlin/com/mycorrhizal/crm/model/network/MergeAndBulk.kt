@@ -86,20 +86,26 @@ data class ContactMergeRequest(
     val resolutions: Map<String, String>? = null
 )
 
+/** Issue #4446: a value of the merged-away contact that the kept contact's own value displaces. */
+@JsonClass(generateAdapter = true)
+data class ContactMergeNotCarried(val field: String = "", val value: String = "")
+
 @JsonClass(generateAdapter = true)
 data class ContactMergePreviewResponse(
     @Json(name = "keep_id") val keepId: Long = 0,
     @Json(name = "merge_id") val mergeId: Long = 0,
     val resolution: ContactMergeResolution = ContactMergeResolution(),
     @Json(name = "association_counts") val associationCounts: ContactMergeAssociationCounts =
-        ContactMergeAssociationCounts()
+        ContactMergeAssociationCounts(),
+    @Json(name = "not_carried") val notCarried: List<ContactMergeNotCarried> = emptyList()
 )
 
 /** Commit response — `{ message, contact }` (the merged full contact record). */
 @JsonClass(generateAdapter = true)
 data class ContactMergeCommitResponse(
     val message: String? = null,
-    val contact: ContactRecordResponse? = null
+    val contact: ContactRecordResponse? = null,
+    @Json(name = "not_carried") val notCarried: List<ContactMergeNotCarried> = emptyList()
 )
 
 // ---------------------------------------------------------------------------

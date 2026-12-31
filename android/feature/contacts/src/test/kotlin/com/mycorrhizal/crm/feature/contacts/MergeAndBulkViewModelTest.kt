@@ -12,9 +12,14 @@ import com.mycorrhizal.crm.testing.MainDispatcherRule
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -29,6 +34,14 @@ class MergeAndBulkViewModelTest {
 
     private fun viewModel(): MergeContactsViewModel =
         MergeContactsViewModel(mergeRepository, contactRepository)
+
+    private fun previewOf(keepId: Long, mergeId: Long) = Result.success(
+        ContactMergePreviewResponse(
+            keepId = keepId,
+            mergeId = mergeId,
+            resolution = ContactMergeResolution()
+        )
+    )
 
     @Test
     fun `preview loads and exposes conflicts`() = runTest(mainDispatcherRule.testDispatcher) {
@@ -61,12 +74,15 @@ class MergeAndBulkViewModelTest {
 
     @Test
     fun `commit sends resolutions and marks merged`() = runTest(mainDispatcherRule.testDispatcher) {
+        coEvery { mergeRepository.preview(any()) } returns previewOf(1, 2)
         coEvery { mergeRepository.commit(any()) } returns Result.success(
             com.mycorrhizal.crm.model.network.ContactRecordResponse(id = 1)
         )
 
         val vm = viewModel()
         vm.setPair(1, 2)
+        vm.loadPreview()
+        advanceUntilIdle()
         vm.resolve("firstname", "Dana")
         vm.commit()
         advanceUntilIdle()
@@ -352,22 +368,21 @@ class MergeAndBulkViewModelTest {
     fun `resolutions from one step do not leak into the next`() = runTest(
         mainDispatcherRule.testDispatcher
     ) {
-        coEvery { mergeRepository.preview(any()) } returns Result.success(
-            ContactMergePreviewResponse(
-                keepId = 1,
-                mergeId = 3,
-                resolution = ContactMergeResolution()
-            )
-        )
+        coEvery { mergeRepository.preview(any()) } answers {
+            previewOf(1, firstArg<ContactMergeRequest>().mergeId)
+        }
         coEvery { mergeRepository.commit(any()) } returns Result.success(
             com.mycorrhizal.crm.model.network.ContactRecordResponse(id = 1)
         )
         val vm = viewModel()
         vm.setPair(1, 2, queue = listOf(3))
+        vm.loadPreview()
+        advanceUntilIdle()
         vm.resolve("firstname", "Dana")
         vm.commit()
         advanceUntilIdle()
 
+        assertEquals(3L, vm.uiState.value.mergeId)
         assertTrue(vm.uiState.value.resolutions.isEmpty())
     }
 
@@ -376,14 +391,170 @@ class MergeAndBulkViewModelTest {
         val failure = Result.failure<com.mycorrhizal.crm.model.network.ContactRecordResponse>(
             ApiError.Client(409, "stale")
         )
+        coEvery { mergeRepository.preview(any()) } returns previewOf(1, 2)
         coEvery { mergeRepository.commit(any()) } returns failure
         val vm = viewModel()
         vm.setPair(1, 2, queue = listOf(3))
+        vm.loadPreview()
+        advanceUntilIdle()
         vm.commit()
         advanceUntilIdle()
 
+        coVerify(exactly = 1) { mergeRepository.commit(any()) }
         assertEquals(2L, vm.uiState.value.mergeId)
         assertEquals(1, vm.uiState.value.step)
         assertEquals(false, vm.uiState.value.merged)
+    }
+
+    // --- #4425: only the newest pair may fill the preview ---
+
+    private fun contact(id: Int) = ContactSummary(id = id, uid = "uid-$id", fn = "Contact $id")
+
+    /** Contact 2 waits on [slow] even after a cancel; every other pair answers at once. */
+    private fun stubSlowPreview(slow: CompletableDeferred<Result<ContactMergePreviewResponse>>) {
+        coEvery { mergeRepository.preview(any()) } coAnswers {
+            val mergeId = firstArg<ContactMergeRequest>().mergeId
+            if (mergeId == 2L) {
+                withContext(NonCancellable) { slow.await() }
+            } else {
+                previewOf(1, mergeId)
+            }
+        }
+    }
+
+    private fun assertOlderResponseIgnored(late: Result<ContactMergePreviewResponse>) = runTest(
+        mainDispatcherRule.testDispatcher
+    ) {
+        val slow = CompletableDeferred<Result<ContactMergePreviewResponse>>()
+        stubSlowPreview(slow)
+        val vm = viewModel()
+        vm.setPair(1, 0)
+
+        vm.selectOther(contact(2))
+        advanceUntilIdle()
+        vm.selectOther(contact(3))
+        advanceUntilIdle()
+        assertEquals(3L, vm.uiState.value.preview?.mergeId)
+
+        slow.complete(late)
+        advanceUntilIdle()
+
+        val state = vm.uiState.value
+        assertEquals(3L, state.mergeId)
+        assertEquals(3L, state.preview?.mergeId)
+        assertNull(state.error)
+        assertFalse(state.isLoading)
+    }
+
+    @Test
+    fun `an older preview that succeeds late does not replace the newer pair's preview`() =
+        assertOlderResponseIgnored(previewOf(1, 2))
+
+    @Test
+    fun `an older preview that fails late does not put its error on the newer pair`() =
+        assertOlderResponseIgnored(Result.failure(ApiError.Server(500, "boom")))
+
+    @Test
+    fun `an older preview does not end the loading state of the newer one`() = runTest(
+        mainDispatcherRule.testDispatcher
+    ) {
+        val pending = mapOf(
+            2L to CompletableDeferred<Result<ContactMergePreviewResponse>>(),
+            3L to CompletableDeferred()
+        )
+        coEvery { mergeRepository.preview(any()) } coAnswers {
+            val mergeId = firstArg<ContactMergeRequest>().mergeId
+            withContext(NonCancellable) { pending.getValue(mergeId).await() }
+        }
+        val vm = viewModel()
+        vm.setPair(1, 0)
+        vm.selectOther(contact(2))
+        advanceUntilIdle()
+        vm.selectOther(contact(3))
+        advanceUntilIdle()
+
+        pending.getValue(2L).complete(previewOf(1, 2))
+        advanceUntilIdle()
+        assertNull(vm.uiState.value.preview)
+        assertTrue(vm.uiState.value.isLoading)
+
+        pending.getValue(3L).complete(previewOf(1, 3))
+        advanceUntilIdle()
+        assertEquals(3L, vm.uiState.value.preview?.mergeId)
+        assertFalse(vm.uiState.value.isLoading)
+    }
+
+    @Test
+    fun `setPair drops a preview still in flight for the previous pair`() = runTest(
+        mainDispatcherRule.testDispatcher
+    ) {
+        val slow = CompletableDeferred<Result<ContactMergePreviewResponse>>()
+        stubSlowPreview(slow)
+        val vm = viewModel()
+        vm.setPair(1, 2)
+        vm.loadPreview()
+        advanceUntilIdle()
+
+        vm.setPair(1, 4)
+        slow.complete(previewOf(1, 2))
+        advanceUntilIdle()
+
+        assertNull(vm.uiState.value.preview)
+        assertFalse(vm.uiState.value.isLoading)
+    }
+
+    @Test
+    fun `reloading a preview clears the one on screen first`() = runTest(
+        mainDispatcherRule.testDispatcher
+    ) {
+        val reload = CompletableDeferred<Result<ContactMergePreviewResponse>>()
+        var calls = 0
+        coEvery { mergeRepository.preview(any()) } coAnswers {
+            if (calls++ == 0) previewOf(1, 2) else reload.await()
+        }
+        val vm = viewModel()
+        vm.setPair(1, 2)
+        vm.loadPreview()
+        advanceUntilIdle()
+        assertEquals(2L, vm.uiState.value.preview?.mergeId)
+
+        vm.loadPreview()
+        advanceUntilIdle()
+        assertNull(vm.uiState.value.preview)
+        assertTrue(vm.uiState.value.isLoading)
+
+        reload.complete(Result.failure(ApiError.Server(500, "boom")))
+        advanceUntilIdle()
+        assertNull(vm.uiState.value.preview)
+        assertTrue(vm.uiState.value.error is ApiError.Server)
+    }
+
+    @Test
+    fun `commit sends nothing until the pair's preview has loaded`() = runTest(
+        mainDispatcherRule.testDispatcher
+    ) {
+        val slow = CompletableDeferred<Result<ContactMergePreviewResponse>>()
+        stubSlowPreview(slow)
+        coEvery { mergeRepository.commit(any()) } returns Result.success(
+            com.mycorrhizal.crm.model.network.ContactRecordResponse(id = 1)
+        )
+        val vm = viewModel()
+        vm.setPair(1, 2)
+
+        vm.commit() // no preview requested yet
+        advanceUntilIdle()
+        vm.loadPreview()
+        advanceUntilIdle()
+        vm.commit() // preview still loading
+        advanceUntilIdle()
+        coVerify(exactly = 0) { mergeRepository.commit(any()) }
+        assertFalse(vm.uiState.value.merged)
+
+        slow.complete(previewOf(1, 2))
+        advanceUntilIdle()
+        vm.commit()
+        advanceUntilIdle()
+        coVerify(exactly = 1) { mergeRepository.commit(any()) }
+        assertTrue(vm.uiState.value.merged)
     }
 }

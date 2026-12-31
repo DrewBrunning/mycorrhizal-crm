@@ -46,6 +46,7 @@ import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
 import com.mycorrhizal.crm.ui.components.buttonFocusRing
 import com.mycorrhizal.crm.ui.components.contactFieldLabel
 import com.mycorrhizal.crm.ui.components.focusRing
+import com.mycorrhizal.crm.ui.importKindRes
 import com.mycorrhizal.crm.ui.isServerFeatureSupported
 
 /**
@@ -506,7 +507,7 @@ private fun MergeDiffSummary(diff: ImportMergeDiff) {
         Text(
             text = stringResource(
                 R.string.import_diff_added,
-                stringResource(kindRes(added.kind)),
+                stringResource(importKindRes(added.kind)),
                 added.value
             ),
             style = MaterialTheme.typography.labelMedium,
@@ -532,16 +533,6 @@ private fun reasonRes(reason: String?): Int = when (reason) {
     "name" -> R.string.import_reason_name
     "phone" -> R.string.import_reason_phone
     else -> R.string.import_reason_name
-}
-
-private fun kindRes(kind: String): Int = when (kind) {
-    "email" -> R.string.import_diff_kind_email
-    "phone" -> R.string.import_diff_kind_phone
-    "address" -> R.string.import_diff_kind_address
-    "url" -> R.string.import_diff_kind_url
-    "impp" -> R.string.import_diff_kind_impp
-    "online_service" -> R.string.import_diff_kind_online_service
-    else -> R.string.import_diff_kind_email
 }
 
 private fun ImportRowPreview.displayName(): String {

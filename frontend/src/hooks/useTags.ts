@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { type ContactTag, createTag, deleteTag, listTags, type Tag, updateTag } from '../api/tags';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { listAllTagsWithContacts } from '../api/fullLists';
+import { type ContactTag, createTag, deleteTag, type Tag, updateTag } from '../api/tags';
 import { type ErrorNotifier, handleError, handleFetchError } from '../utils/errorHandler';
 
 export function useTags(notifier?: ErrorNotifier) {
@@ -8,18 +9,23 @@ export function useTags(notifier?: ErrorNotifier) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Numbers each refresh, so one that finishes after a newer one is ignored.
+  const latestRun = useRef(0);
+
   const refresh = useCallback(
     async () => {
+      const run = ++latestRun.current;
       setLoading(true);
       setError(null);
       try {
-        const response = await listTags({ limit: 200, include_contacts: true });
-        setTags(response.tags || []);
-        setContacts(response.contacts || []);
+        const all = await listAllTagsWithContacts();
+        if (run !== latestRun.current) return;
+        setTags(all.tags);
+        setContacts(all.contacts);
       } catch (err) {
-        setError(handleFetchError(err, 'fetching tags'));
+        if (run === latestRun.current) setError(handleFetchError(err, 'fetching tags'));
       } finally {
-        setLoading(false);
+        if (run === latestRun.current) setLoading(false);
       }
     },
     // Stryker disable next-line ArrayDeclaration: refresh closes over state setters only (stable), so its deps array is equivalent either way

@@ -1,11 +1,18 @@
 package main
 
 import (
+	"bytes"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"testing"
 
+	"mycorrhizal/controllers"
+	apperrors "mycorrhizal/errors"
 	"mycorrhizal/internal/contractfixtures"
+	"mycorrhizal/models"
+
+	"github.com/stretchr/testify/require"
 )
 
 // TestContractFixturesMatchSpec pins the shared contract fixtures
@@ -56,5 +63,37 @@ func TestContractFixturesMatchSpec(t *testing.T) {
 	wantManifest := contractfixtures.Manifest()
 	if string(gotManifest) != string(wantManifest) {
 		t.Errorf("%s is stale: it no longer lists the pinned fixtures — regenerate with `cd backend && go run ./cmd/gencontract`", contractfixtures.ManifestFilename)
+	}
+}
+
+// TestContractFixturesCarryEveryServerField pins the v1.10 fixtures (issue
+// #4460) to the Go response types in both directions. The spec's schemas mark
+// few fields as required, so an example that omits one still validates; here a
+// field the server always sends but the example lacks (storage.images, issue
+// #4456) reappears on re-encoding and fails, and a field only the example has
+// is rejected by the strict decode.
+func TestContractFixturesCarryEveryServerField(t *testing.T) {
+	cases := map[string]any{
+		"system-status.json": &controllers.SystemStatusResponse{},
+		"contact-subscriptions-list.json": &struct {
+			ContactSubscriptions []models.ContactSubscriptionResponse `json:"contact_subscriptions"`
+		}{},
+		"household-apply-address-preview.json":              &models.ApplyHouseholdAddressResponse{},
+		"household-apply-address-applied.json":              &models.ApplyHouseholdAddressResponse{},
+		"error-household-address-sensitive-source-409.json": &apperrors.ErrorResponse{},
+	}
+	for filename, target := range cases {
+		t.Run(filename, func(t *testing.T) {
+			raw, err := os.ReadFile(filepath.Join("..", "testdata", "contract-fixtures", filename))
+			require.NoError(t, err, "regenerate with `cd backend && go run ./cmd/gencontract`")
+
+			dec := json.NewDecoder(bytes.NewReader(raw))
+			dec.DisallowUnknownFields()
+			require.NoError(t, dec.Decode(target), "the example has a field the server does not send")
+
+			encoded, err := json.Marshal(target)
+			require.NoError(t, err)
+			require.JSONEq(t, string(encoded), string(raw), "the example does not match what the server would send")
+		})
 	}
 }

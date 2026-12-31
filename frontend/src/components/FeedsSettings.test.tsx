@@ -62,7 +62,6 @@ beforeEach(() => {
   vi.mocked(revokeAllFeeds).mockReset();
   vi.mocked(getContactsByUid).mockReset();
   vi.mocked(getContactsByUid).mockResolvedValue(new Map<string, Contact>());
-  Object.assign(navigator, { clipboard: { writeText: vi.fn().mockResolvedValue(undefined) } });
 });
 
 function renderSettings() {

@@ -1,12 +1,6 @@
-import { useCallback, useMemo, useState } from 'react';
-import {
-  createGift,
-  deleteGift,
-  type Gift,
-  type GiftInput,
-  getGifts,
-  updateGift,
-} from '../api/gifts';
+import { useCallback, useMemo, useRef, useState } from 'react';
+import { listAllGifts } from '../api/fullLists';
+import { createGift, deleteGift, type Gift, type GiftInput, updateGift } from '../api/gifts';
 import { handleFetchError } from '../utils/errorHandler';
 
 // useGifts backs the contact page's gift surface (T20b): the gift records for
@@ -17,24 +11,25 @@ export function useGifts(entityId: string | undefined) {
   const [items, setItems] = useState<Gift[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // True when the last fetch returned a next_cursor: `items` is then only the
-  // first page, so it is not a count of this contact's gifts (#3165).
-  const [hasMore, setHasMore] = useState(false);
+
+  // Numbers each refresh, so one that finishes after a newer one is ignored.
+  const latestRun = useRef(0);
 
   const refresh = useCallback(
     async (overrideEntityId?: string) => {
       const uid = overrideEntityId ?? entityId;
       if (!uid) return;
+      const run = ++latestRun.current;
       setLoading(true);
       setError(null);
       try {
-        const response = await getGifts({ entityId: uid, limit: 100 });
-        setItems(response.gifts || []);
-        setHasMore(Boolean(response.next_cursor));
+        const all = await listAllGifts(uid);
+        if (run !== latestRun.current) return;
+        setItems(all);
       } catch (err) {
-        setError(handleFetchError(err, 'fetching gifts'));
+        if (run === latestRun.current) setError(handleFetchError(err, 'fetching gifts'));
       } finally {
-        setLoading(false);
+        if (run === latestRun.current) setLoading(false);
       }
     },
     [entityId],
@@ -69,7 +64,6 @@ export function useGifts(entityId: string | undefined) {
 
   return {
     items,
-    hasMore,
     ideas,
     resolved,
     loading,

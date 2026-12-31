@@ -58,7 +58,7 @@ test('loads preferences on mount', async () => {
   const { result } = renderHook(() => usePreferences('uid-1'));
   await waitFor(() => expect(result.current.loading).toBe(false));
 
-  expect(getPreferences).toHaveBeenCalledWith({ entityId: 'uid-1', limit: 200 });
+  expect(getPreferences).toHaveBeenCalledWith({ entityId: 'uid-1', limit: 100 });
   expect(result.current.preferences).toHaveLength(1);
   expect(result.current.error).toBeNull();
 });
@@ -171,14 +171,14 @@ function deferred<T>() {
   return { promise, resolve };
 }
 
-test('starts empty, asks for up to 200 preferences of the entity, and reports loading', async () => {
+test('starts empty, asks for pages of 100 preferences of the entity, and reports loading', async () => {
   const d = deferred<Awaited<ReturnType<typeof getPreferences>>>();
   vi.mocked(getPreferences).mockReturnValue(d.promise);
   const { result } = renderHook(() => usePreferences('uid-1'));
   expect(result.current.preferences).toEqual([]);
   expect(result.current.error).toBeNull();
   await waitFor(() => expect(result.current.loading).toBe(true));
-  expect(getPreferences).toHaveBeenCalledWith({ entityId: 'uid-1', limit: 200 });
+  expect(getPreferences).toHaveBeenCalledWith({ entityId: 'uid-1', limit: 100 });
   await act(async () => {
     d.resolve({ preferences: [preference] } as never);
   });
@@ -216,7 +216,7 @@ test('refetches when the entity id changes', async () => {
   await waitFor(() => expect(getPreferences).toHaveBeenCalledTimes(1));
   rerender({ id: 'b' });
   await waitFor(() =>
-    expect(getPreferences).toHaveBeenLastCalledWith({ entityId: 'b', limit: 200 }),
+    expect(getPreferences).toHaveBeenLastCalledWith({ entityId: 'b', limit: 100 }),
   );
 });
 

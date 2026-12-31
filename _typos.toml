@@ -59,6 +59,8 @@ extend-exclude = [
   # issue #2920).
   "frontend/src/DateFormatProvider.test.ts",
   "android/core/ui/src/test/kotlin/com/mycorrhizal/crm/ui/GermanFormalityTest.kt",
+  # Asserts translated export strings verbatim (issue #4429).
+  "android/core/ui/src/test/kotlin/com/mycorrhizal/crm/ui/DataExportStringsTest.kt",
   # Asserts German strings verbatim (issue #2379).
   "android/app/src/androidTest/kotlin/com/mycorrhizal/crm/e2e/LocalizedErrorE2eTest.kt",
 ]

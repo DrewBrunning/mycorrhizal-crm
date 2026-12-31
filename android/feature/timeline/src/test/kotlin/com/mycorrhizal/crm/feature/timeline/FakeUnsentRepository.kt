@@ -1,6 +1,7 @@
 package com.mycorrhizal.crm.feature.timeline
 
 import com.mycorrhizal.crm.domain.repository.ActivityRepository
+import com.mycorrhizal.crm.domain.repository.EditOutcome
 import com.mycorrhizal.crm.domain.repository.HeldItems
 import com.mycorrhizal.crm.domain.repository.MatchResult
 import com.mycorrhizal.crm.domain.repository.NoteRepository
@@ -36,6 +37,9 @@ class FakeUnsentRepository(
 
     /** What the actions answer; false is "the item changed meanwhile". */
     var accepts = true
+
+    /** Issue #4417: an edit fails in the database. */
+    var editFails = false
     var match = MatchResult.NONE
     var lastSaved: SavedEdit? = null
 
@@ -71,11 +75,12 @@ class FakeUnsentRepository(
         contacts: List<UnsentContact>,
         note: NoteInput?,
         activity: ActivityInput?
-    ): Boolean {
-        if (!record("saveEdit:$localId")) return false
+    ): EditOutcome {
+        if (!record("saveEdit:$localId")) return EditOutcome.CHANGED
+        if (editFails) return EditOutcome.FAILED
         lastSaved = SavedEdit(contacts, note, activity)
         items.value = items.value.mapNotNull { if (it.localId == localId) afterSave(it) else it }
-        return true
+        return EditOutcome.SAVED
     }
 
     override suspend fun tryAgain(localId: String) = record("tryAgain:$localId")

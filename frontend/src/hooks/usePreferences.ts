@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { listAllPreferences } from '../api/fullLists';
 import {
   createPreference,
   deletePreference,
-  getPreferences,
   type Preference,
   type PreferenceInput,
   updatePreference,
@@ -16,17 +16,22 @@ export function usePreferences(entityId: string | undefined, notifier?: ErrorNot
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Numbers each refresh, so one that finishes after a newer one is ignored.
+  const latestRun = useRef(0);
+
   const refresh = useCallback(async () => {
     if (!entityId) return;
+    const run = ++latestRun.current;
     setLoading(true);
     setError(null);
     try {
-      const response = await getPreferences({ entityId, limit: 200 });
-      setPreferences(response.preferences || []);
+      const all = await listAllPreferences(entityId);
+      if (run !== latestRun.current) return;
+      setPreferences(all);
     } catch (err) {
-      setError(handleFetchError(err, 'fetching preferences'));
+      if (run === latestRun.current) setError(handleFetchError(err, 'fetching preferences'));
     } finally {
-      setLoading(false);
+      if (run === latestRun.current) setLoading(false);
     }
   }, [entityId]);
 

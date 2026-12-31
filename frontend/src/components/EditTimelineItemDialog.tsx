@@ -11,9 +11,9 @@ import {
   IconButton,
   TextField,
 } from '@mui/material';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { type Contact, getContacts } from '../api/contacts';
+import { type Contact, getContactRecord, getContacts, nameComponentValue } from '../api/contacts';
 import { useDirtyDialog } from '../hooks/useDirtyDialog';
 import { handleFetchError } from '../utils/errorHandler';
 import AppDialog from './AppDialog';
@@ -102,6 +102,12 @@ export default function EditTimelineItemDialog({
     }
   }, []);
 
+  // The values of the last render, for a reply that arrives after further edits.
+  const valuesRef = useRef(values);
+  useEffect(() => {
+    valuesRef.current = values;
+  }, [values]);
+
   // Load initial contacts when dialog opens in note mode.
   useEffect(() => {
     if (open && type === 'note') {
@@ -154,19 +160,34 @@ export default function EditTimelineItemDialog({
     // Re-running on any edit is a no-op once the name is resolved.
   }, [type, values, noteContacts, onChange]);
 
-  // Resolve contact name on first open if not already resolved (do a broader
-  // fetch so the user immediately sees who the note is assigned to).
+  // Resolve contact name on first open if not already resolved, so the user
+  // immediately sees who the note is assigned to. By ID: the assignee need not
+  // be in any page of the contact list.
   useEffect(() => {
-    if (open && type === 'note' && values.noteContactId != null && !values.noteContactName) {
-      getContacts({ limit: 200 })
-        .then((resp) => {
-          const found = (resp.contacts || []).find((c) => c.ID === values.noteContactId);
-          if (found) {
-            onChange({ ...values, noteContactName: contactLabel(toContactBrief(found)) });
-          }
+    const contactId = values.noteContactId;
+    let cancelled = false;
+    if (open && type === 'note' && contactId != null && !values.noteContactName) {
+      getContactRecord(contactId)
+        .then((record) => {
+          // Add the name to the current values, and only if they still wait
+          // for this assignee's name.
+          const latest = valuesRef.current;
+          if (cancelled || latest.noteContactId !== contactId || latest.noteContactName) return;
+          const components = record.card?.name?.components;
+          const name = contactLabel({
+            ID: contactId,
+            firstname: nameComponentValue(components, 'given') || '',
+            lastname: nameComponentValue(components, 'surname') || '',
+            nickname: record.card?.nicknames?.[0]?.name,
+          }).trim();
+          // FN-only imports carry name.full without components.
+          onChange({ ...latest, noteContactName: name || record.card?.name?.full });
         })
         .catch(() => {});
     }
+    return () => {
+      cancelled = true;
+    };
     // Only run on open — values.noteContactId / noteContactName are deliberately
     // excluded so the fetch only fires once per open.
     // eslint-disable-next-line react-hooks/exhaustive-deps

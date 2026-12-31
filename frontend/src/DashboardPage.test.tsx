@@ -340,7 +340,7 @@ test('a failed quick-add save keeps the dialog open with an error', async () => 
   vi.mocked(createActivity).mockRejectedValue(new ApiError('boom', 'INTERNAL', 500));
   const dialog = await openQuickAddDialogAndSave();
 
-  expect(await within(dialog).findByText('Failed to save activity')).toBeInTheDocument();
+  expect(await within(dialog).findByText('boom')).toBeInTheDocument();
   expect(screen.getByRole('dialog')).toBeInTheDocument();
 });
 

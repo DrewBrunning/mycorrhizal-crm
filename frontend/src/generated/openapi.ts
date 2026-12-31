@@ -16,6 +16,7 @@ export type AcceptHouseholdSuggestionInput = {
 
 export type AccountBundle = {
   attachments: AccountBundleAttachment[];
+  contacts_unprojected?: boolean;
   exported_at: string;
   format: 'mycorrhizal-account';
   hide_empty_fields?: boolean;
@@ -2199,13 +2200,15 @@ export type ImportRowEdit = {
 };
 
 export type ImportRowIssue = {
-  concept?: 'birthday' | 'anniversary';
+  concept?: 'birthday' | 'anniversary' | 'not_carried';
   email: string;
+  field?: string;
   name: string;
   phone: string;
   reason: string;
   row: number;
   status: 'skipped' | 'failed' | 'warning';
+  value?: string;
 };
 
 export type ImportRowPreview = {

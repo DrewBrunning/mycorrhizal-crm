@@ -13,7 +13,7 @@ import {
   TableRow,
   Typography,
 } from '@mui/material';
-import { Fragment, type ReactNode, useEffect } from 'react';
+import { Fragment, type ReactNode, useEffect, useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 import {
@@ -516,6 +516,34 @@ function DatabaseCard({ status }: { status: SystemStatusResponse }) {
   );
 }
 
+// Gallery image storage (ADR 0040): the total, then each owner kind. Absent on
+// servers older than v1.10, where the whole group is left out.
+function ImageStorageGroup({
+  images,
+}: {
+  images: NonNullable<SystemStatusResponse['storage']['images']>;
+}) {
+  const { t } = useTranslation();
+  const titleId = useId();
+  const usage = ({ count, bytes }: { count: number; bytes: number }) =>
+    `${count} · ${formatBytes(bytes)}`;
+  return (
+    <Box role="group" aria-labelledby={titleId} sx={{ mt: 1.5 }}>
+      <Typography id={titleId} variant="body2" sx={{ color: 'text.secondary', mb: 0.5 }}>
+        {t('systemStatus.storage.images')}
+      </Typography>
+      <DetailGrid
+        rows={[
+          [t('systemStatus.storage.imagesTotal'), usage(images)],
+          [t('systemStatus.storage.imagesActivity'), usage(images.by_kind.activity)],
+          [t('systemStatus.storage.imagesNote'), usage(images.by_kind.note)],
+          [t('systemStatus.storage.imagesContact'), usage(images.by_kind.contact)],
+        ]}
+      />
+    </Box>
+  );
+}
+
 function StorageCard({ status }: { status: SystemStatusResponse }) {
   const { t } = useTranslation();
   const storage = status.storage;
@@ -597,6 +625,8 @@ function StorageCard({ status }: { status: SystemStatusResponse }) {
           {t('systemStatus.storage.free')}: {formatBytes(free)}
         </Typography>
       )}
+
+      {storage?.images && <ImageStorageGroup images={storage.images} />}
 
       {directories.length > 0 && (
         <Box sx={{ mt: 1.5 }}>

@@ -8,6 +8,9 @@ import com.mycorrhizal.crm.model.network.DeepHealth
 import com.mycorrhizal.crm.model.network.ErrorReason
 import com.mycorrhizal.crm.model.network.ErrorReasonCode
 import com.mycorrhizal.crm.model.network.HealthCheckDetail
+import com.mycorrhizal.crm.model.network.ImageByKind
+import com.mycorrhizal.crm.model.network.ImageKindUsage
+import com.mycorrhizal.crm.model.network.ImageUsage
 import com.mycorrhizal.crm.model.network.SystemStatusConfig
 import com.mycorrhizal.crm.model.network.SystemStatusDatabase
 import com.mycorrhizal.crm.model.network.SystemStatusFilesystem
@@ -125,6 +128,17 @@ internal class FakeSystemStatusServer(var status: SystemStatusResponse = healthy
                 latest = "1.11.0",
                 updateAvailable = true,
                 checkedAt = "2026-12-22T18:00:00Z"
+            )
+        )
+
+        /** Images of every owner kind (issue #4456); [healthy] is a server without the field. */
+        val images = ImageUsage(
+            count = 12,
+            bytes = 4_194_304,
+            byKind = ImageByKind(
+                activity = ImageKindUsage(count = 3, bytes = 1_048_576),
+                note = ImageKindUsage(count = 2, bytes = 524_288),
+                contact = ImageKindUsage(count = 7, bytes = 2_621_440)
             )
         )
 

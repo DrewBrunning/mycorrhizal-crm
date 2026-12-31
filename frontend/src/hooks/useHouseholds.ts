@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { listAllHouseholdsWithMembers } from '../api/fullLists';
 import {
   addHouseholdMember,
   createHousehold,
@@ -6,7 +7,6 @@ import {
   type Household,
   type HouseholdInput,
   type HouseholdMember,
-  listHouseholds,
   removeHouseholdMember,
   suggestHouseholdRelationships,
   updateHousehold,
@@ -20,18 +20,23 @@ export function useHouseholds(notifier?: ErrorNotifier) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Numbers each refresh, so one that finishes after a newer one is ignored.
+  const latestRun = useRef(0);
+
   const refresh = useCallback(
     async () => {
+      const run = ++latestRun.current;
       setLoading(true);
       setError(null);
       try {
-        const response = await listHouseholds({ limit: 200, include_members: true });
-        setHouseholds(response.households || []);
-        setMembers(response.members || []);
+        const all = await listAllHouseholdsWithMembers();
+        if (run !== latestRun.current) return;
+        setHouseholds(all.households);
+        setMembers(all.members);
       } catch (err) {
-        setError(handleFetchError(err, 'fetching households'));
+        if (run === latestRun.current) setError(handleFetchError(err, 'fetching households'));
       } finally {
-        setLoading(false);
+        if (run === latestRun.current) setLoading(false);
       }
     },
     // Stryker disable next-line ArrayDeclaration: refresh closes over state setters only (stable), so its deps array is equivalent either way
