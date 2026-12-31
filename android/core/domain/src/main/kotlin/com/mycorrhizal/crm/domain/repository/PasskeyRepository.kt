@@ -18,11 +18,16 @@ interface PasskeyRepository {
      * POST /webauthn/register/begin — the raw creation options. A blank [name]
      * lets the server pick a default label. 403 = OIDC-provisioned account
      * (cannot enroll), 409 = the server has no valid RP configuration.
-     * Once the account already holds a second factor [proof] is required
-     * (issue #1337; 400 = missing/wrong, 429 = locked out); the first factor
-     * passes null.
+     * The account password [currentPassword] is required (#3554), and once the
+     * account holds a second factor also [proof] (issue #1337); 400 =
+     * missing/wrong, 429 = locked out. With both null the server only accepts
+     * the request inside its post-login window.
      */
-    suspend fun beginRegistration(name: String?, proof: SecondFactorProof? = null): Result<String>
+    suspend fun beginRegistration(
+        name: String?,
+        proof: SecondFactorProof? = null,
+        currentPassword: String? = null
+    ): Result<String>
 
     /**
      * POST /webauthn/register/finish with the attestation JSON. The response
