@@ -16,7 +16,7 @@ services:
       MYSQL_LOG_CONSOLE: "true"
 
   memcached:
-    image: memcached:1.6.18@sha256:4ab520657d9919221f752771bb013d632c9b39cea9dfae9162244b2e39885bcd
+    image: memcached:1.6.47@sha256:7556bda7586467eb8af585e31bb15d105885ca3aab93e4f60c05178e3ca733ea
     entrypoint: memcached -m 256
 
   seafile:
