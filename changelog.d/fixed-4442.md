@@ -1,1 +1,1 @@
-- **Android follows your time format setting** ([#4442](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4442)): the 12-hour or 24-hour choice on your account now applies on Android, and you can change it under Settings > Appearance.
+- **Android follows your time format setting** ([#4442](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4442)): the 12-hour or 24-hour choice on your account now applies on Android, and you can change it under Settings > Appearance. The audit log, system events, sync and API token screens now use your date format too.
