@@ -131,7 +131,7 @@ internal fun rememberSettingsGating(sessionIsApiToken: Boolean = false): Setting
             ),
         deviceGrantSignInSupported = credentialsAllowed &&
             capabilities.supports(ServerCapability.DEVICE_GRANTS) &&
-                ServerCapabilities.isSupported(serverVersion, ServerFeature.DEVICE_GRANT_SIGNIN),
+            ServerCapabilities.isSupported(serverVersion, ServerFeature.DEVICE_GRANT_SIGNIN),
         twoFactorSupported = credentialsAllowed &&
             capabilities.supports(ServerCapability.TWO_FACTOR),
         // Issue #3895 (backend #2010): the account-password policy needs v1.5.1, and the embedded

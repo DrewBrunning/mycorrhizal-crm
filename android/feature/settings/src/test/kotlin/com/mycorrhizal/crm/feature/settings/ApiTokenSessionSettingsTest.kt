@@ -38,24 +38,22 @@ class ApiTokenSessionSettingsTest {
         every { uiState } returns MutableStateFlow(DavPasswordUiState(hasLoaded = true))
     }
 
-    private fun settings(
-        isApiToken: Boolean,
-        enrolled: Boolean = false
-    ) = mockk<SettingsViewModel>(relaxed = true) {
-        every { uiState } returns MutableStateFlow(
-            SettingsUiState(
-                session = SessionState(isLoggedIn = true, isApiToken = isApiToken),
-                passkeysAvailable = true,
-                localAuthSupported = true,
-                biometricEnrollmentStatus = if (enrolled) {
-                    BiometricEnrollmentStatus.ENROLLED
-                } else {
-                    BiometricEnrollmentStatus.UNASKED
-                }
+    private fun settings(isApiToken: Boolean, enrolled: Boolean = false) =
+        mockk<SettingsViewModel>(relaxed = true) {
+            every { uiState } returns MutableStateFlow(
+                SettingsUiState(
+                    session = SessionState(isLoggedIn = true, isApiToken = isApiToken),
+                    passkeysAvailable = true,
+                    localAuthSupported = true,
+                    biometricEnrollmentStatus = if (enrolled) {
+                        BiometricEnrollmentStatus.ENROLLED
+                    } else {
+                        BiometricEnrollmentStatus.UNASKED
+                    }
+                )
             )
-        )
-        every { events } returns MutableStateFlow(null)
-    }
+            every { events } returns MutableStateFlow(null)
+        }
 
     /** As the app root shows a screen in such a session. */
     private fun show(isApiToken: Boolean, content: @Composable () -> Unit) {
