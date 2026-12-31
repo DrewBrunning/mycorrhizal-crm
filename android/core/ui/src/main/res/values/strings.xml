@@ -932,7 +932,8 @@
     <string name="settings_webhooks_title">Webhooks</string>
     <string name="settings_webhooks_description">Receive HTTP POST notifications when events occur in your CRM.</string>
     <string name="settings_webhooks_add">Add webhook</string>
-    <string name="settings_webhooks_edit">Edit</string>
+    <string name="settings_webhooks_add_screen_title">Add Webhook</string>
+    <string name="settings_webhooks_edit_screen_title">Edit Webhook</string>
     <string name="settings_webhooks_edit_named">Edit %1$s</string>
     <string name="settings_webhooks_delete">Delete</string>
     <string name="settings_webhooks_delete_named">Delete %1$s</string>
@@ -3076,6 +3077,9 @@
     <string name="settings_webhooks_delivery_failed_status">Delivery failed (status %1$d)</string>
     <string name="settings_webhooks_delivery_failed">Delivery failed</string>
     <string name="settings_webhooks_delivery_error_short">Error</string>
+    <string name="settings_webhooks_will_not_retry">Will not retry</string>
+    <string name="settings_webhooks_delivery_failing_permanently">Deliveries are failing permanently — fix the receiver or the URL.</string>
+    <string name="settings_webhooks_save_hint">Enter a name and a URL, and choose at least one event.</string>
     <string name="attach_button">Move this data to a server</string>
     <string name="attach_archived_badge">Read-only archive</string>
     <string name="attach_archived_hint">This copy was moved to a server. You can browse it, but not change it.</string>
@@ -3444,6 +3448,7 @@
     <string name="entity_circle">circle</string>
     <string name="entity_tag">tag</string>
     <string name="entity_relationship">relationship</string>
+    <string name="entity_webhook">webhook</string>
     <!-- Relationship health score explanations, rendered from the server's reason_code + reason_params (v1.5.0 review). -->
     <plurals name="score_reason_every">
         <item quantity="one">every day</item>

@@ -837,7 +837,8 @@
     <string name="settings_webhooks_title">Webhooks</string>
     <string name="settings_webhooks_description">Ontvang HTTP POST-meldingen wanneer er gebeurtenissen plaatsvinden in je CRM.</string>
     <string name="settings_webhooks_add">Webhook toevoegen</string>
-    <string name="settings_webhooks_edit">Bewerken</string>
+    <string name="settings_webhooks_add_screen_title">Webhook toevoegen</string>
+    <string name="settings_webhooks_edit_screen_title">Webhook bewerken</string>
     <string name="settings_webhooks_edit_named">%1$s bewerken</string>
     <string name="settings_webhooks_delete">Verwijderen</string>
     <string name="settings_webhooks_delete_named">%1$s verwijderen</string>
@@ -875,7 +876,7 @@
     <string name="settings_webhooks_event_activity_created">Activiteit aangemaakt</string>
     <string name="settings_webhooks_event_activity_updated">Activiteit bijgewerkt</string>
     <string name="settings_webhooks_event_activity_deleted">Activiteit verwijderd</string>
-    <string name="settings_webhooks_event_reminder_triggered">Herinnering geactiveerd</string>
+    <string name="settings_webhooks_event_reminder_triggered">Herinnering afgegaan</string>
     <string name="settings_webhooks_event_birthday_occurred">Verjaardag</string>
     <string name="settings_webhooks_event_reach_out_suggested">Contact opnemen voorgesteld</string>
     <string name="settings_webhooks_event_db_integrity_check_failed">Integriteitscontrole van database mislukt</string>
@@ -2851,6 +2852,9 @@
     <string name="settings_webhooks_delivery_failed_status">Bezorging mislukt (status %1$d)</string>
     <string name="settings_webhooks_delivery_failed">Bezorging mislukt</string>
     <string name="settings_webhooks_delivery_error_short">Fout</string>
+    <string name="settings_webhooks_will_not_retry">Wordt niet opnieuw geprobeerd</string>
+    <string name="settings_webhooks_delivery_failing_permanently">Leveringen mislukken permanent — repareer de ontvanger of de URL.</string>
+    <string name="settings_webhooks_save_hint">Voer een naam en een URL in en kies minstens één gebeurtenis.</string>
     <string name="attach_button">Deze gegevens naar een server verplaatsen</string>
     <string name="attach_archived_badge">Alleen-lezen archief</string>
     <string name="attach_archived_hint">Deze kopie is naar een server verplaatst. Je kunt haar bekijken, maar niet wijzigen.</string>
@@ -3209,6 +3213,7 @@
     <string name="entity_circle">kring</string>
     <string name="entity_tag">tag</string>
     <string name="entity_relationship">relatie</string>
+    <string name="entity_webhook">webhook</string>
     <plurals name="score_reason_every">
         <item quantity="one">elke dag</item>
         <item quantity="other">elke %1$d dagen</item>

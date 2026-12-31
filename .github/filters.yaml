@@ -193,6 +193,8 @@ android:
   # The merge and import field tables, read by core:ui's label test (#4385).
   - 'backend/services/contact_merge_service.go'
   - 'backend/services/import_service.go'
+  # The API contract's webhook event list, read by WebhookEventsTest (#4461).
+  - 'backend/openapi.yaml'
 
 openapi:
   - 'backend/openapi.yaml'
