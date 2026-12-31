@@ -15,6 +15,7 @@ import com.mycorrhizal.crm.model.network.AddressHouseholdSuggestion
 import com.mycorrhizal.crm.model.network.ApplyHouseholdAddressResponse
 import com.mycorrhizal.crm.model.network.ContactSummary
 import com.mycorrhizal.crm.model.network.DismissHouseholdSuggestionInput
+import com.mycorrhizal.crm.model.network.ErrorReasonCode
 import com.mycorrhizal.crm.model.network.Household
 import com.mycorrhizal.crm.model.network.HouseholdApplyModes
 import com.mycorrhizal.crm.model.network.HouseholdApplyOutcomes
@@ -628,20 +629,32 @@ class HouseholdDetailViewModel @Inject constructor(
                         }
                     }
                 },
-                onError = { error ->
-                    _uiState.update { state ->
-                        val apply = state.addressApply
-                        if (apply == null || apply.mode != mode || apply.completed) {
-                            state
-                        } else {
-                            state.copy(
-                                addressApply = apply.copy(applying = false, error = error)
-                            )
-                        }
-                    }
-                }
+                onError = { error -> onAddressApplyRefused(mode, error) }
             )
         }
+    }
+
+    /**
+     * A failed confirm. An address that turned private or secret after the preview needs a new
+     * preview, which carries the acknowledgement; the reason stays on screen beside it.
+     */
+    private fun onAddressApplyRefused(mode: String, error: ApiError) {
+        val dialog = _uiState.value.addressApply
+        if (dialog == null || dialog.mode != mode || dialog.completed) return
+        val reason = (error as? ApiError.Client)?.reason?.code
+        val previewAgain = reason == ErrorReasonCode.HOUSEHOLD_ADDRESS_SENSITIVE_SOURCE
+        _uiState.update { state ->
+            val apply = state.addressApply ?: return@update state
+            state.copy(
+                addressApply = apply.copy(
+                    applying = false,
+                    loading = previewAgain,
+                    acknowledgeSensitive = apply.acknowledgeSensitive && !previewAgain,
+                    error = error
+                )
+            )
+        }
+        if (previewAgain) requestAddressPreview(mode, keepError = true)
     }
 
     fun dismissAddressApply() {
@@ -650,7 +663,7 @@ class HouseholdDetailViewModel @Inject constructor(
         _uiState.update { it.copy(addressApply = null) }
     }
 
-    private fun requestAddressPreview(mode: String) {
+    private fun requestAddressPreview(mode: String, keepError: Boolean = false) {
         addressApplyJob?.cancel()
         addressApplyJob = viewModelScope.launch {
             householdRepository.applyAddress(
@@ -669,7 +682,7 @@ class HouseholdDetailViewModel @Inject constructor(
                                 addressApply = apply.copy(
                                     result = response,
                                     loading = false,
-                                    error = null
+                                    error = apply.error.takeIf { keepError }
                                 )
                             )
                         }

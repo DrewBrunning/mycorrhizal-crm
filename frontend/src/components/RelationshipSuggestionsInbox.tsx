@@ -14,10 +14,10 @@ import {
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { type Contact, getContactsByUid } from '../api/contacts';
+import { listAllSuggestedRelationshipEdges } from '../api/fullLists';
 import {
   acceptRelationshipEdge,
   deleteRelationshipEdge,
-  listSuggestedRelationshipEdges,
   type RelationshipEdge,
 } from '../api/relationshipEdges';
 import { handleFetchError } from '../utils/errorHandler';
@@ -50,21 +50,19 @@ export default function RelationshipSuggestionsInbox({
     let cancelled = false;
     setLoading(true);
     setError(null);
-    listSuggestedRelationshipEdges()
-      .then(async (response) => {
+    listAllSuggestedRelationshipEdges()
+      .then(async (fetched) => {
         if (cancelled) return;
-        const fetched = response.relationship_edges || [];
         setEdges(fetched);
         const uids = new Set<string>();
         for (const e of fetched) {
           uids.add(e.source_id);
           uids.add(e.target_id);
         }
-        if (uids.size > 0) {
-          setContactsByUid(await getContactsByUid([...uids]));
-        } else {
-          setContactsByUid(new Map());
-        }
+        const names = uids.size > 0 ? await getContactsByUid([...uids]) : new Map();
+        // A newer load may have started during the lookup.
+        if (cancelled) return;
+        setContactsByUid(names);
         setLoaded(true);
       })
       .catch((err) => {

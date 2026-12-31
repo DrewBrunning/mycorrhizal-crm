@@ -116,6 +116,8 @@ nd = "nd"
 caf = "caf"
 # Language-detection keys: German/French "adresse".
 adresse = "adresse"
+# Dutch "address", asserted verbatim in frontend/src/i18n/locales.test.ts (issue #4458).
+adres = "adres"
 # Non-English fixture strings in tests (German, Spanish, Italian, French).
 titel = "titel"
 juni = "juni"

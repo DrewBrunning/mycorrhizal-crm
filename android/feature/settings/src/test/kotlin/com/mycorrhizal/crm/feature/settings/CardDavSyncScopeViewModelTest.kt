@@ -390,6 +390,9 @@ class CardDavSyncScopeViewModelTest {
         assertShows(vm, exclude(family, work, default = null))
         assertTrue(vm.state.canSave)
         save(vm)
+        // Everyone in Family and Work leaves, although 63 others are added.
+        assertAsks(vm, server, removed = 17)
+        confirm(vm)
         assertSent(server, exclude(family, work, default = null))
         assertNull(vm.state.saveError)
     }
@@ -651,6 +654,108 @@ class CardDavSyncScopeViewModelTest {
     }
 
     @Test
+    fun `swapping a circle for one of the same size asks about everyone in the old circle`() =
+        test {
+            val server = FakeCardDavScopeServer(include(family, default = family))
+                .apply { members[friends.id] = 12 }
+            val vm = opened(server)
+            vm.toggle(friends, family)
+
+            save(vm)
+            assertAsks(vm, server, removed = 12)
+            assertCounts(vm, 12)
+            confirm(vm)
+
+            assertSent(server, include(friends, default = friends))
+            assertEquals(R.string.settings_carddav_scope_save_success, vm.state.messageRes)
+        }
+
+    @Test
+    fun `contacts that are added do not lower the number that is asked about`() = test {
+        // Family (12) leaves; Friends (1) and Work (5) are added.
+        val narrower = FakeCardDavScopeServer(include(family, default = family))
+        val vm = opened(narrower)
+        vm.toggle(friends, work, family)
+        save(vm)
+        assertAsks(vm, narrower, removed = 12)
+        confirm(vm)
+        assertSent(narrower, include(friends, work, default = friends))
+
+        // Work (5) leaves; the other 75 are added.
+        val wider = FakeCardDavScopeServer(include(work, default = work))
+        val other = opened(wider)
+        other.setMode("exclude")
+        save(other)
+        assertAsks(other, wider, removed = 5)
+        confirm(other)
+        assertSent(wider, exclude(work))
+    }
+
+    @Test
+    fun `confirming a swap asks again when the stored scope has grown meanwhile`() = test {
+        val server = FakeCardDavScopeServer(include(family, default = family))
+            .apply { members[friends.id] = 12 }
+        val vm = opened(server)
+        vm.toggle(friends, family)
+        save(vm)
+        assertAsks(vm, server, removed = 12)
+
+        server.scope = include(family, work, default = family)
+        confirm(vm)
+
+        assertAsks(vm, server, removed = 17)
+        confirm(vm)
+        assertSent(server, include(friends, default = friends))
+    }
+
+    @Test
+    fun `adding a circle removes nobody and is saved without a dialog`() = test {
+        val server = FakeCardDavScopeServer(include(family, default = family))
+        val vm = opened(server)
+        vm.toggle(work)
+
+        save(vm)
+
+        assertNull(vm.state.removalCount)
+        assertSent(server, include(family, work, default = family))
+    }
+
+    @Test
+    fun `Save does not read the scope again when the preview says how many are removed`() = test {
+        val server = FakeCardDavScopeServer()
+        val vm = opened(server)
+        vm.setMode("include")
+        vm.toggle(family)
+        server.scopeError = serverError()
+
+        save(vm)
+
+        assertNull("the scope was read again", vm.state.saveError)
+        assertAsks(vm, server, removed = 68)
+        confirm(vm)
+        assertSent(server, include(family, default = family))
+    }
+
+    @Test
+    fun `an older server without a removed count is asked by the difference of the counts`() =
+        test {
+            val server = FakeCardDavScopeServer(include(family, default = family))
+                .apply { reportsRemovedCount = false }
+            val vm = opened(server)
+            vm.toggle(work, family)
+
+            save(vm)
+            assertAsks(vm, server, removed = 7)
+
+            // The scope is read again, so the difference is with what is stored now.
+            server.scope = ALL
+            confirm(vm)
+            assertAsks(vm, server, removed = 75)
+            confirm(vm)
+            assertSent(server, include(work, default = work))
+        }
+
+    @Test
     fun `one fewer contact is already asked about`() = test {
         val server = FakeCardDavScopeServer()
         val vm = opened(server)
@@ -821,20 +926,18 @@ class CardDavSyncScopeViewModelTest {
         }
 
     @Test
-    fun `Save sends nothing when re-reading the current scope fails`() = test {
+    fun `Save sends nothing when re-reading the current scope fails on an older server`() = test {
         val error = serverError()
-        val server = FakeCardDavScopeServer()
+        val server = FakeCardDavScopeServer().apply { reportsRemovedCount = false }
         val vm = opened(server)
         vm.setMode("include")
         vm.toggle(family)
         advanceUntilIdle()
-        server.previews.clear()
         server.scopeError = error
 
         save(vm)
 
         assertSame(error, vm.state.saveError)
-        assertTrue("the fresh scope was not read", server.previews.isEmpty())
         assertSent(server)
         assertNull("no confirmation without the fresh count", vm.state.removalCount)
         assertNull(vm.state.messageRes)
@@ -1130,7 +1233,11 @@ class CardDavSyncScopeViewModelTest {
     @Test
     fun `confirming sends nothing when the count can no longer be checked`() = test {
         listOf<FakeCardDavScopeServer.() -> Unit>(
-            { scopeError = serverError() },
+            // Only an older server's count needs the scope again.
+            {
+                reportsRemovedCount = false
+                scopeError = serverError()
+            },
             { previewError = serverError() }
         ).forEach { breakServer ->
             val server = FakeCardDavScopeServer()

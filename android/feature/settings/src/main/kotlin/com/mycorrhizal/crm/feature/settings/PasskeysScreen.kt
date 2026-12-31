@@ -33,15 +33,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.contentType
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -96,8 +99,12 @@ fun PasskeysScreen(onBack: () -> Unit, viewModel: PasskeysViewModel = hiltViewMo
             state = state,
             onStartAdd = viewModel::startAdd,
             onDismissAdd = viewModel::dismissAdd,
-            onConfirmAdd = { name, proofCode -> viewModel.addPasskey(context, name, proofCode) },
-            onAddWithPasskey = { name -> viewModel.addPasskeyWithExistingPasskey(context, name) },
+            onConfirmAdd = { name, proofCode, password ->
+                viewModel.addPasskey(context, name, proofCode, password)
+            },
+            onAddWithPasskey = { name, password ->
+                viewModel.addPasskeyWithExistingPasskey(context, name, password)
+            },
             onRequestRemove = viewModel::requestRemove,
             onDismissRemove = viewModel::dismissRemove,
             onRemoveWithCode = viewModel::removeWithCode,
@@ -125,8 +132,8 @@ fun PasskeysContent(
     state: PasskeysUiState,
     onStartAdd: () -> Unit,
     onDismissAdd: () -> Unit,
-    onConfirmAdd: (name: String, proofCode: String) -> Unit,
-    onAddWithPasskey: (name: String) -> Unit,
+    onConfirmAdd: (name: String, proofCode: String, currentPassword: String) -> Unit,
+    onAddWithPasskey: (name: String, currentPassword: String) -> Unit,
     onRequestRemove: (WebAuthnCredential) -> Unit,
     onDismissRemove: () -> Unit,
     onRemoveWithCode: (String) -> Unit,
@@ -301,8 +308,8 @@ internal fun AddPasskeyDialog(
     canProveWithPasskey: Boolean,
     error: ApiError?,
     errorRes: Int?,
-    onConfirm: (name: String, proofCode: String) -> Unit,
-    onUseExistingPasskey: (name: String) -> Unit,
+    onConfirm: (name: String, proofCode: String, currentPassword: String) -> Unit,
+    onUseExistingPasskey: (name: String, currentPassword: String) -> Unit,
     onDismiss: () -> Unit,
     codeOptional: Boolean = false
 ) {
@@ -310,6 +317,11 @@ internal fun AddPasskeyDialog(
     // Issue #1337: once the account holds a second factor, adding another needs
     // a live proof (a code here, or an assertion from an existing passkey).
     var code by remember { mutableStateOf("") }
+    // Issue #4530: the server also wants the account password. Emptied as it is
+    // handed over, and never saved state.
+    var password by remember { mutableStateOf("") }
+    fun takePassword(): String = password.also { password = "" }
+    val wrongPassword = error?.takeIf { it.isWrongPassword() }
     AlertDialog(
         onDismissRequest = { if (!busy) onDismiss() },
         title = { Text(stringResource(R.string.settings_passkeys_add_title)) },
@@ -327,6 +339,31 @@ internal fun AddPasskeyDialog(
                     label = { Text(stringResource(R.string.settings_passkeys_name_label)) },
                     supportingText = { Text(stringResource(R.string.settings_passkeys_name_help)) },
                     modifier = Modifier.fillMaxWidth()
+                )
+                ThemedOutlinedTextField(
+                    value = password,
+                    onValueChange = { password = it },
+                    singleLine = true,
+                    enabled = !busy,
+                    label = { Text(stringResource(R.string.biometric_reauth_password)) },
+                    isError = wrongPassword != null,
+                    supportingText = {
+                        if (wrongPassword != null) {
+                            Text(
+                                wrongPassword.localizedMessageOrServerText(),
+                                modifier = Modifier.semantics {
+                                    liveRegion = LiveRegionMode.Assertive
+                                }
+                            )
+                        } else {
+                            Text(stringResource(R.string.login_error_password_required))
+                        }
+                    },
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .semantics { contentType = ContentType.Password }
                 )
                 if (needsProof) {
                     Text(
@@ -361,8 +398,8 @@ internal fun AddPasskeyDialog(
                     )
                     if (canProveWithPasskey) {
                         OutlinedButton(
-                            onClick = { onUseExistingPasskey(name) },
-                            enabled = !busy,
+                            onClick = { onUseExistingPasskey(name, takePassword()) },
+                            enabled = !busy && password.isNotEmpty(),
                             modifier = Modifier.fillMaxWidth().buttonFocusRing()
                         ) {
                             Text(stringResource(R.string.settings_passkeys_add_use_existing))
@@ -385,7 +422,7 @@ internal fun AddPasskeyDialog(
                     stringResource(
                         it
                     )
-                } ?: error?.localizedMessageOrServerText()
+                } ?: error?.takeIf { wrongPassword == null }?.localizedMessageOrServerText()
                 message?.let {
                     Text(
                         it,
@@ -397,8 +434,9 @@ internal fun AddPasskeyDialog(
         },
         confirmButton = {
             TextButton(
-                onClick = { onConfirm(name, code) },
-                enabled = !busy && (!needsProof || codeOptional || code.isNotBlank()),
+                onClick = { onConfirm(name, code, takePassword()) },
+                enabled = !busy && password.isNotEmpty() &&
+                    (!needsProof || codeOptional || code.isNotBlank()),
                 modifier = Modifier.buttonFocusRing()
             ) {
                 Text(stringResource(R.string.settings_passkeys_add_confirm))
