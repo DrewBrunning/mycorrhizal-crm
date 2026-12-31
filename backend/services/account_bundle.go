@@ -65,6 +65,8 @@ func BuildAccountBundleWithImages(db *gorm.DB, userID uint, photoDir string, ima
 		Version:    models.AccountBundleVersion,
 		ExportedAt: Now().UTC().Truncate(time.Second),
 		Omitted:    models.AccountBundleOmissions{Attachments: true},
+
+		ContactsUnprojected: true,
 	}
 
 	contacts, uidByContactID, err := loadBundleContacts(db, userID, photoDir, &stats)

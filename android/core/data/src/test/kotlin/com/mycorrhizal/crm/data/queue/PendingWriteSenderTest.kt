@@ -1,13 +1,21 @@
 package com.mycorrhizal.crm.data.queue
 
+import com.mycorrhizal.crm.domain.repository.EditOutcome
 import com.mycorrhizal.crm.model.network.Activity
 import com.mycorrhizal.crm.model.network.ErrorReason
+import com.mycorrhizal.crm.model.network.NoteInput
+import com.mycorrhizal.crm.model.network.ServerHealth
 import com.mycorrhizal.crm.network.ApiError
 import com.mycorrhizal.crm.network.QueuedCreateKind
 import com.mycorrhizal.crm.network.QueuedCreateOutcome
 import io.mockk.coEvery
 import io.mockk.coVerify
 import java.time.Duration
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.currentTime
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -305,6 +313,7 @@ class PendingWriteSenderTest {
     @Test
     fun `a sent row needs review when the server stops saying how long it keeps keys`() = h.run {
         h.signIn(retentionHours = null)
+        h.retention = null
         h.insert(maybeSent())
 
         h.sender.sendNow("w1")
@@ -401,5 +410,194 @@ class PendingWriteSenderTest {
         h.sender.drainQueue()
 
         assertEquals(listOf("key-other", "key-held"), h.sent.map { it.key })
+    }
+
+    // Issue #4414: a row this build cannot decode goes to the possible losses, never to the server.
+
+    private val unreadable = listOf(
+        pendingWrite().copy(body = "{typed text"),
+        pendingWrite().copy(contacts = "garbage")
+    )
+
+    private suspend fun losses() =
+        h.db.recoveryDao().observeByOwner(QueueEngineHarness.OWNER).first()
+
+    private fun assertMovedUnsent(row: PendingWrite, send: suspend () -> Unit) = h.run {
+        h.db.clearAllTables()
+        h.signIn()
+        h.insert(row)
+
+        send()
+
+        assertEquals("never sent", emptyList<Sent>(), h.sent)
+        assertNull(h.row())
+        val lost = losses().single()
+        assertEquals("w1", lost.sourceId)
+        assertEquals(RecoveryReason.UNREADABLE, lost.reason)
+        assertEquals(false, lost.seen)
+        assertEquals(row.body, lost.content)
+        assertEquals(row.firstSentAt != null, lost.mayHaveBeenSent)
+    }
+
+    @Test
+    fun `a pass moves an unreadable row to the losses without sending it`() =
+        unreadable.forEach { row -> assertMovedUnsent(row) { h.sender.drainQueue() } }
+
+    @Test
+    fun `sending an unreadable row now moves it to the losses`() = unreadable.forEach { row ->
+        assertMovedUnsent(row) { assertEquals(SendResult.Kept(), h.sender.sendNow("w1")) }
+    }
+
+    @Test
+    fun `an unreadable row left sending by a dead process may have been sent`() {
+        val left = maybeSent().copy(body = "{typed text", state = PendingWriteState.SENDING)
+
+        assertMovedUnsent(left) { h.sender.drainQueue() }
+    }
+
+    @Test
+    fun `an unreadable row does not stop the rest of the pass`() = h.run {
+        h.signIn()
+        h.insert(pendingWrite("bad").copy(body = "{typed text"))
+        h.insert(pendingWrite("good", createdAt = 2_000))
+
+        h.sender.drainQueue()
+
+        assertEquals(listOf("key-good"), h.sent.map { it.key })
+        assertEquals(listOf("bad"), losses().map { it.sourceId })
+    }
+
+    @Test
+    fun `an unreadable row that cannot be moved is kept and still not sent`() = h.run {
+        h.signIn()
+        val row = unreadable.first()
+        h.insert(row)
+        h.db.openHelper.writableDatabase.execSQL(
+            "CREATE TRIGGER no_losses BEFORE INSERT ON recovery_entries " +
+                "BEGIN SELECT RAISE(ABORT, 'disk full'); END"
+        )
+
+        assertEquals(SendResult.Kept(), h.sender.sendNow("w1"))
+        h.sender.drainQueue()
+
+        assertEquals(emptyList<Sent>(), h.sent)
+        assertEquals(row, h.row())
+        assertEquals(emptyList<RecoveryEntry>(), losses())
+    }
+
+    // Issue #4416: a repeat the user asks for obeys the retention the server advertises now.
+
+    /** Safe to repeat under the 720 hours it was sent with, but not under 24. */
+    private fun sentThirtyHoursAgo() = pendingWrite().copy(
+        firstSentAt = now() - Duration.ofHours(30).toMillis(),
+        keyWindowHours = 720
+    )
+
+    @Test
+    fun `sending now obeys a retention lowered since the first send`() = h.run {
+        h.signIn(retentionHours = 720)
+        h.insert(sentThirtyHoursAgo())
+        h.retention = 24
+
+        assertEquals(SendResult.Kept(), h.sender.sendNow("w1"))
+
+        assertEquals(emptyList<Sent>(), h.sent)
+        assertEquals(PendingWriteState.NEEDS_REVIEW, h.row()!!.state)
+        assertEquals(1, h.healthCalls)
+        assertEquals(24, h.manager.queueOwner()!!.retentionHours)
+    }
+
+    @Test
+    fun `trying again obeys a retention lowered since the first send`() = h.run {
+        h.signIn(retentionHours = 720)
+        h.insert(sentThirtyHoursAgo())
+        h.retention = 24
+
+        assertTrue(h.repository.tryAgain("w1"))
+        advanceUntilIdle()
+
+        assertEquals(emptyList<Sent>(), h.sent)
+        assertEquals(PendingWriteState.NEEDS_REVIEW, h.row()!!.state)
+        assertEquals(1, h.healthCalls)
+    }
+
+    @Test
+    fun `a row that may have been sent is left unchanged when the server does not answer`() =
+        h.run {
+            h.signIn(retentionHours = 720)
+            val row = sentThirtyHoursAgo()
+            h.insert(row)
+            h.healthFails = true
+
+            assertEquals(SendResult.Kept(), h.sender.sendNow("w1"))
+
+            assertEquals(emptyList<Sent>(), h.sent)
+            assertEquals(row, h.row())
+            assertEquals(720, h.manager.queueOwner()!!.retentionHours)
+        }
+
+    @Test
+    fun `a repeat still inside the advertised retention is sent with the same key`() = h.run {
+        h.signIn(retentionHours = 720)
+        h.insert(sentThirtyHoursAgo())
+        h.retention = 48
+
+        h.sender.sendNow("w1")
+
+        assertEquals(1, h.healthCalls)
+        assertEquals(48, h.manager.queueOwner()!!.retentionHours)
+        assertEquals(listOf("key-w1"), h.sent.map { it.key })
+        assertNull(h.row())
+    }
+
+    @Test
+    fun `a first send asks only for the save`() = h.run {
+        h.signIn()
+        h.insert(pendingWrite())
+
+        h.sender.sendNow("w1")
+
+        assertEquals(1, h.sent.size)
+        assertEquals(0, h.healthCalls)
+    }
+
+    @Test
+    fun `an edited row is a first send again`() = h.run {
+        h.signIn(retentionHours = 720)
+        h.insert(sentThirtyHoursAgo().copy(state = PendingWriteState.FAILED))
+        h.retention = 24
+
+        assertEquals(
+            EditOutcome.SAVED,
+            h.repository.saveEdit("w1", emptyList(), NoteInput(content = "new"), null)
+        )
+
+        assertEquals(1, h.sent.size)
+        assertTrue(h.sent.single().key != "key-w1")
+        assertEquals(0, h.healthCalls)
+    }
+
+    @Test
+    fun `a slow health answer does not hold up a sign-out`() = h.run {
+        h.signIn(retentionHours = 720)
+        h.insert(sentThirtyHoursAgo())
+        coEvery { h.apiClient.getHealth() } coAnswers {
+            delay(30_000)
+            Result.success(ServerHealth(idempotencyRetentionHours = 720))
+        }
+        val start = currentTime
+        var signedOutAfter = -1L
+
+        launch { h.sender.sendNow("w1") }
+        testScheduler.advanceTimeBy(500)
+        launch {
+            h.manager.clearSession(retainOutbox = true)
+            signedOutAfter = currentTime - start
+        }
+        advanceUntilIdle()
+
+        coVerify(exactly = 1) { h.apiClient.getHealth() }
+        assertEquals(500L, signedOutAfter)
+        assertEquals("signed out before the answer", emptyList<Sent>(), h.sent)
     }
 }

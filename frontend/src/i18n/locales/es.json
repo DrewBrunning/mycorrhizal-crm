@@ -630,7 +630,27 @@
           "address": "dirección",
           "url": "sitio web",
           "impp": "IM",
-          "online_service": "Perfil en línea"
+          "online_service": "Perfil en línea",
+          "personal_info": "Información personal",
+          "note": "Nota",
+          "keyword": "Palabra clave",
+          "anniversary": "Aniversario",
+          "speak_to_as": "Forma de trato",
+          "media": "Archivo multimedia",
+          "vcard_property": "Propiedad vCard",
+          "jscontact_property": "Propiedad JSContact",
+          "related_to": "Contacto relacionado",
+          "members": "Miembro",
+          "calendars": "Calendario",
+          "free_busy_urls": "Enlace de disponibilidad",
+          "scheduling_addresses": "Dirección de programación",
+          "crypto_keys": "Clave de cifrado",
+          "directories": "Directorio",
+          "contact_uris": "Enlace de contacto",
+          "preferred_languages": "Idioma preferido",
+          "localizations": "Traducción",
+          "card_metadata": "Dato de la tarjeta",
+          "other": "Otro campo"
         },
         "allResolved": "Todos los conflictos resueltos: revisa las decisiones a continuación.",
         "fixRow": "Corregir esta fila",
@@ -690,7 +710,9 @@
       },
       "warning": {
         "anniversary": "Aniversario no importado: valor no válido",
-        "birthday": "Cumpleaños no importado: valor no válido"
+        "birthday": "Cumpleaños no importado: valor no válido",
+        "not_carried": "No se ha transferido {{field}}: {{value}}",
+        "not_carried_no_value": "No se ha transferido {{field}}"
       },
       "fileDiagnostic": {
         "encoding": "Este archivo no está en UTF-8, así que se leyó como Windows-1252. Comprueba que los acentos se vean bien antes de importar."
@@ -1163,6 +1185,7 @@
     "cancel": "Cancelar",
     "save": "Guardar",
     "required": "El título y la fecha son obligatorios",
+    "saveFailed": "No se pudo guardar la actividad",
     "modeLabel": "Modo de actividad",
     "modeNew": "Nueva actividad",
     "modeExisting": "Añadir a existente",
@@ -2125,7 +2148,7 @@
         "reminder.triggered": "Recordatorio activado",
         "birthday.occurred": "Cumpleaños",
         "reach_out_suggested": "Contacto sugerido",
-        "db.integrity_check_failed": "Comprobación de Integridad de la Base de Datos Fallida",
+        "db.integrity_check_failed": "Comprobación de integridad de la base de datos fallida",
         "db.restore_drill_failed": "Prueba de restauración fallida",
         "alert.raised": "Alerta activada",
         "alert.cleared": "Alerta resuelta"
@@ -2257,7 +2280,8 @@
         "addressReasonRelationship": "Compartida con {{name}} ({{relation}})",
         "addressReasonHousehold": "Hogar: {{name}}",
         "applyAddress": "Aplicar",
-        "addressApplied": "Dirección añadida"
+        "addressApplied": "Dirección añadida",
+        "addressApplyError": "No se pudo añadir la dirección. Inténtalo de nuevo."
       }
     },
     "exportFieldPicker": {
@@ -3099,6 +3123,8 @@
     "noContactsFound": "No se encontraron contactos",
     "typeToSearch": "Empieza a escribir para buscar",
     "noConflicts": "No hay conflictos que resolver. Listo para combinar.",
+    "notCarried": "Estos valores no se trasladarán",
+    "notCarriedValue": "{{field}}: {{value}}",
     "resolveConflicts": "Resolver campos en conflicto",
     "resolveFieldValueConflicts": "Resolver campos personalizados en conflicto",
     "keepValue": "{{name}}: {{value}}",
@@ -3191,7 +3217,20 @@
     "failedContacts_one": "{{count}} fallido",
     "failedContacts_other": "{{count}} fallidos",
     "failedContacts_many": "{{count}} fallidos",
-    "memberSummaryWithDetails": "{{summary}} ({{details}})"
+    "memberSummaryWithDetails": "{{summary}} ({{details}})",
+    "circleCreated": "Círculo creado: {{name}}",
+    "tagCreated": "Etiqueta creada: {{name}}",
+    "circleAlreadyExists": "El círculo \"{{name}}\" ya existe, se omite",
+    "tagAlreadyExists": "La etiqueta \"{{name}}\" ya existe, se omite",
+    "circleCreateFailed": "No se pudo crear el círculo \"{{name}}\": {{error}}",
+    "tagCreateFailed": "No se pudo crear la etiqueta \"{{name}}\": {{error}}",
+    "circleNotFound": "No se encontró el círculo \"{{name}}\": créelo primero",
+    "tagNotFound": "No se encontró la etiqueta \"{{name}}\": créela primero",
+    "circleAddFailed": "No se pudo añadir a {{contact}} al círculo \"{{name}}\": {{error}}",
+    "tagAddFailed": "No se pudo etiquetar a {{contact}} con \"{{name}}\": {{error}}",
+    "circleContactsFailed": "No se pudieron consultar los contactos del círculo \"{{name}}\": {{error}}",
+    "tagContactsFailed": "No se pudieron consultar los contactos de la etiqueta \"{{name}}\": {{error}}",
+    "fetchEntitiesFailed": "No se pudieron cargar los círculos y las etiquetas: {{error}}"
   },
   "customFields": {
     "addTitle": "Añadir campo personalizado",
@@ -3962,6 +4001,10 @@
         "noDevices": "Aún no hay dispositivos registrados.",
         "devicesLoadFailed": "No se pudieron cargar los dispositivos registrados.",
         "removeDevice": "Eliminar este dispositivo",
+        "browserDevice": "Navegador",
+        "androidDevice": "Dispositivo Android",
+        "appleDevice": "Dispositivo Apple",
+        "unknownDevice": "Dispositivo",
         "removeDeviceNamed": "Quitar el dispositivo {{name}}",
         "mobileDevicesTitle": "Dispositivos móviles",
         "noMobileDevices": "Aún no hay dispositivos móviles registrados.",
@@ -4246,7 +4289,12 @@
       "grew": "Creció {{bytes}} en los últimos 30 días",
       "projectedFull": "Llenado previsto",
       "thresholdWarning": "Aviso: {{percent}} % del almacenamiento usado",
-      "thresholdCritical": "Crítico: {{percent}} % del almacenamiento usado"
+      "thresholdCritical": "Crítico: {{percent}} % del almacenamiento usado",
+      "images": "Imágenes",
+      "imagesTotal": "Total",
+      "imagesActivity": "Actividades",
+      "imagesNote": "Notas",
+      "imagesContact": "Contactos"
     },
     "features": {
       "carddav": "CardDAV",

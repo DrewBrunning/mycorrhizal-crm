@@ -21,6 +21,8 @@ import androidx.compose.ui.test.performTextInput
 import com.mycorrhizal.crm.data.passkey.PasskeyResult
 import com.mycorrhizal.crm.domain.repository.AuthRepository
 import com.mycorrhizal.crm.domain.repository.PasskeyRepository
+import com.mycorrhizal.crm.model.network.ErrorReason
+import com.mycorrhizal.crm.model.network.ErrorReasonCode
 import com.mycorrhizal.crm.model.network.TwoFactorStatusResponse
 import com.mycorrhizal.crm.model.network.WebAuthnCredential
 import com.mycorrhizal.crm.network.ApiError
@@ -28,6 +30,7 @@ import com.mycorrhizal.crm.testing.FakePasskeyClient
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.theme.MycorrhizalTheme
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.mockk
 import java.io.IOException
 import org.junit.Assert.assertEquals
@@ -345,5 +348,63 @@ class PasskeysScreenTest {
         composeTestRule.onNodeWithText("OK").performClick()
         composeTestRule.onNodeWithText("recovery codes you haven", substring = true)
             .assertDoesNotExist()
+    }
+
+    // --- issue #4434: the two-factor status could not be read ---
+
+    private fun screenFor(status: Result<TwoFactorStatusResponse>): PasskeyRepository {
+        val repo = mockk<PasskeyRepository>()
+        val auth = mockk<AuthRepository>()
+        coEvery { repo.listPasskeys() } returns Result.success(emptyList())
+        coEvery { auth.getTwoFactorStatus() } returns status
+        coEvery { repo.beginRegistration(any(), any()) } returns Result.failure(
+            ApiError.Client(
+                400,
+                "Required field 'code' is missing",
+                reason = ErrorReason(
+                    ErrorReasonCode.VALIDATION_MISSING_FIELD,
+                    mapOf("field" to "code")
+                ),
+                details = mapOf("field" to "code"),
+                errorCode = "MISSING_FIELD"
+            )
+        )
+        val viewModel = PasskeysViewModel(repo, FakePasskeyClient(), auth) { true }
+        composeTestRule.setContent {
+            MycorrhizalTheme { PasskeysScreen(onBack = {}, viewModel = viewModel) }
+        }
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("Add a passkey").performScrollTo().performClick()
+        return repo
+    }
+
+    @Test
+    fun `4434 an unknown status shows an optional code until the server requires it`() {
+        val repo = screenFor(Result.failure(ApiError.Server(500, "boom")))
+        composeTestRule.onNodeWithText("Verification or recovery code (optional)")
+            .assertIsDisplayed()
+        composeTestRule.onNodeWithText("Passkey name (optional)").performTextInput("Laptop")
+
+        composeTestRule.onNodeWithText("Continue").assertIsEnabled().performClick()
+        composeTestRule.waitForIdle()
+
+        coVerify { repo.beginRegistration("Laptop", null) }
+        composeTestRule.onNodeWithText("Verification or recovery code").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Laptop").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Continue").assertIsNotEnabled()
+    }
+
+    @Test
+    fun `4434 a server that needs a code reveals the field and keeps the typed name`() {
+        screenFor(Result.success(TwoFactorStatusResponse(enabled = false)))
+        composeTestRule.onNodeWithText("Verification or recovery code", substring = true)
+            .assertDoesNotExist()
+        composeTestRule.onNodeWithText("Passkey name (optional)").performTextInput("Laptop")
+
+        composeTestRule.onNodeWithText("Continue").performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("Verification or recovery code").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Laptop").assertIsDisplayed()
     }
 }

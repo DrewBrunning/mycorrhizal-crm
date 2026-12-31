@@ -61,9 +61,14 @@ type AccountBundle struct {
 	// selected circles are the plan.circles entries with birthday_filter set.
 	// Import adopts it only while the destination is still on "all", so it
 	// never overwrites a filter chosen on the destination.
-	BirthdayFilterMode string                    `json:"birthday_filter_mode,omitempty"`
-	Plan               AccountBundlePlan         `json:"plan"`
-	Attachments        []AccountBundleAttachment `json:"attachments"`
+	BirthdayFilterMode string `json:"birthday_filter_mode,omitempty"`
+	// ContactsUnprojected says plan.contacts carry stored cards only, with no
+	// read-time projections baked in (issue #4415). Additive: absent on older
+	// bundles, whose projected copies import strips. Without it, import cannot
+	// tell a copy from a value the user wrote that says the same thing.
+	ContactsUnprojected bool                      `json:"contacts_unprojected,omitempty"`
+	Plan                AccountBundlePlan         `json:"plan"`
+	Attachments         []AccountBundleAttachment `json:"attachments"`
 	// Images carries every gallery image (activity, note and contact) as its
 	// full variant, base64 (ADR 0040 decision 3, issue #2004). Additive to
 	// version 1 like self_contact_uid; absent on a bundle written before the

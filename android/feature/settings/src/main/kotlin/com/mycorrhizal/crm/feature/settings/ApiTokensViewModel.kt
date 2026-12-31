@@ -3,6 +3,7 @@ package com.mycorrhizal.crm.feature.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.mycorrhizal.crm.domain.repository.ApiTokenRepository
+import com.mycorrhizal.crm.domain.repository.AuthRepository
 import com.mycorrhizal.crm.model.network.ApiToken
 import com.mycorrhizal.crm.model.network.ApiTokenCreateResponse
 import com.mycorrhizal.crm.model.network.ApiTokenInput
@@ -41,7 +42,14 @@ data class ApiTokensUiState(
     /** How many tokens the last revoke-all call actually revoked, shown and then cleared. */
     val revokedAllCount: Int? = null,
     /** A secret may have been issued without being shown; kept until dismissed. */
-    val lostAnswer: LostAnswer? = null
+    val lostAnswer: LostAnswer? = null,
+    /** The create dialog is up; only a successful or unanswered create, or the user, closes it. */
+    val isCreateOpen: Boolean = false,
+    /** Why the open create dialog's last save failed (issue #4432). */
+    val createError: ApiError? = null,
+    /** The signed-in server and user, for the DAV client details of a new token. */
+    val serverUrl: String? = null,
+    val username: String? = null
 ) {
     /** A create or rotation is in flight; there is one slot for its one-time secret. */
     val isIssuing: Boolean get() = isSaving || rotatingId != null
@@ -74,8 +82,10 @@ fun ApiToken.isActive(): Boolean = revokedAt == null && !isExpired()
  * makes (`await fetchTokens()` after every mutation).
  */
 @HiltViewModel
-class ApiTokensViewModel @Inject constructor(private val repository: ApiTokenRepository) :
-    ViewModel() {
+class ApiTokensViewModel @Inject constructor(
+    private val repository: ApiTokenRepository,
+    private val authRepository: AuthRepository
+) : ViewModel() {
 
     private val _uiState = MutableStateFlow(ApiTokensUiState())
     val uiState: StateFlow<ApiTokensUiState> = _uiState.asStateFlow()
@@ -85,6 +95,23 @@ class ApiTokensViewModel @Inject constructor(private val repository: ApiTokenRep
 
     init {
         load()
+        viewModelScope.launch {
+            authRepository.observeSession().collect { session ->
+                _uiState.update {
+                    it.copy(serverUrl = session.serverUrl, username = session.username)
+                }
+            }
+        }
+    }
+
+    fun openCreate() {
+        _uiState.update { it.copy(isCreateOpen = true, createError = null) }
+    }
+
+    /** Not while saving: the answer carries a secret that is shown only once. */
+    fun closeCreate() {
+        if (_uiState.value.isSaving) return
+        _uiState.update { it.copy(isCreateOpen = false, createError = null) }
     }
 
     fun load() {
@@ -112,26 +139,30 @@ class ApiTokensViewModel @Inject constructor(private val repository: ApiTokenRep
         }
     }
 
+    /** A null [expiresInDays] asks for a token that never expires (CardDAV/CalDAV only). */
     fun create(
         name: String,
-        expiresInDays: Int = DEFAULT_API_TOKEN_EXPIRY_DAYS,
+        expiresInDays: Int? = DEFAULT_API_TOKEN_EXPIRY_DAYS,
         scope: String? = null,
         scopes: List<String>? = null
     ) {
         if (_uiState.value.isIssuing || name.isBlank()) return
         require(scopes != null || scope != null) { "choose scopes or a legacy scope" }
-        _uiState.update { it.copy(isSaving = true, error = null) }
+        _uiState.update { it.copy(isSaving = true, error = null, createError = null) }
         viewModelScope.launch {
-            val input = if (scopes != null) {
-                ApiTokenInput(name = name.trim(), expiresInDays = expiresInDays, scopes = scopes)
-            } else {
-                ApiTokenInput(name = name.trim(), expiresInDays = expiresInDays, scope = scope)
-            }
+            val input = ApiTokenInput(
+                name = name.trim(),
+                expiresInDays = expiresInDays,
+                scope = scope.takeIf { scopes == null },
+                scopes = scopes,
+                neverExpires = true.takeIf { expiresInDays == null }
+            )
             repository.create(input)
                 .onSuccess { created ->
                     _uiState.update {
                         it.copy(
                             isSaving = false,
+                            isCreateOpen = false,
                             revealedToken = created,
                             revealedIsRotation = false
                         )
@@ -140,7 +171,15 @@ class ApiTokensViewModel @Inject constructor(private val repository: ApiTokenRep
                 }
                 .onFailure { e ->
                     val error = e.toApiError()
-                    _uiState.update { it.copy(isSaving = false, error = error) }
+                    _uiState.update {
+                        // An unanswered create closes the dialog, so that the warning is not
+                        // followed by a second tap that makes a second token.
+                        if (it.isCreateOpen && !error.mayHaveBeenApplied()) {
+                            it.copy(isSaving = false, createError = error)
+                        } else {
+                            it.copy(isSaving = false, isCreateOpen = false, error = error)
+                        }
+                    }
                     onIssueFailure(error, LostAnswer())
                 }
         }

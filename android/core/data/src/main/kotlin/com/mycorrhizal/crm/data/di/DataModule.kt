@@ -453,6 +453,8 @@ object DataModule {
         queueCleanup: QueueOwnerCleanup,
         appDatabase: AppDatabase,
         queueDatabase: com.mycorrhizal.crm.data.queue.QueueDatabaseHolder,
+        queueHolds: com.mycorrhizal.crm.data.queue.QueueHolds,
+        clock: Clock,
         // ADR 0052: a Provider for the same cycle as the outbox drainer.
         queueSender: javax.inject.Provider<com.mycorrhizal.crm.data.queue.PendingWriteSender>,
         // Issue #1312: a Provider for the same cycle-avoidance reason as above.
@@ -474,7 +476,9 @@ object DataModule {
             queueCleanup = queueCleanup,
             dataAtRiskSource = com.mycorrhizal.crm.data.session.DatabaseDataAtRiskSource(
                 appDatabase,
-                queueDatabase
+                queueDatabase,
+                queueHolds,
+                clock
             ),
             queueDrainer = com.mycorrhizal.crm.data.session.QueueDrainer {
                 queueSender.get().drain(it)

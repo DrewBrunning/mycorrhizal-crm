@@ -1,0 +1,1 @@
+- **Delete unreadable data keeps a readable queue on Android** ([#4421](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4421)): unsent items are no longer deleted if they can be opened again after a temporary failure.

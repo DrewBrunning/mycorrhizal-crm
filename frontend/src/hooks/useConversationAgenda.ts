@@ -1,12 +1,12 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import {
   type ConversationAgenda,
   createConversationAgenda,
   deleteConversationAgenda,
   discussConversationAgenda,
-  getConversationAgenda,
   updateConversationAgenda,
 } from '../api/conversationAgenda';
+import { listAllConversationAgenda } from '../api/fullLists';
 import { handleFetchError } from '../utils/errorHandler';
 
 // useConversationAgenda backs the contact page's conversation-agenda surface
@@ -18,19 +18,25 @@ export function useConversationAgenda(entityId: string | undefined) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Numbers each refresh, so one that finishes after a newer one is ignored.
+  const latestRun = useRef(0);
+
   const refresh = useCallback(
     async (overrideEntityId?: string) => {
       const uid = overrideEntityId ?? entityId;
       if (!uid) return;
+      const run = ++latestRun.current;
       setLoading(true);
       setError(null);
       try {
-        const response = await getConversationAgenda({ entityId: uid, limit: 100 });
-        setItems(response.conversation_agenda || []);
+        const all = await listAllConversationAgenda(uid);
+        if (run !== latestRun.current) return;
+        setItems(all);
       } catch (err) {
-        setError(handleFetchError(err, 'fetching conversation agenda'));
+        if (run === latestRun.current)
+          setError(handleFetchError(err, 'fetching conversation agenda'));
       } finally {
-        setLoading(false);
+        if (run === latestRun.current) setLoading(false);
       }
     },
     [entityId],

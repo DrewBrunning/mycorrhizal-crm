@@ -1,0 +1,31 @@
+{
+  "dry_run": false,
+  "members": [
+    {
+      "member_vcard_uid": "b3c1f6a2-5d4e-4f7a-8b9c-0d1e2f3a4b5c",
+      "outcome": "added",
+      "revision": "e-41-8"
+    },
+    {
+      "member_vcard_uid": "c4d2a7b3-6e5f-4a8b-9cad-1e2f3a4b5c6d",
+      "outcome": "skipped_has_home",
+      "revision": "e-42-3"
+    },
+    {
+      "member_vcard_uid": "d5e3b8c4-7f6a-4b9c-8dbe-2f3a4b5c6d7e",
+      "outcome": "skipped_stale",
+      "revision": "e-43-2"
+    },
+    {
+      "member_vcard_uid": "f7a5dae6-9b8c-4dbe-8fd0-4b5c6d7e8f90",
+      "outcome": "failed",
+      "reason_code": "contact_not_found",
+      "revision": "e-45-1"
+    }
+  ],
+  "mode": "fill_empty",
+  "sensitive_source": {
+    "member_vcard_uids": [],
+    "triggered": false
+  }
+}

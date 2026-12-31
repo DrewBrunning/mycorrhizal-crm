@@ -2,14 +2,13 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { useState } from 'react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { silenceAppConsoleErrors } from '../testSupport/consoleErrors';
-import '../i18n/config';
 import {
   type ActivityImage,
   addContactToActivities,
   getActivities,
   uploadActivityImage,
 } from '../api/activities';
+import { ApiError } from '../api/client';
 import {
   type Contact,
   type ContactRecordResponse,
@@ -17,6 +16,8 @@ import {
   getContacts,
 } from '../api/contacts';
 import { DateFormatProvider } from '../DateFormatProvider';
+import i18n from '../i18n/config';
+import { silenceAppConsoleErrors } from '../testSupport/consoleErrors';
 import { pickDate } from '../testSupport/dateField';
 import AddActivityDialog from './AddActivityDialog';
 
@@ -604,6 +605,58 @@ test('a save failure keeps the dialog open and shows an error', async () => {
 
   await waitFor(() => expect(screen.getByText('Failed to save activity')).toBeInTheDocument());
   expect(onClose).not.toHaveBeenCalled();
+});
+
+// Issue #4440: a failed save names the server's reason, and only falls back to
+// a generic line, in the UI language, when the error has nothing to show.
+async function saveFailingWith(error: unknown) {
+  const onClose = vi.fn();
+  renderDialog({ onSave: vi.fn().mockRejectedValue(error), onClose });
+  await waitFor(() => expect(getContacts).toHaveBeenCalled());
+  const title = screen.getByLabelText(`${i18n.t('activityDialog.activityTitle')} *`);
+  fireEvent.change(title, { target: { value: 'Will fail' } });
+  fireEvent.click(screen.getByRole('button', { name: i18n.t('activityDialog.save') }));
+  await waitFor(() => expect(title).toBeInvalid());
+  expect(onClose).not.toHaveBeenCalled();
+  return title;
+}
+
+test('a save failure shows the server message (#4440)', async () => {
+  const title = await saveFailingWith(new ApiError('Contact not found', 'NOT_FOUND', 404));
+  expect(title).toHaveAccessibleDescription('Contact not found');
+});
+
+test('a save validation failure shows the field details (#4440)', async () => {
+  const title = await saveFailingWith(
+    new ApiError('Request validation failed', 'VALIDATION_ERROR', 400, {
+      Title: 'Title must be at most 200 characters',
+    }),
+  );
+  expect(title).toHaveAccessibleDescription('Title must be at most 200 characters');
+});
+
+describe('localized save failure (#4440)', () => {
+  afterEach(async () => {
+    cleanup();
+    await i18n.changeLanguage('en');
+  });
+
+  test.each(['de', 'es', 'fr', 'it', 'nl'])(
+    'an error without a message shows the %s fallback',
+    async (locale) => {
+      await i18n.changeLanguage(locale);
+      const title = await saveFailingWith(new Error('boom'));
+      expect(title).not.toHaveAccessibleDescription('Failed to save activity');
+      expect(title).not.toHaveAccessibleDescription(expect.stringContaining('boom'));
+      const translated: unknown = i18n.getResource(
+        locale,
+        'translation',
+        'activityDialog.saveFailed',
+      );
+      expect(translated).toEqual(expect.any(String));
+      expect(title).toHaveAccessibleDescription(translated as string);
+    },
+  );
 });
 
 test('cancel closes the dialog without saving', async () => {

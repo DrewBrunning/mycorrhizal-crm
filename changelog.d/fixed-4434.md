@@ -1,0 +1,1 @@
+- **Android passkey and two-factor setup still asks for a code when a status check fails** ([#4434](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4434)): the code field stays available as optional, and becomes required if the server asks for it.

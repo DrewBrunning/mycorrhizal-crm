@@ -1,0 +1,1 @@
+- **Webhooks on Android** ([#4433](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4433)): on Android, a refused save now keeps the form and your input, webhooks that stopped retrying are marked, and a new secret can be copied.

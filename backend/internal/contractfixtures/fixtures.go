@@ -57,6 +57,8 @@ var Pinned = []Pin{
 	{Filename: "contacts-list.json", Method: "GET", Path: "/contacts", Status: "200"},
 	{Filename: "contact-counts.json", Method: "GET", Path: "/contacts/counts", Status: "200"},
 	{Filename: "contact-detail.json", Method: "GET", Path: "/contacts/{id}/detail", Status: "200"},
+	// The merge preview with values it cannot carry over (issue #4446).
+	{Filename: "contact-merge-preview.json", Method: "POST", Path: "/contacts/merge/preview", Status: "200"},
 	{Filename: "dashboard.json", Method: "GET", Path: "/dashboard", Status: "200"},
 	// List fixtures consumed by both client suites (Android's
 	// ContractFixtureTest reads each by name through its ApiClient method).
@@ -111,6 +113,15 @@ var Pinned = []Pin{
 	// The CardDAV sync scope preview (issue #4411): clients confirm on
 	// removed_count before a save that makes phones delete contacts.
 	{Filename: "carddav-sync-scope-preview.json", Method: "POST", Path: "/users/me/carddav-sync-scope/preview", Status: "200"},
+	// v1.10 responses a hand-written client model had already drifted from
+	// (issue #4460): the admin system status with storage.images (#4456), the
+	// contact subscription list, and household apply-address as previewed, as
+	// applied, and as refused over a sensitive source address.
+	{Filename: "system-status.json", Method: "GET", Path: "/admin/system-status", Status: "200"},
+	{Filename: "contact-subscriptions-list.json", Method: "GET", Path: "/contact-subscriptions", Status: "200"},
+	{Filename: "household-apply-address-preview.json", Method: "POST", Path: "/households/{id}/apply-address", Status: "200", Example: "preview"},
+	{Filename: "household-apply-address-applied.json", Method: "POST", Path: "/households/{id}/apply-address", Status: "200", Example: "applied"},
+	{Filename: "error-household-address-sensitive-source-409.json", Method: "POST", Path: "/households/{id}/apply-address", Status: "409"},
 }
 
 // ManifestFilename is the generated index of every pinned fixture. The web

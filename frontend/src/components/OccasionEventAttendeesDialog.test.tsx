@@ -1,7 +1,7 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import '../i18n/config';
-import { listCircles } from '../api/circles';
+import { type Circle, listCircles } from '../api/circles';
 import { getContacts } from '../api/contacts';
 import type { OccasionEvent } from '../api/occasionEvents';
 import { useOccasionEventAttendees } from '../hooks/useOccasionEvents';
@@ -10,6 +10,7 @@ import OccasionEventAttendeesDialog from './OccasionEventAttendeesDialog';
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+  vi.unstubAllGlobals();
 });
 
 vi.mock('../hooks/useOccasionEvents', () => ({
@@ -507,4 +508,111 @@ test('an attendee action failure is announced as an alert', async () => {
   render(<OccasionEventAttendeesDialog open onClose={vi.fn()} event={event} />);
   fireEvent.click(screen.getByRole('button', { name: /^Remove\b/ }));
   expect(await screen.findByRole('alert')).toHaveTextContent('Failed to update the attendee.');
+});
+
+// Issue #4491: the server caps a page at 100 circles. These go through the real
+// listCircles with a stubbed fetch, so they hold wherever the paging lives.
+type CircleReply = { ok: boolean; status: number; json: () => Promise<unknown> };
+
+async function serveCircles(
+  respond: (cursor: string | null) => CircleReply | Promise<CircleReply>,
+) {
+  const actual = await vi.importActual<typeof import('../api/circles')>('../api/circles');
+  vi.mocked(listCircles).mockImplementation(actual.listCircles);
+  const fetchMock = vi.fn(async (input: string) => {
+    const url = new URL(input, 'http://localhost');
+    if (!url.pathname.endsWith('/circles')) throw new Error(`unexpected fetch: ${input}`);
+    return respond(url.searchParams.get('cursor'));
+  });
+  vi.stubGlobal('fetch', fetchMock);
+  return fetchMock;
+}
+
+function circlePage(from: number, to: number, nextCursor = ''): CircleReply {
+  const circles: Circle[] = [];
+  for (let i = from; i <= to; i++) {
+    circles.push({ id: `c${i}`, name: `Circle ${i}`, created_at: '', updated_at: '' });
+  }
+  return {
+    ok: true,
+    status: 200,
+    json: async () => ({ circles, total: to, next_cursor: nextCursor, limit: 100 }),
+  };
+}
+
+function typeCircle(name: string) {
+  const input = screen.getByRole('combobox', { name: /circles/i });
+  fireEvent.mouseDown(input);
+  fireEvent.change(input, { target: { value: name } });
+}
+
+test('offers a circle from the second page (#4491)', async () => {
+  const fetchMock = await serveCircles((cursor) =>
+    cursor === 'p2' ? circlePage(101, 101) : circlePage(1, 100, 'p2'),
+  );
+  render(<OccasionEventAttendeesDialog open onClose={vi.fn()} event={event} />);
+
+  typeCircle('Circle 101');
+  expect(await screen.findByRole('option', { name: 'Circle 101' })).toBeInTheDocument();
+  expect(fetchMock).toHaveBeenCalledTimes(2);
+});
+
+test('loads 100 circles with one request (#4491)', async () => {
+  const fetchMock = await serveCircles(() => circlePage(1, 100));
+  render(<OccasionEventAttendeesDialog open onClose={vi.fn()} event={event} />);
+
+  typeCircle('Circle 100');
+  expect(await screen.findByRole('option', { name: 'Circle 100' })).toBeInTheDocument();
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+});
+
+test('offers no partial circle list when the second page fails (#4491)', async () => {
+  const fetchMock = await serveCircles((cursor) =>
+    cursor === 'p2'
+      ? { ok: false, status: 500, json: async () => ({ error: 'boom' }) }
+      : circlePage(1, 100, 'p2'),
+  );
+  render(<OccasionEventAttendeesDialog open onClose={vi.fn()} event={event} />);
+
+  await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+  // Let the failure reach the dialog.
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+  typeCircle('Circle 1');
+  expect(screen.queryByRole('option')).toBeNull();
+  // Not known to be empty, so no claim that there are no circles.
+  expect(screen.getByRole('combobox', { name: /circles/i })).toBeInTheDocument();
+});
+
+test('ignores circles that arrive late from an earlier opening (#4491)', async () => {
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let opening = 1;
+  await serveCircles(async () => {
+    if (opening === 1) {
+      await held;
+      return circlePage(1, 1);
+    }
+    return circlePage(2, 2);
+  });
+  const props = { onClose: vi.fn(), event };
+  const { rerender } = render(<OccasionEventAttendeesDialog open {...props} />);
+  await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
+  rerender(<OccasionEventAttendeesDialog open={false} {...props} />);
+  opening = 2;
+  rerender(<OccasionEventAttendeesDialog open {...props} />);
+  await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+
+  await act(async () => {
+    release();
+    await held;
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+
+  typeCircle('Circle');
+  expect(await screen.findByRole('option', { name: 'Circle 2' })).toBeInTheDocument();
+  expect(screen.queryByRole('option', { name: 'Circle 1' })).toBeNull();
 });

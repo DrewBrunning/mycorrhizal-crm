@@ -1,0 +1,1 @@
+- **Import merge preview and report name every kind of value in your language** ([#4427](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4427)): new values are labelled correctly instead of reading as an email or a code, and warnings about values not carried over are translated.

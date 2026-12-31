@@ -108,6 +108,19 @@ export interface SystemStatusFilesystem {
   total_bytes: number;
 }
 
+interface ImageKindUsage {
+  count: number;
+  bytes: number;
+}
+
+// Mirrors backend services.ImageUsage: gallery images over live and
+// not-yet-purged rows, bytes including thumbnails (ADR 0040).
+interface ImageUsage {
+  count: number;
+  bytes: number;
+  by_kind: Record<'activity' | 'note' | 'contact', ImageKindUsage>;
+}
+
 // The storage-growth trend tier (issue #652): usage_percent folded against
 // STORAGE_WARN_PERCENT / STORAGE_CRITICAL_PERCENT (with -5% hysteresis). A
 // warning/critical tier elevates the overall status to at least degraded.
@@ -118,6 +131,8 @@ export interface SystemStatusStorage {
   filesystem: SystemStatusFilesystem;
   // Never null on the wire — marshals as [] when no directory is configured.
   directories: DirectoryUsage[];
+  // Absent on servers older than v1.10 (issue #4456).
+  images?: ImageUsage;
   // Growth deltas (latest sample minus the oldest within the window) over the
   // persisted storage_samples series. Null until the window holds >= 2 samples.
   growth_7d_bytes?: number | null;

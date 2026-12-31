@@ -610,7 +610,7 @@ func TestBuildContactMergeNoteContent_RecordsResolutionsAndCounts(t *testing.T) 
 	resolutions := map[string]string{"job_title": "Developer"}
 	counts := models.ContactMergeAssociationCounts{Notes: 3, Reminders: 1, ContactSyncLinks: 2}
 
-	content := BuildContactMergeNoteContent(loser, res, resolutions, counts, 1)
+	content := BuildContactMergeNoteContent(loser, res, resolutions, counts, 1, PassthroughRedaction{})
 
 	assert.Contains(t, content, "Merged contact #42 (Bob Smith)")
 	assert.Contains(t, content, "Job Title: took \"Developer\" from the merged contact (was \"Engineer\")")
@@ -624,7 +624,7 @@ func TestBuildContactMergeNoteContent_OmitsSyncLineWhenNoneDiscarded(t *testing.
 	loser := &models.Contact{Firstname: "Bob"}
 	content := BuildContactMergeNoteContent(
 		loser, &models.ContactMergeResolution{}, map[string]string{},
-		models.ContactMergeAssociationCounts{}, 0)
+		models.ContactMergeAssociationCounts{}, 0, PassthroughRedaction{})
 
 	assert.NotContains(t, content, "CardDAV sync link")
 }
@@ -638,7 +638,7 @@ func TestBuildContactMergeNoteContent_OmitsAddedLineWhenNothingCopied(t *testing
 
 	res := ComputeContactMergeResolution(keeper, loser)
 	content := BuildContactMergeNoteContent(
-		loser, res, map[string]string{}, models.ContactMergeAssociationCounts{}, 0)
+		loser, res, map[string]string{}, models.ContactMergeAssociationCounts{}, 0, PassthroughRedaction{})
 
 	assert.NotContains(t, content, "Added from the merged contact")
 }
@@ -653,7 +653,7 @@ func TestBuildContactMergeNoteContent_ListsCopiedOnlineServices(t *testing.T) {
 
 	res := ComputeContactMergeResolution(keeper, loser)
 	content := BuildContactMergeNoteContent(
-		loser, res, map[string]string{}, models.ContactMergeAssociationCounts{}, 0)
+		loser, res, map[string]string{}, models.ContactMergeAssociationCounts{}, 0, PassthroughRedaction{})
 
 	assert.Contains(t, content, "Added from the merged contact: Instagram: alice, Keybase: https://keybase.io/ada")
 }
@@ -668,7 +668,7 @@ func TestBuildContactMergeNoteContent_CopiedRowWithoutServiceUsesValueOnly(t *te
 
 	res := ComputeContactMergeResolution(keeper, loser)
 	content := BuildContactMergeNoteContent(
-		loser, res, map[string]string{}, models.ContactMergeAssociationCounts{}, 0)
+		loser, res, map[string]string{}, models.ContactMergeAssociationCounts{}, 0, PassthroughRedaction{})
 
 	assert.Contains(t, content, "Added from the merged contact: alice")
 }
@@ -729,7 +729,7 @@ func TestBuildContactMergeNoteContent_ListsNotCarriedValues(t *testing.T) {
 			{Field: "passthrough.vcard.X-CLUB", Value: "gold"},
 		},
 	}
-	content := BuildContactMergeNoteContent(loser, res, map[string]string{}, models.ContactMergeAssociationCounts{}, 0)
+	content := BuildContactMergeNoteContent(loser, res, map[string]string{}, models.ContactMergeAssociationCounts{}, 0, PassthroughRedaction{})
 	assert.Contains(t, content, "Not carried over")
 	assert.Contains(t, content, "pronouns")
 	assert.Contains(t, content, "she/her")

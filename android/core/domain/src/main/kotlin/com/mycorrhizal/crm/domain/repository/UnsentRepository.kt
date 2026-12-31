@@ -51,6 +51,17 @@ sealed interface SaveOutcome<out T> {
     data object QueueFull : SaveOutcome<Nothing>
 }
 
+/** What happened to an edit of an unsent item. */
+enum class EditOutcome {
+    SAVED,
+
+    /** The item changed or left the queue meanwhile: nothing was written. */
+    CHANGED,
+
+    /** The phone's database failed: nothing was written, and the item is as it was. */
+    FAILED
+}
+
 /** Whether the server already holds an entry like a queued one. */
 enum class MatchResult { MATCH, NONE, UNKNOWN }
 
@@ -101,15 +112,14 @@ interface UnsentRepository {
 
     /**
      * Replaces a never-sent or refused item with what the editor holds, under a new key, and
-     * tries to send it. One of [note] and [activity] is set, matching the item's kind. False
-     * when the item changed meanwhile: nothing was written.
+     * tries to send it. One of [note] and [activity] is set, matching the item's kind.
      */
     suspend fun saveEdit(
         localId: String,
         contacts: List<UnsentContact>,
         note: NoteInput?,
         activity: ActivityInput?
-    ): Boolean
+    ): EditOutcome
 
     /** Sends a refused or maybe-sent item again, same key and bytes. False: it changed. */
     suspend fun tryAgain(localId: String): Boolean

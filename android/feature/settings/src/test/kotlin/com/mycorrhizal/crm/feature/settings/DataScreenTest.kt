@@ -1,12 +1,19 @@
 package com.mycorrhizal.crm.feature.settings
 
+import androidx.activity.compose.LocalActivityResultRegistryOwner
+import androidx.activity.result.ActivityResultRegistry
+import androidx.activity.result.ActivityResultRegistryOwner
+import androidx.activity.result.contract.ActivityResultContract
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.core.app.ActivityOptionsCompat
 import com.mycorrhizal.crm.domain.backup.BundleBackupStatus
 import com.mycorrhizal.crm.domain.repository.BundleBackupRepository
 import com.mycorrhizal.crm.domain.repository.ContactRepository
@@ -55,6 +62,24 @@ class DataScreenTest {
         every { observeSummary() } returns summary
     }
 
+    /** Records what the screen asked the system file picker for; nothing is ever picked. */
+    private class RecordingPickers : ActivityResultRegistryOwner {
+        val launched = mutableListOf<Any?>()
+
+        override val activityResultRegistry = object : ActivityResultRegistry() {
+            override fun <I, O> onLaunch(
+                requestCode: Int,
+                contract: ActivityResultContract<I, O>,
+                input: I,
+                options: ActivityOptionsCompat?
+            ) {
+                launched += input
+            }
+        }
+    }
+
+    private val pickers = RecordingPickers()
+
     private fun setScreen(
         onCustomExport: () -> Unit = {},
         onRestoreBundle: () -> Unit = {},
@@ -68,14 +93,16 @@ class DataScreenTest {
             recoveryRepository
         )
         composeTestRule.setContent {
-            MycorrhizalTheme {
-                DataScreen(
-                    onMenuClick = {},
-                    onCustomExport = onCustomExport,
-                    onRestoreBundle = onRestoreBundle,
-                    onUnsentItems = onUnsentItems,
-                    viewModel = viewModel
-                )
+            CompositionLocalProvider(LocalActivityResultRegistryOwner provides pickers) {
+                MycorrhizalTheme {
+                    DataScreen(
+                        onMenuClick = {},
+                        onCustomExport = onCustomExport,
+                        onRestoreBundle = onRestoreBundle,
+                        onUnsentItems = onUnsentItems,
+                        viewModel = viewModel
+                    )
+                }
             }
         }
     }
@@ -142,6 +169,69 @@ class DataScreenTest {
         composeTestRule.onNodeWithText(
             "Account bundle (backup without attachments)"
         ).performScrollTo().assertIsDisplayed()
+    }
+
+    // --- Issue #4429: say what the full-fidelity exports hold before writing one -----
+
+    private fun tapBundleRow() {
+        composeTestRule.onNodeWithTag("export-account-bundle").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+    }
+
+    @Test
+    fun `the export section says above its rows that private and secret items are included`() {
+        setScreen()
+
+        val notice = composeTestRule.onNodeWithText(SENSITIVITY_NOTICE)
+        notice.performScrollTo().assertIsDisplayed()
+        val noticeBottom = notice.getUnclippedBoundsInRoot().bottom
+        val firstRowTop = composeTestRule.onNodeWithTag("export-account-bundle")
+            .getUnclippedBoundsInRoot().top
+        assertTrue("$noticeBottom is below $firstRowTop", noticeBottom <= firstRowTop)
+        composeTestRule.onNodeWithText("excluded by default", substring = true)
+            .assertDoesNotExist()
+    }
+
+    @Test
+    fun `the account bundle asks first and only the confirm button opens the file picker`() {
+        setScreen()
+
+        tapBundleRow()
+        composeTestRule.onNodeWithText("Export account bundle?").assertIsDisplayed()
+        composeTestRule.onNodeWithText(BUNDLE_WARNING).assertIsDisplayed()
+        assertEquals(emptyList<Any?>(), pickers.launched)
+
+        composeTestRule.onNodeWithText("Download bundle").performClick()
+        composeTestRule.waitForIdle()
+
+        assertEquals(1, pickers.launched.size)
+        assertTrue("${pickers.launched}", pickers.launched.single().toString().endsWith(".json"))
+        composeTestRule.onNodeWithText("Export account bundle?").assertDoesNotExist()
+    }
+
+    @Test
+    fun `cancelling the account bundle never opens the file picker`() {
+        setScreen()
+
+        tapBundleRow()
+        composeTestRule.onNodeWithText("Cancel").performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("Export account bundle?").assertDoesNotExist()
+        assertEquals(emptyList<Any?>(), pickers.launched)
+    }
+
+    @Test
+    fun `the vCard export runs at once without a confirmation`() {
+        coEvery { exportRepository.exportContactsVcf(any()) } returns
+            Result.success("vcf".toByteArray())
+        setScreen()
+
+        composeTestRule.onNodeWithText("Export vCard 4.0").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("Export account bundle?").assertDoesNotExist()
+        coVerify(exactly = 1) { exportRepository.exportContactsVcf(any()) }
     }
 
     @Test
@@ -250,5 +340,19 @@ class DataScreenTest {
         composeTestRule.onNodeWithTag("unsent-items").performClick()
 
         assertEquals(1, opened)
+    }
+
+    private companion object {
+        const val SENSITIVITY_NOTICE =
+            "This is a complete backup, so it also includes items you marked private or secret, " +
+                "and relationships still awaiting your confirmation — each labelled in the file. " +
+                "To hand a copy to someone else, use the vCard or JSContact export instead, " +
+                "which leaves sensitive fields out unless you opt in."
+        const val BUNDLE_WARNING =
+            "The bundle is a full-fidelity backup. It includes everything you marked private or " +
+                "secret, and relationships still awaiting your confirmation, readable in one " +
+                "unencrypted file. Keep it somewhere safe and do not share it. To give a copy to " +
+                "someone else, use the vCard or JSContact export instead. File attachments are " +
+                "not included."
     }
 }

@@ -6,6 +6,7 @@ import {
   createCircle,
   deleteCircle,
   getCircleTimeline,
+  listAllCircles,
   listCircles,
   removeCircleMember,
   updateCircle,
@@ -252,5 +253,21 @@ describe('circle metadata and timeline', () => {
   test('getCircleTimeline throws on an error response', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(errorResponse()));
     await expect(getCircleTimeline('circle-1')).rejects.toThrow();
+  });
+});
+
+describe('listAllCircles', () => {
+  test('collects every page, tolerating a page without rows', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ next_cursor: 'c1' }) })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ circles: [circle], next_cursor: '' }),
+      });
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(listAllCircles()).resolves.toEqual([circle]);
+    expect(fetchMock.mock.calls[1][0]).toContain('cursor=c1');
   });
 });

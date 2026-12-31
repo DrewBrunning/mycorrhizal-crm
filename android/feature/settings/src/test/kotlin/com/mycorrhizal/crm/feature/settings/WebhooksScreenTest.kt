@@ -1,13 +1,29 @@
 package com.mycorrhizal.crm.feature.settings
 
+import android.content.ClipDescription
+import android.content.ClipboardManager
+import android.content.Context
+import android.os.SystemClock
+import android.view.MotionEvent
+import androidx.activity.ComponentDialog
+import androidx.activity.OnBackPressedDispatcher
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsToggleable
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescriptionExactly
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -16,7 +32,9 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import com.mycorrhizal.crm.domain.repository.WebhookRepository
 import com.mycorrhizal.crm.model.network.Webhook
+import com.mycorrhizal.crm.model.network.WebhookCreateResponse
 import com.mycorrhizal.crm.model.network.WebhookDelivery
+import com.mycorrhizal.crm.model.network.WebhookDeliveryHealth
 import com.mycorrhizal.crm.model.network.WebhookInput
 import com.mycorrhizal.crm.network.ApiError
 import com.mycorrhizal.crm.ui.theme.MycorrhizalTheme
@@ -34,6 +52,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowDialog
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
@@ -199,7 +218,7 @@ class WebhooksScreenTest {
         composeTestRule.waitForIdle()
 
         // The editor dialog's title only appears once the row's edit lambda ran.
-        composeTestRule.onNodeWithText("Edit").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Edit Webhook").assertIsDisplayed()
     }
 
     @Test
@@ -305,11 +324,11 @@ class WebhooksScreenTest {
         var confirmed: WebhookInput? = null
         composeTestRule.setContent {
             MycorrhizalTheme {
-                WebhookEditorDialog(
+                WebhookEditorForm(
                     initial = null,
                     isSaving = false,
                     onConfirm = { confirmed = it },
-                    onDismiss = {}
+                    onBack = {}
                 )
             }
         }
@@ -344,11 +363,11 @@ class WebhooksScreenTest {
         )
         composeTestRule.setContent {
             MycorrhizalTheme {
-                WebhookEditorDialog(
+                WebhookEditorForm(
                     initial = webhook,
                     isSaving = false,
                     onConfirm = { confirmed = it },
-                    onDismiss = {}
+                    onBack = {}
                 )
             }
         }
@@ -369,11 +388,11 @@ class WebhooksScreenTest {
     fun `editor dialog explains the server default for an untouched choice`() {
         composeTestRule.setContent {
             MycorrhizalTheme {
-                WebhookEditorDialog(
+                WebhookEditorForm(
                     initial = null,
                     isSaving = false,
                     onConfirm = {},
-                    onDismiss = {}
+                    onBack = {}
                 )
             }
         }
@@ -393,16 +412,16 @@ class WebhooksScreenTest {
         )
         composeTestRule.setContent {
             MycorrhizalTheme {
-                WebhookEditorDialog(
+                WebhookEditorForm(
                     initial = webhook,
                     isSaving = false,
                     onConfirm = {},
-                    onDismiss = {}
+                    onBack = {}
                 )
             }
         }
 
-        composeTestRule.onNodeWithText("Edit").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Edit Webhook").assertIsDisplayed()
         // The existing event chip is already selected and the active switch off —
         // both reflected via their labels.
         composeTestRule.onNodeWithText("Note created").performScrollTo().assertIsDisplayed()
@@ -412,11 +431,11 @@ class WebhooksScreenTest {
     fun `active switch is named by its label`() {
         composeTestRule.setContent {
             MycorrhizalTheme {
-                WebhookEditorDialog(
+                WebhookEditorForm(
                     initial = null,
                     isSaving = false,
                     onConfirm = {},
-                    onDismiss = {}
+                    onBack = {}
                 )
             }
         }
@@ -525,5 +544,318 @@ class WebhooksScreenTest {
 
         composeTestRule.onAllNodesWithText("Server error (500)").assertCountEquals(1)
         composeTestRule.onNodeWithText("Retry").assertIsDisplayed()
+    }
+
+    // --- Issue #4433: the editor, delivery health and the secret ---
+
+    private val created = WebhookCreateResponse(
+        id = 9,
+        name = "Hook N",
+        url = "https://example.com/new",
+        events = listOf("contact.created"),
+        isActive = true,
+        secret = "s3cret"
+    )
+
+    private lateinit var context: Context
+
+    private lateinit var backDispatcher: OnBackPressedDispatcher
+
+    /** The screen over [repository], which lists one webhook, "Hook A". */
+    private fun showList(repository: WebhookRepository): WebhooksViewModel {
+        coEvery { repository.list() } returns Result.success(listOf(webhook(1, name = "Hook A")))
+        val viewModel = WebhooksViewModel(repository)
+        composeTestRule.setContent {
+            context = LocalContext.current
+            backDispatcher =
+                checkNotNull(LocalOnBackPressedDispatcherOwner.current).onBackPressedDispatcher
+            MycorrhizalTheme { WebhooksScreen(onBack = {}, viewModel = viewModel) }
+        }
+        composeTestRule.waitForIdle()
+        return viewModel
+    }
+
+    private fun openAdd() {
+        composeTestRule.onNodeWithContentDescription("Add webhook").performClick()
+        composeTestRule.onNodeWithText("Name").performTextInput("Hook N")
+        composeTestRule.onNodeWithText("URL").performTextInput("https://example.com/new")
+        composeTestRule.onNodeWithText("Contact created").performScrollTo().performClick()
+    }
+
+    // The full-screen form replaces the list, so its URL field and the list are never both there.
+    private fun assertEditorOpen(open: Boolean) {
+        composeTestRule.onAllNodes(hasText("URL") and hasSetTextAction())
+            .assertCountEquals(if (open) 1 else 0)
+        composeTestRule.onAllNodesWithContentDescription("Edit Hook A")
+            .assertCountEquals(if (open) 0 else 1)
+    }
+
+    /** System back as the screen receives it. */
+    private fun pressSystemBack() {
+        composeTestRule.runOnUiThread { backDispatcher.onBackPressed() }
+        composeTestRule.waitForIdle()
+    }
+
+    private fun tapBackArrow() {
+        composeTestRule.onNodeWithContentDescription("Back").performClick()
+        composeTestRule.waitForIdle()
+    }
+
+    private fun save() {
+        composeTestRule.onNodeWithText("Save").performClick()
+        composeTestRule.waitForIdle()
+    }
+
+    /** A dialog may scroll; a node outside a scrolling container is where it is. */
+    private fun tap(node: SemanticsNodeInteraction) {
+        val scrolls = generateSequence(node.fetchSemanticsNode().parent) { it.parent }
+            .any { hasScrollAction().matches(it) }
+        if (scrolls) node.performScrollTo()
+        node.performClick()
+        composeTestRule.waitForIdle()
+    }
+
+    /** Back as the open dialog's own window receives it. */
+    private fun pressBackInDialog() {
+        composeTestRule.runOnUiThread {
+            (ShadowDialog.getLatestDialog() as ComponentDialog)
+                .onBackPressedDispatcher.onBackPressed()
+        }
+        composeTestRule.waitForIdle()
+    }
+
+    /** A tap outside the dialog's content, as the platform dispatches it to the dialog. */
+    private fun tapOutsideDialog() {
+        val dialog = ShadowDialog.getLatestDialog()
+        val now = SystemClock.uptimeMillis()
+        composeTestRule.runOnUiThread {
+            val down = MotionEvent.obtain(now, now, MotionEvent.ACTION_DOWN, -1f, -1f, 0)
+            val up = MotionEvent.obtain(now, now + 10, MotionEvent.ACTION_UP, -1f, -1f, 0)
+            try {
+                dialog.dispatchTouchEvent(down)
+                dialog.dispatchTouchEvent(up)
+            } finally {
+                down.recycle()
+                up.recycle()
+            }
+        }
+        composeTestRule.waitForIdle()
+    }
+
+    @Test
+    fun `4433 a refused new webhook keeps the editor, the input and says why inside it`() {
+        val repository = mockk<WebhookRepository>()
+        coEvery { repository.create(any()) } returnsMany listOf(
+            Result.failure(ApiError.Client(400, "That URL is not allowed")),
+            Result.success(created)
+        )
+        showList(repository)
+        openAdd()
+
+        save()
+
+        assertEditorOpen(true)
+        composeTestRule.onNodeWithText("That URL is not allowed").assertExists()
+
+        // The kept input is what a second try sends, and only success closes the editor.
+        save()
+        val sent = mutableListOf<WebhookInput>()
+        coVerify(exactly = 2) { repository.create(capture(sent)) }
+        assertEquals(sent[0], sent[1])
+        assertEquals("Hook N", sent[1].name)
+        assertEquals("https://example.com/new", sent[1].url)
+        assertEquals(listOf("contact.created"), sent[1].events)
+        assertEditorOpen(false)
+        composeTestRule.onNodeWithText("Webhook secret").assertIsDisplayed()
+    }
+
+    @Test
+    fun `4433 a refused edit keeps the editor and a saved one closes it`() {
+        val repository = mockk<WebhookRepository>()
+        coEvery { repository.update(1, any()) } returnsMany listOf(
+            Result.failure(ApiError.Client(400, "That URL is not allowed")),
+            Result.success(webhook(1, name = "Hook A2"))
+        )
+        showList(repository)
+        composeTestRule.onNodeWithContentDescription("Edit Hook A").performClick()
+        composeTestRule.onNode(hasText("Name") and hasSetTextAction()).performTextInput("New ")
+
+        save()
+
+        assertEditorOpen(true)
+        composeTestRule.onNodeWithText("That URL is not allowed").assertExists()
+        composeTestRule.onNodeWithText("New Hook A").assertExists()
+
+        save()
+        assertEditorOpen(false)
+    }
+
+    @Test
+    fun `4433 the editor cannot be left while saving`() {
+        val repository = mockk<WebhookRepository>()
+        coEvery { repository.create(any()) } coAnswers { awaitCancellation() }
+        showList(repository)
+        openAdd()
+
+        save()
+
+        tapBackArrow()
+        pressSystemBack()
+
+        assertEditorOpen(true)
+        composeTestRule.onNodeWithText("Discard").assertDoesNotExist()
+    }
+
+    @Test
+    fun `4433 an untouched editor closes on system back without asking`() {
+        val repository = mockk<WebhookRepository>()
+        showList(repository)
+        composeTestRule.onNodeWithContentDescription("Edit Hook A").performClick()
+        assertEditorOpen(true)
+
+        pressSystemBack()
+
+        assertEditorOpen(false)
+        coVerify(exactly = 0) { repository.update(any(), any()) }
+    }
+
+    @Test
+    fun `4433 leaving typed input asks first, from the arrow and from system back`() {
+        val repository = mockk<WebhookRepository>()
+        showList(repository)
+        openAdd()
+
+        tapBackArrow()
+        composeTestRule.onNodeWithText("Keep editing").performClick()
+        assertEditorOpen(true)
+
+        pressSystemBack()
+        composeTestRule.onNodeWithText("Discard").performClick()
+
+        assertEditorOpen(false)
+        coVerify(exactly = 0) { repository.create(any()) }
+    }
+
+    @Test
+    fun `4433 the editor opens without the error of something else`() {
+        val repository = mockk<WebhookRepository>()
+        coEvery { repository.test(1) } returns
+            Result.failure(ApiError.Client(400, "The test was refused"))
+        showList(repository)
+        composeTestRule.onNodeWithContentDescription("Test Hook A").performClick()
+        composeTestRule.onNodeWithText("The test was refused").assertIsDisplayed()
+
+        openAdd()
+
+        assertEditorOpen(true)
+        composeTestRule.onNodeWithText("The test was refused").assertDoesNotExist()
+    }
+
+    private fun setRow(webhook: Webhook, vararg deliveries: WebhookDelivery) {
+        composeTestRule.setContent {
+            MycorrhizalTheme {
+                WebhookRow(
+                    webhook = webhook,
+                    testing = false,
+                    expanded = deliveries.isNotEmpty(),
+                    deliveries = deliveries.toList(),
+                    onTest = {},
+                    onEdit = {},
+                    onDelete = {},
+                    onToggleDeliveries = {}
+                )
+            }
+        }
+    }
+
+    private fun delivery(id: Int, failedPermanently: Boolean?) = WebhookDelivery(
+        id = id,
+        webhookId = 1,
+        eventType = "contact.created",
+        statusCode = 410,
+        failedPermanently = failedPermanently,
+        terminalReason = "remote-resource-deleted"
+    )
+
+    // No hover on a phone, so the web tooltip's explanation is on the row itself.
+    @Test
+    fun `4433 a webhook that stopped for good says so and what to do`() {
+        setRow(
+            webhook(1).copy(
+                deliveryHealth = WebhookDeliveryHealth(
+                    failedPermanently = true,
+                    terminalReason = "auth-expiry"
+                )
+            )
+        )
+
+        composeTestRule.onNodeWithText("Will not retry").assertIsDisplayed()
+        composeTestRule.onNodeWithText(
+            "Deliveries are failing permanently — fix the receiver or the URL."
+        ).assertIsDisplayed()
+    }
+
+    @Test
+    fun `4433 only the delivery that will not be retried is marked`() {
+        setRow(webhook(1), delivery(3, true), delivery(2, false), delivery(1, null))
+
+        composeTestRule.onAllNodesWithText("Will not retry").assertCountEquals(1)
+    }
+
+    @Test
+    fun `4433 a healthy webhook and an older server show no failure`() {
+        setRow(
+            webhook(1).copy(
+                deliveryHealth = WebhookDeliveryHealth(
+                    failedPermanently = false,
+                    retrying = true
+                )
+            ),
+            delivery(1, null)
+        )
+
+        composeTestRule.onNodeWithText("Will not retry").assertDoesNotExist()
+        composeTestRule.onNodeWithText("failing permanently", substring = true)
+            .assertDoesNotExist()
+    }
+
+    private fun revealSecret() {
+        val repository = mockk<WebhookRepository>()
+        coEvery { repository.create(any()) } returns Result.success(created)
+        showList(repository)
+        openAdd()
+        save()
+        composeTestRule.onNodeWithText("Webhook secret").assertIsDisplayed()
+    }
+
+    @Test
+    fun `4433 Copy puts the secret on the clipboard, marked sensitive`() {
+        revealSecret()
+
+        tap(
+            composeTestRule.onNode(
+                hasClickAction() and (hasText("Copy") or hasContentDescriptionExactly("Copy"))
+            )
+        )
+
+        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        val clip = clipboard.primaryClip!!
+        assertEquals("s3cret", clip.getItemAt(0).text.toString())
+        assertEquals(
+            true,
+            clip.description.extras?.getBoolean(ClipDescription.EXTRA_IS_SENSITIVE)
+        )
+    }
+
+    @Test
+    fun `4433 only OK closes the secret`() {
+        revealSecret()
+
+        pressBackInDialog()
+        tapOutsideDialog()
+        composeTestRule.onNodeWithText("s3cret").assertExists()
+
+        composeTestRule.onNodeWithText("OK").performClick()
+        composeTestRule.onNodeWithText("s3cret").assertDoesNotExist()
     }
 }

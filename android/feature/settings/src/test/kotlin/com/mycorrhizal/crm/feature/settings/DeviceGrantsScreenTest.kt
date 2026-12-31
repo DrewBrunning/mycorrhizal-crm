@@ -11,6 +11,7 @@ import androidx.compose.ui.test.performScrollTo
 import com.mycorrhizal.crm.domain.repository.DeviceGrantRepository
 import com.mycorrhizal.crm.domain.repository.DeviceGrantSummary
 import com.mycorrhizal.crm.model.AppVersion
+import com.mycorrhizal.crm.network.ApiError
 import com.mycorrhizal.crm.ui.LocalServerVersion
 import com.mycorrhizal.crm.ui.theme.MycorrhizalTheme
 import io.mockk.coEvery
@@ -106,7 +107,7 @@ class DeviceGrantsScreenTest {
             Result.success(listOf(device())),
             Result.success(emptyList())
         )
-        coEvery { repository.revokeAllDeviceGrants() } returns Result.success(Unit)
+        coEvery { repository.revokeAllDeviceGrants() } returns Result.success(1)
 
         setScreen(DeviceGrantsViewModel(repository))
         composeTestRule.onNodeWithText("Revoke all devices").performScrollTo().performClick()
@@ -118,6 +119,60 @@ class DeviceGrantsScreenTest {
         composeTestRule.waitForIdle()
 
         coVerify { repository.revokeAllDeviceGrants() }
+    }
+
+    // Issue #4430: a failed load must not look like "no device can sign in".
+    @Test
+    fun `4430 a failed first load shows the error with a working Retry, not the empty state`() {
+        val repository = mockk<DeviceGrantRepository>()
+        coEvery { repository.listDeviceGrants() } returnsMany listOf(
+            Result.failure(ApiError.Client(400, "Grants are unavailable")),
+            Result.success(listOf(device()))
+        )
+
+        setScreen(DeviceGrantsViewModel(repository))
+
+        composeTestRule.onNodeWithText("No enrolled devices").assertDoesNotExist()
+        composeTestRule.onNodeWithText("Retry").assertIsDisplayed().performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("Pixel 8a").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Retry").assertDoesNotExist()
+    }
+
+    @Test
+    fun `4430 the server's revoke-all count is shown above the empty list`() {
+        val repository = mockk<DeviceGrantRepository>()
+        coEvery { repository.listDeviceGrants() } returnsMany listOf(
+            Result.success(listOf(device())),
+            Result.success(emptyList())
+        )
+        coEvery { repository.revokeAllDeviceGrants() } returns Result.success(4)
+
+        setScreen(DeviceGrantsViewModel(repository))
+        composeTestRule.onNodeWithText("Revoke all devices").performScrollTo().performClick()
+        composeTestRule.onNodeWithText("Revoke all").performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("4 devices revoked").assertIsDisplayed()
+        composeTestRule.onNodeWithText("No enrolled devices").assertIsDisplayed()
+    }
+
+    @Test
+    fun `4430 a failed refresh keeps the devices it already showed`() {
+        val repository = mockk<DeviceGrantRepository>()
+        coEvery { repository.listDeviceGrants() } returnsMany listOf(
+            Result.success(listOf(device())),
+            Result.failure(ApiError.Server(500, "boom"))
+        )
+        val viewModel = DeviceGrantsViewModel(repository)
+        setScreen(viewModel)
+
+        composeTestRule.runOnIdle { viewModel.load() }
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("Pixel 8a").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Server error", substring = true).assertIsDisplayed()
     }
 
     @Test

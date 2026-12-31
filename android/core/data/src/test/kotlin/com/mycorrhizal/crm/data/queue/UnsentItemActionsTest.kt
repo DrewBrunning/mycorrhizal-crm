@@ -1,5 +1,6 @@
 package com.mycorrhizal.crm.data.queue
 
+import com.mycorrhizal.crm.domain.repository.EditOutcome
 import com.mycorrhizal.crm.domain.repository.MatchResult
 import com.mycorrhizal.crm.domain.repository.UnsentContact
 import com.mycorrhizal.crm.model.network.ActivityInput
@@ -9,6 +10,7 @@ import com.mycorrhizal.crm.model.network.NoteInput
 import com.mycorrhizal.crm.network.ApiError
 import com.mycorrhizal.crm.network.QueuedCreateOutcome
 import io.mockk.coEvery
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.advanceUntilIdle
 import org.junit.After
@@ -71,19 +73,22 @@ class UnsentItemActionsTest {
                 assertEquals("row $index", editable, h.holds.isHeld("r$index"))
                 assertEquals(
                     "row $index",
-                    editable,
+                    if (editable) EditOutcome.SAVED else EditOutcome.CHANGED,
                     h.repository.saveEdit("r$index", listOf(bo), edited, null)
                 )
             }
         assertNull(h.repository.beginEdit("gone"))
-        assertFalse(h.repository.saveEdit("gone", listOf(bo), edited, null))
+        assertEquals(
+            EditOutcome.CHANGED,
+            h.repository.saveEdit("gone", listOf(bo), edited, null)
+        )
     }
 
     @Test
     fun `an edit replaces the row under a new key and clears its history`() = h.run {
         given(refusedRow.copy(firstSentAt = 5, keyWindowHours = 24))
 
-        assertTrue(save())
+        assertEquals(EditOutcome.SAVED, save())
 
         val row = h.row()!!
         assertEquals(refusedRow.createdAt, row.createdAt)
@@ -106,8 +111,13 @@ class UnsentItemActionsTest {
     fun `an edit of the wrong kind writes nothing`() = h.run {
         given(neverSent)
 
-        assertFalse(h.repository.saveEdit("w1", emptyList(), null, ActivityInput(title = "x")))
-        assertFalse(h.repository.saveEdit("w1", emptyList(), null, null))
+        listOf(ActivityInput(title = "x"), null).forEach { activity ->
+            assertEquals(
+                "$activity",
+                EditOutcome.CHANGED,
+                h.repository.saveEdit("w1", emptyList(), null, activity)
+            )
+        }
 
         assertEquals(neverSent, h.row())
     }
@@ -116,7 +126,10 @@ class UnsentItemActionsTest {
     fun `an activity can be edited`() = h.run {
         given(neverSent.copy(kind = QueueKind.ACTIVITY, body = """{"title":"a"}"""))
 
-        assertTrue(h.repository.saveEdit("w1", listOf(bo), null, ActivityInput(title = "b")))
+        assertEquals(
+            EditOutcome.SAVED,
+            h.repository.saveEdit("w1", listOf(bo), null, ActivityInput(title = "b"))
+        )
 
         assertEquals("/api/v1/activities", h.row()!!.path)
         assertTrue(h.row()!!.body.contains(""""title":"b""""))
@@ -130,7 +143,7 @@ class UnsentItemActionsTest {
         }
         h.repository.beginEdit("w1")
 
-        assertTrue(save())
+        assertEquals(EditOutcome.SAVED, save())
 
         assertEquals(1, h.sent.size)
         assertEquals(PendingWriteState.FAILED, h.row()!!.state)
@@ -226,16 +239,13 @@ class UnsentItemActionsTest {
     @Test
     fun `a discard that cannot remove the row records nothing`() = h.run {
         given(neverSent)
-        h.db.openHelper.writableDatabase.execSQL(
-            "CREATE TRIGGER keep BEFORE DELETE ON pending_writes " +
-                "BEGIN SELECT RAISE(ABORT, 'kept'); END"
-        )
+        h.refuse("DELETE")
 
-        val outcome = runCatching { h.repository.discard("w1") }
+        assertFalse(h.repository.discard("w1"))
 
-        assertNotNull(outcome.exceptionOrNull())
-        assertNotNull(h.row())
+        assertEquals(neverSent, h.row())
         assertEquals(emptyList<RecoveryEntry>(), recovery())
+        h.assertLoggedTypeOnly()
     }
 
     @Test
@@ -271,5 +281,91 @@ class UnsentItemActionsTest {
         assertEquals(MatchResult.MATCH, h.repository.findMatch("w1"))
 
         assertNotNull(h.row())
+    }
+
+    // --- issue #4417: the database opens, but an operation on it fails -------------
+
+    @Test
+    fun `an edit that cannot be stored changes nothing and stays held`() = h.run {
+        given(refusedRow, online = true)
+        assertNotNull(h.repository.beginEdit("w1"))
+        h.refuse("UPDATE")
+
+        assertEquals(EditOutcome.FAILED, save())
+        advanceUntilIdle()
+
+        assertEquals(refusedRow, h.row())
+        assertTrue("the editor is still open", h.holds.isHeld("w1"))
+        assertEquals(emptyList<Sent>(), h.sent)
+        h.assertLoggedTypeOnly()
+    }
+
+    @Test
+    fun `an edit that could not be stored can be saved again`() = h.run {
+        given(refusedRow)
+        assertNotNull(h.repository.beginEdit("w1"))
+        h.refuse("UPDATE")
+        assertEquals(EditOutcome.FAILED, save())
+
+        h.allow("UPDATE")
+
+        assertEquals(EditOutcome.SAVED, save())
+        assertEquals("""{"content":"new text","date":"2026-03-05","contact_id":7}""", h.row()?.body)
+    }
+
+    @Test
+    fun `a retry that cannot be stored sends nothing`() = h.run {
+        given(refusedRow, online = true)
+        h.insert(review.copy(localId = "w2"))
+        h.refuse("UPDATE")
+
+        assertFalse(h.repository.tryAgain("w1"))
+        assertFalse(h.repository.sendAgain("w2"))
+        advanceUntilIdle()
+
+        assertEquals(emptyList<Sent>(), h.sent)
+        assertEquals(refusedRow, h.row())
+    }
+
+    @Test
+    fun `an item that cannot be read counts as absent`() = h.run {
+        given(neverSent)
+        h.dropQueue()
+
+        assertNull(h.repository.beginEdit("w1"))
+        assertFalse(h.holds.isHeld("w1"))
+        assertEquals(EditOutcome.FAILED, save())
+        assertFalse(h.repository.tryAgain("w1"))
+        assertFalse(h.repository.sendAgain("w1"))
+        assertFalse(h.repository.discard("w1"))
+        assertFalse(h.repository.discardHeld("w1"))
+        assertEquals(MatchResult.UNKNOWN, h.repository.findMatch("w1"))
+    }
+
+    @Test
+    fun `held items that cannot be released stay held and nothing is sent`() = h.run {
+        val old = "https://old.example.test"
+        given(neverSent.copy(serverUrl = old))
+        h.refuse("UPDATE")
+        val scheduled = h.scheduled
+
+        h.repository.releaseHeld(old, QueueEngineHarness.URL)
+        advanceUntilIdle()
+
+        assertEquals(old, h.row()!!.serverUrl)
+        assertEquals(scheduled, h.scheduled)
+        h.assertLoggedTypeOnly()
+    }
+
+    @Test
+    fun `a cancellation is not taken for a database failure`() = h.run {
+        given(neverSent)
+        h.clock.onRead = { throw CancellationException("left") }
+
+        val outcome = runCatching { h.repository.discard("w1") }
+
+        assertTrue("$outcome", outcome.exceptionOrNull() is CancellationException)
+        h.clock.onRead = {}
+        assertEquals(neverSent, h.row())
     }
 }
