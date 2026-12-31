@@ -14,6 +14,7 @@ import com.mycorrhizal.crm.ui.R
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.Clock
 import java.time.LocalDate
+import java.time.Month
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -83,16 +84,27 @@ data class ReminderFormState(
          * Web's `getDateForRecurrence` (ReminderDialog.tsx): the default due
          * date on create for a chosen recurrence, computed from today. Returns
          * `YYYY-MM-DD`; the form stores full ISO-8601, so callers append the
-         * time part.
+         * time part. Month steps clamp to the end of a shorter month; a yearly
+         * step from 29 February lands on 1 March (ADR 0015 Rule 6).
          */
         fun dateForRecurrence(recurrence: String, today: LocalDate): String = when (recurrence) {
             ReminderRecurrence.WEEKLY -> today.plusWeeks(1)
             ReminderRecurrence.MONTHLY -> today.plusMonths(1)
             ReminderRecurrence.QUARTERLY -> today.plusMonths(3)
             ReminderRecurrence.SIX_MONTHS -> today.plusMonths(6)
-            ReminderRecurrence.YEARLY -> today.plusYears(1)
+            ReminderRecurrence.YEARLY -> oneYearAfter(today)
             else -> today
         }.toString()
+
+        /** `plusYears` clamps 29 February to the 28th; the year after a leap day is never leap. */
+        private fun oneYearAfter(day: LocalDate): LocalDate =
+            if (day.month == Month.FEBRUARY && day.dayOfMonth == LEAP_DAY) {
+                LocalDate.of(day.year + 1, Month.MARCH, 1)
+            } else {
+                day.plusYears(1)
+            }
+
+        private const val LEAP_DAY = 29
     }
 }
 
