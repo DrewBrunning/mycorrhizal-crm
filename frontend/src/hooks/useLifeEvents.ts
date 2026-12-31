@@ -1,11 +1,10 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { isPreconditionFailed } from '../api/client';
 import { type Contact, getContactsByUid } from '../api/contacts';
+import { listAllLifeEvents } from '../api/fullLists';
 import {
   createLifeEvent,
   deleteLifeEvent,
-  type GetLifeEventsParams,
-  getLifeEvents,
   type LifeEvent,
   type LifeEventInputData,
   updateLifeEvent,
@@ -24,19 +23,20 @@ export function useLifeEvents(
   const [error, setError] = useState<string | null>(null);
   const [contactsByUid, setContactsByUid] = useState<Map<string, Contact>>(new Map());
 
+  // Numbers each refresh, so one that finishes after a newer one is ignored.
+  const latestRun = useRef(0);
+
   const refresh = useCallback(
     async (overrideEntityId?: string) => {
       const uid = overrideEntityId ?? entityId;
       if (!uid) return;
+      const run = ++latestRun.current;
       setLoading(true);
       setError(null);
       try {
-        const params: GetLifeEventsParams = { entity_id: uid, limit: 50 };
-        const response = await getLifeEvents(params);
-        const fetched = response.life_events || [];
+        const fetched = await listAllLifeEvents(uid);
+        if (run !== latestRun.current) return;
         setEvents(fetched);
-        // T17: no exact total from the cursor envelope; the fetched count is
-        // the closest approximation (life events per contact are small).
         setTotal(fetched.length);
 
         const relatedUids: string[] = [];
@@ -49,11 +49,13 @@ export function useLifeEvents(
             }
           }
         }
-        setContactsByUid(relatedUids.length > 0 ? await getContactsByUid(relatedUids) : new Map());
+        const related = relatedUids.length > 0 ? await getContactsByUid(relatedUids) : new Map();
+        if (run !== latestRun.current) return;
+        setContactsByUid(related);
       } catch (err) {
-        setError(handleFetchError(err, 'fetching life events'));
+        if (run === latestRun.current) setError(handleFetchError(err, 'fetching life events'));
       } finally {
-        setLoading(false);
+        if (run === latestRun.current) setLoading(false);
       }
     },
     [entityId],
