@@ -65,8 +65,10 @@ data class LinkTypeEditorState(
     val templateBlocksSave: Boolean
         get() = when (templateError) {
             LinkTemplateError.UNSAFE -> true
+
             LinkTemplateError.MISSING_PLACEHOLDER ->
                 !(isEditing && template == opened.protocol.trim())
+
             null -> false
         }
 }
