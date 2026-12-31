@@ -282,7 +282,7 @@ func migrationLogName(v []interface{}) string {
 	if len(v) == 0 {
 		return ""
 	}
-	s, ok := v[0].(string)
+	s, ok := v[0].(string) //nolint:gosec // G602 false positive: len(v) is checked above
 	if !ok {
 		return ""
 	}
