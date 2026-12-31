@@ -290,6 +290,40 @@ class PasskeyRepositoryImplTest {
         coVerify { h.apiClient.webauthnRegisterBegin(null, null, """{"id":"a"}""") }
     }
 
+    // --- issue #4530 ---
+
+    @Test
+    fun `begin registration passes the password on untouched, alone and with a proof`() = runTest {
+        val h = Harness()
+        coEvery { h.apiClient.webauthnRegisterBegin(any(), any(), any(), any()) } returns
+            Result.success("{}")
+
+        h.repository.beginRegistration("Laptop", currentPassword = " pw ")
+        h.repository.beginRegistration("Laptop", SecondFactorProof.Code("123456"), " pw ")
+        h.repository.beginRegistration("Laptop", SecondFactorProof.Assertion("{}"), " pw ")
+
+        coVerify(exactly = 1) {
+            h.apiClient.webauthnRegisterBegin("Laptop", null, null, " pw ")
+        }
+        coVerify(exactly = 1) {
+            h.apiClient.webauthnRegisterBegin("Laptop", "123456", null, " pw ")
+        }
+        coVerify(exactly = 1) {
+            h.apiClient.webauthnRegisterBegin("Laptop", null, "{}", " pw ")
+        }
+    }
+
+    @Test
+    fun `begin registration without a password sends none`() = runTest {
+        val h = Harness()
+        coEvery { h.apiClient.webauthnRegisterBegin(any(), any(), any(), any()) } returns
+            Result.success("{}")
+
+        h.repository.beginRegistration("Laptop")
+
+        coVerify(exactly = 1) { h.apiClient.webauthnRegisterBegin("Laptop", null, null, null) }
+    }
+
     @Test
     fun `begin proof with no exclude id covers every passkey`() = runTest {
         val h = Harness()
