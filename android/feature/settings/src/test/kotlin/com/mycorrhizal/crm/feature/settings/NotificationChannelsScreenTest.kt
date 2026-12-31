@@ -11,6 +11,7 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsToggleable
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -20,14 +21,20 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
+import com.mycorrhizal.crm.domain.repository.NotificationSettingsRepository
 import com.mycorrhizal.crm.model.network.ErrorReason
 import com.mycorrhizal.crm.model.network.ErrorReasonCode
 import com.mycorrhizal.crm.model.network.NotificationChannelHealth
+import com.mycorrhizal.crm.model.network.NotificationConfig
+import com.mycorrhizal.crm.model.network.NotificationConfigInput
 import com.mycorrhizal.crm.model.network.NotificationDeviceHealth
 import com.mycorrhizal.crm.model.network.NotificationHealth
 import com.mycorrhizal.crm.model.network.NotificationReasonParams
 import com.mycorrhizal.crm.network.ApiError
 import com.mycorrhizal.crm.ui.theme.MycorrhizalTheme
+import io.mockk.coEvery
+import io.mockk.mockk
+import io.mockk.slot
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -704,7 +711,8 @@ class NotificationChannelsScreenTest {
         isLoading = false,
         configLoaded = true,
         notifyGotify = true,
-        gotifyUrl = "http://gotify:8080"
+        gotifyUrl = "http://gotify:8080",
+        gotifyHasToken = true
     )
 
     private fun assertWritesDisabled(state: NotificationChannelsUiState) {
@@ -717,5 +725,159 @@ class NotificationChannelsScreenTest {
         // The idle channel's Test button (the running one reads "Testing…").
         composeTestRule.onAllNodesWithText("Send test notification").onLast()
             .performScrollTo().assertIsNotEnabled()
+    }
+
+    // --- Issue #4412: push reminders are switched on here ---
+
+    private fun show(state: NotificationChannelsUiState, onPush: (Boolean) -> Unit = {}) {
+        composeTestRule.setContent {
+            MycorrhizalTheme {
+                NotificationChannelsContent(state = state, onNotifyPushChange = onPush)
+            }
+        }
+    }
+
+    @Test
+    fun `4412 the push section says what it covers and its switch asks to turn push on`() {
+        var asked: Boolean? = null
+        show(configured().copy(notifyPush = false), onPush = { asked = it })
+
+        composeTestRule.onNodeWithText("Push").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithText(
+            "Applies to every browser and phone registered for push."
+        ).performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithText("Send reminders by push")
+            .performScrollTo().assertIsToggleable().assertIsOff().performClick()
+
+        assertEquals(true, asked)
+    }
+
+    @Test
+    fun `4412 the push switch shows that push is on`() {
+        show(configured().copy(notifyPush = true))
+
+        composeTestRule.onNodeWithText("Send reminders by push").performScrollTo().assertIsOn()
+    }
+
+    // The switch reaches the view model from the real screen, and Save sends it.
+    @Test
+    fun `4412 switching push on and saving sends it to the server`() {
+        val repository = mockk<NotificationSettingsRepository>()
+        val sent = slot<NotificationConfigInput>()
+        coEvery { repository.health() } returns Result.failure(IllegalStateException("none"))
+        coEvery { repository.config() } returns Result.success(NotificationConfig())
+        coEvery { repository.save(capture(sent)) } returns
+            Result.success(NotificationConfig(notifyPush = true))
+        val viewModel = NotificationChannelsViewModel(repository)
+        composeTestRule.setContent {
+            MycorrhizalTheme { NotificationChannelsScreen(onBack = {}, viewModel = viewModel) }
+        }
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("Send reminders by push")
+            .performScrollTo().assertIsOff().performClick()
+        composeTestRule.onNodeWithText("Save notification settings")
+            .performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+
+        assertEquals(true, sent.captured.notifyPush)
+        composeTestRule.onNodeWithText("Send reminders by push").performScrollTo().assertIsOn()
+    }
+
+    // --- Issue #4450: private-address warning and the Gotify token ---
+
+    private val warnings
+        get() = composeTestRule.onAllNodesWithText("looks like a private address", substring = true)
+
+    /** The Test buttons in screen order: ntfy, Gotify. */
+    private fun testButton(index: Int) =
+        composeTestRule.onAllNodesWithText("Send test notification")[index].performScrollTo()
+
+    private val tokenNeeded
+        get() = composeTestRule.onAllNodesWithText("Add an app token to send a test notification.")
+
+    @Test
+    fun `4450 a private ntfy address is warned about and still saves and tests`() {
+        show(
+            configured().copy(
+                notifyNtfy = true,
+                ntfyUrl = "http://192.168.1.5",
+                ntfyTopic = "reminders"
+            )
+        )
+
+        warnings.assertCountEquals(1)
+        testButton(0).assertIsEnabled()
+        composeTestRule.onNodeWithText("Save notification settings").performScrollTo()
+            .assertIsEnabled()
+    }
+
+    @Test
+    fun `4450 a private Gotify address is warned about and still saves and tests`() {
+        show(configured().copy(gotifyUrl = "http://localhost:8080"))
+
+        warnings.assertCountEquals(1)
+        testButton(1).assertIsEnabled()
+        composeTestRule.onNodeWithText("Save notification settings").performScrollTo()
+            .assertIsEnabled()
+    }
+
+    @Test
+    fun `4450 each private address has its own warning`() {
+        show(configured().copy(ntfyUrl = "http://10.0.0.2", gotifyUrl = "http://10.0.0.3"))
+
+        warnings.assertCountEquals(2)
+    }
+
+    @Test
+    fun `4450 public addresses are not warned about`() {
+        show(configured().copy(ntfyUrl = "https://ntfy.sh", gotifyUrl = "https://g.example.com"))
+
+        warnings.assertCountEquals(0)
+    }
+
+    @Test
+    fun `4450 Gotify cannot be tested without a token and says what is missing`() {
+        show(configured().copy(gotifyHasToken = false, gotifyToken = ""))
+
+        testButton(1).assertIsNotEnabled()
+        tokenNeeded.assertCountEquals(1)
+    }
+
+    @Test
+    fun `4450 Gotify can be tested with a typed token`() {
+        show(configured().copy(gotifyHasToken = false, gotifyToken = "tok-123"))
+
+        testButton(1).assertIsEnabled()
+        tokenNeeded.assertCountEquals(0)
+    }
+
+    @Test
+    fun `4450 a blank typed token does not count`() {
+        show(configured().copy(gotifyHasToken = false, gotifyToken = "  "))
+
+        testButton(1).assertIsNotEnabled()
+    }
+
+    @Test
+    fun `4450 Gotify can be tested with a stored token`() {
+        show(configured().copy(gotifyHasToken = true, gotifyToken = ""))
+
+        testButton(1).assertIsEnabled()
+        tokenNeeded.assertCountEquals(0)
+    }
+
+    @Test
+    fun `4450 ntfy needs no token to be tested`() {
+        show(
+            configured().copy(
+                notifyNtfy = true,
+                ntfyUrl = "https://ntfy.sh",
+                ntfyTopic = "reminders",
+                ntfyHasToken = false
+            )
+        )
+
+        testButton(0).assertIsEnabled()
     }
 }
