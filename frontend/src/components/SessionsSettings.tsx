@@ -22,6 +22,7 @@ import { getSessions, revokeOtherSessions, revokeSession, type Session } from '.
 import { logoutAndRedirect } from '../auth';
 import { useSnackbar } from '../context/SnackbarContext';
 import { useFocusAfterRemoval } from '../hooks/useFocusAfterRemoval';
+import { useRefocusAfterFailure } from '../hooks/useRefocusAfterFailure';
 import { formatDateTime as formatLocalDateTime } from '../timeFormat';
 import { getErrorMessageOr } from '../utils/errorHandler';
 import { describeUserAgent } from '../utils/userAgent';
@@ -46,6 +47,8 @@ export default function SessionsSettings() {
   const headingRef = useRef<HTMLHeadingElement>(null);
   const revokeFocus = useFocusAfterRemoval(headingRef, error || sessions);
 
+  const refocusFailed = useRefocusAfterFailure(busyId !== null || revokingOthers);
+
   const refresh = async () => {
     try {
       const response = await getSessions();
@@ -65,14 +68,14 @@ export default function SessionsSettings() {
 
   // Issue #4021: the session waiting on the "biometric sign-in may still work"
   // confirmation.
-  const [unlinked, setUnlinked] = useState<Session | null>(null);
+  const [unlinked, setUnlinked] = useState<{ session: Session; button: HTMLElement } | null>(null);
 
   // Revoking a linked session also ends that device's biometric sign-in. An
   // unlinked one cannot, so warn first whenever the account has an enrolled
   // device (or that cannot be checked).
-  const requestRevoke = async (session: Session) => {
+  const requestRevoke = async (session: Session, button: HTMLElement) => {
     if (session.current || session.device_grant_linked) {
-      await handleRevoke(session);
+      await handleRevoke(session, button);
       return;
     }
     setBusyId(session.id);
@@ -83,14 +86,14 @@ export default function SessionsSettings() {
       // Unknown: keep the warning.
     }
     if (mayHaveGrant) {
-      setUnlinked(session);
+      setUnlinked({ session, button });
       setBusyId(null);
       return;
     }
-    await handleRevoke(session);
+    await handleRevoke(session, button);
   };
 
-  const handleRevoke = async (session: Session) => {
+  const handleRevoke = async (session: Session, button: HTMLElement) => {
     setBusyId(session.id);
     try {
       await revokeSession(session.id);
@@ -110,12 +113,13 @@ export default function SessionsSettings() {
       await refresh();
     } catch (err) {
       showError(getErrorMessageOr(err, t('sessions.revokeError')));
+      refocusFailed(button);
     } finally {
       setBusyId(null);
     }
   };
 
-  const handleRevokeOthers = async () => {
+  const handleRevokeOthers = async (button: HTMLElement) => {
     setRevokingOthers(true);
     try {
       const result = await revokeOtherSessions();
@@ -125,6 +129,7 @@ export default function SessionsSettings() {
       await refresh();
     } catch (err) {
       showError(getErrorMessageOr(err, t('sessions.revokeOthersError')));
+      refocusFailed(button);
     } finally {
       setRevokingOthers(false);
     }
@@ -254,7 +259,7 @@ export default function SessionsSettings() {
                             color="error"
                             disabled={busyId === session.id}
                             aria-label={revokeLabel}
-                            onClick={() => void requestRevoke(session)}
+                            onClick={(e) => void requestRevoke(session, e.currentTarget)}
                           >
                             {session.current ? t('sessions.revokeCurrent') : t('sessions.revoke')}
                           </Button>
@@ -271,7 +276,7 @@ export default function SessionsSettings() {
                   variant="outlined"
                   color="error"
                   disabled={revokingOthers}
-                  onClick={() => void handleRevokeOthers()}
+                  onClick={(e) => void handleRevokeOthers(e.currentTarget)}
                 >
                   {t('sessions.revokeOthersButton')}
                 </Button>
@@ -291,9 +296,9 @@ export default function SessionsSettings() {
         confirmLabel={t('sessions.revoke')}
         onCancel={() => setUnlinked(null)}
         onConfirm={() => {
-          const session = unlinked;
+          const pending = unlinked;
           setUnlinked(null);
-          if (session) void handleRevoke(session);
+          if (pending) void handleRevoke(pending.session, pending.button);
         }}
       />
     </Card>
