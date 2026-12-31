@@ -108,7 +108,7 @@ class DeviceGrantsViewModelTest {
                 Result.success(listOf(device(1), device(2))),
                 Result.success(emptyList())
             )
-            coEvery { repository.revokeAllDeviceGrants() } returns Result.success(Unit)
+            coEvery { repository.revokeAllDeviceGrants() } returns Result.success(2)
             val vm = DeviceGrantsViewModel(repository)
             advanceUntilIdle()
 
@@ -119,6 +119,26 @@ class DeviceGrantsViewModelTest {
             assertTrue(vm.uiState.value.devices.isEmpty())
             assertEquals(2, vm.uiState.value.revokedAllCount)
             assertFalse(vm.uiState.value.isRevokingAll)
+        }
+
+    // Issue #4430: the list may be stale, so the count is the server's, not the list's size.
+    @Test
+    fun `4430 revoke all reports the server's count, not the size of the list`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            coEvery { repository.listDeviceGrants() } returnsMany listOf(
+                Result.success(listOf(device(1), device(2))),
+                Result.success(emptyList())
+            )
+            coEvery { repository.revokeAllDeviceGrants() } returns Result.success(5)
+            val vm = DeviceGrantsViewModel(repository)
+            advanceUntilIdle()
+
+            vm.revokeAll()
+            advanceUntilIdle()
+
+            // Still there after the reload that follows the revoke.
+            assertTrue(vm.uiState.value.devices.isEmpty())
+            assertEquals(5, vm.uiState.value.revokedAllCount)
         }
 
     @Test

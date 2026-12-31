@@ -1,6 +1,8 @@
 package com.mycorrhizal.crm.feature.settings
 
 import com.mycorrhizal.crm.domain.repository.ApiTokenRepository
+import com.mycorrhizal.crm.domain.repository.AuthRepository
+import com.mycorrhizal.crm.domain.repository.SessionState
 import com.mycorrhizal.crm.model.network.ApiToken
 import com.mycorrhizal.crm.model.network.ApiTokenCreateResponse
 import com.mycorrhizal.crm.model.network.RevokeAllApiTokensResponse
@@ -8,6 +10,7 @@ import com.mycorrhizal.crm.network.ApiError
 import com.mycorrhizal.crm.testing.MainDispatcherRule
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
 import java.io.IOException
@@ -15,6 +18,7 @@ import java.net.ConnectException
 import java.net.UnknownHostException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -31,6 +35,9 @@ class ApiTokensViewModelTest {
     val mainDispatcherRule = MainDispatcherRule()
 
     private val repository = mockk<ApiTokenRepository>()
+    private val auth = mockk<AuthRepository> {
+        every { observeSession() } returns flowOf(SessionState(isLoggedIn = true))
+    }
 
     private fun token(
         id: Int,
@@ -50,7 +57,7 @@ class ApiTokensViewModelTest {
     @Test
     fun `load populates the token list`() = runTest(mainDispatcherRule.testDispatcher) {
         coEvery { repository.list() } returns Result.success(listOf(token(1), token(2)))
-        val vm = ApiTokensViewModel(repository)
+        val vm = ApiTokensViewModel(repository, auth)
         advanceUntilIdle()
 
         val state = vm.uiState.value
@@ -62,7 +69,7 @@ class ApiTokensViewModelTest {
     @Test
     fun `load failure surfaces the error`() = runTest(mainDispatcherRule.testDispatcher) {
         coEvery { repository.list() } returns Result.failure(ApiError.Server(500, "boom"))
-        val vm = ApiTokensViewModel(repository)
+        val vm = ApiTokensViewModel(repository, auth)
         advanceUntilIdle()
 
         assertTrue(vm.uiState.value.error is ApiError.Server)
@@ -78,7 +85,7 @@ class ApiTokensViewModelTest {
             coEvery { repository.create(any()) } returns Result.success(
                 ApiTokenCreateResponse(id = 9, name = "New", scope = "full", token = "s3cret")
             )
-            val vm = ApiTokensViewModel(repository)
+            val vm = ApiTokensViewModel(repository, auth)
             advanceUntilIdle()
 
             vm.create("New", expiresInDays = 90, scope = "full")
@@ -99,7 +106,7 @@ class ApiTokensViewModelTest {
             coEvery { repository.create(capture(captured)) } returns Result.success(
                 ApiTokenCreateResponse(id = 9, name = "New", scope = "custom", token = "s3cret")
             )
-            val vm = ApiTokensViewModel(repository)
+            val vm = ApiTokensViewModel(repository, auth)
             advanceUntilIdle()
 
             vm.create("New", expiresInDays = 90, scopes = listOf("carddav", "caldav"))
@@ -122,7 +129,7 @@ class ApiTokensViewModelTest {
                     token = "s3cret"
                 )
             )
-            val vm = ApiTokensViewModel(repository)
+            val vm = ApiTokensViewModel(repository, auth)
             advanceUntilIdle()
 
             vm.create("Old server", expiresInDays = 90, scope = "carddav")
@@ -136,7 +143,7 @@ class ApiTokensViewModelTest {
     fun `create ignores a blank name without calling the repository`() =
         runTest(mainDispatcherRule.testDispatcher) {
             coEvery { repository.list() } returns Result.success(emptyList())
-            val vm = ApiTokensViewModel(repository)
+            val vm = ApiTokensViewModel(repository, auth)
             advanceUntilIdle()
 
             vm.create("   ")
@@ -154,7 +161,7 @@ class ApiTokensViewModelTest {
                     any()
                 )
             } returns Result.failure(ApiError.Server(400, "bad input"))
-            val vm = ApiTokensViewModel(repository)
+            val vm = ApiTokensViewModel(repository, auth)
             advanceUntilIdle()
 
             vm.create("New", scope = "full")
@@ -174,7 +181,7 @@ class ApiTokensViewModelTest {
             Result.success(listOf(token(1, revokedAt = "2026-01-02T00:00:00Z")))
         )
         coEvery { repository.revoke(1) } returns Result.success(Unit)
-        val vm = ApiTokensViewModel(repository)
+        val vm = ApiTokensViewModel(repository, auth)
         advanceUntilIdle()
 
         vm.revoke(vm.uiState.value.tokens[0])
@@ -189,7 +196,7 @@ class ApiTokensViewModelTest {
     fun `revoke failure surfaces the error`() = runTest(mainDispatcherRule.testDispatcher) {
         coEvery { repository.list() } returns Result.success(listOf(token(1)))
         coEvery { repository.revoke(1) } returns Result.failure(ApiError.Server(404, "not found"))
-        val vm = ApiTokensViewModel(repository)
+        val vm = ApiTokensViewModel(repository, auth)
         advanceUntilIdle()
 
         vm.revoke(vm.uiState.value.tokens[0])
@@ -213,7 +220,7 @@ class ApiTokensViewModelTest {
             coEvery { repository.revokeAll() } returns Result.success(
                 RevokeAllApiTokensResponse(revoked = 2)
             )
-            val vm = ApiTokensViewModel(repository)
+            val vm = ApiTokensViewModel(repository, auth)
             advanceUntilIdle()
 
             vm.revokeAll()
@@ -229,7 +236,7 @@ class ApiTokensViewModelTest {
     fun `revoke-all failure surfaces the error`() = runTest(mainDispatcherRule.testDispatcher) {
         coEvery { repository.list() } returns Result.success(listOf(token(1)))
         coEvery { repository.revokeAll() } returns Result.failure(ApiError.Server(500, "boom"))
-        val vm = ApiTokensViewModel(repository)
+        val vm = ApiTokensViewModel(repository, auth)
         advanceUntilIdle()
 
         vm.revokeAll()
@@ -259,7 +266,7 @@ class ApiTokensViewModelTest {
                     token = "rotated456"
                 )
             )
-            val vm = ApiTokensViewModel(repository)
+            val vm = ApiTokensViewModel(repository, auth)
             advanceUntilIdle()
 
             vm.rotate(vm.uiState.value.tokens[0])
@@ -282,7 +289,7 @@ class ApiTokensViewModelTest {
                     4
                 )
             } returns Result.failure(ApiError.Server(409, "already revoked"))
-            val vm = ApiTokensViewModel(repository)
+            val vm = ApiTokensViewModel(repository, auth)
             advanceUntilIdle()
 
             vm.rotate(vm.uiState.value.tokens[0])
@@ -300,7 +307,7 @@ class ApiTokensViewModelTest {
             coEvery { repository.create(any()) } returns Result.success(
                 ApiTokenCreateResponse(id = 1, name = "New", scope = "full", token = "s3cret")
             )
-            val vm = ApiTokensViewModel(repository)
+            val vm = ApiTokensViewModel(repository, auth)
             advanceUntilIdle()
             vm.create("New", scope = "full")
             advanceUntilIdle()
@@ -344,7 +351,7 @@ class ApiTokensViewModelTest {
                     token(3, expiresAt = "2020-01-01T00:00:00Z")
                 )
             )
-            val vm = ApiTokensViewModel(repository)
+            val vm = ApiTokensViewModel(repository, auth)
             advanceUntilIdle()
 
             assertEquals(1, vm.uiState.value.activeCount)
@@ -357,7 +364,7 @@ class ApiTokensViewModelTest {
                 Result.failure(ApiError.Network(java.io.IOException("offline"))),
                 Result.success(listOf(token(1)))
             )
-            val vm = ApiTokensViewModel(repository)
+            val vm = ApiTokensViewModel(repository, auth)
             advanceUntilIdle()
             assertTrue(vm.uiState.value.loadError is ApiError.Network)
 
@@ -379,7 +386,7 @@ class ApiTokensViewModelTest {
             )
             coEvery { repository.create(any()) } returns
                 Result.failure(ApiError.Network(IOException("reset")))
-            val vm = ApiTokensViewModel(repository)
+            val vm = ApiTokensViewModel(repository, auth)
             advanceUntilIdle()
 
             vm.create("New", scope = "full")
@@ -399,7 +406,7 @@ class ApiTokensViewModelTest {
         runTest(mainDispatcherRule.testDispatcher) {
             coEvery { repository.list() } returns Result.success(listOf(token(1, name = "Deploy")))
             coEvery { repository.rotate(1) } returns Result.failure(ApiError.Server(502, "bad"))
-            val vm = ApiTokensViewModel(repository)
+            val vm = ApiTokensViewModel(repository, auth)
             advanceUntilIdle()
 
             vm.rotate(token(1, name = "Deploy"))
@@ -419,7 +426,7 @@ class ApiTokensViewModelTest {
             )
             coEvery { repository.rotate(1) } returns
                 Result.failure(ApiError.Network(UnknownHostException("nope")))
-            val vm = ApiTokensViewModel(repository)
+            val vm = ApiTokensViewModel(repository, auth)
             advanceUntilIdle()
 
             vm.create("New", scope = "full")
@@ -443,7 +450,7 @@ class ApiTokensViewModelTest {
             } andThen Result.success(listOf(token(9)))
             coEvery { repository.create(any()) } returns
                 Result.failure(ApiError.Network(IOException("reset")))
-            val vm = ApiTokensViewModel(repository)
+            val vm = ApiTokensViewModel(repository, auth)
             advanceUntilIdle()
 
             vm.create("New", scope = "full")
@@ -473,7 +480,7 @@ class ApiTokensViewModelTest {
         runTest(mainDispatcherRule.testDispatcher) {
             val old = gateFirstList(token(9))
             coEvery { repository.create(any()) } returns Result.success(created(9))
-            val vm = ApiTokensViewModel(repository)
+            val vm = ApiTokensViewModel(repository, auth)
             advanceUntilIdle()
 
             vm.create("New", scope = "full")
@@ -492,7 +499,7 @@ class ApiTokensViewModelTest {
         runTest(mainDispatcherRule.testDispatcher) {
             val old = gateFirstList(token(8))
             coEvery { repository.rotate(1) } returns Result.success(created(8, "rotated"))
-            val vm = ApiTokensViewModel(repository)
+            val vm = ApiTokensViewModel(repository, auth)
             advanceUntilIdle()
 
             vm.rotate(token(1))
@@ -511,7 +518,7 @@ class ApiTokensViewModelTest {
             val revoked = token(1, revokedAt = "2026-01-02T00:00:00Z")
             val old = gateFirstList(revoked)
             coEvery { repository.revoke(1) } returns Result.success(Unit)
-            val vm = ApiTokensViewModel(repository)
+            val vm = ApiTokensViewModel(repository, auth)
             advanceUntilIdle()
 
             vm.revoke(token(1))
@@ -529,7 +536,7 @@ class ApiTokensViewModelTest {
             val old = gateFirstList(revoked)
             coEvery { repository.revokeAll() } returns
                 Result.success(RevokeAllApiTokensResponse(revoked = 1))
-            val vm = ApiTokensViewModel(repository)
+            val vm = ApiTokensViewModel(repository, auth)
             advanceUntilIdle()
 
             vm.revokeAll()
@@ -546,7 +553,7 @@ class ApiTokensViewModelTest {
         coEvery { repository.list() } coAnswers { old.await() } andThen
             Result.success(listOf(token(9)))
         coEvery { repository.create(any()) } returns Result.success(created(9))
-        val vm = ApiTokensViewModel(repository)
+        val vm = ApiTokensViewModel(repository, auth)
         advanceUntilIdle()
 
         vm.create("New", scope = "full")
@@ -566,7 +573,7 @@ class ApiTokensViewModelTest {
             coEvery { repository.rotate(1) } coAnswers { answer.await() }
             coEvery { repository.rotate(2) } returns Result.success(created(3, "second"))
             coEvery { repository.create(any()) } returns Result.success(created(4, "third"))
-            val vm = ApiTokensViewModel(repository)
+            val vm = ApiTokensViewModel(repository, auth)
             advanceUntilIdle()
 
             vm.rotate(token(1))
@@ -587,7 +594,7 @@ class ApiTokensViewModelTest {
             coEvery { repository.list() } returns Result.success(listOf(token(1)))
             coEvery { repository.create(any()) } coAnswers { awaitCancellation() }
             coEvery { repository.rotate(1) } returns Result.success(created(3))
-            val vm = ApiTokensViewModel(repository)
+            val vm = ApiTokensViewModel(repository, auth)
             advanceUntilIdle()
 
             vm.create("New", scope = "full")

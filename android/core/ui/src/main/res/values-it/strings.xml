@@ -639,6 +639,8 @@
     <string name="settings_two_factor_proof_description">Hai già una passkey, quindi attivare un\'app di autenticazione richiede prima una verifica. Inserisci un codice di recupero oppure verifica con una passkey che hai già.</string>
     <string name="settings_two_factor_proof_use_passkey">Verifica invece con una passkey</string>
     <string name="settings_two_factor_proof_confirm">Verifica e continua</string>
+    <string name="settings_second_factor_code_optional_label">Codice di verifica o di recupero (facoltativo)</string>
+    <string name="settings_second_factor_optional_description">Non siamo riusciti a controllare se il tuo account ha un secondo passaggio di accesso. Se lo ha, inserisci un codice di verifica o di recupero, altrimenti lascia il campo vuoto.</string>
 
     <!-- Issue #1293 / ADR 0034: passkey enrollment and management -->
     <string name="settings_passkeys_title">Passkey</string>
@@ -864,7 +866,8 @@
     <string name="settings_webhooks_title">Webhooks</string>
     <string name="settings_webhooks_description">Ricevi notifiche HTTP POST quando si verificano eventi nel tuo CRM.</string>
     <string name="settings_webhooks_add">Aggiungi webhook</string>
-    <string name="settings_webhooks_edit">Modifica</string>
+    <string name="settings_webhooks_add_screen_title">Aggiungi webhook</string>
+    <string name="settings_webhooks_edit_screen_title">Modifica webhook</string>
     <string name="settings_webhooks_edit_named">Modifica %1$s</string>
     <string name="settings_webhooks_delete">Elimina</string>
     <string name="settings_webhooks_delete_named">Elimina %1$s</string>
@@ -958,6 +961,16 @@
     <string name="settings_api_tokens_rotated_warning">Il vecchio token è ora revocato. Questo nuovo token non verrà mostrato di nuovo: copialo ora e conservalo in modo sicuro.</string>
     <string name="settings_api_tokens_copy">Copia</string>
     <string name="settings_api_tokens_done">Fatto, l\'ho salvato</string>
+    <string name="settings_api_tokens_label_carddav">Sincronizzazione contatti (CardDAV)</string>
+    <string name="settings_api_tokens_label_api_read">API (solo lettura)</string>
+    <string name="settings_api_tokens_label_mcp">MCP / assistente IA</string>
+    <string name="settings_api_tokens_never_expires">Non scade mai</string>
+    <string name="settings_api_tokens_never_expires_help">Disponibile solo per password dell\'app solo CardDAV/CalDAV. I token API e MCP devono scadere.</string>
+    <string name="settings_api_tokens_client_help">Usa questi valori nel tuo client DAV. Lo stesso segreto vale per gli ambiti selezionati.</string>
+    <string name="settings_api_tokens_username_label">Nome utente</string>
+    <string name="settings_api_tokens_carddav_url_label">URL del server CardDAV</string>
+    <string name="settings_api_tokens_caldav_url_label">URL del server CalDAV</string>
+    <string name="settings_api_tokens_copy_named">Copia %1$s</string>
     <string name="settings_api_tokens_revoke_title">Revoca token</string>
     <string name="settings_api_tokens_revoke_body">Revocare \"%1$s\"? Questo non può essere annullato.</string>
     <string name="settings_api_tokens_revoke_confirm">Revoca</string>
@@ -3164,6 +3177,9 @@
     <string name="settings_webhooks_delivery_failed_status">Consegna non riuscita (stato %1$d)</string>
     <string name="settings_webhooks_delivery_failed">Consegna non riuscita</string>
     <string name="settings_webhooks_delivery_error_short">Errore</string>
+    <string name="settings_webhooks_will_not_retry">Nessun nuovo tentativo</string>
+    <string name="settings_webhooks_delivery_failing_permanently">Le consegne falliscono in modo permanente — correggi il destinatario o l\'URL.</string>
+    <string name="settings_webhooks_save_hint">Inserisci un nome e un URL e scegli almeno un evento.</string>
     <string name="attach_button">Sposta questi dati su un server</string>
     <string name="attach_archived_badge">Archivio di sola lettura</string>
     <string name="attach_archived_hint">Questa copia è stata spostata su un server. Puoi consultarla, ma non modificarla.</string>
@@ -3543,6 +3559,7 @@
     <string name="entity_circle">cerchia</string>
     <string name="entity_tag">tag</string>
     <string name="entity_relationship">relazione</string>
+    <string name="entity_webhook">webhook</string>
     <!-- Relationship health score explanations, rendered from the server's reason_code + reason_params (v1.5.0 review). -->
     <plurals name="score_reason_every">
         <item quantity="one">ogni giorno</item>
@@ -4686,6 +4703,11 @@
         <item quantity="other">%1$d file</item>
     </plurals>
     <string name="settings_system_status_storage_approx">circa</string>
+    <string name="settings_system_status_storage_images">Immagini</string>
+    <string name="settings_system_status_storage_images_total">Totale</string>
+    <string name="settings_system_status_storage_images_activity">Attività</string>
+    <string name="settings_system_status_storage_images_note">Note</string>
+    <string name="settings_system_status_storage_images_contact">Contatti</string>
     <string name="settings_system_status_update_up_to_date">Stai eseguendo l\'ultima versione pubblicata.</string>
     <string name="settings_system_status_update_current">Versione attuale</string>
     <string name="settings_system_status_update_latest">Ultima versione pubblicata</string>

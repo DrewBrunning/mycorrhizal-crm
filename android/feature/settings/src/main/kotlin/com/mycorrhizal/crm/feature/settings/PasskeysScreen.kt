@@ -224,6 +224,7 @@ fun PasskeysContent(
         AddPasskeyDialog(
             busy = state.busy,
             needsProof = state.needsAddProof,
+            codeOptional = !state.codeRequired,
             canProveWithPasskey = state.canProveAddWithPasskey,
             error = state.error,
             errorRes = state.errorRes,
@@ -302,7 +303,8 @@ internal fun AddPasskeyDialog(
     errorRes: Int?,
     onConfirm: (name: String, proofCode: String) -> Unit,
     onUseExistingPasskey: (name: String) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    codeOptional: Boolean = false
 ) {
     var name by remember { mutableStateOf("") }
     // Issue #1337: once the account holds a second factor, adding another needs
@@ -328,7 +330,13 @@ internal fun AddPasskeyDialog(
                 )
                 if (needsProof) {
                     Text(
-                        text = stringResource(R.string.settings_passkeys_add_proof_description),
+                        text = stringResource(
+                            if (codeOptional) {
+                                R.string.settings_second_factor_optional_description
+                            } else {
+                                R.string.settings_passkeys_add_proof_description
+                            }
+                        ),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -337,7 +345,17 @@ internal fun AddPasskeyDialog(
                         onValueChange = { code = it },
                         singleLine = true,
                         enabled = !busy,
-                        label = { Text(stringResource(R.string.settings_passkeys_code_label)) },
+                        label = {
+                            Text(
+                                stringResource(
+                                    if (codeOptional) {
+                                        R.string.settings_second_factor_code_optional_label
+                                    } else {
+                                        R.string.settings_passkeys_code_label
+                                    }
+                                )
+                            )
+                        },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -380,7 +398,7 @@ internal fun AddPasskeyDialog(
         confirmButton = {
             TextButton(
                 onClick = { onConfirm(name, code) },
-                enabled = !busy && (!needsProof || code.isNotBlank()),
+                enabled = !busy && (!needsProof || codeOptional || code.isNotBlank()),
                 modifier = Modifier.buttonFocusRing()
             ) {
                 Text(stringResource(R.string.settings_passkeys_add_confirm))

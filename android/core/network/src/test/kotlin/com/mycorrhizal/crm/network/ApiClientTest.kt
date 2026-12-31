@@ -4980,6 +4980,46 @@ class ApiClientTest {
     }
 
     @Test
+    fun `4433 webhooks carry their delivery health, or none from an older server`() = runBlocking {
+        server.enqueue(
+            MockResponse().setResponseCode(200).setBody(
+                """{"webhooks":[
+                    {"id":1,"name":"Hook A","delivery_health":{"last_delivery_at":"2026-08-01T00:00:00Z",
+                     "last_status_code":410,"last_error":"gone","failed_permanently":true,
+                     "terminal_reason":"remote-resource-deleted","retrying":false}},
+                    {"id":2,"name":"Hook B"}
+                ]}"""
+            )
+        )
+
+        val webhooks = client.listWebhooks().getOrThrow()
+
+        val health = webhooks[0].deliveryHealth
+        assertEquals(true, health?.failedPermanently)
+        assertEquals("remote-resource-deleted", health?.terminalReason)
+        assertEquals(410, health?.lastStatusCode)
+        assertNull(webhooks[1].deliveryHealth)
+    }
+
+    @Test
+    fun `4433 a delivery says when it will not be retried`() = runBlocking {
+        server.enqueue(
+            MockResponse().setResponseCode(200).setBody(
+                """{"deliveries":[
+                    {"id":2,"status_code":401,"failed_permanently":true,"terminal_reason":"auth-expiry"},
+                    {"id":1,"status_code":500}
+                ]}"""
+            )
+        )
+
+        val deliveries = client.getWebhookDeliveries(9).getOrThrow()
+
+        assertEquals(true, deliveries[0].failedPermanently)
+        assertEquals("auth-expiry", deliveries[0].terminalReason)
+        assertNull(deliveries[1].failedPermanently)
+    }
+
+    @Test
     fun `create webhook posts the input and returns the secret once`() = runBlocking {
         server.enqueue(
             MockResponse().setResponseCode(201).setBody(
@@ -5256,6 +5296,24 @@ class ApiClientTest {
         val body = request.body.readUtf8()
         assertTrue(body.contains("\"name\":\"New token\""))
         assertTrue(body.contains("\"expires_in_days\":90"))
+    }
+
+    @Test
+    fun `4432 a token that never expires sends the flag and no expiry`() = runBlocking {
+        server.enqueue(MockResponse().setResponseCode(201).setBody("""{"id": 9}"""))
+
+        client.createApiToken(
+            com.mycorrhizal.crm.model.network.ApiTokenInput(
+                name = "Phone",
+                scopes = listOf("carddav"),
+                neverExpires = true
+            )
+        )
+
+        assertEquals(
+            """{"name":"Phone","scopes":["carddav"],"never_expires":true}""",
+            server.takeRequest().body.readUtf8()
+        )
     }
 
     @Test

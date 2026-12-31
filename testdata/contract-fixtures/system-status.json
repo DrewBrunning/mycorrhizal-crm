@@ -1,0 +1,130 @@
+{
+  "config": {
+    "features": {
+      "caldav": true,
+      "carddav": true,
+      "db_integrity_check": true,
+      "db_restore_drill": false,
+      "email": true,
+      "metrics": false,
+      "oidc": true
+    },
+    "validation": [
+      {
+        "field": "SMTP_HOST",
+        "message": "SMTP is enabled but SMTP_HOST is empty"
+      }
+    ]
+  },
+  "database": {
+    "journal_mode": "wal",
+    "sqlite_version": "3.50.4",
+    "wal_bytes": 4096
+  },
+  "health": {
+    "background_jobs": {
+      "jobs": [
+        {
+          "last_run_at": "2026-12-01T03:00:00Z",
+          "locked": false,
+          "name": "image_sweep",
+          "stuck": false
+        }
+      ],
+      "status": "ok"
+    },
+    "data_integrity": {
+      "status": "ok"
+    },
+    "database": {
+      "status": "ok"
+    },
+    "integrations": {
+      "email": {
+        "status": "ok"
+      },
+      "oidc": {
+        "reason": "unreachable",
+        "status": "degraded"
+      }
+    },
+    "integrity_check": {
+      "status": "ok"
+    },
+    "migrations": {
+      "status": "ok"
+    },
+    "restore_drill": {
+      "status": "not_configured"
+    },
+    "status": "degraded"
+  },
+  "migration": {
+    "applied": 141,
+    "dirty": false,
+    "latest": 142,
+    "pending": 1
+  },
+  "overall": "degraded",
+  "storage": {
+    "database_bytes": 1048576,
+    "directories": [
+      {
+        "bytes": 2048,
+        "file_count": 3,
+        "path": "/app/static/photos",
+        "truncated": false
+      },
+      {
+        "bytes": 4194304,
+        "file_count": 24,
+        "path": "/app/data/images",
+        "truncated": true
+      }
+    ],
+    "filesystem": {
+      "free_bytes": 68719476736,
+      "total_bytes": 107374182400
+    },
+    "growth_30d_bytes": 1048576,
+    "growth_7d_bytes": 104857,
+    "growth_90d_bytes": 3145728,
+    "images": {
+      "by_kind": {
+        "activity": {
+          "bytes": 1048576,
+          "count": 3
+        },
+        "contact": {
+          "bytes": 2621440,
+          "count": 7
+        },
+        "note": {
+          "bytes": 524288,
+          "count": 2
+        }
+      },
+      "bytes": 4194304,
+      "count": 12
+    },
+    "projected_full_at": "2028-03-15T00:00:00Z",
+    "threshold": "ok",
+    "usage_percent": 36
+  },
+  "update": {
+    "checked_at": "2026-12-01T00:00:00Z",
+    "current": "v1.10.0",
+    "enabled": true,
+    "latest": "v1.10.1",
+    "update_available": true
+  },
+  "uptime": {
+    "started_at": "2026-11-30T12:30:00Z",
+    "uptime_seconds": 90061
+  },
+  "version": {
+    "build_date": "2026-11-30T12:00:00Z",
+    "commit": "abc1234",
+    "version": "v1.10.0"
+  }
+}

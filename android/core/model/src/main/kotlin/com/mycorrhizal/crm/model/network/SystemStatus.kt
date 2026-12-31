@@ -124,6 +124,26 @@ data class DirectoryUsage(
     val truncated: Boolean = false
 )
 
+/** Row count and on-disk bytes (full plus thumbnail) of one owner kind's images. */
+@JsonClass(generateAdapter = true)
+data class ImageKindUsage(val count: Long = 0, val bytes: Long = 0)
+
+/** Splits [ImageUsage] by owner kind. */
+@JsonClass(generateAdapter = true)
+data class ImageByKind(
+    val activity: ImageKindUsage = ImageKindUsage(),
+    val note: ImageKindUsage = ImageKindUsage(),
+    val contact: ImageKindUsage = ImageKindUsage()
+)
+
+/** Mirrors backend `services.ImageUsage` (ADR 0040): gallery images in total and by owner kind. */
+@JsonClass(generateAdapter = true)
+data class ImageUsage(
+    val count: Long = 0,
+    val bytes: Long = 0,
+    @Json(name = "by_kind") val byKind: ImageByKind = ImageByKind()
+)
+
 /**
  * On-disk sizing and the storage-growth trend. The growth deltas, [projectedFullAt],
  * [usagePercent] and [threshold] are nullable: absent/null values are left out of the UI
@@ -134,6 +154,8 @@ data class SystemStatusStorage(
     @Json(name = "database_bytes") val databaseBytes: Long = 0,
     val filesystem: SystemStatusFilesystem = SystemStatusFilesystem(),
     val directories: List<DirectoryUsage> = emptyList(),
+    /** Null on servers older than v1.10. */
+    val images: ImageUsage? = null,
     @Json(name = "growth_7d_bytes") val growth7dBytes: Long? = null,
     @Json(name = "growth_30d_bytes") val growth30dBytes: Long? = null,
     @Json(name = "growth_90d_bytes") val growth90dBytes: Long? = null,

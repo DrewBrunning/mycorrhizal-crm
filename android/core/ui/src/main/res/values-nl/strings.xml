@@ -565,6 +565,8 @@
     <string name="settings_two_factor_proof_description">Je hebt al een passkey, dus om een authenticator-app in te schakelen is eerst een bewijs nodig. Voer een herstelcode in of verifieer met een passkey die je al hebt.</string>
     <string name="settings_two_factor_proof_use_passkey">Liever verifiëren met een passkey</string>
     <string name="settings_two_factor_proof_confirm">Verifiëren en doorgaan</string>
+    <string name="settings_second_factor_code_optional_label">Verificatie- of herstelcode (optioneel)</string>
+    <string name="settings_second_factor_optional_description">We konden niet controleren of je account een tweede inlogstap heeft. Voer in dat geval een verificatie- of herstelcode in, of laat het veld leeg.</string>
     <string name="settings_passkeys_title">Passkeys</string>
     <string name="settings_passkeys_description">Gebruik de vingerafdruk, gezichtsherkenning of schermvergrendeling van je apparaat (of een beveiligingssleutel) als tweede inlogstap in plaats van een code. Passkeys werken naast een authenticator-app.</string>
     <string name="settings_passkeys_empty">Nog geen passkeys</string>
@@ -835,7 +837,8 @@
     <string name="settings_webhooks_title">Webhooks</string>
     <string name="settings_webhooks_description">Ontvang HTTP POST-meldingen wanneer er gebeurtenissen plaatsvinden in je CRM.</string>
     <string name="settings_webhooks_add">Webhook toevoegen</string>
-    <string name="settings_webhooks_edit">Bewerken</string>
+    <string name="settings_webhooks_add_screen_title">Webhook toevoegen</string>
+    <string name="settings_webhooks_edit_screen_title">Webhook bewerken</string>
     <string name="settings_webhooks_edit_named">%1$s bewerken</string>
     <string name="settings_webhooks_delete">Verwijderen</string>
     <string name="settings_webhooks_delete_named">%1$s verwijderen</string>
@@ -873,7 +876,7 @@
     <string name="settings_webhooks_event_activity_created">Activiteit aangemaakt</string>
     <string name="settings_webhooks_event_activity_updated">Activiteit bijgewerkt</string>
     <string name="settings_webhooks_event_activity_deleted">Activiteit verwijderd</string>
-    <string name="settings_webhooks_event_reminder_triggered">Herinnering geactiveerd</string>
+    <string name="settings_webhooks_event_reminder_triggered">Herinnering afgegaan</string>
     <string name="settings_webhooks_event_birthday_occurred">Verjaardag</string>
     <string name="settings_webhooks_event_reach_out_suggested">Contact opnemen voorgesteld</string>
     <string name="settings_webhooks_event_db_integrity_check_failed">Integriteitscontrole van database mislukt</string>
@@ -925,6 +928,16 @@
     <string name="settings_api_tokens_rotated_warning">Het oude token is nu ingetrokken. Dit nieuwe token wordt niet opnieuw getoond — kopieer het nu en bewaar het veilig.</string>
     <string name="settings_api_tokens_copy">Kopiëren</string>
     <string name="settings_api_tokens_done">Klaar, ik heb het bewaard</string>
+    <string name="settings_api_tokens_label_carddav">Contactsynchronisatie (CardDAV)</string>
+    <string name="settings_api_tokens_label_api_read">API (alleen lezen)</string>
+    <string name="settings_api_tokens_label_mcp">MCP / AI-assistent</string>
+    <string name="settings_api_tokens_never_expires">Verloopt nooit</string>
+    <string name="settings_api_tokens_never_expires_help">Alleen beschikbaar voor app-wachtwoorden die uitsluitend voor CardDAV/CalDAV zijn. API- en MCP-tokens moeten verlopen.</string>
+    <string name="settings_api_tokens_client_help">Gebruik deze waarden in je DAV-client. Hetzelfde geheim werkt voor de bereiken die je hebt gekozen.</string>
+    <string name="settings_api_tokens_username_label">Gebruikersnaam</string>
+    <string name="settings_api_tokens_carddav_url_label">CardDAV-server-URL</string>
+    <string name="settings_api_tokens_caldav_url_label">CalDAV-server-URL</string>
+    <string name="settings_api_tokens_copy_named">%1$s kopiëren</string>
     <string name="settings_api_tokens_revoke_title">Token intrekken</string>
     <string name="settings_api_tokens_revoke_body">\"%1$s\" intrekken? Dit kan niet ongedaan worden gemaakt.</string>
     <string name="settings_api_tokens_revoke_confirm">Intrekken</string>
@@ -2849,6 +2862,9 @@
     <string name="settings_webhooks_delivery_failed_status">Bezorging mislukt (status %1$d)</string>
     <string name="settings_webhooks_delivery_failed">Bezorging mislukt</string>
     <string name="settings_webhooks_delivery_error_short">Fout</string>
+    <string name="settings_webhooks_will_not_retry">Wordt niet opnieuw geprobeerd</string>
+    <string name="settings_webhooks_delivery_failing_permanently">Leveringen mislukken permanent — repareer de ontvanger of de URL.</string>
+    <string name="settings_webhooks_save_hint">Voer een naam en een URL in en kies minstens één gebeurtenis.</string>
     <string name="attach_button">Deze gegevens naar een server verplaatsen</string>
     <string name="attach_archived_badge">Alleen-lezen archief</string>
     <string name="attach_archived_hint">Deze kopie is naar een server verplaatst. Je kunt haar bekijken, maar niet wijzigen.</string>
@@ -3207,6 +3223,7 @@
     <string name="entity_circle">kring</string>
     <string name="entity_tag">tag</string>
     <string name="entity_relationship">relatie</string>
+    <string name="entity_webhook">webhook</string>
     <plurals name="score_reason_every">
         <item quantity="one">elke dag</item>
         <item quantity="other">elke %1$d dagen</item>
@@ -4319,6 +4336,11 @@
         <item quantity="other">%1$d bestanden</item>
     </plurals>
     <string name="settings_system_status_storage_approx">ca.</string>
+    <string name="settings_system_status_storage_images">Afbeeldingen</string>
+    <string name="settings_system_status_storage_images_total">Totaal</string>
+    <string name="settings_system_status_storage_images_activity">Activiteiten</string>
+    <string name="settings_system_status_storage_images_note">Notities</string>
+    <string name="settings_system_status_storage_images_contact">Contacten</string>
     <string name="settings_system_status_update_up_to_date">Je gebruikt de nieuwste release.</string>
     <string name="settings_system_status_update_current">Huidige versie</string>
     <string name="settings_system_status_update_latest">Nieuwste release</string>

@@ -43,11 +43,15 @@ import contactSharesIncomingRaw from '@testdata/contract-fixtures/contact-shares
 import contactSharesIncomingEmptyRaw from '@testdata/contract-fixtures/contact-shares-incoming-empty.json';
 import contactSharesOutgoingRaw from '@testdata/contract-fixtures/contact-shares-outgoing.json';
 import contactSharesOutgoingEmptyRaw from '@testdata/contract-fixtures/contact-shares-outgoing-empty.json';
+import contactSubscriptionsListRaw from '@testdata/contract-fixtures/contact-subscriptions-list.json';
 import contactsListRaw from '@testdata/contract-fixtures/contacts-list.json';
 import dashboardRaw from '@testdata/contract-fixtures/dashboard.json';
 import entitiesListRaw from '@testdata/contract-fixtures/entities-list.json';
+import errorHouseholdAddressSensitiveSourceRaw from '@testdata/contract-fixtures/error-household-address-sensitive-source-409.json';
 import graphRaw from '@testdata/contract-fixtures/graph.json';
 import graphConnectionsRaw from '@testdata/contract-fixtures/graph-connections.json';
+import householdApplyAddressAppliedRaw from '@testdata/contract-fixtures/household-apply-address-applied.json';
+import householdApplyAddressPreviewRaw from '@testdata/contract-fixtures/household-apply-address-preview.json';
 import householdsListRaw from '@testdata/contract-fixtures/households-list.json';
 import lifeEventsListRaw from '@testdata/contract-fixtures/life-events-list.json';
 import contractManifestRaw from '@testdata/contract-fixtures/manifest.json';
@@ -66,11 +70,13 @@ import remindersListEmptyRaw from '@testdata/contract-fixtures/reminders-list-em
 import searchRaw from '@testdata/contract-fixtures/search.json';
 import systemEventsListRaw from '@testdata/contract-fixtures/system-events-list.json';
 import systemEventsListEmptyRaw from '@testdata/contract-fixtures/system-events-list-empty.json';
+import systemStatusRaw from '@testdata/contract-fixtures/system-status.json';
 import tagsListRaw from '@testdata/contract-fixtures/tags-list.json';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import type { GraphResponse } from '../types/graph';
 import { getActivities } from './activities';
 import { listCircles } from './circles';
+import { ApiError } from './client';
 import { getContactDetail } from './contactDetail';
 import { commitContactMerge, previewContactMerge } from './contactMerge';
 import {
@@ -78,11 +84,12 @@ import {
   getIncomingContactShares,
   getOutgoingContactShares,
 } from './contactShares';
+import { getContactSubscriptions } from './contactSubscriptions';
 import { getContactCounts, getContacts } from './contacts';
 import { getDashboard } from './dashboard';
 import { type EntityListResponse, listEntities } from './entities';
 import { type GraphConnectionsResponse, getConnections, getGraph } from './graph';
-import { type HouseholdListResponse, listHouseholds } from './households';
+import { applyHouseholdAddress, type HouseholdListResponse, listHouseholds } from './households';
 import { getLifeEvents } from './lifeEvents';
 import { listMcpCalls, type McpCallList } from './mcpCalls';
 import { getContactNotes, getUnassignedNotes, type NotesResponse } from './notes';
@@ -93,6 +100,7 @@ import { getRelationshipEdges } from './relationshipEdges';
 import { getRemindersForContact, listAllReminders, type Reminder } from './reminders';
 import { type SearchResult, searchAll } from './search';
 import { getSystemEvents, type SystemEventsResponse } from './systemEvents';
+import { getSystemStatus } from './systemStatus';
 import { listTags } from './tags';
 
 afterEach(() => {
@@ -132,11 +140,15 @@ const WEB_FIXTURE_CONSUMERS = [
   'contact-shares-incoming.json',
   'contact-shares-outgoing-empty.json',
   'contact-shares-outgoing.json',
+  'contact-subscriptions-list.json',
   'contacts-list.json',
   'dashboard.json',
   'entities-list.json',
+  'error-household-address-sensitive-source-409.json',
   'graph-connections.json',
   'graph.json',
+  'household-apply-address-applied.json',
+  'household-apply-address-preview.json',
   'households-list.json',
   'life-events-list.json',
   'mcp-calls-list-empty.json',
@@ -154,6 +166,7 @@ const WEB_FIXTURE_CONSUMERS = [
   'search.json',
   'system-events-list-empty.json',
   'system-events-list.json',
+  'system-status.json',
   'tags-list.json',
 ] as const;
 
@@ -971,6 +984,133 @@ describe('contract fixtures: reminders, notes, occasions, shares, events, health
 
     expect(result.items).toEqual([]);
     expect(result.limit).toBe(25);
+  });
+});
+
+// Issue #4460: the v1.10 responses. Every adapter below returns the body
+// unmodified, so each assertion names a field a client reads.
+describe('contract fixtures: v1.10 responses (#4460)', () => {
+  test('GET /admin/system-status carries storage.images with every owner kind', async () => {
+    stubFetchOnce(systemStatusRaw);
+
+    const { storage, health, migration, update } = await getSystemStatus();
+
+    expect(storage.images).toEqual({
+      count: 12,
+      bytes: 4194304,
+      by_kind: {
+        activity: { count: 3, bytes: 1048576 },
+        note: { count: 2, bytes: 524288 },
+        contact: { count: 7, bytes: 2621440 },
+      },
+    });
+    expect(storage.directories[1]).toEqual({
+      path: '/app/data/images',
+      bytes: 4194304,
+      file_count: 24,
+      truncated: true,
+    });
+    expect(storage).toMatchObject({
+      growth_7d_bytes: 104857,
+      growth_30d_bytes: 1048576,
+      growth_90d_bytes: 3145728,
+      projected_full_at: '2028-03-15T00:00:00Z',
+      usage_percent: 36,
+      threshold: 'ok',
+    });
+    expect(health.data_integrity).toEqual({ status: 'ok' });
+    expect(health.integrations.oidc).toEqual({ status: 'degraded', reason: 'unreachable' });
+    expect(migration.pending).toBe(1);
+    expect(update.latest).toBe('v1.10.1');
+  });
+
+  test('GET /contact-subscriptions carries sync health, conflicts and the terminal state', async () => {
+    stubFetchOnce(contactSubscriptionsListRaw);
+
+    const [healthy, moved, ...rest] = await getContactSubscriptions();
+
+    expect(rest).toEqual([]);
+    expect(healthy).toMatchObject({
+      id: 4,
+      has_password: true,
+      last_sync_status: 'success',
+      last_failure_at: null,
+      last_run_duration_ms: 900,
+      last_run_stats: { created: 1, updated: 2, archived: 0, skipped: 3 },
+      terminal_failure_at: null,
+      terminal_reason: '',
+      terminal_reason_params: {},
+      pending_conflicts: 2,
+    });
+    expect(moved).toMatchObject({
+      id: 5,
+      sync_enabled: false,
+      last_synced_at: null,
+      last_sync_status: 'error',
+      consecutive_failures: 3,
+      incident_first_failure_at: '2026-11-29T06:01:00Z',
+      terminal_failure_at: '2026-12-01T06:01:00Z',
+      terminal_reason: 'redirected',
+      terminal_reason_params: { url: 'https://new.example.com/addressbooks/alice/contacts/' },
+    });
+  });
+
+  test('POST /households/:id/apply-address (preview) carries outcomes and the replaced address', async () => {
+    stubFetchOnce(householdApplyAddressPreviewRaw);
+
+    const result = await applyHouseholdAddress('hh-1', { mode: 'replace_home', dry_run: true });
+
+    expect(result.dry_run).toBe(true);
+    expect(result.mode).toBe('replace_home');
+    expect(result.sensitive_source).toEqual({
+      triggered: true,
+      member_vcard_uids: [result.members[0].member_vcard_uid],
+    });
+    expect(result.members.map((m) => [m.outcome, m.revision])).toEqual([
+      ['unchanged', 'e-41-7'],
+      ['replaced', 'e-42-3'],
+      ['added', 'e-43-1'],
+      ['skipped_pet', 'e-44-2'],
+    ]);
+    expect(result.members[1].previous_address?.full).toBe('Old Mill Lane, Springfield');
+    expect(result.members[0].previous_address).toBeUndefined();
+  });
+
+  test('POST /households/:id/apply-address (applied) carries per-member results', async () => {
+    stubFetchOnce(householdApplyAddressAppliedRaw);
+
+    const result = await applyHouseholdAddress('hh-1', {});
+
+    expect(result.dry_run).toBe(false);
+    expect(result.mode).toBe('fill_empty');
+    expect(result.sensitive_source).toEqual({ triggered: false, member_vcard_uids: [] });
+    expect(result.members.map((m) => [m.outcome, m.reason_code])).toEqual([
+      ['added', undefined],
+      ['skipped_has_home', undefined],
+      ['skipped_stale', undefined],
+      ['failed', 'contact_not_found'],
+    ]);
+  });
+
+  test('POST /households/:id/apply-address (409) maps to a sensitive-source ApiError', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValueOnce(
+          new Response(JSON.stringify(errorHouseholdAddressSensitiveSourceRaw), { status: 409 }),
+        ),
+    );
+
+    const error = await applyHouseholdAddress('hh-1', {}).catch((err: unknown) => err);
+
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error).toMatchObject({
+      status: 409,
+      code: 'CONFLICT',
+      reasonCode: 'household_address_sensitive_source',
+      details: { member_vcard_uids: ['b3c1f6a2-5d4e-4f7a-8b9c-0d1e2f3a4b5c'] },
+    });
   });
 });
 

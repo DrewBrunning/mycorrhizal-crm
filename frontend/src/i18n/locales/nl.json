@@ -4152,7 +4152,12 @@
       "grew": "{{bytes}} gegroeid in de afgelopen 30 dagen",
       "projectedFull": "Verwacht vol",
       "thresholdWarning": "Waarschuwing: {{percent}}% van de opslag gebruikt",
-      "thresholdCritical": "Kritiek: {{percent}}% van de opslag gebruikt"
+      "thresholdCritical": "Kritiek: {{percent}}% van de opslag gebruikt",
+      "images": "Afbeeldingen",
+      "imagesTotal": "Totaal",
+      "imagesActivity": "Activiteiten",
+      "imagesNote": "Notities",
+      "imagesContact": "Contacten"
     },
     "features": {
       "carddav": "CardDAV",
