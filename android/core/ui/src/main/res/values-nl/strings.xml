@@ -928,6 +928,16 @@
     <string name="settings_api_tokens_rotated_warning">Het oude token is nu ingetrokken. Dit nieuwe token wordt niet opnieuw getoond — kopieer het nu en bewaar het veilig.</string>
     <string name="settings_api_tokens_copy">Kopiëren</string>
     <string name="settings_api_tokens_done">Klaar, ik heb het bewaard</string>
+    <string name="settings_api_tokens_label_carddav">Contactsynchronisatie (CardDAV)</string>
+    <string name="settings_api_tokens_label_api_read">API (alleen lezen)</string>
+    <string name="settings_api_tokens_label_mcp">MCP / AI-assistent</string>
+    <string name="settings_api_tokens_never_expires">Verloopt nooit</string>
+    <string name="settings_api_tokens_never_expires_help">Alleen beschikbaar voor app-wachtwoorden die uitsluitend voor CardDAV/CalDAV zijn. API- en MCP-tokens moeten verlopen.</string>
+    <string name="settings_api_tokens_client_help">Gebruik deze waarden in je DAV-client. Hetzelfde geheim werkt voor de bereiken die je hebt gekozen.</string>
+    <string name="settings_api_tokens_username_label">Gebruikersnaam</string>
+    <string name="settings_api_tokens_carddav_url_label">CardDAV-server-URL</string>
+    <string name="settings_api_tokens_caldav_url_label">CalDAV-server-URL</string>
+    <string name="settings_api_tokens_copy_named">%1$s kopiëren</string>
     <string name="settings_api_tokens_revoke_title">Token intrekken</string>
     <string name="settings_api_tokens_revoke_body">\"%1$s\" intrekken? Dit kan niet ongedaan worden gemaakt.</string>
     <string name="settings_api_tokens_revoke_confirm">Intrekken</string>

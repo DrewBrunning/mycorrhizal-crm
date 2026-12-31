@@ -940,6 +940,16 @@
     <string name="settings_api_tokens_rotated_warning">Das alte Token wurde widerrufen. Dieses neue Token wird nicht erneut angezeigt — kopieren Sie es jetzt und bewahren Sie es sicher auf.</string>
     <string name="settings_api_tokens_copy">Kopieren</string>
     <string name="settings_api_tokens_done">Fertig, ich habe ihn gespeichert</string>
+    <string name="settings_api_tokens_label_carddav">Kontaktsynchronisierung (CardDAV)</string>
+    <string name="settings_api_tokens_label_api_read">API (nur lesen)</string>
+    <string name="settings_api_tokens_label_mcp">MCP / KI-Assistent</string>
+    <string name="settings_api_tokens_never_expires">Läuft nie ab</string>
+    <string name="settings_api_tokens_never_expires_help">Nur für reine CardDAV-/CalDAV-App-Passwörter verfügbar. API- und MCP-Token müssen ablaufen.</string>
+    <string name="settings_api_tokens_client_help">Verwenden Sie diese Werte in Ihrem DAV-Client. Dasselbe Geheimnis gilt für die ausgewählten Berechtigungen.</string>
+    <string name="settings_api_tokens_username_label">Benutzername</string>
+    <string name="settings_api_tokens_carddav_url_label">CardDAV-Server-URL</string>
+    <string name="settings_api_tokens_caldav_url_label">CalDAV-Server-URL</string>
+    <string name="settings_api_tokens_copy_named">%1$s kopieren</string>
     <string name="settings_api_tokens_revoke_title">Token widerrufen</string>
     <string name="settings_api_tokens_revoke_body">\"%1$s\" widerrufen? Dies kann nicht rückgängig gemacht werden.</string>
     <string name="settings_api_tokens_revoke_confirm">Widerrufen</string>

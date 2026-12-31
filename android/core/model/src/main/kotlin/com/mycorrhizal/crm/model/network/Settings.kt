@@ -388,7 +388,9 @@ data class ApiTokenInput(
     val name: String,
     @Json(name = "expires_in_days") val expiresInDays: Int? = null,
     val scope: String? = null,
-    val scopes: List<String>? = null
+    val scopes: List<String>? = null,
+    /** CardDAV/CalDAV-only tokens; the server refuses it together with [expiresInDays]. */
+    @Json(name = "never_expires") val neverExpires: Boolean? = null
 )
 
 /**

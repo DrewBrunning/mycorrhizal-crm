@@ -961,6 +961,16 @@
     <string name="settings_api_tokens_rotated_warning">L\'ancien jeton est désormais révoqué. Ce nouveau jeton ne sera plus affiché — copiez-le maintenant et conservez-le en lieu sûr.</string>
     <string name="settings_api_tokens_copy">Copier</string>
     <string name="settings_api_tokens_done">Terminé, je l\'ai sauvegardé</string>
+    <string name="settings_api_tokens_label_carddav">Synchronisation des contacts (CardDAV)</string>
+    <string name="settings_api_tokens_label_api_read">API (lecture seule)</string>
+    <string name="settings_api_tokens_label_mcp">MCP / assistant IA</string>
+    <string name="settings_api_tokens_never_expires">N\'expire jamais</string>
+    <string name="settings_api_tokens_never_expires_help">Disponible uniquement pour les mots de passe d\'application CardDAV/CalDAV. Les jetons d\'API et MCP doivent expirer.</string>
+    <string name="settings_api_tokens_client_help">Utilisez ces valeurs dans votre client DAV. Le même secret vaut pour les portées sélectionnées.</string>
+    <string name="settings_api_tokens_username_label">Nom d\'utilisateur</string>
+    <string name="settings_api_tokens_carddav_url_label">URL du serveur CardDAV</string>
+    <string name="settings_api_tokens_caldav_url_label">URL du serveur CalDAV</string>
+    <string name="settings_api_tokens_copy_named">Copier %1$s</string>
     <string name="settings_api_tokens_revoke_title">Révoquer le jeton</string>
     <string name="settings_api_tokens_revoke_body">Révoquer \"%1$s\" ? Cette action est irréversible.</string>
     <string name="settings_api_tokens_revoke_confirm">Révoquer</string>
