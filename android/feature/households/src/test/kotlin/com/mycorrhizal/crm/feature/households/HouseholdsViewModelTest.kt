@@ -1604,33 +1604,44 @@ class HouseholdDetailViewModelTest {
             )
         }
 
+    private fun conflict(code: String) = Result.failure<ApplyHouseholdAddressResponse>(
+        ApiError.Client(409, "conflict", reason = ErrorReason(code, emptyMap()))
+    )
+
+    private fun HouseholdAddressApplyState.errorCode() = (error as? ApiError.Client)?.reason?.code
+
+    /** The dry run answers with [previews] in turn; the unacknowledged apply fails with [code]. */
+    private fun stubRefusedApply(
+        code: String,
+        previews: List<Result<ApplyHouseholdAddressResponse>>
+    ) {
+        stubHousehold()
+        coEvery {
+            householdRepository.applyAddress("h1", HouseholdApplyModes.FILL_EMPTY, true, false)
+        } returnsMany previews
+        coEvery {
+            householdRepository.applyAddress(
+                "h1",
+                HouseholdApplyModes.FILL_EMPTY,
+                false,
+                false,
+                any()
+            )
+        } returns conflict(code)
+    }
+
+    private fun verifyPreviews(count: Int) = coVerify(exactly = count) {
+        householdRepository.applyAddress("h1", HouseholdApplyModes.FILL_EMPTY, true, false)
+    }
+
+    private val addedPreview = Result.success(
+        applyResponse(members = listOf(applyMember("u1", HouseholdApplyOutcomes.ADDED)))
+    )
+
     @Test
-    fun `apply failure surfaces in the dialog and keeps the preview for retry`() =
+    fun `an unrelated 409 surfaces in the dialog and keeps the preview for retry`() =
         runTest(mainDispatcherRule.testDispatcher) {
-            stubHousehold()
-            coEvery {
-                householdRepository.applyAddress("h1", HouseholdApplyModes.FILL_EMPTY, true, false)
-            } returns Result.success(
-                applyResponse(members = listOf(applyMember("u1", HouseholdApplyOutcomes.ADDED)))
-            )
-            coEvery {
-                householdRepository.applyAddress(
-                    "h1",
-                    HouseholdApplyModes.FILL_EMPTY,
-                    false,
-                    false,
-                    mapOf("u1" to "rev-u1")
-                )
-            } returns Result.failure(
-                ApiError.Client(
-                    409,
-                    "Applying this household address would replace or copy a private or secret address",
-                    reason = ErrorReason(
-                        ErrorReasonCode.HOUSEHOLD_ADDRESS_SENSITIVE_SOURCE,
-                        emptyMap()
-                    )
-                )
-            )
+            stubRefusedApply(ErrorReasonCode.HOUSEHOLD_ADDRESS_MISSING, listOf(addedPreview))
 
             val vm = viewModel()
             advanceUntilIdle()
@@ -1642,12 +1653,129 @@ class HouseholdDetailViewModelTest {
             val dialog = vm.uiState.value.addressApply!!
             assertFalse(dialog.completed)
             assertFalse(dialog.applying)
+            assertFalse(dialog.loading)
             assertTrue(dialog.canApply)
+            assertEquals(ErrorReasonCode.HOUSEHOLD_ADDRESS_MISSING, dialog.errorCode())
+            assertEquals(true, dialog.result?.dryRun)
+            verifyPreviews(1)
+        }
+
+    // Issue #4428: an address turned private or secret after the preview. Only a new preview can
+    // show the acknowledgement; keeping the old one repeats the same 409 for ever.
+    @Test
+    fun `a sensitive-source 409 previews again and the acknowledged retry succeeds`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val newRevision = applyMember("u1", HouseholdApplyOutcomes.ADDED)
+                .copy(revision = "rev2-u1")
+            stubRefusedApply(
+                ErrorReasonCode.HOUSEHOLD_ADDRESS_SENSITIVE_SOURCE,
+                listOf(
+                    addedPreview,
+                    Result.success(
+                        applyResponse(members = listOf(newRevision), sensitiveUids = listOf("u1"))
+                    )
+                )
+            )
+            coEvery {
+                householdRepository.applyAddress(
+                    "h1",
+                    HouseholdApplyModes.FILL_EMPTY,
+                    false,
+                    true,
+                    mapOf("u1" to "rev2-u1")
+                )
+            } returns Result.success(
+                applyResponse(dryRun = false, members = listOf(newRevision))
+            )
+
+            val vm = viewModel()
+            advanceUntilIdle()
+            vm.openAddressApply()
+            advanceUntilIdle()
+            vm.confirmAddressApply()
+            advanceUntilIdle()
+
+            verifyPreviews(2)
+            val refused = vm.uiState.value.addressApply!!
+            assertFalse(refused.completed)
+            assertFalse(refused.applying)
+            assertFalse(refused.loading)
+            assertTrue(refused.sensitiveTriggered)
+            assertFalse(refused.acknowledgeSensitive)
+            assertFalse(refused.canApply)
+            // The reason stays on screen beside the new preview.
             assertEquals(
                 ErrorReasonCode.HOUSEHOLD_ADDRESS_SENSITIVE_SOURCE,
-                (dialog.error as ApiError.Client).reason?.code
+                refused.errorCode()
             )
-            assertEquals(true, dialog.result?.dryRun)
+
+            vm.setAddressApplyAcknowledged(true)
+            assertTrue(vm.uiState.value.addressApply!!.canApply)
+            vm.confirmAddressApply()
+            advanceUntilIdle()
+
+            val done = vm.uiState.value.addressApply!!
+            assertTrue(done.completed)
+            assertNull(done.error)
+            verifyPreviews(2)
+        }
+
+    @Test
+    fun `Apply is blocked and the error shown while a sensitive-source 409 previews again`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            stubHousehold()
+            val second = CompletableDeferred<Result<ApplyHouseholdAddressResponse>>()
+            var previews = 0
+            coEvery {
+                householdRepository.applyAddress("h1", HouseholdApplyModes.FILL_EMPTY, true, false)
+            } coAnswers { if (previews++ == 0) addedPreview else second.await() }
+            coEvery {
+                householdRepository.applyAddress(
+                    "h1",
+                    HouseholdApplyModes.FILL_EMPTY,
+                    false,
+                    false,
+                    any()
+                )
+            } returns conflict(ErrorReasonCode.HOUSEHOLD_ADDRESS_SENSITIVE_SOURCE)
+
+            val vm = viewModel()
+            advanceUntilIdle()
+            vm.openAddressApply()
+            advanceUntilIdle()
+            vm.confirmAddressApply()
+            advanceUntilIdle()
+
+            val waiting = vm.uiState.value.addressApply!!
+            assertTrue(waiting.loading)
+            assertFalse(waiting.applying)
+            assertFalse(waiting.canApply)
+            assertEquals(
+                ErrorReasonCode.HOUSEHOLD_ADDRESS_SENSITIVE_SOURCE,
+                waiting.errorCode()
+            )
+        }
+
+    @Test
+    fun `a failed preview after a sensitive-source 409 does not loop`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            stubRefusedApply(
+                ErrorReasonCode.HOUSEHOLD_ADDRESS_SENSITIVE_SOURCE,
+                listOf(addedPreview, conflict(ErrorReasonCode.HOUSEHOLD_ADDRESS_MISSING))
+            )
+
+            val vm = viewModel()
+            advanceUntilIdle()
+            vm.openAddressApply()
+            advanceUntilIdle()
+            vm.confirmAddressApply()
+            advanceUntilIdle()
+
+            verifyPreviews(2)
+            val dialog = vm.uiState.value.addressApply!!
+            assertFalse(dialog.loading)
+            assertFalse(dialog.applying)
+            assertEquals(ErrorReasonCode.HOUSEHOLD_ADDRESS_MISSING, dialog.errorCode())
         }
 
     @Test

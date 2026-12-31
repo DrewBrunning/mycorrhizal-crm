@@ -200,7 +200,7 @@
       "outcomes": {
         "added": "Added",
         "replaced": "Replaced",
-        "unchanged": "Unchanged",
+        "unchanged": "Already has this address",
         "skipped_has_home": "Has a home address (skipped)",
         "skipped_stale": "Contact changed (skipped)",
         "skipped_not_current": "Not a current member (skipped)",
