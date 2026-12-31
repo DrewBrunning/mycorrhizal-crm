@@ -50,7 +50,7 @@
     "@vitest/mocker",
     // Invoked by backend/cmd/gennotices as a repo-local binary (issue #1944),
     // never imported from frontend source.
-    "license-checker-rseidelsohn"
+    "@lizenz/checker"
   ],
   "ignoreIssues": {
     // Intentional alias: rejectRelationshipEdge IS deleteRelationshipEdge (a

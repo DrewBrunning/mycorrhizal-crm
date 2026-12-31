@@ -51,7 +51,7 @@ RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} go build \
 # Stage 2: Build React frontend (same-origin API, served by nginx)
 # =============================================================================
 # frontend/package.json's engines.node is >=24.15.0 (jsdom@30 and
-# license-checker-rseidelsohn@5). Pinned explicitly, not floating on
+# @lizenz/checker@1). Pinned explicitly, not floating on
 # node:lts-alpine the way frontend/Dockerfile (the split image) does -- this
 # repo prefers an explicit, reproducible pin over a floating tag (see the Go
 # toolchain note in backend/AGENTS.md). frontend/Dockerfile didn't need this change:

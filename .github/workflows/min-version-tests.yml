@@ -173,7 +173,7 @@ jobs:
 
       # frontend/.yarnrc's engine-strict enforces engines.node for frontend
       # AND every dependency (jsdom@30, react-router@8,
-      # license-checker-rseidelsohn@5) -- succeeding at
+      # @lizenz/checker@1) -- succeeding at
       # exactly 24.15.0 proves the declared floor is real.
       - name: Install dependencies at the floor
         working-directory: frontend

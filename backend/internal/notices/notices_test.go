@@ -389,7 +389,7 @@ func TestCollectNPMRunsThePinnedChecker(t *testing.T) {
 	}
 	output := `{"pkg@1.0.0":{"licenses":"MIT","licenseFile":"` + licenseFile + `","path":"` + frontend + `/node_modules/pkg"}}`
 	script := "#!/bin/sh\ncat <<'JSON'\n" + output + "\nJSON\n"
-	if err := os.WriteFile(filepath.Join(binDir, "license-checker-rseidelsohn"), []byte(script), 0o755); err != nil {
+	if err := os.WriteFile(filepath.Join(binDir, "license-checker"), []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	deps, err := CollectNPM(t.Context(), root)
@@ -413,7 +413,7 @@ func TestCollectNPMReportsAFailingChecker(t *testing.T) {
 	if err := os.MkdirAll(binDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(binDir, "license-checker-rseidelsohn"), []byte("#!/bin/sh\necho 'checker exploded' >&2\nexit 1\n"), 0o755); err != nil {
+	if err := os.WriteFile(filepath.Join(binDir, "license-checker"), []byte("#!/bin/sh\necho 'checker exploded' >&2\nexit 1\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := CollectNPM(t.Context(), root); err == nil {

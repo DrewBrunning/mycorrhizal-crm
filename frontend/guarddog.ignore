@@ -77,7 +77,7 @@ threat-runtime-keylogging | maplibre-gl | Only matches the DOM sanitizer test's 
 threat-network-outbound-shady-links | workbox-build | The error string links to https://bit.ly/wb-precache, Workbox's own docs shortlink.
 threat-network-outbound-shady-links | workbox-precaching | The warning string links to https://bit.ly/wb-precache, Workbox's own docs shortlink.
 
-# npm's own libraries, pulled in by license-checker-rseidelsohn@5 (@npmcli/arborist,
+# npm's own libraries, pulled in by @lizenz/checker@1 (@npmcli/arborist,
 # a devDependency; reads installed package metadata for `go run ./cmd/gennotices`).
 # Reviewed against the flagged lines when the 4.x -> 5.x major bump landed. The
 # install is --ignore-scripts and unit-tests.yml grants no `id-token`, so the
