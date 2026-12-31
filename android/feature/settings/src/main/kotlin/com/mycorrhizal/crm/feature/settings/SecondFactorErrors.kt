@@ -14,3 +14,7 @@ internal fun ApiError.isMissingCode(): Boolean = this is ApiError.Client && (
                 reason?.params?.get("field") == "code"
             )
     )
+
+/** The server rejecting the account password on a re-authentication. */
+internal fun ApiError.isWrongPassword(): Boolean =
+    this is ApiError.Client && reason?.code == ErrorReasonCode.ACCOUNT_CURRENT_PASSWORD_INCORRECT

@@ -34,10 +34,11 @@ import kotlinx.coroutines.launch
  *    begin) and a server that isn't associated with this app are persistent
  *    "cannot enroll" states rather than repeating errors.
  *
- * Enrolling ANOTHER factor needs the same live proof (issue #1337): once the
- * account holds a passkey or a confirmed authenticator app, the add dialog asks
- * for a code, or an assertion from an existing passkey
- * ([addPasskeyWithExistingPasskey]); the very first factor is proof-free.
+ * Adding a passkey always needs the account password (#3554, issue #4530), and
+ * once the account holds a passkey or a confirmed authenticator app also a live
+ * proof (issue #1337): a code, or an assertion from an existing passkey
+ * ([addPasskeyWithExistingPasskey]). The password is passed straight through to
+ * the request and is never part of [PasskeysUiState].
  *
  * A removal proof is either a TOTP/recovery code, or an assertion from ANOTHER
  * passkey ([PasskeyRepository.beginProof] passes the removed id as `exclude_id`,
@@ -108,17 +109,22 @@ class PasskeysViewModel @Inject constructor(
 
     /**
      * Run the whole enrollment ceremony. A blank [name] lets the server choose a
-     * default label. When the account is known to hold a second factor
-     * ([PasskeysUiState.codeRequired]) a non-blank [proofCode] (TOTP or recovery
-     * code) is required and is a no-op without one. While that is unknown the
-     * code is optional.
+     * default label. A no-op without [currentPassword]. When the account is
+     * known to hold a second factor ([PasskeysUiState.codeRequired]) a non-blank
+     * [proofCode] (TOTP or recovery code) is required too, and it is a no-op
+     * without one. While that is unknown the code is optional.
      */
-    fun addPasskey(context: Context, name: String, proofCode: String = "") {
+    fun addPasskey(
+        context: Context,
+        name: String,
+        proofCode: String = "",
+        currentPassword: String = ""
+    ) {
         val state = _uiState.value
-        if (state.busy || !state.canAdd) return
+        if (state.busy || !state.canAdd || currentPassword.isEmpty()) return
         if (state.codeRequired && proofCode.isBlank()) return
         val code = proofCode.trim().takeIf { state.needsAddProof && it.isNotEmpty() }
-        runAdd(context, name) { code?.let(SecondFactorProof::Code) }
+        runAdd(context, name, currentPassword) { code?.let(SecondFactorProof::Code) }
     }
 
     /**
@@ -127,10 +133,17 @@ class PasskeysViewModel @Inject constructor(
      * first, then the enrollment. No-op when [PasskeysUiState.canProveAddWithPasskey]
      * is false (the option is hidden then).
      */
-    fun addPasskeyWithExistingPasskey(context: Context, name: String) {
+    fun addPasskeyWithExistingPasskey(
+        context: Context,
+        name: String,
+        currentPassword: String = ""
+    ) {
         val state = _uiState.value
         if (state.busy || !state.canAdd || !state.canProveAddWithPasskey) return
-        runAdd(context, name, proofOwed = true) { proveWithExistingPasskey(context) }
+        if (currentPassword.isEmpty()) return
+        runAdd(context, name, currentPassword, proofOwed = true) {
+            proveWithExistingPasskey(context)
+        }
     }
 
     /** Ceremony for the add-proof: null when it did not produce a proof (state already updated). */
@@ -192,6 +205,7 @@ class PasskeysViewModel @Inject constructor(
     private fun runAdd(
         context: Context,
         name: String,
+        currentPassword: String,
         proofOwed: Boolean = false,
         obtainProof: suspend () -> SecondFactorProof?
     ) {
@@ -201,7 +215,8 @@ class PasskeysViewModel @Inject constructor(
             // A proof is owed but the passkey ceremony produced none (cancelled or
             // failed): proveWithExistingPasskey already published why.
             if (proof == null && proofOwed) return@launch
-            val options = passkeyRepository.beginRegistration(name, proof).getOrElse { e ->
+            val begun = passkeyRepository.beginRegistration(name, proof, currentPassword)
+            val options = begun.getOrElse { e ->
                 onAddBeginFailed(e, proofSent = proof != null)
                 return@launch
             }
@@ -279,7 +294,10 @@ class PasskeysViewModel @Inject constructor(
 
     private fun onAddBeginFailed(error: Throwable, proofSent: Boolean) {
         val apiError = error.toApiError()
-        if (apiError is ApiError.Client && apiError.code == HTTP_BAD_REQUEST && proofSent) {
+        if (apiError.isWrongPassword()) {
+            // Not a rejected proof: the dialog shows it on the password field (issue #4530).
+            _uiState.update { it.copy(busy = false, error = apiError) }
+        } else if (apiError is ApiError.Client && apiError.code == HTTP_BAD_REQUEST && proofSent) {
             // The proof was rejected (wrong code or failed assertion): localized copy, dialog stays open.
             _uiState.update {
                 it.copy(
