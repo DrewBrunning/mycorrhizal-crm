@@ -33,15 +33,15 @@ THIRD_PARTY_SOURCES.md, shipped in the container at
 | `github.com/coreos/go-oidc/v3` | `v3.22.0` | Apache-2.0 | https://pkg.go.dev/github.com/coreos/go-oidc/v3@v3.22.0 |
 | `github.com/dustin/go-humanize` | `v1.1.0` | MIT | https://pkg.go.dev/github.com/dustin/go-humanize@v1.1.0 |
 | `github.com/ebitengine/purego` | `v0.10.1` | Apache-2.0 | https://pkg.go.dev/github.com/ebitengine/purego@v0.10.1 |
-| `github.com/emersion/go-ical` | `v0.0.0-20250609112844-439c63cef608` | MIT | https://pkg.go.dev/github.com/emersion/go-ical@v0.0.0-20250609112844-439c63cef608 |
+| `github.com/emersion/go-ical` | `v0.0.0-20261223184706-a50ced66ec10` | MIT | https://pkg.go.dev/github.com/emersion/go-ical@v0.0.0-20261223184706-a50ced66ec10 |
 | `github.com/emersion/go-vcard` | `v0.1.0` | MIT | https://pkg.go.dev/github.com/emersion/go-vcard@v0.1.0 |
-| `github.com/emersion/go-webdav` | `v0.8.1` | MIT | https://pkg.go.dev/github.com/emersion/go-webdav@v0.8.1 |
+| `github.com/emersion/go-webdav` | `v0.8.2` | MIT | https://pkg.go.dev/github.com/emersion/go-webdav@v0.8.2 |
 | `github.com/fxamacker/cbor/v2` | `v2.10.0` | MIT | https://pkg.go.dev/github.com/fxamacker/cbor/v2@v2.10.0 |
 | `github.com/gabriel-vasile/mimetype` | `v1.4.16` | MIT | https://pkg.go.dev/github.com/gabriel-vasile/mimetype@v1.4.16 |
 | `github.com/gen2brain/heic` | `v0.7.2` | MIT | https://pkg.go.dev/github.com/gen2brain/heic@v0.7.2 |
-| `github.com/gin-contrib/cors` | `v1.7.12` | MIT | https://pkg.go.dev/github.com/gin-contrib/cors@v1.7.12 |
+| `github.com/gin-contrib/cors` | `v1.7.13` | MIT | https://pkg.go.dev/github.com/gin-contrib/cors@v1.7.13 |
 | `github.com/gin-contrib/sse` | `v1.1.1` | MIT | https://pkg.go.dev/github.com/gin-contrib/sse@v1.1.1 |
-| `github.com/gin-gonic/gin` | `v1.12.0` | MIT | https://pkg.go.dev/github.com/gin-gonic/gin@v1.12.0 |
+| `github.com/gin-gonic/gin` | `v1.13.0` | MIT | https://pkg.go.dev/github.com/gin-gonic/gin@v1.13.0 |
 | `github.com/glebarez/go-sqlite` | `v1.23.0` | BSD-3-Clause | https://pkg.go.dev/github.com/glebarez/go-sqlite@v1.23.0 |
 | `github.com/glebarez/sqlite` | `v1.11.0` | MIT | https://pkg.go.dev/github.com/glebarez/sqlite@v1.11.0 |
 | `github.com/go-co-op/gocron` | `v1.37.0` | MIT | https://pkg.go.dev/github.com/go-co-op/gocron@v1.37.0 |
@@ -130,8 +130,8 @@ THIRD_PARTY_SOURCES.md, shipped in the container at
 | `@emotion/utils` | `1.4.2` | MIT | https://github.com/emotion-js/emotion.git#main |
 | `@emotion/weak-memoize` | `0.4.0` | MIT | https://github.com/emotion-js/emotion.git#main |
 | `@jridgewell/gen-mapping` | `0.3.13` | MIT | https://github.com/jridgewell/sourcemaps |
-| `@jridgewell/resolve-uri` | `3.1.2` | MIT | https://github.com/jridgewell/resolve-uri |
-| `@jridgewell/sourcemap-codec` | `1.5.5` | MIT | https://github.com/jridgewell/sourcemaps |
+| `@jridgewell/resolve-uri` | `3.1.3` | MIT | https://github.com/jridgewell/resolve-uri |
+| `@jridgewell/sourcemap-codec` | `1.6.0` | MIT | https://github.com/jridgewell/sourcemaps |
 | `@jridgewell/trace-mapping` | `0.3.31` | MIT | https://github.com/jridgewell/sourcemaps |
 | `@mapbox/jsonlint-lines-primitives` | `2.0.3` | MIT | https://github.com/mapbox/jsonlint |
 | `@mapbox/point-geometry` | `1.1.0` | ISC | https://github.com/mapbox/point-geometry |
@@ -207,7 +207,7 @@ THIRD_PARTY_SOURCES.md, shipped in the container at
 | `hasown` | `2.0.4` | MIT | https://github.com/inspect-js/hasOwn |
 | `hoist-non-react-statics` | `3.3.2` | BSD-3-Clause | https://github.com/mridgway/hoist-non-react-statics |
 | `html-parse-stringify` | `4.0.1` | MIT | https://github.com/i18next/html-parse-stringify |
-| `i18next` | `27.2.16` | MIT | https://github.com/i18next/i18next |
+| `i18next` | `27.2.17` | MIT | https://github.com/i18next/i18next |
 | `i18next-browser-languagedetector` | `8.3.2` | MIT | https://github.com/i18next/i18next-browser-languageDetector |
 | `idb` | `7.1.1` | ISC | https://github.com/jakearchibald/idb |
 | `import-fresh` | `3.3.1` | MIT | https://github.com/sindresorhus/import-fresh |
@@ -248,7 +248,7 @@ THIRD_PARTY_SOURCES.md, shipped in the container at
 | `react-dom` | `19.3.1` | MIT | https://github.com/react/react |
 | `react-easy-crop` | `6.3.0` | MIT | https://github.com/ValentinH/react-easy-crop |
 | `react-force-graph-2d` | `1.29.4` | MIT | https://github.com/vasturiano/react-force-graph |
-| `react-i18next` | `18.0.4` | MIT | https://github.com/i18next/react-i18next |
+| `react-i18next` | `18.0.5` | MIT | https://github.com/i18next/react-i18next |
 | `react-is` | `16.13.1` | MIT | https://github.com/facebook/react |
 | `react-is` | `19.3.1` | MIT | https://github.com/react/react |
 | `react-kapsule` | `2.6.0` | MIT | https://github.com/vasturiano/react-kapsule |
@@ -2777,7 +2777,7 @@ SOFTWARE.
 
 ### 60. MIT
 
-Applies to: `github.com/gin-contrib/sse`, `github.com/gin-gonic/gin`
+Applies to: `github.com/gin-contrib/sse`
 
 ```text
 LICENSE
@@ -2807,7 +2807,39 @@ THE SOFTWARE.
 
 ---
 
-### 61. BSD-3-Clause
+### 61. MIT
+
+Applies to: `github.com/gin-gonic/gin`
+
+```text
+LICENSE
+
+The MIT License (MIT)
+
+Copyright (c) 2014-present Manuel Martínez-Almeida
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+```
+
+---
+
+### 62. BSD-3-Clause
 
 Applies to: `github.com/glebarez/go-sqlite`
 
@@ -2844,7 +2876,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ---
 
-### 62. MIT
+### 63. MIT
 
 Applies to: `github.com/glebarez/sqlite`, `github.com/jinzhu/now`
 
@@ -2876,7 +2908,7 @@ THE SOFTWARE.
 
 ---
 
-### 63. MIT
+### 64. MIT
 
 Applies to: `github.com/go-co-op/gocron`
 
@@ -2908,7 +2940,7 @@ SOFTWARE.
 
 ---
 
-### 64. Apache-2.0
+### 65. Apache-2.0
 
 Applies to: `github.com/go-jose/go-jose/v4`, `github.com/google/go-tpm`, `go.mongodb.org/mongo-driver/v2`
 
@@ -3120,7 +3152,7 @@ Apache License
 
 ---
 
-### 65. MIT
+### 66. MIT
 
 Applies to: `github.com/go-playground/locales`, `github.com/go-playground/universal-translator`
 
@@ -3152,7 +3184,7 @@ SOFTWARE.
 
 ---
 
-### 66. MIT
+### 67. MIT
 
 Applies to: `github.com/go-playground/validator/v10`
 
@@ -3184,7 +3216,7 @@ SOFTWARE.
 
 ---
 
-### 67. MIT
+### 68. MIT
 
 Applies to: `github.com/go-viper/mapstructure/v2`
 
@@ -3216,7 +3248,7 @@ THE SOFTWARE.
 
 ---
 
-### 68. BSD-3-Clause
+### 69. BSD-3-Clause
 
 Applies to: `github.com/go-webauthn/webauthn`
 
@@ -3253,7 +3285,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ---
 
-### 69. BSD-3-Clause
+### 70. BSD-3-Clause
 
 Applies to: `github.com/go-webauthn/x`
 
@@ -3285,7 +3317,7 @@ THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ---
 
-### 70. MIT
+### 71. MIT
 
 Applies to: `github.com/goccy/go-yaml`
 
@@ -3317,7 +3349,7 @@ SOFTWARE.
 
 ---
 
-### 71. MIT
+### 72. MIT
 
 Applies to: `github.com/golang-jwt/jwt/v4`, `github.com/golang-jwt/jwt/v5`
 
@@ -3336,7 +3368,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 ---
 
-### 72. MIT
+### 73. MIT
 
 Applies to: `github.com/golang-migrate/migrate/v4`
 
@@ -3375,7 +3407,7 @@ THE SOFTWARE.
 
 ---
 
-### 73. MIT
+### 74. MIT
 
 Applies to: `github.com/google/jsonschema-go`
 
@@ -3407,7 +3439,7 @@ SOFTWARE.
 
 ---
 
-### 74. BSD-3-Clause
+### 75. BSD-3-Clause
 
 Applies to: `github.com/google/uuid`
 
@@ -3445,7 +3477,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ---
 
-### 75. MIT
+### 76. MIT
 
 Applies to: `github.com/jinzhu/inflection`
 
@@ -3477,7 +3509,7 @@ SOFTWARE.
 
 ---
 
-### 76. MIT
+### 77. MIT
 
 Applies to: `github.com/leodido/go-urn`
 
@@ -3509,7 +3541,7 @@ SOFTWARE.
 
 ---
 
-### 77. MIT
+### 78. MIT
 
 Applies to: `github.com/mattn/go-colorable`
 
@@ -3541,7 +3573,7 @@ SOFTWARE.
 
 ---
 
-### 78. MIT
+### 79. MIT
 
 Applies to: `github.com/mattn/go-isatty`
 
@@ -3561,7 +3593,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 ---
 
-### 79. Apache-2.0, MIT
+### 80. Apache-2.0, MIT
 
 Applies to: `github.com/modelcontextprotocol/go-sdk`
 
@@ -3788,7 +3820,7 @@ the full license text.
 
 ---
 
-### 80. ISC
+### 81. ISC
 
 Applies to: `github.com/nfnt/resize`
 
@@ -3812,7 +3844,7 @@ THIS SOFTWARE.
 
 ---
 
-### 81. MIT
+### 82. MIT
 
 Applies to: `github.com/pelletier/go-toml/v2`
 
@@ -3845,7 +3877,7 @@ SOFTWARE.
 
 ---
 
-### 82. MIT
+### 83. MIT
 
 Applies to: `github.com/philhofer/fwd`
 
@@ -3863,7 +3895,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 ---
 
-### 83. Apache-2.0
+### 84. Apache-2.0
 
 Applies to: `github.com/pquerna/otp`
 
@@ -4083,7 +4115,7 @@ Paul Querna (http://paul.querna.org/).
 
 ---
 
-### 84. MIT
+### 85. MIT
 
 Applies to: `github.com/quic-go/qpack`
 
@@ -4101,7 +4133,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 ---
 
-### 85. MIT
+### 86. MIT
 
 Applies to: `github.com/quic-go/quic-go`
 
@@ -4133,7 +4165,7 @@ SOFTWARE.
 
 ---
 
-### 86. BSD-3-Clause
+### 87. BSD-3-Clause
 
 Applies to: `github.com/remyoudompheng/bigfft`
 
@@ -4171,7 +4203,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ---
 
-### 87. MIT
+### 88. MIT
 
 Applies to: `github.com/resend/resend-go/v2`
 
@@ -4203,7 +4235,7 @@ SOFTWARE.
 
 ---
 
-### 88. MIT
+### 89. MIT
 
 Applies to: `github.com/robfig/cron/v3`
 
@@ -4235,7 +4267,7 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ---
 
-### 89. MIT
+### 90. MIT
 
 Applies to: `github.com/rs/zerolog`
 
@@ -4267,7 +4299,7 @@ SOFTWARE.
 
 ---
 
-### 90. MIT
+### 91. MIT
 
 Applies to: `github.com/segmentio/asm`
 
@@ -4299,7 +4331,7 @@ SOFTWARE.
 
 ---
 
-### 91. MIT
+### 92. MIT
 
 Applies to: `github.com/segmentio/encoding`
 
@@ -4331,7 +4363,7 @@ SOFTWARE.
 
 ---
 
-### 92. MIT
+### 93. MIT
 
 Applies to: `github.com/teambition/rrule-go`
 
@@ -4363,7 +4395,7 @@ SOFTWARE.
 
 ---
 
-### 93. Apache-2.0
+### 94. Apache-2.0
 
 Applies to: `github.com/tetratelabs/wazero`
 
@@ -4580,7 +4612,7 @@ Copyright 2020-2023 wazero authors
 
 ---
 
-### 94. MIT
+### 95. MIT
 
 Applies to: `github.com/tinylib/msgp`
 
@@ -4599,7 +4631,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 ---
 
-### 95. MIT
+### 96. MIT
 
 Applies to: `github.com/ugorji/go/codec`
 
@@ -4632,7 +4664,7 @@ SOFTWARE.
 
 ---
 
-### 96. MIT
+### 97. MIT
 
 Applies to: `github.com/x448/float16`
 
@@ -4664,7 +4696,7 @@ SOFTWARE.
 
 ---
 
-### 97. BSD-3-Clause
+### 98. BSD-3-Clause
 
 Applies to: `github.com/yosida95/uritemplate/v3`
 
@@ -4700,7 +4732,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ---
 
-### 98. MIT
+### 99. MIT
 
 Applies to: `gl-matrix`
 
@@ -4728,7 +4760,7 @@ THE SOFTWARE.
 
 ---
 
-### 99. MIT
+### 100. MIT
 
 Applies to: `go.uber.org/atomic`
 
@@ -4758,7 +4790,7 @@ THE SOFTWARE.
 
 ---
 
-### 100. BSD-3-Clause
+### 101. BSD-3-Clause
 
 Applies to: `golang.org/x/crypto`, `golang.org/x/mod`, `golang.org/x/net`, `golang.org/x/oauth2`, `golang.org/x/sync`, `golang.org/x/sys`, `golang.org/x/text`, `golang.org/x/time`
 
@@ -4796,7 +4828,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ---
 
-### 101. BSD-3-Clause
+### 102. BSD-3-Clause
 
 Applies to: `google.golang.org/protobuf`
 
@@ -4834,7 +4866,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ---
 
-### 102. MIT
+### 103. MIT
 
 Applies to: `gorm.io/gorm`
 
@@ -4866,7 +4898,7 @@ THE SOFTWARE.
 
 ---
 
-### 103. MIT
+### 104. MIT
 
 Applies to: `hasown`
 
@@ -4896,7 +4928,7 @@ SOFTWARE.
 
 ---
 
-### 104. BSD-3-Clause
+### 105. BSD-3-Clause
 
 Applies to: `hoist-non-react-statics`
 
@@ -4934,7 +4966,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ---
 
-### 105. MIT
+### 106. MIT
 
 Applies to: `html-parse-stringify`
 
@@ -4965,7 +4997,7 @@ SOFTWARE.
 
 ---
 
-### 106. MIT
+### 107. MIT
 
 Applies to: `i18next`
 
@@ -4995,7 +5027,7 @@ SOFTWARE.
 
 ---
 
-### 107. MIT
+### 108. MIT
 
 Applies to: `i18next-browser-languagedetector`, `react-i18next`
 
@@ -5025,7 +5057,7 @@ SOFTWARE.
 
 ---
 
-### 108. ISC
+### 109. ISC
 
 Applies to: `idb`
 
@@ -5040,7 +5072,7 @@ THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH RE
 
 ---
 
-### 109. ISC
+### 110. ISC
 
 Applies to: `internmap`
 
@@ -5062,7 +5094,7 @@ THIS SOFTWARE.
 
 ---
 
-### 110. MIT
+### 111. MIT
 
 Applies to: `is-core-module`
 
@@ -5091,7 +5123,7 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ---
 
-### 111. MIT
+### 112. MIT
 
 Applies to: `jerrypick`
 
@@ -5121,7 +5153,7 @@ SOFTWARE.
 
 ---
 
-### 112. MIT
+### 113. MIT
 
 Applies to: `js-tokens`
 
@@ -5151,7 +5183,7 @@ THE SOFTWARE.
 
 ---
 
-### 113. MIT
+### 114. MIT
 
 Applies to: `jsesc`
 
@@ -5180,7 +5212,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ---
 
-### 114. MIT
+### 115. MIT
 
 Applies to: `json-parse-even-better-errors`
 
@@ -5214,7 +5246,7 @@ distributed under the terms of the MIT license above.
 
 ---
 
-### 115. MIT
+### 116. MIT
 
 Applies to: `json-stringify-pretty-compact`
 
@@ -5244,7 +5276,7 @@ THE SOFTWARE.
 
 ---
 
-### 116. ISC
+### 117. ISC
 
 Applies to: `kdbush`
 
@@ -5268,7 +5300,7 @@ THIS SOFTWARE.
 
 ---
 
-### 117. MIT
+### 118. MIT
 
 Applies to: `libphonenumber-js`
 
@@ -5299,7 +5331,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ---
 
-### 118. MIT
+### 119. MIT
 
 Applies to: `lines-and-columns`
 
@@ -5329,7 +5361,7 @@ THE SOFTWARE.
 
 ---
 
-### 119. MIT
+### 120. MIT
 
 Applies to: `lodash-es`
 
@@ -5385,7 +5417,7 @@ terms above.
 
 ---
 
-### 120. MIT
+### 121. MIT
 
 Applies to: `loose-envify`
 
@@ -5415,7 +5447,7 @@ THE SOFTWARE.
 
 ---
 
-### 121. BSD-3-Clause
+### 122. BSD-3-Clause
 
 Applies to: `maplibre-gl`
 
@@ -5540,7 +5572,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ---
 
-### 122. MIT
+### 123. MIT
 
 Applies to: `minimist`
 
@@ -5567,7 +5599,7 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ---
 
-### 123. MIT, BSD-3-Clause
+### 124. MIT, BSD-3-Clause
 
 Applies to: `modernc.org/libc`
 
@@ -5913,7 +5945,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ---
 
-### 124. BSD-2-Clause
+### 125. BSD-2-Clause
 
 Applies to: `modernc.org/mathutil`
 
@@ -5951,7 +5983,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ---
 
-### 125. BSD-3-Clause
+### 126. BSD-3-Clause
 
 Applies to: `modernc.org/memory`
 
@@ -6050,7 +6082,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ---
 
-### 126. Apache-2.0, MIT, BSD-3-Clause, GPL-2.0-or-later, GPL-3.0-or-later
+### 127. Apache-2.0, MIT, BSD-3-Clause, GPL-2.0-or-later, GPL-3.0-or-later
 
 Applies to: `modernc.org/sqlite`
 
@@ -7756,7 +7788,7 @@ SOFTWARE.
 
 ---
 
-### 127. MIT
+### 128. MIT
 
 Applies to: `ms`
 
@@ -7786,7 +7818,7 @@ SOFTWARE.
 
 ---
 
-### 128. MIT
+### 129. MIT
 
 Applies to: `murmurhash-js`
 
@@ -7835,7 +7867,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 ---
 
-### 129. BSD-3-Clause
+### 130. BSD-3-Clause
 
 Applies to: `normalize-wheel`
 
@@ -7874,7 +7906,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ---
 
-### 130. MIT
+### 131. MIT
 
 Applies to: `object-assign`
 
@@ -7904,7 +7936,7 @@ THE SOFTWARE.
 
 ---
 
-### 131. MIT
+### 132. MIT
 
 Applies to: `path-parse`
 
@@ -7934,7 +7966,7 @@ SOFTWARE.
 
 ---
 
-### 132. BSD-3-Clause
+### 133. BSD-3-Clause
 
 Applies to: `pbf`
 
@@ -7970,7 +8002,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ---
 
-### 133. ISC
+### 134. ISC
 
 Applies to: `picocolors`
 
@@ -7994,7 +8026,7 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
 ---
 
-### 134. ISC
+### 135. ISC
 
 Applies to: `potpack`
 
@@ -8018,7 +8050,7 @@ THIS SOFTWARE.
 
 ---
 
-### 135. MIT
+### 136. MIT
 
 Applies to: `preact`
 
@@ -8048,7 +8080,7 @@ SOFTWARE.
 
 ---
 
-### 136. MIT
+### 137. MIT
 
 Applies to: `prop-types`
 
@@ -8078,7 +8110,7 @@ SOFTWARE.
 
 ---
 
-### 137. MIT
+### 138. MIT
 
 Applies to: `protocol-buffers-schema`
 
@@ -8108,7 +8140,7 @@ THE SOFTWARE.
 
 ---
 
-### 138. ISC
+### 139. ISC
 
 Applies to: `qrcode.react`
 
@@ -8135,7 +8167,7 @@ This product bundles QR Code Generator, which is available under a
 
 ---
 
-### 139. ISC
+### 140. ISC
 
 Applies to: `quickselect`
 
@@ -8159,7 +8191,7 @@ THIS SOFTWARE.
 
 ---
 
-### 140. MIT
+### 141. MIT
 
 Applies to: `react`, `react-dom`, `react-is`, `scheduler`
 
@@ -8189,7 +8221,7 @@ SOFTWARE.
 
 ---
 
-### 141. MIT
+### 142. MIT
 
 Applies to: `react-easy-crop`
 
@@ -8219,7 +8251,7 @@ SOFTWARE.
 
 ---
 
-### 142. MIT
+### 143. MIT
 
 Applies to: `react-force-graph-2d`
 
@@ -8246,7 +8278,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ---
 
-### 143. MIT
+### 144. MIT
 
 Applies to: `react-is`
 
@@ -8276,7 +8308,7 @@ SOFTWARE.
 
 ---
 
-### 144. MIT
+### 145. MIT
 
 Applies to: `react-router`
 
@@ -8308,7 +8340,7 @@ SOFTWARE.
 
 ---
 
-### 145. BSD-3-Clause
+### 146. BSD-3-Clause
 
 Applies to: `react-transition-group`
 
@@ -8347,7 +8379,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ---
 
-### 146. MIT
+### 147. MIT
 
 Applies to: `require-from-string`
 
@@ -8377,7 +8409,7 @@ THE SOFTWARE.
 
 ---
 
-### 147. MIT
+### 148. MIT
 
 Applies to: `resolve`
 
@@ -8407,7 +8439,7 @@ SOFTWARE.
 
 ---
 
-### 148. BSD-3-Clause
+### 149. BSD-3-Clause
 
 Applies to: `source-map`
 
@@ -8443,7 +8475,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ---
 
-### 149. MIT
+### 150. MIT
 
 Applies to: `stylis`
 
@@ -8473,7 +8505,7 @@ SOFTWARE.
 
 ---
 
-### 150. MIT
+### 151. MIT
 
 Applies to: `supports-preserve-symlinks-flag`
 
@@ -8503,7 +8535,7 @@ SOFTWARE.
 
 ---
 
-### 151. MIT
+### 152. MIT
 
 Applies to: `tinycolor2`
 
@@ -8532,7 +8564,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ---
 
-### 152. ISC
+### 153. ISC
 
 Applies to: `tinyqueue`
 
@@ -8556,7 +8588,7 @@ THIS SOFTWARE.
 
 ---
 
-### 153. Apache-2.0
+### 154. Apache-2.0
 
 Applies to: `typescript`
 
@@ -8620,7 +8652,7 @@ END OF TERMS AND CONDITIONS
 
 ---
 
-### 154. Apache-2.0
+### 155. Apache-2.0
 
 Applies to: `web-vitals`
 
@@ -8830,7 +8862,7 @@ Apache License
 
 ---
 
-### 155. MIT
+### 156. MIT
 
 Applies to: `workbox-core`, `workbox-expiration`, `workbox-precaching`, `workbox-routing`, `workbox-strategies`
 
@@ -8858,7 +8890,7 @@ THE SOFTWARE.
 
 ---
 
-### 156. ISC
+### 157. ISC
 
 Applies to: `yaml`
 
@@ -8880,7 +8912,7 @@ THIS SOFTWARE.
 
 ---
 
-### 157. MIT
+### 158. MIT
 
 Applies to: `zustand`
 
