@@ -39,7 +39,7 @@ THIRD_PARTY_SOURCES.md, shipped in the container at
 | `github.com/fxamacker/cbor/v2` | `v2.10.0` | MIT | https://pkg.go.dev/github.com/fxamacker/cbor/v2@v2.10.0 |
 | `github.com/gabriel-vasile/mimetype` | `v1.4.16` | MIT | https://pkg.go.dev/github.com/gabriel-vasile/mimetype@v1.4.16 |
 | `github.com/gen2brain/heic` | `v0.7.2` | MIT | https://pkg.go.dev/github.com/gen2brain/heic@v0.7.2 |
-| `github.com/gin-contrib/cors` | `v1.7.11` | MIT | https://pkg.go.dev/github.com/gin-contrib/cors@v1.7.11 |
+| `github.com/gin-contrib/cors` | `v1.7.12` | MIT | https://pkg.go.dev/github.com/gin-contrib/cors@v1.7.12 |
 | `github.com/gin-contrib/sse` | `v1.1.1` | MIT | https://pkg.go.dev/github.com/gin-contrib/sse@v1.1.1 |
 | `github.com/gin-gonic/gin` | `v1.12.0` | MIT | https://pkg.go.dev/github.com/gin-gonic/gin@v1.12.0 |
 | `github.com/glebarez/go-sqlite` | `v1.23.0` | BSD-3-Clause | https://pkg.go.dev/github.com/glebarez/go-sqlite@v1.23.0 |
