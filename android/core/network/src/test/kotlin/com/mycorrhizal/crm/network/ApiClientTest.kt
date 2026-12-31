@@ -4809,6 +4809,22 @@ class ApiClientTest {
     }
 
     @Test
+    fun `4412 the push choice is sent as notify_push and only when set`() = runBlocking {
+        val config = com.mycorrhizal.crm.model.network.NotificationConfigInput(notifyPush = true)
+        val off = config.copy(notifyPush = false)
+        val unset = config.copy(notifyPush = null)
+        for (input in listOf(config, off, unset)) {
+            server.enqueue(MockResponse().setResponseCode(200).setBody("{}"))
+            client.saveNotificationConfig(input).getOrThrow()
+        }
+
+        assertEquals(
+            listOf("""{"notify_push":true}""", """{"notify_push":false}""", "{}"),
+            List(3) { server.takeRequest().body.readUtf8() }
+        )
+    }
+
+    @Test
     fun `test notification channel posts the channel and parses ok true`() = runBlocking {
         server.enqueue(MockResponse().setResponseCode(200).setBody("""{"ok": true}"""))
 

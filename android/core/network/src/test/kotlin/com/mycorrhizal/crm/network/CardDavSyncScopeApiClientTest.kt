@@ -12,6 +12,7 @@ import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Test
 
@@ -193,7 +194,7 @@ class CardDavSyncScopeApiClientTest {
         runBlocking {
             answer(
                 """{"mode":"include","circle_ids":["$FAMILY"],"in_scope_count":12,
-                    "total_count":80,
+                    "total_count":80,"removed_count":5,
                     "warnings":[{"code":"default_circle_missing","message":"No default."}]}"""
             )
 
@@ -208,11 +209,24 @@ class CardDavSyncScopeApiClientTest {
                     totalCount = 80,
                     warnings = listOf(
                         CardDavSyncScopeWarning("default_circle_missing", "No default.")
-                    )
+                    ),
+                    removedCount = 5
                 ),
                 preview.getOrThrow()
             )
         }
+
+    @Test
+    fun `a removed count of zero is kept, and one from an older server is unknown`() = runBlocking {
+        val input = CardDavSyncScopeInput("exclude", listOf(WORK), null)
+        val counts = """"mode":"exclude","circle_ids":["$WORK"],"in_scope_count":75,
+            "total_count":80,"warnings":[]"""
+        answer("""{$counts,"removed_count":0}""")
+        answer("{$counts}")
+
+        assertEquals(0, client.previewCardDavSyncScope(input).getOrThrow().removedCount)
+        assertNull(client.previewCardDavSyncScope(input).getOrThrow().removedCount)
+    }
 
     @Test
     fun `saving returns what the server stored, not what was sent`() = runBlocking {

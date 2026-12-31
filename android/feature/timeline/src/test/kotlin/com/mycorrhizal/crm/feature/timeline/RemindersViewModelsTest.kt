@@ -409,6 +409,63 @@ class ReminderFormViewModelTest {
         }
     }
 
+    private fun clockOn(day: String): Clock =
+        Clock.fixed(Instant.parse("${day}T12:00:00Z"), ZoneId.of("UTC"))
+
+    // Issue #4445: ADR 0015 Rule 6 puts a yearly 29 Feb on 1 March in a non-leap year.
+    @Test
+    fun `choosing yearly on 29 February fills 1 March of the next year`() {
+        val vm = createViewModel(clock = clockOn("2028-02-29"))
+
+        vm.onRecurrenceChange(ReminderRecurrence.YEARLY)
+
+        assertEquals("2029-03-01T00:00:00Z", vm.uiState.value.remindAt)
+    }
+
+    @Test
+    fun `a form opened as yearly on 29 February starts on 1 March of the next year`() {
+        val handle = SavedStateHandle(
+            mapOf("contactId" to 5, "recurrence" to ReminderRecurrence.YEARLY)
+        )
+
+        val vm = ReminderFormViewModel(reminderRepository, handle, clockOn("2028-02-29"))
+
+        assertEquals("2029-03-01T00:00:00Z", vm.uiState.value.remindAt)
+    }
+
+    @Test
+    fun `yearly on any other day around the leap day keeps the month and day`() {
+        mapOf(
+            "2027-02-28" to "2028-02-28",
+            "2028-02-28" to "2029-02-28",
+            "2027-03-01" to "2028-03-01",
+            "2028-03-01" to "2029-03-01"
+        ).forEach { (today, expected) ->
+            val vm = createViewModel(clock = clockOn(today))
+            vm.onRecurrenceChange(ReminderRecurrence.YEARLY)
+            assertEquals("yearly from $today", "${expected}T00:00:00Z", vm.uiState.value.remindAt)
+        }
+    }
+
+    @Test
+    fun `month-based recurrences still end on the last day of a shorter month`() {
+        listOf(
+            Triple(ReminderRecurrence.MONTHLY, "2027-01-31", "2027-02-28"),
+            Triple(ReminderRecurrence.MONTHLY, "2028-01-31", "2028-02-29"),
+            Triple(ReminderRecurrence.MONTHLY, "2028-02-29", "2028-03-29"),
+            Triple(ReminderRecurrence.QUARTERLY, "2026-11-30", "2027-02-28"),
+            Triple(ReminderRecurrence.SIX_MONTHS, "2026-08-31", "2027-02-28")
+        ).forEach { (recurrence, today, expected) ->
+            val vm = createViewModel(clock = clockOn(today))
+            vm.onRecurrenceChange(recurrence)
+            assertEquals(
+                "$recurrence from $today",
+                "${expected}T00:00:00Z",
+                vm.uiState.value.remindAt
+            )
+        }
+    }
+
     @Test
     fun `a stay-in-touch prefill seeds the recurrence and its offset date`() {
         // M24: the detail screen opens the form with message + recurrence prefilled.

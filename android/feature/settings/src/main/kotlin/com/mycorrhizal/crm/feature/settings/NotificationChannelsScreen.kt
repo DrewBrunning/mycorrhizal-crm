@@ -57,11 +57,11 @@ import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 
 /**
- * M25: ntfy/Gotify notification-channel configuration — distinct from
+ * M25: notification-channel configuration (ntfy, Gotify and push) — distinct from
  * Android's own local OS notification channels (`MycorrhizalNotificationChannels.kt`,
  * the app's local alerts). These channels are the server-side per-user config
- * that delivers reminders to self-hosted push services. Web-push (VAPID) has
- * no Android equivalent (browser-specific), so it is deliberately absent here.
+ * that delivers reminders. The push switch is account-wide: it covers browsers
+ * and phones alike. Subscribing a browser for Web Push stays on the web.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -105,6 +105,7 @@ fun NotificationChannelsScreen(
             onGotifyUrlChange = viewModel::onGotifyUrlChange,
             onGotifyTokenChange = viewModel::onGotifyTokenChange,
             onNotifyGotifyChange = viewModel::onNotifyGotifyChange,
+            onNotifyPushChange = viewModel::onNotifyPushChange,
             onTest = viewModel::test,
             onSave = viewModel::save,
             onReenable = viewModel::reenable,
@@ -127,6 +128,7 @@ fun NotificationChannelsContent(
     onGotifyUrlChange: (String) -> Unit = {},
     onGotifyTokenChange: (String) -> Unit = {},
     onNotifyGotifyChange: (Boolean) -> Unit = {},
+    onNotifyPushChange: (Boolean) -> Unit = {},
     onTest: (String) -> Unit = {},
     onSave: () -> Unit = {},
     onReenable: (channel: String, deviceKind: String?, deviceId: Int?) -> Unit = { _, _, _ -> },
@@ -148,6 +150,7 @@ fun NotificationChannelsContent(
     val ntfyTokenBringIntoView = remember { BringIntoViewRequester() }
     val gotifyTokenFocusRequester = remember { FocusRequester() }
     val gotifyTokenBringIntoView = remember { BringIntoViewRequester() }
+    val gotifyTokenAvailable = state.gotifyHasToken || state.gotifyToken.isNotBlank()
 
     LaunchedEffect(tokenErrorField) {
         when (tokenErrorField) {
@@ -218,6 +221,7 @@ fun NotificationChannelsContent(
                 value = state.ntfyUrl,
                 onValueChange = onNtfyUrlChange,
                 label = { Text(stringResource(R.string.settings_notifications_ntfy_url)) },
+                supportingText = privateAddressWarning(state.ntfyUrl),
                 placeholder = { Text("https://ntfy.sh") },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
@@ -297,6 +301,7 @@ fun NotificationChannelsContent(
                 value = state.gotifyUrl,
                 onValueChange = onGotifyUrlChange,
                 label = { Text(stringResource(R.string.settings_notifications_gotify_url)) },
+                supportingText = privateAddressWarning(state.gotifyUrl),
                 placeholder = { Text("http://gotify:8080") },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
@@ -340,10 +345,18 @@ fun NotificationChannelsContent(
                     .focusRequester(gotifyTokenFocusRequester)
             )
             TestButton(
-                enabled = !writeInFlight && state.notifyGotify && state.gotifyUrl.isNotBlank(),
+                enabled = !writeInFlight && state.notifyGotify && state.gotifyUrl.isNotBlank() &&
+                    gotifyTokenAvailable,
                 testing = state.testingChannel == "gotify",
                 onClick = { onTest("gotify") }
             )
+            if (!gotifyTokenAvailable) {
+                Text(
+                    stringResource(R.string.settings_notifications_gotify_test_needs_token),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
 
             // Test result
             state.testResult["ntfy"]?.let { result ->
@@ -376,6 +389,22 @@ fun NotificationChannelsContent(
                     style = MaterialTheme.typography.bodySmall
                 )
             }
+
+            // Push (browsers and phones)
+            Text(
+                stringResource(R.string.settings_notifications_push),
+                style = MaterialTheme.typography.titleMedium
+            )
+            ChannelToggle(
+                label = stringResource(R.string.settings_notifications_push_enable),
+                checked = state.notifyPush,
+                onCheckedChange = onNotifyPushChange
+            )
+            Text(
+                stringResource(R.string.settings_notifications_push_help),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
 
             val savingLabel = stringResource(R.string.a11y_state_saving)
             Button(
@@ -422,6 +451,14 @@ private fun ChannelToggle(label: String, checked: Boolean, onCheckedChange: (Boo
         )
     }
 }
+
+/** Advisory supporting text for a server address that the server may refuse to reach. */
+private fun privateAddressWarning(url: String): (@Composable () -> Unit)? =
+    if (isPrivateAddressUrl(url)) {
+        { Text(stringResource(R.string.settings_notifications_private_url_warning)) }
+    } else {
+        null
+    }
 
 @Composable
 private fun TestButton(enabled: Boolean, testing: Boolean, onClick: () -> Unit) {

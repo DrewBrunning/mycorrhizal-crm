@@ -1170,6 +1170,11 @@
     <string name="settings_notifications_gotify_token">App token</string>
     <string name="settings_notifications_gotify_token_hint_existing">A token is already stored. Leave the field empty to keep it.</string>
     <string name="settings_notifications_gotify_token_hint_new">Create an app token in your Gotify instance.</string>
+    <string name="settings_notifications_gotify_test_needs_token">Add an app token to send a test notification.</string>
+    <string name="settings_notifications_private_url_warning">This looks like a private address. If WEBHOOK_BLOCK_PRIVATE_URLS is enabled on the server, notifications to private addresses are blocked. Set WEBHOOK_BLOCK_PRIVATE_URLS=false on a self-hosted setup to allow them.</string>
+    <string name="settings_notifications_push">Push</string>
+    <string name="settings_notifications_push_enable">Send reminders by push</string>
+    <string name="settings_notifications_push_help">Applies to every browser and phone registered for push.</string>
     <string name="settings_notifications_test">Send test notification</string>
     <string name="settings_notifications_testing">Sending…</string>
     <string name="settings_notifications_test_success">Test notification sent via %1$s</string>

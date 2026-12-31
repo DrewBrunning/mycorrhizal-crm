@@ -6,6 +6,7 @@ import com.mycorrhizal.crm.domain.repository.CardDavSyncScopeRepository
 import com.mycorrhizal.crm.domain.repository.CircleRepository
 import com.mycorrhizal.crm.model.network.CardDavSyncScope
 import com.mycorrhizal.crm.model.network.CardDavSyncScopeInput
+import com.mycorrhizal.crm.model.network.CardDavSyncScopePreview
 import com.mycorrhizal.crm.model.network.CardDavSyncScopeWarning
 import com.mycorrhizal.crm.model.network.Circle
 import com.mycorrhizal.crm.network.ApiError
@@ -221,8 +222,8 @@ class CardDavSyncScopeViewModel @Inject constructor(
     }
 
     /**
-     * Re-reads the scope, previews [input] and saves it, unless more contacts would be removed
-     * than the [confirmedRemoval] the user has agreed to; then it asks instead. Runs again on
+     * Previews [input] and saves it, unless more contacts would be removed than the
+     * [confirmedRemoval] the user has agreed to; then it asks instead. Runs again on
      * confirmation, because the scope can change on another client while the dialog is open.
      */
     // detekt(TooGenericExceptionCaught): a save boundary maps any failure to the editable error state.
@@ -241,12 +242,6 @@ class CardDavSyncScopeViewModel @Inject constructor(
         }
         viewModelScope.launch {
             try {
-                val freshResult = repository.get()
-                val fresh = freshResult.getOrNull()
-                if (fresh == null) {
-                    failSave(freshResult.exceptionOrNull().toApiErrorOrUnknown())
-                    return@launch
-                }
                 val previewResult = repository.preview(input)
                 val preview = previewResult.getOrNull()
                 if (preview == null) {
@@ -262,10 +257,12 @@ class CardDavSyncScopeViewModel @Inject constructor(
                         warningRes = warningResources(preview.warnings)
                     )
                 }
-                // The ticket and web compare contact counts only, so replacing one circle with a
-                // different circle of the same size does not ask; the preview endpoint returns
-                // no removed-contact count yet (#3988 tracks that server/web follow-up).
-                val removed = fresh.inScopeCount - preview.inScopeCount
+                val removedResult = removedBySaving(preview)
+                val removed = removedResult.getOrNull()
+                if (removed == null) {
+                    failSave(removedResult.exceptionOrNull().toApiErrorOrUnknown())
+                    return@launch
+                }
                 if (removed > confirmedRemoval) {
                     pendingInput = input
                     saving = false
@@ -283,6 +280,15 @@ class CardDavSyncScopeViewModel @Inject constructor(
             }
         }
     }
+
+    /**
+     * How many contacts saving the previewed scope would remove. An older server does not say, so
+     * there it is the drop in the number served compared with the scope stored now; that misses
+     * contacts swapped for the same number of others.
+     */
+    private suspend fun removedBySaving(preview: CardDavSyncScopePreview): Result<Int> =
+        preview.removedCount?.let { Result.success(it) }
+            ?: repository.get().map { it.inScopeCount - preview.inScopeCount }
 
     fun cancelSave() {
         if (_uiState.value.removalCount == null) return

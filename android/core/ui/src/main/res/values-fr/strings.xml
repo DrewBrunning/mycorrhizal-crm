@@ -1116,6 +1116,11 @@
     <string name="settings_notifications_gotify_token">Jeton d\'application</string>
     <string name="settings_notifications_gotify_token_hint_existing">Un jeton est déjà enregistré. Laissez le champ vide pour le conserver.</string>
     <string name="settings_notifications_gotify_token_hint_new">Créez un jeton d\'application dans votre instance Gotify.</string>
+    <string name="settings_notifications_gotify_test_needs_token">Ajoutez un jeton d\'application pour envoyer une notification de test.</string>
+    <string name="settings_notifications_private_url_warning">Cela ressemble à une adresse privée. Si WEBHOOK_BLOCK_PRIVATE_URLS est activé sur le serveur, les notifications vers des adresses privées sont bloquées. Définissez WEBHOOK_BLOCK_PRIVATE_URLS=false sur une installation auto-hébergée pour les autoriser.</string>
+    <string name="settings_notifications_push">Push</string>
+    <string name="settings_notifications_push_enable">Envoyer les rappels par push</string>
+    <string name="settings_notifications_push_help">S\'applique à tous les navigateurs et téléphones enregistrés pour le push.</string>
     <string name="settings_notifications_test">Envoyer une notification de test</string>
     <string name="settings_notifications_testing">Envoi…</string>
     <string name="settings_notifications_test_success">Notification de test envoyée via %1$s</string>

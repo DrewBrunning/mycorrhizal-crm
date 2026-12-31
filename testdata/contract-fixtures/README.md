@@ -44,6 +44,8 @@ bug class (null-vs-absent, required-field crashes) this pins.
   (`GET /admin/system-events`), `notification-health.json`
   and `notification-health-empty.json` (`GET /notifications/health`),
   `mcp-calls-list.json`/`mcp-calls-list-empty.json` (`GET /mcp-calls`)
+- `carddav-sync-scope-preview.json` —
+  `POST /api/v1/users/me/carddav-sync-scope/preview` (issue #4411)
 - System status, contact subscriptions and household apply-address (issue
   #4460): `system-status.json` (`GET /admin/system-status`, with
   `storage.images`), `contact-subscriptions-list.json`

@@ -1085,6 +1085,11 @@
     <string name="settings_notifications_gotify_token">App-Token</string>
     <string name="settings_notifications_gotify_token_hint_existing">Ein Token ist bereits gespeichert. Leer lassen, um es zu behalten.</string>
     <string name="settings_notifications_gotify_token_hint_new">Erstellen Sie einen App-Token in Ihrer Gotify-Instanz.</string>
+    <string name="settings_notifications_gotify_test_needs_token">Fügen Sie einen App-Token hinzu, um eine Testbenachrichtigung zu senden.</string>
+    <string name="settings_notifications_private_url_warning">Das sieht nach einer privaten Adresse aus. Wenn WEBHOOK_BLOCK_PRIVATE_URLS auf dem Server aktiviert ist, werden Benachrichtigungen an private Adressen blockiert. Setzen Sie bei einem selbst gehosteten Setup WEBHOOK_BLOCK_PRIVATE_URLS=false, um sie zu erlauben.</string>
+    <string name="settings_notifications_push">Push</string>
+    <string name="settings_notifications_push_enable">Erinnerungen per Push senden</string>
+    <string name="settings_notifications_push_help">Gilt für jeden Browser und jedes Telefon, die für Push registriert sind.</string>
     <string name="settings_notifications_test">Testbenachrichtigung senden</string>
     <string name="settings_notifications_testing">Wird gesendet…</string>
     <string name="settings_notifications_test_success">Testbenachrichtigung über %1$s gesendet</string>

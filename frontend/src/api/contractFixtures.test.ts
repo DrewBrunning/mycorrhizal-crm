@@ -33,6 +33,7 @@
 // regenerated.
 
 import activitiesListRaw from '@testdata/contract-fixtures/activities-list.json';
+import carddavSyncScopePreviewRaw from '@testdata/contract-fixtures/carddav-sync-scope-preview.json';
 import circlesListRaw from '@testdata/contract-fixtures/circles-list.json';
 import contactCountsRaw from '@testdata/contract-fixtures/contact-counts.json';
 import contactDetailRaw from '@testdata/contract-fixtures/contact-detail.json';
@@ -75,6 +76,7 @@ import tagsListRaw from '@testdata/contract-fixtures/tags-list.json';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import type { GraphResponse } from '../types/graph';
 import { getActivities } from './activities';
+import { previewCardDAVSyncScope } from './carddavSyncScope';
 import { listCircles } from './circles';
 import { ApiError } from './client';
 import { getContactDetail } from './contactDetail';
@@ -130,6 +132,7 @@ const asCollections = <T>(value: T): Record<string, unknown> =>
 // without an entry here fails the test below with the bare filename.
 const WEB_FIXTURE_CONSUMERS = [
   'activities-list.json',
+  'carddav-sync-scope-preview.json',
   'circles-list.json',
   'contact-counts.json',
   'contact-detail.json',
@@ -984,6 +987,24 @@ describe('contract fixtures: reminders, notes, occasions, shares, events, health
 
     expect(result.items).toEqual([]);
     expect(result.limit).toBe(25);
+  });
+});
+
+// Issue #4411: clients ask before a save that makes phones delete contacts, and
+// removed_count is the only field that shows a same-size swap removes anyone.
+describe('contract fixtures: POST /users/me/carddav-sync-scope/preview', () => {
+  test('previewCardDAVSyncScope keeps the removed count and the array fields', async () => {
+    expect(carddavSyncScopePreviewRaw.removed_count).toBe(12);
+    expect(carddavSyncScopePreviewRaw.warnings).toEqual([]);
+    stubFetchOnce(carddavSyncScopePreviewRaw);
+
+    const result = await previewCardDAVSyncScope({
+      mode: 'include',
+      circle_ids: carddavSyncScopePreviewRaw.circle_ids,
+      default_circle_id: null,
+    });
+
+    expect(result).toEqual(carddavSyncScopePreviewRaw);
   });
 });
 
