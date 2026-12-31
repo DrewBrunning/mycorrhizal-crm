@@ -318,6 +318,26 @@ test('warns about a private ntfy URL before it is saved', async () => {
   });
 });
 
+test('warns about the IPv6 loopback address', async () => {
+  mockFetchByUrl({
+    '/notifications/config': () => emptyConfig,
+    '/notifications/push-subscriptions': () => ({ subscriptions: [] }),
+    '/notifications/devices': () => ({ devices: [] }),
+  });
+
+  render(
+    <SnackbarProvider>
+      <NotificationSettings />
+    </SnackbarProvider>,
+  );
+
+  fireEvent.change(await screen.findByLabelText('ntfy server URL'), {
+    target: { value: 'http://[::1]:8000' },
+  });
+
+  expect(await screen.findByText(/WEBHOOK_BLOCK_PRIVATE_URLS/)).toBeInTheDocument();
+});
+
 test('test notification shows the backend-diagnosed success', async () => {
   let testChannel: unknown = null;
   mockFetchByUrl({
