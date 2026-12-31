@@ -1,6 +1,7 @@
 package database
 
 import (
+	"context"
 	"database/sql"
 	"path/filepath"
 	"testing"
@@ -180,7 +181,7 @@ func TestMigrationReusableEntities_DownGuardReportsUnreadableDatabase(t *testing
 	sqlDB, err := sql.Open("sqlite", openDSN(filepath.Join(t.TempDir(), "empty.db")))
 	require.NoError(t, err)
 	defer sqlDB.Close()
-	err = migrateDownGuards[91](sqlDB)
+	err = migrateDownGuards[91](context.Background(), sqlDB)
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "failed to check for entity data")
 }
