@@ -1,6 +1,8 @@
 package com.mycorrhizal.crm.data.queue
 
+import com.mycorrhizal.crm.data.session.PendingWipeException
 import com.mycorrhizal.crm.domain.repository.SaveOutcome
+import com.mycorrhizal.crm.domain.repository.SessionState
 import com.mycorrhizal.crm.domain.repository.UnsentContact
 import com.mycorrhizal.crm.domain.repository.UnsentItem
 import com.mycorrhizal.crm.domain.repository.UnsentKind
@@ -336,6 +338,43 @@ class UnsentRepositoryImplTest {
 
         assertEquals(401, ((outcome as SaveOutcome.Refused).error as ApiError.Client).code)
         assertEquals(emptyList<PendingWrite>(), rows())
+    }
+
+    /** Issue #4413: the session stays, so its queue must keep working. */
+    @Test
+    fun `saving and sending go on after a switch whose wipe failed`() = h.run {
+        h.signIn()
+        h.online = false
+        val other = h.manager.addRemoteProfile("other", "https://other.example.test")
+        h.wipeFails = true
+        val refused = runCatching {
+            h.manager.switchProfile(other.id, discardPending = true)
+        }.exceptionOrNull()
+        assertTrue("$refused", refused is PendingWipeException)
+
+        val outcome = save()
+
+        val row = rows().single()
+        assertEquals(SaveOutcome.Queued(row.localId), outcome)
+        h.sender.drainQueue()
+        assertEquals(listOf(row.idempotencyKey), h.sent.map { it.key })
+        assertEquals(emptyList<PendingWrite>(), rows())
+    }
+
+    /** Issue #4419: nobody owns the queue meanwhile, so nothing new may be added to it. */
+    @Test
+    fun `a save goes direct while another user's removal is owed`() = h.run {
+        h.signIn()
+        h.manager.clearSession(retainOutbox = true)
+        h.cleanupFails = true
+        h.manager.setSession(QueueEngineHarness.URL, "jwt-2", SessionState(userId = 2))
+        directSaves()
+
+        assertEquals(SaveOutcome.Saved(Note(id = 5)), save())
+
+        coVerify(exactly = 1) { h.notes.create(42, note, "form-1") }
+        assertEquals(0, h.dao.countByOwner("p1:2"))
+        assertEquals(emptyList<Sent>(), h.sent)
     }
 
     @Test
