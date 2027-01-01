@@ -716,12 +716,14 @@
     <string name="settings_link_types_title">Tipos de enlace</string>
     <string name="settings_link_types_summary">Servicios para usuarios de mensajería y redes sociales (sincronizados con la aplicación web)</string>
     <string name="settings_link_types_add">Añadir tipo de enlace</string>
-    <string name="settings_link_types_edit_title">Editar tipo de enlace</string>
+    <string name="settings_link_types_add_screen_title">Añadir tipo de enlace</string>
+    <string name="settings_link_types_edit_screen_title">Editar tipo de enlace</string>
     <string name="settings_link_types_edit">Editar %1$s</string>
     <string name="settings_link_types_delete">Eliminar %1$s</string>
     <string name="settings_link_types_move_up">Mover %1$s hacia arriba</string>
     <string name="settings_link_types_move_down">Mover %1$s hacia abajo</string>
     <string name="settings_link_types_default">Predeterminado</string>
+    <string name="settings_link_types_no_link_chip">No enlaza</string>
     <string name="settings_link_types_no_template">Sin plantilla de enlace</string>
     <string name="settings_link_types_empty">Aún no hay tipos de enlace</string>
     <string name="settings_link_types_category_messaging">Mensajería</string>
@@ -729,7 +731,8 @@
     <string name="settings_link_types_category_other">Otro</string>
     <string name="settings_link_types_name">Nombre</string>
     <string name="settings_link_types_protocol">Plantilla de enlace</string>
-    <string name="settings_link_types_protocol_help">Usa {value} donde va el nombre de usuario, p. ej. https://example.com/{value}</string>
+    <string name="settings_link_types_protocol_help">Una URL con {value} en el lugar del usuario, p. ej. https://example.com/{value}. Déjalo en blanco si aún no hay un enlace funcional.</string>
+    <string name="settings_link_types_preview">Ejemplo: %1$s</string>
     <string name="settings_link_types_error_missing_placeholder">Añade {value} donde va el nombre de usuario o este tipo nunca enlazará.</string>
     <string name="settings_link_types_error_unsafe">Esta plantilla de enlace no está permitida.</string>
     <string name="settings_link_types_category">Categoría</string>
@@ -3569,6 +3572,8 @@
     <string name="entity_tag">la etiqueta</string>
     <string name="entity_relationship">la relación</string>
     <string name="entity_webhook">el webhook</string>
+    <string name="entity_link_type">el tipo de enlace</string>
+    <string name="entity_feed">el feed</string>
     <!-- Relationship health score explanations, rendered from the server's reason_code + reason_params (v1.5.0 review). -->
     <plurals name="score_reason_every">
         <item quantity="one">cada día</item>
@@ -4625,7 +4630,8 @@
     <string name="settings_feeds_created_dialog_title">Feed creado</string>
     <string name="settings_feeds_created_dialog_done">Listo, la guardé</string>
     <string name="settings_feeds_rotated_dialog_title">Feed rotado</string>
-    <string name="settings_feeds_create_dialog_title">Crear feed</string>
+    <string name="settings_feeds_create_screen_title">Crear feed</string>
+    <string name="settings_feeds_save_hint">Escribe un nombre de 100 caracteres como máximo para continuar</string>
     <string name="settings_feeds_create_dialog_name_label">Nombre del feed</string>
     <string name="settings_feeds_create_dialog_detail_label">Detalle</string>
     <string name="settings_feeds_create_dialog_full_warning">El texto de las notas, los detalles de las actividades y las descripciones de los regalos se copiarán en tu lector de feeds.</string>

@@ -698,12 +698,14 @@
     <string name="settings_link_types_title">Link-Typen</string>
     <string name="settings_link_types_summary">Dienste für Social- und Messaging-Benutzernamen (mit der Web-App synchronisiert)</string>
     <string name="settings_link_types_add">Link-Typ hinzufügen</string>
-    <string name="settings_link_types_edit_title">Link-Typ bearbeiten</string>
+    <string name="settings_link_types_add_screen_title">Link-Typ hinzufügen</string>
+    <string name="settings_link_types_edit_screen_title">Link-Typ bearbeiten</string>
     <string name="settings_link_types_edit">%1$s bearbeiten</string>
     <string name="settings_link_types_delete">%1$s löschen</string>
     <string name="settings_link_types_move_up">%1$s nach oben verschieben</string>
     <string name="settings_link_types_move_down">%1$s nach unten verschieben</string>
     <string name="settings_link_types_default">Standard</string>
+    <string name="settings_link_types_no_link_chip">Kein Link</string>
     <string name="settings_link_types_no_template">Keine Link-Vorlage</string>
     <string name="settings_link_types_empty">Noch keine Link-Typen</string>
     <string name="settings_link_types_category_messaging">Messaging</string>
@@ -711,7 +713,8 @@
     <string name="settings_link_types_category_other">Sonstiges</string>
     <string name="settings_link_types_name">Name</string>
     <string name="settings_link_types_protocol">Link-Vorlage</string>
-    <string name="settings_link_types_protocol_help">Verwenden Sie {value} anstelle des Benutzernamens, z. B. https://example.com/{value}</string>
+    <string name="settings_link_types_protocol_help">Eine URL mit {value} anstelle des Benutzernamens, z. B. https://example.com/{value}. Leer lassen, wenn noch kein funktionierender Link existiert.</string>
+    <string name="settings_link_types_preview">Beispiel: %1$s</string>
     <string name="settings_link_types_error_missing_placeholder">Fügen Sie {value} an der Stelle des Benutzernamens hinzu, sonst verlinkt dieser Typ niemals.</string>
     <string name="settings_link_types_error_unsafe">Diese Link-Vorlage ist nicht zulässig.</string>
     <string name="settings_link_types_category">Kategorie</string>
@@ -3440,6 +3443,8 @@
     <string name="entity_tag">Tag</string>
     <string name="entity_relationship">Beziehung</string>
     <string name="entity_webhook">Webhook</string>
+    <string name="entity_link_type">Link-Typ</string>
+    <string name="entity_feed">Feed</string>
     <!-- Relationship health score explanations, rendered from the server's reason_code + reason_params (v1.5.0 review). -->
     <plurals name="score_reason_every">
         <item quantity="one">jeden Tag</item>
@@ -4471,7 +4476,8 @@
     <string name="settings_feeds_created_dialog_title">Feed erstellt</string>
     <string name="settings_feeds_created_dialog_done">Fertig, ich habe sie gespeichert</string>
     <string name="settings_feeds_rotated_dialog_title">Feed erneuert</string>
-    <string name="settings_feeds_create_dialog_title">Feed erstellen</string>
+    <string name="settings_feeds_create_screen_title">Feed erstellen</string>
+    <string name="settings_feeds_save_hint">Geben Sie einen Namen mit höchstens 100 Zeichen ein, um fortzufahren</string>
     <string name="settings_feeds_create_dialog_name_label">Feed-Name</string>
     <string name="settings_feeds_create_dialog_detail_label">Detailgrad</string>
     <string name="settings_feeds_create_dialog_full_warning">Notiztext, Aktivitätsdetails und Geschenkbeschreibungen werden in Ihren Feed-Reader kopiert.</string>

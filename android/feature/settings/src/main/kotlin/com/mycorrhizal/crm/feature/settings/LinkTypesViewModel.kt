@@ -21,16 +21,57 @@ import kotlinx.coroutines.launch
 /** Issue #3876: client-side template checks shared with the web editor. */
 enum class LinkTemplateError { MISSING_PLACEHOLDER, UNSAFE }
 
+/** What the add/edit form holds. */
+data class LinkTypeValues(
+    val name: String = "",
+    val protocol: String = "",
+    val category: String = DEFAULT_LINK_TYPE_CATEGORY,
+    val icon: String = ""
+)
+
 data class LinkTypeEditorState(
     val name: String = "",
     val protocol: String = "",
     val category: String = DEFAULT_LINK_TYPE_CATEGORY,
     val icon: String = "",
-    val templateError: LinkTemplateError? = null,
     val saveError: ApiError? = null,
     val isEditing: Boolean = false,
-    val isSaving: Boolean = false
-)
+    val isSaving: Boolean = false,
+    /** What the form opened with, to tell whether anything was changed. */
+    val opened: LinkTypeValues = LinkTypeValues()
+) {
+    val isDirty: Boolean get() = LinkTypeValues(name, protocol, category, icon) != opened
+
+    private val template: String get() = protocol.trim()
+
+    /** The link the template gives for an example handle, or null without `{value}`. */
+    val previewUrl: String?
+        get() = template.takeIf { it.contains(TEMPLATE_PLACEHOLDER) }
+            ?.replace(TEMPLATE_PLACEHOLDER, PREVIEW_HANDLE)
+
+    /** Web's `LinkFieldTypesSettings.tsx` rules, checked while typing. */
+    val templateError: LinkTemplateError?
+        get() {
+            val preview = previewUrl
+            return when {
+                template.isEmpty() -> null
+                preview == null -> LinkTemplateError.MISSING_PLACEHOLDER
+                !OnlineServiceLinks.isSafeUrl(preview) -> LinkTemplateError.UNSAFE
+                else -> null
+            }
+        }
+
+    /** A stored template without `{value}` may stay as it is. */
+    val templateBlocksSave: Boolean
+        get() = when (templateError) {
+            LinkTemplateError.UNSAFE -> true
+
+            LinkTemplateError.MISSING_PLACEHOLDER ->
+                !(isEditing && template == opened.protocol.trim())
+
+            null -> false
+        }
+}
 
 data class LinkTypesUiState(
     val types: List<LinkFieldType> = emptyList(),
@@ -48,6 +89,9 @@ data class LinkTypesUiState(
 internal const val DEFAULT_LINK_TYPE_CATEGORY = "messaging"
 
 private const val HTTP_NOT_FOUND = 404
+
+private const val TEMPLATE_PLACEHOLDER = "{value}"
+private const val PREVIEW_HANDLE = "alice"
 
 /** Display order of the registry: the three server categories, in this order. */
 internal val LINK_TYPE_CATEGORY_ORDER = listOf("messaging", "social", "other")
@@ -136,14 +180,21 @@ class LinkTypesViewModel @Inject constructor(private val repository: LinkFieldTy
         if (!_uiState.value.canEdit) return
         editorSession++
         editing = type
+        val stored = LinkTypeValues(
+            name = type.name,
+            protocol = type.protocol,
+            category = type.category.ifBlank { DEFAULT_LINK_TYPE_CATEGORY },
+            icon = type.icon.orEmpty()
+        )
         _uiState.update {
             it.copy(
                 editor = LinkTypeEditorState(
-                    name = type.name,
-                    protocol = type.protocol,
-                    category = type.category.ifBlank { DEFAULT_LINK_TYPE_CATEGORY },
-                    icon = type.icon.orEmpty(),
-                    isEditing = true
+                    name = stored.name,
+                    protocol = stored.protocol,
+                    category = stored.category,
+                    icon = stored.icon,
+                    isEditing = true,
+                    opened = stored
                 ),
                 error = null
             )
@@ -161,7 +212,7 @@ class LinkTypesViewModel @Inject constructor(private val repository: LinkFieldTy
     }
 
     fun onProtocolChange(protocol: String) {
-        updateEditor { it.copy(protocol = protocol, templateError = null, saveError = null) }
+        updateEditor { it.copy(protocol = protocol, saveError = null) }
     }
 
     fun onCategoryChange(category: String) {
@@ -184,23 +235,9 @@ class LinkTypesViewModel @Inject constructor(private val repository: LinkFieldTy
         if (editor.isSaving || !state.canEdit) return
         val name = editor.name.trim()
         if (name.isEmpty()) return
+        if (editor.templateBlocksSave) return
         val original = editing
         val protocol = editor.protocol.trim()
-        val templateError = when {
-            protocol.isEmpty() -> null
-
-            !OnlineServiceLinks.isSafeUrl(protocol) -> LinkTemplateError.UNSAFE
-
-            !protocol.contains("{value}") &&
-                !(original != null && protocol == original.protocol.trim()) ->
-                LinkTemplateError.MISSING_PLACEHOLDER
-
-            else -> null
-        }
-        if (templateError != null) {
-            updateEditor { it.copy(templateError = templateError) }
-            return
-        }
         val session = editorSession
         updateEditor { it.copy(isSaving = true, saveError = null) }
         viewModelScope.launch {
