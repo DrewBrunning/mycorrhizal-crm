@@ -18,13 +18,8 @@ import {
 } from '@mui/material';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  type Entity,
-  type EntityMergeResponse,
-  getEntity,
-  listEntities,
-  mergeEntity,
-} from '../api/entities';
+import { type Entity, type EntityMergeResponse, getEntity, mergeEntity } from '../api/entities';
+import { listAllEntities } from '../api/fullLists';
 import { useSnackbar } from '../context/SnackbarContext';
 import { useDateFormat } from '../DateFormatProvider';
 import { fillableMergeFields } from '../utils/entityCore';
@@ -103,8 +98,8 @@ export default function EntityMergeDialog({
         setLoser(l);
         setSurvivor(s);
         if (!survivorId) {
-          const page = await listEntities({ kind: l.kind, limit: 100 });
-          if (!cancelled) setOptions(page.entities.filter((e) => e.id !== l.id));
+          const all = await listAllEntities(l.kind);
+          if (!cancelled) setOptions(all.filter((e) => e.id !== l.id));
         }
       } catch (err) {
         if (!cancelled) setError(getErrorMessage(err));

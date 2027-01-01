@@ -61,6 +61,8 @@ func TestGetContactDetail_EmptyBlocksSerializeAsArrays(t *testing.T) {
 // the composite surfaces it, including the two batch name-resolution
 // enrichments (relationship edge other-party name, life event related-entity
 // names).
+var contactDetailTestNow = time.Date(2026, time.June, 15, 12, 0, 0, 0, time.UTC)
+
 func TestGetContactDetail_ComposesAllBlocks(t *testing.T) {
 	db, router := setupRouter(t)
 	router.GET("/contacts/:id/detail", GetContactDetail)
@@ -73,19 +75,19 @@ func TestGetContactDetail_ComposesAllBlocks(t *testing.T) {
 	other := models.Contact{UserID: user.ID, Firstname: "Other", Lastname: "Party"}
 	require.NoError(t, db.Create(&other).Error)
 
-	note := models.Note{UserID: user.ID, ContactID: &contact.ID, Content: "A note", Date: time.Now()}
+	note := models.Note{UserID: user.ID, ContactID: &contact.ID, Content: "A note", Date: contactDetailTestNow}
 	require.NoError(t, db.Create(&note).Error)
 
 	activity := models.Activity{
-		UserID: user.ID, Title: "Coffee", Date: time.Now(), Type: models.InteractionTypeVisit,
+		UserID: user.ID, Title: "Coffee", Date: contactDetailTestNow, Type: models.InteractionTypeVisit,
 		Contacts: []models.Contact{contact},
 	}
 	require.NoError(t, db.Create(&activity).Error)
 
-	completion := models.ReminderCompletion{UserID: user.ID, ContactID: contact.ID, Message: "Done", CompletedAt: time.Now()}
+	completion := models.ReminderCompletion{UserID: user.ID, ContactID: contact.ID, Message: "Done", CompletedAt: contactDetailTestNow}
 	require.NoError(t, db.Create(&completion).Error)
 
-	reminder := models.Reminder{UserID: user.ID, ContactID: &contact.ID, Message: "Follow up", RemindAt: time.Now().AddDate(0, 0, 1), Recurrence: "once"}
+	reminder := models.Reminder{UserID: user.ID, ContactID: &contact.ID, Message: "Follow up", RemindAt: contactDetailTestNow.AddDate(0, 0, 1), Recurrence: "once"}
 	require.NoError(t, db.Create(&reminder).Error)
 
 	edge := models.RelationshipEdge{
@@ -116,7 +118,7 @@ func TestGetContactDetail_ComposesAllBlocks(t *testing.T) {
 
 	extActivity := models.ExternalActivity{
 		UserID: user.ID, EntityID: contact.VCardUID, SourceSystem: "paperless",
-		ExternalID: "ext-evt-1", Type: "document-added", OccurredAt: time.Now(),
+		ExternalID: "ext-evt-1", Type: "document-added", OccurredAt: contactDetailTestNow,
 	}
 	require.NoError(t, db.Create(&extActivity).Error)
 
@@ -188,7 +190,7 @@ func TestGetContactDetail_ExcludesRetiredCustomFieldValues(t *testing.T) {
 	require.NoError(t, db.Create(&active).Error)
 	require.NoError(t, db.Create(&retired).Error)
 	require.NoError(t, db.Model(&models.FieldDefinition{}).Where("id = ?", retired.ID).
-		Update("retired_at", time.Now().UTC()).Error)
+		Update("retired_at", contactDetailTestNow.UTC()).Error)
 	for _, item := range []struct {
 		def   models.FieldDefinition
 		value string

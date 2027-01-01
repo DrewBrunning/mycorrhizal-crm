@@ -59,6 +59,8 @@ export default defineConfig({
   // Shared settings for all projects
   use: {
     baseURL: 'http://localhost:7300',
+    locale: 'en-US',
+    timezoneId: 'UTC',
 
     // Issue #3676: record the FIRST attempt and keep its trace only when it
     // fails -- including when the retry then passes (a flake). `on-first-retry`

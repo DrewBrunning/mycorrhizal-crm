@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"mycorrhizal/config"
 	"mycorrhizal/contactmodel"
+	"mycorrhizal/internal/clock"
 	"mycorrhizal/internal/dbtest"
 	"mycorrhizal/models"
 	"net/http"
@@ -24,11 +25,17 @@ import (
 // schema (CLAUDE.md trap 1): the timeline endpoint reads the exact
 // hand-written columns (occurred_at, completed_at, entity_id, ...) a
 // GORM-AutoMigrate harness could silently disagree with.
+// timelineTestNow pins the timeline env's injected clock to a mid-year instant
+// so recency buckets, yearless life-event dates, and relative fixtures never
+// depend on the wall clock or where New Year's Eve falls.
+var timelineTestNow = time.Date(2026, time.November, 13, 12, 0, 0, 0, time.UTC)
+
 type timelineTestEnv struct {
 	db      *gorm.DB
 	router  *gin.Engine
 	user    models.User
 	contact models.Contact
+	clk     *clock.Fake
 }
 
 func newTimelineTestEnv(t *testing.T) *timelineTestEnv {
@@ -42,7 +49,9 @@ func newTimelineTestEnv(t *testing.T) *timelineTestEnv {
 
 	gin.SetMode(gin.ReleaseMode)
 	router := gin.Default()
+	clk := clock.NewFake(timelineTestNow)
 	router.Use(func(c *gin.Context) {
+		clock.Install(c, clk)
 		c.Set("db", db)
 		c.Set("userID", user.ID)
 		c.Set("cfg", config.Config{ProfilePhotoDir: "", ReminderTimezone: "UTC"})
@@ -50,7 +59,7 @@ func newTimelineTestEnv(t *testing.T) *timelineTestEnv {
 	})
 	router.GET("/contacts/:id/timeline", GetContactTimeline)
 	router.GET("/contacts/:id/detail", GetContactDetail)
-	return &timelineTestEnv{db: db, router: router, user: user, contact: contact}
+	return &timelineTestEnv{db: db, router: router, user: user, contact: contact, clk: clk}
 }
 
 func (env *timelineTestEnv) get(t *testing.T, path string) *httptest.ResponseRecorder {
@@ -179,7 +188,7 @@ func itemKey(it timelineItem) string { return it.Type + "|" + it.ID }
 func TestGetContactTimeline_MergeCorrectUnderSkew(t *testing.T) {
 	env := newTimelineTestEnv(t)
 
-	base := time.Now().AddDate(0, 0, -1)
+	base := env.clk.Now().AddDate(0, 0, -1)
 	noteTimes := []time.Time{base.Add(5 * time.Minute), base.Add(4 * time.Minute), base.Add(3 * time.Minute)}
 	extTimes := make([]time.Time, 200)
 	for i := range extTimes {
@@ -244,7 +253,7 @@ func TestGetContactTimeline_SameDateTiebreak(t *testing.T) {
 	// All items share the same instant: midnight UTC yesterday. The life
 	// event's PartialDate resolves to that same midnight, so the whole set
 	// exercises only the type-rank and id tiebreaks.
-	base := time.Now().AddDate(0, 0, -1).UTC()
+	base := env.clk.Now().AddDate(0, 0, -1).UTC()
 	at := time.Date(base.Year(), base.Month(), base.Day(), 0, 0, 0, 0, time.UTC)
 
 	// Seed two notes of the same type at the same instant so the id tiebreak
@@ -301,7 +310,7 @@ func TestGetContactTimeline_SameDateTiebreak(t *testing.T) {
 func TestGetContactTimeline_TypeFilter(t *testing.T) {
 	env := newTimelineTestEnv(t)
 
-	at := time.Now().AddDate(0, 0, -1).UTC()
+	at := env.clk.Now().AddDate(0, 0, -1).UTC()
 	env.seedNote(t, at, "note-1")
 	env.seedNote(t, at.Add(time.Minute), "note-2")
 	env.seedActivity(t, at.Add(time.Minute), "activity")
@@ -337,7 +346,7 @@ func TestGetContactTimeline_TypeFilter(t *testing.T) {
 func TestGetContactTimeline_RecencyBuckets(t *testing.T) {
 	env := newTimelineTestEnv(t)
 
-	now := time.Now().In(time.UTC)
+	now := env.clk.Now().In(time.UTC)
 	twoDays := now.AddDate(0, 0, -2).UTC()
 	twentyDays := now.AddDate(0, 0, -20).UTC()
 	sixtyDays := now.AddDate(0, 0, -60).UTC()
@@ -385,7 +394,7 @@ func TestGetContactTimeline_LifeEventDateResolution(t *testing.T) {
 	assert.Equal(t, "2020-05-01T00:00:00Z", resolved[full])
 	// Yearless month/day resolves to the current year — the only "now"-dependent
 	// case, mirroring the web's `new Date().getFullYear()`.
-	curYear := time.Now().UTC().Year()
+	curYear := env.clk.Now().UTC().Year()
 	wantYearless := fmt.Sprintf("%d-07-04T00:00:00Z", curYear)
 	assert.Equal(t, wantYearless, resolved[yearless])
 
@@ -404,7 +413,7 @@ func TestGetContactTimeline_LifeEventDateResolution(t *testing.T) {
 func TestGetContactTimeline_GiftFiltering(t *testing.T) {
 	env := newTimelineTestEnv(t)
 
-	at := time.Now().AddDate(0, 0, -1).UTC()
+	at := env.clk.Now().AddDate(0, 0, -1).UTC()
 	env.seedGift(t, models.GiftStatusGiven, at)
 	env.seedGift(t, models.GiftStatusReceived, at.Add(time.Hour))
 	env.seedGift(t, models.GiftStatusIdea, at)
@@ -426,7 +435,7 @@ func TestGetContactTimeline_GiftFiltering(t *testing.T) {
 func TestGetContactTimeline_AscendingPaging(t *testing.T) {
 	env := newTimelineTestEnv(t)
 
-	base := time.Now().AddDate(0, 0, -1).UTC()
+	base := env.clk.Now().AddDate(0, 0, -1).UTC()
 	// Interleave notes and external activities so pages cross both types.
 	var notes []uint
 	var exts []string
@@ -464,7 +473,7 @@ func TestGetContactTimeline_AscendingPaging(t *testing.T) {
 func TestGetContactTimeline_WalkCrossesLifeEvents(t *testing.T) {
 	env := newTimelineTestEnv(t)
 
-	base := time.Now().AddDate(0, 0, -1).UTC()
+	base := env.clk.Now().AddDate(0, 0, -1).UTC()
 	// Alternate a life event and a note, newest first, so a small limit makes
 	// every other page boundary land on a life event.
 	var notes []uint
@@ -522,12 +531,12 @@ func TestGetContactTimeline_Validation(t *testing.T) {
 	// A well-formed base64url body with a valid type but an invalid id for a
 	// uint table is also a 400 (resuming a numeric page from a string id).
 	w := env.get(t, "/contacts/"+idString(env.contact.ID)+"/timeline?cursor="+
-		encodeTimelineCursor(time.Now(), "note", "not-a-uint"))
+		encodeTimelineCursor(env.clk.Now(), "note", "not-a-uint"))
 	mzErrorField(t, w, http.StatusBadRequest, "INVALID_INPUT", "cursor")
 
 	// An unknown type token inside the cursor is a 400 too.
 	w = env.get(t, "/contacts/"+idString(env.contact.ID)+"/timeline?cursor="+
-		encodeTimelineCursor(time.Now(), "banana", "1"))
+		encodeTimelineCursor(env.clk.Now(), "banana", "1"))
 	mzErrorField(t, w, http.StatusBadRequest, "INVALID_INPUT", "cursor")
 }
 
@@ -543,7 +552,7 @@ func TestGetContactTimeline_ScopedToOwner(t *testing.T) {
 	// A victim note ensures a leaked timeline page would carry marker text,
 	// not just the wrong status.
 	require.NoError(t, env.db.Create(&models.Note{
-		UserID: other.ID, ContactID: &othersContact.ID, Content: "victim-timeline-marker-3476", Date: time.Now(),
+		UserID: other.ID, ContactID: &othersContact.ID, Content: "victim-timeline-marker-3476", Date: env.clk.Now(),
 	}).Error)
 
 	w := env.get(t, "/contacts/"+idString(othersContact.ID)+"/timeline")
@@ -559,7 +568,7 @@ func TestGetContactTimeline_ScopedToOwner(t *testing.T) {
 func TestGetContactDetail_TimelineBlocksBounded(t *testing.T) {
 	env := newTimelineTestEnv(t)
 
-	base := time.Now().AddDate(0, 0, -1).UTC()
+	base := env.clk.Now().AddDate(0, 0, -1).UTC()
 	for i := 0; i < 6; i++ {
 		at := base.Add(-time.Duration(i) * time.Hour)
 		env.seedNote(t, at, fmt.Sprintf("note-%d", i))
@@ -605,7 +614,7 @@ func TestGetContactDetail_TimelineBlocksBounded(t *testing.T) {
 func TestGetContactDetail_PayloadBoundedForLongHistory(t *testing.T) {
 	env := newTimelineTestEnv(t)
 
-	base := time.Now().AddDate(0, 0, -1).UTC()
+	base := env.clk.Now().AddDate(0, 0, -1).UTC()
 	for i := 0; i < 200; i++ {
 		at := base.Add(-time.Duration(i) * time.Minute)
 		env.seedExternalActivity(t, at, fmt.Sprintf("bulk-ext-%d", i))

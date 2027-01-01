@@ -16,9 +16,12 @@ afterEach(cleanup);
 // runner's ambient timezone. Runtime TZ mutation is ignored in worker threads
 // (issue #1843), hence the Date-getter simulation.
 beforeAll(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-06-15T12:00:00Z'));
   useTimeZone('UTC');
 });
 afterAll(() => {
+  vi.useRealTimers();
   vi.restoreAllMocks();
 });
 

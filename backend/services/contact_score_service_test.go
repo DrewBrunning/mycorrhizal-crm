@@ -46,6 +46,8 @@ func createScoreTestEdge(t *testing.T, db *gorm.DB, userID uint, source, target,
 	require.NoError(t, db.Create(&edge).Error)
 }
 
+var scoreTestNow = time.Date(2026, time.October, 20, 12, 0, 0, 0, time.UTC)
+
 func createScoreTestActivity(t *testing.T, db *gorm.DB, userID uint, contact models.Contact, typ string, date time.Time) {
 	t.Helper()
 	activity := models.Activity{
@@ -79,7 +81,7 @@ func TestComputeAllContactScores_BulkAndSingleAgree(t *testing.T) {
 	setSelfContact(t, db, user.ID, self.VCardUID)
 	createScoreTestEdge(t, db, user.ID, self.VCardUID, friend.VCardUID, "friend_of", models.RelationshipSensitivityNormal)
 
-	now := time.Now()
+	now := scoreTestNow
 	createScoreTestActivity(t, db, user.ID, friend, models.InteractionTypeCall, scoreTestDay(now, 5))
 
 	all, err := ComputeAllContactScores(db, user.ID, now)
@@ -95,7 +97,7 @@ func TestComputeContactScore_UsesRealCadencePolicyInterval(t *testing.T) {
 	db := setupContactScoreTestDB(t)
 	user := createScoreTestUser(t, db, "score-policy")
 	contact := createScoreTestContact(t, db, user.ID, "Alice")
-	now := time.Now()
+	now := scoreTestNow
 	createScoreTestActivity(t, db, user.ID, contact, models.InteractionTypeCall, scoreTestDay(now, 10))
 
 	policy := models.CadencePolicy{UserID: user.ID, EntityID: contact.VCardUID, TargetIntervalDays: 10}
@@ -120,7 +122,7 @@ func TestComputeContactScore_NoCadencePolicy_FallsBackToClosenessTierDefault(t *
 	// 14 days since interaction, no CadencePolicy -> spouse_of's tier default
 	// interval (14 days, per weights.json) should be used, landing exactly
 	// at the "due today" midpoint.
-	now := time.Now()
+	now := scoreTestNow
 	createScoreTestActivity(t, db, user.ID, spouse, models.InteractionTypeCall, scoreTestDay(now, 14))
 
 	result, err := ComputeContactScore(db, user.ID, &spouse, now)
@@ -140,7 +142,7 @@ func TestComputeContactScore_SecretEdgeExcludedFromCloseness(t *testing.T) {
 	setSelfContact(t, db, user.ID, self.VCardUID)
 	createScoreTestEdge(t, db, user.ID, self.VCardUID, secretSpouse.VCardUID, "spouse_of", models.RelationshipSensitivitySecret)
 
-	now := time.Now()
+	now := scoreTestNow
 	secretResult, err := ComputeContactScore(db, user.ID, &secretSpouse, now)
 	require.NoError(t, err)
 	strangerResult, err := ComputeContactScore(db, user.ID, &stranger, now)
@@ -173,7 +175,7 @@ func TestComputeContactScore_ConflictsWithAloneDoesNotElevateCloseness(t *testin
 	setSelfContact(t, db, user.ID, self.VCardUID)
 	createScoreTestEdge(t, db, user.ID, self.VCardUID, nemesis.VCardUID, "conflicts_with", models.RelationshipSensitivityNormal)
 
-	now := time.Now()
+	now := scoreTestNow
 	nemesisResult, err := ComputeContactScore(db, user.ID, &nemesis, now)
 	require.NoError(t, err)
 	strangerResult, err := ComputeContactScore(db, user.ID, &stranger, now)
@@ -200,7 +202,7 @@ func TestComputeContactScore_TwoEdgeTypesResolveToHigherTierDeterministically(t 
 	require.NoError(t, err)
 
 	for i := 0; i < 5; i++ {
-		result, err := ComputeContactScore(db, user.ID, &contact, time.Now())
+		result, err := ComputeContactScore(db, user.ID, &contact, scoreTestNow)
 		require.NoError(t, err)
 		assert.Equal(t, cfg.RelationCloseness["friend_of"].Weight, result.Closeness.Value)
 	}
@@ -215,7 +217,7 @@ func TestComputeContactScore_NoSelfContact_UsesNeutralCloseness(t *testing.T) {
 	cfg, err := scoring.LoadConfig()
 	require.NoError(t, err)
 
-	result, err := ComputeContactScore(db, user.ID, &contact, time.Now())
+	result, err := ComputeContactScore(db, user.ID, &contact, scoreTestNow)
 	require.NoError(t, err)
 	assert.Equal(t, cfg.UnknownClosenessWeight, result.Closeness.Value)
 }
@@ -236,7 +238,7 @@ func TestComputeContactScore_PendingReachOutLowersOnlyThatContact(t *testing.T) 
 	cfg, err := scoring.LoadConfig()
 	require.NoError(t, err)
 
-	now := time.Now()
+	now := scoreTestNow
 	flaggedResult, err := ComputeContactScore(db, user.ID, &flagged, now)
 	require.NoError(t, err)
 	cleanResult, err := ComputeContactScore(db, user.ID, &clean, now)
@@ -261,7 +263,7 @@ func TestComputeContactScore_DismissedReachOutDoesNotCount(t *testing.T) {
 	}
 	require.NoError(t, db.Create(&suggestion).Error)
 
-	result, err := ComputeContactScore(db, user.ID, &contact, time.Now())
+	result, err := ComputeContactScore(db, user.ID, &contact, scoreTestNow)
 	require.NoError(t, err)
 	assert.Equal(t, 100.0, result.ReachOut.Value)
 }
@@ -279,9 +281,9 @@ func TestComputeAllContactScores_CrossUserIsolation(t *testing.T) {
 
 	// Same VCardUID coincidence is impossible (UUIDs), but a shared
 	// firstname must not cause any cross-user leakage either.
-	createScoreTestActivity(t, db, userB.ID, contactB, models.InteractionTypeCall, time.Now())
+	createScoreTestActivity(t, db, userB.ID, contactB, models.InteractionTypeCall, scoreTestNow)
 
-	scoresA, err := ComputeAllContactScores(db, userA.ID, time.Now())
+	scoresA, err := ComputeAllContactScores(db, userA.ID, scoreTestNow)
 	require.NoError(t, err)
 	require.Contains(t, scoresA, contactA.ID)
 	assert.NotContains(t, scoresA, contactB.ID)
@@ -290,7 +292,7 @@ func TestComputeAllContactScores_CrossUserIsolation(t *testing.T) {
 func TestComputeAllContactScores_EmptyContactList(t *testing.T) {
 	db := setupContactScoreTestDB(t)
 	user := createScoreTestUser(t, db, "score-empty")
-	results, err := ComputeAllContactScores(db, user.ID, time.Now())
+	results, err := ComputeAllContactScores(db, user.ID, scoreTestNow)
 	require.NoError(t, err)
 	assert.Empty(t, results)
 }
@@ -301,7 +303,7 @@ func TestComputeAllContactScores_ArchivedContactsExcluded(t *testing.T) {
 	contact := createScoreTestContact(t, db, user.ID, "Archived")
 	require.NoError(t, db.Model(&contact).Update("archived", true).Error)
 
-	results, err := ComputeAllContactScores(db, user.ID, time.Now())
+	results, err := ComputeAllContactScores(db, user.ID, scoreTestNow)
 	require.NoError(t, err)
 	assert.NotContains(t, results, contact.ID)
 
@@ -309,7 +311,7 @@ func TestComputeAllContactScores_ArchivedContactsExcluded(t *testing.T) {
 	// still compute a real score for an archived contact, matching
 	// GetContactBriefing's own no-archived-filter behavior.
 	require.NoError(t, db.First(&contact, contact.ID).Error)
-	single, err := ComputeContactScore(db, user.ID, &contact, time.Now())
+	single, err := ComputeContactScore(db, user.ID, &contact, scoreTestNow)
 	require.NoError(t, err)
 	assert.NotZero(t, single.Closeness.Weight)
 }
@@ -322,7 +324,7 @@ func TestComputeContactScore_FrequencyWindowBoundary(t *testing.T) {
 	cfg, err := scoring.LoadConfig()
 	require.NoError(t, err)
 
-	now := time.Now()
+	now := scoreTestNow
 	// One interaction just inside the window, one just outside.
 	createScoreTestActivity(t, db, user.ID, contact, models.InteractionTypeCall, scoreTestDay(now, cfg.FrequencyWindowDays-1))
 	createScoreTestActivity(t, db, user.ID, contact, models.InteractionTypeCall, scoreTestDay(now, cfg.FrequencyWindowDays+1))
@@ -375,7 +377,7 @@ func TestComputeContactScore_DirectEdgeReversedDirectionStillResolves(t *testing
 	cfg, err := scoring.LoadConfig()
 	require.NoError(t, err)
 
-	result, err := ComputeContactScore(db, user.ID, &parent, time.Now())
+	result, err := ComputeContactScore(db, user.ID, &parent, scoreTestNow)
 	require.NoError(t, err)
 	assert.Equal(t, cfg.RelationCloseness["parent_of"].Weight, result.Closeness.Value)
 }
@@ -478,7 +480,7 @@ func TestComputeAllContactScores_ContactsQueryFails(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, sqlDB.Close())
 
-	_, err = ComputeAllContactScores(db, user.ID, time.Now())
+	_, err = ComputeAllContactScores(db, user.ID, scoreTestNow)
 	assert.ErrorContains(t, err, "loading contacts")
 }
 
@@ -489,7 +491,7 @@ func TestComputeContactScores_CadencePoliciesQueryFails(t *testing.T) {
 	contact := createScoreTestContact(t, db, user.ID, "Alice")
 	dbtest.HideTable(t, db, "cadence_policies")
 
-	_, err := ComputeContactScore(db, user.ID, &contact, time.Now())
+	_, err := ComputeContactScore(db, user.ID, &contact, scoreTestNow)
 	assert.ErrorContains(t, err, "loading cadence policies")
 }
 
@@ -500,7 +502,7 @@ func TestComputeContactScores_LastInteractionQueryFails(t *testing.T) {
 	contact := createScoreTestContact(t, db, user.ID, "Alice")
 	dbtest.HideTable(t, db, "activities")
 
-	_, err := ComputeContactScore(db, user.ID, &contact, time.Now())
+	_, err := ComputeContactScore(db, user.ID, &contact, scoreTestNow)
 	assert.ErrorContains(t, err, "loading last qualifying interactions")
 }
 
@@ -514,7 +516,7 @@ func TestComputeContactScores_SelfContactQueryFails(t *testing.T) {
 	contact := createScoreTestContact(t, db, user.ID, "Alice")
 	dbtest.HideTable(t, db, "users")
 
-	_, err := ComputeContactScore(db, user.ID, &contact, time.Now())
+	_, err := ComputeContactScore(db, user.ID, &contact, scoreTestNow)
 	assert.ErrorContains(t, err, "loading self-contact")
 }
 
@@ -529,7 +531,7 @@ func TestComputeContactScores_DirectRelationTypesQueryFails(t *testing.T) {
 	// `if selfContactUID != ""` guard).
 	dbtest.HideTable(t, db, "relationship_edges")
 
-	_, err := ComputeContactScore(db, user.ID, &contact, time.Now())
+	_, err := ComputeContactScore(db, user.ID, &contact, scoreTestNow)
 	assert.ErrorContains(t, err, "loading direct relationship edges")
 }
 
@@ -542,7 +544,7 @@ func TestComputeContactScores_PendingReachOutQueryFails(t *testing.T) {
 	// reach-out query can fail.
 	dbtest.HideTable(t, db, "reach_out_suggestions")
 
-	_, err := ComputeContactScore(db, user.ID, &contact, time.Now())
+	_, err := ComputeContactScore(db, user.ID, &contact, scoreTestNow)
 	assert.ErrorContains(t, err, "loading pending reach-out suggestions")
 }
 

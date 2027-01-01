@@ -946,7 +946,10 @@ class AttachToRemoteCoordinatorTest {
             SessionTransitionGate(),
             hold,
             com.squareup.moshi.Moshi.Builder().build(),
-            java.time.Clock.systemUTC()
+            java.time.Clock.fixed(
+                java.time.Instant.parse("2026-12-20T12:00:00Z"),
+                java.time.ZoneOffset.UTC
+            )
         )
 
         fun captured(id: Long) = PendingInteraction(

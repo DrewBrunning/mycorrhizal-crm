@@ -774,12 +774,14 @@
     <string name="settings_link_types_title">Link Types</string>
     <string name="settings_link_types_summary">Services offered for social and messaging handles (synced with the web app)</string>
     <string name="settings_link_types_add">Add link type</string>
-    <string name="settings_link_types_edit_title">Edit link type</string>
+    <string name="settings_link_types_add_screen_title">Add Link Type</string>
+    <string name="settings_link_types_edit_screen_title">Edit Link Type</string>
     <string name="settings_link_types_edit">Edit %1$s</string>
     <string name="settings_link_types_delete">Delete %1$s</string>
     <string name="settings_link_types_move_up">Move %1$s up</string>
     <string name="settings_link_types_move_down">Move %1$s down</string>
     <string name="settings_link_types_default">Default</string>
+    <string name="settings_link_types_no_link_chip">Won\'t link</string>
     <string name="settings_link_types_no_template">No link template</string>
     <string name="settings_link_types_empty">No link types yet</string>
     <string name="settings_link_types_category_messaging">Messaging</string>
@@ -787,7 +789,8 @@
     <string name="settings_link_types_category_other">Other</string>
     <string name="settings_link_types_name">Name</string>
     <string name="settings_link_types_protocol">Link template</string>
-    <string name="settings_link_types_protocol_help">Use {value} where the handle goes, e.g. https://example.com/{value}</string>
+    <string name="settings_link_types_protocol_help">A URL with {value} in place of the handle, e.g. https://example.com/{value}. Leave blank if there\'s no working link yet.</string>
+    <string name="settings_link_types_preview">Example: %1$s</string>
     <string name="settings_link_types_error_missing_placeholder">Add {value} where the username goes, or this type will never link.</string>
     <string name="settings_link_types_error_unsafe">This link template isn\'t allowed.</string>
     <string name="settings_link_types_category">Category</string>
@@ -3464,6 +3467,8 @@
     <string name="entity_tag">tag</string>
     <string name="entity_relationship">relationship</string>
     <string name="entity_webhook">webhook</string>
+    <string name="entity_link_type">link type</string>
+    <string name="entity_feed">feed</string>
     <!-- Relationship health score explanations, rendered from the server's reason_code + reason_params (v1.5.0 review). -->
     <plurals name="score_reason_every">
         <item quantity="one">every day</item>
@@ -4496,7 +4501,8 @@
     <string name="settings_feeds_created_dialog_title">Feed created</string>
     <string name="settings_feeds_created_dialog_done">Done, I saved it</string>
     <string name="settings_feeds_rotated_dialog_title">Feed rotated</string>
-    <string name="settings_feeds_create_dialog_title">Create feed</string>
+    <string name="settings_feeds_create_screen_title">Create Feed</string>
+    <string name="settings_feeds_save_hint">Enter a name of up to 100 characters to continue</string>
     <string name="settings_feeds_create_dialog_name_label">Feed name</string>
     <string name="settings_feeds_create_dialog_detail_label">Detail</string>
     <string name="settings_feeds_create_dialog_full_warning">Note text, activity details and gift descriptions will be copied into your feed reader.</string>
