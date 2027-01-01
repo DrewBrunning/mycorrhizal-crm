@@ -19,6 +19,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
 )
 
 // Issue #1494: time-dependent controller decisions pinned at exact instants on
@@ -35,6 +36,19 @@ func withClock(router *gin.Engine, clk clock.Clock) {
 		clock.Install(c, clk)
 		c.Next()
 	})
+}
+
+// setupRouterWithClock returns setupRouter's seeded DB and router with a
+// clock.Fake installed on every request (and on services.Now) before the test
+// registers any routes. Date-sensitive controller tests use it with an
+// explicit fixed instant instead of seeding around the wall clock.
+func setupRouterWithClock(t testing.TB, at time.Time) (*gorm.DB, *gin.Engine) {
+	t.Helper()
+	db, router := setupRouter(t)
+	clk := clock.NewFake(at)
+	withClock(router, clk)
+	t.Cleanup(services.SetClock(clk))
+	return db, router
 }
 
 // The reset token is stamped, and expires, on the request clock: still

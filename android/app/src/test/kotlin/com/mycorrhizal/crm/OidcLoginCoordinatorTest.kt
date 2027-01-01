@@ -75,11 +75,12 @@ class OidcLoginCoordinatorTest {
         }
     }
 
-    private class FakePendingStore : OidcPendingRequestStore {
+    private class FakePendingStore(private val nowMillis: () -> Long = { 1_000L }) :
+        OidcPendingRequestStore {
         var request: OidcPendingRequest? = null
         var clearCount = 0
         override suspend fun save(profileId: String, state: String, codeVerifier: String) {
-            request = OidcPendingRequest(state, codeVerifier, System.currentTimeMillis())
+            request = OidcPendingRequest(state, codeVerifier, nowMillis())
         }
         override suspend fun load(profileId: String): OidcPendingRequest? = request
         override suspend fun clear(profileId: String) {
@@ -109,10 +110,10 @@ class OidcLoginCoordinatorTest {
         val tokenStorage = FakeTokenStorage()
         val prefs = FakePrefsStorage()
         val session = DefaultSessionManager(tokenStorage, prefs)
-        val pending = FakePendingStore()
+        var now = 1_000L
+        val pending = FakePendingStore { now }
         val auth = mockk<AuthRepository>()
         val deviceGrants = mockk<DeviceGrantRepository>(relaxed = true)
-        var now = 1_000L
         val launched = mutableListOf<String>()
 
         fun coordinator(): OidcLoginCoordinator = OidcLoginCoordinator(
@@ -546,9 +547,16 @@ class OidcLoginCoordinatorTest {
         session.init()
         session.setSession("https://crm.example.com", "jwt-old", SessionState(userId = 1))
         session.clearSession()
-        pending.request = OidcPendingRequest("state-a", "verifier-a", System.currentTimeMillis())
+        pending.request = OidcPendingRequest("state-a", "verifier-a", 1_000L)
         coEvery { auth.completeOidcNativeLogin(any(), any()) } returns Result.success("jwt-1")
-        val coordinator = OidcLoginCoordinator(session, auth, pending, {}, mockk(relaxed = true))
+        val coordinator = OidcLoginCoordinator(
+            session,
+            auth,
+            pending,
+            {},
+            mockk(relaxed = true),
+            nowMillis = { 1_000L }
+        )
 
         val outcome = coordinator.onCallback(success(state = "state-a"))
 

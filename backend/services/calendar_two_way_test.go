@@ -167,7 +167,7 @@ func editActivityLocally(t *testing.T, db *gorm.DB, sub *models.CalendarSubscrip
 	t.Helper()
 	link, _ := loadLinkAndActivity(t, db, sub)
 	require.NoError(t, db.Model(&models.CalendarEventLink{}).Where("id = ?", link.ID).
-		UpdateColumn("updated_at", time.Now().Add(-time.Minute)).Error)
+		UpdateColumn("updated_at", Now().Add(-time.Minute)).Error)
 	activity.Title = title
 	require.NoError(t, db.Save(activity).Error)
 }

@@ -44,7 +44,7 @@ func TestGetContacts(t *testing.T) {
 		{UserID: user.ID, Firstname: "David", Lastname: "Brown"},
 		{UserID: user.ID, Firstname: "Eve", Lastname: "Davis"},
 	}
-	fixed := time.Date(2026, 1, 1, 0, 0, 0, 0, time.Local)
+	fixed := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	for i, contact := range contacts {
 		require.NoError(t, db.Create(&contact).Error)
 		require.NoError(t, db.Model(&contact).UpdateColumn("updated_at", fixed).Error)

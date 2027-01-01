@@ -214,8 +214,10 @@ func TestGetActivitiesForContact(t *testing.T) {
 	assert.Len(t, participants, 1)
 }
 
+var activityDateFilterNow = time.Date(2026, time.June, 15, 12, 0, 0, 0, time.UTC)
+
 func TestGetActivitiesForContactSearchAndDateFilter(t *testing.T) {
-	db, router := setupRouter(t)
+	db, router := setupRouterWithClock(t, activityDateFilterNow)
 
 	var user models.User
 	require.NoError(t, db.First(&user).Error)
@@ -226,7 +228,7 @@ func TestGetActivitiesForContactSearchAndDateFilter(t *testing.T) {
 	require.NoError(t, db.Create(&contact).Error)
 
 	mkActivity := func(title, desc string, daysAhead int) models.Activity {
-		a := models.Activity{UserID: user.ID, Title: title, Description: desc, Date: time.Now().AddDate(0, 0, daysAhead)}
+		a := models.Activity{UserID: user.ID, Title: title, Description: desc, Date: activityDateFilterNow.AddDate(0, 0, daysAhead)}
 		require.NoError(t, db.Create(&a).Error)
 		require.NoError(t, db.Model(&a).Association("Contacts").Append(&contact))
 		return a
@@ -245,8 +247,8 @@ func TestGetActivitiesForContactSearchAndDateFilter(t *testing.T) {
 	assert.Len(t, body["activities"].([]any), 1)
 
 	// fromDate/toDate filter on the activity date, inclusive both ends.
-	from := time.Now().AddDate(0, 0, 2).Format("2006-01-02")
-	to := time.Now().AddDate(0, 0, 11).Format("2006-01-02")
+	from := activityDateFilterNow.AddDate(0, 0, 2).Format("2006-01-02")
+	to := activityDateFilterNow.AddDate(0, 0, 11).Format("2006-01-02")
 	req2, _ := http.NewRequest("GET", "/contacts/"+strconv.Itoa(int(contact.ID))+"/activities?fromDate="+from+"&toDate="+to, nil)
 	w2 := httptest.NewRecorder()
 	router.ServeHTTP(w2, req2)

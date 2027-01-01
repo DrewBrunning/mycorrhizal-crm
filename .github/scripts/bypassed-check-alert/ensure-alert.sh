@@ -2,7 +2,13 @@
 # Issue #1661: given the verdict JSON of `go run ./cmd/bypassedcheck` for a
 # merged PR's head SHA, open (or comment on) a `ci`+`p1` issue
 # "Merged with non-green required checks: PR #N" when a required context ended
-# up not green. Silent (job summary only) otherwise.
+# up not green AND the merge turned `main` red (#4574). Silent (job summary
+# only) otherwise.
+#
+# "Turned main red" means a `push` run on the merge commit ended failure,
+# timed_out or startup_failure with a job that the last earlier push run of that
+# workflow to finish green or red did not already fail. A cancelled
+# run never counts, on either side of that comparison.
 #
 # The verdict is already settled: cmd/bypassedcheck polled checks that were
 # still queued/running at merge time until they finished or its -wait-max
@@ -20,7 +26,7 @@
 # Search API -- see alert-lib/issues.sh), a re-run comments instead of
 # duplicating.
 #
-# Required env: GH_REPO, GH_TOKEN, PR_NUMBER, VERDICT_FILE.
+# Required env: GH_REPO, GH_TOKEN, PR_NUMBER, MERGE_SHA, VERDICT_FILE.
 # Optional env: DRY_RUN=1 logs the issue/comment instead of writing it;
 # GITHUB_STEP_SUMMARY (appended to when set).
 set -euo pipefail
@@ -28,6 +34,7 @@ set -euo pipefail
 : "${GH_REPO:?GH_REPO required}"
 : "${GH_TOKEN:?GH_TOKEN required}"
 : "${PR_NUMBER:?PR_NUMBER required}"
+: "${MERGE_SHA:?MERGE_SHA required}"
 : "${VERDICT_FILE:?VERDICT_FILE required}"
 DRY_RUN="${DRY_RUN:-0}"
 export GH_TOKEN GH_REPO
@@ -57,6 +64,48 @@ if [ "$count" -eq 0 ]; then
 	exit 0
 fi
 
+red_filter='.conclusion == "failure" or .conclusion == "timed_out" or .conclusion == "startup_failure"'
+
+# failed_jobs RUN_ID: the names of that run's red jobs, one per line. A run that
+# died without one (startup_failure) is reported as the run itself.
+failed_jobs() {
+	local jobs
+	jobs="$(gh api "repos/${GH_REPO}/actions/runs/$1/jobs?filter=latest&per_page=100" --paginate \
+		--jq ".jobs[] | select(${red_filter}) | .name")"
+	printf '%s\n' "${jobs:-(run failed with no failed job)}" | sort -u
+}
+
+runs_json="$(gh api "repos/${GH_REPO}/actions/runs?head_sha=${MERGE_SHA}&branch=main&event=push&per_page=100")"
+red_runs="$(jq -c ".workflow_runs[] | select(${red_filter})" <<<"$runs_json")"
+
+red_lines=""
+while IFS= read -r run; do
+	[ -n "$run" ] || continue
+	run_id="$(jq -r '.id' <<<"$run")"
+	workflow_id="$(jq -r '.workflow_id' <<<"$run")"
+	created="$(jq -r '.created_at' <<<"$run")"
+
+	history="$(gh api "repos/${GH_REPO}/actions/workflows/${workflow_id}/runs?branch=main&event=push&status=completed&per_page=50")"
+	previous="$(jq -r --arg created "$created" "
+		[.workflow_runs[] | select(.created_at < \$created) | select(.conclusion == \"success\" or ${red_filter})]
+		| sort_by(.created_at) | last | select(. != null) | select(${red_filter}) | .id" <<<"$history")"
+
+	new_jobs="$(failed_jobs "$run_id")"
+	if [ -n "$previous" ]; then
+		new_jobs="$(comm -23 <(printf '%s\n' "$new_jobs") <(failed_jobs "$previous"))"
+	fi
+	[ -n "$new_jobs" ] || continue
+
+	# shellcheck disable=SC2016,SC2001 # literal backticks; per-line wrapping needs sed
+	names="$(sed 's/.*/`&`/' <<<"$new_jobs" | paste -sd, - | sed 's/,/, /g')"
+	red_lines+="- [$(jq -r '.name' <<<"$run")]($(jq -r '.html_url' <<<"$run")): ${names}"$'\n'
+done <<<"$red_runs"
+
+if [ -z "$red_lines" ]; then
+	summary "PR #${PR_NUMBER}: ${count} required check(s) were not green, but the merge did not turn main red -- no alert."
+	exit 0
+fi
+
 pr_json="$(gh api "repos/${GH_REPO}/pulls/${PR_NUMBER}")"
 pr_title="$(jq -r '.title' <<<"$pr_json")"
 pr_url="$(jq -r '.html_url' <<<"$pr_json")"
@@ -79,7 +128,10 @@ ${lines}
 
 Checks still running at merge time were re-evaluated for ${waited_min} min before this alert. \`failed\` = the latest result is a non-passing conclusion (a cancelled run counts: the branch reaper cancels still-running jobs at merge); \`missing\` = no check run or status was ever reported for the context.
 
-This is the 'gates are not silently weakened' case: the merge bypassed (or raced) a required check. Check the post-merge \`push\` run on \`main\` and fix forward -- do not just lower a baseline. Close this issue once the underlying failure is resolved or the bypass is explained here. See docs/development/repo-governance.md (merge-bypass alert)."
+The merge turned \`main\` red (merge commit \`${MERGE_SHA}\`):
+
+${red_lines}
+This is the 'gates are not silently weakened' case: the merge bypassed (or raced) a required check and \`main\` broke. Fix forward -- do not just lower a baseline. Close this issue once the underlying failure is resolved or the bypass is explained here. See docs/development/repo-governance.md (merge-bypass alert)."
 
 if [ "$DRY_RUN" = "1" ]; then
 	echo "[dry-run] would ensure labels ci,p1 exist and upsert issue '${title}' with body:"
