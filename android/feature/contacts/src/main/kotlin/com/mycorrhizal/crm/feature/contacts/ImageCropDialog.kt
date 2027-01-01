@@ -14,7 +14,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
@@ -119,12 +121,14 @@ private fun CropSlider(
     onChange: (Float) -> Unit
 ) {
     val label = stringResource(labelRes)
+    val range = min..1f
+    val state = rememberSliderState(value = value, trackRange = range)
+    SideEffect { state.value = value }
     Column {
         Text(label, style = MaterialTheme.typography.labelMedium)
         Slider(
-            value = value,
+            state = state,
             onValueChange = onChange,
-            valueRange = min..1f,
             modifier = Modifier.fillMaxWidth().testTag("crop-slider-$labelRes").focusRing()
         )
     }

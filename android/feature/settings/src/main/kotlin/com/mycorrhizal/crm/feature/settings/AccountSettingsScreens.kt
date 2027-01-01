@@ -31,7 +31,6 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
@@ -427,7 +426,7 @@ fun ChangePasswordContent(
             onValueChange = { currentPassword = it },
             label = { Text(stringResource(R.string.settings_password_current)) },
             singleLine = true,
-            visualTransformation = PasswordVisualTransformation(),
+            secure = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
             modifier = Modifier.fillMaxWidth()
         )
@@ -436,7 +435,7 @@ fun ChangePasswordContent(
             onValueChange = { newPassword = it },
             label = { Text(stringResource(R.string.settings_password_new)) },
             singleLine = true,
-            visualTransformation = PasswordVisualTransformation(),
+            secure = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
             modifier = Modifier.fillMaxWidth()
         )
@@ -445,7 +444,7 @@ fun ChangePasswordContent(
             onValueChange = { confirmPassword = it },
             label = { Text(stringResource(R.string.settings_password_confirm)) },
             singleLine = true,
-            visualTransformation = PasswordVisualTransformation(),
+            secure = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
             modifier = Modifier.fillMaxWidth()
         )

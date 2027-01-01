@@ -5,6 +5,8 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsToggleable
@@ -30,6 +32,10 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+
+// Text fields scroll too, so the form is the scrollable node that is not one of them.
+private val formScroll =
+    hasScrollAction() and SemanticsMatcher.keyNotDefined(SemanticsProperties.EditableText)
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "w480dp-h2000dp")
@@ -175,9 +181,9 @@ class ReminderFormScreenTest {
         )
 
         composeTestRule.onNodeWithText("Create reminder").assertIsDisplayed()
-        composeTestRule.onNode(hasScrollAction()).performTouchInput { swipeUp() }
+        composeTestRule.onNode(formScroll).performTouchInput { swipeUp() }
         composeTestRule.onNodeWithText("Create reminder").assertIsDisplayed()
-        composeTestRule.onNode(hasScrollAction()).performTouchInput {
+        composeTestRule.onNode(formScroll).performTouchInput {
             swipeDown()
             swipeDown()
         }

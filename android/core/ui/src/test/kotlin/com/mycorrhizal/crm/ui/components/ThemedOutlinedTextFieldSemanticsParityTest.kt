@@ -4,6 +4,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.ui.Modifier
@@ -13,6 +15,7 @@ import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.unit.dp
 import com.mycorrhizal.crm.ui.theme.MycorrhizalTheme
 import org.junit.Assert.assertEquals
@@ -69,11 +72,10 @@ class ThemedOutlinedTextFieldSemanticsParityTest {
                 Column {
                     Box(Modifier.testTag("box_raw").width(240.dp).height(120.dp)) {
                         OutlinedTextField(
-                            value = "Ada",
-                            onValueChange = {},
+                            state = rememberTextFieldState("Ada", TextRange.Zero),
                             label = if (withLabel) ({ Text("Name") }) else null,
                             isError = isError,
-                            singleLine = true,
+                            lineLimits = TextFieldLineLimits.SingleLine,
                             modifier = Modifier.testTag("raw").width(240.dp)
                         )
                     }

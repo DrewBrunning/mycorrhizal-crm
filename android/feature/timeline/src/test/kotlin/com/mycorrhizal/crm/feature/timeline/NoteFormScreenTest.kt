@@ -7,6 +7,8 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -38,6 +40,10 @@ import org.robolectric.annotation.GraphicsMode
 // M19: the note form's contact reassignment (web's EditTimelineItemDialog
 // parity), driving the real NoteFormContent — the assigned-contact chip with
 // its Clear action, and the debounced search-to-pick flow.
+// Text fields scroll too, so the form is the scrollable node that is not one of them.
+private val formScroll =
+    hasScrollAction() and SemanticsMatcher.keyNotDefined(SemanticsProperties.EditableText)
+
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "w480dp-h2000dp")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -192,9 +198,9 @@ class NoteFormScreenTest {
         )
 
         composeTestRule.onNodeWithText("Create note").assertIsDisplayed()
-        composeTestRule.onNode(hasScrollAction()).performTouchInput { swipeUp() }
+        composeTestRule.onNode(formScroll).performTouchInput { swipeUp() }
         composeTestRule.onNodeWithText("Create note").assertIsDisplayed()
-        composeTestRule.onNode(hasScrollAction()).performTouchInput {
+        composeTestRule.onNode(formScroll).performTouchInput {
             swipeDown()
             swipeDown()
         }

@@ -29,7 +29,6 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mycorrhizal.crm.model.network.ContactSubscription
@@ -266,7 +265,7 @@ internal fun ContactSubscriptionEditorDialog(
                     label = { Text(passwordLabel) },
                     enabled = !draft.clearPassword,
                     singleLine = true,
-                    visualTransformation = PasswordVisualTransformation(),
+                    secure = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                     supportingText = if (hasPassword || passwordLost || passwordTooLong) {
                         {

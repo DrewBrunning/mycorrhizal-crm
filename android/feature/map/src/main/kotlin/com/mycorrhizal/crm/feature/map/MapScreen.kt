@@ -234,7 +234,6 @@ private fun PointList(points: List<MapPoint>, onOpenContact: (Int) -> Unit) {
     LazyColumn(modifier = Modifier.fillMaxSize().testTag("map-point-list")) {
         items(points, key = { it.key }) { point ->
             ListItem(
-                headlineContent = { Text(point.contactName) },
                 supportingContent = point.label.takeIf { it.isNotBlank() }?.let { label ->
                     {
                         Text(
@@ -245,7 +244,7 @@ private fun PointList(points: List<MapPoint>, onOpenContact: (Int) -> Unit) {
                 modifier = Modifier
                     .focusRing(placement = FocusRingPlacement.Inside)
                     .clickable { onOpenContact(point.contactId) }
-            )
+            ) { Text(point.contactName) }
         }
     }
 }
