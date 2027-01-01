@@ -10,7 +10,8 @@ import org.junit.runner.RunWith
 
 /**
  * Issue #3354 / #3418: one MCP `tools/call` made through the API with a scoped token appears on
- * Settings → Account → Assistant activity, newest first, naming the tool and the token it used.
+ * Settings → Privacy & Security → Assistant activity, newest first, naming the tool and the token
+ * it used.
  *
  * The call is made through the real `/mcp` endpoint (the stateless JSON-RPC transport), so the
  * server's own call recorder is what the screen reads — not a seeded history row.
@@ -43,7 +44,7 @@ class AssistantActivityE2eTest : E2eBaseTest() {
     fun assistantActivityListsTheMcpCallAndItsToken() {
         navigateViaDrawer("Settings")
         waitForText("Settings")
-        openSettingsGroup("Account")
+        openSettingsGroup("Privacy & Security")
         clickTextWhenStable("Assistant Activity")
         waitForText("Assistant Activity")
 

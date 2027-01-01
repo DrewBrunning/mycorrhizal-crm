@@ -726,7 +726,7 @@ class SessionsScreenTest {
     fun `an API-token sign-in does not get the row`() {
         showAccount(session = SessionState(isApiToken = true))
 
-        assertShown("Change Password")
+        assertShown("Servers")
         assertNotShown(TITLE)
     }
 
