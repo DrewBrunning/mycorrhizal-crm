@@ -16,12 +16,15 @@ import com.mycorrhizal.crm.ui.theme.MycorrhizalTheme
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
-import java.time.LocalDateTime
-import java.time.ZoneId
+import java.time.Instant
+import java.util.Locale
+import java.util.TimeZone
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
+import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -38,8 +41,24 @@ class QueueRemovedNoticeTest {
     @get:Rule
     val composeTestRule = createComposeRule()
 
-    private val removedAt = LocalDateTime.of(2026, 3, 4, 12, 0)
-        .atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+    private lateinit var originalTimeZone: TimeZone
+    private lateinit var originalLocale: Locale
+
+    @Before
+    fun pinTimeZoneAndLocale() {
+        originalTimeZone = TimeZone.getDefault()
+        originalLocale = Locale.getDefault()
+        TimeZone.setDefault(TimeZone.getTimeZone("UTC"))
+        Locale.setDefault(Locale.US)
+    }
+
+    @After
+    fun restoreTimeZoneAndLocale() {
+        TimeZone.setDefault(originalTimeZone)
+        Locale.setDefault(originalLocale)
+    }
+
+    private val removedAt = Instant.parse("2026-03-04T12:00:00Z").toEpochMilli()
 
     private val stored = MutableStateFlow(
         listOf(

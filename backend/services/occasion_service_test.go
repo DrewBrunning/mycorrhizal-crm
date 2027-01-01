@@ -311,7 +311,7 @@ func TestGetGiftShoppingList_NoObligationsReturnsEmptySlice(t *testing.T) {
 	db := dbtest.New(t)
 	user := occasionTestUser(t, db, "gift-empty")
 
-	items, err := GetGiftShoppingList(db, user.ID, time.Now(), 30, false)
+	items, err := GetGiftShoppingList(db, user.ID, time.Date(2026, 5, 1, 0, 0, 0, 0, time.UTC), 30, false)
 	require.NoError(t, err)
 	assert.NotNil(t, items)
 	assert.Empty(t, items)

@@ -110,6 +110,9 @@ var Pinned = []Pin{
 	{Filename: "notification-health-empty.json", Method: "GET", Path: "/notifications/health", Status: "200", Example: "empty"},
 	{Filename: "mcp-calls-list.json", Method: "GET", Path: "/mcp-calls", Status: "200", Example: "populated"},
 	{Filename: "mcp-calls-list-empty.json", Method: "GET", Path: "/mcp-calls", Status: "200", Example: "empty"},
+	// The CardDAV sync scope preview (issue #4411): clients confirm on
+	// removed_count before a save that makes phones delete contacts.
+	{Filename: "carddav-sync-scope-preview.json", Method: "POST", Path: "/users/me/carddav-sync-scope/preview", Status: "200"},
 	// v1.10 responses a hand-written client model had already drifted from
 	// (issue #4460): the admin system status with storage.images (#4456), the
 	// contact subscription list, and household apply-address as previewed, as

@@ -809,14 +809,17 @@ class HouseholdDetailScreenTest {
         composeTestRule.onNodeWithTag("household-apply-done").assertIsDisplayed()
     }
 
+    // Issue #4428: this used to pin an enabled Apply on the old preview, which repeated the 409.
     @Test
-    fun `apply failure shows the localized reason and keeps the dialog open`() {
+    fun `a sensitive-source refusal shows its reason and asks for the acknowledgement`() {
         val householdRepository = mockk<HouseholdRepository>()
         val contactRepository = mockk<ContactRepository>()
+        val members = listOf(applyMember("u1", HouseholdApplyOutcomes.ADDED))
         coEvery {
             householdRepository.applyAddress("h1", HouseholdApplyModes.FILL_EMPTY, true, false)
-        } returns Result.success(
-            applyResponse(members = listOf(applyMember("u1", HouseholdApplyOutcomes.ADDED)))
+        } returnsMany listOf(
+            Result.success(applyResponse(members = members)),
+            Result.success(applyResponse(members = members, sensitiveUids = listOf("u1")))
         )
         coEvery {
             householdRepository.applyAddress(
@@ -836,6 +839,15 @@ class HouseholdDetailScreenTest {
                 )
             )
         )
+        coEvery {
+            householdRepository.applyAddress(
+                "h1",
+                HouseholdApplyModes.FILL_EMPTY,
+                false,
+                true,
+                mapOf("u1" to "rev-u1")
+            )
+        } returns Result.success(applyResponse(dryRun = false, members = members))
         mountApplyScreen(
             householdRepository,
             contactRepository,
@@ -852,11 +864,20 @@ class HouseholdDetailScreenTest {
 
         composeTestRule.onNodeWithText(
             str(R.string.error_reason_household_address_sensitive_source)
-        ).assertIsDisplayed()
-        composeTestRule.onNodeWithTag("household-apply-confirm")
-            .assertIsDisplayed()
-            .assertIsEnabled()
+        ).performScrollTo().assertIsDisplayed()
         composeTestRule.onNodeWithTag("household-apply-done").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("household-apply-confirm").assertIsNotEnabled()
+
+        composeTestRule.onNodeWithTag("household-apply-sensitive-ack")
+            .performScrollTo()
+            .assertIsOff()
+            .performClick()
+        composeTestRule.onNodeWithTag("household-apply-confirm")
+            .assertIsEnabled()
+            .performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag("household-apply-done").assertIsDisplayed()
     }
 
     @Test

@@ -1,8 +1,9 @@
-// Issue #4491: whole lists. The server caps a page at 100 rows whatever `limit`
+// Issues #4491 and #4531: whole lists. The server caps a page at 100 rows whatever `limit`
 // asks for, so each of these follows `next_cursor`. They live apart from the
 // single-page calls so that they go through those modules' exports.
 import { type Circle, type CircleMember, listCircles } from './circles';
 import { type ConversationAgenda, getConversationAgenda } from './conversationAgenda';
+import { type Entity, type EntityKind, listEntities } from './entities';
 import {
   type ExternalActivity,
   type ExternalIdentity,
@@ -11,11 +12,16 @@ import {
 } from './externalLinks';
 import { type Gift, getGifts } from './gifts';
 import { type Household, type HouseholdMember, listHouseholds } from './households';
+import { getLifeEvents, type LifeEvent } from './lifeEvents';
 import { getOccasionEvents, type OccasionEvent } from './occasionEvents';
 import { getOccasionObligations, type OccasionObligation } from './occasionObligations';
 import { fetchAllPages } from './pages';
 import { getPreferences, type Preference } from './preferences';
-import { getRelationshipEdges, type RelationshipEdge } from './relationshipEdges';
+import {
+  getRelationshipEdges,
+  listSuggestedRelationshipEdges,
+  type RelationshipEdge,
+} from './relationshipEdges';
 import { type ContactTag, listTags, type Tag } from './tags';
 
 // Every circle and every membership: the server returns the members of the
@@ -122,5 +128,29 @@ export async function listAllConversationAgenda(entityId: string): Promise<Conve
   return fetchAllPages(async (cursor) => {
     const page = await getConversationAgenda({ entityId, cursor, limit: 100 });
     return { items: page.conversation_agenda || [], next_cursor: page.next_cursor };
+  });
+}
+
+// Every life event of one contact.
+export async function listAllLifeEvents(entityId: string): Promise<LifeEvent[]> {
+  return fetchAllPages(async (cursor) => {
+    const page = await getLifeEvents({ entity_id: entityId, cursor, limit: 100 });
+    return { items: page.life_events || [], next_cursor: page.next_cursor };
+  });
+}
+
+// Every suggested relationship edge, across all contacts.
+export async function listAllSuggestedRelationshipEdges(): Promise<RelationshipEdge[]> {
+  return fetchAllPages(async (cursor) => {
+    const page = await listSuggestedRelationshipEdges({ cursor, limit: 100 });
+    return { items: page.relationship_edges || [], next_cursor: page.next_cursor };
+  });
+}
+
+// Every entity of one kind, in the server's default order.
+export async function listAllEntities(kind: EntityKind): Promise<Entity[]> {
+  return fetchAllPages(async (cursor) => {
+    const page = await listEntities({ kind, cursor, limit: 100 });
+    return { items: page.entities, next_cursor: page.next_cursor };
   });
 }

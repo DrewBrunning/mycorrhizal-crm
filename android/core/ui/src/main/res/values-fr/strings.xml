@@ -716,12 +716,14 @@
     <string name="settings_link_types_title">Types de lien</string>
     <string name="settings_link_types_summary">Services proposés pour les identifiants de messagerie et de réseaux sociaux (synchronisés avec l\'application web)</string>
     <string name="settings_link_types_add">Ajouter un type de lien</string>
-    <string name="settings_link_types_edit_title">Modifier le type de lien</string>
+    <string name="settings_link_types_add_screen_title">Ajouter un type de lien</string>
+    <string name="settings_link_types_edit_screen_title">Modifier le type de lien</string>
     <string name="settings_link_types_edit">Modifier %1$s</string>
     <string name="settings_link_types_delete">Supprimer %1$s</string>
     <string name="settings_link_types_move_up">Déplacer %1$s vers le haut</string>
     <string name="settings_link_types_move_down">Déplacer %1$s vers le bas</string>
     <string name="settings_link_types_default">Par défaut</string>
+    <string name="settings_link_types_no_link_chip">Sans lien</string>
     <string name="settings_link_types_no_template">Aucun modèle de lien</string>
     <string name="settings_link_types_empty">Aucun type de lien pour le moment</string>
     <string name="settings_link_types_category_messaging">Messagerie</string>
@@ -729,7 +731,8 @@
     <string name="settings_link_types_category_other">Autre</string>
     <string name="settings_link_types_name">Nom</string>
     <string name="settings_link_types_protocol">Modèle de lien</string>
-    <string name="settings_link_types_protocol_help">Utilisez {value} à la place de l\'identifiant, p. ex. https://example.com/{value}</string>
+    <string name="settings_link_types_protocol_help">Une URL avec {value} à la place de l\'identifiant, p. ex. https://example.com/{value}. Laissez vide s\'il n\'y a pas encore de lien fonctionnel.</string>
+    <string name="settings_link_types_preview">Exemple : %1$s</string>
     <string name="settings_link_types_error_missing_placeholder">Ajoutez {value} à la place de l\'identifiant, sinon ce type ne créera jamais de lien.</string>
     <string name="settings_link_types_error_unsafe">Ce modèle de lien n\'est pas autorisé.</string>
     <string name="settings_link_types_category">Catégorie</string>
@@ -1834,22 +1837,22 @@
     <string name="households_address">Adresse</string>
     <string name="households_add_address">Ajouter une adresse</string>
     <string name="households_remove_address">Supprimer l\'adresse</string>
-    <string name="households_apply_address">Appliquer l\'adresse aux membres</string>
-    <string name="households_apply_mode_fill_empty">Remplir les adresses de domicile vides</string>
-    <string name="households_apply_mode_replace_home">Remplacer l\'adresse de domicile</string>
+    <string name="households_apply_address">Appliquer l’adresse aux membres</string>
+    <string name="households_apply_mode_fill_empty">Remplir les adresses personnelles vides</string>
+    <string name="households_apply_mode_replace_home">Remplacer les adresses personnelles</string>
     <string name="households_apply_loading">Vérification des membres…</string>
     <string name="households_apply_applying">Application…</string>
-    <string name="households_apply_sensitive_members">Correspond à une adresse privée ou secrète pour %1$s</string>
-    <string name="households_apply_sensitive_ack">Je comprends que cette adresse peut provenir d\'un contact privé ou secret</string>
-    <string name="households_apply_previous_address">Avant : %1$s</string>
+    <string name="households_apply_sensitive_members">Cette adresse correspond à une adresse privée ou secrète pour : %1$s</string>
+    <string name="households_apply_sensitive_ack">Je comprends que cette adresse peut provenir d’un contact privé ou secret</string>
+    <string name="households_apply_previous_address">Adresse précédente : %1$s</string>
     <string name="households_apply_outcome_added_preview">Sera ajoutée</string>
     <string name="households_apply_outcome_added">Ajoutée</string>
     <string name="households_apply_outcome_replaced_preview">Sera remplacée</string>
     <string name="households_apply_outcome_replaced">Remplacée</string>
     <string name="households_apply_outcome_unchanged">A déjà cette adresse</string>
-    <string name="households_apply_outcome_skipped_has_home">A une adresse de domicile (ignoré)</string>
-    <string name="households_apply_outcome_skipped_stale">Modifié ailleurs (ignoré)</string>
-    <string name="households_apply_outcome_skipped_not_current">N\'est pas un membre actuel (ignoré)</string>
+    <string name="households_apply_outcome_skipped_has_home">Possède déjà une adresse personnelle (ignoré)</string>
+    <string name="households_apply_outcome_skipped_stale">Contact modifié (ignoré)</string>
+    <string name="households_apply_outcome_skipped_not_current">N’est pas un membre actuel (ignoré)</string>
     <string name="households_apply_outcome_skipped_pet">Animal (ignoré)</string>
     <string name="households_apply_outcome_failed">Échec</string>
     <string name="households_apply_outcome_unknown">Résultat inconnu</string>
@@ -3565,6 +3568,8 @@
     <string name="entity_tag">cette étiquette</string>
     <string name="entity_relationship">cette relation</string>
     <string name="entity_webhook">ce webhook</string>
+    <string name="entity_link_type">ce type de lien</string>
+    <string name="entity_feed">ce flux</string>
     <!-- Relationship health score explanations, rendered from the server's reason_code + reason_params (v1.5.0 review). -->
     <!-- French "one" also covers 0, but this count is a day interval/window, always >= 1. -->
     <plurals name="score_reason_every" tools:ignore="ImpliedQuantity">
@@ -4623,7 +4628,8 @@
     <string name="settings_feeds_created_dialog_title">Flux créé</string>
     <string name="settings_feeds_created_dialog_done">Terminé, je l\'ai enregistrée</string>
     <string name="settings_feeds_rotated_dialog_title">Flux renouvelé</string>
-    <string name="settings_feeds_create_dialog_title">Créer un flux</string>
+    <string name="settings_feeds_create_screen_title">Créer un flux</string>
+    <string name="settings_feeds_save_hint">Saisissez un nom de 100 caractères maximum pour continuer</string>
     <string name="settings_feeds_create_dialog_name_label">Nom du flux</string>
     <string name="settings_feeds_create_dialog_detail_label">Détail</string>
     <string name="settings_feeds_create_dialog_full_warning">Le texte des notes, les détails des activités et les descriptions des cadeaux seront copiés dans votre lecteur de flux.</string>

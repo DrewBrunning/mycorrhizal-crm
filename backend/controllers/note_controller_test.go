@@ -65,8 +65,10 @@ func TestGetContactNotes(t *testing.T) {
 	assert.Equal(t, 25, responseBody.Limit)
 }
 
+var noteDateFilterNow = time.Date(2026, time.June, 15, 12, 0, 0, 0, time.UTC)
+
 func TestGetContactNotesSearchAndDateFilter(t *testing.T) {
-	db, router := setupRouter(t)
+	db, router := setupRouterWithClock(t, noteDateFilterNow)
 
 	var user models.User
 	require.NoError(t, db.First(&user).Error)
@@ -80,7 +82,7 @@ func TestGetContactNotesSearchAndDateFilter(t *testing.T) {
 		n := models.Note{
 			UserID:    user.ID,
 			Content:   content,
-			Date:      time.Now().AddDate(0, 0, -daysAgo),
+			Date:      noteDateFilterNow.AddDate(0, 0, -daysAgo),
 			ContactID: &contact.ID,
 		}
 		require.NoError(t, db.Create(&n).Error)
@@ -102,8 +104,8 @@ func TestGetContactNotesSearchAndDateFilter(t *testing.T) {
 	assert.Contains(t, notes[0].(map[string]any)["content"], "climbing")
 
 	// fromDate/toDate filter on the note date, inclusive both ends.
-	from := time.Now().AddDate(0, 0, -4).Format("2006-01-02")
-	to := time.Now().AddDate(0, 0, -1).Format("2006-01-02")
+	from := noteDateFilterNow.AddDate(0, 0, -4).Format("2006-01-02")
+	to := noteDateFilterNow.AddDate(0, 0, -1).Format("2006-01-02")
 	req2, _ := http.NewRequest("GET", "/contacts/"+strconv.Itoa(int(contact.ID))+"/notes?fromDate="+from+"&toDate="+to, nil)
 	w2 := httptest.NewRecorder()
 	router.ServeHTTP(w2, req2)

@@ -3,13 +3,13 @@ package controllers
 import (
 	"bytes"
 	"encoding/json"
+	"mycorrhizal/internal/clock"
 	"mycorrhizal/internal/dbtest"
 	"mycorrhizal/models"
 	"mycorrhizal/services"
 	"net/http"
 	"net/http/httptest"
 	"testing"
-	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
@@ -36,7 +36,9 @@ func TestCadencePolicy_RealMigratedSchema(t *testing.T) {
 
 	gin.SetMode(gin.ReleaseMode)
 	router := gin.Default()
+	clk := clock.NewFake(cadenceTestNow)
 	router.Use(func(c *gin.Context) {
+		clock.Install(c, clk)
 		c.Set("db", db)
 		c.Set("userID", user.ID)
 		c.Next()
@@ -89,7 +91,7 @@ func TestCadencePolicy_RealMigratedSchema(t *testing.T) {
 	// overdue through the real schema (the activity_contacts join + contacts
 	// vcard_uid join must resolve correctly on real migration column names).
 	activity := models.Activity{
-		UserID: user.ID, Title: "Last call", Date: time.Now().AddDate(0, 0, -40),
+		UserID: user.ID, Title: "Last call", Date: cadenceTestNow.AddDate(0, 0, -40),
 		Type: models.InteractionTypeCall, Contacts: []models.Contact{contact},
 	}
 	require.NoError(t, db.Create(&activity).Error)

@@ -200,7 +200,7 @@
       "outcomes": {
         "added": "Hinzugefügt",
         "replaced": "Ersetzt",
-        "unchanged": "Unverändert",
+        "unchanged": "Hat diese Adresse bereits",
         "skipped_has_home": "Hat eine Wohnadresse (übersprungen)",
         "skipped_stale": "Kontakt geändert (übersprungen)",
         "skipped_not_current": "Kein aktuelles Mitglied (übersprungen)",

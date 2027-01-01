@@ -2,11 +2,11 @@ package controllers
 
 import (
 	"encoding/json"
+	"mycorrhizal/internal/clock"
 	"mycorrhizal/internal/dbtest"
 	"mycorrhizal/models"
 	"net/http"
 	"testing"
-	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
@@ -24,7 +24,7 @@ func TestGetUpcomingOccasions_RealMigratedSchema(t *testing.T) {
 	user := models.User{Username: "occasion-upcoming-realdb", Password: "password123!A", Email: "occasion-upcoming-realdb@example.com"}
 	require.NoError(t, db.Create(&user).Error)
 
-	now := time.Now().UTC()
+	now := occasionTestNow
 	soon := now.AddDate(0, 0, 5)
 	contact := models.Contact{UserID: user.ID, Firstname: "Rae", Birthday: soon.Format("2006-01-02")}
 	require.NoError(t, db.Create(&contact).Error)
@@ -40,7 +40,9 @@ func TestGetUpcomingOccasions_RealMigratedSchema(t *testing.T) {
 
 	gin.SetMode(gin.ReleaseMode)
 	router := gin.Default()
+	clk := clock.NewFake(occasionTestNow)
 	router.Use(func(c *gin.Context) {
+		clock.Install(c, clk)
 		c.Set("db", db)
 		c.Set("userID", user.ID)
 		c.Next()
