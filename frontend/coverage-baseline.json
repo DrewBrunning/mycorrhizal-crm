@@ -3194,6 +3194,12 @@
       "branches": 100,
       "branchesTotal": 0
     },
+    "src/vitest-jest-dom.d.ts": {
+      "lines": 0,
+      "linesTotal": 0,
+      "branches": 0,
+      "branchesTotal": 0
+    },
     "src/webauthnCeremony.ts": {
       "lines": 100,
       "linesTotal": 27,

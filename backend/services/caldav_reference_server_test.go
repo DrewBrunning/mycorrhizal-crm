@@ -188,7 +188,10 @@ func TestCalDAVReferenceServer_RoundTrip(t *testing.T) {
 
 	loc, err := time.LoadLocation("Europe/Berlin")
 	require.NoError(t, err)
-	now := time.Now().UTC()
+	// The sync window is read from the services clock, which setupCalendarSyncTestDB
+	// freezes at calendarTestNow: seeding from the wall clock puts the events
+	// outside it once the two drift more than the window apart (issue #4590).
+	now := calendarTestNow
 	seriesStart := now.AddDate(0, 0, 2).Truncate(time.Minute)
 	tzidStart := now.AddDate(0, 0, 4).Truncate(time.Minute)
 	expectedOccurrences := []time.Time{seriesStart, seriesStart.AddDate(0, 0, 7), seriesStart.AddDate(0, 0, 14)}
