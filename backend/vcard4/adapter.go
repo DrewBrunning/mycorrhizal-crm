@@ -1005,6 +1005,20 @@ func buildV4OnlineServiceField(os contactmodel.OnlineService, i int, diags *[]co
 	if os.URI == "" && os.User == "" {
 		return nil, false
 	}
+	// A blank half counts as absent, so it is never written as a value.
+	if onlineurl.IsBlank(os.URI) {
+		os.URI = ""
+	}
+	if onlineurl.IsBlank(os.User) {
+		os.User = ""
+	}
+	if os.URI == "" && os.User == "" {
+		*diags = append(*diags, contactmodel.Diagnostic{
+			Severity: "warn", Concept: "onlineservice.link-unresolved",
+			Message: onlineServiceLabel(os.Service) + " entry was not exported: its address and username are blank",
+		})
+		return nil, false
+	}
 	f := &vcard.Field{}
 	switch {
 	case onlineurl.IsAbsoluteSafeURI(os.URI):

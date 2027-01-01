@@ -192,11 +192,11 @@ func (Adapter) Export(r *contactmodel.Record) ([]byte, []contactmodel.Diagnostic
 		// group-linked companion property convention below) they are emitted
 		// as grouped X-SERVICE-TYPE/X-USERNAME companion properties sharing
 		// IMPP's GROUP token.
-		if os.Service != "" || username != "" {
+		if !onlineurl.IsBlank(os.Service) || username != "" {
 			grp := nextGroup()
 			f.Group = grp
 			card.Add(PropImpp, f)
-			if os.Service != "" {
+			if !onlineurl.IsBlank(os.Service) {
 				card.Add(PropXServiceType, &vcard.Field{Group: grp, Value: os.Service})
 			}
 			if username != "" {
@@ -219,7 +219,7 @@ func (Adapter) Export(r *contactmodel.Record) ([]byte, []contactmodel.Diagnostic
 		f := newTypedField(value, tokens)
 		f.Group = grp
 		card.Add(PropXSocialProfile, f)
-		if os.Service != "" {
+		if !onlineurl.IsBlank(os.Service) {
 			card.Add(PropXServiceType, &vcard.Field{Group: grp, Value: os.Service})
 		}
 		if username != "" {
@@ -819,6 +819,20 @@ func onlineServiceLabel3(service string) string {
 // are never echoed in output or diagnostics.
 func prepareV3OnlineService(os contactmodel.OnlineService, diags *[]contactmodel.Diagnostic) (value, username string, ok bool) {
 	if os.URI == "" && os.User == "" {
+		return "", "", false
+	}
+	// A blank half counts as absent, so it is never written as a value.
+	if onlineurl.IsBlank(os.URI) {
+		os.URI = ""
+	}
+	if onlineurl.IsBlank(os.User) {
+		os.User = ""
+	}
+	if os.URI == "" && os.User == "" {
+		*diags = append(*diags, contactmodel.Diagnostic{
+			Severity: "warn", Concept: "onlineservice.link-unresolved",
+			Message: onlineServiceLabel3(os.Service) + " entry was not exported: its address and username are blank",
+		})
 		return "", "", false
 	}
 	if onlineurl.IsAbsoluteSafeURI(os.URI) {

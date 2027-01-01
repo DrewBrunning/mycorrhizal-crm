@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"mycorrhizal/contactmodel"
+	"mycorrhizal/internal/onlineurl"
 	"mycorrhizal/models"
 
 	vcard "github.com/emersion/go-vcard"
@@ -28,6 +29,9 @@ func FuzzOnlineServiceExport(f *testing.F) {
 		{ID: "s6", URI: "javascript:alert(1)"},
 		{ID: "s7", URI: "java\tscript:alert(1)", User: ""},
 		{ID: "s8"},
+		{ID: "svc1", User: "\r"},
+		{ID: "s10", URI: "\r"},
+		{ID: "s11", URI: "\x01", User: " "},
 	}
 	for _, seed := range seeds {
 		data, err := json.Marshal(seed)
@@ -69,8 +73,8 @@ func FuzzOnlineServiceExport(f *testing.F) {
 				t.Fatalf("%s emitted %d fields for one input row\n%s", kind, len(fields), out)
 			}
 			for _, fld := range fields {
-				if fld.Value == "" {
-					t.Fatalf("%s emitted an empty value: %v\n%s", kind, fld.Params, out)
+				if onlineurl.IsBlank(fld.Value) {
+					t.Fatalf("%s emitted a blank value: %v\n%s", kind, fld.Params, out)
 				}
 				if strings.EqualFold(paramValue(fld, ParamValue), "text") {
 					continue
