@@ -1,5 +1,8 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { useState } from 'react';
 import { afterEach, expect, test, vi } from 'vitest';
+import { deferred } from '../testSupport/dialogDismiss';
+import { pressAndLoseFocus } from '../testSupport/focus';
 import '../i18n/config';
 import type { ExternalIdentity } from '../api/externalLinks';
 import type { ImmichPerson, ImmichPersonSummary } from '../api/immich';
@@ -242,4 +245,39 @@ test('a failed link shows the translated network error (#2920)', async () => {
   fireEvent.click(await screen.findByText('Alice Example'));
   expect((await screen.findAllByText(networkError)).length).toBeGreaterThan(0);
   expect(screen.queryByText('Failed to fetch')).not.toBeInTheDocument();
+});
+
+// The parent owns the request and reports its failure; `syncing` disables the
+// button while it runs (#4567).
+test('a failed sync returns focus to its button', async () => {
+  const request = deferred<void>();
+  function Wrapper() {
+    const [syncing, setSyncing] = useState(false);
+    return (
+      <DateFormatProvider>
+        <ExternalLinkPanel
+          contactUid="alice-uid"
+          identities={[identity]}
+          immichSummary={summary}
+          immichConfigured
+          onFetchImmichPeople={vi.fn()}
+          onLinkImmich={vi.fn()}
+          onUnlinkImmich={vi.fn()}
+          syncing={syncing}
+          onSyncImmich={async () => {
+            setSyncing(true);
+            await request.promise;
+            setSyncing(false);
+          }}
+        />
+      </DateFormatProvider>
+    );
+  }
+  render(<Wrapper />);
+  const button = screen.getByRole('button', { name: 'Sync now' });
+
+  await pressAndLoseFocus(button);
+  request.resolve();
+
+  await waitFor(() => expect(button).toHaveFocus());
 });

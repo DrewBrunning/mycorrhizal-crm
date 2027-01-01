@@ -8,7 +8,7 @@ import {
   ListItem,
   Typography,
 } from '@mui/material';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   acceptShareGrant,
@@ -29,6 +29,7 @@ import { useAnnouncer } from './context/AnnouncerContext';
 import { usePendingShares } from './context/PendingSharesContext';
 import { useDateFormat } from './DateFormatProvider';
 import { useDocumentTitle } from './hooks/useDocumentTitle';
+import { refocusAfterDialog, useRefocusAfterFailure } from './hooks/useRefocusAfterFailure';
 import { useShareGrantList } from './hooks/useShareGrantList';
 import { getErrorMessage } from './utils/errorHandler';
 
@@ -75,6 +76,7 @@ export default function SharedWithMePage() {
       await action();
     } catch (err) {
       setActionError(t('standingShares.withMe.actionFailed', { message: getErrorMessage(err) }));
+      if (openerRef.current) refocus(openerRef.current);
     } finally {
       setBusyId(null);
     }
@@ -96,6 +98,9 @@ export default function SharedWithMePage() {
       refreshPendingShares();
       announce(t('standingShares.withMe.declined', params(g)));
     });
+
+  const refocus = useRefocusAfterFailure(busyId);
+  const openerRef = useRef<HTMLElement | null>(null);
 
   const handleConfirm = async () => {
     if (!confirm) return;
@@ -128,6 +133,7 @@ export default function SharedWithMePage() {
       announce(t('standingShares.withMe.unblocked', { username: b.username }));
     } catch (err) {
       setActionError(t('standingShares.withMe.actionFailed', { message: getErrorMessage(err) }));
+      if (openerRef.current) refocus(openerRef.current);
     } finally {
       setBusyId(null);
     }
@@ -185,7 +191,10 @@ export default function SharedWithMePage() {
                 variant="contained"
                 disabled={busy}
                 aria-label={t('standingShares.withMe.acceptLabel', p)}
-                onClick={() => void handleAccept(g)}
+                onClick={(e) => {
+                  openerRef.current = e.currentTarget;
+                  void handleAccept(g);
+                }}
               >
                 {t('standingShares.withMe.accept')}
               </Button>
@@ -193,7 +202,10 @@ export default function SharedWithMePage() {
                 size="small"
                 disabled={busy}
                 aria-label={t('standingShares.withMe.declineLabel', p)}
-                onClick={() => void handleDecline(g)}
+                onClick={(e) => {
+                  openerRef.current = e.currentTarget;
+                  void handleDecline(g);
+                }}
               >
                 {t('standingShares.withMe.decline')}
               </Button>
@@ -202,7 +214,10 @@ export default function SharedWithMePage() {
                 color="error"
                 disabled={busy}
                 aria-label={t('standingShares.withMe.blockLabel', { username: g.from_username })}
-                onClick={() => setConfirm({ kind: 'block', grant: g })}
+                onClick={(e) => {
+                  openerRef.current = e.currentTarget;
+                  setConfirm({ kind: 'block', grant: g });
+                }}
               >
                 {t('standingShares.withMe.block')}
               </Button>
@@ -223,7 +238,10 @@ export default function SharedWithMePage() {
                 color="error"
                 disabled={busy}
                 aria-label={t('standingShares.withMe.leaveLabel', p)}
-                onClick={() => setConfirm({ kind: 'leave', grant: g })}
+                onClick={(e) => {
+                  openerRef.current = e.currentTarget;
+                  setConfirm({ kind: 'leave', grant: g });
+                }}
               >
                 {t('standingShares.withMe.leave')}
               </Button>
@@ -232,7 +250,10 @@ export default function SharedWithMePage() {
                 color="error"
                 disabled={busy}
                 aria-label={t('standingShares.withMe.blockLabel', { username: g.from_username })}
-                onClick={() => setConfirm({ kind: 'block', grant: g })}
+                onClick={(e) => {
+                  openerRef.current = e.currentTarget;
+                  setConfirm({ kind: 'block', grant: g });
+                }}
               >
                 {t('standingShares.withMe.block')}
               </Button>
@@ -318,7 +339,10 @@ export default function SharedWithMePage() {
                     size="small"
                     disabled={busyId === `block-${b.user_id}`}
                     aria-label={t('standingShares.withMe.unblockLabel', { username: b.username })}
-                    onClick={() => void handleUnblock(b)}
+                    onClick={(e) => {
+                      openerRef.current = e.currentTarget;
+                      void handleUnblock(b);
+                    }}
                   >
                     {t('standingShares.withMe.unblock')}
                   </Button>
@@ -354,6 +378,7 @@ export default function SharedWithMePage() {
         }
         onConfirm={() => void handleConfirm()}
         onCancel={() => setConfirm(null)}
+        onExited={() => refocusAfterDialog(openerRef.current)}
       />
       <SharedGrantContentDialog grant={viewing} onClose={() => setViewing(null)} />
     </Box>

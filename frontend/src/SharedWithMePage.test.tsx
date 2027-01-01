@@ -1,6 +1,10 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { http } from 'msw';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import { API_BASE_URL } from './api/client';
+import { deferred } from './testSupport/dialogDismiss';
+import { pressAndLoseFocus } from './testSupport/focus';
 import './i18n/config';
 import { AnnouncerProvider } from './context/AnnouncerContext';
 import { PendingSharesContext } from './context/PendingSharesContext';
@@ -527,5 +531,64 @@ describe('SharedWithMePage note grant labels (#2744)', () => {
         name: /^View Call the plumber about the leak\u2026/,
       }),
     ).toBeVisible();
+  });
+});
+
+// #4567: holds a write until the disabled button has dropped focus.
+function failingWrite(method: 'post' | 'delete', path: string) {
+  const gate = deferred<void>();
+  server.use(
+    http[method](`${API_BASE_URL}${path}`, async () => {
+      await gate.promise;
+      return errorEnvelope(500, 'INTERNAL', 'nope');
+    }),
+  );
+  return () => gate.resolve();
+}
+
+describe('SharedWithMePage keyboard focus', () => {
+  test.each([
+    ['accept', /^Accept/, '/share-grants/p1/accept'],
+    ['decline', /^Decline/, '/share-grants/p1/decline'],
+  ])('a failed %s returns focus to its button', async (_name, label, path) => {
+    setup([pending]);
+    const fail = failingWrite('post', path);
+    renderPage();
+    const button = within(await rowFor('Alice Anderson')).getByRole('button', { name: label });
+
+    await pressAndLoseFocus(button);
+    fail();
+
+    await waitFor(() => expect(button).toHaveFocus());
+  });
+
+  test('a failed leave returns focus to the button that opened the confirmation', async () => {
+    setup([active]);
+    const fail = failingWrite('post', '/share-grants/a1/leave');
+    renderPage();
+    const button = within(await rowFor('Book Club')).getByRole('button', {
+      name: /^Stop receiving/,
+    });
+    button.focus();
+    fireEvent.click(button);
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Stop receiving' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await waitFor(() => expect(button).toBeDisabled());
+    fail();
+
+    await waitFor(() => expect(button).toHaveFocus());
+  });
+
+  test('a failed unblock returns focus to its button', async () => {
+    setup([], [{ user_id: 7, username: 'bob', created_at: '2026-01-01T00:00:00Z' }]);
+    const fail = failingWrite('delete', '/share-grants/blocks/7');
+    renderPage();
+    const button = await screen.findByRole('button', { name: /^Unblock/ });
+
+    await pressAndLoseFocus(button);
+    fail();
+
+    await waitFor(() => expect(button).toHaveFocus());
   });
 });

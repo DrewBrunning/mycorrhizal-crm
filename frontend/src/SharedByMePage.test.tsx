@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import { deferred } from './testSupport/dialogDismiss';
 import './i18n/config';
 import { HttpResponse, http } from 'msw';
 import { API_BASE_URL } from './api/client';
@@ -815,4 +816,28 @@ test('a note grant is titled with the note first line and its actions use that l
   ).toBeInTheDocument();
   // An empty note keeps the generic title; the type chip is the other "Note" on screen.
   expect(screen.getAllByText('Note').length).toBeGreaterThanOrEqual(2);
+});
+
+describe('SharedByMePage keyboard focus (#4567)', () => {
+  test('a failed revoke returns focus to the row button', async () => {
+    mockApi('get', '/share-grants/outgoing', page([grant()]));
+    const gate = deferred<void>();
+    server.use(
+      http.post(`${API_BASE_URL}/share-grants/g1/revoke`, async () => {
+        await gate.promise;
+        return errorEnvelope(500, 'INTERNAL', 'nope');
+      }),
+    );
+    renderPage();
+    const button = within(await rowFor('Alice Anderson')).getByRole('button', { name: /^Revoke/ });
+    button.focus();
+    fireEvent.click(button);
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Revoke' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await waitFor(() => expect(button).toBeDisabled());
+    gate.resolve();
+
+    await waitFor(() => expect(button).toHaveFocus());
+  });
 });

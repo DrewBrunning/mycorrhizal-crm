@@ -1,5 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { deferred } from '../testSupport/dialogDismiss';
+import { loseFocus, pressAndLoseFocus } from '../testSupport/focus';
 import ImageGallery, {
   activityImageGalleryApi,
   contactImageGalleryApi,
@@ -332,5 +334,57 @@ describe.each(owners)('ImageGallery ($name)', (owner) => {
     await screen.findByRole('img', { name: owner.altPattern });
     expect(screen.queryByRole('button', { name: /delete photo/i })).not.toBeInTheDocument();
     expect(screen.queryByLabelText(/add photos/i)).not.toBeInTheDocument();
+  });
+});
+
+describe('ImageGallery keyboard focus (#4567)', () => {
+  const owner = owners[0];
+  beforeEach(() => {
+    owner.list.mockReset().mockResolvedValue({ images: [imageFor(owner)], total: 1 });
+  });
+  afterEach(cleanup);
+
+  it('returns focus to the delete button after a failed delete', async () => {
+    const request = deferred<never>();
+    owner.remove.mockReset().mockReturnValue(request.promise);
+    renderGallery(owner, { editable: true });
+    const button = await screen.findByRole('button', { name: /delete photo/i });
+
+    await pressAndLoseFocus(button);
+    request.reject(new Error('nope'));
+
+    await waitFor(() => expect(button).toHaveFocus());
+  });
+
+  it('returns focus to the add button after a failed upload', async () => {
+    const request = deferred<never>();
+    owner.upload.mockReset().mockReturnValue(request.promise);
+    const { container } = renderGallery(owner, { editable: true });
+    await screen.findByRole('button', { name: /delete photo/i });
+    const button = screen.getByRole('button', { name: /add photos/i });
+    const input = container.querySelector('input[type="file"]') as HTMLInputElement;
+
+    button.focus();
+    fireEvent.click(button);
+    fireEvent.change(input, { target: { files: [new File(['x'], 'x.png')] } });
+    await loseFocus(button);
+    request.reject(new Error('nope'));
+
+    await waitFor(() => expect(button).toHaveFocus());
+  });
+
+  it('returns focus to the sensitivity choice after a failed change', async () => {
+    const request = deferred<never>();
+    owner.patch.mockReset().mockReturnValue(request.promise);
+    renderGallery(owner, { editable: true });
+    fireEvent.click(await screen.findByRole('img', { name: owner.altPattern }));
+    const button = within(await screen.findByRole('dialog')).getByRole('button', {
+      name: 'Private',
+    });
+
+    await pressAndLoseFocus(button);
+    request.reject(new Error('nope'));
+
+    await waitFor(() => expect(button).toHaveFocus());
   });
 });

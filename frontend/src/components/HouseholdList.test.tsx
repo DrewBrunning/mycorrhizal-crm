@@ -1,5 +1,8 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { useState } from 'react';
 import { afterEach, expect, test, vi } from 'vitest';
+import { deferred } from '../testSupport/dialogDismiss';
+import { pressAndLoseFocus } from '../testSupport/focus';
 import '../i18n/config';
 import type { Contact } from '../api/contacts';
 import type { Household, HouseholdMember } from '../api/households';
@@ -170,4 +173,35 @@ test('shows the household address as one line, and omits it when absent', () => 
     />,
   );
   expect(screen.queryByText('1 Main St, Springfield, 12345')).not.toBeInTheDocument();
+});
+
+test('a failed suggest returns focus to its button', async () => {
+  const request = deferred<void>();
+  function Wrapper() {
+    const [pending, setPending] = useState<string | null>(null);
+    return (
+      <HouseholdList
+        households={[household]}
+        members={members}
+        contactsByUid={contactsByUid}
+        suggestPendingId={pending}
+        onEdit={vi.fn()}
+        onDelete={vi.fn()}
+        onSuggest={(h) => {
+          setPending(h.id);
+          void request.promise.then(() => setPending(null));
+        }}
+        onAddMember={vi.fn()}
+        onRemoveMember={vi.fn()}
+        onRoleChange={vi.fn()}
+      />
+    );
+  }
+  render(<Wrapper />);
+  const button = screen.getByRole('button', { name: /suggest/i });
+
+  await pressAndLoseFocus(button);
+  request.resolve();
+
+  await waitFor(() => expect(button).toHaveFocus());
 });

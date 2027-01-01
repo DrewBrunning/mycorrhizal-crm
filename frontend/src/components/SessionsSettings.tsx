@@ -22,7 +22,7 @@ import { getSessions, revokeOtherSessions, revokeSession, type Session } from '.
 import { logoutAndRedirect } from '../auth';
 import { useSnackbar } from '../context/SnackbarContext';
 import { useFocusAfterRemoval } from '../hooks/useFocusAfterRemoval';
-import { useRefocusAfterFailure } from '../hooks/useRefocusAfterFailure';
+import { refocusAfterDialog, useRefocusAfterFailure } from '../hooks/useRefocusAfterFailure';
 import { formatDateTime as formatLocalDateTime } from '../timeFormat';
 import { getErrorMessageOr } from '../utils/errorHandler';
 import { describeUserAgent } from '../utils/userAgent';
@@ -70,6 +70,8 @@ export default function SessionsSettings() {
   // confirmation.
   const [unlinked, setUnlinked] = useState<{ session: Session; button: HTMLElement } | null>(null);
 
+  const warnedButton = useRef<HTMLElement | null>(null);
+
   // Revoking a linked session also ends that device's biometric sign-in. An
   // unlinked one cannot, so warn first whenever the account has an enrolled
   // device (or that cannot be checked).
@@ -86,6 +88,7 @@ export default function SessionsSettings() {
       // Unknown: keep the warning.
     }
     if (mayHaveGrant) {
+      warnedButton.current = button;
       setUnlinked({ session, button });
       setBusyId(null);
       return;
@@ -295,6 +298,7 @@ export default function SessionsSettings() {
         body={t('sessions.unlinkedWarning')}
         confirmLabel={t('sessions.revoke')}
         onCancel={() => setUnlinked(null)}
+        onExited={() => refocusAfterDialog(warnedButton.current)}
         onConfirm={() => {
           const pending = unlinked;
           setUnlinked(null);

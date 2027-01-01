@@ -1,20 +1,43 @@
 import { useCallback, useEffect, useRef } from 'react';
 
+// Focus counts as lost when it sits on <body>, or on a container around the
+// button: a MUI dialog catches the dropped focus itself.
+function focusIfLost(target: HTMLElement) {
+  const active = document.activeElement;
+  if (target.matches(':disabled')) return;
+  const lost =
+    !active ||
+    active === document.body ||
+    (active.closest('.MuiDialog-root') !== null && active.contains(target));
+  if (lost) target.focus();
+}
+
 /**
- * Returns focus to the button whose action failed (#4511). A button disabled
- * while its request runs cannot hold focus, so the browser drops it to
- * <body>. Call the returned function with that button when the action fails;
- * once `busy` is false (the button is enabled again) it takes focus back,
- * unless the user has moved focus somewhere else meanwhile.
+ * For a confirmation dialog's `onExited`: gives focus back to the button that
+ * opened it. MUI cannot when that button was disabled while the dialog opened
+ * or closed. Deferred: the exited dialog still holds focus until it unmounts.
  */
-export function useRefocusAfterFailure(busy: boolean) {
+export function refocusAfterDialog(target: HTMLElement | null) {
+  if (target) setTimeout(() => focusIfLost(target));
+}
+
+/**
+ * Returns focus to the button that started a request (#4511, #4567). A button
+ * disabled while its request runs cannot hold focus, so the browser drops it.
+ * Call the returned function with that button when the action fails, or as it
+ * starts if the button stays on screen either way. Each time `busy` changes the
+ * hook checks the button; once it is enabled again it takes focus back, unless
+ * the user has moved focus somewhere else meanwhile. Pass whatever disables the
+ * button: a flag, or a per-row map.
+ */
+export function useRefocusAfterFailure(busy: unknown) {
   const pending = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     const target = pending.current;
-    if (busy || !target) return;
+    if (!target || target.matches(':disabled')) return;
     pending.current = null;
-    if (document.activeElement === document.body) target.focus();
+    focusIfLost(target);
   }, [busy]);
 
   return useCallback((target: HTMLElement) => {

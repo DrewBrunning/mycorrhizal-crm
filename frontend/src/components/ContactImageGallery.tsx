@@ -29,6 +29,7 @@ import {
   setContactMainImage,
   uploadContactImage,
 } from '../api/contactImages';
+import { useRefocusAfterFailure } from '../hooks/useRefocusAfterFailure';
 import ImageCropDialog from './ImageCropDialog';
 
 interface ContactImageGalleryProps {
@@ -128,8 +129,12 @@ export default function ContactImageGallery({
     }
   };
 
+  const refocus = useRefocusAfterFailure(busy);
+  const addButtonRef = useRef<HTMLButtonElement>(null);
+
   const handleFiles = async (files: FileList | null) => {
     if (!files || files.length === 0) return;
+    if (addButtonRef.current) refocus(addButtonRef.current);
     setBusy(true);
     setError('');
     setNotice('');
@@ -332,7 +337,10 @@ export default function ContactImageGallery({
                     size="small"
                     aria-label={t('contactImages.actions')}
                     disabled={busy}
-                    onClick={(event) => setMenu({ photo, anchor: event.currentTarget })}
+                    onClick={(event) => {
+                      refocus(event.currentTarget);
+                      setMenu({ photo, anchor: event.currentTarget });
+                    }}
                     sx={{ position: 'absolute', top: -8, right: -8, bgcolor: 'background.paper' }}
                   >
                     <MoreVertIcon fontSize="small" />
@@ -423,6 +431,7 @@ export default function ContactImageGallery({
             onChange={(event) => void handleFiles(event.target.files)}
           />
           <Button
+            ref={addButtonRef}
             size="small"
             startIcon={busy ? <CircularProgress size={16} /> : <PhotoLibraryIcon />}
             disabled={busy}

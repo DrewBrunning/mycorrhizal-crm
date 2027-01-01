@@ -39,6 +39,7 @@ import {
 } from '../api/notifications';
 import { useSnackbar } from '../context/SnackbarContext';
 import { useFocusAfterRemoval } from '../hooks/useFocusAfterRemoval';
+import { useRefocusAfterFailure } from '../hooks/useRefocusAfterFailure';
 import { browserSupportsPush, subscribeBrowserPush } from '../pushSubscription';
 import { formatDateTime as formatLocalDateTime } from '../timeFormat';
 import { getErrorMessageOr } from '../utils/errorHandler';
@@ -212,6 +213,8 @@ export default function NotificationSettings() {
     setNotifyGotify(saved.notify_gotify);
     setNotifyPush(saved.notify_push);
   };
+
+  const refocus = useRefocusAfterFailure(`${saving}:${testing}:${enablingPush}`);
 
   const handleSave = async () => {
     if (!config) return;
@@ -433,7 +436,10 @@ export default function NotificationSettings() {
               variant="outlined"
               size="small"
               startIcon={<PlayArrowIcon />}
-              onClick={() => void handleTest('push')}
+              onClick={(e) => {
+                refocus(e.currentTarget);
+                void handleTest('push');
+              }}
               aria-describedby={pushLabelId}
               disabled={testing === 'push' || !notifyPush || noKnownPushDevices}
             >
@@ -641,7 +647,10 @@ export default function NotificationSettings() {
                         variant="outlined"
                         size="small"
                         startIcon={<PlayArrowIcon />}
-                        onClick={() => void handleTest('ntfy')}
+                        onClick={(e) => {
+                          refocus(e.currentTarget);
+                          void handleTest('ntfy');
+                        }}
                         aria-describedby={ntfyLabelId}
                         disabled={
                           testing === 'ntfy' || !notifyNtfy || !ntfyUrl.trim() || !ntfyTopic.trim()
@@ -712,7 +721,10 @@ export default function NotificationSettings() {
                         variant="outlined"
                         size="small"
                         startIcon={<PlayArrowIcon />}
-                        onClick={() => void handleTest('gotify')}
+                        onClick={(e) => {
+                          refocus(e.currentTarget);
+                          void handleTest('gotify');
+                        }}
                         aria-describedby={gotifyLabelId}
                         disabled={
                           testing === 'gotify' ||
@@ -756,7 +768,10 @@ export default function NotificationSettings() {
                       variant="outlined"
                       size="small"
                       startIcon={<NotificationsIcon />}
-                      onClick={() => void handleEnablePush()}
+                      onClick={(e) => {
+                        refocus(e.currentTarget);
+                        void handleEnablePush();
+                      }}
                       disabled={enablingPush || !browserSupportsPush()}
                     >
                       {enablingPush
@@ -790,7 +805,10 @@ export default function NotificationSettings() {
                   <Button
                     variant="contained"
                     size="small"
-                    onClick={() => void handleSave()}
+                    onClick={(e) => {
+                      refocus(e.currentTarget);
+                      void handleSave();
+                    }}
                     disabled={saving}
                   >
                     {saving ? t('common.saving') : t('notifications.settings.saveButton')}

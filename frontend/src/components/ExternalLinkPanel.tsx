@@ -25,6 +25,7 @@ import type { WebDAVItem } from '../api/nextcloud';
 import type { PaperlessDocument } from '../api/paperless';
 import type { SeafileItem, SeafileLibrary } from '../api/seafile';
 import { useDateFormat } from '../DateFormatProvider';
+import { useRefocusAfterFailure } from '../hooks/useRefocusAfterFailure';
 import { getErrorMessageOr } from '../utils/errorHandler';
 import { isHttpUrlString } from '../utils/linkResolution';
 import AuthImg from './AuthImg';
@@ -99,6 +100,8 @@ export default function ExternalLinkPanel({
   const otherIdentities = identities.filter(
     (i) => i.system !== 'immich' && !fileSystems.has(i.system),
   );
+
+  const refocus = useRefocusAfterFailure(syncing);
 
   const handleLink = async (person: ImmichPerson) => {
     try {
@@ -234,7 +237,10 @@ export default function ExternalLinkPanel({
                   size="small"
                   title={t('immich.panel.syncNow')}
                   aria-label={t('immich.panel.syncNow')}
-                  onClick={() => void onSyncImmich()}
+                  onClick={(e) => {
+                    refocus(e.currentTarget);
+                    void onSyncImmich();
+                  }}
                   disabled={syncing}
                 >
                   <SyncIcon fontSize="small" />

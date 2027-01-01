@@ -2,6 +2,8 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../api/client';
 import type { ContactPhoto } from '../api/contactImages';
+import { deferred } from '../testSupport/dialogDismiss';
+import { loseFocus } from '../testSupport/focus';
 import ContactImageGallery from './ContactImageGallery';
 
 const getContactPhotos = vi.fn();
@@ -418,5 +420,44 @@ describe('ContactImageGallery (Photos tab)', () => {
     const click = vi.spyOn(input, 'click').mockImplementation(() => {});
     fireEvent.click(button);
     expect(click).toHaveBeenCalled();
+  });
+});
+
+describe('ContactImageGallery keyboard focus (#4567)', () => {
+  beforeEach(() => {
+    getContactPhotos.mockReset().mockResolvedValue(listOf(own));
+  });
+  afterEach(cleanup);
+
+  it('returns focus to the photo menu button after a failed delete', async () => {
+    const request = deferred<never>();
+    deleteContactImage.mockReset().mockReturnValue(request.promise);
+    render(<ContactImageGallery contactId={4} editable />);
+    const trigger = await screen.findByRole('button', { name: 'Photo actions' });
+
+    trigger.focus();
+    fireEvent.click(trigger);
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Delete photo' }));
+    await loseFocus(trigger);
+    request.reject(new Error('nope'));
+
+    await waitFor(() => expect(trigger).toHaveFocus());
+  });
+
+  it('returns focus to the add button after a failed upload', async () => {
+    const request = deferred<never>();
+    uploadContactImage.mockReset().mockReturnValue(request.promise);
+    const { container } = render(<ContactImageGallery contactId={4} editable />);
+    await screen.findByRole('button', { name: 'Photo actions' });
+    const button = screen.getByRole('button', { name: 'Add photos' });
+    const input = container.querySelector('input[type="file"]') as HTMLInputElement;
+
+    button.focus();
+    fireEvent.click(button);
+    fireEvent.change(input, { target: { files: [new File(['x'], 'x.png')] } });
+    await loseFocus(button);
+    request.reject(new Error('nope'));
+
+    await waitFor(() => expect(button).toHaveFocus());
   });
 });

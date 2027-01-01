@@ -1,5 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { deferred } from '../testSupport/dialogDismiss';
+import { pressAndLoseFocus } from '../testSupport/focus';
 import '../i18n/config';
 import type { ChannelHealth, NotificationHealth } from '../api/notifications';
 import { SnackbarProvider } from '../context/SnackbarContext';
@@ -424,4 +426,17 @@ test('every list holds only <li> children, with the group role on an inner eleme
       expect(child.getAttribute('role')).toBeNull();
     }
   }
+});
+
+test('a failed re-enable returns focus to its button', async () => {
+  const disabled: ChannelHealth = { ...base, state: 'disabled', reason: 'unreachable' };
+  const request = deferred<never>();
+  mockFetch([() => health([disabled]), () => request.promise]);
+  renderIt();
+  const button = await screen.findByRole('button', { name: 'Re-enable ntfy' });
+
+  await pressAndLoseFocus(button);
+  request.reject(new Error('nope'));
+
+  await waitFor(() => expect(button).toHaveFocus());
 });
