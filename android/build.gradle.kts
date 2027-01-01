@@ -114,6 +114,7 @@ dependencyAnalysis {
 // `android` filter in .github/filters.yaml (internal/compatci/android_filter_test.go
 // checks both).
 val externalTestInputs = listOf(
+    "backend/middleware/api_scope.go",
     "backend/models/activity.go",
     "backend/models/field_selection.go",
     "backend/models/gift.go",
