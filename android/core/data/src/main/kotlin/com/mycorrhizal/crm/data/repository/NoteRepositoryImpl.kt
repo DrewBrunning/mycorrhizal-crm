@@ -3,6 +3,7 @@ package com.mycorrhizal.crm.data.repository
 import com.mycorrhizal.crm.data.local.CacheScopes
 import com.mycorrhizal.crm.data.local.CacheSessionGuard
 import com.mycorrhizal.crm.data.local.CacheSurfaces
+import com.mycorrhizal.crm.data.local.CacheWriteOrder
 import com.mycorrhizal.crm.data.local.CachedNote
 import com.mycorrhizal.crm.data.local.CachedNoteDao
 import com.mycorrhizal.crm.domain.repository.ContactNotesPage
@@ -53,13 +54,14 @@ class NoteRepositoryImpl @Inject constructor(
      * continue it; a new first page replaces it, so a late page of a superseded pass is ignored.
      * A pass belongs to the session [epoch] it started in.
      */
-    private class Pass(val epoch: Long) {
+    private class Pass(val epoch: Long, val ticket: Long) {
         var nextCursor: String? = null
         val cursors: MutableSet<String> = mutableSetOf()
         val seen: MutableSet<Int> = ConcurrentHashMap.newKeySet()
     }
 
     private val passes = ConcurrentHashMap<String, Pass>()
+    private val order = CacheWriteOrder<Int>()
 
     /** Test/simple construction with the system clock. */
     constructor(apiClient: ApiClient, dao: CachedNoteDao) : this(
@@ -82,7 +84,8 @@ class NoteRepositoryImpl @Inject constructor(
             fromDate.isNullOrBlank() &&
             toDate.isNullOrBlank()
         val epoch = guard.epoch()
-        val pass = if (unfiltered) passFor(scope, cursor, epoch) else null
+        val ticket = order.ticket()
+        val pass = if (unfiltered) passFor(scope, cursor, epoch, ticket) else null
         val result = apiClient.listContactNotes(
             contactId,
             cursor,
@@ -95,7 +98,11 @@ class NoteRepositoryImpl @Inject constructor(
         val response = result.getOrNull()
         if (response != null) {
             guard.writeIfCurrent(epoch) {
-                dao.upsertAll(response.notes.map { it.toCached(defaultContactId = contactId) })
+                if (unfiltered && !order.claimList(scope, ticket)) return@writeIfCurrent
+                upsertListed(
+                    response.notes.map { it.toCached(defaultContactId = contactId) },
+                    ticket
+                )
                 advance(scope, pass, response.notes, response.nextCursor) { seen ->
                     dao.retainForContact(contactId, seen)
                 }
@@ -149,7 +156,8 @@ class NoteRepositoryImpl @Inject constructor(
             NotesScope.UNFILED -> CacheScopes.UNFILED
         }
         val epoch = guard.epoch()
-        val pass = passFor(cacheScope, cursor, epoch)
+        val ticket = order.ticket()
+        val pass = passFor(cacheScope, cursor, epoch, ticket)
         val result = when (scope) {
             NotesScope.ALL -> apiClient.listNotes(cursor, limit, "all", true, NOTES_SORT_DATE)
 
@@ -164,7 +172,8 @@ class NoteRepositoryImpl @Inject constructor(
         val page = result.getOrNull()
         if (page != null) {
             guard.writeIfCurrent(epoch) {
-                dao.upsertAll(page.notes.map { it.toCached() })
+                if (!order.claimList(cacheScope, ticket)) return@writeIfCurrent
+                upsertListed(page.notes.map { it.toCached() }, ticket)
                 advance(cacheScope, pass, page.notes, page.nextCursor) { seen ->
                     when (scope) {
                         NotesScope.ALL -> dao.retainAll(seen)
@@ -206,8 +215,10 @@ class NoteRepositoryImpl @Inject constructor(
     }
 
     /** The pass a request belongs to: a first page starts one, a later page must continue it. */
-    private fun passFor(scope: String, cursor: String?, epoch: Long): Pass? = if (cursor == null) {
-        Pass(epoch).also { passes[scope] = it }
+    private fun passFor(scope: String, cursor: String?, epoch: Long, ticket: Long): Pass? = if (
+        cursor == null
+    ) {
+        Pass(epoch, ticket).also { passes[scope] = it }
     } else {
         passes[scope]?.takeIf { it.epoch == epoch && it.nextCursor == cursor }
     }
@@ -218,14 +229,15 @@ class NoteRepositoryImpl @Inject constructor(
         pass: Pass?,
         notes: List<Note>,
         nextCursor: String?,
-        prune: suspend (Set<Int>) -> Unit
+        prune: suspend (Set<Int>) -> List<Int>
     ) {
         if (pass == null || passes[scope] !== pass) return
         pass.seen.addAll(notes.map { it.id })
         when {
             nextCursor.isNullOrEmpty() -> {
                 passes.remove(scope, pass)
-                prune(pass.seen)
+                // Rows written since the pass began stay; removed ones must not come back.
+                prune(pass.seen + order.newerThan(pass.ticket)).forEach(order::wrote)
                 dao.recordSuccess(
                     CacheSurfaces.NOTES,
                     scope,
@@ -242,10 +254,19 @@ class NoteRepositoryImpl @Inject constructor(
         }
     }
 
+    /** Write a list page's rows, except those something newer than the request holds. */
+    private suspend fun upsertListed(notes: List<CachedNote>, ticket: Long) {
+        val newer = order.newerThan(ticket)
+        val current = notes.filterNot { it.id in newer }
+        order.listed(current.map { it.id }, ticket)
+        dao.upsertAll(current)
+    }
+
     /** Mirror one record; running passes must not prune a note written after their first page. */
     private suspend fun mirror(note: CachedNote, epoch: Long) {
         guard.writeIfCurrent(epoch) {
             passes.values.forEach { it.seen.add(note.id) }
+            order.wrote(note.id)
             dao.upsert(note)
         }
     }
@@ -300,7 +321,12 @@ class NoteRepositoryImpl @Inject constructor(
     override suspend fun delete(id: Int, revision: Int?): Result<Unit> {
         val epoch = guard.epoch()
         val result = apiClient.deleteNote(id, revision)
-        if (result.isSuccess) guard.writeIfCurrent(epoch) { dao.deleteById(id) }
+        if (result.isSuccess) {
+            guard.writeIfCurrent(epoch) {
+                order.wrote(id)
+                dao.deleteById(id)
+            }
+        }
         return result
     }
 
