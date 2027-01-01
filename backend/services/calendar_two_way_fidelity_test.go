@@ -54,7 +54,7 @@ func TestTwoWayFidelity_RecurringOccurrenceEditIsNeverPushed(t *testing.T) {
 
 // richEventDay is the local (Berlin) calendar day of the rich event: a few days
 // ahead, so it is inside the sync window whenever the tests run.
-func richEventDay() string { return time.Now().UTC().AddDate(0, 0, 3).Format("20060102") }
+func richEventDay() string { return Now().UTC().AddDate(0, 0, 3).Format("20060102") }
 
 // richSingleEvent is one event carrying everything the old rebuild destroyed.
 func richSingleEvent() string {
@@ -247,7 +247,7 @@ func TestTwoWayFidelity_RemoteObjectThatIsNotAPlainSingleEventIsLeftAlone(t *tes
 	})
 }
 
-var testActivity = models.Activity{Title: "T", Date: time.Now().UTC()}
+var testActivity = models.Activity{Title: "T", Date: calendarTestNow}
 
 func decodeTestCalendar(raw string) (*ical.Calendar, error) {
 	return ical.NewDecoder(strings.NewReader(raw)).Decode()
@@ -332,7 +332,7 @@ func TestTwoWayFidelity_MultiDayLocalRangeReplacesTheRemoteTimes(t *testing.T) {
 }
 
 func TestSameOptionalTime(t *testing.T) {
-	now := time.Now()
+	now := calendarTestNow
 	later := now.Add(time.Hour)
 	assert.True(t, sameOptionalTime(nil, nil))
 	assert.False(t, sameOptionalTime(&now, nil))

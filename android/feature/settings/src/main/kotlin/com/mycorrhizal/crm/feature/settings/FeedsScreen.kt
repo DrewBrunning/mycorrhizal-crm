@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
@@ -30,12 +29,14 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -59,6 +60,7 @@ import com.mycorrhizal.crm.ui.components.AccessibleIconButton
 import com.mycorrhizal.crm.ui.components.EmptyState
 import com.mycorrhizal.crm.ui.components.ErrorState
 import com.mycorrhizal.crm.ui.components.FocusRingPlacement
+import com.mycorrhizal.crm.ui.components.FormScaffold
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
 import com.mycorrhizal.crm.ui.components.buttonFocusRing
 import com.mycorrhizal.crm.ui.components.focusRing
@@ -84,113 +86,112 @@ fun FeedsScreen(onBack: () -> Unit, viewModel: FeedsViewModel = hiltViewModel())
     var rotatingFeed by remember { mutableStateOf<Feed?>(null) }
     var revokingFeed by remember { mutableStateOf<Feed?>(null) }
     var revokeAllOpen by remember { mutableStateOf(false) }
+    // Above the form/list switch, so the list is where it was when the form closes.
+    val listScroll = rememberScrollState()
 
     val editor = state.editor
     val defaultName = stringResource(R.string.settings_feeds_all_contacts)
 
-    // Leaving cancels the request, and with it the only copy of the new address.
-    BackHandler(enabled = state.isIssuing) {}
-
-    SettingsScaffold(
-        title = stringResource(R.string.settings_feeds_title),
-        onBack = onBack,
-        backEnabled = !state.isIssuing
-    ) { padding ->
-        SettingsColumn(modifier = padding) {
-            Text(
-                text = stringResource(R.string.settings_feeds_description),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Button(
-                    onClick = { viewModel.openCreate(defaultName) },
-                    enabled = state.hasLoaded && !state.isSaving,
-                    modifier = Modifier.weight(1f).buttonFocusRing()
-                ) {
-                    Text(stringResource(R.string.settings_feeds_create_button))
-                }
-                OutlinedButton(
-                    onClick = {
-                        viewModel.clearError()
-                        revokeAllOpen = true
-                    },
-                    enabled = state.feeds.isNotEmpty() && !state.isSaving,
-                    modifier = Modifier.weight(1f).buttonFocusRing()
-                ) {
-                    Text(stringResource(R.string.settings_feeds_revoke_all_button))
-                }
-            }
-            if (editor == null) {
-                state.error?.let { ErrorLine(it) }
-                state.warnings.distinctBy { it.name to it.rotated }
-                    .forEach { UnconfirmedNotice(it) }
-                if (state.isIssuing) LinearProgressIndicator(Modifier.fillMaxWidth())
-            }
-            state.revokedAllCount?.let { count ->
-                Text(
-                    text = pluralStringResource(
-                        R.plurals.settings_feeds_revoke_all_success,
-                        count,
-                        count
-                    ),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .semantics { liveRegion = LiveRegionMode.Polite }
-                )
-            }
-            val loadError = state.loadError
-            // Rows from an earlier read stay, but must not pass for the current list.
-            if (loadError != null && state.feeds.isNotEmpty()) {
-                ErrorLine(loadError)
-                TextButton(onClick = viewModel::load, modifier = Modifier.buttonFocusRing()) {
-                    Text(stringResource(R.string.action_retry))
-                }
-            }
-            when {
-                state.isLoading && state.feeds.isEmpty() -> Box(
-                    modifier = Modifier.fillMaxSize().padding(32.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    CircularProgressIndicator()
-                }
-
-                state.feeds.isEmpty() && loadError != null -> ErrorState(
-                    error = loadError,
-                    onRetry = viewModel::load
-                )
-
-                state.feeds.isEmpty() -> EmptyState(
-                    title = stringResource(R.string.settings_feeds_no_feeds)
-                )
-
-                else -> state.feeds.forEach { feed ->
-                    FeedRow(
-                        feed = feed,
-                        actionsEnabled = !state.isSaving,
-                        onRotate = { rotatingFeed = feed },
-                        onRevoke = { revokingFeed = feed }
-                    )
-                }
-            }
-        }
-    }
-
     if (editor != null) {
-        FeedCreateDialog(
+        FeedCreateForm(
             draft = editor,
             isSaving = state.isSaving,
             error = state.error,
             unconfirmed = state.warnings.filterNot { it.rotated }.distinctBy { it.name },
             onEdit = viewModel::editDraft,
-            onDismiss = viewModel::closeCreate,
+            onBack = viewModel::closeCreate,
             onCreate = { viewModel.create(editor.name, editor.detail) }
         )
+    } else {
+        // Leaving cancels the request, and with it the only copy of the new address.
+        BackHandler(enabled = state.isIssuing) {}
+        SettingsScaffold(
+            title = stringResource(R.string.settings_feeds_title),
+            onBack = onBack,
+            backEnabled = !state.isIssuing
+        ) { padding ->
+            SettingsColumn(modifier = padding, scrollState = listScroll) {
+                Text(
+                    text = stringResource(R.string.settings_feeds_description),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Button(
+                        onClick = { viewModel.openCreate(defaultName) },
+                        enabled = state.hasLoaded && !state.isSaving,
+                        modifier = Modifier.weight(1f).buttonFocusRing()
+                    ) {
+                        Text(stringResource(R.string.settings_feeds_create_button))
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            viewModel.clearError()
+                            revokeAllOpen = true
+                        },
+                        enabled = state.feeds.isNotEmpty() && !state.isSaving,
+                        modifier = Modifier.weight(1f).buttonFocusRing()
+                    ) {
+                        Text(stringResource(R.string.settings_feeds_revoke_all_button))
+                    }
+                }
+                state.error?.let { ErrorLine(it) }
+                state.warnings.distinctBy { it.name to it.rotated }
+                    .forEach { UnconfirmedNotice(it) }
+                if (state.isIssuing) LinearProgressIndicator(Modifier.fillMaxWidth())
+                state.revokedAllCount?.let { count ->
+                    Text(
+                        text = pluralStringResource(
+                            R.plurals.settings_feeds_revoke_all_success,
+                            count,
+                            count
+                        ),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .semantics { liveRegion = LiveRegionMode.Polite }
+                    )
+                }
+                val loadError = state.loadError
+                // Rows from an earlier read stay, but must not pass for the current list.
+                if (loadError != null && state.feeds.isNotEmpty()) {
+                    ErrorLine(loadError)
+                    TextButton(onClick = viewModel::load, modifier = Modifier.buttonFocusRing()) {
+                        Text(stringResource(R.string.action_retry))
+                    }
+                }
+                when {
+                    state.isLoading && state.feeds.isEmpty() -> Box(
+                        modifier = Modifier.fillMaxSize().padding(32.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        CircularProgressIndicator()
+                    }
+
+                    state.feeds.isEmpty() && loadError != null -> ErrorState(
+                        error = loadError,
+                        onRetry = viewModel::load
+                    )
+
+                    state.feeds.isEmpty() -> EmptyState(
+                        title = stringResource(R.string.settings_feeds_no_feeds)
+                    )
+
+                    else -> state.feeds.forEach { feed ->
+                        FeedRow(
+                            feed = feed,
+                            actionsEnabled = !state.isSaving,
+                            onRotate = { rotatingFeed = feed },
+                            onRevoke = { revokingFeed = feed }
+                        )
+                    }
+                }
+            }
+        }
     }
 
     rotatingFeed?.let { feed ->
@@ -343,27 +344,47 @@ private fun detailLabel(detail: String): String = when (detail) {
 }
 
 @Composable
-private fun FeedCreateDialog(
+private fun FeedCreateForm(
     draft: FeedDraft,
     isSaving: Boolean,
     error: ApiError?,
     unconfirmed: List<UnconfirmedFeed>,
     onEdit: (FeedDraft) -> Unit,
-    onDismiss: () -> Unit,
+    onBack: () -> Unit,
     onCreate: () -> Unit
 ) {
     val detail = draft.detail
     val trimmedName = draft.name.trim()
-    val canCreate = !isSaving &&
-        trimmedName.isNotEmpty() &&
-        trimmedName.length <= MAX_FEED_NAME_CHARS
+    val canCreate = trimmedName.isNotEmpty() && trimmedName.length <= MAX_FEED_NAME_CHARS
+    // The form opens with a name already in it, translated, so compare with what it opened with.
+    val openedName = rememberSaveable { draft.name }
+    val isDirty = draft.name != openedName || detail != DETAIL_HEADLINES
+    // Declared before FormScaffold's unsaved-changes guard, which therefore wins while dirty.
+    // It also holds Back while the create is unanswered: the ViewModel then ignores [onBack].
+    BackHandler(onBack = onBack)
 
-    AlertDialog(
-        onDismissRequest = { if (!isSaving) onDismiss() },
-        title = { Text(stringResource(R.string.settings_feeds_create_dialog_title)) },
-        text = {
+    FormScaffold(
+        title = stringResource(R.string.settings_feeds_create_screen_title),
+        onBack = onBack,
+        saveLabel = stringResource(R.string.settings_feeds_create_dialog_create_button),
+        isSaving = isSaving,
+        onSave = onCreate,
+        snackbarHostState = remember { SnackbarHostState() },
+        saveEnabled = canCreate,
+        saveDisabledHint = stringResource(R.string.settings_feeds_save_hint),
+        isDirty = isDirty && !isSaving,
+        entityLabel = stringResource(R.string.entity_feed)
+    ) { padding ->
+        Column(modifier = Modifier.fillMaxSize().padding(padding)) {
+            // Outside the scrolling part, so it is seen wherever the form is scrolled to.
+            error?.let {
+                Box(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) { ErrorLine(it) }
+            }
             Column(
-                modifier = Modifier.heightIn(max = 500.dp).verticalScroll(rememberScrollState()),
+                modifier = Modifier
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState())
+                    .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Text(
@@ -371,7 +392,6 @@ private fun FeedCreateDialog(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                error?.let { ErrorLine(it) }
                 unconfirmed.forEach { UnconfirmedNotice(it) }
                 ThemedOutlinedTextField(
                     value = draft.name,
@@ -412,32 +432,8 @@ private fun FeedCreateDialog(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = onCreate,
-                enabled = canCreate,
-                modifier = Modifier.buttonFocusRing()
-            ) {
-                if (isSaving) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.padding(end = 4.dp),
-                        strokeWidth = 2.dp
-                    )
-                }
-                Text(stringResource(R.string.settings_feeds_create_dialog_create_button))
-            }
-        },
-        dismissButton = {
-            TextButton(
-                onClick = onDismiss,
-                enabled = !isSaving,
-                modifier = Modifier.buttonFocusRing()
-            ) {
-                Text(stringResource(R.string.settings_cancel))
-            }
         }
-    )
+    }
 }
 
 @Composable
