@@ -164,3 +164,43 @@ func TestCardDAVPutOfServedCardStoresSynthesizedURLWithoutDuplicatingRows(t *tes
 	assert.Equal(t, "bob#1234", disc.User)
 	assert.Empty(t, disc.URI)
 }
+
+// A scheme-less address is served as https://, so the first echo writes that URL
+// back (issue #3904). It must converge there: a second echo changes nothing.
+func TestCardDAVEchoOfSchemelessURLWritesOnceThenIsStable(t *testing.T) {
+	db := dbtest.New(t)
+	photoDir := t.TempDir()
+	backend := NewBackend(db, photoDir)
+	const uid = "online-services-echo"
+	contact := models.Contact{UserID: 1, VCardUID: uid}
+	rec := &contactmodel.Record{
+		UID: uid,
+		Card: contactmodel.Card{
+			UID:            uid,
+			SocialProfiles: []contactmodel.OnlineService{{ID: "svc-1", URI: "0.AA/0"}},
+		},
+	}
+	models.ApplyRecordToContact(&contact, rec, "")
+	require.NoError(t, db.Create(&contact).Error)
+	ctx := ContextWithUser(context.Background(), contact.UserID, "tester", db, photoDir, "text/vcard;version=4.0")
+	path := "/carddav/addressbooks/tester/contacts/" + uid + ".vcf"
+
+	echo := func() models.Contact {
+		served, err := backend.GetAddressObject(ctx, path, nil)
+		require.NoError(t, err)
+		_, err = backend.PutAddressObject(ctx, path, served.Card, nil)
+		require.NoError(t, err)
+		var stored models.Contact
+		require.NoError(t, db.First(&stored, contact.ID).Error)
+		return stored
+	}
+
+	first := echo()
+	require.Len(t, first.Card.SocialProfiles, 1)
+	assert.Equal(t, "https://0.AA/0", first.Card.SocialProfiles[0].URI)
+
+	second := echo()
+	assert.Equal(t, first.Revision, second.Revision)
+	assert.Equal(t, first.ETag, second.ETag)
+	assert.Equal(t, first.Card, second.Card)
+}
