@@ -1,0 +1,1 @@
+- **Long lists are no longer cut short** ([#4610](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4610), [#4607](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4607)): with more than 10,000 contacts, the activities, network and timeline screens now load all of them, and a contact in more than 100 households now lists every one on the web.

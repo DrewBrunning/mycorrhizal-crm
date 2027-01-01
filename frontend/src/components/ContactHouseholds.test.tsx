@@ -89,3 +89,30 @@ test('renders nothing when the lookup fails', async () => {
   await vi.waitFor(() => expect(householdsApi.listHouseholds).toHaveBeenCalled());
   expect(container).toBeEmptyDOMElement();
 });
+
+// Issue #4607: households past the first page are listed, with their members.
+test('lists households and co-members from later pages', async () => {
+  const spy = vi
+    .spyOn(householdsApi, 'listHouseholds')
+    .mockResolvedValueOnce({
+      households: [household],
+      total: 2,
+      next_cursor: 'page-2',
+      limit: 100,
+      members: [{ id: 1, household_id: 'h1', member_vcard_uid: 'alice-uid', role: 'adult' }],
+    })
+    .mockResolvedValueOnce({
+      households: [{ ...household, id: 'h2', name: 'Later page household' }],
+      total: 2,
+      next_cursor: '',
+      limit: 100,
+      members: [{ id: 2, household_id: 'h2', member_vcard_uid: 'bob-uid', role: 'adult' }],
+    });
+  renderBlock();
+
+  expect(await screen.findByRole('link', { name: 'Later page household' })).toBeInTheDocument();
+  expect(await screen.findByRole('link', { name: 'Bob Brown' })).toBeInTheDocument();
+  expect(spy).toHaveBeenLastCalledWith(
+    expect.objectContaining({ member_vcard_uid: 'alice-uid', cursor: 'page-2' }),
+  );
+});
