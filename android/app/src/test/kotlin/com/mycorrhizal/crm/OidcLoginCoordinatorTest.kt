@@ -168,6 +168,16 @@ class OidcLoginCoordinatorTest {
             )
         }
 
+    @Test
+    fun `start without a server profile saves nothing and opens no browser`() = runTest {
+        val h = Harness()
+
+        h.coordinator().start("")
+
+        assertNull(h.pending.request)
+        assertEquals(emptyList<String>(), h.launched)
+    }
+
     // --- onCallback: ignored/failed returns ---
 
     @Test
