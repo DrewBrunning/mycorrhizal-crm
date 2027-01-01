@@ -2,9 +2,9 @@
 # Manual edits can break the build and are not advised.
 # This file is expected to be part of source control.
 # To regenerate this file, run: ./gradlew :core:ui:dependencies --write-locks
-androidx.activity:activity-compose:1.9.3=releaseCompileClasspath,releaseRuntimeClasspath
-androidx.activity:activity-ktx:1.9.3=releaseCompileClasspath,releaseRuntimeClasspath
-androidx.activity:activity:1.9.3=releaseCompileClasspath,releaseRuntimeClasspath
+androidx.activity:activity-compose:1.13.1=releaseCompileClasspath,releaseRuntimeClasspath
+androidx.activity:activity-ktx:1.13.1=releaseRuntimeClasspath
+androidx.activity:activity:1.13.1=releaseCompileClasspath,releaseRuntimeClasspath
 androidx.annotation:annotation-experimental:1.4.1=releaseCompileClasspath,releaseRuntimeClasspath
 androidx.annotation:annotation-jvm:1.10.0=releaseCompileClasspath,releaseRuntimeClasspath
 androidx.annotation:annotation:1.10.0=releaseCompileClasspath,releaseRuntimeClasspath
@@ -75,17 +75,19 @@ androidx.lifecycle:lifecycle-runtime-ktx-android:2.10.0=releaseCompileClasspath,
 androidx.lifecycle:lifecycle-runtime-ktx:2.10.0=releaseCompileClasspath,releaseRuntimeClasspath
 androidx.lifecycle:lifecycle-runtime:2.10.0=releaseCompileClasspath,releaseRuntimeClasspath
 androidx.lifecycle:lifecycle-viewmodel-android:2.10.0=releaseCompileClasspath,releaseRuntimeClasspath
-androidx.lifecycle:lifecycle-viewmodel-ktx:2.10.0=releaseCompileClasspath,releaseRuntimeClasspath
+androidx.lifecycle:lifecycle-viewmodel-ktx:2.10.0=releaseRuntimeClasspath
 androidx.lifecycle:lifecycle-viewmodel-savedstate-android:2.10.0=releaseCompileClasspath,releaseRuntimeClasspath
 androidx.lifecycle:lifecycle-viewmodel-savedstate:2.10.0=releaseCompileClasspath,releaseRuntimeClasspath
 androidx.lifecycle:lifecycle-viewmodel:2.10.0=releaseCompileClasspath,releaseRuntimeClasspath
-androidx.navigationevent:navigationevent-android:1.1.0=releaseRuntimeClasspath
-androidx.navigationevent:navigationevent:1.1.0=releaseRuntimeClasspath
+androidx.navigationevent:navigationevent-android:1.1.0=releaseCompileClasspath,releaseRuntimeClasspath
+androidx.navigationevent:navigationevent-compose-android:1.1.0=releaseCompileClasspath,releaseRuntimeClasspath
+androidx.navigationevent:navigationevent-compose:1.1.0=releaseCompileClasspath,releaseRuntimeClasspath
+androidx.navigationevent:navigationevent:1.1.0=releaseCompileClasspath,releaseRuntimeClasspath
 androidx.profileinstaller:profileinstaller:1.4.0=releaseRuntimeClasspath
 androidx.savedstate:savedstate-android:1.5.0=releaseCompileClasspath,releaseRuntimeClasspath
 androidx.savedstate:savedstate-compose-android:1.5.0=releaseCompileClasspath,releaseRuntimeClasspath
 androidx.savedstate:savedstate-compose:1.5.0=releaseCompileClasspath,releaseRuntimeClasspath
-androidx.savedstate:savedstate-ktx:1.5.0=releaseCompileClasspath,releaseRuntimeClasspath
+androidx.savedstate:savedstate-ktx:1.5.0=releaseRuntimeClasspath
 androidx.savedstate:savedstate:1.5.0=releaseCompileClasspath,releaseRuntimeClasspath
 androidx.startup:startup-runtime:1.2.0=releaseRuntimeClasspath
 androidx.tracing:tracing:1.2.0=releaseRuntimeClasspath

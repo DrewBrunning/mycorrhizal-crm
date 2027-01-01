@@ -22,9 +22,13 @@ import (
 	"gorm.io/gorm"
 )
 
+// calendarTestNow is the fixed service clock for the calendar sync tests.
+var calendarTestNow = time.Date(2026, time.June, 15, 12, 0, 0, 0, time.UTC)
+
 func setupCalendarSyncTestDB(t *testing.T) *gorm.DB {
 	logtest.Guard(t) // issue #1474: happy-path tests fail on unexpected warn/error logs
 	t.Helper()
+	useFakeClock(t, calendarTestNow)
 
 	db := dbtest.New(t)
 	return db
@@ -62,7 +66,7 @@ func newTestSubscription(t *testing.T, db *gorm.DB, cfg config.Config, userID ui
 // icalDate renders a UTC datetime a given number of days from now, so test
 // events always fall inside (or outside) the sync window.
 func icalDate(daysFromNow int) string {
-	return time.Now().UTC().AddDate(0, 0, daysFromNow).Format("20060102T150405Z")
+	return Now().UTC().AddDate(0, 0, daysFromNow).Format("20060102T150405Z")
 }
 
 func multistatusResponse(calendars ...string) string {
@@ -108,7 +112,7 @@ func TestCalendarSyncCreatesUpdatesAndSkips(t *testing.T) {
 				strings.ReplaceAll(summary, ",", "\\,")+
 				"\nDESCRIPTION:Quarterly catch-up\nLOCATION:Cafe Central\nATTENDEE:mailto:ada@example.com\nDTSTART:"+eventStart+"\nEND:VEVENT\nEND:VCALENDAR",
 			"BEGIN:VCALENDAR\nVERSION:2.0\nPRODID:-//Test//EN\nBEGIN:VEVENT\nUID:event-2\nSUMMARY:All-day planning\nDTSTART;VALUE=DATE:"+
-				time.Now().UTC().AddDate(0, 0, 5).Format("20060102")+
+				icalDate(5)[:8]+
 				"\nEND:VEVENT\nEND:VCALENDAR",
 		))
 	}))
@@ -388,7 +392,7 @@ func TestCalendarSyncExpandsRecurringEvents(t *testing.T) {
 	user := createCalendarTestUser(t, db)
 
 	// Fix the base time once so DTSTART, EXDATE and RECURRENCE-ID line up exactly.
-	base := time.Now().UTC()
+	base := Now().UTC()
 	at := func(daysFromNow int) string {
 		return base.AddDate(0, 0, daysFromNow).Format("20060102T150405Z")
 	}
@@ -660,7 +664,7 @@ func TestSyncCalendarsWithRateLimitSkipsWhenLocked(t *testing.T) {
 
 	require.NoError(t, db.Create(&models.JobExecution{
 		JobName:   models.JobNameCalendarSync,
-		LastRunAt: time.Now(),
+		LastRunAt: Now(),
 	}).Error)
 
 	require.NotPanics(t, func() {
@@ -709,5 +713,5 @@ func TestSyncCalendarsWithRateLimitRunsAndReleasesLock(t *testing.T) {
 	require.NoError(t, db.Where("job_name = ?", models.JobNameCalendarSync).First(&job).Error)
 	assert.Nil(t, job.LockedAt, "lock must be released after the run")
 	assert.Empty(t, job.LockedBy)
-	assert.WithinDuration(t, time.Now(), job.LastRunAt, 5*time.Second, "LastRunAt should be bumped on success")
+	assert.WithinDuration(t, Now(), job.LastRunAt, 5*time.Second, "LastRunAt should be bumped on success")
 }

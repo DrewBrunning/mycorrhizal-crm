@@ -1,6 +1,7 @@
 package com.mycorrhizal.crm.feature.contacts
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.ContentResolver
@@ -242,6 +243,9 @@ import kotlinx.coroutines.withContext
 private val HeaderFadeStartDp = 120.dp
 private val HeaderFadeEndDp = 180.dp
 
+// ContactDetailScreen is always hosted by MainActivity; LocalActivity would add a
+// nullable branch just to unwrap the same window (activity-compose 1.13 lint).
+@SuppressLint("ContextCastToActivity")
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ContactDetailScreen(
