@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import type { Activity } from '../api/activities';
 import type { ExternalActivity } from '../api/externalLinks';
 import type { Gift } from '../api/gifts';
@@ -67,7 +67,13 @@ test('fullDateFromPartial pins a yearless month/day to the given year', () => {
 });
 
 test('fullDateFromPartial defaults the yearless case to the current year', () => {
-  expect(fullDateFromPartial({ month: 1, day: 2 })).toBe(`${new Date().getFullYear()}-01-02`);
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2031-06-15T12:00:00Z'));
+  try {
+    expect(fullDateFromPartial({ month: 1, day: 2 })).toBe('2031-01-02');
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 test('fullDateFromPartial pins a bare year to Jan 1st', () => {

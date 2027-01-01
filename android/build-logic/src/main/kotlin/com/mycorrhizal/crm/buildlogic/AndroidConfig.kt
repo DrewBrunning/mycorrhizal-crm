@@ -280,6 +280,12 @@ internal fun Project.configureAndroidTestCommon() {
             events("passed", "failed", "skipped")
             exceptionFormat = TestExceptionFormat.FULL
         }
+        // Keep date-, timezone- and locale-sensitive unit tests deterministic
+        // across developer machines and CI runners. Tests that exercise another
+        // zone/locale still override and restore these explicitly.
+        systemProperty("user.timezone", "UTC")
+        systemProperty("user.language", "en")
+        systemProperty("user.country", "US")
         // Robolectric needs the Android resources to resolve themes/drawables.
         systemProperty("robolectric.enabledSdks", "35")
         // Issues #2854/#2886: Robolectric fetches its android-all jar itself,

@@ -1,6 +1,7 @@
 package com.mycorrhizal.crm.feature.contacts
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.ContentResolver
@@ -11,7 +12,6 @@ import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Build
 import android.provider.OpenableColumns
-import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -242,6 +242,9 @@ import kotlinx.coroutines.withContext
 private val HeaderFadeStartDp = 120.dp
 private val HeaderFadeEndDp = 180.dp
 
+// ContactDetailScreen is always hosted by MainActivity; LocalActivity would add a
+// nullable branch just to unwrap the same window (activity-compose 1.13 lint).
+@SuppressLint("ContextCastToActivity")
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ContactDetailScreen(
@@ -567,7 +570,7 @@ fun ContactDetailScreen(
     // status bar, so this screen stays out of the way and re-applies its own
     // state when the drawer closes.
     val drawerOpen = LocalDrawerOpen.current
-    val window = checkNotNull(LocalActivity.current).window
+    val window = (LocalContext.current as android.app.Activity).window
     LaunchedEffect(drawerOpen, pageSurface, brandBar.container) {
         if (drawerOpen) return@LaunchedEffect
         snapshotFlow { collapseProgress <= 0.5f }

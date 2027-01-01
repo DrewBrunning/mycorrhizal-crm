@@ -1,0 +1,1 @@
+- **Adding a link type or a feed on Android opens a full screen** ([#4457](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4457)): Save and Create stay on screen with large text, and leaving a changed form asks first.
