@@ -83,6 +83,38 @@ private const val MAX_FEED_NAME_CHARS = 100
 @Composable
 fun FeedsScreen(onBack: () -> Unit, viewModel: FeedsViewModel = hiltViewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    FeedsContent(
+        state = state,
+        onBack = onBack,
+        onRetry = viewModel::load,
+        onOpenCreate = viewModel::openCreate,
+        onEditDraft = viewModel::editDraft,
+        onCloseCreate = viewModel::closeCreate,
+        onCreate = viewModel::create,
+        onRotate = viewModel::rotate,
+        onRevoke = viewModel::revoke,
+        onRevokeAll = viewModel::revokeAll,
+        onClearError = viewModel::clearError,
+        onDismissRevealedUrl = viewModel::dismissRevealedUrl
+    )
+}
+
+@Suppress("LongMethod", "LongParameterList")
+@Composable
+fun FeedsContent(
+    state: FeedsUiState,
+    onBack: () -> Unit = {},
+    onRetry: () -> Unit = {},
+    onOpenCreate: (String) -> Unit = {},
+    onEditDraft: (FeedDraft) -> Unit = {},
+    onCloseCreate: () -> Unit = {},
+    onCreate: (String, String) -> Unit = { _, _ -> },
+    onRotate: (Feed) -> Unit = {},
+    onRevoke: (Feed) -> Unit = {},
+    onRevokeAll: () -> Unit = {},
+    onClearError: () -> Unit = {},
+    onDismissRevealedUrl: () -> Unit = {}
+) {
     var rotatingFeed by remember { mutableStateOf<Feed?>(null) }
     var revokingFeed by remember { mutableStateOf<Feed?>(null) }
     var revokeAllOpen by remember { mutableStateOf(false) }
@@ -98,9 +130,9 @@ fun FeedsScreen(onBack: () -> Unit, viewModel: FeedsViewModel = hiltViewModel())
             isSaving = state.isSaving,
             error = state.error,
             unconfirmed = state.warnings.filterNot { it.rotated }.distinctBy { it.name },
-            onEdit = viewModel::editDraft,
-            onBack = viewModel::closeCreate,
-            onCreate = { viewModel.create(editor.name, editor.detail) }
+            onEdit = onEditDraft,
+            onBack = onCloseCreate,
+            onCreate = { onCreate(editor.name, editor.detail) }
         )
     } else {
         // Leaving cancels the request, and with it the only copy of the new address.
@@ -121,7 +153,7 @@ fun FeedsScreen(onBack: () -> Unit, viewModel: FeedsViewModel = hiltViewModel())
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Button(
-                        onClick = { viewModel.openCreate(defaultName) },
+                        onClick = { onOpenCreate(defaultName) },
                         enabled = state.hasLoaded && !state.isSaving,
                         modifier = Modifier.weight(1f).buttonFocusRing()
                     ) {
@@ -129,7 +161,7 @@ fun FeedsScreen(onBack: () -> Unit, viewModel: FeedsViewModel = hiltViewModel())
                     }
                     OutlinedButton(
                         onClick = {
-                            viewModel.clearError()
+                            onClearError()
                             revokeAllOpen = true
                         },
                         enabled = state.feeds.isNotEmpty() && !state.isSaving,
@@ -160,7 +192,7 @@ fun FeedsScreen(onBack: () -> Unit, viewModel: FeedsViewModel = hiltViewModel())
                 // Rows from an earlier read stay, but must not pass for the current list.
                 if (loadError != null && state.feeds.isNotEmpty()) {
                     ErrorLine(loadError)
-                    TextButton(onClick = viewModel::load, modifier = Modifier.buttonFocusRing()) {
+                    TextButton(onClick = onRetry, modifier = Modifier.buttonFocusRing()) {
                         Text(stringResource(R.string.action_retry))
                     }
                 }
@@ -174,7 +206,7 @@ fun FeedsScreen(onBack: () -> Unit, viewModel: FeedsViewModel = hiltViewModel())
 
                     state.feeds.isEmpty() && loadError != null -> ErrorState(
                         error = loadError,
-                        onRetry = viewModel::load
+                        onRetry = onRetry
                     )
 
                     state.feeds.isEmpty() -> EmptyState(
@@ -201,7 +233,7 @@ fun FeedsScreen(onBack: () -> Unit, viewModel: FeedsViewModel = hiltViewModel())
             confirmLabel = stringResource(R.string.settings_feeds_rotate_dialog_confirm),
             onConfirm = {
                 rotatingFeed = null
-                viewModel.rotate(feed)
+                onRotate(feed)
             },
             onDismiss = { rotatingFeed = null }
         )
@@ -214,7 +246,7 @@ fun FeedsScreen(onBack: () -> Unit, viewModel: FeedsViewModel = hiltViewModel())
             confirmLabel = stringResource(R.string.settings_feeds_revoke_dialog_confirm),
             onConfirm = {
                 revokingFeed = null
-                viewModel.revoke(feed)
+                onRevoke(feed)
             },
             onDismiss = { revokingFeed = null }
         )
@@ -232,7 +264,7 @@ fun FeedsScreen(onBack: () -> Unit, viewModel: FeedsViewModel = hiltViewModel())
             confirmLabel = stringResource(R.string.settings_feeds_revoke_all_dialog_confirm),
             onConfirm = {
                 revokeAllOpen = false
-                viewModel.revokeAll()
+                onRevokeAll()
             },
             onDismiss = { revokeAllOpen = false }
         )
@@ -242,7 +274,7 @@ fun FeedsScreen(onBack: () -> Unit, viewModel: FeedsViewModel = hiltViewModel())
         FeedUrlDialog(
             url = url,
             rotated = state.revealedRotated,
-            onDone = viewModel::dismissRevealedUrl
+            onDone = onDismissRevealedUrl
         )
     }
 }

@@ -37,7 +37,7 @@ dependencies {
 
     implementation(platform(libs.androidx.compose.bom))
     api(libs.androidx.compose.ui)
-    implementation(libs.androidx.compose.material3)
+    api(libs.androidx.compose.material3)
     implementation(libs.androidx.compose.material.icons.extended)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)

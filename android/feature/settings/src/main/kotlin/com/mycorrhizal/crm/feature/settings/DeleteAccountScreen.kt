@@ -109,6 +109,36 @@ fun DeleteAccountScreen(
     }
     BackHandler(enabled = state.isDeleting) { }
 
+    DeleteAccountContent(
+        state = state,
+        password = password,
+        code = code,
+        onPasswordChange = { password = it },
+        onCodeChange = { code = it },
+        onBack = { if (!state.isDeleting) onBack() },
+        onStartReauth = viewModel::startReauth,
+        onDeleteWithPasskey = { viewModel.deleteWithPasskey(context, password) },
+        onChooseNewAdmin = viewModel::chooseNewAdmin,
+        onRetryStatus = viewModel::loadStatus,
+        onDelete = { viewModel.delete(password, code) }
+    )
+}
+
+@Suppress("LongMethod", "LongParameterList")
+@Composable
+fun DeleteAccountContent(
+    state: DeleteAccountUiState,
+    password: String = "",
+    code: String = "",
+    onPasswordChange: (String) -> Unit = {},
+    onCodeChange: (String) -> Unit = {},
+    onBack: () -> Unit = {},
+    onStartReauth: () -> Unit = {},
+    onDeleteWithPasskey: () -> Unit = {},
+    onChooseNewAdmin: (Long) -> Unit = {},
+    onRetryStatus: () -> Unit = {},
+    onDelete: () -> Unit = {}
+) {
     val editable = !state.isDeleting && !state.proving && !state.statusFailed &&
         !state.accountChanged
     // Everything but the second-factor proof.
@@ -119,7 +149,7 @@ fun DeleteAccountScreen(
 
     SettingsScaffold(
         title = stringResource(R.string.settings_delete_account_title),
-        onBack = { if (!state.isDeleting) onBack() },
+        onBack = onBack,
         backEnabled = !state.isDeleting
     ) { padding ->
         SettingsColumn(modifier = padding) {
@@ -131,7 +161,7 @@ fun DeleteAccountScreen(
             if (!state.passwordless) {
                 ThemedOutlinedTextField(
                     value = password,
-                    onValueChange = { password = it },
+                    onValueChange = onPasswordChange,
                     label = {
                         Text(
                             stringResource(R.string.settings_delete_account_current_password_label)
@@ -162,7 +192,7 @@ fun DeleteAccountScreen(
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 OutlinedButton(
-                    onClick = viewModel::startReauth,
+                    onClick = onStartReauth,
                     enabled = editable && !state.isLoading && !state.reauthAwaiting,
                     modifier = Modifier.fillMaxWidth().buttonFocusRing()
                 ) {
@@ -201,7 +231,7 @@ fun DeleteAccountScreen(
             if (state.needsCode) {
                 ThemedOutlinedTextField(
                     value = code,
-                    onValueChange = { code = it },
+                    onValueChange = onCodeChange,
                     label = {
                         Text(
                             stringResource(
@@ -222,7 +252,7 @@ fun DeleteAccountScreen(
             }
             if (state.canProveWithPasskey) {
                 OutlinedButton(
-                    onClick = { viewModel.deleteWithPasskey(context, password) },
+                    onClick = onDeleteWithPasskey,
                     enabled = canSubmit,
                     modifier = Modifier.fillMaxWidth().buttonFocusRing()
                 ) {
@@ -252,7 +282,7 @@ fun DeleteAccountScreen(
                                 .selectable(
                                     selected = selected,
                                     enabled = editable && !state.isLoading,
-                                    onClick = { viewModel.chooseNewAdmin(candidate.id) },
+                                    onClick = { onChooseNewAdmin(candidate.id) },
                                     role = Role.RadioButton
                                 )
                                 .padding(vertical = 4.dp),
@@ -283,12 +313,12 @@ fun DeleteAccountScreen(
                 )
             }
             if (state.statusFailed) {
-                TextButton(onClick = viewModel::loadStatus, modifier = Modifier.buttonFocusRing()) {
+                TextButton(onClick = onRetryStatus, modifier = Modifier.buttonFocusRing()) {
                     Text(stringResource(R.string.action_retry))
                 }
             }
             OutlinedButton(
-                onClick = { viewModel.delete(password, code) },
+                onClick = onDelete,
                 enabled = canDelete,
                 colors = ButtonDefaults.outlinedButtonColors(
                     contentColor = MaterialTheme.colorScheme.error

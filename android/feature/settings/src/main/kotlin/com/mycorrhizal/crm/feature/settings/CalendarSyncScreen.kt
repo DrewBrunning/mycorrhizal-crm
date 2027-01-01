@@ -104,11 +104,11 @@ fun CalendarSyncScreen(onBack: () -> Unit, viewModel: CalendarSyncViewModel = hi
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun CalendarSyncContent(
+fun CalendarSyncContent(
     state: CalendarSyncUiState,
-    onBack: () -> Unit,
-    onSync: (CalendarSubscription) -> Unit,
-    onDelete: (CalendarSubscription) -> Unit,
+    onBack: () -> Unit = {},
+    onSync: (CalendarSubscription) -> Unit = {},
+    onDelete: (CalendarSubscription) -> Unit = {},
     onRefresh: () -> Unit = {},
     onOpenCalendarEditor: (CalendarSubscription?) -> Unit = {},
     onCloseCalendarEditor: () -> Unit = {},

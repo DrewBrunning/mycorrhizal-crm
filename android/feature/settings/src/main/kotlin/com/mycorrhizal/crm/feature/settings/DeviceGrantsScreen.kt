@@ -59,6 +59,24 @@ import java.time.format.FormatStyle
 @Composable
 fun DeviceGrantsScreen(onBack: () -> Unit, viewModel: DeviceGrantsViewModel = hiltViewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    DeviceGrantsContent(
+        state = state,
+        onBack = onBack,
+        onRefresh = viewModel::load,
+        onRevoke = viewModel::revoke,
+        onRevokeAll = viewModel::revokeAll
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun DeviceGrantsContent(
+    state: DeviceGrantsUiState,
+    onBack: () -> Unit = {},
+    onRefresh: () -> Unit = {},
+    onRevoke: (DeviceGrantSummary) -> Unit = {},
+    onRevokeAll: () -> Unit = {}
+) {
     var revokeAllOpen by remember { mutableStateOf(false) }
 
     Scaffold(
@@ -84,7 +102,7 @@ fun DeviceGrantsScreen(onBack: () -> Unit, viewModel: DeviceGrantsViewModel = hi
     ) { padding ->
         RefreshableContent(
             isRefreshing = state.isLoading && state.devices.isNotEmpty(),
-            onRefresh = viewModel::load,
+            onRefresh = onRefresh,
             modifier = Modifier.fillMaxSize().padding(padding)
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
@@ -92,8 +110,8 @@ fun DeviceGrantsScreen(onBack: () -> Unit, viewModel: DeviceGrantsViewModel = hi
                 DeviceGrantsBanners(state)
                 DeviceGrantsList(
                     state = state,
-                    onRetry = viewModel::load,
-                    onRevoke = viewModel::revoke,
+                    onRetry = onRefresh,
+                    onRevoke = onRevoke,
                     onRevokeAll = { revokeAllOpen = true },
                     modifier = Modifier.weight(1f)
                 )
@@ -120,7 +138,7 @@ fun DeviceGrantsScreen(onBack: () -> Unit, viewModel: DeviceGrantsViewModel = hi
                 TextButton(
                     onClick = {
                         revokeAllOpen = false
-                        viewModel.revokeAll()
+                        onRevokeAll()
                     },
                     modifier = Modifier.buttonFocusRing()
                 ) {

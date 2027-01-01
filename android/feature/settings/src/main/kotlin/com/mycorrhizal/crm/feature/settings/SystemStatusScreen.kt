@@ -79,6 +79,19 @@ private const val THRESHOLD_CRITICAL = "critical"
 @Composable
 fun SystemStatusScreen(onBack: () -> Unit, viewModel: SystemStatusViewModel = hiltViewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    SystemStatusScreenContent(
+        state = state,
+        onBack = onBack,
+        onRefresh = viewModel::load
+    )
+}
+
+@Composable
+fun SystemStatusScreenContent(
+    state: SystemStatusUiState,
+    onBack: () -> Unit = {},
+    onRefresh: () -> Unit = {}
+) {
     val error = state.error
     val status = state.status
 
@@ -88,7 +101,7 @@ fun SystemStatusScreen(onBack: () -> Unit, viewModel: SystemStatusViewModel = hi
     ) { padding ->
         RefreshableContent(
             isRefreshing = state.isLoading && status != null,
-            onRefresh = viewModel::load,
+            onRefresh = onRefresh,
             modifier = padding.fillMaxSize()
         ) {
             when {
@@ -96,13 +109,13 @@ fun SystemStatusScreen(onBack: () -> Unit, viewModel: SystemStatusViewModel = hi
                     status = status,
                     error = error,
                     isLoading = state.isLoading,
-                    onRefresh = viewModel::load,
-                    onRetry = viewModel::load
+                    onRefresh = onRefresh,
+                    onRetry = onRefresh
                 )
 
                 error != null -> ErrorState(
                     error = error,
-                    onRetry = viewModel::load,
+                    onRetry = onRefresh,
                     modifier = Modifier.fillMaxSize()
                 )
 

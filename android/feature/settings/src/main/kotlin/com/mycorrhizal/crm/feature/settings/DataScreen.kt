@@ -103,6 +103,73 @@ fun DataScreen(
     // picker opens only after the user confirms that.
     var confirmingBundle by rememberSaveable { mutableStateOf(false) }
 
+    DataContent(
+        state = state,
+        snackbarHostState = snackbarHostState,
+        onMenuClick = onMenuClick,
+        onCustomExport = onCustomExport,
+        onRestoreBundle = onRestoreBundle,
+        onUnsentItems = onUnsentItems,
+        onExportBundle = { confirmingBundle = true },
+        onExport = viewModel::export,
+        onSuggestRelationships = viewModel::suggestRelationships,
+        onScanAddressSuggestions = viewModel::scanAddressSuggestions,
+        onApplySuggestion = viewModel::applySuggestion
+    )
+
+    if (confirmingBundle) {
+        BundleExportConfirmDialog(
+            onConfirm = {
+                confirmingBundle = false
+                bundleDestination.launch(viewModel.accountBundleFileName())
+            },
+            onDismiss = { confirmingBundle = false }
+        )
+    }
+
+    // A finished dataset export is written to the cache and handed to the
+    // share sheet via FileProvider (the ContactDetail single-contact export
+    // pattern). Consumed exactly once.
+    state.exported?.let { export ->
+        LaunchedEffect(export.kind) {
+            shareExportFile(context, export)
+            viewModel.onExportHandled()
+        }
+    }
+
+    state.error?.let { error ->
+        val message = error.localizedMessage()
+        LaunchedEffect(message) {
+            snackbarHostState.showErrorSnackbar(message)
+            viewModel.onErrorShown()
+        }
+    }
+
+    state.infoRes?.let { res ->
+        val message = state.infoCount?.let { stringResource(res, it) } ?: stringResource(res)
+        LaunchedEffect(message) {
+            snackbarHostState.showSnackbar(message)
+            viewModel.onInfoShown()
+        }
+    }
+}
+
+@Suppress("LongMethod", "LongParameterList")
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun DataContent(
+    state: DataUiState,
+    snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
+    onMenuClick: (() -> Unit)? = {},
+    onCustomExport: () -> Unit = {},
+    onRestoreBundle: () -> Unit = {},
+    onUnsentItems: () -> Unit = {},
+    onExportBundle: () -> Unit = {},
+    onExport: (DataExportKind) -> Unit = {},
+    onSuggestRelationships: () -> Unit = {},
+    onScanAddressSuggestions: () -> Unit = {},
+    onApplySuggestion: (ContactAddressSuggestion) -> Unit = {}
+) {
     Scaffold(
         topBar = {
             TopAppBar(
@@ -166,7 +233,7 @@ fun DataScreen(
             ExportRow(
                 labelRes = R.string.data_export_bundle,
                 exporting = state.isExporting,
-                onClick = { confirmingBundle = true },
+                onClick = onExportBundle,
                 modifier = Modifier.testTag("export-account-bundle")
             )
             if (state.canRestoreBundle) {
@@ -180,22 +247,22 @@ fun DataScreen(
             ExportRow(
                 labelRes = R.string.data_export_csv,
                 exporting = state.isExporting,
-                onClick = { viewModel.export(DataExportKind.CSV) }
+                onClick = { onExport(DataExportKind.CSV) }
             )
             ExportRow(
                 labelRes = R.string.data_export_vcard4,
                 exporting = state.isExporting,
-                onClick = { viewModel.export(DataExportKind.VCF4) }
+                onClick = { onExport(DataExportKind.VCF4) }
             )
             ExportRow(
                 labelRes = R.string.data_export_vcard3,
                 exporting = state.isExporting,
-                onClick = { viewModel.export(DataExportKind.VCF3) }
+                onClick = { onExport(DataExportKind.VCF3) }
             )
             ExportRow(
                 labelRes = R.string.data_export_jscontact,
                 exporting = state.isExporting,
-                onClick = { viewModel.export(DataExportKind.JSCONTACT) }
+                onClick = { onExport(DataExportKind.JSCONTACT) }
             )
             // Issue #692: the audit-log export endpoint shipped in v0.6.1, so on
             // a v0.6.0 server the row is hidden rather than 404ing.
@@ -207,7 +274,7 @@ fun DataScreen(
                 ExportRow(
                     labelRes = R.string.data_export_audit,
                     exporting = state.isExporting,
-                    onClick = { viewModel.export(DataExportKind.AUDIT_CSV) }
+                    onClick = { onExport(DataExportKind.AUDIT_CSV) }
                 )
             }
             // Issue #835 (web parity, T9 follow-up): pick sections + opt in to
@@ -242,7 +309,7 @@ fun DataScreen(
             }
             val suggestingLabel = stringResource(R.string.a11y_state_saving)
             Button(
-                onClick = viewModel::suggestRelationships,
+                onClick = onSuggestRelationships,
                 enabled = !state.isSuggestingRelationships,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -274,7 +341,7 @@ fun DataScreen(
             // Filled Button, matching the sibling "Suggest relationships"
             // primary action above — the two scans are peer affordances.
             Button(
-                onClick = viewModel::scanAddressSuggestions,
+                onClick = onScanAddressSuggestions,
                 enabled = !state.suggestionsLoading,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -298,47 +365,11 @@ fun DataScreen(
                         AddressSuggestionRow(
                             suggestion = suggestion,
                             pending = state.applyingKey == suggestionKey(suggestion),
-                            onApply = { viewModel.applySuggestion(suggestion) }
+                            onApply = { onApplySuggestion(suggestion) }
                         )
                     }
                 }
             }
-        }
-    }
-
-    if (confirmingBundle) {
-        BundleExportConfirmDialog(
-            onConfirm = {
-                confirmingBundle = false
-                bundleDestination.launch(viewModel.accountBundleFileName())
-            },
-            onDismiss = { confirmingBundle = false }
-        )
-    }
-
-    // A finished dataset export is written to the cache and handed to the
-    // share sheet via FileProvider (the ContactDetail single-contact export
-    // pattern). Consumed exactly once.
-    state.exported?.let { export ->
-        LaunchedEffect(export.kind) {
-            shareExportFile(context, export)
-            viewModel.onExportHandled()
-        }
-    }
-
-    state.error?.let { error ->
-        val message = error.localizedMessage()
-        LaunchedEffect(message) {
-            snackbarHostState.showErrorSnackbar(message)
-            viewModel.onErrorShown()
-        }
-    }
-
-    state.infoRes?.let { res ->
-        val message = state.infoCount?.let { stringResource(res, it) } ?: stringResource(res)
-        LaunchedEffect(message) {
-            snackbarHostState.showSnackbar(message)
-            viewModel.onInfoShown()
         }
     }
 }
