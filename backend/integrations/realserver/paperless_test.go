@@ -76,6 +76,9 @@ func paperlessUpload(t *testing.T, base, token, title, body string) {
 		}
 		treq, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, base+"/api/tasks/?task_id="+url.QueryEscape(taskID), nil)
 		treq.Header.Set("Authorization", "Token "+token)
+		// Paperless 3 defaults to API v10, which paginates the task list and
+		// renames its fields; v9 is the shape decoded above (issue #4592).
+		treq.Header.Set("Accept", "application/json; version=9")
 		tresp, err := http.DefaultClient.Do(treq)
 		require.NoError(t, err)
 		traw, _ := io.ReadAll(tresp.Body)

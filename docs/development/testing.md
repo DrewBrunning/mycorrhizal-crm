@@ -1530,7 +1530,7 @@ succeeds, against the actual server:
 | Nextcloud (WebDAV) | `webdav_test.go` | `Ping`/`ListDir` against a real PROPFIND: dir vs file, decoded non-ASCII names, `oc:fileid`, 401/404 sentinels |
 | Paperless-ngx | `paperless_test.go` | Test Connection (`Ping`/`GetMe`), `ListDocuments` (listing + full-text query) and `GetDocument` over a real consumed document |
 | Immich | `immich_test.go` | `Ping`/`GetMyUser`/`ListPeople`/`GetStatistics`/`RecentAssets` (`POST /api/search/metadata`) and both thumbnail fetches over a real uploaded asset and person |
-| Seafile 11 | `seafile_test.go` | `Ping`/`PingAuth`/`ListLibraries`/`ListDir` over a real library, folder and file |
+| Seafile 14 | `seafile_test.go` | `Ping`/`PingAuth`/`ListLibraries`/`ListDir` over a real library, folder and file |
 
 It earned its keep on the first run: it found that ntfy was being sent a JSON
 body at `/<topic>` (a real ntfy displays that raw JSON as the message, with no

@@ -19,6 +19,9 @@ services:
       REDIS_HOSTNAME: redis
       IMMICH_MACHINE_LEARNING_ENABLED: "false"
     volumes: ["immich-upload:/data"]
+    # The server exits if Postgres is not accepting connections yet, and a fresh
+    # cluster takes a few seconds to initialise (issue #4592).
+    restart: unless-stopped
     depends_on: [redis, database]
     ports: ["127.0.0.1:18085:2283"]
 

@@ -1,4 +1,4 @@
-# Real-server contract stack: Seafile 11 (issue #1490) with MariaDB + Memcached,
+# Real-server contract stack: Seafile 14 (issue #1490) with MariaDB + Redis,
 # the topology the seafile-mc image documents. Cold boot is ~1-2 minutes
 # (database bootstrap + first-run setup); the tests poll /api2/ping/. Images
 # pinned by digest; Dependabot's docker entry for this directory proposes bumps.
@@ -15,19 +15,28 @@ services:
       MYSQL_ROOT_PASSWORD: contract-db-root
       MYSQL_LOG_CONSOLE: "true"
 
-  memcached:
-    image: memcached:1.6.47@sha256:7556bda7586467eb8af585e31bb15d105885ca3aab93e4f60c05178e3ca733ea
-    entrypoint: memcached -m 256
+  redis:
+    image: redis:8.8-alpine@sha256:4b830f6ad71812b89ad3b7763b41db50258020b466deed3be33cfd60b40a0180
 
   seafile:
     image: seafileltd/seafile-mc:14.0-latest@sha256:e27e596fd638897c7f3006904c5f5eb9ccee55375b361e90aa66c533df44296f
-    depends_on: [db, memcached]
+    depends_on: [db, redis]
     environment:
-      DB_HOST: db
-      DB_ROOT_PASSWD: contract-db-root
+      # Seafile 12+ reads these names; the pre-12 DB_HOST / DB_ROOT_PASSWD /
+      # SEAFILE_ADMIN_* set is ignored and the server never gets a database.
+      SEAFILE_MYSQL_DB_HOST: db
+      SEAFILE_MYSQL_DB_USER: seafile
+      SEAFILE_MYSQL_DB_PASSWORD: contract-db-pass
+      SEAFILE_MYSQL_DB_CCNET_DB_NAME: ccnet_db
+      SEAFILE_MYSQL_DB_SEAFILE_DB_NAME: seafile_db
+      SEAFILE_MYSQL_DB_SEAHUB_DB_NAME: seahub_db
+      INIT_SEAFILE_MYSQL_ROOT_PASSWORD: contract-db-root
+      INIT_SEAFILE_ADMIN_EMAIL: admin@example.com
+      INIT_SEAFILE_ADMIN_PASSWORD: contract-admin-pass
+      JWT_PRIVATE_KEY: contract-test-jwt-key-not-for-production
+      CACHE_PROVIDER: redis
+      REDIS_HOST: redis
       TIME_ZONE: UTC
-      SEAFILE_ADMIN_EMAIL: admin@example.com
-      SEAFILE_ADMIN_PASSWORD: contract-admin-pass
       SEAFILE_SERVER_LETSENCRYPT: "false"
       SEAFILE_SERVER_HOSTNAME: 127.0.0.1:18086
       FORCE_HTTPS_IN_CONF: "false"
