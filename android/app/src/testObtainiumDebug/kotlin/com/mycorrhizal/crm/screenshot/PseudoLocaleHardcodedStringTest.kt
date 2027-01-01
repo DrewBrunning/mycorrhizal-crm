@@ -6,7 +6,10 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import java.util.TimeZone
+import org.junit.After
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -37,6 +40,19 @@ class PseudoLocaleHardcodedStringTest {
     @get:Rule
     val composeTestRule = createComposeRule()
 
+    private lateinit var originalZone: TimeZone
+
+    @Before
+    fun pinTimeZone() {
+        originalZone = TimeZone.getDefault()
+        TimeZone.setDefault(TimeZone.getTimeZone("UTC"))
+    }
+
+    @After
+    fun restoreTimeZone() {
+        TimeZone.setDefault(originalZone)
+    }
+
     @Test
     fun loginHasNoHardcodedStrings() = assertOnlyLocalizedText(
         screen = "Login",
@@ -61,6 +77,66 @@ class PseudoLocaleHardcodedStringTest {
         userContent = PseudoLocaleFixtures.SETTINGS_USER_CONTENT
     ) { PseudoSettingsScreen() }
 
+    @Test
+    fun cardDavSyncScopeHasNoHardcodedStrings() = assertOnlyLocalizedText(
+        screen = "CardDavSyncScope",
+        userContent = PseudoLocaleV110Fixtures.CARDDAV_SCOPE_USER_CONTENT
+    ) { PseudoCardDavSyncScopeScreen() }
+
+    @Test
+    fun contactSyncHasNoHardcodedStrings() = assertOnlyLocalizedText(
+        screen = "ContactSync",
+        userContent = PseudoLocaleV110Fixtures.CONTACT_SYNC_USER_CONTENT
+    ) { PseudoContactSyncScreen() }
+
+    @Test
+    fun feedsHasNoHardcodedStrings() = assertOnlyLocalizedText(
+        screen = "Feeds",
+        userContent = PseudoLocaleV110Fixtures.FEEDS_USER_CONTENT
+    ) { PseudoFeedsScreen() }
+
+    @Test
+    fun systemStatusHasNoHardcodedStrings() = assertOnlyLocalizedText(
+        screen = "SystemStatus",
+        userContent = PseudoLocaleV110Fixtures.SYSTEM_STATUS_USER_CONTENT
+    ) { PseudoSystemStatusScreen() }
+
+    @Test
+    fun birthdayFilterHasNoHardcodedStrings() = assertOnlyLocalizedText(
+        screen = "BirthdayFilter",
+        userContent = PseudoLocaleV110Fixtures.BIRTHDAY_FILTER_USER_CONTENT
+    ) { PseudoBirthdayFilterScreen() }
+
+    @Test
+    fun deleteAccountHasNoHardcodedStrings() = assertOnlyLocalizedText(
+        screen = "DeleteAccount",
+        userContent = PseudoLocaleV110Fixtures.DELETE_ACCOUNT_USER_CONTENT
+    ) { PseudoDeleteAccountScreen() }
+
+    @Test
+    fun sessionsHasNoHardcodedStrings() = assertOnlyLocalizedText(
+        screen = "Sessions",
+        userContent = PseudoLocaleV110Fixtures.SESSIONS_USER_CONTENT
+    ) { PseudoSessionsScreen() }
+
+    @Test
+    fun deviceGrantsHasNoHardcodedStrings() = assertOnlyLocalizedText(
+        screen = "DeviceGrants",
+        userContent = PseudoLocaleV110Fixtures.DEVICE_GRANTS_USER_CONTENT
+    ) { PseudoDeviceGrantsScreen() }
+
+    @Test
+    fun selfContactHasNoHardcodedStrings() = assertOnlyLocalizedText(
+        screen = "SelfContact",
+        userContent = PseudoLocaleV110Fixtures.SELF_CONTACT_USER_CONTENT
+    ) { PseudoSelfContactScreen() }
+
+    @Test
+    fun dataHasNoHardcodedStrings() = assertOnlyLocalizedText(
+        screen = "Data",
+        userContent = PseudoLocaleV110Fixtures.DATA_USER_CONTENT
+    ) { PseudoDataScreen() }
+
     /**
      * Walks the unmerged semantics tree and asserts every [SemanticsProperties.Text]
      * value is either en-XA-bracketed or one of [userContent]'s user-data entries.
@@ -82,8 +158,8 @@ class PseudoLocaleHardcodedStringTest {
             .filter { it.isNotEmpty() }
             .distinct()
 
-        val offenders = visibleTexts.filter { text ->
-            !text.isPseudoLocalized() && text !in userContent
+        val offenders = visibleTexts.filterNot { text ->
+            text.hasOnlyLocalizedTextAndUserContent(userContent)
         }
 
         // Guard against a silent no-op: an empty/unreadable tree, or an en-XA
@@ -110,4 +186,21 @@ class PseudoLocaleHardcodedStringTest {
     }
 
     private fun String.isPseudoLocalized(): Boolean = startsWith("[") && endsWith("]")
+
+    /**
+     * Accepts a node whose text is fully pseudo-localized, purely allowlisted
+     * fixture user content, or a concatenation of pseudo-localized resource
+     * segments with allowlisted fixture data (e.g. `"[Last active] 22.12.2026"`).
+     * Any hardcoded English word outside `[`…`]` still fails because the
+     * stripped remainder will not match [userContent].
+     */
+    private fun String.hasOnlyLocalizedTextAndUserContent(userContent: Set<String>): Boolean {
+        if (isPseudoLocalized() || this in userContent) return true
+        val stripped = PSEUDO_SEGMENT.replace(this, "").trim()
+        return stripped.isNotEmpty() && stripped in userContent
+    }
+
+    private companion object {
+        val PSEUDO_SEGMENT = Regex("""\[[^\[\]]+]""")
+    }
 }
