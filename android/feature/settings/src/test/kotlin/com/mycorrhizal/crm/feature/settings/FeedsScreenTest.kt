@@ -37,6 +37,7 @@ import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -319,7 +320,23 @@ class FeedsScreenTest {
     private val nameField get() =
         composeTestRule.onNode(hasSetTextAction() and hasText("Feed name"))
 
-    private val create get() = dialogButton("Create")
+    private val create get() = composeTestRule.onNode(isButton("Create"))
+
+    private val backArrow get() = composeTestRule.onNodeWithContentDescription("Back")
+
+    /** The arrow in the top bar, and Discard when the form asks. */
+    private fun leaveForm() {
+        tap(backArrow)
+        val discard = composeTestRule.onAllNodes(inDialog and isButton("Discard"))
+        if (discard.fetchSemanticsNodes().isNotEmpty()) tap(discard.onFirst())
+    }
+
+    private fun pressSystemBack() {
+        composeTestRule.runOnUiThread {
+            composeTestRule.activity.onBackPressedDispatcher.onBackPressed()
+        }
+        composeTestRule.waitForIdle()
+    }
 
     /** An empty list may have a second Create button in its text. */
     private fun openCreate() {
@@ -337,16 +354,14 @@ class FeedsScreenTest {
 
     /** Works for two selectable rows as on the web, and for a LabelledDropdown. */
     private fun pickDetail(label: String) {
-        val closed = composeTestRule.onAllNodes(isDropDown and inDialog)
+        val closed = composeTestRule.onAllNodes(isDropDown)
         if (closed.fetchSemanticsNodes().isNotEmpty()) tap(closed.onFirst())
         tap(composeTestRule.onNode(hasText(label) and hasClickAction() and !isDropDown))
     }
 
     private fun assertDetail(label: String) = listOf("Headlines", "Full").forEach {
-        val chosen = inDialog and (
-            (isSelected() and hasText(it)) or
-                (isDropDown and hasContentDescription(", $it", substring = true))
-            )
+        val chosen = (isSelected() and hasText(it)) or
+            (isDropDown and hasContentDescription(", $it", substring = true))
         composeTestRule.onAllNodes(chosen).assertCountEquals(if (it == label) 1 else 0)
     }
 
@@ -467,7 +482,90 @@ class FeedsScreenTest {
     }
 
     @Test
-    fun `cancelling the form creates nothing`() = assertCreatesNothing { tap(dialogButton(CANCEL)) }
+    fun `leaving the form creates nothing`() = assertCreatesNothing(::leaveForm)
+
+    @Test
+    fun `system back out of the form creates nothing and stays on the screen`() {
+        assertCreatesNothing {
+            pressSystemBack()
+            tap(dialogButton("Discard"))
+        }
+        assertEquals(0, backs)
+        assertFalse(composeTestRule.activity.isFinishing)
+        assertRow(weekly.id, shown = true)
+    }
+
+    // Issue #4457: a body that scrolls is a full-screen form (docs/android-app.md).
+    @Test
+    fun `creating opens a full-screen form in place of the list`() {
+        show(FakeFeedServer(weekly))
+        openCreate()
+
+        assertDialog(open = false)
+        composeTestRule.onNodeWithText("Create Feed").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("form-save-bar").assertIsDisplayed()
+        assertRow(weekly.id, shown = false)
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h640dp", fontScale = 2f)
+    fun `with large text Create stays on screen and the whole form can be reached`() {
+        show(FakeFeedServer())
+        openCreate()
+        assertDialog(open = false)
+
+        listOf("Headlines", "Full").forEach { label ->
+            pickDetail(label)
+            assertDetail(label)
+            create.assertIsDisplayed()
+        }
+        assertShown("A feed reader keeps its own copy of everything the feed contains")
+        create.assertIsDisplayed()
+    }
+
+    @Test
+    fun `leaving a changed form asks first, and keeping it keeps what was typed`() {
+        val server = FakeFeedServer()
+        show(server)
+        openCreate()
+        typeName("Weekly")
+
+        tap(backArrow)
+        tap(dialogButton("Keep editing"))
+
+        composeTestRule.onNode(hasSetTextAction() and hasText("Weekly")).assertExists()
+        tap(create)
+        assertEquals("Weekly", server.creates.single().name)
+    }
+
+    @Test
+    fun `an unchanged form closes without a question`() {
+        show(FakeFeedServer(weekly))
+        openCreate()
+
+        tap(backArrow)
+
+        assertDialog(open = false)
+        assertRow(weekly.id, shown = true)
+        assertEquals(0, backs)
+    }
+
+    @Test
+    fun `the form cannot be left while its feed is being created`() {
+        val gate = CompletableDeferred<Unit>()
+        show(FakeFeedServer().apply { createGate = gate })
+        createWeekly()
+
+        backArrow.performClick()
+        pressSystemBack()
+
+        assertDialog(open = false)
+        composeTestRule.onNode(hasSetTextAction() and hasText("Weekly")).assertExists()
+        assertEquals(0, backs)
+        assertFalse(composeTestRule.activity.isFinishing)
+        complete(gate)
+        assertAddressShown(address(1))
+    }
 
     @Test
     fun `Create is disabled while a feed is being created`() {
@@ -476,7 +574,7 @@ class FeedsScreenTest {
         show(server)
         createWeekly()
 
-        val again = composeTestRule.onAllNodes(inDialog and isButton("Create"))
+        val again = composeTestRule.onAllNodes(isButton("Create"))
         if (again.fetchSemanticsNodes().isNotEmpty()) {
             again.onFirst().assertIsNotEnabled().performClick()
         }
@@ -580,7 +678,7 @@ class FeedsScreenTest {
         openCreate()
         typeName("Weekly")
         pickDetail("Full")
-        tap(dialogButton(CANCEL))
+        leaveForm()
 
         openCreate()
 

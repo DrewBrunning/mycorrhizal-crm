@@ -1,16 +1,19 @@
 package com.mycorrhizal.crm.feature.settings
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -31,6 +34,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -42,6 +46,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
@@ -60,6 +65,7 @@ import com.mycorrhizal.crm.ui.components.DropdownOption
 import com.mycorrhizal.crm.ui.components.EmptyState
 import com.mycorrhizal.crm.ui.components.ErrorState
 import com.mycorrhizal.crm.ui.components.FabListContentPadding
+import com.mycorrhizal.crm.ui.components.FormScaffold
 import com.mycorrhizal.crm.ui.components.LabelledDropdown
 import com.mycorrhizal.crm.ui.components.SavedDataBanner
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
@@ -95,7 +101,7 @@ fun LinkTypesScreen(onBack: () -> Unit, viewModel: LinkTypesViewModel = hiltView
     )
 }
 
-/** Stateless content, split out so the list and dialogs are testable and goldenable. */
+/** Stateless content, split out so the list and form are testable and goldenable. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LinkTypesScreenContent(
@@ -115,7 +121,59 @@ fun LinkTypesScreenContent(
     onErrorShown: () -> Unit = {}
 ) {
     var deleteTarget by remember { mutableStateOf<LinkFieldType?>(null) }
+    // Above the form/list switch, so the list is where it was when the form closes.
+    val listState = rememberLazyListState()
 
+    val editor = uiState.editor
+    if (editor == null) {
+        LinkTypesListScaffold(
+            uiState = uiState,
+            listState = listState,
+            onBack = onBack,
+            onRetry = onRetry,
+            onAdd = onAdd,
+            onEdit = onEdit,
+            onDelete = { deleteTarget = it },
+            onMove = onMove,
+            onErrorShown = onErrorShown
+        )
+    } else {
+        LinkTypeEditorForm(
+            editor = editor,
+            onBack = onDismissEditor,
+            onNameChange = onNameChange,
+            onProtocolChange = onProtocolChange,
+            onCategoryChange = onCategoryChange,
+            onIconChange = onIconChange,
+            onSave = onSave
+        )
+    }
+
+    deleteTarget?.let { target ->
+        DeleteLinkTypeDialog(
+            type = target,
+            onDismiss = { deleteTarget = null },
+            onConfirm = {
+                deleteTarget = null
+                onDelete(target.id)
+            }
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun LinkTypesListScaffold(
+    uiState: LinkTypesUiState,
+    listState: LazyListState,
+    onBack: () -> Unit,
+    onRetry: () -> Unit,
+    onAdd: () -> Unit,
+    onEdit: (LinkFieldType) -> Unit,
+    onDelete: (LinkFieldType) -> Unit,
+    onMove: (String, Int) -> Unit,
+    onErrorShown: () -> Unit
+) {
     Scaffold(
         topBar = {
             TopAppBar(
@@ -170,36 +228,14 @@ fun LinkTypesScreenContent(
 
                     else -> LinkTypesList(
                         uiState = uiState,
+                        listState = listState,
                         onEdit = onEdit,
-                        onDelete = { deleteTarget = it },
+                        onDelete = onDelete,
                         onMove = onMove
                     )
                 }
             }
         }
-    }
-
-    uiState.editor?.let { editor ->
-        LinkTypeEditorDialog(
-            editor = editor,
-            onDismiss = onDismissEditor,
-            onNameChange = onNameChange,
-            onProtocolChange = onProtocolChange,
-            onCategoryChange = onCategoryChange,
-            onIconChange = onIconChange,
-            onSave = onSave
-        )
-    }
-
-    deleteTarget?.let { target ->
-        DeleteLinkTypeDialog(
-            type = target,
-            onDismiss = { deleteTarget = null },
-            onConfirm = {
-                deleteTarget = null
-                onDelete(target.id)
-            }
-        )
     }
 }
 
@@ -246,12 +282,14 @@ private fun LinkTypesActionError(error: ApiError, onRetry: () -> Unit, onDismiss
 @Composable
 private fun LinkTypesList(
     uiState: LinkTypesUiState,
+    listState: LazyListState,
     onEdit: (LinkFieldType) -> Unit,
     onDelete: (LinkFieldType) -> Unit,
     onMove: (String, Int) -> Unit
 ) {
     val groups = groupedLinkTypes(uiState.types)
     LazyColumn(
+        state = listState,
         modifier = Modifier.fillMaxSize(),
         contentPadding = FabListContentPadding
     ) {
@@ -287,6 +325,15 @@ private fun LinkTypesList(
 }
 
 @Composable
+private fun ChipText(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelSmall,
+        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+    )
+}
+
+@Composable
 private fun categoryLabel(category: String): String = when (category) {
     "messaging" -> stringResource(R.string.settings_link_types_category_messaging)
     "social" -> stringResource(R.string.settings_link_types_category_social)
@@ -317,26 +364,35 @@ private fun LinkTypeRow(
             modifier = Modifier.padding(top = 2.dp).size(24.dp)
         )
         Column(modifier = Modifier.padding(start = 12.dp).weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            // The chips wrap under a long name rather than squeezing it.
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                itemVerticalAlignment = Alignment.CenterVertically
+            ) {
                 Text(
                     text = type.name,
                     style = MaterialTheme.typography.bodyLarge,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false)
+                    overflow = TextOverflow.Ellipsis
                 )
                 if (type.isDefault) {
-                    Spacer(Modifier.width(8.dp))
                     Surface(
                         color = MaterialTheme.colorScheme.secondaryContainer,
                         contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                         shape = RoundedCornerShape(4.dp)
                     ) {
-                        Text(
-                            text = stringResource(R.string.settings_link_types_default),
-                            style = MaterialTheme.typography.labelSmall,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                        )
+                        ChipText(stringResource(R.string.settings_link_types_default))
+                    }
+                }
+                // Web's rule; a blank template has no placeholder either.
+                if (!type.protocol.contains("{value}")) {
+                    Surface(
+                        color = Color.Transparent,
+                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                        shape = RoundedCornerShape(4.dp)
+                    ) {
+                        ChipText(stringResource(R.string.settings_link_types_no_link_chip))
                     }
                 }
             }
@@ -412,9 +468,9 @@ private fun LinkTypeRow(
 }
 
 @Composable
-private fun LinkTypeEditorDialog(
+private fun LinkTypeEditorForm(
     editor: LinkTypeEditorState,
-    onDismiss: () -> Unit,
+    onBack: () -> Unit,
     onNameChange: (String) -> Unit,
     onProtocolChange: (String) -> Unit,
     onCategoryChange: (String) -> Unit,
@@ -475,37 +531,58 @@ private fun LinkTypeEditorDialog(
 
         null -> null
     }
-    val templateHelper = stringResource(R.string.settings_link_types_protocol_help)
+    val templateHelper = editor.previewUrl
+        ?.let { stringResource(R.string.settings_link_types_preview, it) }
+        ?: stringResource(R.string.settings_link_types_protocol_help)
 
-    AlertDialog(
-        onDismissRequest = { if (!editor.isSaving) onDismiss() },
-        title = {
-            Text(
-                stringResource(
-                    if (editor.isEditing) {
-                        R.string.settings_link_types_edit_title
-                    } else {
-                        R.string.settings_link_types_add
-                    }
+    // A save that is unanswered keeps the form, so a refusal cannot arrive after it is gone.
+    val leave = { if (!editor.isSaving) onBack() }
+    // Declared before FormScaffold's unsaved-changes guard, which therefore wins while dirty.
+    BackHandler(onBack = leave)
+
+    FormScaffold(
+        title = stringResource(
+            if (editor.isEditing) {
+                R.string.settings_link_types_edit_screen_title
+            } else {
+                R.string.settings_link_types_add_screen_title
+            }
+        ),
+        onBack = leave,
+        saveLabel = stringResource(R.string.action_save),
+        isSaving = editor.isSaving,
+        onSave = onSave,
+        snackbarHostState = remember { SnackbarHostState() },
+        saveEnabled = editor.name.isNotBlank() && !editor.templateBlocksSave,
+        saveDisabledHint = stringResource(
+            if (editor.name.isBlank()) {
+                R.string.relationships_save_hint_name
+            } else {
+                R.string.form_save_hint_fix_fields
+            }
+        ),
+        isDirty = editor.isDirty && !editor.isSaving,
+        entityLabel = stringResource(R.string.entity_link_type)
+    ) { padding ->
+        Column(modifier = Modifier.fillMaxSize().padding(padding)) {
+            // Outside the scrolling part, so it is seen wherever the form is scrolled to.
+            editor.saveError?.let { error ->
+                Text(
+                    text = error.localizedMessage(),
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier
+                        .padding(horizontal = 16.dp, vertical = 4.dp)
+                        .semantics { liveRegion = LiveRegionMode.Assertive }
                 )
-            )
-        },
-        text = {
+            }
             Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()),
+                modifier = Modifier
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState())
+                    .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                editor.saveError?.let { error ->
-                    val message = error.localizedMessage()
-                    Text(
-                        text = message,
-                        color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .semantics { liveRegion = LiveRegionMode.Assertive }
-                    )
-                }
                 ThemedOutlinedTextField(
                     value = editor.name,
                     onValueChange = onNameChange,
@@ -535,36 +612,8 @@ private fun LinkTypeEditorDialog(
                     onSelect = onIconChange
                 )
             }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = onSave,
-                enabled = editor.name.isNotBlank() && !editor.isSaving,
-                modifier = Modifier.buttonFocusRing()
-            ) {
-                if (editor.isSaving) {
-                    val savingLabel = stringResource(R.string.a11y_state_saving)
-                    CircularProgressIndicator(
-                        modifier = Modifier
-                            .size(18.dp)
-                            .semantics { contentDescription = savingLabel },
-                        strokeWidth = 2.dp
-                    )
-                } else {
-                    Text(stringResource(R.string.action_save))
-                }
-            }
-        },
-        dismissButton = {
-            TextButton(
-                onClick = onDismiss,
-                enabled = !editor.isSaving,
-                modifier = Modifier.buttonFocusRing()
-            ) {
-                Text(stringResource(R.string.action_cancel))
-            }
         }
-    )
+    }
 }
 
 @Composable
