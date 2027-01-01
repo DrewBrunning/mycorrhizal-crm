@@ -37,7 +37,6 @@ class FeedsStringsTest {
         "createdDialog.title",
         "createdDialog.done",
         "rotatedDialog.title",
-        "createDialog.title",
         "createDialog.nameLabel",
         "createDialog.detailLabel",
         "createDialog.fullWarning",
@@ -49,6 +48,8 @@ class FeedsStringsTest {
 
     /** Only compared when the app has them. */
     private val optional = listOf(
+        // The form's screen title is Title Case, a string of its own (#4457).
+        "createDialog.title",
         "loadError",
         "allContacts",
         "unknownContact",
