@@ -3,6 +3,7 @@ package com.mycorrhizal.crm.data.repository
 import com.mycorrhizal.crm.data.local.CacheScopes
 import com.mycorrhizal.crm.data.local.CacheSessionGuard
 import com.mycorrhizal.crm.data.local.CacheSurfaces
+import com.mycorrhizal.crm.data.local.CacheWriteOrder
 import com.mycorrhizal.crm.data.local.CachedConversationAgenda
 import com.mycorrhizal.crm.data.local.CachedConversationAgendaDao
 import com.mycorrhizal.crm.data.local.CachedGift
@@ -118,6 +119,8 @@ class GiftRepositoryImpl @Inject constructor(
     private val guard: CacheSessionGuard
 ) : GiftRepository {
 
+    private val order = CacheWriteOrder<String>()
+
     constructor(apiClient: ApiClient, dao: CachedGiftDao) : this(
         apiClient,
         dao,
@@ -127,6 +130,7 @@ class GiftRepositoryImpl @Inject constructor(
 
     override suspend fun listForContact(entityId: String): Result<List<Gift>> {
         val epoch = guard.epoch()
+        val ticket = order.ticket()
         val scope = CacheScopes.entity(entityId)
         val gifts = mutableListOf<Gift>()
         val cursors = mutableSetOf<String>()
@@ -154,7 +158,8 @@ class GiftRepositoryImpl @Inject constructor(
         val cached = live.filterNot { it.deleted == true }.map { it.toCached(entityId) }
         if (failure == null) {
             guard.writeIfCurrent(epoch) {
-                dao.replaceForContact(entityId, cached)
+                if (!order.claimList(scope, ticket)) return@writeIfCurrent
+                dao.replaceForContact(entityId, cached, order.newerThan(ticket))
                 dao.recordSuccess(
                     CacheSurfaces.GIFTS,
                     scope,
@@ -166,7 +171,13 @@ class GiftRepositoryImpl @Inject constructor(
             return Result.success(live)
         }
         // A crawl that stopped early only adds: nothing is removed from the mirror.
-        if (cached.isNotEmpty()) guard.writeIfCurrent(epoch) { dao.upsertAll(cached) }
+        if (cached.isNotEmpty()) {
+            guard.writeIfCurrent(epoch) {
+                if (!order.claimList(scope, ticket)) return@writeIfCurrent
+                val newer = order.newerThan(ticket)
+                dao.upsertAll(cached.filterNot { it.id in newer })
+            }
+        }
         val error = failure.toApiErrorOrUnknown()
         if (error.canServeSavedData()) {
             val saved = guard.writeIfCurrent(epoch) { savedGifts(entityId, scope) }
@@ -197,6 +208,7 @@ class GiftRepositoryImpl @Inject constructor(
         val result = apiClient.createGift(input)
         result.getOrNull()?.let {
             guard.writeIfCurrent(epoch) {
+                order.wrote(it.id)
                 dao.upsert(
                     it.toCached(input.entityId)
                 )
@@ -210,6 +222,7 @@ class GiftRepositoryImpl @Inject constructor(
         val result = apiClient.updateGift(id, input)
         result.getOrNull()?.let {
             guard.writeIfCurrent(epoch) {
+                order.wrote(it.id)
                 dao.upsert(
                     it.toCached(input.entityId)
                 )
@@ -221,7 +234,12 @@ class GiftRepositoryImpl @Inject constructor(
     override suspend fun delete(id: String): Result<Unit> {
         val epoch = guard.epoch()
         val result = apiClient.deleteGift(id)
-        if (result.isSuccess) guard.writeIfCurrent(epoch) { dao.deleteById(id) }
+        if (result.isSuccess) {
+            guard.writeIfCurrent(epoch) {
+                order.wrote(id)
+                dao.deleteById(id)
+            }
+        }
         return result
     }
 

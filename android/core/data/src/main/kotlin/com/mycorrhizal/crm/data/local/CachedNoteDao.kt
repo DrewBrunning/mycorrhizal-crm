@@ -57,24 +57,23 @@ abstract class CachedNoteDao : SyncStateAccess {
      * Full-resync pruning (ADR 0048): once every page of a list has been seen, drop the cached
      * rows of that list which the server no longer returned.
      */
+    // Each returns the ids it removed.
     @Transaction
-    open suspend fun retainAll(ids: Set<Int>) {
-        deleteMissing(getAllIds(), ids)
-    }
+    open suspend fun retainAll(ids: Set<Int>): List<Int> = deleteMissing(getAllIds(), ids)
 
     @Transaction
-    open suspend fun retainForContact(contactId: Int, ids: Set<Int>) {
+    open suspend fun retainForContact(contactId: Int, ids: Set<Int>): List<Int> =
         deleteMissing(getIdsForContact(contactId), ids)
-    }
 
     @Transaction
-    open suspend fun retainUnassigned(ids: Set<Int>) {
+    open suspend fun retainUnassigned(ids: Set<Int>): List<Int> =
         deleteMissing(getUnassignedIds(), ids)
-    }
 
-    private suspend fun deleteMissing(cached: List<Int>, keep: Set<Int>) {
+    private suspend fun deleteMissing(cached: List<Int>, keep: Set<Int>): List<Int> {
+        val missing = cached.filterNot { it in keep }
         // Chunked to stay under SQLite's bound-parameter limit.
-        cached.filterNot { it in keep }.chunked(DELETE_CHUNK).forEach { deleteByIds(it) }
+        missing.chunked(DELETE_CHUNK).forEach { deleteByIds(it) }
+        return missing
     }
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
