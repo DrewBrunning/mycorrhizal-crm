@@ -2,7 +2,7 @@
 agp = "9.5.3"
 kotlin = "2.4.21"
 ksp = "2.3.16"
-firebaseMessaging = "24.1.2"
+firebaseMessaging = "26.0.3"
 googleServices = "4.6.0"
 androidxCore = "1.20.0"
 coreSplashscreen = "1.2.0"
@@ -20,7 +20,8 @@ ucrop = "2.2.10"
 kotlinxDatetime = "0.9.1"
 kotlinxCoroutines = "1.11.0"
 datastore = "1.3.0"
-securityCrypto = "1.1.0-alpha06"
+securityCrypto = "1.1.0"
+tink = "1.8.0"
 javaxInject = "1"
 work = "2.12.0"
 turbine = "1.2.1"
@@ -94,11 +95,10 @@ lifecycleProcess = "2.11.1"
 # Android 14; it drags in play-services-auth/-fido, so it is scoped to the
 # `obtainium`/`play` flavors ONLY (app/build.gradle.kts) and never reaches `foss`.
 credentials = "1.6.0"
-# Issue #1880: GMS-free in-app third-party license surface. 14.2.x is the
-# Compose 1.10 / AGP 9 line, matching this project's Kotlin 2.3 toolchain
-# (15.x requires Kotlin 2.4). The Gradle plugin collects the release graph at
-# build time; the core module parses the generated JSON.
-aboutLibraries = "14.2.1"
+# Issue #1880: GMS-free in-app third-party license surface. 15.x requires
+# Kotlin 2.4, which this toolchain uses. The Gradle plugin collects the release
+# graph at build time; the core module parses the generated JSON.
+aboutLibraries = "15.3.0"
 # Issue #1908: Compose-specific static analysis. 0.6.10 is built against
 # detekt 2.0.0-alpha.7 (the pinned detekt), so it rides the existing
 # `./gradlew detekt` gate instead of adding the Android Lint variant.
@@ -219,6 +219,7 @@ kotlinx-coroutines-play-services = { group = "org.jetbrains.kotlinx", name = "ko
 
 androidx-datastore-preferences = { group = "androidx.datastore", name = "datastore-preferences", version.ref = "datastore" }
 androidx-security-crypto = { group = "androidx.security", name = "security-crypto", version.ref = "securityCrypto" }
+tink-android = { group = "com.google.crypto.tink", name = "tink-android", version.ref = "tink" }
 # Issue #1902: core:domain's compileOnly annotation dependency (UseTomlInstead).
 javax-inject = { group = "javax.inject", name = "javax.inject", version.ref = "javaxInject" }
 androidx-credentials = { group = "androidx.credentials", name = "credentials", version.ref = "credentials" }

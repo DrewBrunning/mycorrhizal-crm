@@ -30,6 +30,7 @@ class FirebaseFcmTokenSourceTest {
     @After
     fun tearDown() = unmockkAll()
 
+    @Suppress("DEPRECATION") // Mirrors FirebaseFcmTokenSource: FCM 26 deprecates `token`.
     @Test
     fun `returns the FirebaseMessaging registration token`() = runBlocking {
         val messaging = mockk<FirebaseMessaging>()

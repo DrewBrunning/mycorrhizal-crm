@@ -3,8 +3,7 @@ package com.mycorrhizal.crm.data.session
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.core.content.edit
-import androidx.security.crypto.EncryptedSharedPreferences
-import androidx.security.crypto.MasterKey
+import com.mycorrhizal.crm.data.security.openEncryptedPreferences
 
 /** The pre-profiles device grant (issue #722), read once for the migration. */
 data class LegacyDeviceGrant(val token: String, val id: Long?)
@@ -15,7 +14,7 @@ data class LegacyDeviceGrant(val token: String, val id: Long?)
  * token and the OIDC pending request are keyed the same way as `jwt:<id>`).
  * The grant is a long-lived credential — "possession of this token"
  * is what the server accepts as proof the enrolled device is present — so it
- * gets the same EncryptedSharedPreferences + Keystore `MasterKey` envelope the
+ * gets the same [openEncryptedPreferences] Keystore envelope the
  * session JWT already uses (`EncryptedTokenStorage`), never plaintext prefs.
  */
 interface DeviceGrantTokenStorage {
@@ -49,7 +48,7 @@ interface DeviceGrantTokenStorage {
 }
 
 /**
- * EncryptedSharedPreferences-backed [DeviceGrantTokenStorage]. Every method is
+ * Encrypted-preferences [DeviceGrantTokenStorage]. Every method is
  * exercised only via instrumented tests on a real Keystore (the same reason
  * `EncryptedTokenStorage` and `RoomPassphraseStore` cannot run under
  * Robolectric); the backend is pinned by [EncryptedDeviceGrantStorageGuardTest].
@@ -57,7 +56,7 @@ interface DeviceGrantTokenStorage {
 class EncryptedDeviceGrantTokenStorage internal constructor(private val prefs: SharedPreferences) :
     DeviceGrantTokenStorage {
 
-    constructor(context: Context) : this(createPrefs(context))
+    constructor(context: Context) : this(openEncryptedPreferences(context, FILE_NAME))
 
     override suspend fun save(profileId: String, token: String, id: Long) { // # pragma: no cover — needs a real Android Keystore (see EncryptedDeviceGrantStorageGuardTest)
         prefs.edit { // # pragma: no cover
@@ -130,25 +129,5 @@ class EncryptedDeviceGrantTokenStorage internal constructor(private val prefs: S
         private const val KEY_GRANT_ID_PREFIX = "device_grant_id:"
         private const val KEY_GRANT_OWNER_PREFIX = "device_grant_owner:"
         private const val KEY_GRANT_SERVER_PREFIX = "device_grant_server:"
-
-        /**
-         * The production envelope: AES-256-GCM values behind an Android
-         * Keystore master key. The internal constructor lets the JVM test
-         * exercise the key/read/clear logic with a plain in-memory
-         * [SharedPreferences]; [EncryptedDeviceGrantStorageGuardTest] pins
-         * that this production path stays encrypted.
-         */
-        private fun createPrefs(context: Context): SharedPreferences {
-            val masterKey = MasterKey.Builder(context)
-                .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
-                .build()
-            return EncryptedSharedPreferences.create(
-                context,
-                FILE_NAME,
-                masterKey,
-                EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
-                EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
-            )
-        }
     }
 }

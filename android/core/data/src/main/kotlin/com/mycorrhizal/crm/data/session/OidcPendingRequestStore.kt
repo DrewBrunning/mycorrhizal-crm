@@ -3,8 +3,7 @@ package com.mycorrhizal.crm.data.session
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.core.content.edit
-import androidx.security.crypto.EncryptedSharedPreferences
-import androidx.security.crypto.MasterKey
+import com.mycorrhizal.crm.data.security.openEncryptedPreferences
 
 /**
  * How long a pending request stays valid. Mirrors the backend's 600 s handshake
@@ -105,26 +104,15 @@ interface OidcPendingRequestStore {
 }
 
 /**
- * EncryptedSharedPreferences-backed [OidcPendingRequestStore]. The code verifier
+ * Encrypted-preferences [OidcPendingRequestStore]. The code verifier
  * is a credential in the same sense as the device grant (possession + a stolen
  * code would redeem a session), so it gets the same Keystore-wrapped
- * EncryptedSharedPreferences envelope.
+ * [openEncryptedPreferences] envelope.
  */
 class EncryptedOidcPendingRequestStore(context: Context) : OidcPendingRequestStore {
 
-    private val prefs: SharedPreferences = run {
-        val masterKey =
-            MasterKey.Builder(context) // # pragma: no cover — needs a real Android Keystore
-                .setKeyScheme(MasterKey.KeyScheme.AES256_GCM) // # pragma: no cover
-                .build() // # pragma: no cover
-        EncryptedSharedPreferences.create( // # pragma: no cover
-            context, // # pragma: no cover
-            FILE_NAME, // # pragma: no cover
-            masterKey, // # pragma: no cover
-            EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV, // # pragma: no cover
-            EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM // # pragma: no cover
-        )
-    }
+    private val prefs: SharedPreferences =
+        openEncryptedPreferences(context, FILE_NAME) // # pragma: no cover — needs a real Android Keystore
 
     override suspend fun save(profileId: String, state: String, codeVerifier: String) { // # pragma: no cover — needs a real Android Keystore
         prefs.edit { // # pragma: no cover

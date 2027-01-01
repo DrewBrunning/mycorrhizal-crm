@@ -603,7 +603,7 @@ that drives the relock grace period is held in memory only and dies with the pro
 app's data (or a logout, which wipes the Room mirror per §8) leaves nothing extra behind.
 
 **Device grant for fully biometric login (issue #722).** An enrolled install also holds a plaintext
-**device grant** on-device (EncryptedSharedPreferences `secure_device_grant`, Keystore master key —
+**device grant** on-device (encrypted preferences `secure_device_grant`, Keystore master key —
 same envelope as the session JWT) and the matching hashed row server-side in `device_grants`
 (SHA-256 only; migration 000051). The grant's only job is to exchange for a fresh session JWT when
 the stored one expires (`POST /auth/device/session`). On-device: removed by "Turn off biometric
@@ -615,7 +615,7 @@ revoked, not reused. Backups: the DB snapshot carries only the hash; the plainte
 the device's encrypted store and is not part of any server backup.
 
 **Android OIDC pending request (issue #965).** While a native OIDC login is in flight, the app holds a
-short-lived `state` nonce and PKCE code verifier in EncryptedSharedPreferences
+short-lived `state` nonce and PKCE code verifier in encrypted preferences
 (`secure_oidc_pending`, Keystore master key — the same envelope as the session JWT and device grant;
 `android/core/data/src/main/kotlin/com/mycorrhizal/crm/data/session/OidcPendingRequestStore.kt`). It is
 not user content: it exists only to bind the callback and redeem the callback's short-lived exchange code,
@@ -629,7 +629,7 @@ The device-side auth material and the non-credential server config that outlives
 mirror above: this is session state, not user data, but its lifecycle on the device is part of the
 logout story.
 
-- **Where / who**: the bearer JWT in EncryptedSharedPreferences
+- **Where / who**: the bearer JWT in encrypted preferences
   (`android/core/data/src/main/kotlin/com/mycorrhizal/crm/data/session/EncryptedTokenStorage.kt`,
   AES-256-GCM, key in Android Keystore); the server URL in the plain DataStore file `session_prefs`
   (`android/core/data/src/main/kotlin/com/mycorrhizal/crm/data/session/DataStoreSessionPrefsStorage.kt`).
