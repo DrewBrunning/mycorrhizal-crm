@@ -169,7 +169,10 @@ class FormConflictScreenTest {
         val vm = ReminderFormViewModel(
             reminderRepository,
             SavedStateHandle(mapOf("contactId" to 5, "reminderId" to 1)),
-            java.time.Clock.systemDefaultZone()
+            java.time.Clock.fixed(
+                java.time.Instant.parse("2026-08-10T12:00:00Z"),
+                java.time.ZoneOffset.UTC
+            )
         )
         vm.save()
 

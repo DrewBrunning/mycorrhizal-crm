@@ -15,6 +15,7 @@ import (
 
 	"mycorrhizal/buildinfo"
 	"mycorrhizal/config"
+	"mycorrhizal/internal/clock"
 	"mycorrhizal/internal/dbtest"
 	"mycorrhizal/middleware"
 	"mycorrhizal/models"
@@ -55,6 +56,8 @@ func systemStatusEnv(t *testing.T, db *gorm.DB, cfg config.Config, userID uint) 
 	router.GET("/admin/system-status", GetSystemStatus)
 	return router
 }
+
+var systemStatusTestNow = time.Date(2026, time.June, 15, 12, 0, 0, 0, time.UTC)
 
 func getSystemStatus(t *testing.T, router *gin.Engine) (*httptest.ResponseRecorder, []byte) {
 	t.Helper()
@@ -179,11 +182,12 @@ func TestGetSystemStatus_MigratedDB_ReportsCleanState(t *testing.T) {
 // resp.Health.BackgroundJobs.Jobs (by name) and the integrations map must be
 // present — proving the data moved, not vanished.
 func TestGetSystemStatus_CarriesDeepHealthBreakdownForAdmins(t *testing.T) {
+	defer services.SetClock(clock.NewFake(systemStatusTestNow))()
 	dbPath := filepath.Join(t.TempDir(), "x.db")
 	db := dbtest.NewAt(t, dbPath)
 	admin := seedAdmin(t, db)
 
-	locked := time.Now().Add(-30 * time.Minute)
+	locked := systemStatusTestNow.Add(-30 * time.Minute)
 	require.NoError(t, db.Create(&models.JobExecution{
 		JobName: "calendar_sync", LastRunAt: locked, LockedAt: &locked, LockedBy: "dead-worker",
 	}).Error)
@@ -368,13 +372,13 @@ func TestGetSystemStatus_StorageTrendBlock(t *testing.T) {
 	db := dbtest.NewAt(t, dbPath)
 	admin := seedAdmin(t, db)
 
-	// Seed 31 daily samples, each half a day before its nominal day boundary
-	// so no sample sits on a window edge the controller's own time.Now() could
-	// exclude (the storage trend uses real time internally, not an injectable
-	// clock). Sample d sits at now-(d+0.5) days with value 1e9 - d*10e6.
+	defer services.SetClock(clock.NewFake(systemStatusTestNow))()
+	// Seed 31 daily samples, each half a day before its nominal day boundary,
+	// against the pinned service clock. Sample d sits at
+	// now-(d+0.5) days with value 1e9 - d*10e6.
 	for d := 0; d <= 30; d++ {
 		require.NoError(t, db.Create(&models.StorageSample{
-			TakenAt:       time.Now().Add(-time.Duration(d)*24*time.Hour - 12*time.Hour),
+			TakenAt:       systemStatusTestNow.Add(-time.Duration(d)*24*time.Hour - 12*time.Hour),
 			DatabaseBytes: 1_000_000_000 - int64(d)*10_000_000,
 			FSUsedBytes:   int64(d) * 100,
 			FSTotalBytes:  1 << 40,
@@ -593,12 +597,13 @@ func TestGetSystemStatus_UpdateCheckDisabled_BlockStillMarshals(t *testing.T) {
 // work. A cancelled request context makes both reads fail closed (null trend,
 // nothing persisted); with context.Background() they would still run.
 func TestGetSystemStatus_StorageReadsUseRequestContext(t *testing.T) {
+	defer services.SetClock(clock.NewFake(systemStatusTestNow))()
 	dbPath := filepath.Join(t.TempDir(), "x.db")
 	db := dbtest.NewAt(t, dbPath)
 	admin := seedAdmin(t, db)
 	for d := 0; d <= 8; d++ {
 		require.NoError(t, db.Create(&models.StorageSample{
-			TakenAt:       time.Now().Add(-time.Duration(d)*24*time.Hour - 12*time.Hour),
+			TakenAt:       systemStatusTestNow.Add(-time.Duration(d)*24*time.Hour - 12*time.Hour),
 			DatabaseBytes: 1_000_000_000 - int64(d)*10_000_000,
 			FSUsedBytes:   int64(d) * 100,
 			FSTotalBytes:  1 << 40,
@@ -635,9 +640,9 @@ func TestGetSystemStatus_ReportsImageStorage(t *testing.T) {
 	fields := func(uuid string, size, thumb int64) models.ImageFields {
 		return models.ImageFields{UserID: admin.ID, UUID: uuid, StoredName: uuid + ".jpg", ThumbName: uuid + "-t.jpg", MIMEType: "image/jpeg", ThumbMIMEType: "image/jpeg", Width: 1, Height: 1, SizeBytes: size, ThumbSizeBytes: thumb, Sensitivity: models.ImageSensitivityNormal}
 	}
-	act := models.Activity{UserID: admin.ID, Title: "a", Date: time.Now()}
+	act := models.Activity{UserID: admin.ID, Title: "a", Date: systemStatusTestNow}
 	require.NoError(t, db.Create(&act).Error)
-	note := models.Note{UserID: admin.ID, Content: "n", Date: time.Now()}
+	note := models.Note{UserID: admin.ID, Content: "n", Date: systemStatusTestNow}
 	require.NoError(t, db.Create(&note).Error)
 	require.NoError(t, db.Create(&models.ActivityImage{ImageFields: fields("a1", 100, 10), ActivityID: act.ID}).Error)
 	require.NoError(t, db.Create(&models.NoteImage{ImageFields: fields("n1", 200, 20), NoteID: note.ID}).Error)

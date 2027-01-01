@@ -280,6 +280,12 @@ internal fun Project.configureAndroidTestCommon() {
             events("passed", "failed", "skipped")
             exceptionFormat = TestExceptionFormat.FULL
         }
+        // Keep date-, timezone- and locale-sensitive unit tests deterministic
+        // across developer machines and CI runners. Tests that exercise another
+        // zone/locale still override and restore these explicitly.
+        systemProperty("user.timezone", "UTC")
+        systemProperty("user.language", "en")
+        systemProperty("user.country", "US")
         // Robolectric needs the Android resources to resolve themes/drawables.
         systemProperty("robolectric.enabledSdks", "35")
         // Issues #2854/#2886: Robolectric fetches its android-all jar itself,
@@ -302,7 +308,7 @@ internal fun Project.configureAndroidTestCommon() {
 // 0.8.14 is the first JaCoCo release with official Java 25 support (the
 // JVM the build and tests run on); keep in sync with build-logic's
 // org.jacoco.core dependency.
-private const val JACOCO_TOOL_VERSION = "0.8.14"
+private const val JACOCO_TOOL_VERSION = "0.8.16"
 
 /**
  * Issue #1133: coverage is collected from exactly one build of a module — the

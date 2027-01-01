@@ -131,7 +131,7 @@ A token's value is shown once, when it is created or rotated. **Revoke** stops i
 
 ## Assistant activity
 
-**Settings → Privacy & Security → Assistant activity** (web, and **Settings → Account → Assistant Activity** on Android) lists what AI assistants connected through [MCP](mcp.html) did with your account, newest first. That includes reads, writes, refusals and errors. Filter by tool, result and date, and open **Details** for one call.
+**Settings → Privacy & Security → Assistant activity** (web and Android) lists what AI assistants connected through [MCP](mcp.html) did with your account, newest first. That includes reads, writes, refusals and errors. Filter by tool, result and date, and open **Details** for one call.
 
 Only masked summaries are kept: ids, counts, limits, dates, the search text and the names of the fields a write changed. Values, note and activity text, and private or secret details are never stored. A note says when a summary was truncated. History is kept for a retention window the server operator sets (90 days by default). It is deleted with your account and is not part of the account bundle.
 

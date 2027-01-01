@@ -395,6 +395,52 @@ class TriageViewModelTest {
     }
 
     @Test
+    fun `load reports a contact count that cannot be read, on any page, and keeps the item`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            listOf(0, 100).forEach { failFrom ->
+                legacyStrings("Broken", "Fine")
+                serverContacts("Broken", uids(1..250), failFrom = failFrom)
+                serverContacts("Fine", uids(1..2))
+
+                val vm = viewModel()
+                advanceUntilIdle()
+
+                val state = vm.uiState.value
+                assertEquals(
+                    listOf("Fine" to 2, "Broken" to 0),
+                    state.items.map { it.original to it.contactCount }
+                )
+                assertEquals("boom", state.error?.message)
+                assertFalse(state.isLoading)
+            }
+        }
+
+    @Test
+    fun `a repeated contacts cursor is an error, not an endless load`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            legacyStrings("Friends")
+            var requests = 0
+            coEvery {
+                contactRepository.listContacts(
+                    cursor = any(),
+                    limit = any(),
+                    circleLegacy = "Friends"
+                )
+            } answers {
+                // Ends a walk that ignores the repeat, so the test fails instead of hanging.
+                val next = if (++requests < 10) "same" else ""
+                Result.success(contactsPage("u$requests").copy(nextCursor = next))
+            }
+
+            val vm = viewModel()
+            advanceUntilIdle()
+
+            assertEquals(2, requests)
+            assertTrue(vm.uiState.value.error is ApiError.Parse)
+            assertEquals(listOf(0), vm.uiState.value.items.map { it.contactCount })
+        }
+
+    @Test
     fun `apply reuses a circle and a tag that are past the first page`() =
         runTest(mainDispatcherRule.testDispatcher) {
             legacyStrings("Friends", "Ski club")

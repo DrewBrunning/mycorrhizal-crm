@@ -39,6 +39,7 @@ import com.mycorrhizal.crm.domain.repository.AutoLockDelay
 import com.mycorrhizal.crm.domain.repository.DataLossChoice
 import com.mycorrhizal.crm.domain.repository.DataLossPrompt
 import com.mycorrhizal.crm.model.util.DateFormat
+import com.mycorrhizal.crm.ui.LocalIsApiTokenSession
 import com.mycorrhizal.crm.ui.LocalServerCapabilities
 import com.mycorrhizal.crm.ui.LocalServerVersion
 import com.mycorrhizal.crm.ui.R
@@ -86,6 +87,8 @@ internal data class SettingsGating(
     val sessionsSupported: Boolean,
     val deleteAccountSupported: Boolean,
     val selfContactClearSupported: Boolean,
+    /** Issue #4449: false in an API-token session, which gets a 403 on every credential route. */
+    val credentialRowsSupported: Boolean,
     val webhooksSupported: Boolean,
     val apiTokensSupported: Boolean,
     val assistantActivitySupported: Boolean,
@@ -102,7 +105,10 @@ internal data class SettingsGating(
 }
 
 @Composable
-internal fun rememberSettingsGating(): SettingsGating {
+internal fun rememberSettingsGating(sessionIsApiToken: Boolean = false): SettingsGating {
+    // Issue #4449: the server's credential routes (api_scope.go) refuse an API token. The session
+    // may be known from the screen's state or, for screens without one, from the app root.
+    val credentialsAllowed = !(sessionIsApiToken || LocalIsApiTokenSession.current)
     // Issue #692: capabilities the connected server is too old to provide are hidden. Null server
     // version (unknown / fail open) leaves everything visible.
     val serverVersion = LocalServerVersion.current
@@ -116,30 +122,33 @@ internal fun rememberSettingsGating(): SettingsGating {
     // contract.
     val multiUserAdminSupported = capabilities.supports(ServerCapability.REGISTRATION)
     return SettingsGating(
+        credentialRowsSupported = credentialsAllowed,
         multiUserAdminSupported = multiUserAdminSupported,
         systemEventsSupported =
             multiUserAdminSupported && ServerCapabilities.isSupported(
                 serverVersion,
                 ServerFeature.SYSTEM_EVENTS
             ),
-        deviceGrantSignInSupported =
+        deviceGrantSignInSupported = credentialsAllowed &&
             capabilities.supports(ServerCapability.DEVICE_GRANTS) &&
-                ServerCapabilities.isSupported(serverVersion, ServerFeature.DEVICE_GRANT_SIGNIN),
-        twoFactorSupported = capabilities.supports(ServerCapability.TWO_FACTOR),
+            ServerCapabilities.isSupported(serverVersion, ServerFeature.DEVICE_GRANT_SIGNIN),
+        twoFactorSupported = credentialsAllowed &&
+            capabilities.supports(ServerCapability.TWO_FACTOR),
         // Issue #3895 (backend #2010): the account-password policy needs v1.5.1, and the embedded
         // server serves no CardDAV/CalDAV, so there is nothing to configure there.
-        davPasswordPolicySupported = !capabilities.isEmbedded &&
+        davPasswordPolicySupported = credentialsAllowed && !capabilities.isEmbedded &&
             ServerCapabilities.isSupported(serverVersion, ServerFeature.DAV_PASSWORD_POLICY),
         // Issue #3896: a single local profile has no server-side sessions to list or revoke.
-        sessionsSupported = !capabilities.isEmbedded,
+        sessionsSupported = credentialsAllowed && !capabilities.isEmbedded,
         // Issue #3898: the embedded server only has local profiles, deleted under Servers.
-        deleteAccountSupported = !capabilities.isEmbedded,
+        deleteAccountSupported = credentialsAllowed && !capabilities.isEmbedded,
         // #3987: up to v1.9.2 the next profile read marks a new contact after a clear. The
         // embedded server ships with the app, so it has the fix.
         selfContactClearSupported = capabilities.isEmbedded ||
             ServerCapabilities.isSupported(serverVersion, ServerFeature.SELF_CONTACT_CLEAR),
         webhooksSupported = capabilities.supports(ServerCapability.WEBHOOKS),
-        apiTokensSupported = capabilities.supports(ServerCapability.API_TOKENS),
+        apiTokensSupported = credentialsAllowed &&
+            capabilities.supports(ServerCapability.API_TOKENS),
         // #3354: the on-device (embedded) server does not serve /mcp-calls, and a server below
         // v1.9.0 predates it; an unknown version fails open like every other gate.
         assistantActivitySupported = !capabilities.isEmbedded &&
@@ -160,7 +169,7 @@ internal fun rememberSettingsGating(): SettingsGating {
             capabilities.supports(ServerCapability.CARDDAV),
         // Issue #3902 (ADR 0030): the /feeds routes first shipped in v1.3.0; the on-device
         // server serves no outbound feeds, so the row is hidden there too.
-        feedsSupported = !capabilities.isEmbedded &&
+        feedsSupported = credentialsAllowed && !capabilities.isEmbedded &&
             ServerCapabilities.isSupported(serverVersion, ServerFeature.FEEDS),
         // Issue #1367 / ADR 0028 Decision 2 amendment: the embedded (on-device) server is storage
         // only, so the outbound file/photo integrations are absent there. They have no capability
@@ -223,7 +232,7 @@ fun SettingsRootContent(
     dataLoss: DataLossPrompt? = null,
     onDataLoss: (DataLossChoice) -> Unit = {}
 ) {
-    val gating = rememberSettingsGating()
+    val gating = rememberSettingsGating(state.session.isApiToken)
 
     SettingsColumn(modifier = modifier) {
         SettingsNavigationRow(

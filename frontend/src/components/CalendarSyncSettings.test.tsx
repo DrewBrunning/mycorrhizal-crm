@@ -15,7 +15,10 @@ import { UserFacingError } from '../utils/userFacingError';
 import CalendarSyncSettings from './CalendarSyncSettings';
 
 // This codebase's vitest setup has no auto-cleanup and no globals: true.
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
 vi.mock('../api/calendars', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../api/calendars')>();
@@ -57,6 +60,8 @@ function calendar(overrides: Partial<CalendarSubscription> = {}): CalendarSubscr
 }
 
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-07-15T12:00:00Z'));
   vi.mocked(getCalendarSubscriptions).mockReset();
   vi.mocked(createCalendarSubscription).mockReset();
   vi.mocked(updateCalendarSubscription).mockReset();

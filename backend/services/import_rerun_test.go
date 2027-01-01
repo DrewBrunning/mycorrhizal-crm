@@ -204,6 +204,78 @@ func TestImportRerun_NewRowsLinkToRowsFromAnEarlierRun(t *testing.T) {
 	assert.Empty(t, vase.LifeEventID)
 }
 
+// The documented limit of a repeated import (issues #4337 and #4443,
+// docs/settings.md): it does not add new members to a circle, household or tag
+// that already arrived, and so never brings back a member the user removed.
+// Every other new row still lands.
+func TestImportRerun_DoesNotAddMembersToAGroupThatAlreadyArrived(t *testing.T) {
+	db := setupSourceImportTestDB(t)
+	user := createSourceImportUser(t, db)
+	// groups adds one circle, household and tag, all named name, to plan.
+	groups := func(plan *ImportSourcePlan, name string, contacts ...string) {
+		circle := MappedCircle{Ref: ref("circle/" + name), Name: name}
+		household := MappedHousehold{Ref: ref("household/" + name), Name: name, Type: models.HouseholdTypeFamilyUnit}
+		tag := MappedTag{Ref: ref("tag/" + name), Name: name}
+		for _, id := range contacts {
+			contact := ref("contact/" + id)
+			circle.Members = append(circle.Members, contact)
+			household.Members = append(household.Members, MappedHouseholdMember{Contact: contact})
+			tag.Contacts = append(tag.Contacts, contact)
+		}
+		plan.Circles = append(plan.Circles, circle)
+		plan.Households = append(plan.Households, household)
+		plan.Tags = append(plan.Tags, tag)
+	}
+	// members returns the first names in the circle, household and tag named name.
+	members := func(name string) map[string][]string {
+		out := map[string][]string{}
+		for kind, query := range map[string]string{
+			"circle": `SELECT c.firstname FROM circle_members m JOIN circles g ON g.id = m.circle_id
+				JOIN contacts c ON c.vcard_uid = m.member_vcard_uid WHERE g.name = ? AND m.user_id = ? ORDER BY 1`,
+			"household": `SELECT c.firstname FROM household_members m JOIN households g ON g.id = m.household_id
+				JOIN contacts c ON c.vcard_uid = m.member_vcard_uid WHERE g.name = ? AND m.user_id = ? ORDER BY 1`,
+			"tag": `SELECT c.firstname FROM contact_tags m JOIN tags g ON g.id = m.tag_id
+				JOIN contacts c ON c.vcard_uid = m.contact_vcard_uid WHERE g.name = ? AND m.user_id = ? ORDER BY 1`,
+		} {
+			var names []string
+			require.NoError(t, db.Raw(query, name, user.ID).Scan(&names).Error)
+			out[kind] = names
+		}
+		return out
+	}
+	all := func(names ...string) map[string][]string {
+		return map[string][]string{"circle": names, "household": names, "tag": names}
+	}
+
+	first := rerunPlan("1", "2")
+	groups(first, "Old", "1", "2")
+	require.Empty(t, runPlan(t, db, user.ID, first, nil).Issues)
+	require.Equal(t, all("Ada1", "Ada2"), members("Old"))
+
+	// The user takes contact 2 out of every group on the destination.
+	var removed models.Contact
+	require.NoError(t, db.Where("user_id = ? AND firstname = ?", user.ID, "Ada2").First(&removed).Error)
+	require.NoError(t, db.Where("member_vcard_uid = ?", removed.VCardUID).Delete(&models.CircleMember{}).Error)
+	require.NoError(t, db.Where("member_vcard_uid = ?", removed.VCardUID).Delete(&models.HouseholdMember{}).Error)
+	require.NoError(t, db.Where("contact_vcard_uid = ?", removed.VCardUID).Delete(&models.ContactTag{}).Error)
+	require.Equal(t, all("Ada1"), members("Old"))
+
+	again := rerunPlan("1", "2", "3")
+	groups(again, "Old", "1", "2", "3")
+	groups(again, "New", "1", "3")
+	report := runPlan(t, db, user.ID, again, nil)
+
+	assert.Equal(t, all("Ada1"), members("Old"), "a group that already arrived is left as it is")
+	assert.Equal(t, all("Ada1", "Ada3"), members("New"), "a new group takes both earlier and new contacts")
+	assert.Equal(t, 1, report.ContactsCreated)
+	assert.Equal(t, 1, report.CirclesCreated)
+	assert.Equal(t, 1, report.HouseholdsCreated)
+	assert.Equal(t, 1, report.TagsCreated)
+	for _, group := range []string{"circle/Old", "household/Old", "tag/Old"} {
+		assert.True(t, hasIssue(report, ref(group).String(), ImportIssueCategorySkipped), "%s is reported as already imported: %+v", group, report.Issues)
+	}
+}
+
 func TestImportRerun_NeverResolvesToAnotherUsersRows(t *testing.T) {
 	db := setupSourceImportTestDB(t)
 	first := createSourceImportUser(t, db)

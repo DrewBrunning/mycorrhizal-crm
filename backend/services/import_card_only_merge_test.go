@@ -226,6 +226,32 @@ func TestConfirmVCFUpdate_ConflictingCardOnlyFieldsReportLossyIssues(t *testing.
 	assert.Contains(t, mergedNote, "gold")
 }
 
+// #4455: a property's parameters come back from the database in another shape
+// than the parser gives them, which is not a difference; another parameter
+// value is one, and is reported.
+func TestConfirmVCFUpdate_ComparesVCardParametersWithTheStoredProperty(t *testing.T) {
+	db, existing, userID := newOnlineServiceImportDB(t, "import-vcard-params")
+	vcf := func(props ...string) string {
+		return "BEGIN:VCARD\r\nVERSION:4.0\r\nFN:Ada Example\r\nN:Example;Ada;;;\r\nEMAIL:alice@example.com\r\n" +
+			strings.Join(props, "\r\n") + "\r\nEND:VCARD\r\n"
+	}
+	const one, several = "X-FOO;TYPE=alpha:bar", "X-MANY;TYPE=alpha,beta:baz"
+	first, _ := confirmVCFUpdateAndReturn(t, db, userID, vcf(one, several))
+	require.Empty(t, first.Issues)
+
+	same, previews := confirmVCFUpdateAndReturn(t, db, userID, vcf(one, several))
+	assert.Empty(t, same.Issues, "the same file again holds nothing new")
+	assert.Empty(t, previews[0].MergeDiff.Added)
+
+	other, _ := confirmVCFUpdateAndReturn(t, db, userID, vcf("X-FOO;TYPE=gamma:bar", several))
+	require.Len(t, other.Issues, 1)
+	assert.Equal(t, "passthrough.vcard.X-FOO", other.Issues[0].Field)
+	assert.Equal(t, "X-FOO;TYPE=gamma: bar", other.Issues[0].Value)
+	stored := reloadMergeImportContact(t, db, existing.ID)
+	assert.Equal(t, []string{"bar"}, vcardPropValues(stored, "X-FOO"), "the kept property is not joined by the file's")
+	assert.Equal(t, []string{"baz"}, vcardPropValues(stored, "X-MANY"))
+}
+
 // importAddedKindsContract is the kind vocabulary of issue #4427, spelled out
 // so the exported list is not compared with itself. The web and Android clients
 // carry a label for each of these.

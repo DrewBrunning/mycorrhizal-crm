@@ -94,8 +94,9 @@ Compose:
     # #2617, and the theme's stroke widths and keyboard focus-ring colour, #3107/#3108, and the light-palette brand-bar colours and the selected/hover state
     # fills, #3114/#3118, and the theme's eight photo-less avatar fills, #3183); they are provided once at the root rather than threaded through every
     # screen. ADR 0052 (#4324) adds the unsent count that badges the Data destination. New locals
-    # still need adding here (and a reason).
-    allowedCompositionLocals: LocalAvatarColors,LocalBrandBarColors,LocalDarkTheme,LocalDateFormat,LocalDrawerOpen,LocalFocusRingColor,LocalIs24Hour,LocalPendingShareGrantCount,LocalServerCapabilities,LocalServerUrl,LocalServerVersion,LocalThemeExtras,LocalThemeMetrics,LocalToday,LocalUnsentCount,LocalWarningColors
+    # still need adding here (and a reason). #4449 adds whether the session is an API token's, which hides
+    # the credential rows and screens.
+    allowedCompositionLocals: LocalAvatarColors,LocalBrandBarColors,LocalDarkTheme,LocalDateFormat,LocalDrawerOpen,LocalFocusRingColor,LocalIs24Hour,LocalIsApiTokenSession,LocalPendingShareGrantCount,LocalServerCapabilities,LocalServerUrl,LocalServerVersion,LocalThemeExtras,LocalThemeMetrics,LocalToday,LocalUnsentCount,LocalWarningColors
   CompositionLocalNaming:
     active: true
   ConditionHoist:

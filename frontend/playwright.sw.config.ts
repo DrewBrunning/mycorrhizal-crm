@@ -61,6 +61,8 @@ export default defineConfig({
 
   use: {
     baseURL,
+    locale: 'en-US',
+    timezoneId: 'UTC',
     trace: 'on-first-retry',
     screenshot: 'only-on-failure',
     video: 'on-first-retry',

@@ -14,6 +14,9 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// occasionTestNow pins the occasion controllers' clock for date-window tests.
+var occasionTestNow = time.Date(2026, time.June, 15, 12, 0, 0, 0, time.UTC)
+
 func registerOccasionRoutes(router *gin.Engine) {
 	router.GET("/occasions/upcoming", GetUpcomingOccasions)
 }
@@ -26,13 +29,13 @@ func doOccasionGET(router *gin.Engine, path string) *httptest.ResponseRecorder {
 }
 
 func TestGetUpcomingOccasionsComposesAllSources(t *testing.T) {
-	db, router := setupRouter(t)
+	db, router := setupRouterWithClock(t, occasionTestNow)
 	registerOccasionRoutes(router)
 
 	var user models.User
 	require.NoError(t, db.First(&user).Error)
 
-	now := time.Now().UTC()
+	now := occasionTestNow.UTC()
 	soon := now.AddDate(0, 0, 5)
 
 	birthdayContact := models.Contact{UserID: user.ID, Firstname: "Bea", Birthday: soon.Format("2006-01-02")}
@@ -86,13 +89,13 @@ func TestGetUpcomingOccasionsComposesAllSources(t *testing.T) {
 }
 
 func TestGetUpcomingOccasionsSortedByDaysUntil(t *testing.T) {
-	db, router := setupRouter(t)
+	db, router := setupRouterWithClock(t, occasionTestNow)
 	registerOccasionRoutes(router)
 
 	var user models.User
 	require.NoError(t, db.First(&user).Error)
 
-	now := time.Now().UTC()
+	now := occasionTestNow.UTC()
 	near := now.AddDate(0, 0, 3)
 	far := now.AddDate(0, 0, 20)
 
@@ -115,13 +118,13 @@ func TestGetUpcomingOccasionsSortedByDaysUntil(t *testing.T) {
 }
 
 func TestGetUpcomingOccasionsSensitivityFilter(t *testing.T) {
-	db, router := setupRouter(t)
+	db, router := setupRouterWithClock(t, occasionTestNow)
 	registerOccasionRoutes(router)
 
 	var user models.User
 	require.NoError(t, db.First(&user).Error)
 
-	now := time.Now().UTC()
+	now := occasionTestNow.UTC()
 	soon := now.AddDate(0, 0, 5)
 	contact := models.Contact{UserID: user.ID, Firstname: "Secretive"}
 	require.NoError(t, db.Create(&contact).Error)

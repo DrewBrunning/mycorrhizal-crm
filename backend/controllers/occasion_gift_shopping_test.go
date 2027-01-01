@@ -2,12 +2,12 @@ package controllers
 
 import (
 	"encoding/json"
+	"mycorrhizal/internal/clock"
 	"mycorrhizal/internal/dbtest"
 	"mycorrhizal/models"
 	"net/http"
 	"net/http/httptest"
 	"testing"
-	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
@@ -52,13 +52,13 @@ func TestGetGiftShoppingListEmptyResultIsArrayNotNull(t *testing.T) {
 }
 
 func TestGetGiftShoppingListReportsNeededWithNoMatchingGift(t *testing.T) {
-	db, router := setupRouter(t)
+	db, router := setupRouterWithClock(t, occasionTestNow)
 	registerGiftShoppingRoute(router)
 
 	var user models.User
 	require.NoError(t, db.First(&user).Error)
 
-	now := time.Now().UTC()
+	now := occasionTestNow.UTC()
 	soon := now.AddDate(0, 0, 5)
 	contact := models.Contact{UserID: user.ID, Firstname: "Nia"}
 	require.NoError(t, db.Create(&contact).Error)
@@ -82,13 +82,13 @@ func TestGetGiftShoppingListReportsNeededWithNoMatchingGift(t *testing.T) {
 }
 
 func TestGetGiftShoppingListReportsMatchedGiftStatus(t *testing.T) {
-	db, router := setupRouter(t)
+	db, router := setupRouterWithClock(t, occasionTestNow)
 	registerGiftShoppingRoute(router)
 
 	var user models.User
 	require.NoError(t, db.First(&user).Error)
 
-	now := time.Now().UTC()
+	now := occasionTestNow.UTC()
 	soon := now.AddDate(0, 0, 5)
 	contact := models.Contact{UserID: user.ID, Firstname: "Otis"}
 	require.NoError(t, db.Create(&contact).Error)
@@ -119,13 +119,13 @@ func TestGetGiftShoppingListReportsMatchedGiftStatus(t *testing.T) {
 }
 
 func TestGetGiftShoppingListIgnoresStaleGiftOutsideWindow(t *testing.T) {
-	db, router := setupRouter(t)
+	db, router := setupRouterWithClock(t, occasionTestNow)
 	registerGiftShoppingRoute(router)
 
 	var user models.User
 	require.NoError(t, db.First(&user).Error)
 
-	now := time.Now().UTC()
+	now := occasionTestNow.UTC()
 	soon := now.AddDate(0, 0, 5)
 	contact := models.Contact{UserID: user.ID, Firstname: "Priya"}
 	require.NoError(t, db.Create(&contact).Error)
@@ -156,13 +156,13 @@ func TestGetGiftShoppingListIgnoresStaleGiftOutsideWindow(t *testing.T) {
 }
 
 func TestGetGiftShoppingListExcludesNonGiftKind(t *testing.T) {
-	db, router := setupRouter(t)
+	db, router := setupRouterWithClock(t, occasionTestNow)
 	registerGiftShoppingRoute(router)
 
 	var user models.User
 	require.NoError(t, db.First(&user).Error)
 
-	now := time.Now().UTC()
+	now := occasionTestNow.UTC()
 	soon := now.AddDate(0, 0, 5)
 	contact := models.Contact{UserID: user.ID, Firstname: "Card Only"}
 	require.NoError(t, db.Create(&contact).Error)
@@ -191,7 +191,7 @@ func TestGetGiftShoppingList_RealMigratedSchema(t *testing.T) {
 	user := models.User{Username: "giftshopping-realdb", Password: "password123!A", Email: "giftshopping-realdb@example.com"}
 	require.NoError(t, db.Create(&user).Error)
 
-	now := time.Now().UTC()
+	now := occasionTestNow.UTC()
 	soon := now.AddDate(0, 0, 5)
 	contact := models.Contact{UserID: user.ID, Firstname: "Reva"}
 	require.NoError(t, db.Create(&contact).Error)
@@ -204,7 +204,9 @@ func TestGetGiftShoppingList_RealMigratedSchema(t *testing.T) {
 
 	gin.SetMode(gin.ReleaseMode)
 	router := gin.Default()
+	clk := clock.NewFake(occasionTestNow)
 	router.Use(func(c *gin.Context) {
+		clock.Install(c, clk)
 		c.Set("db", db)
 		c.Set("userID", user.ID)
 		c.Next()

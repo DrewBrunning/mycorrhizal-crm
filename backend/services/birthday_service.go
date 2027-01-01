@@ -173,15 +173,18 @@ func DaysUntilBirthday(birthday string, now time.Time) int {
 		return 999
 	}
 
-	birthdayThisYear := time.Date(now.Year(), m.Month(), d.Day(), 0, 0, 0, 0, now.Location())
-	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
+	// Civil days are built in UTC, never in now's zone: a zone can skip a
+	// whole day (Pacific/Apia, 30 Dec 2011), and time.Date would normalize it
+	// onto a neighbour (issue #4511).
+	birthdayThisYear := time.Date(now.Year(), m.Month(), d.Day(), 0, 0, 0, 0, time.UTC)
+	today := civilToday(now)
 
 	if birthdayThisYear.Before(today) {
 		// Recompute from the month/day for the next year rather than
 		// AddDate(1,0,0) on the already-normalised value: a 29-Feb that
 		// advanced to 1 March in a non-leap year must land on the real
 		// 29 February of a following leap year (issue #3450).
-		birthdayThisYear = time.Date(now.Year()+1, m.Month(), d.Day(), 0, 0, 0, 0, now.Location())
+		birthdayThisYear = time.Date(now.Year()+1, m.Month(), d.Day(), 0, 0, 0, 0, time.UTC)
 	}
 
 	return calendarDaysBetween(today, birthdayThisYear)

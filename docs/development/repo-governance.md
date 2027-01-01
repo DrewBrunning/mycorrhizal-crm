@@ -97,20 +97,24 @@ is missing.
 
 `main-failure-alert.yml` watches `main` *after* the merge; it does not say that a **required check
 was not green when the PR merged** — PR #1642 landed with `Backend (Go)` red and the drift went
-unnoticed for days. `.github/workflows/bypassed-check-alert.yml` closes that: on every `push` to
-`main` it resolves the merged PR (`commits/{sha}/pulls`; a direct push with no PR is skipped),
+unnoticed for days. `.github/workflows/bypassed-check-alert.yml` closes that: when a `push` run on
+`main` fails it resolves the merged PR (`commits/{sha}/pulls`; a direct push with no PR is skipped),
 runs `go run ./cmd/bypassedcheck` against the **PR head SHA**, and — if any context in
 `.github/rulesets/main-protection.json` `required_status_checks` was not green — opens (or comments
-on) a `ci`+`p1` issue `Merged with non-green required checks: PR #N` naming the PR, the merger and
-each context.
+on) a `ci`+`p1` issue `Merged with non-green required checks: PR #N` naming the PR, the merger, each
+context and the newly failing `main` jobs.
 
+- **Only a red `main` files (#4574).** A push run on the merge commit must end `failure`,
+  `timed_out` or `startup_failure` with a job that the last earlier push run of that workflow to
+  finish green or red did not already fail. Cancelled runs never count, so a run superseded by a burst of
+  merges leaves that merge unattributed; a later red run still raises `Main failure:`.
 - **Advisory, not a gate.** It cannot block a merge that already happened, so it is deliberately
   *not* in `.github/release-gates.json` or the ruleset, and `governancecheck`, `mainalertcheck`
   and `nightlyalertcheck` do not apply (it has no `schedule:` trigger and carries no per-pr gate).
-- **Why `push`, not `pull_request_target`.** The push event runs the workflow from `main` with no
-  PR-controlled context, so there is no privileged-trigger surface for zizmor to flag and PR code
-  can never reach the job (token permissions: `contents/checks/statuses/pull-requests: read`,
-  `issues: write`).
+- **Why `workflow_run`.** It fires when `main` actually goes red, on the same workflows as
+  `main-failure-alert.yml` (a script test pins the two lists equal). The job runs the default
+  branch's code only, so PR code can never reach it (token permissions:
+  `actions/contents/checks/statuses/pull-requests: read`, `issues: write`).
 - **What "green" means** (`backend/internal/bypassedcheck`, table-tested): mirrors GitHub's
   required-check semantics — a check run passes on `success`, `neutral` or `skipped` (a
   path-filtered skip is not a bypass); a commit status (e.g. `codecov/patch/*`) passes on `success`.
@@ -119,20 +123,10 @@ each context.
   which is what the branch reaper produces for jobs still running at merge); a run still
   queued/in progress or a `pending` status is `incomplete` (merged before the check finished); no
   result at all is `missing`.
-- **Racing the checks (alerts #1676/#1681).** The push event fires the instant the PR merges, so
-  required checks are routinely still queued/in progress; evaluating once reported those as
-  `incomplete` and opened a p1 for a PR that went green minutes later. Now `failed`/`missing`
-  alert immediately (the wait ends at once), and when the only non-green contexts are unfinished
-  `cmd/bypassedcheck` re-evaluates every 2 min for up to 40 (`-poll`/`-wait-max`; the job timeout
-  is 55 min) and the alert reports the *settled* state: "merged before X finished; it later
-  finished red" and "still incomplete after 40 min" open the issue; **"merged before X finished;
-  it later finished green" is a job-summary line only, with no issue.** Reasoning: the alert
-  exists for the "gates are not silently weakened" case, a required gate that did not hold. A
-  check that finished green *did* hold, the fact is still recorded on the run (not silent), and a
-  p1 issue per early-but-green merge would train the maintainer to ignore the alert that matters.
-  A check that never finishes or finishes red keeps the full p1. A queued re-run with no
-  `started_at` sorts as the newest result for its context, so it is not hidden behind an older
-  completed one.
+- **Unfinished checks (alerts #1676/#1681).** `failed`/`missing` settle at once; when the only
+  non-green contexts are unfinished `cmd/bypassedcheck` re-evaluates every 2 min for up to 10
+  (`-poll`/`-wait-max`; the job timeout is 20 min). "Merged before X finished; it later finished
+  green" is a job-summary line only, whatever `main` did.
 - **Manual test:** dispatch the workflow with a merged `pr_number`; `dry_run` (default true) logs
   the issue body without writing it.
 
