@@ -1,5 +1,7 @@
 package com.mycorrhizal.crm.feature.settings
 
+import androidx.activity.OnBackPressedDispatcher
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -13,14 +15,16 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasAnyAncestor
-import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasStateDescription
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isPopup
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -29,7 +33,6 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextReplacement
-import androidx.test.espresso.Espresso
 import com.mycorrhizal.crm.model.network.LinkFieldType
 import com.mycorrhizal.crm.model.network.LinkFieldTypeInput
 import com.mycorrhizal.crm.testing.a11y.assertAccessibleSemantics
@@ -108,10 +111,20 @@ class LinkTypesScreenTest {
         val repository = FakeLinkFieldTypeRepository(types.toList()).apply(configure)
         val viewModel = LinkTypesViewModel(repository)
         composeTestRule.setContent {
+            backDispatcher =
+                checkNotNull(LocalOnBackPressedDispatcherOwner.current).onBackPressedDispatcher
             MycorrhizalTheme { LinkTypesScreen(onBack = onBack, viewModel = viewModel) }
         }
         composeTestRule.waitForIdle()
         return repository
+    }
+
+    private lateinit var backDispatcher: OnBackPressedDispatcher
+
+    /** System back as the screen receives it. */
+    private fun pressSystemBack() {
+        composeTestRule.runOnUiThread { backDispatcher.onBackPressed() }
+        composeTestRule.waitForIdle()
     }
 
     private fun button(description: String) =
@@ -126,13 +139,40 @@ class LinkTypesScreenTest {
 
     private fun assertNoDialog() = composeTestRule.onAllNodes(isDialog()).assertCountEquals(0)
 
-    private val nameField get() = inDialog(hasSetTextAction() and hasText("Name", substring = true))
+    /** In the form, which is not a dialog (#4457); an open menu is a popup over it. */
+    private fun inForm(matcher: SemanticsMatcher) =
+        composeTestRule.onNode(!hasAnyAncestor(isPopup()) and matcher)
 
-    /** The dialog's other text field; category and icon are dropdowns. */
+    private val isNameField = hasSetTextAction() and hasText("Name", substring = true)
+
+    private val nameField get() = inForm(isNameField)
+
+    /** The form's other text field; category and icon are dropdowns. */
     private val templateField
-        get() = inDialog(hasSetTextAction() and !hasText("Name", substring = true))
+        get() = inForm(hasSetTextAction() and !hasText("Name", substring = true))
 
-    private fun dropdown(label: String) = inDialog(
+    private val saveButton get() = inForm(hasText("Save") and hasClickAction())
+
+    /** The full-screen form replaces the list, whose Add button is then not there. */
+    private fun assertForm(open: Boolean) {
+        assertNoDialog()
+        composeTestRule.onAllNodes(isNameField).assertCountEquals(if (open) 1 else 0)
+        composeTestRule.onAllNodes(hasContentDescription("Add link type"))
+            .assertCountEquals(if (open) 0 else 1)
+    }
+
+    /** The arrow in the top bar; what was typed is discarded when the form asks. */
+    private fun leaveForm() {
+        button("Back").performClick()
+        composeTestRule.waitForIdle()
+        val discard = hasText("Discard") and hasClickAction()
+        if (composeTestRule.onAllNodes(discard).fetchSemanticsNodes().isNotEmpty()) {
+            composeTestRule.onNode(discard).performClick()
+            composeTestRule.waitForIdle()
+        }
+    }
+
+    private fun dropdown(label: String) = inForm(
         SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.DropdownList) and
             hasContentDescription(label, substring = true)
     )
@@ -197,6 +237,32 @@ class LinkTypesScreenTest {
         assertOrder("Pager", "No link template", "Social")
     }
 
+    // Issue #4447: the web's chip, and the web's rule for it.
+    @Test
+    fun `a type whose template is blank or has no placeholder is marked as not linking`() {
+        show(
+            signal,
+            pager,
+            threads.copy(protocol = "   "),
+            mastodon.copy(protocol = "https://m.example/home"),
+            forum
+        )
+
+        composeTestRule.onAllNodesWithText("Won't link").assertCountEquals(3)
+        assertOrder("Signal", "Pager", "Threads", "Mastodon", "Forum")
+        val chips = composeTestRule.onAllNodesWithText("Won't link").fetchSemanticsNodes()
+            .map { it.positionInRoot.y }.sorted()
+        // Not above the name of its own row, and above the next row.
+        listOf("Pager" to "Social", "Threads" to "Mastodon", "Mastodon" to "Other")
+            .zip(chips)
+            .forEach { (row, chip) ->
+                val (name, next) = row
+                val nameBottom = text(name).fetchSemanticsNode().boundsInRoot.bottom
+                assertTrue("$name: $chip", chip < nameBottom + ROW_SLACK && chip < top(next))
+                assertTrue("$name: $chip", chip > top(name) - ROW_SLACK)
+            }
+    }
+
     @Test
     fun `back leaves the screen`() {
         var back = 0
@@ -208,7 +274,7 @@ class LinkTypesScreenTest {
     }
 
     @Test
-    fun `the list and the add dialog are accessible`() {
+    fun `the list and the add form are accessible`() {
         show(*allCategories.toTypedArray())
         composeTestRule.assertAccessibleSemantics()
         composeTestRule.assertNoDuplicateContentDescriptions()
@@ -396,7 +462,7 @@ class LinkTypesScreenTest {
     // --- Add and edit ----------------------------------------------------------------------------
 
     @Test
-    fun `TC6 the add dialog creates the entered type`() {
+    fun `TC6 the add form creates the entered type`() {
         val repository = show(signal)
 
         button("Add link type").performClick()
@@ -404,7 +470,7 @@ class LinkTypesScreenTest {
         templateField.performTextReplacement("https://mastodon.social/@{value}")
         choose("Category", "Social")
         choose("Icon", "mdiAt")
-        dialogButton("Save").performClick()
+        saveButton.performClick()
         composeTestRule.waitForIdle()
 
         assertEquals(
@@ -419,7 +485,7 @@ class LinkTypesScreenTest {
             ),
             repository.created
         )
-        assertNoDialog()
+        assertForm(open = false)
         assertOrder("Signal", "Social", "Mastodon")
         text("https://mastodon.social/@{value}").assertIsDisplayed()
     }
@@ -430,7 +496,7 @@ class LinkTypesScreenTest {
 
         button("Add link type").performClick()
 
-        inDialog(hasText(TEMPLATE_HELP, substring = true)).assertExists()
+        inForm(hasText(TEMPLATE_HELP, substring = true)).assertExists()
     }
 
     @Test
@@ -478,7 +544,7 @@ class LinkTypesScreenTest {
         composeTestRule.onNode(option and hasText(LEGACY_ICON)).performScrollTo().performClick()
 
         nameField.performTextReplacement("Beeper")
-        dialogButton("Save").performClick()
+        saveButton.performClick()
         composeTestRule.waitForIdle()
 
         assertEquals(
@@ -497,39 +563,33 @@ class LinkTypesScreenTest {
 
         button("Edit Pager").performClick()
         choose("Icon", "Default link icon")
-        dialogButton("Save").performClick()
+        saveButton.performClick()
         composeTestRule.waitForIdle()
 
         assertEquals(listOf(""), repository.updated.map { it.second.icon.orEmpty() })
     }
 
-    /** Every text in the dialog except what was typed. */
-    private fun dialogTexts(): Set<String> =
-        composeTestRule.onAllNodes(hasAnyAncestor(isDialog()), useUnmergedTree = true)
-            .fetchSemanticsNodes()
-            .flatMap { it.config.getOrNull(SemanticsProperties.Text).orEmpty() }
-            .map { it.text }
-            .toSet()
-
-    /** Enters [template], taps Save, and expects a message on the field and nothing sent. */
-    private fun assertTemplateRefused(template: String) {
+    /** Enters [template] and expects [message] at once on the field, and Save to send nothing. */
+    private fun assertTemplateRefused(template: String, message: String) {
         val repository = show(signal)
         button("Add link type").performClick()
         nameField.performTextReplacement("Custom")
         templateField.assertHasNoError()
-        val textsBefore = dialogTexts()
 
         templateField.performTextReplacement(template)
-        dialogButton("Save").performClick()
         composeTestRule.waitForIdle()
 
         templateField.assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Error))
-        assertTrue("the dialog says what is wrong", (dialogTexts() - textsBefore).isNotEmpty())
+        inForm(hasText(message, substring = true)).assertExists()
+        composeTestRule.onAllNodesWithText("Example: ", substring = true).assertCountEquals(0)
+        saveButton.performClick()
+        composeTestRule.waitForIdle()
         assertEquals(0, repository.writeCount)
+        assertForm(open = true)
 
         templateField.performTextReplacement("https://example.com/{value}")
         templateField.assertHasNoError()
-        dialogButton("Save").performClick()
+        saveButton.performClick()
         composeTestRule.waitForIdle()
         assertEquals(listOf("https://example.com/{value}"), repository.created.map { it.protocol })
     }
@@ -539,34 +599,189 @@ class LinkTypesScreenTest {
 
     @Test
     fun `TC8 an unsafe template shows an error until it is corrected`() =
-        assertTemplateRefused("javascript:{value}")
+        assertTemplateRefused("javascript:{value}", UNSAFE)
 
     @Test
     fun `TC9 a template without the placeholder shows an error until it is corrected`() =
-        assertTemplateRefused("https://example.com/")
+        assertTemplateRefused("https://example.com/", MISSING)
+
+    // --- Issue #4447: what the template resolves to, as on the web ---
+
+    private fun assertPreview(url: String) {
+        templateField.assertHasNoError()
+        inForm(hasText("Example: $url", substring = true)).assertExists()
+    }
 
     @Test
-    fun `Save and Cancel are disabled until the save ends`() {
+    fun `the template field shows the link for an example handle while typing`() {
+        show(signal)
+        button("Add link type").performClick()
+
+        templateField.performTextReplacement("https://m.example/{value}")
+        assertPreview("https://m.example/alice")
+        composeTestRule.onAllNodesWithText(TEMPLATE_HELP, substring = true).assertCountEquals(0)
+
+        templateField.performTextReplacement("  https://m.example/{value}?u={value}  ")
+        assertPreview("https://m.example/alice?u=alice")
+
+        templateField.performTextReplacement("   ")
+        composeTestRule.onAllNodesWithText("Example: ", substring = true).assertCountEquals(0)
+        inForm(hasText(TEMPLATE_HELP, substring = true)).assertExists()
+    }
+
+    @Test
+    fun `editing a type shows the link of its stored template`() {
+        show(signal)
+
+        button("Edit Signal").performClick()
+
+        assertPreview("https://signal.me/#p/alice")
+    }
+
+    @Test
+    fun `a stored template without the placeholder only blocks Save once it is changed`() {
+        val stored = "https://forum.example/home"
+        val repository = show(forum.copy(protocol = stored))
+        button("Edit Forum").performClick()
+
+        templateField.performTextReplacement("https://forum.example/start")
+        saveButton.performClick()
+        composeTestRule.waitForIdle()
+        assertEquals(0, repository.writeCount)
+        inForm(hasText(MISSING, substring = true)).assertExists()
+
+        templateField.performTextReplacement(" $stored ")
+        nameField.performTextReplacement("Board")
+        saveButton.performClick()
+        composeTestRule.waitForIdle()
+
+        assertEquals(
+            listOf("Board" to stored),
+            repository.updated.map { it.second.name to it.second.protocol }
+        )
+    }
+
+    // --- Issue #4457: a full-screen form, not a dialog ---
+
+    @Test
+    fun `adding and editing open a full-screen form with its own title`() {
+        show(signal)
+
+        button("Add link type").performClick()
+        assertForm(open = true)
+        text("Add Link Type").assertIsDisplayed()
+        composeTestRule.onNode(hasTestTag("form-save-bar")).assertIsDisplayed()
+        leaveForm()
+        assertForm(open = false)
+
+        button("Edit Signal").performClick()
+        assertForm(open = true)
+        text("Edit Link Type").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h640dp", fontScale = 2f)
+    fun `with large text Save stays on screen and every field can be reached`() {
+        show(signal)
+        button("Edit Signal").performClick()
+
+        assertForm(open = true)
+        saveButton.assertIsDisplayed()
+        listOf(nameField, templateField, dropdown("Category"), dropdown("Icon")).forEach {
+            it.performScrollTo().assertIsDisplayed()
+            saveButton.assertIsDisplayed()
+        }
+    }
+
+    @Test
+    fun `leaving a changed form asks first, and keeping it keeps what was typed`() {
+        val repository = show(signal)
+        button("Edit Signal").performClick()
+        choose("Category", "Other")
+
+        listOf<() -> Unit>({ button("Back").performClick() }, ::pressSystemBack).forEach {
+            it()
+            composeTestRule.waitForIdle()
+            dialogButton("Keep editing").performClick()
+            composeTestRule.waitForIdle()
+            assertForm(open = true)
+            dropdown("Category").assert(hasContentDescription("Other", substring = true))
+        }
+
+        button("Back").performClick()
+        dialogButton("Discard").performClick()
+        composeTestRule.waitForIdle()
+        assertForm(open = false)
+        assertEquals(0, repository.writeCount)
+    }
+
+    @Test
+    fun `system back closes an unchanged form and stays on the screen`() {
+        var back = 0
+        show(signal, onBack = { back++ })
+        button("Edit Signal").performClick()
+        assertForm(open = true)
+
+        pressSystemBack()
+
+        assertForm(open = false)
+        text("Signal").assertIsDisplayed()
+        assertEquals(0, back)
+    }
+
+    @Test
+    fun `turning the phone keeps the open form and what was typed`() {
+        val viewModel = LinkTypesViewModel(FakeLinkFieldTypeRepository(listOf(signal)))
+        val restoration = StateRestorationTester(composeTestRule)
+        restoration.setContent {
+            MycorrhizalTheme { LinkTypesScreen(onBack = {}, viewModel = viewModel) }
+        }
+        composeTestRule.waitForIdle()
+        button("Edit Signal").performClick()
+        nameField.performTextReplacement("Renamed")
+        choose("Category", "Other")
+
+        restoration.emulateSavedInstanceStateRestore()
+        composeTestRule.waitForIdle()
+
+        assertForm(open = true)
+        assertEquals("Renamed", nameField.enteredText())
+        dropdown("Category").assert(hasContentDescription("Other", substring = true))
+    }
+
+    @Test
+    fun `the list is where it was when the form closes`() {
+        val many = (0 until 40).map { linkType("t$it", name = "Type $it", position = it) }
+        show(*many.toTypedArray())
+        composeTestRule.onNode(hasScrollAction())
+            .performScrollToNode(hasContentDescription("Edit Type 39"))
+        val before = top("Type 39")
+
+        button("Edit Type 39").performClick()
+        assertForm(open = true)
+        leaveForm()
+
+        assertEquals(before, top("Type 39"), 1f)
+    }
+
+    @Test
+    fun `the form stays open and Save is disabled until the save ends`() {
         val gate = CompletableDeferred<Unit>()
         val repository = show(signal) { writeGate = gate }
 
         button("Edit Signal").performClick()
-        dialogButton("Save").performClick()
+        nameField.performTextReplacement("Renamed")
+        saveButton.performClick()
         composeTestRule.waitForIdle()
 
-        dialogButton("Cancel").assertIsNotEnabled()
-        composeTestRule.onNode(
-            hasAnyAncestor(isDialog()) and hasClickAction() and
-                hasAnyDescendant(hasContentDescription("Saving")),
-            useUnmergedTree = true
-        ).assertIsNotEnabled()
-        Espresso.pressBack()
-        composeTestRule.waitForIdle()
-        nameField.assertExists()
+        saveButton.assertIsNotEnabled().assert(hasStateDescription("Saving"))
+        button("Back").performClick()
+        pressSystemBack()
+        assertForm(open = true)
 
         gate.complete(Unit)
         composeTestRule.waitForIdle()
-        assertNoDialog()
+        assertForm(open = false)
         assertEquals(1, repository.updated.size)
     }
 
@@ -575,9 +790,9 @@ class LinkTypesScreenTest {
         val repository = show(signal)
 
         button("Add link type").performClick()
-        dialogButton("Save").performClick()
+        saveButton.performClick()
         nameField.performTextReplacement("   ")
-        dialogButton("Save").performClick()
+        saveButton.performClick()
         composeTestRule.waitForIdle()
 
         assertEquals(0, repository.writeCount)
@@ -591,10 +806,10 @@ class LinkTypesScreenTest {
         button("Add link type").performClick()
         nameField.performTextReplacement("Signal")
         templateField.performTextReplacement("https://example.com/{value}")
-        dialogButton("Save").performClick()
+        saveButton.performClick()
         composeTestRule.waitForIdle()
 
-        inDialog(hasText("Link field type already exists", substring = true)).assertIsDisplayed()
+        inForm(hasText("Link field type already exists", substring = true)).assertIsDisplayed()
         composeTestRule
             .onAllNodesWithText(FakeLinkFieldTypeRepository.RAW_SERVER_TEXT, substring = true)
             .assertCountEquals(0)
@@ -603,18 +818,18 @@ class LinkTypesScreenTest {
     }
 
     @Test
-    fun `cancelling a dialog sends nothing and forgets what was typed`() {
+    fun `leaving the form sends nothing and forgets what was typed`() {
         val repository = show(signal)
 
         button("Edit Signal").performClick()
         nameField.performTextReplacement("Renamed")
-        dialogButton("Cancel").performClick()
-        assertNoDialog()
+        leaveForm()
+        assertForm(open = false)
         text("Signal").assertIsDisplayed()
 
         button("Edit Signal").performClick()
         assertEquals("Signal", nameField.enteredText())
-        dialogButton("Cancel").performClick()
+        leaveForm()
 
         button("Add link type").performClick()
         assertEquals("", nameField.enteredText())
@@ -805,7 +1020,13 @@ class LinkTypesScreenTest {
         const val OFFLINE_HINT = "Showing saved data"
         const val INCOMPLETE_ORDER = "must include every one of the user's link field types"
         const val TEMPLATE_HELP =
-            "Use {value} where the handle goes, e.g. https://example.com/{value}"
+            "A URL with {value} in place of the handle, e.g. https://example.com/{value}. " +
+                "Leave blank if there's no working link yet."
+        const val MISSING = "Add {value} where the username goes, or this type will never link."
+        const val UNSAFE = "This link template isn't allowed."
+
+        /** A chip may be taller than the name beside it. */
+        const val ROW_SLACK = 24f
         const val LEGACY_SUFFIX = "shown as the default icon"
         const val LEGACY_ICON = "mdiNotInTheSet — $LEGACY_SUFFIX"
     }
