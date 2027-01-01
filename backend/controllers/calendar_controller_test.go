@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"mycorrhizal/config"
 	apperrors "mycorrhizal/errors"
+	"mycorrhizal/internal/clock"
 	"mycorrhizal/internal/logtest"
 	"mycorrhizal/middleware"
 	"mycorrhizal/models"
@@ -368,12 +369,14 @@ func calendarMultistatusResponseForTest(calendars ...string) string {
 }
 
 func TestSyncCalendarSubscription_Success(t *testing.T) {
+	fixedNow := time.Date(2026, time.June, 15, 12, 0, 0, 0, time.UTC)
+	defer services.SetClock(clock.NewFake(fixedNow))()
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/xml; charset=utf-8")
 		w.WriteHeader(http.StatusMultiStatus)
 		fmt.Fprint(w, calendarMultistatusResponseForTest(
 			"BEGIN:VCALENDAR\nVERSION:2.0\nPRODID:-//Test//EN\nBEGIN:VEVENT\nUID:route-event-1\nSUMMARY:Route Sync Test\nDTSTART:"+
-				calendarICalDateForTest(2)+"\nEND:VEVENT\nEND:VCALENDAR",
+				fixedNow.AddDate(0, 0, 2).Format("20060102T150405Z")+"\nEND:VEVENT\nEND:VCALENDAR",
 		))
 	}))
 	defer server.Close()
@@ -610,10 +613,4 @@ func TestCreateCalendarSubscription_RealValidation_MissingRequiredFields(t *test
 	var count int64
 	require.NoError(t, db.Model(&models.CalendarSubscription{}).Count(&count).Error)
 	assert.Equal(t, int64(0), count, "no subscription should be created when validation fails")
-}
-
-// calendarICalDateForTest renders a UTC datetime a given number of days from
-// now, so test events reliably fall inside the subscription's sync window.
-func calendarICalDateForTest(daysFromNow int) string {
-	return time.Now().UTC().AddDate(0, 0, daysFromNow).Format("20060102T150405Z")
 }

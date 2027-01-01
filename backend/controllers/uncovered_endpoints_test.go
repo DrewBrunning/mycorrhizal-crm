@@ -18,6 +18,9 @@ import (
 // small, but the shared risk is the same: an ownership-scoping regression on
 // any of them is an IDOR, and there was nothing to catch one.
 
+// uncoveredEndpointsTestNow keeps these fixture timestamps off the wall clock.
+var uncoveredEndpointsTestNow = time.Date(2026, time.June, 15, 12, 0, 0, 0, time.UTC)
+
 // --- ArchiveContact / UnarchiveContact ---------------------------------------
 
 func TestArchiveContact_SetsFlagAndRetiresReminders(t *testing.T) {
@@ -30,7 +33,7 @@ func TestArchiveContact_SetsFlagAndRetiresReminders(t *testing.T) {
 	contact := models.Contact{UserID: user.ID, Firstname: "Archie"}
 	require.NoError(t, db.Create(&contact).Error)
 	require.NoError(t, db.Create(&models.Reminder{
-		UserID: user.ID, ContactID: &contact.ID, Message: "ping", RemindAt: time.Now().AddDate(0, 0, 5),
+		UserID: user.ID, ContactID: &contact.ID, Message: "ping", RemindAt: uncoveredEndpointsTestNow.AddDate(0, 0, 5),
 	}).Error)
 
 	req, _ := http.NewRequest("POST", "/contacts/"+idString(contact.ID)+"/archive", nil)
@@ -259,7 +262,7 @@ func TestGetExternalActivity_ReturnsOwnedActivity(t *testing.T) {
 
 	activity := models.ExternalActivity{
 		UserID: user.ID, EntityID: contact.VCardUID, SourceSystem: "immich",
-		ExternalID: "asset-1", Type: "photo-appearance", OccurredAt: time.Now(),
+		ExternalID: "asset-1", Type: "photo-appearance", OccurredAt: uncoveredEndpointsTestNow,
 	}
 	require.NoError(t, db.Create(&activity).Error)
 
@@ -285,7 +288,7 @@ func TestGetExternalActivity_ScopedToOwner(t *testing.T) {
 	require.NoError(t, db.Create(&theirContact).Error)
 	theirs := models.ExternalActivity{
 		UserID: other.ID, EntityID: theirContact.VCardUID, SourceSystem: "immich",
-		ExternalID: "victim-external-marker-3476", Type: "photo-appearance", OccurredAt: time.Now(),
+		ExternalID: "victim-external-marker-3476", Type: "photo-appearance", OccurredAt: uncoveredEndpointsTestNow,
 	}
 	require.NoError(t, db.Create(&theirs).Error)
 
@@ -335,7 +338,7 @@ func TestGetContactsRandom_ExcludesArchivedAndOtherUsers(t *testing.T) {
 }
 
 func TestGetUpcomingBirthdays_ScopedToOwner(t *testing.T) {
-	db, router := setupRouter(t)
+	db, router := setupRouterWithClock(t, uncoveredEndpointsTestNow)
 	router.GET("/contacts/birthdays", GetUpcomingBirthdays)
 
 	var user models.User
@@ -344,7 +347,7 @@ func TestGetUpcomingBirthdays_ScopedToOwner(t *testing.T) {
 	require.NoError(t, db.Create(&other).Error)
 
 	// A birthday a few days out, in --MM-DD form so it recurs annually.
-	soon := time.Now().AddDate(0, 0, 3).Format("--01-02")
+	soon := uncoveredEndpointsTestNow.AddDate(0, 0, 3).Format("--01-02")
 	require.NoError(t, db.Create(&models.Contact{UserID: user.ID, Firstname: "Mine", Birthday: soon}).Error)
 	require.NoError(t, db.Create(&models.Contact{UserID: other.ID, Firstname: "Theirs", Birthday: soon}).Error)
 
