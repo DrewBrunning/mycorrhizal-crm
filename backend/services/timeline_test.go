@@ -15,6 +15,8 @@ import (
 	"gorm.io/gorm"
 )
 
+var timelineServiceTestNow = time.Date(2026, time.February, 10, 12, 0, 0, 0, time.UTC)
+
 func ptr[T any](v T) *T { return &v }
 
 func TestComposeTimeline_SingleContactFetchAllTypesAndPaginate(t *testing.T) {
@@ -107,12 +109,12 @@ func TestComposeTimeline_LifeEventCutoffAndNotAfter(t *testing.T) {
 	require.NoError(t, db.Create(&models.LifeEvent{UserID: user.ID, EntityID: contact.VCardUID, Type: "custom", Date: &contactmodel.PartialDate{Year: ptr(2035), Month: ptr(1), Day: ptr(1)}}).Error)
 
 	cutoff := time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC)
-	items, _, err := ComposeTimeline(db, user.ID, TimelineQuery{ContactID: &contact.ID, Limit: 50, Desc: true, Cutoff: &cutoff, Now: time.Now()})
+	items, _, err := ComposeTimeline(db, user.ID, TimelineQuery{ContactID: &contact.ID, Limit: 50, Desc: true, Cutoff: &cutoff, Now: timelineServiceTestNow})
 	require.NoError(t, err)
 	require.Len(t, items, 1, "only the 2035 life event survives the cutoff")
 
 	notAfter := time.Date(2030, 1, 1, 0, 0, 0, 0, time.UTC)
-	items, _, err = ComposeTimeline(db, user.ID, TimelineQuery{ContactID: &contact.ID, Limit: 50, Desc: true, NotAfter: &notAfter, Now: time.Now()})
+	items, _, err = ComposeTimeline(db, user.ID, TimelineQuery{ContactID: &contact.ID, Limit: 50, Desc: true, NotAfter: &notAfter, Now: timelineServiceTestNow})
 	require.NoError(t, err)
 	require.Len(t, items, 1, "only the 2010 life event survives NotAfter")
 }
@@ -123,13 +125,13 @@ func TestComposeTimeline_ErrorsAndBadCursor(t *testing.T) {
 
 	// A ContactID the user does not own is an error.
 	missing := uint(9_999_999)
-	_, _, err := ComposeTimeline(db, user.ID, TimelineQuery{ContactID: &missing, Limit: 5, Now: time.Now()})
+	_, _, err := ComposeTimeline(db, user.ID, TimelineQuery{ContactID: &missing, Limit: 5, Now: timelineServiceTestNow})
 	require.Error(t, err)
 
 	// A numeric-PK cursor whose id is not numeric is ErrTimelineBadCursor.
 	_, _, err = ComposeTimeline(db, user.ID, TimelineQuery{
-		Limit: 5, Now: time.Now(),
-		Cursor: &TimelineCursor{Date: time.Now(), Type: models.TimelineTypeNote, ID: "not-a-uint"},
+		Limit: 5, Now: timelineServiceTestNow,
+		Cursor: &TimelineCursor{Date: timelineServiceTestNow, Type: models.TimelineTypeNote, ID: "not-a-uint"},
 	})
 	require.ErrorIs(t, err, ErrTimelineBadCursor)
 }
@@ -320,13 +322,13 @@ func TestTimelineDateOrder_Direction(t *testing.T) {
 }
 
 func TestResolveTimelineCursorIDs(t *testing.T) {
-	cur := &TimelineCursor{Date: time.Now(), Type: models.TimelineTypeNote, ID: "7"}
+	cur := &TimelineCursor{Date: timelineServiceTestNow, Type: models.TimelineTypeNote, ID: "7"}
 	ids, err := resolveTimelineCursorIDs([]string{models.TimelineTypeNote, models.TimelineTypeGift}, cur)
 	require.NoError(t, err)
 	assert.Equal(t, uint64(7), ids[models.TimelineTypeNote])
 	assert.Equal(t, "7", ids[models.TimelineTypeGift])
 
-	bad := &TimelineCursor{Date: time.Now(), Type: models.TimelineTypeNote, ID: "nope"}
+	bad := &TimelineCursor{Date: timelineServiceTestNow, Type: models.TimelineTypeNote, ID: "nope"}
 	_, err = resolveTimelineCursorIDs([]string{models.TimelineTypeNote}, bad)
 	require.ErrorIs(t, err, ErrTimelineBadCursor)
 

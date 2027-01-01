@@ -127,7 +127,10 @@ class QueuedSaveLostAnswerTest {
             { db },
             Dispatchers.IO
         )
-        val clock = Clock.systemUTC()
+        val clock = Clock.fixed(
+            java.time.Instant.parse("2026-12-20T12:00:00Z"),
+            java.time.ZoneOffset.UTC
+        )
         val guard = CacheSessionGuard()
         val gate = SessionTransitionGate()
         val holds = QueueHolds()

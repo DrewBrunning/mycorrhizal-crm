@@ -3,13 +3,13 @@ package controllers
 import (
 	"bytes"
 	"encoding/json"
+	"mycorrhizal/internal/clock"
 	"mycorrhizal/internal/dbtest"
 	"mycorrhizal/models"
 	"mycorrhizal/services"
 	"net/http"
 	"net/http/httptest"
 	"testing"
-	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
@@ -36,7 +36,9 @@ func TestDataDecayPolicy_RealMigratedSchema(t *testing.T) {
 
 	gin.SetMode(gin.ReleaseMode)
 	router := gin.Default()
+	clk := clock.NewFake(dataDecayTestNow)
 	router.Use(func(c *gin.Context) {
+		clock.Install(c, clk)
 		c.Set("db", db)
 		c.Set("userID", user.ID)
 		c.Next()
@@ -87,7 +89,7 @@ func TestDataDecayPolicy_RealMigratedSchema(t *testing.T) {
 	// `created_at` column so the baseline (no last_verified_at yet) is
 	// overdue.
 	require.NoError(t, db.Model(&models.DataDecayPolicy{}).Where("id = ?", policyID).
-		UpdateColumn("created_at", time.Now().AddDate(0, 0, -40)).Error)
+		UpdateColumn("created_at", dataDecayTestNow.AddDate(0, 0, -40)).Error)
 
 	overdueResp := doJSON("GET", "/data-decay-policies/overdue", nil)
 	require.Equal(t, http.StatusOK, overdueResp.Code, overdueResp.Body.String())

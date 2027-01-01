@@ -20,6 +20,7 @@ import GeoPulseSuggestionsDialog from './GeoPulseSuggestionsDialog';
 afterEach(() => {
   cleanup();
   sessionStorage.clear();
+  vi.useRealTimers();
   vi.restoreAllMocks();
 });
 
@@ -62,6 +63,8 @@ function contact(): Contact {
 }
 
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-09-20T12:00:00Z'));
   // ISO display keeps these assertions about the dialog's date *value* rather
   // than repeating the format-preference cases DateField already owns.
   setDateFormatPreference('iso');

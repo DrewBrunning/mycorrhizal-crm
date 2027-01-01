@@ -28,7 +28,12 @@ export default defineConfig({
     timeout: 180_000,
   },
 
-  use: { baseURL, trace: 'on-first-retry' },
+  use: {
+    baseURL,
+    locale: 'en-US',
+    timezoneId: 'UTC',
+    trace: 'on-first-retry',
+  },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   timeout: 60_000,
   expect: { timeout: 10_000 },
