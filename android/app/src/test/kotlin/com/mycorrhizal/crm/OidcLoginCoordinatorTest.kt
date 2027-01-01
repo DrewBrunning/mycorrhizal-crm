@@ -235,6 +235,20 @@ class OidcLoginCoordinatorTest {
     }
 
     @Test
+    fun `without an injected clock the TTL is measured against the wall clock`() = runTest {
+        val h = Harness()
+        h.withServer()
+        // Stamped at the epoch, so it is expired whatever the wall clock says.
+        h.pending.request = OidcPendingRequest("state-a", "verifier-a", 0L)
+        val coordinator = OidcLoginCoordinator(h.session, h.auth, h.pending, {}, h.deviceGrants)
+
+        val outcome = coordinator.onCallback(success(state = "state-a"))
+
+        assertEquals(OidcCallbackOutcome.Failed, outcome)
+        coVerify(exactly = 0) { h.auth.completeOidcNativeLogin(any(), any()) }
+    }
+
+    @Test
     fun `a success without a server URL is refused`() = runTest {
         val h = Harness()
         h.session.init() // hydrated, but no server URL persisted
