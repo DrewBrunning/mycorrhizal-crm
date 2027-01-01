@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"mycorrhizal/config"
 	"mycorrhizal/contactmodel"
+	"mycorrhizal/internal/clock"
 	"mycorrhizal/internal/dbtest"
 	"mycorrhizal/models"
 	"net/http"
@@ -29,6 +30,7 @@ type timelineTestEnv struct {
 	router  *gin.Engine
 	user    models.User
 	contact models.Contact
+	clk     *clock.Fake
 }
 
 func newTimelineTestEnv(t *testing.T) *timelineTestEnv {
@@ -42,7 +44,9 @@ func newTimelineTestEnv(t *testing.T) *timelineTestEnv {
 
 	gin.SetMode(gin.ReleaseMode)
 	router := gin.Default()
+	clk := clock.NewFake(time.Now().UTC())
 	router.Use(func(c *gin.Context) {
+		clock.Install(c, clk)
 		c.Set("db", db)
 		c.Set("userID", user.ID)
 		c.Set("cfg", config.Config{ProfilePhotoDir: "", ReminderTimezone: "UTC"})
@@ -50,7 +54,7 @@ func newTimelineTestEnv(t *testing.T) *timelineTestEnv {
 	})
 	router.GET("/contacts/:id/timeline", GetContactTimeline)
 	router.GET("/contacts/:id/detail", GetContactDetail)
-	return &timelineTestEnv{db: db, router: router, user: user, contact: contact}
+	return &timelineTestEnv{db: db, router: router, user: user, contact: contact, clk: clk}
 }
 
 func (env *timelineTestEnv) get(t *testing.T, path string) *httptest.ResponseRecorder {
@@ -337,7 +341,8 @@ func TestGetContactTimeline_TypeFilter(t *testing.T) {
 func TestGetContactTimeline_RecencyBuckets(t *testing.T) {
 	env := newTimelineTestEnv(t)
 
-	now := time.Now().In(time.UTC)
+	now := time.Date(2026, time.November, 13, 12, 0, 0, 0, time.UTC)
+	env.clk.Set(now)
 	twoDays := now.AddDate(0, 0, -2).UTC()
 	twentyDays := now.AddDate(0, 0, -20).UTC()
 	sixtyDays := now.AddDate(0, 0, -60).UTC()

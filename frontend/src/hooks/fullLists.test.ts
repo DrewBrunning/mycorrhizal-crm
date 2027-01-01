@@ -1,4 +1,4 @@
-// Issue #4491: the server caps every list page at 100, whatever `limit` asks
+// Issues #4491 and #4531: the server caps every list page at 100, whatever `limit` asks
 // for, so a hook that needs the whole list must follow `next_cursor`. These
 // tests stub `fetch`, not the API modules, so they hold for any split between
 // the hooks and src/api.
@@ -11,6 +11,7 @@ import { useConversationAgenda } from './useConversationAgenda';
 import { useExternalLinks } from './useExternalLinks';
 import { useGifts } from './useGifts';
 import { useHouseholds } from './useHouseholds';
+import { useLifeEvents } from './useLifeEvents';
 import { useOccasionEvents } from './useOccasionEvents';
 import { useOccasionObligations } from './useOccasionObligations';
 import { usePreferences } from './usePreferences';
@@ -201,6 +202,17 @@ const cases: ListCase[] = [
       const { items, loading, error, refresh } = useConversationAgenda(uid);
       useLoadOnMount(refresh);
       return { items, memberships: null, loading, error, refresh };
+    },
+  },
+  {
+    name: 'useLifeEvents',
+    path: '/life-events',
+    itemsKey: 'life_events',
+    query: { entity_id: 'uid-1' },
+    row: () => ({ entity_id: 'uid-1', type: 'moved' }),
+    useList: (uid) => {
+      const { events, loading, error, refresh } = useLifeEvents(uid);
+      return { items: events, memberships: null, loading, error, refresh };
     },
   },
 ];
@@ -459,16 +471,17 @@ test('useExternalLinks keeps both lists when a second page of one fails (#4491)'
   expect(result.current.activities.map((a) => a.id)).toEqual(['old-001']);
 });
 
+// Answers a lookup by vcard_uid with one contact per uid.
+function contactsReply(url: URL): Reply {
+  const uids = url.searchParams.getAll('vcard_uid');
+  return ok({ contacts: uids.map((uid, i) => ({ id: i + 1, uid, display_name: uid })) });
+}
+
 describe('useRelationshipEdges names the other parties (#4491)', () => {
   const edgesCase = caseNamed('useRelationshipEdges');
   // docker/nginx.conf's large_client_header_buffers: a longer request line is
   // refused with 414.
   const PROXY_MAX_REQUEST_LINE = 8 * 1024;
-
-  function contactsReply(url: URL): Reply {
-    const uids = url.searchParams.getAll('vcard_uid');
-    return ok({ contacts: uids.map((uid, i) => ({ id: i + 1, uid, display_name: uid })) });
-  }
 
   test('for every edge of every page, within the proxy URL limit', async () => {
     // UUIDs, as real contacts have: 250 of them do not fit one URL.
@@ -525,6 +538,94 @@ describe('useRelationshipEdges names the other parties (#4491)', () => {
     });
 
     expect(result.current.edges.map((e) => e.id)).toEqual(['new']);
+    expect([...result.current.contactsByUid.keys()]).toEqual(['uid-of-new']);
+  });
+});
+
+describe('useLifeEvents total and related contacts (#4531)', () => {
+  // Each event is related to one other contact, `uid-of-<event id>`.
+  const eventsCase: ListCase = {
+    ...caseNamed('useLifeEvents'),
+    row: (id) => ({ entity_id: 'uid-1', type: 'moved', related_entity_ids: [`uid-of-${id}`] }),
+  };
+  const isLookup = (url: URL) => url.pathname.endsWith('/contacts');
+
+  test('come from every page, looked up once', async () => {
+    const all = ids('item', 101);
+    serve((url) => (isLookup(url) ? contactsReply(url) : pageReply(eventsCase, all, url)));
+
+    const renderedTotals = new Set<number>();
+    const { result } = renderHook(() => {
+      const view = useLifeEvents('uid-1');
+      renderedTotals.add(view.total);
+      return view;
+    });
+    await waitFor(() => expect(result.current.loading).toBe(false));
+
+    const relatedUids = all.map((id) => `uid-of-${id}`);
+    expect(result.current.error).toBeNull();
+    expect(result.current.total).toBe(101);
+    expect([...renderedTotals]).toEqual([0, 101]);
+    expect([...result.current.contactsByUid.keys()].sort()).toEqual(relatedUids);
+    const lookedUp = requests
+      .filter(isLookup)
+      .flatMap((url) => url.searchParams.getAll('vcard_uid'));
+    expect(lookedUp).toEqual(relatedUids);
+  });
+
+  test('are kept when a second page fails', async () => {
+    serve((url) => (isLookup(url) ? contactsReply(url) : pageReply(eventsCase, ['old'], url)));
+    const { result } = renderHook(() => useLifeEvents('uid-1'));
+    await waitFor(() => expect(result.current.contactsByUid.size).toBe(1));
+
+    serve((url) => {
+      if (isLookup(url)) return contactsReply(url);
+      return url.searchParams.has('cursor')
+        ? failure('page two down')
+        : pageReply(eventsCase, ids('new', 101), url);
+    });
+    await act(async () => {
+      await result.current.refresh();
+    });
+
+    expect(result.current.error).toBe('page two down');
+    expect(result.current.total).toBe(1);
+    expect([...result.current.contactsByUid.keys()]).toEqual(['uid-of-old']);
+  });
+
+  test('ignore the contacts of an older refresh that arrive last', async () => {
+    serve((url) => pageReply(eventsCase, [], url));
+    const { result } = renderHook(() => useLifeEvents('uid-1'));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let lookupStarted = false;
+    serve(async (url) => {
+      if (!isLookup(url)) return pageReply(eventsCase, ['stale'], url);
+      lookupStarted = true;
+      await held;
+      return contactsReply(url);
+    });
+    let older!: Promise<void>;
+    act(() => {
+      older = result.current.refresh();
+    });
+    await waitFor(() => expect(lookupStarted).toBe(true));
+
+    serve((url) => (isLookup(url) ? contactsReply(url) : pageReply(eventsCase, ['new'], url)));
+    await act(async () => {
+      await result.current.refresh();
+    });
+    await act(async () => {
+      release();
+      await older;
+    });
+
+    expect(result.current.events.map((e) => e.id)).toEqual(['new']);
+    expect(result.current.total).toBe(1);
     expect([...result.current.contactsByUid.keys()]).toEqual(['uid-of-new']);
   });
 });
