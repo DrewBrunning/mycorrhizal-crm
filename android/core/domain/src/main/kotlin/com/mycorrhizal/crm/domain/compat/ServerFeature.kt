@@ -41,7 +41,8 @@ private val SERVER_BASELINE: AppVersion = AppVersion(1, 0, 0)
  * IMPORT_ROW_DATE_EDITS (v1.8.0, issue #2720), then MCP_CALLS, CUSTOM_FIELD_LIFECYCLE,
  * BIRTHDAY_FILTER and MARKDOWN_EXPORT (v1.9.0), then HOUSEHOLD_ADDRESS_APPLY,
  * OCCASION_EVENT_LIST_ATTENDEES and SELF_CONTACT_CLEAR (v1.10.0). FEEDS (v1.3.0, issue
- * #3902) predates the later floors but was added to the client afterwards.
+ * #3902) and TIME_FORMAT (v1.5.0, issue #4442) predate the later floors but were added to the
+ * client afterwards.
  *
  * ## Adding an endpoint (issue #3714)
  *
@@ -283,6 +284,13 @@ enum class ServerFeature(val minServerVersion: AppVersion) {
      * serves no outbound feeds, so that row is hidden there too.
      */
     FEEDS(AppVersion(1, 3, 0)),
+
+    /**
+     * The account's 12/24-hour preference: `PATCH /users/time-format` and `time_format` on the
+     * profile (#1830; first shipped in the v1.5.0 release). Gates Settings > Appearance's Time
+     * format choice; without it times follow the device.
+     */
+    TIME_FORMAT(AppVersion(1, 5, 0)),
 
     /**
      * The user's birthday circle filter (#3441; first in the v1.9.0 release, after v1.8.0):

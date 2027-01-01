@@ -51,12 +51,14 @@ import com.mycorrhizal.crm.domain.repository.LocalAuthSettingsRepository
 import com.mycorrhizal.crm.domain.repository.PendingInteractionRepository
 import com.mycorrhizal.crm.domain.repository.SessionState
 import com.mycorrhizal.crm.domain.repository.TrackingSettingsRepository
+import com.mycorrhizal.crm.model.AppVersion
 import com.mycorrhizal.crm.model.network.ServerHealth
 import com.mycorrhizal.crm.model.network.TwoFactorStatusResponse
 import com.mycorrhizal.crm.model.network.UserProfile
 import com.mycorrhizal.crm.network.ApiError
 import com.mycorrhizal.crm.testing.a11y.assertAccessibleSemantics
 import com.mycorrhizal.crm.ui.LocalServerCapabilities
+import com.mycorrhizal.crm.ui.LocalServerVersion
 import com.mycorrhizal.crm.ui.theme.GeneratedThemes
 import com.mycorrhizal.crm.ui.theme.LocalAutoThemeId
 import com.mycorrhizal.crm.ui.theme.MycorrhizalTheme
@@ -434,6 +436,74 @@ class SettingsScreenTest {
             "Use system default"
         )
             .forEach { composeTestRule.onNodeWithText(it).assertIsDisplayed() }
+    }
+
+    // --- #4442: the time format, beside the date format ---
+
+    private fun showTimeFormat(token: String?, onChange: (String) -> Unit = {}) = show {
+        AppearanceSettingsContent(
+            state = SettingsUiState(session = SessionState(timeFormat = token)),
+            onTimeFormatChange = onChange
+        )
+    }
+
+    @Test
+    fun `appearance shows the account's time format`() {
+        showTimeFormat("24h")
+        composeTestRule.onNodeWithText("Time format").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithText("24-hour (15:30)").assertIsDisplayed()
+    }
+
+    @Test
+    fun `a time format that is not loaded, or not known, shows as automatic`() {
+        var token by mutableStateOf<String?>(null)
+        show {
+            AppearanceSettingsContent(
+                state = SettingsUiState(session = SessionState(timeFormat = token))
+            )
+        }
+        composeTestRule.onNodeWithText("Automatic", substring = true).assertExists()
+        token = "36h"
+        composeTestRule.onNodeWithText("Automatic", substring = true).assertExists()
+    }
+
+    @Test
+    fun `the time format offers the three choices and reports the token`() {
+        val chosen = mutableListOf<String>()
+        showTimeFormat("12h", chosen::add)
+
+        listOf("24-hour (15:30)" to "24h", "Automatic" to "auto").forEach { (label, token) ->
+            composeTestRule.onNodeWithText("12-hour (3:30 PM)").performScrollTo().performClick()
+            composeTestRule.onNodeWithText(label, substring = true).performClick()
+            assertEquals(token, chosen.last())
+        }
+    }
+
+    private fun showAppearance(serverVersion: AppVersion?) {
+        val viewModel = mockk<SettingsViewModel>(relaxed = true) {
+            every { uiState } returns MutableStateFlow(
+                SettingsUiState(session = SessionState(dateFormat = "eu", timeFormat = "24h"))
+            )
+            every { events } returns MutableStateFlow(null)
+        }
+        show {
+            CompositionLocalProvider(LocalServerVersion provides serverVersion) {
+                AppearanceSettingsScreen(onBack = {}, viewModel = viewModel)
+            }
+        }
+    }
+
+    @Test
+    fun `a server before 1_5_0 has no time format, so the choice is hidden`() {
+        showAppearance(AppVersion(1, 4, 99))
+        composeTestRule.onNodeWithText("Date format").assertExists()
+        composeTestRule.onNodeWithText("Time format").assertDoesNotExist()
+    }
+
+    @Test
+    fun `a server from 1_5_0 on, or an unknown one, has the choice`() {
+        showAppearance(AppVersion(1, 5, 0))
+        composeTestRule.onNodeWithText("Time format").assertExists()
     }
 
     @Test

@@ -1,5 +1,6 @@
 package com.mycorrhizal.crm.domain.compat
 
+import com.mycorrhizal.crm.model.AppVersion
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -160,6 +161,18 @@ class ServerFeatureEndpointFloorTest {
             assertTrue("ApiClient does not call $key", key in current)
             assertEquals(key, "FEATURE BIRTHDAY_FILTER", classified[key])
         }
+    }
+
+    @Test
+    fun `the time format endpoint is classified behind its feature`() {
+        // Issue #4442: a server before v1.5.0 (#1830) answers 404, so an ALLOW would not do.
+        val key = "PATCH /users/time-format"
+        assertTrue("ApiClient does not call $key", key in current)
+        assertEquals("FEATURE TIME_FORMAT", classified[key])
+        assertEquals(
+            AppVersion(1, 5, 0),
+            ServerFeature.entries.single { it.name == "TIME_FORMAT" }.minServerVersion
+        )
     }
 
     @Test

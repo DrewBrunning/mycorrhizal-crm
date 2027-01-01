@@ -1,5 +1,7 @@
 package com.mycorrhizal.crm.feature.settings
 
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -17,10 +19,16 @@ import com.mycorrhizal.crm.model.network.CalendarSubscription
 import com.mycorrhizal.crm.model.network.CalendarSubscriptionInput
 import com.mycorrhizal.crm.model.network.CalendarSyncResult
 import com.mycorrhizal.crm.model.network.ContactSubscription
+import com.mycorrhizal.crm.model.util.DateFormat
 import com.mycorrhizal.crm.network.ApiError
+import com.mycorrhizal.crm.ui.LocalDateFormat
+import com.mycorrhizal.crm.ui.LocalIs24Hour
 import com.mycorrhizal.crm.ui.theme.MycorrhizalTheme
 import io.mockk.coEvery
 import io.mockk.mockk
+import java.util.Locale
+import java.util.TimeZone
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -718,4 +726,66 @@ class CalendarSyncScreenTest {
 
         composeTestRule.onNodeWithText("Personal").assertIsDisplayed()
     }
+
+    // --- Issue #4442: times follow the account's time format, not the locale ---
+
+    private val originalLocale = Locale.getDefault()
+    private val originalZone = TimeZone.getDefault()
+
+    @After
+    fun restoreLocaleAndZone() {
+        Locale.setDefault(originalLocale)
+        TimeZone.setDefault(originalZone)
+    }
+
+    /** Under a locale with the other clock, so a time that follows the locale is wrong. */
+    private fun showTimes(is24Hour: Boolean, content: @Composable () -> Unit) {
+        Locale.setDefault(if (is24Hour) Locale.US else Locale.GERMANY)
+        TimeZone.setDefault(TimeZone.getTimeZone("America/Chicago"))
+        composeTestRule.setContent {
+            CompositionLocalProvider(
+                LocalDateFormat provides DateFormat.ISO,
+                LocalIs24Hour provides is24Hour
+            ) {
+                MycorrhizalTheme { content() }
+            }
+        }
+        composeTestRule.waitForIdle()
+    }
+
+    private fun assertSyncTimes(is24Hour: Boolean, expected: String) {
+        val instant = "2026-08-14T19:05:09Z"
+        showTimes(is24Hour) {
+            CalendarSubscriptionRow(
+                calendar = CalendarSubscription(
+                    id = 1,
+                    name = "Personal",
+                    url = "https://example.com/a.ics",
+                    lastSyncedAt = instant,
+                    lastSyncStatus = "error",
+                    lastSuccessAt = instant,
+                    consecutiveFailures = 3,
+                    incidentFirstFailureAt = instant
+                ),
+                syncing = false,
+                onSync = {},
+                onEdit = {},
+                onDelete = {}
+            )
+        }
+
+        composeTestRule.onNodeWithText("https://example.com/a.ics — Last synced $expected")
+            .assertExists()
+        composeTestRule.onNodeWithText(
+            "Failing since $expected — 3 consecutive failures · last success $expected"
+        ).assertExists()
+    }
+
+    @Test
+    fun `sync times are 24-hour when the account says so`() =
+        assertSyncTimes(is24Hour = true, "2026-08-14 14:05")
+
+    @Test
+    fun `sync times are 12-hour when the account says so`() =
+        assertSyncTimes(is24Hour = false, "2026-08-14 2:05 PM")
 }

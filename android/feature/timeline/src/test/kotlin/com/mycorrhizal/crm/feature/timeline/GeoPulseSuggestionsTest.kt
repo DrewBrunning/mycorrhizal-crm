@@ -1,5 +1,7 @@
 package com.mycorrhizal.crm.feature.timeline
 
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -14,16 +16,22 @@ import com.mycorrhizal.crm.model.network.ActivityInput
 import com.mycorrhizal.crm.model.network.GeoPulsePhotoSuggestion
 import com.mycorrhizal.crm.model.network.GeoPulseStaySuggestion
 import com.mycorrhizal.crm.model.network.GeoPulseSuggestionsResponse
+import com.mycorrhizal.crm.model.util.DateFormat
 import com.mycorrhizal.crm.network.ApiError
 import com.mycorrhizal.crm.testing.MainDispatcherRule
+import com.mycorrhizal.crm.ui.LocalDateFormat
+import com.mycorrhizal.crm.ui.LocalIs24Hour
 import com.mycorrhizal.crm.ui.theme.MycorrhizalTheme
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
 import io.mockk.slot
 import java.time.ZoneId
+import java.util.Locale
+import java.util.TimeZone
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -133,12 +141,6 @@ class GeoPulseSuggestionsViewModelTest {
             "2026-03-10T00:00:00Z",
             stayPrefillDate("garbage", ZoneId.of("UTC"), "2026-03-10")
         )
-    }
-
-    @Test
-    fun `stay time is rendered in the lookup zone`() {
-        assertEquals("15:30", formatStayTime("2026-03-10T14:30:00Z", ZoneId.of("Europe/Rome")))
-        assertEquals("nope", formatStayTime("nope", ZoneId.of("UTC")))
     }
 }
 
@@ -308,5 +310,61 @@ class GeoPulseSuggestionsScreenTest {
         composeTestRule.onNodeWithText("No GeoPulse connection configured").assertIsDisplayed()
         composeTestRule.onNodeWithText("Open GeoPulse settings").performClick()
         assertTrue(opened)
+    }
+
+    // --- Issue #4442: times follow the account's time format, not the locale ---
+
+    private val originalLocale = Locale.getDefault()
+    private val originalZone = TimeZone.getDefault()
+
+    @After
+    fun restoreLocaleAndZone() {
+        Locale.setDefault(originalLocale)
+        TimeZone.setDefault(originalZone)
+    }
+
+    /** Under a locale with the other clock, so a time that follows the locale is wrong. */
+    private fun showTimes(is24Hour: Boolean, content: @Composable () -> Unit) {
+        Locale.setDefault(if (is24Hour) Locale.US else Locale.GERMANY)
+        TimeZone.setDefault(TimeZone.getTimeZone("America/Chicago"))
+        composeTestRule.setContent {
+            CompositionLocalProvider(
+                LocalDateFormat provides DateFormat.ISO,
+                LocalIs24Hour provides is24Hour
+            ) {
+                MycorrhizalTheme { content() }
+            }
+        }
+        composeTestRule.waitForIdle()
+    }
+
+    /** In the zone of the lookup, which is not the device's here. */
+    private fun assertStayTimes(is24Hour: Boolean, expected: String) {
+        showTimes(is24Hour) {
+            GeoPulseSuggestionsContent(
+                state = state(listOf(stay())).copy(timezone = "Europe/Rome"),
+                onLogStay = { _, _ -> },
+                onOpenSettings = {}
+            )
+        }
+
+        composeTestRule.onNodeWithText("$expected · 1 h 30 min · Rome, Italy").assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("Log activity at Cafe Roma, $expected")
+            .assertIsDisplayed()
+    }
+
+    @Test
+    fun `stay times are 24-hour when the account says so`() =
+        assertStayTimes(is24Hour = true, "15:30")
+
+    @Test
+    fun `stay times are 12-hour when the account says so`() =
+        assertStayTimes(is24Hour = false, "3:30 PM")
+
+    @Test
+    fun `a stay time that cannot be read is shown as it came`() {
+        show(state(listOf(stay(timestamp = "nope"))))
+
+        composeTestRule.onNodeWithText("nope · 1 h 30 min · Rome, Italy").assertIsDisplayed()
     }
 }

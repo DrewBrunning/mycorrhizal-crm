@@ -353,6 +353,7 @@ import com.mycorrhizal.crm.model.network.TwoFactorStatusResponse
 import com.mycorrhizal.crm.model.network.UpcomingOccasionsResponse
 import com.mycorrhizal.crm.model.network.UpdateDateFormatRequest
 import com.mycorrhizal.crm.model.network.UpdateLanguageRequest
+import com.mycorrhizal.crm.model.network.UpdateTimeFormatRequest
 import com.mycorrhizal.crm.model.network.UploadActivityImageResponse
 import com.mycorrhizal.crm.model.network.UploadContactImageResponse
 import com.mycorrhizal.crm.model.network.UploadNoteImageResponse
@@ -962,6 +963,14 @@ class ApiClient(
     suspend fun updateDateFormat(dateFormat: String): Result<MessageResponse> = executePatch(
         "$PLACEHOLDER_ORIGIN$USERS_PATH/date-format",
         UpdateDateFormatRequest(dateFormat)
+    ) { _, body ->
+        moshi.adapter(MessageResponse::class.java).fromJson(body)
+    }
+
+    /** PATCH /api/v1/users/time-format — the same route web's SettingsPage uses. */
+    suspend fun updateTimeFormat(timeFormat: String): Result<MessageResponse> = executePatch(
+        "$PLACEHOLDER_ORIGIN$USERS_PATH/time-format",
+        UpdateTimeFormatRequest(timeFormat)
     ) { _, body ->
         moshi.adapter(MessageResponse::class.java).fromJson(body)
     }

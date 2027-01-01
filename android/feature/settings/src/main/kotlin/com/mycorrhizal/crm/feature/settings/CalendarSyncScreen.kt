@@ -62,6 +62,7 @@ import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
 import com.mycorrhizal.crm.ui.components.buttonFocusRing
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
+import com.mycorrhizal.crm.ui.formatInstant
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
@@ -535,12 +536,12 @@ internal fun SyncHealthSection(
             return
         }
         if (consecutiveFailures > 0) {
-            val since = incidentFirstFailureAt?.let { formatSyncTime(it) }
+            val since = incidentFirstFailureAt?.let { formatInstant(it) }
                 ?: stringResource(R.string.settings_calendar_sync_never_synced)
             val lastGood = lastSuccessAt?.let {
                 stringResource(
                     R.string.settings_sync_health_last_success,
-                    formatSyncTime(it)
+                    formatInstant(it)
                 )
             }
                 ?: stringResource(R.string.settings_sync_health_never_succeeded)
@@ -588,7 +589,7 @@ internal fun SyncHealthSection(
 internal fun lastSyncedLine(lastSyncedAt: String?): String = lastSyncedAt?.let {
     stringResource(
         R.string.settings_calendar_sync_last_synced,
-        formatSyncTime(it)
+        formatInstant(it)
     )
 }
     ?: stringResource(R.string.settings_calendar_sync_never_synced)
@@ -635,17 +636,6 @@ private fun daysSince(iso: String?): Int? {
     return runCatching {
         maxOf(0L, Duration.between(Instant.parse(iso), Instant.now()).toDays()).toInt()
     }.getOrNull()
-}
-
-/** Locale-aware date + time, mirroring [ApiTokensScreen]'s `formatTokenTime`. */
-private fun formatSyncTime(iso: String?): String {
-    if (iso.isNullOrBlank()) return ""
-    return runCatching {
-        val instant = Instant.parse(iso)
-        DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM)
-            .withZone(ZoneId.systemDefault())
-            .format(instant)
-    }.getOrDefault(iso)
 }
 
 /** Locale-aware date only, used by the staleness line (web's toLocaleDateString). */

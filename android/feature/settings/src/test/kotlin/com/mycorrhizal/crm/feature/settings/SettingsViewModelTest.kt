@@ -1153,6 +1153,40 @@ class SettingsViewModelTest {
         assertNull(vm.events.value)
     }
 
+    // Issue #4442.
+    @Test
+    fun `updateTimeFormat saves the choice on the server once`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            coEvery { authRepository.updateTimeFormat(any()) } returns Result.success(Unit)
+            val vm = viewModel(SessionState(timeFormat = "auto"))
+            advanceUntilIdle()
+
+            vm.updateTimeFormat("auto")
+            vm.updateTimeFormat("24h")
+            advanceUntilIdle()
+
+            coVerify(exactly = 1) { authRepository.updateTimeFormat(any()) }
+            coVerify(exactly = 1) { authRepository.updateTimeFormat("24h") }
+            assertNull(vm.events.value)
+        }
+
+    @Test
+    fun `a time format that could not be saved is not shown, and can be chosen again`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            coEvery { authRepository.updateTimeFormat("24h") } returns
+                Result.failure(ApiError.Server(500, "raw server text"))
+            val vm = viewModel(SessionState(timeFormat = "12h"))
+            advanceUntilIdle()
+
+            repeat(2) {
+                vm.updateTimeFormat("24h")
+                advanceUntilIdle()
+                assertEquals("12h", vm.uiState.value.session.timeFormat)
+            }
+
+            coVerify(exactly = 2) { authRepository.updateTimeFormat("24h") }
+        }
+
     @Test
     fun `setThemePreference persists locally`() = runTest(mainDispatcherRule.testDispatcher) {
         coEvery { appSettings.setThemePreference(AppSettingsRepository.THEME_DARK) } returns Unit

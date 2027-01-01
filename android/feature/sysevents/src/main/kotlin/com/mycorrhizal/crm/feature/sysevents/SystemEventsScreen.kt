@@ -78,10 +78,7 @@ import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 import com.mycorrhizal.crm.ui.components.menuItemFocusRing
 import com.mycorrhizal.crm.ui.components.showErrorSnackbar
-import java.time.Instant
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
+import com.mycorrhizal.crm.ui.formatInstantWithSeconds
 
 /**
  * The operational-event timeline (issue #424, mirroring web's
@@ -489,7 +486,7 @@ private fun SubsystemHealthCard(item: SubsystemHealth, onClick: () -> Unit) {
                     Text(
                         text = stringResource(
                             R.string.subsystem_health_incident_since,
-                            formatEventTime(incidentStart)
+                            formatInstantWithSeconds(incidentStart)
                         ),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -508,7 +505,7 @@ private fun SubsystemHealthCard(item: SubsystemHealth, onClick: () -> Unit) {
                 Text(
                     text = stringResource(
                         R.string.subsystem_health_last_success,
-                        item.lastSuccessAt?.let { formatEventTime(it) }
+                        item.lastSuccessAt?.let { formatInstantWithSeconds(it) }
                             ?: stringResource(R.string.subsystem_health_never)
                     ),
                     style = MaterialTheme.typography.labelSmall,
@@ -630,7 +627,7 @@ private fun BackgroundJobCard(item: JobRunHealth) {
             Text(
                 text = stringResource(
                     R.string.jobruns_last_run,
-                    item.lastRunAt?.let { formatEventTime(it) }
+                    item.lastRunAt?.let { formatInstantWithSeconds(it) }
                         ?: stringResource(R.string.jobruns_never)
                 ),
                 style = MaterialTheme.typography.labelSmall,
@@ -849,7 +846,7 @@ internal fun SystemEventRow(event: SystemEvent, onClick: () -> Unit) {
                     modifier = Modifier.weight(1f)
                 )
                 Text(
-                    text = formatEventTime(event.occurredAt),
+                    text = formatInstantWithSeconds(event.occurredAt),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -906,7 +903,7 @@ private fun SystemEventDetailDialog(
                 )
                 DetailLine(
                     stringResource(R.string.sysevents_col_time),
-                    formatEventTime(event.occurredAt)
+                    formatInstantWithSeconds(event.occurredAt)
                 )
                 DetailLine(
                     stringResource(R.string.sysevents_col_severity),
@@ -1050,14 +1047,4 @@ internal fun eventTypeLabel(token: String): String = when (token) {
     )
 
     else -> token
-}
-
-private fun formatEventTime(iso: String?): String {
-    if (iso.isNullOrBlank()) return ""
-    return runCatching {
-        val instant = Instant.parse(iso)
-        DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM)
-            .withZone(ZoneId.systemDefault())
-            .format(instant)
-    }.getOrDefault(iso)
 }

@@ -4,6 +4,7 @@ import android.os.Bundle
 import android.os.Parcel
 import androidx.activity.ComponentActivity
 import androidx.activity.ComponentDialog
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
@@ -44,8 +45,13 @@ import com.mycorrhizal.crm.feature.settings.FakeContactSyncServer.Companion.time
 import com.mycorrhizal.crm.feature.settings.FakeContactSyncServer.Companion.work
 import com.mycorrhizal.crm.model.network.ContactSubscriptionInput
 import com.mycorrhizal.crm.model.network.ContactSyncResult
+import com.mycorrhizal.crm.model.util.DateFormat
 import com.mycorrhizal.crm.testing.a11y.assertAccessibleSemantics
+import com.mycorrhizal.crm.ui.LocalDateFormat
+import com.mycorrhizal.crm.ui.LocalIs24Hour
 import com.mycorrhizal.crm.ui.theme.MycorrhizalTheme
+import java.util.Locale
+import java.util.TimeZone
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -187,6 +193,34 @@ class ContactSyncScreenTest {
         gate.complete(Unit)
         composeTestRule.waitForIdle()
         assertShown("Family")
+    }
+
+    // Issue #4442: the row's "Last synced" line is shared with calendars.
+    @Test
+    fun `an address book's last sync time follows the account's time format`() {
+        val locale = Locale.getDefault()
+        val zone = TimeZone.getDefault()
+        try {
+            // A locale with the other clock, so a time that follows the locale is wrong.
+            Locale.setDefault(Locale.GERMANY)
+            TimeZone.setDefault(TimeZone.getTimeZone("America/Chicago"))
+            val book = family().copy(lastSyncedAt = "2026-08-14T19:05:09Z")
+            val viewModel = FakeContactSyncServer(listOf(book)).viewModel()
+            composeTestRule.setContent {
+                CompositionLocalProvider(
+                    LocalDateFormat provides DateFormat.ISO,
+                    LocalIs24Hour provides false
+                ) {
+                    MycorrhizalTheme { CalendarSyncScreen(onBack = {}, viewModel = viewModel) }
+                }
+            }
+            composeTestRule.waitForIdle()
+
+            assertShown("Last synced 2026-08-14 2:05 PM")
+        } finally {
+            Locale.setDefault(locale)
+            TimeZone.setDefault(zone)
+        }
     }
 
     // --- The form --------------------------------------------------------------------------------

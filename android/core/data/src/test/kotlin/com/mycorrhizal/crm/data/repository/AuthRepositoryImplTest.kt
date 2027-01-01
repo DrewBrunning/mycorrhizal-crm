@@ -347,6 +347,58 @@ class AuthRepositoryImplTest {
         assertEquals("us", h.sessionManager.observeSession().first().dateFormat)
     }
 
+    // Issue #4442.
+    @Test
+    fun `updateTimeFormat patches the server and merges the format into the session`() = runTest {
+        val h = Harness()
+        h.sessionManager.setSession(
+            "https://crm.example.com",
+            "jwt",
+            SessionState(dateFormat = "eu", timeFormat = "auto")
+        )
+        coEvery { h.apiClient.updateTimeFormat("24h") } returns
+            Result.success(MessageResponse(message = "Time format updated successfully"))
+
+        val result = h.repository.updateTimeFormat("24h")
+
+        assertTrue(result.isSuccess)
+        coVerify(exactly = 1) { h.apiClient.updateTimeFormat("24h") }
+        val state = h.sessionManager.observeSession().first()
+        assertEquals("24h", state.timeFormat)
+        assertEquals("eu", state.dateFormat)
+    }
+
+    @Test
+    fun `a refused updateTimeFormat keeps the session's format`() = runTest {
+        val h = Harness()
+        h.sessionManager.setSession(
+            "https://crm.example.com",
+            "jwt",
+            SessionState(timeFormat = "12h")
+        )
+        val refusal = ApiError.Client(400, "Unsupported time format")
+        coEvery { h.apiClient.updateTimeFormat("24h") } returns Result.failure(refusal)
+
+        val result = h.repository.updateTimeFormat("24h")
+
+        assertEquals(refusal, result.exceptionOrNull())
+        assertEquals("12h", h.sessionManager.observeSession().first().timeFormat)
+    }
+
+    @Test
+    fun `signing in puts the account's time format in the session`() = runTest {
+        val h = Harness()
+        coEvery { h.apiClient.login(any(), any()) } returns Result.success(
+            LoginResult(token = "jwt-123", language = null, dateFormat = null)
+        )
+        coEvery { h.apiClient.currentUser() } returns
+            Result.success(UserProfile(id = 1, username = "alice", timeFormat = "24h"))
+
+        h.repository.login("alice", "secret")
+
+        assertEquals("24h", h.sessionManager.observeSession().first().timeFormat)
+    }
+
     // --- T90 / issue #831: Mark as Me / Unmark as Me (Android parity) ---
 
     @Test
@@ -1843,6 +1895,24 @@ class AuthRepositoryImplTest {
 
             assertTrue(result.isSuccess)
             assertSecondSessionUntouched(h)
+        }
+
+    @Test
+    fun `an update time format response after a profile switch leaves the new profile alone`() =
+        runTest {
+            val (h, result) = lateResponse(
+                { h, gate ->
+                    coEvery { h.apiClient.updateTimeFormat("24h") } coAnswers {
+                        gate.await()
+                        Result.success(MessageResponse("ok"))
+                    }
+                },
+                ::switchToSecondProfile
+            ) { it.repository.updateTimeFormat("24h") }
+
+            assertTrue(result.isSuccess)
+            assertSecondSessionUntouched(h)
+            assertNull(h.sessionManager.observeSession().first().timeFormat)
         }
 
     @Test

@@ -845,6 +845,10 @@
     <string name="settings_date_format_us_mmmm">US full (MMMM D, YYYY)</string>
     <string name="settings_date_format_eu_mmm">European abbreviated (D MMM, YYYY)</string>
     <string name="settings_date_format_eu_mmmm">European full (DD MMMM, YYYY)</string>
+    <string name="settings_time_format">Time format</string>
+    <string name="settings_time_format_auto">Automatic (follows your device)</string>
+    <string name="settings_time_format_12h">12-hour (3:30 PM)</string>
+    <string name="settings_time_format_24h">24-hour (15:30)</string>
 
     <!-- Settings: password change (M25) -->
     <string name="settings_password_title">Change Password</string>

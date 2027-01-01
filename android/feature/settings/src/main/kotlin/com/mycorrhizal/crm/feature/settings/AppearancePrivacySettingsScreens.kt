@@ -25,9 +25,13 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mycorrhizal.crm.data.repository.AppLocale
+import com.mycorrhizal.crm.domain.compat.ServerCapabilities
+import com.mycorrhizal.crm.domain.compat.ServerFeature
 import com.mycorrhizal.crm.domain.repository.AppSettingsRepository
 import com.mycorrhizal.crm.domain.repository.AutoLockDelay
 import com.mycorrhizal.crm.domain.repository.BiometricEnrollmentStatus
+import com.mycorrhizal.crm.model.util.TimeFormatPreference
+import com.mycorrhizal.crm.ui.LocalServerVersion
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.buttonFocusRing
 import com.mycorrhizal.crm.ui.components.fingerprintOffIcon
@@ -69,6 +73,12 @@ fun AppearanceSettingsScreen(
             languageInUse = AppLocale.languageTag ?: LANGUAGE_SYSTEM,
             onLanguageChange = viewModel::updateLanguage,
             onDateFormatChange = viewModel::updateDateFormat,
+            // Issue #4442: a server before v1.5.0 has no time format to read or save.
+            timeFormatSupported = ServerCapabilities.isSupported(
+                LocalServerVersion.current,
+                ServerFeature.TIME_FORMAT
+            ),
+            onTimeFormatChange = viewModel::updateTimeFormat,
             onThemeChange = viewModel::setThemePreference,
             onThemeIdChange = viewModel::setThemeId,
             modifier = padding
@@ -84,6 +94,8 @@ fun AppearanceSettingsContent(
     languageInUse: String = state.session.language.orEmpty(),
     onLanguageChange: (String) -> Unit = {},
     onDateFormatChange: (String) -> Unit = {},
+    timeFormatSupported: Boolean = true,
+    onTimeFormatChange: (String) -> Unit = {},
     onThemeChange: (String) -> Unit = {},
     onThemeIdChange: (String) -> Unit = {}
 ) {
@@ -108,6 +120,15 @@ fun AppearanceSettingsContent(
             optionLabel = { fmt -> dateFormatName(fmt) },
             onSelect = onDateFormatChange
         )
+        if (timeFormatSupported) {
+            SettingsDropdown(
+                label = stringResource(R.string.settings_time_format),
+                value = timeFormatToken(state.session.timeFormat),
+                options = listOf(TIME_FORMAT_AUTO, TIME_FORMAT_12H, TIME_FORMAT_24H),
+                optionLabel = { token -> timeFormatName(token) },
+                onSelect = onTimeFormatChange
+            )
+        }
         SettingsDropdown(
             label = stringResource(R.string.settings_theme),
             value = state.themePreference,
@@ -301,3 +322,23 @@ fun PrivacySettingsContent(
         )
     }
 }
+
+private const val TIME_FORMAT_AUTO = "auto"
+private const val TIME_FORMAT_12H = "12h"
+private const val TIME_FORMAT_24H = "24h"
+
+/** The dropdown's token for the session's `time_format`: not loaded or unknown is automatic. */
+private fun timeFormatToken(token: String?): String = when (TimeFormatPreference.fromToken(token)) {
+    TimeFormatPreference.AUTO -> TIME_FORMAT_AUTO
+    TimeFormatPreference.H12 -> TIME_FORMAT_12H
+    TimeFormatPreference.H24 -> TIME_FORMAT_24H
+}
+
+@Composable
+private fun timeFormatName(token: String): String = stringResource(
+    when (token) {
+        TIME_FORMAT_12H -> R.string.settings_time_format_12h
+        TIME_FORMAT_24H -> R.string.settings_time_format_24h
+        else -> R.string.settings_time_format_auto
+    }
+)
