@@ -15,7 +15,10 @@ import { UserFacingError } from '../utils/userFacingError';
 import ContactSyncSettings from './ContactSyncSettings';
 
 // This codebase's vitest setup has no auto-cleanup and no globals: true.
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
 vi.mock('../api/contactSubscriptions', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../api/contactSubscriptions')>();
@@ -56,6 +59,8 @@ function sub(overrides: Partial<ContactSubscription> = {}): ContactSubscription 
 }
 
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-07-15T12:00:00Z'));
   vi.mocked(getContactSubscriptions).mockReset();
   vi.mocked(createContactSubscription).mockReset();
   vi.mocked(updateContactSubscription).mockReset();

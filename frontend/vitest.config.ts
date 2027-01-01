@@ -25,6 +25,13 @@ function findRepoRoot(): string {
 
 const repoRoot = findRepoRoot();
 
+// Keep date/zone/locale-sensitive unit tests deterministic across developer
+// machines and CI runners. Individual timezone tests still use useTimeZone()
+// to simulate another zone explicitly. The forks pool starts workers after
+// this config is evaluated, so they inherit these values.
+process.env.TZ = 'UTC';
+process.env.LANG = 'en_US.UTF-8';
+
 export default defineConfig({
   plugins: [react()],
   server: {

@@ -540,7 +540,10 @@ class OldServerCompatibilityTest {
                 api,
                 dao,
                 store,
-                Clock.systemUTC(),
+                Clock.fixed(
+                    java.time.Instant.parse("2026-12-20T12:00:00Z"),
+                    java.time.ZoneOffset.UTC
+                ),
                 CacheSessionGuard()
             )
 

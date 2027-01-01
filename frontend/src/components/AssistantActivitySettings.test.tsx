@@ -7,6 +7,8 @@ import { pickDate } from '../testSupport/dateField';
 import AssistantActivitySettings from './AssistantActivitySettings';
 
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-12-15T12:00:00Z'));
   setDateFormatPreference('eu');
   localStorage.setItem(
     'user_info',
@@ -16,6 +18,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   localStorage.clear();
   vi.unstubAllGlobals();
 });

@@ -113,20 +113,25 @@ class CacheSessionBoundaryTest {
         db.close()
     }
 
+    private val fixedClock: Clock = Clock.fixed(
+        java.time.Instant.parse("2026-12-20T12:00:00Z"),
+        java.time.ZoneOffset.UTC
+    )
+
     private val notes by lazy {
-        NoteRepositoryImpl(api, db.cachedNoteDao(), Clock.systemUTC(), guard)
+        NoteRepositoryImpl(api, db.cachedNoteDao(), fixedClock, guard)
     }
     private val events by lazy {
         OccasionEventRepositoryImpl(
             api,
             db.cachedOccasionEventDao(),
             com.mycorrhizal.crm.data.compat.DefaultServerCapabilitiesStore(),
-            Clock.systemUTC(),
+            fixedClock,
             guard
         )
     }
     private val gifts by lazy {
-        GiftRepositoryImpl(api, db.cachedGiftDao(), Clock.systemUTC(), guard)
+        GiftRepositoryImpl(api, db.cachedGiftDao(), fixedClock, guard)
     }
     private val lifeEvents by lazy { LifeEventRepositoryImpl(api, db.cachedLifeEventDao(), guard) }
     private val preferences by lazy {
