@@ -87,6 +87,21 @@ func nextLinkFieldTypePosition(db *gorm.DB, userID uint) (int, error) {
 	return *result.MaxPosition + 1, nil
 }
 
+// writeLinkTypes runs one change to userID's link types and, in the same
+// transaction, bumps the contacts whose served links it changed (issue #4587).
+func writeLinkTypes(db *gorm.DB, userID uint, write func(*gorm.DB) error) error {
+	return db.Transaction(func(tx *gorm.DB) error {
+		snap, err := models.SnapshotLinkTypeProjection(tx, userID)
+		if err != nil {
+			return err
+		}
+		if err := write(tx); err != nil {
+			return err
+		}
+		return snap.BumpChanged(tx)
+	})
+}
+
 // GetLinkFieldType returns one LinkFieldType.
 func GetLinkFieldType(c *gin.Context) {
 	id := c.Param("id")
@@ -160,7 +175,7 @@ func CreateLinkFieldType(c *gin.Context) {
 		IsDefault: false,
 		Position:  position,
 	}
-	if err := db.Create(&linkType).Error; err != nil {
+	if err := writeLinkTypes(db, userID, func(tx *gorm.DB) error { return tx.Create(&linkType).Error }); err != nil {
 		apperrors.AbortWithError(c, apperrors.ErrDatabase("Failed to save link field type").WithError(err))
 		return
 	}
@@ -218,7 +233,7 @@ func UpdateLinkFieldType(c *gin.Context) {
 		linkType.Position = *input.Position
 	}
 
-	if err := db.Save(&linkType).Error; err != nil {
+	if err := writeLinkTypes(db, userID, func(tx *gorm.DB) error { return tx.Save(&linkType).Error }); err != nil {
 		apperrors.AbortWithError(c, apperrors.ErrDatabase("Failed to save link field type").WithError(err))
 		return
 	}
@@ -247,7 +262,7 @@ func DeleteLinkFieldType(c *gin.Context) {
 		return
 	}
 
-	if err := db.Delete(&linkType).Error; err != nil {
+	if err := writeLinkTypes(db, userID, func(tx *gorm.DB) error { return tx.Delete(&linkType).Error }); err != nil {
 		apperrors.AbortWithError(c, apperrors.ErrDatabase("Failed to delete link field type").WithError(err))
 		return
 	}
@@ -292,7 +307,7 @@ func ReorderLinkFieldTypes(c *gin.Context) {
 		return
 	}
 
-	txErr := db.Transaction(func(tx *gorm.DB) error {
+	txErr := writeLinkTypes(db, userID, func(tx *gorm.DB) error {
 		for i, id := range input.Order {
 			if err := tx.Model(&models.LinkFieldType{}).Where("id = ? AND user_id = ?", id, userID).
 				Update("position", i).Error; err != nil {
