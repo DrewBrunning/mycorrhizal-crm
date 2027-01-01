@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import '../i18n/config';
 import { ApiError } from '../api/client';
 import {
@@ -252,4 +252,75 @@ test('a survivor picked from the list is described with the list link_count (#27
   expect(intro.textContent).toMatch(
     /\(updated .+, 2 contacts\) will be deleted.*\(updated .+, 5 contacts\)\./,
   );
+});
+
+// Issue #4531: the server returns at most 100 entities per page.
+describe('picking the survivor from more than one page (#4531)', () => {
+  // Newest first, as the server sends them: not in name order. The entity being
+  // merged ('b') is on the second page.
+  const firstPage = Array.from({ length: 100 }, (_, i) =>
+    ent(`e${100 - i}`, `Org ${String(100 - i).padStart(3, '0')}`),
+  );
+  const farAway = ent('far', 'Faraway');
+
+  function servePages(secondPage: () => Entity[]) {
+    listMock.mockImplementation(async ({ cursor }) =>
+      cursor
+        ? { entities: secondPage(), limit: 100, next_cursor: '' }
+        : { entities: firstPage, limit: 100, next_cursor: 'page-2' },
+    );
+  }
+
+  async function renderPicker() {
+    render(
+      <SnackbarProvider>
+        <DateFormatProvider>
+          <EntityMergeDialog open loserId="b" onClose={vi.fn()} onMerged={vi.fn()} />
+        </DateFormatProvider>
+      </SnackbarProvider>,
+    );
+    await screen.findByLabelText('Merge into');
+    await waitFor(() => expect(screen.queryByRole('progressbar')).toBeNull());
+    fireEvent.mouseDown(screen.getByLabelText('Merge into'));
+  }
+
+  const offered = () => screen.queryAllByRole('option').map((option) => option.textContent);
+
+  test('offers every entity of the kind in list order, except the one being merged', async () => {
+    servePages(() => [acmeInc, farAway]);
+    await renderPicker();
+
+    expect(offered()).toEqual([...firstPage.map((e) => e.name), 'Faraway']);
+    expect(listMock.mock.calls.map(([params]) => params)).toEqual([
+      { kind: 'organisation', limit: 100 },
+      { kind: 'organisation', limit: 100, cursor: 'page-2' },
+    ]);
+  });
+
+  test('merges into an entity from the second page', async () => {
+    servePages(() => [acmeInc, farAway]);
+    await renderPicker();
+
+    fireEvent.click(await screen.findByText('Faraway'));
+    fireEvent.click(screen.getByRole('button', { name: 'Merge' }));
+    await waitFor(() => expect(mergeMock).toHaveBeenCalledWith('b', { into: 'far' }));
+  });
+
+  test('shows the error and offers no partial list when the second page fails', async () => {
+    servePages(() => {
+      throw new ApiError('page two down', 'INTERNAL_ERROR', 500);
+    });
+    await renderPicker();
+
+    expect(offered()).toEqual([]);
+    expect(screen.getByRole('alert')).toHaveTextContent('page two down');
+  });
+
+  test('makes exactly one list request when everything fits on one page', async () => {
+    listMock.mockResolvedValue({ entities: firstPage, limit: 100, next_cursor: '' });
+    await renderPicker();
+
+    expect(offered()).toHaveLength(100);
+    expect(listMock).toHaveBeenCalledTimes(1);
+  });
 });

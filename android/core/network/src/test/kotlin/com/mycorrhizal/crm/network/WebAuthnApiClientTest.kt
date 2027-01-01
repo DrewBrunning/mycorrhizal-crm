@@ -588,4 +588,67 @@ class WebAuthnApiClientTest {
             clientError(client.webauthnRegisterBegin("x", code = "0"), 429).message
         )
     }
+
+    // --- issue #4530: the account password on register/begin ---
+
+    /** The register/begin body, parsed so that the order of the fields does not matter. */
+    private suspend fun registerBeginBody(call: suspend () -> Result<String>): Any? {
+        server.enqueue(MockResponse().setResponseCode(200).setBody("{}"))
+        call().getOrThrow()
+        val request = server.takeRequest()
+        assertEquals("/api/v1/webauthn/register/begin", request.path)
+        return Moshi.Builder().build().adapter(Any::class.java).fromJson(request.body.readUtf8())
+    }
+
+    @Test
+    fun `4530 webauthnRegisterBegin sends the password alone, with a code and with an assertion`() =
+        runBlocking {
+            val password = "pa\"ss \\ wörd "
+
+            assertEquals(
+                mapOf("name" to "Pixel", "current_password" to password),
+                registerBeginBody {
+                    client.webauthnRegisterBegin("Pixel", currentPassword = password)
+                }
+            )
+            assertEquals(
+                mapOf("name" to "Pixel", "current_password" to password, "code" to "123456"),
+                registerBeginBody {
+                    client.webauthnRegisterBegin(
+                        "Pixel",
+                        code = "123456",
+                        currentPassword = password
+                    )
+                }
+            )
+            assertEquals(
+                mapOf(
+                    "name" to "Pixel",
+                    "current_password" to password,
+                    "assertion" to mapOf("id" to "a")
+                ),
+                registerBeginBody {
+                    client.webauthnRegisterBegin(
+                        "Pixel",
+                        assertionJson = """{"id":"a"}""",
+                        currentPassword = password
+                    )
+                }
+            )
+        }
+
+    // Any credential stops the server from using its post-login window, so a null one is left out.
+    @Test
+    fun `4530 webauthnRegisterBegin leaves a null password out`() = runBlocking {
+        assertEquals(
+            mapOf("name" to "Pixel"),
+            registerBeginBody { client.webauthnRegisterBegin("Pixel", currentPassword = null) }
+        )
+        assertEquals(
+            mapOf("code" to "1"),
+            registerBeginBody {
+                client.webauthnRegisterBegin(code = "1", currentPassword = null)
+            }
+        )
+    }
 }
