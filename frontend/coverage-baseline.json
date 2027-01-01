@@ -2444,6 +2444,12 @@
       "branches": 100,
       "branchesTotal": 2
     },
+    "src/hooks/useRefocusAfterFailure.ts": {
+      "lines": 100,
+      "linesTotal": 8,
+      "branches": 100,
+      "branchesTotal": 6
+    },
     "src/hooks/useRelationshipEdges.ts": {
       "lines": 100,
       "linesTotal": 58,

@@ -3,11 +3,16 @@ package com.mycorrhizal.crm.data.queue
 import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import com.mycorrhizal.crm.data.local.AppDatabase
 import com.mycorrhizal.crm.data.local.CacheSessionGuard
+import com.mycorrhizal.crm.data.session.DataAtRiskSource
+import com.mycorrhizal.crm.data.session.DatabaseDataAtRiskSource
 import com.mycorrhizal.crm.data.session.DefaultSessionManager
 import com.mycorrhizal.crm.data.session.FakeSessionPrefsStorage
 import com.mycorrhizal.crm.data.session.FakeTokenStorage
+import com.mycorrhizal.crm.data.session.NoopQueueOwnerCleanup
 import com.mycorrhizal.crm.data.session.QueueDrainer
+import com.mycorrhizal.crm.data.session.QueueOwnerCleanup
 import com.mycorrhizal.crm.data.session.SessionDataCleaner
 import com.mycorrhizal.crm.data.session.SessionTransitionGate
 import com.mycorrhizal.crm.domain.repository.ActivityRepository
@@ -22,6 +27,7 @@ import com.mycorrhizal.crm.network.QueuedCreateOutcome
 import io.mockk.coEvery
 import io.mockk.mockk
 import java.io.File
+import java.io.IOException
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
@@ -96,6 +102,19 @@ internal class QueueEngineHarness {
     var scheduled = 0
     val appScope = CoroutineScope(SupervisorJob() + dispatcher)
 
+    /** The wipe of a sign-out or profile switch fails, leaving everything in place. */
+    var wipeFails = false
+
+    /** Another user's items cannot be removed at a sign-in. Otherwise they are just left there. */
+    var cleanupFails = false
+
+    private val interactions = lazy {
+        Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
+            .setQueryCoroutineContext(dispatcher)
+            .allowMainThreadQueries()
+            .build()
+    }
+
     private var drainer: QueueDrainer = QueueDrainer { }
     val tokens = FakeTokenStorage()
     val prefs = FakeSessionPrefsStorage()
@@ -104,11 +123,22 @@ internal class QueueEngineHarness {
         tokenStorage = tokens,
         prefsStorage = prefs,
         localDataCleaner = object : SessionDataCleaner {
-            override suspend fun clear() = guard.wipe { db.clearAllTables() }
+            override suspend fun clear() = guard.wipe {
+                if (wipeFails) throw IOException("disk")
+                db.clearAllTables()
+            }
             override suspend fun clearKeepingOutbox() = guard.wipe { }
             override suspend fun clearKeepingQueue() = guard.wipe { }
         },
         transitionGate = gate,
+        queueCleanup = object : QueueOwnerCleanup by NoopQueueOwnerCleanup {
+            override suspend fun removeOtherOwners(ownerKey: String) {
+                if (cleanupFails) throw IOException("cannot open")
+            }
+        },
+        dataAtRiskSource = DataAtRiskSource { owner ->
+            DatabaseDataAtRiskSource(interactions.value, holder, holds, clock).count(owner)
+        },
         queueDrainer = QueueDrainer { drainer.drain(it) },
         newProfileId = { "p${nextProfile++}" }
     )
@@ -135,7 +165,7 @@ internal class QueueEngineHarness {
         coEvery { apiClient.getHealth() } coAnswers {
             healthCalls++
             if (healthFails) {
-                Result.failure(java.io.IOException("down"))
+                Result.failure(IOException("down"))
             } else {
                 Result.success(ServerHealth(idempotencyRetentionHours = retention))
             }
@@ -215,6 +245,7 @@ internal class QueueEngineHarness {
     fun close() {
         appScope.cancel()
         db.close()
+        if (interactions.isInitialized()) interactions.value.close()
     }
 
     companion object {

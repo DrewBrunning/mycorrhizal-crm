@@ -6,11 +6,10 @@ const { setupWorker } = vi.hoisted(() => ({
 
 vi.mock('msw/browser', () => ({ setupWorker }));
 
-import { worker } from './browser';
-import { handlers } from './handlers';
-
 describe('browser mock API entry', () => {
-  test('creates the browser worker with the shared handlers', () => {
+  test('creates the browser worker with the shared handlers', async () => {
+    const { worker } = await import('./browser');
+    const { handlers } = await import('./handlers');
     expect(setupWorker).toHaveBeenCalledWith(...handlers);
     expect(worker).toEqual({ start: expect.any(Function) });
   });

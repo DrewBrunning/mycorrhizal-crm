@@ -30,8 +30,8 @@ anything mirrored across clients; the Kotlin-specific rules are here.
   fails the build unless it is an accepted exception in the root `build.gradle.kts`, where each carries
   its reason (transitive advice is ignored because the Compose BOM/AndroidX constraints supply those
   deliberately; annotation-processor and convention-plugin dependencies are invisible to the analyzer).
-  A dependency change that alters a `release` classpath needs
-  `./gradlew resolveAndLockAll --write-locks` and the regenerated `gradle.lockfile`s.
+  A dependency change that alters a `release` classpath needs `resolveAndLockAll --write-locks` and
+  the new `gradle.lockfile`s; CI rewrites them and fails on a diff (`verifyDependencyLocks` cannot see an undeclared pin).
 - `lint` is the Android resource/manifest/framework gate and treats **warnings** as errors (issue
   #1902): `./gradlew --warning-mode=fail lintDebug :app:lintObtainiumDebug :app:lintFossDebug`.
   The shared config is `android/lint.xml`, where every `ignore` carries a reason (dependency

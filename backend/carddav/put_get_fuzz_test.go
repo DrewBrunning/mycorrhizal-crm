@@ -4,14 +4,17 @@ package carddav
 // the echo suite: it drives the real CardDAV PUT and GET backends with
 // arbitrary vCard bytes seeded from the RFC golden fixtures. The server must
 // never panic on a decoded card, and the client's standard GET-then-PUT-echo
-// loop must be idempotent: putting the card GET returned must not advance the
-// contact revision.
+// loop must converge: putting the card GET returned must not advance the
+// contact revision. The one exception is a served card carrying a synthesized
+// online-service link (issue #3904): the first echo writes that URL back, and
+// every later echo must then be a no-op.
 
 import (
 	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"reflect"
 	"testing"
 
 	"mycorrhizal/internal/dbtest"
@@ -88,15 +91,32 @@ func FuzzCardDAVPutGet(f *testing.F) {
 			t.Fatalf("stored contact after PUT: %v", err)
 		}
 
-		if _, err := backend.PutAddressObject(ctx, path, got.Card, &webdavcarddav.PutAddressObjectOptions{
-			IfMatch: webdav.ConditionalMatch(`"` + got.ETag + `"`),
-		}); err != nil {
-			t.Fatalf("echo PUT of the card GET returned: %v", err)
+		// A served card that differs from the raw stored export carries a
+		// synthesized link, which the first echo is specified to persist.
+		raw := backend.contactToAddressObjectWithLinkResolution(ctx, &before, nil, false)
+		synthesized := !reflect.DeepEqual(raw.Card, got.Card)
+
+		echo := func(obj *webdavcarddav.AddressObject) models.Contact {
+			if _, err := backend.PutAddressObject(ctx, path, obj.Card, &webdavcarddav.PutAddressObjectOptions{
+				IfMatch: webdav.ConditionalMatch(`"` + obj.ETag + `"`),
+			}); err != nil {
+				t.Fatalf("echo PUT of the card GET returned: %v", err)
+			}
+			var stored models.Contact
+			if err := tx.Where("user_id = ? AND vcard_uid = ?", user.ID, uid).First(&stored).Error; err != nil {
+				t.Fatalf("stored contact after echo PUT: %v", err)
+			}
+			return stored
 		}
 
-		var after models.Contact
-		if err := tx.Where("user_id = ? AND vcard_uid = ?", user.ID, uid).First(&after).Error; err != nil {
-			t.Fatalf("stored contact after echo PUT: %v", err)
+		after := echo(got)
+		if synthesized {
+			before = after
+			next, err := backend.GetAddressObject(ctx, path, nil)
+			if err != nil {
+				t.Fatalf("GET after the link write-back: %v", err)
+			}
+			after = echo(next)
 		}
 		if after.Revision != before.Revision {
 			t.Fatalf("echo PUT advanced revision %d -> %d for UID %s", before.Revision, after.Revision, uid)
