@@ -76,7 +76,7 @@ export default function SharedWithMePage() {
       await action();
     } catch (err) {
       setActionError(t('standingShares.withMe.actionFailed', { message: getErrorMessage(err) }));
-      if (openerRef.current) refocus(openerRef.current);
+      refocus(openerRef.current);
     } finally {
       setBusyId(null);
     }
@@ -133,7 +133,7 @@ export default function SharedWithMePage() {
       announce(t('standingShares.withMe.unblocked', { username: b.username }));
     } catch (err) {
       setActionError(t('standingShares.withMe.actionFailed', { message: getErrorMessage(err) }));
-      if (openerRef.current) refocus(openerRef.current);
+      refocus(openerRef.current);
     } finally {
       setBusyId(null);
     }

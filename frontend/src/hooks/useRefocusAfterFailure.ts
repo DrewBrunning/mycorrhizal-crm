@@ -3,10 +3,9 @@ import { useCallback, useEffect, useRef } from 'react';
 // Focus counts as lost when it sits on <body>, or on a container around the
 // button: a MUI dialog catches the dropped focus itself.
 function focusIfLost(target: HTMLElement) {
-  const active = document.activeElement;
+  const active = document.activeElement as Element;
   if (target.matches(':disabled')) return;
   const lost =
-    !active ||
     active === document.body ||
     (active.closest('.MuiDialog-root') !== null && active.contains(target));
   if (lost) target.focus();
@@ -40,7 +39,7 @@ export function useRefocusAfterFailure(busy: unknown) {
     focusIfLost(target);
   }, [busy]);
 
-  return useCallback((target: HTMLElement) => {
+  return useCallback((target: HTMLElement | null) => {
     pending.current = target;
   }, []);
 }

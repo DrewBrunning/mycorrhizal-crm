@@ -127,7 +127,7 @@ export default function SharedByMePage() {
       }
     } catch (err) {
       setActionError(t('standingShares.byMe.actionFailed', { message: getErrorMessage(err) }));
-      if (openerRef.current) refocus(openerRef.current);
+      refocus(openerRef.current);
     } finally {
       setBusyId(null);
     }
