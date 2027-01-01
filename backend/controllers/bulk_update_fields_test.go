@@ -406,7 +406,7 @@ func TestBulkUpdateFieldsDoesNotStoreProjectedPreferenceOrField(t *testing.T) {
 // Suppression fails closed: if a projection lookup fails, the contact's update
 // fails rather than storing what may be an echo.
 func TestBulkUpdateFieldsFailsWhenAnEchoLookupFails(t *testing.T) {
-	for _, table := range []string{"relationship_edges", "preferences", "field_values"} {
+	for _, table := range []string{"relationship_edges", "preferences", "field_values", "contact_tags"} {
 		t.Run(table, func(t *testing.T) {
 			logtest.AllowWarnings(t, "the dropped table makes the best-effort read projections log their lookup failure")
 			db, router := bulkTestRouter(t)
@@ -416,6 +416,7 @@ func TestBulkUpdateFieldsFailsWhenAnEchoLookupFails(t *testing.T) {
 			rec.Card.RelatedTo = []contactmodel.Relation{{Target: "urn:uuid:7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d", Relations: []string{"friend"}}}
 			rec.Card.PersonalInfo = []contactmodel.PersonalInfo{{ID: "pi1", Kind: "hobby", Value: "Origami"}}
 			rec.Passthrough.VCard = []contactmodel.JCardProp{{Name: "X-IMPORTED", Type: "text", Value: []byte(`"yes"`)}}
+			rec.Card.Keywords = []string{"imported"}
 			models.ApplyRecordToContact(&alice, rec, "")
 			require.NoError(t, db.Save(&alice).Error)
 			require.NoError(t, db.Exec("DROP TABLE "+table).Error)

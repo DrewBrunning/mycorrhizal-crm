@@ -145,6 +145,9 @@ func UpdateContactFromRecord(ctx context.Context, db *gorm.DB, cfg config.Config
 	if err := models.SuppressPreferenceAndFieldProjectionEcho(db, &contact, record); err != nil {
 		return nil, apperrors.ErrDatabase("Failed to check preferences and custom fields").WithError(err)
 	}
+	if err := models.SuppressTagProjectionEcho(db, &contact, record); err != nil {
+		return nil, apperrors.ErrDatabase("Failed to check tags").WithError(err)
+	}
 	if opts.PreserveSensitive {
 		PreserveHiddenSensitiveElements(&contact, record)
 	}
