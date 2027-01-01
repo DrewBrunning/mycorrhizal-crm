@@ -23,6 +23,7 @@ import {
 } from '../api/deviceGrants';
 import { useSnackbar } from '../context/SnackbarContext';
 import { useFocusAfterRemoval } from '../hooks/useFocusAfterRemoval';
+import { useRefocusAfterFailure } from '../hooks/useRefocusAfterFailure';
 import { formatDateTime as formatLocalDateTime } from '../timeFormat';
 import { getErrorMessageOr } from '../utils/errorHandler';
 
@@ -46,6 +47,8 @@ export default function DeviceGrantsSettings() {
   const headingRef = useRef<HTMLHeadingElement>(null);
   const revokeFocus = useFocusAfterRemoval(headingRef, error || grants);
 
+  const refocusFailed = useRefocusAfterFailure(busyId !== null || revokingAll);
+
   const refresh = async () => {
     try {
       const response = await getDeviceGrants();
@@ -63,7 +66,7 @@ export default function DeviceGrantsSettings() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const handleRevoke = async (grant: DeviceGrant) => {
+  const handleRevoke = async (grant: DeviceGrant, button: HTMLElement) => {
     if (grant.id === undefined) return;
     setBusyId(grant.id);
     try {
@@ -76,12 +79,13 @@ export default function DeviceGrantsSettings() {
       await refresh();
     } catch (err) {
       showError(getErrorMessageOr(err, t('deviceGrants.revokeError')));
+      refocusFailed(button);
     } finally {
       setBusyId(null);
     }
   };
 
-  const handleRevokeAll = async () => {
+  const handleRevokeAll = async (button: HTMLElement) => {
     setRevokingAll(true);
     try {
       const result = await revokeAllDeviceGrants();
@@ -91,6 +95,7 @@ export default function DeviceGrantsSettings() {
       await refresh();
     } catch (err) {
       showError(getErrorMessageOr(err, t('deviceGrants.revokeAllError')));
+      refocusFailed(button);
     } finally {
       setRevokingAll(false);
     }
@@ -152,7 +157,7 @@ export default function DeviceGrantsSettings() {
                           aria-label={t('deviceGrants.revokeNamed', {
                             device: deviceLabel(grant),
                           })}
-                          onClick={() => void handleRevoke(grant)}
+                          onClick={(e) => void handleRevoke(grant, e.currentTarget)}
                         >
                           {t('deviceGrants.revoke')}
                         </Button>
@@ -167,7 +172,7 @@ export default function DeviceGrantsSettings() {
                 variant="outlined"
                 color="error"
                 disabled={revokingAll}
-                onClick={() => void handleRevokeAll()}
+                onClick={(e) => void handleRevokeAll(e.currentTarget)}
               >
                 {t('deviceGrants.revokeAllButton')}
               </Button>
