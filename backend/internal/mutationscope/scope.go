@@ -83,9 +83,12 @@ var Scopes = []Scope{
 	{
 		Name:           "database",
 		PackageDir:     "database",
-		Efficacy:       95,
+		Efficacy:       87,
 		MutantCoverage: 94,
-		Reason: "baseline 2026-12-10 (INVERT_LOGICAL enabled; gremlins v0.6.0," +
+		Reason: "efficacy floor reset 2027-01-01 to the measured score " +
+			"(gremlins v0.10.2, run 53128520584: 241/274 killed, issue #4596). " +
+			"The v0.6.0 efficacy figures below are void: its kills were false. " +
+			"baseline 2026-12-10 (INVERT_LOGICAL enabled; gremlins v0.6.0," +
 			"workers=4, timeout-coefficient=30, cold test cache) on the " +
 			"migration/upgrade and backup/restore paths: 314 killed / 0 lived / 2 " +
 			"not covered / 0 timed out (efficacy 100.0%, mcover 99.4%); floor " +
@@ -96,9 +99,12 @@ var Scopes = []Scope{
 		Name:           "controllers-delete-cascade",
 		PackageDir:     "controllers",
 		TargetFiles:    []string{"admin_user_controller.go", "user_delete_cascade.go"},
-		Efficacy:       95,
+		Efficacy:       94,
 		MutantCoverage: 93,
-		Reason: "baseline 2026-12-10 (INVERT_LOGICAL enabled; gremlins v0.6.0," +
+		Reason: "efficacy floor reset 2027-01-01 to the measured score " +
+			"(gremlins v0.10.2, run 53128520584: 154/163 killed, issue #4596). " +
+			"The v0.6.0 efficacy figures below are void: its kills were false. " +
+			"baseline 2026-12-10 (INVERT_LOGICAL enabled; gremlins v0.6.0," +
 			"workers=4, timeout-coefficient=30, cold test cache) on " +
 			"DeleteContact/DeleteUser's two canonical cascade-checklist files " +
 			"(CLAUDE.md backend trap 6): 156 killed / 0 lived / 2 not covered / 0 " +
@@ -110,9 +116,12 @@ var Scopes = []Scope{
 		Name:           "services-delete-cascade",
 		PackageDir:     "services",
 		TargetFiles:    []string{"contact_delete.go"},
-		Efficacy:       95,
+		Efficacy:       94,
 		MutantCoverage: 95,
-		Reason: "baseline 2026-12-10 (INVERT_LOGICAL enabled; gremlins v0.6.0," +
+		Reason: "efficacy floor reset 2027-01-01 to the measured score " +
+			"(gremlins v0.10.2, run 53128520584: 16/17 killed, issue #4596). " +
+			"The v0.6.0 efficacy figures below are void: its kills were false. " +
+			"baseline 2026-12-10 (INVERT_LOGICAL enabled; gremlins v0.6.0," +
 			"workers=4, timeout-coefficient=30, cold test cache) on the contact " +
 			"delete-cascade registry runner (services/contact_delete.go, ADR " +
 			"0035): 18 killed / 0 lived / 0 not covered / 0 timed out (efficacy " +
@@ -135,9 +144,12 @@ var Scopes = []Scope{
 			"monica_import_session.go",
 			"source_import_session.go",
 		},
-		Efficacy:       95,
+		Efficacy:       81,
 		MutantCoverage: 92,
-		Reason: "baseline 2026-12-10 (INVERT_LOGICAL enabled; gremlins v0.6.0," +
+		Reason: "efficacy floor reset 2027-01-01 to the measured score " +
+			"(gremlins v0.10.2, run 53128520584: 790/966 killed, issue #4596). " +
+			"The v0.6.0 efficacy figures below are void: its kills were false. " +
+			"baseline 2026-12-10 (INVERT_LOGICAL enabled; gremlins v0.6.0," +
 			"workers=4, timeout-coefficient=30, cold test cache) on the " +
 			"import-source ingestion files (meerkat/monica/generic source import " +
 			"+ field-mapping + grouping): 977 killed / 0 lived / 27 not covered / " +
@@ -155,9 +167,12 @@ var Scopes = []Scope{
 			"gift_date_backfill.go",
 			"hobby_preference_backfill.go",
 		},
-		Efficacy:       95,
+		Efficacy:       94,
 		MutantCoverage: 95,
-		Reason: "baseline 2026-12-10 (INVERT_LOGICAL enabled; gremlins v0.6.0," +
+		Reason: "efficacy floor reset 2027-01-01 to the measured score " +
+			"(gremlins v0.10.2, run 53128520584: 64/68 killed, issue #4596). " +
+			"The v0.6.0 efficacy figures below are void: its kills were false. " +
+			"baseline 2026-12-10 (INVERT_LOGICAL enabled; gremlins v0.6.0," +
 			"workers=4, timeout-coefficient=30, cold test cache): 68 killed / 0 " +
 			"lived / 0 not covered / 0 timed out (efficacy 100.0%, mcover " +
 			"100.0%). The one-shot v1.5.0 startup rewrites that run once and then " +
@@ -173,9 +188,12 @@ var Scopes = []Scope{
 	{
 		Name:           "vcard3",
 		PackageDir:     "vcard3",
-		Efficacy:       86,
+		Efficacy:       85,
 		MutantCoverage: 76,
-		Reason: "baseline 2026-12-10 (issue #3498, after the #3495/#3496 " +
+		Reason: "efficacy floor reset 2027-01-01 to the measured score " +
+			"(gremlins v0.10.2, run 53128520584: 304/357 killed, issue #4596). " +
+			"The v0.6.0 efficacy figures below are void: its kills were false. " +
+			"baseline 2026-12-10 (issue #3498, after the #3495/#3496 " +
 			"survivor fixes; INVERT_LOGICAL enabled, gremlins v0.6.0, " +
 			"workers=4, timeout-coefficient=30, cold test cache; PR #3590): " +
 			"237 killed / 28 lived / 69 not covered / 0 timed out (efficacy " +
@@ -230,9 +248,12 @@ var Scopes = []Scope{
 		Name:           "middleware-auth",
 		PackageDir:     "middleware",
 		TargetFiles:    []string{"auth.go", "admin.go", "idempotency.go", "login_lockout.go"},
-		Efficacy:       95,
+		Efficacy:       77,
 		MutantCoverage: 95,
-		Reason: "baseline 2026-12-10 (INVERT_LOGICAL enabled; gremlins v0.6.0," +
+		Reason: "efficacy floor reset 2027-01-01 to the measured score " +
+			"(gremlins v0.10.2, run 53128520584: 60/77 killed, issue #4596). " +
+			"The v0.6.0 efficacy figures below are void: its kills were false. " +
+			"baseline 2026-12-10 (INVERT_LOGICAL enabled; gremlins v0.6.0," +
 			"workers=4, timeout-coefficient=30, cold test cache) on auth.go " +
 			"(JWT/API-token/purpose-claim decisions), admin.go, idempotency.go " +
 			"and login_lockout.go: 71 killed / 0 lived / 0 not covered / 0 timed " +
@@ -259,9 +280,12 @@ var Scopes = []Scope{
 		Name:           "services-merge",
 		PackageDir:     "services",
 		TargetFiles:    []string{"address_card_merge.go", "contact_merge_service.go", "duplicate_service.go"},
-		Efficacy:       95,
+		Efficacy:       75,
 		MutantCoverage: 82,
-		Reason: "baseline 2026-12-10 (INVERT_LOGICAL enabled; gremlins v0.6.0," +
+		Reason: "efficacy floor reset 2027-01-01 to the measured score " +
+			"(gremlins v0.10.2, run 53128520584: 150/198 killed, issue #4596). " +
+			"The v0.6.0 efficacy figures below are void: its kills were false. " +
+			"baseline 2026-12-10 (INVERT_LOGICAL enabled; gremlins v0.6.0," +
 			"workers=4, timeout-coefficient=30, cold test cache) on " +
 			"contact_merge_service.go and duplicate_service.go (irreversible " +
 			"merge): 162 killed / 0 lived / 26 not covered / 0 timed out " +
@@ -274,9 +298,12 @@ var Scopes = []Scope{
 		Name:           "controllers-merge",
 		PackageDir:     "controllers",
 		TargetFiles:    []string{"contact_merge_controller.go"},
-		Efficacy:       95,
+		Efficacy:       91,
 		MutantCoverage: 89,
-		Reason: "baseline 2026-12-10 (INVERT_LOGICAL enabled; gremlins v0.6.0," +
+		Reason: "efficacy floor reset 2027-01-01 to the measured score " +
+			"(gremlins v0.10.2, run 53128520584: 33/36 killed, issue #4596). " +
+			"The v0.6.0 efficacy figures below are void: its kills were false. " +
+			"baseline 2026-12-10 (INVERT_LOGICAL enabled; gremlins v0.6.0," +
 			"workers=4, timeout-coefficient=30, cold test cache) on " +
 			"contact_merge_controller.go: 35 killed / 0 lived / 2 not covered / 0 " +
 			"timed out (efficacy 100.0%, mcover 94.6%); floor set below measured " +
@@ -286,9 +313,12 @@ var Scopes = []Scope{
 		Name:           "schedule-math",
 		PackageDir:     "services",
 		TargetFiles:    []string{"cadence_service.go", "reminder_service.go", "data_decay_service.go", "occasion_service.go"},
-		Efficacy:       95,
+		Efficacy:       75,
 		MutantCoverage: 91,
-		Reason: "baseline 2026-12-10 (INVERT_LOGICAL enabled; gremlins v0.6.0," +
+		Reason: "efficacy floor reset 2027-01-01 to the measured score " +
+			"(gremlins v0.10.2, run 53128520584: 185/246 killed, issue #4596). " +
+			"The v0.6.0 efficacy figures below are void: its kills were false. " +
+			"baseline 2026-12-10 (INVERT_LOGICAL enabled; gremlins v0.6.0," +
 			"workers=4, timeout-coefficient=30, cold test cache) on cadence, " +
 			"reminder, data-decay and occasion date/threshold arithmetic: 296 " +
 			"killed / 0 lived / 11 not covered / 0 timed out (efficacy 100.0%, " +
@@ -299,9 +329,12 @@ var Scopes = []Scope{
 		Name:           "sync-reconcile",
 		PackageDir:     "services",
 		TargetFiles:    []string{"contact_sync_service.go"},
-		Efficacy:       95,
+		Efficacy:       90,
 		MutantCoverage: 83,
-		Reason: "baseline 2026-12-12 (INVERT_LOGICAL enabled; gremlins v0.6.0," +
+		Reason: "efficacy floor reset 2027-01-01 to the measured score " +
+			"(gremlins v0.10.2, run 53128520584: 87/96 killed, issue #4596). " +
+			"The v0.6.0 efficacy figures below are void: its kills were false. " +
+			"baseline 2026-12-12 (INVERT_LOGICAL enabled; gremlins v0.6.0," +
 			"workers=4, timeout-coefficient=30, cold test cache) on " +
 			"contact_sync_service.go (reconcileContactSync, full-overwrite by " +
 			"design): 83 killed / 0 lived / 16 not covered / 0 timed out (efficacy " +
@@ -316,9 +349,12 @@ var Scopes = []Scope{
 		Name:           "carddav-backend",
 		PackageDir:     "carddav",
 		TargetFiles:    []string{"backend.go"},
-		Efficacy:       95,
+		Efficacy:       87,
 		MutantCoverage: 95,
-		Reason: "baseline 2026-12-10 (INVERT_LOGICAL enabled; gremlins v0.6.0," +
+		Reason: "efficacy floor reset 2027-01-01 to the measured score " +
+			"(gremlins v0.10.2, run 53128520584: 64/73 killed, issue #4596). " +
+			"The v0.6.0 efficacy figures below are void: its kills were false. " +
+			"baseline 2026-12-10 (INVERT_LOGICAL enabled; gremlins v0.6.0," +
 			"workers=4, timeout-coefficient=30, cold test cache) on " +
 			"carddav/backend.go: 79 killed / 0 lived / 0 not covered / 0 timed " +
 			"out (efficacy 100.0%, mcover 100.0%); floor ratcheted from the " +
@@ -328,9 +364,12 @@ var Scopes = []Scope{
 		Name:           "caldav-backend",
 		PackageDir:     "caldav",
 		TargetFiles:    []string{"backend.go"},
-		Efficacy:       95,
+		Efficacy:       78,
 		MutantCoverage: 85,
-		Reason: "baseline 2026-12-10 (INVERT_LOGICAL enabled; gremlins v0.6.0," +
+		Reason: "efficacy floor reset 2027-01-01 to the measured score " +
+			"(gremlins v0.10.2, run 53128520584: 37/47 killed, issue #4596). " +
+			"The v0.6.0 efficacy figures below are void: its kills were false. " +
+			"baseline 2026-12-10 (INVERT_LOGICAL enabled; gremlins v0.6.0," +
 			"workers=4, timeout-coefficient=30, cold test cache) on " +
 			"caldav/backend.go: 71 killed / 0 lived / 8 not covered / 0 timed out " +
 			"(efficacy 100.0%, mcover 89.9%); floor set below measured to absorb " +
@@ -345,9 +384,12 @@ var Scopes = []Scope{
 			"webauthn.go", "oidc_native.go", "oidc_service.go",
 			"feed_service.go", "feed_atom.go",
 		},
-		Efficacy:       95,
+		Efficacy:       82,
 		MutantCoverage: 82,
-		Reason: "baseline 2026-12-10 (INVERT_LOGICAL enabled; gremlins v0.6.0," +
+		Reason: "efficacy floor reset 2027-01-01 to the measured score " +
+			"(gremlins v0.10.2, run 53128520584: 267/324 killed, issue #4596). " +
+			"The v0.6.0 efficacy figures below are void: its kills were false. " +
+			"baseline 2026-12-10 (INVERT_LOGICAL enabled; gremlins v0.6.0," +
 			"workers=4, timeout-coefficient=30, cold test cache): 260 killed / 0 " +
 			"lived / 42 not covered / 0 timed out (efficacy 100.0%, mcover " +
 			"86.1%). The security-services leg covers TOTP step window/replay, " +
@@ -365,9 +407,12 @@ var Scopes = []Scope{
 			"search_service.go", "contact_score_service.go",
 			"contact_sync_service.go",
 		},
-		Efficacy:       95,
+		Efficacy:       86,
 		MutantCoverage: 89,
-		Reason: "baseline 2026-12-10 (INVERT_LOGICAL enabled; gremlins v0.6.0," +
+		Reason: "efficacy floor reset 2027-01-01 to the measured score " +
+			"(gremlins v0.10.2, run 53128520584: 267/308 killed, issue #4596). " +
+			"The v0.6.0 efficacy figures below are void: its kills were false. " +
+			"baseline 2026-12-10 (INVERT_LOGICAL enabled; gremlins v0.6.0," +
 			"workers=4, timeout-coefficient=30, cold test cache): 320 killed / 0 " +
 			"lived / 18 not covered / 0 timed out (efficacy 100.0%, mcover " +
 			"94.7%). The `sensitivity = normal` / `!= secret` query filters that " +
@@ -389,9 +434,12 @@ var Scopes = []Scope{
 			"share_grant_lifecycle.go",
 			"share_grant_revoke.go",
 		},
-		Efficacy:       95,
+		Efficacy:       62,
 		MutantCoverage: 90,
-		Reason: "baseline 2026-12-09 (issue #3497, workers=4, timeout-" +
+		Reason: "efficacy floor reset 2027-01-01 to the measured score " +
+			"(gremlins v0.10.2, run 53128520584: 117/186 killed, issue #4596). " +
+			"The v0.6.0 efficacy figures below are void: its kills were false. " +
+			"baseline 2026-12-09 (issue #3497, workers=4, timeout-" +
 			"coefficient=30, cold test cache, gremlins v0.6.0): 178 killed / " +
 			"0 lived / 9 not covered / 0 timed out (efficacy 100.0%, mcover " +
 			"95.19%, 30m13s). Standing shares (ADR 0042) are the single " +
@@ -405,9 +453,12 @@ var Scopes = []Scope{
 		Name:           "controllers-mcp",
 		PackageDir:     "controllers",
 		TargetFiles:    []string{"mcp_registry.go", "mcp_controller.go", "mcp_field_value_sensitivity.go"},
-		Efficacy:       95,
+		Efficacy:       87,
 		MutantCoverage: 92,
-		Reason: "baseline 2026-12-09 (issue #3497, workers=4, timeout-" +
+		Reason: "efficacy floor reset 2027-01-01 to the measured score " +
+			"(gremlins v0.10.2, run 53128520584: 55/63 killed, issue #4596). " +
+			"The v0.6.0 efficacy figures below are void: its kills were false. " +
+			"baseline 2026-12-09 (issue #3497, workers=4, timeout-" +
 			"coefficient=30, cold test cache, gremlins v0.6.0): 61 killed / " +
 			"0 lived / 2 not covered / 0 timed out (efficacy 100.0%, mcover " +
 			"96.83%, 6m28s). The MCP server and its tool registry are a " +
@@ -422,9 +473,12 @@ var Scopes = []Scope{
 		Name:           "account-bundle-import",
 		PackageDir:     "services",
 		TargetFiles:    []string{"account_bundle_import.go"},
-		Efficacy:       95,
+		Efficacy:       82,
 		MutantCoverage: 95,
-		Reason: "baseline 2026-12-09 (issue #3497, workers=4, timeout-" +
+		Reason: "efficacy floor reset 2027-01-01 to the measured score " +
+			"(gremlins v0.10.2, run 53128520584: 32/39 killed, issue #4596). " +
+			"The v0.6.0 efficacy figures below are void: its kills were false. " +
+			"baseline 2026-12-09 (issue #3497, workers=4, timeout-" +
 			"coefficient=30, cold test cache, gremlins v0.6.0): 14 killed / " +
 			"0 lived / 0 not covered / 0 timed out (efficacy 100.0%, mcover " +
 			"100.0%, 41s). MapAccountBundle turns an exported account " +
@@ -443,9 +497,12 @@ var Scopes = []Scope{
 			"entity_trash.go",
 			"entity_delete.go",
 		},
-		Efficacy:       95,
+		Efficacy:       91,
 		MutantCoverage: 95,
-		Reason: "baseline 2026-12-09 (issue #3497, workers=4, timeout-" +
+		Reason: "efficacy floor reset 2027-01-01 to the measured score " +
+			"(gremlins v0.10.2, run 53128520584: 121/132 killed, issue #4596). " +
+			"The v0.6.0 efficacy figures below are void: its kills were false. " +
+			"baseline 2026-12-09 (issue #3497, workers=4, timeout-" +
 			"coefficient=30, cold test cache, gremlins v0.6.0): 123 killed / " +
 			"0 lived / 1 not covered / 0 timed out (efficacy 100.0%, mcover " +
 			"99.19%, 12m46s). Trash restore/purge validates the deletion " +
@@ -476,9 +533,12 @@ var Scopes = []Scope{
 		Name:           "controllers-export-csv",
 		PackageDir:     "controllers",
 		TargetFiles:    []string{"export_controller.go"},
-		Efficacy:       95,
+		Efficacy:       88,
 		MutantCoverage: 95,
-		Reason: "baseline 2026-12-09 (issue #3497, workers=4, timeout-" +
+		Reason: "efficacy floor reset 2027-01-01 to the measured score " +
+			"(gremlins v0.10.2, run 53128520584: 67/76 killed, issue #4596). " +
+			"The v0.6.0 efficacy figures below are void: its kills were false. " +
+			"baseline 2026-12-09 (issue #3497, workers=4, timeout-" +
 			"coefficient=30, cold test cache, gremlins v0.6.0): 70 killed / " +
 			"0 lived / 0 not covered / 0 timed out (efficacy 100.0%, mcover " +
 			"100.0%, 3m35s). csvSafe neutralizes spreadsheet formula " +
@@ -495,9 +555,12 @@ var Scopes = []Scope{
 			"contact_record.go", "field_selection.go",
 			"contact_personal_info.go",
 		},
-		Efficacy:       95,
+		Efficacy:       83,
 		MutantCoverage: 95,
-		Reason: "baseline 2026-12-10 (INVERT_LOGICAL enabled; gremlins v0.6.0," +
+		Reason: "efficacy floor reset 2027-01-01 to the measured score " +
+			"(gremlins v0.10.2, run 53128520584: 130/155 killed, issue #4596). " +
+			"The v0.6.0 efficacy figures below are void: its kills were false. " +
+			"baseline 2026-12-10 (INVERT_LOGICAL enabled; gremlins v0.6.0," +
 			"workers=4, timeout-coefficient=30, cold test cache): 157 killed / 0 " +
 			"lived / 0 not covered / 0 timed out (efficacy 100.0%, mcover " +
 			"100.0%). The share/sync read projections that enforce the " +
