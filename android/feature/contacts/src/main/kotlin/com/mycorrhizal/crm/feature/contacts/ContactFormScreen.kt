@@ -350,7 +350,6 @@ fun ContactFormContent(
                     onValueChange = onAmbientChange,
                     role = Role.Switch
                 ),
-            headlineContent = { Text(stringResource(R.string.contact_ambient_toggle)) },
             supportingContent = { Text(stringResource(R.string.ambient_explainer)) },
             trailingContent = {
                 Switch(
@@ -359,7 +358,7 @@ fun ContactFormContent(
                     modifier = Modifier.focusRing(shape = CircleShape)
                 )
             }
-        )
+        ) { Text(stringResource(R.string.contact_ambient_toggle)) }
 
         // Issue #832: Card.kind (RFC 9553 §2.1.4) — the real `cardKind` toggle key. An
         // edit-only field on web too (no detail-screen counterpart there either).

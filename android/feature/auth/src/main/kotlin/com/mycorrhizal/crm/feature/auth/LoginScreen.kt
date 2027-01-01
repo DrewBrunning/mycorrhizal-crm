@@ -70,7 +70,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -459,7 +458,7 @@ fun LoginScreenContent(
                                 onValueChange = { password = it },
                                 label = stringResource(R.string.login_mode_password),
                                 contentType = ContentType.Password,
-                                visualTransformation = PasswordVisualTransformation()
+                                secure = true
                             )
                         } else {
                             ThemedOutlinedTextField(

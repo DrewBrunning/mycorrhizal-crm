@@ -32,10 +32,10 @@ class RoomEncryptionGuardTest {
         File("src/main/kotlin/com/mycorrhizal/crm/data/local/LocalDataCleaner.kt").readText()
 
     @Test
-    fun `the SQLCipher passphrase is stored via EncryptedSharedPreferences, not a plain prefs file`() {
+    fun `the SQLCipher passphrase is stored via encrypted preferences, not a plain prefs file`() {
         assertTrue(
-            "RoomPassphraseStore must use EncryptedSharedPreferences.create",
-            passphraseStoreSource.contains("EncryptedSharedPreferences.create")
+            "RoomPassphraseStore must use openEncryptedPreferences",
+            passphraseStoreSource.contains("openEncryptedPreferences(context, FILE_NAME)")
         )
         assertFalse(
             "RoomPassphraseStore must not fall back to a plain getSharedPreferences",

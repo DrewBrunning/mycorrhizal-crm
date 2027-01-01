@@ -27,7 +27,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -154,7 +153,7 @@ fun ForgotPasswordScreenContent(
                         onValueChange = { newPassword = it },
                         label = { Text(stringResource(R.string.forgot_password_new_password)) },
                         singleLine = true,
-                        visualTransformation = PasswordVisualTransformation(),
+                        secure = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -163,7 +162,7 @@ fun ForgotPasswordScreenContent(
                         onValueChange = { confirmPassword = it },
                         label = { Text(stringResource(R.string.forgot_password_confirm_password)) },
                         singleLine = true,
-                        visualTransformation = PasswordVisualTransformation(),
+                        secure = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                         modifier = Modifier.fillMaxWidth()
                     )

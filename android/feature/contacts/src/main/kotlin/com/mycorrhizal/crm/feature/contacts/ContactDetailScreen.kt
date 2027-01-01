@@ -1,6 +1,7 @@
 package com.mycorrhizal.crm.feature.contacts
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.ContentResolver
@@ -81,6 +82,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenu
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
@@ -241,6 +243,9 @@ import kotlinx.coroutines.withContext
 private val HeaderFadeStartDp = 120.dp
 private val HeaderFadeEndDp = 180.dp
 
+// ContactDetailScreen is always hosted by MainActivity; LocalActivity would add a
+// nullable branch just to unwrap the same window (activity-compose 1.13 lint).
+@SuppressLint("ContextCastToActivity")
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ContactDetailScreen(
@@ -2204,12 +2209,6 @@ fun ContactDetailContent(
         if (deviceLookupKey != null) {
             item {
                 androidx.compose.material3.ListItem(
-                    headlineContent = {
-                        Text(
-                            stringResource(R.string.contact_open_in_contacts),
-                            style = MaterialTheme.typography.bodyLarge
-                        )
-                    },
                     trailingContent = {
                         Icon(
                             imageVector = Icons.AutoMirrored.Outlined.ArrowForward,
@@ -2220,7 +2219,12 @@ fun ContactDetailContent(
                         .fillMaxWidth()
                         .focusRing(placement = FocusRingPlacement.Inside)
                         .clickable { onOpenInContacts(deviceLookupKey) }
-                )
+                ) {
+                    Text(
+                        stringResource(R.string.contact_open_in_contacts),
+                        style = MaterialTheme.typography.bodyLarge
+                    )
+                }
             }
         }
         // Issue #1763: drill-down rows are grouped by what they are for, each
@@ -2604,16 +2608,6 @@ private fun DrillDownRow(
     tag: String? = null
 ) {
     androidx.compose.material3.ListItem(
-        headlineContent = {
-            Text(
-                text = if (count != null) {
-                    stringResource(R.string.contact_drilldown_count, label, count)
-                } else {
-                    label
-                },
-                style = MaterialTheme.typography.bodyLarge
-            )
-        },
         leadingContent = {
             Icon(
                 imageVector = icon,
@@ -2632,7 +2626,16 @@ private fun DrillDownRow(
             .then(if (tag != null) Modifier.testTag(tag) else Modifier)
             .focusRing(placement = FocusRingPlacement.Inside)
             .clickable(onClick = onClick)
-    )
+    ) {
+        Text(
+            text = if (count != null) {
+                stringResource(R.string.contact_drilldown_count, label, count)
+            } else {
+                label
+            },
+            style = MaterialTheme.typography.bodyLarge
+        )
+    }
 }
 
 @Composable

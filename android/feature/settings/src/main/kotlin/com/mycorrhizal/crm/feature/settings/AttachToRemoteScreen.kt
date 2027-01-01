@@ -41,7 +41,6 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -256,7 +255,7 @@ private fun SignInStep(
             onValueChange = { password = it },
             label = { Text(stringResource(R.string.attach_password)) },
             singleLine = true,
-            visualTransformation = PasswordVisualTransformation(),
+            secure = true,
             modifier = Modifier.fillMaxWidth().testTag("attach-password")
         )
         Button(

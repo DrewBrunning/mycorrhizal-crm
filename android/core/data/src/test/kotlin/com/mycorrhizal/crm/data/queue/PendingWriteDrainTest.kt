@@ -1,5 +1,8 @@
 package com.mycorrhizal.crm.data.queue
 
+import com.mycorrhizal.crm.data.session.PendingWipeException
+import com.mycorrhizal.crm.data.session.SwitchProfileResult
+import com.mycorrhizal.crm.domain.repository.DataAtRisk
 import com.mycorrhizal.crm.domain.repository.SessionState
 import com.mycorrhizal.crm.model.network.ServerHealth
 import com.mycorrhizal.crm.network.ApiError
@@ -7,6 +10,7 @@ import com.mycorrhizal.crm.network.QueuedCreateOutcome
 import io.mockk.coEvery
 import java.time.Duration
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.withTimeout
@@ -259,6 +263,52 @@ class PendingWriteDrainTest {
             h.manager.profiles().associate { it.id to it.idempotencyRetentionHours }
         )
         assertEquals(emptyList<Sent>(), h.sent)
+    }
+
+    /** Issues #4413 and #4414: the drain moves the row, so the question and the wipe see a loss. */
+    @Test
+    fun `an unreadable item is asked about in a switch and survives a refused one`() = h.run {
+        h.signIn()
+        h.insert(pendingWrite().copy(body = "{typed text"))
+        val other = h.manager.addRemoteProfile("other", "https://other.example.test")
+
+        assertEquals(
+            SwitchProfileResult.NeedsConfirmation(DataAtRisk(0, 0, possibleLosses = 1)),
+            h.manager.switchProfile(other.id)
+        )
+        h.wipeFails = true
+        val refused = runCatching {
+            h.manager.switchProfile(other.id, discardPending = true)
+        }.exceptionOrNull()
+
+        assertTrue("$refused", refused is PendingWipeException)
+        assertEquals(QueueEngineHarness.OWNER, h.manager.queueOwner()?.ownerKey)
+        val lost = h.db.recoveryDao().observeByOwner(QueueEngineHarness.OWNER).first().single()
+        assertEquals(RecoveryReason.UNREADABLE, lost.reason)
+        assertEquals("{typed text", lost.content)
+        assertEquals(emptyList<Sent>(), h.sent)
+    }
+
+    /** Issues #4418 and #4419: the rows' owner is back, but their removal is still owed. */
+    @Test
+    fun `nothing is sent, listed or offered for sending while a removal is owed`() = h.run {
+        h.signIn()
+        val row = pendingWrite().copy(firstSentAt = now(), keyWindowHours = 24)
+        h.insert(row)
+        h.cleanupFails = true
+        listOf(2, 1).forEach { user ->
+            h.manager.clearSession(retainOutbox = true)
+            h.manager.setSession(QueueEngineHarness.URL, "jwt-$user", SessionState(userId = user))
+        }
+
+        h.sender.drainQueue()
+        assertEquals(SendResult.Kept(endsPass = true), h.sender.sendNow("w1"))
+
+        assertEquals(emptyList<Sent>(), h.sent)
+        assertEquals(0, h.healthCalls)
+        assertEquals(row, h.row())
+        assertEquals(emptyList<String>(), h.repository.observeItems().first().map { it.localId })
+        assertEquals(DataAtRisk(1, 0, 0, sendable = 0), h.manager.dataAtRisk())
     }
 
     @Test

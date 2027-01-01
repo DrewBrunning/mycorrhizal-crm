@@ -2,35 +2,46 @@ name: Bypassed check alert
 
 # Issue #1661. A required check does not protect `main` from an admin-bypass
 # merge or from a merge that lands before the checks finish (PR #1642 merged
-# with `Backend (Go)` red and nothing noticed). This workflow looks at the
-# merged PR's head commit after every push to `main` and, if any context
+# with `Backend (Go)` red and nothing noticed). When a `push` run on `main`
+# fails, this workflow looks at the merged PR's head commit and, if any context
 # required by .github/rulesets/main-protection.json was not green, opens (or
 # comments on) a `ci`+`p1` issue "Merged with non-green required checks: PR #N".
+#
+# Only a red `main` files (#4574): a merge without all green whose push runs
+# pass, are cancelled, or fail only in jobs that were already failing is not an
+# alert. ensure-alert.sh makes that comparison.
 #
 # Advisory by design: it is NOT a merge-blocking check, so it is deliberately
 # absent from .github/release-gates.json and the ruleset (see
 # docs/development/repo-governance.md).
 #
-# Trigger choice: `push` to `main`, not `pull_request_target: closed`. The
-# push event runs the workflow from `main` itself with no PR-controlled
-# context at all, so there is nothing for zizmor's dangerous-triggers audit to
-# flag and no way for PR code to reach this job. The PR is recovered from the
-# pushed commit via `commits/{sha}/pulls` (the same lookup main-failure-alert
-# uses); a direct push with no PR (the release app's registration commits) is
-# skipped. Semantics of "green" (skipped/neutral pass, latest re-run wins,
-# merged-before-finished is its own category) live in
-# backend/internal/bypassedcheck.
-#
-# Race with the checks themselves: the push event fires the moment the PR
-# merges, so required checks may still be queued/in progress (real alerts
-# #1676/#1681 were exactly that). A failed/missing context alerts at once; if
-# the only non-green contexts are unfinished, cmd/bypassedcheck re-evaluates
-# every 2 minutes for up to 40 and the alert reports the settled state. A check
-# that was unfinished at merge but finished green is a job-summary line, not an
-# issue (docs/development/repo-governance.md).
+# Trigger choice: `workflow_run` on the same workflows main-failure-alert.yml
+# watches (the two lists are pinned equal by
+# .github/scripts/tests/bypassed-check-alert.test.sh), so it reacts when `main`
+# actually goes red and never waits for it. The PR is recovered from the run's
+# head commit via `commits/{sha}/pulls`; a direct push with no PR (the release
+# app's registration commits) is skipped. Semantics of "green" on the PR side
+# (skipped/neutral pass, latest re-run wins, merged-before-finished is its own
+# category) live in backend/internal/bypassedcheck. Checks still unfinished are
+# re-evaluated every 2 minutes for up to 10.
 on:
-  push:
-    branches: [main]
+  # zizmor: ignore[dangerous-triggers] same rationale as
+  # main-failure-alert.yml: the job runs only for a `push` run on `main`, checks
+  # out this repository's default branch, and executes no code from the
+  # triggering run or from a PR.
+  workflow_run:
+    workflows:
+      - Unit Tests
+      - E2E Tests
+      - Migration Tests
+      - Android Tests
+      - Container Hardening (CIS)
+      - GitHub Actions Security (zizmor)
+      - SAST (mobsfscan + hadolint + semgrep)
+      - Reproducible builds
+      - ARM64 Tests
+      - Docker Build Check
+    types: [completed]
   workflow_dispatch:
     inputs:
       pr_number:
@@ -41,10 +52,11 @@ on:
         type: boolean
         default: true
 
-# Serialize per-commit so a burst of merges is evaluated in order; never cancel
-# an in-flight evaluation (a dropped one would be a silent miss).
+# Serialize per merge commit so several failing workflows cannot race to open
+# two issues. GitHub keeps only the newest pending run of a group; that loses
+# nothing, since every evaluation reads all of the commit's push runs.
 concurrency:
-  group: bypassed-check-alert-${{ github.sha }}
+  group: bypassed-check-alert-${{ github.event.workflow_run.head_sha || github.run_id }}
   cancel-in-progress: false
 
 permissions:
@@ -53,11 +65,17 @@ permissions:
 jobs:
   alert:
     name: Alert on merge with non-green required checks
-    if: github.repository == 'DrewBrunning/mycorrhizal-crm'
+    if: >-
+      github.repository == 'DrewBrunning/mycorrhizal-crm' &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event.workflow_run.event == 'push' &&
+        github.event.workflow_run.head_branch == 'main' &&
+        contains(fromJSON('["failure","timed_out","startup_failure"]'), github.event.workflow_run.conclusion)))
     runs-on: ubuntu-latest
-    timeout-minutes: 55
+    timeout-minutes: 20
     permissions:
       contents: read
+      actions: read
       checks: read
       statuses: read
       issues: write
@@ -82,7 +100,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
           EVENT_NAME: ${{ github.event_name }}
-          PUSH_SHA: ${{ github.sha }}
+          PUSH_SHA: ${{ github.event.workflow_run.head_sha }}
           INPUT_PR: ${{ inputs.pr_number }}
         run: |
           set -euo pipefail
@@ -107,6 +125,7 @@ jobs:
             echo "found=true"
             echo "number=${pr}"
             echo "head_sha=$(jq -r '.head.sha' <<<"$pr_json")"
+            echo "merge_sha=$(jq -r '.merge_commit_sha' <<<"$pr_json")"
           } >> "$GITHUB_OUTPUT"
 
       - name: Evaluate required checks on the PR head
@@ -120,7 +139,7 @@ jobs:
           go run ./cmd/bypassedcheck \
             -ruleset ../.github/rulesets/main-protection.json \
             -repo "$GH_REPO" -sha "$HEAD_SHA" \
-            -poll 2m -wait-max 40m > "$RUNNER_TEMP/verdict.json"
+            -poll 2m -wait-max 10m > "$RUNNER_TEMP/verdict.json"
           cat "$RUNNER_TEMP/verdict.json"
 
       - name: Open/update the alert issue
@@ -129,6 +148,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
           PR_NUMBER: ${{ steps.pr.outputs.number }}
+          MERGE_SHA: ${{ steps.pr.outputs.merge_sha }}
           VERDICT_FILE: ${{ runner.temp }}/verdict.json
           DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && '1' || '0' }}
         run: .github/scripts/bypassed-check-alert/ensure-alert.sh

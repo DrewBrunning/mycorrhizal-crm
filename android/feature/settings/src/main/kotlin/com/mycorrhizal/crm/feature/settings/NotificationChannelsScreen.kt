@@ -42,7 +42,6 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -239,7 +238,7 @@ fun NotificationChannelsContent(
                 onValueChange = onNtfyTokenChange,
                 label = { Text(stringResource(R.string.settings_notifications_ntfy_token)) },
                 singleLine = true,
-                visualTransformation = PasswordVisualTransformation(),
+                secure = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                 isError = tokenErrorField == "ntfy_token",
                 supportingText = {
@@ -311,7 +310,7 @@ fun NotificationChannelsContent(
                 onValueChange = onGotifyTokenChange,
                 label = { Text(stringResource(R.string.settings_notifications_gotify_token)) },
                 singleLine = true,
-                visualTransformation = PasswordVisualTransformation(),
+                secure = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                 isError = tokenErrorField == "gotify_token",
                 supportingText = {

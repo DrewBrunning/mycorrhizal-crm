@@ -3,16 +3,15 @@ package com.mycorrhizal.crm.data.local
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.core.content.edit
-import androidx.security.crypto.EncryptedSharedPreferences
-import androidx.security.crypto.MasterKey
+import com.mycorrhizal.crm.data.security.openEncryptedPreferences
 import java.security.SecureRandom
 
 /**
  * Issue #385: the SQLCipher passphrase for the Room mirror
  * (`mycorrhizal-cache.db`), kept out of the plaintext prefs file entirely.
  *
- * A random 32-byte passphrase is generated on first use and stored in
- * [EncryptedSharedPreferences] behind a Keystore [MasterKey] — the same
+ * A random 32-byte passphrase is generated on first use and stored by
+ * [openEncryptedPreferences] (Keystore master key) — the same
  * AES-256-GCM/SIV scheme [EncryptedTokenStorage] uses for the JWT — so the
  * database key is bound to the device Keystore. Hex-encoded (64 ASCII chars)
  * so it is safe to splice into SQL as a `KEY '<hex>'` literal during the
@@ -38,18 +37,7 @@ import java.security.SecureRandom
  */
 class RoomPassphraseStore(context: Context) {
 
-    private val prefs: SharedPreferences = run {
-        val masterKey = MasterKey.Builder(context)
-            .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
-            .build()
-        EncryptedSharedPreferences.create(
-            context,
-            FILE_NAME,
-            masterKey,
-            EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
-            EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
-        )
-    }
+    private val prefs: SharedPreferences = openEncryptedPreferences(context, FILE_NAME)
 
     /**
      * Returns the persisted passphrase, generating + persisting one on first
@@ -95,7 +83,7 @@ class RoomPassphraseStore(context: Context) {
  *
  * Pure and internal so it is unit-testable without a Context/Keystore (issue
  * #812): [SecureRandom] and hex-encoding run fine on a plain JVM, unlike the
- * EncryptedSharedPreferences-backed store that normally calls this.
+ * encrypted-preferences store that normally calls this.
  */
 internal fun randomHexPassphrase(
     random: SecureRandom = SecureRandom(),

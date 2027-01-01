@@ -12,5 +12,6 @@ import kotlinx.coroutines.tasks.await
  * reports unavailable.
  */
 class FirebaseFcmTokenSource @Inject constructor() : FcmTokenSource {
+    @Suppress("DEPRECATION") // FCM 26's v1 registration (register()/onRegistered) is opt-in via manifest metadata; migrate separately.
     override suspend fun token(): String = FirebaseMessaging.getInstance().token.await()
 }

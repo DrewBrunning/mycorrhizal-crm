@@ -1529,7 +1529,6 @@ private fun SearchEntitiesSection(entities: List<SearchEntityHit>, onOpenEntity:
             )
             entities.forEach { hit ->
                 ListItem(
-                    headlineContent = { Text(hit.name) },
                     supportingContent = {
                         Column {
                             Text(stringResource(entityKindOneRes(hit.kind)))
@@ -1540,7 +1539,7 @@ private fun SearchEntitiesSection(entities: List<SearchEntityHit>, onOpenEntity:
                     modifier = Modifier
                         .focusRing(placement = FocusRingPlacement.Inside)
                         .clickable { onOpenEntity(hit.id) }
-                )
+                ) { Text(hit.name) }
             }
         }
     }

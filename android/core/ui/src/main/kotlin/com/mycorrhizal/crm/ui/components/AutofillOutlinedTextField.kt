@@ -8,7 +8,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.semantics.contentType
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.input.VisualTransformation
 
 /**
  * An [OutlinedTextField] that advertises what it holds to the Android
@@ -34,7 +33,7 @@ fun AutofillOutlinedTextField(
     modifier: Modifier = Modifier,
     singleLine: Boolean = true,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
-    visualTransformation: VisualTransformation = VisualTransformation.None,
+    secure: Boolean = false,
     placeholder: String? = null,
     supportingText: String? = null
 ) {
@@ -46,7 +45,7 @@ fun AutofillOutlinedTextField(
         supportingText = supportingText?.let { { Text(it) } },
         singleLine = singleLine,
         keyboardOptions = keyboardOptions,
-        visualTransformation = visualTransformation,
+        secure = secure,
         modifier = modifier
             .fillMaxWidth()
             .then(

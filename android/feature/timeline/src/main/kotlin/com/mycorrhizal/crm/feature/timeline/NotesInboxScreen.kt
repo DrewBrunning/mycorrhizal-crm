@@ -305,13 +305,6 @@ private fun InboxNoteRow(
         )
     }?.takeIf { it.isNotBlank() }
     androidx.compose.material3.ListItem(
-        headlineContent = {
-            MarkdownText(
-                source = note.content.orEmpty(),
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
-        },
         supportingContent = if (date != null || note.contact != null || images.isNotEmpty()) {
             {
                 Column {
@@ -342,5 +335,11 @@ private fun InboxNoteRow(
             .fillMaxWidth()
             .focusRing(placement = FocusRingPlacement.Inside)
             .clickable(onClick = onClick)
-    )
+    ) {
+        MarkdownText(
+            source = note.content.orEmpty(),
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
 }
