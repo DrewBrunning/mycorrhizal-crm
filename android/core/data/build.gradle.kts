@@ -40,6 +40,7 @@ dependencies {
 
     implementation(libs.hilt.android)
     ksp(libs.hilt.android.compiler)
+    implementation(libs.androidx.core)
 
     api(libs.room.runtime)
     implementation(libs.room.ktx)

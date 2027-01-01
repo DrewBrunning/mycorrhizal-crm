@@ -1,0 +1,1 @@
+- **Android hides what an API-token sign-in cannot manage** ([#4449](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4449)): password, two-factor, passkey, token, device and feed settings no longer appear only to fail.
