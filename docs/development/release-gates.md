@@ -505,7 +505,7 @@ release gate, none is in the ruleset or `release-gates.json`, and each holds onl
 beyond read scopes: `main-failure-alert.yml` (a red `push` run on `main`), `nightly-failure-alert.yml`
 (a red scheduled run; `nightlyalertcheck` keeps its workflow list equal to the scheduled set) and
 `bypassed-check-alert.yml` (issue #1661: a PR merged with a context from `main-protection.json` not
-green, re-evaluated for up to 40 minutes when the only non-green contexts were still running at merge).
+green, and the merge turned `main` red).
 Their semantics live in [`repo-governance.md`](repo-governance.html); the release-success-rate criterion
 reads the same signal from the `release.yml` run list.
 

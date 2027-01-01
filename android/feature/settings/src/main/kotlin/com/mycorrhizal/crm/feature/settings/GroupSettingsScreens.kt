@@ -260,6 +260,7 @@ fun AboutSettingsScreen(
     onLicenses: () -> Unit = {},
     onGlossary: () -> Unit = {},
     onSendFeedback: () -> Unit = {},
+    onSystemStatus: () -> Unit = {},
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -269,6 +270,7 @@ fun AboutSettingsScreen(
             onLicenses = onLicenses,
             onGlossary = onGlossary,
             onSendFeedback = onSendFeedback,
+            onSystemStatus = onSystemStatus,
             modifier = padding
         )
     }
@@ -314,10 +316,12 @@ fun AboutSettingsContent(
     modifier: Modifier = Modifier,
     onLicenses: () -> Unit = {},
     onGlossary: () -> Unit = {},
-    onSendFeedback: () -> Unit = {}
+    onSendFeedback: () -> Unit = {},
+    onSystemStatus: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val dash = stringResource(R.string.settings_value_placeholder)
+    val gating = rememberSettingsGating()
     SettingsColumn(modifier = modifier) {
         val info = state.buildInfo
         if (info != null) {
@@ -368,6 +372,13 @@ fun AboutSettingsContent(
                 modifier = Modifier.fillMaxWidth().buttonFocusRing()
             ) {
                 Text(label)
+            }
+            // Issue #4448 / ADR 0050: admins also reach System status from here, as on web.
+            if (state.session.isAdmin && gating.multiUserAdminSupported) {
+                SettingsNavigationRow(
+                    title = stringResource(R.string.settings_system_status_title),
+                    onClick = onSystemStatus
+                )
             }
             // Issue #3237: the in-app route to report an accessibility barrier
             // or give feedback (Android counterpart of the web account menu).

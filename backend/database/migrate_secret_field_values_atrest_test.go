@@ -1,6 +1,7 @@
 package database
 
 import (
+	"context"
 	"database/sql"
 	"path/filepath"
 	"testing"
@@ -80,7 +81,7 @@ func TestMigrationSecretFieldValuesAtRest_DownGuardReportsUnreadableDatabase(t *
 	sqlDB, err := sql.Open("sqlite", openDSN(filepath.Join(t.TempDir(), "empty.db")))
 	require.NoError(t, err)
 	defer sqlDB.Close()
-	err = migrateDownGuards[106](sqlDB)
+	err = migrateDownGuards[106](context.Background(), sqlDB)
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "failed to check for encrypted field values")
 }

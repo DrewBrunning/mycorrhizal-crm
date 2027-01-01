@@ -141,11 +141,12 @@ fun AppearanceSettingsContent(
 fun PrivacySettingsScreen(
     onBack: () -> Unit,
     onDeviceGrants: () -> Unit = {},
+    onAssistantActivity: () -> Unit = {},
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
     val context = LocalContext.current
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val gating = rememberSettingsGating()
+    val gating = rememberSettingsGating(state.session.isApiToken)
     SettingsScaffold(
         title = stringResource(R.string.settings_group_privacy),
         onBack = onBack
@@ -169,6 +170,7 @@ fun PrivacySettingsScreen(
             onCancelBiometricReauth = viewModel::cancelBiometricReauth,
             showDeviceGrants = gating.deviceGrantSignInSupported,
             onDeviceGrants = onDeviceGrants,
+            onAssistantActivity = onAssistantActivity,
             modifier = padding
         )
     }
@@ -186,7 +188,8 @@ fun PrivacySettingsContent(
     onSubmitBiometricReauthWithPasskey: (password: String) -> Unit = {},
     onCancelBiometricReauth: () -> Unit = {},
     showDeviceGrants: Boolean = false,
-    onDeviceGrants: () -> Unit = {}
+    onDeviceGrants: () -> Unit = {},
+    onAssistantActivity: () -> Unit = {}
 ) {
     state.biometricReauth?.let { prompt ->
         BiometricReauthDialog(
@@ -197,6 +200,7 @@ fun PrivacySettingsContent(
             onSubmitWithPasskey = onSubmitBiometricReauthWithPasskey
         )
     }
+    val gating = rememberSettingsGating(state.session.isApiToken)
     SettingsColumn(modifier = modifier) {
         // Issue #722: the opt-in local app lock — a biometric / device-PIN check before a persisted
         // session resumes. Default off: existing installs behave exactly as before until the user
@@ -233,7 +237,8 @@ fun PrivacySettingsContent(
             // (and so did the old Settings button), so an install can hold a grant with the lock off.
             // With the lock on, switching it off revokes the grant; with it off there is no switch to
             // do that, so the revoke stays reachable here.
-            if (!state.requireLocalAuth) {
+            // Revoking is a credential route, so an API-token session is not offered it.
+            if (!state.requireLocalAuth && gating.credentialRowsSupported) {
                 OutlinedButton(
                     onClick = onRemoveBiometricSignIn,
                     enabled = !state.isBiometricBusy,
@@ -266,6 +271,14 @@ fun PrivacySettingsContent(
                 title = stringResource(R.string.settings_device_grants_title),
                 supporting = stringResource(R.string.settings_device_grants_row_summary),
                 onClick = onDeviceGrants
+            )
+        }
+
+        // #3354 / ADR 0047 section 5: read-only history of what MCP assistants did.
+        if (gating.assistantActivitySupported) {
+            SettingsNavigationRow(
+                stringResource(R.string.assistant_activity_title),
+                onClick = onAssistantActivity
             )
         }
 

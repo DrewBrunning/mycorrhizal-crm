@@ -63,8 +63,7 @@ func upcomingPetBirthdays(db *gorm.DB, userID uint, now time.Time, includeSensit
 		if days == 999 {
 			continue
 		}
-		today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
-		next := today.AddDate(0, 0, days)
+		next := civilToday(now).AddDate(0, 0, days)
 		item := models.Birthday{
 			Type:     "pet",
 			Kind:     "pet",

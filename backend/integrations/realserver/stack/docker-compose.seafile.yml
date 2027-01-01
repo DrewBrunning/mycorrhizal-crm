@@ -10,17 +10,17 @@
 name: mycorrhizal-rs-seafile
 services:
   db:
-    image: mariadb:10.11@sha256:7db29378d4fdab73f8123bbc2b48905c90d1a4b00cf848b028f1e81e623257f2
+    image: mariadb:11.4@sha256:a106fece95d9c406df814614fb6c7922df0687a04b38810c794223e12758eca0
     environment:
       MYSQL_ROOT_PASSWORD: contract-db-root
       MYSQL_LOG_CONSOLE: "true"
 
   memcached:
-    image: memcached:1.6.18@sha256:4ab520657d9919221f752771bb013d632c9b39cea9dfae9162244b2e39885bcd
+    image: memcached:1.6.47@sha256:7556bda7586467eb8af585e31bb15d105885ca3aab93e4f60c05178e3ca733ea
     entrypoint: memcached -m 256
 
   seafile:
-    image: seafileltd/seafile-mc:11.0-latest@sha256:1239b087aa4bdf1b60a3802e80855f230736ac5d5fa3325a40b15d4c598f422c
+    image: seafileltd/seafile-mc:14.0-latest@sha256:e27e596fd638897c7f3006904c5f5eb9ccee55375b361e90aa66c533df44296f
     depends_on: [db, memcached]
     environment:
       DB_HOST: db

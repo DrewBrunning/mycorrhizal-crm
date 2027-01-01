@@ -29,7 +29,7 @@ function mockFetchByUrl(
       for (const [pattern, respond] of Object.entries(handlers)) {
         const [pMethod, pUrl] = pattern.includes(' ') ? pattern.split(' ') : ['', pattern];
         if (url.includes(pUrl) && (!pMethod || pMethod === method)) {
-          const result = respond(method, init);
+          const result = await respond(method, init);
           const body =
             result && typeof result === 'object' && 'body' in result ? result.body : result;
           const ok = result && typeof result === 'object' && 'ok' in result ? !!result.ok : true;
@@ -146,9 +146,14 @@ test('shows a load error', async () => {
 // #4453: revoking unmounts the row that held keyboard focus.
 const watch = { ...phone, id: 13, label: 'Old watch' };
 
-function mockGrantServer(initial: (typeof phone | typeof tablet)[], failRevoke = false) {
+function mockGrantServer(
+  initial: (typeof phone | typeof tablet)[],
+  failRevoke = false,
+  gate?: Promise<void>,
+) {
   let grants = [...initial];
-  const revoke = (id?: number) => () => {
+  const revoke = (id?: number) => async () => {
+    await gate;
     if (failRevoke) return { ok: false, body: { error: 'nope' } };
     const before = grants.length;
     grants = id === undefined ? [] : grants.filter((g) => g.id !== id);
@@ -203,11 +208,18 @@ test('revoking all devices moves focus to the heading', async () => {
 test.each(['Revoke Pixel 8a', 'Revoke all devices'])(
   'a failed "%s" keeps focus on its button',
   async (name) => {
-    mockGrantServer([phone, tablet], true);
+    let respond = () => {};
+    const gate = new Promise<void>((resolve) => {
+      respond = resolve;
+    });
+    mockGrantServer([phone, tablet], true, gate);
     renderCard();
     await screen.findByText('Pixel 8a');
 
     press(name);
+    // A disabled button cannot hold focus; wait for that before failing (#4511).
+    await waitFor(() => expect(document.body).toHaveFocus());
+    respond();
 
     await screen.findByRole('alert');
     await waitFor(() => expect(button(name)).toBeEnabled());
@@ -252,4 +264,23 @@ test('focus skips a grant that has no id', async () => {
 
   await waitFor(() => expect(screen.queryByText('Pixel 8a')).not.toBeInTheDocument());
   await waitFor(() => expect(button('Revoke Work tablet')).toHaveFocus());
+});
+
+test('a failed revoke leaves focus where the user has since moved it', async () => {
+  let respond = () => {};
+  const gate = new Promise<void>((resolve) => {
+    respond = resolve;
+  });
+  mockGrantServer([phone, tablet], true, gate);
+  renderCard();
+  await screen.findByText('Pixel 8a');
+
+  press('Revoke Pixel 8a');
+  await waitFor(() => expect(document.body).toHaveFocus());
+  button('Revoke Work tablet').focus();
+  respond();
+
+  await screen.findByRole('alert');
+  await waitFor(() => expect(button('Revoke Pixel 8a')).toBeEnabled());
+  expect(button('Revoke Work tablet')).toHaveFocus();
 });

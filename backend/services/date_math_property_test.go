@@ -264,3 +264,18 @@ func TestCalendarDaysBetween_ApiaSkippedDay(t *testing.T) {
 	require.Equal(t, -2, calendarDaysBetween(b, a))
 	require.Equal(t, 2, DaysUntilBirthday("--12-31", a))
 }
+
+// TestDaysUntilBirthday_ApiaSkippedDay pins the nightly counterexample (issue
+// #4511): on 29 Dec 2011 in Apia a 30 Dec birthday is one calendar day off,
+// not "today", although that day never happened there.
+func TestDaysUntilBirthday_ApiaSkippedDay(t *testing.T) {
+	apia, err := time.LoadLocation("Pacific/Apia")
+	require.NoError(t, err)
+	now := time.Date(2011, 12, 29, 12, 0, 0, 0, apia)
+
+	require.Equal(t, 1, DaysUntilBirthday("--12-30", now))
+	days, date, ok := resolveAnnualOccurrence(12, 30, now)
+	require.True(t, ok)
+	require.Equal(t, 1, days)
+	require.Equal(t, "2011-12-30", date)
+}
