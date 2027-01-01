@@ -410,7 +410,10 @@ The navigation drawer (and, at Medium/Expanded widths, the rail) is built from o
   server first (if the revoke fails, for example offline, the lock stays on). A biometric sign-in set up from the
   post-login prompt while the lock is off has its own **Turn off biometric sign-in** button there.
 - **Settings → Contacts & Fields** lists **Link Types** (the server's synced link types: add, edit, reorder and
-  delete them, as on the web) above **Device Link Actions** (phone-only actions that do not sync).
+  delete them, as on the web) above **Device Link Actions** (phone-only actions that do not sync). Adding and editing
+  are full-screen forms; while typing, the link template shows the link an example handle would give. A template
+  that is not allowed, or newly lacks `{value}`, cannot be saved, and a row whose template cannot link is marked
+  **Won't link**.
 - **Settings → Account** has an **Allow account password for CardDAV/CalDAV** switch on servers from `v1.5.1`
   (web parity). With an authenticator app or a passkey enrolled it stays off and disabled with a notice to create
   an app password; API-token sign-ins and the on-device server do not show it.
@@ -457,7 +460,7 @@ The navigation drawer (and, at Medium/Expanded widths, the rail) is built from o
   together. If the server does not answer a sync, the section says it may still be running; if it does not answer an
   add, edit or delete, the list is re-read before anything is sent again. The screen is hidden on the on-device
   server.
-- **Settings → Integrations → Feeds** lists private Atom feeds and creates an aggregate feed (name and
+- **Settings → Integrations → Feeds** lists private Atom feeds and creates an aggregate feed on a full-screen form (name and
   **Headlines** or **Full** detail, with the Full warning and the reader-copy notice). Create and rotate return
   a one-time feed URL shown once in a dialog whose Back and outside tap do nothing; **Copy** marks the clipboard
   entry sensitive and **Share** sends only the URL, and the URL is never logged or kept in saved state. A create or
@@ -555,7 +558,8 @@ When any of these is missing your account is never a dead end. Sign-in falls bac
 authenticator-app code or a recovery code, and a passkey-only account is told to use a recovery
 code and why: "this server isn't set up for passkeys on Android", "this device has no passkey
 provider", or "passkeys aren't available on this app for this server". Cancelling the system
-passkey prompt is silent. Removing a passkey needs a live second-factor proof — an authenticator or
+passkey prompt is silent. Adding a passkey needs your account password and, once the account has a
+second factor, a live second-factor proof as well. Removing a passkey needs a live second-factor proof — an authenticator or
 recovery code, or an assertion from a *different* passkey (offered only when you have another).
 Accounts that sign in through an identity provider (OIDC) cannot add passkeys, same as the web app.
 When your first passkey is your account's first second factor, the app shows your recovery codes once.

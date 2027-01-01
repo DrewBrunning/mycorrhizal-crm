@@ -1,5 +1,5 @@
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
-import { afterEach, expect, test, vi } from 'vitest';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import '../i18n/config';
 import RelationshipSuggestionsInbox from './RelationshipSuggestionsInbox';
 
@@ -147,5 +147,164 @@ test('falls back to an unknown-contact label when a referenced contact is missin
   render(<RelationshipSuggestionsInbox loadKey={0} />);
 
   expect(await screen.findByText(/Unknown contact/)).toBeInTheDocument();
+  vi.unstubAllGlobals();
+});
+
+// Issue #4531: the server returns at most 100 suggestions per page.
+describe('more than one page of suggestions (#4531)', () => {
+  beforeEach(() => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  function names(prefix: string, count: number): string[] {
+    return Array.from({ length: count }, (_, i) => `${prefix}${String(i + 1).padStart(3, '0')}`);
+  }
+
+  // Serves one suggestion per name, 100 a page; returns the list requests.
+  function servePages(people: string[], { failPageTwo = false } = {}): URL[] {
+    const listRequests: URL[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string) => {
+        const url = new URL(input, 'http://localhost');
+        if (!url.pathname.endsWith('/relationship-edges')) {
+          const contacts = url.searchParams
+            .getAll('vcard_uid')
+            .map((uid, i) => ({ id: i + 1, uid, firstname: uid, lastname: '' }));
+          return { ok: true, status: 200, json: async () => ({ contacts }) };
+        }
+        listRequests.push(url);
+        const start = Number(url.searchParams.get('cursor') ?? 0);
+        if (start > 0 && failPageTwo) {
+          return { ok: false, status: 500, json: async () => ({ error: 'page two down' }) };
+        }
+        const end = start + 100;
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            relationship_edges: people
+              .slice(start, end)
+              .map((name) => ({ ...edge, id: `edge-${name}`, source_id: name, target_id: 'Bob' })),
+            total: people.length,
+            next_cursor: end < people.length ? String(end) : '',
+            limit: 100,
+          }),
+        };
+      }),
+    );
+    return listRequests;
+  }
+
+  const shownRows = () => screen.queryAllByText(/ · Parent · /).map((row) => row.textContent);
+  const rowsOf = (people: string[]) => people.map((name) => `${name} · Parent · Bob`);
+
+  test('lists and names every suggestion, in the order of the server', async () => {
+    const people = names('Person', 101);
+    const listRequests = servePages(people);
+    render(<RelationshipSuggestionsInbox loadKey={0} />);
+
+    await screen.findByText('Person001 · Parent · Bob');
+    expect(shownRows()).toEqual(rowsOf(people));
+    expect(listRequests.map((url) => url.searchParams.get('cursor'))).toEqual([null, '100']);
+    for (const url of listRequests) {
+      expect(url.searchParams.get('status')).toBe('suggested');
+      expect(url.searchParams.get('limit')).toBe('100');
+    }
+  });
+
+  test('shows the load error and no partial list when the second page fails', async () => {
+    servePages(names('Person', 101), { failPageTwo: true });
+    render(<RelationshipSuggestionsInbox loadKey={0} />);
+
+    // Only rendered once the load has settled.
+    await screen.findByText('Suggested relationships');
+    await waitFor(() => expect(screen.queryByText('Loading…')).toBeNull());
+    expect(shownRows()).toEqual([]);
+    expect(screen.getByText('Could not load suggestions.')).toBeInTheDocument();
+  });
+
+  test('keeps the list shown when the second page of a refresh fails', async () => {
+    servePages(['Alice', 'Carol']);
+    render(<RelationshipSuggestionsInbox loadKey={0} />);
+    await screen.findByText('Alice · Parent · Bob');
+
+    const listRequests = servePages(names('Person', 101), { failPageTwo: true });
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+    await waitFor(() => expect(listRequests.length).toBeGreaterThan(0));
+    await waitFor(() => expect(screen.queryByText('Loading…')).toBeNull());
+
+    expect(shownRows()).toEqual(rowsOf(['Alice', 'Carol']));
+    expect(screen.getByText('Could not load suggestions.')).toBeInTheDocument();
+  });
+
+  test('makes exactly one list request for 100 suggestions', async () => {
+    const listRequests = servePages(names('Person', 100));
+    render(<RelationshipSuggestionsInbox loadKey={0} />);
+
+    await screen.findByText('Person100 · Parent · Bob');
+    expect(shownRows()).toHaveLength(100);
+    expect(listRequests).toHaveLength(1);
+  });
+});
+
+test('ignores the names of a superseded load that arrive last', async () => {
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let listCount = 0;
+  let olderLookupStarted = false;
+  let olderLookupDone = false;
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: string) => {
+      const url = new URL(input, 'http://localhost');
+      if (url.pathname.endsWith('/relationship-edges')) {
+        const name = ++listCount === 1 ? 'Older' : 'Newer';
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            relationship_edges: [{ ...edge, source_id: name, target_id: name }],
+            next_cursor: '',
+          }),
+        };
+      }
+      const uids = url.searchParams.getAll('vcard_uid');
+      const older = uids.includes('Older');
+      if (older) {
+        olderLookupStarted = true;
+        await held;
+      }
+      return {
+        ok: true,
+        status: 200,
+        json: async () => {
+          if (older) olderLookupDone = true;
+          return {
+            contacts: uids.map((uid, i) => ({ id: i + 1, uid, firstname: uid, lastname: '' })),
+          };
+        },
+      };
+    }),
+  );
+
+  const { rerender } = render(<RelationshipSuggestionsInbox loadKey={0} />);
+  await waitFor(() => expect(olderLookupStarted).toBe(true));
+  rerender(<RelationshipSuggestionsInbox loadKey={1} />);
+  await screen.findByText('Newer · Parent · Newer');
+
+  await act(async () => {
+    release();
+    await waitFor(() => expect(olderLookupDone).toBe(true));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+
+  expect(screen.getByText('Newer · Parent · Newer')).toBeInTheDocument();
   vi.unstubAllGlobals();
 });

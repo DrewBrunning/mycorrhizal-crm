@@ -25,11 +25,13 @@ class PasskeyRepositoryImpl @Inject constructor(
 
     override suspend fun beginRegistration(
         name: String?,
-        proof: SecondFactorProof?
+        proof: SecondFactorProof?,
+        currentPassword: String?
     ): Result<String> = apiClient.webauthnRegisterBegin(
         name = name?.trim(),
         code = (proof as? SecondFactorProof.Code)?.code?.trim(),
-        assertionJson = (proof as? SecondFactorProof.Assertion)?.json
+        assertionJson = (proof as? SecondFactorProof.Assertion)?.json,
+        currentPassword = currentPassword
     ).fold(
         onSuccess = { Result.success(it) },
         onFailure = { Result.failure(it.toApiError()) }

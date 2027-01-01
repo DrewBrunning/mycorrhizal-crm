@@ -1,15 +1,21 @@
 package com.mycorrhizal.crm.feature.settings
 
+import android.os.Bundle
+import android.os.Parcel
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -17,14 +23,18 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
+import androidx.test.platform.app.InstrumentationRegistry
 import com.mycorrhizal.crm.data.passkey.PasskeyResult
 import com.mycorrhizal.crm.domain.repository.AuthRepository
 import com.mycorrhizal.crm.domain.repository.PasskeyRepository
+import com.mycorrhizal.crm.domain.repository.SecondFactorProof
 import com.mycorrhizal.crm.model.network.ErrorReason
 import com.mycorrhizal.crm.model.network.ErrorReasonCode
 import com.mycorrhizal.crm.model.network.TwoFactorStatusResponse
 import com.mycorrhizal.crm.model.network.WebAuthnCredential
+import com.mycorrhizal.crm.model.network.WebAuthnRegisterResponse
 import com.mycorrhizal.crm.network.ApiError
 import com.mycorrhizal.crm.testing.FakePasskeyClient
 import com.mycorrhizal.crm.ui.R
@@ -34,6 +44,8 @@ import io.mockk.coVerify
 import io.mockk.mockk
 import java.io.IOException
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -41,13 +53,14 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
+/** 1600dp tall so that the add dialog shows every field; see [BiometricReauthDialogTest] for the width. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35])
+@Config(sdk = [35], qualifiers = "w320dp-h1600dp")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class PasskeysScreenTest {
 
     @get:Rule
-    val composeTestRule = createComposeRule()
+    val composeTestRule = createAndroidComposeRule<ComponentActivity>()
 
     private val phone = WebAuthnCredential("id-phone", "Phone", "2026-09-01T10:00:00Z", null)
     private val key = WebAuthnCredential(
@@ -60,8 +73,8 @@ class PasskeysScreenTest {
     private fun setContent(
         state: PasskeysUiState,
         onStartAdd: () -> Unit = {},
-        onConfirmAdd: (String, String) -> Unit = { _, _ -> },
-        onAddWithPasskey: (String) -> Unit = {},
+        onConfirmAdd: (String, String, String) -> Unit = { _, _, _ -> },
+        onAddWithPasskey: (String, String) -> Unit = { _, _ -> },
         onRequestRemove: (WebAuthnCredential) -> Unit = {},
         onRemoveWithCode: (String) -> Unit = {},
         onRemoveWithPasskey: () -> Unit = {},
@@ -143,9 +156,10 @@ class PasskeysScreenTest {
         var label: String? = null
         setContent(
             ready(passkeys = emptyList()) { copy(adding = true) },
-            onConfirmAdd = { name, _ -> label = name }
+            onConfirmAdd = { name, _, _ -> label = name }
         )
         composeTestRule.onNodeWithText("Passkey name (optional)").performTextInput("Laptop")
+        typePassword()
         composeTestRule.onNodeWithText("Continue").performClick()
         assertEquals("Laptop", label)
     }
@@ -166,8 +180,9 @@ class PasskeysScreenTest {
         var submitted: Pair<String, String>? = null
         setContent(
             ready { copy(adding = true) },
-            onConfirmAdd = { name, code -> submitted = name to code }
+            onConfirmAdd = { name, code, _ -> submitted = name to code }
         )
+        typePassword()
         composeTestRule.onNodeWithText("Continue").assertIsNotEnabled()
         composeTestRule.onNodeWithText("Passkey name (optional)").performTextInput("Laptop")
         composeTestRule.onNodeWithText(
@@ -189,8 +204,9 @@ class PasskeysScreenTest {
     @Test
     fun `verifying with an existing passkey passes the typed name`() {
         var name: String? = null
-        setContent(ready { copy(adding = true) }, onAddWithPasskey = { name = it })
+        setContent(ready { copy(adding = true) }, onAddWithPasskey = { typed, _ -> name = typed })
         composeTestRule.onNodeWithText("Passkey name (optional)").performTextInput("Laptop")
+        typePassword()
         composeTestRule.onNodeWithText("Verify with an existing passkey instead").performClick()
         assertEquals("Laptop", name)
     }
@@ -326,7 +342,7 @@ class PasskeysScreenTest {
         coEvery { repo.listPasskeys() } returns Result.success(emptyList())
         coEvery { auth.getTwoFactorStatus() } returns
             Result.success(TwoFactorStatusResponse(enabled = false))
-        coEvery { repo.beginRegistration(any(), any()) } returns Result.success("{}")
+        coEvery { repo.beginRegistration(any(), any(), any()) } returns Result.success("{}")
         coEvery { repo.finishRegistration(any()) } returns
             Result.failure(ApiError.Network(IOException("reset")))
         val client = FakePasskeyClient().apply {
@@ -340,7 +356,7 @@ class PasskeysScreenTest {
 
         composeTestRule.runOnIdle {
             viewModel.startAdd()
-            viewModel.addPasskey(mockk(relaxed = true), "Laptop")
+            viewModel.addPasskey(mockk(relaxed = true), "Laptop", currentPassword = PASSWORD)
         }
 
         composeTestRule.onNodeWithText("recovery codes you haven", substring = true)
@@ -357,7 +373,7 @@ class PasskeysScreenTest {
         val auth = mockk<AuthRepository>()
         coEvery { repo.listPasskeys() } returns Result.success(emptyList())
         coEvery { auth.getTwoFactorStatus() } returns status
-        coEvery { repo.beginRegistration(any(), any()) } returns Result.failure(
+        coEvery { repo.beginRegistration(any(), any(), any()) } returns Result.failure(
             ApiError.Client(
                 400,
                 "Required field 'code' is missing",
@@ -385,12 +401,15 @@ class PasskeysScreenTest {
             .assertIsDisplayed()
         composeTestRule.onNodeWithText("Passkey name (optional)").performTextInput("Laptop")
 
+        typePassword()
         composeTestRule.onNodeWithText("Continue").assertIsEnabled().performClick()
         composeTestRule.waitForIdle()
 
-        coVerify { repo.beginRegistration("Laptop", null) }
+        coVerify { repo.beginRegistration("Laptop", null, PASSWORD) }
         composeTestRule.onNodeWithText("Verification or recovery code").assertIsDisplayed()
         composeTestRule.onNodeWithText("Laptop").assertIsDisplayed()
+        // Only the code is missing now.
+        typePassword()
         composeTestRule.onNodeWithText("Continue").assertIsNotEnabled()
     }
 
@@ -400,11 +419,302 @@ class PasskeysScreenTest {
         composeTestRule.onNodeWithText("Verification or recovery code", substring = true)
             .assertDoesNotExist()
         composeTestRule.onNodeWithText("Passkey name (optional)").performTextInput("Laptop")
+        typePassword()
 
         composeTestRule.onNodeWithText("Continue").performClick()
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithText("Verification or recovery code").assertIsDisplayed()
         composeTestRule.onNodeWithText("Laptop").assertIsDisplayed()
+    }
+
+    // --- issue #4530: the server wants the account password for every passkey added here ---
+
+    private fun passwordField() = composeTestRule.onNode(
+        hasText(PASSWORD_LABEL) and hasSetTextAction()
+    )
+
+    private fun typePassword(password: String = PASSWORD) {
+        passwordField().performTextClearance()
+        passwordField().performTextInput(password)
+    }
+
+    private fun codeField() = composeTestRule.onNodeWithText("Verification or recovery code")
+
+    private fun assertPasswordEmpty() = passwordField().assert(
+        SemanticsMatcher("has no typed text") {
+            it.config.getOrNull(SemanticsProperties.EditableText)?.text.orEmpty().isEmpty()
+        }
+    )
+
+    private fun hasError() = SemanticsMatcher.keyIsDefined(SemanticsProperties.Error)
+
+    /** The real view model behind the screen, with the add dialog open. */
+    private class Harness(val repo: PasskeyRepository, val client: FakePasskeyClient)
+
+    private fun openAddDialog(
+        passkeys: List<WebAuthnCredential> = emptyList(),
+        begin: Result<String> = Result.success("{}")
+    ): Harness {
+        val repo = mockk<PasskeyRepository>()
+        val auth = mockk<AuthRepository>()
+        coEvery { repo.listPasskeys() } returns Result.success(passkeys)
+        coEvery { auth.getTwoFactorStatus() } returns
+            Result.success(TwoFactorStatusResponse(enabled = false))
+        coEvery { repo.beginRegistration(any(), any(), any()) } returns begin
+        coEvery { repo.finishRegistration(any()) } returns Result.success(
+            WebAuthnRegisterResponse("new", "Laptop", "2026-09-29T10:00:00Z", emptyList())
+        )
+        val client = FakePasskeyClient()
+        val viewModel = PasskeysViewModel(repo, client, auth) { true }
+        composeTestRule.setContent {
+            MycorrhizalTheme { PasskeysScreen(onBack = {}, viewModel = viewModel) }
+        }
+        composeTestRule.waitForIdle()
+        startAdd()
+        return Harness(repo, client)
+    }
+
+    private fun startAdd() {
+        composeTestRule.onNodeWithText("Add a passkey").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+    }
+
+    private fun submit() {
+        composeTestRule.onNodeWithText("Continue").assertIsEnabled().performClick()
+        composeTestRule.waitForIdle()
+    }
+
+    private fun refused(status: Int, message: String, reason: String? = null) =
+        Result.failure<String>(
+            ApiError.Client(status, message, reason = reason?.let { ErrorReason(it, emptyMap()) })
+        )
+
+    private val wrongPassword = refused(
+        400,
+        "Current password is incorrect",
+        ErrorReasonCode.ACCOUNT_CURRENT_PASSWORD_INCORRECT
+    )
+
+    @Test
+    fun `4530 the first passkey asks for the password and nothing else`() {
+        openAddDialog()
+
+        passwordField().assertIsDisplayed()
+        composeTestRule.onNodeWithText("Verification or recovery code", substring = true)
+            .assertDoesNotExist()
+    }
+
+    @Test
+    fun `4530 the password is asked for above the code`() {
+        openAddDialog(passkeys = listOf(phone))
+
+        val password = passwordField().fetchSemanticsNode().boundsInRoot
+        val code = codeField().fetchSemanticsNode().boundsInRoot
+        assertTrue("password $password, code $code", password.bottom <= code.top)
+    }
+
+    @Test
+    fun `4530 the password field hides its text and is offered to the password manager`() {
+        openAddDialog()
+
+        passwordField()
+            .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Password))
+            .assert(
+                SemanticsMatcher.expectValue(
+                    SemanticsProperties.ContentType,
+                    ContentType.Password
+                )
+            )
+    }
+
+    @Test
+    fun `4530 Continue is disabled with a hint until the password is typed`() {
+        openAddDialog()
+
+        composeTestRule.onNodeWithText("Continue").assertIsNotEnabled()
+        val hints = composeTestRule
+            .onAllNodes(
+                hasText("password", substring = true, ignoreCase = true),
+                useUnmergedTree = true
+            )
+            .fetchSemanticsNodes()
+            .flatMap { it.config.getOrNull(SemanticsProperties.Text).orEmpty() }
+            .map { it.text }
+            .filter { it != PASSWORD_LABEL }
+        assertTrue("nothing says the password is needed", hints.isNotEmpty())
+
+        typePassword()
+        composeTestRule.onNodeWithText("Continue").assertIsEnabled()
+    }
+
+    @Test
+    fun `4530 a code alone does not enable Continue or the passkey route`() {
+        openAddDialog(passkeys = listOf(phone))
+        codeField().performTextInput("123456")
+
+        composeTestRule.onNodeWithText("Continue").assertIsNotEnabled()
+        composeTestRule.onNodeWithText(USE_EXISTING).assertIsNotEnabled()
+
+        typePassword()
+        composeTestRule.onNodeWithText("Continue").assertIsEnabled()
+        composeTestRule.onNodeWithText(USE_EXISTING).assertIsEnabled()
+    }
+
+    @Test
+    fun `4530 the first passkey sends the password alone`() {
+        val harness = openAddDialog()
+        composeTestRule.onNodeWithText("Passkey name (optional)").performTextInput("Laptop")
+        typePassword()
+
+        submit()
+
+        coVerify(exactly = 1) { harness.repo.beginRegistration("Laptop", null, PASSWORD) }
+    }
+
+    @Test
+    fun `4530 another passkey sends the password with the code`() {
+        val harness = openAddDialog(passkeys = listOf(phone))
+        composeTestRule.onNodeWithText("Passkey name (optional)").performTextInput("Laptop")
+        typePassword()
+        codeField().performTextInput("123456")
+
+        submit()
+
+        coVerify(exactly = 1) {
+            harness.repo.beginRegistration("Laptop", SecondFactorProof.Code("123456"), PASSWORD)
+        }
+    }
+
+    @Test
+    fun `4530 another passkey sends the password with the assertion`() {
+        val harness = openAddDialog(passkeys = listOf(phone))
+        coEvery { harness.repo.beginProof(null) } returns Result.success("{}")
+        harness.client.getResult = PasskeyResult.Success(ASSERTION)
+        composeTestRule.onNodeWithText("Passkey name (optional)").performTextInput("Laptop")
+        typePassword()
+
+        composeTestRule.onNodeWithText(USE_EXISTING).performClick()
+        composeTestRule.waitForIdle()
+
+        coVerify(exactly = 1) {
+            harness.repo.beginRegistration(
+                "Laptop",
+                SecondFactorProof.Assertion(ASSERTION),
+                PASSWORD
+            )
+        }
+    }
+
+    @Test
+    fun `4530 a wrong password is shown on its field and keeps the name and code`() {
+        openAddDialog(passkeys = listOf(phone), begin = wrongPassword)
+        composeTestRule.onNodeWithText("Passkey name (optional)").performTextInput("Laptop")
+        typePassword()
+        codeField().performTextInput("ABCDE-12345")
+
+        submit()
+
+        passwordField()
+            .assert(hasError())
+            .assert(hasText("Current password is incorrect"))
+        assertPasswordEmpty()
+        codeField().assert(hasText("ABCDE-12345")).assert(hasError().not())
+        composeTestRule.onNodeWithText("Laptop").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Verification failed. Please try again.")
+            .assertDoesNotExist()
+        composeTestRule.onNodeWithText("Continue").assertIsNotEnabled()
+    }
+
+    @Test
+    fun `4530 a rejected code is not shown on the password field`() {
+        openAddDialog(passkeys = listOf(phone), begin = refused(400, "Invalid code"))
+        typePassword()
+        codeField().performTextInput("000000")
+
+        submit()
+
+        composeTestRule.onNodeWithText("Verification failed. Please try again.")
+            .assertIsDisplayed()
+        passwordField().assert(hasError().not())
+        assertPasswordEmpty()
+    }
+
+    @Test
+    fun `4530 a lockout is not shown on the password field and clears the password`() {
+        openAddDialog(begin = refused(429, "Too many failed verification attempts."))
+        typePassword()
+
+        submit()
+
+        composeTestRule.onNodeWithText("Too many failed verification attempts.")
+            .assertIsDisplayed()
+        passwordField().assert(hasError().not())
+        assertPasswordEmpty()
+    }
+
+    @Test
+    fun `4530 the password is gone when the dialog is opened again after cancelling`() {
+        openAddDialog()
+        typePassword()
+
+        composeTestRule.onNodeWithText("Cancel").performClick()
+        composeTestRule.waitForIdle()
+        startAdd()
+
+        assertPasswordEmpty()
+    }
+
+    @Test
+    fun `4530 the password is gone when the dialog is opened again after success`() {
+        openAddDialog(passkeys = listOf(phone))
+        typePassword()
+        codeField().performTextInput("123456")
+
+        submit()
+        composeTestRule.onNodeWithText("Passkey added.").assertIsDisplayed()
+        startAdd()
+
+        assertPasswordEmpty()
+    }
+
+    @Test
+    fun `4530 the typed password and code are not in the saved instance state`() {
+        openAddDialog(passkeys = listOf(phone))
+        typePassword()
+        codeField().performTextInput(CODE)
+
+        val saved = savedInstanceState()
+
+        assertFalse("password saved", saved.holds(PASSWORD))
+        assertFalse("code saved", saved.holds(CODE))
+    }
+
+    private fun savedInstanceState(): String {
+        val saved = Bundle()
+        composeTestRule.runOnUiThread {
+            InstrumentationRegistry.getInstrumentation()
+                .callActivityOnSaveInstanceState(composeTestRule.activity, saved)
+        }
+        val parcel = Parcel.obtain()
+        return try {
+            parcel.writeBundle(saved)
+            String(parcel.marshall(), Charsets.ISO_8859_1)
+        } finally {
+            parcel.recycle()
+        }
+    }
+
+    private fun String.holds(secret: String): Boolean =
+        listOf(Charsets.UTF_8, Charsets.UTF_16LE).any { charset ->
+            String(secret.toByteArray(charset), Charsets.ISO_8859_1) in this
+        }
+
+    private companion object {
+        const val PASSWORD = "correct-horse-battery"
+        const val CODE = "recovery-7f3a9c"
+        const val PASSWORD_LABEL = "Current password"
+        const val USE_EXISTING = "Verify with an existing passkey instead"
+        const val ASSERTION = """{"id":"asserted"}"""
     }
 }
