@@ -751,3 +751,21 @@ func TestApplyHouseholdAddress_TrashedContactIsSkipped(t *testing.T) {
 	assert.Empty(t, res.Revision)
 	assert.Zero(t, updateAuditCount(t, db, trashed.VCardUID))
 }
+
+// Issue #4588: "today" for a membership is the REMINDER_TIMEZONE date
+// (ADR 0015), not the server process's own.
+func TestApplyHouseholdAddress_CurrentMembershipUsesReminderTimezone(t *testing.T) {
+	// 31 December in Chicago, already 1 January in UTC.
+	defer SetClock(clock.NewFake(time.Date(2027, 1, 1, 3, 0, 0, 0, time.UTC)))()
+	db, user, hh, _ := applyAddressFixture(t)
+	lastDay := contactWithAddresses(t, db, user.ID, "Alice")
+	addMemberWith(t, db, hh, user, lastDay, models.HouseholdRoleAdult, "", "2026-12-31")
+	notYet := contactWithAddresses(t, db, user.ID, "Bob")
+	addMemberWith(t, db, hh, user, notYet, models.HouseholdRoleAdult, "2027-01-01", "")
+
+	resp, err := ApplyHouseholdAddress(context.Background(), db, config.Config{ReminderTimezone: "America/Chicago"},
+		user.ID, hh.ID, models.ApplyHouseholdAddressInput{DryRun: true})
+	require.NoError(t, err)
+	assert.Equal(t, models.HouseholdApplyOutcomeAdded, memberResult(t, resp, lastDay.VCardUID).Outcome)
+	assert.Equal(t, models.HouseholdApplyOutcomeSkippedNotCurrent, memberResult(t, resp, notYet.VCardUID).Outcome)
+}

@@ -787,7 +787,7 @@ func ApplyHouseholdAddress(ctx context.Context, db *gorm.DB, cfg config.Config, 
 	for _, uid := range input.MemberVCardUIDs {
 		requested[uid] = true
 	}
-	today := Now().Format("2006-01-02")
+	today := Now().In(cfg.GetReminderLocation()).Format("2006-01-02")
 
 	for _, m := range members {
 		if len(requested) > 0 && !requested[m.MemberVCardUID] {
