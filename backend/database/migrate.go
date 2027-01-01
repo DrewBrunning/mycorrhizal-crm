@@ -1012,7 +1012,7 @@ func MigrateDown(dbPath string) error {
 	// and a deliberate "no, this would delete your data" must not.
 	if version, dirty, verr := m.Version(); verr == nil && !dirty {
 		if guard, ok := migrateDownGuards[version]; ok {
-			if err := guard(sqlDB); err != nil {
+			if err := guard(context.Background(), sqlDB); err != nil {
 				return err
 			}
 		}
@@ -1090,11 +1090,11 @@ func AppliedMigrationVersion(db *gorm.DB) (version uint, dirty bool, ok bool, er
 // MigrateDown before that migration's .down.sql. Only a migration whose
 // rollback would destroy user data registers one; the .down.sql keeps its own
 // SQL guard as the backstop for any caller that drives the migrator directly.
-var migrateDownGuards = map[uint]func(*sql.DB) error{
+var migrateDownGuards = map[uint]func(context.Context, *sql.DB) error{
 	// 000091_reusable_entities (issue #2295, ADR 0043 decision 9).
-	91: func(db *sql.DB) error {
+	91: func(ctx context.Context, db *sql.DB) error {
 		var n int
-		if err := db.QueryRow(`SELECT (SELECT COUNT(*) FROM entities)
+		if err := db.QueryRowContext(ctx, `SELECT (SELECT COUNT(*) FROM entities)
 			+ (SELECT COUNT(*) FROM contact_entity_links)
 			+ (SELECT COUNT(*) FROM field_definitions WHERE target <> 'contact')`).Scan(&n); err != nil {
 			return fmt.Errorf("failed to check for entity data before rolling back 000091: %w", err)
@@ -1106,9 +1106,9 @@ var migrateDownGuards = map[uint]func(*sql.DB) error{
 	},
 	// 000106_secret_field_values_atrest (issue #3728): encrypted secret
 	// custom-field values cannot be read by older binaries.
-	106: func(db *sql.DB) error {
+	106: func(ctx context.Context, db *sql.DB) error {
 		var n int
-		if err := db.QueryRow(`SELECT COUNT(*) FROM field_values WHERE value LIKE 'encv1:%'`).Scan(&n); err != nil {
+		if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM field_values WHERE value LIKE 'encv1:%'`).Scan(&n); err != nil {
 			return fmt.Errorf("failed to check for encrypted field values before rolling back 000106: %w", err)
 		}
 		if n > 0 {
