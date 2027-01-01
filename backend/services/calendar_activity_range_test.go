@@ -186,7 +186,7 @@ func TestCalendarSyncImportsMultiDayEventAsOneRangedActivity(t *testing.T) {
 	cfg := calendarTestConfig()
 	user := createCalendarTestUser(t, db)
 
-	startDay := time.Now().UTC().AddDate(0, 0, 3)
+	startDay := Now().UTC().AddDate(0, 0, 3)
 	fmtDay := func(t time.Time) string { return t.Format("20060102") }
 	var mu sync.Mutex
 	dtend := fmtDay(startDay.AddDate(0, 0, 4)) // exclusive: covers start..start+3

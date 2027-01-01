@@ -12,6 +12,8 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+var dataDecayTestNow = time.Date(2026, time.June, 15, 12, 0, 0, 0, time.UTC)
+
 func TestCreateDataDecayPolicy(t *testing.T) {
 	db, router := setupRouter(t)
 	router.POST("/data-decay-policies", withValidated(func() any { return &models.DataDecayPolicyInput{} }), CreateDataDecayPolicy)
@@ -192,14 +194,14 @@ func TestUpdateDataDecayPolicy(t *testing.T) {
 }
 
 func TestUpdateDataDecayPolicyDoesNotTouchLastVerifiedAt(t *testing.T) {
-	db, router := setupRouter(t)
+	db, router := setupRouterWithClock(t, dataDecayTestNow)
 	router.PUT("/data-decay-policies/:id", withValidated(func() any { return &models.DataDecayPolicyInput{} }), UpdateDataDecayPolicy)
 
 	var user models.User
 	require.NoError(t, db.First(&user).Error)
 	contact := models.Contact{UserID: user.ID, Firstname: "Alice"}
 	require.NoError(t, db.Create(&contact).Error)
-	verifiedAt := time.Now().AddDate(0, 0, -10)
+	verifiedAt := dataDecayTestNow.AddDate(0, 0, -10)
 	policy := models.DataDecayPolicy{UserID: user.ID, EntityID: contact.VCardUID, IntervalDays: 365, Active: true, LastVerifiedAt: &verifiedAt}
 	require.NoError(t, db.Create(&policy).Error)
 
@@ -302,7 +304,7 @@ func TestDeleteDataDecayPolicySoftDeletesAndAllowsRecreate(t *testing.T) {
 }
 
 func TestVerifyDataDecayPolicyStampsLastVerifiedAt(t *testing.T) {
-	db, router := setupRouter(t)
+	db, router := setupRouterWithClock(t, dataDecayTestNow)
 	router.POST("/data-decay-policies/:id/verify", VerifyDataDecayPolicy)
 
 	var user models.User
@@ -312,9 +314,9 @@ func TestVerifyDataDecayPolicyStampsLastVerifiedAt(t *testing.T) {
 	// Overdue from the start: created "long ago" with a short interval.
 	policy := models.DataDecayPolicy{UserID: user.ID, EntityID: contact.VCardUID, IntervalDays: 1, Active: true}
 	require.NoError(t, db.Create(&policy).Error)
-	db.Model(&policy).UpdateColumn("created_at", time.Now().AddDate(0, 0, -30))
+	db.Model(&policy).UpdateColumn("created_at", dataDecayTestNow.AddDate(0, 0, -30))
 
-	before := time.Now()
+	before := dataDecayTestNow
 	w := doCadenceJSON(t, router, "POST", "/data-decay-policies/"+policy.ID+"/verify", nil)
 	assert.Equal(t, http.StatusOK, w.Code, w.Body.String())
 
@@ -351,7 +353,7 @@ func TestVerifyDataDecayPolicyScopedToOwner(t *testing.T) {
 }
 
 func TestGetOverdueDataDecayPolicies(t *testing.T) {
-	db, router := setupRouter(t)
+	db, router := setupRouterWithClock(t, dataDecayTestNow)
 	router.GET("/data-decay-policies/overdue", GetOverdueDataDecayPolicies)
 
 	var user models.User
@@ -361,14 +363,14 @@ func TestGetOverdueDataDecayPolicies(t *testing.T) {
 	require.NoError(t, db.Create(&overdueContact).Error)
 	overduePolicy := models.DataDecayPolicy{UserID: user.ID, EntityID: overdueContact.VCardUID, IntervalDays: 30, Active: true}
 	require.NoError(t, db.Create(&overduePolicy).Error)
-	overdueVerified := time.Now().AddDate(0, 0, -40)
+	overdueVerified := dataDecayTestNow.AddDate(0, 0, -40)
 	db.Model(&overduePolicy).UpdateColumn("last_verified_at", overdueVerified)
 
 	freshContact := models.Contact{UserID: user.ID, Firstname: "Fresh"}
 	require.NoError(t, db.Create(&freshContact).Error)
 	freshPolicy := models.DataDecayPolicy{UserID: user.ID, EntityID: freshContact.VCardUID, IntervalDays: 30, Active: true}
 	require.NoError(t, db.Create(&freshPolicy).Error)
-	freshVerified := time.Now().AddDate(0, 0, -1)
+	freshVerified := dataDecayTestNow.AddDate(0, 0, -1)
 	db.Model(&freshPolicy).UpdateColumn("last_verified_at", freshVerified)
 
 	w := doCadenceJSON(t, router, "GET", "/data-decay-policies/overdue", nil)

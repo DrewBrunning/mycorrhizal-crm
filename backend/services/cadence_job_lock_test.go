@@ -19,9 +19,12 @@ import (
 	"gorm.io/gorm"
 )
 
+var cadenceJobTestNow = time.Date(2026, time.October, 20, 12, 0, 0, 0, time.UTC)
+
 func setupCadenceJobTestDB(t *testing.T) *gorm.DB {
 	logtest.Guard(t) // issue #1474: happy-path tests fail on unexpected warn/error logs
 	t.Helper()
+	useFakeClock(t, cadenceJobTestNow)
 
 	db := dbtest.New(t)
 	return db
@@ -31,7 +34,7 @@ func seedOverduePolicy(t *testing.T, db *gorm.DB, user models.User, contact mode
 	t.Helper()
 	// Last qualifying interaction 40 days ago, 30-day interval -> ~10 days overdue.
 	activity := models.Activity{
-		UserID: user.ID, Title: "Last call", Date: time.Now().AddDate(0, 0, -40),
+		UserID: user.ID, Title: "Last call", Date: cadenceJobTestNow.AddDate(0, 0, -40),
 		Type: models.InteractionTypeCall, Contacts: []models.Contact{contact},
 	}
 	require.NoError(t, db.Create(&activity).Error)
@@ -62,7 +65,7 @@ func TestProcessOverdueCadencesSkipsWhenLocked(t *testing.T) {
 
 	// Lock row with a recent run -> acquireJobLock must refuse.
 	require.NoError(t, db.Create(&models.JobExecution{
-		JobName: models.JobNameCadenceOverdue, LastRunAt: time.Now(),
+		JobName: models.JobNameCadenceOverdue, LastRunAt: cadenceJobTestNow,
 	}).Error)
 
 	require.NotPanics(t, func() { ProcessOverdueCadences(db, cfg) })
@@ -93,7 +96,7 @@ func TestProcessOverdueCadencesEmitsWebhookForOverduePolicy(t *testing.T) {
 	freshContact := models.Contact{UserID: user.ID, Firstname: "Fresh"}
 	require.NoError(t, db.Create(&freshContact).Error)
 	fresh := models.Activity{
-		UserID: user.ID, Title: "Recent chat", Date: time.Now().AddDate(0, 0, -5),
+		UserID: user.ID, Title: "Recent chat", Date: cadenceJobTestNow.AddDate(0, 0, -5),
 		Type: models.InteractionTypeVisit, Contacts: []models.Contact{freshContact},
 	}
 	require.NoError(t, db.Create(&fresh).Error)
@@ -224,8 +227,8 @@ func TestProcessOverdueCadences_NextDueUsesActivityUTCDateAcrossZones(t *testing
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			useFakeClock(t, tc.nowUTC)
 			db := setupCadenceJobTestDB(t)
+			useFakeClock(t, tc.nowUTC)
 			cfg := config.Config{ReminderTimezone: tc.zone}
 
 			user := models.User{Username: "tz-tester", Password: "x", Email: "tz@example.com"}

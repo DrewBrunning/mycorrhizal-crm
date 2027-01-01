@@ -26,8 +26,11 @@ export async function pickDate(label: string, iso: string, fromIso?: string): Pr
   for (let i = 0; i < Math.abs(months); i++) {
     fireEvent.click(screen.getByRole('button', { name: arrow }));
   }
-  const day = dialog.querySelector(`[data-date="${iso}"]`);
-  if (!day) throw new Error(`No day cell for ${iso} in the ${label} picker`);
+  const day = await waitFor(() => {
+    const cell = dialog.querySelector(`[data-date="${iso}"]`);
+    if (!cell) throw new Error(`No day cell for ${iso} in the ${label} picker`);
+    return cell;
+  });
   fireEvent.click(day);
   await waitFor(() => expect(screen.queryByRole('dialog', { name: dialogName })).toBeNull());
 }
