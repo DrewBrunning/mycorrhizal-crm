@@ -239,10 +239,11 @@ type queryCounter struct{ n int }
 func (q *queryCounter) count(*gorm.DB) { q.n++ }
 
 func TestAmbientContactIsNeverOverdueInCadence(t *testing.T) {
+	useFakeClock(t, ambientTestNow)
 	db, user, contact := setupCadenceServiceTestDB(t)
 	// 40 days since the last call on a 30-day interval: overdue for a normal contact.
 	policy := seedOverduePolicy(t, db, user, contact)
-	now := time.Now()
+	now := ambientTestNow
 
 	health, err := ComputeCadenceHealth(db, user.ID, &policy, now)
 	require.NoError(t, err)
@@ -273,6 +274,7 @@ func TestAmbientContactIsNeverOverdueInCadence(t *testing.T) {
 }
 
 func TestCoResidentIsNeverOverdueInCadence(t *testing.T) {
+	useFakeClock(t, ambientTestNow)
 	db, user, contact := setupCadenceServiceTestDB(t)
 	self := models.Contact{UserID: user.ID, Firstname: "Self"}
 	require.NoError(t, db.Create(&self).Error)
@@ -281,7 +283,7 @@ func TestCoResidentIsNeverOverdueInCadence(t *testing.T) {
 	seedHousehold(t, db, user.ID,
 		models.HouseholdMember{MemberVCardUID: self.VCardUID},
 		models.HouseholdMember{MemberVCardUID: contact.VCardUID})
-	now := time.Now()
+	now := ambientTestNow
 
 	health, err := ComputeCadenceHealth(db, user.ID, &policy, now)
 	require.NoError(t, err)
@@ -520,7 +522,7 @@ func TestComputeCadenceHealthBatch_PropagatesDBErrors(t *testing.T) {
 			policy := models.CadencePolicy{UserID: user.ID, EntityID: contact.VCardUID, TargetIntervalDays: 30}
 			require.NoError(t, db.Create(&policy).Error)
 			dbtest.HideTable(t, db, table)
-			_, err := ComputeCadenceHealthBatch(db, user.ID, []models.CadencePolicy{policy}, time.Now())
+			_, err := ComputeCadenceHealthBatch(db, user.ID, []models.CadencePolicy{policy}, ambientTestNow)
 			assert.Error(t, err)
 		})
 	}
@@ -558,12 +560,13 @@ func TestAmbient_NullTenureColumnsReadAsOpen(t *testing.T) {
 // silent "nobody is ambient" that would fire nudges for the people the user
 // lives with (issue #4098).
 func TestAmbientLookupFailure_ListOverdueErrorsAndWebhookJobSkipsUser(t *testing.T) {
+	useFakeClock(t, ambientTestNow)
 	db, user, contact := setupCadenceServiceTestDB(t)
 	seedOverduePolicy(t, db, user, contact)
 	logtest.AllowWarnings(t, "the path under test legitimately logs: cadence: failed to resolve ambient contacts for webhooks")
 	dbtest.HideTable(t, db, "household_members")
 
-	_, err := ListOverdueCadences(db, user.ID, time.Now())
+	_, err := ListOverdueCadences(db, user.ID, ambientTestNow)
 	assert.Error(t, err)
 
 	emitted, err := ProcessOverdueCadences(db, config.Config{})

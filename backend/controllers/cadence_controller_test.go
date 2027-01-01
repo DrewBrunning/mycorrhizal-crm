@@ -329,8 +329,10 @@ func TestDeleteCadencePolicySoftDeletesAndAllowsRecreate(t *testing.T) {
 	assert.Equal(t, http.StatusCreated, recreate.Code, recreate.Body.String())
 }
 
+var cadenceTestNow = time.Date(2026, time.June, 15, 12, 0, 0, 0, time.UTC)
+
 func TestGetOverdueCadences(t *testing.T) {
-	db, router := setupRouter(t)
+	db, router := setupRouterWithClock(t, cadenceTestNow)
 	router.GET("/cadence-policies/overdue", GetOverdueCadences)
 
 	var user models.User
@@ -339,7 +341,7 @@ func TestGetOverdueCadences(t *testing.T) {
 	overdueContact := models.Contact{UserID: user.ID, Firstname: "Neglected"}
 	require.NoError(t, db.Create(&overdueContact).Error)
 	oldActivity := models.Activity{
-		UserID: user.ID, Title: "Last call", Date: time.Now().AddDate(0, 0, -40),
+		UserID: user.ID, Title: "Last call", Date: cadenceTestNow.AddDate(0, 0, -40),
 		Type: models.InteractionTypeCall, Contacts: []models.Contact{overdueContact},
 	}
 	require.NoError(t, db.Create(&oldActivity).Error)
@@ -349,7 +351,7 @@ func TestGetOverdueCadences(t *testing.T) {
 	recentContact := models.Contact{UserID: user.ID, Firstname: "Fresh"}
 	require.NoError(t, db.Create(&recentContact).Error)
 	recentActivity := models.Activity{
-		UserID: user.ID, Title: "Recent chat", Date: time.Now().AddDate(0, 0, -5),
+		UserID: user.ID, Title: "Recent chat", Date: cadenceTestNow.AddDate(0, 0, -5),
 		Type: models.InteractionTypeVisit, Contacts: []models.Contact{recentContact},
 	}
 	require.NoError(t, db.Create(&recentActivity).Error)
@@ -472,7 +474,7 @@ func TestListCadencePoliciesSinceFeed(t *testing.T) {
 // overdue here exactly as on the single-policy read; a DB failure in that
 // derivation is a 500 for this pure read.
 func TestListCadencePolicies_BatchHealthCarriesAmbient(t *testing.T) {
-	db, router := setupRouter(t)
+	db, router := setupRouterWithClock(t, cadenceTestNow)
 	router.GET("/cadence-policies", ListCadencePolicies)
 
 	var user models.User
@@ -481,7 +483,7 @@ func TestListCadencePolicies_BatchHealthCarriesAmbient(t *testing.T) {
 	plain := models.Contact{UserID: user.ID, Firstname: "Plain"}
 	require.NoError(t, db.Create(&flagged).Error)
 	require.NoError(t, db.Create(&plain).Error)
-	old := time.Now().AddDate(0, 0, -40)
+	old := cadenceTestNow.AddDate(0, 0, -40)
 	for _, c := range []models.Contact{flagged, plain} {
 		require.NoError(t, db.Create(&models.Activity{UserID: user.ID, Title: "call", Date: old, Type: models.InteractionTypeCall, Contacts: []models.Contact{c}}).Error)
 		require.NoError(t, db.Create(&models.CadencePolicy{UserID: user.ID, EntityID: c.VCardUID, TargetIntervalDays: 30}).Error)

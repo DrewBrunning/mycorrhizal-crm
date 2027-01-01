@@ -97,6 +97,22 @@ describe('system status data integrity facet (#3990)', () => {
   );
 });
 
+// #4458: "Unchanged" did not say why a member is left alone; the app's wording does.
+describe('household apply outcome for a member that already has the address (#4458)', () => {
+  const unchanged: Record<string, string> = {
+    en: 'Already has this address',
+    de: 'Hat diese Adresse bereits',
+    es: 'Ya tiene esta dirección',
+    fr: 'A déjà cette adresse',
+    it: 'Ha già questo indirizzo',
+    nl: 'Heeft dit adres al',
+  };
+
+  test.each(Object.entries(allLocales))('%s says so', (code, locale) => {
+    expect(flatten(locale).get('household.applyAddress.outcomes.unchanged')).toBe(unchanged[code]);
+  });
+});
+
 // #4456: the image storage group, worded the same in the Android app
 // (SystemStatusStringsTest compares the two word for word).
 describe('system status image storage labels (#4456)', () => {

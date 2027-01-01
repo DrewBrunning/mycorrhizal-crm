@@ -594,26 +594,28 @@ class ApiClient(
      * #1337) a missing/wrong proof, 403 OIDC account, 409 RP not configured,
      * 429 proof guessing locked out.
      *
-     * Once the account already holds a second factor the server needs a live
-     * proof: a TOTP/recovery [code], or [assertionJson] — a serialized
-     * PublicKeyCredential obtained against [webauthnProofBegin]'s options,
-     * embedded verbatim as the body's `assertion` object. The first factor
-     * needs none. A malformed [assertionJson] is a [ApiError.Parse] without a
-     * round trip.
+     * The server needs the account password ([currentPassword], #3554) and,
+     * once the account holds a second factor, a live proof: a TOTP/recovery
+     * [code], or [assertionJson] — a serialized PublicKeyCredential obtained
+     * against [webauthnProofBegin]'s options, embedded verbatim as the body's
+     * `assertion` object. Only a request with no credential at all may use the
+     * server's post-login window instead, so a null one is left out. A
+     * malformed [assertionJson] is a [ApiError.Parse] without a round trip.
      */
     suspend fun webauthnRegisterBegin(
         name: String? = null,
         code: String? = null,
-        assertionJson: String? = null
+        assertionJson: String? = null,
+        currentPassword: String? = null
     ): Result<String> {
         val cleanName = name?.takeIf { it.isNotBlank() }
-        if (code == null && assertionJson == null) {
+        if (code == null && assertionJson == null && currentPassword == null) {
             return executePost(
                 "$WEBAUTHN_PATH/register/begin",
                 WebAuthnRegisterBeginInput(cleanName)
             ) { _, body -> body.ifBlank { null } }
         }
-        val json = enrollmentProofBody(cleanName, code, assertionJson)
+        val json = enrollmentProofBody(cleanName, code, assertionJson, currentPassword)
             ?: return Result.failure(ApiError.Parse(ASSERTION_NOT_OBJECT))
         return executeRawPost(
             "$WEBAUTHN_PATH/register/begin",
@@ -711,15 +713,23 @@ class ApiClient(
 
     /**
      * The enrollment body of [webauthnRegisterBegin] / [setupTwoFactor] when a
-     * proof rides along (#1337): optional `name`, then `code` and/or the raw
-     * `assertion` object spliced verbatim. Null when [assertionJson] is not a
+     * proof rides along (#1337): optional `name`, `current_password` and `code`,
+     * and/or the raw `assertion` object spliced verbatim. Null when [assertionJson] is not a
      * JSON object.
      */
-    private fun enrollmentProofBody(name: String?, code: String?, assertionJson: String?): String? {
+    private fun enrollmentProofBody(
+        name: String?,
+        code: String?,
+        assertionJson: String?,
+        currentPassword: String? = null
+    ): String? {
         if (assertionJson != null && !isJsonObject(assertionJson)) return null
         val string = moshi.adapter(String::class.java)
         val parts = buildList {
             if (name != null) add("\"name\":${string.toJson(name)}")
+            if (currentPassword != null) {
+                add("\"current_password\":${string.toJson(currentPassword)}")
+            }
             if (code != null) add("\"code\":${string.toJson(code)}")
             if (assertionJson != null) add("\"assertion\":$assertionJson")
         }

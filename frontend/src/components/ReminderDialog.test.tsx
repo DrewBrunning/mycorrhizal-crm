@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { afterEach, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import '../i18n/config';
 import type { Reminder } from '../api/reminders';
 import { DateFormatProvider, formatDateWithFormat, getDateFormat } from '../DateFormatProvider';
@@ -18,6 +18,10 @@ function setLocalNow(year: number, monthIndex: number, day: number) {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date(year, monthIndex, day, 12, 0, 0));
 }
+
+beforeEach(() => {
+  setLocalNow(2026, 5, 15);
+});
 
 function reminder(overrides: Partial<Reminder> = {}): Reminder {
   return {

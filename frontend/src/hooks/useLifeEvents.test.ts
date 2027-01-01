@@ -70,7 +70,7 @@ test('loads life events and the total on mount', async () => {
   const { result } = renderHook(() => useLifeEvents('uid-1'));
   await waitFor(() => expect(result.current.loading).toBe(false));
 
-  expect(getLifeEvents).toHaveBeenCalledWith({ entity_id: 'uid-1', limit: 50 });
+  expect(getLifeEvents).toHaveBeenCalledWith({ entity_id: 'uid-1', limit: 100 });
   expect(result.current.events).toHaveLength(1);
   expect(result.current.total).toBe(1);
   expect(result.current.error).toBeNull();
@@ -303,7 +303,7 @@ test('a response without life_events yields none; an override entity id wins', a
   await act(async () => {
     await result.current.refresh('uid-9');
   });
-  expect(getLifeEvents).toHaveBeenLastCalledWith({ entity_id: 'uid-9', limit: 50 });
+  expect(getLifeEvents).toHaveBeenLastCalledWith({ entity_id: 'uid-9', limit: 100 });
 });
 
 test('an event with no related ids is skipped, and related ids from every event are collected once', async () => {
@@ -331,7 +331,7 @@ test('refresh and the mutations follow the current entity id', async () => {
   await waitFor(() => expect(result.current.loading).toBe(false));
   rerender({ id: 'uid-9' });
   await waitFor(() =>
-    expect(getLifeEvents).toHaveBeenLastCalledWith({ entity_id: 'uid-9', limit: 50 }),
+    expect(getLifeEvents).toHaveBeenLastCalledWith({ entity_id: 'uid-9', limit: 100 }),
   );
   vi.mocked(getLifeEvents).mockClear();
   await act(async () => {
@@ -340,5 +340,5 @@ test('refresh and the mutations follow the current entity id', async () => {
     await result.current.handleDelete('x');
   });
   expect(getLifeEvents).toHaveBeenCalledTimes(3);
-  expect(getLifeEvents).toHaveBeenLastCalledWith({ entity_id: 'uid-9', limit: 50 });
+  expect(getLifeEvents).toHaveBeenLastCalledWith({ entity_id: 'uid-9', limit: 100 });
 });

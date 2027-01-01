@@ -17,6 +17,8 @@ import (
 
 // reminderCatchupCfg is a config with email delivery enabled (Resend), so the
 // email notification sender is Enabled and would attempt a send.
+var reminderCatchupNow = time.Date(2030, time.June, 15, 12, 0, 0, 0, time.UTC)
+
 func reminderCatchupCfg() config.Config {
 	return config.Config{
 		UseResend:        true,
@@ -39,7 +41,7 @@ func seedDueReminder(t *testing.T, db *gorm.DB) models.Reminder {
 		ContactID:  &contact.ID,
 		Message:    "call about the thing",
 		ByMail:     &byMail,
-		RemindAt:   time.Now().Add(-2 * time.Hour), // due
+		RemindAt:   reminderCatchupNow.Add(-2 * time.Hour), // due
 		Recurrence: "weekly",
 	}
 	require.NoError(t, db.Create(&rem).Error)
@@ -72,7 +74,7 @@ func TestReminderCatchup_RestartTwiceInWindow_OneDeliveryPerChannel(t *testing.T
 	defer func() { sendReminderEmailFn = origSender }()
 
 	cfg := reminderCatchupCfg()
-	clk := clock.NewFake(time.Now())
+	clk := clock.NewFake(reminderCatchupNow)
 	defer SetClock(clk)()
 
 	// Two "restarts" inside the window: each fires the reminder job.
@@ -107,6 +109,7 @@ func TestReminderCatchup_RestartTwiceInWindow_OneDeliveryPerChannel(t *testing.T
 func TestReminderCatchup_TwoRestartsNinetyMinutesApart_SecondIsSuppressed(t *testing.T) {
 	db := dbtest.New(t)
 	seedDueReminder(t, db)
+	defer SetClock(clock.NewFake(reminderCatchupNow))()
 
 	// ReminderMinInterval keeps its real default here (JobCatchupWindow(24h) ≈ 23h30m).
 	sends := 0
@@ -126,7 +129,7 @@ func TestReminderCatchup_TwoRestartsNinetyMinutesApart_SecondIsSuppressed(t *tes
 	// 90 minutes pass, then Restart 2.
 	require.NoError(t, db.Model(&models.JobExecution{}).
 		Where("job_name = ?", models.JobNameDailyReminders).
-		Update("last_run_at", time.Now().Add(-90*time.Minute)).Error)
+		Update("last_run_at", reminderCatchupNow.Add(-90*time.Minute)).Error)
 
 	_, err = SendRemindersWithRateLimit(db, cfg)
 	require.ErrorIs(t, err, ErrJobSkipped,

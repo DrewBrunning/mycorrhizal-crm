@@ -31,14 +31,19 @@ data class CardDavSyncScopeInput(
     @Json(name = "default_circle_id") val defaultCircleId: String?
 )
 
-/** The server's answer to previewing an unsaved scope: the counts and warnings it would have. */
+/**
+ * The server's answer to previewing an unsaved scope: the counts and warnings it would have.
+ * [removedCount] is how many contacts the stored scope serves and this one does not; null from a
+ * server too old to send it.
+ */
 @JsonClass(generateAdapter = true)
 data class CardDavSyncScopePreview(
     val mode: String,
     @Json(name = "circle_ids") val circleIds: List<String>,
     @Json(name = "in_scope_count") val inScopeCount: Int,
     @Json(name = "total_count") val totalCount: Int,
-    val warnings: List<CardDavSyncScopeWarning> = emptyList()
+    val warnings: List<CardDavSyncScopeWarning> = emptyList(),
+    @Json(name = "removed_count") val removedCount: Int? = null
 )
 
 /**

@@ -1,0 +1,1 @@
+- **Clearer wording when applying a household address** ([#4458](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4458)): web and Android use the same texts, and a member who is left alone shows "Already has this address".

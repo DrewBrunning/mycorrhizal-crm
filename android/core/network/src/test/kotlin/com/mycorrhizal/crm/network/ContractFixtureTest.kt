@@ -3,6 +3,7 @@ package com.mycorrhizal.crm.network
 import com.mycorrhizal.crm.model.MoshiProvider
 import com.mycorrhizal.crm.model.network.ApplyHouseholdAddressInput
 import com.mycorrhizal.crm.model.network.ApplyHouseholdAddressSensitiveSource
+import com.mycorrhizal.crm.model.network.CardDavSyncScopeInput
 import com.mycorrhizal.crm.model.network.ContactMergeCommitResponse
 import com.mycorrhizal.crm.model.network.ContactMergeNotCarried
 import com.mycorrhizal.crm.model.network.ContactMergeRequest
@@ -492,6 +493,23 @@ class ContractFixtureTest {
         )
     }
 
+    @Test
+    fun `previewCardDavSyncScope parses the spec-derived preview fixture`() = runBlocking {
+        val raw = readFixture("carddav-sync-scope-preview.json")
+        assertEquals("removed_count on the wire", 12.0, rawRoot(raw)["removed_count"])
+        server.enqueue(MockResponse().setResponseCode(200).setBody(raw))
+
+        val preview = client.previewCardDavSyncScope(
+            CardDavSyncScopeInput("include", listOf(CIRCLE_ID), CIRCLE_ID)
+        ).getOrThrow()
+
+        // A same-size swap: 12 contacts before and after, all of them different.
+        assertEquals(12, preview.inScopeCount)
+        assertEquals(12, preview.removedCount)
+        assertEquals(80, preview.totalCount)
+        assertEquals(listOf(CIRCLE_ID), preview.circleIds)
+    }
+
     // Issue #4460: the v1.10 responses. Each assertion names a field the app reads, because an
     // unread field parses "successfully" to its default.
 
@@ -769,5 +787,6 @@ class ContractFixtureTest {
         /** The contact id the contact-scoped fixture examples embed (`contact_id: 11`). */
         private const val CONTACT_ID = 11
         private const val CONTACT_UID = FIXTURE_PRIMARY_UID
+        private const val CIRCLE_ID = "3f2c1f9e-3b0c-4a41-8a43-0c2a3c9d9a11"
     }
 }

@@ -489,7 +489,7 @@ func TestGetOccasionObligationRejectsOtherUser(t *testing.T) {
 }
 
 func TestCreateOccasionObligationMaterializesReminder(t *testing.T) {
-	db, router := setupRouter(t)
+	db, router := setupRouterWithClock(t, occasionTestNow)
 	registerOccasionObligationRoutes(t, router)
 
 	var user models.User
@@ -521,7 +521,7 @@ func TestCreateOccasionObligationMaterializesReminder(t *testing.T) {
 	assert.Equal(t, "Birthday gift: Alice Smith", reminders[0].Message)
 
 	loc := time.UTC
-	wantAnchor := nextRemindAt(12, 25, time.Now().In(loc), loc)
+	wantAnchor := nextRemindAt(12, 25, occasionTestNow.In(loc), loc)
 	wantRemindAt := wantAnchor.AddDate(0, 0, -14)
 	assert.WithinDuration(t, wantRemindAt, reminders[0].RemindAt, time.Second, "reminder must fire lead_time_days before the anchor date")
 }
@@ -568,7 +568,7 @@ func TestUpdateOccasionObligationDeactivateRemovesReminder(t *testing.T) {
 }
 
 func TestUpdateOccasionObligationEditAnchorRegeneratesReminderWithoutDuplicate(t *testing.T) {
-	db, router := setupRouter(t)
+	db, router := setupRouterWithClock(t, occasionTestNow)
 	registerOccasionObligationRoutes(t, router)
 
 	var user models.User
@@ -602,7 +602,7 @@ func TestUpdateOccasionObligationEditAnchorRegeneratesReminderWithoutDuplicate(t
 	require.Len(t, reminders, 1, "editing the anchor must regenerate, not duplicate, the reminder")
 
 	loc := time.UTC
-	want := nextRemindAt(11, 1, time.Now().In(loc), loc)
+	want := nextRemindAt(11, 1, occasionTestNow.In(loc), loc)
 	assert.WithinDuration(t, want, reminders[0].RemindAt, time.Second)
 }
 
