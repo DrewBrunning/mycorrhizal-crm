@@ -40,7 +40,7 @@ services:
   # (end_session_endpoint) and signing-key rotation, and Dex (through v2.45)
   # advertises no end_session_endpoint. start-dev boots in ~20-40s.
   keycloak:
-    image: quay.io/keycloak/keycloak:26.0.7@sha256:4388e2379b7e870a447adbe7b80bd61f5fbf04e925832b19669fda4957f05a81
+    image: quay.io/keycloak/keycloak:26.8.4@sha256:d6fa62cdbf02f731d58ecc23d26dc90d3696a7bd839d6452189ad19b454bb165
     command: ["start-dev", "--import-realm", "--http-port=8080"]
     environment:
       KC_BOOTSTRAP_ADMIN_USERNAME: admin
