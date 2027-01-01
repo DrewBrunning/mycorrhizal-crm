@@ -9,6 +9,7 @@ import {
   resolveLifeEventSuggestion,
 } from '../api/lifeEvents';
 import { useOptionalDateFormat } from '../DateFormatProvider';
+import { useRefocusAfterFailure } from '../hooks/useRefocusAfterFailure';
 
 interface LifeEventSuggestionsProps {
   contactId: string | number;
@@ -30,6 +31,7 @@ export default function LifeEventSuggestions({ contactId, onAccepted }: LifeEven
   const dateFormat = useOptionalDateFormat();
   const [suggestions, setSuggestions] = useState<LifeEventSuggestion[]>([]);
   const [busy, setBusy] = useState(false);
+  const refocus = useRefocusAfterFailure(busy);
 
   useEffect(() => {
     let cancelled = false;
@@ -70,6 +72,9 @@ export default function LifeEventSuggestions({ contactId, onAccepted }: LifeEven
       await resolve(s, 'accepted');
       setSuggestions((prev) => prev.filter((x) => suggestionKey(x) !== suggestionKey(s)));
       onAccepted();
+    } catch (err) {
+      // The suggestion stays listed, so the user can try again.
+      console.error('Failed to accept life event suggestion:', err);
     } finally {
       setBusy(false);
     }
@@ -80,6 +85,8 @@ export default function LifeEventSuggestions({ contactId, onAccepted }: LifeEven
     try {
       await resolve(s, 'dismissed');
       setSuggestions((prev) => prev.filter((x) => suggestionKey(x) !== suggestionKey(s)));
+    } catch (err) {
+      console.error('Failed to dismiss life event suggestion:', err);
     } finally {
       setBusy(false);
     }
@@ -111,7 +118,10 @@ export default function LifeEventSuggestions({ contactId, onAccepted }: LifeEven
               size="small"
               variant="contained"
               disabled={busy}
-              onClick={() => void accept(s)}
+              onClick={(e) => {
+                refocus(e.currentTarget);
+                void accept(s);
+              }}
               data-testid="suggestion-accept"
             >
               {t('lifeEvent.suggestions.add')}
@@ -119,7 +129,10 @@ export default function LifeEventSuggestions({ contactId, onAccepted }: LifeEven
             <Button
               size="small"
               disabled={busy}
-              onClick={() => void dismiss(s)}
+              onClick={(e) => {
+                refocus(e.currentTarget);
+                void dismiss(s);
+              }}
               data-testid="suggestion-dismiss"
             >
               {t('lifeEvent.suggestions.dismiss')}

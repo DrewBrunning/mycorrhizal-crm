@@ -8,6 +8,7 @@ import {
   formatSuggestionAddress,
 } from '../api/dataSuggestions';
 import { useFocusAfterRemoval } from '../hooks/useFocusAfterRemoval';
+import { useRefocusAfterFailure } from '../hooks/useRefocusAfterFailure';
 import { getErrorMessageOr, handleFetchError } from '../utils/errorHandler';
 
 const suggestionKey = (s: ContactAddressSuggestion) => `${s.contact_vcard_uid}|${s.address_key}`;
@@ -39,6 +40,8 @@ export default function ContactAddressSuggestions({
     setError('');
     setItems(suggestions);
   }, [suggestions]);
+
+  const refocus = useRefocusAfterFailure(busyKey);
 
   const handleApply = async (suggestion: ContactAddressSuggestion) => {
     const key = suggestionKey(suggestion);
@@ -150,7 +153,10 @@ export default function ContactAddressSuggestions({
                     size="small"
                     startIcon={<CheckIcon />}
                     disabled={busy}
-                    onClick={() => void handleApply(suggestion)}
+                    onClick={(e) => {
+                      refocus(e.currentTarget);
+                      void handleApply(suggestion);
+                    }}
                   >
                     {t('settings.data.propose.applyAddress')}
                   </Button>

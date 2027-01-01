@@ -1,5 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { pressAndLoseFocus } from '../testSupport/focus';
 import '../i18n/config';
 import {
   createWebhook,
@@ -656,4 +657,33 @@ test('webhook secrets that cannot be copied show an error, never "Copied!"', asy
   expect(screen.queryByText('Copied!')).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Copied!' })).not.toBeInTheDocument();
   expect(copied).toEqual([]);
+});
+
+test('a failed test delivery returns focus to its button', async () => {
+  vi.mocked(getWebhooks).mockResolvedValue([webhook()]);
+  const request = deferred<never>();
+  vi.mocked(testWebhook).mockReturnValue(request.promise);
+  renderSettings();
+  const button = await screen.findByRole('button', { name: /^Test\b.*My webhook/ });
+
+  await pressAndLoseFocus(button);
+  request.reject(new Error('nope'));
+
+  await waitFor(() => expect(button).toHaveFocus());
+});
+
+test('a failed delete returns focus to the confirm button', async () => {
+  vi.mocked(getWebhooks).mockResolvedValue([webhook()]);
+  const request = deferred<never>();
+  vi.mocked(deleteWebhook).mockReturnValue(request.promise);
+  renderSettings();
+  fireEvent.click(await screen.findByRole('button', { name: /^Delete\b/ }));
+  const confirm = within(await screen.findByRole('dialog')).getByRole('button', {
+    name: 'Delete',
+  });
+
+  await pressAndLoseFocus(confirm);
+  request.reject(new Error('nope'));
+
+  await waitFor(() => expect(confirm).toHaveFocus());
 });

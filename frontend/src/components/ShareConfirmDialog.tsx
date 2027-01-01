@@ -16,6 +16,8 @@ interface ShareConfirmDialogProps {
   busy?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
+  /** Runs once the closing transition is over. */
+  onExited?: () => void;
 }
 
 // ShareConfirmDialog is the confirmation step for the consequential standing-share
@@ -29,10 +31,17 @@ export default function ShareConfirmDialog({
   busy = false,
   onConfirm,
   onCancel,
+  onExited,
 }: ShareConfirmDialogProps) {
   const { t } = useTranslation();
   return (
-    <AppDialog open={open} onClose={onCancel} maxWidth="xs" fullWidth>
+    <AppDialog
+      open={open}
+      onClose={onCancel}
+      maxWidth="xs"
+      fullWidth
+      slotProps={{ transition: { onExited } }}
+    >
       <DialogTitle>{title}</DialogTitle>
       <DialogContent>
         <DialogContentText>{body}</DialogContentText>

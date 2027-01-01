@@ -19,6 +19,7 @@ import {
 } from '@mui/material';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useRefocusAfterFailure } from '../hooks/useRefocusAfterFailure';
 import { isDuplicateCircleNameError } from '../utils/circleName';
 import { getErrorMessage } from '../utils/errorHandler';
 
@@ -90,6 +91,8 @@ export default function CircleTagEntityList({
   // surfaced by the caller's notifier.
   const [addError, setAddError] = useState<string | null>(null);
   const [editError, setEditError] = useState<string | null>(null);
+
+  const refocus = useRefocusAfterFailure(`${creating}:${savingId}:${deletingId}`);
 
   const handleAdd = async () => {
     const trimmed = newName.trim();
@@ -176,7 +179,10 @@ export default function CircleTagEntityList({
                         <IconButton
                           size="small"
                           color="primary"
-                          onClick={() => void saveEdit(item.id)}
+                          onClick={(e) => {
+                            refocus(e.currentTarget);
+                            void saveEdit(item.id);
+                          }}
                           disabled={isSaving}
                           aria-label={t('common.save')}
                         >
@@ -226,7 +232,10 @@ export default function CircleTagEntityList({
                         <IconButton
                           size="small"
                           color="error"
-                          onClick={() => void handleDeleteClick(item)}
+                          onClick={(e) => {
+                            refocus(e.currentTarget);
+                            void handleDeleteClick(item);
+                          }}
                           disabled={isDeleting}
                           aria-label={t('common.deleteNamed', { name: item.name })}
                         >
@@ -317,7 +326,10 @@ export default function CircleTagEntityList({
         />
         <Button
           variant="contained"
-          onClick={() => void handleAdd()}
+          onClick={(e) => {
+            refocus(e.currentTarget);
+            void handleAdd();
+          }}
           disabled={!newName.trim() || creating}
         >
           {addLabel}

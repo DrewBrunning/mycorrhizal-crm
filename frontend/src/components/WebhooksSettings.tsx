@@ -46,6 +46,7 @@ import {
   type WebhookDelivery,
 } from '../api/webhooks';
 import { useSnackbar } from '../context/SnackbarContext';
+import { useRefocusAfterFailure } from '../hooks/useRefocusAfterFailure';
 import { formatDateTime as formatLocalDateTime } from '../timeFormat';
 import { copyToClipboard } from '../utils/clipboard';
 import { getErrorMessageOr } from '../utils/errorHandler';
@@ -208,6 +209,8 @@ export default function WebhooksSettings() {
     setTimeout(() => setSecretCopied(false), 2000);
   };
 
+  const refocus = useRefocusAfterFailure(`${Object.values(testing).join()}:${deleting}`);
+
   const handleDeleteClick = (wh: Webhook) => {
     setWebhookToDelete(wh);
     setDeleteDialogOpen(true);
@@ -361,7 +364,10 @@ export default function WebhooksSettings() {
                         <Box sx={{ display: 'flex', gap: 0.5 }}>
                           <IconButton
                             size="small"
-                            onClick={() => void handleTest(wh)}
+                            onClick={(e) => {
+                              refocus(e.currentTarget);
+                              void handleTest(wh);
+                            }}
                             disabled={testing[wh.id]}
                             title={t('settings.webhooks.test')}
                             aria-label={t('settings.webhooks.testNamed', { name: wh.name })}
@@ -719,7 +725,10 @@ export default function WebhooksSettings() {
             {t('settings.webhooks.deleteDialog.cancel')}
           </Button>
           <Button
-            onClick={() => void handleDeleteConfirm()}
+            onClick={(e) => {
+              refocus(e.currentTarget);
+              void handleDeleteConfirm();
+            }}
             color="error"
             disabled={deleting}
             autoFocus

@@ -4,6 +4,8 @@ import { afterAll, afterEach, beforeAll, expect, test, vi } from 'vitest';
 import type { Reminder } from '../api/reminders';
 import { DateFormatProvider } from '../DateFormatProvider';
 import i18n from '../i18n/config';
+import { deferred } from '../testSupport/dialogDismiss';
+import { pressAndLoseFocus } from '../testSupport/focus';
 import { useTimeZone } from '../testSupport/timeZone';
 import { localISODate } from '../utils/localDate';
 import ReminderList from './ReminderList';
@@ -320,4 +322,30 @@ test('group headings and relative dates are localized (de)', async () => {
   } finally {
     await i18n.changeLanguage('en');
   }
+});
+
+// The parent reports the failure and rethrows (#4567).
+test('a failed complete returns focus to its button', async () => {
+  const request = deferred<void>();
+  renderList({ reminders: [reminder()], onComplete: () => request.promise });
+  const button = screen.getByRole('button', { name: /^(Complete|Mark)\b/i });
+
+  await pressAndLoseFocus(button);
+  request.reject(new Error('nope'));
+
+  await waitFor(() => expect(button).toHaveFocus());
+});
+
+test('a failed delete returns focus to the confirm button', async () => {
+  const request = deferred<void>();
+  renderList({ reminders: [reminder()], onDelete: () => request.promise });
+  fireEvent.click(screen.getByRole('button', { name: /^Delete\b/ }));
+  const confirm = within(await screen.findByRole('dialog')).getByRole('button', {
+    name: 'Delete',
+  });
+
+  await pressAndLoseFocus(confirm);
+  request.reject(new Error('nope'));
+
+  await waitFor(() => expect(confirm).toHaveFocus());
 });

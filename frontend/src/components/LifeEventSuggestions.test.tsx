@@ -1,5 +1,8 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
+import { silenceAppConsoleErrors } from '../testSupport/consoleErrors';
+import { deferred } from '../testSupport/dialogDismiss';
+import { pressAndLoseFocus } from '../testSupport/focus';
 import '../i18n/config';
 import * as lifeEventsApi from '../api/lifeEvents';
 import LifeEventSuggestions from './LifeEventSuggestions';
@@ -98,4 +101,22 @@ test('add creates the event, records the acceptance, and notifies the parent', a
     }),
   );
   await waitFor(() => expect(onAccepted).toHaveBeenCalled());
+});
+
+test.each([
+  ['accept', 'suggestion-accept', 'createLifeEvent'],
+  ['dismiss', 'suggestion-dismiss', 'resolveLifeEventSuggestion'],
+] as const)('a failed %s returns focus to its button', async (_name, testId, api) => {
+  vi.spyOn(lifeEventsApi, 'getLifeEventSuggestions').mockResolvedValue([suggestion]);
+  const request = deferred<never>();
+  vi.spyOn(lifeEventsApi, api).mockReturnValue(request.promise);
+  const errors = silenceAppConsoleErrors();
+  render(<LifeEventSuggestions contactId={1} onAccepted={vi.fn()} />);
+  const button = await screen.findByTestId(testId);
+
+  await pressAndLoseFocus(button);
+  request.reject(new Error('nope'));
+
+  await waitFor(() => expect(button).toHaveFocus());
+  errors.mockRestore();
 });

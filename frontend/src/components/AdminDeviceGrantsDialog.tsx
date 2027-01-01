@@ -22,6 +22,7 @@ import {
 } from '../api/admin';
 import type { DeviceGrant } from '../api/deviceGrants';
 import { useSnackbar } from '../context/SnackbarContext';
+import { useRefocusAfterFailure } from '../hooks/useRefocusAfterFailure';
 import { formatDateTime as formatLocalDateTime } from '../timeFormat';
 import { getErrorMessageOr } from '../utils/errorHandler';
 import AppDialog from './AppDialog';
@@ -49,6 +50,8 @@ export default function AdminDeviceGrantsDialog({
   const [error, setError] = useState('');
   const [busyId, setBusyId] = useState<number | null>(null);
   const [revokingAll, setRevokingAll] = useState(false);
+
+  const refocus = useRefocusAfterFailure(busyId !== null || revokingAll);
 
   useEffect(() => {
     if (userId === null) return;
@@ -148,7 +151,10 @@ export default function AdminDeviceGrantsDialog({
                           aria-label={t('users.deviceGrants.revokeNamed', {
                             device: deviceLabel(grant),
                           })}
-                          onClick={() => void handleRevoke(grant)}
+                          onClick={(e) => {
+                            refocus(e.currentTarget);
+                            void handleRevoke(grant);
+                          }}
                         >
                           {t('users.deviceGrants.revoke')}
                         </Button>
@@ -163,7 +169,10 @@ export default function AdminDeviceGrantsDialog({
                 variant="outlined"
                 color="error"
                 disabled={revokingAll}
-                onClick={() => void handleRevokeAll()}
+                onClick={(e) => {
+                  refocus(e.currentTarget);
+                  void handleRevokeAll();
+                }}
               >
                 {t('users.deviceGrants.revokeAllButton')}
               </Button>

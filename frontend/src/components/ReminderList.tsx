@@ -24,6 +24,7 @@ import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Reminder } from '../api/reminders';
 import { useFocusAfterRemoval } from '../hooks/useFocusAfterRemoval';
+import { useRefocusAfterFailure } from '../hooks/useRefocusAfterFailure';
 import { itemLabel } from '../utils/itemLabel';
 import { isBeforeLocalToday } from '../utils/localDate';
 import { reminderTitle } from '../utils/reminderTitle';
@@ -51,10 +52,14 @@ export default function ReminderList({
   const emptyRef = useRef<HTMLDivElement>(null);
   const deleteFocus = useFocusAfterRemoval(emptyRef, reminders);
 
+  const refocus = useRefocusAfterFailure(loading);
+
   const handleCompleteClick = async (reminderId: number) => {
     try {
       setLoading(reminderId);
       await onComplete(reminderId);
+    } catch {
+      // The caller reports the failure; the reminder stays listed.
     } finally {
       setLoading(null);
     }
@@ -76,9 +81,9 @@ export default function ReminderList({
         await onDelete(reminderToDelete);
         setDeleteDialogOpen(false);
         setReminderToDelete(null);
-      } catch (err) {
+      } catch {
+        // The caller reports the failure; the dialog stays open to retry.
         deleteFocus.cancel();
-        throw err;
       } finally {
         setLoading(null);
       }
@@ -174,7 +179,10 @@ export default function ReminderList({
                     <Tooltip title={t('reminders.complete')}>
                       <IconButton
                         size="small"
-                        onClick={() => void handleCompleteClick(reminder.ID)}
+                        onClick={(e) => {
+                          refocus(e.currentTarget);
+                          void handleCompleteClick(reminder.ID);
+                        }}
                         disabled={loading === reminder.ID}
                         color="success"
                         aria-label={t('reminders.completeNamed', {
@@ -245,7 +253,10 @@ export default function ReminderList({
             {t('common.cancel')}
           </Button>
           <Button
-            onClick={() => void handleDeleteConfirm()}
+            onClick={(e) => {
+              refocus(e.currentTarget);
+              void handleDeleteConfirm();
+            }}
             color="error"
             variant="contained"
             disabled={loading !== null}

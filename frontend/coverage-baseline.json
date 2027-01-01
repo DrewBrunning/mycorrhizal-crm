@@ -2446,9 +2446,9 @@
     },
     "src/hooks/useRefocusAfterFailure.ts": {
       "lines": 100,
-      "linesTotal": 8,
+      "linesTotal": 13,
       "branches": 100,
-      "branchesTotal": 6
+      "branchesTotal": 13
     },
     "src/hooks/useRelationshipEdges.ts": {
       "lines": 100,
@@ -2797,6 +2797,12 @@
       "linesTotal": 6,
       "branches": 100,
       "branchesTotal": 6
+    },
+    "src/testSupport/focus.ts": {
+      "lines": 100,
+      "linesTotal": 6,
+      "branches": 100,
+      "branchesTotal": 0
     },
     "src/testSupport/timeZone.ts": {
       "lines": 100,

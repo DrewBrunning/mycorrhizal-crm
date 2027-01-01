@@ -31,6 +31,7 @@ import { useAnnouncer } from './context/AnnouncerContext';
 import { usePendingShares } from './context/PendingSharesContext';
 import { useDateFormat } from './DateFormatProvider';
 import { useDocumentTitle } from './hooks/useDocumentTitle';
+import { refocusAfterDialog, useRefocusAfterFailure } from './hooks/useRefocusAfterFailure';
 import { useShareGrantList } from './hooks/useShareGrantList';
 import { getErrorMessage } from './utils/errorHandler';
 
@@ -97,6 +98,9 @@ export default function SharedByMePage() {
     void refresh();
   };
 
+  const refocus = useRefocusAfterFailure(busyId);
+  const openerRef = useRef<HTMLElement | null>(null);
+
   const handleConfirm = async () => {
     if (!confirm) return;
     const { kind, grant } = confirm;
@@ -123,6 +127,7 @@ export default function SharedByMePage() {
       }
     } catch (err) {
       setActionError(t('standingShares.byMe.actionFailed', { message: getErrorMessage(err) }));
+      refocus(openerRef.current);
     } finally {
       setBusyId(null);
     }
@@ -207,7 +212,10 @@ export default function SharedByMePage() {
               color="error"
               disabled={busy}
               aria-label={t('standingShares.byMe.removeLabel', p)}
-              onClick={() => setConfirm({ kind: 'remove', grant: g })}
+              onClick={(e) => {
+                openerRef.current = e.currentTarget;
+                setConfirm({ kind: 'remove', grant: g });
+              }}
               ref={(el) => {
                 if (el) removeButtons.current.set(g.id, el);
                 else removeButtons.current.delete(g.id);
@@ -225,7 +233,10 @@ export default function SharedByMePage() {
                 variant="contained"
                 disabled={busy}
                 aria-label={t('standingShares.byMe.reconfirmLabel', p)}
-                onClick={() => setConfirm({ kind: 'reconfirm', grant: g })}
+                onClick={(e) => {
+                  openerRef.current = e.currentTarget;
+                  setConfirm({ kind: 'reconfirm', grant: g });
+                }}
               >
                 {t('standingShares.byMe.reconfirm')}
               </Button>
@@ -247,7 +258,10 @@ export default function SharedByMePage() {
               color="error"
               disabled={busy}
               aria-label={t('standingShares.byMe.revokeLabel', p)}
-              onClick={() => setConfirm({ kind: 'revoke', grant: g })}
+              onClick={(e) => {
+                openerRef.current = e.currentTarget;
+                setConfirm({ kind: 'revoke', grant: g });
+              }}
               ref={(el) => {
                 if (el) revokeButtons.current.set(g.id, el);
                 else revokeButtons.current.delete(g.id);
@@ -385,6 +399,7 @@ export default function SharedByMePage() {
         }
         onConfirm={() => void handleConfirm()}
         onCancel={() => setConfirm(null)}
+        onExited={() => refocusAfterDialog(openerRef.current)}
       />
       <EditShareGrantDialog
         grant={editing}

@@ -11,6 +11,7 @@ import {
   reenableNotificationChannel,
 } from '../api/notifications';
 import { useSnackbar } from '../context/SnackbarContext';
+import { useRefocusAfterFailure } from '../hooks/useRefocusAfterFailure';
 import { formatDateTime } from '../timeFormat';
 import { getErrorMessageOr } from '../utils/errorHandler';
 import { notificationReasonLabel } from '../utils/notificationReason';
@@ -67,7 +68,7 @@ interface RowProps {
   onlyChannel?: boolean;
   disableThreshold: number;
   busy: boolean;
-  onReenable: () => void;
+  onReenable: (button: HTMLElement) => void;
   nested?: boolean;
 }
 
@@ -134,7 +135,7 @@ function HealthRow({
               <Button
                 color="inherit"
                 size="small"
-                onClick={onReenable}
+                onClick={(e) => onReenable(e.currentTarget)}
                 disabled={busy}
                 aria-label={t('notifications.health.reenableNamed', { name })}
                 sx={{ minHeight: 44, minWidth: 44 }}
@@ -162,6 +163,8 @@ export default function NotificationDeliveryHealth() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [busyKey, setBusyKey] = useState<string | null>(null);
+
+  const refocus = useRefocusAfterFailure(busyKey);
 
   const load = useCallback(async () => {
     try {
@@ -247,7 +250,10 @@ export default function NotificationDeliveryHealth() {
                     disableThreshold={health.disable_threshold}
                     busy={busyKey === ch.channel}
                     // A fully disabled push channel is re-enabled per device below.
-                    onReenable={() => void reenable(ch.channel, name, ch.channel)}
+                    onReenable={(button) => {
+                      refocus(button);
+                      void reenable(ch.channel, name, ch.channel);
+                    }}
                   />
                   {ch.devices.map((device) => {
                     const dName = deviceName(t, device);
@@ -261,7 +267,10 @@ export default function NotificationDeliveryHealth() {
                         headingId={`${idBase}-${key}`}
                         disableThreshold={health.disable_threshold}
                         busy={busyKey === key}
-                        onReenable={() => void reenable(key, dName, ch.channel, device)}
+                        onReenable={(button) => {
+                          refocus(button);
+                          void reenable(key, dName, ch.channel, device);
+                        }}
                       />
                     );
                   })}

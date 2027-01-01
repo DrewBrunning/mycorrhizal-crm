@@ -1,5 +1,7 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
+import { deferred } from '../testSupport/dialogDismiss';
+import { pressAndLoseFocus } from '../testSupport/focus';
 import '../i18n/config';
 import type { AddressHouseholdSuggestion } from '../api/households';
 import AddressHouseholdSuggestions from './AddressHouseholdSuggestions';
@@ -106,4 +108,21 @@ test('renders the empty state instead of throwing when suggestions is null', () 
       'No shared-address suggestions found. Add addresses to more contacts to find groups here.',
     ),
   ).toBeInTheDocument();
+});
+
+// #4567: the caller reports its own failure and resolves, so the row stays.
+test.each([
+  ['accept', /^Accept\b/, 'onAccept'],
+  ['dismiss', /^Dismiss\b/, 'onDismiss'],
+] as const)('a failed %s returns focus to its button', async (_name, label, prop) => {
+  stubContactsFetch();
+  const request = deferred<void>();
+  renderSuggestions({ [prop]: () => request.promise });
+  const button = await screen.findByRole('button', { name: label });
+
+  await pressAndLoseFocus(button);
+  request.resolve();
+
+  await waitFor(() => expect(button).toHaveFocus());
+  vi.unstubAllGlobals();
 });

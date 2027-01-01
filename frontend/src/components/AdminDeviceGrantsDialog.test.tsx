@@ -1,5 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { deferred } from '../testSupport/dialogDismiss';
+import { pressAndLoseFocus } from '../testSupport/focus';
 import '../i18n/config';
 import { SnackbarProvider } from '../context/SnackbarContext';
 import AdminDeviceGrantsDialog from './AdminDeviceGrantsDialog';
@@ -29,7 +31,7 @@ function mockFetchByUrl(
       for (const [pattern, respond] of Object.entries(handlers)) {
         const [pMethod, pUrl] = pattern.includes(' ') ? pattern.split(' ') : ['', pattern];
         if (url.includes(pUrl) && (!pMethod || pMethod === method)) {
-          const result = respond(method, init);
+          const result = await respond(method, init);
           const body =
             result && typeof result === 'object' && 'body' in result ? result.body : result;
           const ok = result && typeof result === 'object' && 'ok' in result ? !!result.ok : true;
@@ -139,4 +141,26 @@ test('closes through the close button', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Close' }));
 
   expect(onClose).toHaveBeenCalled();
+});
+
+test.each([
+  ['row revoke', 'DELETE /admin/users/7/device-grants/21', /Pixel 8a/],
+  ['revoke all', 'POST /admin/users/7/device-grants/revoke-all', /all/i],
+])('a failed %s returns focus to its button', async (_name, route, label) => {
+  const gate = deferred<void>();
+  mockFetchByUrl({
+    [route]: async () => {
+      await gate.promise;
+      return { ok: false, body: { error: 'nope' } };
+    },
+    'GET /admin/users/7/device-grants': () => ({ device_grants: [phone, tablet] }),
+  });
+  renderDialog();
+  await screen.findByText('Pixel 8a');
+  const button = screen.getByRole('button', { name: label });
+
+  await pressAndLoseFocus(button);
+  gate.resolve();
+
+  await waitFor(() => expect(button).toHaveFocus());
 });
