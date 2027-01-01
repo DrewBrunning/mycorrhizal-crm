@@ -3,7 +3,6 @@ package services
 import (
 	"context"
 	"mycorrhizal/config"
-	"mycorrhizal/internal/clock"
 	"mycorrhizal/internal/dbtest"
 	"mycorrhizal/models"
 	"testing"
@@ -14,6 +13,9 @@ import (
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
 )
+
+// reminderTestNow pins the reminder job and job-lock tests off the wall clock.
+var reminderTestNow = time.Date(2030, time.June, 15, 12, 0, 0, 0, time.UTC)
 
 // sendRemindersT runs SendReminders and returns the successful-send count — a
 // thin wrapper keeping the many call sites one-liners after SendReminders grew
@@ -574,6 +576,7 @@ func TestCalculateNextReminderTime_EditedLifeEventReminderStaysUTCDay(t *testing
 }
 
 func TestSendReminders(t *testing.T) {
+	useFakeClock(t, reminderTestNow)
 	db, _ := setupRouter(t)
 
 	user := models.User{Username: "reminder-user", Password: "password123", Email: "owner@example.com"}
@@ -596,7 +599,7 @@ func TestSendReminders(t *testing.T) {
 		ContactID:             &contact.ID,
 		Message:               "Test reminder",
 		ByMail:                &byMailTrue,
-		RemindAt:              time.Now().Add(-1 * time.Hour), // already due today
+		RemindAt:              reminderTestNow.Add(-1 * time.Hour), // already due today
 		Recurrence:            "once",
 		ReoccurFromCompletion: &reoccurFalse,
 	}
@@ -653,6 +656,7 @@ func TestSendReminders(t *testing.T) {
 // (eligible reminders wrongly excluded), neither of which shows up in normal
 // monitoring.
 func TestSendReminders_ExcludesCompletedAndAlreadySentReminders(t *testing.T) {
+	useFakeClock(t, reminderTestNow)
 	db, _ := setupRouter(t)
 
 	user := models.User{Username: "reminder-filter-user", Password: "password123", Email: "owner2@example.com"}
@@ -669,7 +673,7 @@ func TestSendReminders_ExcludesCompletedAndAlreadySentReminders(t *testing.T) {
 			ContactID:             &contact.ID,
 			Message:               message,
 			ByMail:                &byMailTrue,
-			RemindAt:              time.Now().Add(-1 * time.Hour),
+			RemindAt:              reminderTestNow.Add(-1 * time.Hour),
 			Recurrence:            "once",
 			ReoccurFromCompletion: &reoccurFalse,
 			Completed:             completed,
@@ -708,6 +712,7 @@ func TestSendReminders_ExcludesCompletedAndAlreadySentReminders(t *testing.T) {
 }
 
 func TestSendRemindersWithRateLimit_FirstRun(t *testing.T) {
+	useFakeClock(t, reminderTestNow)
 	db, _ := setupRouter(t)
 
 	// Set a short interval for testing
@@ -731,7 +736,7 @@ func TestSendRemindersWithRateLimit_FirstRun(t *testing.T) {
 		ContactID:  &contact.ID,
 		Message:    "Rate limit test",
 		ByMail:     &byMailTrue,
-		RemindAt:   time.Now().Add(-1 * time.Hour),
+		RemindAt:   reminderTestNow.Add(-1 * time.Hour),
 		Recurrence: "weekly",
 	}
 	db.Create(&reminder)
@@ -764,6 +769,7 @@ func TestSendRemindersWithRateLimit_FirstRun(t *testing.T) {
 }
 
 func TestSendRemindersWithRateLimit_RateLimited(t *testing.T) {
+	useFakeClock(t, reminderTestNow)
 	db, _ := setupRouter(t)
 
 	// Set a long interval to ensure rate limiting
@@ -787,7 +793,7 @@ func TestSendRemindersWithRateLimit_RateLimited(t *testing.T) {
 		ContactID:  &contact.ID,
 		Message:    "Rate limit test 2",
 		ByMail:     &byMailTrue,
-		RemindAt:   time.Now().Add(-1 * time.Hour),
+		RemindAt:   reminderTestNow.Add(-1 * time.Hour),
 		Recurrence: "weekly",
 	}
 	db.Create(&reminder)
@@ -819,6 +825,7 @@ func TestSendRemindersWithRateLimit_RateLimited(t *testing.T) {
 }
 
 func TestSendRemindersWithRateLimit_AllowsAfterInterval(t *testing.T) {
+	clk := useFakeClock(t, reminderTestNow)
 	db, _ := setupRouter(t)
 
 	// Set a very short interval, driven by a fake clock (issue #1494) so the
@@ -826,8 +833,6 @@ func TestSendRemindersWithRateLimit_AllowsAfterInterval(t *testing.T) {
 	originalInterval := ReminderMinInterval
 	ReminderMinInterval = 50 * time.Millisecond
 	defer func() { ReminderMinInterval = originalInterval }()
-	clk := clock.NewFake(time.Now())
-	defer SetClock(clk)()
 
 	user := models.User{Username: "rate-limit-user3", Password: "password123", Email: "ratelimit3@example.com"}
 	db.Create(&user)
@@ -845,7 +850,7 @@ func TestSendRemindersWithRateLimit_AllowsAfterInterval(t *testing.T) {
 		ContactID:  &contact.ID,
 		Message:    "Rate limit test 3",
 		ByMail:     &byMailTrue,
-		RemindAt:   time.Now().Add(-1 * time.Hour),
+		RemindAt:   reminderTestNow.Add(-1 * time.Hour),
 		Recurrence: "weekly",
 	}
 	db.Create(&reminder)
@@ -884,7 +889,7 @@ func TestSendRemindersWithRateLimit_AllowsAfterInterval(t *testing.T) {
 		ContactID:  &contact.ID,
 		Message:    "Rate limit test 3 - second",
 		ByMail:     &byMailTrue,
-		RemindAt:   time.Now().Add(-1 * time.Hour),
+		RemindAt:   reminderTestNow.Add(-1 * time.Hour),
 		Recurrence: "weekly",
 	}
 	db.Create(&reminder2)
@@ -903,9 +908,10 @@ func TestSendRemindersWithRateLimit_AllowsAfterInterval(t *testing.T) {
 // different instance currently holds a fresh (non-stale) lock: acquisition
 // must fail and leave the lock untouched.
 func TestAcquireJobLock_LockedByAnotherInstance(t *testing.T) {
+	useFakeClock(t, reminderTestNow)
 	db, _ := setupRouter(t)
 
-	now := time.Now()
+	now := reminderTestNow
 	lockedAt := now.Add(-1 * time.Minute) // fresh, well within the 5-minute stale timeout
 	job := models.JobExecution{
 		JobName:   models.JobNameDailyReminders,
@@ -928,9 +934,10 @@ func TestAcquireJobLock_LockedByAnotherInstance(t *testing.T) {
 // instance's lock is older than the 5-minute staleness timeout: acquisition
 // must succeed and take over the lock.
 func TestAcquireJobLock_TakesOverStaleLock(t *testing.T) {
+	useFakeClock(t, reminderTestNow)
 	db, _ := setupRouter(t)
 
-	now := time.Now()
+	now := reminderTestNow
 	lockedAt := now.Add(-10 * time.Minute) // past the 5-minute stale timeout
 	job := models.JobExecution{
 		JobName:   models.JobNameDailyReminders,
@@ -954,9 +961,10 @@ func TestAcquireJobLock_TakesOverStaleLock(t *testing.T) {
 // (e.g. it was taken over as stale by someone else in the meantime): release
 // must no-op without error and without clobbering the new owner's lock.
 func TestReleaseJobLock_LockTakenByAnotherInstance(t *testing.T) {
+	useFakeClock(t, reminderTestNow)
 	db, _ := setupRouter(t)
 
-	now := time.Now()
+	now := reminderTestNow
 	job := models.JobExecution{
 		JobName:   models.JobNameDailyReminders,
 		LastRunAt: now.Add(-2 * time.Hour),
@@ -1043,6 +1051,7 @@ func TestSendReminderEmail_MissingEmailSkips(t *testing.T) {
 // including today/tomorrow/future badge branches, contact name lookup) while
 // SendEmail's no-channel-configured guard prevents any real network call.
 func TestSendReminderEmail_NoChannelConfiguredRendersWithoutSending(t *testing.T) {
+	useFakeClock(t, reminderTestNow)
 	db, _ := setupRouter(t)
 
 	user := models.User{
@@ -1061,7 +1070,7 @@ func TestSendReminderEmail_NoChannelConfiguredRendersWithoutSending(t *testing.T
 	}
 	require.NoError(t, db.Create(&contact).Error)
 
-	now := time.Now()
+	now := reminderTestNow
 	reminder := models.Reminder{
 		UserID:    user.ID,
 		ContactID: &contact.ID,
@@ -1165,7 +1174,7 @@ func TestSendReminders_BirthdayOnlyUserIncluded(t *testing.T) {
 	user := models.User{Username: "birthday-only-user", Password: "password123", Email: "bdayonly@example.com"}
 	require.NoError(t, db.Create(&user).Error)
 
-	today := time.Now().UTC()
+	today := reminderTestNow.UTC()
 	contact := models.Contact{
 		UserID:    user.ID,
 		Firstname: "Birthday",
@@ -1195,7 +1204,7 @@ func TestSendReminders_BirthdayOnlyUserIncluded(t *testing.T) {
 		ReminderTime:    "12:00",
 	}
 
-	_, err := SendReminders(db, cfg)
+	_, err := sendRemindersAt(db, cfg, reminderTestNow)
 	assert.NoError(t, err)
 
 	assert.Equal(t, 1, callCount, "birthday-only user (no due reminders) should still trigger an email")
@@ -1208,6 +1217,7 @@ func TestSendReminders_BirthdayOnlyUserIncluded(t *testing.T) {
 // EmailSent=false (not mutated) so they're picked up again once email is
 // configured.
 func TestSendReminders_EmailDisabledPreservesReminders(t *testing.T) {
+	useFakeClock(t, reminderTestNow)
 	db, _ := setupRouter(t)
 
 	user := models.User{Username: "email-disabled-user", Password: "password123", Email: "disabled@example.com"}
@@ -1222,7 +1232,7 @@ func TestSendReminders_EmailDisabledPreservesReminders(t *testing.T) {
 		ContactID:  &contact.ID,
 		Message:    "Should not be sent",
 		ByMail:     &byMailTrue,
-		RemindAt:   time.Now().Add(-1 * time.Hour),
+		RemindAt:   reminderTestNow.Add(-1 * time.Hour),
 		Recurrence: "once",
 	}
 	require.NoError(t, db.Create(&reminder).Error)

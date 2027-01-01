@@ -21,8 +21,10 @@ var dateOnlyWire = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}$`)
 // as a date-only `YYYY-MM-DD`, never an RFC 3339 instant. A `…T00:00:00Z`
 // value renders a day early on web for any user west of UTC. Reads the RAW
 // JSON: decoding into the Go struct would round-trip either shape.
+var calendarDateWireNow = time.Date(2026, time.June, 15, 12, 0, 0, 0, time.UTC)
+
 func TestCalendarOnlyFields_SerializeDateOnly(t *testing.T) {
-	db, router := setupRouter(t)
+	db, router := setupRouterWithClock(t, calendarDateWireNow)
 	router.GET("/dashboard", GetDashboard)
 	router.GET("/contacts/:id/briefing", GetContactBriefing)
 
@@ -33,7 +35,7 @@ func TestCalendarOnlyFields_SerializeDateOnly(t *testing.T) {
 	require.NoError(t, db.Create(&contact).Error)
 
 	activity := models.Activity{
-		UserID: user.ID, Title: "Last call", Date: time.Now().AddDate(0, 0, -40),
+		UserID: user.ID, Title: "Last call", Date: calendarDateWireNow.AddDate(0, 0, -40),
 		Type: models.InteractionTypeCall, Contacts: []models.Contact{contact},
 	}
 	require.NoError(t, db.Create(&activity).Error)
@@ -41,7 +43,7 @@ func TestCalendarOnlyFields_SerializeDateOnly(t *testing.T) {
 
 	decay := models.DataDecayPolicy{UserID: user.ID, EntityID: contact.VCardUID, IntervalDays: 30, Active: true}
 	require.NoError(t, db.Create(&decay).Error)
-	require.NoError(t, db.Model(&decay).UpdateColumn("created_at", time.Now().AddDate(0, 0, -40)).Error)
+	require.NoError(t, db.Model(&decay).UpdateColumn("created_at", calendarDateWireNow.AddDate(0, 0, -40)).Error)
 
 	get := func(path string) []byte {
 		req, _ := http.NewRequest("GET", path, nil)
