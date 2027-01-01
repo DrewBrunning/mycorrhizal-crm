@@ -17,8 +17,12 @@ import (
 // idString renders a contact's numeric ID for URL building (GORM uint PKs).
 func idString(id uint) string { return strconv.FormatUint(uint64(id), 10) }
 
+// briefingTestNow pins the briefing controller's clock for tests that seed
+// birthday/anniversary/reminder dates relative to "today".
+var briefingTestNow = time.Date(2026, time.June, 15, 12, 0, 0, 0, time.UTC)
+
 func TestGetContactBriefing_ComposesAllBlocks(t *testing.T) {
-	db, router := setupRouter(t)
+	db, router := setupRouterWithClock(t, briefingTestNow)
 	router.GET("/contacts/:id/briefing", GetContactBriefing)
 
 	var user models.User
@@ -33,7 +37,7 @@ func TestGetContactBriefing_ComposesAllBlocks(t *testing.T) {
 	// field mutation is skipped). The Card must carry the name components and
 	// the birthday anniversary or the derivation overwrites them from the
 	// empty/partial Card.
-	birthday := time.Now().AddDate(0, 0, 10)
+	birthday := briefingTestNow.AddDate(0, 0, 10)
 	birthYear, birthMonth, birthDay := birthday.Year(), int(birthday.Month()), birthday.Day()
 	models.ApplyRecordToContact(&contact, &contactmodel.Record{
 		Card: contactmodel.Card{
@@ -61,12 +65,12 @@ func TestGetContactBriefing_ComposesAllBlocks(t *testing.T) {
 	require.NoError(t, db.Save(&contact).Error)
 
 	// Activity (must involve the contact via the join table).
-	activity := models.Activity{UserID: user.ID, Title: "Coffee", Type: "visit", Date: time.Now().AddDate(0, -1, 0)}
+	activity := models.Activity{UserID: user.ID, Title: "Coffee", Type: "visit", Date: briefingTestNow.AddDate(0, -1, 0)}
 	require.NoError(t, db.Create(&activity).Error)
 	require.NoError(t, db.Model(&activity).Association("Contacts").Replace(&[]models.Contact{contact}))
 
 	// Note.
-	note := models.Note{UserID: user.ID, ContactID: &contact.ID, Content: "Talks about her garden", Date: time.Now().AddDate(0, 0, -3)}
+	note := models.Note{UserID: user.ID, ContactID: &contact.ID, Content: "Talks about her garden", Date: briefingTestNow.AddDate(0, 0, -3)}
 	require.NoError(t, db.Create(&note).Error)
 
 	// Cadence policy + a qualifying activity (the one above is qualifying).
@@ -93,7 +97,7 @@ func TestGetContactBriefing_ComposesAllBlocks(t *testing.T) {
 	// Upcoming reminder.
 	reminder := models.Reminder{
 		UserID: user.ID, ContactID: &contact.ID, Message: "Send card",
-		RemindAt: time.Now().AddDate(0, 0, 7), Recurrence: "once", Completed: false,
+		RemindAt: briefingTestNow.AddDate(0, 0, 7), Recurrence: "once", Completed: false,
 	}
 	require.NoError(t, db.Create(&reminder).Error)
 
@@ -369,7 +373,7 @@ func TestGetContactBriefing_CadenceWithNoQualifyingInteraction(t *testing.T) {
 }
 
 func TestGetContactBriefing_BirthdayAndAnniversary(t *testing.T) {
-	db, router := setupRouter(t)
+	db, router := setupRouterWithClock(t, briefingTestNow)
 	router.GET("/contacts/:id/briefing", GetContactBriefing)
 
 	var user models.User
@@ -379,8 +383,8 @@ func TestGetContactBriefing_BirthdayAndAnniversary(t *testing.T) {
 	require.NoError(t, db.Create(&contact).Error)
 	// Build both birth and wedding anniversaries so the flat Birthday/
 	// Anniversary columns are derived correctly (CLAUDE.md trap 2).
-	bday := time.Now().AddDate(0, 0, 5)
-	anniv := time.Now().AddDate(0, 0, 20)
+	bday := briefingTestNow.AddDate(0, 0, 5)
+	anniv := briefingTestNow.AddDate(0, 0, 20)
 	bYear, bMonth, bDay := bday.Year(), int(bday.Month()), bday.Day()
 	aYear, aMonth, aDay := anniv.Year(), int(anniv.Month()), anniv.Day()
 	models.ApplyRecordToContact(&contact, &contactmodel.Record{
@@ -412,7 +416,7 @@ func TestGetContactBriefing_BirthdayAndAnniversary(t *testing.T) {
 }
 
 func TestGetContactBriefing_ExcludesCompletedReminders(t *testing.T) {
-	db, router := setupRouter(t)
+	db, router := setupRouterWithClock(t, briefingTestNow)
 	router.GET("/contacts/:id/briefing", GetContactBriefing)
 
 	var user models.User
@@ -424,14 +428,14 @@ func TestGetContactBriefing_ExcludesCompletedReminders(t *testing.T) {
 	// Completed reminder — must be excluded.
 	completed := models.Reminder{
 		UserID: user.ID, ContactID: &contact.ID, Message: "Already done",
-		RemindAt: time.Now().AddDate(0, 0, 3), Recurrence: "once", Completed: true,
+		RemindAt: briefingTestNow.AddDate(0, 0, 3), Recurrence: "once", Completed: true,
 	}
 	require.NoError(t, db.Create(&completed).Error)
 
 	// Incomplete reminder — must be included.
 	upcoming := models.Reminder{
 		UserID: user.ID, ContactID: &contact.ID, Message: "Still needed",
-		RemindAt: time.Now().AddDate(0, 0, 3), Recurrence: "once", Completed: false,
+		RemindAt: briefingTestNow.AddDate(0, 0, 3), Recurrence: "once", Completed: false,
 	}
 	require.NoError(t, db.Create(&upcoming).Error)
 

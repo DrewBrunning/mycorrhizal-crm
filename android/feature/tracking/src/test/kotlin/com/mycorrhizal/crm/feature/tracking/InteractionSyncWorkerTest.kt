@@ -62,7 +62,10 @@ class InteractionSyncWorkerLogicTest {
         transitionGate = com.mycorrhizal.crm.data.session.SessionTransitionGate(),
         outboxHold = com.mycorrhizal.crm.data.session.OutboxHold(),
         moshi = moshi,
-        clock = java.time.Clock.systemUTC()
+        clock = java.time.Clock.fixed(
+            java.time.Instant.parse("2026-12-20T12:00:00Z"),
+            java.time.ZoneOffset.UTC
+        )
     )
 
     private fun MockKMatcherScope.input(predicate: (ActivityInput) -> Boolean): String =

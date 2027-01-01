@@ -101,12 +101,11 @@ This file is the frontend contract. Android shares the trap IDs below.
   `tsserver`, so `typescript-eslint`'s typed linting — which `eslint.config.js`'s `projectService`
   promise-safety rules depend on — cannot load it. The installed `typescript-eslint@8.72.2` declares
   peer `typescript >=4.8.4 <6.1.0`. The cap is load-bearing; revisit when the toolchain supports TS 7.
-- **`nanoid` is locked to `^3.3.18` in `resolutions`** (security pin for GHSA-2v37-7h3g-55p8 /
+- **`nanoid` is locked to `^3.3.20` in `resolutions`** (security pin for GHSA-2v37-7h3g-55p8 /
   CVE-2026-67213, which hit 3.3.17 and the whole 4.x–5.1.5 line). It cannot move to 4/5/6: vite →
   postcss loads it via CommonJS `require('nanoid/non-secure')`, while nanoid 4+ is ESM-only. The
-  lock currently resolves postcss 8.5.33, which requests `nanoid ^3.3.20`, while the resolution keeps
-  3.3.18; nanoid 3.3.20 also ships CommonJS (`main: index.cjs`). Re-verify the compatibility and
-  patched-line claims before moving the pin.
+  lock resolves 3.3.20, which matches postcss 8.5.33's `nanoid ^3.3.20` request and still ships
+  CommonJS (`main: index.cjs`). Re-verify the compatibility and patched-line claims before moving the pin.
 - **`glob` is forced to `^14.0.6` and each minimatch-10 consumer to `^11.0.8` in `resolutions`**
   (GHSA-3g3m-2fjr-6pw4, GHSA-g3hv-75wg-m249; no backports, no parent requires the fixed majors yet).
   minimatch is scoped per consumer, never global: `eslint-plugin-react`/`jsx-a11y` call
