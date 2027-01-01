@@ -127,12 +127,6 @@ private fun CustomFieldGroupRow(group: FieldGroup, valuesLoaded: Boolean, onClic
             )
             .testTag("custom-field-group-${group.label}"),
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        headlineContent = {
-            Text(
-                text = title,
-                color = if (muted) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface
-            )
-        },
         supportingContent = if (valuesLoaded) {
             { Text(supporting) }
         } else {
@@ -141,7 +135,12 @@ private fun CustomFieldGroupRow(group: FieldGroup, valuesLoaded: Boolean, onClic
         trailingContent = {
             Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null)
         }
-    )
+    ) {
+        Text(
+            text = title,
+            color = if (muted) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface
+        )
+    }
 }
 
 /**
@@ -193,7 +192,7 @@ private fun CustomFieldGroupDialog(
                                 onSave = { newValue -> onSaveValue(definition.id, newValue) }
                             )
                         } else {
-                            ListItem(headlineContent = { Text(definition.label.orEmpty()) })
+                            ListItem { Text(definition.label.orEmpty()) }
                         }
                     }
                 }

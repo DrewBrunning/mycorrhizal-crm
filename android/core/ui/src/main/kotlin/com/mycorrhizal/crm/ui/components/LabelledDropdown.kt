@@ -8,8 +8,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenu
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
@@ -33,7 +36,6 @@ import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mycorrhizal.crm.ui.theme.LocalThemeMetrics
@@ -127,24 +129,13 @@ fun <T> LabelledDropdown(
             // (seen on the emulator: the outline hugged "Idea" instead of the row).
             propagateMinConstraints = true
         ) {
-            OutlinedTextFieldDefaults.DecorationBox(
-                value = valueText,
-                innerTextField = {
-                    Text(
-                        text = valueText,
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = if (enabled) {
-                            MaterialTheme.colorScheme.onSurface
-                        } else {
-                            MaterialTheme.colorScheme.onSurface.copy(alpha = DISABLED_ALPHA)
-                        },
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                },
+            // Only tells the decoration whether the field is empty; the value is drawn below.
+            val decorationState = remember(valueText) { TextFieldState(valueText) }
+            OutlinedTextFieldDefaults.decorator(
+                state = decorationState,
                 enabled = enabled,
-                singleLine = true,
-                visualTransformation = VisualTransformation.None,
+                lineLimits = TextFieldLineLimits.SingleLine,
+                outputTransformation = null,
                 interactionSource = interactionSource,
                 label = { Text(label) },
                 leadingIcon = selectedIcon?.let { vector ->
@@ -171,7 +162,19 @@ fun <T> LabelledDropdown(
                         unfocusedBorderThickness = metrics.borderWidth
                     )
                 }
-            )
+            ).Decoration {
+                Text(
+                    text = valueText,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = if (enabled) {
+                        MaterialTheme.colorScheme.onSurface
+                    } else {
+                        MaterialTheme.colorScheme.onSurface.copy(alpha = DISABLED_ALPHA)
+                    },
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
         ExposedDropdownMenu(expanded = open, onDismissRequest = { expanded = false }) {
             options.forEach { option ->

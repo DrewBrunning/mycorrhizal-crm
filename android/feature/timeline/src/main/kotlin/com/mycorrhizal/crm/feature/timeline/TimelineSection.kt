@@ -200,22 +200,6 @@ private fun TimelineRowBase(
     markdownTitle: Boolean = false
 ) {
     androidx.compose.material3.ListItem(
-        headlineContent = {
-            if (markdownTitle) {
-                MarkdownText(
-                    source = title,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-            } else {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.bodyLarge,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-        },
         supportingContent = {
             if (subtitle.isNotBlank()) {
                 Text(
@@ -231,7 +215,22 @@ private fun TimelineRowBase(
             .fillMaxWidth()
             .focusRing(placement = FocusRingPlacement.Inside)
             .clickable(onClick = onClick)
-    )
+    ) {
+        if (markdownTitle) {
+            MarkdownText(
+                source = title,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+        } else {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyLarge,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
 }
 
 @Composable

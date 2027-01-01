@@ -442,7 +442,6 @@ private fun suggestionKey(suggestion: ContactAddressSuggestion): String =
 @Composable
 private fun UnsentItemsRow(summary: UnsentSummary, onClick: () -> Unit) {
     ListItem(
-        headlineContent = { Text(stringResource(R.string.unsent_title)) },
         supportingContent = {
             Column {
                 if (!summary.available) {
@@ -467,7 +466,7 @@ private fun UnsentItemsRow(summary: UnsentSummary, onClick: () -> Unit) {
             .testTag("unsent-items")
             .focusRing(placement = FocusRingPlacement.Inside)
             .clickable(onClick = onClick)
-    )
+    ) { Text(stringResource(R.string.unsent_title)) }
 }
 
 @Composable

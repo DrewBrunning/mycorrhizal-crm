@@ -378,13 +378,6 @@ fun NoteListItem(
 ) {
     val dateFormat = LocalDateFormat.current
     androidx.compose.material3.ListItem(
-        headlineContent = {
-            MarkdownText(
-                source = note.content.orEmpty(),
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
-        },
         supportingContent = {
             Column {
                 note.date?.let {
@@ -423,5 +416,11 @@ fun NoteListItem(
             .fillMaxWidth()
             .focusRing(placement = FocusRingPlacement.Inside)
             .clickable(onClick = onClick)
-    )
+    ) {
+        MarkdownText(
+            source = note.content.orEmpty(),
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
 }

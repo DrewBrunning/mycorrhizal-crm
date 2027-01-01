@@ -48,6 +48,10 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
+// Text fields scroll too, so the form is the scrollable node that is not one of them.
+private val formScroll =
+    hasScrollAction() and SemanticsMatcher.keyNotDefined(SemanticsProperties.EditableText)
+
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -241,7 +245,7 @@ class ContactFormScreenTest {
     @Config(qualifiers = "w360dp-h800dp")
     fun `save button is displayed without scrolling and stays displayed at the top and bottom of the form`() {
         setContent()
-        val form = composeTestRule.onNode(hasScrollAction())
+        val form = composeTestRule.onNode(formScroll)
 
         composeTestRule.onNodeWithText("Create contact").assertIsDisplayed()
 

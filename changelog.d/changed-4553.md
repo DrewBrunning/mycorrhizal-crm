@@ -1,0 +1,1 @@
+- **Android password and secret fields are better protected** ([#4553](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4553)): they stay masked, can no longer be copied out, and open a password keyboard.
