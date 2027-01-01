@@ -409,3 +409,54 @@ func TestRoundTrip_SchemelessURLWithStrayPercentV3(t *testing.T) {
 		t.Errorf("row = %+v, want URI https://instagram.com/100%%25real, empty user, service Instagram", got)
 	}
 }
+
+// A uri/user made only of whitespace or control characters carries no address.
+// A lone "\r" used to be written raw and read back as an empty IMPP value.
+func TestExport_BlankOnlineServiceRowOmittedWithDiagnostic(t *testing.T) {
+	for _, blank := range []string{"\r", "\r\r", "\n", "\r\n", " ", "\t", "\x00", "\x01", "\u00a0", "\u2028"} {
+		for name, row := range map[string]contactmodel.OnlineService{
+			"user": {Service: "Signal", User: blank},
+			"uri":  {Service: "Signal", URI: blank},
+			"both": {Service: "Signal", URI: blank, User: blank},
+		} {
+			rec := &contactmodel.Record{}
+			rec.Card.ImppAddresses = []contactmodel.OnlineService{row}
+			rec.Card.SocialProfiles = []contactmodel.OnlineService{row}
+			out, diags := exportV3(t, rec)
+			card := decodeV3Card(t, out)
+			for _, prop := range []string{PropImpp, PropXSocialProfile, PropXServiceType, PropXUsername} {
+				if n := len(card[prop]); n != 0 {
+					t.Errorf("%s=%q: emitted %d %s\n%q", name, blank, n, prop, out)
+				}
+			}
+			if got := linkUnresolvedDiags3(diags); len(got) != 2 {
+				t.Errorf("%s=%q: want one diagnostic per row, got %+v", name, blank, got)
+			}
+		}
+	}
+}
+
+// A blank half or service name must not produce a blank property.
+func TestExport_BlankOnlineServiceHalfIgnored(t *testing.T) {
+	for name, row := range map[string]contactmodel.OnlineService{
+		"blank uri":     {URI: "\x01", User: "alice"},
+		"blank user":    {URI: "https://example.com/alice", User: "\r"},
+		"blank service": {Service: "\r", URI: "https://example.com/alice"},
+	} {
+		rec := &contactmodel.Record{}
+		rec.Card.ImppAddresses = []contactmodel.OnlineService{row}
+		rec.Card.SocialProfiles = []contactmodel.OnlineService{row}
+		out, _ := exportV3(t, rec)
+		card := decodeV3Card(t, out)
+		if len(card[PropImpp]) != 1 || len(card[PropXSocialProfile]) != 1 {
+			t.Fatalf("%s: want one IMPP and X-SOCIALPROFILE\n%q", name, out)
+		}
+		for _, prop := range []string{PropImpp, PropXSocialProfile, PropXServiceType, PropXUsername} {
+			for _, f := range card[prop] {
+				if strings.TrimSpace(strings.Trim(f.Value, "\x01")) == "" {
+					t.Errorf("%s: blank %s value %q\n%q", name, prop, f.Value, out)
+				}
+			}
+		}
+	}
+}

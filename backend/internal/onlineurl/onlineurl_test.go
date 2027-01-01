@@ -118,3 +118,16 @@ func TestEncodeURIComponent(t *testing.T) {
 		}
 	}
 }
+
+func TestIsBlank(t *testing.T) {
+	for _, raw := range []string{"", " ", "\r", "\r\n\t", "\x00", "\x7f", "\u00a0", "\u2028"} {
+		if !IsBlank(raw) {
+			t.Errorf("IsBlank(%q) = false, want true", raw)
+		}
+	}
+	for _, raw := range []string{"a", " a ", "a\r", "\x01@", "\\"} {
+		if IsBlank(raw) {
+			t.Errorf("IsBlank(%q) = true, want false", raw)
+		}
+	}
+}

@@ -80,6 +80,13 @@ func MatchLinkFieldType(service string, types []LinkFieldType) *LinkFieldType {
 // blocklist. A non-blank URI that is not a URL and not a scheme-less URL does
 // not fall back to User, so web/backend/Android agree it is not tappable.
 func ResolveOnlineServiceURL(os contactmodel.OnlineService, types []LinkFieldType) (string, bool) {
+	// Whitespace/control-only input is no address or handle: never template it.
+	if onlineurl.IsBlank(os.URI) {
+		os.URI = ""
+	}
+	if onlineurl.IsBlank(os.User) {
+		os.User = ""
+	}
 	if onlineurl.IsAbsoluteSafeURI(os.URI) {
 		return os.URI, true
 	}
@@ -154,7 +161,7 @@ func applyLinkTypesToOnlineServices(rows []contactmodel.OnlineService, types []L
 		if os.URI == "" && os.User == "" {
 			continue
 		}
-		if strings.TrimSpace(os.URI) != "" {
+		if !onlineurl.IsBlank(os.URI) {
 			if onlineurl.IsAbsoluteSafeURI(os.URI) {
 				continue
 			}

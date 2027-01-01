@@ -171,3 +171,12 @@ func EncodeURIComponent(s string) string {
 	}
 	return b.String()
 }
+
+// IsBlank reports whether raw holds nothing but whitespace and control
+// characters, so it carries no address or handle. A lone "\r" written as a
+// vCard property value reads back as an empty value.
+func IsBlank(raw string) bool {
+	return strings.IndexFunc(raw, func(r rune) bool {
+		return !unicode.IsSpace(r) && !unicode.IsControl(r)
+	}) < 0
+}
