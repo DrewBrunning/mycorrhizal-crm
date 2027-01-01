@@ -16,7 +16,7 @@ import org.robolectric.annotation.Config
  * on the Robolectric JVM. The Android Keystore is not available here, so the
  * test injects a plain in-memory [android.content.SharedPreferences] through
  * the internal constructor; [EncryptedTokenStorageGuardTest] pins that the
- * production constructor still wraps it in EncryptedSharedPreferences + a
+ * production constructor still wraps it in encrypted preferences + a
  * Keystore master key.
  */
 @RunWith(RobolectricTestRunner::class)

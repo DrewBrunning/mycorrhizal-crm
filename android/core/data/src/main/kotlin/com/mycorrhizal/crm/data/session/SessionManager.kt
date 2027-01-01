@@ -14,7 +14,7 @@ import kotlinx.coroutines.flow.Flow
  * Persists the bearer token, keyed by server-profile ID (ADR 0028 Decision 1:
  * credentials move from the single `jwt` entry to per-profile `jwt:<id>` slots
  * so switching profiles keeps each one's session isolated). Implementations
- * decide where the secrets live (EncryptedSharedPreferences in production,
+ * decide where the secrets live (encrypted preferences in production,
  * in-memory in tests). The JWT is a credential — it must never be logged.
  *
  * [loadLegacy]/[clearLegacy] expose the pre-profiles single `jwt` slot purely

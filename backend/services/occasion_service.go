@@ -53,8 +53,7 @@ func resolveAnnualOccurrence(month, day int, now time.Time) (daysUntil int, date
 	if daysUntil >= 999 {
 		return 0, "", false
 	}
-	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
-	occurrence := today.AddDate(0, 0, daysUntil)
+	occurrence := civilToday(now).AddDate(0, 0, daysUntil)
 	return daysUntil, occurrence.Format("2006-01-02"), true
 }
 

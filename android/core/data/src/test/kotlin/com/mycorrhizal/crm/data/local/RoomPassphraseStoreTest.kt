@@ -9,8 +9,8 @@ import org.junit.Test
 /**
  * Unit tests for [randomHexPassphrase] (issue #812). The rest of
  * [RoomPassphraseStore] — the constructor, [RoomPassphraseStore.getOrCreate]
- * and [RoomPassphraseStore.clear] — sits behind EncryptedSharedPreferences +
- * a Keystore MasterKey that does not exist in a plain JVM sandbox, so it stays
+ * and [RoomPassphraseStore.clear] — sits behind encrypted preferences +
+ * a Keystore master key that does not exist in a plain JVM sandbox, so it stays
  * instrumentation-only (covered by `android/app`'s androidTest per issue #385).
  */
 class RoomPassphraseStoreTest {

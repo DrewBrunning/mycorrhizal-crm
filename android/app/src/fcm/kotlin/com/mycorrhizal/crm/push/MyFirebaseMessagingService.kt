@@ -50,6 +50,7 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
      * Guarded by FcmAvailability inside the manager, so a token refresh on an
      * app that lost its Firebase config is a no-op rather than an error.
      */
+    @Suppress("OVERRIDE_DEPRECATION") // FCM 26's onRegistered/register v1 registration is opt-in via manifest metadata; migrate separately.
     override fun onNewToken(token: String) {
         // Issue #2066: not an unstructured scope tied to this service's lifetime.
         enqueueTokenRegistration(applicationContext, token)

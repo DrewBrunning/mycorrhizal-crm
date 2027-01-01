@@ -203,6 +203,39 @@ func TestCreateMergeNote_HidesSensitivePassthroughProperties(t *testing.T) {
 	}
 }
 
+// #4410: a property's parameters are part of its line in the note, so the owning
+// field must be found whether or not the property has any.
+func TestCreateMergeNote_HidesSensitivePassthroughPropertiesWithParameters(t *testing.T) {
+	db, userID := newMergeDB(t)
+	for _, name := range []string{"X-ADDED", "X-KEPT"} {
+		require.NoError(t, db.Create(&models.FieldDefinition{
+			UserID: userID, Label: name, Key: "f_" + name[2:], Target: models.FieldDefinitionTargetContact,
+			Type: models.FieldTypeText, Projection: "vcard:" + name, Sensitivity: "secret",
+		}).Error)
+	}
+	withType := func(name, value string) contactmodel.JCardProp {
+		prop := vcardTextProp(name, value)
+		prop.Params = map[string]any{"type": "home"}
+		return prop
+	}
+	existing := makeMergeContact(t, db, userID, "Ann")
+	existing.Passthrough.VCard = []contactmodel.JCardProp{vcardTextProp("x-kept", "zebrakept")}
+	incoming := &models.Contact{Firstname: "Ann", Passthrough: contactmodel.Passthrough{VCard: []contactmodel.JCardProp{
+		withType("x-added", "zebraadded"), withType("x-kept", "zebraconflict"), withType("x-town", "springfield"),
+	}}}
+
+	require.NoError(t, CreateMergeNote(db, userID, existing.ID, existing, incoming, "VCF"))
+
+	content := singleNote(t, db)
+	assert.NotContains(t, content, "zebra")
+	assert.Contains(t, content, "added 1 not shown (private or secret)")
+	assert.Contains(t, content, "passthrough.vcard.X-KEPT=(value not shown: secret field)")
+	assert.Contains(t, content, "X-TOWN;TYPE=home: springfield", "a property no field owns is still listed")
+	for _, term := range []string{"zebraadded", "zebraconflict"} {
+		assert.Zero(t, noteIndexHits(t, db, term), "%q is in the plaintext notes index", term)
+	}
+}
+
 // #4410: when the definitions cannot be read there is no telling which
 // property is protected, so no passthrough value is written.
 func TestCreateMergeNote_HidesAllPassthroughValuesWhenDefinitionsCannotBeLoaded(t *testing.T) {
