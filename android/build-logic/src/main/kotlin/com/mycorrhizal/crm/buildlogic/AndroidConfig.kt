@@ -302,7 +302,7 @@ internal fun Project.configureAndroidTestCommon() {
 // 0.8.14 is the first JaCoCo release with official Java 25 support (the
 // JVM the build and tests run on); keep in sync with build-logic's
 // org.jacoco.core dependency.
-private const val JACOCO_TOOL_VERSION = "0.8.14"
+private const val JACOCO_TOOL_VERSION = "0.8.16"
 
 /**
  * Issue #1133: coverage is collected from exactly one build of a module — the

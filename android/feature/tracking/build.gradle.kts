@@ -20,7 +20,6 @@ dependencies {
     implementation(libs.androidx.compose.material3)
     implementation(libs.hilt.android)
     ksp(libs.hilt.android.compiler)
-    implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.work.runtime)
     api(libs.androidx.hilt.work)
     ksp(libs.androidx.hilt.compiler)
