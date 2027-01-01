@@ -1116,7 +1116,7 @@ private fun ReachOutRow(
 
 @Composable
 private fun BirthdayRow(birthday: Birthday, dateFormat: String, onClick: () -> Unit) {
-    val today = isBirthdayToday(birthday.birthday)
+    val today = isBirthdayToday(birthday.birthday, currentToday)
     AppCard(
         modifier = Modifier
             .fillMaxWidth()
@@ -1536,7 +1536,7 @@ private fun DashboardChip(
 @Composable
 private fun birthdayLine(birthday: Birthday, dateFormat: String): String {
     val raw = birthday.birthday ?: return ""
-    val age = birthdayAge(raw)
+    val age = birthdayAge(raw, currentToday)
     val monthDay = runCatching {
         when {
             raw.startsWith("--") && raw.length == 7 -> PartialDate(
@@ -1566,22 +1566,21 @@ private fun birthdayLine(birthday: Birthday, dateFormat: String): String {
 }
 
 /** Whole-years age from a `YYYY-MM-DD` birthday, null for yearless (`--MM-DD`) values. */
-private fun birthdayAge(raw: String): Int? {
+private fun birthdayAge(raw: String, today: LocalDate): Int? {
     if (raw.startsWith("--")) return null
     val parts = raw.split('-')
     if (parts.size != 3) return null
     val year = parts[0].toIntOrNull() ?: return null
-    return LocalDate.now().year - year
+    return today.year - year
 }
 
 /** Matches web's `isBirthdayToday`: month+day equality against today (yearless-safe). */
-private fun isBirthdayToday(birthday: String?): Boolean {
+private fun isBirthdayToday(birthday: String?, today: LocalDate): Boolean {
     if (birthday.isNullOrBlank()) return false
     val parts = birthday.split('-').filter { it.isNotEmpty() }
     if (parts.size < 2) return false
     val month = parts[parts.size - 2].toIntOrNull() ?: return false
     val day = parts[parts.size - 1].toIntOrNull() ?: return false
-    val today = LocalDate.now()
     return today.monthValue == month && today.dayOfMonth == day
 }
 
