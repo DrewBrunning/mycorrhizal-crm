@@ -94,11 +94,10 @@ lifecycleProcess = "2.11.1"
 # Android 14; it drags in play-services-auth/-fido, so it is scoped to the
 # `obtainium`/`play` flavors ONLY (app/build.gradle.kts) and never reaches `foss`.
 credentials = "1.6.0"
-# Issue #1880: GMS-free in-app third-party license surface. 14.2.x is the
-# Compose 1.10 / AGP 9 line, matching this project's Kotlin 2.3 toolchain
-# (15.x requires Kotlin 2.4). The Gradle plugin collects the release graph at
-# build time; the core module parses the generated JSON.
-aboutLibraries = "14.2.1"
+# Issue #1880: GMS-free in-app third-party license surface. 15.x requires
+# Kotlin 2.4, which this toolchain uses. The Gradle plugin collects the release
+# graph at build time; the core module parses the generated JSON.
+aboutLibraries = "15.3.0"
 # Issue #1908: Compose-specific static analysis. 0.6.10 is built against
 # detekt 2.0.0-alpha.7 (the pinned detekt), so it rides the existing
 # `./gradlew detekt` gate instead of adding the Android Lint variant.
