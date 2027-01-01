@@ -3,12 +3,8 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link as RouterLink } from 'react-router';
 import { type Contact, getContactsByUid } from '../api/contacts';
-import {
-  formatHouseholdAddress,
-  type Household,
-  type HouseholdMember,
-  listHouseholds,
-} from '../api/households';
+import { listAllHouseholdsWithMembers } from '../api/fullLists';
+import { formatHouseholdAddress, type Household, type HouseholdMember } from '../api/households';
 
 interface ContactHouseholdsProps {
   contactUid: string;
@@ -28,11 +24,9 @@ export default function ContactHouseholds({ contactUid }: ContactHouseholdsProps
     let cancelled = false;
     setHouseholds([]);
     setMembers([]);
-    listHouseholds({ member_vcard_uid: contactUid, include_members: true })
-      .then(async (res) => {
+    listAllHouseholdsWithMembers({ member_vcard_uid: contactUid })
+      .then(async ({ households: found, members: rows }) => {
         if (cancelled) return;
-        const found = res.households ?? [];
-        const rows = res.members ?? [];
         setHouseholds(found);
         setMembers(rows);
         const others = rows.map((m) => m.member_vcard_uid).filter((uid) => uid !== contactUid);
