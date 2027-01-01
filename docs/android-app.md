@@ -414,7 +414,10 @@ The navigation drawer (and, at Medium/Expanded widths, the rail) is built from o
   Tokens, Delete Account, Enrolled Devices, biometric sign-in (App lock still works) and Feeds. Sign in with your
   password or another interactive method to manage them.
 - **Settings → Contacts & Fields** lists **Link Types** (the server's synced link types: add, edit, reorder and
-  delete them, as on the web) above **Device Link Actions** (phone-only actions that do not sync).
+  delete them, as on the web) above **Device Link Actions** (phone-only actions that do not sync). Adding and editing
+  are full-screen forms; while typing, the link template shows the link an example handle would give. A template
+  that is not allowed, or newly lacks `{value}`, cannot be saved, and a row whose template cannot link is marked
+  **Won't link**.
 - **Settings → Account** has an **Allow account password for CardDAV/CalDAV** switch on servers from `v1.5.1`
   (web parity). With an authenticator app or a passkey enrolled it stays off and disabled with a notice to create
   an app password; API-token sign-ins and the on-device server do not show it.
@@ -461,7 +464,7 @@ The navigation drawer (and, at Medium/Expanded widths, the rail) is built from o
   together. If the server does not answer a sync, the section says it may still be running; if it does not answer an
   add, edit or delete, the list is re-read before anything is sent again. The screen is hidden on the on-device
   server.
-- **Settings → Integrations → Feeds** lists private Atom feeds and creates an aggregate feed (name and
+- **Settings → Integrations → Feeds** lists private Atom feeds and creates an aggregate feed on a full-screen form (name and
   **Headlines** or **Full** detail, with the Full warning and the reader-copy notice). Create and rotate return
   a one-time feed URL shown once in a dialog whose Back and outside tap do nothing; **Copy** marks the clipboard
   entry sensitive and **Share** sends only the URL, and the URL is never logged or kept in saved state. A create or
