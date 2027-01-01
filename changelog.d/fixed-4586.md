@@ -1,0 +1,1 @@
+- **Removed tags no longer linger on synced contacts** ([#4586](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4586)): saving a contact no longer stores its tag names as keywords, so renaming or removing a tag is reflected on synced phones and in exports. Keywords stored before this fix are left as they are.

@@ -20,7 +20,7 @@ import (
 )
 
 // echoLookupTables are the tables each suppression reads.
-var echoLookupTables = []string{"relationship_edges", "preferences", "field_values"}
+var echoLookupTables = []string{"relationship_edges", "preferences", "field_values", "contact_tags"}
 
 // seedContactStoringEveryProjectionShape stores a RELATED, a hobby and an X-
 // property on the contact itself, so every read of it carries all three and
@@ -35,6 +35,7 @@ func seedContactStoringEveryProjectionShape(t *testing.T, db *gorm.DB) (models.U
 	rec.Card.RelatedTo = []contactmodel.Relation{{Target: "urn:uuid:7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d", Relations: []string{"friend"}}}
 	rec.Card.PersonalInfo = []contactmodel.PersonalInfo{{ID: "pi1", Kind: "hobby", Value: "Origami"}}
 	rec.Passthrough.VCard = []contactmodel.JCardProp{textProp("X-IMPORTED", "yes")}
+	rec.Card.Keywords = []string{"imported"}
 	models.ApplyRecordToContact(&c, rec, "")
 	require.NoError(t, db.Save(&c).Error)
 	return u, c

@@ -59,6 +59,40 @@ func SuppressPreferenceAndFieldProjectionEcho(db *gorm.DB, existing *Contact, re
 	return nil
 }
 
+// SuppressTagProjectionEcho is the same echo suppression for projectTags,
+// which appends each of the contact's tag names to Card.Keywords (issue #4586):
+// an incoming keyword that exactly equals the name of a tag currently on the
+// contact is dropped, unless the contact already stores that keyword itself.
+// On an error the caller MUST abort the write.
+func SuppressTagProjectionEcho(db *gorm.DB, existing *Contact, rec *contactmodel.Record) error {
+	if db == nil || existing == nil || rec == nil || existing.VCardUID == "" || len(rec.Card.Keywords) == 0 {
+		return nil
+	}
+	var names []string
+	if err := db.Model(&Tag{}).
+		Joins("JOIN contact_tags ON contact_tags.tag_id = tags.id").
+		Where("tags.user_id = ? AND contact_tags.user_id = ? AND contact_tags.contact_vcard_uid = ?",
+			existing.UserID, existing.UserID, existing.VCardUID).
+		Pluck("tags.name", &names).Error; err != nil {
+		return err
+	}
+	projected := make(map[string]bool, len(names))
+	for _, name := range names {
+		projected[name] = true
+	}
+	for _, kw := range existing.Card.Keywords {
+		delete(projected, kw) // the contact owns this keyword too
+	}
+	var kept []string
+	for _, kw := range rec.Card.Keywords {
+		if !projected[kw] {
+			kept = append(kept, kw)
+		}
+	}
+	rec.Card.Keywords = kept
+	return nil
+}
+
 // ProjectedHobbyValues returns the values projectPreferences would emit as
 // hobbies on uid's card, ignoring the sensitivity filter.
 func ProjectedHobbyValues(db *gorm.DB, userID uint, uid string) (map[string]bool, error) {

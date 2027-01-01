@@ -613,6 +613,9 @@ func (b *Backend) PutAddressObject(ctx context.Context, urlPath string, card vca
 	if err := models.SuppressPreferenceAndFieldProjectionEcho(b.getDB(ctx), &contact, record); err != nil {
 		return nil, webdav.NewHTTPError(http.StatusInternalServerError, fmt.Errorf("carddav: failed to check preference and field projection: %w", err))
 	}
+	if err := models.SuppressTagProjectionEcho(b.getDB(ctx), &contact, record); err != nil {
+		return nil, webdav.NewHTTPError(http.StatusInternalServerError, fmt.Errorf("carddav: failed to check tag projection: %w", err))
+	}
 
 	// The same full-overwrite rule applies to personalInfo (issue #1738): an
 	// above-normal hobby is withheld by RecordForContactForSync, so this PUT
