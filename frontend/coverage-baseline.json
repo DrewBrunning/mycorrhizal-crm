@@ -2252,6 +2252,12 @@
       "branches": 100,
       "branchesTotal": 5
     },
+    "src/hooks/useDisabledFocusRecovery.ts": {
+      "lines": 100,
+      "linesTotal": 30,
+      "branches": 96,
+      "branchesTotal": 25
+    },
     "src/hooks/useDiscardGuard.ts": {
       "lines": 100,
       "linesTotal": 31,

@@ -75,7 +75,9 @@ This file is the frontend contract. Android shares the trap IDs below.
   (`DateFormatProvider.tsx`), never concatenated; the `no-restricted-syntax` selector in
   `eslint.config.js` plus `yarn month-day:check` (`month-day-allowlist.json`, counts only go down)
   enforce it. A list row removed by an action hands focus on with `useFocusAfterRemoval`
-  (`src/hooks/`); the e2e suite asserts focus survives. `e2e/pseudoLocale.spec.ts` (`qps`) and
+  (`src/hooks/`); the e2e suite asserts focus survives. A control disabled while its request
+  runs needs nothing: `useDisabledFocusRecovery`, installed once in `App`, returns focus to it
+  (#4579). It does not cover a control that is unmounted instead. `e2e/pseudoLocale.spec.ts` (`qps`) and
   the nightly populated axe sweep catch untranslated text and a11y regressions the unit tests
   cannot (`docs/development/testing.md`).
 - **Theme tokens are generated** (#3041): `src/themes/generated/tokens.ts` and `src/colors.css` come from

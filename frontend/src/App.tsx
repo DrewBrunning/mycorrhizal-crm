@@ -132,6 +132,7 @@ import SessionExpiredNotice from './components/SessionExpiredNotice';
 import DashboardPage from './DashboardPage';
 import DataSettingsPage from './DataSettingsPage';
 import HouseholdsPage from './HouseholdsPage';
+import { useDisabledFocusRecovery } from './hooks/useDisabledFocusRecovery';
 import { useFocusClearance } from './hooks/useFocusClearance';
 import { useSearchShortcut } from './hooks/useSearchShortcut';
 import { useUserIsAdmin } from './hooks/useUserIsAdmin';
@@ -1290,6 +1291,10 @@ const router = createBrowserRouter([{ path: '*', element: <AppRoot /> }]);
 
 function App() {
   const [token, setToken] = useState(getToken());
+
+  // Here rather than in the shell so signed-out pages and the session-expired
+  // prompt (rendered outside App, same document) are covered too.
+  useDisabledFocusRecovery();
 
   useEffect(() => {
     // Refresh the account from the server at start (#2685, #2718): restores the

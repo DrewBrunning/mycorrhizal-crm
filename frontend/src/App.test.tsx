@@ -1643,3 +1643,18 @@ test('re-authenticating as a different user reloads at / and drops the old draft
     Object.defineProperty(window, 'location', { configurable: true, value: originalLocation });
   }
 });
+
+// #4579: the app installs focus recovery for every control it renders.
+test('a control that lost focus while disabled gets it back', async () => {
+  renderApp();
+  const button = await screen.findByRole('button', { name: i18n.t('login.loginButton') });
+
+  button.focus();
+  button.setAttribute('disabled', '');
+  await act(async () => {});
+  button.blur();
+  expect(button).not.toHaveFocus();
+  button.removeAttribute('disabled');
+
+  await waitFor(() => expect(button).toHaveFocus());
+});
