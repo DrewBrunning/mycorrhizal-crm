@@ -1,1 +1,0 @@
-- **Android tracking switches show their real state** ([#4224](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4224)): "Log calls" and similar switches could look off straight after you allowed the permission.

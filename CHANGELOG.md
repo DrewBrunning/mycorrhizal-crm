@@ -10,6 +10,36 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.9.3] - 2026-12-26
+
+> **Upgrade**
+> - **No database migrations and no breaking changes.** Take a backup first, as for any upgrade.
+> - **Android app lock:** if the app has been rejecting your PIN or biometric unlock, updating fixes it on the next unlock. Nothing needs resetting.
+> - **One small Android feature ships in this patch release:** buttons and a swipe action for adding activities.
+
+### Added
+
+- **Add activities directly from Android's dashboard, contact page and Activities list** ([#3831](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3831)): swipe a dashboard contact card or use the contact header's add-activity button to open a preselected form, pick New activity from the dashboard + menu, and create activities from the Activities page.
+
+### Fixed
+
+- **Android app lock accepts your PIN again** ([#4222](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4222)): app lock and biometric sign-in no longer fail every time after the app is restarted.
+- **Android logs calls again** ([#4223](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4223)): automatic call logging failed every time it read the phone's call history.
+- **Android tracking switches show their real state** ([#4224](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4224)): "Log calls" and similar switches could look off straight after you allowed the permission.
+- **Android store listing mentions map tiles** ([#4225](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4225)): it now says the Map screen loads tiles from a third-party provider, tiles.openfreemap.org unless your server sets another.
+- **Adding an activity from a contact now always links that contact** ([#3939](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3939)): a contact outside the first page of a large contact list is loaded by id instead of saving the activity unlinked.
+
+## [1.9.2] - 2026-12-22
+
+> **Upgrade**
+> - **No database migrations and no breaking changes.** Take a backup first, as for any upgrade.
+> - **Using the bundled Docker Compose file?** Add the gallery-images volume so uploaded images persist across container re-creation: `IMAGES_PATH=./images` in `.env` and `- ${IMAGES_PATH:-./images}:/app/static/images` under the service's `volumes` in `docker-compose.yml`. Existing v1.9.1 deployments could not upload gallery images; if you used a local workaround and already have gallery files, move them into the new images directory.
+> - Includes a base-image pin refresh (`busybox=1.37.0-r35` across architectures) so the multi-arch images build; no runtime change.
+
+### Fixed
+
+- **Gallery image uploads now work on a clean Docker install** ([#3956](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3956)): the container creates and owns its images directory, mounts it persistently by default, and the clean-install smoke test uploads a gallery image.
+
 ## [1.9.1] - 2026-12-17
 
 > **Upgrade**
@@ -149,6 +179,18 @@ adheres to [Semantic Versioning](https://semver.org/).
 ### Internal
 
 - **Custom-field retirement groundwork** ([#3343](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3343)): field definitions can now carry a retired state that bundle export/import preserves, without changing or deleting any existing values.
+
+## [1.8.3] - 2026-12-17
+
+> **Upgrade**: no database migrations. This patch backports security fixes from v1.9.0 to the 1.8 line, plus a Go toolchain and base-image refresh, and ships nothing else. Building from source now requires Go 1.27.5 (was 1.27.4); the published images and APK are unaffected. On first start two one-shot cleanups strip stored copies of read-only relationship, hobby and `X-` field data from your contacts; CardDAV clients refetch the affected cards once.
+### Security
+
+- **Saved ntfy and Gotify tokens are no longer sent to a new server** ([#3773](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3773), GHSA-vc54-fx27-hrjw): changing the server address now requires re-entering the token.
+- **Saving a contact back no longer copies read-only relationship, hobby and `X-` field data into it** ([#3773](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3773), GHSA-vc54-fx27-hrjw): those copies could outlive their source and ignore its private or secret setting. Copies already stored are removed on upgrade, so DAV clients refetch the affected cards once.
+- **Single sign-on respects two-factor sign-in** ([#3773](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3773), GHSA-vc54-fx27-hrjw): an account with an authenticator app or passkey now needs a multi-factor sign-in from the provider or the usual 2FA step, and email linking never attaches to such an account.
+- **Server requests to reserved address ranges are blocked, and login lockout counts username and email together** ([#3773](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3773), GHSA-vc54-fx27-hrjw): outbound integrations refuse more non-public addresses, and mixing the two identifiers no longer doubles the attempts allowed.
+- **AI assistant (MCP) no longer returns private or secret custom-field values by default** ([#3773](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3773), GHSA-xq98-q9mm-338p): `get_contact` now withholds them unless `include_sensitive` is set, like the other private data.
+- **Go toolchain and Docker base-image packages refreshed** ([#3645](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3645)): Go 1.27.5 and x/net v0.64.0 clear the current Go vulnerability reports, and the image's pinned Alpine packages are updated so it builds again.
 
 ## [1.8.2] - 2026-12-07
 
