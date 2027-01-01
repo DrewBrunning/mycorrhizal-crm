@@ -66,7 +66,7 @@ abstract class CachedGiftDao : SyncStateAccess {
     open suspend fun replaceForContact(
         entityId: String,
         items: List<CachedGift>,
-        keep: Set<String> = emptySet()
+        keep: Set<String>
     ) {
         getForContact(entityId).filterNot { it.id in keep }.forEach { deleteById(it.id) }
         upsertAll(items.filterNot { it.id in keep })

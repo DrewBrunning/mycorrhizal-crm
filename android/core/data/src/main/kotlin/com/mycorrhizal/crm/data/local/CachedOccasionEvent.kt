@@ -143,7 +143,7 @@ abstract class CachedOccasionEventDao : SyncStateAccess {
         rosters: Map<String, List<CachedOccasionEventAttendee>>,
         syncedAt: String,
         complete: Boolean,
-        keep: Set<String> = emptySet()
+        keep: Set<String>
     ) {
         items.forEach { item ->
             val roster = rosters[item.id]
