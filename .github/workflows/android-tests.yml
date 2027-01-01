@@ -489,6 +489,21 @@ jobs:
           fi
           exit "$status"
 
+      # Dependency locking enforces whatever a lockfile already says, so
+      # `verifyDependencyLocks` (license-compliance.yml) passes even when no
+      # build file asks for a locked version any more. Rewriting the locks from
+      # the build files and requiring no diff catches that: #4528 left
+      # androidx.core locked at a version nothing declared, and the next
+      # regeneration silently downgraded it.
+      - name: Gradle lockfiles are reproducible
+        working-directory: android
+        run: |
+          bash "$GITHUB_WORKSPACE/.github/scripts/gradle-retry-transient.sh" --warning-mode=fail resolveAndLockAll --write-locks
+          git diff --exit-code -- '*.lockfile' || {
+            echo "::error::Committed Gradle lockfiles do not match the build files. Run 'cd android && ./gradlew resolveAndLockAll --write-locks', check the version changes, and commit."
+            exit 1
+          }
+
   android-assemble:
     permissions:
       contents: read

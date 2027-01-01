@@ -9,6 +9,11 @@
 # green is a job-summary line with NO issue and no mutation; an all-green
 # verdict is silent.
 #
+# A non-green merge is only worth an issue if it left `main` red (#4574): a
+# push run on the merge commit failed with a job that the previous decisive
+# push run of that workflow did not already fail. Cancelled, green, unfinished
+# and already-red runs file nothing.
+#
 # `gh` is a stub on PATH serving scripted JSON; mutating calls are recorded.
 
 set -u
@@ -40,6 +45,12 @@ case "$args" in
     echo '{"items":[]}'
     ;;
   *"/issues?labels=ci&"*) cat "$ISSUES_JSON" ;;
+  *"/actions/runs?head_sha="*) cat "$RUNS_JSON" ;;
+  *"/actions/workflows/"*) cat "$HISTORY_JSON" ;;
+  *"/actions/runs/"*"/jobs"*)
+    id="${args#*/actions/runs/}"
+    # Apply the caller's --jq (the last argument), as real gh would.
+    jq -r "${!#}" "$JOBS_DIR/${id%%/*}.json" ;;
   *"/pulls/"*) echo '{"title":"Fix thing","html_url":"https://example.test/pull/7","merged_by":{"login":"drew"}}' ;;
   *) echo '{}' ;;
 esac
@@ -58,7 +69,8 @@ scenario() {
   : > "$work/summary.md"
   local out rc
   out="$(env PATH="$work/bin:$PATH" GH_LOG="$work/gh.log" GH_REPO="Owner/Repo" GH_TOKEN="x" \
-    PR_NUMBER=7 VERDICT_FILE="$work/verdict.json" ISSUES_JSON="$work/issues.json" \
+    PR_NUMBER=7 MERGE_SHA=merge1 RUNS_JSON="$work/runs.json" HISTORY_JSON="$work/history.json" \
+    JOBS_DIR="$work/jobs" VERDICT_FILE="$work/verdict.json" ISSUES_JSON="$work/issues.json" \
     GITHUB_STEP_SUMMARY="$work/summary.md" "$@" bash "$SCRIPT" 2>&1)"
   rc=$?
   out+=$'\n'"$(cat "$work/summary.md")"
@@ -96,6 +108,28 @@ scenario() {
 verdict() { printf '%s\n' "$1" > "$work/verdict.json"; }
 echo '[]' > "$work/issues.json"
 
+run_json() { # ID CONCLUSION CREATED_AT
+  printf '{"id":%s,"workflow_id":9,"name":"Unit Tests","conclusion":%s,"created_at":"%s","html_url":"https://example.test/run/%s","head_branch":"main","event":"push"}' "$1" "$2" "$3" "$1"
+}
+runs() { local IFS=,; printf '{"workflow_runs":[%s]}\n' "$*" > "$work/runs.json"; }
+history() { local IFS=,; printf '{"workflow_runs":[%s]}\n' "$*" > "$work/history.json"; }
+jobs_of() { # ID NAME=CONCLUSION...
+  local id="$1" out="" kv
+  shift
+  for kv in "$@"; do out+="${out:+,}{\"name\":\"${kv%=*}\",\"conclusion\":\"${kv#*=}\"}"; done
+  printf '{"jobs":[%s]}\n' "$out" > "$work/jobs/$id.json"
+}
+mkdir -p "$work/jobs"
+
+# Default: the merge turned a green main red.
+red_main() {
+  runs "$(run_json 200 '"failure"' 2026-01-02T00:00:00Z)"
+  history "$(run_json 100 '"success"' 2026-01-01T00:00:00Z)"
+  jobs_of 200 "Backend (Go)=failure" "Lint=success"
+  jobs_of 100 "Backend (Go)=success"
+}
+red_main
+
 verdict '{"sha":"abc","required":2,"findings":[],"merged_early":[],"waited_seconds":0}'
 scenario "all green is silent" "every required check was green" "" nomutate
 
@@ -127,6 +161,58 @@ scenario "exact title match is commented on" "Commented on existing issue #52" "
 
 verdict '{"sha":"abc","required":2,"findings":[{"context":"Backend (Go)","category":"failed","detail":"failure"}],"merged_early":[],"waited_seconds":0}'
 scenario "dry run writes nothing" "[dry-run] would ensure labels" "" nomutate -- DRY_RUN=1
+
+# --- main must go red because of this merge (#4574) ---
+echo '[]' > "$work/issues.json"
+red_main
+scenario "red main names the job and links the run" "[Unit Tests](https://example.test/run/200): \`Backend (Go)\`" "" mutate
+
+for c in '"cancelled"' '"success"' '"skipped"' null; do
+  runs "$(run_json 200 "$c" 2026-01-02T00:00:00Z)"
+  scenario "main run $c files nothing" "did not turn main red" "Opened an alert" nomutate
+done
+
+runs
+scenario "no main runs files nothing" "did not turn main red" "" nomutate
+
+for c in timed_out startup_failure; do
+  red_main
+  runs "$(run_json 200 "\"$c\"" 2026-01-02T00:00:00Z)"
+  jobs_of 200
+  scenario "main run $c with no failed job is red" "Opened an alert issue" "" mutate
+done
+
+red_main
+history "$(run_json 100 '"failure"' 2026-01-01T00:00:00Z)"
+jobs_of 100 "Backend (Go)=failure"
+scenario "job already red before the merge files nothing" "did not turn main red" "" nomutate
+
+jobs_of 100 "Lint=failure"
+scenario "a newly failing job on an already-red main alerts" "Opened an alert issue" "" mutate
+
+# A cancelled run between the two says nothing about main: look past it. A
+# newer run must not be used as the baseline.
+red_main
+history "$(run_json 300 '"failure"' 2026-01-03T00:00:00Z)" \
+  "$(run_json 150 '"cancelled"' 2026-01-01T12:00:00Z)" \
+  "$(run_json 100 '"failure"' 2026-01-01T00:00:00Z)"
+jobs_of 300 "Backend (Go)=success"
+jobs_of 100 "Backend (Go)=failure"
+scenario "baseline is the last earlier run that finished" "did not turn main red" "" nomutate
+
+history
+scenario "no earlier run: the failure counts" "Opened an alert issue" "" mutate
+
+# "main is red" means the same thing here as in main-failure-alert.yml.
+watched() { awk '/^  workflow_run:/{r=1} /types: \[completed\]/{r=0} r && /^      - /' "$SCRIPT_DIR/../../workflows/$1"; }
+if [ -n "$(watched bypassed-check-alert.yml)" ] &&
+  [ "$(watched bypassed-check-alert.yml)" = "$(watched main-failure-alert.yml)" ]; then
+  pass=$((pass + 1))
+  echo "PASS: watches the same workflows as main-failure-alert"
+else
+  fail=$((fail + 1))
+  echo "FAIL: watched workflows differ from main-failure-alert"
+fi
 
 echo
 echo "bypassed-check-alert tests: ${pass} passed, ${fail} failed"
