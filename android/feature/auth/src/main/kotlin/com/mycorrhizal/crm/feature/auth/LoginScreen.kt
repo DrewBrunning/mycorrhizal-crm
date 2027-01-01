@@ -163,7 +163,7 @@ fun LoginScreen(
         onUseBiometric = { viewModel.onUseBiometric(context) },
         autoPromptBiometrics = true,
         onBackToCredentials = viewModel::onBackToCredentials,
-        onSignInWithSso = onSignInWithSso,
+        onSignInWithSso = { url -> viewModel.onSignInWithSso(url, onSignInWithSso) },
         onRegisterClick = onRegisterClick,
         onForgotPasswordClick = onForgotPasswordClick,
         localModeEnabled = localModeEnabled,

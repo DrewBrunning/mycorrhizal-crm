@@ -9,6 +9,7 @@ import com.mycorrhizal.crm.data.passkey.PasskeyIssue
 import com.mycorrhizal.crm.data.passkey.PasskeyResult
 import com.mycorrhizal.crm.data.passkey.SecondFactorPrompt
 import com.mycorrhizal.crm.data.queue.NetworkStatus
+import com.mycorrhizal.crm.data.session.DataAtRiskSource
 import com.mycorrhizal.crm.data.session.DataLossGate
 import com.mycorrhizal.crm.data.session.DefaultSessionManager
 import com.mycorrhizal.crm.data.session.PendingWipeException
@@ -41,6 +42,7 @@ import io.mockk.coVerify
 import io.mockk.coVerifyOrder
 import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -2208,5 +2210,227 @@ class LoginViewModelTest {
 
         assertNull(h.viewModel.dataLoss.value)
         coVerify(exactly = 1) { h.sessionManager.removeProfile("b") }
+    }
+
+    // --- Issue #4585: sign-in waits for a server change that is still being applied ---
+
+    @Test
+    fun `signing in while an added server is still being set up keeps the session`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val counted = CompletableDeferred<Unit>()
+            val manager = DefaultSessionManager(
+                tokenStorage = InMemoryTokenStorage(),
+                prefsStorage = InMemorySessionPrefsStorage(),
+                dataAtRiskSource = DataAtRiskSource {
+                    counted.await()
+                    DataAtRisk(0, 0, 0)
+                }
+            )
+            manager.init()
+            val authRepository = mockk<AuthRepository>()
+            coEvery { authRepository.getAuthConfig() } returns
+                Result.success(AuthConfig(enabled = false))
+            coEvery { authRepository.login("alice", "secret") } coAnswers {
+                manager.setSession(manager.serverUrl().orEmpty(), "jwt", SessionState(userId = 1))
+                Result.success(LoginOutcome.SessionEstablished)
+            }
+            val viewModel = LoginViewModel(
+                loginUseCase = LoginUseCase(authRepository),
+                loginWithApiTokenUseCase = LoginWithApiTokenUseCase(authRepository),
+                sessionManager = manager,
+                dataLossGate = DataLossGate(manager, NetworkStatus { false }),
+                authRepository = authRepository,
+                passkeyAvailability = PasskeyAvailability { false },
+                passkeyClient = FakePasskeyClient(),
+                deviceGrantRepository = mockk<DeviceGrantRepository>(relaxed = true),
+                localAuthCapabilities = mockk<LocalAuthCapabilities>(relaxed = true),
+                localAuthPrompt = LocalAuthPrompt { _, _, _, _ -> LocalAuthOutcome.NOT_AVAILABLE },
+                localAuthSettings = mockk {
+                    every { biometricEnrollmentStatus() } returns
+                        MutableStateFlow(BiometricEnrollmentStatus.UNASKED)
+                }
+            )
+            advanceUntilIdle()
+
+            viewModel.onAddServer()
+            viewModel.onServerUrlChange("https://c.example.com")
+            viewModel.onSubmit("https://c.example.com", "alice", "secret", "")
+            advanceUntilIdle()
+            counted.complete(Unit)
+            advanceUntilIdle()
+
+            assertEquals("jwt", manager.bearerToken())
+            assertEquals("https://c.example.com", manager.profiles().single().remoteUrl)
+        }
+
+    /** Signed out of Alpha, with "add server" held until the returned signal completes. */
+    private fun TestScope.addingServerC(h: Harness): CompletableDeferred<Unit> {
+        val counted = CompletableDeferred<Unit>()
+        coEvery { h.sessionManager.dataAtRisk() } coAnswers {
+            counted.await()
+            DataAtRisk(0, 0, 0)
+        }
+        advanceUntilIdle()
+        h.viewModel.onAddServer()
+        h.viewModel.onServerUrlChange("https://c.example.com")
+        return counted
+    }
+
+    private fun alphaAndBeta(passkey: Boolean = false, biometric: Boolean = false) = harness(
+        storedServerUrl = "https://a.example.com",
+        passkeyAvailable = passkey,
+        biometricAvailable = biometric,
+        profiles = MutableStateFlow(listOf(alpha, beta)),
+        activeProfile = MutableStateFlow(alpha)
+    )
+
+    @Test
+    fun `passkey sign-in waits for the added server`() = runTest {
+        val h = alphaAndBeta(passkey = true)
+        coEvery { h.authRepository.beginPasswordlessPasskeyLogin() } returns
+            Result.failure(ApiError.Client(429, "locked"))
+        val counted = addingServerC(h)
+
+        h.viewModel.onUsePasswordlessPasskey(context)
+        advanceUntilIdle()
+        assertTrue(h.viewModel.uiState.value.isLoading)
+        counted.complete(Unit)
+        advanceUntilIdle()
+
+        coVerifyOrder {
+            h.sessionManager.switchProfile("new", false, false)
+            h.sessionManager.setServerUrl("https://c.example.com")
+            h.authRepository.beginPasswordlessPasskeyLogin()
+        }
+    }
+
+    @Test
+    fun `biometric sign-in waits for the added server`() = runTest {
+        val h = alphaAndBeta(biometric = true)
+        coEvery { h.authRepository.loginWithDeviceGrant("grant-token") } returns
+            Result.success(Unit)
+        val counted = addingServerC(h)
+
+        h.viewModel.onUseBiometric(biometricActivity)
+        advanceUntilIdle()
+        assertEquals(0, h.localAuthPrompt.calls)
+        counted.complete(Unit)
+        advanceUntilIdle()
+
+        coVerifyOrder {
+            h.sessionManager.switchProfile("new", false, false)
+            h.sessionManager.setServerUrl("https://c.example.com")
+            h.authRepository.loginWithDeviceGrant("grant-token")
+        }
+    }
+
+    @Test
+    fun `sso waits for the added server`() = runTest {
+        val h = alphaAndBeta()
+        val started = mutableListOf<String>()
+        val counted = addingServerC(h)
+
+        h.viewModel.onSignInWithSso("https://c.example.com") { started += it }
+        h.viewModel.onSignInWithSso("https://c.example.com") { started += it }
+        advanceUntilIdle()
+        assertEquals(emptyList<String>(), started)
+        counted.complete(Unit)
+        advanceUntilIdle()
+
+        coVerify(exactly = 1) { h.sessionManager.switchProfile("new", false, false) }
+        assertEquals(listOf("https://c.example.com"), started)
+        assertFalse(h.viewModel.uiState.value.isLoading)
+    }
+
+    /** The old server must be neither signed in to nor re-pointed at another address. */
+    private fun assertNotSignedIn(h: Harness) {
+        coVerify(exactly = 0) { h.authRepository.login(any(), any()) }
+        coVerify(exactly = 0) { h.sessionManager.setServerUrl(any()) }
+        assertFalse(h.viewModel.uiState.value.isLoading)
+    }
+
+    @Test
+    fun `sign-in stops when the added server has to ask about unsent items`() = runTest {
+        val h = signedOutWithUnsent(2)
+        advanceUntilIdle()
+        h.viewModel.onAddServer()
+        h.viewModel.onServerUrlChange("https://c.example.com")
+
+        submit(h, serverUrl = "https://c.example.com")
+        advanceUntilIdle()
+
+        assertEquals(DataAtRisk(0, 2, 0), h.viewModel.dataLoss.value?.risk)
+        assertNotSignedIn(h)
+    }
+
+    @Test
+    fun `sign-in stops when the chosen server cannot be switched to`() = runTest {
+        val h = alphaAndBeta()
+        advanceUntilIdle()
+        coEvery { h.sessionManager.switchProfile(any(), any(), any()) } throws
+            PendingWipeException(IllegalStateException("disk"))
+        h.viewModel.onSelectServer("b")
+
+        submit(h, serverUrl = "https://a.example.com")
+        advanceUntilIdle()
+
+        assertTrue(h.viewModel.uiState.value.error is ApiError.Unknown)
+        assertNotSignedIn(h)
+    }
+
+    @Test
+    fun `sign-in stops when the added server cannot be switched to`() = runTest {
+        val h = alphaAndBeta()
+        advanceUntilIdle()
+        coEvery { h.sessionManager.switchProfile(any(), any(), any()) } throws
+            PendingWipeException(IllegalStateException("disk"))
+        h.viewModel.onAddServer()
+        h.viewModel.onServerUrlChange("https://c.example.com")
+
+        submit(h, serverUrl = "https://c.example.com")
+        advanceUntilIdle()
+
+        assertTrue(h.viewModel.uiState.value.error is ApiError.Unknown)
+        assertNotSignedIn(h)
+    }
+
+    @Test
+    fun `credentials are not sent to a server the form was not showing yet`() = runTest {
+        val h = alphaAndBeta()
+        advanceUntilIdle()
+        h.viewModel.onSelectServer("b")
+
+        submit(h, serverUrl = "https://a.example.com")
+        advanceUntilIdle()
+
+        assertEquals("https://b.example.com/api", h.viewModel.uiState.value.serverUrl)
+        assertNotSignedIn(h)
+    }
+
+    @Test
+    fun `sign-in waits until a forgotten server is really gone`() = runTest {
+        val h = alphaAndBeta()
+        advanceUntilIdle()
+        // The removal is queued by a first step that is itself still running at the tap.
+        val counted = CompletableDeferred<Unit>()
+        coEvery { h.sessionManager.dataAtRisk() } coAnswers {
+            counted.await()
+            DataAtRisk(0, 0, 0)
+        }
+        val removed = CompletableDeferred<Unit>()
+        coEvery { h.sessionManager.removeProfile("a") } coAnswers { removed.await() }
+        coEvery { h.sessionManager.serverUrl() } returns "https://b.example.com/api"
+        h.viewModel.onForgetServer("a")
+
+        submit(h, serverUrl = "https://a.example.com")
+        advanceUntilIdle()
+        counted.complete(Unit)
+        advanceUntilIdle()
+        assertTrue(h.viewModel.uiState.value.isLoading)
+        removed.complete(Unit)
+        advanceUntilIdle()
+
+        coVerify(exactly = 1) { h.sessionManager.removeProfile("a") }
+        assertNotSignedIn(h)
     }
 }

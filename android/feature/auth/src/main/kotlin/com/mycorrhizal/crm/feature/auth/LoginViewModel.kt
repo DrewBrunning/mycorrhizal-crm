@@ -391,6 +391,36 @@ class LoginViewModel @Inject constructor(
         }
     }
 
+    /**
+     * Runs [block], a sign-in to the server at [url], with the loading state on.
+     *
+     * Issue #4585: adding, choosing or forgetting a server finishes in the background. A
+     * sign-in that overtook it was lost when the change then switched profile, so a change
+     * still pending at the tap is waited for first. [block] does not run when that change did
+     * not end on [url]: it was refused, has a question for the user, or landed on another
+     * server, which must not receive what was entered for this one.
+     */
+    private fun signIn(url: String, block: suspend () -> Unit) {
+        val serverChanging = persistJob?.isActive == true
+        _uiState.update { it.copy(isLoading = true, errorRes = null, error = null) }
+        viewModelScope.launch {
+            if (serverChanging && !serverChangeEndedOn(url)) {
+                _uiState.update { it.copy(isLoading = false) }
+            } else {
+                block()
+            }
+        }
+    }
+
+    private suspend fun serverChangeEndedOn(url: String): Boolean {
+        // A change can queue the next step while it runs (forgetting the active server).
+        while (persistJob?.isActive == true) persistJob?.join()
+        val state = _uiState.value
+        return dataLoss.value == null &&
+            state.error == null &&
+            state.serverUrl.trim().trimEnd('/') == url
+    }
+
     fun onServerUrlChange(value: String) {
         _uiState.update { it.copy(serverUrl = value) }
         val trimmed = value.trim().trimEnd('/')
@@ -480,8 +510,7 @@ class LoginViewModel @Inject constructor(
             return
         }
 
-        _uiState.update { it.copy(isLoading = true, errorRes = null, error = null) }
-        viewModelScope.launch {
+        signIn(trimmedUrl) {
             sessionManager.setServerUrl(trimmedUrl)
             _events.send(LoginEvent.ServerUrlUpdated)
 
@@ -654,8 +683,7 @@ class LoginViewModel @Inject constructor(
             }
             return
         }
-        _uiState.update { it.copy(isLoading = true, errorRes = null, error = null) }
-        viewModelScope.launch {
+        signIn(trimmedUrl) {
             sessionManager.setServerUrl(trimmedUrl)
             _events.send(LoginEvent.ServerUrlUpdated)
 
@@ -667,12 +695,12 @@ class LoginViewModel @Inject constructor(
                         errorRes = R.string.login_error_passkey_unavailable_password
                     )
                 }
-                return@launch
+                return@signIn
             }
 
             val challenge = authRepository.beginPasswordlessPasskeyLogin().getOrElse { error ->
                 handlePasswordlessFailure(error, fromBegin = true)
-                return@launch
+                return@signIn
             }
             when (val ceremony = passkeyClient.getPasskey(context, challenge.optionsJson)) {
                 is PasskeyResult.Success -> {
@@ -746,6 +774,15 @@ class LoginViewModel @Inject constructor(
         }
     }
 
+    /** Opens the browser sign-in through [start] for the server the form shows. */
+    fun onSignInWithSso(serverUrl: String, start: (String) -> Unit) {
+        if (_uiState.value.isLoading) return
+        signIn(serverUrl.trim().trimEnd('/')) {
+            _uiState.update { it.copy(isLoading = false) }
+            start(serverUrl)
+        }
+    }
+
     /**
      * Issue #722 follow-up: use the enrolled device grant as a true login-screen
      * re-auth. The OS biometric/device-credential prompt runs first; only a
@@ -763,8 +800,7 @@ class LoginViewModel @Inject constructor(
             return
         }
         val activity = context as? Activity ?: return
-        _uiState.update { it.copy(isLoading = true, errorRes = null, error = null) }
-        viewModelScope.launch {
+        signIn(trimmedUrl) {
             sessionManager.setServerUrl(trimmedUrl)
             _events.send(LoginEvent.ServerUrlUpdated)
 
@@ -778,7 +814,7 @@ class LoginViewModel @Inject constructor(
                         errorRes = R.string.login_error_biometric_unavailable
                     )
                 }
-                return@launch
+                return@signIn
             }
 
             val prompt = localAuthPrompt.requestUnlock(
