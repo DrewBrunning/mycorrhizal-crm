@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import '../i18n/config';
 import { ApiError } from '../api/client';
 import { type ShareGrantOwnerView, updateShareGrant } from '../api/shareGrants';
+import { useTimeZone } from '../testSupport/timeZone';
 import EditShareGrantDialog from './EditShareGrantDialog';
 
 // This codebase's vitest setup does not auto-cleanup between tests.
@@ -62,6 +63,7 @@ const saveButton = () => screen.getByRole('button', { name: 'Save' }) as HTMLBut
 
 beforeEach(() => {
   updateMock.mockReset();
+  useTimeZone('UTC');
 });
 
 test('renders nothing without a grant', () => {

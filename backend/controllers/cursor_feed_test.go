@@ -681,7 +681,7 @@ func TestAfterDeleteBumpsUpdatedAt(t *testing.T) {
 	subject := models.Contact{UserID: user.ID, Firstname: "Subject"}
 	require.NoError(t, db.Create(&subject).Error)
 
-	past := time.Date(2020, 1, 1, 0, 0, 0, 0, time.Local)
+	past := time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC)
 	requireAfter := func(t *testing.T, updatedAt time.Time, label string) {
 		t.Helper()
 		assert.True(t, updatedAt.After(past), "%s AfterDelete must bump updated_at past %v, got %v", label, past, updatedAt)
@@ -777,7 +777,7 @@ func TestAfterDeleteSkipsBulkDelete(t *testing.T) {
 	subject := models.Contact{UserID: user.ID, Firstname: "Subject"}
 	require.NoError(t, db.Create(&subject).Error)
 
-	past := time.Date(2020, 1, 1, 0, 0, 0, 0, time.Local)
+	past := time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC)
 
 	// Contact: bulk soft-delete via Where().Delete() fires hook with
 	// zero-value receiver — DeletedAt.Valid is false, hook skips.

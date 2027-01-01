@@ -14,6 +14,10 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// dashboardTestNow pins the dashboard handler's clock for date-sensitive
+// fixtures (birthdays, reminders, cadence/data-decay windows).
+var dashboardTestNow = time.Date(2026, time.June, 15, 12, 0, 0, 0, time.UTC)
+
 // TestGetDashboard_EmptyBlocksSerializeAsArrays pins the M3 composite's most
 // likely regression: every collection block must serialize as `[]`, never
 // `null`/absent, on a brand-new account with no data (CLAUDE.md frontend
@@ -44,7 +48,7 @@ func TestGetDashboard_EmptyBlocksSerializeAsArrays(t *testing.T) {
 // source data and asserts the composite surfaces it, including a reminder's
 // contact_name resolving without a second fetch (design decision 2).
 func TestGetDashboard_PopulatedComposesAllBlocks(t *testing.T) {
-	db, router := setupRouter(t)
+	db, router := setupRouterWithClock(t, dashboardTestNow)
 	router.GET("/dashboard", GetDashboard)
 
 	var user models.User
@@ -52,7 +56,7 @@ func TestGetDashboard_PopulatedComposesAllBlocks(t *testing.T) {
 
 	// A contact with a birthday 3 days out, so it lands in both the
 	// birthdays block and (via its reminder) the reminders block.
-	birthday := time.Now().AddDate(0, 0, 3)
+	birthday := dashboardTestNow.AddDate(0, 0, 3)
 	contact := models.Contact{
 		UserID: user.ID, Firstname: "Nick", Lastname: "Name", Nickname: "Nicky",
 		Birthday: birthday.Format("2006-01-02"),
@@ -61,7 +65,7 @@ func TestGetDashboard_PopulatedComposesAllBlocks(t *testing.T) {
 
 	reminder := models.Reminder{
 		UserID: user.ID, ContactID: &contact.ID, Message: "Call about the trip",
-		RemindAt: time.Now().AddDate(0, 0, 1), Recurrence: "once",
+		RemindAt: dashboardTestNow.AddDate(0, 0, 1), Recurrence: "once",
 	}
 	require.NoError(t, db.Create(&reminder).Error)
 
@@ -69,7 +73,7 @@ func TestGetDashboard_PopulatedComposesAllBlocks(t *testing.T) {
 	// interval (mirrors TestGetOverdueCadences's setup in
 	// cadence_controller_test.go).
 	oldActivity := models.Activity{
-		UserID: user.ID, Title: "Last call", Date: time.Now().AddDate(0, 0, -40),
+		UserID: user.ID, Title: "Last call", Date: dashboardTestNow.AddDate(0, 0, -40),
 		Type: models.InteractionTypeCall, Contacts: []models.Contact{contact},
 	}
 	require.NoError(t, db.Create(&oldActivity).Error)
@@ -79,7 +83,7 @@ func TestGetDashboard_PopulatedComposesAllBlocks(t *testing.T) {
 	// interval, never verified -- the baseline is created_at.
 	decayPolicy := models.DataDecayPolicy{UserID: user.ID, EntityID: contact.VCardUID, IntervalDays: 30, Active: true}
 	require.NoError(t, db.Create(&decayPolicy).Error)
-	require.NoError(t, db.Model(&decayPolicy).UpdateColumn("created_at", time.Now().AddDate(0, 0, -40)).Error)
+	require.NoError(t, db.Model(&decayPolicy).UpdateColumn("created_at", dashboardTestNow.AddDate(0, 0, -40)).Error)
 
 	req, _ := http.NewRequest("GET", "/dashboard", nil)
 	w := httptest.NewRecorder()
@@ -143,18 +147,18 @@ func TestGetDashboard_SyncConflictsBlock(t *testing.T) {
 // requesting user (CLAUDE.md trap 5) — a second user's data must never
 // appear.
 func TestGetDashboard_ScopedToUser(t *testing.T) {
-	db, router := setupRouter(t)
+	db, router := setupRouterWithClock(t, dashboardTestNow)
 	router.GET("/dashboard", GetDashboard)
 
 	otherUser := models.User{Username: "other-dash", Password: "x", Email: "other-dash@example.com"}
 	require.NoError(t, db.Create(&otherUser).Error)
 
-	birthday := time.Now().AddDate(0, 0, 3)
+	birthday := dashboardTestNow.AddDate(0, 0, 3)
 	othersContact := models.Contact{UserID: otherUser.ID, Firstname: "Not", Lastname: "Yours", Birthday: birthday.Format("2006-01-02")}
 	require.NoError(t, db.Create(&othersContact).Error)
 	othersReminder := models.Reminder{
 		UserID: otherUser.ID, ContactID: &othersContact.ID, Message: "Not yours either",
-		RemindAt: time.Now().AddDate(0, 0, 1), Recurrence: "once",
+		RemindAt: dashboardTestNow.AddDate(0, 0, 1), Recurrence: "once",
 	}
 	require.NoError(t, db.Create(&othersReminder).Error)
 
@@ -233,7 +237,7 @@ func TestGetDashboard_DataDecayQueryFails(t *testing.T) {
 // Issue #1791: every list block is capped server-side and reports its
 // uncapped size, so the page's DOM stays bounded however much is due.
 func TestGetDashboard_CapsListBlocksAndReportsTotals(t *testing.T) {
-	db, router := setupRouter(t)
+	db, router := setupRouterWithClock(t, dashboardTestNow)
 	router.GET("/dashboard", GetDashboard)
 
 	var user models.User
@@ -243,7 +247,7 @@ func TestGetDashboard_CapsListBlocksAndReportsTotals(t *testing.T) {
 	total := DashboardSectionLimit + 7
 	for i := 0; i < total; i++ {
 		require.NoError(t, db.Create(&models.Reminder{
-			UserID: user.ID, ContactID: &contact.ID, Message: "due", Recurrence: "once", RemindAt: time.Now().Add(time.Duration(i+1) * time.Hour),
+			UserID: user.ID, ContactID: &contact.ID, Message: "due", Recurrence: "once", RemindAt: dashboardTestNow.Add(time.Duration(i+1) * time.Hour),
 		}).Error)
 	}
 
@@ -376,7 +380,7 @@ func TestGetDashboard_RandomContactReasonQueryFails(t *testing.T) {
 // with themselves. The self contact is excluded from every people-shaped block
 // the dashboard composes.
 func TestGetDashboard_ExcludesSelfContact(t *testing.T) {
-	db, router := setupRouter(t)
+	db, router := setupRouterWithClock(t, dashboardTestNow)
 	router.GET("/dashboard", GetDashboard)
 
 	var user models.User
@@ -388,7 +392,7 @@ func TestGetDashboard_ExcludesSelfContact(t *testing.T) {
 
 	// Make the self contact overdue on every block that could surface it.
 	oldActivity := models.Activity{
-		UserID: user.ID, Title: "Old self note", Date: time.Now().AddDate(0, 0, -40),
+		UserID: user.ID, Title: "Old self note", Date: dashboardTestNow.AddDate(0, 0, -40),
 		Type: models.InteractionTypeCall, Contacts: []models.Contact{self},
 	}
 	require.NoError(t, db.Create(&oldActivity).Error)
