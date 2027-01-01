@@ -50,7 +50,8 @@ dependencies {
     implementation(libs.sqlcipher.android)
 
     implementation(libs.androidx.datastore.preferences)
-    implementation(libs.androidx.security.crypto)
+    // Issue #4555: the keysets behind openEncryptedPreferences.
+    implementation(libs.tink.android)
     // Issue #722: the device-posture check (BiometricManager) behind the
     // opt-in app-lock capability.
     implementation(libs.androidx.biometric)

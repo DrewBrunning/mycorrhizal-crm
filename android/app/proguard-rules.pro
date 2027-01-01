@@ -30,7 +30,7 @@
 -dontwarn okhttp3.**
 -dontwarn okio.**
 
-# --- Tink (EncryptedSharedPreferences) pulls compile-time-only annotations ---
+# --- Tink (openEncryptedPreferences) pulls compile-time-only annotations ---
 -dontwarn com.google.errorprone.annotations.**
 -dontwarn com.google.crypto.tink.**
 -keep class com.google.crypto.tink.** { *; }
