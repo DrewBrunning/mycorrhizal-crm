@@ -7,8 +7,8 @@ import org.junit.Test
 
 /**
  * Guard test for the session-token storage backend (issue #367, MASVS-L1
- * STORAGE-1 / CRYPTO-1). The JWT must live in [EncryptedSharedPreferences]
- * behind a Keystore [MasterKey], never in a plain `SharedPreferences`.
+ * STORAGE-1 / CRYPTO-1). The JWT must live in [com.mycorrhizal.crm.data.security.openEncryptedPreferences]
+ * behind a Keystore master key, never in a plain `SharedPreferences`.
  *
  * [EncryptedTokenStorage] cannot be exercised directly on the JVM (the Android
  * Keystore is unavailable under Robolectric), so the test asserts on the source
@@ -27,38 +27,14 @@ class EncryptedTokenStorageGuardTest {
         File("src/main/kotlin/com/mycorrhizal/crm/data/di/SessionStorageModule.kt").readText()
 
     @Test
-    fun `the token is stored via EncryptedSharedPreferences, not plain SharedPreferences`() {
+    fun `the token is stored via encrypted preferences, not plain SharedPreferences`() {
         assertTrue(
-            "EncryptedTokenStorage must use EncryptedSharedPreferences.create",
-            tokenStorageSource.contains("EncryptedSharedPreferences.create")
+            "EncryptedTokenStorage must use openEncryptedPreferences",
+            tokenStorageSource.contains("openEncryptedPreferences(context, FILE_NAME)")
         )
         assertFalse(
             "EncryptedTokenStorage must not fall back to a plain getSharedPreferences",
             tokenStorageSource.contains("getSharedPreferences")
-        )
-    }
-
-    @Test
-    fun `the encryption key is a Keystore-backed MasterKey with AES256_GCM`() {
-        assertTrue(
-            "EncryptedTokenStorage must build a Keystore MasterKey",
-            tokenStorageSource.contains("MasterKey.Builder")
-        )
-        assertTrue(
-            "The master key scheme must be AES256_GCM",
-            tokenStorageSource.contains("MasterKey.KeyScheme.AES256_GCM")
-        )
-    }
-
-    @Test
-    fun `pref keys and values use the recommended encryption schemes`() {
-        assertTrue(
-            "Pref keys must use AES256_SIV",
-            tokenStorageSource.contains("PrefKeyEncryptionScheme.AES256_SIV")
-        )
-        assertTrue(
-            "Pref values must use AES256_GCM",
-            tokenStorageSource.contains("PrefValueEncryptionScheme.AES256_GCM")
         )
     }
 

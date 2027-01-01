@@ -377,6 +377,8 @@ dependencies {
     androidTestImplementation(libs.room.runtime)
     androidTestImplementation(libs.androidx.work.runtime)
     androidTestImplementation(libs.sqlcipher.android)
+    // Issue #4555: the reference for the envelope compatibility test only.
+    androidTestImplementation(libs.androidx.security.crypto)
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     // Issue #3170: compose ui-test pulls espresso-core 3.5.0 transitively, and
     // the compose test environment syncs through Espresso.onIdle(). Espresso
