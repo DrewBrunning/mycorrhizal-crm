@@ -487,7 +487,15 @@ private fun StorageSection(status: SystemStatusResponse) {
             val percent = storage.usagePercent?.let { formatPercent(it) }
             DetailRow(
                 stringResource(R.string.settings_system_status_storage_filesystem),
-                if (percent == null) usedOf else "$usedOf ($percent)"
+                if (percent == null) {
+                    usedOf
+                } else {
+                    stringResource(
+                        R.string.settings_system_status_storage_used_percent,
+                        usedOf,
+                        percent
+                    )
+                }
             )
             DetailRow(
                 stringResource(R.string.settings_system_status_storage_free),

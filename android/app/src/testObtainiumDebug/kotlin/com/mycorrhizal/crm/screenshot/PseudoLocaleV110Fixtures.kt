@@ -120,9 +120,9 @@ internal object PseudoLocaleV110Fixtures {
         "Personal Calendar",
         "Family",
         "Work",
-        "https://cal.example.com/personal.ics —",
-        "https://dav.example.com/addressbooks/family/ —",
-        "https://work.example.com/dav/contacts/ —"
+        "https://cal.example.com/personal.ics",
+        "https://dav.example.com/addressbooks/family/",
+        "https://work.example.com/dav/contacts/"
     )
 
     val FEEDS_STATE = FeedsUiState(
@@ -150,7 +150,7 @@ internal object PseudoLocaleV110Fixtures {
         isLoading = false
     )
 
-    val FEEDS_USER_CONTENT: Set<String> = setOf("Weekly", "Ada", "22.12.2026 19:05")
+    val FEEDS_USER_CONTENT: Set<String> = setOf("Weekly", "Ada")
 
     private val CHECK_OK = HealthCheckDetail(status = "ok", reason = null)
 
@@ -240,7 +240,6 @@ internal object PseudoLocaleV110Fixtures {
         "7.0 MB",
         "30.0 MB",
         "90.0 MB",
-        "(36%)",
         "15.03.2027",
         "1.10.0",
         "22.12.2026 18:00",
@@ -294,11 +293,7 @@ internal object PseudoLocaleV110Fixtures {
         "Android",
         "Linux",
         "203.0.113.4",
-        "198.51.100.9",
-        "22.12.2026 19:05",
-        "05.01.2027 03:30",
-        "20.12.2026 10:07",
-        "09.01.2027 16:45"
+        "198.51.100.9"
     )
 
     val DEVICE_GRANTS_STATE = DeviceGrantsUiState(

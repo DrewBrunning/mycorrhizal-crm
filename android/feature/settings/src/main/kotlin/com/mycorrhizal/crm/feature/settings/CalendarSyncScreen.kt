@@ -17,9 +17,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -61,6 +58,8 @@ import com.mycorrhizal.crm.ui.components.EmptyState
 import com.mycorrhizal.crm.ui.components.FabListContentPadding
 import com.mycorrhizal.crm.ui.components.FocusRingPlacement
 import com.mycorrhizal.crm.ui.components.RefreshableContent
+import com.mycorrhizal.crm.ui.components.RowAction
+import com.mycorrhizal.crm.ui.components.RowOverflowMenu
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
 import com.mycorrhizal.crm.ui.components.buttonFocusRing
@@ -445,12 +444,18 @@ internal fun CalendarSubscriptionRow(
                     )
                 }
             }
+            // Two lines, so a long URL never hides when it last synced (#4602).
             Text(
-                text = "${calendar.url} — ${lastSyncedLine(calendar.lastSyncedAt)}",
+                text = calendar.url,
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = lastSyncedLine(calendar.lastSyncedAt),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             SyncHealthSection(
                 consecutiveFailures = calendar.consecutiveFailures,
@@ -464,39 +469,28 @@ internal fun CalendarSubscriptionRow(
                 includeArchived = false
             )
         }
-        AccessibleIconButton(onClick = onSync, enabled = !syncing && !deleting) {
-            if (syncing) {
-                CircularProgressIndicator(modifier = Modifier.padding(4.dp), strokeWidth = 2.dp)
-            } else {
-                // #205-equivalent: the row-action label carries the calendar
-                // name so TalkBack doesn't read a bare "Sync now" on every row.
-                Icon(
-                    Icons.Outlined.Sync,
-                    contentDescription = stringResource(
-                        R.string.settings_calendar_sync_sync_now_named,
-                        calendar.name
-                    )
-                )
-            }
-        }
-        AccessibleIconButton(onClick = onEdit, enabled = !deleting) {
-            Icon(
-                Icons.Outlined.Edit,
-                contentDescription = stringResource(
-                    R.string.settings_calendar_sync_edit_named,
-                    calendar.name
+        // The same menu as the contact rows below: three inline buttons squeezed the URL (#4602).
+        RowOverflowMenu(
+            rowName = calendar.name,
+            actions = listOf(
+                RowAction(
+                    label = stringResource(R.string.action_edit),
+                    onClick = onEdit,
+                    enabled = !deleting
+                ),
+                RowAction(
+                    label = stringResource(R.string.settings_contact_sync_sync_now),
+                    onClick = onSync,
+                    enabled = !syncing && !deleting
+                ),
+                RowAction(
+                    label = stringResource(R.string.action_delete),
+                    onClick = onDelete,
+                    destructive = true,
+                    enabled = !deleting
                 )
             )
-        }
-        AccessibleIconButton(onClick = onDelete, enabled = !deleting) {
-            Icon(
-                Icons.Outlined.Delete,
-                contentDescription = stringResource(
-                    R.string.settings_calendar_sync_delete_named,
-                    calendar.name
-                )
-            )
-        }
+        )
     }
 }
 

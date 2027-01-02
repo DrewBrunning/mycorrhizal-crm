@@ -388,14 +388,22 @@ private fun SessionRow(
         }
         if (lastSeen.isNotBlank()) {
             Text(
-                text = "${stringResource(R.string.settings_sessions_last_seen)} $lastSeen",
+                text = stringResource(
+                    R.string.settings_label_value,
+                    stringResource(R.string.settings_sessions_last_seen),
+                    lastSeen
+                ),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
         if (expires.isNotBlank()) {
             Text(
-                text = "${stringResource(R.string.settings_sessions_expiry)} $expires",
+                text = stringResource(
+                    R.string.settings_label_value,
+                    stringResource(R.string.settings_sessions_expiry),
+                    expires
+                ),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

@@ -56,6 +56,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -610,7 +611,8 @@ internal fun CreateApiTokenDialog(
                                             days
                                         ),
                                         style = MaterialTheme.typography.labelMedium,
-                                        maxLines = 1
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                 },
                                 modifier = Modifier.focusRing()
@@ -639,7 +641,8 @@ internal fun CreateApiTokenDialog(
                                     Text(
                                         stringResource(presetLabelRes(option)),
                                         style = MaterialTheme.typography.labelMedium,
-                                        maxLines = 1
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                 },
                                 modifier = Modifier.focusRing()

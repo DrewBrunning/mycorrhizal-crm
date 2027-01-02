@@ -331,10 +331,12 @@ private fun FeedRow(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Text(
-                text = "${stringResource(R.string.settings_feeds_columns_last_accessed)} ${
+                text = stringResource(
+                    R.string.settings_label_value,
+                    stringResource(R.string.settings_feeds_columns_last_accessed),
                     feed.lastAccessedAt?.takeIf { it.isNotBlank() }?.let { formatInstant(it) }
                         ?: stringResource(R.string.settings_feeds_never)
-                }",
+                ),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

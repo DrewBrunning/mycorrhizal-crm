@@ -840,7 +840,7 @@ class CardDavSyncScopeScreenTest {
         const val EXCLUDE = "All contacts except selected circles"
         const val INCLUDED = "Included circles"
         const val EXCLUDED = "Excluded circles"
-        const val DEFAULT_LABEL = "Default circle for contacts created on a phone"
+        const val DEFAULT_LABEL = "Default circle"
         const val NO_DEFAULT = "No default circle"
         const val SAVE = "Save sync scope"
         const val SUCCESS = "CardDAV sync scope saved."
@@ -848,5 +848,36 @@ class CardDavSyncScopeScreenTest {
             "sync. Mycorrhizal keeps the records. Continue?"
         const val NO_CONNECTION = "Couldn't reach the server"
         const val NO_CIRCLES = "No circles yet"
+    }
+
+    // Issue #4602: a short label that fits the outline, with the detail as text above it.
+    @Test
+    fun `the default circle field has a short label and an explanation`() {
+        composeTestRule.setContent {
+            MycorrhizalTheme {
+                CardDavSyncScopeContent(
+                    state = CardDavSyncScopeUiState(
+                        isLoading = false,
+                        mode = "include",
+                        circles = listOf(
+                            com.mycorrhizal.crm.model.network.Circle(id = "c1", name = "Work")
+                        )
+                    ),
+                    onBack = {},
+                    onRetry = {},
+                    onModeSelected = {},
+                    onToggleCircle = {},
+                    onDefaultCircle = {},
+                    onSave = {}
+                )
+            }
+        }
+        composeTestRule.onNodeWithText("Default circle for contacts created on a phone")
+            .performScrollTo()
+            .assertExists()
+        composeTestRule.onNodeWithContentDescription(
+            "Default circle for contacts",
+            substring = true
+        ).assertDoesNotExist()
     }
 }

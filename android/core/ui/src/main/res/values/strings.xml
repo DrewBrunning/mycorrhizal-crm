@@ -1081,13 +1081,11 @@
     <string name="settings_calendar_sync_dialog_info">Mycorrhizal periodically imports events from this calendar as activities. Deleting the subscription keeps any activities already imported.</string>
     <string name="settings_calendar_sync_empty">No calendars yet</string>
     <string name="settings_calendar_sync_disabled">Disabled</string>
-    <string name="settings_calendar_sync_sync_now_named">Sync %1$s now</string>
-    <string name="settings_calendar_sync_edit_named">Edit %1$s</string>
-    <string name="settings_calendar_sync_delete_named">Delete %1$s</string>
     <string name="settings_calendar_sync_delete_title">Delete calendar?</string>
     <string name="settings_calendar_sync_delete_body">Delete \"%1$s\"? Activities already imported are kept.</string>
     <string name="settings_calendar_sync_never_synced">Never synced</string>
     <string name="settings_calendar_sync_last_synced">Last synced %1$s</string>
+    <string name="settings_label_value">%1$s %2$s</string>
     <plurals name="settings_calendar_sync_sync_success">
         <item quantity="one">Synced: %1$d created, %2$d updated, %3$d skipped</item>
         <item quantity="other">Synced: %1$d created, %2$d updated, %3$d skipped</item>
@@ -1168,6 +1166,7 @@
     <string name="settings_notifications_ntfy_enable">Send reminders via ntfy</string>
     <string name="settings_notifications_ntfy_url">ntfy server URL</string>
     <string name="settings_notifications_ntfy_topic">Topic</string>
+    <string name="settings_notifications_ntfy_topic_placeholder">my-reminders</string>
     <string name="settings_notifications_ntfy_token">ntfy access token</string>
     <string name="settings_notifications_ntfy_token_hint_new">Optional. Needed only if your ntfy server requires authentication to publish.</string>
     <string name="settings_notifications_ntfy_token_hint_existing">A token is already stored. Leave the field empty to keep it.</string>
@@ -4468,6 +4467,7 @@
     <string name="settings_carddav_scope_included_circles">Included circles</string>
     <string name="settings_carddav_scope_excluded_circles">Excluded circles</string>
     <string name="settings_carddav_scope_default_circle">Default circle for contacts created on a phone</string>
+    <string name="settings_carddav_scope_default_circle_short">Default circle</string>
     <string name="settings_carddav_scope_no_default_circle">No default circle</string>
     <string name="settings_carddav_scope_counts" tools:ignore="PluralsCandidate">%1$d of %2$d contacts will sync.</string>
     <string name="settings_carddav_scope_help">Contacts pulled in by a CardDAV subscription have no circle, so they only sync under “All contacts” or “All contacts except selected circles”. Narrowing the scope deletes the removed contacts on the next device sync; Mycorrhizal keeps every record.</string>
@@ -4587,6 +4587,7 @@
     <string name="settings_system_status_config_features">Enabled features</string>
     <string name="settings_system_status_storage_filesystem">Filesystem</string>
     <string name="settings_system_status_storage_used_of">%1$s of %2$s used</string>
+    <string name="settings_system_status_storage_used_percent">%1$s (%2$s)</string>
     <string name="settings_system_status_storage_free">Free</string>
     <string name="settings_system_status_storage_directories">Storage directories</string>
     <plurals name="settings_system_status_storage_file_count">

@@ -340,7 +340,11 @@ private fun AttendeeRow(
                 onClick = { expanded = true },
                 modifier = Modifier.buttonFocusRing()
             ) {
-                Text(rsvpLabel(attendee.rsvp), maxLines = 1)
+                Text(
+                    rsvpLabel(attendee.rsvp),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
             DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
                 OccasionRsvp.ALL.forEach { option ->
